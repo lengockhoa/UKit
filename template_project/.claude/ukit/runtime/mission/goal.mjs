@@ -59,6 +59,24 @@ function packetOf(p) {
   const out = { ...(anchors.length ? { anchors } : {}), ...(p.playbook ? { playbook: clean(p.playbook, 60) } : {}), ...(p.proof ? { proof: clean(p.proof, 200) } : {}) };
   return Object.keys(out).length ? out : null;
 }
+// V5-02 #85/#92/#283/#287: how the goal is carried on this host. UKit ships no native host Goal API today, so every engine
+// uses the UKit continuation (mission events + hooks/CLI). A caller that really probed a native operation passes
+// {available, verified, operation, version}; only a VERIFIED native operation is used, anything else falls back and says why.
+export const GOAL_ADAPTER_VERSION = 1;
+export const GOAL_LIFECYCLE_LIMITS = ['goal-is-a-mission-event-not-a-host-object', 'no-native-goal-api-on-any-engine', 'lifecycle-advances-only-on-hook-or-cli-events'];
+export function goalSupport(engine = null, native = null) {
+  const host = ['claude', 'codex', 'omp'].includes(engine) ? engine : 'unknown';
+  const ok = native && native.available === true && native.verified === true && typeof native.operation === 'string' && native.operation;
+  const reason = ok ? null : !native ? 'no-native-goal-api' : native.available !== true ? 'native-unavailable' : 'native-unverified';
+  return {
+    host, adapterVersion: GOAL_ADAPTER_VERSION,
+    mode: ok ? 'native' : 'ukit-continuation',
+    operation: ok ? clean(native.operation, 60) : 'dispatchStart',
+    ...(ok && native.version ? { nativeVersion: clean(native.version, 40) } : {}),
+    ...(reason ? { fallbackReason: reason } : {}),
+    limits: ok ? [] : GOAL_LIFECYCLE_LIMITS,
+  };
+}
 const jobIdOf = (toolUseId) => `dispatch-${clean(toolUseId, 60)}`;
 
 // Fold state per session: {goal, dispatches: Map, jobs: Map, work: []}. Pure and incremental: applying events in seq
@@ -67,7 +85,7 @@ const newState = () => ({ goal: null, dispatches: new Map(), jobs: new Map(), wo
 const WORK_KEEP = 50;
 function applyGoalEvent(st, e) {
   const d = e.data || {};
-  if (e.kind === 'goal.activate') { st.goal = { goalId: d.goalId, promptId: d.promptId || null, ts: e.ts }; st.dispatches.clear(); st.jobs.clear(); st.work = []; st.workTotal = 0; }
+  if (e.kind === 'goal.activate') { st.goal = { goalId: d.goalId, promptId: d.promptId || null, ts: e.ts, ...(d.support ? { support: d.support } : {}) }; st.dispatches.clear(); st.jobs.clear(); st.work = []; st.workTotal = 0; }
   else if (e.kind === 'goal.close') { st.goal = null; st.dispatches.clear(); st.jobs.clear(); st.work = []; st.workTotal = 0; }
   else if (!st.goal || d.goalId !== st.goal.goalId) return;
   else if (e.kind === 'goal.stop') { st.goal.stopped = { ts: e.ts, checkpoint: d.checkpoint ?? null }; for (const x of st.dispatches.values()) if (x.status === 'running') x.stopRequested = true; for (const x of st.jobs.values()) if (x.status === 'running') x.stopRequested = true; }
@@ -132,7 +150,7 @@ export function goalStatus(projectRoot, missionId, sessionKey) {
   try {
     const { goal, dispatches, jobs, work, workTotal } = foldCached(projectRoot, missionId, sessionKey);
     if (!goal) return null;
-    return { goalId: goal.goalId, promptId: goal.promptId, stopped: goal.stopped || null, dispatches, jobs, work, workTotal, openJobs: [...dispatches.filter((x) => x.background && x.status === 'running'), ...jobs.filter((x) => x.status === 'running')] };
+    return { goalId: goal.goalId, promptId: goal.promptId, support: goal.support || null, stopped: goal.stopped || null, dispatches, jobs, work, workTotal, openJobs: [...dispatches.filter((x) => x.background && x.status === 'running'), ...jobs.filter((x) => x.status === 'running')] };
   } catch { return null; }
 }
 
@@ -240,7 +258,7 @@ function originPrompt(projectRoot, missionId, sessionKey, events) {
   return p?.promptId || null;
 }
 
-export async function dispatchStart({ projectRoot, missionId, sessionKey, engine = null, toolUseId, description = '', subagentType = '', model = '', background = false, cap = null, lane = null, tier = null, effort = null, reason = null, requestedTier = null, key = null, escalatedFrom = null, taskId = null, taskRevision = null, routeFallback = null, routeBlocked = null, heavy = null, heavyCap = null, files = null, controllerGeneration = null, worktree = null, parentAgent = null, capBound = null, packet = null, now = Date.now() } = {}) {
+export async function dispatchStart({ projectRoot, missionId, sessionKey, engine = null, toolUseId, description = '', subagentType = '', model = '', background = false, cap = null, lane = null, tier = null, effort = null, reason = null, requestedTier = null, key = null, escalatedFrom = null, taskId = null, taskRevision = null, routeFallback = null, routeBlocked = null, heavy = null, heavyCap = null, files = null, controllerGeneration = null, worktree = null, parentAgent = null, capBound = null, packet = null, nativeGoal = null, now = Date.now() } = {}) {
   try {
     if (!projectRoot || !missionId) return { ok: false, reason: 'invalid' };
     // Session-level controller lease (opt-in via `ukit mission controller acquire`): only the lease holder may dispatch.
@@ -269,7 +287,7 @@ export async function dispatchStart({ projectRoot, missionId, sessionKey, engine
         const events = readEventsOfKinds(projectRoot, missionId, ['goal.close']);
         const promptId = originPrompt(projectRoot, missionId, sessionKey, events);
         const goalId = `G-${crypto.createHash('sha1').update(`${sessionKey}|${promptId}|${now}`).digest('hex').slice(0, 10)}`;
-        batch.push({ kind: 'goal.activate', dedupeKey: `goal:${sessionKey}:${promptId || 'none'}:${events.filter((e) => e.kind === 'goal.close' && e.sessionKey === sessionKey).length}`, sessionKey, engine, data: { goalId, promptId, sessionKey, engine, ts: now } });
+        batch.push({ kind: 'goal.activate', dedupeKey: `goal:${sessionKey}:${promptId || 'none'}:${events.filter((e) => e.kind === 'goal.close' && e.sessionKey === sessionKey).length}`, sessionKey, engine, data: { goalId, promptId, sessionKey, engine, ts: now, support: goalSupport(engine, nativeGoal) } });
         goal = { goalId, promptId }; activated = true;
       }
       const known = view.dispatches;
