@@ -60,11 +60,11 @@ describe('staged release CLI prints the exact candidate', () => {
 });
 
 describe('update path is verified only with upgrade evidence', () => {
-  const ok = { ok: true, predecessor: '3.9.0', candidate: '4.0.0' };
+  const ok = { ok: true, predecessor: '3.9.0', candidate: '4.0.0', candidateFingerprint: 'fp' };
 
   // V5-11 #487
   it('V5-11 #487 a bare from claim is labelled unverified in the report', () => {
-    const up = resolveUpdatePath({ from: '3.9.0', evidence: null, version: '4.0.0' });
+    const up = resolveUpdatePath({ from: '3.9.0', evidence: null, version: '4.0.0', fingerprint: 'fp' });
     expect(up).toEqual({ from: '3.9.0', verified: false });
     const text = formatReleaseReportVi({ pkg: 'p', version: '4.0.0', state: 'usable' }, { updatePath: up });
     expect(text).toContain('Đường cập nhật: 3.9.0 -> 4.0.0 qua ukit update (chưa kiểm chứng trong lần chạy này)');
@@ -72,7 +72,7 @@ describe('update path is verified only with upgrade evidence', () => {
 
   // V5-11 #487
   it('V5-11 #487 passing upgrade evidence naming predecessor and candidate prints the line as verified', () => {
-    const up = resolveUpdatePath({ from: '3.9.0', evidence: ok, version: '4.0.0' });
+    const up = resolveUpdatePath({ from: '3.9.0', evidence: ok, version: '4.0.0', fingerprint: 'fp' });
     expect(up).toEqual({ from: '3.9.0', verified: true });
     const text = formatReleaseReportVi({ pkg: 'p', version: '4.0.0', state: 'usable' }, { updatePath: up });
     expect(text).toContain('Đường cập nhật: 3.9.0 -> 4.0.0 qua ukit update');
@@ -81,19 +81,22 @@ describe('update path is verified only with upgrade evidence', () => {
 
   // V5-11 #487
   it('V5-11 #487 evidence alone supplies the predecessor and a conflicting from stays unverified', () => {
-    expect(resolveUpdatePath({ from: null, evidence: ok, version: '4.0.0' })).toEqual({ from: '3.9.0', verified: true });
-    expect(resolveUpdatePath({ from: '3.1.0', evidence: ok, version: '4.0.0' })).toEqual({ from: '3.1.0', verified: false });
+    expect(resolveUpdatePath({ from: null, evidence: ok, version: '4.0.0', fingerprint: 'fp' })).toEqual({ from: '3.9.0', verified: true });
+    expect(resolveUpdatePath({ from: '3.1.0', evidence: ok, version: '4.0.0', fingerprint: 'fp' })).toEqual({ from: '3.1.0', verified: false });
   });
 
   // V5-11 #487
   it('V5-11 #487 failed or other-candidate evidence never verifies the path', () => {
-    expect(resolveUpdatePath({ from: '3.9.0', evidence: { ...ok, ok: false }, version: '4.0.0' }).verified).toBe(false);
-    expect(resolveUpdatePath({ from: '3.9.0', evidence: { ...ok, candidate: '3.9.1' }, version: '4.0.0' }).verified).toBe(false);
-    expect(resolveUpdatePath({ from: null, evidence: null, version: '4.0.0' })).toBeNull();
+    expect(resolveUpdatePath({ from: '3.9.0', evidence: { ...ok, ok: false }, version: '4.0.0', fingerprint: 'fp' }).verified).toBe(false);
+    expect(resolveUpdatePath({ from: '3.9.0', evidence: { ...ok, candidate: '3.9.1' }, version: '4.0.0', fingerprint: 'fp' }).verified).toBe(false);
+    expect(resolveUpdatePath({ from: null, evidence: null, version: '4.0.0', fingerprint: 'fp' })).toBeNull();
+    // No fingerprint (no git checkout) fails closed even when the evidence matches version and predecessor.
+    expect(resolveUpdatePath({ from: '3.9.0', evidence: ok, version: '4.0.0' }).verified).toBe(false);
+    expect(resolveUpdatePath({ from: '3.9.0', evidence: { ...ok, candidateFingerprint: undefined }, version: '4.0.0' }).verified).toBe(false);
     // Bound to the exact build: same version from another candidate (or unbound evidence) is not proof for this one.
     expect(resolveUpdatePath({ from: '3.9.0', evidence: { ...ok, candidateFingerprint: 'aa' }, version: '4.0.0', fingerprint: 'aa' }).verified).toBe(true);
     expect(resolveUpdatePath({ from: '3.9.0', evidence: { ...ok, candidateFingerprint: 'bb' }, version: '4.0.0', fingerprint: 'aa' }).verified).toBe(false);
-    expect(resolveUpdatePath({ from: '3.9.0', evidence: ok, version: '4.0.0', fingerprint: 'aa' }).verified).toBe(false);
+    expect(resolveUpdatePath({ from: '3.9.0', evidence: { ...ok, candidateFingerprint: undefined }, version: '4.0.0', fingerprint: 'aa' }).verified).toBe(false);
   });
 
   // V5-11 #487

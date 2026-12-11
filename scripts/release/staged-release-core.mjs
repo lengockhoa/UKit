@@ -78,7 +78,8 @@ const STATE_VI = {
 // `fingerprint` (the current candidate) binds the evidence to this exact build: evidence naming another build of the same
 // version, or no build at all, is not proof for this candidate.
 export function resolveUpdatePath({ from = null, evidence = null, version, fingerprint = null }) {
-  const sameBuild = !fingerprint || evidence?.candidateFingerprint === fingerprint;
+  // No fingerprint (no git checkout) fails closed: a version match alone is never proof.
+  const sameBuild = Boolean(fingerprint) && evidence?.candidateFingerprint === fingerprint;
   const proven = evidence && evidence.ok === true && evidence.candidate === version && sameBuild && typeof evidence.predecessor === 'string' && evidence.predecessor;
   if (proven && (!from || from === evidence.predecessor)) return { from: evidence.predecessor, verified: true };
   return from ? { from, verified: false } : null;
