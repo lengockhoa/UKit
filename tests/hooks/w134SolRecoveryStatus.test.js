@@ -45,6 +45,14 @@ describe('per-adapter status of what Sol parts a host cannot run or observe', ()
     }
   });
 
+  it('an unidentified host is not assumed to be Claude Code: plan/final review is reported undetermined', () => {
+    const u = w.sol.adapterCapabilities({});
+    expect(u).toMatchObject({ engine: null, determined: false, advisor: { supported: true }, planFinalReview: { supported: false } });
+    expect(u.planFinalReview.reason).toMatch(/cannot determine the host/);
+    expect(u.taskBinding.observable).toBe(false);
+    expect(w.sol.adapterCapabilities({ CLAUDECODE: '1' })).toMatchObject({ engine: 'claude', planFinalReview: { supported: true } });
+  });
+
   // V5-07 #95 #156
   it('the status CLI surfaces the adapter status of the calling host', () => {
     const r = spawnSync(process.execPath, [path.join(RT, 'sol-review.mjs'), 'status', '--root', w.tmp], { env: { ...process.env, UKIT_HARNESS: 'omp', OMP_SESSION_ID: 'omp-1' }, encoding: 'utf8', timeout: 20000 });

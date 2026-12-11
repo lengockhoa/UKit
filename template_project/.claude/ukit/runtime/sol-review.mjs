@@ -1436,15 +1436,18 @@ export function computeSolTiming(s, { now = null } = {}) {
 // Plan/final review needs the Claude Code hook gate and route state; the advisor is a plain CLI and runs on every engine.
 export function adapterCapabilities(env = process.env) {
   let engine = hostIdentity(env)?.engine || null;
-  if (!engine) { const h = String(env.UKIT_HARNESS || '').toLowerCase(); engine = h === 'claude-code' ? 'claude' : ['omp', 'codex'].includes(h) ? h : 'claude'; }
+  if (!engine) { const h = String(env.UKIT_HARNESS || '').toLowerCase(); engine = h === 'claude-code' ? 'claude' : ['omp', 'codex'].includes(h) ? h : env.CLAUDECODE === '1' ? 'claude' : null; }
   const claude = engine === 'claude';
-  const no = 'needs the Claude Code hook gate (UserPromptExpansion/router task binding) which this host does not provide';
+  // An unidentified host is never assumed to be Claude Code: plan/final review is reported as undetermined, not supported.
+  const no = engine ? 'needs the Claude Code hook gate (UserPromptExpansion/router task binding) which this host does not provide'
+    : 'cannot determine the host (no UKIT_HARNESS or host session id); plan/final review needs the Claude Code hook gate';
   return {
     engine,
+    ...(engine ? {} : { determined: false }),
     advisor: { supported: true },
     planFinalReview: claude ? { supported: true } : { supported: false, reason: no },
-    taskBinding: claude ? { observable: true } : { observable: false, reason: 'route-state task id is written only by the Claude Code router hook' },
-    timing: { observable: true, scope: claude ? 'review jobs and advisor calls' : 'advisor calls only (no plan/final jobs run on this host)' },
+    taskBinding: claude ? { observable: true } : { observable: false, reason: engine ? 'route-state task id is written only by the Claude Code router hook' : 'cannot determine the host; route-state task id is written only by the Claude Code router hook' },
+    timing: { observable: true, scope: claude ? 'review jobs and advisor calls' : engine ? 'advisor calls only (no plan/final jobs run on this host)' : 'advisor calls only (host undetermined)' },
   };
 }
 
