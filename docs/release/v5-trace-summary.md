@@ -10,27 +10,27 @@ or a named test that exists in its file; `node scripts/release/trace-master.mjs 
 | G22 | UKit-v5-ALL-PROMPTS.txt#L11055-11541 | checklist (G22-NNN, G22-HNNN) | 298 | 293 | 0 | 0 | 5 |
 | UVE-P2 | transcript-line-21513 | line-numbered (LNNN, non-blank line ordinal) | 691 | 0 | 691 | 0 | 0 |
 | UVE | P-1351, transcript-line-21858, transcript-line-22023 | numbered (NNN) | 800 | 124 | 674 | 2 | 0 |
-| V5-01 | UKit-v5-ALL-PROMPTS.txt#L27-526 | numbered (NNN) | 500 | 205 | 293 | 2 | 0 |
-| V5-02 | UKit-v5-ALL-PROMPTS.txt#L530-1029 | numbered (NNN) | 500 | 142 | 350 | 8 | 0 |
-| V5-03 | UKit-v5-ALL-PROMPTS.txt#L1033-1532 | numbered (NNN) | 500 | 237 | 263 | 0 | 0 |
-| V5-04 | UKit-v5-ALL-PROMPTS.txt#L1536-2035 | numbered (NNN) | 500 | 252 | 248 | 0 | 0 |
-| V5-05 | UKit-v5-ALL-PROMPTS.txt#L2039-2538 | numbered (NNN) | 500 | 187 | 304 | 9 | 0 |
-| V5-06 | UKit-v5-ALL-PROMPTS.txt#L2542-3041 | numbered (NNN) | 500 | 144 | 347 | 9 | 0 |
-| V5-07 | UKit-v5-ALL-PROMPTS.txt#L3045-3544 | numbered (NNN) | 500 | 236 | 264 | 0 | 0 |
-| V5-08 | UKit-v5-ALL-PROMPTS.txt#L3548-4047 | numbered (NNN) | 500 | 264 | 236 | 0 | 0 |
-| V5-09 | UKit-v5-ALL-PROMPTS.txt#L4051-4550 | numbered (NNN) | 500 | 229 | 271 | 0 | 0 |
-| V5-10 | UKit-v5-ALL-PROMPTS.txt#L4554-5053 | numbered (NNN) | 500 | 250 | 250 | 0 | 0 |
-| V5-11 | UKit-v5-ALL-PROMPTS.txt#L5057-5556 | numbered (NNN) | 500 | 120 | 375 | 0 | 5 |
-| V5-12 | UKit-v5-ALL-PROMPTS.txt#L5560-6059 | numbered (NNN) | 500 | 209 | 291 | 0 | 0 |
-| V5-13 | UKit-v5-ALL-PROMPTS.txt#L6063-6562 | numbered (NNN) | 500 | 143 | 357 | 0 | 0 |
-| V5-14 | UKit-v5-ALL-PROMPTS.txt#L6566-7065 | numbered (NNN) | 500 | 234 | 266 | 0 | 0 |
-| V5-15 | UKit-v5-ALL-PROMPTS.txt#L7069-7568 | numbered (NNN) | 500 | 225 | 275 | 0 | 0 |
-| V5-16 | UKit-v5-ALL-PROMPTS.txt#L7572-8071 | numbered (NNN) | 500 | 161 | 330 | 9 | 0 |
-| V5-17 | UKit-v5-ALL-PROMPTS.txt#L8075-8574 | numbered (NNN) | 500 | 167 | 327 | 6 | 0 |
-| V5-18 | UKit-v5-ALL-PROMPTS.txt#L8578-9077 | numbered (NNN) | 500 | 177 | 323 | 0 | 0 |
+| V5-01 | UKit-v5-ALL-PROMPTS.txt#L27-526 | numbered (NNN) | 500 | 224 | 276 | 0 | 0 |
+| V5-02 | UKit-v5-ALL-PROMPTS.txt#L530-1029 | numbered (NNN) | 500 | 144 | 348 | 8 | 0 |
+| V5-03 | UKit-v5-ALL-PROMPTS.txt#L1033-1532 | numbered (NNN) | 500 | 246 | 254 | 0 | 0 |
+| V5-04 | UKit-v5-ALL-PROMPTS.txt#L1536-2035 | numbered (NNN) | 500 | 264 | 236 | 0 | 0 |
+| V5-05 | UKit-v5-ALL-PROMPTS.txt#L2039-2538 | numbered (NNN) | 500 | 200 | 291 | 9 | 0 |
+| V5-06 | UKit-v5-ALL-PROMPTS.txt#L2542-3041 | numbered (NNN) | 500 | 158 | 333 | 9 | 0 |
+| V5-07 | UKit-v5-ALL-PROMPTS.txt#L3045-3544 | numbered (NNN) | 500 | 259 | 241 | 0 | 0 |
+| V5-08 | UKit-v5-ALL-PROMPTS.txt#L3548-4047 | numbered (NNN) | 500 | 273 | 227 | 0 | 0 |
+| V5-09 | UKit-v5-ALL-PROMPTS.txt#L4051-4550 | numbered (NNN) | 500 | 242 | 258 | 0 | 0 |
+| V5-10 | UKit-v5-ALL-PROMPTS.txt#L4554-5053 | numbered (NNN) | 500 | 264 | 236 | 0 | 0 |
+| V5-11 | UKit-v5-ALL-PROMPTS.txt#L5057-5556 | numbered (NNN) | 500 | 124 | 371 | 0 | 5 |
+| V5-12 | UKit-v5-ALL-PROMPTS.txt#L5560-6059 | numbered (NNN) | 500 | 213 | 287 | 0 | 0 |
+| V5-13 | UKit-v5-ALL-PROMPTS.txt#L6063-6562 | numbered (NNN) | 500 | 147 | 353 | 0 | 0 |
+| V5-14 | UKit-v5-ALL-PROMPTS.txt#L6566-7065 | numbered (NNN) | 500 | 249 | 251 | 0 | 0 |
+| V5-15 | UKit-v5-ALL-PROMPTS.txt#L7069-7568 | numbered (NNN) | 500 | 228 | 272 | 0 | 0 |
+| V5-16 | UKit-v5-ALL-PROMPTS.txt#L7572-8071 | numbered (NNN) | 500 | 166 | 325 | 9 | 0 |
+| V5-17 | UKit-v5-ALL-PROMPTS.txt#L8075-8574 | numbered (NNN) | 500 | 173 | 321 | 6 | 0 |
+| V5-18 | UKit-v5-ALL-PROMPTS.txt#L8578-9077 | numbered (NNN) | 500 | 179 | 321 | 0 | 0 |
 | V5-19 | UKit-v5-ALL-PROMPTS.txt#L9081-9580 | numbered (NNN) | 500 | 150 | 350 | 0 | 0 |
-| V5-20 | UKit-v5-ALL-PROMPTS.txt#L9584-10083 | numbered (NNN) | 500 | 246 | 249 | 5 | 0 |
-| **Total** | | | 11789 | 4395 | 7334 | 50 | 10 |
+| V5-20 | UKit-v5-ALL-PROMPTS.txt#L9584-10083 | numbered (NNN) | 500 | 264 | 231 | 5 | 0 |
+| **Total** | | | 11789 | 4584 | 7147 | 48 | 10 |
 
 UVE-P2 carry no printed requirement numbers; their ids are non-blank line ordinals.
 
