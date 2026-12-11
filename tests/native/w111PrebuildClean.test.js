@@ -15,7 +15,7 @@ const install = (t, project, extra = {}) => installNativePrebuild({ packageRoot:
 
 describe('V5-11 clean managed runtime and prebuilt matrix', () => {
   // V5-11 #127
-  it('every claimed target installs into a clean consumer with an empty PATH and no cargo or rustc', async () => {
+  it('every claimed target installs from the shipped prebuild into a clean project with no Cargo.toml', async () => {
     for (const t of NATIVE_TARGETS) {
       const project = tmp();
       const r = await install(t, project);

@@ -40,7 +40,7 @@ describe('V5-11 exact release candidate: verifier, review and package provenance
 
   // V5-11 #33
   // V5-11 #152
-  it('records trigger argv, input configuration, return value and side-effect bytes of the run', () => {
+  it('records trigger argv, allowlisted input configuration, node, git head, exit code and per-phase native exit of the run', () => {
     const { run } = pass();
     expect(run.invocation.argv).toEqual([]);
     expect(run.invocation.config.UKIT_VERIFY_PROBE).toBe('w111');

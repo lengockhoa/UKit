@@ -47,7 +47,7 @@ describe('V5-11 npm candidate chain and update path', () => {
   });
 
   // V5-11 #476
-  it('the published package is verified by an isolated install: usable only after a receipt from latest', () => {
+  it('a staged release is usable only after the verify-latest receipt; without it the state stays promoted', () => {
     const { npm } = registry();
     const ledgerPath = path.join(tmp(), 'l.json');
     const seen = [];
