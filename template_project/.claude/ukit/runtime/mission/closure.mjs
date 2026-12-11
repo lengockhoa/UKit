@@ -46,7 +46,7 @@ export async function closureCheck({ projectRoot, missionId, sessionKey = 'codex
       // Evidence minted for an older revision of the task (steering bumped it since) no longer counts.
       const rev = taskRevision(g.state.tasks[ac.taskId]);
       if (evs.every((e) => Number.isInteger(e.taskRevision) && e.taskRevision < rev)) { staleAcs.set(ac.id, { files: [], reason: 'revision-changed' }); continue; }
-      if (verdicts.every(Boolean)) staleAcs.set(ac.id, { files: [...new Set(verdicts.flatMap((v) => v.files))], reason: verdicts.some((v) => v.reason) ? 'candidate-changed' : undefined });
+      if (verdicts.every(Boolean)) staleAcs.set(ac.id, { files: [...new Set(verdicts.flatMap((v) => v.files))], reason: [...new Set(verdicts.map((v) => v.reason).filter(Boolean))].join(',') || undefined });
       else if (evs.every((e) => !e.files?.length)) (rep.candidateUnbound ||= []).push(ac.id);
     }
     const missing = new Set(g.isComplete().missing);

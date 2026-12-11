@@ -14,6 +14,14 @@ export function candidateOf(projectRoot) {
   return { head, dirtySha: diff == null ? null : crypto.createHash('sha1').update(diff).digest('hex').slice(0, 12) };
 }
 
+// V5-01 #228: the execution environment a proof was produced in. Only platform + arch are stamped by default: the
+// recording process is the `ukit mission verify` CLI, not the runner that executed the check, so its Node major
+// (nvm/.nvmrc, a different engine shell PATH) says nothing about the proof and must not reopen verified work.
+// A caller that knows the runner's environment passes evidence.env explicitly; only the keys both sides carry compare.
+export const envOf = () => ({ platform: process.platform, arch: process.arch });
+const ENV_KEYS = ['platform', 'arch', 'node'];
+const sameEnv = (a, b) => ENV_KEYS.every((k) => a?.[k] === undefined || b?.[k] === undefined || a[k] === b[k]);
+
 export function hashFile(projectRoot, rel) {
   try { return crypto.createHash('sha1').update(fs.readFileSync(path.resolve(projectRoot, rel))).digest('hex'); } catch { return null; }
 }
@@ -34,7 +42,8 @@ export function staleFiles(projectRoot, ev) {
 
 // Per-file hashes stay authoritative; evidence without checkable hashes (no files, or none hashed at record time)
 // falls back to the candidate: recorded candidate differing from the current one => 'candidate-changed'.
-export function evidenceStale(projectRoot, ev, current = candidateOf(projectRoot)) {
+export function evidenceStale(projectRoot, ev, current = candidateOf(projectRoot), env = envOf()) {
+  if (ev?.env && typeof ev.env === 'object' && !sameEnv(ev.env, env)) return { reason: 'environment-changed', files: [] };
   const hashed = (ev?.files || []).filter((f) => ev.hashes?.[f]);
   if (hashed.length) { const files = staleFiles(projectRoot, { files: hashed, hashes: ev.hashes }); return files.length ? { files } : null; }
   const rec = ev?.candidate;
