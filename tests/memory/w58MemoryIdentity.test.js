@@ -24,7 +24,6 @@ function project(prefix) {
   const root = path.join(base, `d${n}`, name);
   fs.mkdirSync(root, { recursive: true });
   fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ name }));
-  fs.mkdirSync(path.join(root, '.ukit'), { recursive: true }); // an installed UKit root; stamps are written only there
   return root;
 }
 function relocate(from, label) {

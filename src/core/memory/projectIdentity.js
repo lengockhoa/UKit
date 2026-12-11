@@ -44,11 +44,9 @@ async function readStamp(projectRoot) {
   }
 }
 
-/** Best-effort stamp write (never throws; identity must not fail on a read-only repo).
- *  Only where UKit is installed (root already has `.ukit/`): a foreign repo never gets a `.ukit/` created. */
+/** Best-effort stamp write (never throws; identity must not fail on a read-only repo). */
 async function writeStamp(projectRoot, projectId) {
   try {
-    if (!(await fs.stat(path.join(projectRoot, '.ukit')).then((st) => st.isDirectory(), () => false))) return;
     if ((await readStamp(projectRoot)) === projectId) return;
     await writeJson(stampPathFor(projectRoot), { schemaVersion: 1, projectId });
   } catch { /* best effort */ }
