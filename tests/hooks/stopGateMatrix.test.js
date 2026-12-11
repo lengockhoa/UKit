@@ -98,14 +98,12 @@ describe('Stop gate release matrix', () => {
   it('a corrupt stop payload crashes the gate boundedly: loud release within the crash budget, never forever', () => {
     const root = fresh();
     route(root, IMPL);
-    let released = false;
-    for (let i = 0; i < 6 && !released; i += 1) {
-      const r = spawnSync('bash', [path.join(root, '.claude/hooks/completion-gate.sh')], {
-        cwd: root, env: { ...process.env, CLAUDE_PROJECT_DIR: root }, input: '{not json', encoding: 'utf8', timeout: 60000,
-      });
-      expect(r.status).toBe(0);
-      released = !/"decision"\s*:\s*"block"/.test(r.stdout || '');
-    }
-    expect(released).toBe(true);
+    // Bounded crash budget (MAX_GATE_CRASHES=3): the gate must release by the fourth corrupt stop at most.
+    const gate = () => spawnSync('bash', [path.join(root, '.claude/hooks/completion-gate.sh')], {
+      cwd: root, env: { ...process.env, CLAUDE_PROJECT_DIR: root }, input: '{not json', encoding: 'utf8', timeout: 60000,
+    });
+    const runs = [gate(), gate(), gate(), gate()];
+    expect(runs.map((r) => r.status)).toEqual([0, 0, 0, 0]);
+    expect(runs.some((r) => !/"decision"\s*:\s*"block"/.test(r.stdout || ''))).toBe(true);
   });
 });
