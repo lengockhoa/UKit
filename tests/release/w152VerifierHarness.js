@@ -41,3 +41,9 @@ export function forge(evidence, mutate) {
   fs.writeFileSync(out, JSON.stringify(run));
   return out;
 }
+export function guardWithReceipt(root, resultPath, receipt) {
+  const file = path.join(path.dirname(resultPath), 'receipt.json'); // outside the repo: a file inside would change the candidate
+  fs.writeFileSync(file, JSON.stringify(receipt));
+  const r = spawnSync(process.execPath, [GUARD, '--verify-result', resultPath, '--review-receipt', file], { cwd: root, encoding: 'utf8', timeout: 20_000 });
+  return { status: r.status, out: `${r.stdout}${r.stderr}` };
+}
