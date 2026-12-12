@@ -239025,6 +239025,400 @@
    "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
    "wave": "w14b"
+  },
+  {
+   "row": "V5-14",
+   "from": 464,
+   "to": 464,
+   "status": "done",
+   "refs": [
+    "test:tests/release/w151GuardDelivery.test.js#the git commit and the tag at HEAD are recorded as the source provenan"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L6566-7065",
+   "wave": "w15b"
+  },
+  {
+   "row": "V5-14",
+   "from": 467,
+   "to": 467,
+   "status": "done",
+   "refs": [
+    "test:tests/release/w151GuardDelivery.test.js#an APPROVED review of the candidate is required even when verification",
+    "test:tests/release/w151GuardDelivery.test.js#required review and release verification apply to the exact candidate:"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L6566-7065",
+   "wave": "w15b"
+  },
+  {
+   "row": "V5-14",
+   "from": 472,
+   "to": 472,
+   "status": "done",
+   "refs": [
+    "test:tests/release/w151GuardDelivery.test.js#publication proceeds only when the prerequisites are satisfied: with a"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L6566-7065",
+   "wave": "w15b"
+  },
+  {
+   "row": "V5-14",
+   "from": 463,
+   "to": 463,
+   "status": "done",
+   "refs": [
+    "test:tests/release/w151StagedDelivery.test.js#final delivery uses the normal publication path: publish to next, cons",
+    "test:tests/release/w151StagedDelivery.test.js#the consumer verification gates promotion: a failing next install neve"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L6566-7065",
+   "wave": "w15b"
+  },
+  {
+   "row": "V5-14",
+   "from": 476,
+   "to": 476,
+   "status": "done",
+   "refs": [
+    "test:tests/release/w151StagedDelivery.test.js#the exact published package is installed into a clean temp HOME and pr"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L6566-7065",
+   "wave": "w15b"
+  },
+  {
+   "row": "V5-14",
+   "from": 496,
+   "to": 496,
+   "status": "done",
+   "refs": [
+    "test:tests/release/w151StagedDelivery.test.js#a verified delivery states real version, channel, registry integrity a",
+    "test:tests/release/w151StagedDelivery.test.js#when latest verification fails the consumer result is not claimed for "
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L6566-7065",
+   "wave": "w15b"
+  },
+  {
+   "row": "V5-14",
+   "from": 494,
+   "to": 494,
+   "status": "done",
+   "refs": [
+    "test:tests/release/w151StagedDelivery.test.js#the report states the exact final candidate and the platform, node and"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L6566-7065",
+   "wave": "w15b"
+  },
+  {
+   "row": "V5-14",
+   "from": 486,
+   "to": 486,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w151GoalPlanCarry.test.js#the summary must be Vietnamese with the three sections: English text i",
+    "test:tests/release/w151StagedDelivery.test.js#the outcome is summarised in Vietnamese with the concrete verified sta"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L6566-7065",
+   "wave": "w15b"
+  },
+  {
+   "row": "V5-14",
+   "from": 497,
+   "to": 497,
+   "status": "done",
+   "refs": [
+    "test:tests/release/w151StagedDelivery.test.js#a remaining condition is named by its blocker stage and the safe resum"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L6566-7065",
+   "wave": "w15b"
+  },
+  {
+   "row": "V5-14",
+   "from": 446,
+   "to": 446,
+   "status": "done",
+   "refs": [
+    "test:tests/release/w151VerifierRecord.test.js#the run record names environment, invocation, expected phase count, ob"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L6566-7065",
+   "wave": "w15b"
+  },
+  {
+   "row": "V5-14",
+   "from": 226,
+   "to": 226,
+   "status": "done",
+   "refs": [
+    "test:tests/release/w151VerifierRecord.test.js#a failed final check is recorded with its exit code and phase, and the"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L6566-7065",
+   "wave": "w15b"
+  },
+  {
+   "row": "V5-14",
+   "from": 498,
+   "to": 498,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w151GoalPlanCarry.test.js#a decision and passing evidence survive a plan revision on the same ca",
+    "test:tests/mission/w151GoalPlanCarry.test.js#after the candidate changes the old proof and decision are marked supe"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L6566-7065",
+   "wave": "w15b"
+  },
+  {
+   "row": "V5-14",
+   "from": 499,
+   "to": 499,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w151GoalPlanCarry.test.js#a failed recoverable job keeps the plan out of complete and names the ",
+    "test:tests/mission/w151GoalPlanCarry.test.js#an owner report that leaves the open ledger item under Cần làm thêm is"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L6566-7065",
+   "wave": "w15b"
+  },
+  {
+   "row": "V5-14",
+   "from": 181,
+   "to": 181,
+   "status": "done",
+   "refs": [
+    "test:tests/e2e/journeys/w151InstalledConsent.test.js#the installed config ships acceptance at the documented consent defaul"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L6566-7065",
+   "wave": "w15b"
+  },
+  {
+   "row": "V5-14",
+   "from": 200,
+   "to": 200,
+   "status": "done",
+   "refs": [
+    "test:tests/e2e/journeys/w151InstalledConsent.test.js#the installed adapter hands the next caller a confirmed id and summary"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L6566-7065",
+   "wave": "w15b"
+  },
+  {
+   "row": "V5-14",
+   "from": 195,
+   "to": 195,
+   "status": "done",
+   "refs": [
+    "test:tests/e2e/journeys/w151InstalledConsent.test.js#a proposal persists in exactly one file under the project storage owne"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L6566-7065",
+   "wave": "w15b"
+  },
+  {
+   "row": "V5-14",
+   "from": 445,
+   "to": 445,
+   "status": "done",
+   "refs": [
+    "test:tests/e2e/journeys/w151InstalledConsumer.test.js#the installed mission runtime is byte-identical to the canonical templ"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L6566-7065",
+   "wave": "w15b"
+  },
+  {
+   "row": "V5-14",
+   "from": 444,
+   "to": 444,
+   "status": "done",
+   "refs": [
+    "test:tests/e2e/journeys/w151InstalledConsumer.test.js#valid prior state: a second ukit install over an existing mission keep"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L6566-7065",
+   "wave": "w15b"
+  },
+  {
+   "row": "V5-14",
+   "from": 455,
+   "to": 455,
+   "status": "done",
+   "refs": [
+    "test:tests/e2e/journeys/w151InstalledConsumer.test.js#installed behavior is the installed hook command from settings.json in"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L6566-7065",
+   "wave": "w15b"
+  },
+  {
+   "row": "V5-10",
+   "from": 81,
+   "to": 81,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w152ReceiptProvenance.test.js#reconcile reports an intent without receipt",
+    "test:tests/mission/w152ReleaseClosure.test.js#an intent without a receipt forces reconcile-mutation"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053",
+   "wave": "w15b"
+  },
+  {
+   "row": "V5-10",
+   "from": 461,
+   "to": 461,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w152ReleaseClosure.test.js#a recorded release stays intermediate"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053",
+   "wave": "w15b"
+  },
+  {
+   "row": "V5-10",
+   "from": 472,
+   "to": 472,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w152ReleaseClosure.test.js#the publish command is refused until every release gate"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053",
+   "wave": "w15b"
+  },
+  {
+   "row": "V5-10",
+   "from": 361,
+   "to": 361,
+   "status": "done",
+   "refs": [
+    "test:tests/release/w152VerifierScope.test.js#a passing run exits 0"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053",
+   "wave": "w15b"
+  },
+  {
+   "row": "V5-10",
+   "from": 378,
+   "to": 378,
+   "status": "done",
+   "refs": [
+    "test:tests/release/w152VerifierScope.test.js#a result that dropped an official phase"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053",
+   "wave": "w15b"
+  },
+  {
+   "row": "V5-10",
+   "from": 485,
+   "to": 485,
+   "status": "done",
+   "refs": [
+    "test:tests/release/w152VerifierScope.test.js#the official steps cover the core test lanes"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053",
+   "wave": "w15b"
+  },
+  {
+   "row": "V5-10",
+   "from": 26,
+   "to": 26,
+   "status": "done",
+   "refs": [
+    "test:tests/core/w152HostIdentity.test.js#current capability is probed per platform",
+    "test:tests/core/w152HostIdentity.test.js#each ambient engine marker identifies exactly that host"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053",
+   "wave": "w15b"
+  },
+  {
+   "row": "V5-10",
+   "from": 74,
+   "to": 74,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w152ReceiptProvenance.test.js#an identical repeat receipt is idempotent",
+    "test:tests/mission/w152ReceiptProvenance.test.js#callers that pass no session still work",
+    "test:tests/mission/w152ReceiptProvenance.test.js#intent and receipt each keep their own producing session"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053",
+   "wave": "w15b"
+  },
+  {
+   "row": "V5-04",
+   "from": 81,
+   "to": 81,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w153ReadyDirty.test.js#the ready queue never lists"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L1536-2035",
+   "wave": "w15b"
+  },
+  {
+   "row": "V5-04",
+   "from": 323,
+   "to": 323,
+   "status": "done",
+   "refs": [
+    "test:tests/orchestration/w153LandVerify.test.js#the receipt binds the worker directory"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L1536-2035",
+   "wave": "w15b"
+  },
+  {
+   "row": "V5-04",
+   "from": 422,
+   "to": 422,
+   "status": "done",
+   "refs": [
+    "test:tests/bench/w153ParallelLevels.test.js#levels 1, 4 and 8 launch"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L1536-2035",
+   "wave": "w15b"
+  },
+  {
+   "row": "V5-04",
+   "from": 424,
+   "to": 424,
+   "status": "done",
+   "refs": [
+    "test:tests/bench/w153ParallelLevels.test.js#a slower higher level names"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L1536-2035",
+   "wave": "w15b"
+  },
+  {
+   "row": "V5-04",
+   "from": 425,
+   "to": 425,
+   "status": "done",
+   "refs": [
+    "test:tests/bench/w153ParallelLevels.test.js#the comparison is equivalent only when"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L1536-2035",
+   "wave": "w15b"
   }
  ]
 }
