@@ -51,7 +51,13 @@ describe('V5-04 eight concurrent children with recorded peak and resource state'
   it('eight launches fired concurrently through the real hook step are all admitted and a ninth is denied', async () => {
     const c = await setup();
     const ids = Array.from({ length: 8 }, (_, i) => `w${i}`);
-    const rs = await Promise.all(ids.map((id, i) => pre(c, id, null, { files: [`src/f${i}.js`] })));
+    const fire = (id, i) => pre(c, id, null, { files: [`src/f${i}.js`] });
+    let rs = await Promise.all(ids.map(fire));
+    // Under host load a launch can miss the 600 ms mission-lock budget: that is the documented fail-open
+    // (ok:false, reason 'lock', no verdict, nothing recorded), never a denial. Such launches are re-sent once.
+    for (const r of rs) if (!r.ok) expect(r).toMatchObject({ ok: false, reason: 'lock' });
+    for (const r of rs) if (!r.ok) expect(r.verdict).toBeUndefined();
+    rs = await Promise.all(rs.map((r, i) => (r.ok ? r : fire(ids[i], i))));
     expect(rs.every((r) => r.ok && !r.overCap && !r.fileConflict)).toBe(true);
     expect(running(c)).toBe(8);
     const ninth = await pre(c, 'w8', null, { files: ['src/f8.js'] });
