@@ -95,7 +95,7 @@ describe('unchanged evidence is reused and each link names the exact requirement
 });
 
 describe('explicit requirement and scope references are retained', () => {
-  // V5-08 #220
+  // supporting V5-08 reference-retention evidence (not a ledger claim; #220 is proven in w172PredecessorUpgrade)
   it('a steering revision and a state reload keep the requirement ids, task paths and scope of the revised task', async () => {
     const { c, items } = await world();
     const g = await loadGraph(c);
