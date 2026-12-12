@@ -504,7 +504,7 @@ export async function dispatchStep({ projectRoot, payload, config } = {}) {
       let routeFallback = null; let routeBlocked = null; let routeNext = null;
       if (wr.blocked) { routeNext = nextRouteCondition({ config: cfg, blocked: wr, observed }); routeBlocked = { preferred: wr.preferred, reason: wr.reason, ...(routeNext.retryAt ? { retryAt: routeNext.retryAt } : {}) }; }
       else if (wr.substituted) { routeFallback = wr.fallback; l = { ...l, tier: wr.tier, reason: `route-fallback ${wr.fallback.from}->${wr.tier} (${wr.fallback.reason})${l.reason ? `; ${l.reason}` : ''}` }; }
-      res = await dispatchStart({ projectRoot, missionId, sessionKey, engine, toolUseId: ids[i], description: it.description, subagentType: it.known ? (it.agent || str(input.subagent_type) || str(input.agent)) : 'unknown-shape', model, background: it.background, cap, lane: l?.lane, tier: l?.tier, effort: l?.effort, reason: l?.reason, requestedTier: l?.requestedTier, key: akey, escalatedFrom: l?.escalatedFrom, routeFallback, routeBlocked, heavy: classifyHeavy(text), heavyCap: resolveHeavyCap(cfg), files: declaredFiles(batch ? p : input, it.text), worktree: launchDir(payload), parentAgent: str(payload.agent_id) || null, capBound, /* opt-in (V5-04 #105): recorded only when the dispatcher supplies ukit_anchors / ukit_playbook / ukit_proof; no engine emits them by default */ packet: { anchors: Array.isArray(p.ukit_anchors || input.ukit_anchors) ? (p.ukit_anchors || input.ukit_anchors).filter((x) => typeof x === 'string') : [], playbook: str(p.ukit_playbook || input.ukit_playbook), proof: str(p.ukit_proof || input.ukit_proof) }, ...bound });
+      res = await dispatchStart({ projectRoot, missionId, sessionKey, engine, toolUseId: ids[i], description: it.description, subagentType: it.known ? (it.agent || str(input.subagent_type) || str(input.agent)) : 'unknown-shape', model, background: it.background, cap, lane: l?.lane, tier: l?.tier, effort: l?.effort, reason: l?.reason, requestedTier: l?.requestedTier, key: akey, escalatedFrom: l?.escalatedFrom, routeFallback, routeBlocked, heavy: classifyHeavy(text), heavyCap: resolveHeavyCap(cfg), files: declaredFiles(batch ? p : input, it.text), worktree: launchDir(payload), parentAgent: str(payload.agent_id) || null, capBound, userOwnedDirty: userDirtyFiles(projectRoot, declaredFiles(batch ? p : input, it.text)), /* opt-in (V5-04 #105): recorded only when the dispatcher supplies ukit_anchors / ukit_playbook / ukit_proof; no engine emits them by default */ packet: { anchors: Array.isArray(p.ukit_anchors || input.ukit_anchors) ? (p.ukit_anchors || input.ukit_anchors).filter((x) => typeof x === 'string') : [], playbook: str(p.ukit_playbook || input.ukit_playbook), proof: str(p.ukit_proof || input.ukit_proof) }, ...bound });
       if (res?.controllerHeld) {
         for (const id of started) await dispatchEnd({ projectRoot, missionId, toolUseId: id, status: 'killed', sessionKey, force: true });
         res.verdict = { permissionDecision: 'deny', permissionDecisionReason: 'Another session holds the controller lease for this mission: only it may dispatch. Do not retry; wait for its lease to expire or hand over explicitly.' };
@@ -595,6 +595,15 @@ export function isBackgroundBashResult(payload) {
   if (payload.hook_event_name !== 'PostToolUse') return false;
   if (payload.tool_input?.run_in_background === true) return true;
   return Boolean(a && (a.state === 'running' || OMP_END[a.state]));
+}
+// V5-04 #124: before a write-capable dispatch, declared write targets that already carry uncommitted user edits (modified or
+// untracked in the project checkout) are listed on the dispatch record. Read-only `git status`; [] when git is unavailable.
+function userDirtyFiles(projectRoot, files) {
+  if (!Array.isArray(files) || !files.length) return [];
+  try {
+    const out = execFileSync('git', ['-C', projectRoot, 'status', '--porcelain', '-z', '--', ...files], { encoding: 'utf8', timeout: 3000, stdio: ['ignore', 'pipe', 'ignore'] });
+    return out.split('\0').filter((e) => e.length > 3).map((e) => e.slice(3)).filter((f) => files.includes(f));
+  } catch { return []; }
 }
 // V5-04 #63: the directory a worker is launched from (host cwd, else process cwd as on Codex), realpath-resolved.
 function launchDir(payload) {

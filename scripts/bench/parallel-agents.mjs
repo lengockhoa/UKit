@@ -211,6 +211,32 @@ export function computeRecommendation(rows) {
   return { recommended, eligible };
 }
 
+/**
+ * V5-04 #423/#424/#425: compare the levels at the SAME workload. Per level: observed useful overlap (sum of agent run times over
+ * the wall clock: 1 = no overlap), total time against the first level, whether the comparison is equivalent (same command and every
+ * agent passed at every level) and, when a higher level is slower than the first, the measured reasons: CPU oversubscription,
+ * lock wait overhead (sum of lockWaitMs) and the critical path (the slowest agent decides the wall clock).
+ */
+export function compareLevels(rows, { cpuCount = os.cpus().length } = {}) {
+  const base = rows[0];
+  const commands = new Set(rows.flatMap((r) => r.agents.map((a) => a.trigger?.command)));
+  const equivalent = commands.size === 1 && rows.every((r) => r.failures === 0 && r.agents.every((a) => a.outcome === 'pass'));
+  const levels = rows.map((r) => {
+    const sum = r.agents.reduce((t, a) => t + a.durationMs, 0);
+    const slowest = r.agents.reduce((m, a) => Math.max(m, a.durationMs), 0);
+    const lockWaitMs = r.agents.reduce((t, a) => t + (a.lockWaitMs || 0), 0);
+    const slower = r !== base && base.wallClockMs > 0 && r.wallClockMs > base.wallClockMs;
+    const reasons = [];
+    if (slower) {
+      if (r.n > cpuCount) reasons.push(`cpu-oversubscribed: ${r.n} workers on ${cpuCount} CPUs`);
+      if (lockWaitMs > 0) reasons.push(`lock-wait-overhead: ${lockWaitMs} ms waiting on shared locks`);
+      if (slowest >= r.wallClockMs * 0.9) reasons.push(`critical-path: slowest agent ${slowest} ms of ${r.wallClockMs} ms wall clock`);
+      if (!reasons.length) reasons.push('unexplained: no overhead or critical-path signal in the recorded fields');
+    }
+    return { n: r.n, wallClockMs: r.wallClockMs, overlap: r.wallClockMs > 0 ? sum / r.wallClockMs : null, vsFirst: base.wallClockMs > 0 ? r.wallClockMs / base.wallClockMs : null, slower, reasons };
+  });
+  return { equivalent, levels };
+}
 
 /** V5-12: per-run record of commit, installed package, host/OS/versions, active config, CPU, RAM, storage and compute limits. */
 export function benchEnvironment(opts, levels, { root = process.cwd() } = {}) {
@@ -277,6 +303,7 @@ async function main() {
       n, wallClockMs, slowdownFactor, perRunCost, failures, failureClasses, agents, concurrencyHighWaterMark, timedOut, unmeasurable,
     })),
     recommended,
+    comparison: compareLevels(rows, { cpuCount }),
     workload,
     environment,
     measurementConditions: { loadAvgStart, loadAvgEnd, startedAt, finishedAt, cpuCount },

@@ -225,11 +225,28 @@ export function planProgress(plan) {
   return { done: new Set(plan?.done ?? []), running: new Set(plan?.running ?? []) };
 }
 
-/** Tasks whose deps are all done and that are neither done nor running. */
+/** Longest chain of tasks still waiting behind each task (0 = nothing depends on it). */
+function downstreamDepth(plan) {
+  const memo = new Map();
+  const dependents = (id) => plan.tasks.filter((t) => t.deps.includes(id));
+  const walk = (id, seen) => {
+    if (memo.has(id)) return memo.get(id);
+    if (seen.has(id)) return 0; // defensive: a cycle never recurses forever
+    seen.add(id);
+    const d = Math.max(0, ...dependents(id).map((t) => 1 + walk(t.id, seen)));
+    seen.delete(id); memo.set(id, d);
+    return d;
+  };
+  return (id) => walk(id, new Set());
+}
+
+/** Tasks whose deps are all done and that are neither done nor running, critical path first (longest dependent chain; ties keep plan order). */
 export function nextDispatchable(plan) {
   if (!plan?.decompose) return [];
   const { done, running } = planProgress(plan);
-  return plan.tasks.filter((t) => !done.has(t.id) && !running.has(t.id) && t.deps.every((d) => done.has(d)));
+  const depth = downstreamDepth(plan);
+  const ready = plan.tasks.filter((t) => !done.has(t.id) && !running.has(t.id) && t.deps.every((d) => done.has(d)));
+  return ready.map((t, i) => ({ t, i, d: depth(t.id) })).sort((a, b) => b.d - a.d || a.i - b.i).map((x) => x.t);
 }
 
 /** Gate for dispatching one task id. */
