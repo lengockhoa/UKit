@@ -102,6 +102,7 @@ export function scheduleEvidence({ projectRoot, missionId } = {}) {
       // V5-02 #45: the master requirement map reaches scheduling through the task a dispatch is bound to.
       taskId: d.taskId ?? null, taskRevision: d.taskRevision ?? null,
       heavy: d.heavy ? d.heavy : false,
+      resources: d.resources ?? UNK,
       declaredFiles: Array.isArray(d.files) ? d.files : [],
       background: Boolean(d.background),
       startedAt: startMs,
@@ -110,18 +111,18 @@ export function scheduleEvidence({ projectRoot, missionId } = {}) {
       outcome: denied ? 'denied' : end ? (end.data.status || UNK) : 'running-or-unrecorded-end',
       denial: denied ? { reason: denied, owner: end.data.owner ?? null, file: end.data.file ?? null } : null,
     });
-    if (!denied) { marks.push([startMs, 1]); if (end) marks.push([end.ts, -1]); }
+    if (!denied) { marks.push([startMs, 1, d.resources ?? UNK]); if (end) marks.push([end.ts, -1]); }
   }
   rows.sort((a, b) => a.startedAt - b.startedAt);
   marks.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
   // Idle gaps: spans with zero admitted dispatches running between the first admitted start and the last known end.
   // A dispatch with no recorded end counts as still running, so no idle gap is reported after its start.
-  const idleGaps = []; let cur = 0; let idleSince = null; let peakAt = null; let peak = 0;
-  for (const [t, d] of marks) {
+  const idleGaps = []; let cur = 0; let idleSince = null; let peakAt = null; let peak = 0; let peakResources = UNK;
+  for (const [t, d, res] of marks) {
     if (d === -1 && cur === 1) idleSince = t;
     if (d === 1 && cur === 0 && idleSince !== null) { if (t > idleSince) idleGaps.push({ fromTs: idleSince, toTs: t, ms: t - idleSince }); idleSince = null; }
     cur += d;
-    if (cur > peak) { peak = cur; peakAt = t; }
+    if (cur > peak) { peak = cur; peakAt = t; peakResources = res; }
   }
   const unknown = [];
   if (rows.some((r) => r.lane === UNK)) unknown.push('lane (not recorded on some dispatches)');
@@ -136,7 +137,7 @@ export function scheduleEvidence({ projectRoot, missionId } = {}) {
     schema: 'ukit.schedule-evidence.v1',
     dispatchRows: rows,
     caps,
-    peak: { concurrency: peak, at: peakAt ?? UNK },
+    peak: { concurrency: peak, at: peakAt ?? UNK, resources: peakResources },
     heavyCapHits: rows.filter((r) => r.denial?.reason === 'heavy-cap').map((r) => ({ toolUseId: r.toolUseId, heavy: r.heavy, owner: r.denial.owner })),
     sameFileConflictsDenied: rows.filter((r) => r.denial?.reason === 'file-conflict').map((r) => ({ toolUseId: r.toolUseId, file: r.denial.file, owner: r.denial.owner })),
     queueWaits: base.waits.samples ? base.waits : { samples: 0, totalMs: UNK, maxMs: UNK, items: [] },
