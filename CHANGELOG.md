@@ -2,6 +2,16 @@
 
 All notable changes to UKit are documented here.
 
+## 5.2.50 - 2026-12-12
+
+### Batch 7: V5-09 / V5-20 / V5-05 (40 more requirements proven against their sentence)
+- Stop gate: persisting the SUSPENDED state no longer re-arms two false plan-gate blocks; the exhausted counter is carried only while the plan is still the suspend's own state, so a real plan event re-arms the gate.
+- `ukit mission restore`: the reconcile line names an active controller lease held by another session, with its generation.
+- `ukit mission plan`: an external blocker that parks only one milestone is shown as a `waiting (external, parks only its milestone)` line with its prerequisite (not duplicated when the next step is itself blocked).
+- `ukit status --vi`: Vietnamese routing report (hosts, presets, Director binding, route fallback, config errors, safe diagnosis); preset validity checks the seven canonical UKit presets only (custom agents are never flagged; quoted names accepted).
+- Ledger: 40 claims accepted by independent review (V5-09 x6, V5-20 x15, V5-05 x19; one more was already done); 28 rejected claims stay partial with the reviewer's reason (inputs read back as provenance, in-process tests standing in for the installed path, untested clauses such as environment change, roles, review or host probes, static fields instead of observed QC runs).
+- Tests: w161ReleaseScope, w161OperatorAuthority, w161FalseLoops, w161ParallelAssign, w161RestoreCompare, w161ExternalWait, w162FidelityAdmission, w162FailureReuse, w162SteeringReport, w162EnglishArtifacts, w162InstalledBilingualA/B/C, w163StatusVi, w163DeliveryReport, w163InstalledRouting, w163RouteSchemaDispatch, w163RoleFlowQc.
+
 ## 5.2.49 - 2026-12-12
 
 ### Batch 6: V5-14 / V5-10 / V5-04 (32 more requirements proven against their sentence)
