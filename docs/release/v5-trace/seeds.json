@@ -239419,6 +239419,507 @@
    "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L1536-2035",
    "wave": "w15b"
+  },
+  {
+   "row": "V5-09",
+   "from": 471,
+   "to": 471,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w161ReleaseScope.test.js#a grant for 1.0.0 on latest stops covering",
+    "test:tests/mission/w161ReleaseScope.test.js#the channel check is enforced at the guard"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4051-4550",
+   "wave": "w16b"
+  },
+  {
+   "row": "V5-09",
+   "from": 448,
+   "to": 448,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w161ReleaseScope.test.js#a job run on the worker candidate keeps its scope",
+    "test:tests/mission/w161ReleaseScope.test.js#evidence recorded on c1 stays readable"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4051-4550",
+   "wave": "w16b"
+  },
+  {
+   "row": "V5-09",
+   "from": 366,
+   "to": 366,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w161OperatorAuthority.test.js#a native restart of a required service",
+    "test:tests/mission/w161OperatorAuthority.test.js#a restart of a service the owner did not name",
+    "test:tests/mission/w161OperatorAuthority.test.js#an alive pid with a different start time is reused"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4051-4550",
+   "wave": "w16b"
+  },
+  {
+   "row": "V5-09",
+   "from": 14,
+   "to": 14,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w161ParallelAssign.test.js#dependency ordering",
+    "test:tests/mission/w161ParallelAssign.test.js#resource budget: heavy work",
+    "test:tests/mission/w161ParallelAssign.test.js#resource budget: the subagent cap",
+    "test:tests/mission/w161ParallelAssign.test.js#write scope"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4051-4550",
+   "wave": "w16b"
+  },
+  {
+   "row": "V5-09",
+   "from": 243,
+   "to": 243,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w161RestoreCompare.test.js#an active controller lease held by another session",
+    "test:tests/mission/w161RestoreCompare.test.js#host observation",
+    "test:tests/mission/w161RestoreCompare.test.js#the root, controller and host axes"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4051-4550",
+   "wave": "w16b"
+  },
+  {
+   "row": "V5-09",
+   "from": 324,
+   "to": 324,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w161ExternalWait.test.js#a blocker scoped to the external milestone",
+    "test:tests/mission/w161ExternalWait.test.js#only after the local scope is done",
+    "test:tests/mission/w161ExternalWait.test.js#the Stop gate keeps continuing the local work"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4051-4550",
+   "wave": "w16b"
+  },
+  {
+   "row": "V5-20",
+   "from": 315,
+   "to": 315,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w162FidelityAdmission.test.js#lost a literal and a force marker is not served as equivalent"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w16b"
+  },
+  {
+   "row": "V5-20",
+   "from": 319,
+   "to": 319,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w162FidelityAdmission.test.js#the lost literal and the missing normalization are named exactly"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w16b"
+  },
+  {
+   "row": "V5-20",
+   "from": 318,
+   "to": 318,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w162FidelityAdmission.test.js#a corrupt normalization record is never served"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w16b"
+  },
+  {
+   "row": "V5-20",
+   "from": 55,
+   "to": 55,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w162FidelityAdmission.test.js#the ready state of a vietnamese prompt follows observable disk state"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w16b"
+  },
+  {
+   "row": "V5-20",
+   "from": 53,
+   "to": 53,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w162FidelityAdmission.test.js#the stored record names the producing model"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w16b"
+  },
+  {
+   "row": "V5-20",
+   "from": 97,
+   "to": 97,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w162FidelityAdmission.test.js#a second normalization of the same prompt is refused"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w16b"
+  },
+  {
+   "row": "V5-20",
+   "from": 278,
+   "to": 278,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w162FidelityAdmission.test.js#the english prompt dispatch and restore carry no normalization dependency"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w16b"
+  },
+  {
+   "row": "V5-20",
+   "from": 175,
+   "to": 175,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w162FailureReuse.test.js#a worker can only release its own reservation",
+    "test:tests/mission/w162FailureReuse.test.js#the record names its canonical producer"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w16b"
+  },
+  {
+   "row": "V5-20",
+   "from": 372,
+   "to": 372,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w162FailureReuse.test.js#the stored record lists the exact source blocks"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w16b"
+  },
+  {
+   "row": "V5-20",
+   "from": 360,
+   "to": 360,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w162SteeringReport.test.js#a second steering before integration bumps the revision again",
+    "test:tests/mission/w162SteeringReport.test.js#a vietnamese steering is normalized once"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w16b"
+  },
+  {
+   "row": "V5-20",
+   "from": 358,
+   "to": 358,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w162SteeringReport.test.js#proof recorded on the first revision is reported stale after steering"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w16b"
+  },
+  {
+   "row": "V5-20",
+   "from": 423,
+   "to": 423,
+   "status": "done",
+   "refs": [
+    "test:tests/e2e/journeys/w162InstalledBilingualB.test.js#a late vietnamese requirement and a compaction keep the stored record"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w16b"
+  },
+  {
+   "row": "V5-20",
+   "from": 445,
+   "to": 445,
+   "status": "done",
+   "refs": [
+    "test:tests/e2e/journeys/w162InstalledBilingualC.test.js#the installed language runtime is byte identical"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w16b"
+  },
+  {
+   "row": "V5-20",
+   "from": 483,
+   "to": 483,
+   "status": "done",
+   "refs": [
+    "test:tests/e2e/journeys/w162InstalledBilingualB.test.js#the installed owner report check ties a vietnamese report"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w16b"
+  },
+  {
+   "row": "V5-20",
+   "from": 124,
+   "to": 124,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w162EnglishArtifacts.test.js#every shipped playbook is written in english",
+    "test:tests/mission/w162EnglishArtifacts.test.js#every unic decision request instruction and candidate is english",
+    "test:tests/mission/w162EnglishArtifacts.test.js#the plan render of a vietnamese mission is english",
+    "test:tests/mission/w93LanguagePropagation.test.js#the sol review packet works in english"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w16b"
+  },
+  {
+   "row": "V5-05",
+   "from": 227,
+   "to": 227,
+   "status": "done",
+   "refs": [
+    "test:tests/cli/w163StatusVi.test.js#the report names the actual hosts, presets, active Director binding and fallback in Vietnamese"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L2039-2538",
+   "wave": "w16b"
+  },
+  {
+   "row": "V5-05",
+   "from": 489,
+   "to": 489,
+   "status": "done",
+   "refs": [
+    "test:tests/cli/w163StatusVi.test.js#all seven canonical presets are valid and duplicate-free"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L2039-2538",
+   "wave": "w16b"
+  },
+  {
+   "row": "V5-05",
+   "from": 490,
+   "to": 490,
+   "status": "done",
+   "refs": [
+    "test:tests/cli/w163StatusVi.test.js#a Default config stays equivalent",
+    "test:tests/cli/w163StatusVi.test.js#a custom config keeps its Director"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L2039-2538",
+   "wave": "w16b"
+  },
+  {
+   "row": "V5-05",
+   "from": 491,
+   "to": 491,
+   "status": "done",
+   "refs": [
+    "test:tests/cli/w163StatusVi.test.js#an unsupported saved Director engine is diagnosed"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L2039-2538",
+   "wave": "w16b"
+  },
+  {
+   "row": "V5-05",
+   "from": 496,
+   "to": 496,
+   "status": "done",
+   "refs": [
+    "test:tests/release/w163DeliveryReport.test.js#the report states the real npm version, channel, integrity"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L2039-2538",
+   "wave": "w16b"
+  },
+  {
+   "row": "V5-05",
+   "from": 486,
+   "to": 486,
+   "status": "done",
+   "refs": [
+    "test:tests/release/w163DeliveryReport.test.js#the Vietnamese outcome summary carries the concrete verified state"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L2039-2538",
+   "wave": "w16b"
+  },
+  {
+   "row": "V5-05",
+   "from": 225,
+   "to": 225,
+   "status": "done",
+   "refs": [
+    "test:tests/release/w163DeliveryReport.test.js#uncertainty is retained with an explanation"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L2039-2538",
+   "wave": "w16b"
+  },
+  {
+   "row": "V5-05",
+   "from": 229,
+   "to": 229,
+   "status": "done",
+   "refs": [
+    "test:tests/release/w163DeliveryReport.test.js#a registry artifact with different integrity",
+    "test:tests/release/w163DeliveryReport.test.js#upgrade evidence for another build"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L2039-2538",
+   "wave": "w16b"
+  },
+  {
+   "row": "V5-05",
+   "from": 226,
+   "to": 226,
+   "status": "done",
+   "refs": [
+    "test:tests/release/w163DeliveryReport.test.js#final verification runs on the published candidate"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L2039-2538",
+   "wave": "w16b"
+  },
+  {
+   "row": "V5-05",
+   "from": 463,
+   "to": 463,
+   "status": "done",
+   "refs": [
+    "test:tests/release/w163DeliveryReport.test.js#delivery uses the normal npm path"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L2039-2538",
+   "wave": "w16b"
+  },
+  {
+   "row": "V5-05",
+   "from": 485,
+   "to": 485,
+   "status": "done",
+   "refs": [
+    "test:tests/release/w163DeliveryReport.test.js#package conditions"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L2039-2538",
+   "wave": "w16b"
+  },
+  {
+   "row": "V5-05",
+   "from": 452,
+   "to": 452,
+   "status": "done",
+   "refs": [
+    "test:tests/release/w163DeliveryReport.test.js#a crash with an intent and no receipt",
+    "test:tests/release/w163DeliveryReport.test.js#an uncertain publish is reconciled"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L2039-2538",
+   "wave": "w16b"
+  },
+  {
+   "row": "V5-05",
+   "from": 237,
+   "to": 237,
+   "status": "done",
+   "refs": [
+    "test:tests/release/w163DeliveryReport.test.js#another session continues from the persisted ledger"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L2039-2538",
+   "wave": "w16b"
+  },
+  {
+   "row": "V5-05",
+   "from": 238,
+   "to": 238,
+   "status": "done",
+   "refs": [
+    "test:tests/release/w163DeliveryReport.test.js#ready means a receipt"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L2039-2538",
+   "wave": "w16b"
+  },
+  {
+   "row": "V5-05",
+   "from": 230,
+   "to": 230,
+   "status": "done",
+   "refs": [
+    "test:tests/release/w163DeliveryReport.test.js#the handoff is a verified result"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L2039-2538",
+   "wave": "w16b"
+  },
+  {
+   "row": "V5-05",
+   "from": 445,
+   "to": 445,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w163InstalledRouting.test.js#edited template source and installed managed runtime files",
+    "test:tests/mission/w163InstalledRouting.test.js#the installed settings.json reaches"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L2039-2538",
+   "wave": "w16b"
+  },
+  {
+   "row": "V5-05",
+   "from": 444,
+   "to": 444,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w163InstalledRouting.test.js#valid prior state survives a repeat install"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L2039-2538",
+   "wave": "w16b"
+  },
+  {
+   "row": "V5-05",
+   "from": 140,
+   "to": 140,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w163RouteSchemaDispatch.test.js#a blocked route is refused at both",
+    "test:tests/mission/w163RouteSchemaDispatch.test.js#the hook and the Codex CLI both reach"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L2039-2538",
+   "wave": "w16b"
+  },
+  {
+   "row": "V5-05",
+   "from": 75,
+   "to": 75,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w163RouteSchemaDispatch.test.js#concurrent writes to one file"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L2039-2538",
+   "wave": "w16b"
   }
  ]
 }
