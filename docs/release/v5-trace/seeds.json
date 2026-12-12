@@ -239907,6 +239907,75 @@
    "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L2039-2538",
    "wave": "w16b"
+  },
+  {
+   "row": "V5-06",
+   "from": 152,
+   "to": 152,
+   "status": "done",
+   "refs": [
+    "test:tests/core/w171ManagedMergeContract.test.js#V5-06 #152 trigger: diffInstallPlan merges exactly",
+    "test:tests/core/w171ManagedMergeContract.test.js#V5-06 #152 trigger, input representation, return value and side effects"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L2542-3041",
+   "wave": "w17b"
+  },
+  {
+   "row": "V5-08",
+   "from": 2,
+   "to": 2,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w172SessionRecovery.test.js#identity: the new session restores",
+    "test:tests/mission/w172SessionRecovery.test.js#state: the active task",
+    "test:tests/mission/w172SessionRecovery.test.js#pending operations: the unreceipted",
+    "test:tests/mission/w172SessionRecovery.test.js#no duplicate effects",
+    "test:tests/mission/w172SessionRecovery.test.js#sound evidence: the verified AC"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3548-4047",
+   "wave": "w17b"
+  },
+  {
+   "row": "V5-08",
+   "from": 219,
+   "to": 219,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w172PredecessorUpgrade.test.js#the predecessor verified evidence still satisfies R-1",
+    "test:tests/mission/w172PredecessorUpgrade.test.js#the reused finding is not duplicated"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3548-4047",
+   "wave": "w17b"
+  },
+  {
+   "row": "V5-08",
+   "from": 220,
+   "to": 220,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w172PredecessorUpgrade.test.js#requirement ids, source prompt ids",
+    "test:tests/mission/w172PredecessorUpgrade.test.js#the RELATES_TO edge",
+    "test:tests/mission/w172PredecessorUpgrade.test.js#the restore of the upgraded state"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3548-4047",
+   "wave": "w17b"
+  },
+  {
+   "row": "V5-08",
+   "from": 42,
+   "to": 42,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w172PredecessorUpgrade.test.js#one capture writes the journal prompt",
+    "test:tests/mission/w172PredecessorUpgrade.test.js#the Codex CLI handoff entry"
+   ],
+   "gap": "",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3548-4047",
+   "wave": "w17b"
   }
  ]
 }
