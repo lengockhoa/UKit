@@ -19,6 +19,18 @@ describe('external wait vs local scope', () => {
   });
 
   // V5-09 #324
+  it('a global blocker does not hide the parked external wait: both the blocker and the wait with its prerequisite are rendered', async () => {
+    const c = await planned(MS);
+    await setPlanBlocker({ ...A(c), id: 'B-ext', milestone: 'ext', cause: 'external fixture host unreachable', prerequisite: 'fixture host reachable' });
+    await setPlanBlocker({ ...A(c), id: 'B-g', cause: 'owner choice pending', prerequisite: 'owner picks' });
+    const st = readPlan(c.projectRoot, c.missionId);
+    expect(nextStep(st)).toMatchObject({ kind: 'blocked', blockers: [{ id: 'B-g' }] });
+    const text = renderPlan(st, 4000);
+    expect(text).toMatch(/blocked: B-g needs owner picks/);
+    expect(text).toMatch(/- waiting \(external, parks only its milestone\): ext: external fixture host unreachable \(needs fixture host reachable\)/);
+  });
+
+  // V5-09 #324
   it('the Stop gate keeps continuing the local work instead of releasing on the external wait', async () => {
     const c = await planned(MS);
     await setPlanBlocker({ ...A(c), id: 'B-ext', milestone: 'ext', cause: 'external fixture host unreachable', prerequisite: 'fixture host reachable' });

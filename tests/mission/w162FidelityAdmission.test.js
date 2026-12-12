@@ -140,6 +140,7 @@ describe('V5-20 language admission and the english fast path', () => {
     expect(ctx).not.toContain('[language]');
     const r = await renderRestore({ projectRoot: c.projectRoot, missionId: c.missionId, sessionKey: 'sess-b' });
     expect(r.text).not.toContain('optional English note');
+    expect(r.text).toMatch(/normalization calls 0; P-1 en direct/);
     expect(r.text).not.toMatch(/normalization calls [1-9]/);
   });
 });
