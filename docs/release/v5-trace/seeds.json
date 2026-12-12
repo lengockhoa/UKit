@@ -239775,19 +239775,6 @@
   },
   {
    "row": "V5-05",
-   "from": 229,
-   "to": 229,
-   "status": "done",
-   "refs": [
-    "test:tests/release/w163DeliveryReport.test.js#a registry artifact with different integrity",
-    "test:tests/release/w163DeliveryReport.test.js#upgrade evidence for another build"
-   ],
-   "gap": "",
-   "source": "UKit-v5-ALL-PROMPTS.txt#L2039-2538",
-   "wave": "w16b"
-  },
-  {
-   "row": "V5-05",
    "from": 226,
    "to": 226,
    "status": "done",

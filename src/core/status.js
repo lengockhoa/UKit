@@ -36,17 +36,21 @@ export function buildDirectorTrace(rawConfig, config) {
 export const CANONICAL_PRESETS = Object.freeze(['bug-debugger', 'code-reviewer', 'feature-implementer', 'handoff-planner', 'ukit-deep-reasoner', 'ukit-small-task-maintainer', 'ukit-vision-analyst']);
 export async function inspectPresets(projectRoot) {
   const dir = path.join(projectRoot, '.claude', 'agents');
-  let files = [];
-  try { files = (await fs.readdir(dir)).filter((f) => f.endsWith('.md') && CANONICAL_PRESETS.includes(f.slice(0, -3))).sort(); } catch { /* no agents dir */ }
+  let all = [];
+  try { all = (await fs.readdir(dir)).filter((f) => f.endsWith('.md')).sort(); } catch { /* no agents dir */ }
+  const files = all.filter((f) => CANONICAL_PRESETS.includes(f.slice(0, -3)));
   const declared = new Map();
   const invalid = [];
-  for (const f of files) {
+  // Every agent file is scanned for its declared name, so a custom file that re-declares a canonical preset name is a
+  // duplicate; only the canonical files count toward valid/invalid.
+  for (const f of all) {
     const stem = f.slice(0, -3);
+    const canonical = CANONICAL_PRESETS.includes(stem);
     const fm = (await fs.readFile(path.join(dir, f), 'utf8').catch(() => '')).split('---')[1] ?? '';
     const name = /^name:\s*[\"']?([^\s\"']+)[\"']?\s*$/m.exec(fm)?.[1] ?? null;
     const hasModel = /^model:\s*\S+/m.test(fm);
-    declared.set(name ?? `<${stem}>`, (declared.get(name ?? `<${stem}>`) ?? 0) + 1);
-    if (name !== stem || !hasModel) invalid.push(stem);
+    if (canonical || CANONICAL_PRESETS.includes(name)) declared.set(name ?? `<${stem}>`, (declared.get(name ?? `<${stem}>`) ?? 0) + 1);
+    if (canonical && (name !== stem || !hasModel)) invalid.push(stem);
   }
   const duplicates = [...declared].filter(([, n]) => n > 1).map(([k]) => k);
   const present = CANONICAL_PRESETS.filter((p) => files.includes(`${p}.md`) && !invalid.includes(p));

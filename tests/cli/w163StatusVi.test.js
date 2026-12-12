@@ -68,6 +68,12 @@ describe('V5-05 Vietnamese routing report', () => {
     expect(await inspectPresets(tmp)).toEqual({ expected: 7, valid: 7, missing: [], invalid: [], duplicates: [] });
   });
 
+  it('a custom agent file that re-declares a canonical preset name is reported as a duplicate', async () => {
+    const dir = path.join(tmp, '.claude/agents');
+    await fs.copyFile(path.join(dir, 'code-reviewer.md'), path.join(dir, 'my-reviewer.md'));
+    expect(await inspectPresets(tmp)).toEqual({ expected: 7, valid: 7, missing: [], invalid: [], duplicates: ['code-reviewer'] });
+  });
+
   // V5-05 #227
   it('the report names the actual hosts, presets, active Director binding and fallback in Vietnamese', async () => {
     await fs.mkdir(path.join(tmp, '.codex'));
