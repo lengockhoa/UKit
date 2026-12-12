@@ -3219,12 +3219,19 @@ export async function evaluatePlanGate({ merged, projectRoot, missionId, store, 
   }
   const gateFile = path.join(store.missionDir(projectRoot, missionId), 'gate.json');
   const gs = store.readJsonFile(gateFile, null) || { blocks: 0, sig: '', same: 0 };
-  const sig = crypto.createHash('sha1').update(`plan|${st.updatedAt}|${n.kind}|${JSON.stringify(n).slice(0, 400)}`).digest('hex').slice(0, 12);
+  const planSig = (stamp) => crypto.createHash('sha1').update(`plan|${stamp}|${n.kind}|${JSON.stringify(n).slice(0, 400)}`).digest('hex').slice(0, 12);
+  const sig = planSig(st.updatedAt);
   const same = sig === gs.sig ? (gs.same || 0) + 1 : 0;
   if (same >= MISSION_GATE_MAX_SAME || (gs.blocks || 0) >= MISSION_GATE_MAX_BLOCKS) {
     // Honest suspension: the host is stopping with plan work left and no job running. Persist it once per state.
     let saved = Boolean(st.suspended);
     if (!saved) { try { saved = Boolean((await planMod.suspend({ projectRoot, missionId, reason: `host stopped with no plan progress; next: ${n.kind}` }))?.ok); } catch { saved = false; } }
+    // The suspend event itself moves the plan's updatedAt; carry the exhausted counter over to that stamp so the
+    // suspension is not mistaken for new progress (which would re-arm two more false blocks). A later real plan event
+    // changes the stamp again and re-arms the gate.
+    if (saved && !st.suspended) {
+      try { const after = planMod.readPlan(projectRoot, missionId, { now }); if (after) store.writeJsonAtomicFile(gateFile, { blocks: gs.blocks || 0, sig: planSig(after.updatedAt), same: MISSION_GATE_MAX_SAME, ts: now }); } catch { /* best-effort */ }
+    }
     await missionGateEmit(projectRoot, 'RECOVERY_BLOCKED', { missionId, reason: 'plan-no-progress' });
     // A job past its deadline may still be alive: never claim nothing is running for it.
     const alive = n.kind === 'reconcile-job' ? `job ${n.job.jobId} passed its deadline and its worker state is UNKNOWN (host id ${n.job.hostId || 'none'}); reconcile it before any retry` : 'nothing is running';
