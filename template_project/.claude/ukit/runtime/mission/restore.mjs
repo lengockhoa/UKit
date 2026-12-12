@@ -19,6 +19,7 @@ import { maintainMissionLocked, missionRoot, readActive, reservedSafe, writeJson
 import { activeTaskOf, buildWorkingMemory, readMemoryItems } from './working.mjs';
 import { readPlan, renderPlan, standingOwnerStop } from './plan.mjs';
 import { goalStatus, jobLiveness, predecessorGoals, renderGoal, staleDispatches } from './goal.mjs';
+import { controllerStatus } from './controller.mjs';
 import { languageState, renderLanguageLine } from './language.mjs';
 import { listMaterials } from './materials.mjs';
 
@@ -37,6 +38,11 @@ function identityMismatches({ active, missionId, sessionKey, git, cp, projectRoo
   if (active.remoteHash && git.remoteHash && active.remoteHash !== git.remoteHash) out.push('git remote differs from mission remote');
   if (cp?.git?.branch && git.branch && cp.git.branch !== git.branch) out.push(`branch changed (${cp.git.branch} -> ${git.branch})`);
   if (cp?.git?.head && git.head && cp.git.head !== git.head) out.push(`HEAD moved since checkpoint (${short(cp.git.head)} -> ${short(git.head)})`);
+  // V5-09 #243: the recorded controller lease is compared with the restoring session; another live holder owns plan writes.
+  try {
+    const lease = projectRoot && missionId ? controllerStatus(projectRoot, missionId) : null;
+    if (lease?.held && lease.active && lease.owner && lease.owner !== sessionKey) out.push(`controller lease held by ${lease.owner} (generation ${lease.generation}), not by this session`);
+  } catch { /* advisory */ }
   return out;
 }
 
