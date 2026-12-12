@@ -278,6 +278,7 @@ export function sanitizeHandback(raw) {
     role: ROLE_BY_AGENT[agentType] || 'support',
     attribution: raw.attribution === 'native' && raw.agentId ? 'native' : 'unsupported',
     taskBinding: raw.taskBinding === 'marker' ? 'marker' : 'live-state',
+    markerTaskId: str(raw.markerTaskId, 80), // the explicit task reference must survive storing the handback in a run
     assignedSteps: list(raw.assignedSteps, 8, 40),
     scope: list(raw.scope, 8, 200),
     isolated: raw.isolated === true,
