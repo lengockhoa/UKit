@@ -38,7 +38,7 @@ async function verify(c, item, extra = {}) {
 }
 
 describe('affected requirements and dependencies come from the actual repository scope', () => {
-  // scope derived from changed paths
+  // supporting V5-08 evidence (not a ledger claim): scope derived from changed paths
   it('a changed path marks only the requirement whose task owns that path and its dependent loses readiness', async () => {
     const { c, items } = await world();
     for (const it0 of items.slice(0, 2)) expect(await verify(c, it0)).toBe(true);
@@ -53,7 +53,7 @@ describe('affected requirements and dependencies come from the actual repository
     expect(after.isComplete().missing).toEqual([items[0].rq, items[2].rq]); // affected req + the never-verified one only
     expect(after.readySet().map((t) => t.id)).toEqual([items[0].task]); // dependent T-3 now waits on the re-opened predecessor
   });
-  // closure derives affected requirement from disk content
+  // supporting V5-08 evidence (not a ledger claim): closure derives affected requirement from disk content
   it('closure derives the affected requirement from the file content that changed on disk', async () => {
     const { c, items } = await world();
     for (const it0 of items) await verify(c, it0);
@@ -66,7 +66,7 @@ describe('affected requirements and dependencies come from the actual repository
 });
 
 describe('unchanged evidence is reused and each link names the exact requirement', () => {
-  // persisted-state reload keeps unchanged evidence
+  // supporting V5-08 evidence (not a ledger claim): persisted-state reload keeps unchanged evidence
   it('after a reload of persisted state evidence for unchanged files still satisfies its requirement and only the edited one reopens', async () => {
     const { c, items } = await world();
     for (const it0 of items) await verify(c, it0);
@@ -79,7 +79,7 @@ describe('unchanged evidence is reused and each link names the exact requirement
     expect(rep.audit.find((a) => a.id === items[1].rq).outcome).toBe('satisfied');
     expect(rep.audit.find((a) => a.id === items[2].rq).outcome).toBe('stale');
   });
-  // evidence links only its own requirement
+  // supporting V5-08 evidence (not a ledger claim): evidence links only its own requirement
   it('evidence establishes exactly its own requirement and the remaining dependency stays listed as unverified', async () => {
     const { c, items } = await world();
     await verify(c, items[0]);

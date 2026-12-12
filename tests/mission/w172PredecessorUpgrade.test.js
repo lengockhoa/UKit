@@ -15,7 +15,9 @@ const load = (root) => loadGraph({ projectRoot: root, missionId: V4_MID });
 const capture = (root, prompt) => captureStep({ projectRoot: root, payload: { prompt, session_id: 'sess-new', ukit_harness: 'codex' }, config: { mission: { enabled: true } } });
 
 describe('findings from unchanged predecessor evidence are reused', () => {
-  // V5-08 #219
+  // V5-08 #219 — the ordinary predecessor update path for mission state is a no-migration read: the v4.0.0 on-disk
+  // format is loaded unchanged by the current runtime (schema compatibility: w83PredecessorSchema.test.js). If the
+  // mission schema ever changes, this claim needs a real migration step and a migration test here.
   it('the predecessor verified evidence still satisfies R-1 after the upgrade without being re-run', async () => {
     const root = seedV4();
     const g = await load(root);
