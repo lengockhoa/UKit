@@ -755,6 +755,9 @@ export function renderPlan(st, maxChars = 900) {
     L.push(`- SUSPENDED: ${st.suspended.reason.slice(0, 140)} — ${unsure ? 'a recorded job may still be alive (reconcile its host id)' : 'nothing is running'}; resumes at the next host invocation`);
   }
   for (const j of st.jobs.filter((x) => x.status === 'running' || (!x.stale && ['failure', 'timeout'].includes(x.status))).slice(-3)) L.push(`- job ${j.jobId} ${j.kind} ${j.status}${j.derived ? ` (${j.derived})` : ''}${j.scopeMismatch ? ` (executed scope ${j.scopeMismatch.executed.slice(0, 40)} != requested ${j.scopeMismatch.requested.slice(0, 40)})` : ''}${j.blocks ? ` blocks: ${j.blocks.slice(0, 60)}` : ''}`);
+  // V5-09 #324: an external wait that parks one milestone stays visible next to the local work that proceeds.
+  const parkedBlockers = st.blockers.filter((b) => b.milestone);
+  if (parkedBlockers.length) L.push(`- waiting (external, parks only its milestone): ${parkedBlockers.map((b) => `${b.milestone}: ${b.cause}${b.prerequisite ? ` (needs ${b.prerequisite})` : ''}`).join('; ')}`.slice(0, 300));
   const optional = st.expansions.filter((x) => x.status === 'proposed');
   if (optional.length) L.push(`- optional expansion awaiting owner decision (does not hold this scope open): ${optional.map((x) => `${x.id} ${x.title.slice(0, 60)}`).join('; ')}`.slice(0, 260));
   const tr = st.trace?.[st.trace.length - 1];
