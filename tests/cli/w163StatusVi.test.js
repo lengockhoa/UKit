@@ -1,7 +1,7 @@
 // @test-size medium
 // V5-05 wave 16 (N=3): the Vietnamese routing report (`ukit status --vi`) built from installed preset files and the
 // validated runtime config: hosts, presets, Director binding, fallback and safe diagnosis.
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -13,15 +13,22 @@ import { resolveWorkerRoute } from '../../template_project/.claude/ukit/runtime/
 
 const repo = path.resolve(import.meta.dirname, '../..');
 let tmp;
+let agentsSnapshot;
 const cfgPath = () => path.join(tmp, '.ukit', 'storage', 'config.json');
 const writeCfg = (c) => fs.writeFile(cfgPath(), JSON.stringify(c, null, 2));
 const vi_ = async () => formatStatusReportVi(await buildStatusReport(tmp)).join('\n');
+
+beforeAll(async () => {
+  agentsSnapshot = await fs.mkdtemp(path.join(os.tmpdir(), 'w163-agents-'));
+  await fs.cp(path.join(repo, 'template_project/.claude/agents'), agentsSnapshot, { recursive: true });
+});
+afterAll(async () => { await fs.rm(agentsSnapshot, { recursive: true, force: true }); });
 
 beforeEach(async () => {
   tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'w163-status-'));
   await fs.mkdir(path.join(tmp, '.ukit', 'storage', 'cache'), { recursive: true });
   await fs.mkdir(path.join(tmp, '.claude'), { recursive: true });
-  await fs.cp(path.join(repo, 'template_project/.claude/agents'), path.join(tmp, '.claude/agents'), { recursive: true });
+  await fs.cp(agentsSnapshot, path.join(tmp, '.claude/agents'), { recursive: true });
   await fs.writeFile(path.join(tmp, 'package.json'), JSON.stringify({ name: 'demo' }));
   await writeCfg({ version: '1.0.0', agent: 'claude-code' });
 });
