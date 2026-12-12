@@ -49,8 +49,12 @@ it.each(fixtures.flatMap(file => transformations.map(([name, transform]) => [fil
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-historical-semantic-'));
   roots.push(root);
   cloneTree(golden, root);
+  const statePath = path.join(root, '.claude/ukit/skill-router-state.json');
   await hook(root, 'skill-router.sh', { prompt, session_id: 'history' });
-  const state = JSON.parse(fs.readFileSync(path.join(root, '.claude/ukit/skill-router-state.json')));
+  // Release-gate load (load ~11 on 10 cores) can still push the router past its deadline: it then fails open
+  // (exit 0, no state). That is latency, not route semantics — re-send the same prompt once.
+  if (!fs.existsSync(statePath)) await hook(root, 'skill-router.sh', { prompt, session_id: 'history' });
+  const state = JSON.parse(fs.readFileSync(statePath));
   const contract = state.routeSummary.executionContract;
   const reconciled = await reconcileStaleContract(root, state);
   const stop = JSON.parse(await hook(root, 'completion-gate.sh', { session_id: 'history', hook_event_name: 'Stop', stop_hook_active: false }));
