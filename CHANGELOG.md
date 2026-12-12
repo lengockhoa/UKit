@@ -2,6 +2,17 @@
 
 All notable changes to UKit are documented here.
 
+## 5.2.49 - 2026-12-12
+
+### Batch 6: V5-14 / V5-10 / V5-04 (32 more requirements proven against their sentence)
+- Playbook runs: `sanitizeHandback` keeps the explicit `[ukit-task ...]` marker (`markerTaskId`) when a handback is stored in the run, so the task reference survives.
+- Mission dispatch: `dispatchStart` records `resources` only when the caller supplies them; the CLI hook path samples the controller host and labels it `source: 'controller-host'` (on Codex it never claims to describe the worker). `scheduleEvidence().peak.resources` reports the observed peak.
+- Dispatch: write-capable dispatch records user-owned dirty files it would touch (`userOwnedDirty`); paths are normalised to repo-root-relative (absolute paths and a sub-directory project root match), rename entries in `git status -z` parse correctly.
+- `nextDispatchable` orders ready tasks by critical path; dependency cycles no longer cache a cut-short depth.
+- Bench: `compareLevels()` in `scripts/bench/parallel-agents.mjs` compares concurrency levels and refuses equivalence when a run recorded no trigger command.
+- Ledger: 32 claims accepted by independent review (V5-14 x19, V5-10 x8, V5-04 x5); 29 rejected claims stay partial with the reviewer's reason (installed outcome checked by version only, self-written evidence, values read back as carried forward, static capability tables with no product caller, hand-made inputs instead of observed runs, missing clauses such as provider, policy/source or check scope).
+- Tests: w151StagedDelivery, w151GuardDelivery, w151VerifierRecord, w151GoalPlanCarry, w151InstalledConsumer, w151InstalledConsent, w152ReleaseClosure, w152EfficiencyEquivalence, w152VerifierScope, w152ReceiptCurrent, w152HostIdentity, w152ReceiptProvenance, w152PlaybookScope, w153Admission, w153ReadyDirty, w153LaneOutput, w153LandVerify, w153BatchRam, w153ParallelLevels.
+
 ## 5.2.48 - 2026-12-11
 
 ### Batch 5: V5-16 / V5-03 (31 more requirements proven against their sentence)
