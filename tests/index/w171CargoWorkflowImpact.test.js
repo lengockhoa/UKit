@@ -27,8 +27,8 @@ const FILES = {
 const run = (dir) => deriveVerificationPlan({ rootDir: dir, targetFile: 'crates/core/src/parser.rs', taskType: 'simple', uvePlan: undefined, resolveContext: async () => ({ taskType: 'simple', relatedTests: [] }) });
 
 describe('V5-06 caching is kept only where it has real rust workflow impact', () => {
-  // V5-06 #193
-  it('V5-06 #193 the cache key sees nested crate inputs, skips build output, and a renamed crate re-derives the command', async () => {
+  // supporting V5-06 cargo evidence (not a ledger claim)
+  it('the cache key sees nested crate inputs, skips build output, and a renamed crate re-derives the command', async () => {
     const dir = fixture(FILES);
     const entries = await nestedCargoFingerprintEntries(dir);
     expect(entries.map((e) => e.filePath)).toEqual(['crates/core/Cargo.toml']);

@@ -17,13 +17,14 @@ export function seedV4() {
 }
 export async function cli(root, key, ...args) {
   const out = [];
+  const prior = process.exitCode;
   process.exitCode = 0;
   let code;
   try {
     await runMission({ projectRoot: root, argv: ['--session', key, ...args], log: (m) => out.push(String(m)) });
     code = process.exitCode ?? 0;
   } finally {
-    process.exitCode = 0;
+    process.exitCode = prior;
   }
   return { code, out: out.join('\n') };
 }

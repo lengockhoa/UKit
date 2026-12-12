@@ -6,8 +6,8 @@ import * as src from '../../src/index/verificationPlan.js';
 import * as tpl from '../../template_project/.claude/ukit/index/verification-plan.mjs';
 
 describe('V5-06 cargo dispatch uses the V5-16 engine without duplicating it', () => {
-  // V5-06 #187
-  it('V5-06 #187 the package surface re-exports the single V5-16 cargo engine and holds no logic of its own', () => {
+  // supporting V5-06 cargo evidence (not a ledger claim)
+  it('the package surface re-exports the single V5-16 cargo engine and holds no logic of its own', () => {
     expect(src.deriveCargoCommands).toBe(tpl.deriveCargoCommands);
     expect(src.deriveVerificationPlan).toBe(tpl.deriveVerificationPlan);
     expect(src.nestedCargoFingerprintEntries).toBe(tpl.nestedCargoFingerprintEntries);

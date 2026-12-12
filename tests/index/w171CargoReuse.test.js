@@ -28,8 +28,8 @@ const FILES = {
 const args = (dir) => ({ rootDir: dir, targetFile: 'crates/core/src/parser.rs', taskType: 'simple', uvePlan: undefined, resolveContext: async () => ({ taskType: 'simple', relatedTests: [] }) });
 
 describe('V5-06 cargo plan reuse follows unchanged evidence', () => {
-  // V5-06 #188
-  it('V5-06 #188 unchanged cargo inputs reuse the derived plan, a changed input derives a new one', async () => {
+  // supporting V5-06 cargo evidence (not a ledger claim)
+  it('unchanged cargo inputs reuse the derived plan, a changed input derives a new one', async () => {
     const dir = fixture(FILES);
     const first = await deriveVerificationPlan(args(dir));
     const again = await deriveVerificationPlan(args(dir));

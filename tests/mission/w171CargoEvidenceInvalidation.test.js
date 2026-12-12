@@ -39,7 +39,7 @@ describe('V5-06 evidence of a cargo dispatch is invalidated by candidate, requir
     return c;
   }
 
-  // V5-06 #228
+  // supporting V5-06 cargo evidence (not a ledger claim)
   it('the proof ref is the cargo command the plan engine dispatched, and unchanged inputs keep it valid', async () => {
     const c = await one();
     expect(c.cmd).toBe('cargo test -p core-lib parser');
@@ -49,7 +49,7 @@ describe('V5-06 evidence of a cargo dispatch is invalidated by candidate, requir
     expect(r.verdict).toBe('closable');
   });
 
-  // V5-06 #228
+  // supporting V5-06 cargo evidence (not a ledger claim)
   it('a candidate change reopens the cargo proof with reason candidate-changed', async () => {
     const c = await one();
     await record(c, { kind: 'test', ref: c.cmd, candidate: { head: 'aaaa', dirtySha: 'bbbb' } }, c.ac.id);
@@ -58,7 +58,7 @@ describe('V5-06 evidence of a cargo dispatch is invalidated by candidate, requir
     expect(r.verdict).toBe('not-closable');
   });
 
-  // V5-06 #228
+  // supporting V5-06 cargo evidence (not a ledger claim)
   it('editing the cargo source the proof was hashed from names that file as the invalidator', async () => {
     const c = await one();
     await record(c, { kind: 'test', ref: c.cmd, files: [SRC] }, c.ac.id);
@@ -68,14 +68,14 @@ describe('V5-06 evidence of a cargo dispatch is invalidated by candidate, requir
     expect(r.verdict).toBe('not-closable');
   });
 
-  // V5-06 #228
+  // supporting V5-06 cargo evidence (not a ledger claim)
   it('an environment change reopens the cargo proof with reason environment-changed', async () => {
     const c = await one();
     await record(c, { kind: 'test', ref: c.cmd, candidate: { head: null, dirtySha: null }, env: { platform: 'plan9', arch: 'riscv' } }, c.ac.id);
     expect((await check(c)).stale).toEqual([{ id: c.req.id, reason: 'environment-changed', files: [] }]);
   });
 
-  // V5-06 #228
+  // supporting V5-06 cargo evidence (not a ledger claim)
   it('a requirement change after the cargo proof marks the AC stale and the requirement unverified', async () => {
     const c = await setup('s1');
     const cmd = await cargoCommand(c);
@@ -106,7 +106,7 @@ describe('V5-06 cargo evidence keeps requirement, scope and provenance reference
     return c;
   }
 
-  // V5-06 #189
+  // supporting V5-06 cargo evidence (not a ledger claim)
   it('cargo evidence stays bound to the requirement, task, mission and task revision it was produced for', async () => {
     const c = await two();
     const ac = (await loadGraph(c)).state.acs[c.ac.id];
@@ -120,7 +120,7 @@ describe('V5-06 cargo evidence keeps requirement, scope and provenance reference
     expect(g.lastRejection).toBe('foreign-mission');
   });
 
-  // V5-06 #191
+  // supporting V5-06 cargo evidence (not a ledger claim)
   it('two cargo checks keep distinct job, worktree, host and artifact provenance on the same requirement', async () => {
     const c = await two();
     const [test, lint] = c.ev;

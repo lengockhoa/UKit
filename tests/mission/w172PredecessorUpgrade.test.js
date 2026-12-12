@@ -1,5 +1,5 @@
 // @test-size medium
-// V5-08 batch-8 (#219 #220 #239 #42): the REAL v4.0.0 predecessor state (unfinished work: one verified task, one blocked, one pending)
+// V5-08 batch-8 (#219 #220 #42): the REAL v4.0.0 predecessor state (unfinished work: one verified task, one blocked, one pending)
 // is upgraded by the current runtime through the CLI/hook entry points; findings are reused and references retained.
 import fs from 'node:fs';
 import path from 'node:path';
