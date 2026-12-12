@@ -1,0 +1,136 @@
+// @test-size medium
+// V5-05 wave 16 (N=3): the Vietnamese routing report (`ukit status --vi`) built from installed preset files and the
+// validated runtime config: hosts, presets, Director binding, fallback and safe diagnosis.
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { runStatus } from '../../src/cli/commands/status.js';
+import { buildStatusReport, formatStatusReportVi, inspectPresets, CANONICAL_PRESETS } from '../../src/core/status.js';
+import { buildDefaultRuntimeConfig, resolveDirector } from '../../src/core/runtimeConfig.js';
+import { mergeRuntimeConfigText } from '../../src/core/runtimeConfigMerge.js';
+import { resolveWorkerRoute } from '../../template_project/.claude/ukit/runtime/mission/route-fallback.mjs';
+
+const repo = path.resolve(import.meta.dirname, '../..');
+let tmp;
+const cfgPath = () => path.join(tmp, '.ukit', 'storage', 'config.json');
+const writeCfg = (c) => fs.writeFile(cfgPath(), JSON.stringify(c, null, 2));
+const vi_ = async () => formatStatusReportVi(await buildStatusReport(tmp)).join('\n');
+
+beforeEach(async () => {
+  tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'w163-status-'));
+  await fs.mkdir(path.join(tmp, '.ukit', 'storage', 'cache'), { recursive: true });
+  await fs.mkdir(path.join(tmp, '.claude'), { recursive: true });
+  await fs.cp(path.join(repo, 'template_project/.claude/agents'), path.join(tmp, '.claude/agents'), { recursive: true });
+  await fs.writeFile(path.join(tmp, 'package.json'), JSON.stringify({ name: 'demo' }));
+  await writeCfg({ version: '1.0.0', agent: 'claude-code' });
+});
+afterEach(async () => { await fs.rm(tmp, { recursive: true, force: true }); });
+
+describe('V5-05 Vietnamese routing report', () => {
+  // V5-05 #489
+  it('all seven canonical presets are valid and duplicate-free in the shipped agent files', async () => {
+    const p = await inspectPresets(tmp);
+    expect(p).toEqual({ expected: 7, valid: 7, missing: [], invalid: [], duplicates: [] });
+    expect(CANONICAL_PRESETS).toHaveLength(7);
+    expect(await vi_()).toContain('Preset: 7/7 hợp lệ, không trùng lặp');
+  });
+
+  // V5-05 #489
+  it('a duplicated name, a renamed file and a missing preset are each reported rather than counted valid', async () => {
+    const dir = path.join(tmp, '.claude/agents');
+    await fs.rm(path.join(dir, 'bug-debugger.md'));
+    const body = await fs.readFile(path.join(dir, 'code-reviewer.md'), 'utf8');
+    await fs.writeFile(path.join(dir, 'extra-copy.md'), body); // declares name: code-reviewer a second time
+    const p = await inspectPresets(tmp);
+    expect(p.missing).toEqual(['bug-debugger']);
+    expect(p.invalid).toEqual(['extra-copy']);
+    expect(p.duplicates).toEqual(['code-reviewer']);
+    expect(p.valid).toBe(6);
+    const text = await vi_();
+    expect(text).toContain('Preset: 6/7 hợp lệ; thiếu bug-debugger, sai định dạng extra-copy, trùng code-reviewer');
+  });
+
+  // V5-05 #227
+  it('the report names the actual hosts, presets, active Director binding and fallback in Vietnamese', async () => {
+    await fs.mkdir(path.join(tmp, '.codex'));
+    await fs.writeFile(path.join(tmp, '.codex/settings.json'), '{}');
+    await writeCfg({ version: '1.0.0', agent: 'claude-code', orchestration: { director: { engine: 'omp', model: 'my-model' }, routeFallback: { unavailable: { code: 'quota' }, prohibited: ['smart'] } } });
+    const text = await vi_();
+    expect(text).toContain('Host đang dùng: Claude Code, OpenAI Codex');
+    expect(text).toContain('Director đang gắn: omp / model my-model');
+    expect(text).toContain('Preset: 7/7 hợp lệ');
+    expect(text).toContain('Dự phòng: không khả dụng code=quota; cấm smart');
+  });
+
+  // V5-05 #227
+  it('with no fallback configured the report says so and the Director shows the host default model', async () => {
+    const text = await vi_();
+    expect(text).toContain('Director đang gắn: claude-code / model mặc định của host');
+    expect(text).toContain('Dự phòng: không cấu hình (dùng tuyến ưu tiên)');
+  });
+
+  // V5-05 #227
+  it('the ukit status --vi entry point prints the Vietnamese report and the plain command stays English', async () => {
+    const out = [];
+    const spy = vi.spyOn(console, 'log').mockImplementation((...a) => { out.push(a.join(' ')); });
+    try {
+      await runStatus({ projectRoot: tmp, argv: ['--vi'] });
+      const viText = out.join('\n');
+      out.length = 0;
+      await runStatus({ projectRoot: tmp, argv: [] });
+      expect(viText).toContain('Báo cáo định tuyến');
+      expect(out.join('\n')).not.toContain('Báo cáo định tuyến');
+      expect(out.join('\n')).toContain('Status');
+    } finally { spy.mockRestore(); }
+  });
+
+  // V5-05 #491
+  it('an unsupported saved Director engine is diagnosed and the resolved binding is the safe default, never the invalid value', async () => {
+    await writeCfg({ version: '1.0.0', agent: 'claude-code', orchestration: { director: { engine: 'gemini', model: 'x' } } });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const report = await buildStatusReport(tmp);
+      expect(report.director).toEqual({ engine: 'claude-code', model: null });
+      expect(report.configErrors.join(' ')).toMatch(/director\.engine/);
+      const text = formatStatusReportVi(report).join('\n');
+      expect(text).toContain('Director đang gắn: claude-code / model mặc định của host');
+      expect(text).toContain('Chẩn đoán Director: giá trị đã lưu (engine "gemini") không dùng được');
+      expect(text).toContain('không khởi chạy với giá trị sai');
+      expect(text).toMatch(/Chẩn đoán cấu hình: \d+ lỗi; .*director\.engine/);
+      expect(text).not.toContain('gemini /');
+    } finally { warn.mockRestore(); }
+  });
+
+  // V5-05 #491
+  it('a valid config yields no diagnosis lines', async () => {
+    const text = await vi_();
+    expect(text).not.toContain('Chẩn đoán');
+  });
+});
+
+describe('V5-05 Default and custom routing after the normal update merge', () => {
+  const rendered = () => `${JSON.stringify(buildDefaultRuntimeConfig(), null, 2)}\n`;
+  // V5-05 #490
+  it('a Default config stays equivalent: Director and worker routing are identical before and after the update merge', () => {
+    const before = buildDefaultRuntimeConfig();
+    const m = mergeRuntimeConfigText(JSON.stringify(before), rendered());
+    const after = buildDefaultRuntimeConfig(JSON.parse(m.text));
+    expect(resolveDirector(after)).toEqual(resolveDirector(before));
+    for (const tier of ['lite', 'code', 'smart']) expect(resolveWorkerRoute({ config: after, tier })).toEqual(resolveWorkerRoute({ config: before, tier }));
+  });
+
+  // V5-05 #490
+  it('a custom config keeps its Director and fallback decisions through the merge and reroutes exactly as before', () => {
+    const custom = buildDefaultRuntimeConfig({ orchestration: { director: { engine: 'codex', model: 'm1' }, routeFallback: { unavailable: { code: 'capacity' }, substitute: { code: 'smart' } } } });
+    const m = mergeRuntimeConfigText(JSON.stringify(custom), rendered());
+    expect(m.report.merged).toBe(true);
+    const after = buildDefaultRuntimeConfig(JSON.parse(m.text));
+    expect(resolveDirector(after)).toEqual({ engine: 'codex', model: 'm1' });
+    const r = resolveWorkerRoute({ config: after, tier: 'code' });
+    expect(r).toMatchObject({ tier: 'smart', preferred: 'code', substituted: true });
+    expect(r).toEqual(resolveWorkerRoute({ config: custom, tier: 'code' }));
+    // the custom config differs from Default, so equivalence above is not trivial
+    expect(resolveWorkerRoute({ config: buildDefaultRuntimeConfig(), tier: 'code' }).substituted).toBe(false);
+  });
+});

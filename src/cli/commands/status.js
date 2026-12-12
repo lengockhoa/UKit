@@ -1,10 +1,11 @@
-import { buildStatusReport, formatStatusReport } from '../../core/status.js';
+import { buildStatusReport, formatStatusReport, formatStatusReportVi } from '../../core/status.js';
 
-const KNOWN_STATUS_FLAGS = new Set(['--help', '-h']);
+const KNOWN_STATUS_FLAGS = new Set(['--help', '-h', '--vi']);
 
 export async function runStatus({ projectRoot, argv = [] }) {
   if (argv.includes('--help') || argv.includes('-h')) {
-    console.log('Usage: ukit status');
+    console.log('Usage: ukit status [--vi]');
+    console.log('  --vi  Vietnamese routing report (hosts, presets, Director binding, fallback)');
     console.log('');
     console.log('Show UKit runtime status for the current project.');
     return;
@@ -18,7 +19,7 @@ export async function runStatus({ projectRoot, argv = [] }) {
   }
 
   const report = await buildStatusReport(projectRoot);
-  for (const line of formatStatusReport(report)) {
+  for (const line of (argv.includes('--vi') ? formatStatusReportVi(report) : formatStatusReport(report))) {
     console.log(line);
   }
 }
