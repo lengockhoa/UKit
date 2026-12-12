@@ -34,6 +34,9 @@ describe('external wait vs local scope', () => {
     await updateMilestone({ ...A(c), id: 'local', status: 'done' });
     const st = readPlan(c.projectRoot, c.missionId);
     expect(nextStep(st)).toMatchObject({ kind: 'blocked', blockers: [{ id: 'B-ext', prerequisite: 'fixture host reachable' }] });
+    const text = renderPlan(st, 4000);
+    expect(text.match(/fixture host reachable/g)).toHaveLength(1);
+    expect(text).not.toMatch(/- waiting/);
     const out = await stopOnce(c);
     expect(out.decision).toBe('allow');
     expect(out.systemMessage).toMatch(/B-ext: external fixture host unreachable \(needs fixture host reachable\)/);

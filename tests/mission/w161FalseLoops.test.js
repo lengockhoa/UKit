@@ -18,6 +18,18 @@ describe('unchanged conditions do not loop the host forever', () => {
     expect(readPlan(c.projectRoot, c.missionId).suspended).toBeTruthy();
   });
 
+  // review minor: the carried counter is bound to the suspend's own stamp
+  it('a real plan event landing right after the suspend re-arms the gate (counter is not inherited)', async () => {
+    const c = await planned();
+    for (let i = 0; i < 3; i += 1) await stopOnce(c);
+    const st = readPlan(c.projectRoot, c.missionId);
+    expect(st.suspended.ts).toBe(st.updatedAt);
+    await setPlanBlocker({ ...A(c), id: 'B-x', cause: 'late real event', prerequisite: 'none' });
+    expect(readPlan(c.projectRoot, c.missionId).suspended).toBeFalsy();
+    await updateMilestone({ ...A(c), id: 'M1', status: 'in_progress' });
+    expect(verdictOf(await stopOnce(c))).not.toBe('suspended');
+  });
+
   // V5-09 #228
   it('a candidate change is a real change: the exhausted gate re-arms and blocks again with the new state', async () => {
     const c = await planned();

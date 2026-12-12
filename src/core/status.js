@@ -37,13 +37,13 @@ export const CANONICAL_PRESETS = Object.freeze(['bug-debugger', 'code-reviewer',
 export async function inspectPresets(projectRoot) {
   const dir = path.join(projectRoot, '.claude', 'agents');
   let files = [];
-  try { files = (await fs.readdir(dir)).filter((f) => f.endsWith('.md')).sort(); } catch { /* no agents dir */ }
+  try { files = (await fs.readdir(dir)).filter((f) => f.endsWith('.md') && CANONICAL_PRESETS.includes(f.slice(0, -3))).sort(); } catch { /* no agents dir */ }
   const declared = new Map();
   const invalid = [];
   for (const f of files) {
     const stem = f.slice(0, -3);
     const fm = (await fs.readFile(path.join(dir, f), 'utf8').catch(() => '')).split('---')[1] ?? '';
-    const name = /^name:\s*(\S+)/m.exec(fm)?.[1] ?? null;
+    const name = /^name:\s*[\"']?([^\s\"']+)[\"']?\s*$/m.exec(fm)?.[1] ?? null;
     const hasModel = /^model:\s*\S+/m.test(fm);
     declared.set(name ?? `<${stem}>`, (declared.get(name ?? `<${stem}>`) ?? 0) + 1);
     if (name !== stem || !hasModel) invalid.push(stem);

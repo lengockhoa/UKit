@@ -41,14 +41,24 @@ describe('V5-05 Vietnamese routing report', () => {
     const dir = path.join(tmp, '.claude/agents');
     await fs.rm(path.join(dir, 'bug-debugger.md'));
     const body = await fs.readFile(path.join(dir, 'code-reviewer.md'), 'utf8');
-    await fs.writeFile(path.join(dir, 'extra-copy.md'), body); // declares name: code-reviewer a second time
+    await fs.writeFile(path.join(dir, 'feature-implementer.md'), body); // canonical file declaring name: code-reviewer a second time
     const p = await inspectPresets(tmp);
     expect(p.missing).toEqual(['bug-debugger']);
-    expect(p.invalid).toEqual(['extra-copy']);
+    expect(p.invalid).toEqual(['feature-implementer']);
     expect(p.duplicates).toEqual(['code-reviewer']);
-    expect(p.valid).toBe(6);
+    expect(p.valid).toBe(5);
     const text = await vi_();
-    expect(text).toContain('Preset: 6/7 hợp lệ; thiếu bug-debugger, sai định dạng extra-copy, trùng code-reviewer');
+    expect(text).toContain('Preset: 5/7 hợp lệ; thiếu bug-debugger, sai định dạng feature-implementer, trùng code-reviewer');
+  });
+
+  it('custom agents are ignored and quoted names are accepted', async () => {
+    const dir = path.join(tmp, '.claude/agents');
+    await fs.writeFile(path.join(dir, 'my-custom.md'), '---\nname: other\n---\nbody');
+    const f = path.join(dir, 'bug-debugger.md');
+    const body = (await fs.readFile(f, 'utf8')).replace(/^name:.*$/m, 'name: "bug-debugger"');
+    await fs.writeFile(f, body);
+    await fs.writeFile(path.join(dir, 'code-reviewer.md'), (await fs.readFile(path.join(dir, 'code-reviewer.md'), 'utf8')).replace(/^name:.*$/m, "name: 'code-reviewer'"));
+    expect(await inspectPresets(tmp)).toEqual({ expected: 7, valid: 7, missing: [], invalid: [], duplicates: [] });
   });
 
   // V5-05 #227

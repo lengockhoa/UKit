@@ -3229,8 +3229,10 @@ export async function evaluatePlanGate({ merged, projectRoot, missionId, store, 
     // The suspend event itself moves the plan's updatedAt; carry the exhausted counter over to that stamp so the
     // suspension is not mistaken for new progress (which would re-arm two more false blocks). A later real plan event
     // changes the stamp again and re-arms the gate.
+    // Bound to the suspend's own stamp: any later plan event clears `suspended`, so a stamp that is not the suspend
+    // event's own (suspended unset, or a different suspend reason) is a real event and must not inherit the counter.
     if (saved && !st.suspended) {
-      try { const after = planMod.readPlan(projectRoot, missionId, { now }); if (after) store.writeJsonAtomicFile(gateFile, { blocks: gs.blocks || 0, sig: planSig(after.updatedAt), same: MISSION_GATE_MAX_SAME, ts: now }); } catch { /* best-effort */ }
+      try { const after = planMod.readPlan(projectRoot, missionId, { now }); if (after?.suspended && after.suspended.ts === after.updatedAt && String(after.suspended.reason || '').startsWith(`host stopped with no plan progress; next: ${n.kind}`)) store.writeJsonAtomicFile(gateFile, { blocks: gs.blocks || 0, sig: planSig(after.updatedAt), same: MISSION_GATE_MAX_SAME, ts: now }); } catch { /* best-effort */ }
     }
     await missionGateEmit(projectRoot, 'RECOVERY_BLOCKED', { missionId, reason: 'plan-no-progress' });
     // A job past its deadline may still be alive: never claim nothing is running for it.
