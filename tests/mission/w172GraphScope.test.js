@@ -1,6 +1,6 @@
 // @test-size medium
 // V5-08 batch-8: requirement scope derived from repository paths, evidence reuse, exact requirement links and retained references
-// across a persisted-state reload (the state migration seam used by restore after an upgrade).
+// across a persisted-state reload (a plain reload of the saved graph; no state migration is involved).
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -38,7 +38,7 @@ async function verify(c, item, extra = {}) {
 }
 
 describe('affected requirements and dependencies come from the actual repository scope', () => {
-  // V5-08 #145
+  // scope derived from changed paths
   it('a changed path marks only the requirement whose task owns that path and its dependent loses readiness', async () => {
     const { c, items } = await world();
     for (const it0 of items.slice(0, 2)) expect(await verify(c, it0)).toBe(true);
@@ -53,7 +53,7 @@ describe('affected requirements and dependencies come from the actual repository
     expect(after.isComplete().missing).toEqual([items[0].rq, items[2].rq]); // affected req + the never-verified one only
     expect(after.readySet().map((t) => t.id)).toEqual([items[0].task]); // dependent T-3 now waits on the re-opened predecessor
   });
-  // V5-08 #145
+  // closure derives affected requirement from disk content
   it('closure derives the affected requirement from the file content that changed on disk', async () => {
     const { c, items } = await world();
     for (const it0 of items) await verify(c, it0);
@@ -66,12 +66,12 @@ describe('affected requirements and dependencies come from the actual repository
 });
 
 describe('unchanged evidence is reused and each link names the exact requirement', () => {
-  // V5-08 #219
+  // persisted-state reload keeps unchanged evidence
   it('after a reload of persisted state evidence for unchanged files still satisfies its requirement and only the edited one reopens', async () => {
     const { c, items } = await world();
     for (const it0 of items) await verify(c, it0);
     write(c, 'src/c/z.js', 'c2 edited\n');
-    const reloaded = await loadGraph(c); // fresh load = the state read back after an upgrade or restore
+    const reloaded = await loadGraph(c); // fresh load of the persisted state
     expect(reloaded.state.acs[items[0].ac].status).toBe('verified');
     const rep = await check(c);
     expect(rep.requirements).toEqual({ total: 3, satisfied: 2 });
@@ -79,7 +79,7 @@ describe('unchanged evidence is reused and each link names the exact requirement
     expect(rep.audit.find((a) => a.id === items[1].rq).outcome).toBe('satisfied');
     expect(rep.audit.find((a) => a.id === items[2].rq).outcome).toBe('stale');
   });
-  // V5-08 #372 #418
+  // evidence links only its own requirement
   it('evidence establishes exactly its own requirement and the remaining dependency stays listed as unverified', async () => {
     const { c, items } = await world();
     await verify(c, items[0]);

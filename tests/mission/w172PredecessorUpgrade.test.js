@@ -43,7 +43,7 @@ describe('findings from unchanged predecessor evidence are reused', () => {
     const g = await load(root);
     expect(g.state.acs['AC-1'].evidence).toHaveLength(1);
   });
-  // V5-08 #219
+  // internal graph API check (no product caller; not cited)
   it('a file the predecessor task owns that is edited after the upgrade invalidates only that finding, not the other ones', async () => {
     const root = seedV4();
     fs.mkdirSync(path.join(root, 'src/reports'), { recursive: true });

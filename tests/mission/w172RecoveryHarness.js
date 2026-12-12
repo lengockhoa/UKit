@@ -18,9 +18,13 @@ export function seedV4() {
 export async function cli(root, key, ...args) {
   const out = [];
   process.exitCode = 0;
-  await runMission({ projectRoot: root, argv: ['--session', key, ...args], log: (m) => out.push(String(m)) });
-  const code = process.exitCode ?? 0;
-  process.exitCode = 0;
+  let code;
+  try {
+    await runMission({ projectRoot: root, argv: ['--session', key, ...args], log: (m) => out.push(String(m)) });
+    code = process.exitCode ?? 0;
+  } finally {
+    process.exitCode = 0;
+  }
   return { code, out: out.join('\n') };
 }
 export const MASTER = 'Build the billing portal.\n1. Add an invoice list screen to the portal.\n2. Add a CSV export for invoices.';

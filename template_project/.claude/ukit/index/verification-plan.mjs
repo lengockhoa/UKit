@@ -58,6 +58,11 @@ const MAX_VERIFICATION_PLAN_CACHE_ENTRIES = 32;
 const PROJECT_VERIFICATION_ENV_CACHE = new Map();
 const VERIFICATION_PLAN_CACHE = new Map();
 
+/** Test seam: drop memoized verification plans. */
+export function resetVerificationPlanCache() {
+  VERIFICATION_PLAN_CACHE.clear();
+}
+
 export async function deriveVerificationPlan({
   rootDir = process.cwd(),
   intent = '',

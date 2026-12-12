@@ -1,13 +1,44 @@
 // @test-size small
+import { createHash } from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { diffInstallPlan } from '../../src/core/diffPlan.js';
 import { mergeManagedTemplate, recordFor } from '../../src/core/managedTemplateMerge.js';
 
 const TPL = '# T\n\nintro\n\n## Alpha\n\nalpha body\n\n## Beta\n\nbeta body\n';
 const OWNER = '# T\n\nintro\n\n## Alpha\n\nalpha body\n';
 const deepFreeze = (o) => { Object.values(o).forEach((v) => { if (v && typeof v === 'object') deepFreeze(v); }); return Object.freeze(o); };
 
+const sha = (t) => createHash('sha256').update(t).digest('hex');
+async function planFor(installed, recordedHash) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'w171-mm-'));
+  try {
+    const targetPath = path.join(dir, 'GUIDE.md');
+    fs.writeFileSync(targetPath, installed);
+    const entry = { id: 'guide', type: 'file', mergeStrategy: 'managed_template', targetPath, renderedContent: TPL };
+    const recorded = recordedHash ? new Map([[targetPath, recordedHash]]) : new Map();
+    const [r] = await diffInstallPlan({ entries: [entry] }, { recordedManagedHashes: recorded, recordedManagedSections: new Map() });
+    return r;
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+}
+
 describe('V5-06 managed merge records trigger, input representation, return value and side effects', () => {
   // V5-06 #152
+  it('V5-06 #152 trigger: diffInstallPlan merges exactly when installed differs from both the template and the recorded hash', async () => {
+    const merge = await planFor(OWNER, sha('# T\n\nolder recorded\n')); // installed != template, installed != recorded
+    expect(merge.action).toBe('update');
+    expect(merge.renderedContent.toString('utf8')).toBe(TPL);
+    expect(merge.mergeNotices).toEqual([]); // only the merge path sets mergeNotices
+    const plain = await planFor(OWNER, sha(OWNER)); // installed == recorded: plain update, no merge
+    expect(plain.action).toBe('update');
+    expect(plain.mergeNotices).toBeUndefined(); // the merge path always sets mergeNotices; plain update does not
+    expect(plain.renderedContent).toBe(TPL);
+    expect(plain.managedHash).toBe(sha(TPL));
+    const same = await planFor(TPL, sha('x')); // installed == template
+    expect(same.action).toBe('unchanged');
+  });
   it('V5-06 #152 trigger, input representation, return value and side effects of a merge are all observable', () => {
     // trigger: an unrecorded owner file missing a template section
     const rec = deepFreeze({ ...recordFor(OWNER) });

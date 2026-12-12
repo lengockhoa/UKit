@@ -2,12 +2,13 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-import { deriveVerificationPlan, nestedCargoFingerprintEntries } from '../../template_project/.claude/ukit/index/verification-plan.mjs';
+import { resetVerificationPlanCache, deriveVerificationPlan, nestedCargoFingerprintEntries } from '../../template_project/.claude/ukit/index/verification-plan.mjs';
 
 let base; let n = 0;
 beforeAll(() => { base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-w171i-'))); });
+beforeEach(() => resetVerificationPlanCache());
 afterAll(() => fs.rmSync(base, { recursive: true, force: true }));
 function fixture(files) {
   const dir = path.join(base, `fx${n++}`);

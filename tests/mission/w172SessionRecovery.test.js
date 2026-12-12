@@ -55,6 +55,10 @@ describe('recovery through a compaction followed by a new session', () => {
     expect(rec.out).toContain('never replay blindly');
     const jobs = readPlan(root, missionId).jobs.filter((j) => j.jobId === 'j1');
     expect(jobs.map((j) => j.status)).toEqual(['running']);
+    const relaunch = await cli(root, 's2', 'plan', 'job', 'start', 'j1', 'build', 'cand1');
+    expect(relaunch.code).toBe(1);
+    expect(relaunch.out).toContain('(duplicate-job-id)');
+    expect(readPlan(root, missionId).jobs.filter((j) => j.jobId === 'j1').map((j) => [j.status, j.attempt])).toEqual(jobs.map((j) => [j.status, j.attempt]));
   });
   // V5-08 #2
   it('no duplicate effects: the second session cannot replay the publish intent, and a confirmed receipt then blocks any new intent', async () => {
