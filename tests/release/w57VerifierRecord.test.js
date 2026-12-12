@@ -87,8 +87,10 @@ describe('a passing run records invocation, commands, exits, scope and the gate 
     const { root, bin } = fixture();
     const snap = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-w57-snap-'));
     roots.push(snap);
-    // the first phase copies the live record while it is still running
-    tool(bin, 'yarn', `${fakeCoreLaneShell()}\ncase "$*" in *test:audit-cycle*) cp "$(dirname "$UKIT_VERIFY_PROGRESS_FILE")/result.json" "${snap}/early.json";; esac\nexit 0`);
+    // the first phase copies the live record while it is still running; cheap phases run concurrently in the DAG,
+    // so every other phase waits (bounded, 30 s) for that copy — otherwise under host load a sibling phase can
+    // finish first and the snapshot would race the record instead of observing it before any phase output.
+    tool(bin, 'yarn', `case "$*" in *test:audit-cycle*) cp "$(dirname "$UKIT_VERIFY_PROGRESS_FILE")/result.json" "${snap}/early.json";; *) i=0; while [ ! -f "${snap}/early.json" ] && [ $i -lt 600 ]; do sleep 0.05; i=$((i+1)); done;; esac\n${fakeCoreLaneShell()}\nexit 0`);
     tool(bin, 'npm', 'exit 0');
     const { r, run } = verify(root, bin);
     expect(r.status, r.stderr).toBe(0);
