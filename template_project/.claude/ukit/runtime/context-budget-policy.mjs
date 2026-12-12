@@ -229,12 +229,19 @@ export function planProgress(plan) {
 function downstreamDepth(plan) {
   const memo = new Map();
   const dependents = (id) => plan.tasks.filter((t) => t.deps.includes(id));
+  // DFS with on-stack detection; a depth computed while a cycle was cut is not memoized.
+  let cut = false;
   const walk = (id, seen) => {
     if (memo.has(id)) return memo.get(id);
-    if (seen.has(id)) return 0; // defensive: a cycle never recurses forever
+    if (seen.has(id)) { cut = true; return 0; }
     seen.add(id);
+    const before = cut;
+    cut = false;
     const d = Math.max(0, ...dependents(id).map((t) => 1 + walk(t.id, seen)));
-    seen.delete(id); memo.set(id, d);
+    const cycled = cut;
+    seen.delete(id);
+    if (!cycled) memo.set(id, d);
+    cut = before || cycled;
     return d;
   };
   return (id) => walk(id, new Set());

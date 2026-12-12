@@ -220,7 +220,8 @@ export function computeRecommendation(rows) {
 export function compareLevels(rows, { cpuCount = os.cpus().length } = {}) {
   const base = rows[0];
   const commands = new Set(rows.flatMap((r) => r.agents.map((a) => a.trigger?.command)));
-  const equivalent = commands.size === 1 && rows.every((r) => r.failures === 0 && r.agents.every((a) => a.outcome === 'pass'));
+  const missingCommand = commands.has(undefined) || commands.has(null) || commands.has('');
+  const equivalent = !missingCommand && commands.size === 1 && rows.every((r) => r.failures === 0 && r.agents.every((a) => a.outcome === 'pass'));
   const levels = rows.map((r) => {
     const sum = r.agents.reduce((t, a) => t + a.durationMs, 0);
     const slowest = r.agents.reduce((m, a) => Math.max(m, a.durationMs), 0);
@@ -235,7 +236,7 @@ export function compareLevels(rows, { cpuCount = os.cpus().length } = {}) {
     }
     return { n: r.n, wallClockMs: r.wallClockMs, overlap: r.wallClockMs > 0 ? sum / r.wallClockMs : null, vsFirst: base.wallClockMs > 0 ? r.wallClockMs / base.wallClockMs : null, slower, reasons };
   });
-  return { equivalent, levels };
+  return { equivalent, ...(missingCommand ? { notEquivalentReason: 'missing-trigger-command: an agent recorded no command' } : {}), levels };
 }
 
 /** V5-12: per-run record of commit, installed package, host/OS/versions, active config, CPU, RAM, storage and compute limits. */

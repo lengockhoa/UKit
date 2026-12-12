@@ -5,7 +5,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanRoots, setup } from './_wp3-helpers.js';
-import { dispatchStep } from '../../template_project/.claude/ukit/runtime/mission/hooks.mjs';
+import { dispatchStep, userDirtyFiles } from '../../template_project/.claude/ukit/runtime/mission/hooks.mjs';
 import { readEvents } from '../../template_project/.claude/ukit/runtime/mission/store.mjs';
 import { nextDispatchable, applySubtaskStatus } from '../../template_project/.claude/ukit/runtime/context-budget-policy.mjs';
 
@@ -37,6 +37,18 @@ describe('V5-04 ready queue prioritizes the critical path', () => {
     expect(nextDispatchable(p).map((t) => t.id)).toEqual(['a']);
     p = applySubtaskStatus(p, 'a', 'done');
     expect(nextDispatchable(p).map((t) => t.id)).toEqual(['b']);
+  });
+
+  it('a dependency cycle terminates and a cut-short depth is not cached into the ordering', () => {
+    // x <-> y cycle; z is ready, heads a real chain z -> w -> v. Ordering must not depend on cycle-truncated memo entries.
+    const p = plan([T('r1'), T('x', ['y']), T('y', ['x']), T('z'), T('w', ['z']), T('v', ['w'])]);
+    expect(nextDispatchable(p).map((t) => t.id)).toEqual(['z', 'r1']);
+    const c = plan([T('a', ['b']), T('b', ['a']), T('free')]);
+    expect(nextDispatchable(c).map((t) => t.id)).toEqual(['free']);
+    // entering the cycle from a ready task: depth counts each task once along the path, deterministic across calls
+    const e = plan([T('s'), T('t', ['s', 'u']), T('u', ['t']), T('q')]);
+    expect(nextDispatchable(e).map((t) => t.id)).toEqual(nextDispatchable(e).map((t) => t.id));
+    expect(nextDispatchable(e).map((t) => t.id)).toEqual(['s', 'q']);
   });
 });
 
@@ -78,5 +90,21 @@ describe('V5-04 user-owned modifications are checked before a write-capable disp
     fs.writeFileSync(path.join(c.projectRoot, 'src/a.js'), 'USER EDIT\n');
     await pre(c, 'd4', {});
     expect(disp(c, 'd4').userOwnedDirty).toBeUndefined();
+  });
+});
+
+describe('userDirtyFiles path normalization', () => {
+  it('matches absolute declared paths and a subdirectory projectRoot (repo-root relative porcelain)', async () => {
+    const c = await setup(); gitProject(c);
+    fs.writeFileSync(path.join(c.projectRoot, 'src/a.js'), 'USER EDIT\n');
+    expect(userDirtyFiles(c.projectRoot, [path.join(c.projectRoot, 'src/a.js'), 'src/b.js'])).toEqual([path.join(c.projectRoot, 'src/a.js')]);
+    expect(userDirtyFiles(path.join(c.projectRoot, 'src'), ['a.js', 'b.js'])).toEqual(['a.js']);
+    expect(userDirtyFiles(c.projectRoot, ['../outside.js'])).toEqual([]);
+  });
+
+  it('parses a staged rename entry without treating the original path as a separate record', async () => {
+    const c = await setup(); gitProject(c);
+    execFileSync('git', ['-C', c.projectRoot, 'mv', 'src/a.js', 'src/renamed.js'], { stdio: 'ignore' });
+    expect(userDirtyFiles(c.projectRoot, ['src/renamed.js', 'src/b.js'])).toEqual(['src/renamed.js']);
   });
 });

@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanRoots, setup } from './_wp3-helpers.js';
 import { dispatchStep } from '../../template_project/.claude/ukit/runtime/mission/hooks.mjs';
-import { dispatchEnd, goalStatus, hostSubagentCapabilities } from '../../template_project/.claude/ukit/runtime/mission/goal.mjs';
+import { dispatchEnd, goalStatus } from '../../template_project/.claude/ukit/runtime/mission/goal.mjs';
 import { scheduleEvidence } from '../../template_project/.claude/ukit/runtime/mission/schedule.mjs';
 import { readEvents } from '../../template_project/.claude/ukit/runtime/mission/store.mjs';
 
@@ -13,27 +13,6 @@ const disp = (c, id) => readEvents(c.projectRoot, c.missionId).find((e) => e.kin
 const running = (c) => goalStatus(c.projectRoot, c.missionId, c.sessionKey).dispatches.filter((d) => d.status === 'running').length;
 
 describe('V5-04 host capabilities and bounds at admission', () => {
-  // V5-04 #26
-  it('identifies each host adapter with its real admission channel and the Codex no-hook limitation', () => {
-    const caps = hostSubagentCapabilities({ orchestration: { maxConcurrentSubagents: 6, hostSubagentLimits: { codex: 2 } } });
-    expect(Object.keys(caps).sort()).toEqual(['claude', 'codex', 'omp']);
-    expect(caps.claude.admission).toContain('PreToolUse hook');
-    expect(caps.omp.admission).toContain('batch tasks[]');
-    expect(caps.codex.admission).toContain('multi_agent launches are not intercepted');
-    expect(caps.codex.hooks).toBe(false);
-    expect(caps.claude.hooks).toBe(true);
-    expect(caps.codex).toMatchObject({ taskCap: 6, hostLimit: 2, effectiveCap: 2, bound: 'host:codex' });
-    expect(caps.omp).toMatchObject({ hostLimit: null, effectiveCap: 6, bound: 'config' });
-  });
-
-  // V5-04 #41
-  it('per-engine supported limits default to the hard maximum of eight and a host limit above the task cap is ignored', () => {
-    const caps = hostSubagentCapabilities(null);
-    for (const h of ['claude', 'codex', 'omp']) expect(caps[h]).toMatchObject({ effectiveCap: 8, bound: 'max', hostLimit: null });
-    const high = hostSubagentCapabilities({ orchestration: { maxConcurrentSubagents: 3, hostSubagentLimits: { omp: 7 } } });
-    expect(high.omp).toMatchObject({ hostLimit: 7, effectiveCap: 3, bound: 'config' });
-  });
-
   // V5-04 #42
   it('the admitted dispatch records the actual host, task cap, the bound that controls it and the machine resource state', async () => {
     const c = await setup();
@@ -41,6 +20,7 @@ describe('V5-04 host capabilities and bounds at admission', () => {
     await pre(c, 'a', config, {}, { ukit_harness: 'omp' });
     const d = disp(c, 'a');
     expect(d).toMatchObject({ host: 'omp', cap: 2, capBound: 'host:omp' });
+    expect(d.resources.source).toBe('controller-host');
     expect(d.resources.cpus).toBeGreaterThan(0);
     expect(d.resources.totalMemMb).toBeGreaterThan(d.resources.freeMemMb - 1);
     expect(Number.isFinite(d.resources.load1)).toBe(true);

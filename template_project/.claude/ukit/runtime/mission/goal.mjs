@@ -47,23 +47,6 @@ export function resolveEffectiveCap(config = null, engine = null) {
   const configured = Number.isFinite(Math.floor(Number(config?.orchestration?.maxConcurrentSubagents)));
   return { cap, bound: configured && cap < MAX_SUBAGENTS ? 'config' : 'max' };
 }
-// V5-04 #26/#41: what UKit knows about each supported host adapter: how a child launch reaches admission, the host limit in
-// force and the effective cap. `admission` names the real channel; Codex has no hook, so its native multi_agent is NOT
-// intercepted and only the `ukit mission dispatch` CLI path is governed.
-const ADMISSION = {
-  claude: 'PreToolUse hook on the Agent tool',
-  omp: 'tool hook on the task tool (batch tasks[] parsed into one dispatch each)',
-  codex: 'ukit mission dispatch CLI (no hooks; native multi_agent launches are not intercepted)',
-};
-export function hostSubagentCapabilities(config = null) {
-  const out = {};
-  for (const host of ['claude', 'omp', 'codex']) {
-    const { cap, bound } = resolveEffectiveCap(config, host);
-    const lim = Math.floor(Number(config?.orchestration?.hostSubagentLimits?.[host]));
-    out[host] = { host, admission: ADMISSION[host], taskCap: resolveSubagentCap(config), hostLimit: Number.isFinite(lim) && lim >= 1 && lim <= MAX_SUBAGENTS ? lim : null, effectiveCap: cap, bound, hooks: host !== 'codex', goal: goalSupport(host) };
-  }
-  return out;
-}
 export function resolveParallelDefault(config = null) {
   const n = Math.floor(Number(config?.handoff?.maxParallelAgents));
   return Math.min(resolveSubagentCap(config), Number.isFinite(n) && n >= 1 ? n : 2);
@@ -104,7 +87,9 @@ export function goalSupport(engine = null, native = null) {
 function resourceState(r) {
   const num = (v) => (Number.isFinite(Number(v)) ? Math.round(Number(v) * 100) / 100 : null);
   const o = r && typeof r === 'object' ? r : {};
-  return { load1: num(o.load1 ?? os.loadavg()[0]), freeMemMb: num(o.freeMemMb ?? os.freemem() / 1048576), totalMemMb: num(o.totalMemMb ?? os.totalmem() / 1048576), cpus: num(o.cpus ?? os.cpus().length) };
+  const caller = ['load1', 'freeMemMb', 'totalMemMb', 'cpus'].every((k) => o[k] != null);
+  // `controller-host`: sampled from the machine running the controller/CLI, not measured inside the worker.
+  return { load1: num(o.load1 ?? os.loadavg()[0]), freeMemMb: num(o.freeMemMb ?? os.freemem() / 1048576), totalMemMb: num(o.totalMemMb ?? os.totalmem() / 1048576), cpus: num(o.cpus ?? os.cpus().length), ...(caller ? {} : { source: 'controller-host' }) };
 }
 const jobIdOf = (toolUseId) => `dispatch-${clean(toolUseId, 60)}`;
 
@@ -329,7 +314,7 @@ export async function dispatchStart({ projectRoot, missionId, sessionKey, engine
       const heavyJobs = view.jobs.filter((x) => x.status === 'running' && x.heavy && now - Number(x.startedAt || x.ts || 0) < STALE_RUNNING_MS);
       const heavyRunning = live.filter((x) => x.heavy).length + heavyJobs.length;
       const packetRec = packetOf(packet);
-      const extra = { ...(lane ? { lane: clean(lane, 40) } : {}), ...(tier ? { tier: clean(tier, 20) } : {}), ...(reason ? { laneReason: clean(reason, 120) } : {}), ...(effort ? { effort: clean(effort, 20) } : {}), ...(requestedTier ? { requestedTier: clean(requestedTier, 20) } : {}), ...(key ? { key: clean(key, 40) } : {}), ...(heavy ? { heavy: clean(heavy, 20) } : {}), ...(fileList.length ? { files: fileList } : {}), ...(escalatedFrom ? { escalatedFrom: clean(escalatedFrom, 20) } : {}), ...(taskId && Number.isInteger(taskRevision) ? { taskId: clean(taskId, 20), taskRevision } : {}), ...(packetRec ? { packet: packetRec } : {}), resources: resourceState(resources), ...(Array.isArray(userOwnedDirty) && userOwnedDirty.length ? { userOwnedDirty: userOwnedDirty.map((f) => clean(f, 200)).slice(0, 20) } : {}), ...(routeFallback ? { routeFallback: { from: clean(routeFallback.from, 20), to: clean(routeFallback.to, 20), reason: clean(routeFallback.reason, 40) } } : {}), ...(routeBlocked ? { routeBlocked: { preferred: clean(routeBlocked.preferred, 20), reason: clean(routeBlocked.reason, 40), ...(Number.isFinite(routeBlocked.retryAt) ? { retryAt: routeBlocked.retryAt } : {}) } } : {}) };
+      const extra = { ...(lane ? { lane: clean(lane, 40) } : {}), ...(tier ? { tier: clean(tier, 20) } : {}), ...(reason ? { laneReason: clean(reason, 120) } : {}), ...(effort ? { effort: clean(effort, 20) } : {}), ...(requestedTier ? { requestedTier: clean(requestedTier, 20) } : {}), ...(key ? { key: clean(key, 40) } : {}), ...(heavy ? { heavy: clean(heavy, 20) } : {}), ...(fileList.length ? { files: fileList } : {}), ...(escalatedFrom ? { escalatedFrom: clean(escalatedFrom, 20) } : {}), ...(taskId && Number.isInteger(taskRevision) ? { taskId: clean(taskId, 20), taskRevision } : {}), ...(packetRec ? { packet: packetRec } : {}), ...(resources ? { resources: resourceState(resources) } : {}), ...(Array.isArray(userOwnedDirty) && userOwnedDirty.length ? { userOwnedDirty: userOwnedDirty.map((f) => clean(f, 200)).slice(0, 20) } : {}), ...(routeFallback ? { routeFallback: { from: clean(routeFallback.from, 20), to: clean(routeFallback.to, 20), reason: clean(routeFallback.reason, 40) } } : {}), ...(routeBlocked ? { routeBlocked: { preferred: clean(routeBlocked.preferred, 20), reason: clean(routeBlocked.reason, 40), ...(Number.isFinite(routeBlocked.retryAt) ? { retryAt: routeBlocked.retryAt } : {}) } } : {}) };
       batch.push({ kind: 'dispatch', dedupeKey: `dispatch:${sessionKey}:${tid}`, sessionKey, engine, data: { goalId: goal.goalId, toolUseId: tid, description: clean(description), subagentType: clean(subagentType, 60), model: clean(model, 60), background: Boolean(background), startedAt: now, ...(Number.isFinite(cap) ? { cap } : {}), ...(Number.isFinite(cap) && capBound ? { capBound: clean(capBound, 20) } : {}), ...(Number.isFinite(heavyCap) ? { heavyCap } : {}), ...(generation !== null ? { controllerGeneration: generation } : {}), ...(candidate ? { candidate: clean(candidate, 80) } : {}), ...(engine ? { host: clean(engine, 20) } : {}), ...(worktree ? { worktree: clean(worktree, 240) } : {}), ...(parentAgent ? { parentAgent: clean(parentAgent, 80) } : {}), ...extra } });
       out = { ok: true, goalId: goal.goalId, promptId: goal.promptId, activated };
       const endEv = (why, more = {}) => ({ kind: 'dispatch.end', dedupeKey: `dispatch.end:${sessionKey}:${tid}`, sessionKey, engine, data: { goalId: goal.goalId, toolUseId: tid, status: 'killed', reason: why, ...(more.owner ? { owner: clean(more.owner, 80) } : {}), ...(more.file ? { file: clean(more.file, 200) } : {}) } });

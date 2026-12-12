@@ -59,4 +59,11 @@ describe('V5-04 comparison of useful overlap and total time', () => {
     const failed = row(4, 100, [100, 100, 100, 100], {}); failed.failures = 1; failed.agents[0].outcome = 'fail';
     expect(compareLevels([row(1, 100, [100]), failed]).equivalent).toBe(false);
   });
+
+  it('agents that recorded no trigger command are never equivalent, with a reason', () => {
+    const none = (n, durs) => ({ n, wallClockMs: 100, failures: 0, agents: durs.map((d) => ({ durationMs: d, outcome: 'pass', lockWaitMs: 0 })) });
+    const cmp = compareLevels([none(1, [100]), none(4, [100, 100, 100, 100])]);
+    expect(cmp.equivalent).toBe(false);
+    expect(cmp.notEquivalentReason).toContain('missing-trigger-command');
+  });
 });
