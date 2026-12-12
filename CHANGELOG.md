@@ -2,6 +2,13 @@
 
 All notable changes to UKit are documented here.
 
+## 5.2.51 - 2026-12-12
+
+### Batch 8: V5-06 / V5-08 (5 more requirements proven against their sentence)
+- `resetVerificationPlanCache()` exported from the verification-plan engine so callers and tests can drop the module-level plan cache deterministically.
+- Ledger: 5 claims accepted by independent review (V5-06 #152 managed-template merge trigger through `diffInstallPlan`; V5-08 #2 task identity, state, pending operations and evidence recovered across compaction/resume/clear with duplicate job start and replayed publish intent refused; V5-08 #219/#220 v4.0.0 predecessor state continued with evidence reused and requirement/scope refs retained; V5-08 #42 one capture traced through journal, event log, graph and session binding, same mission via hook and Codex CLI). 9 claims rejected (generic or circular tests, missing clauses, uncalled internal API) stay partial.
+- Tests: w171CargoReuse, w171CargoEngineSingle, w171CargoWorkflowImpact, w171ManagedMergeContract, w171CargoEvidenceInvalidation, w172GraphScope, w172SessionRecovery, w172PredecessorUpgrade.
+
 ## 5.2.50 - 2026-12-12
 
 ### Batch 7: V5-09 / V5-20 / V5-05 (39 more requirements proven against their sentence)
