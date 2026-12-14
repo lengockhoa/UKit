@@ -1,13 +1,14 @@
 // @test-size medium
 // UVE batch 9 resource scheduling + worker hygiene.
-// Plan: integration, 15 cases. Real tmp slot dir (UKIT_UVE_SLOTS_DIR via env arg, removed in afterEach), one localhost
-// net.Server per leak case closed in finally; injected clock/memory so nothing sleeps. No child process spawn except
+// Plan: integration, 17 cases. Real tmp slot dir (UKIT_UVE_SLOTS_DIR via env arg, removed in afterEach), localhost
+// servers closed after use; injected clock/memory for slots. No child process spawn except
 // one throwaway `node -e ''` to obtain a dead pid.
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
+import { runWithReuseGate } from '../../../template_project/.claude/ukit/index/test-batches.mjs';
 import { spawnSync } from 'node:child_process';
 import {
   checkAction, shouldRecycle, killProcessTree, DEFAULT_RECYCLE,
@@ -51,22 +52,20 @@ describe('worker hygiene: leak detection between actions', () => {
     expect(verdict.findings.find((f) => f.kind === 'env').detail).toContain('W182_LEAK');
   });
 
-  it('an unreleased timer is reported as an active resource; clearing it inside the action is clean', async () => {
+  it.skipIf(typeof process.getActiveResourcesInfo !== 'function')('an unreleased timer is reported as an active resource; clearing it inside the action is clean', async () => {
     let t;
     let leaky;
     try { leaky = await checkAction(() => { t = setTimeout(() => {}, 60_000); }); }
     finally { clearTimeout(t); }
-    if (leaky.unobservable.some((u) => u.startsWith('timers'))) return; // runtime cannot observe timers: the verdict says so
     expect(kinds(leaky)).toContain('active-resources');
     const tidy = await checkAction(() => { const x = setTimeout(() => {}, 60_000); clearTimeout(x); });
     expect(tidy.clean).toBe(true);
   });
 
-  it('an open socket server (handle) is reported; closing it inside the action is clean', async () => {
+  it.skipIf(typeof process._getActiveHandles !== 'function')('an open socket server (handle) is reported; closing it inside the action is clean', async () => {
     let srv;
     const leaky = await checkAction(async () => { srv = net.createServer(); await new Promise((r) => srv.listen(0, '127.0.0.1', r)); });
     try {
-      if (leaky.unobservable.some((u) => u.startsWith('handles'))) return;
       expect(kinds(leaky)).toEqual(expect.arrayContaining(['active-handles']));
       expect(JSON.stringify(leaky.findings)).toContain('Server');
     } finally { await new Promise((r) => srv.close(r)); }
@@ -93,6 +92,21 @@ describe('worker recycling and process-tree termination', () => {
     expect(shouldRecycle({ busy: false, actions: 1, rssMb: 10 })).toMatchObject({ recycle: false, reason: 'within limits' });
     expect(shouldRecycle({ busy: false, actions: 3, rssMb: 10 }, { maxActions: 3, maxRssMb: 5000 }).recycle).toBe(true);
   });
+
+  it.each([['actions', DEFAULT_RECYCLE.maxActions], ['rssMb', DEFAULT_RECYCLE.maxRssMb]])(
+    'reuse gate selects a fresh batch at the %s threshold but not just below it', async (field, limit) => {
+      const calls = [];
+      const runBatch = async (ctx) => {
+        calls.push(ctx.reuse === true);
+        return { complete: true, fileErrors: [], silentFiles: [], results: [{ outcome: 'passed' }], peakRss: null };
+      };
+      for (const value of [limit - 1, limit]) {
+        const worker = { actions: 0, rssMb: 0, dirty: false, reusedBatches: 0, fallbacks: [], [field]: value };
+        await runWithReuseGate({ persistentWorkers: true }, { reuseArgs: ['x'] },
+          { index: 1, files: ['f'], reuse: true }, worker, { runBatch });
+      }
+      expect(calls).toEqual([true, false]);
+    });
 
   it('killProcessTree uses the platform mechanism: process group on POSIX, taskkill /T /F on Windows; bad pid refused', () => {
     const sent = [];

@@ -240326,9 +240326,10 @@
    "refs": [
     "test:tests/index/uve/w182WorkerProcess.test.js#ok and test-failure are structured responses echoing every receipt id and the executed scope",
     "test:tests/index/uve/w182WorkerProcess.test.js#infra-failure for crash, signal death, truncated frame and an ok final contradicting a failing result",
-    "test:tests/index/uve/w182WorkerProcess.test.js#cancel and timeout return their own status with cancel-received then tree-cleaned, and the child is gone"
+    "test:tests/index/uve/w182WorkerProcess.test.js#cancel and timeout return their own status with cancel-received then tree-cleaned, and the child is gone",
+    "doc:docs/release/uve-isolation.md"
    ],
-   "gap": "Worker protocol contract tested in isolation; no production runner invokes uve-worker-protocol.mjs to establish this behavior.",
+   "gap": "Worker protocol contract tested in isolation; no production runner invokes uve-worker-protocol.mjs to establish this behavior. Native impact also lacks a cancellation acknowledgement frame.",
    "source": "transcript-line-21858",
    "wave": "w18"
   },
@@ -240338,9 +240339,10 @@
    "to": 604,
    "status": "partial",
    "refs": [
-    "test:tests/index/uve/w182WorkerProcess.test.js#test stdout/stderr cannot forge a verdict: a final frame printed to stdout is not read from the control channel"
+    "test:tests/index/uve/w182WorkerProcess.test.js#test stdout/stderr cannot forge a verdict: a final frame printed to stdout is not read from the control channel",
+    "doc:docs/release/uve-isolation.md"
    ],
-   "gap": "Worker protocol contract tested in isolation; no production runner invokes uve-worker-protocol.mjs to establish this behavior.",
+   "gap": "Worker protocol contract tested in isolation; no production runner invokes uve-worker-protocol.mjs to establish this behavior. Native impact also lacks a cancellation acknowledgement frame.",
    "source": "transcript-line-21858",
    "wave": "w18"
   },
@@ -240350,9 +240352,10 @@
    "to": 605,
    "status": "partial",
    "refs": [
-    "test:tests/index/uve/w182WorkerProcess.test.js#test stdout/stderr cannot forge a verdict: a final frame printed to stdout is not read from the control channel"
+    "test:tests/index/uve/w182WorkerProcess.test.js#test stdout/stderr cannot forge a verdict: a final frame printed to stdout is not read from the control channel",
+    "doc:docs/release/uve-isolation.md"
    ],
-   "gap": "Worker protocol contract tested in isolation; no production runner invokes uve-worker-protocol.mjs to establish this behavior.",
+   "gap": "Worker protocol contract tested in isolation; no production runner invokes uve-worker-protocol.mjs to establish this behavior. Native impact also lacks a cancellation acknowledgement frame.",
    "source": "transcript-line-21858",
    "wave": "w18"
   },
@@ -240364,9 +240367,10 @@
    "refs": [
     "test:tests/index/uve/w182ProtocolContract.test.js#accepts a complete request and rejects each malformed field with a named error",
     "test:tests/index/uve/w182ProtocolContract.test.js#enforces the test-count and byte-size bounds",
-    "test:tests/index/uve/w182ProtocolContract.test.js#frames above the limit are refused on encode and rejected (not parsed) on read"
+    "test:tests/index/uve/w182ProtocolContract.test.js#frames above the limit are refused on encode and rejected (not parsed) on read",
+    "doc:docs/release/uve-isolation.md"
    ],
-   "gap": "Worker protocol contract tested in isolation; no production runner invokes uve-worker-protocol.mjs to establish this behavior.",
+   "gap": "Worker protocol contract tested in isolation; no production runner invokes uve-worker-protocol.mjs to establish this behavior. Native impact also lacks a cancellation acknowledgement frame.",
    "source": "transcript-line-21858",
    "wave": "w18"
   },
@@ -240377,9 +240381,10 @@
    "status": "partial",
    "refs": [
     "test:tests/index/uve/w182WorkerProcess.test.js#no silent retry: default is one attempt; an explicit policy retries only listed statuses with a new attemptId and the same actionId",
-    "test:tests/index/uve/w182WorkerProcess.test.js#infra-failure for crash, signal death, truncated frame and an ok final contradicting a failing result"
+    "test:tests/index/uve/w182WorkerProcess.test.js#infra-failure for crash, signal death, truncated frame and an ok final contradicting a failing result",
+    "doc:docs/release/uve-isolation.md"
    ],
-   "gap": "Worker protocol contract tested in isolation; no production runner invokes uve-worker-protocol.mjs to establish this behavior.",
+   "gap": "Worker protocol contract tested in isolation; no production runner invokes uve-worker-protocol.mjs to establish this behavior. Native impact also lacks a cancellation acknowledgement frame.",
    "source": "transcript-line-21858",
    "wave": "w18"
   },
@@ -240389,9 +240394,10 @@
    "to": 610,
    "status": "partial",
    "refs": [
-    "test:tests/index/uve/w182WorkerProcess.test.js#no silent retry: default is one attempt; an explicit policy retries only listed statuses with a new attemptId and the same actionId"
+    "test:tests/index/uve/w182WorkerProcess.test.js#no silent retry: default is one attempt; an explicit policy retries only listed statuses with a new attemptId and the same actionId",
+    "doc:docs/release/uve-isolation.md"
    ],
-   "gap": "Worker protocol contract tested in isolation; no production runner invokes uve-worker-protocol.mjs to establish this behavior.",
+   "gap": "Worker protocol contract tested in isolation; no production runner invokes uve-worker-protocol.mjs to establish this behavior. Native impact also lacks a cancellation acknowledgement frame.",
    "source": "transcript-line-21858",
    "wave": "w18"
   },
@@ -240403,9 +240409,10 @@
    "refs": [
     "test:tests/index/uve/w182WorkerProcess.test.js#a frame for another candidate, attempt or protocol version is rejected and never counted",
     "test:tests/index/uve/w182ProtocolContract.test.js#rejects frames whose request, attempt, action, snapshot or candidate differ, and unknown types",
-    "test:tests/index/uve/w182ProtocolContract.test.js#a worker cannot answer a different request: validateResponse names each mismatching id"
+    "test:tests/index/uve/w182ProtocolContract.test.js#a worker cannot answer a different request: validateResponse names each mismatching id",
+    "doc:docs/release/uve-isolation.md"
    ],
-   "gap": "Worker protocol contract tested in isolation; no production runner invokes uve-worker-protocol.mjs to establish this behavior.",
+   "gap": "Worker protocol contract tested in isolation; no production runner invokes uve-worker-protocol.mjs to establish this behavior. Native impact also lacks a cancellation acknowledgement frame.",
    "source": "transcript-line-21858",
    "wave": "w18"
   },
@@ -240437,13 +240444,14 @@
    "row": "UVE",
    "from": 641,
    "to": 641,
-   "status": "done",
+   "status": "partial",
    "refs": [
     "test:tests/index/uve/w182ResourceHygiene.test.js#recycles only between actions: busy vetoes everything; dirty, action count and RSS each retire the worker",
     "test:tests/index/testBatchesAffinity.test.js#recycles on contamination: fresh rerun is authoritative and worker is retired",
-    "test:tests/index/testBatchesAffinity.test.js#flag off or unmarked batch runs a single fresh process"
+    "test:tests/index/testBatchesAffinity.test.js#flag off or unmarked batch runs a single fresh process",
+    "test:tests/index/uve/w182ResourceHygiene.test.js#reuse gate selects a fresh batch at the %s threshold but not just below it"
    ],
-   "gap": "",
+   "gap": "The reuse gate selects fresh batches at fixed action or RSS limits, but does not reset the counters or establish a replacement worker.",
    "source": "transcript-line-21858",
    "wave": "w18"
   },
