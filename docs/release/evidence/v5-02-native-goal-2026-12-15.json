@@ -1,0 +1,196 @@
+{
+  "probe": "v5-02-native-goal",
+  "adapterVersion": 1,
+  "ranAt": "2026-12-14T17:52:50.151Z",
+  "host": {
+    "platform": "darwin-arm64",
+    "node": "v22.22.1"
+  },
+  "claude": {
+    "host": "claude",
+    "installed": true,
+    "version": "2.1.332 (Claude Code)",
+    "maxCondition": 4000,
+    "transcripts": [
+      {
+        "transcript": "1a8f4646-e334-4381-8644-4616999d32f3.jsonl",
+        "records": {
+          "goal_status:not-met:sentinel": 1,
+          "local_command:goal <condition>": 1,
+          "goal_status:not-met": 10,
+          "goal_status:met:sentinel": 1,
+          "local_command:goal clear": 1
+        },
+        "firstAt": "2026-12-14T17:36:45.117Z",
+        "lastAt": "2026-12-14T17:39:01.972Z",
+        "host": {
+          "entrypoint": "sdk-cli",
+          "version": "2.1.332"
+        },
+        "lifecycle": [
+          "goal_status:not-met:sentinel",
+          "local_command:goal <condition>",
+          "goal_status:not-met",
+          "goal_status:not-met",
+          "goal_status:not-met",
+          "goal_status:not-met",
+          "goal_status:met:sentinel",
+          "local_command:goal clear"
+        ],
+        "adapterFullScan": {
+          "status": "cleared",
+          "ms": 0.7
+        },
+        "adapterDefault": {
+          "status": "cleared",
+          "ms": 0.4
+        }
+      },
+      {
+        "transcript": "573997f4-a661-4c28-a1b9-4e74a3995ea5.jsonl",
+        "records": {
+          "goal_status:not-met:sentinel": 56,
+          "goal_status:not-met": 192
+        },
+        "firstAt": "2026-12-10T00:00:36.720Z",
+        "lastAt": "2026-12-14T17:45:49.640Z",
+        "host": {
+          "entrypoint": "cli",
+          "version": "2.1.332"
+        },
+        "lifecycle": [
+          "goal_status:not-met:sentinel",
+          "goal_status:not-met",
+          "goal_status:not-met:sentinel",
+          "goal_status:not-met:sentinel",
+          "goal_status:not-met",
+          "goal_status:not-met"
+        ],
+        "adapterFullScan": {
+          "status": "active",
+          "ms": 3.5
+        },
+        "adapterDefault": {
+          "status": "active",
+          "ms": 3
+        }
+      }
+    ]
+  },
+  "codex": {
+    "host": "codex",
+    "installed": true,
+    "version": "codex-cli 0.172.0",
+    "readerProcess": "separate app-server per read (the CLI path)",
+    "steps": {
+      "beforeSet": {
+        "status": "unknown",
+        "reason": "thread-not-found",
+        "version": "0.172.0",
+        "ms": 15.4,
+        "support": {
+          "available": true,
+          "verified": false,
+          "operation": "app-server:thread/goal/get",
+          "version": "0.172.0",
+          "state": {
+            "status": "unknown",
+            "observedAt": "2026-12-14T17:52:50.771Z",
+            "reason": "thread-not-found"
+          }
+        }
+      },
+      "ownerSet": "ok",
+      "afterSet": {
+        "status": "active",
+        "condition": "UKit mission M-probe prompt P-1: probe goal. Met only when `ukit mission close-check` reports closable.",
+        "nativeStatus": "active",
+        "version": "0.172.0",
+        "ms": 14.4,
+        "support": {
+          "available": true,
+          "verified": true,
+          "operation": "app-server:thread/goal/get",
+          "version": "0.172.0",
+          "state": {
+            "status": "active",
+            "condition": "UKit mission M-probe prompt P-1: probe goal. Met only when `ukit mission close-check` reports closable.",
+            "observedAt": "2026-12-14T17:52:50.957Z"
+          }
+        }
+      },
+      "cliDispatch": {
+        "exit": 0,
+        "ms": 190.9,
+        "support": {
+          "host": "codex",
+          "adapterVersion": 2,
+          "mode": "native",
+          "operation": "app-server:thread/goal/get",
+          "nativeVersion": "0.172.0",
+          "nativeState": {
+            "status": "active",
+            "condition": "UKit mission M-probe prompt P-1: probe goal. Met only when `ukit mission close-check` reports closable.",
+            "observedAt": "2026-12-14T17:52:51.266Z"
+          },
+          "continuationOwner": "host-native-goal",
+          "limits": [
+            "ukit-never-sets-or-clears-the-native-goal",
+            "native-met-is-not-ukit-closure",
+            "native-state-read-at-activation-and-claude-stop"
+          ]
+        }
+      },
+      "ownerSetTooLong": "goal objective must be at most 4000 characters",
+      "ownerClear": "ok",
+      "afterClear": {
+        "status": "none",
+        "version": "0.172.0",
+        "ms": 14.8,
+        "support": {
+          "available": true,
+          "verified": true,
+          "operation": "app-server:thread/goal/get",
+          "version": "0.172.0",
+          "state": {
+            "status": "none",
+            "observedAt": "2026-12-14T17:52:51.342Z"
+          }
+        }
+      },
+      "unknownThread": {
+        "status": "unknown",
+        "reason": "thread-not-found",
+        "version": "0.172.0",
+        "ms": 44.4,
+        "support": {
+          "available": true,
+          "verified": false,
+          "operation": "app-server:thread/goal/get",
+          "version": "0.172.0",
+          "state": {
+            "status": "unknown",
+            "observedAt": "2026-12-14T17:52:51.357Z",
+            "reason": "thread-not-found"
+          }
+        }
+      }
+    }
+  },
+  "omp": {
+    "host": "omp",
+    "installed": true,
+    "version": "omp/18.20.0",
+    "printModeGoal": {
+      "exit": 2,
+      "message": "Error: --goal requires an interactive terminal (not --print or --mode)."
+    },
+    "adapter": {
+      "host": "omp",
+      "source": "none",
+      "adapterVersion": 1,
+      "status": "unobservable",
+      "reason": "omp-goal-interactive-only-no-readable-state"
+    }
+  }
+}

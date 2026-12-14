@@ -3663,6 +3663,14 @@ export async function runStopCoordinator({
     : merged.loopBreak === true || merged.blockedOutcome === true || merged.pretoolBlocked === true ? 'BLOCKED_AND_STOP'
     : merged.quotaPause === true || handoff?.waitForApproval === true ? 'WAIT_FOR_APPROVAL' : 'COMPLETE_AND_STOP';
 
+  // V5-02 #086/#284: when the session carries a native Claude `/goal`, record which component owns the next action
+  // (UKit Stop gate vs the host goal evaluator); the other signal is an input. Advisory: never changes the decision.
+  try {
+    const { recordStopContinuation } = await import('./mission/native-goal.mjs');
+    const owner = await recordStopContinuation({ projectRoot, payload, merged });
+    if (owner) merged.continuationOwner = owner.owner;
+  } catch { /* advisory: never changes the stop */ }
+
   // C85 TASK-015 (BL-015): advisory review-policy verdict. The evaluator runs
   // only when a route record exists; its action + namedCheck are recorded on
   // the output and a review-policy receipt lands in decisions.tsv. The gate's

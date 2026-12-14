@@ -244732,6 +244732,121 @@
     "test:tests/scripts/languageIntakeAb.test.js#the English and Vietnamese masters carry the same numbered requirements, sections and literals"
    ],
    "gap": ""
+  },
+  {
+   "row": "V5-02",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L530-1029",
+   "wave": "w22",
+   "from": 82,
+   "to": 82,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-02-native-goal-2026-12-15.json",
+    "doc:docs/release/v5-02-native-goal.md",
+    "test:tests/mission/w150NativeGoalAdapter.test.js#reads a goal set with /goal as active, with host version and entrypoint",
+    "test:tests/mission/w150NativeGoalAdapter.test.js#reads an active thread goal through read-only thread/goal/get",
+    "test:tests/cli/w150MissionGoalCli.test.js#native --engine claude reads the transcript goal and lists the host operations"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-02",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L530-1029",
+   "wave": "w22",
+   "from": 83,
+   "to": 83,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w150NativeGoalAdapter.test.js#links an English prompt and the closure predicate, within the host limit, unauthorized until the owner sets it",
+    "test:tests/cli/w150MissionGoalCli.test.js#condition proposes a compact English condition for the captured task, never sets it",
+    "doc:docs/release/evidence/v5-02-native-goal-2026-12-15.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-02",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L530-1029",
+   "wave": "w22",
+   "from": 86,
+   "to": 86,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w150NativeGoalBinding.test.js#UKit block wins and the active native goal is recorded as an input",
+    "test:tests/mission/w150NativeGoalBinding.test.js#a UKit release leaves the host goal evaluator as the owner"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-02",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L530-1029",
+   "wave": "w22",
+   "from": 92,
+   "to": 92,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-02-native-goal-2026-12-15.json",
+    "test:tests/mission/w150NativeGoalBinding.test.js#Claude: an active /goal in the session transcript binds the UKit goal in native mode",
+    "test:tests/mission/w150NativeGoalBinding.test.js#Codex: the CLI pre-probed app-server state is used",
+    "test:tests/mission/w150NativeGoalBinding.test.js#omp: the goal records that the native state is unobservable"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-02",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L530-1029",
+   "wave": "w22",
+   "from": 102,
+   "to": 102,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w150NativeGoalBinding.test.js#records native mode only when the host goal was read as active",
+    "test:tests/mission/w150NativeGoalBinding.test.js#probes lazily: once at activation, never on later dispatches",
+    "test:tests/mission/w150NativeGoalBinding.test.js#Claude: an active /goal in the session transcript binds the UKit goal in native mode"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-02",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L530-1029",
+   "wave": "w22",
+   "from": 282,
+   "to": 282,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-02-native-goal-2026-12-15.json",
+    "doc:scripts/bench/native-goal-probe.mjs",
+    "test:tests/mission/w150NativeGoalBinding.test.js#Claude: an active /goal in the session transcript binds the UKit goal in native mode",
+    "test:tests/mission/w150NativeGoalBinding.test.js#Codex: the CLI pre-probed app-server state is used"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-02",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L530-1029",
+   "wave": "w22",
+   "from": 284,
+   "to": 284,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w150NativeGoalBinding.test.js#UKit block wins and the active native goal is recorded as an input",
+    "test:tests/mission/w150NativeGoalBinding.test.js#a UKit release leaves the host goal evaluator as the owner",
+    "doc:docs/release/v5-02-native-goal.md"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-02",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L530-1029",
+   "wave": "w22",
+   "from": 287,
+   "to": 287,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/w150NativeGoalBinding.test.js#records native mode only when the host goal was read as active",
+    "test:tests/mission/w150NativeGoalBinding.test.js#Claude: an active /goal in the session transcript binds the UKit goal in native mode",
+    "doc:docs/release/evidence/v5-02-native-goal-2026-12-15.json"
+   ],
+   "gap": ""
   }
  ]
 }

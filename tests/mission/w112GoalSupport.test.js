@@ -2,7 +2,7 @@
 // V5-02: the goal records which support level carries it (native vs UKit continuation) per host mode.
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanRoots, setup } from './_wp3-helpers.js';
-import { dispatchStart, goalStatus, goalSupport, GOAL_ADAPTER_VERSION } from '../../template_project/.claude/ukit/runtime/mission/goal.mjs';
+import { dispatchStart, goalStatus, goalSupport, GOAL_ADAPTER_VERSION, NATIVE_GOAL_LIMITS } from '../../template_project/.claude/ukit/runtime/mission/goal.mjs';
 import { readEvents } from '../../template_project/.claude/ukit/runtime/mission/store.mjs';
 
 afterEach(cleanRoots);
@@ -11,7 +11,7 @@ const start = (c, o = {}) => dispatchStart({ projectRoot: c.projectRoot, mission
 describe('goal support level', () => {
   // V5-02 #85
   it('falls back to the UKit continuation when no native operation is reported', () => {
-    expect(goalSupport('claude', null)).toMatchObject({ mode: 'ukit-continuation', fallbackReason: 'no-native-goal-api' });
+    expect(goalSupport('claude', null)).toMatchObject({ mode: 'ukit-continuation', fallbackReason: 'native-goal-not-probed' });
   });
   // V5-02 #85
   it('detects an unavailable or unverified native path before falling back', () => {
@@ -22,7 +22,7 @@ describe('goal support level', () => {
   // V5-02 #85
   it('uses the native path only when it is available and verified', () => {
     const s = goalSupport('omp', { available: true, verified: true, operation: 'goal.create', version: '2.1' });
-    expect(s).toMatchObject({ mode: 'native', operation: 'goal.create', nativeVersion: '2.1', limits: [] });
+    expect(s).toMatchObject({ mode: 'native', operation: 'goal.create', nativeVersion: '2.1', continuationOwner: 'host-native-goal', limits: NATIVE_GOAL_LIMITS });
     expect(s.fallbackReason).toBeUndefined();
   });
   // V5-02 #92
@@ -56,7 +56,7 @@ describe('goal support level', () => {
     expect(ev.data.goalId).toBe(r.goalId);
     expect(ev.data.support).toMatchObject({ adapterVersion: GOAL_ADAPTER_VERSION, operation: 'dispatchStart' });
     expect(ev.data.support.limits.length).toBeGreaterThan(0);
-    expect(ev.data.support.limits).toContain('no-native-goal-api-on-any-engine');
+    expect(ev.data.support.limits).toContain('native-goal-state-not-probed');
   });
   // V5-02 #287
   it('a later dispatch keeps the activation support record unchanged', async () => {

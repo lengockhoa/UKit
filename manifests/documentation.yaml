@@ -1683,6 +1683,18 @@ entries:
     archive_policy: never
     notes: UKit v5 language intake measurement - baseline 4.0.1 vs candidate on matched EN/VI masters (V5-20); maintainer-only, not shipped to user projects
 
+  - id: docs-release-v5-02-native-goal
+    path: docs/release/v5-02-native-goal.md
+    class: canonical
+    audience: [maintainer]
+    owner: product
+    source_of_truth: docs/release/v5-02-native-goal.md
+    merge_strategy: none
+    load_policy: on-demand
+    validation: [manual]
+    archive_policy: never
+    notes: UKit v5 native Goal adapter - observed Claude/Codex/omp goal state, one continuation owner, live probe evidence (V5-02); maintainer-only, not shipped to user projects
+
   - id: docs-release-v5-heldout-review
     path: docs/release/v5-heldout-review.md
     class: canonical

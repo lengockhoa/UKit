@@ -2,6 +2,20 @@
 
 All notable changes to UKit are documented here.
 
+## 5.2.59 - 2026-12-15
+
+### Batch 15: V5-02 native Goal adapter
+- New `mission/native-goal.mjs`: UKit reads the host's own Goal state and never sets, changes or clears it.
+  - Claude Code: session transcript `goal_status` / `/goal` records. The scan goes backward in chunks and is bounded at 8 MiB; "no goal" is reported only after a whole-file scan.
+  - Codex: `codex app-server` `thread/goal/get`, bounded at 3 s.
+  - omp: recorded as unobservable.
+- Goal activation (first Agent/Task dispatch) reads the native state before the goal attaches. It records host, adapter version, operation, native version and state, binding, `continuationOwner` and limits on `goal.activate`. Native mode is recorded only when the host goal was read as active; otherwise the fallback reason is named.
+- Each Claude Stop records the one continuation owner as a `goal.continuation` mission event (`ukit-stop-gate` / `host-native-goal` / `none`), with every other signal kept as an input. A native "met" is marked as not UKit closure. The stop decision is unchanged.
+- Codex `ukit mission dispatch start` reads the goal of `CODEX_THREAD_ID` and passes it to the activation.
+- New `ukit mission goal native [--engine claude|codex|omp]` and `ukit mission goal condition`. The condition command proposes a compact English condition tied to the closure predicate; the owner authorizes it by setting it.
+- Live probe (`scripts/bench/native-goal-probe.mjs`) against Claude Code 2.1.332, codex-cli 0.172.0 and omp 18.20.0: `docs/release/evidence/v5-02-native-goal-2026-12-15.json`, described in `docs/release/v5-02-native-goal.md`.
+- Trace: V5-02 #082, #083, #086, #092, #102, #282, #284 and #287 are done.
+
 ## 5.2.58 - 2026-12-14
 
 ### Batch 14: V5-20 measured intake + release tooling follow-ups

@@ -22,6 +22,7 @@ import { writeCheckpoint, latestCheckpoint } from './checkpoint.mjs';
 import { detectDrift } from './drift.mjs';
 import { activeTaskOf, buildWorkingMemory } from './working.mjs';
 import { classifyHeavy, resolveHeavyCap, declaredFiles } from './schedule.mjs';
+import { readClaudeNativeGoal, ompNativeGoal, toNativeSupport } from './native-goal.mjs';
 import { goalStatus, dispatchStart, dispatchEnd, dispatchAsync, resolveEffectiveCap, stopGoal, resumeGoal, jobStart, jobEnd } from './goal.mjs';
 import { keepsOwnerStop } from './plan.mjs';
 import { resolveWorkerRoute, observedUnavailable, routeCooldownMs, nextRouteCondition } from './route-fallback.mjs';
@@ -447,6 +448,19 @@ function failureText(payload, r) {
   return parts.filter((x) => typeof x === 'string').join('\n').slice(0, 4000);
 }
 
+// V5-02 #082/#102: the host's native Goal state is read before the goal is attached (lazily: only on activation).
+// Claude: the session transcript; omp: unobservable (recorded as such); Codex: the CLI pre-probes the app-server and
+// passes the adapter state as `ukit_native_goal` (no hook process can query it without a thread id).
+function nativeGoalProbe(engine, payload) {
+  if (engine === 'claude') {
+    const t = payload?.transcript_path ?? payload?.transcriptPath;
+    return () => toNativeSupport(readClaudeNativeGoal(t));
+  }
+  if (engine === 'omp') return () => toNativeSupport(ompNativeGoal());
+  const pre = payload?.ukit_native_goal;
+  return pre && typeof pre === 'object' && pre.host === 'codex' ? () => toNativeSupport(pre) : null;
+}
+
 export async function dispatchStep({ projectRoot, payload, config } = {}) {
   try {
     const cfg = config ?? readConfig(projectRoot);
@@ -505,7 +519,7 @@ export async function dispatchStep({ projectRoot, payload, config } = {}) {
       if (wr.blocked) { routeNext = nextRouteCondition({ config: cfg, blocked: wr, observed }); routeBlocked = { preferred: wr.preferred, reason: wr.reason, ...(routeNext.retryAt ? { retryAt: routeNext.retryAt } : {}) }; }
       else if (wr.substituted) { routeFallback = wr.fallback; l = { ...l, tier: wr.tier, reason: `route-fallback ${wr.fallback.from}->${wr.tier} (${wr.fallback.reason})${l.reason ? `; ${l.reason}` : ''}` }; }
       const dFiles = declaredFiles(batch ? p : input, it.text);
-      res = await dispatchStart({ projectRoot, missionId, sessionKey, engine, toolUseId: ids[i], description: it.description, subagentType: it.known ? (it.agent || str(input.subagent_type) || str(input.agent)) : 'unknown-shape', model, background: it.background, cap, lane: l?.lane, tier: l?.tier, effort: l?.effort, reason: l?.reason, requestedTier: l?.requestedTier, key: akey, escalatedFrom: l?.escalatedFrom, routeFallback, routeBlocked, heavy: classifyHeavy(text), heavyCap: resolveHeavyCap(cfg), files: dFiles, worktree: launchDir(payload), parentAgent: str(payload.agent_id) || null, capBound, userOwnedDirty: userDirtyFiles(projectRoot, dFiles), resources: {}, /* opt-in (V5-04 #105): recorded only when the dispatcher supplies ukit_anchors / ukit_playbook / ukit_proof; no engine emits them by default */ packet: { anchors: Array.isArray(p.ukit_anchors || input.ukit_anchors) ? (p.ukit_anchors || input.ukit_anchors).filter((x) => typeof x === 'string') : [], playbook: str(p.ukit_playbook || input.ukit_playbook), proof: str(p.ukit_proof || input.ukit_proof) }, ...bound });
+      res = await dispatchStart({ projectRoot, missionId, sessionKey, engine, toolUseId: ids[i], description: it.description, subagentType: it.known ? (it.agent || str(input.subagent_type) || str(input.agent)) : 'unknown-shape', model, background: it.background, cap, lane: l?.lane, tier: l?.tier, effort: l?.effort, reason: l?.reason, requestedTier: l?.requestedTier, key: akey, escalatedFrom: l?.escalatedFrom, routeFallback, routeBlocked, heavy: classifyHeavy(text), heavyCap: resolveHeavyCap(cfg), files: dFiles, worktree: launchDir(payload), parentAgent: str(payload.agent_id) || null, capBound, userOwnedDirty: userDirtyFiles(projectRoot, dFiles), resources: {}, nativeGoal: nativeGoalProbe(engine, payload), /* opt-in (V5-04 #105): recorded only when the dispatcher supplies ukit_anchors / ukit_playbook / ukit_proof; no engine emits them by default */ packet: { anchors: Array.isArray(p.ukit_anchors || input.ukit_anchors) ? (p.ukit_anchors || input.ukit_anchors).filter((x) => typeof x === 'string') : [], playbook: str(p.ukit_playbook || input.ukit_playbook), proof: str(p.ukit_proof || input.ukit_proof) }, ...bound });
       if (res?.controllerHeld) {
         for (const id of started) await dispatchEnd({ projectRoot, missionId, toolUseId: id, status: 'killed', sessionKey, force: true });
         res.verdict = { permissionDecision: 'deny', permissionDecisionReason: 'Another session holds the controller lease for this mission: only it may dispatch. Do not retry; wait for its lease to expire or hand over explicitly.' };

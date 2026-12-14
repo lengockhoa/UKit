@@ -60,26 +60,41 @@ function packetOf(p) {
   const out = { ...(anchors.length ? { anchors } : {}), ...(p.playbook ? { playbook: clean(p.playbook, 60) } : {}), ...(p.proof ? { proof: clean(p.proof, 200) } : {}) };
   return Object.keys(out).length ? out : null;
 }
-// V5-02 #85/#92/#283/#287: how the goal is carried on this host. UKit ships no native host Goal API today, so every engine
-// uses the UKit continuation (mission events + hooks/CLI). A caller that really probed a native operation passes
-// {available, verified, operation, version}; only a VERIFIED native operation is used, anything else falls back and says why.
-export const GOAL_ADAPTER_VERSION = 1;
-export const GOAL_LIFECYCLE_LIMITS = ['goal-is-a-mission-event-not-a-host-object', 'no-native-goal-api-on-any-engine', 'lifecycle-advances-only-on-hook-or-cli-events'];
-// `native` is a seam for a future host probe: no production caller passes it today, so production always records
-// `no-native-goal-api`. The limits name what actually applies to the fallback reason.
-const limitsFor = (reason) => reason === 'no-native-goal-api' ? GOAL_LIFECYCLE_LIMITS
-  : [GOAL_LIFECYCLE_LIMITS[0], reason === 'native-unavailable' ? 'native-goal-api-unavailable' : 'native-goal-api-unverified', GOAL_LIFECYCLE_LIMITS[2]];
+// V5-02 #82/#85/#92/#102/#283/#287: how the goal is carried on this host. Claude Code (`/goal`, transcript goal_status) and
+// Codex (app-server thread/goal/*) expose a native Goal; omp's `--goal` is interactive-only and unobservable. The native
+// state is READ at activation (native-goal.mjs) — UKit never sets or clears it. Native mode is recorded only when the
+// host goal was verified ACTIVE; anything else keeps the UKit continuation (mission events + hooks/CLI) and says why.
+export const GOAL_ADAPTER_VERSION = 2;
+export const GOAL_LIFECYCLE_LIMITS = ['goal-is-a-mission-event-not-a-host-object', 'native-goal-state-not-probed', 'lifecycle-advances-only-on-hook-or-cli-events'];
+// Limits that hold even when a native goal is active: UKit only reads it, and its met/cleared state is not UKit closure.
+export const NATIVE_GOAL_LIMITS = ['ukit-never-sets-or-clears-the-native-goal', 'native-met-is-not-ukit-closure', 'native-state-read-at-activation-and-claude-stop'];
+const REASON_LIMIT = { 'native-unavailable': 'native-goal-api-unavailable', 'native-unverified': 'native-goal-api-unverified', 'native-goal-not-set': 'no-native-goal-set-by-owner', 'native-state-unknown': 'native-goal-state-unknown' };
+const limitsFor = (reason) => reason === 'native-goal-not-probed' ? GOAL_LIFECYCLE_LIMITS
+  : [GOAL_LIFECYCLE_LIMITS[0], REASON_LIMIT[reason] || 'native-goal-api-unverified', GOAL_LIFECYCLE_LIMITS[2]];
+const compactState = (st) => {
+  if (!st || typeof st !== 'object') return null;
+  return { status: clean(st.status, 20) || 'unknown', ...(st.condition ? { condition: clean(st.condition, 200) } : {}), ...(st.observedAt ? { observedAt: clean(st.observedAt, 40) } : {}), ...(st.reason ? { reason: clean(st.reason, 120) } : {}) };
+};
+// `native` = {available, verified, operation, version?, state?}. A `state` (from native-goal.mjs#toNativeSupport) also
+// requires the host goal to be active; a native object without `state` is judged on available/verified/operation only.
 export function goalSupport(engine = null, native = null) {
   const host = ['claude', 'codex', 'omp'].includes(engine) ? engine : 'unknown';
-  const ok = native && native.available === true && native.verified === true && typeof native.operation === 'string' && native.operation;
-  const reason = ok ? null : !native ? 'no-native-goal-api' : native.available !== true ? 'native-unavailable' : 'native-unverified';
+  const opOk = native && native.available === true && native.verified === true && typeof native.operation === 'string' && native.operation;
+  const st = compactState(native?.state);
+  const ok = Boolean(opOk && (!st || st.status === 'active'));
+  const reason = ok ? null : !native ? 'native-goal-not-probed' : native.available !== true ? 'native-unavailable'
+    : !opOk ? (st && st.status === 'unknown' ? 'native-state-unknown' : 'native-unverified')
+    : st.status === 'unknown' ? 'native-state-unknown' : 'native-goal-not-set';
   return {
     host, adapterVersion: GOAL_ADAPTER_VERSION,
     mode: ok ? 'native' : 'ukit-continuation',
     operation: ok ? clean(native.operation, 60) : 'dispatchStart',
-    ...(ok && native.version ? { nativeVersion: clean(native.version, 40) } : {}),
+    ...(native?.operation && !ok ? { probe: clean(native.operation, 60) } : {}),
+    ...(native?.version ? { nativeVersion: clean(native.version, 40) } : {}),
+    ...(st ? { nativeState: st } : {}),
+    continuationOwner: ok ? 'host-native-goal' : 'ukit-executor',
     ...(reason ? { fallbackReason: reason } : {}),
-    limits: ok ? [] : limitsFor(reason),
+    limits: ok ? NATIVE_GOAL_LIMITS : limitsFor(reason),
   };
 }
 // V5-04 #247: the host resource state (load, free/total RAM, CPUs) at admission, so an N-way run reports what the machine
@@ -91,6 +106,8 @@ function resourceState(r) {
   // `controller-host`: sampled from the machine running the controller/CLI, not measured inside the worker.
   return { load1: num(o.load1 ?? os.loadavg()[0]), freeMemMb: num(o.freeMemMb ?? os.freemem() / 1048576), totalMemMb: num(o.totalMemMb ?? os.totalmem() / 1048576), cpus: num(o.cpus ?? os.cpus().length), ...(caller ? {} : { source: 'controller-host' }) };
 }
+// `nativeGoal` may be a function: it is called only when a goal is actually activated (one probe per goal, not per dispatch).
+const nativeOf = (n) => { if (typeof n !== 'function') return n; try { return n() || null; } catch { return null; } };
 const jobIdOf = (toolUseId) => `dispatch-${clean(toolUseId, 60)}`;
 
 // Fold state per session: {goal, dispatches: Map, jobs: Map, work: []}. Pure and incremental: applying events in seq
@@ -301,7 +318,7 @@ export async function dispatchStart({ projectRoot, missionId, sessionKey, engine
         const events = readEventsOfKinds(projectRoot, missionId, ['goal.close']);
         const promptId = originPrompt(projectRoot, missionId, sessionKey, events);
         const goalId = `G-${crypto.createHash('sha1').update(`${sessionKey}|${promptId}|${now}`).digest('hex').slice(0, 10)}`;
-        batch.push({ kind: 'goal.activate', dedupeKey: `goal:${sessionKey}:${promptId || 'none'}:${events.filter((e) => e.kind === 'goal.close' && e.sessionKey === sessionKey).length}`, sessionKey, engine, data: { goalId, promptId, sessionKey, engine, ts: now, support: goalSupport(engine, nativeGoal) } });
+        batch.push({ kind: 'goal.activate', dedupeKey: `goal:${sessionKey}:${promptId || 'none'}:${events.filter((e) => e.kind === 'goal.close' && e.sessionKey === sessionKey).length}`, sessionKey, engine, data: { goalId, promptId, sessionKey, engine, ts: now, support: goalSupport(engine, nativeOf(nativeGoal)) } });
         goal = { goalId, promptId }; activated = true;
       }
       const known = view.dispatches;

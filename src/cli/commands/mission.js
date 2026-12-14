@@ -50,6 +50,7 @@ export function printMissionHelp(log = console.log) {
   log('  dispatch start <id> "<brief>" [--background] [--task T-n] [--agent t] [--model m] | dispatch end <id> [completed|failed|killed]');
   log('              before/after spawning a subagent (Codex has no hooks): joins/activates the goal, refuses over the subagent cap (exit 1)');
   log('  reconcile-codex [--since <iso>]  record sub-agent dispatches missing from this project\'s Codex session rollouts ($CODEX_HOME or ~/.codex; idempotent)');
+  log('  goal native [--engine claude|codex|omp] [--transcript <jsonl>] [--thread <id>] [--json] | goal condition [--json]  read-only: the host\'s native Goal state; the compact goal condition the owner can set with /goal (UKit never sets or clears it)');
   log('  guard <command>  Codex: run BEFORE git commit/push/tag or npm publish; exit 1 = refused (owner STOP or release gate unmet)');
   log('  job start <id> "<command>" [--pid N] | job end <id> [completed|failed|killed]  a background shell job of the current goal (Codex); --pid records the OS process + start time');
   log('  job status | job reconcile  liveness by pid+start time (alive|dead|reused|unknown); reconcile settles dead/reused jobs as failed');
@@ -231,7 +232,7 @@ export async function runMission({ projectRoot = process.cwd(), argv: rawArgv = 
   const fail = (msg) => { log(`[UKit] mission: ${msg}`); process.exitCode = 1; };
   // An unknown subcommand is a usage error even before any mission exists — a typo such as
   // `ukit mission captur "<prompt>"` used to print "none active" and exit 0, silently dropping the prompt.
-  if (!['status', 'recall', 'detail', 'raw', 'restore', 'checkpoint', 'capture', 'plan', 'normalize', 'close-check', 'verify', 'reply-check', 'dispatch', 'job', 'maintain', 'delay', 'diagnosis', 'metrics', 'schedule-report', 'worktree', 'reconcile-codex', 'controller', 'guard'].includes(sub)) {
+  if (!['status', 'recall', 'detail', 'raw', 'restore', 'checkpoint', 'capture', 'plan', 'normalize', 'close-check', 'verify', 'reply-check', 'dispatch', 'job', 'maintain', 'delay', 'diagnosis', 'metrics', 'schedule-report', 'worktree', 'reconcile-codex', 'controller', 'guard', 'goal'].includes(sub)) {
     printMissionHelp(log);
     process.exitCode = 1;
     return;
@@ -417,6 +418,40 @@ export async function runMission({ projectRoot = process.cwd(), argv: rawArgv = 
       return;
     }
 
+    if (sub === 'goal') {
+      // V5-02: the host's native Goal, read-only. `native` shows what the adapter observes on this host; `condition`
+      // proposes the compact English goal condition the owner can set (UKit never sets or clears a native goal).
+      const op = argv[1] || 'native';
+      const ng = await load(projectRoot, 'native-goal.mjs');
+      if (!ng?.buildGoalCondition) { fail('native goal runtime unavailable (run `ukit install`).'); return; }
+      const json = argv.includes('--json');
+      if (op === 'condition') {
+        if (!missionId) { fail('goal condition needs an active mission (capture the prompt first).'); return; }
+        const gm = await load(projectRoot, 'goal.mjs');
+        const r = ng.buildGoalCondition({ projectRoot, missionId, sessionKey, promptId: gm?.goalStatus?.(projectRoot, missionId, sessionKey)?.promptId || null });
+        if (json) { log(JSON.stringify(r, null, 2)); return; }
+        log(safe(`[UKit] mission goal condition (${r.length}/${r.maxLength} chars, summary: ${r.summarySource}; not set — the owner sets it with /goal):`));
+        log(safe(r.condition));
+        return;
+      }
+      if (op !== 'native') { fail('goal native|condition [--json]'); return; }
+      const engineArg = flag(argv, '--engine');
+      const engine = typeof engineArg === 'string' ? engineArg : process.env.CODEX_THREAD_ID ? 'codex' : 'claude';
+      let st;
+      if (engine === 'codex') {
+        const t = flag(argv, '--thread');
+        st = await ng.readCodexNativeGoal({ threadId: typeof t === 'string' ? t : process.env.CODEX_THREAD_ID, cwd: projectRoot, timeoutMs: 5000 });
+      } else if (engine === 'omp') st = ng.ompNativeGoal();
+      else if (engine === 'claude') {
+        const t = flag(argv, '--transcript');
+        st = ng.readClaudeNativeGoal(typeof t === 'string' ? t : null);
+      } else { fail(`unknown engine ${engine} (expected claude|codex|omp).`); return; }
+      const out = { ...st, operations: ng.NATIVE_HOSTS[st.host]?.operations || [], maxCondition: ng.NATIVE_HOSTS[st.host]?.maxCondition ?? null };
+      if (json) { log(JSON.stringify(out, null, 2)); return; }
+      log(safe(`[UKit] mission goal native: ${out.host} ${out.status}${out.condition ? ` — ${out.condition}` : ''}${out.reason ? ` (${out.reason})` : ''}${out.version ? ` [host ${out.version}]` : ''}; source ${out.source}.`));
+      return;
+    }
+
     if (sub === 'dispatch' || sub === 'job') {
       // V5-02/04/08/20 on Codex (no tool hooks): the same runtime steps the Claude/omp hooks call, driven from the CLI.
       const rest = argv.slice(1);
@@ -461,7 +496,14 @@ export async function runMission({ projectRoot = process.cwd(), argv: rawArgv = 
       // the cap) would be deduped as a replay and never run, so it is refused here instead of being reported as admitted.
       const prev = missionId ? goalMod.goalStatus(projectRoot, missionId, sessionKey)?.dispatches.find((d) => d.toolUseId === id) : null;
       if (prev && prev.status !== 'running') { fail(`dispatch id ${id} was already used (${prev.status}); start it with a new id.`); return; }
-      const res = await hooks.dispatchStep({ projectRoot, payload: { hook_event_name: 'PreToolUse', tool_name: 'Agent', tool_use_id: id, session_id: sessionKey, ukit_harness: 'codex', tool_input: { description: text.slice(0, 200), prompt: text, run_in_background: bg, ...(typeof agent === 'string' ? { subagent_type: agent } : {}), ...(typeof taskArg === 'string' ? { task_id: taskArg } : {}), ...(typeof model === 'string' ? { model } : {}), ...(typeof filesArg === 'string' ? { files: filesArg.split(',').map((f) => f.trim()).filter(Boolean) } : {}) } } });
+      // V5-02 #082/#102: read the Codex thread's native goal (read-only app-server thread/goal/get) before a goal is attached.
+      let nativeGoal = null;
+      const threadId = process.env.CODEX_THREAD_ID;
+      if (threadId && !(missionId && goalMod.goalStatus(projectRoot, missionId, sessionKey))) {
+        const ng = await load(projectRoot, 'native-goal.mjs');
+        if (ng?.readCodexNativeGoal) nativeGoal = await ng.readCodexNativeGoal({ threadId, cwd: projectRoot, timeoutMs: 3000 });
+      }
+      const res = await hooks.dispatchStep({ projectRoot, payload: { hook_event_name: 'PreToolUse', tool_name: 'Agent', tool_use_id: id, session_id: sessionKey, ukit_harness: 'codex', ...(nativeGoal ? { ukit_native_goal: nativeGoal } : {}), tool_input: { description: text.slice(0, 200), prompt: text, run_in_background: bg, ...(typeof agent === 'string' ? { subagent_type: agent } : {}), ...(typeof taskArg === 'string' ? { task_id: taskArg } : {}), ...(typeof model === 'string' ? { model } : {}), ...(typeof filesArg === 'string' ? { files: filesArg.split(',').map((f) => f.trim()).filter(Boolean) } : {}) } } });
       if (!res?.ok) { fail(`dispatch ${id} not recorded (${res?.reason || 'error'}).`); return; }
       const v = res.verdict || {};
       if (v.permissionDecision === 'deny') { log(safe(`[UKit] mission: dispatch ${id} REFUSED - ${v.permissionDecisionReason} Do not spawn it.`)); process.exitCode = 1; return; }
