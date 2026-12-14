@@ -92,7 +92,7 @@ export function setupVersion({ root, version, env, log }) {
   if (ig.status !== 0 || installed !== version) throw new Error(`npm install -g ${PKG}@${version} failed: ${String(ig.stdout || '') + String(ig.stderr || '')}`.slice(0, 600));
   const ukit = path.join(pkgDir, 'bin', 'ukit');
   const sub = { cwd: pristine, env: e };
-  spawnSync('git', ['init', '-q'], sub);
+  spawnSync('git', ['init', '-q'], { ...sub, timeout: TIMEOUT });
   const inst = timed(process.execPath, [ukit, 'install', '--tools=all'], sub);
   if (inst.status !== 0) throw new Error(`ukit install (${version}) failed: ${inst.out.slice(-600)}`);
   const hook = path.join(pristine, '.claude', 'hooks', 'mission-capture.mjs');
@@ -196,9 +196,9 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   for (const k of Object.keys(env)) if (/^npm_config_.*registry$/i.test(k)) delete env[k]; // public registry only
   try {
     const viewInv = npmInvocation(['view', PKG, 'dist-tags.latest', '--json'], { env });
-    const latest = JSON.parse(spawnSync(viewInv.command, viewInv.args, { encoding: 'utf8', env, ...viewInv.options }).stdout || 'null');
+    const latest = JSON.parse(spawnSync(viewInv.command, viewInv.args, { encoding: 'utf8', timeout: TIMEOUT, env, ...viewInv.options }).stdout || 'null');
     const candidate = opt('--candidate', latest);
-    const integrity = (ver) => { const i = npmInvocation(['view', `${PKG}@${ver}`, 'dist.integrity', '--json'], { env }); return JSON.parse(spawnSync(i.command, i.args, { encoding: 'utf8', env, ...i.options }).stdout || 'null'); };
+    const integrity = (ver) => { const i = npmInvocation(['view', `${PKG}@${ver}`, 'dist.integrity', '--json'], { env }); return JSON.parse(spawnSync(i.command, i.args, { encoding: 'utf8', timeout: TIMEOUT, env, ...i.options }).stdout || 'null'); };
     const driver = path.join(root, 'hook-driver.mjs');
     fs.writeFileSync(driver, DRIVER);
     const masters = Object.fromEntries(['en', 'vi'].map((l) => { const file = path.join(FIX, `master-${l}.md`); return [l, { file, text: fs.readFileSync(file, 'utf8') }]; }));
