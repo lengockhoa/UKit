@@ -240071,11 +240071,11 @@
    "row": "UVE",
    "from": 198,
    "to": 198,
-   "status": "done",
+   "status": "partial",
    "refs": [
     "test:tests/index/uve/w181SemanticLane.test.js#identical context is deduplicated through the store; changed context calls the decider again"
    ],
-   "gap": "",
+   "gap": "Store reuse tested only with explicit storePath; applySemanticLane supplies no store or content-sensitive snippets.",
    "source": "P-1351",
    "wave": "w18"
   },
@@ -240425,11 +240425,11 @@
    "row": "UVE",
    "from": 628,
    "to": 628,
-   "status": "done",
+   "status": "partial",
    "refs": [
     "test:tests/index/uve/w182ResourceHygiene.test.js#a clean action is clean; leaked global, env var and process listener are each reported (and only growth counts)"
    ],
-   "gap": "",
+   "gap": "checkAction detects leaks in isolation, but the worker loop does not invoke it.",
    "source": "transcript-line-21858",
    "wave": "w18"
   },

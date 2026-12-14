@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
-  executeRequest, executeWithPolicy, makeRequest, STATUSES,
+  executeRequest, executeWithPolicy, makeRequest, processTreeGone, STATUSES,
 } from '../../../template_project/.claude/ukit/index/uve-worker-protocol.mjs';
 
 const dirs = [];
@@ -87,9 +87,15 @@ describe('worker supervisor: structured responses from real processes', () => {
     expect(cancelled.acks).toEqual(['cancel-received', 'tree-cleaned']);
     expect(() => process.kill(pid, 0)).toThrow(/ESRCH/);
 
-    const timedOut = await run({ ...base(), timeoutMs: 300 }, hang);
+    // Observe the actual supervisor PID even if timeout precedes worker initialization.
+    let timeoutPid;
+    const timedOut = await run({ ...base(), timeoutMs: 300 }, hang, {
+      isGone: (childPid) => { timeoutPid = childPid; return processTreeGone(childPid); },
+    });
     expect(timedOut).toMatchObject({ status: 'timeout', resourcesReleasable: true });
     expect(timedOut.acks).toEqual(['cancel-received', 'tree-cleaned']);
+    expect(timeoutPid).toBeGreaterThan(0);
+    expect(() => process.kill(timeoutPid, 0)).toThrow(/ESRCH/);
   }, 30_000);
 
   it('test stdout/stderr cannot forge a verdict: a final frame printed to stdout is not read from the control channel', async () => {

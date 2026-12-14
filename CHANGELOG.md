@@ -7,7 +7,7 @@ All notable changes to UKit are documented here.
 ### Batch 9: UVE verification contracts
 - Add regression coverage for conservative selection, semantic additions, ranking, evidence reuse, worker responses, cleanup and resource scheduling. No production execution policy changes.
 - Verify native installer selection, CPU, format and checksums across eight prebuilds alongside the existing packed-artifact checks. This is not execution on eight target hosts.
-- Trace 43 additional UVE requirements (167 of 800 proven). No new benchmark or end-to-end platform readiness claim; UVE #500 and #800 remain open.
+- Trace 41 additional UVE requirements (165 of 800 proven). No new benchmark or end-to-end platform readiness claim; UVE #500 and #800 remain open.
 
 ## 5.2.51 - 2026-12-12
 
