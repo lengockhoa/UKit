@@ -240046,11 +240046,11 @@
    "row": "UVE",
    "from": 190,
    "to": 190,
-   "status": "done",
+   "status": "partial",
    "refs": [
     "test:tests/index/uve/w181SemanticLane.test.js#only universe test ids whose referenced symbols exist in the change are validated"
    ],
-   "gap": "",
+   "gap": "applySemanticLane supplies no symbol inventory; positive symbol resolution tested only in isolation.",
    "source": "P-1351",
    "wave": "w18"
   },
@@ -240322,13 +240322,13 @@
    "row": "UVE",
    "from": 602,
    "to": 602,
-   "status": "done",
+   "status": "partial",
    "refs": [
     "test:tests/index/uve/w182WorkerProcess.test.js#ok and test-failure are structured responses echoing every receipt id and the executed scope",
     "test:tests/index/uve/w182WorkerProcess.test.js#infra-failure for crash, signal death, truncated frame and an ok final contradicting a failing result",
     "test:tests/index/uve/w182WorkerProcess.test.js#cancel and timeout return their own status with cancel-received then tree-cleaned, and the child is gone"
    ],
-   "gap": "",
+   "gap": "Worker protocol contract tested in isolation; no production runner invokes uve-worker-protocol.mjs to establish this behavior.",
    "source": "transcript-line-21858",
    "wave": "w18"
   },
@@ -240336,11 +240336,11 @@
    "row": "UVE",
    "from": 604,
    "to": 604,
-   "status": "done",
+   "status": "partial",
    "refs": [
     "test:tests/index/uve/w182WorkerProcess.test.js#test stdout/stderr cannot forge a verdict: a final frame printed to stdout is not read from the control channel"
    ],
-   "gap": "",
+   "gap": "Worker protocol contract tested in isolation; no production runner invokes uve-worker-protocol.mjs to establish this behavior.",
    "source": "transcript-line-21858",
    "wave": "w18"
   },
@@ -240348,11 +240348,11 @@
    "row": "UVE",
    "from": 605,
    "to": 605,
-   "status": "done",
+   "status": "partial",
    "refs": [
     "test:tests/index/uve/w182WorkerProcess.test.js#test stdout/stderr cannot forge a verdict: a final frame printed to stdout is not read from the control channel"
    ],
-   "gap": "",
+   "gap": "Worker protocol contract tested in isolation; no production runner invokes uve-worker-protocol.mjs to establish this behavior.",
    "source": "transcript-line-21858",
    "wave": "w18"
   },
@@ -240360,13 +240360,13 @@
    "row": "UVE",
    "from": 606,
    "to": 606,
-   "status": "done",
+   "status": "partial",
    "refs": [
     "test:tests/index/uve/w182ProtocolContract.test.js#accepts a complete request and rejects each malformed field with a named error",
     "test:tests/index/uve/w182ProtocolContract.test.js#enforces the test-count and byte-size bounds",
     "test:tests/index/uve/w182ProtocolContract.test.js#frames above the limit are refused on encode and rejected (not parsed) on read"
    ],
-   "gap": "",
+   "gap": "Worker protocol contract tested in isolation; no production runner invokes uve-worker-protocol.mjs to establish this behavior.",
    "source": "transcript-line-21858",
    "wave": "w18"
   },
@@ -240374,12 +240374,12 @@
    "row": "UVE",
    "from": 609,
    "to": 609,
-   "status": "done",
+   "status": "partial",
    "refs": [
     "test:tests/index/uve/w182WorkerProcess.test.js#no silent retry: default is one attempt; an explicit policy retries only listed statuses with a new attemptId and the same actionId",
     "test:tests/index/uve/w182WorkerProcess.test.js#infra-failure for crash, signal death, truncated frame and an ok final contradicting a failing result"
    ],
-   "gap": "",
+   "gap": "Worker protocol contract tested in isolation; no production runner invokes uve-worker-protocol.mjs to establish this behavior.",
    "source": "transcript-line-21858",
    "wave": "w18"
   },
@@ -240387,11 +240387,11 @@
    "row": "UVE",
    "from": 610,
    "to": 610,
-   "status": "done",
+   "status": "partial",
    "refs": [
     "test:tests/index/uve/w182WorkerProcess.test.js#no silent retry: default is one attempt; an explicit policy retries only listed statuses with a new attemptId and the same actionId"
    ],
-   "gap": "",
+   "gap": "Worker protocol contract tested in isolation; no production runner invokes uve-worker-protocol.mjs to establish this behavior.",
    "source": "transcript-line-21858",
    "wave": "w18"
   },
@@ -240399,13 +240399,13 @@
    "row": "UVE",
    "from": 611,
    "to": 611,
-   "status": "done",
+   "status": "partial",
    "refs": [
     "test:tests/index/uve/w182WorkerProcess.test.js#a frame for another candidate, attempt or protocol version is rejected and never counted",
     "test:tests/index/uve/w182ProtocolContract.test.js#rejects frames whose request, attempt, action, snapshot or candidate differ, and unknown types",
     "test:tests/index/uve/w182ProtocolContract.test.js#a worker cannot answer a different request: validateResponse names each mismatching id"
    ],
-   "gap": "",
+   "gap": "Worker protocol contract tested in isolation; no production runner invokes uve-worker-protocol.mjs to establish this behavior.",
    "source": "transcript-line-21858",
    "wave": "w18"
   },
@@ -240413,11 +240413,11 @@
    "row": "UVE",
    "from": 632,
    "to": 632,
-   "status": "done",
+   "status": "partial",
    "refs": [
     "test:tests/index/uve/w182ProtocolContract.test.js#every adapter explicitly declares reuseSafe=false and a reason; an unknown adapter has no manifest and cannot be requested"
    ],
-   "gap": "",
+   "gap": "Worker protocol contract tested in isolation; no production runner invokes uve-worker-protocol.mjs to establish this behavior.",
    "source": "transcript-line-21858",
    "wave": "w18"
   },
@@ -240473,11 +240473,11 @@
    "row": "UVE",
    "from": 687,
    "to": 687,
-   "status": "done",
+   "status": "partial",
    "refs": [
     "test:tests/index/uve/w182ResourceHygiene.test.js#priority boost is bounded: urgent/release jump the queue, FIFO within a priority, and after maxBoosts the oldest waiter wins"
    ],
-   "gap": "",
+   "gap": "pickNext tested with priority queues, but the production runner does not request urgent or release priority.",
    "source": "transcript-line-22023",
    "wave": "w18"
   },
@@ -240485,11 +240485,11 @@
    "row": "UVE",
    "from": 688,
    "to": 688,
-   "status": "done",
+   "status": "partial",
    "refs": [
     "test:tests/index/uve/w182ResourceHygiene.test.js#a stream of urgent work cannot starve a normal waiter indefinitely"
    ],
-   "gap": "",
+   "gap": "pickNext tested with priority queues, but the production runner does not request urgent or release priority.",
    "source": "transcript-line-22023",
    "wave": "w18"
   },
