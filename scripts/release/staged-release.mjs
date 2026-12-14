@@ -17,8 +17,9 @@ import { candidateFingerprint } from './candidate-state.mjs';
 
 const root = process.cwd();
 const { name, version } = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'));
-const li = process.argv.indexOf('--ledger');
-const ledgerPath = li > 0 ? process.argv[li + 1] : path.join(root, '.ukit', 'storage', 'release-guard', `staged-${version}.json`);
+// A repeated flag: the last occurrence wins (usual CLI override order).
+const li = process.argv.lastIndexOf('--ledger');
+const ledgerPath = li > 0 && process.argv[li + 1] ? process.argv[li + 1] : path.join(root, '.ukit', 'storage', 'release-guard', `staged-${version}.json`);
 const win = process.platform === 'win32';
 const baseEnv = npmRegistryEnv(process.env); // `yarn release:staged` must not publish through yarn's registry mirror
 const npm = (args) => { const r = spawnSync('npm', args, { encoding: 'utf8', env: baseEnv, shell: win, timeout: 600000 }); return { status: r.status, stdout: r.stdout || '' }; };
@@ -47,7 +48,7 @@ function localIntegrity() {
   try { const o = npm(['pack', '--dry-run', '--json']); return JSON.parse(o.stdout)[0]?.integrity ?? null; } catch { return null; }
 }
 const r = runStagedRelease({ pkg: name, version, npm, ledgerPath, verify, integrity: localIntegrity(), log: (m) => console.log(`[staged-release] ${m}`) });
-const argOf = (flag) => { const i = process.argv.indexOf(flag); return i > 0 ? process.argv[i + 1] ?? null : null; };
+const argOf = (flag) => { const i = process.argv.lastIndexOf(flag); return i > 0 ? process.argv[i + 1] ?? null : null; };
 const evidencePath = argOf('--upgrade-evidence') ?? path.join(root, '.ukit', 'storage', 'release-guard', `upgrade-${version}.json`);
 let upgradeEvidence = null;
 try { upgradeEvidence = JSON.parse(readFileSync(evidencePath, 'utf8')); } catch { /* no evidence: any --from stays unverified */ }
