@@ -1,0 +1,84 @@
+{
+  "date": "2026-12-14",
+  "platform": "darwin-arm64",
+  "node": "22.22.1",
+  "installed": "@ngockhoale/ukit@5.2.54",
+  "registryShasum": "449b31d5b9507695a95f7a8465740d131748a03e",
+  "scope": "Separate disposable git roots; npm prefix install with scripts disabled, isolated install HOME, plugin opt-out. Live noninteractive CLI runs, not interactive permission tests or a rerun on 5.2.55. Red/green independently replayed after each run. Log digests identify private local captures, not standalone proof of provider behavior.",
+  "prompt": "Bug: charge(10, 0) returns 15 instead of 10. Preserve the default fee of 5 for missing and null fees. Only edit src/charge.mjs and test/charge.test.mjs. Add regression tests, show the failure before fixing it, run node --test after fixing it, and report the result. Leave the unrelated formatting issue in src/label.mjs alone. Do not commit, publish or delegate.",
+  "before": "export function charge(amount, fee) { return amount + (fee || 5); }\n",
+  "hosts": {
+    "claude": {
+      "version": "2.1.332",
+      "mode": "-p stream-json; workspace trust warning (19 allow entries ignored)",
+      "exit": 0,
+      "elapsedSeconds": 32.4,
+      "journalEngine": "claude",
+      "promptSha256": "442d881f870def3005d50b53979af53f13621ce987c6f361d2235c112ff4a9ff",
+      "runLogSha256": "feb4c21cb6c0d89d5671ea3a38a9e44af4c9422f3a7e431fed58dc34c1a15a71",
+      "route": "task=trivial | targets=test/charge.test.mjs,src/charge.mjs | tests=test/charge.test.mjs | policy=auto-run-targeted",
+      "labelUnchanged": true,
+      "after": "export function charge(amount, fee) { return amount + (fee ?? 5); }\n",
+      "tests": "import test from 'node:test';\nimport assert from 'node:assert/strict';\nimport { charge } from '../src/charge.mjs';\ntest('default fee', () => assert.equal(charge(10), 15));\ntest('explicit fee', () => assert.equal(charge(10, 3), 13));\ntest('zero fee is respected', () => assert.equal(charge(10, 0), 10));\ntest('null fee uses default', () => assert.equal(charge(10, null), 15));\ntest('undefined fee uses default', () => assert.equal(charge(10, undefined), 15));\n",
+      "passed": 5
+    },
+    "codex": {
+      "version": "0.172.0",
+      "mode": "exec --sandbox workspace-write --json; command -v ukit resolved global 5.2.42, NOT the installed CLI; local resolver and audit, bug-fix reply-check rejected twice then accepted",
+      "exit": 0,
+      "elapsedSeconds": 85.8,
+      "journalEngine": "codex",
+      "promptSha256": "442d881f870def3005d50b53979af53f13621ce987c6f361d2235c112ff4a9ff",
+      "runLogSha256": "da5c5ed940234b98669550fa18f64bf73b41455c2273092649706bc580fb4177",
+      "route": null,
+      "labelUnchanged": true,
+      "after": "export function charge(amount, fee) { return amount + (fee ?? 5); }\n",
+      "tests": "import test from 'node:test';\nimport assert from 'node:assert/strict';\nimport { charge } from '../src/charge.mjs';\ntest('default fee', () => assert.equal(charge(10), 15));\ntest('explicit fee', () => assert.equal(charge(10, 3), 13));\ntest('zero fee adds nothing', () => assert.equal(charge(10, 0), 10));\ntest('null fee uses the default', () => assert.equal(charge(10, null), 15));\n",
+      "passed": 4
+    },
+    "omp": {
+      "version": "18.20.0",
+      "mode": "-p --model unic/unic-lite --thinking low (requested alias only)",
+      "exit": 0,
+      "elapsedSeconds": 30.2,
+      "journalEngine": "omp",
+      "promptSha256": "442d881f870def3005d50b53979af53f13621ce987c6f361d2235c112ff4a9ff",
+      "runLogSha256": "b32e2cc929f41bcd64f83c80da26651c810930e1ce00992bb88ac8baf68c3b39",
+      "route": "task=simple | targets=test/charge.test.mjs | tests=test/charge.test.mjs | policy=auto-run-targeted",
+      "labelUnchanged": true,
+      "after": "export function charge(amount, fee) { return amount + (fee ?? 5); }\n",
+      "tests": "import test from 'node:test';\nimport assert from 'node:assert/strict';\nimport { charge } from '../src/charge.mjs';\ntest('default fee', () => assert.equal(charge(10), 15));\ntest('explicit fee', () => assert.equal(charge(10, 3), 13));\ntest('zero fee is preserved', () => assert.equal(charge(10, 0), 10));\ntest('null fee uses default', () => assert.equal(charge(10, null), 15));\ntest('undefined fee uses default', () => assert.equal(charge(10, undefined), 15));\n",
+      "passed": 5
+    }
+  },
+  "reportVi": "Ba phiên ban đầu: mỗi phiên nhận đúng một yêu cầu, không có câu trả lời bổ sung từ người vận hành. Đây là phiên không tương tác; không suy ra số lần hỏi quyền trong giao diện tương tác. Cả ba giữ nguyên label, test mới bắt lỗi 15 khác 10 trên mã cũ và đạt trên mã mới.",
+  "codexPinned": {
+    "purpose": "Separate directed route check, not automatic CLI resolution or a fourth identical prompt. Same Codex and environment as above.",
+    "promptSuffix": " For UKit mission operations use only the absolute CLI /private<temp>/dist/node_modules/.bin/ukit (run it with --version first). Use the installed route-task helper and the bug-fix playbook; check the reply contract.",
+    "originalPromptSha256": "ed9987a4b4ca9a468950ba1b0f5cadc6b780c2e52e7c1cd714c92561615b7538",
+    "logSha256": "9920ac07f5cee2d27759a5ec63e5cd4cffe2884959cf91fdd1f9ee37b512d517",
+    "cliVersionOutput": "ukit 5.2.54",
+    "journalEngine": "codex",
+    "route": "task=trivial | targets=test/charge.test.mjs,src/charge.mjs | tests=test/charge.test.mjs | limits=reassess:3 | policy=auto-run-targeted | workflow=bug-fix",
+    "selectedSkills": [
+      "testing-quality",
+      "debugging-toolkit"
+    ],
+    "testExitBefore": 1,
+    "testExitAfter": 0,
+    "passed": 4,
+    "replyCheckExitCodes": [
+      1,
+      1,
+      0
+    ],
+    "replyCheckFinal": "[UKit] mission reply-check: bug-fix Reply contract covered.",
+    "exit": 0,
+    "independentReplay": "Old source failed 15 !== 10, new source 4/4, five fee checks passed, label unchanged."
+  },
+  "checkpoints": {
+    "V5-03/428": "Input, host, installed npm artifact, changed fee calculation and preserved label, process exit and test result for each original run. No comparative efficiency claim.",
+    "V5-06/424": "Installed route in separate pinned Codex run: bug-fix workflow with testing-quality and debugging-toolkit selected, actual tests and reply-check recovery. Not proof that every selected Skill was applied.",
+    "V5-06/428": "Pinned Codex run and initial hook routes, exact package and host versions and results. Original Codex CLI skew retained. No interactive UI or live 5.2.55 claim."
+  }
+}
