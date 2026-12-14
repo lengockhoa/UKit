@@ -5,6 +5,7 @@ import crypto from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 import { candidateFingerprint } from './candidate-state.mjs';
+import { npmRegistryEnv } from './staged-release-core.mjs';
 import { engageFreeze } from './freeze.mjs';
 import { npmCacheDir, releaseSteps } from './release-steps.mjs';
 import { runTmpPreflight } from './tmp-preflight.mjs';
@@ -313,11 +314,14 @@ function runStep({ command, args, env }, logFile, signal) {
   });
 }
 
+// Registry reads skip yarn v1's injected registry mirror (`yarn release:verify`), same as the staged release.
+function registryEnv() { return { ...npmRegistryEnv(process.env), npm_config_cache: npmCacheDir }; } // hoisted: called from top-level code above
+
 function readRegistryVersion() {
   return new Promise((resolve) => {
     const child = spawnBounded('npm', ['view', '@ngockhoale/ukit', 'version'], {
       cwd: rootDir,
-      env: { ...process.env, npm_config_cache: npmCacheDir },
+      env: registryEnv(),
       stdio: ['ignore', 'pipe', 'inherit'],
     }, REGISTRY_TIMEOUT_MS);
 
@@ -325,7 +329,7 @@ function readRegistryVersion() {
     child.stdout.on('data', (chunk) => {
       stdout += chunk;
     });
-    child.on('exit', () => {
+    child.on('close', () => {
       if (child.ukitTimedOut) {
         console.error(`[release:verify] registry version check timed out after ${REGISTRY_TIMEOUT_MS}ms — child killed (check npm/network)`);
         resolve('<unavailable>');
@@ -341,19 +345,19 @@ function readRegistryVersion() {
 function parseJson(text) { try { return JSON.parse(text); } catch { return null; } }
 function readChecked(command, args, timeoutMs) {
   return new Promise((resolve) => {
-    const child = spawnBounded(command, args, { cwd: rootDir, env: { ...process.env, npm_config_cache: npmCacheDir }, stdio: ['ignore', 'pipe', 'ignore'] }, timeoutMs);
+    const child = spawnBounded(command, args, { cwd: rootDir, env: registryEnv(), stdio: ['ignore', 'pipe', 'ignore'] }, timeoutMs);
     let stdout = '';
     child.stdout.on('data', (chunk) => { stdout += chunk; });
-    child.on('exit', (code) => resolve({ ok: !child.ukitTimedOut && code === 0, stdout }));
+    child.on('close', (code) => resolve({ ok: !child.ukitTimedOut && code === 0, stdout })); // close: stdout fully drained
     child.on('error', () => resolve({ ok: false, stdout: '' }));
   });
 }
 function readBounded(command, args, timeoutMs) {
   return new Promise((resolve) => {
-    const child = spawnBounded(command, args, { cwd: rootDir, env: { ...process.env, npm_config_cache: npmCacheDir }, stdio: ['ignore', 'pipe', 'ignore'] }, timeoutMs);
+    const child = spawnBounded(command, args, { cwd: rootDir, env: registryEnv(), stdio: ['ignore', 'pipe', 'ignore'] }, timeoutMs);
     let stdout = '';
     child.stdout.on('data', (chunk) => { stdout += chunk; });
-    child.on('exit', () => resolve(child.ukitTimedOut ? '' : stdout));
+    child.on('close', () => resolve(child.ukitTimedOut ? '' : stdout)); // close: stdout fully drained
     child.on('error', () => resolve(''));
   });
 }

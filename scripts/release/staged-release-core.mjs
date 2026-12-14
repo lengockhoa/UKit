@@ -109,9 +109,26 @@ export function formatReleaseReportVi(summary, { candidate = null, updatePath = 
   return lines.join('\n');
 }
 
+// `yarn <script>` (yarn v1) exports npm_config_registry=https://registry.yarnpkg.com to the child, so a staged release
+// started as `yarn release:staged` would publish to / read tags from yarn's mirror (ENEEDAUTH, stale dist-tags).
+// Drop only that injected mirror value; an explicitly configured other registry is kept as is.
+export function npmRegistryEnv(env = process.env) {
+  const out = { ...env };
+  for (const k of Object.keys(out)) {
+    if (!/^npm_config_registry$/i.test(k)) continue;
+    let host = '';
+    try { host = new URL(String(out[k])).hostname.toLowerCase(); } catch { /* not a URL: leave it to npm */ }
+    if (host === 'registry.yarnpkg.com') delete out[k];
+  }
+  return out;
+}
+
 export function runStagedRelease({ pkg, version, npm, ledgerPath, verify, integrity = null, log = () => {}, now = () => new Date().toISOString() }) {
   const ledger = load(ledgerPath, pkg, version);
   const persist = () => save(ledgerPath, ledger);
+  // A `failed` mark describes the attempt that stopped; this re-run starts a new attempt, so earlier stops move to
+  // `priorFailure` (kept for the record) and only a stop in this run is reported as the current stopping point.
+  for (const st of Object.values(ledger.steps ?? {})) if (st?.failed) { st.priorFailure = st.failed; delete st.failed; }
   const done = (s) => ledger.steps[s]?.receipt;
   const intent = (s, extra = {}) => { ledger.steps[s] = { intent: now(), ...extra }; persist(); };
   const receipt = (s, extra = {}) => { ledger.steps[s] = { ...ledger.steps[s], receipt: now(), ...extra }; persist(); };

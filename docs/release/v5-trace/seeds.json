@@ -244660,6 +244660,78 @@
     "commit:6856e1291b8b8003325f0945ccd6eed774ad436a"
    ],
    "gap": ""
+  },
+  {
+   "row": "V5-20",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w22",
+   "from": 40,
+   "to": 40,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-20-language-intake-ab-2026-12-14.json",
+    "doc:docs/release/v5-20-language-intake.md",
+    "doc:scripts/bench/language-intake-ab.mjs",
+    "test:tests/scripts/languageIntakeAb.test.js#summary groups runs per version/language and reports median, min and max of each measure"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-20",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w22",
+   "from": 225,
+   "to": 225,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-20-language-intake-ab-2026-12-14.json",
+    "doc:docs/release/v5-20-language-intake.md",
+    "doc:scripts/bench/language-intake-ab.mjs",
+    "test:tests/scripts/languageIntakeAb.test.js#summary groups runs per version/language and reports median, min and max of each measure"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-20",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w22",
+   "from": 456,
+   "to": 456,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-20-language-intake-ab-2026-12-14.json",
+    "doc:docs/release/v5-20-language-intake.md",
+    "test:tests/scripts/languageIntakeAb.test.js#summary groups runs per version/language and reports median, min and max of each measure"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-20",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w22",
+   "from": 457,
+   "to": 457,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-20-language-intake-ab-2026-12-14.json",
+    "doc:docs/release/v5-20-language-intake.md",
+    "test:tests/scripts/languageIntakeAb.test.js#the English and Vietnamese masters carry the same numbered requirements, sections and literals"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-20",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w22",
+   "from": 495,
+   "to": 495,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/v5-20-language-intake.md",
+    "doc:docs/release/evidence/v5-20-language-intake-ab-2026-12-14.json",
+    "test:tests/scripts/languageIntakeAb.test.js#the English and Vietnamese masters carry the same numbered requirements, sections and literals"
+   ],
+   "gap": ""
   }
  ]
 }

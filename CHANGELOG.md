@@ -2,6 +2,15 @@
 
 All notable changes to UKit are documented here.
 
+## 5.2.58 - 2026-12-14
+
+### Batch 14: V5-20 measured intake + release tooling follow-ups
+- `scripts/bench/language-intake-ab.mjs`: baseline-vs-candidate measurement of the language intake through installed registry packages (baseline 4.0.1, before V5-20; candidate = registry latest). Matched English/Vietnamese masters (24 requirements, same literals), a fresh `ukit install --tools=all` project per measurement, interleaved runs. It measures ingress latency and injected context of the production UserPromptSubmit hook, the Codex `mission capture` path, `mission restore`, storage growth and normalization calls, plus a with-normalization arm and a duplicate-work check. Evidence: `docs/release/evidence/v5-20-language-intake-ab-2026-12-14.json`; summary: `docs/release/v5-20-language-intake.md`.
+- Staged release: a stop recorded by an earlier attempt moves to `priorFailure` when the command is re-run, so the Vietnamese report no longer prints a stale "Dừng tại …" line after a resumed run completes.
+- `yarn release:staged` / `yarn release:verify`: npm calls drop yarn v1's injected `npm_config_registry=https://registry.yarnpkg.com` (5.2.57 hit ENEEDAUTH this way); an explicitly configured other registry is kept.
+- `verify-release`: registry and git readers resolve on `close` (stdout fully drained) instead of `exit`.
+- Registry consumer evidence for 5.2.57 (fresh 15/15, update 5.2.56→5.2.57 18/18, simple and spaced paths, darwin-arm64).
+
 ## 5.2.57 - 2026-12-14
 
 ### Batch 13: npm / release channel
