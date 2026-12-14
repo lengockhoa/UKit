@@ -240882,6 +240882,52 @@
     "test:tests/integration/w20HostJourney.test.js#regression detects the original zero-fee defect",
     "test:tests/integration/w20HostJourney.test.js#recorded fix passes its tests and the independent fee oracle"
    ]
+  },
+  {
+   "row": "V5-16",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7572-8071",
+   "wave": "w21",
+   "from": 362,
+   "to": 362,
+   "status": "partial",
+   "refs": [
+    "doc:docs/release/evidence/w21-windows-native-ci.json",
+    "commit:81cdce9c0cb8ea461957ce9d5f802771872cea6e",
+    "test:tests/integration/packageArtifactProject.test.js#can install a project from the packed artifact and run the shipped index/router helpers"
+   ],
+   "gap": "Clean packed-tarball consumer installs verified on 5 of 8 cells (win32-x64, win32-arm64, linux-x64-gnu, linux-arm64-gnu, darwin-arm64; CI run 49291246555); darwin-x64, linux-x64-musl and linux-arm64-musl not installed in a clean consumer; locally packed tarball, not a registry download"
+  },
+  {
+   "row": "UVE",
+   "source": "P-1351",
+   "wave": "w21",
+   "from": 65,
+   "to": 65,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/w21-windows-native-ci.json",
+    "commit:81cdce9c0cb8ea461957ce9d5f802771872cea6e",
+    "test:tests/integration/packageArtifactProject.test.js#can install a project from the packed artifact and run the shipped index/router helpers"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "UVE",
+   "source": "P-1351",
+   "wave": "w21",
+   "from": 74,
+   "to": 74,
+   "status": "partial",
+   "refs": [
+    "commit:5b5bbc2e",
+    "test:tests/index/uve/uveNativeReal.test.js#cold state is uncertain (conservative)",
+    "doc:docs/release/evidence/w21-windows-native-ci.json",
+    "commit:9ab04c261f4b1c809f689b5148e0b2589a074c03",
+    "test:tests/hooks/hookProcessWindowsBash.test.js#runs the full guard through Bash for a Windows transcript",
+    "test:tests/hooks/hookProcessWindowsBash.test.js#uses the configured Windows launcher and fails closed when it cannot start",
+    "test:tests/integration/packageArtifactProject.test.js#can install a project from the packed artifact and run the shipped index/router helpers"
+   ],
+   "gap": "Windows paths and executable resolution verified on real windows-latest/windows-11-arm (hook launcher, packed consumer binary); process groups, PID reuse and file-lock semantics not fully covered on win32"
   }
  ]
 }

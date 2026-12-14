@@ -192,7 +192,10 @@
     "r177": "test:tests/core/w96RustInstalledSkill.test.js#byte-identical to the edited package sources",
     "r178": "test:tests/release/w101StagedReport.test.js#the outcome summary carries concrete verified state",
     "r179": "test:tests/release/w101StagedReport.test.js#an incomplete delivery names its actual blocker",
-    "r180": "test:tests/release/w101StagedReport.test.js#the resume trigger is real"
+    "r180": "test:tests/release/w101StagedReport.test.js#the resume trigger is real",
+    "r181": "doc:docs/release/evidence/w21-windows-native-ci.json",
+    "r182": "commit:81cdce9c0cb8ea461957ce9d5f802771872cea6e",
+    "r183": "test:tests/integration/packageArtifactProject.test.js#can install a project from the packed artifact and run the shipped index/router helpers"
   },
   "requirements": [
     {"id":"001","textSha":"ad6c615f4afe159c","status":"partial","evidence":[],"gap":"Process/conduct instruction to the implementing agent; no product artifact proves it"},
@@ -556,7 +559,7 @@
     {"id":"359","textSha":"aa0b97d6c87d9aaa","status":"partial","evidence":["r157"],"gap":"Installed path proof is host-only and skipped without prebuild"},
     {"id":"360","textSha":"bf5a20023dd8d836","status":"partial","evidence":[],"gap":"Process/evidence-record sentence about canonical transition; no product artifact proves it"},
     {"id":"361","textSha":"7e05b8782093e670","status":"partial","evidence":[],"gap":"Section heading"},
-    {"id":"362","textSha":"6a14f7e604948993","status":"open","evidence":[],"gap":"No clean Windows/macOS/Linux npm consumer install record; only Linux containers evidence (docs/release/uve-evidence) and host runs"},
+    {"id":"362","textSha":"6a14f7e604948993","status":"partial","evidence":["r181","r182","r183"],"gap":"Clean packed-tarball consumer installs verified on 5 of 8 cells (win32-x64, win32-arm64, linux-x64-gnu, linux-arm64-gnu, darwin-arm64; CI run 49291246555); darwin-x64, linux-x64-musl and linux-arm64-musl not installed in a clean consumer; locally packed tarball, not a registry download"},
     {"id":"363","textSha":"aea35601cac26788","status":"done","evidence":["r91"],"gap":""},
     {"id":"364","textSha":"fda992dc60917ef9","status":"done","evidence":["r158"],"gap":""},
     {"id":"365","textSha":"dcd094c706e23591","status":"done","evidence":["r155"],"gap":""},

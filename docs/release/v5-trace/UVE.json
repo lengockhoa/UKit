@@ -306,7 +306,13 @@
     "r279": "test:tests/index/uve/uveResources.test.js#overloaded host and low memory grant min",
     "r280": "test:tests/index/uve/uveResources.test.js#runSuite takes the lease and releases it even when the inner run throws",
     "r281": "test:tests/scripts/testBatchesWorkers.test.js#vitest adapter: workers 1 keeps --no-file-parallelism, workers 3 uses maxWorkers",
-    "r282": "test:tests/scripts/testBatchesWorkers.test.js#memory fallback: predicted top-N RSS above target splits batch"
+    "r282": "test:tests/scripts/testBatchesWorkers.test.js#memory fallback: predicted top-N RSS above target splits batch",
+    "r283": "doc:docs/release/evidence/w21-windows-native-ci.json",
+    "r284": "commit:81cdce9c0cb8ea461957ce9d5f802771872cea6e",
+    "r285": "test:tests/integration/packageArtifactProject.test.js#can install a project from the packed artifact and run the shipped index/router helpers",
+    "r286": "commit:9ab04c261f4b1c809f689b5148e0b2589a074c03",
+    "r287": "test:tests/hooks/hookProcessWindowsBash.test.js#runs the full guard through Bash for a Windows transcript",
+    "r288": "test:tests/hooks/hookProcessWindowsBash.test.js#uses the configured Windows launcher and fails closed when it cannot start"
   },
   "requirements": [
     {"id":"001","textSha":"08bb453b0e133848","status":"partial","evidence":["r1","r195","r196"],"gap":"gate.json OPEN on all 5 platforms (run 48463443761, 24 comparisons each, 0 misses); measured 2026-12-10: a leaf edit skipped 325/1242 test files, 1829 s -> 1464 s (-19.9%), both PASS; one sample on one darwin host, per-requirement evidence still theme-level"},
@@ -373,7 +379,7 @@
     {"id":"062","textSha":"9e64067e6d948516","status":"partial","evidence":["r3","r4"],"gap":"only darwin executed"},
     {"id":"063","textSha":"aaa21e78f51aee83","status":"done","evidence":["r229","r230"],"gap":""},
     {"id":"064","textSha":"0860b6a4f777ff74","status":"done","evidence":["r229","r230"],"gap":""},
-    {"id":"065","textSha":"b83501f4db19ec6b","status":"partial","evidence":["r3","r4"],"gap":"only darwin executed"},
+    {"id":"065","textSha":"b83501f4db19ec6b","status":"done","evidence":["r283","r284","r285"],"gap":""},
     {"id":"066","textSha":"4953de89ccdba618","status":"done","evidence":["r229","r230"],"gap":""},
     {"id":"067","textSha":"facecbd2f783f102","status":"partial","evidence":["r3","r4"],"gap":"only darwin executed"},
     {"id":"068","textSha":"1d565b459affb9ce","status":"partial","evidence":["r3","r4"],"gap":"only darwin executed"},
@@ -382,7 +388,7 @@
     {"id":"071","textSha":"1707e95e1f7d98a4","status":"partial","evidence":["r3","r4"],"gap":"only darwin executed"},
     {"id":"072","textSha":"1a2f38741a616567","status":"partial","evidence":["r3","r4"],"gap":"only darwin executed"},
     {"id":"073","textSha":"9fbe6f2b1e294067","status":"partial","evidence":["r3","r4"],"gap":"only darwin executed"},
-    {"id":"074","textSha":"c4d32d4bccabf133","status":"partial","evidence":["r3","r4"],"gap":"only darwin executed"},
+    {"id":"074","textSha":"c4d32d4bccabf133","status":"partial","evidence":["r3","r4","r283","r286","r287","r288","r285"],"gap":"Windows paths and executable resolution verified on real windows-latest/windows-11-arm (hook launcher, packed consumer binary); process groups, PID reuse and file-lock semantics not fully covered on win32"},
     {"id":"075","textSha":"63449cf63a40c83a","status":"partial","evidence":["r3","r4"],"gap":"only darwin executed"},
     {"id":"076","textSha":"50df7e08f1fb3572","status":"partial","evidence":["r3","r4"],"gap":"only darwin executed"},
     {"id":"077","textSha":"f747848b4b736dc6","status":"partial","evidence":["r3","r4"],"gap":"only darwin executed"},

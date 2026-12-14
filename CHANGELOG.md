@@ -2,6 +2,13 @@
 
 All notable changes to UKit are documented here.
 
+## 5.2.56 - 2026-12-14
+
+### Batch 12: Windows / native / prebuild
+- Fix (Windows): the in-process handoff model guard spawned `handoff-model-guard.sh` directly, so every Windows transcript path hit `spawn EFTYPE` and the fail-closed guard blocked every Edit/Write/Bash. It now launches through the resolved Git Bash (`UKIT_BASH_BIN`, `CLAUDE_CODE_GIT_BASH_PATH`, standard install paths, PATH) and still fails closed when no Bash can start.
+- The packed-artifact smoke test now checks the installed native binary from the clean consumer: target, manifest digest and size, the binary's sha256, `source: installed` resolution through the consumer's own loader, and the handshake.
+- Cross-platform CI run 49291246555 on 81cdce9c: windows-latest, windows-11-arm (native arm64 Node), ubuntu x64/arm64 and macOS arm64 all pass. Evidence: `docs/release/evidence/w21-windows-native-ci.json`. Trace: UVE #065 done, V5-16 #362 open → partial (5 of 8 cells), UVE #074 stays partial. Node 24 and the darwin-x64/musl cells are not executed.
+
 ## 5.2.55 - 2026-12-14
 
 ### Batch 11: installed host journeys
