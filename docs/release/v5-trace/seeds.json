@@ -240928,6 +240928,3738 @@
     "test:tests/integration/packageArtifactProject.test.js#can install a project from the packed artifact and run the shipped index/router helpers"
    ],
    "gap": "Windows paths and executable resolution verified on real windows-latest/windows-11-arm (hook launcher, packed consumer binary); process groups, PID reuse and file-lock semantics not fully covered on win32"
+  },
+  {
+   "row": "V5-01",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L27-526",
+   "wave": "w22",
+   "from": 464,
+   "to": 464,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/v5-acceptance-matrix.md",
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "test:tests/scripts/verifyReleaseSourceParity.test.js#passes when the local tag, the origin tag and GitHub Latest all name the candidate"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-01",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L27-526",
+   "wave": "w22",
+   "from": 465,
+   "to": 465,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/v5-acceptance-matrix.md",
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-01",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L27-526",
+   "wave": "w22",
+   "from": 466,
+   "to": 466,
+   "status": "done",
+   "refs": [
+    "test:tests/integration/packageArtifact.test.js#includes every non-excluded file from package.json publish directories in npm pack output",
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "test:tests/scripts/verifyReleasePostPublish.test.js#passes when version, latest dist-tag and tarball integrity all match the candidate"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-01",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L27-526",
+   "wave": "w22",
+   "from": 468,
+   "to": 468,
+   "status": "done",
+   "refs": [
+    "test:tests/release/publishGuard.test.js#passes a verified, independently APPROVED candidate with no owner authorization",
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "doc:PROJECT_IMPORTANT.md"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-01",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L27-526",
+   "wave": "w22",
+   "from": 472,
+   "to": 472,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/v5-acceptance-matrix.md",
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "test:tests/release/publishGuard.test.js#passes a verified, independently APPROVED candidate with no owner authorization"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-01",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L27-526",
+   "wave": "w22",
+   "from": 473,
+   "to": 473,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/stopObligations.test.js#an intent without receipt is an uncertain ack: open with reconcile-first step; reconcile mints no second intent",
+    "test:tests/release/stagedRelease.test.js#crash after publish landed (intent, no receipt) adopts the registry version",
+    "test:tests/release/stagedRelease.test.js#npm publish exits non-zero but the version landed: adopted, no second publish"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-01",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L27-526",
+   "wave": "w22",
+   "from": 474,
+   "to": 474,
+   "status": "done",
+   "refs": [
+    "test:tests/scripts/verifyReleasePostPublish.test.js#passes when version, latest dist-tag and tarball integrity all match the candidate",
+    "test:tests/scripts/verifyReleasePostPublish.test.js#fails when the latest dist-tag points at another version",
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "test:tests/scripts/verifyReleaseSourceParity.test.js#passes when the local tag, the origin tag and GitHub Latest all name the candidate"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-01",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L27-526",
+   "wave": "w22",
+   "from": 475,
+   "to": 475,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/v5-acceptance-matrix.md",
+    "test:tests/release/stagedReleaseConflict.test.js#existing version with different integrity and no intent is a precise conflict, never published over"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-01",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L27-526",
+   "wave": "w22",
+   "from": 476,
+   "to": 476,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/v5-acceptance-matrix.md",
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-simple.json",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-spaced.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-01",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L27-526",
+   "wave": "w22",
+   "from": 477,
+   "to": 477,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/v5-acceptance-matrix.md",
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-simple.json",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-spaced.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-01",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L27-526",
+   "wave": "w22",
+   "from": 478,
+   "to": 478,
+   "status": "done",
+   "refs": [
+    "test:tests/integration/a33GlobalUpdate.test.js#global install in the prefix now equals the candidate package.json version",
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-consumer-darwin-arm64-simple.json",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-consumer-darwin-arm64-spaced.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-01",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L27-526",
+   "wave": "w22",
+   "from": 479,
+   "to": 479,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/v5-acceptance-matrix.md",
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-01",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L27-526",
+   "wave": "w22",
+   "from": 496,
+   "to": 496,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/v5-acceptance-matrix.md",
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-02",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L530-1029",
+   "wave": "w22",
+   "from": 463,
+   "to": 463,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-simple.json",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-consumer-darwin-arm64-simple.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-02",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L530-1029",
+   "wave": "w22",
+   "from": 465,
+   "to": 465,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-02",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L530-1029",
+   "wave": "w22",
+   "from": 466,
+   "to": 466,
+   "status": "done",
+   "refs": [
+    "test:tests/integration/packageArtifact.test.js#includes every non-excluded file from package.json publish directories in npm pack output",
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "test:tests/scripts/verifyReleasePostPublish.test.js#passes when version, latest dist-tag and tarball integrity all match the candidate"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-02",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L530-1029",
+   "wave": "w22",
+   "from": 468,
+   "to": 468,
+   "status": "done",
+   "refs": [
+    "test:tests/release/publishGuard.test.js#passes a verified, independently APPROVED candidate with no owner authorization",
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "doc:PROJECT_IMPORTANT.md"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-02",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L530-1029",
+   "wave": "w22",
+   "from": 472,
+   "to": 472,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "test:tests/release/publishGuard.test.js#passes a verified, independently APPROVED candidate with no owner authorization"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-02",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L530-1029",
+   "wave": "w22",
+   "from": 473,
+   "to": 473,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/stopObligations.test.js#an intent without receipt is an uncertain ack: open with reconcile-first step",
+    "test:tests/release/stagedRelease.test.js#crash after publish landed (intent, no receipt) adopts the registry version",
+    "test:tests/release/stagedRelease.test.js#npm publish exits non-zero but the version landed: adopted, no second publish"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-02",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L530-1029",
+   "wave": "w22",
+   "from": 474,
+   "to": 474,
+   "status": "done",
+   "refs": [
+    "test:tests/scripts/verifyReleasePostPublish.test.js#passes when version, latest dist-tag and tarball integrity all match the candidate",
+    "test:tests/scripts/verifyReleasePostPublish.test.js#fails when the published tarball differs from the local candidate pack",
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "test:tests/scripts/verifyReleaseSourceParity.test.js#passes when the local tag, the origin tag and GitHub Latest all name the candidate"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-02",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L530-1029",
+   "wave": "w22",
+   "from": 475,
+   "to": 475,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/plan.test.js#resume reconciles actual state and never repeats publication",
+    "test:tests/release/stagedReleaseConflict.test.js#existing version with different integrity and no intent is a precise conflict, never published over"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-02",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L530-1029",
+   "wave": "w22",
+   "from": 476,
+   "to": 476,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-simple.json",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-spaced.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-02",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L530-1029",
+   "wave": "w22",
+   "from": 477,
+   "to": 477,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-simple.json",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-spaced.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-02",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L530-1029",
+   "wave": "w22",
+   "from": 478,
+   "to": 478,
+   "status": "done",
+   "refs": [
+    "test:tests/integration/a33GlobalUpdate.test.js#global install in the prefix now equals the candidate package.json version",
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-consumer-darwin-arm64-simple.json",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-consumer-darwin-arm64-spaced.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-02",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L530-1029",
+   "wave": "w22",
+   "from": 479,
+   "to": 479,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-02",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L530-1029",
+   "wave": "w22",
+   "from": 480,
+   "to": 480,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "test:tests/mission/a38ReleaseProofKinds.test.js#a consumer-named requirement stays open until consumer proof is recorded"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-02",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L530-1029",
+   "wave": "w22",
+   "from": 496,
+   "to": 496,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-03",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
+   "wave": "w22",
+   "from": 463,
+   "to": 463,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-simple.json",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-consumer-darwin-arm64-simple.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-03",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
+   "wave": "w22",
+   "from": 464,
+   "to": 464,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "test:tests/scripts/verifyReleaseSourceParity.test.js#passes when the local tag, the origin tag and GitHub Latest all name the candidate"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-03",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
+   "wave": "w22",
+   "from": 465,
+   "to": 465,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-03",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
+   "wave": "w22",
+   "from": 474,
+   "to": 474,
+   "status": "done",
+   "refs": [
+    "test:tests/scripts/verifyReleasePostPublish.test.js#passes when version, latest dist-tag and tarball integrity all match the candidate",
+    "commit:cc945835",
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "test:tests/scripts/verifyReleaseSourceParity.test.js#passes when the local tag, the origin tag and GitHub Latest all name the candidate"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-03",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
+   "wave": "w22",
+   "from": 476,
+   "to": 476,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-simple.json",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-spaced.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-03",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
+   "wave": "w22",
+   "from": 477,
+   "to": 477,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-simple.json",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-spaced.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-03",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
+   "wave": "w22",
+   "from": 478,
+   "to": 478,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-consumer-darwin-arm64-simple.json",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-consumer-darwin-arm64-spaced.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-03",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
+   "wave": "w22",
+   "from": 479,
+   "to": 479,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-03",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
+   "wave": "w22",
+   "from": 480,
+   "to": 480,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/stopObligations.test.js#an intent without receipt is an uncertain ack",
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "test:tests/mission/a38ReleaseProofKinds.test.js#a consumer-named requirement stays open until consumer proof is recorded"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-03",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
+   "wave": "w22",
+   "from": 496,
+   "to": 496,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-04",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L1536-2035",
+   "wave": "w22",
+   "from": 463,
+   "to": 463,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-simple.json",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-consumer-darwin-arm64-simple.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-04",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L1536-2035",
+   "wave": "w22",
+   "from": 464,
+   "to": 464,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "test:tests/scripts/verifyReleaseSourceParity.test.js#passes when the local tag, the origin tag and GitHub Latest all name the candidate"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-04",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L1536-2035",
+   "wave": "w22",
+   "from": 465,
+   "to": 465,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-04",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L1536-2035",
+   "wave": "w22",
+   "from": 466,
+   "to": 466,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "test:tests/scripts/verifyReleasePostPublish.test.js#passes when version, latest dist-tag and tarball integrity all match the candidate"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-04",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L1536-2035",
+   "wave": "w22",
+   "from": 467,
+   "to": 467,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "test:tests/release/publishGuard.test.js#passes a verified, independently APPROVED candidate with no owner authorization"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-04",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L1536-2035",
+   "wave": "w22",
+   "from": 468,
+   "to": 468,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "test:tests/release/publishGuard.test.js#passes a verified, independently APPROVED candidate with no owner authorization",
+    "doc:PROJECT_IMPORTANT.md"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-04",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L1536-2035",
+   "wave": "w22",
+   "from": 472,
+   "to": 472,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "test:tests/release/publishGuard.test.js#passes a verified, independently APPROVED candidate with no owner authorization"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-04",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L1536-2035",
+   "wave": "w22",
+   "from": 474,
+   "to": 474,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/plan-boundaries.test.js#registry presence is not artifact verification",
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "test:tests/scripts/verifyReleaseSourceParity.test.js#passes when the local tag, the origin tag and GitHub Latest all name the candidate",
+    "test:tests/scripts/verifyReleasePostPublish.test.js#passes when version, latest dist-tag and tarball integrity all match the candidate"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-04",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L1536-2035",
+   "wave": "w22",
+   "from": 475,
+   "to": 475,
+   "status": "done",
+   "refs": [
+    "test:tests/release/stagedReleaseConflict.test.js#existing version with different integrity and no intent is a precise conflict, never published over"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-04",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L1536-2035",
+   "wave": "w22",
+   "from": 476,
+   "to": 476,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-simple.json",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-spaced.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-04",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L1536-2035",
+   "wave": "w22",
+   "from": 477,
+   "to": 477,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-simple.json",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-spaced.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-04",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L1536-2035",
+   "wave": "w22",
+   "from": 478,
+   "to": 478,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-consumer-darwin-arm64-simple.json",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-consumer-darwin-arm64-spaced.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-04",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L1536-2035",
+   "wave": "w22",
+   "from": 479,
+   "to": 479,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-04",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L1536-2035",
+   "wave": "w22",
+   "from": 480,
+   "to": 480,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "test:tests/mission/a38ReleaseProofKinds.test.js#a consumer-named requirement stays open until consumer proof is recorded"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-04",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L1536-2035",
+   "wave": "w22",
+   "from": 496,
+   "to": 496,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-05",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L2039-2538",
+   "wave": "w22",
+   "from": 465,
+   "to": 465,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-05",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L2039-2538",
+   "wave": "w22",
+   "from": 468,
+   "to": 468,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "test:tests/release/publishGuard.test.js#passes a verified, independently APPROVED candidate with no owner authorization",
+    "doc:PROJECT_IMPORTANT.md"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-05",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L2039-2538",
+   "wave": "w22",
+   "from": 472,
+   "to": 472,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "test:tests/release/publishGuard.test.js#passes a verified, independently APPROVED candidate with no owner authorization"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-05",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L2039-2538",
+   "wave": "w22",
+   "from": 473,
+   "to": 473,
+   "status": "done",
+   "refs": [
+    "test:tests/release/stagedRelease.test.js#crash after publish landed (intent, no receipt) adopts the registry version",
+    "test:tests/release/stagedRelease.test.js#npm publish exits non-zero but the version landed: adopted, no second publish"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-05",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L2039-2538",
+   "wave": "w22",
+   "from": 474,
+   "to": 474,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "test:tests/scripts/verifyReleaseSourceParity.test.js#passes when the local tag, the origin tag and GitHub Latest all name the candidate",
+    "test:tests/scripts/verifyReleasePostPublish.test.js#passes when version, latest dist-tag and tarball integrity all match the candidate"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-05",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L2039-2538",
+   "wave": "w22",
+   "from": 475,
+   "to": 475,
+   "status": "done",
+   "refs": [
+    "test:tests/release/stagedReleaseConflict.test.js#existing version with different integrity and no intent is a precise conflict, never published over"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-05",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L2039-2538",
+   "wave": "w22",
+   "from": 476,
+   "to": 476,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-simple.json",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-spaced.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-05",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L2039-2538",
+   "wave": "w22",
+   "from": 477,
+   "to": 477,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-simple.json",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-spaced.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-05",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L2039-2538",
+   "wave": "w22",
+   "from": 478,
+   "to": 478,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-consumer-darwin-arm64-simple.json",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-consumer-darwin-arm64-spaced.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-05",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L2039-2538",
+   "wave": "w22",
+   "from": 479,
+   "to": 479,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-05",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L2039-2538",
+   "wave": "w22",
+   "from": 480,
+   "to": 480,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "test:tests/mission/a38ReleaseProofKinds.test.js#a consumer-named requirement stays open until consumer proof is recorded"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-06",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L2542-3041",
+   "wave": "w22",
+   "from": 463,
+   "to": 463,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-simple.json",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-consumer-darwin-arm64-simple.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-06",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L2542-3041",
+   "wave": "w22",
+   "from": 464,
+   "to": 464,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "test:tests/scripts/verifyReleaseSourceParity.test.js#passes when the local tag, the origin tag and GitHub Latest all name the candidate"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-06",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L2542-3041",
+   "wave": "w22",
+   "from": 465,
+   "to": 465,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-06",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L2542-3041",
+   "wave": "w22",
+   "from": 466,
+   "to": 466,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "test:tests/scripts/verifyReleasePostPublish.test.js#passes when version, latest dist-tag and tarball integrity all match the candidate"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-06",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L2542-3041",
+   "wave": "w22",
+   "from": 467,
+   "to": 467,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "test:tests/release/publishGuard.test.js#passes a verified, independently APPROVED candidate with no owner authorization"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-06",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L2542-3041",
+   "wave": "w22",
+   "from": 468,
+   "to": 468,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "test:tests/release/publishGuard.test.js#passes a verified, independently APPROVED candidate with no owner authorization",
+    "doc:PROJECT_IMPORTANT.md"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-06",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L2542-3041",
+   "wave": "w22",
+   "from": 472,
+   "to": 472,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "test:tests/release/publishGuard.test.js#passes a verified, independently APPROVED candidate with no owner authorization"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-06",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L2542-3041",
+   "wave": "w22",
+   "from": 473,
+   "to": 473,
+   "status": "done",
+   "refs": [
+    "test:tests/release/stagedRelease.test.js#crash after publish landed (intent, no receipt) adopts the registry version",
+    "test:tests/release/stagedRelease.test.js#npm publish exits non-zero but the version landed: adopted, no second publish"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-06",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L2542-3041",
+   "wave": "w22",
+   "from": 474,
+   "to": 474,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "test:tests/scripts/verifyReleaseSourceParity.test.js#passes when the local tag, the origin tag and GitHub Latest all name the candidate",
+    "test:tests/scripts/verifyReleasePostPublish.test.js#passes when version, latest dist-tag and tarball integrity all match the candidate"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-06",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L2542-3041",
+   "wave": "w22",
+   "from": 475,
+   "to": 475,
+   "status": "done",
+   "refs": [
+    "test:tests/release/stagedReleaseConflict.test.js#existing version with different integrity and no intent is a precise conflict, never published over"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-06",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L2542-3041",
+   "wave": "w22",
+   "from": 476,
+   "to": 476,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-simple.json",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-spaced.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-06",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L2542-3041",
+   "wave": "w22",
+   "from": 477,
+   "to": 477,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-simple.json",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-spaced.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-06",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L2542-3041",
+   "wave": "w22",
+   "from": 478,
+   "to": 478,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-consumer-darwin-arm64-simple.json",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-consumer-darwin-arm64-spaced.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-06",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L2542-3041",
+   "wave": "w22",
+   "from": 479,
+   "to": 479,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-06",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L2542-3041",
+   "wave": "w22",
+   "from": 480,
+   "to": 480,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "test:tests/mission/a38ReleaseProofKinds.test.js#a consumer-named requirement stays open until consumer proof is recorded"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-06",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L2542-3041",
+   "wave": "w22",
+   "from": 496,
+   "to": 496,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-07",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3045-3544",
+   "wave": "w22",
+   "from": 464,
+   "to": 464,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "test:tests/scripts/verifyReleaseSourceParity.test.js#passes when the local tag, the origin tag and GitHub Latest all name the candidate"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-07",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3045-3544",
+   "wave": "w22",
+   "from": 465,
+   "to": 465,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-07",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3045-3544",
+   "wave": "w22",
+   "from": 466,
+   "to": 466,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "test:tests/scripts/verifyReleasePostPublish.test.js#passes when version, latest dist-tag and tarball integrity all match the candidate"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-07",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3045-3544",
+   "wave": "w22",
+   "from": 467,
+   "to": 467,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "test:tests/release/publishGuard.test.js#passes a verified, independently APPROVED candidate with no owner authorization"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-07",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3045-3544",
+   "wave": "w22",
+   "from": 468,
+   "to": 468,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/ownerStopEngines.test.js#refuses publish/commit intents and new jobs",
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "test:tests/release/publishGuard.test.js#passes a verified, independently APPROVED candidate with no owner authorization",
+    "doc:PROJECT_IMPORTANT.md"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-07",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3045-3544",
+   "wave": "w22",
+   "from": 472,
+   "to": 472,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/a38ReleaseProofKinds.test.js#registry proof closes a release that does not require a consumer check",
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "test:tests/release/publishGuard.test.js#passes a verified, independently APPROVED candidate with no owner authorization"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-07",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3045-3544",
+   "wave": "w22",
+   "from": 473,
+   "to": 473,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/plan-boundaries.test.js#a mutation with intent but no receipt is UNKNOWN",
+    "test:tests/mission/a38ReleaseProofKinds.test.js#a bare publish receipt leaves the release open naming registry proof",
+    "test:tests/release/stagedRelease.test.js#crash after publish landed (intent, no receipt) adopts the registry version",
+    "test:tests/release/stagedRelease.test.js#npm publish exits non-zero but the version landed: adopted, no second publish"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-07",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3045-3544",
+   "wave": "w22",
+   "from": 474,
+   "to": 474,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/a38ReleaseProofKinds.test.js#registry proof closes a release that does not require a consumer check",
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "test:tests/scripts/verifyReleaseSourceParity.test.js#passes when the local tag, the origin tag and GitHub Latest all name the candidate",
+    "test:tests/scripts/verifyReleasePostPublish.test.js#passes when version, latest dist-tag and tarball integrity all match the candidate"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-07",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3045-3544",
+   "wave": "w22",
+   "from": 475,
+   "to": 475,
+   "status": "done",
+   "refs": [
+    "test:tests/release/stagedReleaseConflict.test.js#existing version with different integrity and no intent is a precise conflict, never published over"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-07",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3045-3544",
+   "wave": "w22",
+   "from": 477,
+   "to": 477,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-simple.json",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-spaced.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-07",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3045-3544",
+   "wave": "w22",
+   "from": 478,
+   "to": 478,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-consumer-darwin-arm64-simple.json",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-consumer-darwin-arm64-spaced.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-07",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3045-3544",
+   "wave": "w22",
+   "from": 479,
+   "to": 479,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/a38ReleaseProofKinds.test.js#a bare publish receipt leaves the release open naming registry proof",
+    "test:tests/mission/a38ReleaseProofKinds.test.js#registry proof closes a release that does not require a consumer check",
+    "test:tests/mission/a38ReleaseProofKinds.test.js#a consumer-named requirement stays open until consumer proof is recorded",
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-07",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3045-3544",
+   "wave": "w22",
+   "from": 496,
+   "to": 496,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/a38ReleaseProofKinds.test.js#registry proof closes a release that does not require a consumer check",
+    "test:tests/mission/a38ReleaseProofKinds.test.js#a consumer-named requirement stays open until consumer proof is recorded",
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-08",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3548-4047",
+   "wave": "w22",
+   "from": 463,
+   "to": 463,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/stopObligations.test.js#a release mission stays open without a publish receipt",
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-simple.json",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-consumer-darwin-arm64-simple.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-08",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3548-4047",
+   "wave": "w22",
+   "from": 465,
+   "to": 465,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-08",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3548-4047",
+   "wave": "w22",
+   "from": 466,
+   "to": 466,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "test:tests/scripts/verifyReleasePostPublish.test.js#passes when version, latest dist-tag and tarball integrity all match the candidate"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-08",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3548-4047",
+   "wave": "w22",
+   "from": 467,
+   "to": 467,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "test:tests/release/publishGuard.test.js#passes a verified, independently APPROVED candidate with no owner authorization"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-08",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3548-4047",
+   "wave": "w22",
+   "from": 468,
+   "to": 468,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/ownerStopEngines.test.js#refuses publish/commit intents and new jobs",
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "test:tests/release/publishGuard.test.js#passes a verified, independently APPROVED candidate with no owner authorization",
+    "doc:PROJECT_IMPORTANT.md"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-08",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3548-4047",
+   "wave": "w22",
+   "from": 472,
+   "to": 472,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/a38ReleaseProofKinds.test.js#registry proof closes a release that does not require a consumer check",
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "test:tests/release/publishGuard.test.js#passes a verified, independently APPROVED candidate with no owner authorization"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-08",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3548-4047",
+   "wave": "w22",
+   "from": 473,
+   "to": 473,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/plan-boundaries.test.js#a mutation with intent but no receipt is UNKNOWN",
+    "test:tests/mission/a38ReleaseProofKinds.test.js#a bare publish receipt leaves the release open naming registry proof",
+    "test:tests/release/stagedRelease.test.js#crash after publish landed (intent, no receipt) adopts the registry version",
+    "test:tests/release/stagedRelease.test.js#npm publish exits non-zero but the version landed: adopted, no second publish"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-08",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3548-4047",
+   "wave": "w22",
+   "from": 474,
+   "to": 474,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/a38ReleaseProofKinds.test.js#registry proof closes a release that does not require a consumer check",
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "test:tests/scripts/verifyReleaseSourceParity.test.js#passes when the local tag, the origin tag and GitHub Latest all name the candidate",
+    "test:tests/scripts/verifyReleasePostPublish.test.js#passes when version, latest dist-tag and tarball integrity all match the candidate"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-08",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3548-4047",
+   "wave": "w22",
+   "from": 475,
+   "to": 475,
+   "status": "done",
+   "refs": [
+    "test:tests/release/stagedReleaseConflict.test.js#existing version with different integrity and no intent is a precise conflict, never published over"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-08",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3548-4047",
+   "wave": "w22",
+   "from": 476,
+   "to": 476,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/a38ReleaseProofKinds.test.js#a consumer-named requirement stays open until consumer proof is recorded",
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-simple.json",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-spaced.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-08",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3548-4047",
+   "wave": "w22",
+   "from": 477,
+   "to": 477,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-simple.json",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-spaced.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-08",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3548-4047",
+   "wave": "w22",
+   "from": 478,
+   "to": 478,
+   "status": "done",
+   "refs": [
+    "test:tests/core/updateSafety.test.js#failed refresh restores project files and does NOT claim a global rollback",
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-consumer-darwin-arm64-simple.json",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-consumer-darwin-arm64-spaced.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-08",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3548-4047",
+   "wave": "w22",
+   "from": 479,
+   "to": 479,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/a38ReleaseProofKinds.test.js#a bare publish receipt leaves the release open naming registry proof",
+    "test:tests/mission/a38ReleaseProofKinds.test.js#registry proof closes a release that does not require a consumer check",
+    "test:tests/mission/a38ReleaseProofKinds.test.js#a consumer-named requirement stays open until consumer proof is recorded",
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-08",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L3548-4047",
+   "wave": "w22",
+   "from": 496,
+   "to": 496,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/a38ReleaseProofKinds.test.js#registry proof closes a release that does not require a consumer check",
+    "test:tests/mission/a38ReleaseProofKinds.test.js#a consumer-named requirement stays open until consumer proof is recorded",
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-09",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4051-4550",
+   "wave": "w22",
+   "from": 463,
+   "to": 463,
+   "status": "done",
+   "refs": [
+    "test:tests/release/publishGuard.test.js#is wired as package.json prepublishOnly with the shipped dispatcher",
+    "test:tests/mission/a38ReleaseProofKinds.test.js#a consumer-named requirement stays open until consumer proof is recorded",
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-simple.json",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-consumer-darwin-arm64-simple.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-09",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4051-4550",
+   "wave": "w22",
+   "from": 464,
+   "to": 464,
+   "status": "done",
+   "refs": [
+    "test:tests/scripts/verifyReleasePostPublish.test.js#passes when version, latest dist-tag and tarball integrity all match the candidate",
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "test:tests/scripts/verifyReleaseSourceParity.test.js#passes when the local tag, the origin tag and GitHub Latest all name the candidate"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-09",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4051-4550",
+   "wave": "w22",
+   "from": 465,
+   "to": 465,
+   "status": "done",
+   "refs": [
+    "test:tests/scripts/verifyReleasePostPublish.test.js#passes when version, latest dist-tag and tarball integrity all match the candidate",
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-09",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4051-4550",
+   "wave": "w22",
+   "from": 472,
+   "to": 472,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/codexGuard.test.js#refuses a publish while the plan release gates are unmet",
+    "test:tests/release/publishGuard.test.js#passes a verified, independently APPROVED candidate",
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "test:tests/release/publishGuard.test.js#passes a verified, independently APPROVED candidate with no owner authorization"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-09",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4051-4550",
+   "wave": "w22",
+   "from": 473,
+   "to": 473,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/stopObligations.test.js#an intent without receipt is an uncertain ack",
+    "test:tests/mission/plan-boundaries.test.js#registry presence is not artifact verification; a verified release record never republishes",
+    "test:tests/release/stagedRelease.test.js#crash after publish landed (intent, no receipt) adopts the registry version",
+    "test:tests/release/stagedRelease.test.js#npm publish exits non-zero but the version landed: adopted, no second publish"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-09",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4051-4550",
+   "wave": "w22",
+   "from": 474,
+   "to": 474,
+   "status": "done",
+   "refs": [
+    "test:tests/scripts/verifyReleasePostPublish.test.js#passes when version, latest dist-tag and tarball integrity all match the candidate",
+    "test:tests/scripts/verifyReleasePostPublish.test.js#fails when the published tarball differs from the local candidate pack",
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "test:tests/scripts/verifyReleaseSourceParity.test.js#passes when the local tag, the origin tag and GitHub Latest all name the candidate"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-09",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4051-4550",
+   "wave": "w22",
+   "from": 475,
+   "to": 475,
+   "status": "done",
+   "refs": [
+    "test:tests/scripts/verifyReleasePostPublish.test.js#fails when the published tarball differs from the local candidate pack",
+    "test:tests/mission/plan-boundaries.test.js#registry presence is not artifact verification; a verified release record never republishes",
+    "test:tests/release/stagedReleaseConflict.test.js#existing version with different integrity and no intent is a precise conflict, never published over"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-09",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4051-4550",
+   "wave": "w22",
+   "from": 476,
+   "to": 476,
+   "status": "done",
+   "refs": [
+    "test:tests/integration/packageArtifactProject.test.js#can install a project from the packed artifact and run the shipped index/router helpers",
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-simple.json",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-spaced.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-09",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4051-4550",
+   "wave": "w22",
+   "from": 477,
+   "to": 477,
+   "status": "done",
+   "refs": [
+    "test:tests/integration/packageArtifactProject.test.js#can install a project from the packed artifact and run the shipped index/router helpers",
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-simple.json",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-spaced.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-09",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4051-4550",
+   "wave": "w22",
+   "from": 478,
+   "to": 478,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/a33Predecessor.test.js#restoration text renders and the predecessor job can still be ended and new work appended",
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-consumer-darwin-arm64-simple.json",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-consumer-darwin-arm64-spaced.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-09",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4051-4550",
+   "wave": "w22",
+   "from": 479,
+   "to": 479,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/a38ReleaseProofKinds.test.js#a bare publish receipt leaves the release open naming registry proof",
+    "test:tests/mission/a38ReleaseProofKinds.test.js#a consumer-named requirement stays open until consumer proof is recorded",
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-10",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053",
+   "wave": "w22",
+   "from": 463,
+   "to": 463,
+   "status": "done",
+   "refs": [
+    "test:tests/release/publishGuard.test.js#is wired as package.json prepublishOnly with the shipped dispatcher",
+    "test:tests/mission/a38ReleaseProofKinds.test.js#a consumer-named requirement stays open until consumer proof is recorded",
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-simple.json",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-consumer-darwin-arm64-simple.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-10",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053",
+   "wave": "w22",
+   "from": 465,
+   "to": 465,
+   "status": "done",
+   "refs": [
+    "test:tests/scripts/verifyReleasePostPublish.test.js#passes when version, latest dist-tag and tarball integrity all match the candidate",
+    "test:tests/scripts/verifyReleasePostPublish.test.js#fails when the latest dist-tag points at another version",
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-10",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053",
+   "wave": "w22",
+   "from": 468,
+   "to": 468,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/v5DecisionGrantScope.test.js#publication is not-eligible with the exact missing evidence while independent milestones stay ready",
+    "test:tests/mission/v5DecisionGrantScope.test.js#evidence bound to a different candidate is not a grant for the current one",
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "test:tests/release/publishGuard.test.js#passes a verified, independently APPROVED candidate with no owner authorization",
+    "doc:PROJECT_IMPORTANT.md"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-10",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053",
+   "wave": "w22",
+   "from": 474,
+   "to": 474,
+   "status": "done",
+   "refs": [
+    "test:tests/scripts/verifyReleasePostPublish.test.js#passes when version, latest dist-tag and tarball integrity all match the candidate",
+    "test:tests/scripts/verifyReleasePostPublish.test.js#fails when the latest dist-tag points at another version",
+    "test:tests/scripts/verifyReleasePostPublish.test.js#fails when the published tarball differs from the local candidate pack",
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "test:tests/scripts/verifyReleaseSourceParity.test.js#passes when the local tag, the origin tag and GitHub Latest all name the candidate"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-10",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053",
+   "wave": "w22",
+   "from": 475,
+   "to": 475,
+   "status": "done",
+   "refs": [
+    "test:tests/scripts/verifyReleasePostPublish.test.js#fails when the published tarball differs from the local candidate pack",
+    "test:tests/scripts/verifyReleasePostPublish.test.js#version mismatch still fails first",
+    "test:tests/release/stagedReleaseConflict.test.js#existing version with different integrity and no intent is a precise conflict, never published over"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-10",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053",
+   "wave": "w22",
+   "from": 476,
+   "to": 476,
+   "status": "done",
+   "refs": [
+    "test:tests/integration/packageArtifactProject.test.js#can install a project from the packed artifact and run the shipped index/router helpers",
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-simple.json",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-spaced.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-10",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053",
+   "wave": "w22",
+   "from": 477,
+   "to": 477,
+   "status": "done",
+   "refs": [
+    "test:tests/integration/packageArtifactProject.test.js#can install a project from the packed artifact and run the shipped index/router helpers",
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-simple.json",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-spaced.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-10",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053",
+   "wave": "w22",
+   "from": 478,
+   "to": 478,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-consumer-darwin-arm64-simple.json",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-consumer-darwin-arm64-spaced.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-10",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053",
+   "wave": "w22",
+   "from": 479,
+   "to": 479,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/a38ReleaseProofKinds.test.js#a bare publish receipt leaves the release open naming registry proof",
+    "test:tests/mission/a38ReleaseProofKinds.test.js#a consumer-named requirement stays open until consumer proof is recorded",
+    "test:tests/mission/a38ReleaseProofKinds.test.js#recordRelease stays backward compatible and idempotent; publishDecision keeps published-unverified",
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-11",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L5057-5556",
+   "wave": "w22",
+   "from": 463,
+   "to": 463,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-simple.json",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-consumer-darwin-arm64-simple.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-11",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L5057-5556",
+   "wave": "w22",
+   "from": 465,
+   "to": 465,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-11",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L5057-5556",
+   "wave": "w22",
+   "from": 468,
+   "to": 468,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "test:tests/release/publishGuard.test.js#passes a verified, independently APPROVED candidate with no owner authorization",
+    "doc:PROJECT_IMPORTANT.md"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-11",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L5057-5556",
+   "wave": "w22",
+   "from": 473,
+   "to": 473,
+   "status": "done",
+   "refs": [
+    "test:tests/release/stagedRelease.test.js#crash after publish landed (intent, no receipt) adopts the registry version",
+    "test:tests/release/stagedRelease.test.js#npm publish exits non-zero but the version landed: adopted, no second publish"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-11",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L5057-5556",
+   "wave": "w22",
+   "from": 474,
+   "to": 474,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "test:tests/scripts/verifyReleaseSourceParity.test.js#passes when the local tag, the origin tag and GitHub Latest all name the candidate",
+    "test:tests/scripts/verifyReleasePostPublish.test.js#passes when version, latest dist-tag and tarball integrity all match the candidate"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-11",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L5057-5556",
+   "wave": "w22",
+   "from": 475,
+   "to": 475,
+   "status": "done",
+   "refs": [
+    "test:tests/release/stagedReleaseConflict.test.js#existing version with different integrity and no intent is a precise conflict, never published over"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-11",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L5057-5556",
+   "wave": "w22",
+   "from": 476,
+   "to": 476,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-simple.json",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-spaced.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-11",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L5057-5556",
+   "wave": "w22",
+   "from": 478,
+   "to": 478,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-consumer-darwin-arm64-simple.json",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-consumer-darwin-arm64-spaced.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-11",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L5057-5556",
+   "wave": "w22",
+   "from": 479,
+   "to": 479,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-11",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L5057-5556",
+   "wave": "w22",
+   "from": 480,
+   "to": 480,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "test:tests/mission/a38ReleaseProofKinds.test.js#a consumer-named requirement stays open until consumer proof is recorded"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-12",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L5560-6059",
+   "wave": "w22",
+   "from": 463,
+   "to": 463,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-simple.json",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-consumer-darwin-arm64-simple.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-12",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L5560-6059",
+   "wave": "w22",
+   "from": 464,
+   "to": 464,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "test:tests/scripts/verifyReleaseSourceParity.test.js#passes when the local tag, the origin tag and GitHub Latest all name the candidate"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-12",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L5560-6059",
+   "wave": "w22",
+   "from": 465,
+   "to": 465,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-12",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L5560-6059",
+   "wave": "w22",
+   "from": 468,
+   "to": 468,
+   "status": "done",
+   "refs": [
+    "test:tests/release/publishGuard.test.js#passes a verified, independently APPROVED candidate with no owner authorization",
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "doc:PROJECT_IMPORTANT.md"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-12",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L5560-6059",
+   "wave": "w22",
+   "from": 472,
+   "to": 472,
+   "status": "done",
+   "refs": [
+    "test:tests/release/stagedRelease.test.js#publishes to next, verifies next, then promotes, then verifies latest, in order",
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "test:tests/release/publishGuard.test.js#passes a verified, independently APPROVED candidate with no owner authorization"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-12",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L5560-6059",
+   "wave": "w22",
+   "from": 474,
+   "to": 474,
+   "status": "done",
+   "refs": [
+    "test:tests/scripts/verifyReleasePostPublish.test.js#passes when version, latest dist-tag and tarball integrity all match the candidate",
+    "test:tests/scripts/verifyReleasePostPublish.test.js#fails when the published tarball differs from the local candidate pack",
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "test:tests/scripts/verifyReleaseSourceParity.test.js#passes when the local tag, the origin tag and GitHub Latest all name the candidate"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-12",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L5560-6059",
+   "wave": "w22",
+   "from": 476,
+   "to": 476,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-simple.json",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-spaced.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-12",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L5560-6059",
+   "wave": "w22",
+   "from": 477,
+   "to": 477,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-simple.json",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-spaced.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-12",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L5560-6059",
+   "wave": "w22",
+   "from": 478,
+   "to": 478,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-consumer-darwin-arm64-simple.json",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-consumer-darwin-arm64-spaced.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-12",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L5560-6059",
+   "wave": "w22",
+   "from": 479,
+   "to": 479,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-12",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L5560-6059",
+   "wave": "w22",
+   "from": 480,
+   "to": 480,
+   "status": "done",
+   "refs": [
+    "test:tests/mission/stopObligations.test.js#a release mission stays open without a publish receipt",
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "test:tests/mission/a38ReleaseProofKinds.test.js#a consumer-named requirement stays open until consumer proof is recorded"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-12",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L5560-6059",
+   "wave": "w22",
+   "from": 496,
+   "to": 496,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-13",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L6063-6562",
+   "wave": "w22",
+   "from": 463,
+   "to": 463,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-simple.json",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-consumer-darwin-arm64-simple.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-13",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L6063-6562",
+   "wave": "w22",
+   "from": 465,
+   "to": 465,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-13",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L6063-6562",
+   "wave": "w22",
+   "from": 467,
+   "to": 467,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "test:tests/release/publishGuard.test.js#passes a verified, independently APPROVED candidate with no owner authorization"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-13",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L6063-6562",
+   "wave": "w22",
+   "from": 468,
+   "to": 468,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "test:tests/release/publishGuard.test.js#passes a verified, independently APPROVED candidate with no owner authorization",
+    "doc:PROJECT_IMPORTANT.md"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-13",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L6063-6562",
+   "wave": "w22",
+   "from": 473,
+   "to": 473,
+   "status": "done",
+   "refs": [
+    "test:tests/release/stagedRelease.test.js#crash after publish landed (intent, no receipt) adopts the registry version",
+    "test:tests/release/stagedRelease.test.js#npm publish exits non-zero but the version landed: adopted, no second publish"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-13",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L6063-6562",
+   "wave": "w22",
+   "from": 474,
+   "to": 474,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "test:tests/scripts/verifyReleaseSourceParity.test.js#passes when the local tag, the origin tag and GitHub Latest all name the candidate",
+    "test:tests/scripts/verifyReleasePostPublish.test.js#passes when version, latest dist-tag and tarball integrity all match the candidate"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-13",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L6063-6562",
+   "wave": "w22",
+   "from": 475,
+   "to": 475,
+   "status": "done",
+   "refs": [
+    "test:tests/release/stagedReleaseConflict.test.js#existing version with different integrity and no intent is a precise conflict, never published over"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-13",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L6063-6562",
+   "wave": "w22",
+   "from": 476,
+   "to": 476,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-simple.json",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-spaced.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-13",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L6063-6562",
+   "wave": "w22",
+   "from": 477,
+   "to": 477,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-simple.json",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-spaced.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-13",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L6063-6562",
+   "wave": "w22",
+   "from": 478,
+   "to": 478,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-consumer-darwin-arm64-simple.json",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-consumer-darwin-arm64-spaced.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-13",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L6063-6562",
+   "wave": "w22",
+   "from": 479,
+   "to": 479,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-13",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L6063-6562",
+   "wave": "w22",
+   "from": 480,
+   "to": 480,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "test:tests/mission/a38ReleaseProofKinds.test.js#a consumer-named requirement stays open until consumer proof is recorded"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-13",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L6063-6562",
+   "wave": "w22",
+   "from": 496,
+   "to": 496,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-14",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L6566-7065",
+   "wave": "w22",
+   "from": 465,
+   "to": 465,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-14",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L6566-7065",
+   "wave": "w22",
+   "from": 466,
+   "to": 466,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "test:tests/scripts/verifyReleasePostPublish.test.js#passes when version, latest dist-tag and tarball integrity all match the candidate"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-14",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L6566-7065",
+   "wave": "w22",
+   "from": 468,
+   "to": 468,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "test:tests/release/publishGuard.test.js#passes a verified, independently APPROVED candidate with no owner authorization",
+    "doc:PROJECT_IMPORTANT.md"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-14",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L6566-7065",
+   "wave": "w22",
+   "from": 473,
+   "to": 473,
+   "status": "done",
+   "refs": [
+    "test:tests/release/stagedRelease.test.js#crash after publish landed (intent, no receipt) adopts the registry version",
+    "test:tests/release/stagedRelease.test.js#npm publish exits non-zero but the version landed: adopted, no second publish"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-14",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L6566-7065",
+   "wave": "w22",
+   "from": 474,
+   "to": 474,
+   "status": "done",
+   "refs": [
+    "test:tests/scripts/verifyReleasePostPublish.test.js#passes when version, latest dist-tag and tarball integrity all match the candidate",
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "test:tests/scripts/verifyReleaseSourceParity.test.js#passes when the local tag, the origin tag and GitHub Latest all name the candidate"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-14",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L6566-7065",
+   "wave": "w22",
+   "from": 475,
+   "to": 475,
+   "status": "done",
+   "refs": [
+    "test:tests/release/stagedReleaseConflict.test.js#existing version with different integrity and no intent is a precise conflict, never published over"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-14",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L6566-7065",
+   "wave": "w22",
+   "from": 477,
+   "to": 477,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-simple.json",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-spaced.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-14",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L6566-7065",
+   "wave": "w22",
+   "from": 478,
+   "to": 478,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-consumer-darwin-arm64-simple.json",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-consumer-darwin-arm64-spaced.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-14",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L6566-7065",
+   "wave": "w22",
+   "from": 479,
+   "to": 479,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-14",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L6566-7065",
+   "wave": "w22",
+   "from": 480,
+   "to": 480,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "test:tests/mission/a38ReleaseProofKinds.test.js#a consumer-named requirement stays open until consumer proof is recorded"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-15",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w22",
+   "from": 463,
+   "to": 463,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-simple.json",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-consumer-darwin-arm64-simple.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-15",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w22",
+   "from": 465,
+   "to": 465,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-15",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w22",
+   "from": 468,
+   "to": 468,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "test:tests/release/publishGuard.test.js#passes a verified, independently APPROVED candidate with no owner authorization",
+    "doc:PROJECT_IMPORTANT.md"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-15",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w22",
+   "from": 472,
+   "to": 472,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "test:tests/release/publishGuard.test.js#passes a verified, independently APPROVED candidate with no owner authorization"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-15",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w22",
+   "from": 473,
+   "to": 473,
+   "status": "done",
+   "refs": [
+    "test:tests/release/stagedRelease.test.js#crash after publish landed (intent, no receipt) adopts the registry version",
+    "test:tests/release/stagedRelease.test.js#npm publish exits non-zero but the version landed: adopted, no second publish"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-15",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w22",
+   "from": 474,
+   "to": 474,
+   "status": "done",
+   "refs": [
+    "test:tests/scripts/verifyReleasePostPublish.test.js#passes when version, latest dist-tag and tarball integrity all match the candidate",
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "test:tests/scripts/verifyReleaseSourceParity.test.js#passes when the local tag, the origin tag and GitHub Latest all name the candidate"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-15",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w22",
+   "from": 475,
+   "to": 475,
+   "status": "done",
+   "refs": [
+    "test:tests/release/stagedReleaseConflict.test.js#existing version with different integrity and no intent is a precise conflict, never published over"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-15",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w22",
+   "from": 476,
+   "to": 476,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-simple.json",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-spaced.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-15",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w22",
+   "from": 477,
+   "to": 477,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-simple.json",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-spaced.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-15",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w22",
+   "from": 478,
+   "to": 478,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-consumer-darwin-arm64-simple.json",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-consumer-darwin-arm64-spaced.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-15",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w22",
+   "from": 479,
+   "to": 479,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-15",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w22",
+   "from": 480,
+   "to": 480,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "test:tests/mission/a38ReleaseProofKinds.test.js#a consumer-named requirement stays open until consumer proof is recorded"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-15",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+   "wave": "w22",
+   "from": 496,
+   "to": 496,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-16",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7572-8071",
+   "wave": "w22",
+   "from": 463,
+   "to": 463,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-simple.json",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-consumer-darwin-arm64-simple.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-16",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7572-8071",
+   "wave": "w22",
+   "from": 464,
+   "to": 464,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "test:tests/scripts/verifyReleaseSourceParity.test.js#passes when the local tag, the origin tag and GitHub Latest all name the candidate"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-16",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7572-8071",
+   "wave": "w22",
+   "from": 465,
+   "to": 465,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-16",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7572-8071",
+   "wave": "w22",
+   "from": 466,
+   "to": 466,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "test:tests/scripts/verifyReleasePostPublish.test.js#passes when version, latest dist-tag and tarball integrity all match the candidate"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-16",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7572-8071",
+   "wave": "w22",
+   "from": 467,
+   "to": 467,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "test:tests/release/publishGuard.test.js#passes a verified, independently APPROVED candidate with no owner authorization"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-16",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7572-8071",
+   "wave": "w22",
+   "from": 468,
+   "to": 468,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "test:tests/release/publishGuard.test.js#passes a verified, independently APPROVED candidate with no owner authorization",
+    "doc:PROJECT_IMPORTANT.md"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-16",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7572-8071",
+   "wave": "w22",
+   "from": 472,
+   "to": 472,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "test:tests/release/publishGuard.test.js#passes a verified, independently APPROVED candidate with no owner authorization"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-16",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7572-8071",
+   "wave": "w22",
+   "from": 473,
+   "to": 473,
+   "status": "done",
+   "refs": [
+    "test:tests/release/stagedRelease.test.js#crash after publish landed (intent, no receipt) adopts the registry version",
+    "test:tests/release/stagedRelease.test.js#npm publish exits non-zero but the version landed: adopted, no second publish"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-16",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7572-8071",
+   "wave": "w22",
+   "from": 474,
+   "to": 474,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "test:tests/scripts/verifyReleaseSourceParity.test.js#passes when the local tag, the origin tag and GitHub Latest all name the candidate",
+    "test:tests/scripts/verifyReleasePostPublish.test.js#passes when version, latest dist-tag and tarball integrity all match the candidate"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-16",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7572-8071",
+   "wave": "w22",
+   "from": 475,
+   "to": 475,
+   "status": "done",
+   "refs": [
+    "test:tests/release/stagedReleaseConflict.test.js#existing version with different integrity and no intent is a precise conflict, never published over"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-16",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7572-8071",
+   "wave": "w22",
+   "from": 476,
+   "to": 476,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-simple.json",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-spaced.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-16",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7572-8071",
+   "wave": "w22",
+   "from": 477,
+   "to": 477,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-simple.json",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-spaced.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-16",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7572-8071",
+   "wave": "w22",
+   "from": 479,
+   "to": 479,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-16",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7572-8071",
+   "wave": "w22",
+   "from": 480,
+   "to": 480,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "test:tests/mission/a38ReleaseProofKinds.test.js#a consumer-named requirement stays open until consumer proof is recorded"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-16",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7572-8071",
+   "wave": "w22",
+   "from": 496,
+   "to": 496,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-17",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8075-8574",
+   "wave": "w22",
+   "from": 463,
+   "to": 463,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-simple.json",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-consumer-darwin-arm64-simple.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-17",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8075-8574",
+   "wave": "w22",
+   "from": 464,
+   "to": 464,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "test:tests/scripts/verifyReleaseSourceParity.test.js#passes when the local tag, the origin tag and GitHub Latest all name the candidate"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-17",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8075-8574",
+   "wave": "w22",
+   "from": 465,
+   "to": 465,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-17",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8075-8574",
+   "wave": "w22",
+   "from": 466,
+   "to": 466,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "test:tests/scripts/verifyReleasePostPublish.test.js#passes when version, latest dist-tag and tarball integrity all match the candidate"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-17",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8075-8574",
+   "wave": "w22",
+   "from": 468,
+   "to": 468,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "test:tests/release/publishGuard.test.js#passes a verified, independently APPROVED candidate with no owner authorization",
+    "doc:PROJECT_IMPORTANT.md"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-17",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8075-8574",
+   "wave": "w22",
+   "from": 473,
+   "to": 473,
+   "status": "done",
+   "refs": [
+    "test:tests/release/stagedRelease.test.js#crash after publish landed (intent, no receipt) adopts the registry version",
+    "test:tests/release/stagedRelease.test.js#npm publish exits non-zero but the version landed: adopted, no second publish"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-17",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8075-8574",
+   "wave": "w22",
+   "from": 474,
+   "to": 474,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "test:tests/scripts/verifyReleaseSourceParity.test.js#passes when the local tag, the origin tag and GitHub Latest all name the candidate",
+    "test:tests/scripts/verifyReleasePostPublish.test.js#passes when version, latest dist-tag and tarball integrity all match the candidate"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-17",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8075-8574",
+   "wave": "w22",
+   "from": 475,
+   "to": 475,
+   "status": "done",
+   "refs": [
+    "test:tests/release/stagedReleaseConflict.test.js#existing version with different integrity and no intent is a precise conflict, never published over"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-17",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8075-8574",
+   "wave": "w22",
+   "from": 476,
+   "to": 476,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-simple.json",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-spaced.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-17",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8075-8574",
+   "wave": "w22",
+   "from": 477,
+   "to": 477,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-simple.json",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-spaced.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-17",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8075-8574",
+   "wave": "w22",
+   "from": 478,
+   "to": 478,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-consumer-darwin-arm64-simple.json",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-consumer-darwin-arm64-spaced.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-17",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8075-8574",
+   "wave": "w22",
+   "from": 479,
+   "to": 479,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-17",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8075-8574",
+   "wave": "w22",
+   "from": 480,
+   "to": 480,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "test:tests/mission/a38ReleaseProofKinds.test.js#a consumer-named requirement stays open until consumer proof is recorded"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-17",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8075-8574",
+   "wave": "w22",
+   "from": 496,
+   "to": 496,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-18",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8578-9077",
+   "wave": "w22",
+   "from": 463,
+   "to": 463,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-simple.json",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-consumer-darwin-arm64-simple.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-18",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8578-9077",
+   "wave": "w22",
+   "from": 464,
+   "to": 464,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "test:tests/scripts/verifyReleaseSourceParity.test.js#passes when the local tag, the origin tag and GitHub Latest all name the candidate"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-18",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8578-9077",
+   "wave": "w22",
+   "from": 465,
+   "to": 465,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-18",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8578-9077",
+   "wave": "w22",
+   "from": 466,
+   "to": 466,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "test:tests/scripts/verifyReleasePostPublish.test.js#passes when version, latest dist-tag and tarball integrity all match the candidate"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-18",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8578-9077",
+   "wave": "w22",
+   "from": 467,
+   "to": 467,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "test:tests/release/publishGuard.test.js#passes a verified, independently APPROVED candidate with no owner authorization"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-18",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8578-9077",
+   "wave": "w22",
+   "from": 468,
+   "to": 468,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "test:tests/release/publishGuard.test.js#passes a verified, independently APPROVED candidate with no owner authorization",
+    "doc:PROJECT_IMPORTANT.md"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-18",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8578-9077",
+   "wave": "w22",
+   "from": 472,
+   "to": 472,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "test:tests/release/publishGuard.test.js#passes a verified, independently APPROVED candidate with no owner authorization"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-18",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8578-9077",
+   "wave": "w22",
+   "from": 473,
+   "to": 473,
+   "status": "done",
+   "refs": [
+    "test:tests/release/stagedRelease.test.js#crash after publish landed (intent, no receipt) adopts the registry version",
+    "test:tests/release/stagedRelease.test.js#npm publish exits non-zero but the version landed: adopted, no second publish"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-18",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8578-9077",
+   "wave": "w22",
+   "from": 474,
+   "to": 474,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "test:tests/scripts/verifyReleaseSourceParity.test.js#passes when the local tag, the origin tag and GitHub Latest all name the candidate",
+    "test:tests/scripts/verifyReleasePostPublish.test.js#passes when version, latest dist-tag and tarball integrity all match the candidate"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-18",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8578-9077",
+   "wave": "w22",
+   "from": 475,
+   "to": 475,
+   "status": "done",
+   "refs": [
+    "test:tests/release/stagedReleaseConflict.test.js#existing version with different integrity and no intent is a precise conflict, never published over"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-18",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8578-9077",
+   "wave": "w22",
+   "from": 476,
+   "to": 476,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-simple.json",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-spaced.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-18",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8578-9077",
+   "wave": "w22",
+   "from": 477,
+   "to": 477,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-simple.json",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-spaced.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-18",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8578-9077",
+   "wave": "w22",
+   "from": 478,
+   "to": 478,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-consumer-darwin-arm64-simple.json",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-consumer-darwin-arm64-spaced.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-18",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8578-9077",
+   "wave": "w22",
+   "from": 479,
+   "to": 479,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-18",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8578-9077",
+   "wave": "w22",
+   "from": 480,
+   "to": 480,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "test:tests/mission/a38ReleaseProofKinds.test.js#a consumer-named requirement stays open until consumer proof is recorded"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-18",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8578-9077",
+   "wave": "w22",
+   "from": 496,
+   "to": 496,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-19",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9081-9580",
+   "wave": "w22",
+   "from": 463,
+   "to": 463,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-simple.json",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-consumer-darwin-arm64-simple.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-19",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9081-9580",
+   "wave": "w22",
+   "from": 464,
+   "to": 464,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "test:tests/scripts/verifyReleaseSourceParity.test.js#passes when the local tag, the origin tag and GitHub Latest all name the candidate"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-19",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9081-9580",
+   "wave": "w22",
+   "from": 465,
+   "to": 465,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-19",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9081-9580",
+   "wave": "w22",
+   "from": 466,
+   "to": 466,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "test:tests/scripts/verifyReleasePostPublish.test.js#passes when version, latest dist-tag and tarball integrity all match the candidate"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-19",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9081-9580",
+   "wave": "w22",
+   "from": 467,
+   "to": 467,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "test:tests/release/publishGuard.test.js#passes a verified, independently APPROVED candidate with no owner authorization"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-19",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9081-9580",
+   "wave": "w22",
+   "from": 468,
+   "to": 468,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "test:tests/release/publishGuard.test.js#passes a verified, independently APPROVED candidate with no owner authorization",
+    "doc:PROJECT_IMPORTANT.md"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-19",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9081-9580",
+   "wave": "w22",
+   "from": 472,
+   "to": 472,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "test:tests/release/publishGuard.test.js#passes a verified, independently APPROVED candidate with no owner authorization"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-19",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9081-9580",
+   "wave": "w22",
+   "from": 473,
+   "to": 473,
+   "status": "done",
+   "refs": [
+    "test:tests/release/stagedRelease.test.js#crash after publish landed (intent, no receipt) adopts the registry version",
+    "test:tests/release/stagedRelease.test.js#npm publish exits non-zero but the version landed: adopted, no second publish"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-19",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9081-9580",
+   "wave": "w22",
+   "from": 474,
+   "to": 474,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "test:tests/scripts/verifyReleaseSourceParity.test.js#passes when the local tag, the origin tag and GitHub Latest all name the candidate",
+    "test:tests/scripts/verifyReleasePostPublish.test.js#passes when version, latest dist-tag and tarball integrity all match the candidate"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-19",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9081-9580",
+   "wave": "w22",
+   "from": 475,
+   "to": 475,
+   "status": "done",
+   "refs": [
+    "test:tests/release/stagedReleaseConflict.test.js#existing version with different integrity and no intent is a precise conflict, never published over"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-19",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9081-9580",
+   "wave": "w22",
+   "from": 476,
+   "to": 476,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-simple.json",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-spaced.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-19",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9081-9580",
+   "wave": "w22",
+   "from": 477,
+   "to": 477,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-simple.json",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-spaced.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-19",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9081-9580",
+   "wave": "w22",
+   "from": 478,
+   "to": 478,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-consumer-darwin-arm64-simple.json",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-consumer-darwin-arm64-spaced.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-19",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9081-9580",
+   "wave": "w22",
+   "from": 479,
+   "to": 479,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-19",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9081-9580",
+   "wave": "w22",
+   "from": 480,
+   "to": 480,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "test:tests/mission/a38ReleaseProofKinds.test.js#a consumer-named requirement stays open until consumer proof is recorded"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-19",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9081-9580",
+   "wave": "w22",
+   "from": 496,
+   "to": 496,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-20",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w22",
+   "from": 463,
+   "to": 463,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/v5-acceptance-matrix.md",
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-simple.json",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-consumer-darwin-arm64-simple.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-20",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w22",
+   "from": 464,
+   "to": 464,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/v5-acceptance-matrix.md",
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "test:tests/scripts/verifyReleaseSourceParity.test.js#passes when the local tag, the origin tag and GitHub Latest all name the candidate"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-20",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w22",
+   "from": 465,
+   "to": 465,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/v5-acceptance-matrix.md",
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-20",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w22",
+   "from": 466,
+   "to": 466,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/v5-acceptance-matrix.md",
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "test:tests/scripts/verifyReleasePostPublish.test.js#passes when version, latest dist-tag and tarball integrity all match the candidate"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-20",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w22",
+   "from": 467,
+   "to": 467,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/v5-acceptance-matrix.md",
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "test:tests/release/publishGuard.test.js#passes a verified, independently APPROVED candidate with no owner authorization"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-20",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w22",
+   "from": 468,
+   "to": 468,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/v5-acceptance-matrix.md",
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "test:tests/release/publishGuard.test.js#passes a verified, independently APPROVED candidate with no owner authorization",
+    "doc:PROJECT_IMPORTANT.md"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-20",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w22",
+   "from": 472,
+   "to": 472,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/v5-acceptance-matrix.md",
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "test:tests/release/publishGuard.test.js#passes a verified, independently APPROVED candidate with no owner authorization"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-20",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w22",
+   "from": 473,
+   "to": 473,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/v5-acceptance-matrix.md",
+    "test:tests/release/stagedRelease.test.js#crash after publish landed (intent, no receipt) adopts the registry version",
+    "test:tests/release/stagedRelease.test.js#npm publish exits non-zero but the version landed: adopted, no second publish"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-20",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w22",
+   "from": 474,
+   "to": 474,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/v5-acceptance-matrix.md",
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "test:tests/scripts/verifyReleaseSourceParity.test.js#passes when the local tag, the origin tag and GitHub Latest all name the candidate",
+    "test:tests/scripts/verifyReleasePostPublish.test.js#passes when version, latest dist-tag and tarball integrity all match the candidate"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-20",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w22",
+   "from": 475,
+   "to": 475,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/v5-acceptance-matrix.md",
+    "test:tests/release/stagedReleaseConflict.test.js#existing version with different integrity and no intent is a precise conflict, never published over"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-20",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w22",
+   "from": 476,
+   "to": 476,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/v5-acceptance-matrix.md",
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-simple.json",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-spaced.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-20",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w22",
+   "from": 477,
+   "to": 477,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/v5-acceptance-matrix.md",
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-simple.json",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-spaced.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-20",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w22",
+   "from": 478,
+   "to": 478,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/v5-acceptance-matrix.md",
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-consumer-darwin-arm64-simple.json",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-consumer-darwin-arm64-spaced.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-20",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w22",
+   "from": 479,
+   "to": 479,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/v5-acceptance-matrix.md",
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-20",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w22",
+   "from": 480,
+   "to": 480,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/v5-acceptance-matrix.md",
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "test:tests/mission/a38ReleaseProofKinds.test.js#a consumer-named requirement stays open until consumer proof is recorded"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-20",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+   "wave": "w22",
+   "from": 496,
+   "to": 496,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/v5-acceptance-matrix.md",
+    "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "commit:6856e1291b8b8003325f0945ccd6eed774ad436a"
+   ],
+   "gap": ""
   }
  ]
 }
