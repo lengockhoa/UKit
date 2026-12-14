@@ -26,8 +26,7 @@ describe('verified reuse (w181)', () => {
     expect(e.key).toMatch(/^[0-9a-f]{64}$/);
     expect(e.reasons[0]).toContain(e.key.slice(0, 12)); expect(e.reasons[0]).toContain('run run-1');
     expect(fs.existsSync(path.join(evidenceDir(p.root), `${e.key}.json`))).toBe(true); // content-addressed by key
-    const sel = (x) => x;
-    expect(sel(pl2.counts)).toMatchObject({ cached: 2, required: 0 });
+    expect(pl2.counts).toMatchObject({ cached: 2, required: 0 });
   });
   it('a cache miss names its cause: no evidence means plain required with the dependency chain', () => {
     const p = mk(); p.write('src/leaf.js', 'export const leaf = 2;\n');
