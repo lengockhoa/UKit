@@ -240417,7 +240417,7 @@
    "refs": [
     "test:tests/index/uve/w182ProtocolContract.test.js#every adapter explicitly declares reuseSafe=false and a reason; an unknown adapter has no manifest and cannot be requested"
    ],
-   "gap": "Worker protocol contract tested in isolation; no production runner invokes uve-worker-protocol.mjs to establish this behavior.",
+   "gap": "Adapters declare isolation.reuseSafe, but the explicit persistentWorkers path in runWithReuseGate checks adapter.reuseArgs without enforcing isolation.reuseSafe.",
    "source": "transcript-line-21858",
    "wave": "w18"
   },
