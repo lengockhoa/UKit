@@ -1,0 +1,126 @@
+{
+  "kind": "ukit-v5-delivery-evidence",
+  "version": "5.2.56",
+  "recordedAt": "2026-12-14",
+  "note": "Shared delivery record for the V5 standard delivery block (461-480, 485, 496): one real ship of the integrated v5 candidate, observed live. Consumer runs are local darwin-arm64 only; Windows/Linux registry consumers are the committed r48473578856/r48487315874 runs (5.2.30->5.2.31).",
+  "source": {
+    "gitHead": "447f587a0fcc3ae838d7c5dc714f46d05bcef24d",
+    "tag": "v5.2.56",
+    "tagOnOrigin": "447f587a0fcc3ae838d7c5dc714f46d05bcef24d",
+    "githubRelease": "v5.2.56 (Latest, not draft/prerelease)"
+  },
+  "package": {
+    "name": "@ngockhoale/ukit",
+    "version": "5.2.56",
+    "candidateFingerprint": "9bd6c3f6d2bdab1bc63cf30cb4a3dd825f1015bbcb832255cb08ad1ec493f0fa",
+    "integrity": "sha512-zwwkAs616Y3bXgI4qqQjRrCBws3bfBFODMFXgw4JF8Xnn/37C9G12gQfvee+A/KJsEyANrgqS4KQnoDFRDXpDg==",
+    "shasum": "e54696b25a3528ee94c54edf87f518440d45f2ff"
+  },
+  "gates": {
+    "releaseVerify": {
+      "result": "passed",
+      "exitCode": 0,
+      "candidate": "9bd6c3f6d2bdab1bc63cf30cb4a3dd825f1015bbcb832255cb08ad1ec493f0fa",
+      "finishedAt": "2026-12-14T13:34:58.037Z",
+      "phases": 15,
+      "resultSha256": "a55e4dd6dc6eb00114cc96168087a5eeffe84a8e5dbb09590125470bccea3729"
+    },
+    "independentReview": {
+      "verdict": "APPROVED",
+      "reviewedAt": "2026-12-14T13:36:01.123Z",
+      "observedModel": "claude-opus-5-5",
+      "executorModel": "unic-opus",
+      "receiptSha256": "fc0925d3d756102a9adbbe7278c23ffef1fbd4fdb90e1630b115a0ac63bdde9b",
+      "limit": "reviewer and executor are the same model family"
+    }
+  },
+  "publish": {
+    "effect": "npm publish",
+    "channel": "latest",
+    "decidedAt": "2026-12-14T13:36:15.435Z",
+    "registryTime": "2026-12-14T13:45:35.246Z",
+    "guard": "scripts/release/publish-guard-core.mjs",
+    "stagedPath": "not used for 5.2.56 (direct latest publish); dist-tags at recording: latest=5.2.56, next=4.0.0"
+  },
+  "registry": {
+    "postPublishSourceParity": {
+      "command": "node scripts/release/verify-release.mjs --post-publish --source-parity (clean v5.2.56 tree)",
+      "result": "PASS",
+      "output": [
+        "[release:verify] Registry parity (post-publish)",
+        "[release:verify] package.json   = 5.2.56",
+        "[release:verify] npm registry   = 5.2.56",
+        "[release:verify] dist-tag latest = 5.2.56",
+        "[release:verify] integrity      = match",
+        "[release:verify] git tag local  = v5.2.56 447f587a0fcc3ae838d7c5dc714f46d05bcef24d",
+        "[release:verify] git tag origin = 447f587a0fcc3ae838d7c5dc714f46d05bcef24d",
+        "[release:verify] GitHub latest  = v5.2.56",
+        "",
+        "[release:verify] All release checks passed."
+      ]
+    }
+  },
+  "consumer": [
+    {
+      "file": "docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-simple.json",
+      "mode": "fresh",
+      "ok": true,
+      "from": null,
+      "version": "5.2.56",
+      "platform": "darwin-arm64",
+      "os": "Darwin 24.2.0",
+      "node": "v22.22.1",
+      "layout": "simple",
+      "checks": "15/15",
+      "ranAt": "2026-12-14T14:50:17.436Z"
+    },
+    {
+      "file": "docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-spaced.json",
+      "mode": "fresh",
+      "ok": true,
+      "from": null,
+      "version": "5.2.56",
+      "platform": "darwin-arm64",
+      "os": "Darwin 24.2.0",
+      "node": "v22.22.1",
+      "layout": "spaced",
+      "checks": "15/15",
+      "ranAt": "2026-12-14T14:50:24.570Z"
+    },
+    {
+      "file": "docs/release/registry-consumer-evidence/local-5.2.56-registry-consumer-darwin-arm64-simple.json",
+      "mode": "update",
+      "ok": true,
+      "from": "5.2.55",
+      "version": "5.2.56",
+      "platform": "darwin-arm64",
+      "os": "Darwin 24.2.0",
+      "node": "v22.22.1",
+      "layout": "simple",
+      "checks": "18/18",
+      "ranAt": "2026-12-14T14:47:21.145Z"
+    },
+    {
+      "file": "docs/release/registry-consumer-evidence/local-5.2.56-registry-consumer-darwin-arm64-spaced.json",
+      "mode": "update",
+      "ok": true,
+      "from": "5.2.55",
+      "version": "5.2.56",
+      "platform": "darwin-arm64",
+      "os": "Darwin 24.2.0",
+      "node": "v22.22.1",
+      "layout": "spaced",
+      "checks": "18/18",
+      "ranAt": "2026-12-14T14:47:32.329Z"
+    }
+  ],
+  "limits": [
+    "npm provenance attestation absent (dist.attestations empty)",
+    "staged next->latest not exercised on this ship",
+    "consumer platform darwin-arm64 only in this record"
+  ],
+  "consumerCommands": [
+    "node scripts/e2e/registry-consumer.mjs --fresh=5.2.56 --layout=<simple|spaced>",
+    "node scripts/e2e/registry-consumer.mjs --from=5.2.55 --layout=<simple|spaced>"
+  ]
+}

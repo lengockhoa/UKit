@@ -47,6 +47,25 @@ if (postPublish) {
     console.error('[release:verify] FAILED: dist-tag latest or tarball integrity does not match this candidate');
     process.exit(1);
   }
+  // --source-parity (PROJECT_IMPORTANT §4.3): the git tag v<version> exists locally and on origin at the same commit,
+  // and the latest published GitHub Release is that tag (not a draft/prerelease). Any unreadable source fails closed.
+  if (process.argv.includes('--source-parity')) {
+    const tag = `v${localVersion}`;
+    const localSha = (await readBounded('git', ['rev-parse', '--verify', '--quiet', `refs/tags/${tag}^{commit}`], REGISTRY_TIMEOUT_MS)).trim() || '<missing>';
+    const remote = await readBounded('git', ['ls-remote', '--tags', 'origin', `refs/tags/${tag}`, `refs/tags/${tag}^{}`], REGISTRY_TIMEOUT_MS);
+    const refs = Object.fromEntries(remote.split('\n').filter(Boolean).map((l) => l.split(/\s+/).reverse()));
+    const remoteSha = refs[`refs/tags/${tag}^{}`] ?? refs[`refs/tags/${tag}`] ?? '<missing>';
+    const releases = parseJson(await readBounded('gh', ['release', 'list', '--limit', '30', '--json', 'tagName,isLatest,isDraft,isPrerelease'], REGISTRY_TIMEOUT_MS));
+    const release = Array.isArray(releases) ? releases.find((r) => r.tagName === tag) : null;
+    const ghLatest = Array.isArray(releases) ? (releases.find((r) => r.isLatest)?.tagName ?? '<none>') : '<unavailable>';
+    console.log(`[release:verify] git tag local  = ${tag} ${localSha}`);
+    console.log(`[release:verify] git tag origin = ${remoteSha}`);
+    console.log(`[release:verify] GitHub latest  = ${ghLatest}${release ? (release.isDraft ? ' (tag release is a draft)' : release.isPrerelease ? ' (tag release is a prerelease)' : '') : ` (no release for ${tag})`}`);
+    if (localSha === '<missing>' || remoteSha !== localSha || !release || release.isDraft || release.isPrerelease || ghLatest !== tag) {
+      console.error(`[release:verify] FAILED: git tag/GitHub Release parity does not match ${tag}`);
+      process.exit(1);
+    }
+  }
 
   console.log('\n[release:verify] All release checks passed.');
   process.exit(0);

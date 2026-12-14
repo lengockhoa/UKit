@@ -142,11 +142,73 @@ export function runRegistryConsumer({ from = null, log = console.log, keep = fal
   return result;
 }
 
+// --fresh: a first-time user. `npm install -g @ngockhoale/ukit@<version>` (default: registry latest) into a clean
+// isolated prefix, then `ukit install --tools=all` + `ukit doctor`, and the executable identity: the installed
+// project's native binary is byte-identical (sha256) to the published package's prebuilds/manifest.json entry.
+export function runRegistryFresh({ version = null, log = console.log, keep = false, layout = 'simple' } = {}) {
+  if (!LAYOUTS[layout]) throw new Error(`unknown layout ${layout} (simple|spaced)`);
+  const checks = [];
+  const check = (name, ok, detail = '') => { checks.push({ name, ok: !!ok, detail }); log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail ? ` -- ${detail}` : ''}`); };
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-regfresh-'));
+  const [homeRel, prefixRel, projRel] = LAYOUTS[layout];
+  const home = path.join(root, homeRel); const prefix = path.join(root, prefixRel); const cache = path.join(root, 'cache'); const proj = path.join(root, projRel);
+  for (const d of [home, prefix, cache, proj]) fs.mkdirSync(d, { recursive: true });
+  const realHome = os.homedir();
+  const snapshotReal = () => ['.ukit', '.claude'].map((d) => { try { return fs.statSync(path.join(realHome, d)).mtimeMs; } catch { return null; } });
+  const realBefore = snapshotReal();
+  const env = { ...process.env, HOME: home, USERPROFILE: home, npm_config_prefix: prefix, npm_config_cache: cache, npm_config_update_notifier: 'false', npm_config_fund: 'false', npm_config_audit: 'false' };
+  for (const k of Object.keys(env)) if (/^npm_config_.*registry$/i.test(k)) delete env[k];
+  const binDir = process.platform === 'win32' ? prefix : path.join(prefix, 'bin');
+  const sub = { cwd: proj, env: { ...env, PATH: `${binDir}${path.delimiter}${process.env.PATH}` } };
+  const pkgDir = path.join(globalRootOf(prefix), PKG);
+  const ukit = path.join(pkgDir, 'bin', 'ukit');
+  const result = { ok: false, mode: 'fresh', checks, platform: `${process.platform}-${process.arch}`, os: `${os.type()} ${os.release()}`, node: process.version, layout, projectDir: proj, version: null, integrity: null };
+  try {
+    const view = npm(['view', version ? `${PKG}@${version}` : PKG, 'version', 'dist.integrity', '--json'], { env });
+    const meta = JSON.parse(view.stdout.slice(view.stdout.indexOf('{')));
+    const target = meta.version;
+    result.version = target; result.integrity = meta['dist.integrity'] ?? null;
+    check('registry resolves the requested version', Boolean(target) && (!version || target === version), `${version ?? 'latest'} -> ${target}`);
+    const ig = npm(['install', '-g', `${PKG}@${target}`], { env });
+    const installed = readJson(path.join(pkgDir, 'package.json'))?.version;
+    check(`npm install -g ${PKG}@${target} into a clean prefix`, ig.status === 0 && installed === target, ig.status === 0 ? String(installed) : ig.out.slice(-400));
+    check('ukit --version reports the published version', node([ukit, '--version'], sub).out.trim().endsWith(target));
+    const gi = spawnSync('git', ['init', '-q'], { ...sub, timeout: 60000 });
+    check('git init succeeds (install needs a repo)', gi.status === 0, gi.error ? String(gi.error.message) : String(gi.stderr || '').slice(0, 200));
+    const inst = node([ukit, 'install', '--tools=all'], sub);
+    check('ukit install --tools=all succeeds', inst.status === 0, inst.status === 0 ? '' : inst.out.slice(-400));
+    check('project install.json records the published version', projectVersion(proj) === target, String(projectVersion(proj)));
+    const d1 = node([ukit, 'doctor'], sub);
+    check('ukit doctor clean on the fresh install', d1.status === 0, d1.status === 0 ? '' : d1.out.split('\n').filter((l) => /✗|FAIL|Some checks/.test(l)).join(' | ').slice(0, 400));
+    for (const f of ['CLAUDE.md', 'AGENTS.md', '.claude/settings.json', '.claude/ukit/index/build-index.mjs', '.ukit/storage/config.json']) {
+      check(`installed project has ${f}`, fs.existsSync(path.join(proj, f)));
+    }
+    const nativeManifest = readJson(path.join(proj, '.claude', 'ukit', 'native', 'manifest.json'));
+    const published = readJson(path.join(pkgDir, 'prebuilds', 'manifest.json'));
+    const entry = nativeManifest?.target ? published?.targets?.[nativeManifest.target] : null;
+    const bin = nativeManifest?.target ? path.join(proj, '.claude', 'ukit', 'native', process.platform === 'win32' ? 'ukit-native.exe' : 'ukit-native') : null;
+    const binSha = bin && fs.existsSync(bin) ? crypto.createHash('sha256').update(fs.readFileSync(bin)).digest('hex') : null;
+    check('installed native binary is byte-identical to the published prebuild', Boolean(entry) && binSha === entry.sha256 && nativeManifest.version === published.version, `${nativeManifest?.target ?? 'no target'} ${binSha ?? 'no binary'}`);
+    const b = node([path.join(proj, '.claude', 'ukit', 'index', 'build-index.mjs')], sub);
+    check('installed index helper runs (build-index)', b.status === 0, b.status === 0 ? '' : b.out.slice(-300));
+    check('real HOME untouched', JSON.stringify(snapshotReal()) === JSON.stringify(realBefore));
+  } catch (e) {
+    check('harness completed without an exception', false, String(e?.stack ?? e).slice(0, 400));
+  } finally {
+    if (keep) log(`kept ${root}`); else fs.rmSync(root, { recursive: true, force: true });
+  }
+  result.ok = checks.length > 0 && checks.every((c) => c.ok);
+  return result;
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const fromArg = process.argv.find((a) => a.startsWith('--from='))?.slice(7) || null;
   const outArg = process.argv.find((a) => a.startsWith('--out='))?.slice(6) || null;
   const layoutArg = process.argv.find((a) => a.startsWith('--layout='))?.slice(9) || 'simple';
-  const r = runRegistryConsumer({ from: fromArg, keep: process.argv.includes('--keep'), layout: layoutArg });
+  const freshArg = process.argv.find((a) => a === '--fresh' || a.startsWith('--fresh='));
+  const r = freshArg
+    ? runRegistryFresh({ version: freshArg.includes('=') ? freshArg.slice(8) : null, keep: process.argv.includes('--keep'), layout: layoutArg })
+    : runRegistryConsumer({ from: fromArg, keep: process.argv.includes('--keep'), layout: layoutArg });
   if (outArg) { fs.mkdirSync(path.dirname(path.resolve(outArg)), { recursive: true }); fs.writeFileSync(outArg, `${JSON.stringify({ kind: 'ukit-registry-consumer', ranAt: new Date().toISOString(), ...r }, null, 2)}\n`); }
   console.log(r.ok ? 'REGISTRY CONSUMER: PASS' : 'REGISTRY CONSUMER: FAIL');
   process.exit(r.ok ? 0 : 1);

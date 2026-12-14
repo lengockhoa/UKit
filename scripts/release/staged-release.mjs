@@ -35,7 +35,7 @@ function verify(tag) {
     if (!existsSync(path.join(pkgDir, 'prebuilds', 'manifest.json'))) return { ok: false, reason: 'prebuilds/manifest.json missing from installed package' };
   } finally { rmSync(tmp, { recursive: true, force: true }); }
   if (tag === 'latest') {
-    const p = spawnSync(process.execPath, ['scripts/release/verify-release.mjs', '--post-publish'], { stdio: 'inherit', timeout: 600000 });
+    const p = spawnSync(process.execPath, ['scripts/release/verify-release.mjs', '--post-publish', '--source-parity'], { stdio: 'inherit', timeout: 600000 });
     if (p.status !== 0) return { ok: false, reason: 'verify-release --post-publish failed' };
   }
   return { ok: true };
