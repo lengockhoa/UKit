@@ -1671,6 +1671,18 @@ entries:
     archive_policy: never
     notes: UKit v5 native boundary decision record - prebuilt CLI vs Node-API binding criteria, no head-to-head benchmark run (V5-16); maintainer-only, not shipped to user projects
 
+  - id: docs-release-v5-20-language-intake
+    path: docs/release/v5-20-language-intake.md
+    class: canonical
+    audience: [maintainer]
+    owner: product
+    source_of_truth: docs/release/v5-20-language-intake.md
+    merge_strategy: none
+    load_policy: on-demand
+    validation: [manual]
+    archive_policy: never
+    notes: UKit v5 language intake measurement - baseline 4.0.1 vs candidate on matched EN/VI masters (V5-20); maintainer-only, not shipped to user projects
+
   - id: docs-release-v5-heldout-review
     path: docs/release/v5-heldout-review.md
     class: canonical

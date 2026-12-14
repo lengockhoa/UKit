@@ -54,8 +54,9 @@ Command: `node scripts/bench/language-intake-ab.mjs --runs 9 --out <file>`.
   - The language policy adds no ingress time for Vietnamese.
   - Its context overhead is the language/delivery instruction the hook injects: 614 B for EN, 856 B for VI (+242 B). The restore text grows by 549 B (3039 → 3588), because the original Vietnamese text and its binding are kept.
 - **Baseline vs candidate (#457):**
-  - 5.2.57 takes in the same master about 11× faster on the hook path (991 → 90 ms) and about 6× faster on the CLI (1059 → 172 ms). It also stores about 13% less (55.6 KB → 47.8 KB EN).
+  - 5.2.57 takes in the same master about 11× faster on the hook path (991 → 90 ms) and about 6× faster on the CLI (1059 → 172 ms). It also stores about 14% less for EN (55.6 KB → 47.8 KB) and 13% less for VI (59.6 KB → 51.8 KB).
   - Restore is about 9 ms slower and its text is 674–863 B larger.
+  - The 4.0.1 hook is fail-open and always returns code 0, so a 0 return alone does not prove it finished its work. Here it finished well inside its deadline (60 s given, about 1 s used), and it stored the mission (+55.6 KB). A spot re-run on 2026-12-14 returned code 0 for both versions and both languages. From that run on, the bench rejects any run whose hook does not return 0. Where the 4.0.1 hook spends its time was not profiled. Its capture step runs bounded `git` child processes (700 ms timeout each).
   - These are whole-package differences between 4.0.1 and 5.2.57, not the effect of the language policy alone. Many intake changes landed in between. The language policy's own share is the EN-vs-VI difference inside 5.2.57 and the with-vs-without arm above.
 - **Time, context volume, duplicate work (#456):**
   - The default Vietnamese path makes 0 normalization calls.

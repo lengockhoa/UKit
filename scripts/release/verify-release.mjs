@@ -282,7 +282,9 @@ function spawnBounded(command, args, opts, timeoutMs) {
     }
   }, timeoutMs);
   watchdog.unref();
-  child.on('exit', () => clearTimeout(watchdog));
+  // 'close' (not 'exit'): a reader settles on 'close', so the deadline must stay armed until the pipes drain too
+  child.on('close', () => clearTimeout(watchdog));
+  child.on('error', () => clearTimeout(watchdog));
   return child;
 }
 

@@ -116,9 +116,10 @@ export function measureRun({ v, lang, rep, root, driver, masters }) {
   const s0 = dirBytes(storage(a));
   const h = timed(process.execPath, [driver, path.join(a, '.claude', 'hooks', 'mission-capture.mjs'), a, master.file, `bench-${rep}`], { cwd: a, env: v.env });
   const hr = (() => { try { return JSON.parse(h.stdout); } catch { return null; } })();
-  if (h.status !== 0 || !hr) throw new Error(`${v.version}/${lang}: hook driver failed: ${h.out.slice(-400)}`);
+  // A hook that errored or hit its deadline is not a valid timing: the step must report success (code 0).
+  if (h.status !== 0 || !hr || hr.code !== 0) throw new Error(`${v.version}/${lang}: hook driver failed (code ${hr?.code ?? 'none'}): ${h.out.slice(-400)}`);
   const ctx = injected(hr.stdout);
-  out.ingress = { wallMs: h.ms, stepMs: hr.stepMs, injectedBytes: bytes(ctx), asksNormalization: asksNormalization(ctx) };
+  out.ingress = { code: hr.code, wallMs: h.ms, stepMs: hr.stepMs, injectedBytes: bytes(ctx), asksNormalization: asksNormalization(ctx) };
   const r1 = timed(process.execPath, [v.ukit, 'mission', 'restore'], { cwd: a, env: v.env });
   out.restore = { ms: r1.ms, bytes: bytes(r1.stdout), ok: r1.status === 0 && /mission|MISSION|Mission/.test(r1.stdout) };
   out.storageBytes = dirBytes(storage(a)) - s0;
