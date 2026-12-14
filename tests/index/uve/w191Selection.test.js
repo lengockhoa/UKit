@@ -1,5 +1,6 @@
 // @test-size medium
 import { afterEach, expect, it, vi } from 'vitest';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { BASIC, makeProject, universeOf, nativeProvesAll } from '../../helpers/uveFixture.mjs';
@@ -48,17 +49,26 @@ it('injected indirect addition reaches execution with model and context provenan
   const decide = vi.fn(async () => reply([{ testId: d, action: 'add', reason: 'indirect workflow' }]));
   const result = await plan({ ...auth, semanticEnabled: true, decide });
   expect(decide).toHaveBeenCalledOnce();
-  expect(result.semantic).toMatchObject({ status: 'applied', modelId: 'fixture', added: [d], contextDigest: expect.stringMatching(/.+/) });
+  const { statePacket } = decide.mock.calls[0][0];
+  expect(statePacket.tests).toContain(d);
+  expect(result.semantic.contextDigest).toBe(createHash('sha256').update(JSON.stringify(statePacket)).digest('hex'));
+  expect(result.semantic).toMatchObject({ status: 'applied', modelId: 'fixture', added: [d] });
   expect(execute(result)).toEqual([...baseline, d].sort());
 });
+
+function checkSelection(pl, required, cached) {
+  const selection = selectExecution(pl, { open: true });
+  expect([...selection.execute].sort()).toEqual(required);
+  expect([...selection.cached].sort()).toEqual(cached);
+}
 
 async function cachedPair() {
   const ctx = setup();
   const initial = await ctx.plan();
-  expect(execute(initial)).toEqual([a, b]);
+  checkSelection(initial, [a, b], []);
   expect(ctx.record(initial, [a, b]).written).toBe(2);
   const cached = await ctx.plan();
-  expect(selectExecution(cached, { open: true }).cached.sort()).toEqual([a, b]);
+  checkSelection(cached, [], [a, b]);
   return { ...ctx, key: initial.files[a].key };
 }
 
@@ -79,10 +89,9 @@ it.each([
   }
   expect(readEvidence(root, key)).toEqual({ ok: false, reason });
   const next = await plan();
-  expect(execute(next)).toEqual([a]);
-  expect(next.files[b].status).toBe('cached');
+  checkSelection(next, [a], [b]);
   expect(record(next, [a]).written).toBe(1);
-  expect(selectExecution(await plan(), { open: true }).cached.sort()).toEqual([a, b]);
+  checkSelection(await plan(), [], [a, b]);
 });
 
 it('rebuilds both affected entries after loss of the evidence directory', async () => {
@@ -90,7 +99,7 @@ it('rebuilds both affected entries after loss of the evidence directory', async 
   const dir = evidenceDir(root);
   fs.renameSync(dir, dir + '-offline');
   const next = await plan();
-  expect(execute(next)).toEqual([a, b]);
+  checkSelection(next, [a, b], []);
   expect(record(next, [a, b]).written).toBe(2);
-  expect(selectExecution(await plan(), { open: true }).cached.sort()).toEqual([a, b]);
+  checkSelection(await plan(), [], [a, b]);
 });

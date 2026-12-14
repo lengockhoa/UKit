@@ -7,13 +7,13 @@ const batch = (file, outcomes, exitCode) => ({
 });
 
 it.each([
-  ['only skipped tests', ['skipped'], 0],
-  ['nonzero batch exit', ['passed'], 1],
-  ['missing batch exit', ['passed'], undefined],
-])('rejects a nominal PASS with %s without losing the good file', (_, outcomes, exitCode) => {
+  ['only skipped tests', ['skipped'], 0, 'no-passing-results'],
+  ['nonzero batch exit', ['passed'], 1, 'invalid-batch-exit'],
+  ['missing batch exit', ['passed'], undefined, 'invalid-batch-exit'],
+])('rejects a nominal PASS with %s without losing the good file', (_, outcomes, exitCode, kind) => {
   const fileResults = fileResultsOf([batch('good', ['passed'], 0), batch('bad', outcomes, exitCode)]);
   const receipt = reconcileReceipt(['good', 'bad'], { fileResults, verdict: 'PASS' });
-  expect(receipt).toMatchObject({ verdict: 'INCOMPLETE', exitCode: 2, passed: ['good'], problems: [{ file: 'bad' }] });
+  expect(receipt).toMatchObject({ verdict: 'INCOMPLETE', exitCode: 2, passed: ['good'], problems: [{ file: 'bad', kind }] });
 });
 
 it('allows a complete file with both passing and skipped tests', () => {

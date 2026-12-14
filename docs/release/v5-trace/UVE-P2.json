@@ -564,7 +564,7 @@
     {"id":"L534","textSha":"5ed4783bbabf1b42","status":"partial","evidence":["r1"],"gap":"Theme-level UVE coverage only; no line-specific proof recorded for this entry."},
     {"id":"L535","textSha":"48f100c28d2ac624","status":"partial","evidence":["r1"],"gap":"Theme-level UVE coverage only; no line-specific proof recorded for this entry."},
     {"id":"L536","textSha":"dcddf38f994c3a42","status":"partial","evidence":["r1"],"gap":"Theme-level UVE coverage only; no line-specific proof recorded for this entry."},
-    {"id":"L537","textSha":"6cac48372bd51ace","status":"done","evidence":["r2","r9"],"gap":""},
+    {"id":"L537","textSha":"6cac48372bd51ace","status":"partial","evidence":["r2","r9"],"gap":"Injected receipt failures and on-disk cache faults only; no system-level fault campaign."},
     {"id":"L538","textSha":"a08f7ab27916ac53","status":"partial","evidence":["r1"],"gap":"Theme-level UVE coverage only; no line-specific proof recorded for this entry."},
     {"id":"L539","textSha":"68311fcd4e42f592","status":"partial","evidence":["r1"],"gap":"Theme-level UVE coverage only; no line-specific proof recorded for this entry."},
     {"id":"L540","textSha":"9ab9af5524f44aee","status":"partial","evidence":["r1"],"gap":"Theme-level UVE coverage only; no line-specific proof recorded for this entry."},

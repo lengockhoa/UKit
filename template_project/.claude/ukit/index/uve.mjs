@@ -809,7 +809,7 @@ export function selectExecution(plan, gate) {
   return { execute, wouldSkip: unaffected, cached, gateOpen: gate.open, gateReason: gate.reason, skipped: gate.open ? unaffected : [] };
 }
 
-// Closed receipt: every file we planned to run must come back with >=1 result and no failure.
+// Closed receipt: every file we planned to run must come back with a passing result, no failure and a complete batch with exit 0.
 // Collection failure / crashed batch / too few results => never PASS.
 export function reconcileReceipt(expected, summary) {
   const fr = summary.fileResults ?? {};

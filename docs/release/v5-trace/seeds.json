@@ -240710,11 +240710,12 @@
    "wave": "w19",
    "from": 537,
    "to": 537,
-   "status": "done",
+   "status": "partial",
    "refs": [
     "test:tests/index/uve/w191Receipt.test.js#rejects a nominal PASS with %s without losing the good file",
     "test:tests/index/uve/w191Selection.test.js#isolates and rebuilds a rejected cache entry: %s"
-   ]
+   ],
+   "gap": "Injected receipt failures and on-disk cache faults only; no system-level fault campaign."
   },
   {
    "row": "UVE-P2",
