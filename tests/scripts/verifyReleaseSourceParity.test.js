@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process';
 
 // PROJECT_IMPORTANT §4.3 / V5 delivery 464: `verify-release --post-publish --source-parity` also proves the git tag
 // v<version> exists locally and on origin at the same commit and that GitHub's Latest release is that tag.
-// Fake npm/git/gh on PATH; no network. 8 cases.
+// Fake npm/git/gh on PATH; no network. 9 cases.
 const SCRIPT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'scripts/release/verify-release.mjs');
 const SHA = 'a'.repeat(40);
 const dirs = [];
@@ -18,7 +18,7 @@ const stub = (bin, name, lines) => {
   fs.chmodSync(path.join(bin, name), 0o755);
 };
 
-function run({ localSha = SHA, remoteSha = SHA, releases = [{ tagName: 'v9.9.9', isLatest: true, isDraft: false, isPrerelease: false }], ghFails = false, flag = true, headSha = localSha, status = '' } = {}) {
+function run({ localSha = SHA, remoteSha = SHA, releases = [{ tagName: 'v9.9.9', isLatest: true, isDraft: false, isPrerelease: false }], ghFails = false, flag = true, headSha = localSha, status = '', statusExit = 0 } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-srcpar-'));
   dirs.push(dir);
   fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: '@ngockhoale/ukit', version: '9.9.9' }));
@@ -30,7 +30,7 @@ function run({ localSha = SHA, remoteSha = SHA, releases = [{ tagName: 'v9.9.9',
   stub(bin, 'git', [
     'case "$1" in',
     headSha ? `  rev-parse) case "$4" in HEAD*) echo '${headSha}' ;; *) ${localSha ? `echo '${localSha}'` : 'exit 1'} ;; esac ;;` : '  rev-parse) exit 1 ;;',
-    `  status) printf '${status}' ;;`,
+    `  status) printf '${status}'; exit ${statusExit} ;;`,
     // annotated tag: the tag object line, then the peeled commit line
     remoteSha ? `  ls-remote) printf '%s\\trefs/tags/v9.9.9\\n%s\\trefs/tags/v9.9.9^{}\\n' '${'f'.repeat(40)}' '${remoteSha}' ;;` : '  ls-remote) exit 0 ;;',
     '  *) exit 2 ;;',
@@ -83,6 +83,14 @@ describe.skipIf(process.platform === 'win32')('verify-release --post-publish --s
     expect(dirty.out).toContain('packaged files differ from HEAD: bin/ukit');
     const clean = run({ status: ' M docs/memory/topics/a.md\\0?? docs/notes.md\\0' });
     expect(clean.status, clean.out).toBe(0);
+  });
+  it('fails closed when git status cannot be read, and sees the original path of a rename', () => {
+    const unreadable = run({ statusExit: 128 });
+    expect(unreadable.status).toBe(1);
+    expect(unreadable.out).toContain('<git status unavailable>');
+    const renamed = run({ status: 'R  docs/moved.md\\0bin/ukit\\0' });
+    expect(renamed.status).toBe(1);
+    expect(renamed.out).toContain('packaged files differ from HEAD: bin/ukit');
   });
   it('fails closed when gh cannot be read', () => {
     const r = run({ ghFails: true });

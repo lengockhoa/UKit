@@ -63,8 +63,17 @@ if (postPublish) {
     // packaged file differs from HEAD (tracked edits or untracked files inside the pack list).
     const head = (await readBounded('git', ['rev-parse', '--verify', '--quiet', 'HEAD^{commit}'], REGISTRY_TIMEOUT_MS)).trim() || '<missing>';
     const packedFiles = new Set((Array.isArray(packed) ? packed[0]?.files ?? [] : []).map((f) => f.path));
-    const porcelain = await readBounded('git', ['status', '--porcelain', '--untracked-files=all', '-z'], REGISTRY_TIMEOUT_MS);
-    const dirty = porcelain.split('\0').filter(Boolean).map((e) => e.slice(3)).filter((p) => packedFiles.has(p));
+    const status = await readChecked('git', ['status', '--porcelain', '--untracked-files=all', '-z'], REGISTRY_TIMEOUT_MS);
+    const changedPaths = [];
+    const entries = status.stdout.split('\0');
+    for (let i = 0; i < entries.length; i++) {
+      const e = entries[i];
+      if (!e) continue;
+      changedPaths.push(e.slice(3));
+      if (/^[RC]|^.[RC]/.test(e)) changedPaths.push(entries[++i] ?? ''); // rename/copy: the original path follows
+    }
+    // An unreadable status (timeout, non-zero exit) fails closed: it is never taken as a clean tree.
+    const dirty = status.ok ? changedPaths.filter((p) => packedFiles.has(p)) : ['<git status unavailable>'];
     console.log(`[release:verify] git tag local  = ${tag} ${localSha}`);
     console.log(`[release:verify] git HEAD       = ${head}${dirty.length ? ` (packaged files differ from HEAD: ${dirty.slice(0, 5).join(', ')})` : ''}`);
     console.log(`[release:verify] git tag origin = ${remoteSha}`);
@@ -330,6 +339,15 @@ function readRegistryVersion() {
 }
 
 function parseJson(text) { try { return JSON.parse(text); } catch { return null; } }
+function readChecked(command, args, timeoutMs) {
+  return new Promise((resolve) => {
+    const child = spawnBounded(command, args, { cwd: rootDir, env: { ...process.env, npm_config_cache: npmCacheDir }, stdio: ['ignore', 'pipe', 'ignore'] }, timeoutMs);
+    let stdout = '';
+    child.stdout.on('data', (chunk) => { stdout += chunk; });
+    child.on('exit', (code) => resolve({ ok: !child.ukitTimedOut && code === 0, stdout }));
+    child.on('error', () => resolve({ ok: false, stdout: '' }));
+  });
+}
 function readBounded(command, args, timeoutMs) {
   return new Promise((resolve) => {
     const child = spawnBounded(command, args, { cwd: rootDir, env: { ...process.env, npm_config_cache: npmCacheDir }, stdio: ['ignore', 'pipe', 'ignore'] }, timeoutMs);
