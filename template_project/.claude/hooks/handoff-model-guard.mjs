@@ -96,7 +96,7 @@ export async function runHook(ctx = {}) {
       const env = { ...process.env, ...ctx.env, CLAUDE_PROJECT_DIR: root };
       const { command, args } = resolveHookCommand(sh, { env });
       if (!command) return fin(blocked('Git Bash not found; set UKIT_BASH_BIN to the absolute path of bash.exe'));
-      child = spawn(command, args, { cwd: root, env, stdio: ['pipe', 'pipe', 'pipe'], signal: ctx.signal });
+      child = spawn(command, args, { cwd: root, env, stdio: ['pipe', 'pipe', 'pipe'], signal: ctx.signal, windowsHide: true });
     } catch (e) { return fin(blocked(e.message)); }
     child.stdout.on('data', (d) => out.push(d));
     child.stderr.on('data', (d) => err.push(d));

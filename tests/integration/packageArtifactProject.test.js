@@ -46,7 +46,10 @@ describe('release artifact smoke: packed project installs', { timeout: process.p
     // Exercise the consumer's own loader and binary, never a checkout fallback.
     const { prebuildKeyFor, binaryNameFor, sha256File } = await import('../../src/native/prebuilds.js');
     const target = prebuildKeyFor();
-    if (target && !/^(0|off|false)$/i.test(process.env.UKIT_NATIVE?.trim() ?? '')) {
+    const nativeOff = /^(0|off|false)$/i.test(process.env.UKIT_NATIVE?.trim() ?? '');
+    // CI cells are all prebuilt targets: never let CI pass without the installed-binary checks.
+    if (process.env.CI) expect({ target, nativeOff }).toMatchObject({ target: expect.any(String), nativeOff: false });
+    if (target && !nativeOff) {
       const nativeDir = path.join(projectDir, '.claude', 'ukit', 'native');
       const bin = path.join(nativeDir, binaryNameFor(process.platform));
       const packed = JSON.parse(await fs.readFile(path.join(artifactRoot, 'prebuilds', 'manifest.json'), 'utf8'));
