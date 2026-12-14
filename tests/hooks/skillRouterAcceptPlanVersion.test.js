@@ -47,8 +47,23 @@ function runHook(extraEnv = {}) {
     stdio: ['pipe', 'pipe', 'pipe'],
   });
   const state = JSON.parse(fs.readFileSync(path.join(dir, '.claude', 'ukit', 'skill-router-state.json'), 'utf8'));
-  const audit = JSON.parse(fs.readFileSync(path.join(dir, '.ukit', 'storage', 'cache', 'route-audit.json'), 'utf8'));
-  return { state, summary: state.routeSummary, audit: audit.entries[0] };
+  return { state, summary: state.routeSummary, audit: readAuditEntry() };
+}
+// A detached --decision-shadow child from an earlier run can still hold the route-audit lock; the
+// hook then leaves its entry staged in the append-only sidecar (by design, never dropped) and the
+// lock holder folds it in later. Wait for the fold briefly, else read the staged entry.
+function readAuditEntry() {
+  const auditPath = path.join(dir, '.ukit', 'storage', 'cache', 'route-audit.json');
+  const sidecarPath = `${auditPath}.unlocked.jsonl`;
+  const deadline = Date.now() + 5000;
+  for (;;) {
+    if (fs.existsSync(auditPath)) return JSON.parse(fs.readFileSync(auditPath, 'utf8')).entries[0];
+    if (Date.now() > deadline) {
+      const lines = fs.readFileSync(sidecarPath, 'utf8').trim().split('\n');
+      return JSON.parse(lines[lines.length - 1]);
+    }
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
+  }
 }
 const cached = (value, confidence = 0.95) => ({
   status: 'accepted', contractVersion: 'decision-contract-1', observedModel: 'gpt-6-luna',
