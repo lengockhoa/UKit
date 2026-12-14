@@ -54,12 +54,25 @@ describe('release artifact smoke: packed project installs', { timeout: process.p
       const { sha256, size } = packed.targets[target];
       expect(installed).toMatchObject({ target, sha256, size, version: packed.version });
       expect(await sha256File(bin)).toBe(sha256);
-      const { pathToFileURL } = await import('node:url');
-      const loader = pathToFileURL(path.join(projectDir, '.claude', 'ukit', 'index', 'lib', 'native.mjs'));
-      const { resolveNativeBackend, runNativeOp } = await import(/* @vite-ignore */ loader.href);
-      const options = { nativeDir, env: {}, timeoutMs: 15_000 };
-      expect(resolveNativeBackend(options)).toMatchObject({ ok: true, source: 'installed', bin });
-      const handshake = await runNativeOp('handshake', {}, options);
+      // Load the loader in a plain child node, as the consumer would: Vite's import transform
+      // cannot resolve file URLs with %7E (Windows 8.3 short temp paths such as RUNNER~1).
+      const probe = [
+        "import { pathToFileURL } from 'node:url';",
+        'const [loader, nativeDir] = process.argv.slice(1);',
+        'const { resolveNativeBackend, runNativeOp } = await import(pathToFileURL(loader).href);',
+        'const options = { nativeDir, env: {}, timeoutMs: 15000 };',
+        'const backend = resolveNativeBackend(options);',
+        "const handshake = await runNativeOp('handshake', {}, options);",
+        'process.stdout.write(JSON.stringify({ backend, handshake }));',
+      ].join('\n');
+      const loader = path.join(projectDir, '.claude', 'ukit', 'index', 'lib', 'native.mjs');
+      const { stdout: probeOut } = await execFileAsync(
+        process.execPath,
+        ['--input-type=module', '-e', probe, loader, nativeDir],
+        { cwd: projectDir },
+      );
+      const { backend, handshake } = JSON.parse(probeOut);
+      expect(backend).toMatchObject({ ok: true, source: 'installed', bin });
       expect(handshake.ok).toBe(true);
       expect(handshake.value.capabilities).toContain('impact');
     }
