@@ -32,7 +32,14 @@ function ownerServer(home, cwd) {
       if (m.id != null && waiters.has(m.id)) { waiters.get(m.id)(m); waiters.delete(m.id); }
     }
   });
-  const call = (method, params) => new Promise((res) => { const n = ++id; waiters.set(n, res); child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: n, method, params })}\n`); });
+  // Every call settles: a silent or dead owner server yields an error reply after 15 s instead of hanging the probe.
+  const call = (method, params) => new Promise((res) => {
+    const n = ++id;
+    const t = setTimeout(() => { waiters.delete(n); res({ error: { message: `owner ${method} timed out` } }); }, 15000);
+    waiters.set(n, (m) => { clearTimeout(t); res(m); });
+    try { child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: n, method, params })}\n`); } catch { /* the timeout settles it */ }
+  });
+  child.stdin.on('error', () => { /* settled by the per-call timeout */ });
   const notify = (method) => child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', method })}\n`);
   return { call, notify, close: () => { clearTimeout(kill); child.kill(); } };
 }

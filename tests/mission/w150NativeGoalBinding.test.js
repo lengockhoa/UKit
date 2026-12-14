@@ -98,7 +98,10 @@ describe('Stop records the one continuation owner (#086 #284)', () => {
     const c = await setup();
     expect(await stop(c, transcript(rec({ type: 'user', message: { content: 'x' } })), {})).toBeNull();
     expect(await recordStopContinuation({ projectRoot: c.projectRoot, payload: { ukit_harness: 'codex', transcript_path: transcript(setRec) }, merged: {} })).toBeNull();
-    expect(await recordStopContinuation({ projectRoot: mkRoot(), payload: { transcript_path: transcript(setRec) }, merged: {} })).toBeNull();
+    let reads = 0;
+    const readImpl = () => { reads += 1; return { status: 'active' }; };
+    expect(await recordStopContinuation({ projectRoot: mkRoot(), payload: { transcript_path: transcript(setRec) }, merged: {}, readImpl })).toBeNull();
+    expect(reads).toBe(0); // no mission: the transcript is never scanned
     expect(conts(c)).toHaveLength(0);
   });
 });

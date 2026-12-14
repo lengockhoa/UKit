@@ -41,12 +41,14 @@ function goalFact(line) {
     return { status, condition, met: a.met === true, ...(a.reason ? { reason: clip(a.reason, 300) } : {}), ...meta };
   }
   if (o.type === 'system' && o.subtype === 'local_command' && o.commandRun?.command === 'goal') {
-    const text = String(o.content ?? '').replace(/<\/?local-command-stdout>/g, '');
-    if (/Goal cleared/.test(text)) return { status: 'cleared', condition: clip(text.replace(/^.*?Goal cleared[^:]*:?/, ''), 600), met: false, ...meta };
-    const set = text.match(/Goal set: ([\s\S]*)/);
+    // Anchored at the start of the host output: the condition text itself may contain "Goal cleared" etc.
+    const text = String(o.content ?? '').replace(/<\/?local-command-stdout>/g, '').trimStart();
+    const set = text.match(/^Goal set: ([\s\S]*)/);
     if (set) return { status: 'active', condition: clip(set[1], 600), met: false, ...meta };
-    if (/No goal set/.test(text)) return { status: 'none', condition: '', met: false, ...meta };
-    const act = text.match(/Goal active: ([\s\S]*)/);
+    const cleared = text.match(/^Goal cleared[^:]*:?([\s\S]*)/);
+    if (cleared) return { status: 'cleared', condition: clip(cleared[1], 600), met: false, ...meta };
+    if (/^No goal set/.test(text)) return { status: 'none', condition: '', met: false, ...meta };
+    const act = text.match(/^Goal active: ([\s\S]*)/);
     if (act) return { status: 'active', condition: clip(act[1], 600), met: false, ...meta };
   }
   return null;
@@ -99,6 +101,8 @@ export function readCodexNativeGoal({ threadId, timeoutMs = 3000, codexBin = 'co
     try { child = spawnImpl(codexBin, ['app-server'], { env, cwd, stdio: ['pipe', 'pipe', 'ignore'] }); } catch { finish({ status: 'unavailable', reason: 'codex-not-runnable' }); return; }
     child.on('error', () => finish({ status: 'unavailable', reason: 'codex-not-runnable' }));
     child.on('exit', () => finish({ status: 'unknown', reason: 'app-server-exited' }));
+    // A server that closes stdin early raises EPIPE on the next write; it must never become an uncaught crash.
+    child.stdin?.on?.('error', () => finish({ status: 'unknown', reason: 'app-server-exited' }));
     const send = (m) => { try { child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', ...m })}\n`); } catch { /* finish via exit */ } };
     child.stdout.on('data', (d) => {
       buf += d; let i;
@@ -166,12 +170,13 @@ export function decideContinuationOwner({ ukitBlocks = false, ukitPolicy = null,
 export async function recordStopContinuation({ projectRoot, payload = {}, merged = {}, readImpl = readClaudeNativeGoal } = {}) {
   try {
     if (!projectRoot || payload?.ukit_harness === 'codex' || payload?.ukit_harness === 'omp') return null;
-    const native = readImpl(payload?.transcript_path ?? payload?.transcriptPath);
-    if (!native || native.status === 'none' || native.status === 'unknown') return null;
+    // Cheap mission lookup first: a session without a mission never pays for the transcript scan.
     const sid = String(payload?.session_id || payload?.sessionId || 'default').replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 80) || 'default';
     const active = readActive(projectRoot);
     const mid = active?.sessions?.[sid]?.missionId || active?.activeMissionId;
     if (!mid) return null;
+    const native = readImpl(payload?.transcript_path ?? payload?.transcriptPath);
+    if (!native || native.status === 'none' || native.status === 'unknown') return null;
     const ukitBlocks = merged?.decision === 'block';
     const d = decideContinuationOwner({ ukitBlocks, ukitPolicy: merged?.policyOwner, native });
     const at = native.observedAt || 'na';

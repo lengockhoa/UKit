@@ -50,7 +50,7 @@ export function printMissionHelp(log = console.log) {
   log('  dispatch start <id> "<brief>" [--background] [--task T-n] [--agent t] [--model m] | dispatch end <id> [completed|failed|killed]');
   log('              before/after spawning a subagent (Codex has no hooks): joins/activates the goal, refuses over the subagent cap (exit 1)');
   log('  reconcile-codex [--since <iso>]  record sub-agent dispatches missing from this project\'s Codex session rollouts ($CODEX_HOME or ~/.codex; idempotent)');
-  log('  goal native [--engine claude|codex|omp] [--transcript <jsonl>] [--thread <id>] [--json] | goal condition [--json]  read-only: the host\'s native Goal state; the compact goal condition the owner can set with /goal (UKit never sets or clears it)');
+  log('  goal native [--engine claude --transcript <session jsonl> | --engine codex [--thread <id>, default $CODEX_THREAD_ID] | --engine omp] [--json] | goal condition [--json]  read-only: the host\'s native Goal state; the compact goal condition the owner can set with /goal (UKit never sets or clears it)');
   log('  guard <command>  Codex: run BEFORE git commit/push/tag or npm publish; exit 1 = refused (owner STOP or release gate unmet)');
   log('  job start <id> "<command>" [--pid N] | job end <id> [completed|failed|killed]  a background shell job of the current goal (Codex); --pid records the OS process + start time');
   log('  job status | job reconcile  liveness by pid+start time (alive|dead|reused|unknown); reconcile settles dead/reused jobs as failed');

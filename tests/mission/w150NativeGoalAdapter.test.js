@@ -42,6 +42,11 @@ describe('Claude transcript reader (#082 #102 #282)', () => {
     const f = transcript([cmd('a', COND, `Goal set: ${COND}`), att('b', { met: true, sentinel: true }), cmd('c', 'clear', `Goal cleared: ${COND}`)]);
     expect(readClaudeNativeGoal(f)).toMatchObject({ status: 'cleared', condition: COND });
   });
+  it('a condition that itself mentions "Goal cleared" is still read as a set goal', () => {
+    const tricky = 'Goal cleared message must never appear before T-1 is verified';
+    const f = transcript([cmd('a', tricky, `Goal set: ${tricky}`)]);
+    expect(readClaudeNativeGoal(f)).toMatchObject({ status: 'active', condition: tricky });
+  });
   it('ignores sidechain records and goal text inside other records', () => {
     const side = { ...att('x', { met: false }), isSidechain: true };
     const blob = { type: 'api-request-blob', body: JSON.stringify(att('y', { met: false })) };
@@ -71,7 +76,7 @@ describe('Claude transcript reader (#082 #102 #282)', () => {
 });
 
 // A fake `codex app-server`: answers initialize and thread/goal/get with the given reply (or never, or fails to start).
-function fakeCodex(goalReply, { fail = false, silent = false } = {}) {
+function fakeCodex(goalReply, { fail = false, silent = false, epipe = false } = {}) {
   const calls = [];
   const spawnImpl = (bin, args) => {
     calls.push([bin, ...args]);
@@ -85,6 +90,9 @@ function fakeCodex(goalReply, { fail = false, silent = false } = {}) {
         const m = JSON.parse(buf.slice(0, i)); buf = buf.slice(i + 1);
         calls.push(m.method);
         if (silent) continue;
+        // Server closes its stdin right after answering initialize: the next client write fails with EPIPE.
+        if (epipe && m.method !== 'initialize') continue; // stdin is closed: later requests are never read
+        if (epipe && m.method === 'initialize') { child.stdout.write(`${JSON.stringify({ id: m.id, result: { userAgent: 'codex_cli_rs/0.172.0' } })}\n`); setImmediate(() => child.stdin.emit('error', Object.assign(new Error('write EPIPE'), { code: 'EPIPE' }))); continue; }
         if (m.method === 'initialize') child.stdout.write(`${JSON.stringify({ id: m.id, result: { userAgent: 'codex_cli_rs/0.172.0 (Mac OS)' } })}\n`);
         if (m.method === 'thread/goal/get') child.stdout.write(`${JSON.stringify({ id: m.id, ...goalReply })}\n`);
       }
@@ -110,6 +118,9 @@ describe('Codex app-server reader (#082 #102 #282)', () => {
     expect(await readCodexNativeGoal({ threadId: 't', spawnImpl: fakeCodex(null, { fail: true }).spawnImpl })).toMatchObject({ status: 'unavailable', reason: 'codex-not-runnable' });
     expect(await readCodexNativeGoal({ threadId: 't', timeoutMs: 200, spawnImpl: fakeCodex(null, { silent: true }).spawnImpl })).toMatchObject({ status: 'unknown', reason: 'app-server-timeout' });
     expect(await readCodexNativeGoal({})).toMatchObject({ status: 'unknown', reason: 'no-thread-id' });
+  });
+  it('an EPIPE on the server stdin settles as unknown instead of crashing the CLI', async () => {
+    expect(await readCodexNativeGoal({ threadId: 't', timeoutMs: 2000, spawnImpl: fakeCodex(null, { epipe: true }).spawnImpl })).toMatchObject({ status: 'unknown', reason: 'app-server-exited' });
   });
 });
 
