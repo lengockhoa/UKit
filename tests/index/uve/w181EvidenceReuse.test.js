@@ -28,9 +28,9 @@ describe('verified reuse (w181)', () => {
     expect(fs.existsSync(path.join(evidenceDir(p.root), `${e.key}.json`))).toBe(true); // content-addressed by key
     expect(pl2.counts).toMatchObject({ cached: 2, required: 0 });
   });
-  it('a cache miss names its cause: no evidence means plain required with the dependency chain', () => {
+  it('without cached evidence the affected test stays required and names the changed dependency', () => {
     const p = mk(); p.write('src/leaf.js', 'export const leaf = 2;\n');
-    const log = []; const pl = plan(p, ['src/leaf.js'], { evidenceLog: log });
+    const pl = plan(p, ['src/leaf.js']);
     expect(pl.files['tests/a.test.js'].reasons.join(' ')).toContain('src/leaf.js');
     expect(pl.files['tests/a.test.js'].status).toBe('required');
   });

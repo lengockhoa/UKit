@@ -1,5 +1,5 @@
 // @test-size medium
-// Batch 9 (UVE semantic lane): add-only, validated, deduplicated, budgeted, fail-open. 13 cases, temp fs only.
+// Batch 9 (UVE semantic lane): add-only, validated, deduplicated, budgeted, fail-open. 12 cases, temp fs only.
 import { describe, it, expect, afterEach } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
