@@ -20,8 +20,11 @@ const run = (filePath, extra = {}, env = {}) => spawnSync(process.execPath, [SCR
 beforeAll(() => {
   proj = fs.mkdtempSync(path.join(ROOT, '.tmp-quiet-proj-'));
   realOutside = fs.mkdtempSync(path.join(ROOT, '.tmp-quiet-out-'));
-  fs.writeFileSync(path.join(realOutside, 'a.txt'), 'x\n');
   spawnSync('git', ['init', '-q'], { cwd: proj }); // isolate from the enclosing repo's linked-worktree list
+  // A nested repo before any file lands: the enclosing checkout lists it as one `dir/` entry, so this fixture never
+  // shows up as an untracked candidate file (release:verify's fingerprint would see a mid-run drift).
+  spawnSync('git', ['init', '-q'], { cwd: realOutside });
+  fs.writeFileSync(path.join(realOutside, 'a.txt'), 'x\n');
 });
 afterAll(() => {
   fs.rmSync(proj, { recursive: true, force: true });
