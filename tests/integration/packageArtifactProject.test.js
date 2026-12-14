@@ -41,7 +41,28 @@ describe('release artifact smoke: packed project installs', { timeout: process.p
       'utf8',
     );
 
-    await installPackedCli({ projectDir, args: ['install', '--tools=codex'] });
+    const artifactRoot = await installPackedCli({ projectDir, args: ['install', '--tools=codex'] });
+
+    // Exercise the consumer's own loader and binary, never a checkout fallback.
+    const { prebuildKeyFor, binaryNameFor, sha256File } = await import('../../src/native/prebuilds.js');
+    const target = prebuildKeyFor();
+    if (target && !/^(0|off|false)$/i.test(process.env.UKIT_NATIVE?.trim() ?? '')) {
+      const nativeDir = path.join(projectDir, '.claude', 'ukit', 'native');
+      const bin = path.join(nativeDir, binaryNameFor(process.platform));
+      const packed = JSON.parse(await fs.readFile(path.join(artifactRoot, 'prebuilds', 'manifest.json'), 'utf8'));
+      const installed = JSON.parse(await fs.readFile(path.join(nativeDir, 'manifest.json'), 'utf8'));
+      const { sha256, size } = packed.targets[target];
+      expect(installed).toMatchObject({ target, sha256, size, version: packed.version });
+      expect(await sha256File(bin)).toBe(sha256);
+      const { pathToFileURL } = await import('node:url');
+      const loader = pathToFileURL(path.join(projectDir, '.claude', 'ukit', 'index', 'lib', 'native.mjs'));
+      const { resolveNativeBackend, runNativeOp } = await import(/* @vite-ignore */ loader.href);
+      const options = { nativeDir, env: {}, timeoutMs: 15_000 };
+      expect(resolveNativeBackend(options)).toMatchObject({ ok: true, source: 'installed', bin });
+      const handshake = await runNativeOp('handshake', {}, options);
+      expect(handshake.ok).toBe(true);
+      expect(handshake.value.capabilities).toContain('impact');
+    }
 
     await expect(fs.access(path.join(projectDir, 'CLAUDE.md'))).resolves.toBeUndefined();
     await expect(fs.access(path.join(projectDir, 'AGENTS.md'))).resolves.toBeUndefined();
