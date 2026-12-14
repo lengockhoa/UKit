@@ -2703,7 +2703,7 @@
    "refs": [
     "doc:docs/release/uve.md"
    ],
-   "gap": "unnumbered Part 2 (sections 0-30) covered theme-wise by the UVE rows; section 29 Vietnamese final report and section 28 acceptance scenarios not produced"
+   "gap": "Theme-level UVE coverage only; no line-specific proof recorded for this entry."
   },
   {
    "row": "UVE",
@@ -240534,6 +240534,311 @@
    "gap": "",
    "source": "transcript-line-22023",
    "wave": "w18"
+  },
+  {
+   "row": "UVE-P2",
+   "source": "transcript-line-21513",
+   "wave": "w19",
+   "from": 23,
+   "to": 23,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/w181Classification.test.js#every discovered test has exactly one status and the counts sum to the universe",
+    "test:tests/index/uve/w181Classification.test.js#assertInvariant refuses a missing, extra or unknown-status entry"
+   ]
+  },
+  {
+   "row": "UVE-P2",
+   "source": "transcript-line-21513",
+   "wave": "w19",
+   "from": 523,
+   "to": 523,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/w181Classification.test.js#every discovered test has exactly one status and the counts sum to the universe",
+    "test:tests/index/uve/w181Classification.test.js#assertInvariant refuses a missing, extra or unknown-status entry"
+   ]
+  },
+  {
+   "row": "UVE-P2",
+   "source": "transcript-line-21513",
+   "wave": "w19",
+   "from": 29,
+   "to": 29,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/w191Selection.test.js#injected semantic lane preserves required execution: %s",
+    "test:tests/index/uve/w181Classification.test.js#ranking adds but never removes: applyRanker ignores removals of required tests and unknown files"
+   ]
+  },
+  {
+   "row": "UVE-P2",
+   "source": "transcript-line-21513",
+   "wave": "w19",
+   "from": 46,
+   "to": 46,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/w181Classification.test.js#changed transitive source dependencies make dependents required; unrelated tests are native-proven unaffected"
+   ]
+  },
+  {
+   "row": "UVE-P2",
+   "source": "transcript-line-21513",
+   "wave": "w19",
+   "from": 47,
+   "to": 47,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/w181Classification.test.js#changed transitive source dependencies make dependents required; unrelated tests are native-proven unaffected"
+   ]
+  },
+  {
+   "row": "UVE-P2",
+   "source": "transcript-line-21513",
+   "wave": "w19",
+   "from": 52,
+   "to": 52,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/w191Selection.test.js#isolates and rebuilds a rejected cache entry: %s"
+   ]
+  },
+  {
+   "row": "UVE-P2",
+   "source": "transcript-line-21513",
+   "wave": "w19",
+   "from": 328,
+   "to": 328,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/w191Selection.test.js#isolates and rebuilds a rejected cache entry: %s"
+   ]
+  },
+  {
+   "row": "UVE-P2",
+   "source": "transcript-line-21513",
+   "wave": "w19",
+   "from": 343,
+   "to": 343,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/w191Selection.test.js#isolates and rebuilds a rejected cache entry: %s"
+   ]
+  },
+  {
+   "row": "UVE-P2",
+   "source": "transcript-line-21513",
+   "wave": "w19",
+   "from": 344,
+   "to": 344,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/w191Selection.test.js#isolates and rebuilds a rejected cache entry: %s"
+   ]
+  },
+  {
+   "row": "UVE-P2",
+   "source": "transcript-line-21513",
+   "wave": "w19",
+   "from": 522,
+   "to": 522,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/w191Selection.test.js#isolates and rebuilds a rejected cache entry: %s"
+   ]
+  },
+  {
+   "row": "UVE-P2",
+   "source": "transcript-line-21513",
+   "wave": "w19",
+   "from": 97,
+   "to": 97,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/w191Selection.test.js#injected semantic lane preserves required execution: %s"
+   ]
+  },
+  {
+   "row": "UVE-P2",
+   "source": "transcript-line-21513",
+   "wave": "w19",
+   "from": 98,
+   "to": 98,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/w191Selection.test.js#injected semantic lane preserves required execution: %s"
+   ]
+  },
+  {
+   "row": "UVE-P2",
+   "source": "transcript-line-21513",
+   "wave": "w19",
+   "from": 525,
+   "to": 525,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/w191Selection.test.js#injected semantic lane preserves required execution: %s"
+   ]
+  },
+  {
+   "row": "UVE-P2",
+   "source": "transcript-line-21513",
+   "wave": "w19",
+   "from": 629,
+   "to": 629,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/w191Selection.test.js#injected semantic lane preserves required execution: %s"
+   ]
+  },
+  {
+   "row": "UVE-P2",
+   "source": "transcript-line-21513",
+   "wave": "w19",
+   "from": 524,
+   "to": 524,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/w191Selection.test.js#injected semantic lane preserves required execution: %s",
+    "test:tests/index/uve/w191Selection.test.js#injected indirect addition reaches execution with model and context provenance"
+   ]
+  },
+  {
+   "row": "UVE-P2",
+   "source": "transcript-line-21513",
+   "wave": "w19",
+   "from": 537,
+   "to": 537,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/w191Receipt.test.js#rejects a nominal PASS with %s without losing the good file",
+    "test:tests/index/uve/w191Selection.test.js#isolates and rebuilds a rejected cache entry: %s"
+   ]
+  },
+  {
+   "row": "UVE-P2",
+   "source": "transcript-line-21513",
+   "wave": "w19",
+   "from": 597,
+   "to": 597,
+   "status": "done",
+   "refs": [
+    "test:tests/integration/w34PackedFidelity.test.js#carries the source version and byte-identical copies of every packed source file"
+   ]
+  },
+  {
+   "row": "UVE-P2",
+   "source": "transcript-line-21513",
+   "wave": "w19",
+   "from": 533,
+   "to": 533,
+   "status": "done",
+   "refs": [
+    "test:tests/integration/w34PackedFidelity.test.js#carries the source version and byte-identical copies of every packed source file"
+   ]
+  },
+  {
+   "row": "UVE-P2",
+   "source": "transcript-line-21513",
+   "wave": "w19",
+   "from": 21,
+   "to": 21,
+   "status": "partial",
+   "refs": [
+    "test:tests/index/uve/w191Receipt.test.js#rejects a nominal PASS with %s without losing the good file",
+    "test:tests/index/uve/w191Receipt.test.js#retains UNSAFE even when file evidence is incomplete"
+   ],
+   "gap": "File receipts reject skip-only and invalid exits; individual test completeness within a passing file is not established."
+  },
+  {
+   "row": "UVE-P2",
+   "source": "transcript-line-21513",
+   "wave": "w19",
+   "from": 36,
+   "to": 36,
+   "status": "partial",
+   "refs": [
+    "test:tests/index/uve/w191Receipt.test.js#rejects a nominal PASS with %s without losing the good file",
+    "test:tests/index/uve/w191Receipt.test.js#retains UNSAFE even when file evidence is incomplete"
+   ],
+   "gap": "File receipts reject skip-only and invalid exits; individual test completeness within a passing file is not established."
+  },
+  {
+   "row": "UVE-P2",
+   "source": "transcript-line-21513",
+   "wave": "w19",
+   "from": 631,
+   "to": 631,
+   "status": "partial",
+   "refs": [
+    "test:tests/index/uve/w191Selection.test.js#injected indirect addition reaches execution with model and context provenance"
+   ],
+   "gap": "Injected addition and provenance only; no live discovery or independent investigation of the relationship."
+  },
+  {
+   "row": "UVE-P2",
+   "source": "transcript-line-21513",
+   "wave": "w19",
+   "from": 633,
+   "to": 633,
+   "status": "partial",
+   "refs": [
+    "test:tests/index/uve/w191Selection.test.js#injected indirect addition reaches execution with model and context provenance"
+   ],
+   "gap": "Injected addition and provenance only; no live discovery or independent investigation of the relationship."
+  },
+  {
+   "row": "UVE-P2",
+   "source": "transcript-line-21513",
+   "wave": "w19",
+   "from": 639,
+   "to": 639,
+   "status": "partial",
+   "refs": [
+    "test:tests/index/uve/w191Selection.test.js#rebuilds both affected entries after loss of the evidence directory",
+    "test:tests/index/uve/w191Selection.test.js#isolates and rebuilds a rejected cache entry: %s"
+   ],
+   "gap": "Evidence directory loss and recovery with fixture receipts, not a cold rebuild of all caches and indexes."
+  },
+  {
+   "row": "UVE-P2",
+   "source": "transcript-line-21513",
+   "wave": "w19",
+   "from": 641,
+   "to": 641,
+   "status": "partial",
+   "refs": [
+    "test:tests/index/uve/w191Selection.test.js#rebuilds both affected entries after loss of the evidence directory",
+    "test:tests/index/uve/w191Selection.test.js#isolates and rebuilds a rejected cache entry: %s"
+   ],
+   "gap": "Evidence directory loss and recovery with fixture receipts, not a cold rebuild of all caches and indexes."
+  },
+  {
+   "row": "UVE-P2",
+   "source": "transcript-line-21513",
+   "wave": "w19",
+   "from": 647,
+   "to": 647,
+   "status": "partial",
+   "refs": [
+    "test:tests/integration/w34PackedFidelity.test.js#carries the source version and byte-identical copies of every packed source file",
+    "test:tests/scripts/verifyReleasePostPublish.test.js#fails when the published tarball differs from the local candidate pack"
+   ],
+   "gap": "Real local pack and simulated registry digests; no substituted registry artifact end to end."
+  },
+  {
+   "row": "UVE-P2",
+   "source": "transcript-line-21513",
+   "wave": "w19",
+   "from": 649,
+   "to": 649,
+   "status": "partial",
+   "refs": [
+    "test:tests/integration/w34PackedFidelity.test.js#carries the source version and byte-identical copies of every packed source file",
+    "test:tests/scripts/verifyReleasePostPublish.test.js#fails when the published tarball differs from the local candidate pack"
+   ],
+   "gap": "Real local pack and simulated registry digests; no substituted registry artifact end to end."
   }
  ]
 }

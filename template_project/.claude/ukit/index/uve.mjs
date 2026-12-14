@@ -821,6 +821,10 @@ export function reconcileReceipt(expected, summary) {
     if (r.failed > 0) { problems.push({ file: f, kind: 'failed' }); continue; }
     if (r.collectionError) { problems.push({ file: f, kind: 'collection-error' }); continue; }
     if (!r.batchComplete) { problems.push({ file: f, kind: 'incomplete-batch' }); continue; }
+    if (!fileOk(r)) {
+      problems.push({ file: f, kind: r.batchExit !== 0 ? 'invalid-batch-exit' : 'no-passing-results' });
+      continue;
+    }
     passed.push(f);
   }
   let verdict = summary.verdict;

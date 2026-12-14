@@ -2,6 +2,12 @@
 
 All notable changes to UKit are documented here.
 
+## 5.2.54 - 2026-12-14
+
+### Batch 10: UVE-P2 receipt safety
+- Changed-run receipts now require at least one passing result and an explicit zero exit per selected file. Invalid files cannot qualify for a passing checkpoint.
+- Add 17 cases for receipts, injected semantic decisions and evidence recovery. UVE-P2: 18 of 691 lines verified, 673 partial. No live model or cross-platform performance claims.
+
 ## 5.2.53 - 2026-12-14
 
 ### Batch 9: corrected UVE evidence

@@ -21,7 +21,7 @@ import, or a textual reference to a changed file's basename are treated as extra
 A record is reusable only with a UVE-written receipt (run id, exit 0, result count >= 1, project id, not partial) and a valid integrity hash; otherwise it is ignored.
 Writes are atomic; LRU-pruned. `run --changed` skips unaffected tests only when `docs/release/uve-evidence/gate.json` (integrity + rules-hash checked) records
 >= 1 seeded fault and 0 missed. Without an open gate file the default is: run the full set and report what would have been skipped (the gate is open on all 5 platforms since commit 9ea9fa16; 5.2.32 is the first release that ships it open — the v5.2.30/v5.2.31 tags still carry `open:false`). A closed receipt
-(missing results, collection error, incomplete batch) can never yield PASS.
+(missing results, collection error, incomplete batch, no passing result, missing or nonzero exit) can never yield PASS. Mixed passing and skipped outcomes are allowed. This checks file-level evidence, not individual test completeness.
 
 ## Shadow results (`scripts/bench/uve-shadow.mjs`, raw: `uve-evidence/shadow-2026-12-07.json`)
 6 seeded mutations on real functions; suite = tests/core + tests/index + tests/cli (377 files, 5 pre-existing failures excluded).
