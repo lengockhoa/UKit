@@ -240061,7 +240061,7 @@
    "status": "done",
    "refs": [
     "test:tests/index/uve/w181SemanticLane.test.js#a decider can never make a required test unaffected: remove suggestions are ignored",
-    "test:tests/index/uve/w181SemanticLane.test.js#semantic additions are labelled as ranker additions, never as native proofs"
+    "test:tests/index/uve/w181SemanticLane.test.js#opt-in semantic lane without symbols or store adds a universe test as required, rejects unknown IDs and never claims native proof"
    ],
    "gap": "",
    "source": "P-1351",
