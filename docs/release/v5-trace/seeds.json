@@ -240840,6 +240840,48 @@
     "test:tests/scripts/verifyReleasePostPublish.test.js#fails when the published tarball differs from the local candidate pack"
    ],
    "gap": "Real local pack and simulated registry digests; no substituted registry artifact end to end."
+  },
+  {
+   "row": "V5-03",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
+   "wave": "w20",
+   "from": 428,
+   "to": 428,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/w20-host-journeys.json",
+    "commit:861578ed265415059383000d72a85216ae10bf29",
+    "test:tests/integration/w20HostJourney.test.js#regression detects the original zero-fee defect",
+    "test:tests/integration/w20HostJourney.test.js#recorded fix passes its tests and the independent fee oracle"
+   ]
+  },
+  {
+   "row": "V5-06",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L2542-3041",
+   "wave": "w20",
+   "from": 424,
+   "to": 424,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/w20-host-journeys.json",
+    "commit:861578ed265415059383000d72a85216ae10bf29",
+    "test:tests/integration/w20HostJourney.test.js#regression detects the original zero-fee defect",
+    "test:tests/integration/w20HostJourney.test.js#recorded fix passes its tests and the independent fee oracle"
+   ]
+  },
+  {
+   "row": "V5-06",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L2542-3041",
+   "wave": "w20",
+   "from": 428,
+   "to": 428,
+   "status": "done",
+   "refs": [
+    "doc:docs/release/evidence/w20-host-journeys.json",
+    "commit:861578ed265415059383000d72a85216ae10bf29",
+    "test:tests/integration/w20HostJourney.test.js#regression detects the original zero-fee defect",
+    "test:tests/integration/w20HostJourney.test.js#recorded fix passes its tests and the independent fee oracle"
+   ]
   }
  ]
 }

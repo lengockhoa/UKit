@@ -195,7 +195,11 @@
     "r180": "test:tests/mission/w31PlaybookObligations.test.js#independent preparation continues while a milestone waits",
     "r181": "test:tests/mission/w31PlaybookObligations.test.js#source change re-evaluates every proof and the authority",
     "r182": "test:tests/index/w105PlaybookRouting.test.js#different prompts select different playbooks",
-    "r183": "test:tests/hooks/w73RuleActionProof.test.js#the status summary of an installed task"
+    "r183": "test:tests/hooks/w73RuleActionProof.test.js#the status summary of an installed task",
+    "r184": "doc:docs/release/evidence/w20-host-journeys.json",
+    "r185": "commit:861578ed265415059383000d72a85216ae10bf29",
+    "r186": "test:tests/integration/w20HostJourney.test.js#regression detects the original zero-fee defect",
+    "r187": "test:tests/integration/w20HostJourney.test.js#recorded fix passes its tests and the independent fee oracle"
   },
   "requirements": [
     {"id":"001","textSha":"7c1cd5ff5f0dc2b2","status":"partial","evidence":[],"gap":"Process/conduct sentence \"Implement and verify V5-06 in the authorized UKit checkout through its normal installed work\": no product artifact or test proves it"},
@@ -621,11 +625,11 @@
     {"id":"421","textSha":"b711cca2fcfc452b","status":"partial","evidence":[],"gap":"Needs authentic installed/live observation for \"Prove evidence of actual application rather than catalog size or mentions at the actual supp\"; only source or fixture tests exist"},
     {"id":"422","textSha":"2f11c05668adbf0c","status":"partial","evidence":[],"gap":"Needs authentic installed/live observation for \"Trace ordinary dev, Rust, review, and release cases to their actual checks.\"; only source or fixture tests exist"},
     {"id":"423","textSha":"d5a0d219f5223b78","status":"partial","evidence":[],"gap":"Needs authentic installed/live observation for \"Compare old and new selections and operation counts on equivalent scope.\"; only source or fixture tests exist"},
-    {"id":"424","textSha":"a191d2671712d553","status":"partial","evidence":[],"gap":"Needs authentic installed/live observation for \"Verify at least one real installed or supported native route.\"; only source or fixture tests exist"},
+    {"id":"424","textSha":"a191d2671712d553","status":"done","evidence":["r184","r185","r186","r187"],"gap":""},
     {"id":"425","textSha":"79e1053830eb08f6","status":"partial","evidence":[],"gap":"Needs authentic installed/live observation for \"Verify an eligible custom Skill survives the update case.\"; only source or fixture tests exist"},
     {"id":"426","textSha":"f4003ff258a63ac8","status":"partial","evidence":[],"gap":"Needs authentic installed/live observation for \"Reconcile repeated or conflicting relevant guidance without duplicate effects.\"; only source or fixture tests exist"},
     {"id":"427","textSha":"c72e267b02843d5d","status":"partial","evidence":[],"gap":"Needs authentic installed/live observation for \"Close with candidate-specific A06, A13, A20, A26, and A33 evidence where applicable.\"; only source or fixture tests exist"},
-    {"id":"428","textSha":"a27a402bbae86945","status":"partial","evidence":[],"gap":"Needs authentic installed/live observation for \"Capture actual candidate, host or environment, inputs, and terminal result when they affect\"; only source or fixture tests exist"},
+    {"id":"428","textSha":"a27a402bbae86945","status":"done","evidence":["r184","r185","r186","r187"],"gap":""},
     {"id":"429","textSha":"759607161babfe4d","status":"partial","evidence":[],"gap":"Needs authentic installed/live observation for \"Verify installed consumer verification and diagnostics uses the actual accepted master revis\"; only source or fixture tests exist"},
     {"id":"430","textSha":"6f8cb6a7ca601033","status":"partial","evidence":[],"gap":"Needs authentic installed/live observation for \"Confirm affected dependents are verified before accepting evidence of actual application rat\"; only source or fixture tests exist"},
     {"id":"431","textSha":"5e0e89e8e14e3d13","status":"partial","evidence":[],"gap":"Needs authentic installed/live observation for \"Use a discriminating condition that would fail if catalog adoption and outcome measurement w\"; only source or fixture tests exist"},

@@ -294,7 +294,11 @@
     "r279": "commit:cc945835",
     "r280": "test:tests/release/stagedRelease.test.js#refuses to publish over a version that exists with no ledger intent",
     "r281": "test:tests/mission/stopObligations.test.js#an intent without receipt is an uncertain ack",
-    "r282": "test:tests/mission/w53GuardsAndProof.test.js#parks only that milestone"
+    "r282": "test:tests/mission/w53GuardsAndProof.test.js#parks only that milestone",
+    "r283": "doc:docs/release/evidence/w20-host-journeys.json",
+    "r284": "commit:861578ed265415059383000d72a85216ae10bf29",
+    "r285": "test:tests/integration/w20HostJourney.test.js#regression detects the original zero-fee defect",
+    "r286": "test:tests/integration/w20HostJourney.test.js#recorded fix passes its tests and the independent fee oracle"
   },
   "requirements": [
     {"id":"001","textSha":"bf1b04a32271ced9","status":"partial","evidence":[],"gap":"V5-03 umbrella: individual seams are tested, but no single installed normal-workflow run of the whole slice on the current 5.2.33 candidate is recorded"},
@@ -724,7 +728,7 @@
     {"id":"425","textSha":"c0edd88b009705fa","status":"done","evidence":["r164"],"gap":""},
     {"id":"426","textSha":"e601e1fb3261b645","status":"done","evidence":["r214"],"gap":""},
     {"id":"427","textSha":"a04d22707eef2006","status":"partial","evidence":[],"gap":"final report counts 26 owner AskUserQuestion prompts in Vietnamese, but for candidate 5.2.18; not refreshed for current candidate"},
-    {"id":"428","textSha":"10dc054cfa9a6acf","status":"partial","evidence":[],"gap":"no captured candidate/host/inputs/terminal result for Scope and integrated measurement"},
+    {"id":"428","textSha":"10dc054cfa9a6acf","status":"done","evidence":["r283","r284","r285","r286"],"gap":""},
     {"id":"429","textSha":"0b9880e7cf5a1cd2","status":"partial","evidence":[],"gap":"no check that Scope and integrated measurement uses the accepted master revision"},
     {"id":"430","textSha":"638ac966e1fb0e1f","status":"partial","evidence":[],"gap":"no record verifying affected dependents before acceptance (Scope and integrated measurement)"},
     {"id":"431","textSha":"8d83214ba57ad658","status":"partial","evidence":["r260"],"gap":"audit downgrade: Scoped closure test has no integrated measurement; nothing would fail for partial measurement implementation."},

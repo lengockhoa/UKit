@@ -2,6 +2,12 @@
 
 All notable changes to UKit are documented here.
 
+## 5.2.55 - 2026-12-14
+
+### Batch 11: installed host journeys
+- Record noninteractive Claude Code, Codex and omp fee-fix journeys on npm 5.2.54 (Darwin arm64) and six provider-free regression replays. The initial Codex login shell found global CLI 5.2.42; a separate directed run verified the pinned 5.2.54 CLI and installed bug-fix route.
+- Add evidence for V5-03 #428 and V5-06 #424/#428. No runtime change, new platform validation or claim of live host execution on 5.2.55.
+
 ## 5.2.54 - 2026-12-14
 
 ### Batch 10: UVE-P2 receipt safety
