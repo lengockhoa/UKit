@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process';
 
 // PROJECT_IMPORTANT §4.3 / V5 delivery 464: `verify-release --post-publish --source-parity` also proves the git tag
 // v<version> exists locally and on origin at the same commit and that GitHub's Latest release is that tag.
-// Fake npm/git/gh on PATH; no network. 6 cases.
+// Fake npm/git/gh on PATH; no network. 8 cases.
 const SCRIPT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'scripts/release/verify-release.mjs');
 const SHA = 'a'.repeat(40);
 const dirs = [];
@@ -18,18 +18,19 @@ const stub = (bin, name, lines) => {
   fs.chmodSync(path.join(bin, name), 0o755);
 };
 
-function run({ localSha = SHA, remoteSha = SHA, releases = [{ tagName: 'v9.9.9', isLatest: true, isDraft: false, isPrerelease: false }], ghFails = false, flag = true } = {}) {
+function run({ localSha = SHA, remoteSha = SHA, releases = [{ tagName: 'v9.9.9', isLatest: true, isDraft: false, isPrerelease: false }], ghFails = false, flag = true, headSha = localSha, status = '' } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-srcpar-'));
   dirs.push(dir);
   fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: '@ngockhoale/ukit', version: '9.9.9' }));
   const bin = path.join(dir, 'bin');
   fs.mkdirSync(bin);
   const view = JSON.stringify({ 'dist-tags': { latest: '9.9.9' }, 'dist.integrity': 'sha512-AAA' });
-  const pack = JSON.stringify([{ version: '9.9.9', integrity: 'sha512-AAA' }]);
+  const pack = JSON.stringify([{ version: '9.9.9', integrity: 'sha512-AAA', files: [{ path: 'package.json' }, { path: 'bin/ukit' }] }]);
   stub(bin, 'npm', ['case "$1 $3" in', `  "view version") echo '9.9.9' ;;`, `  "view dist-tags") echo '${view}' ;;`, `  "pack --json") echo '${pack}' ;;`, '  *) exit 2 ;;', 'esac']);
   stub(bin, 'git', [
     'case "$1" in',
-    localSha ? `  rev-parse) echo '${localSha}' ;;` : '  rev-parse) exit 1 ;;',
+    headSha ? `  rev-parse) case "$4" in HEAD*) echo '${headSha}' ;; *) ${localSha ? `echo '${localSha}'` : 'exit 1'} ;; esac ;;` : '  rev-parse) exit 1 ;;',
+    `  status) printf '${status}' ;;`,
     // annotated tag: the tag object line, then the peeled commit line
     remoteSha ? `  ls-remote) printf '%s\\trefs/tags/v9.9.9\\n%s\\trefs/tags/v9.9.9^{}\\n' '${'f'.repeat(40)}' '${remoteSha}' ;;` : '  ls-remote) exit 0 ;;',
     '  *) exit 2 ;;',
@@ -69,6 +70,19 @@ describe.skipIf(process.platform === 'win32')('verify-release --post-publish --s
     const draft = run({ releases: [{ tagName: 'v9.9.9', isLatest: true, isDraft: true }] });
     expect(draft.status).toBe(1);
     expect(draft.out).toContain('tag release is a draft');
+  });
+  it('fails when the tag is not HEAD (the packed tree is another commit)', () => {
+    const r = run({ headSha: 'c'.repeat(40) });
+    expect(r.status).toBe(1);
+    expect(r.out).toContain(`git HEAD       = ${'c'.repeat(40)}`);
+    expect(r.out).toContain('FAILED: git tag/GitHub Release parity does not match v9.9.9');
+  });
+  it('fails when a packaged file differs from HEAD, ignores unpackaged edits', () => {
+    const dirty = run({ status: ' M bin/ukit\\0?? docs/notes.md\\0' });
+    expect(dirty.status).toBe(1);
+    expect(dirty.out).toContain('packaged files differ from HEAD: bin/ukit');
+    const clean = run({ status: ' M docs/memory/topics/a.md\\0?? docs/notes.md\\0' });
+    expect(clean.status, clean.out).toBe(0);
   });
   it('fails closed when gh cannot be read', () => {
     const r = run({ ghFails: true });

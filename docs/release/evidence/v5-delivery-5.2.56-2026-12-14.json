@@ -2,7 +2,7 @@
   "kind": "ukit-v5-delivery-evidence",
   "version": "5.2.56",
   "recordedAt": "2026-12-14",
-  "note": "Shared delivery record for the V5 standard delivery block (461-480, 485, 496): one real ship of the integrated v5 candidate, observed live. Consumer runs are local darwin-arm64 only; Windows/Linux registry consumers are the committed r48473578856/r48487315874 runs (5.2.30->5.2.31).",
+  "note": "Shared delivery record closing the V5 standard delivery requirements 463-468, 472-480 and 496 (461, 462, 469-471 and 485 are not closed by this record): one real ship of the integrated v5 candidate, observed live. Consumer runs are local darwin-arm64 only; Windows/Linux registry consumers are the committed r48473578856/r48487315874 runs (5.2.30->5.2.31).",
   "source": {
     "gitHead": "447f587a0fcc3ae838d7c5dc714f46d05bcef24d",
     "tag": "v5.2.56",
@@ -31,7 +31,7 @@
       "observedModel": "claude-opus-5-5",
       "executorModel": "unic-opus",
       "receiptSha256": "fc0925d3d756102a9adbbe7278c23ffef1fbd4fdb90e1630b115a0ac63bdde9b",
-      "limit": "reviewer and executor are the same model family"
+      "limit": "known limit: reviewer and executor are the same model family (unic-opus); the review was a separate agent context on the exact candidate, but not a different model. Requirement 467 (review + release verification on the exact final candidate) is met; the different-model rule is recorded here as not satisfied for 5.2.56."
     }
   },
   "publish": {

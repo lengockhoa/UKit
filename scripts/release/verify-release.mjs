@@ -47,8 +47,9 @@ if (postPublish) {
     console.error('[release:verify] FAILED: dist-tag latest or tarball integrity does not match this candidate');
     process.exit(1);
   }
-  // --source-parity (PROJECT_IMPORTANT §4.3): the git tag v<version> exists locally and on origin at the same commit,
-  // and the latest published GitHub Release is that tag (not a draft/prerelease). Any unreadable source fails closed.
+  // --source-parity (PROJECT_IMPORTANT §4.3): the git tag v<version> is HEAD (the packed tree) with no packaged file
+  // modified, exists on origin at the same commit, and the latest published GitHub Release is that tag (not a
+  // draft/prerelease). Any unreadable source fails closed.
   if (process.argv.includes('--source-parity')) {
     const tag = `v${localVersion}`;
     const localSha = (await readBounded('git', ['rev-parse', '--verify', '--quiet', `refs/tags/${tag}^{commit}`], REGISTRY_TIMEOUT_MS)).trim() || '<missing>';
@@ -58,10 +59,17 @@ if (postPublish) {
     const releases = parseJson(await readBounded('gh', ['release', 'list', '--limit', '30', '--json', 'tagName,isLatest,isDraft,isPrerelease'], REGISTRY_TIMEOUT_MS));
     const release = Array.isArray(releases) ? releases.find((r) => r.tagName === tag) : null;
     const ghLatest = Array.isArray(releases) ? (releases.find((r) => r.isLatest)?.tagName ?? '<none>') : '<unavailable>';
+    // The integrity check above packs the working tree: the tag only proves provenance when it names HEAD and no
+    // packaged file differs from HEAD (tracked edits or untracked files inside the pack list).
+    const head = (await readBounded('git', ['rev-parse', '--verify', '--quiet', 'HEAD^{commit}'], REGISTRY_TIMEOUT_MS)).trim() || '<missing>';
+    const packedFiles = new Set((Array.isArray(packed) ? packed[0]?.files ?? [] : []).map((f) => f.path));
+    const porcelain = await readBounded('git', ['status', '--porcelain', '--untracked-files=all', '-z'], REGISTRY_TIMEOUT_MS);
+    const dirty = porcelain.split('\0').filter(Boolean).map((e) => e.slice(3)).filter((p) => packedFiles.has(p));
     console.log(`[release:verify] git tag local  = ${tag} ${localSha}`);
+    console.log(`[release:verify] git HEAD       = ${head}${dirty.length ? ` (packaged files differ from HEAD: ${dirty.slice(0, 5).join(', ')})` : ''}`);
     console.log(`[release:verify] git tag origin = ${remoteSha}`);
     console.log(`[release:verify] GitHub latest  = ${ghLatest}${release ? (release.isDraft ? ' (tag release is a draft)' : release.isPrerelease ? ' (tag release is a prerelease)' : '') : ` (no release for ${tag})`}`);
-    if (localSha === '<missing>' || remoteSha !== localSha || !release || release.isDraft || release.isPrerelease || ghLatest !== tag) {
+    if (localSha === '<missing>' || head !== localSha || packedFiles.size === 0 || dirty.length || remoteSha !== localSha || !release || release.isDraft || release.isPrerelease || ghLatest !== tag) {
       console.error(`[release:verify] FAILED: git tag/GitHub Release parity does not match ${tag}`);
       process.exit(1);
     }

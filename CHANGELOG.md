@@ -5,7 +5,7 @@ All notable changes to UKit are documented here.
 ## 5.2.57 - 2026-12-14
 
 ### Batch 13: npm / release channel
-- `verify-release --post-publish --source-parity` also checks the git tag `v<version>`: it must exist locally and on origin at the same commit, and GitHub's Latest release must be that tag (not a draft or prerelease). It fails closed when git or gh cannot be read. `yarn release:staged` runs it after promoting to `latest`.
+- `verify-release --post-publish --source-parity` also checks the git tag `v<version>`: it must be HEAD (the tree whose pack is compared with npm) with no packaged file modified, exist on origin at the same commit, and GitHub's Latest release must be that tag (not a draft or prerelease). It fails closed when git or gh cannot be read. `yarn release:staged` runs it after promoting to `latest`.
 - `scripts/e2e/registry-consumer.mjs --fresh[=<version>]`: a first-time user installs straight from the public registry into a clean isolated prefix, then runs `ukit install --tools=all` and `doctor`, and checks that the installed native binary is byte-identical (sha256) to the published prebuild manifest.
 - Real-ship delivery record for 5.2.56: `docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json`. It contains the publish receipt, release:verify, the review receipt, registry plus tag/GitHub parity, a fresh registry install (15/15, simple and spaced paths) and `ukit update` 5.2.55 → 5.2.56 (18/18, both layouts), all on darwin-arm64.
 - Trace: the V5 standard delivery block (463–468, 472–480, 496) is closed in every V5 row where it was still partial or open (261 requirements).
