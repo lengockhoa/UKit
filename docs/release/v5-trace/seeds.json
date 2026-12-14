@@ -239976,6 +239976,546 @@
    "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L3548-4047",
    "wave": "w17b"
+  },
+  {
+   "row": "UVE",
+   "from": 63,
+   "to": 63,
+   "status": "done",
+   "refs": [
+    "test:tests/native/w183Distribution.test.js#executable with matching format, CPU and digest",
+    "test:tests/integration/w34PackedFidelity.test.js#ships every prebuilt native artifact with the hash and size its manifest and SHA256SUMS declare"
+   ],
+   "gap": "",
+   "source": "P-1351",
+   "wave": "w18"
+  },
+  {
+   "row": "UVE",
+   "from": 64,
+   "to": 64,
+   "status": "done",
+   "refs": [
+    "test:tests/native/w183Distribution.test.js#executable with matching format, CPU and digest",
+    "test:tests/integration/w34PackedFidelity.test.js#ships every prebuilt native artifact with the hash and size its manifest and SHA256SUMS declare"
+   ],
+   "gap": "",
+   "source": "P-1351",
+   "wave": "w18"
+  },
+  {
+   "row": "UVE",
+   "from": 66,
+   "to": 66,
+   "status": "done",
+   "refs": [
+    "test:tests/native/w183Distribution.test.js#executable with matching format, CPU and digest",
+    "test:tests/integration/w34PackedFidelity.test.js#ships every prebuilt native artifact with the hash and size its manifest and SHA256SUMS declare"
+   ],
+   "gap": "",
+   "source": "P-1351",
+   "wave": "w18"
+  },
+  {
+   "row": "UVE",
+   "from": 182,
+   "to": 182,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/w181SemanticLane.test.js#no decider or model config is needed: default plan is complete and semantic is skipped",
+    "test:tests/index/uve/w181SemanticLane.test.js#unavailable, throwing and malformed decider output all leave the deterministic statuses untouched"
+   ],
+   "gap": "",
+   "source": "P-1351",
+   "wave": "w18"
+  },
+  {
+   "row": "UVE",
+   "from": 189,
+   "to": 189,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/w181SemanticLane.test.js#unavailable, throwing and malformed decider output all leave the deterministic statuses untouched",
+    "test:tests/index/uve/w181SemanticLane.test.js#only universe test ids whose referenced symbols exist in the change are validated"
+   ],
+   "gap": "",
+   "source": "P-1351",
+   "wave": "w18"
+  },
+  {
+   "row": "UVE",
+   "from": 190,
+   "to": 190,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/w181SemanticLane.test.js#only universe test ids whose referenced symbols exist in the change are validated"
+   ],
+   "gap": "",
+   "source": "P-1351",
+   "wave": "w18"
+  },
+  {
+   "row": "UVE",
+   "from": 196,
+   "to": 196,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/w181SemanticLane.test.js#a decider can never make a required test unaffected: remove suggestions are ignored",
+    "test:tests/index/uve/w181SemanticLane.test.js#semantic additions are labelled as ranker additions, never as native proofs"
+   ],
+   "gap": "",
+   "source": "P-1351",
+   "wave": "w18"
+  },
+  {
+   "row": "UVE",
+   "from": 198,
+   "to": 198,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/w181SemanticLane.test.js#identical context is deduplicated through the store; changed context calls the decider again"
+   ],
+   "gap": "",
+   "source": "P-1351",
+   "wave": "w18"
+  },
+  {
+   "row": "UVE",
+   "from": 200,
+   "to": 200,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/w181SemanticLane.test.js#unavailable, throwing and malformed decider output all leave the deterministic statuses untouched",
+    "test:tests/index/uve/w181SemanticLane.test.js#contract bridge never throws: a failing gateway surfaces as unavailable"
+   ],
+   "gap": "",
+   "source": "P-1351",
+   "wave": "w18"
+  },
+  {
+   "row": "UVE",
+   "from": 204,
+   "to": 204,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/w181RankFeatures.test.js#dependency distance is a feature: nearer dependents rank first, unreachable last"
+   ],
+   "gap": "",
+   "source": "P-1351",
+   "wave": "w18"
+  },
+  {
+   "row": "UVE",
+   "from": 211,
+   "to": 211,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/w181RankFeatures.test.js#reorder only: output is exactly the input set, duplicates collapsed, nothing dropped for low score",
+    "test:tests/index/uve/w181Classification.test.js#ranking adds but never removes: applyRanker ignores removals of required tests and unknown files"
+   ],
+   "gap": "",
+   "source": "P-1351",
+   "wave": "w18"
+  },
+  {
+   "row": "UVE",
+   "from": 216,
+   "to": 216,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/w181RankFeatures.test.js#insufficient history falls back to a transparent deterministic order with an explain record per file"
+   ],
+   "gap": "",
+   "source": "P-1351",
+   "wave": "w18"
+  },
+  {
+   "row": "UVE",
+   "from": 222,
+   "to": 222,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/w181Classification.test.js#every discovered test has exactly one status and the counts sum to the universe",
+    "test:tests/index/uve/w181Classification.test.js#assertInvariant refuses a missing, extra or unknown-status entry"
+   ],
+   "gap": "",
+   "source": "P-1351",
+   "wave": "w18"
+  },
+  {
+   "row": "UVE",
+   "from": 224,
+   "to": 224,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/w181EvidenceReuse.test.js#a recorded pass is reused as cached, with the matching key and run id explained; unchanged tests are not re-run"
+   ],
+   "gap": "",
+   "source": "P-1351",
+   "wave": "w18"
+  },
+  {
+   "row": "UVE",
+   "from": 225,
+   "to": 225,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/w181Classification.test.js#no native answer: JS closure hint alone never makes a test unaffected",
+    "test:tests/index/uve/w181Classification.test.js#uncertain / js-fallback native answers keep everything the closure cannot prove required",
+    "test:tests/index/uve/w181Classification.test.js#changed transitive source dependencies make dependents required; unrelated tests are native-proven unaffected"
+   ],
+   "gap": "",
+   "source": "P-1351",
+   "wave": "w18"
+  },
+  {
+   "row": "UVE",
+   "from": 226,
+   "to": 226,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/w181Classification.test.js#no native answer: JS closure hint alone never makes a test unaffected",
+    "test:tests/index/uve/w181Classification.test.js#uncertain / js-fallback native answers keep everything the closure cannot prove required",
+    "test:tests/index/uve/w181Classification.test.js#unresolved imports, non-literal dynamic loads and missing index stay conservative"
+   ],
+   "gap": "",
+   "source": "P-1351",
+   "wave": "w18"
+  },
+  {
+   "row": "UVE",
+   "from": 227,
+   "to": 227,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/w181Classification.test.js#a modified test file is required; a newly discovered test unknown to the index is required"
+   ],
+   "gap": "",
+   "source": "P-1351",
+   "wave": "w18"
+  },
+  {
+   "row": "UVE",
+   "from": 228,
+   "to": 228,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/w181Classification.test.js#a modified test file is required; a newly discovered test unknown to the index is required",
+    "test:tests/index/uve/w181EvidenceReuse.test.js#modifying the test itself invalidates its evidence"
+   ],
+   "gap": "",
+   "source": "P-1351",
+   "wave": "w18"
+  },
+  {
+   "row": "UVE",
+   "from": 229,
+   "to": 229,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/w181Classification.test.js#changed transitive source dependencies make dependents required; unrelated tests are native-proven unaffected"
+   ],
+   "gap": "",
+   "source": "P-1351",
+   "wave": "w18"
+  },
+  {
+   "row": "UVE",
+   "from": 231,
+   "to": 231,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/w181Classification.test.js#shared runner/fixture/config change %s forces every test required"
+   ],
+   "gap": "",
+   "source": "P-1351",
+   "wave": "w18"
+  },
+  {
+   "row": "UVE",
+   "from": 233,
+   "to": 233,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/w181SemanticLane.test.js#semantic additions are labelled as ranker additions, never as native proofs"
+   ],
+   "gap": "",
+   "source": "P-1351",
+   "wave": "w18"
+  },
+  {
+   "row": "UVE",
+   "from": 235,
+   "to": 235,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/w181Classification.test.js#every test carries a machine-readable non-empty reason, native proofs name the producer"
+   ],
+   "gap": "",
+   "source": "P-1351",
+   "wave": "w18"
+  },
+  {
+   "row": "UVE",
+   "from": 237,
+   "to": 237,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/w181Classification.test.js#unresolved imports, non-literal dynamic loads and missing index stay conservative",
+    "test:tests/index/uve/w181EvidenceReuse.test.js#a corrupted or tampered evidence object is rejected, logged, and the test is required again",
+    "test:tests/index/uve/w181Classification.test.js#a modified test file is required; a newly discovered test unknown to the index is required"
+   ],
+   "gap": "",
+   "source": "P-1351",
+   "wave": "w18"
+  },
+  {
+   "row": "UVE",
+   "from": 238,
+   "to": 238,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/w181Classification.test.js#every discovered test has exactly one status and the counts sum to the universe",
+    "test:tests/index/uve/w181Classification.test.js#assertInvariant refuses a missing, extra or unknown-status entry"
+   ],
+   "gap": "",
+   "source": "P-1351",
+   "wave": "w18"
+  },
+  {
+   "row": "UVE",
+   "from": 240,
+   "to": 240,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/w181Classification.test.js#PASS is refused when a planned test lacks complete results; only complete results are listed as passed"
+   ],
+   "gap": "",
+   "source": "P-1351",
+   "wave": "w18"
+  },
+  {
+   "row": "UVE",
+   "from": 242,
+   "to": 242,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/w181EvidenceReuse.test.js#modifying the test itself invalidates its evidence"
+   ],
+   "gap": "",
+   "source": "P-1351",
+   "wave": "w18"
+  },
+  {
+   "row": "UVE",
+   "from": 246,
+   "to": 246,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/w181EvidenceReuse.test.js#key covers test, transitive production source, fixtures, lockfile, package metadata and runner config"
+   ],
+   "gap": "",
+   "source": "P-1351",
+   "wave": "w18"
+  },
+  {
+   "row": "UVE",
+   "from": 602,
+   "to": 602,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/w182WorkerProcess.test.js#ok and test-failure are structured responses echoing every receipt id and the executed scope",
+    "test:tests/index/uve/w182WorkerProcess.test.js#infra-failure for crash, signal death, truncated frame and an ok final contradicting a failing result",
+    "test:tests/index/uve/w182WorkerProcess.test.js#cancel and timeout return their own status with cancel-received then tree-cleaned, and the child is gone"
+   ],
+   "gap": "",
+   "source": "transcript-line-21858",
+   "wave": "w18"
+  },
+  {
+   "row": "UVE",
+   "from": 604,
+   "to": 604,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/w182WorkerProcess.test.js#test stdout/stderr cannot forge a verdict: a final frame printed to stdout is not read from the control channel"
+   ],
+   "gap": "",
+   "source": "transcript-line-21858",
+   "wave": "w18"
+  },
+  {
+   "row": "UVE",
+   "from": 605,
+   "to": 605,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/w182WorkerProcess.test.js#test stdout/stderr cannot forge a verdict: a final frame printed to stdout is not read from the control channel"
+   ],
+   "gap": "",
+   "source": "transcript-line-21858",
+   "wave": "w18"
+  },
+  {
+   "row": "UVE",
+   "from": 606,
+   "to": 606,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/w182ProtocolContract.test.js#accepts a complete request and rejects each malformed field with a named error",
+    "test:tests/index/uve/w182ProtocolContract.test.js#enforces the test-count and byte-size bounds",
+    "test:tests/index/uve/w182ProtocolContract.test.js#frames above the limit are refused on encode and rejected (not parsed) on read"
+   ],
+   "gap": "",
+   "source": "transcript-line-21858",
+   "wave": "w18"
+  },
+  {
+   "row": "UVE",
+   "from": 609,
+   "to": 609,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/w182WorkerProcess.test.js#no silent retry: default is one attempt; an explicit policy retries only listed statuses with a new attemptId and the same actionId",
+    "test:tests/index/uve/w182WorkerProcess.test.js#infra-failure for crash, signal death, truncated frame and an ok final contradicting a failing result"
+   ],
+   "gap": "",
+   "source": "transcript-line-21858",
+   "wave": "w18"
+  },
+  {
+   "row": "UVE",
+   "from": 610,
+   "to": 610,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/w182WorkerProcess.test.js#no silent retry: default is one attempt; an explicit policy retries only listed statuses with a new attemptId and the same actionId"
+   ],
+   "gap": "",
+   "source": "transcript-line-21858",
+   "wave": "w18"
+  },
+  {
+   "row": "UVE",
+   "from": 611,
+   "to": 611,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/w182WorkerProcess.test.js#a frame for another candidate, attempt or protocol version is rejected and never counted",
+    "test:tests/index/uve/w182ProtocolContract.test.js#rejects frames whose request, attempt, action, snapshot or candidate differ, and unknown types",
+    "test:tests/index/uve/w182ProtocolContract.test.js#a worker cannot answer a different request: validateResponse names each mismatching id"
+   ],
+   "gap": "",
+   "source": "transcript-line-21858",
+   "wave": "w18"
+  },
+  {
+   "row": "UVE",
+   "from": 632,
+   "to": 632,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/w182ProtocolContract.test.js#every adapter explicitly declares reuseSafe=false and a reason; an unknown adapter has no manifest and cannot be requested"
+   ],
+   "gap": "",
+   "source": "transcript-line-21858",
+   "wave": "w18"
+  },
+  {
+   "row": "UVE",
+   "from": 628,
+   "to": 628,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/w182ResourceHygiene.test.js#a clean action is clean; leaked global, env var and process listener are each reported (and only growth counts)"
+   ],
+   "gap": "",
+   "source": "transcript-line-21858",
+   "wave": "w18"
+  },
+  {
+   "row": "UVE",
+   "from": 641,
+   "to": 641,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/w182ResourceHygiene.test.js#recycles only between actions: busy vetoes everything; dirty, action count and RSS each retire the worker"
+   ],
+   "gap": "",
+   "source": "transcript-line-21858",
+   "wave": "w18"
+  },
+  {
+   "row": "UVE",
+   "from": 642,
+   "to": 642,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/w182ResourceHygiene.test.js#recycles only between actions: busy vetoes everything; dirty, action count and RSS each retire the worker"
+   ],
+   "gap": "",
+   "source": "transcript-line-21858",
+   "wave": "w18"
+  },
+  {
+   "row": "UVE",
+   "from": 268,
+   "to": 268,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/w182ResourceHygiene.test.js#concurrency is bounded by the cap: the extra caller gets busy with the holder named, and gets in once the slot is released"
+   ],
+   "gap": "",
+   "source": "P-1351",
+   "wave": "w18"
+  },
+  {
+   "row": "UVE",
+   "from": 687,
+   "to": 687,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/w182ResourceHygiene.test.js#priority boost is bounded: urgent/release jump the queue, FIFO within a priority, and after maxBoosts the oldest waiter wins"
+   ],
+   "gap": "",
+   "source": "transcript-line-22023",
+   "wave": "w18"
+  },
+  {
+   "row": "UVE",
+   "from": 688,
+   "to": 688,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/w182ResourceHygiene.test.js#a stream of urgent work cannot starve a normal waiter indefinitely"
+   ],
+   "gap": "",
+   "source": "transcript-line-22023",
+   "wave": "w18"
+  },
+  {
+   "row": "UVE",
+   "from": 700,
+   "to": 700,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/w182ResourceHygiene.test.js#per-key high-water telemetry: prediction uses the max sample +20 %, unknown keys get the conservative default, invalid samples are ignored"
+   ],
+   "gap": "",
+   "source": "transcript-line-22023",
+   "wave": "w18"
+  },
+  {
+   "row": "UVE",
+   "from": 667,
+   "to": 667,
+   "status": "done",
+   "refs": [
+    "test:tests/index/uve/w182ResourceHygiene.test.js#stale slots are reclaimed only with ownership evidence: dead pid on this host yes; other host or live matching process no"
+   ],
+   "gap": "",
+   "source": "transcript-line-22023",
+   "wave": "w18"
   }
  ]
 }
