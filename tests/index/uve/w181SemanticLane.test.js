@@ -44,14 +44,15 @@ describe('semantic lane safety (w181)', () => {
     expect(statuses(pl)).toEqual(statuses(base));
     expect(Object.values(pl.files).every((f) => f.status === 'required')).toBe(true);
   });
-  it('semantic additions are labelled as ranker additions, never as native proofs', async () => {
+  it('opt-in semantic lane without symbols or store adds a universe test as required, rejects unknown IDs and never claims native proof', async () => {
     const p = setup();
-    const pl = await go(p, { semanticEnabled: true, decide: async () => ({ status: 'ok', observedModel: 'fake', suggestions: [{ testId: 'tests/d.test.js', action: 'add', reason: 'hidden dep' }] }) });
+    const pl = await go(p, { semanticEnabled: true, decide: async () => ({ status: 'ok', observedModel: 'fake', suggestions: [{ testId: 'tests/d.test.js', action: 'add', reason: 'hidden dep' }, { testId: 'tests/ghost.test.js', action: 'add', reason: 'unknown' }] }) });
     const e = pl.files['tests/d.test.js'];
     expect(e.status).toBe('required');
     expect(e.reasons[0]).toMatch(/^ranker added \(was unaffected\)/);
     expect(pl.semantic.status).toBe('applied');
-    expect(pl.semantic.status).not.toMatch(/proven/);
+    expect(pl.semantic.added).toEqual(['tests/d.test.js']);
+    expect(pl.files).not.toHaveProperty(['tests/ghost.test.js']);
   });
 });
 

@@ -259,7 +259,7 @@
     "r232": "test:tests/index/uve/w181SemanticLane.test.js#unavailable, throwing and malformed decider output all leave the deterministic statuses untouched",
     "r233": "test:tests/index/uve/w181SemanticLane.test.js#only universe test ids whose referenced symbols exist in the change are validated",
     "r234": "test:tests/index/uve/w181SemanticLane.test.js#a decider can never make a required test unaffected: remove suggestions are ignored",
-    "r235": "test:tests/index/uve/w181SemanticLane.test.js#semantic additions are labelled as ranker additions, never as native proofs",
+    "r235": "test:tests/index/uve/w181SemanticLane.test.js#opt-in semantic lane without symbols or store adds a universe test as required, rejects unknown IDs and never claims native proof",
     "r236": "test:tests/index/uve/w181SemanticLane.test.js#identical context is deduplicated through the store; changed context calls the decider again",
     "r237": "test:tests/index/uve/w181SemanticLane.test.js#contract bridge never throws: a failing gateway surfaces as unavailable",
     "r238": "test:tests/index/uve/w181RankFeatures.test.js#dependency distance is a feature: nearer dependents rank first, unreachable last",
@@ -300,7 +300,13 @@
     "r273": "test:tests/index/uve/w182ResourceHygiene.test.js#per-key high-water telemetry: prediction uses the max sample +20 %, unknown keys get the conservative default, invalid samples are ignored",
     "r274": "test:tests/index/uve/w182ResourceHygiene.test.js#stale slots are reclaimed only with ownership evidence: dead pid on this host yes; other host or live matching process no",
     "r275": "test:tests/index/testBatchesAffinity.test.js#flag off or unmarked batch runs a single fresh process",
-    "r276": "test:tests/index/uve/w182ResourceHygiene.test.js#reuse gate selects a fresh batch at the %s threshold but not just below it"
+    "r276": "test:tests/index/uve/w182ResourceHygiene.test.js#reuse gate selects a fresh batch at the %s threshold but not just below it",
+    "r277": "test:tests/index/uve/uveResources.test.js#off by default; on via config (bool or {enabled}); env overrides",
+    "r278": "test:tests/index/uve/uveResources.test.js#lease honours an explicit worker request; unset asks for the budget",
+    "r279": "test:tests/index/uve/uveResources.test.js#overloaded host and low memory grant min",
+    "r280": "test:tests/index/uve/uveResources.test.js#runSuite takes the lease and releases it even when the inner run throws",
+    "r281": "test:tests/scripts/testBatchesWorkers.test.js#vitest adapter: workers 1 keeps --no-file-parallelism, workers 3 uses maxWorkers",
+    "r282": "test:tests/scripts/testBatchesWorkers.test.js#memory fallback: predicted top-N RSS above target splits batch"
   },
   "requirements": [
     {"id":"001","textSha":"08bb453b0e133848","status":"partial","evidence":["r1","r195","r196"],"gap":"gate.json OPEN on all 5 platforms (run 48463443761, 24 comparisons each, 0 misses); measured 2026-12-10: a leaf edit skipped 325/1242 test files, 1829 s -> 1464 s (-19.9%), both PASS; one sample on one darwin host, per-requirement evidence still theme-level"},
@@ -570,7 +576,7 @@
     {"id":"265","textSha":"71c326a5b94ac672","status":"partial","evidence":["r14"],"gap":"bench shows cost, not benefit; per-worker CPU not measured"},
     {"id":"266","textSha":"7916541039471cf6","status":"partial","evidence":["r14"],"gap":"bench shows cost, not benefit; per-worker CPU not measured"},
     {"id":"267","textSha":"98507cb33171fc9b","status":"partial","evidence":["r14"],"gap":"bench shows cost, not benefit; per-worker CPU not measured"},
-    {"id":"268","textSha":"3ead06249650ce1f","status":"done","evidence":["r270"],"gap":""},
+    {"id":"268","textSha":"3ead06249650ce1f","status":"done","evidence":["r270","r277","r278","r279","r280","r281","r282"],"gap":""},
     {"id":"269","textSha":"9cea0c5fbc94211f","status":"partial","evidence":["r14"],"gap":"bench shows cost, not benefit; per-worker CPU not measured"},
     {"id":"270","textSha":"4050c7c869d7d861","status":"partial","evidence":["r14"],"gap":"bench shows cost, not benefit; per-worker CPU not measured"},
     {"id":"271","textSha":"706c4e7086b79831","status":"partial","evidence":["r14"],"gap":"bench shows cost, not benefit; per-worker CPU not measured"},
