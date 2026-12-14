@@ -240121,11 +240121,11 @@
    "row": "UVE",
    "from": 216,
    "to": 216,
-   "status": "done",
+   "status": "partial",
    "refs": [
     "test:tests/index/uve/w181RankFeatures.test.js#insufficient history falls back to a transparent deterministic order with an explain record per file"
    ],
-   "gap": "",
+   "gap": "The rank helper explains fallback order but orderRequired does not retain the explanation in the plan.",
    "source": "P-1351",
    "wave": "w18"
   },
@@ -240439,7 +240439,9 @@
    "to": 641,
    "status": "done",
    "refs": [
-    "test:tests/index/uve/w182ResourceHygiene.test.js#recycles only between actions: busy vetoes everything; dirty, action count and RSS each retire the worker"
+    "test:tests/index/uve/w182ResourceHygiene.test.js#recycles only between actions: busy vetoes everything; dirty, action count and RSS each retire the worker",
+    "test:tests/index/testBatchesAffinity.test.js#recycles on contamination: fresh rerun is authoritative and worker is retired",
+    "test:tests/index/testBatchesAffinity.test.js#flag off or unmarked batch runs a single fresh process"
    ],
    "gap": "",
    "source": "transcript-line-21858",
@@ -240451,7 +240453,9 @@
    "to": 642,
    "status": "done",
    "refs": [
-    "test:tests/index/uve/w182ResourceHygiene.test.js#recycles only between actions: busy vetoes everything; dirty, action count and RSS each retire the worker"
+    "test:tests/index/uve/w182ResourceHygiene.test.js#recycles only between actions: busy vetoes everything; dirty, action count and RSS each retire the worker",
+    "test:tests/index/testBatchesAffinity.test.js#recycles on contamination: fresh rerun is authoritative and worker is retired",
+    "test:tests/index/testBatchesAffinity.test.js#flag off or unmarked batch runs a single fresh process"
    ],
    "gap": "",
    "source": "transcript-line-21858",

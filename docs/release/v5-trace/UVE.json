@@ -298,7 +298,8 @@
     "r271": "test:tests/index/uve/w182ResourceHygiene.test.js#priority boost is bounded: urgent/release jump the queue, FIFO within a priority, and after maxBoosts the oldest waiter wins",
     "r272": "test:tests/index/uve/w182ResourceHygiene.test.js#a stream of urgent work cannot starve a normal waiter indefinitely",
     "r273": "test:tests/index/uve/w182ResourceHygiene.test.js#per-key high-water telemetry: prediction uses the max sample +20 %, unknown keys get the conservative default, invalid samples are ignored",
-    "r274": "test:tests/index/uve/w182ResourceHygiene.test.js#stale slots are reclaimed only with ownership evidence: dead pid on this host yes; other host or live matching process no"
+    "r274": "test:tests/index/uve/w182ResourceHygiene.test.js#stale slots are reclaimed only with ownership evidence: dead pid on this host yes; other host or live matching process no",
+    "r275": "test:tests/index/testBatchesAffinity.test.js#flag off or unmarked batch runs a single fresh process"
   },
   "requirements": [
     {"id":"001","textSha":"08bb453b0e133848","status":"partial","evidence":["r1","r195","r196"],"gap":"gate.json OPEN on all 5 platforms (run 48463443761, 24 comparisons each, 0 misses); measured 2026-12-10: a leaf edit skipped 325/1242 test files, 1829 s -> 1464 s (-19.9%), both PASS; one sample on one darwin host, per-requirement evidence still theme-level"},
@@ -516,7 +517,7 @@
     {"id":"213","textSha":"bc7c7e02c476d46e","status":"partial","evidence":["r9"],"gap":"ML not adopted; eval label near-circular"},
     {"id":"214","textSha":"83a1d7dbf39a89dc","status":"partial","evidence":["r9"],"gap":"ML not adopted; eval label near-circular"},
     {"id":"215","textSha":"f0b7ab24fe83efbb","status":"partial","evidence":["r9"],"gap":"ML not adopted; eval label near-circular"},
-    {"id":"216","textSha":"71b67b74fb779fd4","status":"done","evidence":["r241"],"gap":""},
+    {"id":"216","textSha":"71b67b74fb779fd4","status":"partial","evidence":["r241"],"gap":"The rank helper explains fallback order but orderRequired does not retain the explanation in the plan."},
     {"id":"217","textSha":"d7faf2ddbd604f32","status":"partial","evidence":["r9"],"gap":"ML not adopted; eval label near-circular"},
     {"id":"218","textSha":"41c824d94a159b19","status":"partial","evidence":["r9"],"gap":"ML not adopted; eval label near-circular"},
     {"id":"219","textSha":"9fdb90b4e24ce2f6","status":"partial","evidence":["r9"],"gap":"ML not adopted; eval label near-circular"},
@@ -941,8 +942,8 @@
     {"id":"638","textSha":"4e5dbb40c316df21","status":"partial","evidence":["r15"],"gap":"persistent worker reuse is merged (v5/pworker is an ancestor of HEAD, commit 295e6c23) but stays off by default: it needs config persistentWorkers=true and an adapter with reuseArgs (test-batches.mjs); measured, not enabled"},
     {"id":"639","textSha":"66ca31b3f8a5553f","status":"partial","evidence":["r15"],"gap":"persistent worker reuse is merged (v5/pworker is an ancestor of HEAD, commit 295e6c23) but stays off by default: it needs config persistentWorkers=true and an adapter with reuseArgs (test-batches.mjs); measured, not enabled"},
     {"id":"640","textSha":"a6559a46af3730ee","status":"partial","evidence":["r15"],"gap":"persistent worker reuse is merged (v5/pworker is an ancestor of HEAD, commit 295e6c23) but stays off by default: it needs config persistentWorkers=true and an adapter with reuseArgs (test-batches.mjs); measured, not enabled"},
-    {"id":"641","textSha":"d43845211acc899a","status":"done","evidence":["r269"],"gap":""},
-    {"id":"642","textSha":"2cb21f1415fa60f9","status":"done","evidence":["r269"],"gap":""},
+    {"id":"641","textSha":"d43845211acc899a","status":"done","evidence":["r269","r154","r275"],"gap":""},
+    {"id":"642","textSha":"2cb21f1415fa60f9","status":"done","evidence":["r269","r154","r275"],"gap":""},
     {"id":"643","textSha":"76d77890973802ca","status":"partial","evidence":["r15"],"gap":"persistent worker reuse is merged (v5/pworker is an ancestor of HEAD, commit 295e6c23) but stays off by default: it needs config persistentWorkers=true and an adapter with reuseArgs (test-batches.mjs); measured, not enabled"},
     {"id":"644","textSha":"b298d91d41507a27","status":"partial","evidence":["r15"],"gap":"persistent worker reuse is merged (v5/pworker is an ancestor of HEAD, commit 295e6c23) but stays off by default: it needs config persistentWorkers=true and an adapter with reuseArgs (test-batches.mjs); measured, not enabled"},
     {"id":"645","textSha":"4f70e5d4291f94b4","status":"partial","evidence":["r15"],"gap":"persistent worker reuse is merged (v5/pworker is an ancestor of HEAD, commit 295e6c23) but stays off by default: it needs config persistentWorkers=true and an adapter with reuseArgs (test-batches.mjs); measured, not enabled"},
