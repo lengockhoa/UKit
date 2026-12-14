@@ -1,5 +1,5 @@
 // @test-size medium
-// Batch 9 (UVE selection classification): exhaustive accounting, conservative required set, reasons, receipt. 14 cases, temp fs only.
+// Batch 9 (UVE selection classification): exhaustive accounting, conservative required set, reasons, receipt. 18 cases after it.each expansion, temp fs only.
 import { describe, it, expect, afterEach } from 'vitest';
 import { buildPlan, assertInvariant, STATUSES, selectExecution, reconcileReceipt, renderPlan, applyRanker } from '../../../template_project/.claude/ukit/index/uve.mjs';
 import { makeProject, universeOf, BASIC, nativeProvesAll } from '../../helpers/uveFixture.mjs';
