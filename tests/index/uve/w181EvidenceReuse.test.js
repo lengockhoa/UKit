@@ -67,7 +67,7 @@ describe('verified reuse (w181)', () => {
     const log2 = []; plan(p, ['src/leaf.js'], { evidenceLog: log2 });
     expect(log2.map((l) => l.reason)).toContain('unparseable');
   });
-  it('a record without a UVE receipt is not accepted as a pass even when key and integrity match', () => {
+  it('deleting the evidence file makes the affected test required again', () => {
     const p = mk(); p.write('src/leaf.js', 'export const leaf = 2;\n');
     record(p, plan(p, ['src/leaf.js']), ['tests/a.test.js']);
     const f = path.join(evidenceDir(p.root), fs.readdirSync(evidenceDir(p.root)).find((n) => n.endsWith('.json')));

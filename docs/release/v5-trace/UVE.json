@@ -1008,7 +1008,7 @@
     {"id":"697","textSha":"674d1365029d4a77","status":"partial","evidence":["r14"],"gap":"no contention benefit shown; cgroup/Windows paths injected only"},
     {"id":"698","textSha":"539ddb7087b4fdb3","status":"partial","evidence":["r14"],"gap":"no contention benefit shown; cgroup/Windows paths injected only"},
     {"id":"699","textSha":"97a93b77f445eda1","status":"partial","evidence":["r14"],"gap":"no contention benefit shown; cgroup/Windows paths injected only"},
-    {"id":"700","textSha":"711dfc3c1736787d","status":"done","evidence":["r273"],"gap":""},
+    {"id":"700","textSha":"711dfc3c1736787d","status":"partial","evidence":["r273"],"gap":"predictMemMb defaults at suite level only. A new test file with no history has knownMb=null and contributes no memory estimate to batch admission."},
     {"id":"701","textSha":"b8f139fc6773c1f0","status":"partial","evidence":["r14"],"gap":"no contention benefit shown; cgroup/Windows paths injected only"},
     {"id":"702","textSha":"85c825c5019e6d74","status":"partial","evidence":["r14"],"gap":"no contention benefit shown; cgroup/Windows paths injected only"},
     {"id":"703","textSha":"ff3450464e8045a2","status":"partial","evidence":["r14"],"gap":"no contention benefit shown; cgroup/Windows paths injected only"},

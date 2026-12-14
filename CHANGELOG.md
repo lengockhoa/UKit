@@ -2,6 +2,12 @@
 
 All notable changes to UKit are documented here.
 
+## 5.2.53 - 2026-12-14
+
+### Batch 9: corrected UVE evidence
+- Supersedes the GitHub-only 5.2.52 candidate. Adds regression tests for selection, reuse, worker contracts, scheduling and distribution of eight prebuilds, not execution on eight hosts. No production policy change.
+- Correct UVE #700 to partial: the fallback memory estimate applies to a suite, not each new test. Net gain versus 5.2.51: 27 requirements, 151 of 800 proven, 647 partial and 2 open. Clarify the deleted evidence file test.
+
 ## 5.2.52 - 2026-12-14
 
 ### Batch 9: UVE verification contracts

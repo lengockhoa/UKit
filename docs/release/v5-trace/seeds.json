@@ -240515,11 +240515,11 @@
    "row": "UVE",
    "from": 700,
    "to": 700,
-   "status": "done",
+   "status": "partial",
    "refs": [
     "test:tests/index/uve/w182ResourceHygiene.test.js#per-key high-water telemetry: prediction uses the max sample +20 %, unknown keys get the conservative default, invalid samples are ignored"
    ],
-   "gap": "",
+   "gap": "predictMemMb defaults at suite level only. A new test file with no history has knownMb=null and contributes no memory estimate to batch admission.",
    "source": "transcript-line-22023",
    "wave": "w18"
   },
