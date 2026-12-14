@@ -35,13 +35,16 @@ afterEach(() => {
 function setConfig(cfg) {
   fs.writeFileSync(path.join(dir, '.ukit', 'storage', 'config.json'), JSON.stringify(cfg));
 }
+// The hook's 3 s self-deadline (skill-router-core.mjs) exits before the audit entry is staged when the
+// machine is loaded (release:verify); these cases assert accept/planVersion behaviour, not the watchdog.
+const HOOK_DEADLINE = '20000';
 function runHook(extraEnv = {}) {
   // fresh route state per run so the hook never takes the reuse/debounce path
   for (const f of ['skill-router-state.json', 'route-cache.json']) fs.rmSync(path.join(dir, '.claude', 'ukit', f), { force: true });
   for (const f of ['route-audit.json', 'compact-pressure.json']) fs.rmSync(path.join(dir, '.ukit', 'storage', 'cache', f), { force: true });
   execFileSync(HOOK, [], {
     cwd: dir,
-    env: { ...process.env, CLAUDE_PROJECT_DIR: dir, HOME: dir, UKIT_DECISION_CLI_PATH: path.join(dir, 'no-such-cli.mjs'), ...extraEnv },
+    env: { ...process.env, CLAUDE_PROJECT_DIR: dir, HOME: dir, UKIT_HOOK_DEADLINE_MS: HOOK_DEADLINE, UKIT_DECISION_CLI_PATH: path.join(dir, 'no-such-cli.mjs'), ...extraEnv },
     input: JSON.stringify({ prompt: PROMPT }),
     encoding: 'utf8',
     stdio: ['pipe', 'pipe', 'pipe'],
@@ -49,21 +52,13 @@ function runHook(extraEnv = {}) {
   const state = JSON.parse(fs.readFileSync(path.join(dir, '.claude', 'ukit', 'skill-router-state.json'), 'utf8'));
   return { state, summary: state.routeSummary, audit: readAuditEntry() };
 }
-// A detached --decision-shadow child from an earlier run can still hold the route-audit lock; the
-// hook then leaves its entry staged in the append-only sidecar (by design, never dropped) and the
-// lock holder folds it in later. Wait for the fold briefly, else read the staged entry.
+// Strict read of the folded audit file (no sidecar fallback: an entry that never folds must fail).
+// A short wait only absorbs a merge that finishes just after the hook process exits.
 function readAuditEntry() {
   const auditPath = path.join(dir, '.ukit', 'storage', 'cache', 'route-audit.json');
-  const sidecarPath = `${auditPath}.unlocked.jsonl`;
-  const deadline = Date.now() + 5000;
-  for (;;) {
-    if (fs.existsSync(auditPath)) return JSON.parse(fs.readFileSync(auditPath, 'utf8')).entries[0];
-    if (Date.now() > deadline) {
-      const lines = fs.readFileSync(sidecarPath, 'utf8').trim().split('\n');
-      return JSON.parse(lines[lines.length - 1]);
-    }
-    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
-  }
+  const deadline = Date.now() + 2000;
+  while (!fs.existsSync(auditPath) && Date.now() < deadline) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
+  return JSON.parse(fs.readFileSync(auditPath, 'utf8')).entries[0];
 }
 const cached = (value, confidence = 0.95) => ({
   status: 'accepted', contractVersion: 'decision-contract-1', observedModel: 'gpt-6-luna',
@@ -191,7 +186,7 @@ describe('skill-router hook: same-turn inline accept', () => {
     try {
       execFileSync(HOOK, [], {
         cwd: dir,
-        env: { ...process.env, CLAUDE_PROJECT_DIR: dir, HOME: dir, UKIT_DECISION_CLI_PATH: cli },
+        env: { ...process.env, CLAUDE_PROJECT_DIR: dir, HOME: dir, UKIT_HOOK_DEADLINE_MS: HOOK_DEADLINE, UKIT_DECISION_CLI_PATH: cli },
         input: JSON.stringify({ prompt: PROMPT, hook_event_name: 'PreToolUse', tool_name: 'Edit', tool_input: { file_path: path.join(dir, 'package.json') } }),
         encoding: 'utf8',
         stdio: ['pipe', 'pipe', 'pipe'],
