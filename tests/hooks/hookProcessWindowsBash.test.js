@@ -31,6 +31,26 @@ afterEach(() => {
 
 const GIT_BASH = 'C:\\Program Files\\Git\\bin\\bash.exe';
 
+describe('handoff model guard Windows fallback', () => {
+  const payload = { tool_name: 'Edit', transcript_path: String.raw`C:\User Files\session.jsonl`, tool_input: { file_path: 'src/a.js' } };
+
+  it('runs the full guard through Bash for a Windows transcript', async () => {
+    const projectRoot = makeTempRoot();
+    const { runHook, needsFullCheck } = await import('../../template_project/.claude/hooks/handoff-model-guard.mjs');
+    expect(await needsFullCheck(JSON.stringify(payload), projectRoot)).toBe(true);
+    const result = await runHook({ payload, projectRoot, env: { UKIT_HOOK_SHELL_PLATFORM: 'win32', UKIT_BASH_BIN: process.platform === 'win32' ? resolveWindowsBash() : '/bin/bash' } });
+    expect(result.code, result.stderr).toBe(0);
+  });
+
+  it('uses the configured Windows launcher and fails closed when it cannot start', async () => {
+    const projectRoot = makeTempRoot();
+    const { runHook } = await import('../../template_project/.claude/hooks/handoff-model-guard.mjs');
+    const result = await runHook({ payload, projectRoot, env: { UKIT_HOOK_SHELL_PLATFORM: 'win32', UKIT_BASH_BIN: path.join(projectRoot, 'Missing Git', 'bin', 'bash.exe') } });
+    expect(result.code).toBe(2);
+    expect(result.stderr).toMatch(/Missing Git.*failing closed/);
+  });
+});
+
 describe('resolveHookCommand / resolveWindowsBash', () => {
   it('win32 .sh resolves to default Git bash with forward-slash path', () => {
     const result = resolveHookCommand('C:\\proj\\.claude\\hooks\\protect-files.sh', {

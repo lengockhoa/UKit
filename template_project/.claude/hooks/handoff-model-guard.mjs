@@ -7,6 +7,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
+import { resolveHookCommand } from '../ukit/runtime/hook-process.mjs';
 import { fileURLToPath } from 'node:url';
 
 export const hookFailClosed = true;
@@ -92,7 +93,10 @@ export async function runHook(ctx = {}) {
     timer = setTimeout(() => { try { child?.kill('SIGKILL'); } catch { /* gone */ } fin(blocked('deadline exceeded')); }, deadlineMs);
     timer.unref?.();
     try {
-      child = spawn(sh, [], { cwd: root, env: { ...process.env, ...ctx.env, CLAUDE_PROJECT_DIR: root }, stdio: ['pipe', 'pipe', 'pipe'], signal: ctx.signal });
+      const env = { ...process.env, ...ctx.env, CLAUDE_PROJECT_DIR: root };
+      const { command, args } = resolveHookCommand(sh, { env });
+      if (!command) return fin(blocked('Git Bash not found; set UKIT_BASH_BIN to the absolute path of bash.exe'));
+      child = spawn(command, args, { cwd: root, env, stdio: ['pipe', 'pipe', 'pipe'], signal: ctx.signal });
     } catch (e) { return fin(blocked(e.message)); }
     child.stdout.on('data', (d) => out.push(d));
     child.stderr.on('data', (d) => err.push(d));
