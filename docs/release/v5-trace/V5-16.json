@@ -208,7 +208,24 @@
     "r193": "test:tests/release/stagedRelease.test.js#npm publish exits non-zero but the version landed: adopted, no second publish",
     "r194": "test:tests/release/stagedReleaseConflict.test.js#existing version with different integrity and no intent is a precise conflict, never published over",
     "r195": "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-spaced.json",
-    "r196": "test:tests/mission/a38ReleaseProofKinds.test.js#a consumer-named requirement stays open until consumer proof is recorded"
+    "r196": "test:tests/mission/a38ReleaseProofKinds.test.js#a consumer-named requirement stays open until consumer proof is recorded",
+    "r197": "test:tests/core/w34ManagedRetirement.test.js#removes proven superseded runtime files and dangling adapter links that UKit recorded unchanged",
+    "r198": "test:tests/core/w34ManagedRetirement.test.js#keeps owner-modified, unhashed, owner-replaced and still-active paths",
+    "r199": "test:tests/core/w34ManagedRetirement.test.js#a ledger entry outside the retirement scope or the project root has no effect",
+    "r200": "test:tests/core/w34ManagedRetirement.test.js#refuses to delete a proven-unchanged managed file when no backup root can be written",
+    "r201": "test:tests/core/w34ManagedRetirement.test.js#a pruned file can be restored from its backup and a tombstoned path is never deleted again",
+    "r202": "test:tests/native/w160NativeTraceRecord.test.js#the three fixtures are real cargo projects and the workspace plan has a per-member cargo test command",
+    "r203": "test:tests/native/w160NativeTraceRecord.test.js#the profile was taken before the decision and the decision names its hot spot",
+    "r204": "test:tests/index/projectIntel.test.js#Rust workspace: member crate targets are entry points at any depth",
+    "r205": "doc:docs/release/evidence/v5-16-native-trace-2026-12-15.json",
+    "r206": "doc:docs/release/v5-16-native-speed.md",
+    "r207": "test:tests/native/w160NativeTraceRecord.test.js#every op in the decision has measured medians and a speedup equal to jsMedian / nativeMedian",
+    "r208": "test:tests/native/w160NativeTraceRecord.test.js#e2e phase ratios are js/native medians within rounding",
+    "r209": "test:tests/native/w160NativeTraceRecord.test.js#ratios below 1 are recorded rather than dropped",
+    "r210": "test:tests/e2e/w160UpdateHygiene.test.js#has zero duplicate hooks and no stale files after a fresh install and after a re-install (update path)",
+    "r211": "test:tests/e2e/w160UpdateHygiene.test.js#detects a duplicate injected into a real install",
+    "r212": "test:tests/e2e/w160UpdateHygiene.test.js#reports a recorded file dropped from the new manifest that is still on disk unchanged",
+    "r213": "doc:docs/release/registry-consumer-evidence/local-5.2.59-registry-update-hygiene-darwin-arm64-simple.json"
   },
   "requirements": [
     {"id":"001","textSha":"ad6c615f4afe159c","status":"partial","evidence":[],"gap":"Process/conduct instruction to the implementing agent; no product artifact proves it"},
@@ -354,7 +371,7 @@
     {"id":"141","textSha":"9e1900aad971189d","status":"partial","evidence":[],"gap":"Section heading; 142-160 decided separately"},
     {"id":"142","textSha":"0739bfed0ff64701","status":"done","evidence":["r63"],"gap":""},
     {"id":"143","textSha":"46201180ef684d72","status":"done","evidence":["r46","r64"],"gap":""},
-    {"id":"144","textSha":"76a1c9bee3c0b127","status":"open","evidence":[],"gap":"No test of managed retirement of a superseded implementation (JS paths are deliberately kept as fallback)"},
+    {"id":"144","textSha":"76a1c9bee3c0b127","status":"done","evidence":["r197","r198","r199","r200","r201"],"gap":""},
     {"id":"145","textSha":"98c50b3b8ee295df","status":"done","evidence":["r65"],"gap":""},
     {"id":"146","textSha":"e252912416e1eeda","status":"done","evidence":["r66","r67","r68"],"gap":""},
     {"id":"147","textSha":"edcf7af4a18e0c81","status":"done","evidence":["r57","r69","r70"],"gap":""},
@@ -556,7 +573,7 @@
     {"id":"343","textSha":"5d056e65c028585f","status":"done","evidence":["r155"],"gap":""},
     {"id":"344","textSha":"d59cfe1b1864b27e","status":"done","evidence":["r156"],"gap":""},
     {"id":"345","textSha":"cdcc88b20d38f870","status":"done","evidence":["r56"],"gap":""},
-    {"id":"346","textSha":"b0bd7150dabe1a0d","status":"open","evidence":[],"gap":"No test runs supported update and checks no stale duplicate behavior"},
+    {"id":"346","textSha":"b0bd7150dabe1a0d","status":"done","evidence":["r210","r211","r212","r213"],"gap":""},
     {"id":"347","textSha":"24d5903b410a1cc4","status":"partial","evidence":[],"gap":"Process/evidence-record sentence about canonical transition; no product artifact proves it"},
     {"id":"348","textSha":"84ecef62cd76b426","status":"partial","evidence":[],"gap":"Process/evidence-record sentence about canonical transition; no product artifact proves it"},
     {"id":"349","textSha":"dc61a5b6c9e6ba87","status":"partial","evidence":[],"gap":"Process/evidence-record sentence about canonical transition; no product artifact proves it"},
@@ -617,7 +634,7 @@
     {"id":"404","textSha":"0e63acc50e761f8e","status":"done","evidence":["r9","r169"],"gap":""},
     {"id":"405","textSha":"47558ba8fad35c92","status":"partial","evidence":["r96"],"gap":"No whole-suite RSS peak measurement artifact for native test changes"},
     {"id":"406","textSha":"0d8e6423a0d5ed32","status":"partial","evidence":["r47"],"gap":"A24 resource pressure not exercised in tests; matrix lists 1/4/8 worker bench for V5-04 only"},
-    {"id":"407","textSha":"5c1414a3a6256b7c","status":"open","evidence":[],"gap":"No record comparing prompt speed claims for this slice to tested results"},
+    {"id":"407","textSha":"5c1414a3a6256b7c","status":"done","evidence":["r207","r208","r209","r206"],"gap":""},
     {"id":"408","textSha":"db842fca78ead25e","status":"done","evidence":["r170"],"gap":""},
     {"id":"409","textSha":"6f7f29a882ce9d3a","status":"partial","evidence":[],"gap":"No operation-count comparison"},
     {"id":"410","textSha":"bcf7f166d4132ca6","status":"partial","evidence":[],"gap":"Process/evidence-record sentence about test performance verification; no product artifact proves it"},
@@ -710,6 +727,6 @@
     {"id":"497","textSha":"b700dd260704c180","status":"done","evidence":["r179","r180"],"gap":""},
     {"id":"498","textSha":"50c93dbe703774a0","status":"partial","evidence":[],"gap":"Final-report/done-criteria instruction (Vietnamese summary, evidence listing); not a product behavior and V5-16 closure is open (T22)"},
     {"id":"499","textSha":"260f2489cd3e8c56","status":"partial","evidence":[],"gap":"Final-report/done-criteria instruction (Vietnamese summary, evidence listing); not a product behavior and V5-16 closure is open (T22)"},
-    {"id":"500","textSha":"9832956ce7bb34ab","status":"open","evidence":[],"gap":"Start instruction; process"}
+    {"id":"500","textSha":"9832956ce7bb34ab","status":"done","evidence":["r202","r203","r204","r205","r206"],"gap":""}
   ]
 }

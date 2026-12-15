@@ -1695,6 +1695,18 @@ entries:
     archive_policy: never
     notes: UKit v5 native Goal adapter - observed Claude/Codex/omp goal state, one continuation owner, live probe evidence (V5-02); maintainer-only, not shipped to user projects
 
+  - id: docs-release-v5-16-native-speed
+    path: docs/release/v5-16-native-speed.md
+    class: canonical
+    audience: [maintainer]
+    owner: product
+    source_of_truth: docs/release/v5-16-native-speed.md
+    merge_strategy: none
+    load_policy: on-demand
+    validation: [manual]
+    archive_policy: never
+    notes: UKit v5 Rust entry-point trace and measured native-vs-JS speed record - profile before decision, ratios incl. below 1, limits (V5-16 #500 #407); maintainer-only, not shipped to user projects
+
   - id: docs-release-v5-heldout-review
     path: docs/release/v5-heldout-review.md
     class: canonical

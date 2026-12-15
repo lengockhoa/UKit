@@ -171,6 +171,29 @@ function tomlSection(text, name) {
   return out;
 }
 
+// Rust crate targets per Cargo's own rules, at any depth (workspace members live in crates/<name>/): explicit
+// [lib] path and [[bin]] path entries, else the default src/lib.rs, src/main.rs and src/bin/*.rs that exist.
+function cargoTargets(root, files, manifestFiles) {
+  const have = new Set(files);
+  const out = [];
+  for (const m of manifestFiles) {
+    if (path.posix.basename(m) !== 'Cargo.toml' || /(^|\/)target\//.test(m)) continue;
+    const text = readText(path.join(root, m));
+    if (!text || !/^\[package\]\s*$/m.test(text)) continue; // a virtual workspace manifest has no targets of its own
+    const dir = path.posix.dirname(m) === '.' ? '' : `${path.posix.dirname(m)}/`;
+    const add = (kind, rel) => { const p = path.posix.normalize(`${dir}${rel}`); if (have.has(p) && !out.some((e) => e.path === p)) out.push({ kind, path: p }); };
+    const lib = tomlSection(text, 'lib').path;
+    add('cargo-lib', lib || 'src/lib.rs');
+    for (const block of text.split(/^\[\[bin\]\]\s*$/m).slice(1)) {
+      const p = /^\s*path\s*=\s*"([^"]+)"/m.exec(block.split(/^\[/m)[0]);
+      if (p) add('cargo-bin', p[1]);
+    }
+    add('cargo-bin', 'src/main.rs');
+    for (const f of files) if (f.startsWith(`${dir}src/bin/`) && /^[^/]+\.rs$|^[^/]+\/main\.rs$/.test(f.slice(`${dir}src/bin/`.length))) add('cargo-bin', f.slice(dir.length));
+  }
+  return out;
+}
+
 export function extractDependencies(root, files) {
   const deps = [];
   const add = (ecosystem, manifest, scope, name, version) => deps.push({ ecosystem, manifest, scope, name, version: sanitizeSpec(version) });
@@ -288,6 +311,7 @@ export function collect(root, opts = {}) {
     if (pkg.exports && typeof pkg.exports === 'object') entryPoints.push({ kind: 'exports', keys: Object.keys(pkg.exports).slice(0, 50) });
   }
   for (const f of files) if (/(^|\/)(main\.(rs|go|py)|__main__\.py|lib\.rs|Program\.cs|index\.(js|ts)|app\.(js|ts|py)|server\.(js|ts))$/.test(f) && f.split('/').length <= 3) entryPoints.push({ kind: 'conventional', path: f });
+  for (const ep of cargoTargets(root, files, manifestFiles)) if (!entryPoints.some((e) => e.path === ep.path)) entryPoints.push(ep);
   const fp = fingerprintFiles(root, files);
   const prevByPath = Array.isArray(opts.previous?.components) ? new Map(opts.previous.components.filter((c) => c.path && c.evidenceHash).map((c) => [c.path, c])) : null;
   const git = gitMeta(root, isGit);

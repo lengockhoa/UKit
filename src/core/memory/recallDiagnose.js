@@ -13,6 +13,9 @@ import { redactWritePayload } from './writeGuard.js';
 import { TYPE_PRIOR } from './recallEngine.js';
 
 const MAX_EXCLUDED_IDS = 20;
+// Exclusion reasons whose record is still live in THIS project, so naming its id helps diagnosis and reveals
+// nothing removed or foreign. Forgotten/archived ('status'), other-project and user-scope records stay counts only.
+const NAMEABLE_EXCLUSIONS = new Set(['task-mismatch', 'expired', 'pending-approval', 'unverified-provenance', 'non-authority-trust-tier']);
 
 function makeScrubber(projectRoot) {
   const root = projectRoot ? path.resolve(projectRoot) : null;
@@ -85,6 +88,7 @@ export async function diagnoseRecall(query, {
     ...(typeof taskId === 'string' && taskId ? { taskId } : {}),
   };
   const excludedByReason = {};
+  const excludedIds = {}; // reason -> ids (capped), so an excluded record is named, never shown
   const superseded = [];
   let forgottenOrArchived = 0;
   for (const record of records) {
@@ -102,7 +106,13 @@ export async function diagnoseRecall(query, {
       forgottenOrArchived += 1;
     }
     const verdict = eligible(record, ctx, policy);
-    if (!verdict.ok) excludedByReason[verdict.reason] = (excludedByReason[verdict.reason] ?? 0) + 1;
+    if (!verdict.ok) {
+      excludedByReason[verdict.reason] = (excludedByReason[verdict.reason] ?? 0) + 1;
+      if (NAMEABLE_EXCLUSIONS.has(verdict.reason) && record.id) {
+        const ids = (excludedIds[verdict.reason] ??= []);
+        if (ids.length < MAX_EXCLUDED_IDS) ids.push(record.id);
+      }
+    }
   }
   return {
     query: scrub(redactWritePayload({ text: String(query ?? '') }, { config }).payload.text),
@@ -112,6 +122,7 @@ export async function diagnoseRecall(query, {
     hits: entries,
     excluded: {
       byReason: excludedByReason,
+      idsByReason: excludedIds,
       forgottenOrArchived,
       supersededCount: superseded.length,
       superseded: superseded.slice(0, MAX_EXCLUDED_IDS),
@@ -131,5 +142,8 @@ export function formatRecallDiagnosis(diag) {
   const ex = diag.excluded;
   lines.push(`excluded: forgotten/archived=${ex.forgottenOrArchived} superseded=${ex.supersededCount} byReason=${JSON.stringify(ex.byReason)}`);
   for (const s of ex.superseded) lines.push(`   superseded ${s.id} -> ${s.supersededBy}${s.reason ? ` reason=${s.reason}` : ''}`);
+  for (const [reason, ids] of Object.entries(ex.idsByReason ?? {})) {
+    for (const id of ids) lines.push(`   excluded ${id} reason=${reason}`);
+  }
   return lines.join('\n');
 }

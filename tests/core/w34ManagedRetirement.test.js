@@ -100,4 +100,16 @@ describe('retirement of superseded managed paths', () => {
     expect(r.removed).toBe(0);
     expect(await exists('.claude/skills/linked/SKILL.md')).toBe(true);
   });
+
+  // V5-16 #144: no restore point => no deletion, even for a hash-proven unchanged file
+  it('refuses to delete a proven-unchanged managed file when no backup root can be written', async () => {
+    const rel = '.claude/skills/nobackup/SKILL.md';
+    await put(rel, 'ukit bytes');
+    const r = await pruneObsoleteManagedPaths({
+      installMetaData: { tool: 'ukit', files: [{ p: rel, h: sha('ukit bytes') }] }, projectRoot: root, managedRelativePaths: new Set(), backupRoot: undefined,
+    });
+    expect(r.removed).toBe(0);
+    expect(await exists(rel)).toBe(true);
+    expect(warns.join('\n')).toMatch(/no backup root configured/);
+  });
 });

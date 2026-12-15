@@ -2,6 +2,19 @@
 
 All notable changes to UKit are documented here.
 
+## 5.2.60 - 2026-12-15
+
+### Batch 16: V5-02 installed sol-review goal, V5-16 update hygiene + native trace, V5-17 memory diagnosis
+- `ukit memory recall --explain` now names live records excluded for task scope, expiry, pending approval or provenance by id (never content), next to the existing counts. Forgotten, archived, other-project and user-scope records stay counts only.
+- `project-intel` reports Rust crate targets from each `Cargo.toml` at any depth: explicit `[lib]`/`[[bin]]` paths, else the default `src/lib.rs`, `src/main.rs` and `src/bin/*.rs`. Before this fix, workspace members such as `crates/<name>/src/main.rs` were missed.
+- Registry consumer E2E checks two more things after `ukit update`: no hook command registered twice (Claude, Codex, omp configs) and no stale managed file left behind (`scripts/e2e/lib/update-hygiene.mjs`). A real 5.2.58→5.2.59 update passed 20/20.
+- Managed retirement refuses to delete a proven-unchanged file when no backup root can be written.
+- Evidence:
+  - V5-02: a scoped sol-review task in a disposable installed consumer (`tests/e2e/w160SolReviewInstalledGoal.test.js`).
+  - V5-17: a real `git clone` memory trace, plus time-to-diagnosis of `recall --explain` vs search/expand/export. Measured: 1 call / 579 B vs 4 calls / 6374 B; human time UNKNOWN (`docs/release/evidence/v5-17-memory-diagnosis-2026-12-15.json`).
+  - V5-16: Rust entry points traced on real cargo fixtures, and a CPU profile taken before the native decision. No new native op was selected (`docs/release/v5-16-native-speed.md`).
+- Trace: V5-02 #243; V5-16 #144, #346, #407 and #500; V5-17 #405 and #500 are done.
+
 ## 5.2.59 - 2026-12-15
 
 ### Batch 15: V5-02 native Goal adapter

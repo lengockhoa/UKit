@@ -50,6 +50,27 @@ describe('collect', () => {
     expect(f.vcs).toMatchObject({ type: 'git', dirty: { modified: 0, untracked: 0 } });
   });
 
+  it('Rust workspace: member crate targets are entry points at any depth, from Cargo rules', () => {
+    w('Cargo.toml', '[workspace]\nmembers = ["crates/*"]\n');
+    w('crates/core-lib/Cargo.toml', '[package]\nname = "core-lib"\n');
+    w('crates/core-lib/src/lib.rs', 'pub fn a() {}\n');
+    w('crates/cli-app/Cargo.toml', '[package]\nname = "cli-app"\n\n[[bin]]\nname = "tool"\npath = "tools/tool.rs"\n');
+    w('crates/cli-app/src/main.rs', 'fn main() {}\n');
+    w('crates/cli-app/src/bin/extra.rs', 'fn main() {}\n');
+    w('crates/cli-app/src/args.rs', 'pub fn p() {}\n');
+    w('crates/cli-app/tools/tool.rs', 'fn main() {}\n');
+    w('target/debug/build/x/Cargo.toml', '[package]\nname = "x"\n');
+    const eps = collect(root).entryPoints.filter((e) => e.kind.startsWith('cargo'));
+    expect(eps).toEqual(expect.arrayContaining([
+      { kind: 'cargo-lib', path: 'crates/core-lib/src/lib.rs' },
+      { kind: 'cargo-bin', path: 'crates/cli-app/src/main.rs' },
+      { kind: 'cargo-bin', path: 'crates/cli-app/src/bin/extra.rs' },
+      { kind: 'cargo-bin', path: 'crates/cli-app/tools/tool.rs' },
+    ]));
+    expect(eps.map((e) => e.path)).not.toContain('crates/cli-app/src/args.rs');
+    expect(eps).toHaveLength(4); // virtual workspace root and target/ manifests add nothing
+  });
+
   it('Python, Rust and non-git directories', () => {
     w('pyproject.toml', '[project]\nname = "pyx"\nversion = "0.3.0"\ndependencies = ["requests>=2", "click"]\n');
     w('pyx/__main__.py', 'print(1)\n');

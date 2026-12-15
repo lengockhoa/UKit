@@ -69,6 +69,17 @@ describe('diagnoseRecall', () => {
     expect(out).not.toContain('PINEAPPLE-FORGOTTEN-XYZ');
     expect(d.hits.map((h) => h.id)).not.toContain(gone.id);
     expect(d.excluded.forgottenOrArchived).toBeGreaterThanOrEqual(1);
+    expect(out).not.toContain(gone.id); // a forgotten record is counted, never named
+  });
+
+  it('names a live out-of-scope (task-mismatch) record by id, never by content', async () => {
+    const other = await seed('narwhal tusk audit belongs to TASKB-ONLY-TEXT', { scope: 'task', meta: { taskId: 'task-B' } });
+    const d = await diagnoseRecall('narwhal tusk audit', { projectRoot: root, projectId, homeDir: home, now: 1, taskId: 'task-A' });
+    const text = formatRecallDiagnosis(d);
+    expect(d.hits.map((h) => h.id)).not.toContain(other.id);
+    expect(d.excluded.idsByReason['task-mismatch']).toContain(other.id);
+    expect(text).toContain(`excluded ${other.id} reason=task-mismatch`);
+    expect(JSON.stringify(d) + text).not.toContain('TASKB-ONLY-TEXT');
   });
 
   it('contains no absolute user or tmp paths', async () => {

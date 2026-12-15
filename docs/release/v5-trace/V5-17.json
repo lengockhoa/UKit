@@ -215,7 +215,13 @@
     "r200": "test:tests/release/stagedReleaseConflict.test.js#existing version with different integrity and no intent is a precise conflict, never published over",
     "r201": "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-spaced.json",
     "r202": "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-consumer-darwin-arm64-spaced.json",
-    "r203": "test:tests/mission/a38ReleaseProofKinds.test.js#a consumer-named requirement stays open until consumer proof is recorded"
+    "r203": "test:tests/mission/a38ReleaseProofKinds.test.js#a consumer-named requirement stays open until consumer proof is recorded",
+    "r204": "test:tests/memory/w160MemoryDiagnosisBench.test.js#explain path names both root causes",
+    "r205": "test:tests/memory/w160MemoryDiagnosisBench.test.js#a wrong root-cause id is not reported as named",
+    "r206": "test:tests/memory/recallDiagnose.test.js#names a live out-of-scope (task-mismatch) record by id, never by content",
+    "r207": "doc:docs/release/evidence/v5-17-memory-diagnosis-2026-12-15.json",
+    "r208": "test:tests/memory/w92MemoryCompactJourney.test.js#single fixture traces canonical store and derived index through move, copy, supersession, forget and compaction",
+    "r209": "test:tests/memory/w160MemoryCloneTrace.test.js#git clone of a project stays a separate, denied identity and never touches the original store or index"
   },
   "requirements": [
     {"id":"001","textSha":"c350d8915beb6068","status":"partial","evidence":[],"gap":"Process/conduct instruction to the implementing agent; no product artifact proves it"},
@@ -622,7 +628,7 @@
     {"id":"402","textSha":"cb70eb1bcabc0c03","status":"done","evidence":["r105","r172","r116"],"gap":""},
     {"id":"403","textSha":"38d35f029cc1de6c","status":"done","evidence":["r105","r115","r172","r116"],"gap":""},
     {"id":"404","textSha":"3703bf804c5e7b85","status":"done","evidence":["r114","r106","r173"],"gap":""},
-    {"id":"405","textSha":"12ce85d0e3c3f69b","status":"open","evidence":[],"gap":"No comparison of time to diagnosis versus existing tooling exists"},
+    {"id":"405","textSha":"12ce85d0e3c3f69b","status":"done","evidence":["r204","r205","r206","r207"],"gap":""},
     {"id":"406","textSha":"74cbad35a1820218","status":"done","evidence":["r115"],"gap":""},
     {"id":"407","textSha":"43e2d8170edb115a","status":"done","evidence":["r138","r173"],"gap":""},
     {"id":"408","textSha":"0fde33e1cca328d0","status":"done","evidence":["r115","r173"],"gap":""},
@@ -717,6 +723,6 @@
     {"id":"497","textSha":"b700dd260704c180","status":"partial","evidence":[],"gap":"Final-report/done-criteria instruction (Vietnamese summary, evidence listing); V5-17 closure is open"},
     {"id":"498","textSha":"50c93dbe703774a0","status":"partial","evidence":[],"gap":"Final-report/done-criteria instruction (Vietnamese summary, evidence listing); V5-17 closure is open"},
     {"id":"499","textSha":"260f2489cd3e8c56","status":"partial","evidence":[],"gap":"Final-report/done-criteria instruction (Vietnamese summary, evidence listing); V5-17 closure is open"},
-    {"id":"500","textSha":"e254f672014003be","status":"open","evidence":[],"gap":"Start instruction; process"}
+    {"id":"500","textSha":"e254f672014003be","status":"done","evidence":["r208","r209"],"gap":""}
   ]
 }

@@ -244847,6 +244847,111 @@
     "doc:docs/release/evidence/v5-02-native-goal-2026-12-15.json"
    ],
    "gap": ""
+  },
+  {
+   "row": "V5-02",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L530-1029",
+   "wave": "w23",
+   "from": 243,
+   "to": 243,
+   "status": "done",
+   "refs": [
+    "test:tests/e2e/w160SolReviewInstalledGoal.test.js#runs the hooks registered in the consumer settings.json from the consumer copies, not the repo template",
+    "test:tests/e2e/w160SolReviewInstalledGoal.test.js#records the prompt, requirement, one goal.activate and the dispatch in order",
+    "test:tests/e2e/w160SolReviewInstalledGoal.test.js#binds exactly one goal.activate to the mission/session and the dispatch of this task",
+    "test:tests/e2e/w160SolReviewInstalledGoal.test.js#records the honest goal support: ukit-continuation with an unknown native goal state"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-16",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7572-8071",
+   "wave": "w23",
+   "from": 144,
+   "to": 144,
+   "status": "done",
+   "refs": [
+    "test:tests/core/w34ManagedRetirement.test.js#removes proven superseded runtime files and dangling adapter links that UKit recorded unchanged",
+    "test:tests/core/w34ManagedRetirement.test.js#keeps owner-modified, unhashed, owner-replaced and still-active paths",
+    "test:tests/core/w34ManagedRetirement.test.js#a ledger entry outside the retirement scope or the project root has no effect",
+    "test:tests/core/w34ManagedRetirement.test.js#refuses to delete a proven-unchanged managed file when no backup root can be written",
+    "test:tests/core/w34ManagedRetirement.test.js#a pruned file can be restored from its backup and a tombstoned path is never deleted again"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-17",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8075-8574",
+   "wave": "w23",
+   "from": 405,
+   "to": 405,
+   "status": "done",
+   "refs": [
+    "test:tests/memory/w160MemoryDiagnosisBench.test.js#explain path names both root causes",
+    "test:tests/memory/w160MemoryDiagnosisBench.test.js#a wrong root-cause id is not reported as named",
+    "test:tests/memory/recallDiagnose.test.js#names a live out-of-scope (task-mismatch) record by id, never by content",
+    "doc:docs/release/evidence/v5-17-memory-diagnosis-2026-12-15.json"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-17",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L8075-8574",
+   "wave": "w23",
+   "from": 500,
+   "to": 500,
+   "status": "done",
+   "refs": [
+    "test:tests/memory/w92MemoryCompactJourney.test.js#single fixture traces canonical store and derived index through move, copy, supersession, forget and compaction",
+    "test:tests/memory/w160MemoryCloneTrace.test.js#git clone of a project stays a separate, denied identity and never touches the original store or index"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-16",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7572-8071",
+   "wave": "w23",
+   "from": 500,
+   "to": 500,
+   "status": "done",
+   "refs": [
+    "test:tests/native/w160NativeTraceRecord.test.js#the three fixtures are real cargo projects and the workspace plan has a per-member cargo test command",
+    "test:tests/native/w160NativeTraceRecord.test.js#the profile was taken before the decision and the decision names its hot spot",
+    "test:tests/index/projectIntel.test.js#Rust workspace: member crate targets are entry points at any depth",
+    "doc:docs/release/evidence/v5-16-native-trace-2026-12-15.json",
+    "doc:docs/release/v5-16-native-speed.md"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-16",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7572-8071",
+   "wave": "w23",
+   "from": 407,
+   "to": 407,
+   "status": "done",
+   "refs": [
+    "test:tests/native/w160NativeTraceRecord.test.js#every op in the decision has measured medians and a speedup equal to jsMedian / nativeMedian",
+    "test:tests/native/w160NativeTraceRecord.test.js#e2e phase ratios are js/native medians within rounding",
+    "test:tests/native/w160NativeTraceRecord.test.js#ratios below 1 are recorded rather than dropped",
+    "doc:docs/release/v5-16-native-speed.md"
+   ],
+   "gap": ""
+  },
+  {
+   "row": "V5-16",
+   "source": "UKit-v5-ALL-PROMPTS.txt#L7572-8071",
+   "wave": "w23",
+   "from": 346,
+   "to": 346,
+   "status": "done",
+   "refs": [
+    "test:tests/e2e/w160UpdateHygiene.test.js#has zero duplicate hooks and no stale files after a fresh install and after a re-install (update path)",
+    "test:tests/e2e/w160UpdateHygiene.test.js#detects a duplicate injected into a real install",
+    "test:tests/e2e/w160UpdateHygiene.test.js#reports a recorded file dropped from the new manifest that is still on disk unchanged",
+    "doc:docs/release/registry-consumer-evidence/local-5.2.59-registry-update-hygiene-darwin-arm64-simple.json"
+   ],
+   "gap": ""
   }
  ]
 }

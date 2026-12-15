@@ -240,7 +240,11 @@
     "r225": "test:tests/mission/w150NativeGoalBinding.test.js#Codex: the CLI pre-probed app-server state is used",
     "r226": "test:tests/mission/w150NativeGoalBinding.test.js#omp: the goal records that the native state is unobservable",
     "r227": "test:tests/cli/w150MissionGoalCli.test.js#native --engine claude reads the transcript goal and lists the host operations",
-    "r228": "test:tests/cli/w150MissionGoalCli.test.js#condition proposes a compact English condition for the captured task, never sets it"
+    "r228": "test:tests/cli/w150MissionGoalCli.test.js#condition proposes a compact English condition for the captured task, never sets it",
+    "r229": "test:tests/e2e/w160SolReviewInstalledGoal.test.js#runs the hooks registered in the consumer settings.json from the consumer copies, not the repo template",
+    "r230": "test:tests/e2e/w160SolReviewInstalledGoal.test.js#records the prompt, requirement, one goal.activate and the dispatch in order",
+    "r231": "test:tests/e2e/w160SolReviewInstalledGoal.test.js#binds exactly one goal.activate to the mission/session and the dispatch of this task",
+    "r232": "test:tests/e2e/w160SolReviewInstalledGoal.test.js#records the honest goal support: ukit-continuation with an unknown native goal state"
   },
   "requirements": [
     {"id":"001","textSha":"77286c42d9c5b62e","status":"partial","evidence":["r1","r2"],"gap":"Goal auto-activation implemented and fixture-tested; no recorded live installed run through the normal workflow closing V5-02 end to end"},
@@ -485,7 +489,7 @@
     {"id":"240","textSha":"3cab21e5883433c9","status":"partial","evidence":[],"gap":"generic engineering-practice clause; no measured baseline-vs-candidate run on an installed consumer for this clause"},
     {"id":"241","textSha":"e440bb2fb3c7003c","status":"partial","evidence":[],"gap":"verify eligibility workstream header: aggregate outcome; not all clauses of this workstream are proven (see sibling items)"},
     {"id":"242","textSha":"3b364c096f5c0ab6","status":"partial","evidence":["r113"],"gap":"installed hooks driven with synthetic payloads; no real host run of an ordinary long request"},
-    {"id":"243","textSha":"65d6de87c2e337cd","status":"open","evidence":[],"gap":"no disposable installed consumer run of a scoped sol-review task with Goal activation recorded"},
+    {"id":"243","textSha":"65d6de87c2e337cd","status":"done","evidence":["r229","r230","r231","r232"],"gap":""},
     {"id":"244","textSha":"e1f51957f46da693","status":"done","evidence":["r33"],"gap":""},
     {"id":"245","textSha":"3194395fad4ce64f","status":"done","evidence":["r114"],"gap":""},
     {"id":"246","textSha":"687ed3f90c7e6db2","status":"done","evidence":["r115","r116"],"gap":""},
