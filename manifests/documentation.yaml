@@ -1395,6 +1395,18 @@ entries:
     archive_policy: never
     notes: generated per-requirement trace ledger summary; maintainer-only, not shipped to user projects
 
+  - id: docs-release-v5-trace-classification
+    path: docs/release/v5-trace-classification.md
+    class: canonical
+    audience: [maintainer]
+    owner: product
+    source_of_truth: docs/release/v5-trace-classification.md
+    merge_strategy: none
+    load_policy: on-demand
+    validation: [manual]
+    archive_policy: never
+    notes: generated planning triage of not-done v5 trace items by evidence class (owner/report/uve/test/live/measure/limit); never a status; maintainer-only, not shipped to user projects
+
   - id: docs-release-test-speed-inventory
     path: docs/release/test-speed-inventory.md
     class: canonical

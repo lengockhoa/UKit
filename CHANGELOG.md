@@ -2,6 +2,14 @@
 
 All notable changes to UKit are documented here.
 
+## 5.2.61 - 2026-12-15
+
+### Batch 17: triage of the not-done v5 trace items (maintainer tooling only)
+- New `scripts/release/trace-classify.mjs` (not shipped in the npm package). It puts each not-done, not-n/a requirement of `docs/release/v5-trace/*.json` into one evidence class, based on its recorded gap: owner decision, report/evidence record, UVE per-line test, repo test, live run, measurement, known limit, or unclassified. Words inside the quoted requirement text never decide the class. It writes `docs/release/v5-trace-classification.{json,md}`; `--check` fails when they are stale.
+- Result over 6653 items (6648 partial, 5 open): owner 1277 · report 287 · uve 665 · test 1219 · live 1835 · measure 958 · limit 330 · unclassified 82. Items that share a reason are grouped, so one run or one owner decision can close a whole group.
+- This is a planning aid, not evidence: no status changed (ledger still 5109 master / 5126 total done). The rules read gap text only. A 60-item manual sample found about 8% debatable placements, and some gaps predate later fixes, so each item is re-checked on current code before it is closed.
+- No product runtime change.
+
 ## 5.2.60 - 2026-12-15
 
 ### Batch 16: V5-02 installed sol-review goal, V5-16 update hygiene + native trace, V5-17 memory diagnosis
