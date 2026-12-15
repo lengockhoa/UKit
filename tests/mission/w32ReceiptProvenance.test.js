@@ -49,14 +49,14 @@ describe('receipt origin binding', () => {
     try {
       const run = (...argv) => runMission({ projectRoot: root, argv, log: (l) => lines.push(l) });
       await run('capture', 'Add a CSV export to the reports page.');
-      await run('verify', 'all', 'test', 'vitest-run-9', '--job', 'bash-bq9', '--worktree=/wt/csv');
-      expect(lines.join('\n')).toMatch(/verified AC-\d+ by test vitest-run-9/);
+      await run('verify', 'all', 'test', 'true # vitest-run-9', '--run', '--job', 'bash-bq9', '--worktree=/wt/csv');
+      expect(lines.join('\n')).toMatch(/verified AC-\d+ by test true # vitest-run-9/);
       const active = readActive(root);
       const missionId = active.activeMissionId || Object.values(active.sessions || {})[0]?.missionId;
       const g = await loadGraph({ projectRoot: root, missionId });
       const ev = Object.values(g.state.acs).flatMap((x) => x.evidence || []);
       expect(ev.length).toBeGreaterThan(0);
-      for (const e of ev) expect(e).toMatchObject({ jobId: 'bash-bq9', worktree: '/wt/csv', ref: 'vitest-run-9' });
+      for (const e of ev) expect(e).toMatchObject({ jobId: 'bash-bq9', worktree: '/wt/csv', ref: 'true # vitest-run-9' });
     } finally { fs.rmSync(root, { recursive: true, force: true }); process.exitCode = 0; }
   });
 

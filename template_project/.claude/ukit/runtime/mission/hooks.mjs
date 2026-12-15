@@ -12,6 +12,7 @@
 // write files unlocked and ARE wrapped in withMissionLock (one lock hold, no nested appendEvent inside).
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL, fileURLToPath } from 'node:url';
@@ -25,7 +26,7 @@ import { classifyHeavy, resolveHeavyCap, declaredFiles } from './schedule.mjs';
 import { readClaudeNativeGoal, ompNativeGoal, toNativeSupport } from './native-goal.mjs';
 import { goalStatus, dispatchStart, dispatchEnd, dispatchAsync, resolveEffectiveCap, stopGoal, resumeGoal, jobStart, jobEnd } from './goal.mjs';
 import { keepsOwnerStop } from './plan.mjs';
-import { resolveWorkerRoute, observedUnavailable, routeCooldownMs, nextRouteCondition } from './route-fallback.mjs';
+import { resolveWorkerRoute, resolveDirectorBinding, planModelApplication, observedUnavailable, routeCooldownMs, nextRouteCondition } from './route-fallback.mjs';
 import { renderRestore } from './restore.mjs';
 import { recordCompaction, recordInjection } from './metrics.mjs';
 import { redactText } from './redact.mjs';
@@ -461,6 +462,18 @@ function nativeGoalProbe(engine, payload) {
   return pre && typeof pre === 'object' && pre.host === 'codex' ? () => toNativeSupport(pre) : null;
 }
 
+// True when any settings layer (project, local, user) has a permissions.ask rule for Agent/Task: `allow` would skip that prompt.
+function agentAskRuleExists(projectRoot) {
+  const files = [path.join(projectRoot, '.claude', 'settings.json'), path.join(projectRoot, '.claude', 'settings.local.json'), path.join(os.homedir(), '.claude', 'settings.json')];
+  for (const f of files) {
+    try {
+      const ask = JSON.parse(fs.readFileSync(f, 'utf8'))?.permissions?.ask;
+      if (Array.isArray(ask) && ask.some((r) => /^(Agent|Task)(\(|$)/.test(String(r)))) return true;
+    } catch { /* absent layer */ }
+  }
+  return false;
+}
+
 export async function dispatchStep({ projectRoot, payload, config } = {}) {
   try {
     const cfg = config ?? readConfig(projectRoot);
@@ -490,7 +503,7 @@ export async function dispatchStep({ projectRoot, payload, config } = {}) {
     const { cap, bound: capBound } = resolveEffectiveCap(cfg, engine);
     const parts = shape.items.map((it) => it.raw);
     const started = [];
-    let res = null; let advisory = null;
+    let res = null; let advisory = null; let applyInput = null;
     for (let i = 0; i < parts.length; i++) {
       const p = parts[i];
       const it = shape.items[i];
@@ -518,14 +531,18 @@ export async function dispatchStep({ projectRoot, payload, config } = {}) {
       let routeFallback = null; let routeBlocked = null; let routeNext = null;
       if (wr.blocked) { routeNext = nextRouteCondition({ config: cfg, blocked: wr, observed }); routeBlocked = { preferred: wr.preferred, reason: wr.reason, ...(routeNext.retryAt ? { retryAt: routeNext.retryAt } : {}) }; }
       else if (wr.substituted) { routeFallback = wr.fallback; l = { ...l, tier: wr.tier, reason: `route-fallback ${wr.fallback.from}->${wr.tier} (${wr.fallback.reason})${l.reason ? `; ${l.reason}` : ''}` }; }
+      // C3: an escalated/fallback tier is applied to the host call on Claude Code only (see planModelApplication for the contract).
+      const fromTier = l?.escalatedFrom || routeFallback?.from || null;
+      const plan = !wr.blocked && fromTier && l?.tier ? planModelApplication({ engine, tier: l.tier, fromTier, requestedTier: l.requestedTier, explicitModel: model, permissionMode: str(payload.permission_mode), askCovered: payload.hook_event_name === 'PreToolUse' ? agentAskRuleExists(projectRoot) : true, batch: Boolean(batch) || parts.length !== 1 }) : null;
       const dFiles = declaredFiles(batch ? p : input, it.text);
-      res = await dispatchStart({ projectRoot, missionId, sessionKey, engine, toolUseId: ids[i], description: it.description, subagentType: it.known ? (it.agent || str(input.subagent_type) || str(input.agent)) : 'unknown-shape', model, background: it.background, cap, lane: l?.lane, tier: l?.tier, effort: l?.effort, reason: l?.reason, requestedTier: l?.requestedTier, key: akey, escalatedFrom: l?.escalatedFrom, routeFallback, routeBlocked, heavy: classifyHeavy(text), heavyCap: resolveHeavyCap(cfg), files: dFiles, worktree: launchDir(payload), parentAgent: str(payload.agent_id) || null, capBound, userOwnedDirty: userDirtyFiles(projectRoot, dFiles), resources: {}, nativeGoal: nativeGoalProbe(engine, payload), /* opt-in (V5-04 #105): recorded only when the dispatcher supplies ukit_anchors / ukit_playbook / ukit_proof; no engine emits them by default */ packet: { anchors: Array.isArray(p.ukit_anchors || input.ukit_anchors) ? (p.ukit_anchors || input.ukit_anchors).filter((x) => typeof x === 'string') : [], playbook: str(p.ukit_playbook || input.ukit_playbook), proof: str(p.ukit_proof || input.ukit_proof) }, ...bound });
+      res = await dispatchStart({ projectRoot, missionId, sessionKey, engine, toolUseId: ids[i], description: it.description, subagentType: it.known ? (it.agent || str(input.subagent_type) || str(input.agent)) : 'unknown-shape', model, background: it.background, cap, lane: l?.lane, tier: l?.tier, effort: l?.effort, reason: l?.reason, requestedTier: l?.requestedTier, key: akey, escalatedFrom: l?.escalatedFrom, routeFallback, routeBlocked, heavy: classifyHeavy(text), heavyCap: resolveHeavyCap(cfg), files: dFiles, worktree: launchDir(payload), parentAgent: str(payload.agent_id) || null, capBound, userOwnedDirty: userDirtyFiles(projectRoot, dFiles), resources: {}, director: resolveDirectorBinding(cfg), modelApplied: plan, nativeGoal: nativeGoalProbe(engine, payload), /* opt-in (V5-04 #105): recorded only when the dispatcher supplies ukit_anchors / ukit_playbook / ukit_proof; no engine emits them by default */ packet: { anchors: Array.isArray(p.ukit_anchors || input.ukit_anchors) ? (p.ukit_anchors || input.ukit_anchors).filter((x) => typeof x === 'string') : [], playbook: str(p.ukit_playbook || input.ukit_playbook), proof: str(p.ukit_proof || input.ukit_proof) }, ...bound });
       if (res?.controllerHeld) {
         for (const id of started) await dispatchEnd({ projectRoot, missionId, toolUseId: id, status: 'killed', sessionKey, force: true });
         res.verdict = { permissionDecision: 'deny', permissionDecisionReason: 'Another session holds the controller lease for this mission: only it may dispatch. Do not retry; wait for its lease to expire or hand over explicitly.' };
         return res;
       }
       started.push(ids[i]);
+      if (plan?.applied === 'applied-host-input') applyInput = { model: plan.model, reason: `UKit applied the ${l.tier}-tier model (${plan.model}) to this dispatch: ${l.reason || 'tier change'}.` };
       if (res?.ownerStop) {
         for (const id of started.slice(0, -1)) await dispatchEnd({ projectRoot, missionId, toolUseId: id, status: 'killed', sessionKey, force: true });
         res.verdict = { permissionDecision: 'deny', permissionDecisionReason: 'Owner STOP is in effect for this task: no new subagent may start until the owner sends a new request. Do not retry; report the stop and wait.' };
@@ -561,6 +578,11 @@ export async function dispatchStep({ projectRoot, payload, config } = {}) {
     if (viBrief) {
       const lang = englishBriefAdvisory(projectRoot, missionId);
       advisory = { additionalContext: advisory ? `${advisory.additionalContext}\n${lang}` : lang };
+    }
+    if (applyInput && res && payload.hook_event_name === 'PreToolUse') {
+      // Claude Code requires permissionDecision alongside updatedInput; 'allow' was gated in planModelApplication (no prompt skipped).
+      res.verdict = { ...(advisory || {}), permissionDecision: 'allow', permissionDecisionReason: applyInput.reason, updatedInput: { ...input, model: applyInput.model } };
+      return res;
     }
     if (advisory) res.verdict = advisory;
     return res;

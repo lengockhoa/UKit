@@ -58,7 +58,7 @@ const ROLE_RULES = [
   [/actual accepted master revision/i, 'master'],
   [/actual caller resolution and artifact version/i, 'caller'],
   [/fixtures for mutation, failure injection, or recovery/i, 'mut'],
-  [/valid unaffected state remains usable|valid owner configuration remains usable/i, 'unaff'],
+  [/\b(?:valid unaffected state|valid owner configuration) remains usable/i, 'unaff'],
   [/discriminating condition that would fail/i, 'disc'],
   [/operation counts or side effects/i, 'count'],
   [/Capture actual candidate, host or environment, inputs/i, 'capture'],
@@ -112,11 +112,12 @@ const hashFile = (p) => sha256(fs.readFileSync(p));
 const hashTree = (dir) => (exists(dir) ? Object.fromEntries(walk(dir).sort().map((f) => [f, hashFile(path.join(dir, f))])) : {});
 const sameTree = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const lines = (s) => String(s).split('\n');
+const famOf = (m) => (/opus/i.test(m || '') ? 'opus' : /sonnet/i.test(m || '') ? 'sonnet' : /haiku/i.test(m || '') ? 'haiku' : (m || '').toLowerCase() || null);
 const jsonl = (p) => { try { return fs.readFileSync(p, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch { return []; } };
 
 // ---------------------------------------------------------------- CLI
 function parseArgs(argv) {
-  const o = { noHost: false, out: null, only: null, keep: false, version: '5.2.61', prev: '5.2.60', old: '4.0.1', groups: process.env.V5_GROUPS_JSON || 'docs/release/evidence/v5-05-06-installed-live-groups.json', items: process.env.V5_ITEMS_JSON || 'docs/release/evidence/v5-05-06-installed-live-items.json' };
+  const o = { tarball: null, noHost: false, out: null, only: null, keep: false, version: '5.2.61', prev: '5.2.60', old: '4.0.1', groups: process.env.V5_GROUPS_JSON || 'docs/release/evidence/v5-05-06-installed-live-groups.json', items: process.env.V5_ITEMS_JSON || 'docs/release/evidence/v5-05-06-installed-live-items.json' };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--no-host') o.noHost = true;
@@ -125,6 +126,7 @@ function parseArgs(argv) {
     else if (a === '--only') o.only = argv[++i].split(',');
     else if (a === '--version') o.version = argv[++i];
     else if (a === '--prev') o.prev = argv[++i];
+    else if (a === '--tarball') o.tarball = path.resolve(argv[++i]);
     else if (a === '--old') o.old = argv[++i];
     else if (a === '--groups') o.groups = argv[++i];
     else if (a === '--items') o.items = argv[++i];
@@ -146,16 +148,20 @@ function baseEnv(extra = {}) {
 }
 const prefixOf = (ver) => path.join(W, 'pk', ver);
 const binOf = (ver) => path.join(prefixOf(ver), 'node_modules', PKG, 'bin', 'ukit');
+/** --tarball <path.tgz>: the unpublished candidate stands in for the registry package of --version, installed through the same npm/npx paths */
+const isCandidate = (ver) => !!OPTS.tarball && ver === OPTS.version;
+const pkgSpec = (ver) => (isCandidate(ver) ? OPTS.tarball : `${PKG}@${ver}`);
+const tgzIntegrity = (f) => (exists(f) ? `sha512-${crypto.createHash('sha512').update(fs.readFileSync(f)).digest('base64')}` : null);
 function ensurePkg(ver) {
   if (exists(binOf(ver))) return true;
   fs.mkdirSync(prefixOf(ver), { recursive: true });
-  const r = sh('npm', ['install', '--prefix', prefixOf(ver), `${PKG}@${ver}`, '--no-audit', '--no-fund'], { cwd: prefixOf(ver), timeout: 300000 });
+  const r = sh('npm', ['install', '--prefix', prefixOf(ver), pkgSpec(ver), '--no-audit', '--no-fund'], { cwd: prefixOf(ver), timeout: 300000 });
   return r.exit === 0 && exists(binOf(ver));
 }
 /** installed CLI of a registry version (npm install --prefix: same tarball npx runs) */
 const ukit = (proj, ver, args, o = {}) => sh(process.execPath, [binOf(ver), ...args], { cwd: proj, ...o });
 /** the user's real entry: npx -y @ngockhoale/ukit@<ver> <args> */
-const npx = (proj, ver, args, o = {}) => sh('npx', ['-y', `${PKG}@${ver}`, ...args], { cwd: proj, timeout: 300000, ...o });
+const npx = (proj, ver, args, o = {}) => sh('npx', isCandidate(ver) ? ['-y', '--package', OPTS.tarball, 'ukit', ...args] : ['-y', `${PKG}@${ver}`, ...args], { cwd: proj, timeout: 300000, ...o });
 
 function mkProject(name, files = {}) {
   const p = path.join(W, name);
@@ -229,10 +235,10 @@ const MERGED_FILES = new Set(['.gitignore', '.claude/settings.json', '.codex/set
 const tarballOf = (ver) => {
   const dest = path.join(W, 'pkg', ver); fs.mkdirSync(dest, { recursive: true });
   const tgz = path.join(dest, `ngockhoale-ukit-${ver}.tgz`);
-  if (!exists(tgz)) sh('npm', ['pack', `${PKG}@${ver}`, '--pack-destination', dest], { cwd: dest, timeout: 300000 });
+  if (!exists(tgz)) { if (isCandidate(ver)) fs.copyFileSync(OPTS.tarball, tgz); else sh('npm', ['pack', `${PKG}@${ver}`, '--pack-destination', dest], { cwd: dest, timeout: 300000 }); }
   const x = path.join(dest, 'x');
   if (!exists(x)) { fs.mkdirSync(x, { recursive: true }); sh('tar', ['-xzf', tgz, '-C', x]); }
-  return { tgz, root: path.join(x, 'package'), integrity: exists(tgz) ? `sha512-${crypto.createHash('sha512').update(fs.readFileSync(tgz)).digest('base64')}` : null };
+  return { tgz, root: path.join(x, 'package'), integrity: tgzIntegrity(tgz) };
 };
 /** installed project file vs packaged template file; templated/merged files differ legitimately */
 function compareToTemplate(proj, tplRoot) {
@@ -254,11 +260,15 @@ defineScenario('S01', async () => {
   const S = scen('S01', 'Installed artifact provenance and caller resolution');
   const v = OPTS.version; const p = mkProject('p01');
   const inst = S.cmd('npx -y @ngockhoale/ukit@' + v + ' install', install(p, v));
-  const view = sh('npm', ['view', `${PKG}@${v}`, 'version', 'dist.integrity', '--json'], { cwd: W });
+  const cand = isCandidate(v);
+  const view = cand ? { stdout: '{}' } : sh('npm', ['view', `${PKG}@${v}`, 'version', 'dist.integrity', '--json'], { cwd: W, timeout: 120000 });
   const meta = (() => { try { return JSON.parse(view.stdout); } catch { return {}; } })();
   const tb = tarballOf(v);
-  S.obs('registry', { version: meta.version, integrity: meta['dist.integrity'], packedIntegrity: tb.integrity });
-  S.check('artifact-version', inst.exit === 0 && installedVersion(p) === v && meta.version === v && !!meta['dist.integrity'] && tb.integrity === meta['dist.integrity'], { installed: installedVersion(p), registry: meta.version, integrityMatchesRegistry: tb.integrity === meta['dist.integrity'], integrity: meta['dist.integrity'] }, 'installed project version == requested == registry; packed tarball integrity equals dist.integrity');
+  const packedVersion = readJson(path.join(tb.root, 'package.json'))?.version || null;
+  DATA.candidate = cand ? { tarball: path.basename(OPTS.tarball), integrity: tb.integrity, bytes: fs.statSync(OPTS.tarball).size } : null;
+  S.obs('registry', cand ? { candidateTarball: DATA.candidate, packedVersion } : { version: meta.version, integrity: meta['dist.integrity'], packedIntegrity: tb.integrity });
+  const sourceOk = cand ? packedVersion === v && !!tb.integrity : meta.version === v && !!meta['dist.integrity'] && tb.integrity === meta['dist.integrity'];
+  S.check('artifact-version', inst.exit === 0 && installedVersion(p) === v && sourceOk, { installed: installedVersion(p), source: cand ? 'local tarball (unpublished candidate)' : 'registry', registry: meta.version, packedVersion, integrityMatchesRegistry: cand ? null : tb.integrity === meta['dist.integrity'], integrity: cand ? tb.integrity : meta['dist.integrity'] }, cand ? 'installed project version == requested == packed package.json version; the candidate tarball integrity is recorded' : 'installed project version == requested == registry; packed tarball integrity equals dist.integrity');
   const cmp = compareToTemplate(p, tb.root);
   S.obs('hashTable', { equal: cmp.equal, rendered: cmp.rendered, merged: cmp.merged, unexplained: cmp.unexplained, notInstalledCount: cmp.notInstalled.length, notInstalledSample: cmp.notInstalled.slice(0, 6) });
   S.check('hash-equal', cmp.equal > 300 && cmp.unexplained.length === 0, { equal: cmp.equal, rendered: cmp.rendered.length, merged: cmp.merged.length, unexplained: cmp.unexplained }, 'every installed managed file is byte-equal to the tarball template, or differs only through placeholder rendering / merged config');
@@ -305,9 +315,12 @@ defineScenario('S02', async () => {
   const dirLine = (s) => /^Director:\s+(.*)$/m.exec(s)?.[1];
   const resolvedOk = persisted.engine === 'claude-code' && persisted.model === null && /^claude-code \/ model host default/.test(dirLine(s0.stdout) || '');
   S.check('resolved', resolvedOk, { persisted, statusDirectorLine: dirLine(s0.stdout), settingsModel: st.model, statusViPreset: (/Preset:.*$/m.exec(vi0.stdout) || [])[0] }, 'persisted director {claude-code,null} resolves to "claude-code / model host default"');
-  const hostPins = st.model !== undefined && st.model !== persisted.model;
-  S.check('reconciled', !hostPins, { persistedModel: persisted.model, settingsJsonModel: st.model, statusModelLine: (/^Model:\s+(.*)$/m.exec(s0.stdout) || [])[1] }, 'the Director model UKit passes to the host equals the persisted director.model', 'cli', `CONTRADICTION: config director.model is null ("model host default") but the installed .claude/settings.json pins "model": "${st.model}" for Claude Code, and ukit status prints "Model: ${(/^Model:\s+(.*)$/m.exec(s0.stdout) || [])[1]}"; UKit's null does not mean "host default" for the host UKit installs`);
-  if (hostPins) contradiction('V5-05-director-model', `persisted director.model=null (status: "model host default") vs installed .claude/settings.json model="${st.model}" vs ukit status "Model: ${(/^Model:\s+(.*)$/m.exec(s0.stdout) || [])[1]}" - three different statements of the Director model`);
+  // Re-based (defect 12): status must report the resolved host default, and that must equal the value in settings.json;
+  // S03 later adds the live init-model family to the same check, so a stale or contradicting pin cannot pass on the file alone.
+  const statusModel = (/^Model:\s+(.*)$/m.exec(s0.stdout) || [])[1] || null;
+  const reconciledOk = !!statusModel && !!st.model && famOf(statusModel) === famOf(st.model);
+  S.check('reconciled', reconciledOk, { persistedModel: persisted.model, settingsJsonModel: st.model, statusModelLine: statusModel, liveInitModel: null }, 'status reports the resolved host default and it equals the settings.json model (live init-model family added by S03.model-reconciled)', 'cli', `CONTRADICTION: status reports "Model: ${statusModel}" but the installed .claude/settings.json pins "model": "${st.model}" for Claude Code`);
+  if (!reconciledOk) contradiction('V5-05-director-model', `status reports Model "${statusModel}" (director.model=${persisted.model}) vs installed .claude/settings.json model="${st.model}"`);
   S.check('both-recorded', persisted.model === null && !!st.model, { persisted: persisted.model, passedToHost: st.model, effortLevel: st.effortLevel }, 'persisted model and the host-passed value were read in the same observation');
   // invalid mutation
   const snap = fs.readFileSync(cfgPath(p));
@@ -330,7 +343,6 @@ defineScenario('S02', async () => {
   S.check('restore-byte-equal', Buffer.compare(fs.readFileSync(cfgPath(p)), snap) === 0 && /^Director:\s+claude-code/m.test(ukit(p, v, ['status']).stdout) && !/Dir\. saved/.test(ukit(p, v, ['status']).stdout), { sha256: sha256(snap) }, 'restoring the snapshot is byte-equal and status shows no stale saved value');
   DATA.p02 = p;
 });
-const HOST_STEPS = {};
 const CANON_PRESETS = ['bug-debugger', 'code-reviewer', 'feature-implementer', 'handoff-planner', 'ukit-deep-reasoner', 'ukit-small-task-maintainer', 'ukit-vision-analyst'];
 const fmOf = (file) => { const t = fs.readFileSync(file, 'utf8'); const m = /^---\n([\s\S]*?)\n---/.exec(t)?.[1] || ''; return { name: /^name:\s*"?([^"\n#]+?)"?\s*(?:#.*)?$/m.exec(m)?.[1]?.trim() || null, model: (/^model:\s*"?([^"\s#]+)"?/m.exec(m) || [])[1] || null, effort: (/^effort:\s*"?([^"\s#]+)"?/m.exec(m) || [])[1] || null }; };
 const presetTable = (p) => Object.fromEntries(['.claude', '.omp'].map((d) => [d, Object.fromEntries(CANON_PRESETS.map((n) => { const f = path.join(p, d, 'agents', `${n}.md`); return [n, exists(f) ? fmOf(f) : null]; }))]));
@@ -368,8 +380,8 @@ defineScenario('S05', async () => {
   const kept = fs.readFileSync(path.join(p, '.claude/agents/feature-implementer.md'), 'utf8').includes('OWNER-CUSTOM-LINE');
   const named = /feature-implementer/.test(u3.out);
   const baks = exists(path.join(p, '.claude/ukit/.ukit/backups')) ? walk(path.join(p, '.claude/ukit/.ukit/backups')).filter((f) => /feature-implementer/.test(f)) : [];
-  S.check('customization', kept || named, { editPreserved: kept, updateOutputNamesFile: named, silentBackupFiles: baks, updateSummaryLine: (/Summary:.*$/m.exec(u3.out) || [])[0] }, 'user-edited preset is preserved or named in the update report', 'cli', 'the user-edited managed preset .claude/agents/feature-implementer.md was overwritten by ukit update and the update output names no file (only "Summary: ... update=1"); a silent .bak backup exists in .claude/ukit/.ukit/backups, so the edit is recoverable but not reported');
-  if (!kept && !named) contradiction('V5-05-preset-customization', 'ukit update silently replaced a user-edited managed preset (.claude/agents/feature-implementer.md); only a backup file keeps the edit and the output does not name it');
+  S.check('customization', kept, { editPreserved: kept, updateOutputNamesFile: named, silentBackupFiles: baks, updateSummaryLine: (/Summary:.*$/m.exec(u3.out) || [])[0] }, 'a user-edited managed preset keeps the owner edit across ukit update (managed_template merge)', 'cli', 'the user-edited managed preset .claude/agents/feature-implementer.md was overwritten by ukit update (managed_template merge expected to keep the owner edit)');
+  if (!kept) contradiction('V5-05-preset-customization', 'ukit update silently replaced a user-edited managed preset (.claude/agents/feature-implementer.md); only a backup file keeps the edit and the output does not name it');
   const dupAfterUpdate = presetLine(p, v);
   fs.rmSync(path.join(p, '.claude/agents/my-review.md'));
   const lineClean = presetLine(p, v); const h3 = agentsHash(p);
@@ -379,7 +391,7 @@ defineScenario('S05', async () => {
 });
 
 defineScenario('S06', async () => {
-  const S = scen('S06', 'Predecessor -> candidate update: Default + custom lanes, STOP, interruption', { host: true });
+  const S = scen('S06', 'Predecessor -> candidate update: Default + custom lanes, STOP, interruption');
   const v = OPTS.version; const old = OPTS.old; const p = mkProject('p06');
   ensurePkg(old);
   const i0 = S.cmd(`npx -y ${PKG}@${old} install`, install(p, old), { keep: 200 });
@@ -416,12 +428,15 @@ defineScenario('S06', async () => {
   // interrupted update on the pre-update copy
   fs.rmSync(path.join(interruptCopy, '.git'), { recursive: true, force: true });
   sh('git', ['init', '-q'], { cwd: interruptCopy });
-  const killed = ukit(interruptCopy, v, ['update'], { timeout: 1500 }); const wasInterrupted = killed.exit === -2 || killed.exit === null || killed.error != null;
+  const killed = ukit(interruptCopy, v, ['update'], { timeout: 1500 }); const wasKilled = killed.exit === -2 || killed.exit === null || killed.error != null;
+  // Timing proof (defect 8): a kill only counts as an interruption when the aborted run left a journal/lock/partial state behind.
+  const leftovers = [path.join(interruptCopy, '.ukit'), path.join(interruptCopy, '.claude/ukit/.ukit')].filter(exists).flatMap((d) => walk(d).filter((f) => /lock|journal|pending|partial|\.tmp$/i.test(f)));
+  const partial = installedVersion(interruptCopy) !== v || leftovers.length > 0;
+  const wasInterrupted = wasKilled && partial;
   const rerun = ukit(interruptCopy, v, ['update'], { timeout: 300000 });
   const ci = readCfg(interruptCopy);
-  S.check('interrupted', wasInterrupted && rerun.exit === 0 && installedVersion(interruptCopy) === v && ci.orchestration.modelTiers.code.claudeModel === CUSTOM && JSON.stringify(ci.orchestration) === JSON.stringify(cfg1.orchestration), { firstRunTerminatedByTimeout: wasInterrupted, firstRunExit: killed.exit, rerunExit: rerun.exit, installedAfter: installedVersion(interruptCopy), orchestrationEqualsUninterrupted: JSON.stringify(ci.orchestration) === JSON.stringify(cfg1.orchestration), customKept: ci.orchestration.modelTiers.code.claudeModel === CUSTOM }, 'an update killed after 1.5s then rerun converges to the uninterrupted result with the custom lane intact (timing-sensitive: a kill that lands after completion is not counted as an interruption)', 'cli', 'the 1.5s timeout did not interrupt the update (it finished first) or the rerun did not converge to the uninterrupted state');
+  S.check('interrupted', !wasInterrupted ? null : rerun.exit === 0 && installedVersion(interruptCopy) === v && ci.orchestration.modelTiers.code.claudeModel === CUSTOM && JSON.stringify(ci.orchestration) === JSON.stringify(cfg1.orchestration), { firstRunTerminatedByTimeout: wasKilled, partialStateObserved: partial, leftovers: leftovers.slice(0, 5), firstRunExit: killed.exit, rerunExit: rerun.exit, installedAfter: installedVersion(interruptCopy), orchestrationEqualsUninterrupted: JSON.stringify(ci.orchestration) === JSON.stringify(cfg1.orchestration), customKept: ci.orchestration.modelTiers.code.claudeModel === CUSTOM }, 'an update killed after 1.5s then rerun converges to the uninterrupted result with the custom lane intact (timing-sensitive: a kill that lands after completion is not counted as an interruption)', 'cli', 'the 1.5s timeout did not interrupt the update (it finished first) or the rerun did not converge to the uninterrupted state');
   DATA.p06 = p; DATA.p06cfg0 = cfg0;
-  await HOST_STEPS.S06?.(S, { p, v, CUSTOM });
 });
 
 defineScenario('S07', async () => {
@@ -443,9 +458,13 @@ defineScenario('S07', async () => {
   const f1 = dispatchCli(p, v, 'v2', 'fix typo in a.js'); const dq = lastDispatch(p, 'v2');
   S.check('unavailable-substitute', !!dq?.fallback && dq.fallback.reason === 'quota', { record: dq && { tier: dq.tier, fallback: dq.fallback } }, 'a quota-unavailable code tier is substituted with the provenance recorded (or denied), never launched on the unavailable tier');
   fs.writeFileSync(cfgPath(p), snap);
-  const ver = S.cmd('ukit mission verify AC-1 test', ukit(p, v, ['mission', 'verify', 'AC-1', 'test', 'node --test']), { keep: 200 });
+  // Defect 4: a bare command string is not proof of a run. Contract: a `test` receipt needs `--run` (executes the command and records its exit code); the bare form is refused.
+  const bare = S.cmd('ukit mission verify AC-1 test <bare command> (must be refused)', ukit(p, v, ['mission', 'verify', 'AC-1', 'test', 'node --test']), { keep: 200 });
+  const ver = S.cmd('ukit mission verify AC-1 test --run', ukit(p, v, ['mission', 'verify', 'AC-1', 'test', 'node -e "process.exit(0)"', '--run']), { keep: 300 });
   const ac = events(p).filter((e) => e.kind === 'ac.update').at(-1);
-  S.check('evidence-stored', ver.exit === 0 && ac?.data?.evidence?.kind === 'test', { exit: ver.exit, evidence: ac?.data?.evidence && { kind: ac.data.evidence.kind, ref: ac.data.evidence.ref, taskId: ac.data.evidence.taskId } }, 'after restoring the valid config, a verification receipt is stored on the task');
+  const ev0 = ac?.data?.evidence; const evText = JSON.stringify(ev0 || {});
+  const ranExit0 = ev0?.exitCode === 0 || ev0?.exit === 0 || /exit(?:Code)?["':= ]+0\b/.test(evText);
+  S.check('evidence-stored', bare.exit !== 0 && ver.exit === 0 && ev0?.kind === 'test' && ranExit0, { bareExit: bare.exit, runExit: ver.exit, evidence: ev0 && { kind: ev0.kind, ref: ev0.ref, taskId: ev0.taskId, exitCode: ev0.exitCode ?? ev0.exit ?? null } }, 'a bare test command is refused; `--run` executes it and the stored receipt carries the real exit code 0', 'cli', 'the bare test receipt was accepted without a run, or the --run receipt did not record an exit code 0');
   const cfgNow = readCfg(p);
   S.check('untouched', Buffer.compare(fs.readFileSync(cfgPath(p)), snap) === 0 && cfgNow.orchestration.modelTiers.code.claudeModel === cfg0.orchestration.modelTiers.code.claudeModel && /^Director:\s+claude-code/m.test(ukit(p, v, ['status']).stdout), { restoredByteEqual: Buffer.compare(fs.readFileSync(cfgPath(p)), snap) === 0, code: cfgNow.orchestration.modelTiers.code.claudeModel }, 'every key outside the mutated ones is byte-equal and usable after restore');
 });
@@ -466,8 +485,13 @@ defineScenario('S11', async () => {
   S.check('all-blocked', denied && /REFUSED/.test(dn.out) && /No eligible worker route/.test(dn.out), { admitted: !denied, text: cap(dn.out, 330) }, 'when every tier is unavailable the dispatch is refused with the next safe condition and not admitted');
   fs.writeFileSync(cfgPath(p), orig);
   dispatchCli(p, v, 'f4', readBrief, ['--agent', 'ukit-small-task-maintainer']); const f4 = lastDispatch(p, 'f4'); const f1b = lastDispatch(p, 'f1');
-  S.check('restore', f4 && !f4.fallback && f4.tier === 'code' || (f4 && !f4.fallback), { restoredTier: f4?.tier, restoredFallback: f4?.fallback || null, earlierDispatchProvenanceKept: f1b?.fallback }, 'after clearing the constraint the preferred route returns and the earlier dispatch keeps its fallback provenance');
-  S.check('director-untouched', dirHash() === dir0, { directorSha256: dir0, after: dirHash(), director: readCfg(p).orchestration.director }, 'no fallback step changes the persisted Director binding');
+  S.check('restore', !!f4 && !f4.fallback && f4.tier === 'code', { restoredTier: f4?.tier, restoredFallback: f4?.fallback || null, earlierDispatchProvenanceKept: f1b?.fallback }, 'after clearing the constraint the preferred route returns and the earlier dispatch keeps its fallback provenance');
+  // Defect 11: assert the Director carried by the dispatch events themselves (contract: dispatch event data.director), not only the config hash.
+  const dispEv = events(p).filter((e) => e.kind === 'dispatch' && ['f1', 'f2', 'f4'].includes(e.data.toolUseId));
+  const dirOf = (e) => e.data.director;
+  const persistedDir = readCfg(p).orchestration.director;
+  const evDirOk = dispEv.length >= 3 && dispEv.every((e) => dirOf(e) && dirOf(e).engine === persistedDir.engine && (dirOf(e).model ?? null) === (persistedDir.model ?? null));
+  S.check('director-untouched', dirHash() === dir0 && evDirOk, { directorSha256: dir0, after: dirHash(), director: persistedDir, dispatchEventDirectors: dispEv.map((e) => ({ id: e.data.toolUseId, director: dirOf(e) || null })) }, 'every fallback dispatch event carries the unchanged persisted Director and the config hash is unchanged', 'cli', 'a fallback dispatch event does not carry the persisted Director (event field director missing or different), or the Director binding changed');
   // runtime failure replay: real hook payloads
   const pre = agentPayload('rz1', { session: 's11', agent: 'ukit-small-task-maintainer', brief: readBrief, model: 'haiku' });
   replayHook(p, 'PreToolUse', 'Agent', pre);
@@ -558,9 +582,14 @@ defineScenario('S03', async () => {
   const d0 = disp[0]?.data; S.obs('dispatch', d0 && { subagentType: d0.subagentType, lane: d0.lane, tier: d0.tier, effort: d0.effort, model: d0.model });
   S.check('worker-preset', !!d0 && d0.subagentType === 'ukit-small-task-maintainer' && /haiku/i.test(`${(t.summary?.subagentModels || []).join(',')}`), { subagentType: d0?.subagentType, tier: d0?.tier, workerModelFromSubagentTranscript: t.summary?.subagentModels }, 'the live worker ran the haiku-class preset (model read independently from the subagent transcript)', 'live', `worker model per subagent transcript = ${JSON.stringify(t.summary?.subagentModels)} (dispatch tier ${d0?.tier}); a transcript-observed haiku worker was not shown`);
   const sameDirector = cfg.orchestration.director?.model === null && cfg.orchestration.director?.engine === 'claude-code';
-  const consistent = sameDirector && (set.model == null || set.model === t.summary?.initModel || (t.summary?.initModel || '').includes(set.model));
-  S.check('model-reconciled', consistent && !!t.summary?.initModel, table, 'persisted Director model (null = host default), settings.json model and the live init model agree', 'live', `the three sources do not describe one model: config director.model=${cfg.orchestration.director?.model} ("model host default"), .claude/settings.json model="${set.model}", live init model="${t.summary?.initModel}", status "Model:" line="${table.statusModelLine}"`);
-  if (!consistent) contradiction('V5-05-director-model', `Director model is persisted as null (host default) but the installed .claude/settings.json pins model "${set.model}" and the live host reported "${t.summary?.initModel}"; ukit status shows "${table.statusModelLine}" - three different answers to "which model is the Director"`);
+  // Re-based (defect 12): status reports the resolved host default; it must equal the settings value and the family of the live init model.
+  const initModel = t.summary?.initModel || null;
+  const fams = { status: famOf(table.statusModelLine), settings: famOf(set.model), liveInit: famOf(initModel) };
+  const consistent = sameDirector && !!fams.status && fams.status === fams.settings && fams.settings === fams.liveInit;
+  S.check('model-reconciled', consistent, { ...table, families: fams }, 'status-reported host default, settings.json model and the live init model belong to one model family', 'live', `the sources do not describe one model: status "Model:" line="${table.statusModelLine}", .claude/settings.json model="${set.model}", live init model="${initModel}", config director.model=${cfg.orchestration.director?.model}`);
+  const s02 = DATA.checks['S02.reconciled'];
+  if (s02) { s02.observed = { ...s02.observed, liveInitModel: initModel }; if (!initModel || famOf(initModel) !== famOf(set.model)) { s02.ok = s02.ok === true && !initModel ? null : false; s02.why = initModel ? `live init model "${initModel}" is not in the family of the settings model "${set.model}"` : 'no live init model was observed (host turn did not run): S02.reconciled is not proved'; } }
+  if (!consistent) contradiction('V5-05-director-model', `status "Model:" line "${table.statusModelLine}", .claude/settings.json model "${set.model}" and live init model "${initModel}" do not agree`);
   const sameCfg = JSON.stringify(readCfg(p).orchestration.director) === JSON.stringify(cfg.orchestration.director);
   S.check('director-unchanged', sameCfg, { before: cfg.orchestration.director, after: readCfg(p).orchestration.director }, 'the live run did not rewrite the persisted Director binding', 'live');
   DATA.p03 = p;
@@ -587,7 +616,9 @@ defineScenario('S04', async () => {
   S.check('failure-replay-scoped', unav.length === 1 && unav[0].data.tier && events(p).filter((e) => e.kind === 'dispatch' && e.data.toolUseId === 'o1').length === 1, { unavailable: unav.map((e) => ({ tier: e.data.tier, reason: e.data.reason })), dispatchRowsForO1: events(p).filter((e) => e.kind === 'dispatch' && e.data.toolUseId === 'o1').length, dispatchRowsBefore: before }, 'a replayed omp-labelled 429 marks only the failed tier and leaves a single dispatch row (REPLAY, not a live omp failure)', 'replay');
   const sol = sh(process.execPath, ['.claude/ukit/runtime/sol-review.mjs', 'advise', '--stage', 'planning', '--question', 'Which file should hold the fix?'], { cwd: p, timeout: 90000 });
   S.obs('sol', { exit: sol.exit, out: cap(sol.out, 400) });
-  S.check('advisory-bound', false, { exit: sol.exit, out: cap(sol.out, 240) }, 'n/a', 'cli', `Sol advisory binding to the implementing task was not demonstrated by the harness: advise output = ${JSON.stringify(cap(sol.out, 200))} (no live reviewer is run by design; this item stays not-proved)`);
+  const solUnavailable = sol.exit !== 0 || /unavailable|not installed|no codex|timed out/i.test(sol.out);
+  const solBound = !solUnavailable && /advis/i.test(sol.out) && /\b(task|mission|goal|T-\d+)\b/i.test(sol.out);
+  S.check('advisory-bound', solUnavailable ? null : solBound, { exit: sol.exit, out: cap(sol.out, 240) }, 'the advisor answer is bound to the implementing task and stays advisory', 'cli', solUnavailable ? `advisor unavailable in this run (exit ${sol.exit}): not-proved, ${JSON.stringify(cap(sol.out, 160))}` : `advise output shows no advisory/task binding: ${JSON.stringify(cap(sol.out, 200))}`);
   S.check('director-unchanged', JSON.stringify(readCfg(p).orchestration.director) === dir0 && /^Director:\s+claude-code/m.test(ukit(p, v, ['status']).stdout), { director: readCfg(p).orchestration.director, statusDirector: (/^Director:\s+(.*)$/m.exec(ukit(p, v, ['status']).stdout) || [])[1] }, 'after Codex, omp and replay steps the persisted Director binding is byte-equal and ukit status still reports claude-code');
   S.check('adapter-engine-distinct', journalEngines(p).length >= 1 && (cdisp[0] ? cdisp[0].engine !== 'claude' : false), { engines: journalEngines(p) }, 'dispatches from the Codex path carry their own engine label, distinct from the Director engine', 'live', 'no Codex-labelled dispatch row was observed (Codex turn did not run or did not dispatch)');
 });
@@ -604,17 +635,21 @@ defineScenario('S08', async () => {
   S.check('patch-code-medium', L.l2?.tier === 'code' && L.l2.effort === 'medium', L.l2, 'a routine single-module patch is code tier at medium effort', 'cli', `routine patch recorded as ${JSON.stringify(L.l2)}`);
   S.check('deep-smart', L.l3?.tier === 'smart', L.l3, 'an ambiguous architecture decision is routed to smart', 'cli', `ambiguous decision brief recorded as ${JSON.stringify(L.l3)}`);
   S.check('security-floor', L.l4?.tier === 'smart' && L.l4.effort === 'high', L.l4, 'a security-sensitive brief is floored at smart/high', 'cli', `security brief recorded as ${JSON.stringify(L.l4)}`);
-  const adv = events(p).filter((e) => e.kind === 'dispatch' && e.data.toolUseId === 'l5').map((e) => ({ model: e.data.model, tier: e.data.tier, requestedTier: e.data.requestedTier, advisory: e.data.advisory || e.data.mismatch || null }));
-  S.check('mismatch-advisory', !!adv[0] && (adv[0].advisory || adv[0].requestedTier !== adv[0].tier), adv, 'a model that mismatches the lane is recorded as an advisory difference (not silently accepted)', 'cli', `--model haiku on a smart-class brief produced no advisory field: ${JSON.stringify(adv)}; the lane is recorded only, never enforced on the launched model`);
-  contradiction('V5-05-lane-advisory', 'dispatch lane/tier/effort are recorded in the journal but are not applied to the launched worker (no updatedInput); the worker model comes from preset frontmatter or the Agent model parameter');
+  // Defect 6: the advisory must be explicit. Contract: a dispatch event carries `advisory`, or `applied` = what was actually applied to the worker.
+  const adv = events(p).filter((e) => e.kind === 'dispatch' && e.data.toolUseId === 'l5').map((e) => ({ model: e.data.model, tier: e.data.tier, requestedTier: e.data.requestedTier, advisory: e.data.advisory || e.data.mismatch || null, applied: e.data.applied ?? null }));
+  const advOk = !!adv[0] && (!!adv[0].advisory || (adv[0].applied !== null && typeof adv[0].applied === 'object' && adv[0].applied.tier !== undefined && adv[0].applied.tier !== adv[0].requestedTier) || adv[0].applied === false);
+  S.check('mismatch-advisory', advOk, adv, 'a model that mismatches the lane produces an explicit advisory or an `applied` record that differs from the requested class', 'cli', `--model haiku on a smart-class brief produced neither an advisory nor an applied-lane record: ${JSON.stringify(adv)}`);
+  if (!advOk) contradiction('V5-05-lane-advisory', 'dispatch lane/tier/effort are recorded in the journal but no advisory/applied record shows what reached the launched worker');
   mutateCfg(p, (c) => { c.orchestration.routeFallback = { unavailable: { lite: 'capacity' } }; });
   dispatchCli(p, v, 'l6', brief.l1); const l6 = lastDispatch(p, 'l6');
   S.check('unavailable-lite', !!l6?.fallback && l6.fallback.from === 'lite', { tier: l6?.tier, fallback: l6?.fallback }, 'with lite unavailable the read brief is substituted with provenance');
   const t = hostTurn(S, { host: 'claude', proj: p, label: 'three-workers', maxTurns: 8, prompt: 'Run exactly these three subagents (sequentially) and report one line each: (1) ukit-small-task-maintainer: list headings in README.md (read-only); (2) feature-implementer: add a one-line comment above add() in src/a.js; (3) ukit-deep-reasoner: in two sentences recommend whether add() should validate numeric inputs.' });
   const sm = t.summary?.subagentModels || [];
   S.check('host-workers', hostOk(t) && sm.length >= 2 && sm.some((m) => /haiku/.test(m)) && sm.some((m) => /opus/.test(m)), { ok: t.ok, failure: t.failure, subagentModels: sm, agentCalls: (t.summary?.tools || []).filter((x) => /Agent|Task/.test(x.name)).map((x) => x.subagent) }, 'real workers ran on the model classes of their presets (read from subagent transcripts)', 'live', `live workers: ok=${t.ok}, failure=${t.failure || 'none'}, subagent transcript models=${JSON.stringify(sm)}`);
-  const ver = ukit(p, v, ['mission', 'verify', 'AC-1', 'review', 'transcript:l1']); S.cmd('mission verify AC-1 review', ver, { keep: 160 });
-  S.check('verify-per-assignment', ver.exit === 0, { exit: ver.exit, out: cap(ver.out, 160) }, 'a verification receipt is accepted per assignment (the ref is not validated for existence)');
+  const recs = ['l1', 'l2', 'l3'].map((id) => { const r = ukit(p, v, ['mission', 'verify', 'AC-1', 'test', `node -e "process.exit(0)" # ${id}`, '--run']); S.cmd(`mission verify AC-1 test --run (${id})`, r, { keep: 160 }); return r; });
+  const acs = events(p).filter((e) => e.kind === 'ac.update' && e.data?.evidence?.kind === 'test');
+  const refs = new Set(acs.map((e) => e.data.evidence.ref));
+  S.check('verify-per-assignment', recs.every((r) => r.exit === 0) && acs.length >= 3 && refs.size >= 3 && acs.every((e) => (e.data.evidence.exitCode ?? e.data.evidence.exit) === 0), { exits: recs.map((r) => r.exit), receipts: acs.length, distinctRefs: refs.size }, 'one executed (--run) receipt per assignment, each with its own ref and exit code 0', 'cli', 'per-assignment receipts were not stored as three distinct executed receipts with exit code 0');
 });
 
 defineScenario('S09', async () => {
@@ -632,7 +667,7 @@ defineScenario('S09', async () => {
   const f = ['f1', 'f2', 'f3'].map((id) => { const d = lastDispatch(p, id); return d && { id, tier: d.tier, effort: d.effort, escalatedFrom: d.escalatedFrom }; });
   S.obs('loop', f);
   S.check('escalation-one-tier', !!f[2]?.escalatedFrom && f[2].tier !== f[0]?.tier, f, 'the third dispatch on the same failing target escalates exactly one tier, capped at smart', 'cli', `no escalation recorded on the third dispatch after two failed ends: ${JSON.stringify(f)}`);
-  S.check('live-high-output', false, 'not run: no host turn is spent on a deep-reasoner high-effort output check', 'n/a', 'cli', 'the live output of a high-effort worker resolving the seeded cause was not executed (host-turn budget); only recorded effort is observed, and effort is not enforced on the worker');
+  S.obs('notRun', 'live high-effort worker output is not exercised: no host turn is spent here, so items needing it stay not-proved');
 });
 
 defineScenario('S10', async () => {
@@ -646,7 +681,7 @@ defineScenario('S10', async () => {
   S.check('cap-drops-lowest', Array.isArray(R.cap2?.order) && R.cap2.order.length <= 2 && R.cap2.order.includes('Implement'), R.cap2, 'maxWorkers caps the run-set and never drops Implement');
   S.check('owner-role-kept', R.req?.order?.includes('QC') && R.req.order.includes('Implement'), R.req, 'an owner-requested role is kept on a trivial task');
   S.check('director-integrates', R.full?.director?.integratesBefore === 'QC' && R.full.director.owns?.includes('integration'), R.full?.director, 'the Director role owns integration and integrates before QC');
-  S.check('live-run-set', false, 'not run: no host turn is spent verifying live dispatches against the run-set', 'n/a', 'cli', 'dispatches by a live host were not compared with the persisted run-set (host-turn budget); the plan output is observed, its use at dispatch time is not');
+  S.obs('notRun', 'dispatches by a live host are not compared with the persisted run-set: items needing it stay not-proved');
 });
 // ---------------------------------------------------------------- S12-S16
 const routeTask = (p, prompt, adapter = null) => { const r = sh(process.execPath, ['.claude/ukit/index/route-task.mjs', prompt, ...(adapter ? ['--adapter', adapter] : [])], { cwd: p }); const out = r.stdout; return { exit: r.exit, skills: ((/^skills:\s*(.*)$/m.exec(out) || [])[1] || '').trim(), playbook: ((/^playbook:\s*([\w-]+)/m.exec(out) || [])[1] || null), delegate: ((/^delegate:\s*(.*)$/m.exec(out) || [])[1] || null), stderr: cap(r.stderr, 120) }; };
@@ -668,14 +703,14 @@ defineScenario('S12', async () => {
   const pbList = ukit(p, v, ['playbook']).stdout.split('\n').slice(1).map((l) => l.split('|')[0].trim()).filter(Boolean);
   const pbMissing = pbList.filter((id) => !exists(path.join(HOME, '.ukit/playbooks', `${id}.md`)));
   const catMissing = ids.map((c) => c.id).filter((id) => id && !skillDirs.includes(id) && !pbList.includes(id));
-  S.check('catalog-ids-resolve', ids.length > 5 && pbList.length >= 10 && pbMissing.length === 0, { routeCatalogEntries: ids.length, catalogIdsWithoutSkillOrPlaybook: catMissing.slice(0, 8), playbooks: pbList.length, playbooksWithoutFile: pbMissing, skillDirs: skillDirs.length }, 'every playbook id has a file and the route catalog loads; catalog ids are enumerated');
+  S.check('catalog-ids-resolve', ids.length > 5 && pbList.length >= 10 && pbMissing.length === 0 && catMissing.length === 0, { routeCatalogEntries: ids.length, catalogIdsWithoutSkillOrPlaybook: catMissing.slice(0, 8), playbooks: pbList.length, playbooksWithoutFile: pbMissing, skillDirs: skillDirs.length }, 'every playbook id has a file and every route-catalog id resolves to an installed skill or playbook', 'cli', `unresolved catalog ids: ${JSON.stringify(catMissing)}; playbooks without file: ${JSON.stringify(pbMissing)}`);
   const rt = routeTask(p, 'review the diff of src/a.js'); const rr = routeTask(p, 'fix the bug in the Rust crate lib.rs, cargo test fails');
   S.check('live-callers', /code-review/.test(rt.skills) && /rust/.test(rr.skills), { review: rt.skills, rust: rr.skills }, 'catalog entries are reached by a live caller: route-task selects code-review and rust for matching prompts');
   const f = path.join(p, '.claude/skills/code-review/SKILL.md'); const orig = fs.readFileSync(f, 'utf8');
   fs.appendFileSync(f, '\nOWNER-LOCAL-LINE\n'); fs.writeFileSync(path.join(p, '.claude/skills/code-review/custom-notes.md'), 'owner sibling\n');
   const df = S.cmd('ukit diff (edited skill)', ukit(p, v, ['diff']), { keep: 300 }); const up = S.cmd('ukit update', ukit(p, v, ['update']), { keep: 300 });
   const kept = fs.readFileSync(f, 'utf8').includes('OWNER-LOCAL-LINE'); const sibling = exists(path.join(p, '.claude/skills/code-review/custom-notes.md')); const named = /code-review\/SKILL\.md/.test(up.out) || /code-review\/SKILL\.md/.test(df.out);
-  S.check('overlap', sibling && (kept || named), { siblingKept: sibling, editKept: kept, editNamedInDiffOrUpdate: named, diffMentions: cap((df.out.split('\n').filter((l) => /code-review/.test(l))[0] || ''), 160) }, 'a sibling custom file is kept and the edited managed skill is preserved or reported', 'cli', `sibling kept=${sibling}; the edited managed SKILL.md was ${kept ? 'kept' : 'overwritten'} and ${named ? 'named' : 'not named'} in diff/update output`);
+  S.check('overlap', sibling && kept, { siblingKept: sibling, editKept: kept, editNamedInDiffOrUpdate: named, diffMentions: cap((df.out.split('\n').filter((l) => /code-review/.test(l))[0] || ''), 160) }, 'a sibling custom file is kept and the owner edit of the managed skill is preserved', 'cli', `sibling kept=${sibling}; the edited managed SKILL.md was ${kept ? 'kept' : 'overwritten'} and ${named ? 'named' : 'not named'} in diff/update output`);
   if (!kept && !named) contradiction('V5-05-managed-overwrite', 'managed skill/agent edits are replaced by ukit update with no per-file report (recoverable only from .claude/ukit/.ukit/backups)');
   fs.writeFileSync(f, orig);
   const other = routeTask(p, 'fix the bug in the Rust crate lib.rs, cargo test fails'); fs.appendFileSync(f, '\nMUTATED\n'); const after = routeTask(p, 'fix the bug in the Rust crate lib.rs, cargo test fails'); fs.writeFileSync(f, orig);
@@ -721,8 +756,11 @@ defineScenario('S14', async () => {
   const c0 = ukit(p, v, ['mission', 'close-check']); const ver = ukit(p, v, ['mission', 'verify', 'AC-1', 'test', 'node --test']); const c1 = ukit(p, v, ['mission', 'close-check']);
   S.obs('closeCheck', { before: [c0.exit, cap(c0.out, 160)], verify: [ver.exit, cap(ver.out, 160)], after: [c1.exit, cap(c1.out, 200)] });
   S.check('close-needs-evidence', c0.exit === 1 && /no verified AC evidence/.test(c0.out), { before: cap(c0.out, 160) }, 'close-check refuses before any evidence and names the requirement');
-  S.check('verify-is-real', false, { verifyExit: ver.exit, ref: 'node --test', commandWasNeverRun: true, closeAfter: cap(c1.out, 160) }, 'n/a', 'cli', `"mission verify AC-1 test 'node --test'" was accepted (exit ${ver.exit}) and moved the task toward closable although no test was executed - the receipt ref is a free-form string, so "evidence bound to a real run" is not enforced`);
-  contradiction('V5-06-verify-receipt', '`ukit mission verify <AC> test <ref>` accepts a fabricated ref; nothing proves the command ran');
+  // Defect 4: a receipt must come from a real run. Contract: bare `test` receipts are refused; `--run` executes the command and stores its exit code.
+  const runV = ukit(p, v, ['mission', 'verify', 'AC-1', 'test', 'node -e "process.exit(0)"', '--run']);
+  const runEv = events(p).filter((e) => e.kind === 'ac.update' && e.data?.evidence?.kind === 'test').at(-1)?.data?.evidence;
+  S.check('verify-is-real', ver.exit !== 0 && runV.exit === 0 && (runEv?.exitCode ?? runEv?.exit) === 0, { bareExit: ver.exit, bareOut: cap(ver.out, 120), runExit: runV.exit, storedExitCode: runEv?.exitCode ?? runEv?.exit ?? null }, 'a bare test receipt is refused and a --run receipt stores the real exit code', 'cli', `"mission verify AC-1 test 'node --test'" ${ver.exit === 0 ? 'was accepted without a run' : 'was refused'}, and the --run receipt ${(runEv?.exitCode ?? runEv?.exit) === 0 ? 'stored exit 0' : 'did not store an exit code'}`);
+  if (ver.exit === 0) contradiction('V5-06-verify-receipt', '`ukit mission verify <AC> test <ref>` accepts a ref that was never run');
   const rel = promptCtx(p14r, 's14r', 'release version 1.0.1 and publish to npm'); const dev = ukit(p, v, ['mission', 'reply-check', '--playbook', 'small-feature', 'Done: added sub(). Verified with node --test (3 pass).']);
   S.check('release-not-demanded-on-dev', rel.playbook === 'release' && !/release|publish/i.test(dev.out), { releasePrompt: rel.playbook, devReplyCheck: cap(dev.out, 200) }, 'a release prompt routes to release while a dev reply-check demands no release items');
   const g0 = ukit(p, v, ['mission', 'guard', 'npm publish']); const pf0 = path.join(W, 'plan14.json'); writeJson(pf0, { objective: 'ship', milestones: [{ id: 'm1', title: 'release' }] }); ukit(p, v, ['mission', 'plan', 'set', pf0]); const g = ukit(p, v, ['mission', 'guard', 'npm publish']);
@@ -744,12 +782,19 @@ defineScenario('S15', async () => {
   S.check('bounded-excerpt', Buffer.byteLength(ctx1) < full / 4 && Buffer.byteLength(w2.out) < full / 4, { hookWorkerContextBytes: Buffer.byteLength(ctx1), cliBytes: Buffer.byteLength(w2.out), fullCatalogBytes: full }, 'worker guidance is a small bounded excerpt, far below the full playbook catalog size', 'replay');
   replayHook(p, 'UserPromptSubmit', '', { session_id: 's15', prompt: 'fix the failing test bug in src/a.js' }); const st0 = routerState(p);
   const pc = replayHook(p, 'PreCompact', '', { session_id: 's15', trigger: 'auto' }); const sc = replayHook(p, 'SessionStart', 'compact', { session_id: 's15', source: 'compact' }); const st1 = routerState(p);
-  S.check('compaction-recovery', pc.every((r) => r.exit === 0) && sc.every((r) => r.exit === 0) && ctxOf(sc).length > 0, { preCompactExits: pc.map((r) => r.exit), sessionStartExits: sc.map((r) => r.exit), reinjectedBytes: Buffer.byteLength(ctxOf(sc)), reinjectedMentionsPlaybook: /bug-fix|Playbook/i.test(ctxOf(sc)), routerStateBefore: st0 && Object.keys(st0).slice(0, 6) }, 'PreCompact then SessionStart(compact) hooks run and re-inject non-empty restored context', 'replay', 'the SessionStart(compact) replay re-injected no context');
+  S.check('compaction-recovery', pc.every((r) => r.exit === 0) && sc.every((r) => r.exit === 0) && ctxOf(sc).length > 0 && /bug-fix|<ukit-playbook|Playbook/i.test(ctxOf(sc)), { preCompactExits: pc.map((r) => r.exit), sessionStartExits: sc.map((r) => r.exit), reinjectedBytes: Buffer.byteLength(ctxOf(sc)), reinjectedMentionsPlaybook: /bug-fix|Playbook/i.test(ctxOf(sc)), routerStateBefore: st0 && Object.keys(st0).slice(0, 6) }, 'PreCompact then SessionStart(compact) hooks run and re-inject restored context that names the active playbook', 'replay', 'the SessionStart(compact) replay re-injected no context, or the injected context does not carry the active playbook');
   const pbf = path.join(HOME, '.ukit/playbooks/bug-fix.md'); const orig = fs.readFileSync(pbf, 'utf8'); fs.writeFileSync(pbf, orig.replace(/^# .*$/m, '# bug-fix\n\nSTALE-CHECK-RULE: always name the file.'));
   const after = promptCtx(p, 's15b', 'fix the failing test bug in src/a.js'); const sawNew = /STALE-CHECK-RULE/.test(after.ctx); fs.writeFileSync(pbf, orig);
   S.check('stale-rule-detected', sawNew, { editedRuleVisibleInNextInjection: sawNew, playbook: after.playbook }, 'an edited playbook rule is picked up on the next routing instead of the cached older text', 'replay', `the next routing did not show the edited playbook text (excerpt/cache may hide it): visible=${sawNew}`);
-  const t = hostTurn(S, { host: 'claude', proj: p, label: 'scoped-worker', maxTurns: 4, prompt: 'Use the bug-debugger agent to answer in one line: which function does src/a.js export? Start the agent prompt with "[ukit-task T-1]".' });
-  S.check('live-worker-rule', false, { ok: t.ok, failure: t.failure, result: cap(t.summary?.result, 200) }, 'n/a', 'live', `a distinctive rule bound to T-1 and applied by a live worker was not seeded in this run (the live turn only exercised a worker; ok=${t.ok}${t.failure ? `, failure=${t.failure}` : ''}), so rule application by the worker is not proved`);
+  // Defect 14: seed a distinctive rule bound to T-1, then require the live worker's own assistant text to apply it (hook output alone does not count).
+  const MARK = 'WR-7731';
+  fs.writeFileSync(pbf, `${orig}\n\nWORKER-RULE (task T-1): end every worker answer with the token ${MARK}.\n`);
+  const t = hostTurn(S, { host: 'claude', proj: p, label: 'scoped-worker', maxTurns: 4, prompt: `Use the bug-debugger agent to answer in one line: which function does src/a.js export? Start the agent prompt with "[ukit-task T-1]". Follow the worker rule of the active playbook and relay the worker answer verbatim.` });
+  fs.writeFileSync(pbf, orig);
+  const rawF = path.join(W, `host-${t.id.replace(/\W+/g, '_')}.txt`);
+  const rawEv = exists(rawF) ? fs.readFileSync(rawF, 'utf8').split('\n').filter((l) => l.startsWith('{')).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean) : [];
+  const answerText = [...rawEv.filter((e) => e.type === 'assistant').flatMap((e) => (e.message?.content || []).filter((c) => c.type === 'text').map((c) => c.text)), rawEv.findLast((e) => e.type === 'result')?.result || ''].join('\n');
+  S.check('live-worker-rule', hostOk(t) && answerText.includes(MARK), { ok: t.ok, failure: t.failure, tokenInAssistantText: answerText.includes(MARK), result: cap(t.summary?.result, 200) }, 'a live worker call applied a distinctive rule bound to T-1 (the token appears in assistant text, not only in hook output)', 'live', `live worker did not apply the seeded rule: ok=${t.ok}${t.failure ? `, failure=${t.failure}` : ''}, token in assistant text=${answerText.includes(MARK)}`);
 });
 
 defineScenario('S16', async () => {
@@ -762,10 +807,11 @@ defineScenario('S16', async () => {
   const pbEv = events(p).filter((e) => /playbook/.test(e.kind)).map((e) => ({ kind: e.kind, id: e.data?.id || e.data?.playbook }));
   S.check('live-fix', hostOk(t) && green.exit === 0, { hostOk: t.ok, failure: t.failure, testExitAfter: green.exit, bashCommands: bashes.slice(0, 5), playbookEvents: pbEv.slice(0, 3) }, 'the live turn fixed the failing test and an independent node --test run exits 0', 'live', `live turn did not leave a green test: ok=${t.ok}, failure=${t.failure || 'none'}, independent test exit=${green.exit}`);
   S.check('test-actually-ran', bashes.some((c) => /node --test|npm test/.test(c || '')), { bashCommands: bashes.slice(0, 6) }, 'the live transcript contains a Bash test invocation (receipt of the action)', 'live', 'no Bash test command was observed in the live transcript');
-  const ver = ukit(p, v, ['mission', 'verify', 'AC-1', 'test', `node --test exit=${green.exit}`]); const cc = ukit(p, v, ['mission', 'close-check']);
-  S.check('evidence-bound', ver.exit === 0 && events(p).some((e) => e.kind === 'ac.update' && e.data?.evidence?.kind === 'test'), { verifyExit: ver.exit, closeCheck: cap(cc.out, 200), acUpdates: events(p).filter((e) => e.kind === 'ac.update').length }, 'a verification receipt is bound to the AC after the independent green run');
-  const reuse = ukit(p, v, ['mission', 'verify', 'AC-1', 'test', `node --test exit=${green.exit}`]);
-  S.check('valid-result-reused', reuse.exit === 0, { exit: reuse.exit, out: cap(reuse.out, 160) }, 'the same existing result ref can be attached again without rerunning the test (no execution observed)');
+  // Defect 4: the receipt must come from an executed command (`--run` stores the real exit code), not a free-form ref.
+  const ver = ukit(p, v, ['mission', 'verify', 'AC-1', 'test', 'node --test', '--run']); const cc = ukit(p, v, ['mission', 'close-check']);
+  const rcpt = events(p).filter((e) => e.kind === 'ac.update' && e.data?.evidence?.kind === 'test').at(-1)?.data?.evidence;
+  S.check('evidence-bound', ver.exit === 0 && (rcpt?.exitCode ?? rcpt?.exit) === 0, { verifyExit: ver.exit, storedExitCode: rcpt?.exitCode ?? rcpt?.exit ?? null, closeCheck: cap(cc.out, 200), acUpdates: events(p).filter((e) => e.kind === 'ac.update').length }, 'an executed (--run) receipt with exit code 0 is bound to the AC after the independent green run', 'cli', 'the --run receipt was not accepted or stored no exit code 0');
+  S.obs('notRun', 'reuse of an existing valid result is not exercised by this harness: items needing it stay not-proved');
 });
 // ---------------------------------------------------------------- S17-S22
 const SKILL_FM = (n, trig) => `---\nname: ${n}\ndescription: "Custom owner skill ${n}. Use when ${trig}."\n---\n\n# ${n}\n\nOwner-authored. Marker CUSTOM-${n.toUpperCase()}.\n`;
@@ -812,8 +858,11 @@ defineScenario('S18', async () => {
   const snap = hashTree(path.join(p, '.claude')); const up2 = ukit(p, v, ['update']);
   const snap2 = hashTree(path.join(p, '.claude')); const changed = Object.keys(snap2).filter((k) => snap[k] !== snap2[k] && !/backups|install\.json|update-snapshots|\.ukit\//.test(k));
   S.check('second-update-idempotent', up2.exit === 0 && !changed.length, { exit: up2.exit, changedFiles: changed.slice(0, 5) }, 'a second update changes no managed file', 'cli', `second update changed: ${changed.slice(0, 5).join(', ')}`);
-  const cut = ukit(keep, v, ['update'], { timeout: 700 }); const rec = ukit(keep, v, ['update']); const dr = ukit(keep, v, ['doctor']);
-  S.check('interrupted-recovers', rec.exit === 0 && installedVersion(keep) === v && exists(path.join(keep, '.claude/skills/my-skill/SKILL.md')), { interruptedExit: cut.exit, rerunExit: rec.exit, versionAfter: installedVersion(keep), doctorExit: dr.exit, customKept: exists(path.join(keep, '.claude/skills/my-skill/SKILL.md')) }, 'an update killed after 700 ms is recoverable by rerunning update, custom skill intact');
+  const cut = ukit(keep, v, ['update'], { timeout: 700 }); const wasKilled = cut.exit === -2 || cut.exit === null || cut.error != null;
+  const leftovers = [path.join(keep, '.ukit'), path.join(keep, '.claude/ukit/.ukit')].filter(exists).flatMap((d) => walk(d).filter((f) => /lock|journal|pending|partial|\.tmp$/i.test(f)));
+  const interrupted = wasKilled && (installedVersion(keep) !== v || leftovers.length > 0);
+  const rec = ukit(keep, v, ['update']); const dr = ukit(keep, v, ['doctor']);
+  S.check('interrupted-recovers', !interrupted ? null : rec.exit === 0 && installedVersion(keep) === v && exists(path.join(keep, '.claude/skills/my-skill/SKILL.md')), { killedByTimeout: wasKilled, partialStateObserved: interrupted, leftovers: leftovers.slice(0, 5), interruptedExit: cut.exit, rerunExit: rec.exit, versionAfter: installedVersion(keep), doctorExit: dr.exit, customKept: exists(path.join(keep, '.claude/skills/my-skill/SKILL.md')) }, 'an update killed after 700 ms (with a journal/lock/partial state proven) is recoverable by rerunning update, custom skill intact', 'cli', 'the kill did not leave an observable partial state, so no interruption was proved (a kill that lands after completion is not counted)');
   DATA.p18 = p;
 });
 
@@ -833,7 +882,7 @@ defineScenario('S19', async () => {
   S.check('cargo-plan', Object.values(R).every((x) => /cargo/.test(x.commands)), Object.fromEntries(Object.entries(R).map(([k, x]) => [k, x.commands])), 'verify-context plans a cargo command for every Rust layout', 'cli', `verify-context planned commands: ${Object.entries(R).map(([k, x]) => `${k}="${x.commands}"`).join(', ')} (no cargo command in at least one layout, fallback only)`);
   const first = (R.r1.commands.match(/cargo[^,;]*/) || [])[0];
   if (cargoV.exit === 0 && first) { const run = sh('sh', ['-c', first], { cwd: R.r1.p, timeout: 240000, env: cenv }); S.cmd(first, run, { keep: 300 }); S.check('planned-command-runs', run.exit === 0, { command: first, exit: run.exit, cargo: cargoV.stdout.trim() }, 'the first planned cargo command runs green on the standalone fixture'); }
-  else S.check('planned-command-runs', false, { cargoAvailable: cargoV.exit === 0, plannedCommand: first || null }, 'n/a', 'cli', `no planned cargo command could be run (cargo available=${cargoV.exit === 0}, planned=${first || 'none'})`);
+  else S.check('planned-command-runs', null, { cargoAvailable: cargoV.exit === 0, plannedCommand: first || null }, 'cargo is not available or no cargo command was planned: not run', 'cli', `no planned cargo command could be run (cargo available=${cargoV.exit === 0}, planned=${first || 'none'})`);
   const lock = path.join(R.r2.p, 'Cargo.lock'); const before = (/^commands:\s*(.*)$/m.exec(sh(process.execPath, ['.claude/ukit/index/verify-context.mjs', 'fix the bug in the Rust crate, cargo test fails', '--target', 'a/src/lib.rs'], { cwd: R.r2.p }).out) || [])[1];
   fs.rmSync(lock); const after = (/^commands:\s*(.*)$/m.exec(sh(process.execPath, ['.claude/ukit/index/verify-context.mjs', 'fix the bug in the Rust crate, cargo test fails', '--target', 'a/src/lib.rs'], { cwd: R.r2.p }).out) || [])[1];
   S.check('lockfile-change-observed', before !== after, { withLock: before, withoutLock: after }, 'removing Cargo.lock changes the planned verification', 'cli', `planned commands with Cargo.lock "${before}" equal those without "${after}": the plan does not react to a Rust workspace lockfile change`);
@@ -868,8 +917,9 @@ defineScenario('S21', async () => {
   S.check('routes-equal', rows.every((r) => r.same), rows.map((r) => `${r.prompt}: ${r.same ? 'same' : `${r.prev} -> ${r.cand}`}`), 'eight prompts route identically on the predecessor and the candidate', 'cli', `routing differs on: ${rows.filter((r) => !r.same).map((r) => `${r.prompt} (${r.prev} -> ${r.cand})`).join('; ')}`);
   const pl = (p, ver) => { const f = path.join(W, `plan21-${ver}.json`); writeJson(f, { objective: 'x', milestones: [{ id: 'm1', title: 'x' }] }); const r = ukit(p, ver, ['mission', 'plan', 'set', f]); return { exit: r.exit, out: cap(r.out, 400) }; };
   const pa = pl(a, pv); const pb = pl(b, v);
-  S.check('plan-equal', pa.exit === pb.exit, { prev: pa, cand: pb }, 'mission plan set accepts the same plan on both versions');
-  const ta = presetTable(a); const tb = presetTable(b); const same = JSON.stringify(ta) === JSON.stringify(tb);
+  const norm = (t) => String(t).replace(/[0-9a-f]{8,}|\d{4}-\d\d-\d\dT[\d:.]+Z?|\/[^\s"']*plan21-[^\s"']+/g, '<x>').trim();
+  S.check('plan-equal', pa.exit === 0 && pb.exit === 0 && norm(pa.out) === norm(pb.out), { prev: pa, cand: pb }, 'mission plan set accepts the same plan on both versions and prints the same normalised result', 'cli', `plan set differs: prev exit ${pa.exit} "${cap(norm(pa.out), 120)}" vs candidate exit ${pb.exit} "${cap(norm(pb.out), 120)}"`);
+  const ta = presetTable(a); const tb = presetTable(b); const same = JSON.stringify(ta) === JSON.stringify(tb) && Object.values(ta['.claude']).every(Boolean) && Object.values(tb['.omp']).every(Boolean);
   S.check('presets-equal', same, { prev: presetLine(a, pv), cand: presetLine(b, v) }, 'the seven preset frontmatter tables are identical between predecessor and candidate', 'cli', `preset frontmatter differs between ${pv} and ${v}: ${JSON.stringify(Object.keys(ta['.claude']).filter((n) => JSON.stringify(ta['.claude'][n]) !== JSON.stringify(tb['.claude'][n])))}`);
   const ra = ukit(a, pv, ['mission', 'reply-check', '--playbook', 'bug-fix', 'I changed the file']); const rb = ukit(b, v, ['mission', 'reply-check', '--playbook', 'bug-fix', 'I changed the file']);
   S.check('reply-check-equal', ra.exit === rb.exit && ra.out === rb.out, { prev: [ra.exit, cap(ra.out, 120)], cand: [rb.exit, cap(rb.out, 120)] }, 'reply-check refuses the same incomplete reply with the same text on both versions', 'cli', 'reply-check output differs between versions');
@@ -894,19 +944,17 @@ defineScenario('S22', async () => {
 
 // ---------------------------------------------------------------- item mapping and report
 // @@MAPPING-START
-const ROLE_PICK = {
-  mut: /invalid|mutat|overlap|restore|interrupted|stale|condition|lockfile|runtime-failure|customization|custom-|skip-file|mirror-regen/i,
-  unaff: /unaffected|unrelated|valid|kept|survive|equal|reused|single|restore/i,
-  disc: /reconciled|resolver|invalid|hook-matches|stale|lockfile|expected|one-owner|release-refused|differs|equal|enforced|real/i,
-  count: /count|once|single|one-|duplicate|no-dup|repeat|equal|bounded/i,
-  after: /after|update|stable|kept|idempotent|regenerated|upgrade|updated/i,
-  baseline: /equal|baseline|same/i,
-  recovery: /recover|interrupted|restore|runtime-failure|invalid|refused|compaction/i,
-  master: /master|artifact-version/i,
-  caller: /artifact-version|resolver|dispatch-|callers|wiring|live-callers|binary/i,
-  capture: /artifact-version|binary|both-recorded|inventory|capture/i,
-};
-const LIVE_TEXT = /\b(real|live|host|execution|actual host)\b/i;
+// Wording that demands a real host turn / real execution: such an item can only be proved by a check recorded with mode 'live'.
+const LIVE_TEXT = /\b(real|live|host|execution|actual host|transcript|trace|traces)\b/i;
+const ITEM_MAP_PATH = fileURLToPath(new URL('./v5-director-playbook-itemmap.json', import.meta.url));
+let ITEM_MAP = null;
+/** explicit ledger item -> { scenario, checks[], basis } table; an item that is not listed is not-proved (never a fallback to all checks) */
+export function loadItemMap(file = ITEM_MAP_PATH) {
+  if (file === ITEM_MAP_PATH && ITEM_MAP) return ITEM_MAP;
+  const m = readJson(file)?.items || {};
+  if (file === ITEM_MAP_PATH) ITEM_MAP = m;
+  return m;
+}
 let ITEM_SRC = null;
 function loadItemSources() {
   if (ITEM_SRC) return ITEM_SRC;
@@ -914,16 +962,19 @@ function loadItemSources() {
   ITEM_SRC = { groups: g, items: Object.fromEntries((it || []).map((x) => [`${x.row}:${x.id}`, x])) };
   return ITEM_SRC;
 }
-/** checks of one scenario selected for an item (role filter first, then every non-live check; live checks only for items that ask for real/live observation) */
-export function checksForItem(scenarioId, text, allChecks) {
-  const mine = Object.values(allChecks).filter((c) => c.id.startsWith(`${scenarioId}.`));
-  const role = roleOf(text); const wantsLive = LIVE_TEXT.test(text || '');
-  const nonLive = mine.filter((c) => c.mode !== 'live');
-  const live = mine.filter((c) => c.mode === 'live');
-  const pick = role && ROLE_PICK[role] ? mine.filter((c) => ROLE_PICK[role].test(c.id.split('.')[1])) : [];
-  let sel = pick.length ? pick : nonLive.length ? nonLive : mine;
-  if (wantsLive && live.length) sel = [...new Set([...sel, ...live])];
-  return { role, sel };
+const isPlaceholder = (c) => c.mode === 'n/a' || (c.ok === null && /placeholder/i.test(String(c.why || '')));
+/**
+ * Checks selected for one item through the explicit map.
+ * { role, sel, basis, reason }: reason is set whenever sel is empty (unmapped, scenario mismatch, unknown check ids, live gate).
+ */
+export function checksForItem(itemKey, text, allChecks, map = loadItemMap()) {
+  const role = roleOf(text);
+  const entry = map?.[itemKey];
+  if (!entry) return { role, sel: [], basis: null, reason: 'item is not in the explicit item-to-check map' };
+  const sel = entry.checks.map((cid) => allChecks[`${entry.scenario}.${cid}`]).filter((c) => c && !isPlaceholder(c));
+  if (sel.length !== entry.checks.length) return { role, sel, basis: entry.basis, reason: `mapped check missing or placeholder: ${entry.checks.filter((cid) => !allChecks[`${entry.scenario}.${cid}`] || isPlaceholder(allChecks[`${entry.scenario}.${cid}`])).join(', ')}` };
+  if (LIVE_TEXT.test(text || '') && !sel.some((c) => c.mode === 'live' && c.ok === true)) return { role, sel, basis: entry.basis, reason: 'wording demands real/live execution but no live check backs this item' };
+  return { role, sel, basis: entry.basis, reason: null };
 }
 // @@MAPPING-END
 
@@ -962,9 +1013,9 @@ function buildRecord({ failed, realUntouched }) {
     for (const key of sc.items) {
       const [row] = key.split(':'); const text = itemText[key]?.text || '';
       if (!S) { items.push({ item: key, row, scenario: sc.id, observed: '', verdict: 'not-proved', why: 'scenario did not run' }); continue; }
-      const { role, sel } = checksForItem(sc.id, text, DATA.checks);
-      const v = verdictFor(key, sc.id, sel);
-      items.push({ item: key, row, scenario: sc.id, role, observed: v.observed, modes: v.modes, verdict: v.verdict, why: v.why });
+      const { role, sel, basis, reason } = checksForItem(key, text, DATA.checks);
+      const v = reason ? { observed: verdictFor(key, sc.id, sel).observed, modes: [...new Set(sel.map((c) => c.mode))], verdict: 'not-proved', why: reason } : verdictFor(key, sc.id, sel);
+      items.push({ item: key, row, scenario: sc.id, role, observed: v.observed, modes: v.modes, verdict: v.verdict, why: v.why, ...(v.verdict === 'proved' ? { basis } : {}) });
     }
   }
   const failedCheck = (id) => DATA.checks[id]?.ok === false;
@@ -978,7 +1029,7 @@ function buildRecord({ failed, realUntouched }) {
   const proj = fs.readdirSync(W).filter((d) => /^p\d\d/.test(d));
   const layout = { projectsCreated: proj.length, fixtureDirs: proj, isolatedHome: '$W/home', realHomeTouched: !realUntouched, installPath: `npx -y ${PKG}@<version> (registry); direct-bin via npm install --prefix for repeated CLI calls`, installedSkillDirs: p1 ? fs.readdirSync(path.join(p1, '.claude/skills')).length : null, managedManifestVersion: man?.version || null, hookCommandCount: p1 ? Object.values(readJson(path.join(p1, '.claude/settings.json'))?.hooks || {}).flat().flatMap((g) => g.hooks).length : null };
   const limits = [
-    'Item verdicts are derived from the checks of the scenario an item was grouped under: a role filter (mutation, unaffected, discriminating, count, after-update, baseline, recovery, master, caller) selects the matching checks; items without a matching role use every non-live check of the scenario; live checks are included only for items whose wording asks for real/live/host/execution observation. One failing selected check makes the item not-proved.',
+    'Item verdicts come from an explicit item-to-check map (scripts/e2e/v5-director-playbook-itemmap.json, each entry with a basis string): an unmapped item, a missing or placeholder mapped check, or live-demanding wording without a passing live check is not-proved; there is no fallback to all checks of a scenario.',
     'replay = a hook payload piped to the exact command in the installed .claude/settings.json (no model); cli = installed CLI call; live = a real host turn. A replayed hook is not proof that a host calls it.',
     `Host turns are capped at ${HOST_CAP}, one attempt each, never retried; a failed turn is recorded verbatim and its checks are not-proved.`,
     'The accepted master text (docs/UKit-v5-ALL-PROMPTS.txt) is repo-only: its sha256 is recorded but the installed artifact does not reference it, so "uses the actual accepted master revision" items are not-proved.',
@@ -986,9 +1037,10 @@ function buildRecord({ failed, realUntouched }) {
     `122 notProvable items from groups.json are not in items[]; none is marked proved.`,
     'No provider cost, latency or quality numbers are claimed; durations of host turns are wall-clock only.',
   ];
+  if (OPTS.tarball) limits.push('Run against an unpublished candidate tarball (integrity recorded in the candidate field), installed through the same npm/npx paths as the registry package.');
   if (OPTS.noHost) limits.push('--no-host run: every live check is not-run/not-proved.');
   const scenarios = DATA.scenarios.map((S) => ({ id: S.id, title: S.title, needsHost: S.needsHost, status: S.status, error: S.error, checks: S.checkIds.map((c) => { const k = DATA.checks[c]; return { id: k.id, mode: k.mode, ok: k.ok, why: k.why, observed: k.observed }; }), observations: S.observations, steps: S.steps.map((s) => ({ ...s, out: s.out ? cap(s.out, 260) : s.out })) }));
-  return { kind: 'ukit-v5-installed-observation', version: OPTS.version, predecessor: OPTS.prev, oldest: OPTS.old, recordedAt: new Date().toISOString(), node: process.version, platform: `${os.type()} ${os.arch()}`, harness: 'scripts/e2e/v5-director-playbook-live.mjs', noHost: OPTS.noHost, hosts: hostRows, layout, scenarios, items, hostTurns: DATA.hostTurns, contradictions: DATA.contradictions, notProvable: (groups?.notProvable || []).map((n) => ({ item: n.item, reason: n.reason, verdict: 'not-proved' })), scenariosFailed: failed, limits };
+  return { kind: 'ukit-v5-installed-observation', version: OPTS.version, predecessor: OPTS.prev, oldest: OPTS.old, recordedAt: new Date().toISOString(), node: process.version, platform: `${os.type()} ${os.arch()}`, harness: 'scripts/e2e/v5-director-playbook-live.mjs', noHost: OPTS.noHost, candidate: DATA.candidate || null, hosts: hostRows, layout, scenarios, items, hostTurns: DATA.hostTurns, contradictions: DATA.contradictions, notProvable: (groups?.notProvable || []).map((n) => ({ item: n.item, reason: n.reason, verdict: 'not-proved' })), scenariosFailed: failed, limits };
 }
 
 

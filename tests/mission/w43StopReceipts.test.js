@@ -204,7 +204,7 @@ describe('foreign and stale receipts', () => {
     const u = await cli('verify', 'all', 'test', 'unavailable: runner offline');
     expect(u.code).toBe(1);
     expect(u.out).toMatch(/refused AC-\d+ \(unavailable-evidence\)/);
-    expect((await cli('verify', 'all', 'test', 'vitest-ok', '--files', 'src/csv.js')).out).toMatch(/verified AC-\d+ by test vitest-ok/);
+    expect((await cli('verify', 'all', 'test', 'true # vitest-ok', '--run', '--files', 'src/csv.js')).out).toMatch(/verified AC-\d+ by test true # vitest-ok/);
     expect((await cli('close-check')).code).toBe(0);
     fs.writeFileSync(path.join(root, 'src', 'csv.js'), 'two');
     const cc = await cli('close-check');

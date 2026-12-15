@@ -66,16 +66,16 @@ describe('inventory of a captured master', () => {
   it('capture, verify and close-check share one requirement and evidence schema, and each audit result names its producing AC, task and mission', async () => {
     const c = await setup('s1');
     await captured(c);
-    expect((await cli(c, ['verify', 'AC-1', 'test', 'sync.test.js PASS'])).out).toContain('verified AC-1 by test sync.test.js PASS');
-    expect((await cli(c, ['verify', 'AC-2', 'test', 'cache.test.js PASS'])).exit).toBe(0);
+    expect((await cli(c, ['verify', 'AC-1', 'test', 'true # sync.test.js PASS', '--run'])).out).toContain('verified AC-1 by test true # sync.test.js PASS');
+    expect((await cli(c, ['verify', 'AC-2', 'test', 'true # cache.test.js PASS', '--run'])).exit).toBe(0);
     const rep = await closeJson(c);
     expect(rep.verdict).toBe('closable');
     expect(rep.audit).toEqual([
-      { id: 'R-1', promptId: 'P-1', outcome: 'satisfied', results: [{ acId: 'AC-1', kind: 'test', ref: 'sync.test.js PASS', taskRevision: 1 }] },
-      { id: 'R-3', promptId: 'P-1', outcome: 'satisfied', results: [{ acId: 'AC-2', kind: 'test', ref: 'cache.test.js PASS', taskRevision: 1 }] },
+      { id: 'R-1', promptId: 'P-1', outcome: 'satisfied', results: [{ acId: 'AC-1', kind: 'test', ref: 'true # sync.test.js PASS', taskRevision: 1 }] },
+      { id: 'R-3', promptId: 'P-1', outcome: 'satisfied', results: [{ acId: 'AC-2', kind: 'test', ref: 'true # cache.test.js PASS', taskRevision: 1 }] },
     ]);
     const ev = (await loadGraph(c)).state.acs['AC-1'].evidence[0];
-    expect(ev).toMatchObject({ kind: 'test', ref: 'sync.test.js PASS', taskId: 'T-1', taskRevision: 1, missionId: c.missionId });
+    expect(ev).toMatchObject({ kind: 'test', ref: 'true # sync.test.js PASS', taskId: 'T-1', taskRevision: 1, missionId: c.missionId });
   });
 
   // V5-10 #55
@@ -85,11 +85,11 @@ describe('inventory of a captured master', () => {
     const open = await cli(c, ['close-check']);
     expect(open.exit).toBe(1);
     expect(open.out).toContain('not-closable (0/2 requirement(s) satisfied)');
-    await cli(c, ['verify', 'AC-1', 'test', 'sync.test.js PASS']);
+    await cli(c, ['verify', 'AC-1', 'test', 'true # sync.test.js PASS', '--run']);
     const half = await cli(c, ['close-check']);
     expect(half.exit).toBe(1);
     expect(half.out).toContain('R-3: no verified AC evidence');
-    await cli(c, ['verify', 'AC-2', 'test', 'cache.test.js PASS']);
+    await cli(c, ['verify', 'AC-2', 'test', 'true # cache.test.js PASS', '--run']);
     expect(await cli(c, ['close-check'])).toMatchObject({ exit: 0 });
   });
 });
@@ -101,8 +101,8 @@ describe('changes between decision and execution', () => {
     const c = await setup('s1');
     await captured(c);
     write(c, 'src/sync.js', 'v1');
-    await cli(c, ['verify', 'AC-1', 'test', 'sync.test.js PASS', '--files', 'src/sync.js']);
-    await cli(c, ['verify', 'AC-2', 'test', 'cache.test.js PASS']);
+    await cli(c, ['verify', 'AC-1', 'test', 'true # sync.test.js PASS', '--run', '--files', 'src/sync.js']);
+    await cli(c, ['verify', 'AC-2', 'test', 'true # cache.test.js PASS', '--run']);
     expect((await cli(c, ['close-check'])).exit).toBe(0);
     write(c, 'src/sync.js', 'v2');
     const rep = await closeJson(c);
@@ -116,7 +116,7 @@ describe('changes between decision and execution', () => {
   it('a superseding steering prompt replaces the accepted revision: evidence for the old wording no longer closes the master', async () => {
     const c = await setup('s1');
     await cli(c, ['capture', 'Add a --max-retries=3 flag to the sync command.']);
-    await cli(c, ['verify', 'AC-1', 'test', 'sync.test.js PASS']);
+    await cli(c, ['verify', 'AC-1', 'test', 'true # sync.test.js PASS', '--run']);
     expect((await cli(c, ['close-check'])).exit).toBe(0);
     await cli(c, ['capture', 'Change of plan: use --max-retries=5 instead of 3 for the sync command flag.']);
     const rep = await closeJson(c);
@@ -128,14 +128,14 @@ describe('changes between decision and execution', () => {
   it('an extending prompt adds a dependent requirement under the verified one, and closure waits for the dependent', async () => {
     const c = await setup('s1');
     await cli(c, ['capture', 'Add a --max-retries=3 flag to the sync command.']);
-    await cli(c, ['verify', 'AC-1', 'test', 'sync.test.js PASS']);
+    await cli(c, ['verify', 'AC-1', 'test', 'true # sync.test.js PASS', '--run']);
     await cli(c, ['capture', 'Also make the --max-retries flag print a warning when the value is above 10.']);
     const g = await loadGraph(c);
     expect(g.state.reqs['R-2'].parent).toBe('R-1');
     const open = await cli(c, ['close-check']);
     expect(open).toMatchObject({ exit: 1 });
     expect(open.out).toContain('not-closable (1/2 requirement(s) satisfied)');
-    await cli(c, ['verify', 'AC-2', 'test', 'warn.test.js PASS']);
+    await cli(c, ['verify', 'AC-2', 'test', 'true # warn.test.js PASS', '--run']);
     expect((await cli(c, ['close-check'])).exit).toBe(0);
   });
 });
@@ -172,11 +172,11 @@ describe('continuation, recovery and supported failures', () => {
   it('another session resumes from the stored inventory and finishes it through the same entry points', async () => {
     const c = await setup('s1');
     await captured(c);
-    await cli(c, ['verify', 'AC-1', 'test', 'sync.test.js PASS']);
+    await cli(c, ['verify', 'AC-1', 'test', 'true # sync.test.js PASS', '--run']);
     const restore = await cli(c, ['restore'], 's2');
     expect(restore.out).toContain('- R-1 (P-1) [active] Add a --max-retries=3 flag to the sync command');
     expect(restore.out).toContain('- R-3 (P-1) [active] If the cache is enabled, also invalidate it on retry');
-    expect((await cli(c, ['verify', 'all', 'test', 'cache.test.js PASS'], 's2')).out).toContain('verified AC-2');
+    expect((await cli(c, ['verify', 'all', 'test', 'true # cache.test.js PASS', '--run'], 's2')).out).toContain('verified AC-2');
     expect((await cli(c, ['close-check'], 's2')).exit).toBe(0);
   });
 
@@ -185,7 +185,7 @@ describe('continuation, recovery and supported failures', () => {
   it('a lost graph snapshot is a recoverable failure: the inventory is rebuilt from the event log with the same verdict', async () => {
     const c = await setup('s1');
     await captured(c);
-    await cli(c, ['verify', 'AC-1', 'test', 'sync.test.js PASS']);
+    await cli(c, ['verify', 'AC-1', 'test', 'true # sync.test.js PASS', '--run']);
     const before = await closeJson(c);
     fs.rmSync(path.join(missionDir(c.projectRoot, c.missionId), 'graph.json'));
     const after = await closeJson(c);
@@ -202,7 +202,7 @@ describe('continuation, recovery and supported failures', () => {
     expect(a.out).toContain('verify needs a target, kind and ref');
     const b = await cli(c, ['verify', 'AC-1', 'guess', 'x']);
     expect(b.out).toContain('unknown evidence kind guess (expected receipt|test|commit|review)');
-    const d = await cli(c, ['verify', 'AC-99', 'test', 'x']);
+    const d = await cli(c, ['verify', 'AC-99', 'test', 'true # x', '--run']);
     expect(d).toMatchObject({ exit: 1 });
     expect(d.out).toContain('unknown target AC-99');
     expect((await loadGraph(c)).state.acs['AC-1'].status).toBe('unverified');
@@ -213,11 +213,11 @@ describe('continuation, recovery and supported failures', () => {
     const c = await setup('s1');
     await captured(c);
     await acquireController({ projectRoot: c.projectRoot, missionId: c.missionId, sessionKey: 's1' });
-    const r = await cli(c, ['verify', 'all', 'test', 'x PASS'], 's2');
+    const r = await cli(c, ['verify', 'all', 'test', 'true # x PASS', '--run'], 's2');
     expect(r).toMatchObject({ exit: 1 });
     expect(r.out).toContain('refused (controller-held)');
     expect((await loadGraph(c)).state.acs['AC-1'].status).toBe('unverified');
-    expect((await cli(c, ['verify', 'all', 'test', 'x PASS'], 's1')).exit).toBe(0);
+    expect((await cli(c, ['verify', 'all', 'test', 'true # x PASS', '--run'], 's1')).exit).toBe(0);
   });
 
   // V5-10 #48

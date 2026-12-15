@@ -1,0 +1,1882 @@
+{
+  "_doc": "Explicit ledger item -> check-id map for scripts/e2e/v5-director-playbook-live.mjs. An item absent here is not-proved; there is no fallback to all checks. basis = the acceptance reasoning for a proved item.",
+  "items": {
+    "V5-05:254": {
+      "scenario": "S01",
+      "checks": [
+        "master",
+        "artifact-version"
+      ],
+      "basis": "installed artifact must reference the accepted master revision"
+    },
+    "V5-05:277": {
+      "scenario": "S01",
+      "checks": [
+        "master",
+        "artifact-version"
+      ],
+      "basis": "installed artifact must reference the accepted master revision"
+    },
+    "V5-05:300": {
+      "scenario": "S01",
+      "checks": [
+        "master",
+        "artifact-version"
+      ],
+      "basis": "installed artifact must reference the accepted master revision"
+    },
+    "V5-05:348": {
+      "scenario": "S01",
+      "checks": [
+        "artifact-version",
+        "cli-resolver",
+        "dispatch-imports",
+        "dispatch-uses-director-resolver",
+        "binary"
+      ],
+      "basis": "artifact version plus every caller resolves the canonical resolver"
+    },
+    "V5-05:371": {
+      "scenario": "S01",
+      "checks": [
+        "artifact-version",
+        "cli-resolver",
+        "dispatch-imports",
+        "dispatch-uses-director-resolver",
+        "binary"
+      ],
+      "basis": "artifact version plus every caller resolves the canonical resolver"
+    },
+    "V5-05:394": {
+      "scenario": "S01",
+      "checks": [
+        "artifact-version",
+        "cli-resolver",
+        "dispatch-imports",
+        "dispatch-uses-director-resolver",
+        "binary"
+      ],
+      "basis": "artifact version plus every caller resolves the canonical resolver"
+    },
+    "V5-05:417": {
+      "scenario": "S01",
+      "checks": [
+        "artifact-version",
+        "cli-resolver",
+        "dispatch-imports",
+        "dispatch-uses-director-resolver",
+        "binary"
+      ],
+      "basis": "artifact version plus every caller resolves the canonical resolver"
+    },
+    "V5-05:426": {
+      "scenario": "S01",
+      "checks": [
+        "hash-equal",
+        "dispatch-uses-director-resolver"
+      ],
+      "basis": "installed assets hash-equal and point at the resolver"
+    },
+    "V5-05:429": {
+      "scenario": "S01",
+      "checks": [
+        "master",
+        "artifact-version"
+      ],
+      "basis": "installed artifact must reference the accepted master revision"
+    },
+    "V5-05:440": {
+      "scenario": "S01",
+      "checks": [
+        "artifact-version",
+        "cli-resolver",
+        "dispatch-imports",
+        "dispatch-uses-director-resolver",
+        "binary"
+      ],
+      "basis": "artifact version plus every caller resolves the canonical resolver"
+    },
+    "V5-06:254": {
+      "scenario": "S01",
+      "checks": [
+        "master",
+        "artifact-version"
+      ],
+      "basis": "installed artifact must reference the accepted master revision"
+    },
+    "V5-06:277": {
+      "scenario": "S01",
+      "checks": [
+        "master",
+        "artifact-version"
+      ],
+      "basis": "installed artifact must reference the accepted master revision"
+    },
+    "V5-06:300": {
+      "scenario": "S01",
+      "checks": [
+        "master",
+        "artifact-version"
+      ],
+      "basis": "installed artifact must reference the accepted master revision"
+    },
+    "V5-06:348": {
+      "scenario": "S01",
+      "checks": [
+        "artifact-version",
+        "cli-resolver",
+        "dispatch-imports",
+        "dispatch-uses-director-resolver",
+        "binary"
+      ],
+      "basis": "artifact version plus every caller resolves the canonical resolver"
+    },
+    "V5-06:371": {
+      "scenario": "S01",
+      "checks": [
+        "artifact-version",
+        "cli-resolver",
+        "dispatch-imports",
+        "dispatch-uses-director-resolver",
+        "binary"
+      ],
+      "basis": "artifact version plus every caller resolves the canonical resolver"
+    },
+    "V5-06:394": {
+      "scenario": "S01",
+      "checks": [
+        "artifact-version",
+        "cli-resolver",
+        "dispatch-imports",
+        "dispatch-uses-director-resolver",
+        "binary"
+      ],
+      "basis": "artifact version plus every caller resolves the canonical resolver"
+    },
+    "V5-06:417": {
+      "scenario": "S01",
+      "checks": [
+        "artifact-version",
+        "cli-resolver",
+        "dispatch-imports",
+        "dispatch-uses-director-resolver",
+        "binary"
+      ],
+      "basis": "artifact version plus every caller resolves the canonical resolver"
+    },
+    "V5-06:429": {
+      "scenario": "S01",
+      "checks": [
+        "master",
+        "artifact-version"
+      ],
+      "basis": "installed artifact must reference the accepted master revision"
+    },
+    "V5-06:440": {
+      "scenario": "S01",
+      "checks": [
+        "artifact-version",
+        "cli-resolver",
+        "dispatch-imports",
+        "dispatch-uses-director-resolver",
+        "binary"
+      ],
+      "basis": "artifact version plus every caller resolves the canonical resolver"
+    },
+    "V5-05:248": {
+      "scenario": "S02",
+      "checks": [
+        "resolved",
+        "both-recorded",
+        "invalid-dropped"
+      ],
+      "basis": "resolver output observed through the installed CLI"
+    },
+    "V5-05:249": {
+      "scenario": "S02",
+      "checks": [
+        "invalid-dropped",
+        "invalid-model-dropped",
+        "doctor-fails-on-invalid",
+        "restore-byte-equal"
+      ],
+      "basis": "invalid Director values injected and restored"
+    },
+    "V5-05:251": {
+      "scenario": "S02",
+      "checks": [
+        "unaffected",
+        "restore-byte-equal"
+      ],
+      "basis": "unrelated lanes usable while the Director binding is invalid"
+    },
+    "V5-05:256": {
+      "scenario": "S02",
+      "checks": [
+        "reconciled",
+        "resolved",
+        "invalid-dropped"
+      ],
+      "basis": "persisted, resolved and host-default values must agree"
+    },
+    "V5-05:241": {
+      "scenario": "S03",
+      "checks": [
+        "host-ran",
+        "engine-claude",
+        "one-dispatch",
+        "worker-preset",
+        "model-reconciled",
+        "director-unchanged"
+      ],
+      "basis": "one real claude turn with Director, engine and worker observed"
+    },
+    "V5-05:242": {
+      "scenario": "S03",
+      "checks": [
+        "host-ran",
+        "engine-claude"
+      ],
+      "basis": "live turn recorded in the journal with its engine"
+    },
+    "V5-05:243": {
+      "scenario": "S03",
+      "checks": [
+        "model-reconciled"
+      ],
+      "basis": "persisted model, settings value and live init model compared"
+    },
+    "V5-05:244": {
+      "scenario": "S03",
+      "checks": [
+        "worker-preset"
+      ],
+      "basis": "worker model read from the subagent transcript"
+    },
+    "V5-05:247": {
+      "scenario": "S03",
+      "checks": [
+        "host-ran",
+        "engine-claude",
+        "model-reconciled"
+      ],
+      "basis": "host version, stored values and engine recorded together"
+    },
+    "V5-05:253": {
+      "scenario": "S03",
+      "checks": [
+        "host-ran",
+        "model-reconciled",
+        "director-unchanged"
+      ],
+      "basis": "live inputs and terminal result captured"
+    },
+    "V5-05:257": {
+      "scenario": "S03",
+      "checks": [
+        "one-dispatch"
+      ],
+      "basis": "one dispatch and one dispatch.end per worker"
+    },
+    "V5-05:245": {
+      "scenario": "S04",
+      "checks": [
+        "adapter-engine-distinct",
+        "director-unchanged"
+      ],
+      "basis": "adapter dispatch labels differ from the Director and the binding is byte-equal"
+    },
+    "V5-05:261": {
+      "scenario": "S04",
+      "checks": [
+        "codex-live",
+        "omp-live",
+        "adapter-engine-distinct",
+        "director-unchanged"
+      ],
+      "basis": "live Codex and omp turns with the Director unchanged"
+    },
+    "V5-05:263": {
+      "scenario": "S04",
+      "checks": [
+        "codex-live",
+        "omp-live",
+        "omp-bridge-installed"
+      ],
+      "basis": "live adapter turns"
+    },
+    "V5-05:264": {
+      "scenario": "S04",
+      "checks": [
+        "advisory-bound"
+      ],
+      "basis": "advisory binding to the implementing task"
+    },
+    "V5-05:266": {
+      "scenario": "S04",
+      "checks": [
+        "unsupported-diagnosed"
+      ],
+      "basis": "unsupported invocations diagnosed"
+    },
+    "V5-05:270": {
+      "scenario": "S04",
+      "checks": [
+        "unsupported-diagnosed",
+        "codex-live",
+        "omp-live"
+      ],
+      "basis": "user-facing results of adapter calls"
+    },
+    "V5-05:271": {
+      "scenario": "S04",
+      "checks": [
+        "codex-live",
+        "omp-live",
+        "omp-bridge-installed"
+      ],
+      "basis": "live adapter turns"
+    },
+    "V5-05:272": {
+      "scenario": "S04",
+      "checks": [
+        "failure-replay-scoped"
+      ],
+      "basis": "failure injection by hook replay"
+    },
+    "V5-05:274": {
+      "scenario": "S04",
+      "checks": [
+        "director-unchanged"
+      ],
+      "basis": "Director binding unchanged"
+    },
+    "V5-05:276": {
+      "scenario": "S04",
+      "checks": [
+        "codex-live",
+        "omp-live",
+        "director-unchanged"
+      ],
+      "basis": "live turn results captured"
+    },
+    "V5-05:279": {
+      "scenario": "S04",
+      "checks": [
+        "adapter-engine-distinct",
+        "failure-replay-scoped"
+      ],
+      "basis": "engine labels and scoped failure"
+    },
+    "V5-05:280": {
+      "scenario": "S04",
+      "checks": [
+        "failure-replay-scoped",
+        "adapter-engine-distinct"
+      ],
+      "basis": "dispatch row counts per adapter"
+    },
+    "V5-05:283": {
+      "scenario": "S05",
+      "checks": [
+        "routing"
+      ],
+      "basis": "preset dispatches recorded with agent, lane and tier"
+    },
+    "V5-05:286": {
+      "scenario": "S05",
+      "checks": [
+        "duplicate-detected",
+        "cleanup"
+      ],
+      "basis": "duplicate preset detected and removed"
+    },
+    "V5-05:287": {
+      "scenario": "S05",
+      "checks": [
+        "inventory",
+        "idempotent"
+      ],
+      "basis": "preset inventory stable across updates"
+    },
+    "V5-05:288": {
+      "scenario": "S05",
+      "checks": [
+        "customization",
+        "cleanup"
+      ],
+      "basis": "customised and duplicate presets recover"
+    },
+    "V5-05:290": {
+      "scenario": "S05",
+      "checks": [
+        "inventory",
+        "idempotent"
+      ],
+      "basis": "ordinary install and update path"
+    },
+    "V5-05:293": {
+      "scenario": "S05",
+      "checks": [
+        "inventory",
+        "duplicate-detected"
+      ],
+      "basis": "status preset line"
+    },
+    "V5-05:294": {
+      "scenario": "S05",
+      "checks": [
+        "routing",
+        "inventory"
+      ],
+      "basis": "presets exercised through dispatch"
+    },
+    "V5-05:295": {
+      "scenario": "S05",
+      "checks": [
+        "customization",
+        "duplicate-detected",
+        "cleanup"
+      ],
+      "basis": "preset edited and duplicated, then cleaned"
+    },
+    "V5-05:298": {
+      "scenario": "S05",
+      "checks": [
+        "idempotent",
+        "customization"
+      ],
+      "basis": "presets after update"
+    },
+    "V5-05:299": {
+      "scenario": "S05",
+      "checks": [
+        "inventory",
+        "routing"
+      ],
+      "basis": "installed presets captured"
+    },
+    "V5-05:246": {
+      "scenario": "S06",
+      "checks": [
+        "update-ok",
+        "defaults-equal",
+        "routes-resolved"
+      ],
+      "basis": "Director binding after update"
+    },
+    "V5-05:252": {
+      "scenario": "S06",
+      "checks": [
+        "update-ok",
+        "idempotent"
+      ],
+      "basis": "state after the supported update"
+    },
+    "V5-05:275": {
+      "scenario": "S06",
+      "checks": [
+        "update-ok",
+        "idempotent"
+      ],
+      "basis": "state after the supported update"
+    },
+    "V5-05:301": {
+      "scenario": "S06",
+      "checks": [
+        "seeded",
+        "update-ok",
+        "custom-preserved",
+        "defaults-equal",
+        "routes-resolved",
+        "idempotent",
+        "stop-survives",
+        "interrupted"
+      ],
+      "basis": "full predecessor update lifecycle"
+    },
+    "V5-05:302": {
+      "scenario": "S06",
+      "checks": [
+        "seeded"
+      ],
+      "basis": "predecessor consumer seeded"
+    },
+    "V5-05:303": {
+      "scenario": "S06",
+      "checks": [
+        "update-ok",
+        "routes-resolved"
+      ],
+      "basis": "update and resolved routes"
+    },
+    "V5-05:304": {
+      "scenario": "S06",
+      "checks": [
+        "idempotent"
+      ],
+      "basis": "second update stable"
+    },
+    "V5-05:305": {
+      "scenario": "S06",
+      "checks": [
+        "interrupted"
+      ],
+      "basis": "interrupted update recovered"
+    },
+    "V5-05:306": {
+      "scenario": "S06",
+      "checks": [
+        "custom-preserved",
+        "routes-resolved"
+      ],
+      "basis": "custom lane usable after update"
+    },
+    "V5-05:307": {
+      "scenario": "S06",
+      "checks": [
+        "stop-survives",
+        "dispatch-recorded",
+        "defaults-equal"
+      ],
+      "basis": "STOP, dispatch and defaults before/after"
+    },
+    "V5-05:308": {
+      "scenario": "S06",
+      "checks": [
+        "update-ok",
+        "routes-resolved",
+        "custom-preserved"
+      ],
+      "basis": "routing referenced directly"
+    },
+    "V5-05:310": {
+      "scenario": "S06",
+      "checks": [
+        "defaults-equal",
+        "custom-preserved"
+      ],
+      "basis": "defaults and custom lane equal to baseline"
+    },
+    "V5-05:311": {
+      "scenario": "S06",
+      "checks": [
+        "interrupted"
+      ],
+      "basis": "interrupted update recovery"
+    },
+    "V5-05:313": {
+      "scenario": "S06",
+      "checks": [
+        "update-ok"
+      ],
+      "basis": "ordinary npx update"
+    },
+    "V5-05:316": {
+      "scenario": "S06",
+      "checks": [
+        "routes-resolved"
+      ],
+      "basis": "status after update"
+    },
+    "V5-05:317": {
+      "scenario": "S06",
+      "checks": [
+        "routes-resolved",
+        "dispatch-recorded"
+      ],
+      "basis": "routes exercised by dispatch"
+    },
+    "V5-05:318": {
+      "scenario": "S06",
+      "checks": [
+        "interrupted",
+        "custom-preserved"
+      ],
+      "basis": "interruption and custom lane"
+    },
+    "V5-05:320": {
+      "scenario": "S06",
+      "checks": [
+        "defaults-equal",
+        "idempotent"
+      ],
+      "basis": "unaffected lanes unchanged"
+    },
+    "V5-05:423": {
+      "scenario": "S06",
+      "checks": [
+        "custom-preserved",
+        "update-ok"
+      ],
+      "basis": "real predecessor update preserves configuration"
+    },
+    "V5-05:424": {
+      "scenario": "S06",
+      "checks": [
+        "routes-resolved",
+        "custom-preserved"
+      ],
+      "basis": "resolved routes and custom lane"
+    },
+    "V5-05:321": {
+      "scenario": "S07",
+      "checks": [
+        "diagnosed",
+        "no-invalid-launch",
+        "untouched"
+      ],
+      "basis": "invalid route settings diagnosed, never launched, valid config untouched"
+    },
+    "V5-05:326": {
+      "scenario": "S07",
+      "checks": [
+        "diagnosed"
+      ],
+      "basis": "diagnostics name the key"
+    },
+    "V5-05:327": {
+      "scenario": "S07",
+      "checks": [
+        "untouched",
+        "evidence-stored"
+      ],
+      "basis": "valid config usable after restore"
+    },
+    "V5-05:329": {
+      "scenario": "S07",
+      "checks": [
+        "diagnosed",
+        "no-invalid-launch"
+      ],
+      "basis": "commands and statuses retained"
+    },
+    "V5-05:331": {
+      "scenario": "S07",
+      "checks": [
+        "diagnosed",
+        "no-invalid-launch"
+      ],
+      "basis": "diagnosis and launch refusal"
+    },
+    "V5-05:334": {
+      "scenario": "S07",
+      "checks": [
+        "unavailable-substitute",
+        "untouched"
+      ],
+      "basis": "recovery after invalid config"
+    },
+    "V5-05:336": {
+      "scenario": "S07",
+      "checks": [
+        "diagnosed"
+      ],
+      "basis": "installed doctor/status path"
+    },
+    "V5-05:339": {
+      "scenario": "S07",
+      "checks": [
+        "diagnosed"
+      ],
+      "basis": "user-facing diagnostic"
+    },
+    "V5-05:340": {
+      "scenario": "S07",
+      "checks": [
+        "diagnosed",
+        "no-invalid-launch"
+      ],
+      "basis": "persistence and dispatch exercised"
+    },
+    "V5-05:425": {
+      "scenario": "S07",
+      "checks": [
+        "diagnosed",
+        "no-invalid-launch"
+      ],
+      "basis": "invalid setting fails safely"
+    },
+    "V5-05:341": {
+      "scenario": "S08",
+      "checks": [
+        "read-lite",
+        "patch-code-medium",
+        "deep-smart",
+        "host-workers"
+      ],
+      "basis": "lane classes recorded and real workers observed"
+    },
+    "V5-05:344": {
+      "scenario": "S08",
+      "checks": [
+        "read-lite",
+        "patch-code-medium",
+        "deep-smart",
+        "security-floor"
+      ],
+      "basis": "lane results against scoped criteria"
+    },
+    "V5-05:350": {
+      "scenario": "S08",
+      "checks": [
+        "security-floor",
+        "mismatch-advisory"
+      ],
+      "basis": "material inputs (security, model mismatch)"
+    },
+    "V5-05:352": {
+      "scenario": "S08",
+      "checks": [
+        "read-lite",
+        "patch-code-medium",
+        "deep-smart"
+      ],
+      "basis": "lane records retained"
+    },
+    "V5-05:354": {
+      "scenario": "S08",
+      "checks": [
+        "host-workers"
+      ],
+      "basis": "worker model classes from subagent transcripts"
+    },
+    "V5-05:357": {
+      "scenario": "S08",
+      "checks": [
+        "unavailable-lite"
+      ],
+      "basis": "lane unavailable substitution"
+    },
+    "V5-05:359": {
+      "scenario": "S08",
+      "checks": [
+        "read-lite",
+        "patch-code-medium",
+        "deep-smart"
+      ],
+      "basis": "ordinary dispatch path"
+    },
+    "V5-05:361": {
+      "scenario": "S09",
+      "checks": [
+        "medium-default",
+        "one-high-justified",
+        "escalation-one-tier"
+      ],
+      "basis": "effort resolution and escalation recorded"
+    },
+    "V5-05:366": {
+      "scenario": "S09",
+      "checks": [
+        "one-high-justified"
+      ],
+      "basis": "high-effort lane is justified once; live output wording additionally needs a live check (live gate keeps it not-proved without one)"
+    },
+    "V5-05:369": {
+      "scenario": "S09",
+      "checks": [
+        "medium-default"
+      ],
+      "basis": "default effort preserved"
+    },
+    "V5-05:370": {
+      "scenario": "S09",
+      "checks": [
+        "medium-default",
+        "one-high-justified"
+      ],
+      "basis": "effort policy respected"
+    },
+    "V5-05:373": {
+      "scenario": "S09",
+      "checks": [
+        "one-high-justified",
+        "escalation-one-tier"
+      ],
+      "basis": "material inputs: cross-module brief and failing loop"
+    },
+    "V5-05:375": {
+      "scenario": "S09",
+      "checks": [
+        "medium-default",
+        "one-high-justified",
+        "escalation-one-tier"
+      ],
+      "basis": "records retained"
+    },
+    "V5-05:377": {
+      "scenario": "S09",
+      "checks": [
+        "medium-default",
+        "one-high-justified"
+      ],
+      "basis": "effort recorded directly"
+    },
+    "V5-05:380": {
+      "scenario": "S09",
+      "checks": [
+        "escalation-one-tier"
+      ],
+      "basis": "fix-loop escalation"
+    },
+    "V5-05:381": {
+      "scenario": "S10",
+      "checks": [
+        "trivial-implement-only",
+        "ambiguous-full",
+        "cap-drops-lowest",
+        "owner-role-kept",
+        "director-integrates"
+      ],
+      "basis": "role flow plans observed"
+    },
+    "V5-05:392": {
+      "scenario": "S10",
+      "checks": [
+        "trivial-implement-only",
+        "owner-role-kept"
+      ],
+      "basis": "preserved role behavior"
+    },
+    "V5-05:393": {
+      "scenario": "S10",
+      "checks": [
+        "cap-drops-lowest",
+        "director-integrates"
+      ],
+      "basis": "run-set cap and integration owner"
+    },
+    "V5-05:396": {
+      "scenario": "S10",
+      "checks": [
+        "ambiguous-full",
+        "cap-drops-lowest"
+      ],
+      "basis": "material role-signal inputs"
+    },
+    "V5-05:398": {
+      "scenario": "S10",
+      "checks": [
+        "ambiguous-full",
+        "director-integrates"
+      ],
+      "basis": "plans retained"
+    },
+    "V5-05:400": {
+      "scenario": "S10",
+      "checks": [
+        "ambiguous-full",
+        "director-integrates"
+      ],
+      "basis": "role flow referenced directly"
+    },
+    "V5-05:401": {
+      "scenario": "S11",
+      "checks": [
+        "substitute",
+        "prohibited",
+        "all-blocked",
+        "restore",
+        "director-untouched",
+        "runtime-failure"
+      ],
+      "basis": "fallback lifecycle"
+    },
+    "V5-05:407": {
+      "scenario": "S11",
+      "checks": [
+        "substitute",
+        "runtime-failure",
+        "director-untouched"
+      ],
+      "basis": "fallback result and Director authority"
+    },
+    "V5-05:408": {
+      "scenario": "S11",
+      "checks": [
+        "substitute",
+        "prohibited",
+        "all-blocked"
+      ],
+      "basis": "fallback must fail if only partial"
+    },
+    "V5-05:409": {
+      "scenario": "S11",
+      "checks": [
+        "runtime-failure",
+        "substitute"
+      ],
+      "basis": "one unavailable event and one dispatch row"
+    },
+    "V5-05:415": {
+      "scenario": "S11",
+      "checks": [
+        "restore",
+        "director-untouched"
+      ],
+      "basis": "preferred route and Director preserved"
+    },
+    "V5-05:416": {
+      "scenario": "S11",
+      "checks": [
+        "prohibited",
+        "director-untouched"
+      ],
+      "basis": "constraints respected"
+    },
+    "V5-05:419": {
+      "scenario": "S11",
+      "checks": [
+        "substitute",
+        "all-blocked"
+      ],
+      "basis": "material availability inputs"
+    },
+    "V5-06:241": {
+      "scenario": "S12",
+      "checks": [
+        "inventory",
+        "catalog-ids-resolve",
+        "live-callers",
+        "overlap"
+      ],
+      "basis": "provenance and active callers"
+    },
+    "V5-06:244": {
+      "scenario": "S12",
+      "checks": [
+        "overlap"
+      ],
+      "basis": "owner customisation overlapping a managed entry"
+    },
+    "V5-06:245": {
+      "scenario": "S12",
+      "checks": [
+        "inventory",
+        "overlap"
+      ],
+      "basis": "ownership differences"
+    },
+    "V5-06:246": {
+      "scenario": "S12",
+      "checks": [
+        "live-callers"
+      ],
+      "basis": "active callers"
+    },
+    "V5-06:248": {
+      "scenario": "S12",
+      "checks": [
+        "inventory",
+        "live-callers"
+      ],
+      "basis": "managed skills exercised"
+    },
+    "V5-06:249": {
+      "scenario": "S12",
+      "checks": [
+        "overlap"
+      ],
+      "basis": "owner edit and update"
+    },
+    "V5-06:251": {
+      "scenario": "S12",
+      "checks": [
+        "unrelated-unaffected"
+      ],
+      "basis": "unrelated route unaffected"
+    },
+    "V5-06:252": {
+      "scenario": "S12",
+      "checks": [
+        "overlap",
+        "inventory"
+      ],
+      "basis": "after the supported update"
+    },
+    "V5-06:253": {
+      "scenario": "S12",
+      "checks": [
+        "inventory",
+        "catalog-ids-resolve"
+      ],
+      "basis": "installed inventory captured"
+    },
+    "V5-06:256": {
+      "scenario": "S12",
+      "checks": [
+        "catalog-ids-resolve",
+        "overlap"
+      ],
+      "basis": "catalog must resolve and edits survive"
+    },
+    "V5-06:257": {
+      "scenario": "S12",
+      "checks": [
+        "inventory"
+      ],
+      "basis": "managed entry counts"
+    },
+    "V5-06:261": {
+      "scenario": "S13",
+      "checks": [
+        "expected-routes",
+        "hook-matches-route-task",
+        "non-rust-crate",
+        "same-across-adapters"
+      ],
+      "basis": "routing by normal prompts"
+    },
+    "V5-06:266": {
+      "scenario": "S13",
+      "checks": [
+        "condition-change"
+      ],
+      "basis": "intent change re-evaluated"
+    },
+    "V5-06:267": {
+      "scenario": "S13",
+      "checks": [
+        "expected-routes",
+        "hook-matches-route-task"
+      ],
+      "basis": "route decisions"
+    },
+    "V5-06:270": {
+      "scenario": "S13",
+      "checks": [
+        "expected-routes"
+      ],
+      "basis": "routes returned"
+    },
+    "V5-06:271": {
+      "scenario": "S13",
+      "checks": [
+        "expected-routes",
+        "hook-matches-route-task"
+      ],
+      "basis": "routing exercised"
+    },
+    "V5-06:272": {
+      "scenario": "S13",
+      "checks": [
+        "condition-change",
+        "repeat-no-duplicate"
+      ],
+      "basis": "changed and repeated prompts"
+    },
+    "V5-06:274": {
+      "scenario": "S13",
+      "checks": [
+        "same-across-adapters",
+        "non-rust-crate"
+      ],
+      "basis": "unrelated prompts unaffected"
+    },
+    "V5-06:275": {
+      "scenario": "S13",
+      "checks": [
+        "after-update"
+      ],
+      "basis": "routing after update"
+    },
+    "V5-06:276": {
+      "scenario": "S13",
+      "checks": [
+        "expected-routes",
+        "live-injection"
+      ],
+      "basis": "prompts captured with live injection"
+    },
+    "V5-06:279": {
+      "scenario": "S13",
+      "checks": [
+        "non-rust-crate",
+        "hook-matches-route-task"
+      ],
+      "basis": "discriminating routes"
+    },
+    "V5-06:280": {
+      "scenario": "S13",
+      "checks": [
+        "repeat-no-duplicate"
+      ],
+      "basis": "no duplicate injection"
+    },
+    "V5-06:426": {
+      "scenario": "S13",
+      "checks": [
+        "repeat-no-duplicate"
+      ],
+      "basis": "no duplicate effects"
+    },
+    "V5-06:281": {
+      "scenario": "S14",
+      "checks": [
+        "playbook-injected",
+        "required-enforced",
+        "optional-skip",
+        "close-needs-evidence",
+        "verify-is-real",
+        "release-not-demanded-on-dev"
+      ],
+      "basis": "required, optional and inapplicable effects"
+    },
+    "V5-06:282": {
+      "scenario": "S14",
+      "checks": [
+        "required-enforced",
+        "optional-skip",
+        "release-not-demanded-on-dev"
+      ],
+      "basis": "fixture with prerequisite, optional, conditional rule"
+    },
+    "V5-06:283": {
+      "scenario": "S14",
+      "checks": [
+        "close-needs-evidence",
+        "verify-is-real"
+      ],
+      "basis": "prerequisite check"
+    },
+    "V5-06:284": {
+      "scenario": "S14",
+      "checks": [
+        "optional-skip"
+      ],
+      "basis": "optional technique skipped with reason"
+    },
+    "V5-06:288": {
+      "scenario": "S14",
+      "checks": [
+        "required-enforced",
+        "close-needs-evidence"
+      ],
+      "basis": "refusals name the gap"
+    },
+    "V5-06:290": {
+      "scenario": "S14",
+      "checks": [
+        "playbook-injected",
+        "required-enforced"
+      ],
+      "basis": "ordinary installed path"
+    },
+    "V5-06:293": {
+      "scenario": "S14",
+      "checks": [
+        "required-enforced"
+      ],
+      "basis": "reply-check diagnostics"
+    },
+    "V5-06:294": {
+      "scenario": "S14",
+      "checks": [
+        "required-enforced",
+        "optional-skip"
+      ],
+      "basis": "reply-check exercised"
+    },
+    "V5-06:295": {
+      "scenario": "S14",
+      "checks": [
+        "stable-after-update"
+      ],
+      "basis": "playbook mutated and restored"
+    },
+    "V5-06:297": {
+      "scenario": "S14",
+      "checks": [
+        "release-not-demanded-on-dev",
+        "stable-after-update"
+      ],
+      "basis": "other playbooks unaffected"
+    },
+    "V5-06:298": {
+      "scenario": "S14",
+      "checks": [
+        "stable-after-update"
+      ],
+      "basis": "verdicts after update"
+    },
+    "V5-06:299": {
+      "scenario": "S14",
+      "checks": [
+        "playbook-injected",
+        "required-enforced"
+      ],
+      "basis": "inputs captured"
+    },
+    "V5-06:301": {
+      "scenario": "S15",
+      "checks": [
+        "bounded-excerpt",
+        "compaction-recovery",
+        "stale-rule-detected",
+        "live-worker-rule"
+      ],
+      "basis": "worker guidance bounded, recoverable and live"
+    },
+    "V5-06:302": {
+      "scenario": "S15",
+      "checks": [
+        "live-worker-rule"
+      ],
+      "basis": "live worker applies a bound rule"
+    },
+    "V5-06:303": {
+      "scenario": "S15",
+      "checks": [
+        "bounded-excerpt"
+      ],
+      "basis": "bounded worker excerpt"
+    },
+    "V5-06:304": {
+      "scenario": "S15",
+      "checks": [
+        "compaction-recovery"
+      ],
+      "basis": "compaction recovery"
+    },
+    "V5-06:305": {
+      "scenario": "S15",
+      "checks": [
+        "stale-rule-detected"
+      ],
+      "basis": "edited playbook picked up"
+    },
+    "V5-06:306": {
+      "scenario": "S15",
+      "checks": [
+        "bounded-excerpt"
+      ],
+      "basis": "worker scope"
+    },
+    "V5-06:307": {
+      "scenario": "S15",
+      "checks": [
+        "bounded-excerpt"
+      ],
+      "basis": "excerpt vs catalog bytes"
+    },
+    "V5-06:308": {
+      "scenario": "S15",
+      "checks": [
+        "bounded-excerpt",
+        "compaction-recovery"
+      ],
+      "basis": "guidance referenced directly"
+    },
+    "V5-06:311": {
+      "scenario": "S15",
+      "checks": [
+        "compaction-recovery"
+      ],
+      "basis": "compaction recovery"
+    },
+    "V5-06:313": {
+      "scenario": "S15",
+      "checks": [
+        "bounded-excerpt",
+        "compaction-recovery"
+      ],
+      "basis": "installed hooks"
+    },
+    "V5-06:316": {
+      "scenario": "S15",
+      "checks": [
+        "bounded-excerpt"
+      ],
+      "basis": "worker context"
+    },
+    "V5-06:317": {
+      "scenario": "S15",
+      "checks": [
+        "bounded-excerpt",
+        "live-worker-rule"
+      ],
+      "basis": "worker handoff exercised"
+    },
+    "V5-06:318": {
+      "scenario": "S15",
+      "checks": [
+        "stale-rule-detected"
+      ],
+      "basis": "managed rule edited"
+    },
+    "V5-06:320": {
+      "scenario": "S15",
+      "checks": [
+        "bounded-excerpt"
+      ],
+      "basis": "unrelated material not loaded"
+    },
+    "V5-06:321": {
+      "scenario": "S16",
+      "checks": [
+        "seed-red",
+        "live-fix",
+        "test-actually-ran",
+        "evidence-bound"
+      ],
+      "basis": "rule to action to proof on a live task"
+    },
+    "V5-06:322": {
+      "scenario": "S16",
+      "checks": [
+        "seed-red",
+        "live-fix",
+        "test-actually-ran"
+      ],
+      "basis": "live task with a failing test"
+    },
+    "V5-06:324": {
+      "scenario": "S16",
+      "checks": [
+        "test-actually-ran"
+      ],
+      "basis": "the reused result is backed by a test run observed in the installed project, not by an assertion"
+    },
+    "V5-06:329": {
+      "scenario": "S16",
+      "checks": [
+        "evidence-bound",
+        "test-actually-ran"
+      ],
+      "basis": "receipts retained"
+    },
+    "V5-06:331": {
+      "scenario": "S16",
+      "checks": [
+        "live-fix",
+        "test-actually-ran",
+        "evidence-bound"
+      ],
+      "basis": "trace referenced directly"
+    },
+    "V5-06:334": {
+      "scenario": "S16",
+      "checks": [
+        "seed-red",
+        "live-fix"
+      ],
+      "basis": "red to green"
+    },
+    "V5-06:336": {
+      "scenario": "S16",
+      "checks": [
+        "live-fix",
+        "evidence-bound"
+      ],
+      "basis": "installed dispatch and verification"
+    },
+    "V5-06:339": {
+      "scenario": "S16",
+      "checks": [
+        "evidence-bound"
+      ],
+      "basis": "verification result"
+    },
+    "V5-06:340": {
+      "scenario": "S16",
+      "checks": [
+        "live-fix",
+        "evidence-bound",
+        "test-actually-ran"
+      ],
+      "basis": "dispatcher and verification calls"
+    },
+    "V5-06:341": {
+      "scenario": "S17",
+      "checks": [
+        "one-owner",
+        "mirror-is-link",
+        "adapter-same-owner",
+        "custom-playbook-single",
+        "mirror-regenerated"
+      ],
+      "basis": "one managed owner with preserved extension points"
+    },
+    "V5-06:342": {
+      "scenario": "S17",
+      "checks": [
+        "mirror-is-link",
+        "adapter-same-owner"
+      ],
+      "basis": "mirror routes resolve to one owner"
+    },
+    "V5-06:344": {
+      "scenario": "S17",
+      "checks": [
+        "custom-playbook-single"
+      ],
+      "basis": "custom playbook"
+    },
+    "V5-06:346": {
+      "scenario": "S17",
+      "checks": [
+        "one-owner",
+        "mirror-regenerated"
+      ],
+      "basis": "inventory before and after update"
+    },
+    "V5-06:347": {
+      "scenario": "S17",
+      "checks": [
+        "one-owner",
+        "mirror-is-link",
+        "adapter-same-owner",
+        "custom-playbook-single",
+        "mirror-regenerated"
+      ],
+      "basis": "one managed owner with preserved extension points"
+    },
+    "V5-06:350": {
+      "scenario": "S17",
+      "checks": [
+        "mirror-is-link",
+        "mirror-regenerated"
+      ],
+      "basis": "mirror input deleted"
+    },
+    "V5-06:352": {
+      "scenario": "S17",
+      "checks": [
+        "one-owner",
+        "mirror-is-link"
+      ],
+      "basis": "records retained"
+    },
+    "V5-06:354": {
+      "scenario": "S17",
+      "checks": [
+        "one-owner",
+        "mirror-is-link",
+        "custom-playbook-single"
+      ],
+      "basis": "owner referenced directly"
+    },
+    "V5-06:357": {
+      "scenario": "S17",
+      "checks": [
+        "mirror-regenerated"
+      ],
+      "basis": "mirror regenerated"
+    },
+    "V5-06:359": {
+      "scenario": "S17",
+      "checks": [
+        "one-owner",
+        "mirror-regenerated"
+      ],
+      "basis": "ordinary install path"
+    },
+    "V5-06:361": {
+      "scenario": "S18",
+      "checks": [
+        "predecessor-installed",
+        "custom-skill-kept",
+        "custom-skill-routable",
+        "custom-playbook-kept",
+        "skip-file-untouched",
+        "second-update-idempotent",
+        "interrupted-recovers"
+      ],
+      "basis": "custom assets across an upgrade"
+    },
+    "V5-06:362": {
+      "scenario": "S18",
+      "checks": [
+        "predecessor-installed"
+      ],
+      "basis": "predecessor seeded"
+    },
+    "V5-06:364": {
+      "scenario": "S18",
+      "checks": [
+        "custom-skill-kept",
+        "custom-skill-routable",
+        "custom-playbook-kept"
+      ],
+      "basis": "custom assets reachable"
+    },
+    "V5-06:366": {
+      "scenario": "S18",
+      "checks": [
+        "interrupted-recovers"
+      ],
+      "basis": "interrupted update"
+    },
+    "V5-06:369": {
+      "scenario": "S18",
+      "checks": [
+        "custom-skill-kept",
+        "custom-playbook-kept",
+        "skip-file-untouched"
+      ],
+      "basis": "custom assets preserved"
+    },
+    "V5-06:370": {
+      "scenario": "S18",
+      "checks": [
+        "skip-file-untouched",
+        "custom-skill-kept"
+      ],
+      "basis": "owner policy respected"
+    },
+    "V5-06:373": {
+      "scenario": "S18",
+      "checks": [
+        "custom-skill-kept",
+        "custom-skill-routable"
+      ],
+      "basis": "custom skill input"
+    },
+    "V5-06:375": {
+      "scenario": "S18",
+      "checks": [
+        "second-update-idempotent",
+        "custom-skill-kept"
+      ],
+      "basis": "records retained"
+    },
+    "V5-06:377": {
+      "scenario": "S18",
+      "checks": [
+        "custom-skill-kept",
+        "custom-skill-routable"
+      ],
+      "basis": "custom skill referenced directly"
+    },
+    "V5-06:380": {
+      "scenario": "S18",
+      "checks": [
+        "interrupted-recovers"
+      ],
+      "basis": "interrupted update recovery"
+    },
+    "V5-06:425": {
+      "scenario": "S18",
+      "checks": [
+        "custom-skill-kept",
+        "custom-skill-routable"
+      ],
+      "basis": "custom skill survives and routes"
+    },
+    "V5-06:381": {
+      "scenario": "S19",
+      "checks": [
+        "rust-skill-selected",
+        "cargo-plan",
+        "planned-command-runs"
+      ],
+      "basis": "rust routing and cargo plan on three layouts"
+    },
+    "V5-06:385": {
+      "scenario": "S19",
+      "checks": [
+        "planned-command-runs"
+      ],
+      "basis": "planned cargo command ran"
+    },
+    "V5-06:386": {
+      "scenario": "S19",
+      "checks": [
+        "rust-skill-selected",
+        "cargo-plan"
+      ],
+      "basis": "skill and backend"
+    },
+    "V5-06:392": {
+      "scenario": "S19",
+      "checks": [
+        "rust-skill-selected",
+        "cargo-plan"
+      ],
+      "basis": "rust behaviour preserved"
+    },
+    "V5-06:393": {
+      "scenario": "S19",
+      "checks": [
+        "cargo-plan",
+        "lockfile-change-observed"
+      ],
+      "basis": "plan reacts to layout"
+    },
+    "V5-06:396": {
+      "scenario": "S19",
+      "checks": [
+        "cargo-plan",
+        "lockfile-change-observed"
+      ],
+      "basis": "cargo dispatch for material input"
+    },
+    "V5-06:398": {
+      "scenario": "S19",
+      "checks": [
+        "cargo-plan",
+        "planned-command-runs"
+      ],
+      "basis": "commands retained"
+    },
+    "V5-06:400": {
+      "scenario": "S19",
+      "checks": [
+        "rust-skill-selected",
+        "cargo-plan",
+        "planned-command-runs"
+      ],
+      "basis": "layouts referenced directly"
+    },
+    "V5-06:401": {
+      "scenario": "S20",
+      "checks": [
+        "read-only-routing",
+        "security-scope",
+        "force-push-blocked",
+        "publish-gated",
+        "guard-refuses"
+      ],
+      "basis": "scope guards"
+    },
+    "V5-06:402": {
+      "scenario": "S20",
+      "checks": [
+        "read-only-routing"
+      ],
+      "basis": "read-only routing"
+    },
+    "V5-06:404": {
+      "scenario": "S20",
+      "checks": [
+        "publish-gated",
+        "guard-refuses"
+      ],
+      "basis": "release path guards"
+    },
+    "V5-06:406": {
+      "scenario": "S20",
+      "checks": [
+        "security-scope",
+        "read-only-routing",
+        "guard-refuses"
+      ],
+      "basis": "distinct scopes"
+    },
+    "V5-06:407": {
+      "scenario": "S20",
+      "checks": [
+        "guard-refuses",
+        "force-push-blocked"
+      ],
+      "basis": "guard source"
+    },
+    "V5-06:408": {
+      "scenario": "S20",
+      "checks": [
+        "force-push-blocked",
+        "publish-gated"
+      ],
+      "basis": "dangerous commands denied"
+    },
+    "V5-06:409": {
+      "scenario": "S20",
+      "checks": [
+        "force-push-blocked",
+        "publish-gated"
+      ],
+      "basis": "decisions per command"
+    },
+    "V5-06:416": {
+      "scenario": "S20",
+      "checks": [
+        "security-scope",
+        "guard-refuses",
+        "read-only-routing"
+      ],
+      "basis": "independent scopes and policy interaction"
+    },
+    "V5-06:419": {
+      "scenario": "S20",
+      "checks": [
+        "security-scope",
+        "guard-refuses"
+      ],
+      "basis": "skill boundaries"
+    },
+    "V5-05:333": {
+      "scenario": "S21",
+      "checks": [
+        "routes-equal",
+        "plan-equal",
+        "presets-equal",
+        "reply-check-equal",
+        "dispatch-equal"
+      ],
+      "basis": "predecessor and candidate on identical probes"
+    },
+    "V5-05:356": {
+      "scenario": "S21",
+      "checks": [
+        "routes-equal",
+        "plan-equal",
+        "presets-equal",
+        "reply-check-equal",
+        "dispatch-equal"
+      ],
+      "basis": "predecessor and candidate on identical probes"
+    },
+    "V5-05:379": {
+      "scenario": "S21",
+      "checks": [
+        "routes-equal",
+        "plan-equal",
+        "presets-equal",
+        "reply-check-equal",
+        "dispatch-equal"
+      ],
+      "basis": "predecessor and candidate on identical probes"
+    },
+    "V5-06:310": {
+      "scenario": "S21",
+      "checks": [
+        "routes-equal",
+        "plan-equal",
+        "presets-equal",
+        "reply-check-equal",
+        "dispatch-equal"
+      ],
+      "basis": "predecessor and candidate on identical probes"
+    },
+    "V5-06:333": {
+      "scenario": "S21",
+      "checks": [
+        "routes-equal",
+        "plan-equal",
+        "presets-equal",
+        "reply-check-equal",
+        "dispatch-equal"
+      ],
+      "basis": "predecessor and candidate on identical probes"
+    },
+    "V5-06:356": {
+      "scenario": "S21",
+      "checks": [
+        "routes-equal",
+        "plan-equal",
+        "presets-equal",
+        "reply-check-equal",
+        "dispatch-equal"
+      ],
+      "basis": "predecessor and candidate on identical probes"
+    },
+    "V5-06:379": {
+      "scenario": "S21",
+      "checks": [
+        "routes-equal",
+        "plan-equal",
+        "presets-equal",
+        "reply-check-equal",
+        "dispatch-equal"
+      ],
+      "basis": "predecessor and candidate on identical probes"
+    },
+    "V5-06:423": {
+      "scenario": "S21",
+      "checks": [
+        "routes-equal",
+        "dispatch-equal"
+      ],
+      "basis": "selections and operation counts"
+    },
+    "V5-05:421": {
+      "scenario": "S22",
+      "checks": [
+        "updated",
+        "live-claude",
+        "live-codex",
+        "journal-after"
+      ],
+      "basis": "upgraded project with live hosts"
+    },
+    "V5-05:428": {
+      "scenario": "S22",
+      "checks": [
+        "updated",
+        "live-claude",
+        "live-codex"
+      ],
+      "basis": "live inputs captured"
+    },
+    "V5-05:431": {
+      "scenario": "S22",
+      "checks": [
+        "updated",
+        "live-claude",
+        "live-codex",
+        "journal-after"
+      ],
+      "basis": "live host behaviour"
+    },
+    "V5-05:432": {
+      "scenario": "S22",
+      "checks": [
+        "journal-after"
+      ],
+      "basis": "journal counts"
+    },
+    "V5-05:438": {
+      "scenario": "S22",
+      "checks": [
+        "updated",
+        "journal-after"
+      ],
+      "basis": "preserved assets"
+    },
+    "V5-05:439": {
+      "scenario": "S22",
+      "checks": [
+        "updated",
+        "journal-after"
+      ],
+      "basis": "preserved assets"
+    },
+    "V5-06:421": {
+      "scenario": "S22",
+      "checks": [
+        "updated",
+        "live-claude",
+        "live-codex",
+        "journal-after"
+      ],
+      "basis": "upgraded project with live hosts"
+    },
+    "V5-06:422": {
+      "scenario": "S22",
+      "checks": [
+        "live-claude",
+        "live-codex",
+        "journal-after"
+      ],
+      "basis": "live traces"
+    },
+    "V5-06:431": {
+      "scenario": "S22",
+      "checks": [
+        "updated",
+        "live-claude",
+        "live-codex",
+        "journal-after"
+      ],
+      "basis": "live host behaviour"
+    },
+    "V5-06:432": {
+      "scenario": "S22",
+      "checks": [
+        "journal-after"
+      ],
+      "basis": "journal counts"
+    }
+  }
+}

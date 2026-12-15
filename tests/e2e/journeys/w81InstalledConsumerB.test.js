@@ -61,7 +61,7 @@ describe('following the operation from the installed entry point to its owner', 
     c.prompt('Add a CSV export to src/report.js.');
     fs.mkdirSync(path.join(c.root, 'src'), { recursive: true });
     fs.writeFileSync(path.join(c.root, 'src/report.js'), 'export const csv = 1;\n');
-    expect(c.cli('verify', 'all', 'test', 'tests/report.test.js', '--files', 'src/report.js').code).toBe(0);
+    expect(c.cli('verify', 'all', 'test', 'true # tests/report.test.js', '--run', '--files', 'src/report.js').code).toBe(0);
     expect(c.cli('close-check').code).toBe(0);
     fs.writeFileSync(path.join(c.root, 'src/report.js'), 'export const csv = 2;\n');
     const r = c.cli('close-check');
@@ -102,7 +102,7 @@ describe('following the operation from the installed entry point to its owner', 
     git('init', '-q'); git('add', '-A'); git('-c', 'user.email=a@example.invalid', '-c', 'user.name=a', 'commit', '-qm', 'seed');
     const head = git('rev-parse', 'HEAD').stdout.trim();
     c.cli('capture', 'Add a CSV export to src/report.js.');
-    c.cli('verify', 'all', 'test', 'tests/report.test.js');
+    c.cli('verify', 'all', 'test', 'true # tests/report.test.js', '--run');
     const up = c.events().find((e) => e.kind === 'ac.update' && e.data.evidence);
     expect(up.data.evidence.candidate.head).toBe(head);
   });

@@ -71,10 +71,10 @@ describe('candidate identity and scope', () => {
   // V5-10 #308
   it('the CLI verify is the canonical producer: evidence carries the candidate, file hashes, task and revision', async () => {
     const c = await repo();
-    const r = await cli(c, 'verify', 'AC-1', 'test', 'vitest tests/totals.test.js 4 passed', '--files', 'src/totals.js');
-    expect(r.out).toContain('verified AC-1 by test vitest tests/totals.test.js 4 passed');
+    const r = await cli(c, 'verify', 'AC-1', 'test', 'true # vitest tests/totals.test.js 4 passed', '--run', '--files', 'src/totals.js');
+    expect(r.out).toContain('verified AC-1 by test true # vitest tests/totals.test.js 4 passed');
     const [ev] = await evOf(c, 'AC-1');
-    expect(ev).toMatchObject({ kind: 'test', ref: 'vitest tests/totals.test.js 4 passed', taskId: 'T-1', taskRevision: 1, files: ['src/totals.js'], candidate: candidateOf(c.projectRoot) });
+    expect(ev).toMatchObject({ kind: 'test', ref: 'true # vitest tests/totals.test.js 4 passed', taskId: 'T-1', taskRevision: 1, files: ['src/totals.js'], candidate: candidateOf(c.projectRoot) });
     expect(ev.hashes['src/totals.js']).toMatch(/^[0-9a-f]{40}$/);
   });
 });
@@ -86,8 +86,8 @@ describe('selective reuse and reopening', () => {
   // V5-10 #116
   it('a corrective edit reopens only the requirement whose bound file changed; the other proof stays reusable', async () => {
     const c = await repo();
-    await cli(c, 'verify', 'AC-1', 'test', 'vitest totals 4 passed', '--files', 'src/totals.js');
-    await cli(c, 'verify', 'AC-2', 'test', 'vitest csv 2 passed', '--files', 'src/csv.js');
+    await cli(c, 'verify', 'AC-1', 'test', 'true # vitest totals 4 passed', '--run', '--files', 'src/totals.js');
+    await cli(c, 'verify', 'AC-2', 'test', 'true # vitest csv 2 passed', '--run', '--files', 'src/csv.js');
     expect((await check(c)).verdict).toBe('closable');
     write(c, 'src/totals.js', 'export const round = (x) => Math.round(x * 100) / 100;\n');
     const r = await check(c);
@@ -101,13 +101,13 @@ describe('selective reuse and reopening', () => {
   // V5-10 #313
   it('the installed close-check names the stale file, exits 1 and becomes closable after re-verification', async () => {
     const c = await repo();
-    await cli(c, 'verify', 'all', 'test', 'vitest 6 passed', '--files', 'src/totals.js');
+    await cli(c, 'verify', 'all', 'test', 'true # vitest 6 passed', '--run', '--files', 'src/totals.js');
     write(c, 'src/totals.js', 'export const round = () => 0;\n');
     let r = await cli(c, 'close-check');
     expect(r.code).toBe(1);
     expect(r.out).toContain('[UKit]   - R-1: stale evidence (src/totals.js)');
     expect(r.out).toContain('not-closable (0/2 requirement(s) satisfied)');
-    await cli(c, 'verify', 'all', 'test', 'vitest 6 passed after fix', '--files', 'src/totals.js');
+    await cli(c, 'verify', 'all', 'test', 'true # vitest 6 passed after fix', '--run', '--files', 'src/totals.js');
     r = await cli(c, 'close-check');
     expect(r.code).toBe(0);
     expect(r.out).toContain('closable (2/2 requirement(s) satisfied)');
@@ -117,7 +117,7 @@ describe('selective reuse and reopening', () => {
   // V5-10 #309
   it('evidence without files falls back to the candidate: a new staged source file reopens it as candidate-changed', async () => {
     const c = await repo();
-    await cli(c, 'verify', 'AC-1', 'test', 'vitest totals 4 passed');
+    await cli(c, 'verify', 'AC-1', 'test', 'true # vitest totals 4 passed', '--run');
     expect((await check(c)).candidateUnbound).toEqual(['AC-1']);
     write(c, 'src/extra.js', 'export default 1;\n');
     git(c, 'add', 'src/extra.js');
@@ -131,7 +131,7 @@ describe('selective reuse and reopening', () => {
   it('committing exactly the verified dirty diff keeps the proof valid; committing more reopens it', async () => {
     const c = await repo();
     write(c, 'src/totals.js', 'export const round = (x) => Math.round(x * 100) / 100;\n');
-    await cli(c, 'verify', 'AC-1', 'test', 'vitest totals 4 passed');
+    await cli(c, 'verify', 'AC-1', 'test', 'true # vitest totals 4 passed', '--run');
     const [ev] = await evOf(c, 'AC-1');
     git(c, 'commit', '-qam', 'fix rounding');
     expect(evidenceStale(c.projectRoot, ev)).toBeNull();
@@ -144,7 +144,7 @@ describe('selective reuse and reopening', () => {
   // V5-10 #109
   it('per-file hashes are authoritative over the candidate: an unrelated commit does not reopen file-bound proof', async () => {
     const c = await repo();
-    await cli(c, 'verify', 'AC-1', 'test', 'vitest totals 4 passed', '--files', 'src/totals.js');
+    await cli(c, 'verify', 'AC-1', 'test', 'true # vitest totals 4 passed', '--run', '--files', 'src/totals.js');
     write(c, 'README.md', '# docs\n');
     git(c, 'add', '.'); git(c, 'commit', '-qm', 'docs');
     const [ev] = await evOf(c, 'AC-1');
@@ -157,7 +157,7 @@ describe('selective reuse and reopening', () => {
   // V5-10 #118
   it('evidence recorded under an older task revision no longer counts after steering bumps the task', async () => {
     const c = await repo();
-    await cli(c, 'verify', 'AC-1', 'test', 'vitest totals 4 passed', '--files', 'src/totals.js');
+    await cli(c, 'verify', 'AC-1', 'test', 'true # vitest totals 4 passed', '--run', '--files', 'src/totals.js');
     const { mutateGraph } = await import('../../template_project/.claude/ukit/runtime/mission/graph.mjs');
     await mutateGraph(A(c), (g) => g.apply('task.update', { id: 'T-1', patch: { revision: 2 } }));
     const r = await check(c);

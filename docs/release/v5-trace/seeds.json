@@ -166051,7 +166051,7 @@
    "status": "done",
    "refs": [
     "test:tests/mission/plan.test.js#blockers record cause and exact prerequisite; clearing resumes the plan",
-    "test:tests/mission/w33ClosureReceipts.test.js#each remaining blocker in the closure report names its actual cause"
+    "test:tests/mission/w33ClosureReceiptsJobs.test.js#each remaining blocker in the closure report names its actual cause"
    ],
    "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L4051-4550"
@@ -166718,7 +166718,7 @@
    "refs": [
     "test:tests/mission/ownerStopTask.test.js#a stop-requested background job ends cancelled when its notification arrives",
     "test:tests/mission/stopObligations.test.js#denies a 4th dispatch, records a late result at its origin without lifting STOP, resumes explicitly, replay is idempotent",
-    "test:tests/mission/w33ClosureReceipts.test.js#a background bash job that finishes after STOP"
+    "test:tests/mission/w33ClosureReceiptsJobs.test.js#a background bash job that finishes after STOP"
    ],
    "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L4051-4550"
@@ -168941,7 +168941,7 @@
    "status": "done",
    "refs": [
     "test:tests/mission/plan.test.js#blockers record cause and exact prerequisite; clearing resumes the plan",
-    "test:tests/mission/w33ClosureReceipts.test.js#each remaining blocker in the closure report names its actual cause"
+    "test:tests/mission/w33ClosureReceiptsJobs.test.js#each remaining blocker in the closure report names its actual cause"
    ],
    "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L4051-4550"
@@ -169290,7 +169290,7 @@
    "refs": [
     "test:tests/mission/a38ClosureReconcile.test.js#a deferred requirement with a reason does not block and is reported",
     "test:tests/mission/a38ClosureReconcile.test.js#a requirement silently dropped (unknown status) blocks closure and is listed",
-    "test:tests/mission/w33ClosureReceipts.test.js#verified, pending, failed, blocked and inapplicable conditions"
+    "test:tests/mission/w33ClosureReceiptsJobs.test.js#verified, pending, failed, blocked and inapplicable conditions"
    ],
    "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053"
@@ -169696,7 +169696,7 @@
    "status": "done",
    "refs": [
     "test:tests/mission/plan-boundaries.test.js#a deadline is not proof the worker stopped: reconcile the host id before retry, then apply the late result once",
-    "test:tests/mission/w33ClosureReceipts.test.js#a nonzero exit is a failed verification",
+    "test:tests/mission/w33ClosureReceiptsJobs.test.js#a nonzero exit is a failed verification",
     "test:tests/release/publishGuard.test.js#refuses any phase that did not end in native exit 0"
    ],
    "gap": "",
@@ -169735,7 +169735,7 @@
    "status": "done",
    "refs": [
     "test:tests/mission/plan.test.js#blockers record cause and exact prerequisite; clearing resumes the plan",
-    "test:tests/mission/w33ClosureReceipts.test.js#genuinely unavailable proof is never accepted"
+    "test:tests/mission/w33ClosureReceiptsJobs.test.js#genuinely unavailable proof is never accepted"
    ],
    "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053"
@@ -170904,7 +170904,7 @@
     "test:tests/mission/a38ClosureReconcile.test.js#a deferred requirement with a reason does not block and is reported",
     "test:tests/mission/v5ClosureClaimAudit.test.js#a passing check, a pending check and an unmet deliverable coexist: close-check refuses and lists each distinctly",
     "test:tests/mission/v5ClosureClaimAudit.test.js#a scoped change closes on its requirements while the wider rewrite sits in the backlog",
-    "test:tests/mission/w33ClosureReceipts.test.js#verified, pending, failed, blocked and inapplicable conditions"
+    "test:tests/mission/w33ClosureReceiptsJobs.test.js#verified, pending, failed, blocked and inapplicable conditions"
    ],
    "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053"
@@ -171701,7 +171701,7 @@
    "refs": [
     "test:tests/mission/a22Scenario.test.js#duplicate failure notifications are one effective result and the goal stays open",
     "test:tests/mission/a38ClaimAudit.test.js#evidence recorded as UNKNOWN or unavailable is refused and does not close the claim",
-    "test:tests/mission/w33ClosureReceipts.test.js#a genuine failure keeps the affected requirement unverified"
+    "test:tests/mission/w33ClosureReceiptsJobs.test.js#a genuine failure keeps the affected requirement unverified"
    ],
    "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053"
@@ -171714,7 +171714,7 @@
    "refs": [
     "test:tests/mission/plan-boundaries.test.js#a deadline is not proof the worker stopped: reconcile the host id before retry, then apply the late result once",
     "test:tests/mission/stopObligations.test.js#an intent without receipt is an uncertain ack",
-    "test:tests/mission/w33ClosureReceipts.test.js#a lost notification leaves the job unresolved"
+    "test:tests/mission/w33ClosureReceiptsJobs.test.js#a lost notification leaves the job unresolved"
    ],
    "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053"
@@ -171739,7 +171739,7 @@
    "refs": [
     "test:tests/mission/plan.test.js#blockers record cause and exact prerequisite; clearing resumes the plan",
     "test:tests/mission/v5LifecycleReassess.test.js#independent ready branch (declared after) proceeds while a dependency job runs",
-    "test:tests/mission/w33ClosureReceipts.test.js#records the waiting reason and the independent milestone"
+    "test:tests/mission/w33ClosureReceiptsJobs.test.js#records the waiting reason and the independent milestone"
    ],
    "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053"
@@ -172292,7 +172292,7 @@
    "refs": [
     "test:tests/mission/stopObligations.test.js#a release mission stays open without a publish receipt",
     "test:tests/mission/v5DecisionGrantScope.test.js#publication is not-eligible with the exact missing evidence while independent milestones stay ready",
-    "test:tests/mission/w33ClosureReceipts.test.js#a release missing its grant is refused"
+    "test:tests/mission/w33ClosureReceiptsJobs.test.js#a release missing its grant is refused"
    ],
    "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053"
@@ -172305,7 +172305,7 @@
    "refs": [
     "test:tests/mission/stopObligations.test.js#a dev-only mission closes on its own verification with no publication obligation",
     "test:tests/mission/v5LifecycleReassess.test.js#independent ready branch (declared after) proceeds while a dependency job runs",
-    "test:tests/mission/w33ClosureReceipts.test.js#a release missing its grant is refused"
+    "test:tests/mission/w33ClosureReceiptsJobs.test.js#a release missing its grant is refused"
    ],
    "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053"
@@ -172880,7 +172880,7 @@
    "refs": [
     "test:tests/mission/a38ClaimAudit.test.js#every done requirement in docs/release/v5-trace resolves to an existing commit or test name (0 stale)",
     "test:tests/mission/v5ClosureClaimAudit.test.js#a passing check, a pending check and an unmet deliverable coexist: close-check refuses and lists each distinctly",
-    "test:tests/mission/w33ClosureReceipts.test.js#the close-check summary matches the underlying evidence records"
+    "test:tests/mission/w33ClosureReceiptsJobs.test.js#the close-check summary matches the underlying evidence records"
    ],
    "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053"
@@ -172914,7 +172914,7 @@
    "refs": [
     "test:tests/mission/a38ClaimAudit.test.js#real evidence closes it; a revision bump makes close-check refuse again naming the stale requirement",
     "test:tests/mission/v5ClosureClaimAudit.test.js#a stale review and a foreign receipt do not carry forward; fresh evidence does",
-    "test:tests/mission/w33ClosureReceipts.test.js#providing the actual missing result recomputes"
+    "test:tests/mission/w33ClosureReceiptsJobs.test.js#providing the actual missing result recomputes"
    ],
    "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053"
@@ -173896,7 +173896,7 @@
    "status": "done",
    "refs": [
     "test:tests/mission/plan.test.js#blockers record cause and exact prerequisite; clearing resumes the plan",
-    "test:tests/mission/w33ClosureReceipts.test.js#each remaining blocker in the closure report names its actual cause"
+    "test:tests/mission/w33ClosureReceiptsJobs.test.js#each remaining blocker in the closure report names its actual cause"
    ],
    "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053"

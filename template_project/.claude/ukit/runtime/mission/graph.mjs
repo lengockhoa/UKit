@@ -279,6 +279,8 @@ export function createGraph(snap) {
         if (mid) rec.missionId = mid;
         if (origin.jobId) rec.jobId = origin.jobId;
         if (origin.worktree) rec.worktree = origin.worktree;
+        // C7: proof that the test command actually ran (exit code + how it was bound); never taken from a bare ref.
+        if (evidence.runBound && Number.isInteger(evidence.runBound.exitCode)) rec.runBound = { exitCode: evidence.runBound.exitCode, via: String(evidence.runBound.via || '').slice(0, 60), ...(evidence.runBound.sha256 ? { sha256: String(evidence.runBound.sha256).slice(0, 64) } : {}), ts: Number(evidence.runBound.ts) || Date.now() };
         const cand = evidence.candidate || (root ? candidateOf(root) : null);
         if (cand) rec.candidate = cand;
         rec.env = evidence.env && typeof evidence.env === 'object' ? evidence.env : envOf();

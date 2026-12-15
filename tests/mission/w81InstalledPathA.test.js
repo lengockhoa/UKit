@@ -87,7 +87,7 @@ describe('the real journal schema and entry points', { timeout: 60000 }, () => {
     const before = p.cli('close-check');
     expect(before.code).toBe(1);
     expect(before.out).toContain('not-closable (0/1');
-    expect(p.cli('verify', 'all', 'test', 'tests/report.test.js').out).toContain('verified AC-1 by test tests/report.test.js');
+    expect(p.cli('verify', 'all', 'test', 'true # tests/report.test.js', '--run').out).toContain('verified AC-1 by test true # tests/report.test.js');
     const after = p.cli('close-check');
     expect(after.code).toBe(0);
     expect(after.out).toContain('closable (1/1 requirement(s) satisfied)');
@@ -135,13 +135,13 @@ describe('the real journal schema and entry points', { timeout: 60000 }, () => {
     const p = project();
     p.cli('capture', 'Add a CSV export to src/report.js.');
     p.cli('capture', 'Also add a PDF export to src/pdf.js.');
-    p.cli('verify', 'AC-1', 'test', 'tests/report.test.js');
+    p.cli('verify', 'AC-1', 'test', 'true # tests/report.test.js', '--run');
     const r = p.cli('close-check', '--json');
     expect(r.code).toBe(1);
     const rep = JSON.parse(r.out.slice(r.out.indexOf('{')));
     expect(rep).toMatchObject({ verdict: 'not-closable', requirements: { total: 2, satisfied: 1 }, unverified: [{ id: 'R-2', reason: 'unverified-ac' }] });
     expect(rep.audit.map((a) => [a.id, a.outcome])).toEqual([['R-1', 'satisfied'], ['R-2', 'unverified']]);
-    expect(rep.audit[0].results[0]).toMatchObject({ acId: 'AC-1', kind: 'test', ref: 'tests/report.test.js' });
+    expect(rep.audit[0].results[0]).toMatchObject({ acId: 'AC-1', kind: 'test', ref: 'true # tests/report.test.js' });
   });
   // V5-04 #49
   it('effective concurrency: orchestration.maxConcurrentSubagents in the installed config bounds admission through the hook', () => {

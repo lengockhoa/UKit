@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { checksForItem, redact, redactDeep, roleOf, verdictFor } from '../../scripts/e2e/v5-director-playbook-live.mjs';
+import { checksForItem, loadItemMap, redact, redactDeep, roleOf, verdictFor } from '../../scripts/e2e/v5-director-playbook-live.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const EVIDENCE = path.join(ROOT, 'docs/release/evidence/v5-05-06-installed-live-2026-12-15.json');
@@ -121,13 +121,45 @@ describe('harness pure helpers', () => {
     expect(JSON.stringify(o)).not.toMatch(/zed|abcdefghijklmnopqrstuvwx/);
   });
 
-  it('roleOf and checksForItem map ledger wording to scenario checks', () => {
+  it('roleOf maps ledger wording to a role', () => {
     expect(roleOf('Use authorized scoped test fixtures for mutation, failure injection, or recovery along X')).toBe('mut');
     expect(roleOf('something unrelated')).toBeNull();
-    const checks = { 'S02.reconciled': ok('S02.reconciled'), 'S02.live-x': ok('S02.live-x', 'live'), 'S02.invalid-dropped': ok('S02.invalid-dropped') };
-    const plain = checksForItem('S02', 'Exercise it through a supported runtime boundary', checks).sel.map((c) => c.id);
-    expect(plain).not.toContain('S02.live-x');
-    const live = checksForItem('S02', 'Prove it in real execution at the actual support level', checks).sel.map((c) => c.id);
-    expect(live).toContain('S02.live-x');
+  });
+
+  it('checksForItem uses only the explicit map; an unmapped item is not-proved with no fallback', () => {
+    const checks = { 'S02.a': ok('S02.a'), 'S02.b': ok('S02.b') };
+    const r = checksForItem('V5-05:1', 'anything', checks, {});
+    expect(r.sel).toEqual([]);
+    expect(r.reason).toMatch(/not in the explicit/);
+    const map = { 'V5-05:1': { scenario: 'S02', checks: ['a'], basis: 'because a' } };
+    const m = checksForItem('V5-05:1', 'anything', checks, map);
+    expect(m.sel.map((c) => c.id)).toEqual(['S02.a']);
+    expect(m.basis).toBe('because a');
+    expect(m.reason).toBeNull();
+  });
+
+  it('checksForItem refuses a missing or placeholder mapped check', () => {
+    const map = { 'V5-05:1': { scenario: 'S02', checks: ['a', 'gone'], basis: 'b' } };
+    expect(checksForItem('V5-05:1', 't', { 'S02.a': ok('S02.a') }, map).reason).toMatch(/missing or placeholder/);
+    const ph = { 'S02.a': { id: 'S02.a', ok: null, mode: 'cli', observed: '', why: 'placeholder' } };
+    expect(checksForItem('V5-05:1', 't', ph, { 'V5-05:1': { scenario: 'S02', checks: ['a'], basis: 'b' } }).reason).toMatch(/missing or placeholder/);
+  });
+
+  it('live-demanding wording needs a passing live check', () => {
+    const map = { 'V5-05:1': { scenario: 'S02', checks: ['a'], basis: 'b' } };
+    expect(checksForItem('V5-05:1', 'Prove it in real execution', { 'S02.a': ok('S02.a', 'cli') }, map).reason).toMatch(/live/);
+    expect(checksForItem('V5-05:1', 'Prove it in real execution', { 'S02.a': ok('S02.a', 'live') }, map).reason).toBeNull();
+    expect(checksForItem('V5-05:1', 'Exercise it through a supported boundary', { 'S02.a': ok('S02.a', 'cli') }, map).reason).toBeNull();
+  });
+
+  it('the shipped item map gives every entry a scenario, checks and a basis', () => {
+    const map = loadItemMap();
+    expect(Object.keys(map).length).toBeGreaterThan(100);
+    for (const [k, e] of Object.entries(map)) {
+      expect(/^V5-0[56]:\d+$/.test(k), k).toBe(true);
+      expect(/^S\d\d$/.test(e.scenario), k).toBe(true);
+      expect(e.checks.length, k).toBeGreaterThan(0);
+      expect(String(e.basis || '').length, k).toBeGreaterThan(0);
+    }
   });
 });

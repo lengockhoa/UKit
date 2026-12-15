@@ -19,6 +19,14 @@ describe('rust route entry (V5-16)', () => {
     expect(score('prompt', prompt.toLowerCase())).toBeGreaterThan(0);
   });
 
+  it.each(['Rust crate lib.rs', 'publish to crates.io', 'cargo crate layout', 'bump the crate version'])('routes crate phrasing "%s"', (prompt) => {
+    expect(score('prompt', prompt.toLowerCase())).toBeGreaterThan(0);
+  });
+
+  it.each(['crate logo css', 'fix the crates icon spacing', 'crate of beer label'])('does not route a bare crate word "%s"', (prompt) => {
+    expect(score('prompt', prompt.toLowerCase())).toBe(0);
+  });
+
   it('does not route unrelated files or prompts', () => {
     expect(score('file', 'src/app.js')).toBe(0);
     expect(score('prompt', 'rename the button label')).toBe(0);

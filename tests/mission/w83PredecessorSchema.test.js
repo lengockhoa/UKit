@@ -149,7 +149,7 @@ describe('hookless CLI path (Codex) over predecessor state', () => {
   // V5-11 #109
   it('verify records evidence on a predecessor AC and the graph reflects it', async () => {
     const root = seed();
-    await cli(root, 'verify', 'AC-3', 'test', 'vitest logo.test.js');
+    await cli(root, 'verify', 'AC-3', 'test', 'true # vitest logo.test.js', '--run');
     const g = await loadGraph({ projectRoot: root, missionId: MID });
     expect(g.state.acs['AC-3'].status).toBe('verified');
     expect(g.state.acs['AC-2'].status).not.toBe('verified');

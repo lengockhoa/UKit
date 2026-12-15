@@ -386,7 +386,12 @@ function planRequiredEvidence(plan, routeSummary = {}) {
 
     try {
       const mod = await import(pathToFileURL(routeCatalogPath).href);
-      return Array.isArray(mod.ROUTE_CATALOG) ? mod.ROUTE_CATALOG : [];
+      const base = Array.isArray(mod.ROUTE_CATALOG) ? mod.ROUTE_CATALOG : [];
+      // User-authored skills that declare frontmatter `triggers:` are routable (opt-in, bounded read budget).
+      const custom = typeof mod.loadCustomSkillEntries === 'function'
+        ? await mod.loadCustomSkillEntries(projectRoot, base.map((entry) => entry.id)).catch(() => [])
+        : [];
+      return [...base, ...custom];
     } catch {
       return [];
     }
@@ -5303,6 +5308,34 @@ function planRequiredEvidence(plan, routeSummary = {}) {
       ...(previous?.routeSummary && !deliveryOnlyNoRoute ? { routeSummary: previous.routeSummary } : {}),
       ...(previous?.requestKey && !deliveryOnlyNoRoute ? { requestKey: previous.requestKey } : {}),
     }));
+    // C8: a prompt that activates no skill still resolves its playbook (e.g. "release 1.0.1 and publish to npm"),
+    // unless it is informational, a greeting or a delivery-only push — the same decision route-task makes.
+    if (active.length === 0 && !informationalNoTargetPrompt && !greetingFastPath && !deliveryOnlyNoRoute
+      && !payload.tool_name && promptText.trim()) {
+      try {
+        const registry = await loadPlaybookRegistry();
+        if (registry && typeof registry.resolvePlaybookRoute === 'function') {
+          const resolution = await registry.resolvePlaybookRoute({
+            promptText,
+            commandText,
+            targetFile: filePath || null,
+            executionMode: routingContext.executionMode || null,
+            intentMode: intentMode || null,
+            escalationTriggers: [],
+            projectRoot,
+            homeDir: os.homedir(),
+          });
+          await writePlaybookLines({
+            playbookId: resolution.playbookId ?? null,
+            playbookFile: resolution.file ?? null,
+            playbookCandidates: Array.isArray(resolution.candidates) ? resolution.candidates : null,
+            playbookReason: resolution.reason ?? null,
+          });
+        }
+      } catch {
+        // advisory — never break routing
+      }
+    }
     await bindSolReview();
     process.exit(0);
   }

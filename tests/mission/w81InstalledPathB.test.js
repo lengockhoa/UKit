@@ -70,10 +70,10 @@ describe('discriminating conditions', { timeout: 60000 }, () => {
     const p = project();
     p.cli('capture', 'Add a CSV export to src/report.js.');
     p.cli('capture', 'Also add a PDF export to src/pdf.js.');
-    p.cli('verify', 'AC-1', 'test', 'tests/report.test.js');
+    p.cli('verify', 'AC-1', 'test', 'true # tests/report.test.js', '--run');
     const half = p.cli('close-check');
     expect([half.code, half.out.includes('not-closable (1/2'), half.out.includes('R-2: no verified AC evidence')]).toEqual([1, true, true]);
-    p.cli('verify', 'AC-2', 'test', 'tests/pdf.test.js');
+    p.cli('verify', 'AC-2', 'test', 'true # tests/pdf.test.js', '--run');
     expect(p.cli('close-check').code).toBe(0);
   });
   // V5-12 #279

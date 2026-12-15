@@ -58,8 +58,8 @@ describe('V5-15 evidence reuse and invalidation', () => {
     await verify(c, c.acTotals.id, { kind: 'test', ref: 'run-1', files: ['src/totals.js'] });
     await verify(c, c.acExport.id, { kind: 'test', ref: 'run-1', files: ['src/export.js'] });
     write(c, 'src/totals.js', 'export const round = (x) => +x.toFixed(2);\n');
-    const v = await cli(c, 'verify', 'all', 'test', 'run-2', '--files', 'src/totals.js');
-    expect(v.out).toBe(`[UKit] mission: verified ${c.acTotals.id} by test run-2`);
+    const v = await cli(c, 'verify', 'all', 'test', 'true # run-2', '--run', '--files', 'src/totals.js');
+    expect(v.out).toBe(`[UKit] mission: verified ${c.acTotals.id} by test true # run-2`);
     expect((await check(c)).verdict).toBe('closable');
   });
 });

@@ -143,7 +143,7 @@ describe('V5 journey: Codex path (no hooks)', () => {
     expect(rep.verdict).toBe('not-closable');
     expect(rep.requirements.total).toBeGreaterThanOrEqual(4);
     // Codex path verifies through the CLI verb, not the graph API.
-    expect(mission(s, 'verify', 'all', 'test', 'vitest#e2e').out).toMatch(/verified AC-/);
+    expect(mission(s, 'verify', 'all', 'test', 'true # vitest#e2e', '--run').out).toMatch(/verified AC-/);
     expect(JSON.parse(mission(s, 'close-check', '--json').stdout)).toMatchObject({ verdict: 'closable' });
   }, TIMEOUT * 4);
 });

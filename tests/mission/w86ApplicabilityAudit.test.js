@@ -43,7 +43,7 @@ describe('applicability against actual requirements', () => {
   // V5-10 #328
   it('a genuinely inapplicable conditional case is recorded with its rationale and reported, not silently dropped', async () => {
     const c = await mission();
-    await cli(c, 'verify', 'AC-1', 'test', 'vitest totals 4 passed');
+    await cli(c, 'verify', 'AC-1', 'test', 'true # vitest totals 4 passed', '--run');
     expect((await check(c)).verdict).toBe('not-closable');
     await mutateGraph(A(c), (g) => g.cancelRequirement('R-3', 'not applicable: the reports page has no pagination'));
     const r = await check(c);
@@ -57,7 +57,7 @@ describe('applicability against actual requirements', () => {
   // V5-10 #357
   it('a requirement cancelled without a reason, or left in an unknown status, is a dropped item that blocks closure', async () => {
     const c = await mission();
-    await cli(c, 'verify', 'all', 'test', 'vitest 6 passed');
+    await cli(c, 'verify', 'all', 'test', 'true # vitest 6 passed', '--run');
     await mutateGraph(A(c), (g) => { g.apply('req.update', { id: 'R-3', patch: { status: 'cancelled', reason: '' } }); g.setReqStatus('R-1', 'parked'); });
     const r = await check(c);
     expect(r.dropped).toEqual([{ id: 'R-1', reason: 'unknown-status' }, { id: 'R-3', reason: 'cancelled-without-reason' }]);
@@ -69,7 +69,7 @@ describe('applicability against actual requirements', () => {
   // V5-10 #210
   it('the installed verify keeps its input and failure semantics: unknown target, unknown kind, missing ref, unavailable result', async () => {
     const c = await mission();
-    let r = await cli(c, 'verify', 'AC-9', 'test', 'x');
+    let r = await cli(c, 'verify', 'AC-9', 'test', 'true # x', '--run');
     expect([r.code, r.out]).toEqual([1, '[UKit] mission: unknown target AC-9 (expected AC-n, T-n or all).']);
     r = await cli(c, 'verify', 'AC-1', 'bogus', 'x');
     expect(r.out).toBe('[UKit] mission: unknown evidence kind bogus (expected receipt|test|commit|review).');
@@ -84,7 +84,7 @@ describe('applicability against actual requirements', () => {
   // V5-10 #154
   it('closure keeps the current STOP authority: verified work does not close a task while the owner STOP stands', async () => {
     const c = await mission('Fix the rounding bug in src/totals.js.');
-    await cli(c, 'verify', 'all', 'test', 'vitest 4 passed');
+    await cli(c, 'verify', 'all', 'test', 'true # vitest 4 passed', '--run');
     await cli(c, 'capture', 'stop');
     const r = await check(c);
     expect(r.requirements).toEqual({ total: 1, satisfied: 1 });
@@ -97,10 +97,10 @@ describe('applicability against actual requirements', () => {
   // V5-10 #349
   it('a development task closes on its requirements alone while a release task also needs its receipt, kept as the remaining dependency', async () => {
     const dev = await mission('Fix the rounding bug in src/totals.js.');
-    await cli(dev, 'verify', 'all', 'test', 'vitest 4 passed');
+    await cli(dev, 'verify', 'all', 'test', 'true # vitest 4 passed', '--run');
     expect((await check(dev)).verdict).toBe('closable');
     const rel = await mission('Fix the rounding bug in src/totals.js and publish the fix to npm.');
-    await cli(rel, 'verify', 'all', 'test', 'vitest 4 passed');
+    await cli(rel, 'verify', 'all', 'test', 'true # vitest 4 passed', '--run');
     await setPlan({ ...A(rel), objective: 'fix', milestones: [{ id: 'M1', title: 'fix' }] });
     const r = await check(rel);
     expect(r.requirements.satisfied).toBe(r.requirements.total);
@@ -123,13 +123,13 @@ describe('applicability against actual requirements', () => {
   // V5-10 #358
   it('unchanged evidence is reused across checks, while a revision bump forces a recheck instead of reusing the old result', async () => {
     const c = await mission('Fix the rounding bug in src/totals.js.');
-    await cli(c, 'verify', 'AC-1', 'test', 'vitest 4 passed');
+    await cli(c, 'verify', 'AC-1', 'test', 'true # vitest 4 passed', '--run');
     expect((await check(c)).verdict).toBe('closable');
     expect((await check(c)).verdict).toBe('closable');
     expect(acEvents(c)).toHaveLength(1);
     await mutateGraph(A(c), (g) => g.apply('task.update', { id: 'T-1', patch: { revision: 2 } }));
     expect((await check(c)).stale).toEqual([{ id: 'R-1', files: [], reason: 'revision-changed' }]);
-    await cli(c, 'verify', 'all', 'test', 'vitest 4 passed rev2');
+    await cli(c, 'verify', 'all', 'test', 'true # vitest 4 passed rev2', '--run');
     expect((await check(c)).verdict).toBe('closable');
   });
 });
@@ -167,7 +167,7 @@ describe('independent final claim audit', () => {
   // V5-10 #257
   it('a replayed verification is credited once: the same kind and ref on one AC records a single evidence event', async () => {
     const c = await mission('Fix the rounding bug in src/totals.js.');
-    for (let i = 0; i < 3; i += 1) await cli(c, 'verify', 'AC-1', 'test', 'vitest 4 passed');
+    for (let i = 0; i < 3; i += 1) await cli(c, 'verify', 'AC-1', 'test', 'true # vitest 4 passed', '--run');
     expect(acEvents(c)).toHaveLength(1);
     expect((await check(c)).audit[0].results).toHaveLength(1);
   });
@@ -177,8 +177,8 @@ describe('independent final claim audit', () => {
   // V5-10 #256
   it('a partially verified master is discriminated: one unverified requirement among many keeps the verdict open', async () => {
     const c = await mission('Fix the rounding bug in src/totals.js. Add a CSV export button to the reports page. Write docs for the reports page.');
-    await cli(c, 'verify', 'AC-1', 'test', 'vitest a');
-    await cli(c, 'verify', 'AC-2', 'test', 'vitest b');
+    await cli(c, 'verify', 'AC-1', 'test', 'true # vitest a', '--run');
+    await cli(c, 'verify', 'AC-2', 'test', 'true # vitest b', '--run');
     let r = await check(c);
     expect([r.verdict, r.requirements.satisfied, r.requirements.total]).toEqual(['not-closable', 2, 3]);
     expect(r.items).toEqual(['R-3: no verified AC evidence']);
@@ -191,7 +191,7 @@ describe('independent final claim audit', () => {
   // V5-10 #212
   it('a material failure stays recoverable with its exact recovery condition attributed to the blocker that holds it', async () => {
     const c = await mission('Fix the rounding bug in src/totals.js.');
-    await cli(c, 'verify', 'all', 'test', 'vitest 4 passed');
+    await cli(c, 'verify', 'all', 'test', 'true # vitest 4 passed', '--run');
     await setPlan({ ...A(c), objective: 'fix', milestones: [{ id: 'M1', title: 'fix' }] });
     await setPlanBlocker({ ...A(c), id: 'ci', cause: 'CI runner offline', prerequisite: 'CI runner back online' });
     const r = await check(c);
@@ -205,7 +205,7 @@ describe('independent final claim audit', () => {
   // V5-10 #437
   it('the json close-check records the trigger inputs and return value for the audit as a structured report', async () => {
     const c = await mission('Fix the rounding bug in src/totals.js.');
-    await cli(c, 'verify', 'all', 'test', 'vitest 4 passed');
+    await cli(c, 'verify', 'all', 'test', 'true # vitest 4 passed', '--run');
     const expected = { verdict: 'closable', status: 'ok', requirements: { total: 1, satisfied: 1 } };
     const r = await cli(c, 'close-check', '--json');
     expect(r.code).toBe(0);

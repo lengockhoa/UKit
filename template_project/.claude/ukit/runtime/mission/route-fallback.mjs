@@ -108,3 +108,38 @@ export function nextRouteCondition({ config = null, blocked = null, observed = n
   if (!parts.length) parts.push('the owner changes orchestration.routeFallback.prohibited (every tier is prohibited)');
   return { retryAt: obs.length ? obs[0].until : null, configTiers: cfgTiers, text: `Next safe condition: ${parts.join('; or ')}.` };
 }
+
+// V5-05 #222/#021: provenance of the Director a dispatch ran under. Byte-logic twin of src/core/runtimeConfig.js resolveDirector
+// (parity-tested in tests/audit/w44TwinParity.test.js). Recorded on the dispatch event only; the Director is never rerouted.
+const DIRECTOR_ENGINES = new Set(['claude-code', 'codex', 'omp']);
+const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+export function resolveDirectorBinding(config = null) {
+  const raw = config?.orchestration?.director;
+  const engine = isObj(raw) && DIRECTOR_ENGINES.has(raw.engine) ? raw.engine : 'claude-code';
+  const model = isObj(raw) && DIRECTOR_ENGINES.has(raw.engine)
+    && typeof raw.model === 'string' && raw.model.trim() !== '' ? raw.model : null;
+  return { engine, model };
+}
+
+// V5-05 #002/#065/#265: how an escalated / fallback tier reaches the host call. Pure decision; the caller emits the verdict.
+//   {applied:'applied-host-input', model:<alias>}  Claude Code only: hookSpecificOutput.updatedInput.model
+//   {applied:'advisory', why}                      Codex (no hooks), omp (bridge cannot rewrite input), or a guard held it back
+//   null                                           no tier change to apply
+// Guards: never downgrade, never override an explicit caller model, only when the change is real (final tier outranks both the
+// pre-change tier and the tier the caller's model already is), and `allow` (required by Claude Code for updatedInput to take effect)
+// is granted only where it cannot skip a prompt the user would otherwise see: known non-plan permission mode and no
+// permissions.ask rule for Agent/Task (askCovered). Anything else stays advisory.
+const TIER_ALIAS = { lite: 'haiku', code: 'sonnet', smart: 'opus' };
+const RANK = { lite: 1, code: 2, smart: 3 };
+const SAFE_MODES = new Set(['default', 'acceptEdits', 'bypassPermissions', 'dontAsk', 'auto']);
+export function planModelApplication({ engine = 'claude', tier = null, fromTier = null, requestedTier = null, explicitModel = '', permissionMode = '', askCovered = false, batch = false } = {}) {
+  if (!tier || !fromTier || tier === fromTier) return null;
+  if (engine !== 'claude') return { applied: 'advisory', why: engine === 'omp' ? 'omp-bridge-cannot-rewrite-input' : 'codex-no-hooks' };
+  if (!(RANK[tier] > RANK[fromTier])) return { applied: 'advisory', why: 'would-downgrade' };
+  if (explicitModel) return { applied: 'advisory', why: 'explicit-model' };
+  if (requestedTier && RANK[requestedTier] >= RANK[tier]) return { applied: 'advisory', why: 'already-at-tier' };
+  if (batch || !TIER_ALIAS[tier]) return { applied: 'advisory', why: 'unsupported-shape' };
+  if (!SAFE_MODES.has(permissionMode)) return { applied: 'advisory', why: 'permission-mode-unknown-or-plan' };
+  if (askCovered) return { applied: 'advisory', why: 'ask-rule-would-be-skipped' };
+  return { applied: 'applied-host-input', model: TIER_ALIAS[tier] };
+}

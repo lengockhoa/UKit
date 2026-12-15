@@ -1124,7 +1124,7 @@ items:
     targetPath: .claude/agents/handoff-planner.md
     requires:
       - docs-ai-handoff
-    mergeStrategy: overwrite_with_backup
+    mergeStrategy: managed_template
     variables: []
     enabledByDefault: true
     packs:
@@ -1135,7 +1135,7 @@ items:
     sourceTemplate: .claude/agents/feature-implementer.md
     targetPath: .claude/agents/feature-implementer.md
     requires: []
-    mergeStrategy: overwrite_with_backup
+    mergeStrategy: managed_template
     variables:
       - ukit.version
     enabledByDefault: true
@@ -1147,7 +1147,7 @@ items:
     sourceTemplate: .claude/agents/bug-debugger.md
     targetPath: .claude/agents/bug-debugger.md
     requires: []
-    mergeStrategy: overwrite_with_backup
+    mergeStrategy: managed_template
     variables:
       - ukit.version
     enabledByDefault: true
@@ -1162,7 +1162,7 @@ items:
     sourceTemplate: .claude/agents/code-reviewer.md
     targetPath: .claude/agents/code-reviewer.md
     requires: []
-    mergeStrategy: overwrite_with_backup
+    mergeStrategy: managed_template
     variables: []
     enabledByDefault: true
     packs:
@@ -1174,7 +1174,7 @@ items:
     targetPath: .claude/agents/ukit-small-task-maintainer.md
     requires:
       - runtime-config
-    mergeStrategy: overwrite_with_backup
+    mergeStrategy: managed_template
     variables:
       - ukit.version
     enabledByDefault: true
@@ -1186,7 +1186,7 @@ items:
     sourceTemplate: .claude/agents/ukit-vision-analyst.md
     targetPath: .claude/agents/ukit-vision-analyst.md
     requires: []
-    mergeStrategy: overwrite_with_backup
+    mergeStrategy: managed_template
     variables: []
     enabledByDefault: true
     packs:
@@ -1197,7 +1197,7 @@ items:
     sourceTemplate: .claude/agents/ukit-deep-reasoner.md
     targetPath: .claude/agents/ukit-deep-reasoner.md
     requires: []
-    mergeStrategy: overwrite_with_backup
+    mergeStrategy: managed_template
     variables: []
     enabledByDefault: true
     packs:
@@ -2916,7 +2916,7 @@ items:
     sourceTemplate: .omp/agents/bug-debugger.md
     targetPath: .omp/agents/bug-debugger.md
     requires: []
-    mergeStrategy: overwrite_with_backup
+    mergeStrategy: managed_template
     variables: []
     enabledByDefault: true
     packs:
@@ -2927,7 +2927,7 @@ items:
     sourceTemplate: .omp/agents/code-reviewer.md
     targetPath: .omp/agents/code-reviewer.md
     requires: []
-    mergeStrategy: overwrite_with_backup
+    mergeStrategy: managed_template
     variables: []
     enabledByDefault: true
     packs:
@@ -2938,7 +2938,7 @@ items:
     sourceTemplate: .omp/agents/feature-implementer.md
     targetPath: .omp/agents/feature-implementer.md
     requires: []
-    mergeStrategy: overwrite_with_backup
+    mergeStrategy: managed_template
     variables: []
     enabledByDefault: true
     packs:
@@ -2949,7 +2949,7 @@ items:
     sourceTemplate: .omp/agents/handoff-planner.md
     targetPath: .omp/agents/handoff-planner.md
     requires: []
-    mergeStrategy: overwrite_with_backup
+    mergeStrategy: managed_template
     variables: []
     enabledByDefault: true
     packs:
@@ -2960,7 +2960,7 @@ items:
     sourceTemplate: .omp/agents/ukit-small-task-maintainer.md
     targetPath: .omp/agents/ukit-small-task-maintainer.md
     requires: []
-    mergeStrategy: overwrite_with_backup
+    mergeStrategy: managed_template
     variables: []
     enabledByDefault: true
     packs:
@@ -2971,7 +2971,7 @@ items:
     sourceTemplate: .omp/agents/ukit-vision-analyst.md
     targetPath: .omp/agents/ukit-vision-analyst.md
     requires: []
-    mergeStrategy: overwrite_with_backup
+    mergeStrategy: managed_template
     variables: []
     enabledByDefault: true
     packs:
@@ -2982,7 +2982,7 @@ items:
     sourceTemplate: .omp/agents/ukit-deep-reasoner.md
     targetPath: .omp/agents/ukit-deep-reasoner.md
     requires: []
-    mergeStrategy: overwrite_with_backup
+    mergeStrategy: managed_template
     variables: []
     enabledByDefault: true
     packs:

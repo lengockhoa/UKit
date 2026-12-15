@@ -37,14 +37,14 @@ function runOnce() {
   p.prompt(WORKLOAD.inputFixture);
   const a = p.agent('d1', 'Edit src/report.js');
   p.done('d1');
-  const v = p.cli('verify', 'AC-1', 'test', 'yarn test report.test.js passed');
+  const v = p.cli('verify', 'AC-1', 'test', 'true # yarn test report.test.js passed', '--run');
   const spans = spansFromMissionEvents(p.events());
   return { p, a, v, spans, timing: delegationTiming(spans), candidate };
 }
 
 function record(run, operationRef) {
   return baselineRecord({
-    workload: WORKLOAD, selectedChecks: ['AC-1'], acceptedEvidence: [{ check: 'AC-1', ref: 'yarn test report.test.js passed' }],
+    workload: WORKLOAD, selectedChecks: ['AC-1'], acceptedEvidence: [{ check: 'AC-1', ref: 'true # yarn test report.test.js passed' }],
     provenance: { commit: RELEASED, candidate: run.candidate }, cacheState: 'warm', host: { platform: process.platform, node: process.version },
     config: {}, samplesMs: [run.timing.totalMs], operationRef,
   });

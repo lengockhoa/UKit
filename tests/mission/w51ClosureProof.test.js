@@ -138,11 +138,11 @@ describe('logs, plans and predictions are not acceptance', () => {
     out = await cli(c, 'verify', 'all', 'test', 'unavailable');
     expect(out).toMatch(/refused AC-1 \(unavailable-evidence\), AC-2 \(unavailable-evidence\)/);
     expect((await check(c)).requirements).toEqual({ total: 2, satisfied: 0 });
-    await cli(c, 'verify', 'AC-1', 'test', 'vitest csv.test.js PASS');
+    await cli(c, 'verify', 'AC-1', 'test', 'true # vitest csv.test.js PASS', '--run');
     let r = await check(c);
     expect(r.requirements).toEqual({ total: 2, satisfied: 1 });
     expect(r.verdict).toBe('not-closable');
-    await cli(c, 'verify', 'AC-2', 'test', 'vitest header.test.js PASS');
+    await cli(c, 'verify', 'AC-2', 'test', 'true # vitest header.test.js PASS', '--run');
     r = await check(c);
     expect(r.verdict).toBe('closable');
   });

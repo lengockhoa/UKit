@@ -26,7 +26,7 @@ describe('V5-14 installed consumer journey and artifacts', { timeout: TIMEOUT },
     const rep = JSON.parse(c.cli('close-check', '--json').out);
     expect(rep.requirements.total).toBeGreaterThanOrEqual(1);
     expect(rep.verdict).toBe('not-closable');
-    const v = c.cli('verify', 'all', 'test', 'export 2 passed', '--files', 'src/report.js');
+    const v = c.cli('verify', 'all', 'test', 'true # export 2 passed', '--run', '--files', 'src/report.js');
     expect(v.code).toBe(0);
     expect(JSON.parse(c.cli('close-check', '--json').out).verdict).toBe('closable');
   });

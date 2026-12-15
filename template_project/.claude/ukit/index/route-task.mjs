@@ -18,7 +18,7 @@ import {
   readRecentCacheEntry,
   writeRecentCacheEntry,
 } from './cache-utils.mjs';
-import { ROUTE_CATALOG } from './route-catalog.mjs';
+import { ROUTE_CATALOG, listCustomSkillIds, loadCustomSkillEntries } from './route-catalog.mjs';
 import { deriveVerificationPlan, nestedCargoFingerprintEntries } from './verification-plan.mjs';
 import { normalizeSkillList } from './lib/skill-tombstones.mjs';
 import { buildTierLane, classifyModelTier, resolveMainTier } from './tier-lane.mjs';
@@ -749,6 +749,19 @@ async function buildRouteHotFingerprint({ rootDir, input, budget }) {
     }
     const stat = await countRouteIo(budget, statOrNothing(path.join(absoluteRoot, entry.path)));
     payload.skills.push({ path: entry.path, ...statFingerprintTuple(stat) });
+  }
+  // Custom skills with `triggers:` are routable, so their files belong in the cache key.
+  if (!payload.ioBudgetExhausted && !budget.expired()) {
+    const customIds = await countRouteIo(budget, listCustomSkillIds(absoluteRoot, ROUTE_CATALOG.map((entry) => entry.id)));
+    for (const id of customIds) {
+      if (scanReads() >= DEFAULT_ROUTE_IO_BUDGET) {
+        payload.ioBudgetExhausted = true;
+        break;
+      }
+      const rel = `.claude/skills/${id}/SKILL.md`;
+      const stat = await countRouteIo(budget, statOrNothing(path.join(absoluteRoot, rel)));
+      payload.skills.push({ path: rel, ...statFingerprintTuple(stat) });
+    }
   }
 
   if (!payload.ioBudgetExhausted && !budget.expired()) {
@@ -3645,7 +3658,8 @@ async function selectActiveSkills({ rootDir, promptText, commandText, targetFile
     fileText: String(targetFile || '').toLowerCase(),
   };
   const autoRoute = await readAutoRouteFlag(rootDir);
-  const scoredEntries = ROUTE_CATALOG
+  const customEntries = await loadCustomSkillEntries(rootDir, ROUTE_CATALOG.map((entry) => entry.id));
+  const scoredEntries = [...ROUTE_CATALOG, ...customEntries]
     .filter((entry) => !entry.requiresConfig || autoRoute)
     .map((entry) => scoreSkillRouteEntry(entry, routeSignals))
     .filter((entry) => entry.score > 0)

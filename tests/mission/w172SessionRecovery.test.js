@@ -16,7 +16,7 @@ afterEach(cleanRoots);
 async function interruptedWork() {
   const root = tmpProject();
   await cli(root, 's1', 'capture', MASTER);
-  await cli(root, 's1', 'verify', 'AC-1', 'test', 'vitest billing portal PASS');
+  await cli(root, 's1', 'verify', 'AC-1', 'test', 'true # vitest billing portal PASS', '--run');
   fs.writeFileSync(path.join(root, 'p.json'), JSON.stringify({ objective: 'Ship billing', scope: 'src/billing', milestones: [{ id: 'M1', title: 'impl' }] }));
   await cli(root, 's1', 'plan', 'set', 'p.json');
   expect((await cli(root, 's1', 'plan', 'intent', 'pub1', 'publish', 'pkg@1')).code).toBe(0);

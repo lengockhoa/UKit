@@ -51,7 +51,7 @@ describe('A38 claim audit (hook path)', () => {
   it('evidence for an older task revision is stale and the claim is refused naming the requirement', async () => {
     await hookPrompt('h3', ask); await withTask('h3');
     const mid = midOf('h3');
-    await mutateGraph({ projectRoot: root, missionId: mid }, (g) => { for (const id of Object.keys(g.state.acs)) g.recordEvidence(id, { kind: 'test', ref: 'vitest#live', missionId: mid }); return true; }, { shouldPersist: (v) => v });
+    await mutateGraph({ projectRoot: root, missionId: mid }, (g) => { for (const id of Object.keys(g.state.acs)) g.recordEvidence(id, { kind: 'test', ref: 'true # vitest#live', missionId: mid }); return true; }, { shouldPersist: (v) => v });
     expect((await closureCheck({ projectRoot: root, missionId: mid, sessionKey: 'h3' })).verdict).toBe('closable');
     await mutateGraph({ projectRoot: root, missionId: mid }, (g) => { const t = Object.values(g.state.tasks)[0]; g.apply('task.update', { id: t.id, patch: { revision: 2 } }); return true; }, { shouldPersist: (v) => v });
     const r = await closureCheck({ projectRoot: root, missionId: mid, sessionKey: 'h3' });
@@ -80,7 +80,7 @@ describe('A38 claim audit (Codex CLI path)', () => {
   });
   it('real evidence closes it; a revision bump makes close-check refuse again naming the stale requirement', async () => {
     await cli('c3', 'capture', ask); await withTask('c3');
-    await cli('c3', 'verify', 'all', 'test', 'vitest#live');
+    await cli('c3', 'verify', 'all', 'test', 'true # vitest#live', '--run');
     process.exitCode = 0; lines = []; await cli('c3', 'close-check', '--json');
     expect(JSON.parse(out()).verdict).toBe('closable');
     await mutateGraph({ projectRoot: root, missionId: midOf('c3') }, (g) => { g.apply('task.update', { id: Object.values(g.state.tasks)[0].id, patch: { revision: 2 } }); return true; }, { shouldPersist: (v) => v });

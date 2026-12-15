@@ -37,7 +37,7 @@ describe('Vietnamese owner report through the installed reply-check', () => {
   // V5-10 #427
   it('a closable task accepts a Vietnamese report with the three sections and the ledger count', async () => {
     const c = await mission();
-    await cli(c, 'verify', 'all', 'test', 'vitest tests/totals.test.js 4 passed', '--files', 'src/totals.js,src/csv.js');
+    await cli(c, 'verify', 'all', 'test', 'true # vitest tests/totals.test.js 4 passed', '--run', '--files', 'src/totals.js,src/csv.js');
     expect((await check(c)).verdict).toBe('closable');
     const r = await cli(c, 'reply-check', '--owner-report', '--file', reportFile(c, vi()));
     expect(r.code).toBe(0);
@@ -48,7 +48,7 @@ describe('Vietnamese owner report through the installed reply-check', () => {
   // V5-09 #486
   it('an English report, a missing section or the forbidden label is refused with an exit code', async () => {
     const c = await mission();
-    await cli(c, 'verify', 'all', 'test', 'vitest 4 passed');
+    await cli(c, 'verify', 'all', 'test', 'true # vitest 4 passed', '--run');
     let r = await cli(c, 'reply-check', '--owner-report', '--file', reportFile(c, 'Done: fixed rounding and added the CSV button. Verified with vitest. Nothing left to do.'));
     expect(r.code).toBe(1);
     expect(r.out).toContain('owner report wrong-language: report is en, delivery is vi');
@@ -63,7 +63,7 @@ describe('Vietnamese owner report through the installed reply-check', () => {
   // V5-10 #242
   it('a report count that differs from the authoritative ledger is a count mismatch, the true count passes', async () => {
     const c = await mission();
-    await cli(c, 'verify', 'AC-1', 'test', 'vitest totals 3 passed');
+    await cli(c, 'verify', 'AC-1', 'test', 'true # vitest totals 3 passed', '--run');
     const rep = await check(c);
     expect(rep.requirements).toEqual({ total: 2, satisfied: 1 });
     const lied = checkOwnerReport({ reply: vi({ next: 'R-2: nút xuất CSV chưa có bằng chứng kiểm chứng.' }), closure: rep });
@@ -76,7 +76,7 @@ describe('Vietnamese owner report through the installed reply-check', () => {
   // V5-10 #243
   it('open requirements cannot be hidden: an empty or none section under Cần làm thêm is refused while the ledger is open', async () => {
     const c = await mission();
-    await cli(c, 'verify', 'AC-1', 'test', 'vitest totals 3 passed');
+    await cli(c, 'verify', 'AC-1', 'test', 'true # vitest totals 3 passed', '--run');
     const rep = await check(c);
     for (const next of ['', 'không', 'Không có.']) {
       const r = checkOwnerReport({ reply: vi({ proof: 'Đã chạy vitest, 1/2 yêu cầu đạt.', next }), closure: rep });
@@ -88,7 +88,7 @@ describe('Vietnamese owner report through the installed reply-check', () => {
   // V5-09 #227
   it('a standing STOP is reported in Vietnamese as open work: hiding it fails, naming it under Cần làm thêm passes', async () => {
     const c = await mission();
-    await cli(c, 'verify', 'all', 'test', 'vitest 4 passed');
+    await cli(c, 'verify', 'all', 'test', 'true # vitest 4 passed', '--run');
     await say(c, 'dừng lại');
     const rep = await check(c);
     expect(rep.status).toBe('stopped');
@@ -104,7 +104,7 @@ describe('Vietnamese owner report through the installed reply-check', () => {
   // V5-10 #496
   it('an npm release claim is refused until a post-publish verified release is recorded; a negated claim is honest', async () => {
     const c = await mission();
-    await cli(c, 'verify', 'all', 'test', 'vitest 4 passed');
+    await cli(c, 'verify', 'all', 'test', 'true # vitest 4 passed', '--run');
     await setPlan({ projectRoot: c.projectRoot, missionId: c.missionId, objective: 'fix', milestones: [{ id: 'M1', title: 'fix' }] });
     const claim = vi({ done: 'Đã sửa lỗi và đã publish lên npm bản @ngockhoale/ukit@5.0.16.' });
     let r = await cli(c, 'reply-check', '--owner-report', '--file', reportFile(c, claim));
@@ -121,7 +121,7 @@ describe('Vietnamese owner report through the installed reply-check', () => {
   // V5-10 #494
   it('the exact final candidate and version literals must appear unaltered in the report', async () => {
     const c = await mission();
-    await cli(c, 'verify', 'all', 'test', 'vitest 4 passed');
+    await cli(c, 'verify', 'all', 'test', 'true # vitest 4 passed', '--run');
     const lits = 'a1b2c3d4e5f6,5.0.16';
     const good = vi({ proof: 'Đã chạy vitest trên ứng viên a1b2c3d4e5f6 (bản 5.0.16), chỉ trên macOS với fixture tạm, 2/2 yêu cầu đạt.' });
     expect((await cli(c, 'reply-check', '--owner-report', '--literals', lits, '--file', reportFile(c, good))).code).toBe(0);
@@ -139,12 +139,12 @@ describe('concise current evidence per outcome', () => {
     const c = await mission();
     await cli(c, 'verify', 'AC-1', 'receipt', 'yarn vitest totals exit 0');
     await cli(c, 'verify', 'AC-1', 'receipt', 'yarn vitest totals exit 0');
-    await cli(c, 'verify', 'AC-2', 'test', 'vitest csv 2 passed');
+    await cli(c, 'verify', 'AC-2', 'test', 'true # vitest csv 2 passed', '--run');
     const rep = await check(c);
     const a1 = rep.audit.find((a) => a.id === 'R-1');
     expect(a1).toMatchObject({ outcome: 'satisfied', promptId: expect.stringMatching(/\S/) });
     expect(a1.results).toEqual([{ acId: 'AC-1', kind: 'receipt', ref: 'yarn vitest totals exit 0', taskRevision: 1 }]);
-    expect(rep.audit.find((a) => a.id === 'R-2').results.map((x) => x.ref)).toEqual(['vitest csv 2 passed']);
+    expect(rep.audit.find((a) => a.id === 'R-2').results.map((x) => x.ref)).toEqual(['true # vitest csv 2 passed']);
   });
 
   // V5-10 #489
@@ -153,7 +153,7 @@ describe('concise current evidence per outcome', () => {
   it('satisfied, stale and unverified outcomes stay distinct; only the requirement whose file changed reopens', async () => {
     const c = await mission('Sửa lỗi làm tròn trong src/totals.js. Thêm nút xuất CSV vào trang báo cáo. Viết tài liệu cho trang báo cáo.');
     await cli(c, 'verify', 'AC-1', 'review', 'review APPROVED totals', '--files', 'src/totals.js');
-    await cli(c, 'verify', 'AC-2', 'test', 'vitest csv 2 passed', '--files', 'src/csv.js');
+    await cli(c, 'verify', 'AC-2', 'test', 'true # vitest csv 2 passed', '--run', '--files', 'src/csv.js');
     write(c, 'src/totals.js', 'export const round = (x) => Math.round(x * 100) / 100;\n');
     const rep = await check(c);
     expect(rep.audit.map((a) => [a.id, a.outcome])).toEqual([['R-1', 'stale'], ['R-2', 'satisfied'], ['R-3', 'unverified']]);
@@ -168,7 +168,7 @@ describe('concise current evidence per outcome', () => {
   // V5-09 #491
   it('development outcomes close against their requirements; a negated publish adds no release item to report', async () => {
     const c = await mission('Sửa lỗi làm tròn trong src/totals.js. Không publish lên npm.');
-    await cli(c, 'verify', 'all', 'test', 'vitest 4 passed');
+    await cli(c, 'verify', 'all', 'test', 'true # vitest 4 passed', '--run');
     const rep = await check(c);
     expect(rep.verdict).toBe('closable');
     expect(rep.release).toBeUndefined();
@@ -179,7 +179,7 @@ describe('concise current evidence per outcome', () => {
   it('a late worker result after STOP stays out of the satisfied count the report may claim', async () => {
     const c = await mission();
     await say(c, 'dừng lại');
-    await cli(c, 'verify', 'all', 'test', 'vitest 4 passed');
+    await cli(c, 'verify', 'all', 'test', 'true # vitest 4 passed', '--run');
     const rep = await check(c);
     expect(rep.verdict).toBe('not-closable');
     expect(rep.status).toBe('stopped');

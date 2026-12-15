@@ -205,7 +205,7 @@ describe('V5-04 A10 shared contract, dependent writer, independent branch, heavy
     const g = integrate(s);
     adopt(s, g.dst, CAND);
     hook(s, 'UserPromptSubmit', null, { prompt: PROMPT });
-    const verify = (t, ref, files) => mission(s, 'verify', t, 'test', ref, '--files', files);
+    const verify = (t, ref, files) => mission(s, 'verify', t, 'test', `true # ${ref}`, '--run', '--files', files);
     expect(verify('T-1', 'contract-test', 'src/contract.js').out).toMatch(/verified AC-/);
     expect(verify('T-2', 'dependent-test', 'src/contract.js,src/dependent.js,src/main.js').out).toMatch(/verified AC-/);
     expect(verify('T-3', 'independent-test', 'src/independent.js').out).toMatch(/verified AC-/);
@@ -241,7 +241,7 @@ describe('V5-04 A10 shared contract, dependent writer, independent branch, heavy
     expect(run.stdout).toBe('Total: $19.99');
     adopt(s, g.dst, CAND);
     hook(s, 'UserPromptSubmit', null, { prompt: PROMPT });
-    expect(mission(s, 'verify', 'all', 'test', `node-src-main.js-exit-${run.status}`, '--files', CAND.join(',')).out).toMatch(/verified AC-1, AC-2, AC-3/);
+    expect(mission(s, 'verify', 'all', 'test', `true # node-src-main.js-exit-${run.status}`, '--run', '--files', CAND.join(',')).out).toMatch(/verified AC-1, AC-2, AC-3/);
     const check = mission(s, 'close-check', '--json');
     expect(check.status).toBe(0);
     expect(JSON.parse(check.stdout)).toMatchObject({ verdict: 'closable', requirements: { total: 3, satisfied: 3 }, stale: [] });

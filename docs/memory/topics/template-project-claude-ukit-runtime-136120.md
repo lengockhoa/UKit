@@ -1,21 +1,21 @@
 # Topic: template_project/.claude/ukit/runtime
-<!-- ukit-topic dir=template_project/.claude/ukit/runtime fingerprint=d2c1f57a275182fee519533e09078221b886227e files=99 -->
+<!-- ukit-topic dir=template_project/.claude/ukit/runtime fingerprint=0a4a56e8b79294d4c477183da0c34f7c8d1bbed5 files=100 -->
 
-Generated skeleton for `template_project/.claude/ukit/runtime` (99 files, built 2026-12-11). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build template_project/.claude/ukit/runtime`. If the module changed since the build the page is stale: verify before relying on it.
+Generated skeleton for `template_project/.claude/ukit/runtime` (100 files, built 2026-12-15). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build template_project/.claude/ukit/runtime`. If the module changed since the build the page is stale: verify before relying on it.
 
 ## What it is for
 - `template_project/.claude/ukit/runtime/sol-review.mjs`: sol-review.mjs — runtime for `/ukit:sol-review` (Opus main + Sonnet implementer + Sol reviewer via `codex exec`). Contract: docs/plans/SOL_REVIEW_DESIGN.md. Node built-ins + sibling runti...
 - `template_project/.claude/ukit/runtime/mission/plan.mjs`: Mission plan state (durable multi-step continuation). Contract: One canonical representation: typed events appended to <mid>/events.jsonl through store.appendEvent; readPlan() folds
-- `template_project/.claude/ukit/runtime/mission/store.mjs`: Mission store (WP1). Contract, for other workers: Root: <projectRoot>/.ukit/storage/mission/ ; per mission: <mid>/{journal*.jsonl,events*.jsonl, graph.json,meta.json,pending.jsonl,claims/...
 - `template_project/.claude/ukit/runtime/mission/hooks.mjs`: Mission hook steps (WP4). Thin glue between host hooks and the mission library; every export is fail-open (never throws, returns '' / null on any error) and cheap. Callers: hooks/mission-...
+- `template_project/.claude/ukit/runtime/mission/store.mjs`: Mission store (WP1). Contract, for other workers: Root: <projectRoot>/.ukit/storage/mission/ ; per mission: <mid>/{journal*.jsonl,events*.jsonl, graph.json,meta.json,pending.jsonl,claims/...
 - `template_project/.claude/ukit/runtime/resumable-run.mjs`: TASK-006 (C52 M04.1, SPEC §5 FR-012..FR-014): the compact resumable run record (C10). One versioned, bounded, redacted record per taskId persisted under `.ukit/storage/runs/<safeTaskId>.j...
 
 ## Key files
-- `template_project/.claude/ukit/runtime/sol-review.mjs` exports _buildBundleForTest, _parseArgsForTest, _stealLockForTest, _withLockForTest, activeFor, addTaskGoal; imported by 5+ file(s)
+- `template_project/.claude/ukit/runtime/sol-review.mjs` exports _buildBundleForTest, _parseArgsForTest, _stealLockForTest, _withLockForTest, activeFor, adapterCapabilities; imported by 5+ file(s)
 - `template_project/.claude/ukit/runtime/execution-ledger.mjs` exports appendDecision, appendDecisionReceipt, buildPlaybookTrace, checkpointPredecessorLink, completionContinuationReasonHash, completionContinuationTaskId; imported by 5+ file(s)
 - `template_project/.claude/ukit/runtime/mission/plan.mjs` exports addEvidence, clearPlanBlocker, confirmMutation, decideExpansion, endJob, explainMissing; imported by 5+ file(s)
-- `template_project/.claude/ukit/runtime/mission/store.mjs` exports appendEvent, appendEvents, appendEventsLocked, appendJsonlSync, claimPromptId, drainSpool; imported by 5+ file(s)
 - `template_project/.claude/ukit/runtime/mission/hooks.mjs` exports approvalDelayStep, approvalMarker, assignmentDepthCues, assignmentKey, bashJobStep, captureStep; imported by 5+ file(s)
+- `template_project/.claude/ukit/runtime/mission/store.mjs` exports appendEvent, appendEvents, appendEventsLocked, appendJsonlSync, claimPromptId, drainSpool; imported by 5+ file(s)
 - `template_project/.claude/ukit/runtime/resumable-run.mjs` exports acquireTaskClaim, archiveCycleSnapshot, archiveSnapshotTaskTerminal, countActiveTaskClaims, delegatedClaimOwner, delegatedClaimTargets; imported by 5+ file(s)
 - `template_project/.claude/ukit/runtime/compact-threshold.mjs` exports buildCompactPressureState, buildCompactThresholds, buildThresholdCompactPlan, detectLatestCompactBoundaryAt, isHardCapExceeded, readCompactPressureState; imported by 5+ file(s)
 - `template_project/.claude/ukit/runtime/mission/goal.mjs` exports closeGoal, dispatchAsync, dispatchEnd, dispatchStart, foldCached, goalStatus; imported by 5+ file(s)
@@ -23,16 +23,16 @@ Generated skeleton for `template_project/.claude/ukit/runtime` (99 files, built 
 - `template_project/.claude/ukit/runtime/playbook-execution.mjs` exports activeFeatureSteps, assessIntegration, assessWorkers, buildHandbackRecord, emptyPlaybookRun, evaluatePlaybookAcceptance; imported by 5+ file(s)
 - `template_project/.claude/ukit/runtime/safe-patch-core.mjs` exports buildLineWindow, classifySafePatchRisk, countOccurrences, inferAdhocWorktree, inferSessionWorktree, isOsTempPath; imported by 5+ file(s)
 - `template_project/.claude/ukit/runtime/mission/language.mjs` exports bindDelivery, buildMapping, checkOwnerReport, detectLanguage, forceOf, getNormalized; imported by 5+ file(s)
+- `template_project/.claude/ukit/runtime/context-budget-policy.mjs` exports applySubtaskStatus, buildDecompositionPlan, buildSubtaskPrompt, carryProgress, checkDispatch, contextFromUsageLines; imported by 5+ file(s)
 - `template_project/.claude/ukit/runtime/handoff-provenance.mjs` exports adoptLegacyHandoffRun, authorityPath, bindHandoffRun, claimHandoffResume, currentHandoffRecovery, describeLegacyHandoffCursor; imported by 5+ file(s)
-- `template_project/.claude/ukit/runtime/token-utils.mjs` exports buildCompactMachineKey, buildRuntimePaths, compactContextBlock, compressLine, compressMarkdownLines, estimateTokenCount; imported by 5+ file(s)
-- ... 85 more file(s) under `template_project/.claude/ukit/runtime`.
+- ... 86 more file(s) under `template_project/.claude/ukit/runtime`.
 
 ## Entry points (imported from outside the module)
 - `template_project/.claude/ukit/runtime/sol-review.mjs` used by `template_project/.claude/hooks/sol-review-gate.mjs`, `tests/decision/w66ConsentDefaultsAndHosts.test.js`, `tests/hooks/solReviewTiming.test.js` (+1)
 - `template_project/.claude/ukit/runtime/execution-ledger.mjs` used by `scripts/dev/benchmark-verification-currency.mjs`, `src/core/techIntel/lifecycle.js`, `src/core/techIntel/run.js` (+2)
 - `template_project/.claude/ukit/runtime/mission/plan.mjs` used by `template_project/.claude/hooks/owner-stop-gate.mjs`
-- `template_project/.claude/ukit/runtime/mission/store.mjs` used by `template_project/.claude/ukit/index/decision-accept-route.mjs`
 - `template_project/.claude/ukit/runtime/mission/hooks.mjs` used by `template_project/.claude/hooks/sol-review-gate.mjs`, `tests/core/w42DirectorLaneConfig.test.js`, `tests/core/w61GuidanceUpdate.test.js` (+2)
+- `template_project/.claude/ukit/runtime/mission/store.mjs` used by `template_project/.claude/ukit/index/decision-accept-route.mjs`
 - `template_project/.claude/ukit/runtime/resumable-run.mjs` used by `template_project/.claude/ukit/index/route-task.mjs`, `tests/core/resumableRun.test.js`
 - `template_project/.claude/ukit/runtime/compact-threshold.mjs` used by `src/core/compact/threshold.js`, `tests/core/compactRuntimeParity.test.js`, `tests/core/stateFileLocks.test.js`
 - `template_project/.claude/ukit/runtime/mission/goal.mjs` used by `tests/cli/missionDispatch.test.js`
@@ -43,7 +43,7 @@ Generated skeleton for `template_project/.claude/ukit/runtime` (99 files, built 
 - mirror: `template_project/.claude/ukit/runtime/memory-topics.mjs` -> `src/core/memory/topicPages.js`
 - mirror: `template_project/.claude/ukit/runtime/output-compression.mjs` -> `src/core/output/index.js`
 - mirror: `template_project/.claude/ukit/runtime/token-utils.mjs` -> `src/core/token/index.js`
-- tests (301): `tests/audit/noLocalInference.test.js`, `tests/audit/scriptsToolchain.test.js`, `tests/audit/testHealth.test.js`, `tests/audit/w44TwinParity.test.js`, `tests/audit/w57LiveCallers.test.js`, `tests/cli/memoryConfirm.test.js`, `tests/cli/mission.test.js`, `tests/cli/missionDispatch.test.js`, ...
+- tests (312): `tests/audit/noLocalInference.test.js`, `tests/audit/scriptsToolchain.test.js`, `tests/audit/testHealth.test.js`, `tests/audit/w44TwinParity.test.js`, `tests/audit/w57LiveCallers.test.js`, `tests/cli/memoryConfirm.test.js`, `tests/cli/mission.test.js`, `tests/cli/missionDispatch.test.js`, ...
 
 ## Notes naming this module
 - [docs/MEMORY.md:17] [2026-11-15] Module pages and index vocabulary 3.5.5: src/core/memory/topicPages.js has a byte-identical mirror template_project/.claude/ukit/runtime/memory-topics.mjs; natural-language index changes are judged on the sealed sc...
@@ -52,7 +52,7 @@ Generated skeleton for `template_project/.claude/ukit/runtime` (99 files, built 
 - [docs/MEMORY.md:23] [2026-10-25] Async-lock cancellation after owner stamping returns inside the release try/finally (template_project/.claude/ukit/runtime/async-lock.mjs). Detail: docs/memory/runtime-hooks.md.
 
 ## Evidence
-- built from: .cache/index/edit-graph.json, .cache/index/symbols.json, 99 file(s) under `template_project/.claude/ukit/runtime`
+- built from: .cache/index/edit-graph.json, .cache/index/symbols.json, 100 file(s) under `template_project/.claude/ukit/runtime`
 - notes: docs/MEMORY.md:17, docs/MEMORY.md:20, docs/MEMORY.md:22, docs/MEMORY.md:23
 
 ## Agent notes (fill in; kept across rebuilds)

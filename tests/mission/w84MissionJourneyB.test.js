@@ -31,7 +31,7 @@ describe('missing observations stay visible', () => {
   it('a missing referenced appendix stays an open item with its exact prerequisite while the readable requirements stay satisfiable', async () => {
     const c = await setup();
     await send(c, `${MASTER}\nSee appendix docs/missing-appendix.md for the column list.`);
-    await record(c, 'AC-2', { ref: 'viewer PASS' });
+    await record(c, 'AC-2', { ref: 'true # viewer PASS' });
     const r = await check(c);
     expect(r.materials).toEqual([{ ref: 'docs/missing-appendix.md', promptId: 'P-1', reason: 'ENOENT' }]);
     expect(r.items).toContain('missing material docs/missing-appendix.md (referenced by P-1, ENOENT); place it inside the project root - the next capture ingests it into this same task');
@@ -45,7 +45,7 @@ describe('missing observations stay visible', () => {
     await send(c, MASTER);
     write(c, 'src/export.js', 'export const sep = ",";\n');
     await record(c, 'AC-1', { ref: 'csv PASS', files: ['src/export.js'] });
-    await record(c, 'AC-2', { ref: 'viewer PASS' });
+    await record(c, 'AC-2', { ref: 'true # viewer PASS' });
     expect((await check(c)).verdict).toBe('closable');
     write(c, 'src/export.js', 'export const sep = ";";\n');
     const r = await check(c);
@@ -141,8 +141,8 @@ describe('closure, integration and the owner report', () => {
   it('a replayed verification through the CLI credits the requirement once', async () => {
     const c = await setup();
     await send(c, MASTER);
-    expect(await cli(c, 'verify', 'AC-2', 'test', 'viewer PASS')).toContain('verified AC-2 by test viewer PASS');
-    await cli(c, 'verify', 'AC-2', 'test', 'viewer PASS');
+    expect(await cli(c, 'verify', 'AC-2', 'test', 'true # viewer PASS', '--run')).toContain('verified AC-2 by test true # viewer PASS');
+    await cli(c, 'verify', 'AC-2', 'test', 'true # viewer PASS', '--run');
     expect((await loadGraph(c)).state.acs['AC-2'].evidence.length).toBe(1);
     expect((await check(c)).requirements).toEqual({ total: 2, satisfied: 1 });
   });
@@ -155,7 +155,7 @@ describe('closure, integration and the owner report', () => {
     await record(c, 'AC-1', { ref: 'csv PASS' });
     let r = await check(c);
     expect([r.verdict, r.unverified]).toEqual(['not-closable', [{ id: 'R-2', reason: 'unverified-ac' }]]);
-    await record(c, 'AC-2', { ref: 'viewer PASS', files: ['src/viewer.js'] });
+    await record(c, 'AC-2', { ref: 'true # viewer PASS', files: ['src/viewer.js'] });
     expect((await check(c)).verdict).toBe('closable');
     write(c, 'src/viewer.js', 'export const v = 2;\n');
     r = await check(c);
@@ -187,8 +187,8 @@ describe('closure, integration and the owner report', () => {
     const rv = (await dispatch(c, 'rv1', { task_id: 'T-1', subagent_type: 'code-reviewer' })).verdict.additionalContext;
     expect(rv).toContain('T-1 r2');
     expect(rv).toContain('Update the CSV export on the reports page to use semicolons');
-    await cli(c, 'verify', 'AC-1', 'test', 'csv semicolon PASS');
-    await cli(c, 'verify', 'AC-2', 'test', 'viewer PASS');
+    await cli(c, 'verify', 'AC-1', 'test', 'true # csv semicolon PASS', '--run');
+    await cli(c, 'verify', 'AC-2', 'test', 'true # viewer PASS', '--run');
     await cli(c, 'verify', childAc, 'review', 'rv1 APPROVED');
     let out = await cli(c, 'close-check');
     expect(out).toContain('open job w1'); // the dispatched workers are still running

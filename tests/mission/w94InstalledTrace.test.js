@@ -18,7 +18,7 @@ function runTask(p) {
   bgStart(p, 'b1', 'job1');
   p.done('d1');
   bgEnd(p, 'job1');
-  return p.cli('verify', 'AC-1', 'test', 'yarn test report.test.js passed');
+  return p.cli('verify', 'AC-1', 'test', 'true # yarn test report.test.js passed', '--run');
 }
 
 describe('installed trace of one delegated task', { timeout: 60000 }, () => {
@@ -88,7 +88,7 @@ describe('installed trace of one delegated task', { timeout: 60000 }, () => {
     const r = p.agent('d2', 'Fix src/shared.js');
     expect(r.verdict.permissionDecision).toBe('deny');
     p.done('d1');
-    p.cli('verify', 'AC-1', 'test', 'yarn test ok');
+    p.cli('verify', 'AC-1', 'test', 'true # yarn test ok', '--run');
     const spans = spansFromMissionEvents(p.events());
     expect(spans.find((s) => s.id === 'dispatch:d2')).toMatchObject({ outcome: 'abandoned', output: false });
     expect(spans.find((s) => s.verified).deps).toEqual(['dispatch:d1']);

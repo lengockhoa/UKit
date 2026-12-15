@@ -6,7 +6,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { runStatus } from '../../src/cli/commands/status.js';
-import { buildStatusReport, formatStatusReportVi, inspectPresets, CANONICAL_PRESETS } from '../../src/core/status.js';
+import { buildStatusReport, formatStatusReport, formatStatusReportVi, inspectPresets, CANONICAL_PRESETS } from '../../src/core/status.js';
 import { buildDefaultRuntimeConfig, resolveDirector } from '../../src/core/runtimeConfig.js';
 import { mergeRuntimeConfigText } from '../../src/core/runtimeConfigMerge.js';
 import { resolveWorkerRoute } from '../../template_project/.claude/ukit/runtime/mission/route-fallback.mjs';
@@ -91,6 +91,23 @@ describe('V5-05 Vietnamese routing report', () => {
     const text = await vi_();
     expect(text).toContain('Director đang gắn: claude-code / model mặc định của host');
     expect(text).toContain('Dự phòng: không cấu hình (dùng tuyến ưu tiên)');
+  });
+
+  // C2: a null director.model reports the real host model, not the unused router.defaultModel
+  it('a null Director model names the effective host model, settings.local.json over settings.json, in both languages', async () => {
+    await fs.writeFile(path.join(tmp, '.claude/settings.json'), JSON.stringify({ model: 'opus' }));
+    expect(await vi_()).toContain('Director đang gắn: claude-code / model mặc định của host (settings.json: opus)');
+    await fs.writeFile(path.join(tmp, '.claude/settings.local.json'), JSON.stringify({ model: 'sonnet' }));
+    const report = await buildStatusReport(tmp);
+    expect(report.hostModel).toEqual({ value: 'sonnet', source: 'settings.local.json' });
+    expect(formatStatusReport(report).join('\n')).toContain('Director:       claude-code / model host default (settings.local.json: sonnet)');
+    expect(formatStatusReport(report).join('\n')).toContain('Router model:   ');
+  });
+
+  it('an explicit Director model is printed as is and a corrupt settings file never breaks the report', async () => {
+    await writeCfg({ version: '1.0.0', agent: 'claude-code', orchestration: { director: { engine: 'claude-code', model: 'my-model' } } });
+    await fs.writeFile(path.join(tmp, '.claude/settings.json'), '{ not json');
+    expect(await vi_()).toContain('Director đang gắn: claude-code / model my-model');
   });
 
   // V5-05 #227

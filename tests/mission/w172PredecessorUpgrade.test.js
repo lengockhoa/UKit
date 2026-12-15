@@ -29,6 +29,9 @@ describe('findings from unchanged predecessor evidence are reused', () => {
   // V5-08 #219
   it('the reused finding is not duplicated when the same check is recorded again, and it survives new work being appended', async () => {
     const root = seedV4();
+    const ledgerDir = path.join(root, '.ukit/storage/cache/exec-ledger');
+    fs.mkdirSync(ledgerDir, { recursive: true });
+    fs.writeFileSync(path.join(ledgerDir, 's.json'), JSON.stringify({ receipts: [{ kind: 'verification', command: 'vitest tests/reports/export.test.js', success: true, exitCode: 0 }] }));
     await cli(root, 'codex', 'verify', 'AC-1', 'test', 'vitest tests/reports/export.test.js');
     await capture(root, 'Also add an XLSX export to the reports page.');
     const g = await load(root);
@@ -38,8 +41,8 @@ describe('findings from unchanged predecessor evidence are reused', () => {
   // V5-08 #219
   it('the unfinished predecessor work is finished with one new check and closes without re-proving T-1', async () => {
     const root = seedV4();
-    await cli(root, 'codex', 'verify', 'AC-2', 'test', 'vitest invoice pdf PASS');
-    await cli(root, 'codex', 'verify', 'AC-3', 'test', 'vitest logo PASS');
+    await cli(root, 'codex', 'verify', 'AC-2', 'test', 'true # vitest invoice pdf PASS', '--run');
+    await cli(root, 'codex', 'verify', 'AC-3', 'test', 'true # vitest logo PASS', '--run');
     const cc = await cli(root, 'codex', 'close-check');
     expect(cc.out).toContain('mission close-check: closable');
     const g = await load(root);
@@ -81,7 +84,7 @@ describe('requirement and scope references are retained while the predecessor st
   // V5-08 #220
   it('the work-item binding (todo:csv -> T-1/R-1) and the blocker scope on T-2 stay attached', async () => {
     const root = seedV4();
-    await cli(root, 'codex', 'verify', 'AC-3', 'test', 'vitest logo PASS');
+    await cli(root, 'codex', 'verify', 'AC-3', 'test', 'true # vitest logo PASS', '--run');
     const g = await load(root);
     expect(g.getBinding('todo:csv')).toMatchObject({ taskId: 'T-1', reqIds: ['R-1'] });
     expect(g.state.blockers['T-2']).toMatchObject({ code: 'needs-owner', reason: 'logo asset missing' });

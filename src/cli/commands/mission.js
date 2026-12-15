@@ -1,5 +1,6 @@
 import fsp from 'node:fs/promises';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 
@@ -29,6 +30,47 @@ async function load(projectRoot, name) {
     } catch { /* try next */ }
   }
   return null;
+}
+
+// C7: `verify <id> test <ref>` is proof of a RUN, never of a typed string. Accepted only when a passing
+// verification receipt for the same command sits in a session execution ledger (hook engines), or when
+// `--run` executes the command here (Codex has no hooks, hence no ledger).
+const normCmd = (c) => String(c ?? '').replace(/\s+/g, ' ').trim();
+const RUN_TIMEOUT_MS = () => {
+  const n = Number(process.env.UKIT_MISSION_RUN_TIMEOUT_MS);
+  return Number.isFinite(n) && n >= 100 ? Math.min(n, 3_600_000) : 600_000;
+};
+
+async function findLedgerRunProof(projectRoot, ref) {
+  const dir = path.join(projectRoot, '.ukit', 'storage', 'cache', 'exec-ledger');
+  let names;
+  try { names = (await fsp.readdir(dir)).filter((n) => n.endsWith('.json')); } catch { return null; }
+  const dated = [];
+  for (const n of names) {
+    try { dated.push({ n, t: (await fsp.stat(path.join(dir, n))).mtimeMs }); } catch { /* skip */ }
+  }
+  dated.sort((a, b) => b.t - a.t);
+  const want = normCmd(ref);
+  for (const { n } of dated.slice(0, 20)) {
+    try {
+      const raw = await fsp.readFile(path.join(dir, n), 'utf8');
+      if (raw.length > 8_000_000) continue;
+      const ledger = JSON.parse(raw);
+      for (const r of [...(ledger.receipts || [])].reverse()) {
+        if (r?.kind === 'verification' && r.success === true && r.exitCode === 0 && !r.exitStatusUnproven
+          && normCmd(r.command) === want) return { exitCode: 0, source: `ledger:${n.replace(/\.json$/, '').slice(0, 24)}` };
+      }
+    } catch { /* unreadable ledger: not proof */ }
+  }
+  return null;
+}
+
+function runVerificationCommand(projectRoot, ref) {
+  const res = spawnSync(ref, { cwd: projectRoot, shell: true, encoding: 'utf8', timeout: RUN_TIMEOUT_MS(), maxBuffer: 16 * 1024 * 1024 });
+  const out = `${res.stdout || ''}${res.stderr || ''}`;
+  const timedOut = Boolean(res.error && res.error.code === 'ETIMEDOUT');
+  const exitCode = typeof res.status === 'number' ? res.status : (timedOut ? 124 : 1);
+  return { exitCode, timedOut, sha: createHash('sha256').update(out).digest('hex').slice(0, 12), tail: out.trim().split('\n').slice(-3).join(' | ').slice(0, 240) };
 }
 
 export function printMissionHelp(log = console.log) {
@@ -612,9 +654,10 @@ export async function runMission({ projectRoot = process.cwd(), argv: rawArgv = 
 
     if (sub === 'verify') {
       const KINDS = ['receipt', 'test', 'commit', 'review'];
-      let files = null; const pos = []; const origin = {};
+      let files = null; let runIt = false; const pos = []; const origin = {};
       for (let i = 1; i < argv.length; i += 1) {
         const a = argv[i];
+        if (a === '--run') { runIt = true; continue; }
         const opt = ['--job', '--worktree'].find((o) => a === o || a.startsWith(`${o}=`));
         if (a === '--files') { files = String(argv[i + 1] || ''); i += 1; } else if (a.startsWith('--files=')) files = a.slice(8);
         else if (opt) { const v = a === opt ? String(argv[(i += 1)] || '') : a.slice(opt.length + 1); if (v) origin[opt === '--job' ? 'jobId' : 'worktree'] = v; }
@@ -623,12 +666,32 @@ export async function runMission({ projectRoot = process.cwd(), argv: rawArgv = 
       files = files ? files.split(',').map((f) => f.trim()).filter(Boolean) : null;
       const [target, kind, ...refParts] = pos;
       const ref = safe(refParts.join(' ').trim());
-      if (!target || !kind || !ref) { fail('verify needs a target, kind and ref: ukit mission verify <AC-n|T-n|all> <receipt|test|commit|review> <ref> [--files a,b] [--job <id>] [--worktree <path>]'); return; }
+      if (!target || !kind || !ref) { fail('verify needs a target, kind and ref: ukit mission verify <AC-n|T-n|all> <receipt|test|commit|review> <ref> [--run] [--files a,b] [--job <id>] [--worktree <path>]'); return; }
       if (!KINDS.includes(kind)) { fail(`unknown evidence kind ${kind} (expected ${KINDS.join('|')}).`); return; }
+      if (runIt && kind !== 'test') { fail('--run only applies to kind test (it executes <ref> and records its exit code).'); return; }
       if (!missionId) { fail('verify needs an active mission (nothing captured yet).'); return; }
       const ctl = await load(projectRoot, 'controller.mjs');
       const gate = ctl ? await ctl.guardController({ projectRoot, missionId, sessionKey }) : { ok: true };
       if (!gate.ok) { fail(`refused (${gate.reason}): another session holds the controller lease for this mission; only the controller may record evidence.`); return; }
+      let runBound = null;
+      // An UNKNOWN/unavailable result is no evidence at all: let the graph reject it with its own reason.
+      if (kind === 'test' && !/^\s*(unknown|unavailable)\s*(:.*)?$/i.test(ref)) {
+        if (runIt) {
+          const run = runVerificationCommand(projectRoot, ref);
+          if (run.exitCode !== 0) {
+            log(safe(`[UKit] mission: refused - \`${ref}\` ${run.timedOut ? 'timed out' : `exited ${run.exitCode}`}${run.tail ? ` (${run.tail})` : ''}; nothing recorded.`));
+            process.exitCode = 1; return;
+          }
+          runBound = { exitCode: 0, via: 'run', sha256: run.sha, ts: Date.now() };
+        } else {
+          const proof = await findLedgerRunProof(projectRoot, ref);
+          if (!proof) {
+            fail(`refused: no passing run of \`${ref}\` is recorded for this project. Run the command first (hook engines record it automatically), or use \`ukit mission verify ${target} test ${ref} --run\` to execute it now and record its exit code.`);
+            return;
+          }
+          runBound = { exitCode: 0, via: proof.source, ts: Date.now() };
+        }
+      }
       let ok = []; let refused = []; let unknown = false;
       // V5-10: `all` also re-targets verified ACs whose every evidence record went stale (changed file/candidate or older
       // task revision), so re-verification after a corrective change records fresh proof instead of being skipped.
@@ -650,7 +713,7 @@ export async function runMission({ projectRoot = process.cwd(), argv: rawArgv = 
         else { unknown = true; return false; }
         if (!ids.length) return false;
         for (const id of ids) {
-          if (g.recordEvidence(id, { kind, ref, files: files || undefined, missionId, ...origin })) ok.push(id);
+          if (g.recordEvidence(id, { kind, ref, ...(runBound ? { runBound } : {}), files: files || undefined, missionId, ...origin })) ok.push(id);
           else refused.push(`${id} (${g.lastRejection || 'rejected'})`);
         }
         return true;

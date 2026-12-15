@@ -23,11 +23,11 @@ describe('final check entry points on the exact candidate', () => {
     const open = await closeJson(c);
     expect(open.code).toBe(1);
     expect(open.rep.audit.map((a) => [a.id, a.outcome, a.results.length])).toEqual([['R-1', 'unverified', 0], ['R-2', 'unverified', 0]]);
-    await cli(c, 'verify', 'AC-1', 'test', 'csv export 3 passed', '--files', 'src/csv.js');
+    await cli(c, 'verify', 'AC-1', 'test', 'true # csv export 3 passed', '--run', '--files', 'src/csv.js');
     const half = await closeJson(c);
     expect(half.code).toBe(1);
-    expect(half.rep.audit.find((a) => a.id === 'R-1').results).toEqual([{ acId: 'AC-1', kind: 'test', ref: 'csv export 3 passed', taskRevision: 1 }]);
-    await cli(c, 'verify', 'AC-2', 'test', 'audit viewer 2 passed', '--files', 'src/audit.js');
+    expect(half.rep.audit.find((a) => a.id === 'R-1').results).toEqual([{ acId: 'AC-1', kind: 'test', ref: 'true # csv export 3 passed', taskRevision: 1 }]);
+    await cli(c, 'verify', 'AC-2', 'test', 'true # audit viewer 2 passed', '--run', '--files', 'src/audit.js');
     const full = await closeJson(c);
     expect(full.code).toBe(0);
     expect(full.rep.verdict).toBe('closable');
@@ -36,20 +36,20 @@ describe('final check entry points on the exact candidate', () => {
   // V5-01 #447
   it('the existing verify then close-check path invalidates on the candidate: a change after verify reopens and re-verify with all closes', async () => {
     const c = await repoMission();
-    await cli(c, 'verify', 'all', 'test', 'full suite 5 passed', '--files', 'src/csv.js,src/audit.js');
+    await cli(c, 'verify', 'all', 'test', 'true # full suite 5 passed', '--run', '--files', 'src/csv.js,src/audit.js');
     expect((await closeJson(c)).code).toBe(0);
     write(c, 'src/audit.js', 'export const audit = 2;\n');
     const stale = await closeJson(c);
     expect(stale.code).toBe(1);
     expect(stale.rep.stale.map((s) => s.id)).toEqual(['R-1', 'R-2']);
     expect(stale.out).toContain('stale evidence');
-    await cli(c, 'verify', 'all', 'test', 'full suite 5 passed after fix', '--files', 'src/csv.js,src/audit.js');
+    await cli(c, 'verify', 'all', 'test', 'true # full suite 5 passed after fix', '--run', '--files', 'src/csv.js,src/audit.js');
     expect((await closeJson(c)).code).toBe(0);
   });
   // V5-01 #429
   it('reconciliation covers the accepted master text: a steering revision of the master is part of the same ledger and re-proof is needed against it', async () => {
     const c = await repoMission();
-    await cli(c, 'verify', 'all', 'test', 'full suite 5 passed', '--files', 'src/csv.js,src/audit.js');
+    await cli(c, 'verify', 'all', 'test', 'true # full suite 5 passed', '--run', '--files', 'src/csv.js,src/audit.js');
     expect((await closeJson(c)).rep.requirements).toEqual({ total: 2, satisfied: 2 });
     await send(c, STEER);
     const g = await loadGraph(c);
@@ -68,7 +68,7 @@ describe('final check entry points on the exact candidate', () => {
     write(c, 'src/csv.js', 'export const csv = 7;\n');
     const expected = candidateOf(c.projectRoot);
     expect(expected.dirtySha).not.toBeNull();
-    await cli(c, 'verify', 'AC-1', 'test', 'csv export passed', '--files', 'src/csv.js');
+    await cli(c, 'verify', 'AC-1', 'test', 'true # csv export passed', '--run', '--files', 'src/csv.js');
     const ev = (await loadGraph(c)).state.acs['AC-1'].evidence[0];
     expect(ev.candidate).toEqual(expected);
     expect(ev.candidate.head).toBe(git(c, 'rev-parse', 'HEAD'));

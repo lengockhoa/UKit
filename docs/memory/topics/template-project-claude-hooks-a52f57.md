@@ -1,7 +1,7 @@
 # Topic: template_project/.claude/hooks
-<!-- ukit-topic dir=template_project/.claude/hooks fingerprint=7924d51da8d352eb22c41ba41ddba6016304ce84 files=40 -->
+<!-- ukit-topic dir=template_project/.claude/hooks fingerprint=4aa10d8066134ae087c5237f136d2225dcaba7fc files=40 -->
 
-Generated skeleton for `template_project/.claude/hooks` (40 files, built 2026-12-11). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build template_project/.claude/hooks`. If the module changed since the build the page is stale: verify before relying on it.
+Generated skeleton for `template_project/.claude/hooks` (40 files, built 2026-12-15). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build template_project/.claude/hooks`. If the module changed since the build the page is stale: verify before relying on it.
 
 ## What it is for
 - `template_project/.claude/hooks/edit-hint.mjs`: edit-hint.mjs — PostToolUse Edit|Write chain step (advisory, always code 0). After a successful edit of file X, hands the MODEL the edit-graph hint once per file per task (mirror to fix, ...
@@ -22,10 +22,10 @@ Generated skeleton for `template_project/.claude/hooks` (40 files, built 2026-12
 - `template_project/.claude/hooks/security-batch-guard.mjs` exports runHook; imported by 2 file(s)
 - `template_project/.claude/hooks/shell-watch.mjs` exports runHook; imported by 2 file(s)
 - `template_project/.claude/hooks/protect-files.mjs` exports classifyTarget, evaluateFileGuard, protectedMatch, refusalReason, runHook, shellMutationTargets; imported by 1 file(s)
+- `template_project/.claude/hooks/handoff-model-guard.mjs` exports needsFullCheck, runHook; imported by 1 file(s)
 - `template_project/.claude/hooks/sensitive-data-guard.mjs` exports isDirectRun, runHook; imported by 1 file(s)
 - `template_project/.claude/hooks/post-compact-observe.mjs` exports runHook; imported by 1 file(s)
 - `template_project/.claude/hooks/session-episode-start.mjs` exports runHook; imported by 1 file(s)
-- `template_project/.claude/hooks/handoff-model-guard.mjs` exports needsFullCheck, runHook; imported by 0 file(s)
 - ... 25 more file(s) under `template_project/.claude/hooks`.
 
 ## Entry points (imported from outside the module)

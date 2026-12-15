@@ -14,6 +14,9 @@ import { grantEscalationLease, consumeEscalationLease, expireEscalationLease } f
 // Duplicate-vs-canonical behaviour: the src twins and the shipped runtime modules give the same values,
 // errors and effects for normal and edge input, every caller reaches the single implementation, and the
 // older unique regressions still catch the defects they were written for.
+import { resolveDirector } from '../../src/core/runtimeConfig.js';
+import { resolveDirectorBinding } from '../../template_project/.claude/ukit/runtime/mission/route-fallback.mjs';
+
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const ACCEPT = path.join(ROOT, 'template_project/.claude/ukit/index/decision-accept.mjs');
 const LEASE = path.join(ROOT, 'template_project/.claude/ukit/runtime/decision-lease.mjs');
@@ -271,5 +274,18 @@ describe('older unique regressions still detect their defects', () => {
     expect(errorOf(() => canonLease.createLease(3, 'generation', { choices: [1, 2, 5] }))?.message).toMatch(/owner-bounded choices: 1, 2, 5/);
     const broken = await mutate(LEASE, 'if (bounds && !bounds.includes(granted)) {', 'if (false) {');
     expect(broken.createLease(3, 'generation', { choices: [1, 2, 5] }).granted).toBe(3);
+  });
+});
+
+describe('Director binding twin (dispatch provenance)', () => {
+  it.each([
+    [null], [{}], [{ orchestration: {} }], [{ orchestration: { director: null } }],
+    [{ orchestration: { director: { engine: 'omp', model: 'm' } } }],
+    [{ orchestration: { director: { engine: 'codex', model: '  ' } } }],
+    [{ orchestration: { director: { engine: 'gemini', model: 'x' } } }],
+    [{ orchestration: { director: { engine: 'claude-code', model: 5 } } }],
+    [{ orchestration: { director: [] } }],
+  ])('resolveDirectorBinding equals src resolveDirector for %j', (cfg) => {
+    expect(resolveDirectorBinding(cfg)).toEqual(resolveDirector(cfg));
   });
 });

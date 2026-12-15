@@ -9,10 +9,9 @@ import { runInstallPipeline } from '../../src/core/runInstallPipeline.js';
 const root = path.resolve(import.meta.dirname, '../..');
 const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
 const PRESETS = ['bug-debugger', 'code-reviewer', 'feature-implementer', 'handoff-planner', 'ukit-deep-reasoner', 'ukit-small-task-maintainer', 'ukit-vision-analyst'];
-let tmp; let pc; let first; let second; let afterCustom; let customBody; let metaAfterCustom; let backups;
+let tmp; let pc; let first; let second; let afterCustom; let customBody; let metaAfterCustom;
 const agentDir = () => path.join(tmp, '.claude/agents');
 const listAgents = async () => (await fs.readdir(agentDir())).filter((f) => f.endsWith('.md')).sort();
-const walk = async (d) => { const out = []; for (const e of await fs.readdir(d, { withFileTypes: true })) { const p = path.join(d, e.name); out.push(...(e.isDirectory() ? await walk(p) : [p])); } return out; };
 const run = () => runInstallPipeline({ packageVersion: '0.1.0-test', pathConfig: pc, dryRun: false });
 
 beforeAll(async () => {
@@ -31,7 +30,6 @@ beforeAll(async () => {
   await fs.writeFile(path.join(agentDir(), 'feature-implementer.md'), customBody);
   afterCustom = await run();
   metaAfterCustom = JSON.parse(await fs.readFile(pc.installMetaPath, 'utf8'));
-  backups = await walk(pc.backupRoot).catch(() => []);
 });
 afterAll(async () => { await fs.rm(tmp, { recursive: true, force: true }); });
 
@@ -69,13 +67,13 @@ describe('V5-05 seven seeded presets through the installed pipeline', () => {
   });
 
   // V5-05 #285
-  it('a same-name user customization is replaced by the managed seed and the user body is backed up', async () => {
+  // managed_template ownership (batch 19, C4): an edited preset belongs to the user — update keeps it, never overwrites it.
+  it('a same-name user customization survives the update as user-owned content and is not overwritten by the managed seed', async () => {
     const cur = await fs.readFile(path.join(agentDir(), 'feature-implementer.md'), 'utf8');
-    expect(cur).not.toBe(customBody);
-    expect(sha(cur)).toBe(first.hashes['feature-implementer.md']);
-    const found = await Promise.all(backups.map(async (b) => (await fs.readFile(b, 'utf8')) === customBody));
-    expect(found).toContain(true);
-    expect(afterCustom.summary.update).toBe(1);
+    expect(cur).toBe(customBody);
+    expect(sha(cur)).not.toBe(first.hashes['feature-implementer.md']);
+    expect(afterCustom.summary.update).toBe(0);
+    expect(metaAfterCustom.files.some((f) => f.p === '.claude/agents/feature-implementer.md')).toBe(true);
   });
 
   // V5-05 #286
@@ -87,7 +85,7 @@ describe('V5-05 seven seeded presets through the installed pipeline', () => {
 
   // V5-05 #297
   it('valid unaffected presets stay untouched when one preset is customized', async () => {
-    expect(afterCustom.summary.update).toBe(1);
+    expect(afterCustom.summary.update).toBe(0);
     for (const p of PRESETS.filter((x) => x !== 'feature-implementer')) {
       expect(sha(await fs.readFile(path.join(agentDir(), `${p}.md`), 'utf8')), p).toBe(first.hashes[`${p}.md`]);
     }

@@ -71,7 +71,7 @@ describe('V5-01 sol-review intake to first eligible work and verification', { ti
     p.say(`/ukit:sol-review ${GOAL}`);
     const a = p.agent('d1');
     p.chain(['mission-capture.mjs:8'], { hook_event_name: 'PostToolUse', tool_name: 'Agent', tool_use_id: 'd1', tool_input: {}, tool_response: { status: 'completed' } });
-    const v = p.cli('verify', 'AC-1', 'test', 'yarn test report.test.js passed');
+    const v = p.cli('verify', 'AC-1', 'test', 'true # yarn test report.test.js passed', '--run');
     return { p, a, v };
   }
 
@@ -86,7 +86,7 @@ describe('V5-01 sol-review intake to first eligible work and verification', { ti
     expect(ev.find((e) => e.kind === 'dispatch').data).toMatchObject({ toolUseId: 'd1', host: 'claude' });
     expect(v.code).toBe(0);
     expect(v.out).toMatch(/verified AC-1 by test/);
-    expect(ev.find((e) => e.kind === 'ac.update').data.evidence).toMatchObject({ kind: 'test', ref: 'yarn test report.test.js passed', taskId: 'T-1' });
+    expect(ev.find((e) => e.kind === 'ac.update').data.evidence).toMatchObject({ kind: 'test', ref: 'true # yarn test report.test.js passed', taskId: 'T-1' });
   });
 
   // V5-01 #427

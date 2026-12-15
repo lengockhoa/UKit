@@ -31,6 +31,16 @@ export function buildDirectorTrace(rawConfig, config) {
   return { persisted, resolved, dropped, workers };
 }
 
+// C2: effective host model behind a null director.model, read like Claude Code does for the project: settings.local.json over
+// settings.json `model`. Returns {value, source} or null when neither file names one (the host's own default then applies).
+export async function resolveHostModel(projectRoot) {
+  for (const name of ['settings.local.json', 'settings.json']) {
+    const j = await readJsonIfExists(path.join(projectRoot, '.claude', name)).catch(() => null);
+    if (j && typeof j.model === 'string' && j.model.trim() !== '') return { value: j.model.trim(), source: name };
+  }
+  return null;
+}
+
 // V5-05 #489: the seven canonical presets (Claude Code agent files). Valid = present, frontmatter `name` equals the file
 // stem and a model is declared; duplicate = the same frontmatter name declared by more than one file.
 export const CANONICAL_PRESETS = Object.freeze(['bug-debugger', 'code-reviewer', 'feature-implementer', 'handoff-planner', 'ukit-deep-reasoner', 'ukit-small-task-maintainer', 'ukit-vision-analyst']);
@@ -256,6 +266,7 @@ export async function buildStatusReport(projectRoot) {
       (entry) => `${entry.profile} ${entry.entryCount} / ${entry.savingsLabel}`,
     ),
     defaultModel: config.router.defaultModel,
+    hostModel: await resolveHostModel(projectRoot),
     director: resolveDirector(config),
     directorTrace: buildDirectorTrace(rawConfigForTrace, config),
     presets: await inspectPresets(projectRoot),
@@ -310,8 +321,8 @@ export function formatStatusReport(report) {
     `${padLabel('Cache lanes')} ${report.cacheLanes}`,
     `${padLabel('Output comp.')} ${report.outputCompression}`,
     `${padLabel('Output lanes')} ${report.outputLanes}`,
-    `${padLabel('Model')} ${report.defaultModel}`,
-    ...(report.director ? [`${padLabel('Director')} ${report.director.engine} / model ${report.director.model ?? 'host default'}`] : []),
+    `${padLabel('Router model')} ${report.defaultModel} (router setting; not the Director model)`,
+    ...(report.director ? [`${padLabel('Director')} ${report.director.engine} / model ${report.director.model ?? `host default${report.hostModel ? ` (${report.hostModel.source}: ${report.hostModel.value})` : ''}`}`] : []),
     ...(report.directorTrace?.dropped ? [`${padLabel('Dir. saved')} engine ${JSON.stringify(report.directorTrace.persisted.engine ?? null)} / model ${JSON.stringify(report.directorTrace.persisted.model ?? null)} (not usable; resolved value above applies)`] : []),
     ...(report.directorTrace ? [`${padLabel('Worker lanes')} ${['lite', 'code', 'smart'].map((t) => `${t} ${report.directorTrace.workers[t].claudeModel ?? '?'}|${report.directorTrace.workers[t].genericModel ?? '?'}|${report.directorTrace.workers[t].ompRole ?? '?'}`).join(' / ')}`] : []),
   ];
@@ -326,7 +337,7 @@ export function formatStatusReportVi(report) {
   const lines = [
     `UKit v${report.version} — Báo cáo định tuyến`,
     `Host đang dùng: ${report.adapters.join(', ')}`,
-    `Director đang gắn: ${d.engine} / model ${d.model ?? 'mặc định của host'}`,
+    `Director đang gắn: ${d.engine} / model ${d.model ?? `mặc định của host${report.hostModel ? ` (${report.hostModel.source}: ${report.hostModel.value})` : ''}`}`,
   ];
   if (report.directorTrace?.dropped) lines.push(`Chẩn đoán Director: giá trị đã lưu (engine ${JSON.stringify(report.directorTrace.persisted.engine ?? null)}) không dùng được; đang áp dụng giá trị mặc định ở trên, không khởi chạy với giá trị sai.`);
   if (pr) {

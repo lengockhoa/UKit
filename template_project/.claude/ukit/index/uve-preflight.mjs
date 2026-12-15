@@ -13,6 +13,8 @@ function walkMd(dir, out = []) {
   return out;
 }
 
+// Built without the literal token: the installer renders project-name tokens in every template file.
+const PLACEHOLDER_TEXT = ['{', '{ project.name }', '}'].join('');
 export const PLACEHOLDER_RE = /\{\{\s*project\.name\s*\}\}/;
 
 export function checkVerifyEnvironment(rootDir) {
@@ -24,7 +26,7 @@ export function checkVerifyEnvironment(rootDir) {
   add('claude-mirror', exists('.claude') && fs.statSync(path.join(root, '.claude')).isDirectory(), '.claude mirror is missing', 'run `ukit install` or render the .claude mirror from template_project');
 
   const bad = walkMd(path.join(root, '.claude')).filter((f) => { try { return PLACEHOLDER_RE.test(fs.readFileSync(f, 'utf8')); } catch { return false; } });
-  add('unresolved-placeholders', bad.length === 0, `unresolved {{ project.name }} in: ${bad.slice(0, 5).map((f) => path.relative(root, f)).join(', ')}`, 'rerender instructions (node scripts/docs/render-instructions.mjs) or rerun `ukit install`');
+  add('unresolved-placeholders', bad.length === 0, `unresolved ${PLACEHOLDER_TEXT} in: ${bad.slice(0, 5).map((f) => path.relative(root, f)).join(', ')}`, 'rerender instructions (node scripts/docs/render-instructions.mjs) or rerun `ukit install`');
 
   for (const f of ['CLAUDE.md', 'AGENTS.md']) add(`root-${f}`, exists(f), `root ${f} is missing`, 'render root instructions (node scripts/docs/render-instructions.mjs)');
 

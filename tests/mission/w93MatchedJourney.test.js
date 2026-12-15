@@ -174,7 +174,7 @@ describe('V5-20 closure and the vietnamese report on the matched runs', () => {
       const c = await run(master);
       expect(await cli(c, 'close-check')).toMatchObject({ code: 1 });
       expect((await cli(c, 'reply-check', '--owner-report', REPORT('5/5'))).out).toContain('owner report count-mismatch: report 5/5, ledger 0/5');
-      expect((await cli(c, 'verify', 'all', 'test', 'tests/report.test.js')).code).toBe(0);
+      expect((await cli(c, 'verify', 'all', 'test', 'true # tests/report.test.js', '--run')).code).toBe(0);
       expect(await cli(c, 'close-check')).toEqual({ out: '[UKit] mission close-check: closable (5/5 requirement(s) satisfied)', code: 0 });
       expect(await cli(c, 'reply-check', '--owner-report', REPORT('5/5'))).toEqual({ out: '[UKit] mission reply-check: owner report consistent with delivery language, ledger and release records.', code: 0 });
     }
@@ -196,7 +196,7 @@ describe('V5-20 closure and the vietnamese report on the matched runs', () => {
   // V5-20 #497
   it('a partly verified run lists the remaining requirements by id and a report naming them passes', async () => {
     const c = await run(VI);
-    await cli(c, 'verify', 'AC-1', 'test', 'tests/report.test.js');
+    await cli(c, 'verify', 'AC-1', 'test', 'true # tests/report.test.js', '--run');
     const cc = await cli(c, 'close-check');
     expect(cc.out.split('\n')[0]).toBe('[UKit] mission close-check: not-closable (1/5 requirement(s) satisfied)');
     expect(cc.out).toContain('[UKit]   - R-5: no verified AC evidence');
@@ -208,7 +208,7 @@ describe('V5-20 closure and the vietnamese report on the matched runs', () => {
   // V5-20 #407
   it('an npm release claim in the vietnamese report needs a verified release record in the mission plan', async () => {
     const c = await run(VI);
-    await cli(c, 'verify', 'all', 'test', 'tests/report.test.js');
+    await cli(c, 'verify', 'all', 'test', 'true # tests/report.test.js', '--run');
     const r = await cli(c, 'reply-check', '--owner-report', `${REPORT('5/5')}\nĐã publish lên npm bản @ngockhoale/ukit@9.9.9.`);
     expect(r).toEqual({ out: '[UKit] mission reply-check: owner report unobserved-release-claim: report claims an npm release but no post-publish verified release is recorded', code: 1 });
   });
@@ -216,7 +216,7 @@ describe('V5-20 closure and the vietnamese report on the matched runs', () => {
   // V5-20 #448
   it('proof recorded before a late requirement does not close the new scope', async () => {
     const c = await run(VI);
-    await cli(c, 'verify', 'all', 'test', 'tests/report.test.js');
+    await cli(c, 'verify', 'all', 'test', 'true # tests/report.test.js', '--run');
     await capture(c, VI_LATE);
     const cc = await cli(c, 'close-check');
     expect(cc.code).toBe(1);
