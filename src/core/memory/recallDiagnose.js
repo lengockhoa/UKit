@@ -13,8 +13,10 @@ import { redactWritePayload } from './writeGuard.js';
 import { TYPE_PRIOR } from './recallEngine.js';
 
 const MAX_EXCLUDED_IDS = 20;
-// Exclusion reasons whose record is still live in THIS project, so naming its id helps diagnosis and reveals
-// nothing removed or foreign. Forgotten/archived ('status'), other-project and user-scope records stay counts only.
+// Exclusion reasons whose record is still live, so naming its id helps diagnosis and reveals nothing removed.
+// eligible() reports these BEFORE it checks scope/project, so the reason alone does not prove the record is ours:
+// an id is named only when the record is also bound to THIS project (match/alias, never user scope or unbound).
+// Forgotten/archived ('status'), other-project, unbound and user-scope records stay counts only.
 const NAMEABLE_EXCLUSIONS = new Set(['task-mismatch', 'expired', 'pending-approval', 'unverified-provenance', 'non-authority-trust-tier']);
 
 function makeScrubber(projectRoot) {
@@ -108,7 +110,8 @@ export async function diagnoseRecall(query, {
     const verdict = eligible(record, ctx, policy);
     if (!verdict.ok) {
       excludedByReason[verdict.reason] = (excludedByReason[verdict.reason] ?? 0) + 1;
-      if (NAMEABLE_EXCLUSIONS.has(verdict.reason) && record.id) {
+      const ours = ['match', 'alias'].includes(projectMatchOf(record, projectId, projectAliases));
+      if (NAMEABLE_EXCLUSIONS.has(verdict.reason) && ours && record.id) {
         const ids = (excludedIds[verdict.reason] ??= []);
         if (ids.length < MAX_EXCLUDED_IDS) ids.push(record.id);
       }

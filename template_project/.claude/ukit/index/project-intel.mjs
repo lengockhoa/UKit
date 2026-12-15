@@ -160,13 +160,21 @@ function gitMeta(root, isGit) {
   return { commit, branch, dirty: { modified: filterOut(modified).length, untracked: filterOut(untracked).length, modifiedFiles: filterOut(modified).slice(0, 200), untrackedFiles: filterOut(untracked).slice(0, 200) } };
 }
 
+// One TOML value: a basic/literal string ("x" or 'x') up to its closing quote, else the bare value without a
+// trailing `# comment`; an inline table keeps only its version.
+function tomlValue(raw) {
+  const q = /^(["'])(.*?)\1/.exec(raw);
+  if (q) return q[2];
+  return raw.replace(/\s+#.*$/, '').replace(/^\{.*version\s*=\s*["']([^"']+)["'].*\}$/, '$1');
+}
+
 function tomlSection(text, name) {
-  const m = new RegExp(`^\\[${name.replace(/[.[\]]/g, '\\$&')}\\]\\s*$([\\s\\S]*?)(?=^\\[|(?![\\s\\S]))`, 'm').exec(text || '');
+  const m = new RegExp(`^\\[${name.replace(/[.[\]]/g, '\\$&')}\\]\\s*(?:#.*)?$([\\s\\S]*?)(?=^\\[|(?![\\s\\S]))`, 'm').exec(text || '');
   if (!m) return {};
   const out = {};
   for (const line of m[1].split('\n')) {
     const kv = /^\s*([A-Za-z0-9_.-]+)\s*=\s*(.+?)\s*$/.exec(line);
-    if (kv) out[kv[1]] = kv[2].replace(/^"|"$/g, '').replace(/^\{.*version\s*=\s*"([^"]+)".*\}$/, '$1');
+    if (kv) out[kv[1]] = tomlValue(kv[2]);
   }
   return out;
 }
@@ -179,15 +187,18 @@ function cargoTargets(root, files, manifestFiles) {
   for (const m of manifestFiles) {
     if (path.posix.basename(m) !== 'Cargo.toml' || /(^|\/)target\//.test(m)) continue;
     const text = readText(path.join(root, m));
-    if (!text || !/^\[package\]\s*$/m.test(text)) continue; // a virtual workspace manifest has no targets of its own
+    if (!text || !/^\[package\]\s*(?:#.*)?$/m.test(text)) continue; // a virtual workspace manifest has no targets of its own
     const dir = path.posix.dirname(m) === '.' ? '' : `${path.posix.dirname(m)}/`;
     const add = (kind, rel) => { const p = path.posix.normalize(`${dir}${rel}`); if (have.has(p) && !out.some((e) => e.path === p)) out.push({ kind, path: p }); };
+    const pkg = tomlSection(text, 'package');
     const lib = tomlSection(text, 'lib').path;
-    add('cargo-lib', lib || 'src/lib.rs');
-    for (const block of text.split(/^\[\[bin\]\]\s*$/m).slice(1)) {
-      const p = /^\s*path\s*=\s*"([^"]+)"/m.exec(block.split(/^\[/m)[0]);
-      if (p) add('cargo-bin', p[1]);
+    if (lib) add('cargo-lib', lib);
+    else if (pkg.autolib !== 'false') add('cargo-lib', 'src/lib.rs');
+    for (const block of text.split(/^\[\[bin\]\]\s*(?:#.*)?$/m).slice(1)) {
+      const p = /^\s*path\s*=\s*(["'])([^"']+)\1/m.exec(block.split(/^\[/m)[0]);
+      if (p) add('cargo-bin', p[2]);
     }
+    if (pkg.autobins === 'false') continue; // only the explicit [[bin]] targets exist
     add('cargo-bin', 'src/main.rs');
     for (const f of files) if (f.startsWith(`${dir}src/bin/`) && /^[^/]+\.rs$|^[^/]+\/main\.rs$/.test(f.slice(`${dir}src/bin/`.length))) add('cargo-bin', f.slice(dir.length));
   }

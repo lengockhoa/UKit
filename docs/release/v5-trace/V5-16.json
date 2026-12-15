@@ -225,7 +225,9 @@
     "r210": "test:tests/e2e/w160UpdateHygiene.test.js#has zero duplicate hooks and no stale files after a fresh install and after a re-install (update path)",
     "r211": "test:tests/e2e/w160UpdateHygiene.test.js#detects a duplicate injected into a real install",
     "r212": "test:tests/e2e/w160UpdateHygiene.test.js#reports a recorded file dropped from the new manifest that is still on disk unchanged",
-    "r213": "doc:docs/release/registry-consumer-evidence/local-5.2.59-registry-update-hygiene-darwin-arm64-simple.json"
+    "r213": "doc:docs/release/registry-consumer-evidence/local-5.2.59-registry-update-hygiene-darwin-arm64-simple.json",
+    "r214": "test:tests/e2e/w160UpdateHygiene.test.js#a path retired by a real re-install is removed and counted; leaving its bytes behind is caught",
+    "r215": "test:tests/e2e/w160UpdateHygiene.test.js#a tombstone never excuses UKit bytes left on disk; only owner bytes or an unhashed tombstone are allowed"
   },
   "requirements": [
     {"id":"001","textSha":"ad6c615f4afe159c","status":"partial","evidence":[],"gap":"Process/conduct instruction to the implementing agent; no product artifact proves it"},
@@ -573,7 +575,7 @@
     {"id":"343","textSha":"5d056e65c028585f","status":"done","evidence":["r155"],"gap":""},
     {"id":"344","textSha":"d59cfe1b1864b27e","status":"done","evidence":["r156"],"gap":""},
     {"id":"345","textSha":"cdcc88b20d38f870","status":"done","evidence":["r56"],"gap":""},
-    {"id":"346","textSha":"b0bd7150dabe1a0d","status":"done","evidence":["r210","r211","r212","r213"],"gap":""},
+    {"id":"346","textSha":"b0bd7150dabe1a0d","status":"partial","evidence":["r210","r211","r214","r215","r213"],"gap":"stale check was vacuous on real updates until 5.2.60 (tombstones skipped); no real registry version-to-version update re-run yet with the fixed check retiring at least one path"},
     {"id":"347","textSha":"24d5903b410a1cc4","status":"partial","evidence":[],"gap":"Process/evidence-record sentence about canonical transition; no product artifact proves it"},
     {"id":"348","textSha":"84ecef62cd76b426","status":"partial","evidence":[],"gap":"Process/evidence-record sentence about canonical transition; no product artifact proves it"},
     {"id":"349","textSha":"dc61a5b6c9e6ba87","status":"partial","evidence":[],"gap":"Process/evidence-record sentence about canonical transition; no product artifact proves it"},

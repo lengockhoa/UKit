@@ -20,7 +20,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { npmInvocation } from '../../src/core/npmCommand.js';
-import { findDuplicateHooks, findStaleManagedFiles, readInstallManifest } from './lib/update-hygiene.mjs';
+import { checkStaleManagedFiles, findDuplicateHooks, readInstallManifest } from './lib/update-hygiene.mjs';
 
 const PKG = '@ngockhoale/ukit';
 const TIMEOUT = 600000;
@@ -122,10 +122,13 @@ export function runRegistryConsumer({ from = null, log = console.log, keep = fal
     check('global package is registry latest after update', installedVersion() === latest, String(installedVersion()));
     check('project install.json is registry latest after update', projectVersion(proj) === latest, String(projectVersion(proj)));
     const dups = findDuplicateHooks(proj);
-    check('no hook command registered twice after update', dups.length === 0, dups.slice(0, 4).map((d) => `${d.file} ${d.event}[${d.matcher}] x${d.count} ${d.command}`).join(' | '));
+    check('no hook command registered twice after update', dups.length === 0, dups.slice(0, 4).map((d) => `${d.file} ${d.event}[${d.matcher}] x${d.count} ${d.command}${d.files.length > 1 ? ` (${d.files.join('+')})` : ''}`).join(' | '));
     const manifestAfter = readInstallManifest(proj);
-    const stale = manifestBefore && manifestAfter ? findStaleManagedFiles(proj, manifestBefore, manifestAfter) : ['install manifest missing before/after update'];
-    check('no stale managed file left by update', stale.length === 0, stale.slice(0, 8).join(', '));
+    const sc = manifestBefore && manifestAfter ? checkStaleManagedFiles(proj, manifestBefore, manifestAfter) : null;
+    const stale = sc ? sc.stale : ['install manifest missing before/after update'];
+    // detail always shows what the check saw, so a pass with nothing retired is visible as such
+    const seen = sc ? `retired=${sc.retired.length} removed=${sc.removed.length} ownerModified=${sc.ownerModified.length} unverifiable=${sc.unverifiable.length} stale=${sc.stale.length}` : '';
+    check('no stale managed file left by update', stale.length === 0, [seen, stale.slice(0, 8).join(', ')].filter(Boolean).join(' | '));
     check('owner section in CLAUDE.md kept in place', fs.readFileSync(path.join(proj, 'CLAUDE.md'), 'utf8').includes(marker));
     const after = statusModel();
     check('upgraded CLI starts and reads the original user setting', after === USER_MODEL, after);

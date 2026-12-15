@@ -82,6 +82,21 @@ describe('diagnoseRecall', () => {
     expect(JSON.stringify(d) + text).not.toContain('TASKB-ONLY-TEXT');
   });
 
+  it('names an expired record of this project, but never an expired foreign-project or user-scope one (cloned store)', async () => {
+    const mine = await seed('okapi expired note for this project', { validUntil: 1 });
+    const foreign = await seed('okapi expired note FOREIGN-ONLY-TEXT', { validUntil: 1, projectId: 'proj_foreign_clone' });
+    const user = await seed('okapi expired note USER-ONLY-TEXT', { validUntil: 1, scope: 'user', projectId: null });
+    const d = await diag('okapi expired note');
+    const text = formatRecallDiagnosis(d);
+    expect(d.excluded.idsByReason.expired).toContain(mine.id);
+    expect(d.excluded.byReason.expired).toBeGreaterThanOrEqual(3); // all three still counted
+    for (const id of [foreign.id, user.id]) {
+      expect(JSON.stringify(d.excluded.idsByReason)).not.toContain(id);
+      expect(text).not.toContain(id);
+    }
+    expect(JSON.stringify(d) + text).not.toMatch(/FOREIGN-ONLY-TEXT|USER-ONLY-TEXT/);
+  });
+
   it('contains no absolute user or tmp paths', async () => {
     await seed('lemur path note refers to a location', {
       evidence: [{ kind: 'file', locator: path.join(root, 'docs', 'lemur.md'), observed_at: 1, trust_tier: 'verified' }],

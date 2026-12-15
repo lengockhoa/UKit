@@ -29,8 +29,10 @@ function collectRegistrations(hooks, file, out) {
 }
 
 /**
- * Report any command registered more than once for the same event + matcher (same file).
+ * Report any command registered more than once for the same event + matcher within one engine.
  * Scans .claude/settings(.local).json, .codex/settings(.local).json (`hooks`) and .omp/config.yml (`hooks`).
+ * settings.json and settings.local.json of one engine are merged by the host, so the same command in
+ * both fires twice and counts as a duplicate (reported under `file` = the second file, `files` = all).
  * The same command under two DIFFERENT matchers is a legitimate registration, not a duplicate.
  */
 export function findDuplicateHooks(projectDir) {
@@ -45,15 +47,18 @@ export function findDuplicateHooks(projectDir) {
     if (cfg?.hooks && !Array.isArray(cfg.hooks)) collectRegistrations(cfg.hooks, '.omp/config.yml', regs);
     else if (Array.isArray(cfg?.hooks)) collectRegistrations({ hooks: cfg.hooks }, '.omp/config.yml', regs);
   }
+  const engineOf = (file) => file.split('/')[0]; // .claude | .codex | .omp
   const seen = new Map();
   const dups = [];
   for (const r of regs) {
-    const key = JSON.stringify([r.file, r.event, r.matcher, r.command]);
-    const n = (seen.get(key) ?? 0) + 1;
-    seen.set(key, n);
-    if (n === 2) dups.push({ file: r.file, event: r.event, matcher: r.matcher, command: r.command });
+    const key = JSON.stringify([engineOf(r.file), r.event, r.matcher, r.command]);
+    const s = seen.get(key) ?? { count: 0, files: [] };
+    s.count += 1;
+    if (!s.files.includes(r.file)) s.files.push(r.file);
+    seen.set(key, s);
+    if (s.count === 2) dups.push({ key, file: r.file, event: r.event, matcher: r.matcher, command: r.command });
   }
-  return dups.map((d) => ({ ...d, count: seen.get(JSON.stringify([d.file, d.event, d.matcher, d.command])) }));
+  return dups.map(({ key, ...d }) => ({ ...d, count: seen.get(key).count, files: seen.get(key).files }));
 }
 
 const entriesOf = (manifest) => (Array.isArray(manifest?.files) ? manifest.files : [])
@@ -63,29 +68,47 @@ const entriesOf = (manifest) => (Array.isArray(manifest?.files) ? manifest.files
 const sha256 = (file) => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 
 /**
- * Managed paths in `beforeManifest` but not `afterManifest` must be gone from disk. Allowed leftovers:
+ * Managed paths in `beforeManifest` but not `afterManifest` (= retired by the update) must be gone from disk.
+ * Allowed leftovers:
  *  - paths listed in `kept` (the installer's keptModified report),
  *  - regular files whose current bytes differ from the hash UKit recorded (owner-modified, kept by design),
- *  - tombstoned paths (retired; whatever sits there is owner content).
- * Everything else still on disk is a stale file the update failed to retire.
+ *  - tombstoned paths with no recorded hash (`unverifiable`: the retirement was intentional and UKit cannot
+ *    tell its own bytes from owner bytes; counted, never silently passed as checked).
+ * A tombstone does NOT excuse a leftover: a tombstoned path still holding the exact bytes UKit recorded is
+ * stale (the installer tombstones every retired path, so skipping tombstones would make this check vacuous).
+ * Returns { stale, retired, removed, ownerModified, kept, unverifiable } — lists of paths.
  */
-export function findStaleManagedFiles(projectDir, beforeManifest, afterManifest, { kept = [] } = {}) {
+export function checkStaleManagedFiles(projectDir, beforeManifest, afterManifest, { kept = [] } = {}) {
   const after = new Set(entriesOf(afterManifest).map((e) => e.p));
   const keptSet = new Set(kept.map(norm));
-  const tomb = new Set((Array.isArray(afterManifest?.tombstones) ? afterManifest.tombstones : []).map((t) => norm(t?.p)));
-  const stale = [];
+  const tombHash = new Map((Array.isArray(afterManifest?.tombstones) ? afterManifest.tombstones : [])
+    .filter((t) => t?.p).map((t) => [norm(t.p), typeof t.h === 'string' ? t.h : null]));
+  const r = { stale: [], retired: [], removed: [], ownerModified: [], kept: [], unverifiable: [] };
   for (const e of entriesOf(beforeManifest)) {
-    if (after.has(e.p) || keptSet.has(e.p) || tomb.has(e.p)) continue;
+    if (after.has(e.p)) continue;
+    r.retired.push(e.p);
+    if (keptSet.has(e.p)) { r.kept.push(e.p); continue; }
     const abs = path.join(projectDir, e.p);
     let st;
-    try { st = fs.lstatSync(abs); } catch { continue; }
-    if (st.isDirectory() && !st.isSymbolicLink()) continue; // directories are not recorded as content
-    if (st.isFile() && typeof e.h === 'string') {
-      try { if (sha256(abs) !== e.h) continue; } catch { continue; }
+    try { st = fs.lstatSync(abs); } catch { r.removed.push(e.p); continue; }
+    if (st.isDirectory() && !st.isSymbolicLink()) { r.removed.push(e.p); continue; } // directories are not recorded as content
+    const recorded = typeof e.h === 'string' ? e.h : (tombHash.get(e.p) ?? null);
+    if (st.isFile() && recorded) {
+      let cur = null;
+      try { cur = sha256(abs); } catch { cur = null; }
+      if (cur !== recorded) { r.ownerModified.push(e.p); continue; }
+      r.stale.push(e.p);
+      continue;
     }
-    stale.push(e.p);
+    if (tombHash.has(e.p)) { r.unverifiable.push(e.p); continue; }
+    r.stale.push(e.p);
   }
-  return stale;
+  return r;
+}
+
+/** Paths a supported update failed to retire (see checkStaleManagedFiles). */
+export function findStaleManagedFiles(projectDir, beforeManifest, afterManifest, opts = {}) {
+  return checkStaleManagedFiles(projectDir, beforeManifest, afterManifest, opts).stale;
 }
 
 /** The install manifest of a project (first location that exists), or null. */

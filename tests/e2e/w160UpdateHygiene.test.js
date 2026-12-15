@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import crypto from 'node:crypto';
-import { findDuplicateHooks, findStaleManagedFiles, readInstallManifest } from '../../scripts/e2e/lib/update-hygiene.mjs';
+import { checkStaleManagedFiles, findDuplicateHooks, findStaleManagedFiles, readInstallManifest } from '../../scripts/e2e/lib/update-hygiene.mjs';
 import { makeSandbox, install, cleanupAll } from './journeys/_harness.js';
 
 const dirs = [];
@@ -48,6 +48,14 @@ describe('findDuplicateHooks', () => {
     const got = findDuplicateHooks(d).map((x) => x.file).sort();
     expect(got).toEqual(['.codex/settings.json', '.omp/config.yml']);
   });
+
+  it('flags one command registered in both settings.json and settings.local.json of one engine (merged by the host)', () => {
+    const d = tmp();
+    settings(d, { Stop: [{ hooks: [h('node a.mjs')] }] });
+    settings(d, { Stop: [{ hooks: [h('node a.mjs')] }] }, '.claude/settings.local.json');
+    settings(d, { Stop: [{ hooks: [h('node a.mjs')] }] }, '.codex/settings.json'); // other engine: not merged with .claude
+    expect(findDuplicateHooks(d)).toEqual([expect.objectContaining({ count: 2, files: ['.claude/settings.json', '.claude/settings.local.json'] })]);
+  });
 });
 
 describe('findStaleManagedFiles', () => {
@@ -65,12 +73,24 @@ describe('findStaleManagedFiles', () => {
     expect(findStaleManagedFiles(d, before, { files: before.files })).toEqual([]);
   });
 
-  it('honors explicitly kept paths, owner-modified bytes and tombstones', () => {
+  it('honors explicitly kept paths and owner-modified bytes', () => {
     const d = tmp(); put(d, '.claude/skills/old/SKILL.md', 'old'); put(d, '.claude/keep.md', 'owner edit');
     const after = { files: [] };
     expect(findStaleManagedFiles(d, before, after, { kept: ['.claude/skills/old/SKILL.md'] })).toEqual([]);
     expect(findStaleManagedFiles(d, before, after)).toEqual(['.claude/skills/old/SKILL.md']); // keep.md differs from its hash => owner-modified
-    expect(findStaleManagedFiles(d, before, { files: [], tombstones: [{ p: '.claude/skills/old/SKILL.md' }] })).toEqual([]);
+  });
+
+  it('a tombstone never excuses UKit bytes left on disk; only owner bytes or an unhashed tombstone are allowed', () => {
+    const d = tmp(); put(d, '.claude/skills/old/SKILL.md', 'old');
+    const tomb = { files: [{ p: '.claude/keep.md' }], tombstones: [{ p: '.claude/skills/old/SKILL.md', h: sha('old') }] };
+    expect(findStaleManagedFiles(d, before, tomb)).toEqual(['.claude/skills/old/SKILL.md']);
+    put(d, '.claude/skills/old/SKILL.md', 'owner rewrote it');
+    expect(checkStaleManagedFiles(d, before, tomb)).toMatchObject({ stale: [], ownerModified: ['.claude/skills/old/SKILL.md'] });
+    const unhashed = { files: ['y.txt'] };
+    put(d, 'y.txt', 'v');
+    expect(checkStaleManagedFiles(d, unhashed, { files: [], tombstones: [{ p: 'y.txt' }] })).toMatchObject({ stale: [], unverifiable: ['y.txt'], retired: ['y.txt'] });
+    put(d, 'z.txt', 'zz');
+    expect(findStaleManagedFiles(d, { files: ['z.txt'] }, { files: [], tombstones: [{ p: 'z.txt', h: sha('zz') }] })).toEqual(['z.txt']); // hash from the tombstone
   });
 
   it('flags a recorded path without a hash (symlink or unhashed) that is still present', () => {
@@ -93,6 +113,25 @@ describe('real install of this checkout', () => {
     // sanity: the checker sees the real hooks (not vacuous)
     const claude = JSON.parse(fs.readFileSync(path.join(sb.project, '.claude/settings.json'), 'utf8'));
     expect(Object.keys(claude.hooks).length).toBeGreaterThan(5);
+  }, 240_000);
+
+  it('a path retired by a real re-install is removed and counted; leaving its bytes behind is caught', () => {
+    const sb = makeSandbox();
+    install(sb, 'claude');
+    const rel = '.claude/skills/retired-w160/SKILL.md';
+    const body = 'ukit retired bytes\n';
+    const mf = ['.claude/ukit/.ukit/install.json', '.ukit/install.json', '.ukit/storage/install.json'].map((r) => path.join(sb.project, r)).find((f) => fs.existsSync(f));
+    const m = JSON.parse(fs.readFileSync(mf, 'utf8'));
+    m.files.push({ p: rel, t: 'skill', h: sha(body) }); // an older version managed this path; the current template does not ship it
+    fs.writeFileSync(mf, JSON.stringify(m, null, 2));
+    put(sb.project, rel, body);
+    const before = readInstallManifest(sb.project);
+    install(sb, 'claude');
+    const after = readInstallManifest(sb.project);
+    expect(after.tombstones.map((t) => t.p)).toContain(rel);
+    expect(checkStaleManagedFiles(sb.project, before, after)).toMatchObject({ stale: [], retired: [rel], removed: [rel] });
+    put(sb.project, rel, body); // an update that failed to delete it
+    expect(findStaleManagedFiles(sb.project, before, after)).toEqual([rel]);
   }, 240_000);
 
   it('detects a duplicate injected into a real install', () => {
