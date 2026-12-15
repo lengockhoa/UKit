@@ -2,6 +2,15 @@
 
 All notable changes to UKit are documented here.
 
+## 5.2.62 - 2026-12-15
+
+### Batch 18: real installed-project observation of V5-05 (Director lane/effort) and V5-06 (Playbooks/Skills)
+- New repo-only harness `scripts/e2e/v5-director-playbook-live.mjs` (not shipped in the npm package). It installs the published 5.2.61 (and 5.2.60 / 4.0.1 as upgrade predecessors) into disposable git projects with an isolated HOME and runs 22 scenarios covering the 346 V5-05/06 items whose gap was "needs authentic installed/live observation". Nine real host turns were attempted (claude -p, codex exec, omp); 6 succeeded and 3 Claude turns ended with `error_max_turns`, recorded as not proved.
+- Record: `docs/release/evidence/v5-05-06-installed-live-2026-12-15.json`. 122 items could not be proved by any installed observation (process/reporting duties, measurement, undefined cases). Of the 224 observed, the harness marked 103 proved; an independent read-only audit accepted 51 and rejected 52 (weak or mismatched checks). Only the 51 accepted items are closed in the ledger (5126 -> 5177 done); every other observed item now carries the observed reason as its gap.
+- Contradictions observed in the installed 5.2.61 and recorded, not fixed in this release: dispatch never reads the Director binding (only `ukit status` does); `director.model` null vs `model: opus` in the installed `.claude/settings.json`; lane/effort are recorded but not enforced on the host call; a user-edited preset is overwritten on update; a custom skill survives update but is never routed; a prompt with "crate" activates the rust skill; `ukit mission verify` accepts a reference without anything having run; the release playbook chosen by route-task is not injected by the prompt hook; `{{ project.name }}` inside `uve-preflight.mjs` source text is rendered at install.
+- The audit also lists 17 harness defects (in the record's `audit.harnessDefects`); they were not fixed before this record, so a harness "proved" verdict alone never closes an item.
+- No product runtime change.
+
 ## 5.2.61 - 2026-12-15
 
 ### Batch 17: triage of the not-done v5 trace items (maintainer tooling only)

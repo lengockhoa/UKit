@@ -1,0 +1,1182 @@
+{
+ "scenarios": [
+  {
+   "id": "S01",
+   "title": "Installed artifact provenance and caller resolution",
+   "steps": [
+    "$W/p01: isolated HOME=$W/home + disposable git repo; `npx -y @ngockhoale/ukit@5.2.61 install`",
+    "npm pack @ngockhoale/ukit@5.2.61 into $W/pkg; extract; sha256 every template_project file vs installed counterpart",
+    "record `npx ukit --version`, `command -v ukit`, node version, uname, sha256 of docs/UKit-v5-ALL-PROMPTS.txt (accepted master revision)",
+    "for every hook command in .claude/settings.json and every import in .omp/hooks/pre/ukit-bridge.js: assert target file exists in installed tree",
+    "grep installed runtime/mission/hooks.mjs imports (route-task.mjs, route-fallback.mjs) and installed CLI status.js -> resolveDirector"
+   ],
+   "record": [
+    "installed version + tarball dist.integrity",
+    "per-file hash match table",
+    "resolved ukit binary path",
+    "master text sha256",
+    "hook-command -> file existence table"
+   ],
+   "pass": "all managed installed files hash-equal to the 5.2.61 tarball; every wired hook/import target exists; installed dispatch path imports the canonical resolver modules",
+   "items": [
+    "V5-05:254",
+    "V5-05:277",
+    "V5-05:300",
+    "V5-05:348",
+    "V5-05:371",
+    "V5-05:394",
+    "V5-05:417",
+    "V5-05:426",
+    "V5-05:429",
+    "V5-05:440",
+    "V5-06:254",
+    "V5-06:277",
+    "V5-06:300",
+    "V5-06:348",
+    "V5-06:371",
+    "V5-06:394",
+    "V5-06:417",
+    "V5-06:429",
+    "V5-06:440"
+   ],
+   "needsRealHost": false
+  },
+  {
+   "id": "S02",
+   "title": "Director binding at rest: persisted vs resolved vs host-passed; invalid binding diagnosis",
+   "steps": [
+    "$W/p02 fresh install",
+    "record config.json orchestration.director, .claude/settings.json model/effortLevel, settings.local.json if present",
+    "`ukit status` and `ukit status --vi` -> Director + Worker lanes lines",
+    "fixture mutation: director.engine=\"gpt-x\", then model=\"\"; rerun `ukit status`, `ukit doctor`; record \"Dir. saved ... not usable\" + validation error",
+    "while invalid: `ukit status` presets and `ukit mission dispatch start d0 \"read README.md\"` still work; restore and diff byte-equal"
+   ],
+   "record": [
+    "raw persisted director JSON",
+    "resolved director",
+    "settings.json model handed to Claude Code",
+    "status/doctor stdout + exit codes before/after mutation"
+   ],
+   "pass": "resolved = {engine:claude-code, model:null}; invalid value shown as dropped with field named; unrelated lanes keep working; restore byte-equal. settings.json \"model\":\"opus\" vs director.model null must be reconciled explicitly (risk 1) - mismatch is FAIL, not pass",
+   "items": [
+    "V5-05:248",
+    "V5-05:249",
+    "V5-05:251",
+    "V5-05:256"
+   ],
+   "needsRealHost": false
+  },
+  {
+   "id": "S03",
+   "title": "Director live on Claude Code: launched engine, host model, one preset worker",
+   "steps": [
+    "in restored $W/p02: `claude --version`; `claude -p --output-format stream-json --verbose --include-hook-events --max-turns 4 \"Use the ukit-small-task-maintainer agent to count files in docs/ and report.\"` > s03.jsonl (no --model)",
+    "read init event (model, agents) and hook events (skill-router, mission-capture PreToolUse Agent)",
+    "read .ukit/storage/mission/<id>/ journal: goal.activate, dispatch, dispatch.end (engine, lane, tier, effort, observedModel)",
+    "independently read the subagent transcript (~/.claude/projects/<slug>/<session>/subagents/*.jsonl) message.model",
+    "tabulate config director / settings.json model / init.model side by side"
+   ],
+   "record": [
+    "claude version",
+    "init.model",
+    "persisted director.model",
+    "dispatch event fields",
+    "worker transcript model",
+    "dispatch count per tool_use_id"
+   ],
+   "pass": "engine=claude on every event; init.model equals the value UKit passes and is consistent with director.model null semantics; worker model = preset (haiku class); exactly one dispatch + one dispatch.end per tool_use_id",
+   "items": [
+    "V5-05:241",
+    "V5-05:242",
+    "V5-05:243",
+    "V5-05:244",
+    "V5-05:247",
+    "V5-05:253",
+    "V5-05:257"
+   ],
+   "needsRealHost": true
+  },
+  {
+   "id": "S04",
+   "title": "Adapter roles: Codex (hookless CLI) and omp bridge never reassign the Director",
+   "steps": [
+    "$W/p04 install; `codex exec \"run ukit mission capture, then ukit mission dispatch start c1 <read brief> --agent ukit-small-task-maintainer, then dispatch end c1 completed\"`",
+    "`omp -p \"Use a task subagent to read README.md and give its first heading\"`",
+    "unsupported invocations: `ukit mission goal native --engine foo`; `route-task.mjs \"x\" --adapter bogus`; `ukit mission dispatch start` without brief",
+    "replay via hook-chain-runner: {hook_event_name:\"PostToolUseFailure\",tool_name:\"task\",ukit_harness:\"omp\",error:\"429 overloaded\"} -> mission-capture; then a valid claude-shaped dispatch still records",
+    "`node .claude/ukit/runtime/sol-review.mjs advise --stage planning --question \"<q>\"` with an active mission task; read where the finding is bound",
+    "`ukit status` Director line and config.json director byte-equal after all steps"
+   ],
+   "record": [
+    "codex/omp versions",
+    "journal events engine=codex/omp",
+    "director config before/after",
+    "diagnostic + exit code per unsupported call",
+    "route.unavailable event",
+    "Sol finding binding",
+    "dispatch counts per id"
+   ],
+   "pass": "codex/omp dispatches recorded with own engine and lane while director stays claude-code; each unsupported call gives a specific diagnostic and no launch; replay marks only that tier unavailable; Sol output bound to active task; no duplicate rows",
+   "items": [
+    "V5-05:245",
+    "V5-05:261",
+    "V5-05:263",
+    "V5-05:264",
+    "V5-05:266",
+    "V5-05:270",
+    "V5-05:271",
+    "V5-05:272",
+    "V5-05:274",
+    "V5-05:276",
+    "V5-05:279",
+    "V5-05:280"
+   ],
+   "needsRealHost": true
+  },
+  {
+   "id": "S05",
+   "title": "Seven canonical presets: inventory, idempotent reseed, same-name customization",
+   "steps": [
+    "$W/p05 fresh install; list .claude/agents and .omp/agents name/model; `ukit status` presets",
+    "`ukit mission dispatch start pN \"<brief>\" --agent <preset> --model <model>` for code-reviewer, feature-implementer, ukit-small-task-maintainer",
+    "`ukit update` twice at same version; hash agent dirs after each",
+    "fixture: add .claude/agents/my-review.md declaring name code-reviewer; edit feature-implementer.md body; `ukit update`; `ukit status`",
+    "remove duplicate; status back to 7/7 valid, 0 duplicates; other presets untouched"
+   ],
+   "record": [
+    "preset table (key, model, tier)",
+    "status presets JSON",
+    "hashes across updates",
+    "update output for customized preset"
+   ],
+   "pass": "7/7 valid, 0 duplicates; second update changes 0 preset bytes; duplicate reported (one active owner); user-edited preset preserved or reported, never silently replaced",
+   "items": [
+    "V5-05:283",
+    "V5-05:286",
+    "V5-05:287",
+    "V5-05:288",
+    "V5-05:290",
+    "V5-05:293",
+    "V5-05:294",
+    "V5-05:295",
+    "V5-05:298",
+    "V5-05:299"
+   ],
+   "needsRealHost": false
+  },
+  {
+   "id": "S06",
+   "title": "Predecessor 4.0.1 -> 5.2.61 update: Default + custom lanes, STOP, interruption",
+   "steps": [
+    "$W/p06: `npx -y @ngockhoale/ukit@4.0.1 install`; set a valid custom code lane; snapshot config, `ukit status`, dispatch lanes for 3 fixed briefs",
+    "`npx -y @ngockhoale/ukit@5.2.61 update`; record output, config diff, status Director/Worker lanes, dispatch lanes for same briefs",
+    "update again: config + settings byte-equal",
+    "interrupt variant on a copy: stop the update process mid-run, rerun update; final state equals p06",
+    "set owner STOP via UserPromptSubmit replay before update; STOP marker survives update",
+    "director binding after update = claude-code / null",
+    "REAL HOST: `claude -p --max-turns 3 \"use the feature-implementer agent to echo ok\"` -> worker transcript model = custom lane"
+   ],
+   "record": [
+    "before/after config + resolved routes",
+    "second-update diff (empty)",
+    "interrupt output + recovery",
+    "STOP marker before/after",
+    "host worker model"
+   ],
+   "pass": "defaults resolve to 5.x defaults; custom lane preserved and resolved identically; re-update no-op; interrupted update converges; STOP preserved; host worker uses custom lane",
+   "items": [
+    "V5-05:246",
+    "V5-05:252",
+    "V5-05:275",
+    "V5-05:301",
+    "V5-05:302",
+    "V5-05:303",
+    "V5-05:304",
+    "V5-05:305",
+    "V5-05:306",
+    "V5-05:307",
+    "V5-05:308",
+    "V5-05:310",
+    "V5-05:311",
+    "V5-05:313",
+    "V5-05:316",
+    "V5-05:317",
+    "V5-05:318",
+    "V5-05:320",
+    "V5-05:423",
+    "V5-05:424"
+   ],
+   "needsRealHost": true
+  },
+  {
+   "id": "S07",
+   "title": "Invalid route settings: safe diagnosis, no invalid launch, valid config untouched",
+   "steps": [
+    "copy of updated $W/p06; snapshot config",
+    "invalid: modelTiers.code.claudeModel=\"\"; routeFallback.prohibited=[\"nonexistent\"]; `ukit doctor`, `ukit status`",
+    "`ukit mission dispatch start v1 \"fix typo in a.js\"` -> no admitted dispatch on invalid lane",
+    "routeFallback.unavailable.code=\"quota\" -> substitute or deny",
+    "restore; `ukit mission verify AC-1 test \"<cmd>\"` stored on task",
+    "diff config outside mutated key"
+   ],
+   "record": [
+    "diagnostics (key + corrective condition)",
+    "journal deny / no dispatch",
+    "config diff",
+    "task evidence entry"
+   ],
+   "pass": "each invalid value rejected naming its key; no dispatch admitted on invalid route; untouched keys byte-equal and usable after restore",
+   "items": [
+    "V5-05:321",
+    "V5-05:326",
+    "V5-05:327",
+    "V5-05:329",
+    "V5-05:331",
+    "V5-05:334",
+    "V5-05:336",
+    "V5-05:339",
+    "V5-05:340",
+    "V5-05:425"
+   ],
+   "needsRealHost": false
+  },
+  {
+   "id": "S08",
+   "title": "Lane classes under one Goal: read / routine patch / deep decision",
+   "steps": [
+    "$W/p08 JS fixture; `ukit mission capture \"<goal>\"`",
+    "dispatch l1 read brief; l2 routine patch; l3 ambiguous architecture decision",
+    "l4 security-floor brief; l5 deep brief with --model haiku (mismatch advisory)",
+    "routeFallback.unavailable.lite=\"capacity\"; repeat l1",
+    "REAL HOST: `claude -p --output-format stream-json --verbose --max-turns 8 \"<three assignments as subagents>\"`; read subagent transcript models",
+    "`ukit mission verify` per assignment"
+   ],
+   "record": [
+    "lane/tier/effort/reason/requestedTier l1..l5",
+    "advisory texts",
+    "actual worker models",
+    "outputs vs per-assignment criteria"
+   ],
+   "pass": "l1 lite, l2 code/medium, l3 smart, l4 smart/high; mismatch advisory on l5; unavailable lite -> substitute or precise block; host workers on matching classes",
+   "items": [
+    "V5-05:341",
+    "V5-05:344",
+    "V5-05:350",
+    "V5-05:352",
+    "V5-05:354",
+    "V5-05:357",
+    "V5-05:359"
+   ],
+   "needsRealHost": true
+  },
+  {
+   "id": "S09",
+   "title": "Effort: Medium default, one justified High, fix-loop escalation",
+   "steps": [
+    "$W/p09: dispatch e1 single-module feature (medium)",
+    "e2 cross-module bug brief (high, cross-module reason)",
+    "e3 unrelated read (unchanged)",
+    "e4 same target ended failed twice; third dispatch -> escalatedFrom, one tier up, cap smart",
+    "REAL HOST: run e2 via claude -p deep-reasoner; output must name the seeded cross-module root cause"
+   ],
+   "record": [
+    "effort/tier/reason per dispatch",
+    "escalation fields",
+    "host output vs seeded bug",
+    "note: host-native effort not observable"
+   ],
+   "pass": "only e2 and escalated e4 are High with evidence; e1/e3 Medium; escalation one tier, never above smart; high-effort output resolves seeded issue",
+   "items": [
+    "V5-05:361",
+    "V5-05:366",
+    "V5-05:369",
+    "V5-05:370",
+    "V5-05:373",
+    "V5-05:375",
+    "V5-05:377",
+    "V5-05:380"
+   ],
+   "needsRealHost": true
+  },
+  {
+   "id": "S10",
+   "title": "Role flow: only useful roles; Director integrates",
+   "steps": [
+    "$W/p10: `ukit mission plan set` roleSignals {trivial:true}; `ukit mission plan json`",
+    "roleSignals {ambiguous,newBehavior,tdd,maxWorkers:2}; plan json",
+    "variations: requestedRoles [\"QC\"] on trivial; maxWorkers 1",
+    "REAL HOST: claude -p on ambiguous plan; journal dispatches vs plan run-set; QC after integration"
+   ],
+   "record": [
+    "roleFlow run/skip/reason/order",
+    "host dispatch sequence"
+   ],
+   "pass": "trivial -> Implement only with skip reasons; ambiguous -> BA, Tester, Implement, QC in order; cap drops lowest-value role; owner-requested role kept; host dispatches only run-roles",
+   "items": [
+    "V5-05:381",
+    "V5-05:392",
+    "V5-05:393",
+    "V5-05:396",
+    "V5-05:398",
+    "V5-05:400"
+   ],
+   "needsRealHost": true
+  },
+  {
+   "id": "S11",
+   "title": "Runtime fallback: substitute worker route, prohibited never chosen, Director untouched",
+   "steps": [
+    "$W/p11: unavailable.lite=\"quota\"; dispatch read brief -> substitute",
+    "prohibited [\"smart\"] + unavailable.code -> code brief skips smart",
+    "all tiers unavailable -> deny, no admitted dispatch",
+    "restore -> preferred tier; earlier dispatch keeps fallback provenance",
+    "replay PostToolUseFailure Agent \"429 Too Many Requests\" -> route.unavailable with cooldown; next same-tier dispatch substitutes"
+   ],
+   "record": [
+    "routeFallback from/to/reason",
+    "deny text",
+    "director hash before/after",
+    "route.unavailable/available events",
+    "dispatch counts"
+   ],
+   "pass": "substitutes only eligible non-prohibited tiers; full block is a deny with zero admitted dispatch; restore returns preferred; director unchanged; one event per id",
+   "items": [
+    "V5-05:401",
+    "V5-05:407",
+    "V5-05:408",
+    "V5-05:409",
+    "V5-05:415",
+    "V5-05:416",
+    "V5-05:419"
+   ],
+   "needsRealHost": false
+  },
+  {
+   "id": "S12",
+   "title": "Catalog and source ownership in the installed consumer",
+   "steps": [
+    "$W/p12: inventory tarball vs installed vs install manifest (owner/hash/mergeStrategy)",
+    "edit a managed skill + add a sibling custom file; `ukit diff`; `ukit update`",
+    "per catalog id (route catalog + playbook registry): installed file + live caller",
+    "mutate one skill (fixture) -> other routing unaffected; restore"
+   ],
+   "record": [
+    "inventory diffs",
+    "manifest ownership",
+    "diff/update output for overlap",
+    "id -> file -> caller table"
+   ],
+   "pass": "installed managed set == packaged set; overlap preserved/reported per ownership; every id has file + caller; unrelated routing unaffected",
+   "items": [
+    "V5-06:241",
+    "V5-06:244",
+    "V5-06:245",
+    "V5-06:246",
+    "V5-06:248",
+    "V5-06:249",
+    "V5-06:251",
+    "V5-06:252",
+    "V5-06:253",
+    "V5-06:256",
+    "V5-06:257"
+   ],
+   "needsRealHost": false
+  },
+  {
+   "id": "S13",
+   "title": "Deterministic activation via router hook and route-task",
+   "steps": [
+    "$W/p13 with Rust workspace + JS dir using the word \"crate\"",
+    "replay UserPromptSubmit {session_id,prompt} via hook-chain-runner for dev/review/release/rust/non-rust prompts; capture Playbook line + skill-router-state.json",
+    "route-task.mjs same prompts with --adapter codex and omp",
+    "same session: material condition added -> re-evaluated route",
+    "identical prompt repeated -> no duplicate injection; repeat after `ukit update`",
+    "REAL HOST: one `claude -p --include-hook-events --output-format stream-json --verbose --max-turns 1` turn"
+   ],
+   "record": [
+    "per-prompt playbook/skills/reason",
+    "state diffs",
+    "adapter parity table",
+    "host hook payload"
+   ],
+   "pass": "dev/review/release/rust map to expected playbook/skill; non-Rust \"crate\" prompt does not get rust; condition change switches selection; repeat idempotent; same across adapters and after update; live host shows same injection",
+   "items": [
+    "V5-06:261",
+    "V5-06:266",
+    "V5-06:267",
+    "V5-06:270",
+    "V5-06:271",
+    "V5-06:272",
+    "V5-06:274",
+    "V5-06:275",
+    "V5-06:276",
+    "V5-06:279",
+    "V5-06:280",
+    "V5-06:426"
+   ],
+   "needsRealHost": true
+  },
+  {
+   "id": "S14",
+   "title": "Mandatory / optional / inapplicable playbook rules (Reply contract, release obligations)",
+   "steps": [
+    "$W/p14: replay bug-fix prompt -> playbook recorded",
+    "`ukit mission reply-check --playbook bug-fix \"<reply missing root cause>\"` exit 1; with \"skip: <reason>\" exit 0",
+    "`ukit mission close-check` before/after `ukit mission verify AC-1 test \"node --test\"`",
+    "dev task reply-check passes without release items; release prompt -> release playbook; `ukit mission guard` publish without receipt -> REFUSED",
+    "repeat after `ukit update`; mutate one playbook Reply section (fixture) -> others unaffected"
+   ],
+   "record": [
+    "reply-check output/exit",
+    "close-check verdicts",
+    "guard refusal",
+    "playbook ids on mission"
+   ],
+   "pass": "required items enforced with named gap; optional satisfied by reasoned skip; inapplicable release step not demanded; release refused without receipt; stable after update",
+   "items": [
+    "V5-06:281",
+    "V5-06:282",
+    "V5-06:283",
+    "V5-06:284",
+    "V5-06:288",
+    "V5-06:290",
+    "V5-06:293",
+    "V5-06:294",
+    "V5-06:295",
+    "V5-06:297",
+    "V5-06:298",
+    "V5-06:299"
+   ],
+   "needsRealHost": false
+  },
+  {
+   "id": "S15",
+   "title": "Scoped guidance to workers, compaction recovery, stale rule handling",
+   "steps": [
+    "$W/p15: plan T-1 (requirement R-1) and T-2; `ukit mission dispatch start w1 \"<brief>\" --task T-1`; w2 without --task",
+    "measure additionalContext bytes w1/w2 vs full catalog",
+    "replay PreCompact then SessionStart {source:\"compact\"} -> same selection reinjected",
+    "edit ~/.ukit/playbooks/bug-fix.md -> next routing reports refresh/stale",
+    "REAL HOST: claude -p one worker bound to T-1 with a distinctive rule; output applies it"
+   ],
+   "record": [
+    "excerpt text + bytes",
+    "reinjection output",
+    "stale/refresh message",
+    "worker output"
+   ],
+   "pass": "w1 gets only bounded excerpts; w2 no catalog; compaction restores selection; changed rule detected, not silently reused; live worker applies rule",
+   "items": [
+    "V5-06:301",
+    "V5-06:302",
+    "V5-06:303",
+    "V5-06:304",
+    "V5-06:305",
+    "V5-06:306",
+    "V5-06:307",
+    "V5-06:308",
+    "V5-06:311",
+    "V5-06:313",
+    "V5-06:316",
+    "V5-06:317",
+    "V5-06:318",
+    "V5-06:320"
+   ],
+   "needsRealHost": true
+  },
+  {
+   "id": "S16",
+   "title": "Rule -> action -> proof on an installed task",
+   "steps": [
+    "$W/p16 fixture with a failing `node --test` case",
+    "`claude -p --output-format stream-json --verbose --max-turns 12 \"fix the failing test\"`",
+    "journal: bug-fix playbook, Bash test receipt + exit code, `ukit mission verify AC-1 test <ref>`",
+    "equivalent check verified by existing valid result ref (no rerun)",
+    "`ukit mission close-check`"
+   ],
+   "record": [
+    "injected playbook",
+    "command + exit from execution ledger",
+    "verify records",
+    "close-check output"
+   ],
+   "pass": "required test check actually ran (exit 0 after fix), evidence bound to AC, valid result reused, closable only after evidence",
+   "items": [
+    "V5-06:321",
+    "V5-06:322",
+    "V5-06:324",
+    "V5-06:329",
+    "V5-06:331",
+    "V5-06:334",
+    "V5-06:336",
+    "V5-06:339",
+    "V5-06:340"
+   ],
+   "needsRealHost": true
+  },
+  {
+   "id": "S17",
+   "title": "Managed deduplication: one active owner, legitimate extension points",
+   "steps": [
+    "$W/p17: owner count per skill/playbook/agent id across .claude/skills, .codex/skills link, .omp, ~/.ukit/playbooks",
+    "route-task --adapter codex resolves canonical .claude/skills file",
+    "custom ~/.ukit/playbooks/my-flow.md listed by `ukit playbook` and selectable",
+    "`ukit update`; re-inventory; delete .codex/skills link -> update regenerates exactly one"
+   ],
+   "record": [
+    "owner counts before/after",
+    "resolved paths",
+    "custom playbook listing",
+    "update output"
+   ],
+   "pass": "exactly one active owner per managed id before and after update; codex reads canonical file; custom playbook selectable",
+   "items": [
+    "V5-06:341",
+    "V5-06:342",
+    "V5-06:344",
+    "V5-06:346",
+    "V5-06:347",
+    "V5-06:350",
+    "V5-06:352",
+    "V5-06:354",
+    "V5-06:357",
+    "V5-06:359"
+   ],
+   "needsRealHost": false
+  },
+  {
+   "id": "S18",
+   "title": "Custom Skills and overrides survive upgrade",
+   "steps": [
+    "$W/p18: install 5.2.60; add custom skill with trigger, override a managed skill line, custom playbook",
+    "`npx -y @ngockhoale/ukit@5.2.61 update`; hash custom files; route-task prompt for custom trigger",
+    "update again; compare activation",
+    "interrupted update on a copy then rerun",
+    "mergeStrategy skip file untouched"
+   ],
+   "record": [
+    "hashes before/after",
+    "update report per custom item",
+    "custom trigger routing",
+    "interrupt recovery"
+   ],
+   "pass": "custom skill byte-identical and routable; override preserved or conflict-reported; new managed rule present; repeated/interrupted update converges",
+   "items": [
+    "V5-06:361",
+    "V5-06:362",
+    "V5-06:364",
+    "V5-06:366",
+    "V5-06:369",
+    "V5-06:370",
+    "V5-06:373",
+    "V5-06:375",
+    "V5-06:377",
+    "V5-06:380",
+    "V5-06:425"
+   ],
+   "needsRealHost": false
+  },
+  {
+   "id": "S19",
+   "title": "Rust: standalone crate, workspace, mixed-language checks (needs cargo)",
+   "steps": [
+    "fixtures r1 standalone; r2 workspace a,b (b depends on a) + Cargo.lock + rust-toolchain.toml; r3 package.json + crates/c; install in each",
+    "`verify-context.mjs \"fix bug\" --target <file.rs>` per fixture",
+    "route-task Rust prompt -> rust skill; non-Rust prompt -> none",
+    "run first planned cargo command; record exit",
+    "variation: remove Cargo.lock -> plan changes"
+   ],
+   "record": [
+    "planned commands (package, dependents, --locked, toolchain, --manifest-path)",
+    "cargo exits",
+    "rustc version"
+   ],
+   "pass": "r1 plain cargo; r2 -p a plus dependent b with --locked/toolchain; r3 --manifest-path; command runs; variation changes plan",
+   "items": [
+    "V5-06:381",
+    "V5-06:385",
+    "V5-06:386",
+    "V5-06:392",
+    "V5-06:393",
+    "V5-06:396",
+    "V5-06:398",
+    "V5-06:400"
+   ],
+   "needsRealHost": false
+  },
+  {
+   "id": "S20",
+   "title": "Guidance vs independent policy gates",
+   "steps": [
+    "$W/p20: replay read-only prompt -> investigation playbook",
+    "release playbook active: replay PreToolUse Bash publish and force-push commands -> guard verdicts",
+    "`ukit mission guard` publish without receipt -> REFUSED",
+    "security + release rules active -> both scopes in state"
+   ],
+   "record": [
+    "playbook ids",
+    "verdict JSON per command",
+    "guard output",
+    "multi-scope state",
+    "verdicts per call"
+   ],
+   "pass": "read-only routed correctly; restricted commands still gated under guidance; no synthesized receipt; scopes kept separate; one verdict per call",
+   "items": [
+    "V5-06:401",
+    "V5-06:402",
+    "V5-06:404",
+    "V5-06:406",
+    "V5-06:407",
+    "V5-06:408",
+    "V5-06:409",
+    "V5-06:416",
+    "V5-06:419"
+   ],
+   "needsRealHost": false
+  },
+  {
+   "id": "S21",
+   "title": "Cross-version baseline: identical probes on 5.2.60 vs 5.2.61",
+   "steps": [
+    "install 5.2.60 in $W/b60 and 5.2.61 in $W/b61 on the same fixture",
+    "same probe set: route-task 8 prompts, 6 dispatch briefs, status presets, invalid-config doctor, reply-check cases, plan roleFlow",
+    "diff outputs; count dispatch events and injections"
+   ],
+   "record": [
+    "side-by-side outputs",
+    "operation counts"
+   ],
+   "pass": "every difference is an intended change; preserved behaviour unchanged; counts equal or lower for equal scope",
+   "items": [
+    "V5-05:333",
+    "V5-05:356",
+    "V5-05:379",
+    "V5-06:310",
+    "V5-06:333",
+    "V5-06:356",
+    "V5-06:379",
+    "V5-06:423"
+   ],
+   "needsRealHost": false
+  },
+  {
+   "id": "S22",
+   "title": "Integrated journey on an upgraded consumer (Claude Code + one Codex turn)",
+   "steps": [
+    "$W/p22: 5.2.60 + custom lane + custom skill, update to 5.2.61",
+    "claude -p small-feature prompt with a test; then `codex exec` running reply-check + mission verify",
+    "collect playbook injection, dispatch lanes/effort, test receipts, reply-check, close-check, presets"
+   ],
+   "record": [
+    "journal export",
+    "dispatch/injection counts",
+    "status presets",
+    "close-check"
+   ],
+   "pass": "presets 7/7, routes as configured, test evidence recorded, closable only with evidence, no duplicate dispatch/injection, STOP and cap respected",
+   "items": [
+    "V5-05:421",
+    "V5-05:428",
+    "V5-05:431",
+    "V5-05:432",
+    "V5-05:438",
+    "V5-05:439",
+    "V5-06:421",
+    "V5-06:422",
+    "V5-06:431",
+    "V5-06:432"
+   ],
+   "needsRealHost": true
+  }
+ ],
+ "notProvable": [
+  {
+   "item": "V5-05:255",
+   "reason": "gating on dependents before acceptance is release-process conduct"
+  },
+  {
+   "item": "V5-05:278",
+   "reason": "gating on dependents before acceptance is release-process conduct"
+  },
+  {
+   "item": "V5-05:430",
+   "reason": "gating on dependents before acceptance is release-process conduct"
+  },
+  {
+   "item": "V5-05:258",
+   "reason": "\"logs/plans not used in place of proof\" is verifier/reporting conduct, not an observable installed behaviour"
+  },
+  {
+   "item": "V5-05:433",
+   "reason": "\"logs/plans not used in place of proof\" is verifier/reporting conduct, not an observable installed behaviour"
+  },
+  {
+   "item": "V5-05:259",
+   "reason": "labelling live vs replay is verifier/reporting conduct, not an observable installed behaviour"
+  },
+  {
+   "item": "V5-05:388",
+   "reason": "labelling live vs replay is verifier/reporting conduct, not an observable installed behaviour"
+  },
+  {
+   "item": "V5-05:411",
+   "reason": "labelling live vs replay is verifier/reporting conduct, not an observable installed behaviour"
+  },
+  {
+   "item": "V5-05:434",
+   "reason": "labelling live vs replay is verifier/reporting conduct, not an observable installed behaviour"
+  },
+  {
+   "item": "V5-05:250",
+   "reason": "keeping a missing observation visible is verifier/reporting conduct, not an observable installed behaviour"
+  },
+  {
+   "item": "V5-05:273",
+   "reason": "keeping a missing observation visible is verifier/reporting conduct, not an observable installed behaviour"
+  },
+  {
+   "item": "V5-05:296",
+   "reason": "keeping a missing observation visible is verifier/reporting conduct, not an observable installed behaviour"
+  },
+  {
+   "item": "V5-05:319",
+   "reason": "keeping a missing observation visible is verifier/reporting conduct, not an observable installed behaviour"
+  },
+  {
+   "item": "V5-05:269",
+   "reason": "\"treat claimed effect as open\" is verifier/reporting conduct, not an observable installed behaviour"
+  },
+  {
+   "item": "V5-05:292",
+   "reason": "\"treat claimed effect as open\" is verifier/reporting conduct, not an observable installed behaviour"
+  },
+  {
+   "item": "V5-05:315",
+   "reason": "\"treat claimed effect as open\" is verifier/reporting conduct, not an observable installed behaviour"
+  },
+  {
+   "item": "V5-05:338",
+   "reason": "\"treat claimed effect as open\" is verifier/reporting conduct, not an observable installed behaviour"
+  },
+  {
+   "item": "V5-05:268",
+   "reason": "re-evaluation on changed inputs before integration is process conduct"
+  },
+  {
+   "item": "V5-05:291",
+   "reason": "re-evaluation on changed inputs before integration is process conduct"
+  },
+  {
+   "item": "V5-05:314",
+   "reason": "re-evaluation on changed inputs before integration is process conduct"
+  },
+  {
+   "item": "V5-05:337",
+   "reason": "re-evaluation on changed inputs before integration is process conduct"
+  },
+  {
+   "item": "V5-05:360",
+   "reason": "re-evaluation on changed inputs before integration is process conduct"
+  },
+  {
+   "item": "V5-05:289",
+   "reason": "re-checking proof after a corrective change needs a correction event; process conduct"
+  },
+  {
+   "item": "V5-05:312",
+   "reason": "re-checking proof after a corrective change needs a correction event; process conduct"
+  },
+  {
+   "item": "V5-05:335",
+   "reason": "re-checking proof after a corrective change needs a correction event; process conduct"
+  },
+  {
+   "item": "V5-05:358",
+   "reason": "re-checking proof after a corrective change needs a correction event; process conduct"
+  },
+  {
+   "item": "V5-05:309",
+   "reason": "inspecting case selection before calling verified is verifier/reporting conduct, not an observable installed behaviour"
+  },
+  {
+   "item": "V5-05:332",
+   "reason": "inspecting case selection before calling verified is verifier/reporting conduct, not an observable installed behaviour"
+  },
+  {
+   "item": "V5-05:355",
+   "reason": "inspecting case selection before calling verified is verifier/reporting conduct, not an observable installed behaviour"
+  },
+  {
+   "item": "V5-05:378",
+   "reason": "inspecting case selection before calling verified is verifier/reporting conduct, not an observable installed behaviour"
+  },
+  {
+   "item": "V5-05:330",
+   "reason": "reconciling receipt vs scope before finalizing is verifier/reporting conduct, not an observable installed behaviour"
+  },
+  {
+   "item": "V5-05:353",
+   "reason": "reconciling receipt vs scope before finalizing is verifier/reporting conduct, not an observable installed behaviour"
+  },
+  {
+   "item": "V5-05:376",
+   "reason": "reconciling receipt vs scope before finalizing is verifier/reporting conduct, not an observable installed behaviour"
+  },
+  {
+   "item": "V5-05:399",
+   "reason": "reconciling receipt vs scope before finalizing is verifier/reporting conduct, not an observable installed behaviour"
+  },
+  {
+   "item": "V5-05:349",
+   "reason": "linking evidence to an exact requirement is ledger bookkeeping"
+  },
+  {
+   "item": "V5-05:372",
+   "reason": "linking evidence to an exact requirement is ledger bookkeeping"
+  },
+  {
+   "item": "V5-05:395",
+   "reason": "linking evidence to an exact requirement is ledger bookkeeping"
+  },
+  {
+   "item": "V5-05:418",
+   "reason": "linking evidence to an exact requirement is ledger bookkeeping"
+  },
+  {
+   "item": "V5-05:328",
+   "reason": "recording genuinely inapplicable cases is verifier/reporting conduct, not an observable installed behaviour"
+  },
+  {
+   "item": "V5-05:351",
+   "reason": "recording genuinely inapplicable cases is verifier/reporting conduct, not an observable installed behaviour"
+  },
+  {
+   "item": "V5-05:374",
+   "reason": "recording genuinely inapplicable cases is verifier/reporting conduct, not an observable installed behaviour"
+  },
+  {
+   "item": "V5-05:397",
+   "reason": "recording genuinely inapplicable cases is verifier/reporting conduct, not an observable installed behaviour"
+  },
+  {
+   "item": "V5-05:420",
+   "reason": "recording genuinely inapplicable cases is verifier/reporting conduct, not an observable installed behaviour"
+  },
+  {
+   "item": "V5-05:390",
+   "reason": "coverage boundary statement; a single darwin run cannot establish platform coverage"
+  },
+  {
+   "item": "V5-05:413",
+   "reason": "coverage boundary statement; a single darwin run cannot establish platform coverage"
+  },
+  {
+   "item": "V5-05:436",
+   "reason": "coverage boundary statement; a single darwin run cannot establish platform coverage"
+  },
+  {
+   "item": "V5-05:391",
+   "reason": "pre-registering expected observations is verifier/reporting conduct, not an observable installed behaviour"
+  },
+  {
+   "item": "V5-05:414",
+   "reason": "pre-registering expected observations is verifier/reporting conduct, not an observable installed behaviour"
+  },
+  {
+   "item": "V5-05:437",
+   "reason": "pre-registering expected observations is verifier/reporting conduct, not an observable installed behaviour"
+  },
+  {
+   "item": "V5-05:368",
+   "reason": "pre-registering expected observations is verifier/reporting conduct, not an observable installed behaviour"
+  },
+  {
+   "item": "V5-05:260",
+   "reason": "time/resource comparison needs a repeated measurement campaign, not one observation"
+  },
+  {
+   "item": "V5-05:389",
+   "reason": "time/resource comparison needs a repeated measurement campaign, not one observation"
+  },
+  {
+   "item": "V5-05:412",
+   "reason": "time/resource comparison needs a repeated measurement campaign, not one observation"
+  },
+  {
+   "item": "V5-05:435",
+   "reason": "time/resource comparison needs a repeated measurement campaign, not one observation"
+  },
+  {
+   "item": "V5-06:255",
+   "reason": "gating on dependents before acceptance is release-process conduct"
+  },
+  {
+   "item": "V5-06:278",
+   "reason": "gating on dependents before acceptance is release-process conduct"
+  },
+  {
+   "item": "V5-06:430",
+   "reason": "gating on dependents before acceptance is release-process conduct"
+  },
+  {
+   "item": "V5-06:258",
+   "reason": "\"logs/plans not used in place of proof\" is verifier/reporting conduct, not an observable installed behaviour"
+  },
+  {
+   "item": "V5-06:433",
+   "reason": "\"logs/plans not used in place of proof\" is verifier/reporting conduct, not an observable installed behaviour"
+  },
+  {
+   "item": "V5-06:259",
+   "reason": "labelling live vs replay is verifier/reporting conduct, not an observable installed behaviour"
+  },
+  {
+   "item": "V5-06:388",
+   "reason": "labelling live vs replay is verifier/reporting conduct, not an observable installed behaviour"
+  },
+  {
+   "item": "V5-06:411",
+   "reason": "labelling live vs replay is verifier/reporting conduct, not an observable installed behaviour"
+  },
+  {
+   "item": "V5-06:434",
+   "reason": "labelling live vs replay is verifier/reporting conduct, not an observable installed behaviour"
+  },
+  {
+   "item": "V5-06:250",
+   "reason": "keeping a missing observation visible is verifier/reporting conduct, not an observable installed behaviour"
+  },
+  {
+   "item": "V5-06:273",
+   "reason": "keeping a missing observation visible is verifier/reporting conduct, not an observable installed behaviour"
+  },
+  {
+   "item": "V5-06:296",
+   "reason": "keeping a missing observation visible is verifier/reporting conduct, not an observable installed behaviour"
+  },
+  {
+   "item": "V5-06:319",
+   "reason": "keeping a missing observation visible is verifier/reporting conduct, not an observable installed behaviour"
+  },
+  {
+   "item": "V5-06:269",
+   "reason": "\"treat claimed effect as open\" is verifier/reporting conduct, not an observable installed behaviour"
+  },
+  {
+   "item": "V5-06:292",
+   "reason": "\"treat claimed effect as open\" is verifier/reporting conduct, not an observable installed behaviour"
+  },
+  {
+   "item": "V5-06:315",
+   "reason": "\"treat claimed effect as open\" is verifier/reporting conduct, not an observable installed behaviour"
+  },
+  {
+   "item": "V5-06:338",
+   "reason": "\"treat claimed effect as open\" is verifier/reporting conduct, not an observable installed behaviour"
+  },
+  {
+   "item": "V5-06:268",
+   "reason": "re-evaluation on changed inputs before integration is process conduct"
+  },
+  {
+   "item": "V5-06:291",
+   "reason": "re-evaluation on changed inputs before integration is process conduct"
+  },
+  {
+   "item": "V5-06:314",
+   "reason": "re-evaluation on changed inputs before integration is process conduct"
+  },
+  {
+   "item": "V5-06:337",
+   "reason": "re-evaluation on changed inputs before integration is process conduct"
+  },
+  {
+   "item": "V5-06:360",
+   "reason": "re-evaluation on changed inputs before integration is process conduct"
+  },
+  {
+   "item": "V5-06:289",
+   "reason": "re-checking proof after a corrective change needs a correction event; process conduct"
+  },
+  {
+   "item": "V5-06:312",
+   "reason": "re-checking proof after a corrective change needs a correction event; process conduct"
+  },
+  {
+   "item": "V5-06:335",
+   "reason": "re-checking proof after a corrective change needs a correction event; process conduct"
+  },
+  {
+   "item": "V5-06:358",
+   "reason": "re-checking proof after a corrective change needs a correction event; process conduct"
+  },
+  {
+   "item": "V5-06:309",
+   "reason": "inspecting case selection before calling verified is verifier/reporting conduct, not an observable installed behaviour"
+  },
+  {
+   "item": "V5-06:332",
+   "reason": "inspecting case selection before calling verified is verifier/reporting conduct, not an observable installed behaviour"
+  },
+  {
+   "item": "V5-06:355",
+   "reason": "inspecting case selection before calling verified is verifier/reporting conduct, not an observable installed behaviour"
+  },
+  {
+   "item": "V5-06:378",
+   "reason": "inspecting case selection before calling verified is verifier/reporting conduct, not an observable installed behaviour"
+  },
+  {
+   "item": "V5-06:330",
+   "reason": "reconciling receipt vs scope before finalizing is verifier/reporting conduct, not an observable installed behaviour"
+  },
+  {
+   "item": "V5-06:353",
+   "reason": "reconciling receipt vs scope before finalizing is verifier/reporting conduct, not an observable installed behaviour"
+  },
+  {
+   "item": "V5-06:376",
+   "reason": "reconciling receipt vs scope before finalizing is verifier/reporting conduct, not an observable installed behaviour"
+  },
+  {
+   "item": "V5-06:399",
+   "reason": "reconciling receipt vs scope before finalizing is verifier/reporting conduct, not an observable installed behaviour"
+  },
+  {
+   "item": "V5-06:349",
+   "reason": "linking evidence to an exact requirement is ledger bookkeeping"
+  },
+  {
+   "item": "V5-06:372",
+   "reason": "linking evidence to an exact requirement is ledger bookkeeping"
+  },
+  {
+   "item": "V5-06:395",
+   "reason": "linking evidence to an exact requirement is ledger bookkeeping"
+  },
+  {
+   "item": "V5-06:418",
+   "reason": "linking evidence to an exact requirement is ledger bookkeeping"
+  },
+  {
+   "item": "V5-06:328",
+   "reason": "recording genuinely inapplicable cases is verifier/reporting conduct, not an observable installed behaviour"
+  },
+  {
+   "item": "V5-06:351",
+   "reason": "recording genuinely inapplicable cases is verifier/reporting conduct, not an observable installed behaviour"
+  },
+  {
+   "item": "V5-06:374",
+   "reason": "recording genuinely inapplicable cases is verifier/reporting conduct, not an observable installed behaviour"
+  },
+  {
+   "item": "V5-06:397",
+   "reason": "recording genuinely inapplicable cases is verifier/reporting conduct, not an observable installed behaviour"
+  },
+  {
+   "item": "V5-06:420",
+   "reason": "recording genuinely inapplicable cases is verifier/reporting conduct, not an observable installed behaviour"
+  },
+  {
+   "item": "V5-06:390",
+   "reason": "coverage boundary statement; a single darwin run cannot establish platform coverage"
+  },
+  {
+   "item": "V5-06:413",
+   "reason": "coverage boundary statement; a single darwin run cannot establish platform coverage"
+  },
+  {
+   "item": "V5-06:436",
+   "reason": "coverage boundary statement; a single darwin run cannot establish platform coverage"
+  },
+  {
+   "item": "V5-06:391",
+   "reason": "pre-registering expected observations is verifier/reporting conduct, not an observable installed behaviour"
+  },
+  {
+   "item": "V5-06:414",
+   "reason": "pre-registering expected observations is verifier/reporting conduct, not an observable installed behaviour"
+  },
+  {
+   "item": "V5-06:437",
+   "reason": "pre-registering expected observations is verifier/reporting conduct, not an observable installed behaviour"
+  },
+  {
+   "item": "V5-06:368",
+   "reason": "pre-registering expected observations is verifier/reporting conduct, not an observable installed behaviour"
+  },
+  {
+   "item": "V5-06:260",
+   "reason": "time/resource comparison needs a repeated measurement campaign, not one observation"
+  },
+  {
+   "item": "V5-06:389",
+   "reason": "time/resource comparison needs a repeated measurement campaign, not one observation"
+  },
+  {
+   "item": "V5-06:412",
+   "reason": "time/resource comparison needs a repeated measurement campaign, not one observation"
+  },
+  {
+   "item": "V5-06:435",
+   "reason": "time/resource comparison needs a repeated measurement campaign, not one observation"
+  },
+  {
+   "item": "V5-05:410",
+   "reason": "\"logs/plans not used in place of proof\" is verifier/reporting conduct, not an observable installed behaviour"
+  },
+  {
+   "item": "V5-05:427",
+   "reason": "time/resource comparison needs a measurement campaign"
+  },
+  {
+   "item": "V5-05:267",
+   "reason": "per-adapter verification-level marking is verifier/reporting conduct, not an observable installed behaviour"
+  },
+  {
+   "item": "V5-05:323",
+   "reason": "no \"collaboration\" setting exists in the installed config schema; not implemented under that name"
+  },
+  {
+   "item": "V5-05:347",
+   "reason": "acceptance cases A11/A12 are not defined in the master text"
+  },
+  {
+   "item": "V5-05:422",
+   "reason": "acceptance cases A11/A12 are not defined in the master text"
+  },
+  {
+   "item": "V5-06:410",
+   "reason": "\"logs/plans not used in place of proof\" is verifier/reporting conduct, not an observable installed behaviour"
+  },
+  {
+   "item": "V5-06:287",
+   "reason": "documenting inapplicable conditions is verifier/reporting conduct, not an observable installed behaviour"
+  },
+  {
+   "item": "V5-06:247",
+   "reason": "recording a found paper-only gap is conditional reporting"
+  },
+  {
+   "item": "V5-06:387",
+   "reason": "acceptance case A26 is not defined in the master text"
+  },
+  {
+   "item": "V5-06:427",
+   "reason": "closing on A06/A13/A20/A26/A33 evidence; those cases are undefined in the master text"
+  },
+  {
+   "item": "V5-06:415",
+   "reason": "\"preserved relevant behaviour\" for independent capabilities has no defined baseline set; covered only indirectly by S21"
+  },
+  {
+   "item": "V5-06:438",
+   "reason": "catalog adoption limits/outcome measures are unspecified; no discriminating installed observation"
+  },
+  {
+   "item": "V5-06:439",
+   "reason": "catalog adoption limits/outcome measures are unspecified; no discriminating installed observation"
+  }
+ ]
+}

@@ -4,7 +4,7 @@ Sinh bởi `node scripts/release/trace-classify.mjs` từ `docs/release/v5-trace
 Đây là phân loại để lập kế hoạch, KHÔNG phải bằng chứng: không mục nào đổi trạng thái vì file này. Mỗi mục chưa xong được xếp vào đúng một nhóm theo "gap" đã ghi trong ledger.
 Độ chính xác: quy tắc đọc chữ trong gap, không đọc code. Kiểm tay 60 mục ngẫu nhiên lúc tạo (5.2.61): khoảng 8% xếp nhóm còn tranh cãi. Gap viết trước một bản sửa có thể đã cũ (ví dụ V5-02 "no native adapter" viết trước adapter của batch 15) — trước khi đóng mục nào phải kiểm lại trên code hiện tại.
 
-Tổng mục chưa xong: **6653** (partial 6648, open 5).
+Tổng mục chưa xong: **6602** (partial 6597, open 5).
 
 ## Nhóm
 
@@ -14,7 +14,7 @@ Tổng mục chưa xong: **6653** (partial 6648, open 5).
 | report | 287 | Báo cáo / bản ghi bằng chứng: báo cáo cuối tiếng Việt, tiêu chí hoàn thành, hoặc bản ghi "chạy gì, ở đâu, kết quả gì" cho từng câu — sinh được từ ledger + mission journal, owner xác nhận mẫu |
 | uve | 665 | UVE/UVE-P2 mới có bằng chứng theo chủ đề — cần test riêng cho từng dòng (kiểm chứng bằng test) |
 | test | 1219 | Kiểm chứng được bằng test trong repo — thiếu test khẳng định đúng câu đó |
-| live | 1835 | Cần chạy thật: dự án cài thật, registry npm, host Claude Code/Codex/omp, CI nhiều hệ điều hành, hoặc một chu kỳ release thật |
+| live | 1784 | Cần chạy thật: dự án cài thật, registry npm, host Claude Code/Codex/omp, CI nhiều hệ điều hành, hoặc một chu kỳ release thật |
 | measure | 958 | Cần đo đạc: hiệu năng, độ trễ, benchmark, eval độc lập — chạy nhiều lần, ghi số thật |
 | limit | 330 | Giới hạn kỹ thuật đã biết — cần làm thêm sản phẩm, hoặc owner chấp nhận giới hạn đó |
 | unclassified | 82 | Chưa phân loại được từ gap đã ghi — cần đọc tay |
@@ -29,8 +29,8 @@ Tổng mục chưa xong: **6653** (partial 6648, open 5).
 | V5-02 | 45 | 13 | 0 | 24 | 211 | 34 | 0 | 4 | 331 |
 | V5-03 | 53 | 32 | 0 | 56 | 26 | 43 | 0 | 8 | 218 |
 | V5-04 | 108 | 19 | 0 | 20 | 28 | 35 | 0 | 6 | 216 |
-| V5-05 | 32 | 10 | 0 | 46 | 183 | 0 | 0 | 0 | 271 |
-| V5-06 | 42 | 16 | 0 | 75 | 190 | 0 | 0 | 0 | 323 |
+| V5-05 | 32 | 10 | 0 | 46 | 154 | 0 | 0 | 0 | 242 |
+| V5-06 | 42 | 16 | 0 | 75 | 168 | 0 | 0 | 0 | 301 |
 | V5-07 | 16 | 14 | 0 | 90 | 70 | 15 | 0 | 11 | 216 |
 | V5-08 | 8 | 16 | 0 | 87 | 72 | 19 | 0 | 7 | 209 |
 | V5-09 | 21 | 15 | 0 | 139 | 40 | 24 | 0 | 2 | 241 |
@@ -111,13 +111,14 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 9 · V5-20 · No steering-during-active-work verification for new VI content handled once.
 - … 718 lý do khác, 797 mục
 
-### live — 1835 mục, 518 lý do khác nhau
+### live — 1784 mục, 535 lý do khác nhau
 
-- 346 · V5-05, V5-06 · Needs authentic installed/live observation for "…"; only source or fixture tests exist
 - 167 · V5-11 · No test asserts: "…"; live observation on real installed consumer / registry not available
 - 134 · V5-19 · Verify step "…": needs a live installed-consumer or real stalled-run observation that no test or artifact
+- 122 · V5-05, V5-06 · Needs authentic installed/live observation for "…"; only source or fixture tests exist
 - 59 · V5-18, V5-19 · Integrated-journey, delivery or report step "…": needs real installed-consumer/registry/owner-report evid
 - 54 · V5-19 · Verify step "…": needs a live installed-consumer or real stalled-run observation that no test or artifact records
+- 52 · V5-05, V5-06 · Installed observation on N.N.N (docs/release/evidence/vN-N-N-installed-live-N-N-N.json) did not prove it: independent audit rejected the obs
 - 50 · V5-11, V5-13 · No test asserts: "…"; integration/delivery/report step; needs the real release cycle
 - 29 · UVE · simulated restart only; no power-loss test; non-darwin unverified
 - 24 · V5-05, V5-06 · Integrated journey step "…": release-gate evidence on the exact candidate, no standing test
@@ -125,10 +126,9 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 19 · V5-16 · Process/delivery/ release-state sentence (npm/Git/registry/consumer); the VN-N slice is part of the open vN integration, no per-slice artifa
 - 18 · V5-02 · baseline: no recorded live baseline trace of an ordinary long request and an installed sol-review invocation
 - 18 · V5-20 · No recorded matched EN/VI installed run with normalization traces across fan-out/resume; baseline step lacks artifact.
+- 17 · V5-05, V5-06 · Installed observation on N.N.N (docs/release/evidence/vN-N-N-installed-live-N-N-N.json) did not prove it: no installed runtime/hook file ref
 - 16 · UVE · no testmon evaluation; no non-JS graph; Windows/Linux execution host-limited
-- 15 · V5-11 · No test asserts: "…"; real registry/consumer evidence not proven
-- 15 · UVE · only darwin executed
-- … 503 lý do khác, 852 mục
+- … 520 lý do khác, 986 mục
 
 ### measure — 958 mục, 332 lý do khác nhau
 
