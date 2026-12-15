@@ -137,7 +137,7 @@ let W = null; let HOME = null; let NPM_CACHE = null; let OPTS = null;
 const REAL_HOME = os.homedir();
 const DATA = { scenarios: [], checks: {}, hosts: [], limits: [], contradictions: [], hostTurns: [] };
 const sh = (cmd, args, { cwd, env, input, timeout = 180000 } = {}) => {
-  const r = spawnSync(cmd, args, { cwd, input, encoding: 'utf8', timeout, env: env || baseEnv(), maxBuffer: 64 * 1024 * 1024 });
+  const r = spawnSync(cmd, args, { cwd, input, encoding: 'utf8', timeout: timeout, env: env || baseEnv(), maxBuffer: 64 * 1024 * 1024 });
   return { exit: r.status ?? (r.error ? -1 : r.signal ? -2 : null), stdout: r.stdout || '', stderr: r.stderr || '', error: r.error ? String(r.error.message) : null, out: `${r.stdout || ''}${r.stderr || ''}` };
 };
 function baseEnv(extra = {}) {
