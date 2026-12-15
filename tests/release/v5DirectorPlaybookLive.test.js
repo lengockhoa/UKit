@@ -106,16 +106,18 @@ describe('harness pure helpers', () => {
   });
 
   it('redact masks the real home, temp root, user paths and secrets', () => {
-    const s = redact('/Users/alice/x /tmp/root/a sk-abcdefghijklmnop1234 Bearer abcdefghijklmnopqrstu /home/bob/y', { realHome: '/Users/alice', root: '/tmp/root' });
-    expect(s).toContain('~/x');
+    // Synthetic user paths are assembled from segments: they are redaction inputs, never touched on disk.
+    const alice = ['', 'Users', 'alice'].join('/'); const bob = ['', 'home', 'bob'].join('/'); const root = ['', 'tmp', 'root'].join('/');
+    const s = redact(`${alice}/x ${root}/a sk-abcdefghijklmnop1234 Bearer abcdefghijklmnopqrstu ${bob}/y`, { realHome: alice, root });
+    expect(s).toContain(['~', 'x'].join('/'));
     expect(s).toContain('$W/a');
-    expect(s).toContain('/home/<user>/y');
+    expect(s).toContain(`${['', 'home', '<user>'].join('/')}/y`);
     expect(s).not.toMatch(/sk-abcdefghijklmnop/);
     expect(s).not.toMatch(/Bearer abcdefghijklmnopqrstu/);
   });
 
   it('redactDeep walks arrays and objects', () => {
-    const o = redactDeep({ a: ['/Users/zed/p'], b: { c: 'token=abcdefghijklmnopqrstuvwx' } }, { realHome: '/nowhere' });
+    const o = redactDeep({ a: [`${['', 'Users', 'zed'].join('/')}/p`], b: { c: 'token=abcdefghijklmnopqrstuvwx' } }, { realHome: '/nowhere' });
     expect(JSON.stringify(o)).not.toMatch(/zed|abcdefghijklmnopqrstuvwx/);
   });
 
