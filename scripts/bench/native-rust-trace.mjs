@@ -24,7 +24,7 @@ const bin = process.env.UKIT_NATIVE_BIN
   || [path.join(repo, 'native/target/release', exe), hostKey && path.join(repo, 'prebuilds', hostKey, exe)].filter(Boolean).find((p) => fs.existsSync(p));
 if (!bin) { console.error('no native binary (prebuild or native/target/release)'); process.exit(1); }
 
-const sh = (cmd, args, o = {}) => spawnSync(cmd, args, { encoding: 'utf8', maxBuffer: 128 * 1024 * 1024, ...o });
+const sh = (cmd, args, o = {}) => spawnSync(cmd, args, { encoding: 'utf8', maxBuffer: 128 * 1024 * 1024, timeout: 20 * 60 * 1000, ...o });
 const median = (a) => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)];
 const rounded = (n, d = 2) => +Number(n).toFixed(d);
 const cargoVersion = sh('cargo', ['--version']).stdout?.trim() || UNKNOWN;
