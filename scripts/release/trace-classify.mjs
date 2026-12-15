@@ -37,7 +37,7 @@ const RULES = [
   ['limit', (g) => /\b(rejected by measurement|stays off by default|OPEN on all|not the execution controller|plan authority only|ML not adopted)\b/i.test(g)],
   ['measure', (g) => /\b(measur\w*|benchmark|latency|wall-?time|p50|p95|slowdown|live independent eval|mutation harness|tradeoffs?|optimization choice|repeatability|baseline-versus-candidate|proof parity|profile)\b/i.test(g)],
   ['live', (g) => /\b(live|installed|consumer|registry|real (host|release|stalled|run)|integrated|end-to-end|journey|on the exact candidate|exact integrated|post-integration|consolidated verification|non-darwin|only darwin|windows|linux|power-loss|restart|compaction\/reconnect|failure-injection run|cold rebuild|fault campaign)\b/i.test(g)],
-  ['limit', (g) => /\b(not sub-linear|JS\/TS[- ]only|JS-side only|import graph JS\/TS only|no snapshot stress|no incremental|no declared network|stays off by default|only on the opt-in|rejected by measurement|plan authority only|not the execution controller|OPEN on all|not reproduced|production runner (invokes|does not)|code execution only|no production runner)\b/i.test(g)],
+  ['limit', (g) => /\b(not sub-linear|JS\/TS[- ]only|JS-side only|import graph JS\/TS only|no snapshot stress|no incremental|no declared network|only on the opt-in|not reproduced|production runner (invokes|does not)|code execution only|no production runner)\b/i.test(g)],
   ['limit', (g) => /\b(it\.todo|not implemented|does not (invoke|retain|reset|carry|request)|are not recorded|no rule forces|only via|only with explicit|tested only in isolation|in isolation, but|no schema\/migration trigger|not carried)\b/i.test(g)],
   // Evidence-record obligations: "record X / keep evidence / no artifact lists Y" — a per-row evidence record closes them.
   ['report', (g) => /\b(agent step|investigation step|no recorded evidence artifact|no diff-scope check|no record (of|keeps|ties|states|carries|identifying|verifying|separating)|no artifact (records|lists|shows|defines|proves|reports|establishing)|no review record|no task-record entry|no link of this proof|no statement of|no claim-to-evidence|no (VN-N )?outcome record|no visible missing-observation|no inapplicable-case record|no per-case (acceptance record|link)|recorded in acceptance matrix doc only|named in doc only|no named canonical evidence producer|no persisted continuation record|no captured candidate)\b/i.test(g)],
@@ -114,7 +114,7 @@ export function main(argv, cwd = process.cwd()) {
   const md = renderClassification(items);
   const jp = path.resolve(root, JSON_FILE); const mp = path.resolve(root, MD_FILE);
   if (argv.includes('--check')) {
-    const ok = existsSync(jp) && existsSync(mp) && readFileSync(mp, 'utf8') === md;
+    const ok = existsSync(jp) && existsSync(mp) && readFileSync(mp, 'utf8') === md && readFileSync(jp, 'utf8') === json;
     console.log(ok ? 'PASS classification up to date' : 'FAIL classification stale (run trace-classify.mjs)');
     return ok ? 0 : 1;
   }

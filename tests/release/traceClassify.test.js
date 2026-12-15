@@ -77,6 +77,9 @@ describe('CLI', () => {
     expect(quiet(() => main(['--root', root]))).toBe(0);
     expect(JSON.parse(fs.readFileSync(path.join(root, JSON_FILE), 'utf8')).items).toHaveLength(1);
     expect(quiet(() => main(['--root', root, '--check']))).toBe(0);
+    fs.appendFileSync(path.join(root, JSON_FILE), ' ');
+    expect(quiet(() => main(['--root', root, '--check']))).toBe(1);
+    expect(quiet(() => main(['--root', root]))).toBe(0);
     row.requirements[0].gap = 'only darwin executed';
     fs.writeFileSync(path.join(out, 'V5-01.json'), JSON.stringify(row));
     expect(quiet(() => main(['--root', root, '--check']))).toBe(1);
