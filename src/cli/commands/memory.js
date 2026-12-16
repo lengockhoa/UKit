@@ -233,6 +233,7 @@ async function runMemoryV2(projectRoot, homeDir, args) {
     if (record.type !== 'derived_fact' && record.type !== 'episode') {
       throw new Error(`Cannot promote ${record.type} records (only derived_fact or episode).`);
     }
+    const isUnreviewedCandidate = record.trust_tier === 'candidate' || record.meta?.legacyStatus === 'pending';
     // Explicit approval only — no auto-promotion (SPEC §11,
     // memoryV2.promotion.episodeToRuleRequiresApproval). The write goes
     // through mutateMemory with expectedRevision so a concurrent writer
@@ -251,6 +252,12 @@ async function runMemoryV2(projectRoot, homeDir, args) {
             // FR-018: episodes carry a ~90d valid_until — a promoted rule must
             // not inherit it or it silently expires from recall.
             valid_until: null,
+            // Explicit promotion IS the approval: an unreviewed candidate
+            // (trust_tier 'candidate' / legacyStatus 'pending') would otherwise
+            // become a project_rule that recall still excludes.
+            ...(isUnreviewedCandidate
+              ? { trust_tier: 'verified', meta: { ...record.meta, legacyStatus: 'approved' } }
+              : {}),
           },
         },
         expectedRevision: record.revision,
