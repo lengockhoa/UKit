@@ -35,8 +35,10 @@ describe('BUG-C22-20 verify-release.mjs child timeouts', () => {
     fs.chmodSync(path.join(dir, 'ps'), 0o755);
     expect(spawnSync('git', ['init', '-q', dir]).status).toBe(0);
     fs.writeFileSync(path.join(dir, '.gitignore'), 'snapshot-started\nnative-finished\n');
+    // 1500 ms deadline: under release-suite load a 100 ms deadline can fire before the fake yarn reaches its wait loop, so it is
+    // SIGKILLed before the snapshot instead of exiting 0 during it (the race this test is about). The product path is unchanged.
     const result = spawnSync(process.execPath, [SCRIPT], {
-      cwd: dir, env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, UKIT_VERIFY_STEP_TIMEOUT_MS: '100' },
+      cwd: dir, env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, UKIT_VERIFY_STEP_TIMEOUT_MS: '1500' },
       encoding: 'utf8', timeout: 10000,
     });
     expect(result.error).toBeUndefined();
