@@ -313,9 +313,16 @@ export function projectRules(projectRoot) {
   const parts = [];
   const imp = safe(readText(path.join(projectRoot, 'PROJECT_IMPORTANT.md')) || readText(path.join(projectRoot, 'docs', 'PROJECT_IMPORTANT.md')), 'PROJECT_IMPORTANT.md');
   if (imp) parts.push(`### PROJECT_IMPORTANT.md\n${clipBytes(imp, Math.floor(CAP.instructions / 2))}`);
-  for (const f of ['CLAUDE.md', 'AGENTS.md']) {
-    const t = safe(readText(path.join(projectRoot, f)), f);
-    if (t) { parts.push(`### ${f} (excerpt — full file readable at ./${f})\n${clipBytes(t, Math.floor(CAP.instructions / 2))}`); break; }
+  // Both repo instruction files: Sol runs outside the repo, so this bundle is its only copy. CLAUDE.md first; AGENTS.md
+  // (the Codex/omp file, which also carries the user's own rules) adds only the lines CLAUDE.md does not already hold.
+  const claude = safe(readText(path.join(projectRoot, 'CLAUDE.md')), 'CLAUDE.md');
+  const agents = safe(readText(path.join(projectRoot, 'AGENTS.md')), 'AGENTS.md');
+  const share = claude && agents ? Math.floor(CAP.instructions / 4) : Math.floor(CAP.instructions / 2);
+  if (claude) parts.push(`### CLAUDE.md (excerpt — full file readable at ./CLAUDE.md)\n${clipBytes(claude, share)}`);
+  if (agents) {
+    const known = new Set(claude ? claude.split(/\r?\n/) : []);
+    const own = claude ? agents.split(/\r?\n/).filter((l) => l.trim() && !known.has(l)).join('\n') : agents;
+    if (own.trim()) parts.push(`### AGENTS.md${claude ? ' (lines not in CLAUDE.md)' : ''} (excerpt — full file readable at ./AGENTS.md)\n${clipBytes(own, share)}`);
   }
   return parts.join('\n\n') || '(no project instruction files found)';
 }

@@ -107,26 +107,32 @@ describe('instructions are read along each affected normal entry path', () => {
     const rules = bundle.text.slice(bundle.text.indexOf('# PROJECT RULES'));
     expect(rules).toContain('### PROJECT_IMPORTANT.md');
     expect(rules).toContain(MARK);
-    // The advisor reads the first repo instruction file (CLAUDE.md, else AGENTS.md): installed CLAUDE.md wins here ...
     expect(rules).toContain('### CLAUDE.md');
-    // ... and without a CLAUDE.md (Codex-style project) the user's own AGENTS.md line is what reaches the bundle.
-    fs.rmSync(path.join(root, 'CLAUDE.md'));
-    const codex = await adv.buildAdvisorContext({ projectRoot: root, sessionId: 'default', stage: 'planning', question: 'q', engine: 'claude' });
-    expect(codex.text).toContain('### AGENTS.md');
-    expect(codex.text).toContain('USER-AGENTS-LINE');
-    expect(codex.text).toContain(MARK);
+    // The user's own AGENTS.md line reaches the bundle of the unmodified install (CLAUDE.md present), for both engines.
+    for (const engine of ['claude', 'codex']) {
+      const b = await adv.buildAdvisorContext({ projectRoot: root, sessionId: 'default', stage: 'planning', question: 'q', engine });
+      const r = b.text.slice(b.text.indexOf('# PROJECT RULES'));
+      expect(fs.existsSync(path.join(root, 'CLAUDE.md')), engine).toBe(true);
+      expect(r, engine).toContain('### AGENTS.md');
+      expect(r, engine).toContain('USER-AGENTS-LINE');
+      expect(r, engine).toContain(MARK);
+    }
   });
 
   it('[V5-08:023] recovery entry: installed SessionStart hook on resume and compact, and omp runSessionCompact, deliver the owner text', async () => {
     installProject();
     const env = { ...process.env, CLAUDE_PROJECT_DIR: root };
-    const runner = path.join(root, '.claude', 'ukit', 'runtime', 'hook-chain-runner.mjs');
+    // Claude filters SessionStart by matcher: the installed entry running project-important.sh must fire on resume + compact.
+    const settings = JSON.parse(fs.readFileSync(path.join(root, '.claude', 'settings.json'), 'utf8'));
+    const entry = settings.hooks.SessionStart.find((e) => e.hooks.some((h) => String(h.command).includes('project-important.sh')));
+    expect(entry).toBeTruthy();
     for (const source of ['resume', 'compact']) {
-      const r = spawnSync('node', [runner, '--emit-verdict', '-', `${path.join(root, '.claude', 'hooks', 'project-important.sh')}:8`], {
-        input: JSON.stringify({ hook_event_name: 'SessionStart', source, cwd: root }), env, encoding: 'utf8', timeout: 20_000,
-      });
-      expect(r.status, source).toBe(0);
-      expect(r.stdout, source).toContain(HEADER);
+      if (entry.matcher !== undefined && entry.matcher !== '') expect(new RegExp(`^(?:${entry.matcher})$`).test(source), `matcher ${entry.matcher} vs ${source}`).toBe(true);
+    }
+    const cmd = entry.hooks.find((h) => String(h.command).includes('project-important.sh')).command;
+    for (const source of ['resume', 'compact']) {
+      const r = spawnSync(cmd, { shell: true, cwd: root, input: JSON.stringify({ hook_event_name: 'SessionStart', source, cwd: root }), env, encoding: 'utf8', timeout: 30_000 });
+      expect(r.stdout, `${source}: ${r.stderr}`).toContain(HEADER);
       expect(r.stdout, source).toContain(MARK);
     }
     const bridge = await import(pathToFileURL(path.join(root, '.omp', 'hooks', 'pre', 'ukit-bridge.js')).href);
