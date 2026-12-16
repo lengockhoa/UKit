@@ -106,7 +106,11 @@ describe('authorization and identity of a stored reference', () => {
   // V5-01 #77
   it('a mismatched source identity is reconciled before use: closure refuses requirements whose source is no longer complete', async () => {
     const c = await setup();
-    await send(c, LONG);
+    // Over the inline cap (so the source lives in a side file) with few sentences: closure work stays small under load.
+    const words = Array.from({ length: 480 }, (_, i) => `legacyword${i}`).join(' ');
+    const FEW = ['Add a CSV export to the reports page.', ...Array.from({ length: 6 }, (_, i) => `Background note ${i} lists ${words} for context.`), APPENDIX].join('\n');
+    expect(Buffer.byteLength(FEW)).toBeGreaterThan(PROMPT_TEXT_CAP);
+    await send(c, FEW);
     const { mutateGraph } = await import('../../template_project/.claude/ukit/runtime/mission/graph.mjs');
     await mutateGraph(c, (g) => { for (const a of Object.keys(g.state.acs)) g.recordEvidence(a, { kind: 'test', ref: `ok ${a}` }); return true; });
     expect((await closureCheck(c)).verdict).toBe('closable');
