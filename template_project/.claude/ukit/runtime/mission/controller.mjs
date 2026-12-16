@@ -37,7 +37,11 @@ async function mutate(projectRoot, missionId, fn) {
 //   project  -> must resolve to the repository root recorded on the mission
 //   worktree -> must be a git-listed worktree this session provably claimed (worktree-binding verdict)
 // -> {ok:false, reason:'identity-mismatch', field, detail} before any lease is read or written.
-const realOf = (p) => { try { return fs.realpathSync(p); } catch { return path.resolve(String(p)); } };
+// realpathSync.native returns the on-disk letter case (macOS/Windows), so two spellings of one existing path compare equal.
+const realOf = (p) => {
+  try { return (fs.realpathSync.native || fs.realpathSync)(p); } catch { /* fall through */ }
+  try { return fs.realpathSync(p); } catch { return path.resolve(String(p)); }
+};
 // Windows paths compare case-insensitively with either separator; POSIX stays exact.
 export const samePath = (a, b, platform = process.platform) => {
   const n = (p) => (platform === 'win32' ? realOf(p).replace(/\\/g, '/').toLowerCase() : realOf(p));
