@@ -64,7 +64,7 @@ describe('planBatches with affinity', () => {
 });
 
 describe('runWithReuseGate', () => {
-  const adapter = { reuseArgs: ['x'] };
+  const adapter = { name: 'vitest', reuseArgs: ['x'] };
   const fresh = () => ({ actions: 0, dirty: false, fallbacks: [], reusedBatches: 0 });
   const ok = () => ({ index: 1, files: ['f'], complete: true, fileErrors: [], silentFiles: [], results: [{ outcome: 'passed' }], peakRss: null });
   const bad = () => ({ ...ok(), results: [{ outcome: 'failed' }] });

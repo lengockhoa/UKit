@@ -104,7 +104,7 @@ describe('V5-15 isolation policy: eligibility before speed', () => {
 });
 
 describe('V5-15 reuse fast path keeps outcomes and controls', () => {
-  const adapter = { reuseArgs: ['--pool=forks'] };
+  const adapter = { name: 'vitest', reuseArgs: ['--pool=forks'] };
   const worker = () => ({ actions: 0, dirty: false, fallbacks: [], reusedBatches: 0 });
   const res = (outcome) => ({ complete: true, fileErrors: [], silentFiles: [], results: [{ id: 'f > t', outcome }], peakRss: null });
   const runner = (seq) => { const calls = []; return { calls, runBatch: async (c) => { calls.push(c.reuse === true ? 'reuse' : 'fresh'); return seq.shift(); } }; };

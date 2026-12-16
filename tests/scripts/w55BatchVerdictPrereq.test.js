@@ -130,7 +130,7 @@ describe('V5-12 aggregate outcome, expected skips and duplicates', () => {
   // V5-12 #166
   it('a clean reused-worker batch runs once; an unclean one gets exactly one fresh confirmation run', async () => {
     const res = (o = {}) => ({ index: 1, files: ['a'], complete: true, fileErrors: [], silentFiles: [], results: [{ id: 'a > x', outcome: 'passed' }], peakRss: MB, ...o });
-    const ctx = { persistentWorkers: true }; const adapter = { reuseArgs: () => [] };
+    const ctx = { persistentWorkers: true }; const adapter = { name: 'vitest', reuseArgs: () => [] };
     const calls = []; const worker = { actions: 0, dirty: false, fallbacks: [], reusedBatches: 0 };
     await runWithReuseGate(ctx, adapter, { index: 1, files: ['a'], reuse: true }, worker, { runBatch: async (c) => { calls.push(c.reuse); return res(); } });
     expect(calls).toEqual([true]);

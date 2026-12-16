@@ -279,8 +279,10 @@ function saveCheckpoint(dir, project, v, baseGen, entries, producerVersion) {
   } finally { releaseLock(lock.lp, lock.body); }
 }
 
-/** Remove unreferenced segments; keeps current + history generations, leased and young ones. Cache dir only. */
-export function gcImpactCache(dir, graceMs = GC_GRACE_MS) {
+/** Remove unreferenced segments; keeps current + history generations, leased and young ones. Cache dir only.
+ * Removal is one idempotent unlink per orphan, so a GC interrupted between steps loses nothing live and the next run
+ * finishes it. `hooks.beforeRemove(name)` is the interruption injection point (regression tests only). */
+export function gcImpactCache(dir, graceMs = GC_GRACE_MS, hooks = {}) {
   const cd = cacheDir(dir);
   const live = new Set();
   let names = [];
@@ -304,7 +306,7 @@ export function gcImpactCache(dir, graceMs = GC_GRACE_MS) {
   try {
     for (const n of fs.readdirSync(path.join(cd, 'segments'))) {
       const sp = path.join(cd, 'segments', n);
-      if (!live.has(n) && ageMs(sp) >= graceMs) { try { fs.unlinkSync(sp); removed += 1; } catch { /* */ } }
+      if (!live.has(n) && ageMs(sp) >= graceMs) { hooks.beforeRemove?.(n); try { fs.unlinkSync(sp); removed += 1; } catch { /* */ } }
     }
   } catch { /* none */ }
   return removed;
