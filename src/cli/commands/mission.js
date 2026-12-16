@@ -703,7 +703,7 @@ export async function runMission({ projectRoot = process.cwd(), argv: rawArgv = 
             await store.appendEvent(projectRoot, missionId, {
               kind: 'verify.run', dedupeKey: `verify.run:${Date.now()}:${run.sha}:${Math.random()}`, sessionKey,
               data: {
-                target: safe(target).slice(0, 40), invocation: ref.slice(0, 400),
+                target: safe(target).slice(0, 40), invocation: safe(ref).slice(0, 400),
                 env: evMod ? evMod.envOf() : { platform: process.platform, arch: process.arch },
                 ...(evMod ? { candidate: evMod.candidateOf(projectRoot) } : {}),
                 expected: ids.slice(0, 20).map((id) => ({ ac: id, text: safe(g0.acText(st0.acs[id])).slice(0, 200) })),
