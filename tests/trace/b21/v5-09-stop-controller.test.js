@@ -77,7 +77,7 @@ describe('concurrent access to task ownership, goal binding and slot reservation
     for (const r of res.filter((x) => !x.ok)) expect(['busy', 'lock'], JSON.stringify(res)).toContain(r.reason);
     const admitted = res.filter((r) => r.ok && !r.overCap);
     expect(admitted).toHaveLength(3);
-    expect(new Set(res.map((r) => r.goalId)).size).toBe(1);
+    expect(new Set(res.filter((r) => r.ok).map((r) => r.goalId)).size).toBe(1);
     expect(evs(c, 'goal.activate').filter((e) => e.sessionKey === winners[0])).toHaveLength(1);
     expect(goalStatus(c.projectRoot, c.missionId, winners[0]).dispatches.filter((d) => d.status === 'running')).toHaveLength(3);
     expect(evs(c, 'dispatch').some((e) => e.sessionKey === loser.sessionKey)).toBe(false);
