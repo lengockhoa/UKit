@@ -231,7 +231,9 @@
     "r216": "doc:docs/release/evidence/v5-batch20-test-mapping.json",
     "r217": "test:tests/mission/v5ControlsTogether.test.js#grant, STOP, bound worktree and operator publish control each hold in the same mission",
     "r218": "test:tests/mission/w51GoalIdentity.test.js#worker, reviewer, background job, failed-worker recovery and integration all carry one task id and one Goal id",
-    "r219": "test:tests/mission/w51GoalIdentity.test.js#with a dependency, a reviewer and an authorization pending, approved independent work is still ready and allowed"
+    "r219": "test:tests/mission/w51GoalIdentity.test.js#with a dependency, a reviewer and an authorization pending, approved independent work is still ready and allowed",
+    "r220": "doc:docs/release/evidence/v5-16-rust-installed-2026-12-16.json",
+    "r221": "test:tests/release/v5RustInstalled.test.js#the ledger closes only S35 items the independent audit accepted"
   },
   "requirements": [
     {"id":"001","textSha":"ad6c615f4afe159c","status":"partial","evidence":[],"gap":"Process/conduct instruction to the implementing agent; no product artifact proves it"},
@@ -524,7 +526,7 @@
     {"id":"288","textSha":"8c7a37384c5550c8","status":"done","evidence":["r137"],"gap":""},
     {"id":"289","textSha":"148059c0b6ab2c53","status":"partial","evidence":[],"gap":"Process/evidence sentence about Rust skill proof; no product artifact proves it"},
     {"id":"290","textSha":"a2a3d5752ab731f7","status":"done","evidence":["r138"],"gap":""},
-    {"id":"291","textSha":"9a44fb7601cba625","status":"partial","evidence":[],"gap":"Process/evidence sentence about Rust skill proof; no product artifact proves it"},
+    {"id":"291","textSha":"9a44fb7601cba625","status":"done","evidence":["r220","r221"],"gap":""},
     {"id":"292","textSha":"b02a717603cee0f4","status":"partial","evidence":[],"gap":"Process/evidence sentence about Rust skill proof; no product artifact proves it"},
     {"id":"293","textSha":"38c29891794a6bae","status":"done","evidence":["r139"],"gap":""},
     {"id":"294","textSha":"a65014642e50c458","status":"done","evidence":["r120"],"gap":""},

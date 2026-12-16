@@ -88,6 +88,19 @@ describe('S35 installed Rust record', () => {
     for (const r of o('inputs-actionable').perInput) expect(r, r.label).toEqual({ label: r.label, allRunsPass: true, triageFollows: true, routeFollows: true, runnerCargo: true });
   });
 
+  it('the ledger closes only S35 items the independent audit accepted', () => {
+    expect(record.audit?.accepted).toBeGreaterThan(0);
+    const accepted = new Set(record.items.filter((i) => i.verdict === 'proved' && i.audit?.verdict === 'accepted').map((i) => i.item.split(':')[1]));
+    for (const i of record.items.filter((x) => x.verdict === 'proved')) expect(['accepted', 'rejected'], i.item).toContain(i.audit?.verdict);
+    const docKey = Object.keys(ledger.refs).find((k) => ledger.refs[k] === `doc:${rel}`);
+    const closed = ledger.requirements.filter((q) => q.status === 'done' && (q.evidence ?? []).includes(docKey)).map((q) => q.id);
+    for (const id of closed) {
+      const other = ledger.requirements.find((q) => q.id === id).evidence.filter((e) => e !== docKey && !/v5RustInstalled/.test(ledger.refs[e]));
+      if (other.length === 0) expect(accepted.has(id), id).toBe(true);
+    }
+    for (const id of accepted) expect(closed, id).toContain(id);
+  });
+
   it('every open ledger requirement is listed exactly once with its textSha', () => {
     const got = record.items.map((i) => i.item.split(':')[1]);
     expect(new Set(got).size).toBe(got.length);

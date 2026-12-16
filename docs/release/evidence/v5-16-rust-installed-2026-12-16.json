@@ -2591,7 +2591,10 @@
         "S35.inputs-reevaluated",
         "S35.inputs-actionable"
       ],
-      "textSha": "9a44fb7601cba625"
+      "textSha": "9a44fb7601cba625",
+      "audit": {
+        "verdict": "accepted"
+      }
     },
     {
       "item": "V5-16:292",
@@ -3570,5 +3573,12 @@
     "Rust `mod` declarations are not indexed as symbols (finding check S35.index-mod-symbols); module files and their items are.",
     "The rust prompt signal for a named `.rs` file is a file-token rule (no host label, URL segment or bare docs.rs); it is not gated on Rust evidence in the project, so a prompt naming e.g. `src/x.rs` in a non-Rust project still adds the rust skill.",
     "Dependents are selected one level deep (direct path dependents); transitive dependents and a broken-dependent counterfactual were not exercised."
-  ]
+  ],
+  "audit": {
+    "by": "independent read-only reviewer, 2026-12-16",
+    "head": "5643d9ed458d57789fd13c0d2a9b75b4a3a1fd53",
+    "rule": "only items with verdict proved AND audit.verdict accepted close a ledger item",
+    "accepted": 1,
+    "rejected": 0
+  }
 }

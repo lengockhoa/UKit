@@ -4,13 +4,13 @@ Sinh bởi `node scripts/release/trace-classify.mjs` từ `docs/release/v5-trace
 Đây là phân loại để lập kế hoạch, KHÔNG phải bằng chứng: không mục nào đổi trạng thái vì file này. Mỗi mục chưa xong được xếp vào đúng một nhóm theo "gap" đã ghi trong ledger.
 Độ chính xác: quy tắc đọc chữ trong gap, không đọc code. Kiểm tay 60 mục ngẫu nhiên lúc tạo (5.2.61): khoảng 8% xếp nhóm còn tranh cãi. Gap viết trước một bản sửa có thể đã cũ (ví dụ V5-02 "no native adapter" viết trước adapter của batch 15) — trước khi đóng mục nào phải kiểm lại trên code hiện tại.
 
-Tổng mục chưa xong: **6449** (partial 6444, open 5).
+Tổng mục chưa xong: **6448** (partial 6443, open 5).
 
 ## Nhóm
 
 | Nhóm | Số mục | Ý nghĩa |
 |---|---:|---|
-| owner | 1257 | Chỉ owner quyết: câu quy trình/ứng xử của agent, tiêu đề, bước báo cáo — không có sản phẩm nào chứng minh được; owner chốt n/a có lý do, hoặc chỉ định bằng chứng chấp nhận |
+| owner | 1256 | Chỉ owner quyết: câu quy trình/ứng xử của agent, tiêu đề, bước báo cáo — không có sản phẩm nào chứng minh được; owner chốt n/a có lý do, hoặc chỉ định bằng chứng chấp nhận |
 | report | 286 | Báo cáo / bản ghi bằng chứng: báo cáo cuối tiếng Việt, tiêu chí hoàn thành, hoặc bản ghi "chạy gì, ở đâu, kết quả gì" cho từng câu — sinh được từ ledger + mission journal, owner xác nhận mẫu |
 | uve | 665 | UVE/UVE-P2 mới có bằng chứng theo chủ đề — cần test riêng cho từng dòng (kiểm chứng bằng test) |
 | test | 1171 | Kiểm chứng được bằng test trong repo — thiếu test khẳng định đúng câu đó |
@@ -40,7 +40,7 @@ Tổng mục chưa xong: **6449** (partial 6444, open 5).
 | V5-13 | 18 | 0 | 0 | 62 | 39 | 208 | 0 | 4 | 331 |
 | V5-14 | 44 | 28 | 0 | 60 | 56 | 32 | 0 | 1 | 221 |
 | V5-15 | 49 | 28 | 0 | 73 | 45 | 46 | 0 | 0 | 241 |
-| V5-16 | 181 | 28 | 0 | 39 | 28 | 24 | 0 | 7 | 307 |
+| V5-16 | 180 | 28 | 0 | 39 | 28 | 24 | 0 | 7 | 306 |
 | V5-17 | 226 | 18 | 0 | 8 | 12 | 12 | 1 | 6 | 283 |
 | V5-18 | 35 | 0 | 0 | 51 | 55 | 147 | 0 | 2 | 290 |
 | V5-19 | 31 | 0 | 0 | 62 | 229 | 2 | 0 | 0 | 324 |
@@ -50,7 +50,7 @@ Tổng mục chưa xong: **6449** (partial 6444, open 5).
 
 Các mục cùng một lý do thường đóng được bằng CÙNG một lần chạy hoặc CÙNG một quyết định của owner.
 
-### owner — 1257 mục, 260 lý do khác nhau
+### owner — 1256 mục, 260 lý do khác nhau
 
 - 162 · V5-17 · Process/hand-off sentence; no product artifact proves it
 - 79 · V5-04 · generic process/evidence-hygiene clause; no VN-N-specific test or commit proves this obligation for the subagent scheduler
@@ -67,7 +67,7 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 19 · V5-01 · process instruction; no product artifact proves it; baseline/process step with no product artifact proving it for VN-N
 - 17 · V5-03 · process instruction; no product artifact proves it for this row
 - 15 · V5-17 · Baseline/process instruction; no product artifact proves it
-- … 245 lý do khác, 636 mục
+- … 245 lý do khác, 635 mục
 
 ### report — 286 mục, 155 lý do khác nhau
 
