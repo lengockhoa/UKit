@@ -152,3 +152,36 @@ describe('V5-06 update decision vs execution', () => {
     expect(res.writes.map((w) => w.id)).toContain('managed');
   });
 });
+
+describe('V5-06 final package and update state verification', () => {
+  const stubWith = (registryIntegrity) => (cmd, args) => {
+    if (args[0] === 'root') return { status: 0, stdout: `${globalRoot}\n` };
+    if (args[0] === 'view') return registryIntegrity ? { status: 0, stdout: JSON.stringify({ 'dist.integrity': registryIntegrity, 'dist.shasum': 'x' }) } : { status: 1, stdout: '' };
+    return { status: 0, stdout: '' };
+  };
+  it('[V5-06:226] the final installed package is verified against the registry (integrity match → ok and the update completes; tampered tarball → mismatch, update aborted, no refresh; registry unreachable → unverifiable, warned, never reported as verified)', async () => {
+    writeInstalledPkg(PKG);
+    const { actual } = await loadUpdate();
+    expect(actual.verifyInstalledPackage({ spawnSync: stubWith('sha512-AAA') })).toEqual({ status: 'ok', problems: [], notes: [] });
+    const tampered = actual.verifyInstalledPackage({ spawnSync: stubWith('sha512-BBB') });
+    expect(tampered.status).toBe('mismatch');
+    expect(tampered.problems).toEqual(['tarball integrity mismatch: installed sha512-AAA, registry sha512-BBB']);
+    const offline = actual.verifyInstalledPackage({ spawnSync: stubWith(null) });
+    expect(offline.status).toBe('unverifiable');
+    expect(offline.notes[0]).toContain('integrity not verified');
+
+    // the update state follows the verdict: a tampered package stops before the project refresh
+    const bad = await loadUpdate();
+    await bad.runUpdate({ packageVersion: '5.0.0', argv: [], cwd: proj, safety: { ...bad.safety, verifyInstalledPackage: () => bad.actual.verifyInstalledPackage({ spawnSync: stubWith('sha512-BBB') }) } });
+    expect(bad.runInstall).not.toHaveBeenCalled();
+    expect(process.exitCode).toBe(1);
+    expect(bad.logs.join('\n')).toContain('Update ABORTED');
+    expect(bad.logs.join('\n')).not.toContain('Update complete');
+    process.exitCode = 0;
+    // offline: the refresh still runs but the unverified integrity is surfaced as a warning
+    const off = await loadUpdate();
+    await off.runUpdate({ packageVersion: '5.0.0', argv: [], cwd: proj, safety: { ...off.safety, verifyInstalledPackage: () => off.actual.verifyInstalledPackage({ spawnSync: stubWith(null) }) } });
+    expect(off.runInstall).toHaveBeenCalledWith({ projectRoot: proj });
+    expect(off.logs.some((l) => l.startsWith('[UKit] Warning:') && l.includes('integrity not verified'))).toBe(true);
+  });
+});
