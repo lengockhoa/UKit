@@ -24,15 +24,18 @@ const poll = async (cond, ms = 15000) => { const end = Date.now() + ms; while (!
 // One OS process per prompt; all block on the barrier until every child has loaded the hook, then are released together.
 async function race(root, prompts, sessionKey = 's1') {
   const barrier = tmp('ukit-b26-barrier-');
+  const procs = [];
   const kids = prompts.map((prompt, i) => new Promise((resolve, reject) => {
     const payload = JSON.stringify({ hook_event_name: 'UserPromptSubmit', prompt, session_id: sessionKey, ukit_harness: 'codex' });
     const p = spawn(process.execPath, [CHILD, root, barrier, String(i), payload], { cwd: REPO, stdio: ['ignore', 'pipe', 'pipe'] });
+    procs.push(p);
     let out = ''; let err = '';
     p.stdout.on('data', (d) => { out += d; }); p.stderr.on('data', (d) => { err += d; });
     p.on('error', reject);
     p.on('close', (code) => (code === 0 ? resolve(JSON.parse(out)) : reject(new Error(`child ${i} exit ${code}: ${err}`))));
   }));
-  await poll(() => prompts.every((_, i) => fs.existsSync(path.join(barrier, `ready-${i}`))));
+  // A barrier timeout must not leave children running against a temp dir the test is about to delete.
+  try { await poll(() => prompts.every((_, i) => fs.existsSync(path.join(barrier, `ready-${i}`)))); } catch (e) { for (const p of procs) p.kill(); await Promise.allSettled(kids); throw e; }
   fs.writeFileSync(path.join(barrier, 'go'), '1');
   return Promise.all(kids);
 }

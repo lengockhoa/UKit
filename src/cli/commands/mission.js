@@ -467,7 +467,8 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
       const src = journal.readPromptText ? journal.readPromptText(projectRoot, missionId, rec) : null;
       // The result stays attributed to the controller generation recorded when this session reserved it (not the one now current).
       const mine = lang.reservationOf?.(projectRoot, missionId, rec.textSha256);
-      const gen = String(mine?.owner ?? '').startsWith(`${sessionKey || 'cli'}-`) ? mine.binding?.controllerGeneration : undefined;
+      // Exact session match (a prefix test would let session `abc` adopt the reservation of `abc-def`).
+      const gen = mine?.binding && (mine.binding.sessionKey ?? null) === (sessionKey || null) ? mine.binding.controllerGeneration : undefined;
       const res = lang.putNormalized({ projectRoot, missionId, sha: rec.textSha256, english: redact.redactText(english).text, model, source: src?.text, producer: `${sessionKey || 'cli'}-${process.pid}`, binding: { promptId: rec.promptId, sessionKey: rec.sessionKey, controllerGeneration: gen } });
       lang.releaseNormalizedIntent?.({ projectRoot, missionId, sha: rec.textSha256 });
       if (!res.ok) { fail(res.reason === 'budget-exhausted' ? `normalization for ${pid} already stored (budget 1); reuse it.` : `normalize refused: ${res.reason}`); return; }
