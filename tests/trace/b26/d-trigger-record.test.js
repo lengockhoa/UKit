@@ -28,6 +28,14 @@ function persistedBytes(c) {
   walk(path.join(c.projectRoot, '.ukit'));
   return out.join('\n');
 }
+// every file under the project's .ukit storage, keyed by relative path, to see exactly which files one call touched
+function snapshot(c) {
+  const out = {};
+  const root = path.join(c.projectRoot, '.ukit');
+  const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else out[path.relative(root, p)] = fs.readFileSync(p, 'utf8'); } };
+  walk(root);
+  return out;
+}
 const journalLines = (c) => fs.readFileSync(path.join(missionDir(c.projectRoot, c.missionId), 'journal.jsonl'), 'utf8').split('\n').filter(Boolean);
 
 beforeEach(() => { process.exitCode = 0; });
@@ -118,9 +126,31 @@ describe('family 15: the actual trigger, input representation, return value and 
     expect(await cli('plan', 'set', 'plan.json')).toEqual(['[UKit] mission plan: set.']);
     expect(await cli('plan', 'candidate', 'cand-5.0.16', '5.0.16')).toEqual(['[UKit] mission plan: candidate cand-5.0.16.']);
     // the one invocation under test: the Codex CLI records the publish intent for the exact candidate
+    const eventsBefore = readEvents(c.projectRoot, c.missionId).length;
+    const filesBefore = snapshot(c);
     const out = await cli('plan', 'intent', 'pub-1', 'npm publish', `registry ${SECRET}`);
     expect(out).toEqual(['[UKit] mission plan: intent pub-1 recorded.']);
     expect(process.exitCode).toBe(0);
+    // every row this one call wrote, in order, and nothing else: the effect row, then its command trigger record
+    const written = readEvents(c.projectRoot, c.missionId).slice(eventsBefore);
+    expect(written.map((e) => e.kind)).toEqual(['mutation.intent', 'cli.command']);
+    const filesAfter = snapshot(c);
+    // no other row anywhere (changed or newly created): only the event log grew; the other touched files are its index
+    // (seq +2), the derived plan fold cache (rewritten or first written) and the controller heartbeat the write held
+    const mdir = `storage/mission/${c.missionId}/`;
+    expect(Object.keys(filesAfter).filter((k) => filesAfter[k] !== filesBefore[k] && k !== `${mdir}controller.json`).sort()).toEqual(
+      ['events.jsonl', 'meta.json', 'plan-fold.json'].map((f) => mdir + f),
+    );
+    expect(filesAfter[`${mdir}events.jsonl`].startsWith(filesBefore[`${mdir}events.jsonl`])).toBe(true);
+    expect(filesAfter[`${mdir}events.jsonl`].slice(filesBefore[`${mdir}events.jsonl`].length).split('\n').filter(Boolean)).toHaveLength(2);
+    expect(JSON.parse(filesAfter[`${mdir}meta.json`]).seq).toBe(JSON.parse(filesBefore[`${mdir}meta.json`]).seq + 2);
+    const ctl = (s) => { const { heartbeat, ...rest } = JSON.parse(s); return rest; };
+    expect(ctl(filesAfter[`${mdir}controller.json`])).toEqual(ctl(filesBefore[`${mdir}controller.json`]));
+    expect(written[1]).toMatchObject({ kind: 'cli.command', sessionKey: 'codex', engine: 'cli' });
+    expect(written[1].data).toEqual({
+      command: 'plan intent pub-1 npm publish registry [REDACTED:GitHub token]',
+      status: 'ok', exitCode: 0, detail: '[UKit] mission plan: intent pub-1 recorded.',
+    });
     const intent = readEvents(c.projectRoot, c.missionId).filter((e) => e.kind === 'mutation.intent');
     expect(intent).toHaveLength(1);
     // trigger: the command's session (Codex CLI default session) and the controller generation it held; normalized input:
