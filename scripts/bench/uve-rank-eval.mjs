@@ -128,7 +128,8 @@ async function main() {
   fs.writeFileSync(path.join(dir, `rank-eval-${date}.json`), JSON.stringify(doc, null, 2) + '\n');
   console.log(`evaluated ${ds.length} fix commits of ${doc.fixCommits}/${log.length}`);
   console.log('strategy     meanPct  medPct   APFD    rankMs');
-  for (const s of strategies) { const v = summary[s]; console.log(`${s.padEnd(12)} ${v.meanFirstRelevantPercentile.toFixed(3)}    ${v.medianFirstRelevantPercentile.toFixed(3)}    ${v.meanAPFD.toFixed(3)}   ${v.meanRankMs.toFixed(2)}`); }
+  const fx = (x, n) => (typeof x === 'number' ? x.toFixed(n) : 'n/a'); // no evaluated commits -> median is null
+  for (const s of strategies) { const v = summary[s]; console.log(`${s.padEnd(12)} ${fx(v.meanFirstRelevantPercentile, 3)}    ${fx(v.medianFirstRelevantPercentile, 3)}    ${fx(v.meanAPFD, 3)}   ${fx(v.meanRankMs, 2)}`); }
   console.log(doc.recommendation);
 }
 if (import.meta.url === `file://${process.argv[1]}`) main();
