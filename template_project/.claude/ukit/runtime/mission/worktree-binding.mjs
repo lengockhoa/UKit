@@ -94,8 +94,9 @@ export function isolatedWorktreeOf({ projectRoot, sessionKey, cwd }) {
     const root = real(projectRoot); const at = real(cwd);
     if (!root || !at) return null;
     for (const wt of Object.keys(read(root).claims)) {
-      const rel = path.relative(wt, at);
-      if (rel.startsWith('..') || path.isAbsolute(rel)) continue;
+      const fold = (p) => (process.platform === 'win32' ? p.toLowerCase() : p); // same case rule as declaredPathProblems
+      const rel = path.relative(fold(wt), fold(at));
+      if (rel === '..' || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel)) continue;
       return verifyWorktreeBinding({ projectRoot: root, sessionKey, worktree: wt }).worktree || null;
     }
     return null;

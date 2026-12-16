@@ -699,7 +699,7 @@ export function declaredPathProblems(projectRoot, files) {
     // project root (macOS /var -> /private/var) therefore is not "outside"; a symlink that really leaves the project still is.
     const real = realOrNearest(abs);
     const fold = (p) => (process.platform === 'win32' ? p.toLowerCase() : p);
-    const inside = (p) => { const r = path.relative(fold(root), fold(p)); return r === '' || (!r.startsWith('..') && !path.isAbsolute(r)); };
+    const inside = (p) => { const r = path.relative(fold(root), fold(p)); return r === '' || (r !== '..' && !r.startsWith(`..${path.sep}`) && !path.isAbsolute(r)); };
     if (!inside(abs) && !(path.isAbsolute(f) && inside(real))) out.push({ file: f, problem: 'outside-project' });
     else if (!inside(real)) out.push({ file: f, problem: 'symlink-escape' });
   }
@@ -720,7 +720,7 @@ export function userDirtyFiles(projectRoot, files) {
       let real = abs;
       try { real = path.join(fs.realpathSync(path.dirname(abs)), path.basename(abs)); } catch { /* keep as given */ }
       const rel = path.relative(top, real).split(path.sep).join('/');
-      if (rel && !rel.startsWith('..') && !path.isAbsolute(rel)) map.set(rel, f);
+      if (rel && rel !== '..' && !rel.startsWith('../') && !path.isAbsolute(rel)) map.set(rel, f); // '..foo' is a project file
     }
     if (!map.size) return [];
     const out = git(['status', '--porcelain', '-z', '--', ...[...map.keys()].map((r) => `:(top,literal)${r}`)]);
