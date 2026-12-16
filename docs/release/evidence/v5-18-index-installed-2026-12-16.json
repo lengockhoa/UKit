@@ -1,0 +1,3058 @@
+{
+  "kind": "ukit-v5-18-index-installed",
+  "scenarioFamily": "S28 index / file intelligence / safe patch",
+  "version": "5.2.63",
+  "recordedAt": "2026-12-16T06:19:05.146Z",
+  "node": "v22.22.1",
+  "platform": "Darwin arm64",
+  "candidate": {
+    "packed": "npm pack of the working tree",
+    "integrity": "sha512-4PWHt9NJay6YbmguLW8+0/IBDz4goTBRofQajRNiZ15hIXbIM0zGaFMg6t6IYre/AFRrqpcYkWd64XWcAI9pKg==",
+    "installedInto": "isolated npm prefix + isolated HOME"
+  },
+  "layout": {
+    "isolatedHome": "$W/home",
+    "realHomeTouched": false,
+    "projects": [
+      "corpus",
+      "p-fix",
+      "scratch-fb"
+    ],
+    "realHomeUkitUntouched": true
+  },
+  "ledger": {
+    "row": "V5-18",
+    "openRequirements": 299
+  },
+  "checks": [
+    {
+      "id": "S28.candidate-resolved",
+      "ok": true,
+      "mode": "cli",
+      "why": "the installed ukit binary resolves inside the isolated prefix and reports the candidate version of the packed tarball",
+      "observed": {
+        "installedVersion": "5.2.63",
+        "repoVersion": "5.2.63",
+        "ukitResolvesInsideIsolatedPrefix": true,
+        "cliVersionOutput": "ukit 5.2.63",
+        "tarballIntegrity": "sha512-4PWHt9NJay6YbmguLW8+0/IBDz4goTBRofQajRNiZ15hIXbIM0zGaFMg6t6IYre/AFRrqpcYkWd64XWcAI9pKg=="
+      }
+    },
+    {
+      "id": "S28.helpers-same",
+      "ok": true,
+      "mode": "cli",
+      "why": "repo source, the packed package and the installed project copy of every index/patch helper (and the libraries they import) are byte-identical",
+      "observed": [
+        {
+          "file": ".claude/ukit/index/refresh-index.mjs",
+          "repoEqualsPackage": true,
+          "installedEqualsPackage": true
+        },
+        {
+          "file": ".claude/ukit/index/query-index.mjs",
+          "repoEqualsPackage": true,
+          "installedEqualsPackage": true
+        },
+        {
+          "file": ".claude/ukit/index/triage.mjs",
+          "repoEqualsPackage": true,
+          "installedEqualsPackage": true
+        },
+        {
+          "file": ".claude/ukit/index/resolve-context.mjs",
+          "repoEqualsPackage": true,
+          "installedEqualsPackage": true
+        },
+        {
+          "file": ".claude/ukit/index/safe-patch.mjs",
+          "repoEqualsPackage": true,
+          "installedEqualsPackage": true
+        },
+        {
+          "file": ".claude/ukit/index/route-task.mjs",
+          "repoEqualsPackage": true,
+          "installedEqualsPackage": true
+        },
+        {
+          "file": ".claude/ukit/index/anchor-search.mjs",
+          "repoEqualsPackage": true,
+          "installedEqualsPackage": true
+        },
+        {
+          "file": ".claude/ukit/index/lib/index-core.mjs",
+          "repoEqualsPackage": true,
+          "installedEqualsPackage": true
+        },
+        {
+          "file": ".claude/ukit/runtime/text-profile.mjs",
+          "repoEqualsPackage": true,
+          "installedEqualsPackage": true
+        },
+        {
+          "file": ".claude/ukit/runtime/safe-patch-core.mjs",
+          "repoEqualsPackage": true,
+          "installedEqualsPackage": true
+        },
+        {
+          "file": ".claude/ukit/runtime/async-lock.mjs",
+          "repoEqualsPackage": true,
+          "installedEqualsPackage": true
+        }
+      ]
+    },
+    {
+      "id": "S28.clean-consumer-install",
+      "ok": true,
+      "mode": "cli",
+      "why": "a fresh git project with no prior UKit state received the installed helpers, settings and a first index through `ukit install`",
+      "observed": {
+        "hadUkitStateBefore": false,
+        "settingsJson": true,
+        "helpersInstalled": [
+          "refresh-index",
+          "query-index",
+          "triage",
+          "resolve-context",
+          "safe-patch",
+          "route-task",
+          "anchor-search"
+        ],
+        "indexSchemaVersionAfterInstall": 14
+      }
+    },
+    {
+      "id": "S28.index-built-symbols",
+      "ok": true,
+      "mode": "cli",
+      "why": "JS (including a CRLF file, a BOM file and a file with no final newline) and Rust symbols are reported at exactly the file:line found by reading the file; an unknown symbol reports no matches",
+      "observed": {
+        "refreshExit": 0,
+        "schemaVersion": 14,
+        "artifacts": 13,
+        "cases": [
+          {
+            "symbol": "alphaWidget",
+            "expected": "src/a.js:1",
+            "observed": [
+              "src/a.js:1"
+            ]
+          },
+          {
+            "symbol": "rust_gadget_make",
+            "expected": "crate/src/lib.rs:2",
+            "observed": [
+              "crate/src/lib.rs:2"
+            ]
+          },
+          {
+            "symbol": "crlfFn",
+            "expected": "src/crlf.js:1",
+            "observed": [
+              "src/crlf.js:1"
+            ]
+          },
+          {
+            "symbol": "bomFn",
+            "expected": "src/bom.js:1",
+            "observed": [
+              "src/bom.js:1"
+            ]
+          },
+          {
+            "symbol": "noEolFn",
+            "expected": "src/noeol.js:1",
+            "observed": [
+              "src/noeol.js:1"
+            ]
+          }
+        ],
+        "unknownSymbol": "[ukit:index:symbol] no matches"
+      }
+    },
+    {
+      "id": "S28.duplicate-symbols",
+      "ok": true,
+      "mode": "cli",
+      "why": "dupName (two files) returns both owners with file:line and two needs-confirmation marks; run() of Foo and Bar in one file returns both rows with their parent class (before the S28 fix the second class method was dropped)",
+      "observed": {
+        "dupName": {
+          "owners": [
+            "src/a.js:4",
+            "src/b.js:1"
+          ],
+          "needsConfirmationMarks": 2
+        },
+        "methodRun": [
+          "Bar@src/cls.js:5",
+          "Foo@src/cls.js:2"
+        ],
+        "qualifiedFooRun": []
+      }
+    },
+    {
+      "id": "S28.worktree-same-symbol",
+      "ok": true,
+      "mode": "cli",
+      "why": "the same symbol name in two worktrees resolves to each tree's own line; each worktree has its own .cache/index",
+      "observed": {
+        "main": [
+          "src/a.js:1"
+        ],
+        "worktreeB": [
+          "src/a.js:4"
+        ],
+        "worktreeBLiveLine4": "export function alphaWidget(x) {",
+        "separateIndexDir": true
+      }
+    },
+    {
+      "id": "S28.foreign-index-rebuilt",
+      "ok": true,
+      "mode": "cli",
+      "why": "an index copied from another worktree (symbol at line 1) is not served in a tree where the symbol is at line 4: it is rebuilt and the live line is reported",
+      "observed": {
+        "notice": "stale index refreshed (last=<ts>",
+        "answeredLine": 4,
+        "copiedFingerprint": "hVoNCl6-KV7nIln5lHPGzy90qaN1uBKF5trxjfFpLLg",
+        "fingerprintAfter": "th5AYZ9EFdzem1ZSb3iZV3tu0ptZV8AmhWbnxB30db4"
+      }
+    },
+    {
+      "id": "S28.shared-index-reuse-decision",
+      "ok": true,
+      "mode": "cli",
+      "why": "a copied index is rebuilt when content differs (never served stale) and answers correctly for an identical tree; whether the identical copy was reused or rebuilt is recorded (see reused)",
+      "observed": {
+        "differentContent": {
+          "rebuilt": true,
+          "fingerprintsEqual": false
+        },
+        "identicalContent": {
+          "reused": false,
+          "fingerprintsEqual": true,
+          "answeredLine": 1
+        },
+        "rule": "observation: a copied index is never served when content differs; an identical-content copy was rebuilt (conservative)"
+      }
+    },
+    {
+      "id": "S28.source-vs-installed-same",
+      "ok": true,
+      "mode": "compare",
+      "why": "repo-source helpers (run from the repo working tree) and installed helpers print identical output and exit codes for symbol, path, context and triage queries on the same fixture",
+      "observed": {
+        "pairs": [
+          {
+            "helper": "query-index",
+            "args": "--symbol alphaWidget",
+            "identical": true,
+            "exits": [
+              0,
+              0
+            ],
+            "outputLines": 3
+          },
+          {
+            "helper": "query-index",
+            "args": "--symbol dupName",
+            "identical": true,
+            "exits": [
+              0,
+              0
+            ],
+            "outputLines": 6
+          },
+          {
+            "helper": "query-index",
+            "args": "src/bom.js",
+            "identical": true,
+            "exits": [
+              0,
+              0
+            ],
+            "outputLines": 18
+          },
+          {
+            "helper": "resolve-context",
+            "args": "fix alphaWidget --target src/a.js",
+            "identical": true,
+            "exits": [
+              0,
+              0
+            ],
+            "outputLines": 12
+          },
+          {
+            "helper": "triage",
+            "args": "TypeError in alphaWidget",
+            "identical": true,
+            "exits": [
+              0,
+              0
+            ],
+            "outputLines": 7
+          }
+        ],
+        "routeTaskExit": 0
+      }
+    },
+    {
+      "id": "S28.stale-edit-refresh",
+      "ok": true,
+      "mode": "cli",
+      "why": "an unchanged tree refreshes as \"skipped (cache fresh)\"; after inserting 3 lines and a symbol the installed staleness check reports stale, refresh re-parses exactly the one changed file, and the symbol is reported at its new live line with the new symbol present",
+      "observed": {
+        "unchangedRefresh": "[ukit:index:refresh] skipped (cache fresh)",
+        "oldLine": 1,
+        "staleReportedAfterEdit": true,
+        "refresh": {
+          "parsed": 1,
+          "reused": 9,
+          "mode": "full"
+        },
+        "newLine": 4,
+        "liveLineText": "export function alphaWidget(x) {",
+        "newSymbol": "src/a.js:8"
+      }
+    },
+    {
+      "id": "S28.same-size-edit-digest",
+      "ok": true,
+      "mode": "cli",
+      "why": "an edit that keeps size and mtime identical still makes the index stale (content digest) and the recorded digest equals the live bytes",
+      "observed": {
+        "sizeAndMtimeUnchanged": true,
+        "refresh": "[ukit:index:refresh] completed | mode: full",
+        "indexedDigestEqualsLive": true
+      }
+    },
+    {
+      "id": "S28.rename-delete-no-ghost",
+      "ok": true,
+      "mode": "cli",
+      "why": "queried straight after a delete and a rename (no manual refresh) the deleted symbol is gone, the renamed symbol is at its new path, a path query does not return the deleted file, and neither old path is left in files.json/symbols.json",
+      "observed": {
+        "deletedSymbol": "[ukit:index:query] stale index refreshed (last=202 ...[+53]",
+        "renamedSymbolNow": [
+          "src/ren_new.js:1"
+        ],
+        "pathQueryForDeletedFile": "[ukit:index:query] top 5 matches for: src/del.js",
+        "ghostEntriesInArtifacts": []
+      }
+    },
+    {
+      "id": "S28.incremental-scope",
+      "ok": true,
+      "mode": "cli",
+      "why": "a hinted refresh of one changed file runs in incremental mode, parses 1 file, reuses the others, leaves every other file's symbol record byte-identical and indexes the new symbol",
+      "observed": {
+        "hintedRefresh": {
+          "mode": "incremental",
+          "files": 30,
+          "parsed": 1,
+          "reused": 8,
+          "filesWithSymbols": 8
+        },
+        "unaffectedSymbolRecordsByteIdentical": true,
+        "newSymbolIndexed": true,
+        "newSymbolKind": "function"
+      }
+    },
+    {
+      "id": "S28.safepatch-crlf-bom-exact",
+      "ok": true,
+      "mode": "cli",
+      "why": "through the installed CLI a CRLF file, a UTF-8 BOM file and a file without final newline come out byte-identical to the independently computed expected bytes (only the anchor text changed); a $& pattern in the replacement stays literal; an LF in --new becomes CRLF in the CRLF file",
+      "observed": {
+        "crlf": {
+          "patchedBytesEqualExpected": true,
+          "literalDollarPatternKept": true,
+          "multiLineReplacementEqualsExpected": true,
+          "crlfLinesAfter": 4,
+          "bareLfAfter": 0
+        },
+        "bom": {
+          "bytesEqualExpected": true,
+          "bomStillFirst3": "efbbbf"
+        },
+        "noFinalNewline": {
+          "stillNoFinalNewline": true,
+          "bytesEqualExpected": true
+        },
+        "reportedProfile": {
+          "hasBom": false,
+          "newline": "CRLF",
+          "hasFinalNewline": true,
+          "binaryLike": false,
+          "utf8Valid": true,
+          "sha256": "a17e467771123cff6f1fa9a03ecc8a8a5a7f466d33eab2e9406d2ae0ac846d3e",
+          "size": 50,
+          "shebangHasBom": false
+        },
+        "jsonDigestEqualsLiveDigest": true
+      }
+    },
+    {
+      "id": "S28.safepatch-scope-preserved",
+      "ok": true,
+      "mode": "cli",
+      "why": "patching one file leaves sibling files and an uncommitted user edit elsewhere byte-identical; the target keeps its executable mode and owner and changes only the anchored text",
+      "observed": {
+        "siblingDigestsUnchanged": true,
+        "siblingsChecked": [
+          "src/side.js",
+          "src/b.js",
+          "src/cls.js",
+          "crate/src/lib.rs",
+          "src/ren_new.js"
+        ],
+        "uncommittedUserEditKept": true,
+        "modeBefore": "755",
+        "modeAfter": "755",
+        "ownerUnchanged": true,
+        "targetContent": "\"#!/bin/sh\\necho new\\n\""
+      }
+    },
+    {
+      "id": "S28.safepatch-refusals",
+      "ok": true,
+      "mode": "cli",
+      "why": "nine refusal conditions each exit non-zero with the named reason and write nothing (target digest unchanged; the file outside the project is untouched through both the ../ path and the symlink)",
+      "observed": {
+        "cases": [
+          {
+            "case": "ambiguous-anchor",
+            "exit": 1,
+            "messageMatched": true,
+            "message": "[ukit:safe-patch] ERROR: Anchor is ambiguous; expected unique anchor before patching.",
+            "fileUnchanged": true
+          },
+          {
+            "case": "missing-anchor",
+            "exit": 1,
+            "messageMatched": true,
+            "message": "[ukit:safe-patch] ERROR: Anchor is not-found; expected unique anchor before patching.",
+            "fileUnchanged": true
+          },
+          {
+            "case": "repeated-old-text",
+            "exit": 1,
+            "messageMatched": true,
+            "message": "[ukit:safe-patch] ERROR: Patch old text occurrence is 2; expected exactly 1.",
+            "fileUnchanged": true
+          },
+          {
+            "case": "old-outside-window",
+            "exit": 1,
+            "messageMatched": true,
+            "message": "[ukit:safe-patch] ERROR: Patch old text is outside the bounded anchor window.",
+            "fileUnchanged": true
+          },
+          {
+            "case": "wrong-expect-sha",
+            "exit": 1,
+            "messageMatched": true,
+            "message": "[ukit:safe-patch] ERROR: Stale snapshot: file changed since expectSha was taken; re-read before patching.",
+            "fileUnchanged": true
+          },
+          {
+            "case": "path-escape",
+            "exit": 1,
+            "messageMatched": true,
+            "message": "[ukit:safe-patch] ERROR: Path escapes project root: ../outside.txt",
+            "fileUnchanged": true
+          },
+          {
+            "case": "symlink-escape",
+            "exit": 1,
+            "messageMatched": true,
+            "message": "[ukit:safe-patch] ERROR: Path escapes project root: link.js",
+            "fileUnchanged": true
+          },
+          {
+            "case": "non-utf8",
+            "exit": 1,
+            "messageMatched": true,
+            "message": "[ukit:safe-patch] ERROR: Target is not strict UTF-8 text; refusing safe patch.",
+            "fileUnchanged": true
+          },
+          {
+            "case": "missing-file",
+            "exit": 1,
+            "messageMatched": true,
+            "message": "[ukit:safe-patch] ERROR: ENOENT: no such file or directory, open '$TMP/<scratch> ...[+46]",
+            "fileUnchanged": true
+          }
+        ],
+        "outsideFileUnchanged": true
+      }
+    },
+    {
+      "id": "S28.digest-mismatch",
+      "ok": true,
+      "mode": "cli",
+      "why": "a patch bound to an old digest is refused with no write; bound to the current digest it succeeds; reusing that digest after the patch is refused again",
+      "observed": {
+        "staleDigest": {
+          "exit": 1,
+          "fileUnchanged": true
+        },
+        "currentDigest": {
+          "exit": 0,
+          "result": "\"let k = 2; // edited elsewhere\\n\""
+        },
+        "reusingPreviousDigestAfterPatch": {
+          "exit": 1,
+          "fileUnchanged": true
+        }
+      }
+    },
+    {
+      "id": "S28.concurrent-writer-refused",
+      "ok": true,
+      "mode": "module",
+      "why": "a writer that changes the file between the patch's read and write makes the patch refuse; the intruder's bytes are what remain (nothing is overwritten)",
+      "observed": {
+        "error": "Stale snapshot: file changed while the patch was being prepared; re-read before patching.",
+        "finalContent": "\"const x = 10;\\nconst y = 2;\\n\""
+      }
+    },
+    {
+      "id": "S28.concurrent-patches-serialized",
+      "ok": true,
+      "mode": "cli",
+      "why": "eight safe-patch processes patch different lines of one file at the same time: every process reported patched and all eight edits are in the final file (a lost update would show reportedPatched > editsPresentInFile)",
+      "observed": {
+        "processes": 8,
+        "reportedPatched": 8,
+        "editsPresentInFile": 8,
+        "lostUpdates": 0,
+        "wallMs": 59,
+        "exits": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "refusals": []
+      }
+    },
+    {
+      "id": "S28.concurrent-index-builds",
+      "ok": true,
+      "mode": "cli",
+      "why": "four forced rebuilds and two queries started together all exit 0, every artifact count recorded in meta.json equals the artifact actually on disk, and both queries answered from a consistent index",
+      "observed": {
+        "processes": {
+          "refreshForce": 4,
+          "query": 2
+        },
+        "exits": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "artifactCounts": {
+          "files.json": {
+            "recorded": 33,
+            "actual": 33
+          },
+          "symbols.json": {
+            "recorded": 15,
+            "actual": 15
+          },
+          "imports.json": {
+            "recorded": 0,
+            "actual": 0
+          },
+          "calls.json": {
+            "recorded": 9,
+            "actual": 9
+          },
+          "relations.json": {
+            "recorded": 12,
+            "actual": 12
+          }
+        },
+        "queriesAnswered": [
+          [
+            "src/a.js:4"
+          ],
+          [
+            "src/a.js:4"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "S28.parser-insufficient-fallback",
+      "ok": true,
+      "mode": "cli",
+      "why": "the installed parser has no Lua support so the index lacks luaFn; anchor-search finds the exact line, safe-patch edits exactly that text; and when the index cannot be written the symbol query itself answers from bounded source search at the exact file:line",
+      "observed": {
+        "luaSymbolInIndex": false,
+        "symbolQuery": "[ukit:index:symbol] no matches",
+        "anchorSearchLine": 2,
+        "expectedLine": 2,
+        "patchedExactly": true,
+        "indexUnwritableQuery": "[ukit:index:query] index unavailable — source: fallback-search (1 matches for: fbSym) | 1. src/f.js:3 (reason=fallback-search)"
+      }
+    },
+    {
+      "id": "S28.labeled-symbol-precision",
+      "ok": true,
+      "mode": "cli",
+      "why": "for 60 symbols defined exactly once in a ~450-file corpus, the installed `query-index --symbol` returns the labeled file:line first; the errors are listed",
+      "observed": {
+        "corpus": {
+          "codeFiles": 446,
+          "bytes": 7956956,
+          "source": "installed package src + .claude/ukit runtime (real hand-written code)"
+        },
+        "labeledCases": 60,
+        "correctAtTop1": 58,
+        "precisionAt1": 0.9667,
+        "errors": [
+          {
+            "name": "resolveMainTier",
+            "expected": "template_project/.claude/ukit/index/tier-lane.mjs:161",
+            "top": "template_project/.claude/ukit/index/route-task.mjs:26",
+            "candidates": 2
+          },
+          {
+            "name": "observedModelOf",
+            "expected": "template_project/.claude/ukit/index/unic-decision.mjs:124",
+            "top": "src/decision/protocol.js:4",
+            "candidates": 2
+          }
+        ],
+        "threshold": "precision@1 >= 0.90 (set before the run)"
+      }
+    },
+    {
+      "id": "S28.path-and-literal-vs-live",
+      "ok": true,
+      "mode": "cli",
+      "why": "exact file-path queries return that file first and unique error-message literals return their only containing file within the top 3, both compared with the expected file computed by an independent scan of the live corpus",
+      "observed": {
+        "exactPath": {
+          "cases": 12,
+          "correctAtTop1": 12,
+          "misses": []
+        },
+        "literal": {
+          "cases": 12,
+          "foundInTop3": 12,
+          "atRank1": 12,
+          "misses": []
+        },
+        "expectedComputedBy": "independent scan of the live corpus files (defining file / sole file containing the literal)",
+        "threshold": "every sampled path at rank 1 and every sampled literal within the top 3 (set before the run)"
+      }
+    },
+    {
+      "id": "S28.cold-vs-incremental",
+      "ok": true,
+      "mode": "measure",
+      "why": "on the same ~450-file corpus the cold build is the baseline: a one-file edit refreshed without and with a --changed hint is faster than the cold build, re-parses exactly one file in all 3 runs, and peak RSS was measured for each",
+      "observed": {
+        "corpusCodeFiles": 446,
+        "coldBuildMsMedian": 511,
+        "incrementalNoHintMsMedian": 172,
+        "incrementalHintMsMedian": 160,
+        "incrementalOverColdRatio": 0.336,
+        "parsedFilesPerIncrementalRun": [
+          1,
+          1,
+          1
+        ],
+        "peakRssMb": {
+          "cold": 179.8,
+          "incrementalNoHint": 134.9,
+          "incrementalHint": 131.5
+        },
+        "baselineDefinition": "cold build (index directory removed) of the same corpus on the same machine",
+        "runsPerCell": 3
+      }
+    },
+    {
+      "id": "S28.query-latency",
+      "ok": true,
+      "mode": "measure",
+      "why": "warm `query-index --symbol` latency (whole process, index fresh) measured over 5 runs next to bare node startup",
+      "observed": {
+        "warmSymbolQueryMsMedian": 89,
+        "warmSymbolQueryMsAll": [
+          89,
+          88,
+          90,
+          90,
+          88
+        ],
+        "nodeStartupMsOnly": 16,
+        "runs": 5
+      }
+    },
+    {
+      "id": "S28.native-js-parity-and-cost",
+      "ok": true,
+      "mode": "measure",
+      "why": "the same cold index of the corpus with the native backend and with UKIT_NATIVE=0 produces identical artifacts (files, symbols, imports, calls, relations) and both latency and peak RSS were measured (3 runs each); whether native is faster is recorded as nativeFaster, not assumed",
+      "observed": {
+        "coldNativeMsMedian": 511,
+        "coldJsMsMedian": 1220,
+        "nativeFaster": true,
+        "speedupJsOverNative": 2.386,
+        "rssNativeMb": 179.8,
+        "rssJsMb": 185.2,
+        "rssRatio": 0.971,
+        "parity": [
+          {
+            "artifact": "files.json",
+            "equal": true
+          },
+          {
+            "artifact": "symbols.json",
+            "equal": true
+          },
+          {
+            "artifact": "imports.json",
+            "equal": true
+          },
+          {
+            "artifact": "calls.json",
+            "equal": true
+          },
+          {
+            "artifact": "relations.json",
+            "equal": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "S28.time-to-correct-context",
+      "ok": true,
+      "mode": "measure",
+      "why": "right after an edit, one `query-index --symbol` call refreshes the stale index and returns the new symbol at its live line; the wall time of that call (time to the correct context) is recorded next to the warm-query time",
+      "observed": {
+        "editToCorrectAnswerMs": [
+          239,
+          233,
+          229
+        ],
+        "medianMs": 233,
+        "correctEveryRun": [
+          true,
+          true,
+          true
+        ],
+        "warmQueryMedianMs": 89,
+        "comparison": "edit-to-correct-answer (query refreshes the stale index itself) vs a warm query on an unchanged index"
+      }
+    },
+    {
+      "id": "S28.native-selection-and-ownership",
+      "ok": true,
+      "mode": "measure",
+      "why": "a counting wrapper installed as the native binary is invoked during an index build by default (>0 calls) and never when UKIT_NATIVE=0; the installed binary matches its manifest digest; the index is written under the indexed tree's .cache/index while the helper lives in the installing project",
+      "observed": {
+        "nativeBinaryInstalledInProject": true,
+        "manifest": {
+          "platform": "darwin-arm64",
+          "protocol": 1,
+          "version": "5.2.63",
+          "sha256Matches": true
+        },
+        "nativeCallsDuringBuild": 3,
+        "nativeCallsWithUKIT_NATIVE0": 0,
+        "indexOwnedByTargetTree": "corpus/.cache/index",
+        "helperOwnedByProject": ".claude/ukit/index"
+      }
+    }
+  ],
+  "items": [
+    {
+      "item": "V5-18:001",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "d48b37e40cc665ff"
+    },
+    {
+      "item": "V5-18:002",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "f73009c54e732353"
+    },
+    {
+      "item": "V5-18:003",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "bcfd3826b755b67e"
+    },
+    {
+      "item": "V5-18:004",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "eba34b044c28f9a4"
+    },
+    {
+      "item": "V5-18:005",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "c33d0e323bad9b3e"
+    },
+    {
+      "item": "V5-18:006",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "890ab5635f32d512"
+    },
+    {
+      "item": "V5-18:007",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "aa2ae486d0c58842"
+    },
+    {
+      "item": "V5-18:009",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "43c9451ec8ab09ca"
+    },
+    {
+      "item": "V5-18:012",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "1beee886ac1a0c48"
+    },
+    {
+      "item": "V5-18:015",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "f21196c31e911ad6"
+    },
+    {
+      "item": "V5-18:016",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "4b5e82fcf3866930"
+    },
+    {
+      "item": "V5-18:017",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "b86517e6a5950f53"
+    },
+    {
+      "item": "V5-18:018",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "26d4556fc32a3986"
+    },
+    {
+      "item": "V5-18:020",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "f6167ed6ec5596fc"
+    },
+    {
+      "item": "V5-18:023",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "0fbc9f6c7195f31f"
+    },
+    {
+      "item": "V5-18:024",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "e15523ea7b55b234"
+    },
+    {
+      "item": "V5-18:025",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "b198ff39da9ef6a6"
+    },
+    {
+      "item": "V5-18:026",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "ec60e23bc10f46e6"
+    },
+    {
+      "item": "V5-18:027",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "6ae8f996b8cd2fcb"
+    },
+    {
+      "item": "V5-18:028",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "4af977faf3a4dc8d"
+    },
+    {
+      "item": "V5-18:029",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "23719e0a8250ad7d"
+    },
+    {
+      "item": "V5-18:030",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "bca766c709743f1d"
+    },
+    {
+      "item": "V5-18:031",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "cf8cedf4d23c5fd9"
+    },
+    {
+      "item": "V5-18:032",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "e4f5cdbcba959038"
+    },
+    {
+      "item": "V5-18:034",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "8a33d9ed64867170"
+    },
+    {
+      "item": "V5-18:035",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "ac555530df205e35"
+    },
+    {
+      "item": "V5-18:036",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "1717594c7b354bf1"
+    },
+    {
+      "item": "V5-18:037",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "d3d7b8100609a745"
+    },
+    {
+      "item": "V5-18:038",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "489de2f047c2a336"
+    },
+    {
+      "item": "V5-18:039",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "f650a3001bb3af72"
+    },
+    {
+      "item": "V5-18:040",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "3de537380bd39a7d"
+    },
+    {
+      "item": "V5-18:041",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "57628ec789bec892"
+    },
+    {
+      "item": "V5-18:045",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "4a584059c211c824"
+    },
+    {
+      "item": "V5-18:051",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "4d3e0e63f6ab2d3e"
+    },
+    {
+      "item": "V5-18:052",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "11d7b15154cc884f"
+    },
+    {
+      "item": "V5-18:059",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "005b0a586c7e1cc9"
+    },
+    {
+      "item": "V5-18:060",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "439df6d618e572eb"
+    },
+    {
+      "item": "V5-18:068",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "8e40f0d64fe5e1c0"
+    },
+    {
+      "item": "V5-18:076",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "77a9253d8541b0c2"
+    },
+    {
+      "item": "V5-18:087",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "4b1f31d0e61f4bab"
+    },
+    {
+      "item": "V5-18:089",
+      "verdict": "not-proved",
+      "why": "the item names dependency invalidation; imports.json stores the unresolved import specifier and no dependent re-index or dependency invalidation was observed, so the sentence is only partly covered",
+      "checks": [],
+      "textSha": "e25b11bd9abc5c17"
+    },
+    {
+      "item": "V5-18:094",
+      "verdict": "not-proved",
+      "why": "the item names dependency invalidation; imports.json stores the unresolved import specifier and no dependent re-index or dependency invalidation was observed, so the sentence is only partly covered",
+      "checks": [],
+      "textSha": "7c90f9ec2abd3937"
+    },
+    {
+      "item": "V5-18:099",
+      "verdict": "not-proved",
+      "why": "the item names dependency invalidation; imports.json stores the unresolved import specifier and no dependent re-index or dependency invalidation was observed, so the sentence is only partly covered",
+      "checks": [],
+      "textSha": "2242852b5111961c"
+    },
+    {
+      "item": "V5-18:103",
+      "verdict": "proved",
+      "why": "two same-named functions in different files are both returned with their own file:line and flagged needs-confirmation; same-named methods of two classes in one file are both returned with their owning class",
+      "checks": [
+        "S28.duplicate-symbols"
+      ],
+      "textSha": "23d5bc8b703249ea"
+    },
+    {
+      "item": "V5-18:104",
+      "verdict": "proved",
+      "why": "after an edit the reported symbol line equals the line of that symbol in the live file bytes, and a new symbol appears",
+      "checks": [
+        "S28.stale-edit-refresh"
+      ],
+      "textSha": "01a6a4b65454e86d"
+    },
+    {
+      "item": "V5-18:112",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "d60804169b601a2d"
+    },
+    {
+      "item": "V5-18:120",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "00c2fbb3a6d2f92b"
+    },
+    {
+      "item": "V5-18:126",
+      "verdict": "proved",
+      "why": "CRLF/BOM/no-final-newline bytes outside the anchor, file mode, sibling files and another uncommitted user edit are byte-identical after the patch",
+      "checks": [
+        "S28.safepatch-crlf-bom-exact",
+        "S28.safepatch-scope-preserved"
+      ],
+      "textSha": "0ffe413ca34175f7"
+    },
+    {
+      "item": "V5-18:129",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "bf71b1f8bed3660f"
+    },
+    {
+      "item": "V5-18:132",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "18b30d7c5485d87c"
+    },
+    {
+      "item": "V5-18:141",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "3a1c978f8e3a93e6"
+    },
+    {
+      "item": "V5-18:142",
+      "verdict": "not-proved",
+      "why": "writer ownership policy (canonical worktree/assignment ownership) was not exercised; safe-patch serializes by file lock and digest, which is not the ownership mechanism the item names",
+      "checks": [],
+      "textSha": "7f799fd13dba15b7"
+    },
+    {
+      "item": "V5-18:144",
+      "verdict": "not-proved",
+      "why": "writer ownership policy (canonical worktree/assignment ownership) was not exercised; safe-patch serializes by file lock and digest, which is not the ownership mechanism the item names",
+      "checks": [],
+      "textSha": "c96cc8431fbcb3bb"
+    },
+    {
+      "item": "V5-18:150",
+      "verdict": "not-proved",
+      "why": "writer ownership policy (canonical worktree/assignment ownership) was not exercised; safe-patch serializes by file lock and digest, which is not the ownership mechanism the item names",
+      "checks": [],
+      "textSha": "c31dc5df4cbd685d"
+    },
+    {
+      "item": "V5-18:155",
+      "verdict": "not-proved",
+      "why": "writer ownership policy (canonical worktree/assignment ownership) was not exercised; safe-patch serializes by file lock and digest, which is not the ownership mechanism the item names",
+      "checks": [],
+      "textSha": "1818e9f13a785704"
+    },
+    {
+      "item": "V5-18:158",
+      "verdict": "not-proved",
+      "why": "writer ownership policy (canonical worktree/assignment ownership) was not exercised; safe-patch serializes by file lock and digest, which is not the ownership mechanism the item names",
+      "checks": [],
+      "textSha": "85c3672541f068fe"
+    },
+    {
+      "item": "V5-18:159",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "1467025ea2ded45f"
+    },
+    {
+      "item": "V5-18:160",
+      "verdict": "not-proved",
+      "why": "writer ownership policy (canonical worktree/assignment ownership) was not exercised; safe-patch serializes by file lock and digest, which is not the ownership mechanism the item names",
+      "checks": [],
+      "textSha": "5b8ed4851cf0b278"
+    },
+    {
+      "item": "V5-18:161",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "2a8c5a9b662d725d"
+    },
+    {
+      "item": "V5-18:164",
+      "verdict": "not-proved",
+      "why": "startup, peak RSS and warm index behavior were measured but native transfer size is not exposed by the installed CLI, so \"transfer\" was not measured",
+      "checks": [],
+      "textSha": "bc5b0b6737fd08a9"
+    },
+    {
+      "item": "V5-18:167",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "ccda83d04c486009"
+    },
+    {
+      "item": "V5-18:171",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "3e6f87f24b2964c7"
+    },
+    {
+      "item": "V5-18:173",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "0b3f2dc7c378e00e"
+    },
+    {
+      "item": "V5-18:174",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "d92047ec13813dee"
+    },
+    {
+      "item": "V5-18:175",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "5f323b4b90adaa84"
+    },
+    {
+      "item": "V5-18:176",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "957ed6e9b0563bbe"
+    },
+    {
+      "item": "V5-18:177",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "963d6c7c6695d319"
+    },
+    {
+      "item": "V5-18:179",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "06602b19fe80b0d4"
+    },
+    {
+      "item": "V5-18:180",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "800d7ca5865833b0"
+    },
+    {
+      "item": "V5-18:181",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "968a8cb071c6f2a0"
+    },
+    {
+      "item": "V5-18:182",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "80c1ad0df950d6d6"
+    },
+    {
+      "item": "V5-18:188",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "417792780ca17721"
+    },
+    {
+      "item": "V5-18:189",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "052e45f7e7f17391"
+    },
+    {
+      "item": "V5-18:190",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "ec781e72bd06dc50"
+    },
+    {
+      "item": "V5-18:191",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "b1031f6135ad2494"
+    },
+    {
+      "item": "V5-18:192",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "d0ef38108bec24a0"
+    },
+    {
+      "item": "V5-18:193",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "e17a2bd483579848"
+    },
+    {
+      "item": "V5-18:194",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "8a8be77a3a828ae9"
+    },
+    {
+      "item": "V5-18:195",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "75d68b109f5870a5"
+    },
+    {
+      "item": "V5-18:196",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "e41f8f98d07a339a"
+    },
+    {
+      "item": "V5-18:197",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "417022cf42adf17c"
+    },
+    {
+      "item": "V5-18:199",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "3e30112dbd180434"
+    },
+    {
+      "item": "V5-18:200",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "6d238519eb7ce80b"
+    },
+    {
+      "item": "V5-18:201",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "ec62e7ab84cf7b94"
+    },
+    {
+      "item": "V5-18:203",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "ceade9755c8190bb"
+    },
+    {
+      "item": "V5-18:206",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "5cf0804d21d2a5ac"
+    },
+    {
+      "item": "V5-18:211",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "0f4a33fee156e0eb"
+    },
+    {
+      "item": "V5-18:216",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "9774160aff01960d"
+    },
+    {
+      "item": "V5-18:220",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "a17353cc23964def"
+    },
+    {
+      "item": "V5-18:221",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "c63db79f1b593e81"
+    },
+    {
+      "item": "V5-18:222",
+      "verdict": "proved",
+      "why": "the same cold-index workload ran with the native backend and the JS reference: artifact parity, median latency and peak RSS are all recorded",
+      "checks": [
+        "S28.native-js-parity-and-cost"
+      ],
+      "textSha": "62b7d165d1e47a41"
+    },
+    {
+      "item": "V5-18:223",
+      "verdict": "proved",
+      "why": "wall time from an edit to a correct, verified query answer (edit -> refresh-on-query -> symbol at the right line) was measured, not primitive throughput",
+      "checks": [
+        "S28.time-to-correct-context"
+      ],
+      "textSha": "c4466baa67e24b12"
+    },
+    {
+      "item": "V5-18:226",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "e1cf0b8bfcf0a578"
+    },
+    {
+      "item": "V5-18:232",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "1cba9b36b9130a4c"
+    },
+    {
+      "item": "V5-18:234",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "ca3ccd37f05b73db"
+    },
+    {
+      "item": "V5-18:241",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "93e202c3686ae7d3"
+    },
+    {
+      "item": "V5-18:242",
+      "verdict": "proved",
+      "why": "the installed query-index --symbol was run as a process on a ~450-file real JS corpus (the installed package source) for 60 labeled symbols",
+      "checks": [
+        "S28.labeled-symbol-precision"
+      ],
+      "textSha": "5daf953146246b49"
+    },
+    {
+      "item": "V5-18:243",
+      "verdict": "proved",
+      "why": "exact-path queries and unique error-message literal queries were compared with the expected file computed independently by scanning the live corpus",
+      "checks": [
+        "S28.path-and-literal-vs-live"
+      ],
+      "textSha": "dfb24cd9c122307e"
+    },
+    {
+      "item": "V5-18:245",
+      "verdict": "proved",
+      "why": "the repo source helpers and the installed helpers print identical output for symbol, path and context queries on the same fixture",
+      "checks": [
+        "S28.source-vs-installed-same"
+      ],
+      "textSha": "1e7a0fa1e2a2eaa7"
+    },
+    {
+      "item": "V5-18:246",
+      "verdict": "proved",
+      "why": "the candidate tarball integrity/version and the cold-build timing were recorded in the same run",
+      "checks": [
+        "S28.candidate-resolved",
+        "S28.cold-vs-incremental"
+      ],
+      "textSha": "7bfd9fc3226f741e"
+    },
+    {
+      "item": "V5-18:248",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "8d65ce196ca57e27"
+    },
+    {
+      "item": "V5-18:249",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "d32820d8f38be092"
+    },
+    {
+      "item": "V5-18:250",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "bc53e98531e7bdd1"
+    },
+    {
+      "item": "V5-18:251",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "26ed0a377e5ba227"
+    },
+    {
+      "item": "V5-18:252",
+      "verdict": "not-proved",
+      "why": "update from a supported predecessor was not exercised (only a fresh install of the candidate)",
+      "checks": [],
+      "textSha": "a7f6006b23c5ec98"
+    },
+    {
+      "item": "V5-18:253",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "27886fb59d35bcee"
+    },
+    {
+      "item": "V5-18:254",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "c79cb087c59ed62b"
+    },
+    {
+      "item": "V5-18:255",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "7be6b0f6f3bcc612"
+    },
+    {
+      "item": "V5-18:256",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "248cda9722751c8d"
+    },
+    {
+      "item": "V5-18:257",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "c624454e00713d59"
+    },
+    {
+      "item": "V5-18:258",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "6b6bfe763ec2faf0"
+    },
+    {
+      "item": "V5-18:259",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "3f12ca66561e55c3"
+    },
+    {
+      "item": "V5-18:260",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "b1068b0b51f82b8a"
+    },
+    {
+      "item": "V5-18:261",
+      "verdict": "proved",
+      "why": "two worktrees with the same symbol name answer with their own path/line; a foreign index is rebuilt; an edit and a same-size edit with restored mtime are both detected by content digest",
+      "checks": [
+        "S28.worktree-same-symbol",
+        "S28.stale-edit-refresh",
+        "S28.same-size-edit-digest"
+      ],
+      "textSha": "1dfc504b0395b1d9"
+    },
+    {
+      "item": "V5-18:267",
+      "verdict": "not-proved",
+      "why": "the item names reuse of a shared index; the identical-content copy was rebuilt conservatively (S28.shared-index-reuse-decision records reused=false), so safe rebuild was observed but safe reuse was not",
+      "checks": [],
+      "textSha": "2a9e66d328bdb05a"
+    },
+    {
+      "item": "V5-18:268",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "1129ec7b6cc31185"
+    },
+    {
+      "item": "V5-18:269",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "30c8e301eca5a123"
+    },
+    {
+      "item": "V5-18:270",
+      "verdict": "not-proved",
+      "why": "the item names revision (git revision) as part of snapshot identity; only content digest and project root were exercised",
+      "checks": [],
+      "textSha": "8803a347fbe902aa"
+    },
+    {
+      "item": "V5-18:271",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "af5fdcccae8f0751"
+    },
+    {
+      "item": "V5-18:272",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "7221193c0d648b08"
+    },
+    {
+      "item": "V5-18:273",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "596cf8ea13c6a443"
+    },
+    {
+      "item": "V5-18:274",
+      "verdict": "not-proved",
+      "why": "the item names revision (git revision) as part of snapshot identity; only content digest and project root were exercised",
+      "checks": [],
+      "textSha": "f8f084b111ef32cc"
+    },
+    {
+      "item": "V5-18:275",
+      "verdict": "not-proved",
+      "why": "the item names revision (git revision) as part of snapshot identity; only content digest and project root were exercised",
+      "checks": [],
+      "textSha": "0a77d65f2f146977"
+    },
+    {
+      "item": "V5-18:276",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "7853595a6e1ba94f"
+    },
+    {
+      "item": "V5-18:277",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "9de63bce13135146"
+    },
+    {
+      "item": "V5-18:278",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "cfafd4cf6429b0a0"
+    },
+    {
+      "item": "V5-18:279",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "efdeeaf5a9ff58c9"
+    },
+    {
+      "item": "V5-18:280",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "82f791dc54bde8f2"
+    },
+    {
+      "item": "V5-18:281",
+      "verdict": "proved",
+      "why": "edit, rename and delete are reflected on the next query with no ghost hit, and a one-file change re-parses exactly one code file while unaffected symbol records stay byte-identical",
+      "checks": [
+        "S28.stale-edit-refresh",
+        "S28.rename-delete-no-ghost",
+        "S28.incremental-scope"
+      ],
+      "textSha": "e153f85a1fce2de7"
+    },
+    {
+      "item": "V5-18:287",
+      "verdict": "proved",
+      "why": "cold build (baseline), no-hint incremental and hinted incremental refresh were timed with peak RSS on the same ~450-file corpus, medians of 3",
+      "checks": [
+        "S28.cold-vs-incremental"
+      ],
+      "textSha": "846f4109e9229b1e"
+    },
+    {
+      "item": "V5-18:288",
+      "verdict": "not-proved",
+      "why": "permitted recovery after a failed edit was not exercised beyond \"refused, file unchanged\"",
+      "checks": [],
+      "textSha": "55b7ce76973bf6a9"
+    },
+    {
+      "item": "V5-18:289",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "afed2f6295bd6ed5"
+    },
+    {
+      "item": "V5-18:290",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "6cc0b0b61eb413b3"
+    },
+    {
+      "item": "V5-18:291",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "2318c0b721c17715"
+    },
+    {
+      "item": "V5-18:292",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "2e08da1e6137dd49"
+    },
+    {
+      "item": "V5-18:293",
+      "verdict": "not-proved",
+      "why": "the item names dependency invalidation; imports.json stores the unresolved import specifier and no dependent re-index or dependency invalidation was observed, so the sentence is only partly covered",
+      "checks": [],
+      "textSha": "a9e3066526438066"
+    },
+    {
+      "item": "V5-18:294",
+      "verdict": "not-proved",
+      "why": "the item names dependency invalidation; imports.json stores the unresolved import specifier and no dependent re-index or dependency invalidation was observed, so the sentence is only partly covered",
+      "checks": [],
+      "textSha": "0f2c7ede9da040f6"
+    },
+    {
+      "item": "V5-18:295",
+      "verdict": "not-proved",
+      "why": "the item names dependency invalidation; imports.json stores the unresolved import specifier and no dependent re-index or dependency invalidation was observed, so the sentence is only partly covered",
+      "checks": [],
+      "textSha": "64b1c62f8701096e"
+    },
+    {
+      "item": "V5-18:296",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "b042aa6bbba3708d"
+    },
+    {
+      "item": "V5-18:297",
+      "verdict": "not-proved",
+      "why": "the item names dependency invalidation; imports.json stores the unresolved import specifier and no dependent re-index or dependency invalidation was observed, so the sentence is only partly covered",
+      "checks": [],
+      "textSha": "7cbbddfe5f3fd437"
+    },
+    {
+      "item": "V5-18:298",
+      "verdict": "not-proved",
+      "why": "update from a supported predecessor was not exercised (only a fresh install of the candidate)",
+      "checks": [],
+      "textSha": "d3dbe5d6905c6fc5"
+    },
+    {
+      "item": "V5-18:299",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "5fc54f31d963752b"
+    },
+    {
+      "item": "V5-18:300",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "1a86337e845fa79a"
+    },
+    {
+      "item": "V5-18:301",
+      "verdict": "proved",
+      "why": "a Lua symbol (no parser) is absent from the index, found by the anchor-search fallback at the exact line, patched exactly; with the index unwritable the query itself falls back to bounded source search",
+      "checks": [
+        "S28.parser-insufficient-fallback"
+      ],
+      "textSha": "968f0e5ac31b42bd"
+    },
+    {
+      "item": "V5-18:307",
+      "verdict": "proved",
+      "why": "precision@1 and the exact error cases of 60 labeled symbol lookups are recorded",
+      "checks": [
+        "S28.labeled-symbol-precision"
+      ],
+      "textSha": "3e666fe8fcc644ef"
+    },
+    {
+      "item": "V5-18:308",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "aad9a4d6d709a5d2"
+    },
+    {
+      "item": "V5-18:309",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "3bb9d4a2b9bf6c83"
+    },
+    {
+      "item": "V5-18:310",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "31d1adc665fc3a8d"
+    },
+    {
+      "item": "V5-18:311",
+      "verdict": "not-proved",
+      "why": "permitted recovery after a failed edit was not exercised beyond \"refused, file unchanged\"",
+      "checks": [],
+      "textSha": "b2f8a7335b903e3b"
+    },
+    {
+      "item": "V5-18:312",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "3fd1e005ffbeab0b"
+    },
+    {
+      "item": "V5-18:313",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "f224abca237601f3"
+    },
+    {
+      "item": "V5-18:314",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "58f8cb5265ba822a"
+    },
+    {
+      "item": "V5-18:315",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "bdc11dc485910e98"
+    },
+    {
+      "item": "V5-18:316",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "962f956d8e432ea0"
+    },
+    {
+      "item": "V5-18:317",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "4b6008dc1b759674"
+    },
+    {
+      "item": "V5-18:318",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "89e0825248c78036"
+    },
+    {
+      "item": "V5-18:319",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "3de25252cc012d20"
+    },
+    {
+      "item": "V5-18:320",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "945f86e5e64d02a5"
+    },
+    {
+      "item": "V5-18:321",
+      "verdict": "proved",
+      "why": "the patch succeeds on the exact current target and is refused with no write on ambiguous/missing anchor, repeated old text, out-of-window old text, wrong or stale digest, path escape, symlink escape, non-UTF-8 and missing file",
+      "checks": [
+        "S28.safepatch-refusals",
+        "S28.digest-mismatch",
+        "S28.safepatch-crlf-bom-exact"
+      ],
+      "textSha": "c45dd0a4aae6eb75"
+    },
+    {
+      "item": "V5-18:327",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "81b731e3674fe614"
+    },
+    {
+      "item": "V5-18:328",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "13174b70130770b6"
+    },
+    {
+      "item": "V5-18:329",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "d618bfc5b90f8584"
+    },
+    {
+      "item": "V5-18:330",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "f40a44edc4e1b6db"
+    },
+    {
+      "item": "V5-18:331",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "b49a51e7235a17a8"
+    },
+    {
+      "item": "V5-18:332",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "0da96dc3f16c12cb"
+    },
+    {
+      "item": "V5-18:333",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "700b97b87531af18"
+    },
+    {
+      "item": "V5-18:334",
+      "verdict": "not-proved",
+      "why": "permitted recovery after a failed edit was not exercised beyond \"refused, file unchanged\"",
+      "checks": [],
+      "textSha": "763dd694c91feabf"
+    },
+    {
+      "item": "V5-18:335",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "f8f0ef922b4f3f1f"
+    },
+    {
+      "item": "V5-18:336",
+      "verdict": "proved",
+      "why": "every edit was made through the installed safe-patch CLI, not the source module",
+      "checks": [
+        "S28.safepatch-crlf-bom-exact",
+        "S28.safepatch-refusals"
+      ],
+      "textSha": "589e49d85635c4ff"
+    },
+    {
+      "item": "V5-18:337",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "a08a1ca099549f24"
+    },
+    {
+      "item": "V5-18:338",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "e3da0a4bf2918bde"
+    },
+    {
+      "item": "V5-18:339",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "4bd3fe70cb9c8be0"
+    },
+    {
+      "item": "V5-18:340",
+      "verdict": "proved",
+      "why": "allowed paths (escape refused), occurrence (ambiguous/repeated refused), content revision (digest) and transformation (CRLF/BOM/literal $) were each exercised on the installed CLI",
+      "checks": [
+        "S28.safepatch-refusals",
+        "S28.digest-mismatch",
+        "S28.safepatch-crlf-bom-exact"
+      ],
+      "textSha": "b5aed748fce75e85"
+    },
+    {
+      "item": "V5-18:341",
+      "verdict": "proved",
+      "why": "parallel patch processes, an intruding writer and parallel index builds each ended consistent: every reported patch is on disk, the intruder is not overwritten, artifacts agree",
+      "checks": [
+        "S28.concurrent-patches-serialized",
+        "S28.concurrent-writer-refused",
+        "S28.concurrent-index-builds"
+      ],
+      "textSha": "acf4a10e0d953985"
+    },
+    {
+      "item": "V5-18:345",
+      "verdict": "proved",
+      "why": "eight competing writer processes on one file were serialized: all reported patched and all eight edits are present",
+      "checks": [
+        "S28.concurrent-patches-serialized"
+      ],
+      "textSha": "f3d81001d963abdc"
+    },
+    {
+      "item": "V5-18:347",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "047c2fb10a5321e3"
+    },
+    {
+      "item": "V5-18:348",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "c72657a8260a2204"
+    },
+    {
+      "item": "V5-18:349",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "d5d2a632594fd4d8"
+    },
+    {
+      "item": "V5-18:350",
+      "verdict": "not-proved",
+      "why": "writer ownership policy (canonical worktree/assignment ownership) was not exercised; safe-patch serializes by file lock and digest, which is not the ownership mechanism the item names",
+      "checks": [],
+      "textSha": "0121edb002cd9e78"
+    },
+    {
+      "item": "V5-18:351",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "6bd025ccf4e95015"
+    },
+    {
+      "item": "V5-18:352",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "806ee15f8c8e8d03"
+    },
+    {
+      "item": "V5-18:353",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "854ac05a9117938a"
+    },
+    {
+      "item": "V5-18:354",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "d77deb355a889d67"
+    },
+    {
+      "item": "V5-18:355",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "d4c9c53ce9c063f0"
+    },
+    {
+      "item": "V5-18:356",
+      "verdict": "not-proved",
+      "why": "writer ownership policy (canonical worktree/assignment ownership) was not exercised; safe-patch serializes by file lock and digest, which is not the ownership mechanism the item names",
+      "checks": [],
+      "textSha": "3805239ca58f497f"
+    },
+    {
+      "item": "V5-18:357",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "b31897cba0379002"
+    },
+    {
+      "item": "V5-18:358",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "cafc4adfdfc7f551"
+    },
+    {
+      "item": "V5-18:359",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "16a4282b24f70c2f"
+    },
+    {
+      "item": "V5-18:360",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "be01b1440bea3af6"
+    },
+    {
+      "item": "V5-18:361",
+      "verdict": "not-proved",
+      "why": "whether the native backend is an improvement is a measured observation (see S28.native-js-parity-and-cost: nativeFaster, rssRatio); the heading requires an improved whole-workflow result with bounded memory and is not claimed from this single-machine run",
+      "checks": [],
+      "textSha": "c7a01b4e83b30bba"
+    },
+    {
+      "item": "V5-18:364",
+      "verdict": "proved",
+      "why": "cold indexing, incremental update and warm query latency were measured on the same corpus",
+      "checks": [
+        "S28.cold-vs-incremental",
+        "S28.query-latency"
+      ],
+      "textSha": "7b11b7bedefea746"
+    },
+    {
+      "item": "V5-18:365",
+      "verdict": "proved",
+      "why": "whole installed invocations with the native binary and with UKIT_NATIVE=0 were timed, so native boundary cost is inside the measured difference; native calls were counted",
+      "checks": [
+        "S28.native-js-parity-and-cost",
+        "S28.native-selection-and-ownership"
+      ],
+      "textSha": "d5154a32c84c1623"
+    },
+    {
+      "item": "V5-18:367",
+      "verdict": "not-proved",
+      "why": "whether the native backend is an improvement is a measured observation (see S28.native-js-parity-and-cost: nativeFaster, rssRatio); the heading requires an improved whole-workflow result with bounded memory and is not claimed from this single-machine run",
+      "checks": [],
+      "textSha": "94a300f8b9e238a9"
+    },
+    {
+      "item": "V5-18:368",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "e26a8c43c671740d"
+    },
+    {
+      "item": "V5-18:369",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "69952ecb0e7fcb48"
+    },
+    {
+      "item": "V5-18:370",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "62f6b62489466b14"
+    },
+    {
+      "item": "V5-18:371",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "816c8f482bfdec3f"
+    },
+    {
+      "item": "V5-18:372",
+      "verdict": "not-proved",
+      "why": "whether the native backend is an improvement is a measured observation (see S28.native-js-parity-and-cost: nativeFaster, rssRatio); the heading requires an improved whole-workflow result with bounded memory and is not claimed from this single-machine run",
+      "checks": [],
+      "textSha": "07d7a22a26bb0b11"
+    },
+    {
+      "item": "V5-18:373",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "0792a607736e2ddd"
+    },
+    {
+      "item": "V5-18:374",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "01f9a640b457603d"
+    },
+    {
+      "item": "V5-18:375",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "c460f7c51ddfb84d"
+    },
+    {
+      "item": "V5-18:376",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "8c48b33e9cb31fbd"
+    },
+    {
+      "item": "V5-18:377",
+      "verdict": "not-proved",
+      "why": "whether the native backend is an improvement is a measured observation (see S28.native-js-parity-and-cost: nativeFaster, rssRatio); the heading requires an improved whole-workflow result with bounded memory and is not claimed from this single-machine run",
+      "checks": [],
+      "textSha": "9fcf4157e575797e"
+    },
+    {
+      "item": "V5-18:378",
+      "verdict": "not-proved",
+      "why": "whether the native backend is an improvement is a measured observation (see S28.native-js-parity-and-cost: nativeFaster, rssRatio); the heading requires an improved whole-workflow result with bounded memory and is not claimed from this single-machine run",
+      "checks": [],
+      "textSha": "274f8f9487392af7"
+    },
+    {
+      "item": "V5-18:379",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "8d451ec9af4c1d9b"
+    },
+    {
+      "item": "V5-18:380",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "f6799b6a807a4433"
+    },
+    {
+      "item": "V5-18:381",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "23e694734855919a"
+    },
+    {
+      "item": "V5-18:387",
+      "verdict": "not-proved",
+      "why": "permitted recovery after a failed edit was not exercised beyond \"refused, file unchanged\"",
+      "checks": [],
+      "textSha": "c48377773cdc0ccc"
+    },
+    {
+      "item": "V5-18:388",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "bcd6dca2f5584b67"
+    },
+    {
+      "item": "V5-18:389",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "e1766eb57b6485ff"
+    },
+    {
+      "item": "V5-18:390",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "2209914fab8cd31f"
+    },
+    {
+      "item": "V5-18:391",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "e6cc50e6150af2a5"
+    },
+    {
+      "item": "V5-18:392",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "6ba28574ebc7ccf5"
+    },
+    {
+      "item": "V5-18:393",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "a25bd66d3dbe1a8e"
+    },
+    {
+      "item": "V5-18:394",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "9282a21de4eeea95"
+    },
+    {
+      "item": "V5-18:395",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "07176e922b1fa96f"
+    },
+    {
+      "item": "V5-18:396",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "a18f4a93a1120fc9"
+    },
+    {
+      "item": "V5-18:397",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "20c7cd7e80f6b374"
+    },
+    {
+      "item": "V5-18:398",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "27f25aee23a2d6b2"
+    },
+    {
+      "item": "V5-18:399",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "3a0932f9a4228234"
+    },
+    {
+      "item": "V5-18:400",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "b609f22f28290fd9"
+    },
+    {
+      "item": "V5-18:401",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "856165b856ae47b4"
+    },
+    {
+      "item": "V5-18:402",
+      "verdict": "proved",
+      "why": "the packed candidate was installed into an isolated prefix and `ukit install` ran in a fresh git project that had no prior UKit state",
+      "checks": [
+        "S28.candidate-resolved",
+        "S28.clean-consumer-install"
+      ],
+      "textSha": "6fa3073a396ef193"
+    },
+    {
+      "item": "V5-18:403",
+      "verdict": "proved",
+      "why": "source query (symbol at file:line in JS and Rust) and precise edit were run through the installed entry points",
+      "checks": [
+        "S28.index-built-symbols",
+        "S28.safepatch-crlf-bom-exact"
+      ],
+      "textSha": "053e809696cdfdb2"
+    },
+    {
+      "item": "V5-18:404",
+      "verdict": "proved",
+      "why": "a counting wrapper showed the native backend is selected by default and bypassed with UKIT_NATIVE=0; the index is owned by the project under .cache/index and the helper by that project .claude/ukit",
+      "checks": [
+        "S28.native-selection-and-ownership"
+      ],
+      "textSha": "e57d84b3ab33fbe8"
+    },
+    {
+      "item": "V5-18:405",
+      "verdict": "not-proved",
+      "why": "update from a supported predecessor was not exercised (only a fresh install of the candidate)",
+      "checks": [],
+      "textSha": "72bc0e4974c261c7"
+    },
+    {
+      "item": "V5-18:408",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "275f8563a02277c0"
+    },
+    {
+      "item": "V5-18:409",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "8c37ba272261d217"
+    },
+    {
+      "item": "V5-18:410",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "9ba05bbd37d0035e"
+    },
+    {
+      "item": "V5-18:411",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "8f5e307a2484f145"
+    },
+    {
+      "item": "V5-18:412",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "5c6c9cffd37783d5"
+    },
+    {
+      "item": "V5-18:413",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "e68d2886b0ac5c36"
+    },
+    {
+      "item": "V5-18:414",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "add66d815dbdb4ed"
+    },
+    {
+      "item": "V5-18:415",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "ec7c5b5e0373293f"
+    },
+    {
+      "item": "V5-18:416",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "3b7daed692a5762b"
+    },
+    {
+      "item": "V5-18:417",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "60bd97e8631bb69d"
+    },
+    {
+      "item": "V5-18:418",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "dbce6dc9e8b8553d"
+    },
+    {
+      "item": "V5-18:419",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "bf1db0f621ca0736"
+    },
+    {
+      "item": "V5-18:420",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "a1629081cd53bbf6"
+    },
+    {
+      "item": "V5-18:421",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "6bb809a86da3a794"
+    },
+    {
+      "item": "V5-18:426",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "48a7434fe15e02cc"
+    },
+    {
+      "item": "V5-18:427",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "5e78d8400c06909d"
+    },
+    {
+      "item": "V5-18:428",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "b3fe225e7ebfe641"
+    },
+    {
+      "item": "V5-18:429",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "099232c6b1d4a123"
+    },
+    {
+      "item": "V5-18:430",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "139d5676437b811f"
+    },
+    {
+      "item": "V5-18:431",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "39e663df45bc4196"
+    },
+    {
+      "item": "V5-18:432",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "9506e88e42f7163b"
+    },
+    {
+      "item": "V5-18:433",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "aa98750d13a35ff2"
+    },
+    {
+      "item": "V5-18:434",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "50dc14613645da3b"
+    },
+    {
+      "item": "V5-18:435",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "f8bde3a80490538d"
+    },
+    {
+      "item": "V5-18:436",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "b2c43286edb53802"
+    },
+    {
+      "item": "V5-18:437",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "595ecfcadfdb53f4"
+    },
+    {
+      "item": "V5-18:438",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "bdfbec62de302ff5"
+    },
+    {
+      "item": "V5-18:439",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "8f871357002291b2"
+    },
+    {
+      "item": "V5-18:440",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "37ed94d29d7d2d04"
+    },
+    {
+      "item": "V5-18:441",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "cdf45e014e15e568"
+    },
+    {
+      "item": "V5-18:442",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "e84e1e2f0f92af15"
+    },
+    {
+      "item": "V5-18:443",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "498d652e37c3a78f"
+    },
+    {
+      "item": "V5-18:444",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "7bf5c31675bef2a1"
+    },
+    {
+      "item": "V5-18:445",
+      "verdict": "proved",
+      "why": "repo source, packed package and installed project copies of the index/patch helpers are byte-identical and behave identically",
+      "checks": [
+        "S28.helpers-same",
+        "S28.source-vs-installed-same"
+      ],
+      "textSha": "6ce205e0c92d1839"
+    },
+    {
+      "item": "V5-18:446",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "2b03b8519debdff2"
+    },
+    {
+      "item": "V5-18:447",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "aa7982d69c789cc7"
+    },
+    {
+      "item": "V5-18:448",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "42fce1c9db2a70d5"
+    },
+    {
+      "item": "V5-18:449",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "251aef17c2e86c0c"
+    },
+    {
+      "item": "V5-18:450",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "a5c7bc68b5063ec9"
+    },
+    {
+      "item": "V5-18:451",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "8c78aece4a78a766"
+    },
+    {
+      "item": "V5-18:452",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "e04aff6265cbe02d"
+    },
+    {
+      "item": "V5-18:453",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "2042ca7b3e3bcd35"
+    },
+    {
+      "item": "V5-18:454",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "900b14d56913af7b"
+    },
+    {
+      "item": "V5-18:455",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "147dce165277b359"
+    },
+    {
+      "item": "V5-18:456",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "bc7265907c2c44ed"
+    },
+    {
+      "item": "V5-18:457",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "f65892a28eb51a3a"
+    },
+    {
+      "item": "V5-18:458",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "82b9f2ed94459324"
+    },
+    {
+      "item": "V5-18:459",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "e4548f630406e32c"
+    },
+    {
+      "item": "V5-18:460",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "3bd76d7ec4e31dcd"
+    },
+    {
+      "item": "V5-18:461",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "f8605e2fb4f6ed1a"
+    },
+    {
+      "item": "V5-18:462",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "cb840ff2c5a5d109"
+    },
+    {
+      "item": "V5-18:469",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "6acfeef28e331b88"
+    },
+    {
+      "item": "V5-18:470",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "14ea518f70e14d8a"
+    },
+    {
+      "item": "V5-18:471",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "6e45e89d3994dcb9"
+    },
+    {
+      "item": "V5-18:481",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "c196377dcc5f4f62"
+    },
+    {
+      "item": "V5-18:482",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "e38bd1c1ad3a2d45"
+    },
+    {
+      "item": "V5-18:483",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "23baf0220298b57d"
+    },
+    {
+      "item": "V5-18:484",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "30c06368c25fba29"
+    },
+    {
+      "item": "V5-18:485",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "806c0a4ec2738d88"
+    },
+    {
+      "item": "V5-18:486",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "93a70301c2102016"
+    },
+    {
+      "item": "V5-18:487",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "dfcdf55cd62a1c53"
+    },
+    {
+      "item": "V5-18:488",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "0607dbb47135a70b"
+    },
+    {
+      "item": "V5-18:489",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "af7e71e6442ae248"
+    },
+    {
+      "item": "V5-18:490",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "907595d6794340b5"
+    },
+    {
+      "item": "V5-18:491",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "8673bcd88456e943"
+    },
+    {
+      "item": "V5-18:492",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "fcee1eb0f4e67f9e"
+    },
+    {
+      "item": "V5-18:493",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "5644d47c93089a94"
+    },
+    {
+      "item": "V5-18:494",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "176209907f52d32d"
+    },
+    {
+      "item": "V5-18:495",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "fc402dd25a6efc52"
+    },
+    {
+      "item": "V5-18:497",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "b700dd260704c180"
+    },
+    {
+      "item": "V5-18:498",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "50c93dbe703774a0"
+    },
+    {
+      "item": "V5-18:499",
+      "verdict": "not-proved",
+      "why": "no S28 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed harness cannot produce)",
+      "checks": [],
+      "textSha": "260f2489cd3e8c56"
+    },
+    {
+      "item": "V5-18:500",
+      "verdict": "not-proved",
+      "why": "a stale result across distinct worktrees with the same symbol name was attempted and NOT reproduced (the installed index detects a foreign index and rebuilds); the instruction to reproduce one is therefore not fulfilled as written",
+      "checks": [],
+      "textSha": "514866c3cb4a1b4c"
+    }
+  ],
+  "totals": {
+    "proved": 25,
+    "notProved": 274
+  },
+  "measurements": {
+    "qualifiedLookup": {
+      "query": "Foo.run",
+      "rows": [],
+      "note": "observation only: qualified Class.method lookup"
+    },
+    "corpus": {
+      "codeFiles": 446,
+      "bytes": 7956956,
+      "runsPerCell": 3,
+      "machine": "Darwin arm64 node v22.22.1",
+      "nodeStartupMs": 16,
+      "coldNativeMs": [
+        513,
+        507,
+        511
+      ],
+      "coldJsMs": [
+        1241,
+        1205,
+        1220
+      ],
+      "coldNativeRssMb": [
+        178.3,
+        179.8,
+        181.9
+      ],
+      "coldJsRssMb": [
+        187.5,
+        180.6,
+        185.2
+      ],
+      "incrementalNoHintMs": [
+        167,
+        172,
+        181
+      ],
+      "incrementalHintMs": [
+        160,
+        159,
+        167
+      ],
+      "incrementalRssMb": [
+        139.4,
+        129,
+        134.9
+      ],
+      "parsedPerIncrementalNoHint": [
+        1,
+        1,
+        1
+      ],
+      "parsedPerIncrementalHint": [
+        1,
+        1,
+        1
+      ],
+      "warmQueryMs": [
+        89,
+        88,
+        90,
+        90,
+        88
+      ],
+      "note": "single-machine wall-clock of whole `node` helper processes (includes node startup); informational"
+    },
+    "nativeVsJs": {
+      "coldNativeMsMedian": 511,
+      "coldJsMsMedian": 1220,
+      "nativeFaster": true,
+      "speedupJsOverNative": 2.386,
+      "rssNativeMb": 179.8,
+      "rssJsMb": 185.2,
+      "rssRatio": 0.971,
+      "parity": [
+        {
+          "artifact": "files.json",
+          "equal": true
+        },
+        {
+          "artifact": "symbols.json",
+          "equal": true
+        },
+        {
+          "artifact": "imports.json",
+          "equal": true
+        },
+        {
+          "artifact": "calls.json",
+          "equal": true
+        },
+        {
+          "artifact": "relations.json",
+          "equal": true
+        }
+      ]
+    }
+  },
+  "findings": [],
+  "limits": [
+    "Qualified lookup \"Foo.run\" returned 0 rows (see measurements.qualifiedLookup): the symbol query matches names, not Class.method qualifiers.",
+    "Every observation is a process run of an installed helper (or an import of the installed module where the CLI has no seam); no live host turn, no model, so host-enforced behaviour is not observed.",
+    "The realistic corpus is the installed package's own JS source (~450 files, ~8 MB), not a customer repository; timings are single-machine wall-clock of whole node processes (including node startup) and make no performance claim. Rust symbols were checked on a one-crate fixture only, not at corpus scale.",
+    "Dependency invalidation was not demonstrated: imports.json stores the unresolved import specifier, so deleting an imported file leaves the edge unchanged and no dependent re-index was observed.",
+    "safe-patch serializes writers of one file with a cross-process lock; a writer that does not use safe-patch (an editor) can still write between its read and write, and is then caught only by the digest re-check (S28.concurrent-writer-refused), not prevented.",
+    "The symbol query matches names, not Class.method qualifiers (measurements.qualifiedLookup); duplicate names are returned as candidates marked needs-confirmation, never auto-selected.",
+    "The literal search lane (query-index with an error-message-like string) covers single-line quoted error messages only; arbitrary code literals and non-error strings returned \"no matches\" in probing (see S28.path-and-literal-vs-live scope).",
+    "Update from a supported predecessor package, Windows, Linux and a non-arm64 native binary were not exercised; one darwin run."
+  ]
+}
