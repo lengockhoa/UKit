@@ -84,7 +84,7 @@
   "os": "Darwin 24.2.0",
   "node": "v22.22.1",
   "layout": "simple",
-  "projectDir": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-regfresh-dIeol1/project",
+  "projectDir": "$TMPDIR/ukit-regfresh-dIeol1/project",
   "version": "5.2.59",
   "integrity": "sha512-+lSBot3Bbyp+NOU1KYny6opYeIDFCZ0zqgrk6HkVIDgIvooBN5IxNOk69cRkX129tuykgx/TGYonE/M2oQal+A=="
 }

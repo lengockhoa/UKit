@@ -41,7 +41,7 @@
     {
       "name": "runtime config.json exists after install",
       "ok": true,
-      "detail": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-regcons-8yymVt/project/.ukit/storage/config.json"
+      "detail": "$TMPDIR/ukit-regcons-8yymVt/project/.ukit/storage/config.json"
     },
     {
       "name": "old CLI 5.2.59 reads the user setting",
@@ -108,7 +108,7 @@
   "os": "Darwin 24.2.0",
   "node": "v22.22.1",
   "layout": "simple",
-  "projectDir": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-regcons-8yymVt/project",
+  "projectDir": "$TMPDIR/ukit-regcons-8yymVt/project",
   "from": "5.2.59",
   "latest": "5.2.60"
 }

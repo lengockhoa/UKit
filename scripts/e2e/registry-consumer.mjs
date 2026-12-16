@@ -23,6 +23,16 @@ import { npmInvocation } from '../../src/core/npmCommand.js';
 import { checkStaleManagedFiles, findDuplicateHooks, readInstallManifest } from './lib/update-hygiene.mjs';
 
 const PKG = '@ngockhoale/ukit';
+
+// Committed evidence must not carry per-machine temp roots or the operator's home path.
+export function redactEvidence(text) {
+  return String(text)
+    .replace(/(?:\/private)?\/var\/folders\/[A-Za-z0-9_+-]{2}\/[A-Za-z0-9_+-]+\/T\b/g, '$TMPDIR')
+    .replace(/-(?:private-)?var-folders-[A-Za-z0-9_+]{2}-[A-Za-z0-9_+]+-T-/g, '-$TMPDIR-')
+    .replace(/\/(private\/)?tmp\/claude-\d+/g, '/$1tmp/claude-<uid>')
+    .replace(/\/Users\/(?!<user>|runner\b|RUNNER)[^/\s"\\]+/g, '/Users/<user>')
+    .replace(/\/home\/(?!<user>|runner\b)[^/\s"\\]+/g, '/home/<user>');
+}
 const TIMEOUT = 600000;
 
 function npm(args, opts) {
@@ -219,7 +229,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const r = freshArg
     ? runRegistryFresh({ version: freshArg.includes('=') ? freshArg.slice(8) : null, keep: process.argv.includes('--keep'), layout: layoutArg })
     : runRegistryConsumer({ from: fromArg, keep: process.argv.includes('--keep'), layout: layoutArg });
-  if (outArg) { fs.mkdirSync(path.dirname(path.resolve(outArg)), { recursive: true }); fs.writeFileSync(outArg, `${JSON.stringify({ kind: 'ukit-registry-consumer', ranAt: new Date().toISOString(), ...r }, null, 2)}\n`); }
+  if (outArg) { fs.mkdirSync(path.dirname(path.resolve(outArg)), { recursive: true }); fs.writeFileSync(outArg, redactEvidence(`${JSON.stringify({ kind: 'ukit-registry-consumer', ranAt: new Date().toISOString(), ...r }, null, 2)}\n`)); }
   console.log(r.ok ? 'REGISTRY CONSUMER: PASS' : 'REGISTRY CONSUMER: FAIL');
   process.exit(r.ok ? 0 : 1);
 }

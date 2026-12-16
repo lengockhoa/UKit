@@ -84,7 +84,7 @@
   "os": "Darwin 24.2.0",
   "node": "v22.22.1",
   "layout": "simple",
-  "projectDir": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-regfresh-nSLnJw/project",
+  "projectDir": "$TMPDIR/ukit-regfresh-nSLnJw/project",
   "version": "5.2.57",
   "integrity": "sha512-7dyn96zLfNL9LfAXyWHy1RqrQvlraeX36+M2xtwlJlqzzGWf3vXHdDzQLgfA3xz7qC2iewhNfHHvIaQVLNZN8w=="
 }

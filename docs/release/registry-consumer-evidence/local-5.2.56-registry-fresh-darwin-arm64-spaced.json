@@ -84,7 +84,7 @@
   "os": "Darwin 24.2.0",
   "node": "v22.22.1",
   "layout": "spaced",
-  "projectDir": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-regfresh-MLFY8Y/Dự án thử/my project",
+  "projectDir": "$TMPDIR/ukit-regfresh-MLFY8Y/Dự án thử/my project",
   "version": "5.2.56",
   "integrity": "sha512-zwwkAs616Y3bXgI4qqQjRrCBws3bfBFODMFXgw4JF8Xnn/37C9G12gQfvee+A/KJsEyANrgqS4KQnoDFRDXpDg=="
 }

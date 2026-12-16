@@ -90,11 +90,11 @@ describe.each(RECORDS)('v5 installed observation record $d', ({ record, raw }) =
 
 describe('release evidence privacy', () => {
   it('no committed release evidence record carries a per-machine temp root or a personal home path', () => {
-    const dir = path.join(ROOT, 'docs/release/evidence');
-    const files = fs.readdirSync(dir).filter((f) => f.endsWith('.json'));
-    expect(files.length).toBeGreaterThan(0);
+    const files = ['docs/release/evidence', 'docs/release/registry-consumer-evidence']
+      .flatMap((d) => fs.readdirSync(path.join(ROOT, d)).filter((f) => f.endsWith('.json')).map((f) => `${d}/${f}`));
+    expect(files.length).toBeGreaterThan(30);
     for (const f of files) {
-      const text = fs.readFileSync(path.join(dir, f), 'utf8');
+      const text = fs.readFileSync(path.join(ROOT, f), 'utf8');
       expect(text, f).not.toMatch(/\/var\/folders\/[A-Za-z0-9_+-]{2}\//);
       expect(text, f).not.toMatch(/var-folders-[A-Za-z0-9_+]{2}-/);
       expect(text, f).not.toMatch(/\/tmp\/claude-\d+/);
@@ -102,6 +102,14 @@ describe('release evidence privacy', () => {
       expect(text, f).not.toMatch(/\/Users\/(?!<user>|runner\b|RUNNER)[^/\s"]+/);
       expect(text, f).not.toMatch(/\/home\/(?!<user>|runner\b|RUNNER)[^/\s"]+/);
     }
+  });
+});
+
+describe('registry consumer evidence redaction', () => {
+  it('redactEvidence replaces temp roots and personal homes and keeps runner homes', async () => {
+    const { redactEvidence } = await import('../../scripts/e2e/registry-consumer.mjs');
+    const out = redactEvidence('"/private/var/folders/ts/abc123/T/ukit-regcons-X/proj" "/tmp/claude-501/x" "/Users/alice/a" "/home/bob/b" "/Users/runner/w"');
+    expect(out).toBe('"$TMPDIR/ukit-regcons-X/proj" "/tmp/claude-<uid>/x" "/Users/<user>/a" "/home/<user>/b" "/Users/runner/w"');
   });
 });
 
