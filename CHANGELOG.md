@@ -2,6 +2,22 @@
 
 All notable changes to UKit are documented here.
 
+## 5.2.64 - 2026-12-16
+
+### Batch 20: installed-project scenarios for telemetry, update, memory, goal, STOP, Lean Code and Rust; fixes found by them
+- Telemetry: a completed dispatch is no longer counted as a failure, the dispatch span carries its `toolUseId`, and the timeline counts a Sol `done` span as success.
+- Update: the runtime cache is seed-once and ledger-tracked (`ownedSeed`), so `ukit update` no longer resets live hook state and uninstall removes the cache.
+- Index: JS class method rows carry their parent class, so same-named methods of two classes stay distinct (index schema v14).
+- Safe Patch: concurrent writers on one file are serialized with a cross-process lock (no lost update under parallel patches).
+- Memory: a v2 promote of an unreviewed candidate upgrades its trust so recall can return it. Registry consumer evidence redacts temp roots and home paths.
+- Goal and STOP: a goal that stays stopped after a refused resume still fences new dispatch; a dispatch end from another session is diagnosed as foreign; STOP wording names the task scope; an omp batch notification frees its own indexed dispatches even when another session holds the same bare id.
+- Lean Code: "consolidate duplicates" / "delete dead code" orders route the refactor playbook; a defect, create, question, performance or read-only ask does not.
+- Sol advisor/review: the secret-path filter is now a superset of the index's sensitive-path rules (`.pypirc`, `.jks`/`.keystore`, credential files, `.ssh`/`.aws`/`.gnupg`, any `.env*`).
+- Rust: triage recommends the crate's `cargo test` command (falls back to the package-manager command if the cargo helper fails, and never reuses a cached cargo command after `Cargo.lock`/toolchain changes); bin/example/bench targets get `--bin`/`--example`/`--bench`; manifest paths and test names are shell-quoted; unsafe toolchain channels are dropped; only a cargo build `target/` dir is skipped. A prompt naming a `.rs` file (including `./`, `../`, `~/`, `/`, `C:/` paths) routes the rust skill; `.rs` hosts and URLs (`api.shop.rs`, `https://www.b92.rs/page`, `docs.rs`) do not.
+- Index core loads `verification-plan.mjs` lazily, so staged index mirrors without it stay loadable.
+- Evidence (repo-only harnesses, packed candidate installed in an isolated HOME): S23 update, S26 telemetry, S28 index/safe-patch, S30 goal, S33 memory, S34 STOP, S35 Rust, S36 Lean Code; plus existing behaviour tests mapped item by item. Every item was checked by an independent audit; the ledger closes only accepted items: 78 newly done (5253 -> 5331 of 11789).
+- Still open: four uve-evidence files contain temp/home paths; route-state caches keep a verbatim `password=` prompt; `memory search` ignores `enabled=false`; a bare dotted `parser.test.rs` (no directory) does not route rust.
+
 ## 5.2.63 - 2026-12-16
 
 ### Batch 19: fix the installed-project contradictions found in batch 18, then observe again
