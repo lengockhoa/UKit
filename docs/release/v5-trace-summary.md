@@ -9,28 +9,28 @@ or a named test that exists in its file; `node scripts/release/trace-master.mjs 
 |---|---|---|---:|---:|---:|---:|---:|
 | G22 | UKit-v5-ALL-PROMPTS.txt#L11055-11541 | checklist (G22-NNN, G22-HNNN) | 298 | 293 | 0 | 0 | 5 |
 | UVE-P2 | transcript-line-21513 | line-numbered (LNNN, non-blank line ordinal) | 691 | 167 | 524 | 0 | 0 |
-| UVE | P-1351, transcript-line-21858, transcript-line-22023 | numbered (NNN) | 800 | 153 | 645 | 2 | 0 |
+| UVE | P-1351, transcript-line-21858, transcript-line-22023 | numbered (NNN) | 800 | 157 | 641 | 2 | 0 |
 | V5-01 | UKit-v5-ALL-PROMPTS.txt#L27-526 | numbered (NNN) | 500 | 298 | 199 | 0 | 3 |
 | V5-02 | UKit-v5-ALL-PROMPTS.txt#L530-1029 | numbered (NNN) | 500 | 182 | 317 | 0 | 1 |
-| V5-03 | UKit-v5-ALL-PROMPTS.txt#L1033-1532 | numbered (NNN) | 500 | 304 | 194 | 0 | 2 |
-| V5-04 | UKit-v5-ALL-PROMPTS.txt#L1536-2035 | numbered (NNN) | 500 | 304 | 193 | 0 | 3 |
+| V5-03 | UKit-v5-ALL-PROMPTS.txt#L1033-1532 | numbered (NNN) | 500 | 308 | 190 | 0 | 2 |
+| V5-04 | UKit-v5-ALL-PROMPTS.txt#L1536-2035 | numbered (NNN) | 500 | 305 | 192 | 0 | 3 |
 | V5-05 | UKit-v5-ALL-PROMPTS.txt#L2039-2538 | numbered (NNN) | 500 | 311 | 186 | 0 | 3 |
 | V5-06 | UKit-v5-ALL-PROMPTS.txt#L2542-3041 | numbered (NNN) | 500 | 262 | 235 | 0 | 3 |
-| V5-07 | UKit-v5-ALL-PROMPTS.txt#L3045-3544 | numbered (NNN) | 500 | 316 | 184 | 0 | 0 |
+| V5-07 | UKit-v5-ALL-PROMPTS.txt#L3045-3544 | numbered (NNN) | 500 | 321 | 179 | 0 | 0 |
 | V5-08 | UKit-v5-ALL-PROMPTS.txt#L3548-4047 | numbered (NNN) | 500 | 339 | 161 | 0 | 0 |
 | V5-09 | UKit-v5-ALL-PROMPTS.txt#L4051-4550 | numbered (NNN) | 500 | 304 | 194 | 0 | 2 |
 | V5-10 | UKit-v5-ALL-PROMPTS.txt#L4554-5053 | numbered (NNN) | 500 | 319 | 178 | 0 | 3 |
 | V5-11 | UKit-v5-ALL-PROMPTS.txt#L5057-5556 | numbered (NNN) | 500 | 169 | 313 | 0 | 18 |
 | V5-12 | UKit-v5-ALL-PROMPTS.txt#L5560-6059 | numbered (NNN) | 500 | 246 | 251 | 0 | 3 |
 | V5-13 | UKit-v5-ALL-PROMPTS.txt#L6063-6562 | numbered (NNN) | 500 | 182 | 316 | 0 | 2 |
-| V5-14 | UKit-v5-ALL-PROMPTS.txt#L6566-7065 | numbered (NNN) | 500 | 302 | 195 | 0 | 3 |
-| V5-15 | UKit-v5-ALL-PROMPTS.txt#L7069-7568 | numbered (NNN) | 500 | 281 | 216 | 0 | 3 |
+| V5-14 | UKit-v5-ALL-PROMPTS.txt#L6566-7065 | numbered (NNN) | 500 | 310 | 187 | 0 | 3 |
+| V5-15 | UKit-v5-ALL-PROMPTS.txt#L7069-7568 | numbered (NNN) | 500 | 284 | 213 | 0 | 3 |
 | V5-16 | UKit-v5-ALL-PROMPTS.txt#L7572-8071 | numbered (NNN) | 500 | 215 | 282 | 1 | 2 |
-| V5-17 | UKit-v5-ALL-PROMPTS.txt#L8075-8574 | numbered (NNN) | 500 | 235 | 261 | 1 | 3 |
-| V5-18 | UKit-v5-ALL-PROMPTS.txt#L8578-9077 | numbered (NNN) | 500 | 222 | 275 | 0 | 3 |
+| V5-17 | UKit-v5-ALL-PROMPTS.txt#L8075-8574 | numbered (NNN) | 500 | 237 | 259 | 1 | 3 |
+| V5-18 | UKit-v5-ALL-PROMPTS.txt#L8578-9077 | numbered (NNN) | 500 | 296 | 201 | 0 | 3 |
 | V5-19 | UKit-v5-ALL-PROMPTS.txt#L9081-9580 | numbered (NNN) | 500 | 186 | 311 | 0 | 3 |
 | V5-20 | UKit-v5-ALL-PROMPTS.txt#L9584-10083 | numbered (NNN) | 500 | 324 | 172 | 0 | 4 |
-| **Total** | | | 11789 | 5914 | 5802 | 4 | 69 |
+| **Total** | | | 11789 | 6015 | 5701 | 4 | 69 |
 
 UVE-P2 carry no printed requirement numbers; their ids are non-blank line ordinals.
 
