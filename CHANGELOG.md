@@ -2,6 +2,13 @@
 
 All notable changes to UKit are documented here.
 
+## 5.2.66 - 2026-12-16
+
+### Batch 22: UVE (verification engine) behaviour tests mapped item by item; fixes found by them
+- UVE preflight: the environment check now also reports unrendered project-name tokens in managed configuration (`.json`, `.yml`, `.toml` under `.claude`, skipping `.claude/worktrees`), a half-built index (missing `meta.json`, `imports.json` or `files.json` under `.cache/index`), and a nested copy of the source tree made with its absolute path (the remedy asks the owner to confirm before anything is removed). A one-segment root such as `/app` re-created under itself is an ordinary folder and is not reported.
+- UVE rank benchmark: `scripts/bench/uve-rank-eval.mjs` no longer crashes printing the summary when no fix commit was evaluated (prints `n/a`).
+- Evidence: trace tests for UVE evidence reuse, planning, worker scheduling, environment classes and reporting, plus V5-01/V5-04/V5-09 items. Every item was checked by an independent read-only audit (the lane 5 preflight fix was re-audited after the required change); the ledger closes only accepted items: 132 newly done (5438 -> 5570 of 11789), 24 rejected with reasons. A closure guard test checks that each closed item cites its own behaviour test.
+
 ## 5.2.65 - 2026-12-16
 
 ### Batch 21: behaviour tests mapped item by item to V5-01..V5-20; fixes found by them
