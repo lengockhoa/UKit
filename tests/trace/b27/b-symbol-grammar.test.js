@@ -31,6 +31,15 @@ describe('symbol resolution through the query-index CLI', () => {
       expect(top).toMatchObject({ name, file, line: lineOf(file, needle), kind, parent, score: 100, reason: 'exact' });
       expect(top.line).toBeGreaterThan(0);
     }
+    // duplicate symbols (same name in several scopes) through the same boundary: every owner with live file:line
+    const dup = queryIndex(dir, ['--symbol', 'run']);
+    expect(dup.code).toBe(0);
+    expect(symbolRows(dup.stdout).filter((row) => row.name === 'run').map((row) => `${row.file}:${row.line}`).sort()).toEqual([
+      `src/a.js:${lineOf('src/a.js', 'run()')}`,
+      `src/c.rs:${lineOf('src/c.rs', 'fn run')}`,
+      `src/d.cs:${lineOf('src/d.cs', 'void run')}`,
+    ]);
+    expect(dup.stdout).toContain('needs-confirmation: true');
   });
 
   it('[V5-18:316] a duplicate name lists every owning scope with file:line, source index, and confirmation required', () => {

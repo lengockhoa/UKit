@@ -742,6 +742,8 @@ async function buildCodeIndexInner({ rootDir = process.cwd(), changedFiles = nul
     analogCount: analogs.length,
     parsedCodeFileCount: filesToParse.length,
     reusedCodeFileCount,
+    // V5-18:267 why reuse was safe: a reused file kept its size + sha256 digest (full path).
+    reuseBasis: 'file-digest-unchanged',
     reusedTestsMap: canReuseTestsMap,
     reusedHotspots: canReuseHotspots,
     reusedRelations: canReuseRelations,
@@ -1355,6 +1357,8 @@ async function tryIncrementalIndexUpdate({ absoluteRoot, indexDir, changedPaths,
     analogCount: analogs?.length ?? 0,
     parsedCodeFileCount: parsedFiles.length,
     reusedCodeFileCount,
+    // V5-18:267 why reuse was safe: hinted files are re-stat'ed and re-parsed only when their digest moved; unhinted files are carried.
+    reuseBasis: 'digest-unchanged-or-outside-hint-set',
     reusedTestsMap: canReuseTestsMap,
     reusedHotspots: canReuseHotspots,
     reusedRelations: canReuseRelations,
@@ -6942,7 +6946,12 @@ export async function ensureIndexFresh({
 
   if (result === undefined) {
     // Lock wait expired — serve the previous generation rather than build
-    // unlocked. The drop is journaled by withFileLock.
+    // unlocked. The drop is journaled by withFileLock. V5-18:292: the refresh
+    // stays open (a live builder holds the lock), so say so on stderr instead of
+    // letting the prior generation pass as current (stdout/JSON stay clean).
+    if (logPrefix) {
+      console.warn(`[ukit:${logPrefix}] WARNING: index refresh still pending (build lock held) — serving stale prior generation${lastRefreshMs !== null ? ` (last=${new Date(lastRefreshMs).toISOString()})` : ''}`);
+    }
     return lastRefreshMs;
   }
   if (result.refreshed && logPrefix) {

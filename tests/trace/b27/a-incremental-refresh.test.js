@@ -175,6 +175,11 @@ describe('b27 lane A: incremental refresh through the real CLIs', () => {
     const safe = refresh(root, ['--changed', 'src/alpha.js']);
     expect(field(safe.out, 'reused')).toBe('3');
     expect(field(safe.out, 'incrementalFallbackReason')).toBeUndefined(); // nothing unsafe to explain
+    expect(field(safe.out, 'reuseBasis')).toBe('digest-unchanged-or-outside-hint-set'); // the recorded WHY of the safe reuse
+    // a hinted file whose bytes did not move is reused too (digest compared), and the basis is still stated
+    const same = refresh(root, ['--changed', 'src/alpha.js']);
+    expect([field(same.out, 'parsed'), field(same.out, 'reused')]).toEqual(['0', '4']);
+    expect(field(same.out, 'reuseBasis')).toBe('digest-unchanged-or-outside-hint-set');
     // torn publish: meta recorded 99 files while files.json holds 4 -> merge refused, reason (with counts) is printed and warned
     const metaFile = path.join(root, '.cache', 'index', 'meta.json');
     const meta = JSON.parse(fs.readFileSync(metaFile, 'utf8'));
@@ -182,6 +187,7 @@ describe('b27 lane A: incremental refresh through the real CLIs', () => {
     fs.writeFileSync(metaFile, JSON.stringify(meta));
     const unsafe = refresh(root, ['--changed', 'src/alpha.js']);
     expect(field(unsafe.out, 'mode')).toBe('full');
+    expect(field(unsafe.out, 'reuseBasis')).toBe('file-digest-unchanged'); // the full path states its own reuse basis
     expect(field(unsafe.out, 'incrementalFallbackReason')).toBe('artifact-item-counts-mismatch (files.json: recorded 99, actual 4)');
     expect(unsafe.stderr).toContain('incremental refresh rejected: meta.artifactItemCounts artifact-item-counts-mismatch (files.json: recorded 99, actual 4)');
   });

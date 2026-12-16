@@ -122,6 +122,10 @@ describe('b27 lane A: snapshot identity, concurrency and revision agreement', ()
     const r = refresh(root, ['--changed', 'src/alpha.js,src/alphaMoved.js,src/gamma.js']);
     expect(field(r.out, 'mode')).toBe('incremental');
     expect(field(r.out, 'removed')).toBe('1');
+    // dependency invalidation: the gamma->alpha import edge now points at the moved file and no relation keeps the old target
+    expect(idx(root, 'imports').items).toEqual([{ from: 'src/gamma.js', to: './alphaMoved.js', kind: 'import' }]);
+    expect(JSON.stringify(idx(root, 'relations'))).not.toMatch(/alpha\.js/);
+    expect(JSON.stringify(idx(root, 'relations'))).toContain('alphaMoved.js');
     const records = filesById(root);
     expect(Object.keys(records).sort()).toEqual(headJsFiles(root));
     expect(Object.keys(records)).not.toContain('src/alpha.js');
@@ -142,6 +146,8 @@ describe('b27 lane A: snapshot identity, concurrency and revision agreement', ()
       const q = query(root, 'renderGadget');
       expect(q.status).toBe(0);
       expect(q.out).not.toContain('stale index refreshed'); // no claimed refresh while the build is open
+      expect(q.stderr).toContain('[ukit:index:query] WARNING: index refresh still pending (build lock held) — serving stale prior generation');
+      expect(q.stderr).toContain(`last=${generation}`);
       expect(idx(root, 'meta').generatedAt).toBe(generation); // authoritative state is still the prior generation
       expect(symbolRowsOrNames(root)).toContain('renderGadget');
       expect(symbolRowsOrNames(root)).not.toContain('renderGizmo');

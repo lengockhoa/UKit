@@ -89,7 +89,10 @@ async function applySafePatchLocked({ projectRoot = process.cwd(), filePath, anc
     throw new Error('Stale snapshot: file changed since expectSha was taken; re-read before patching.');
   }
   if (beforeProfile.binaryLike || !beforeProfile.utf8Valid) {
-    throw new Error('Target is not strict UTF-8 text; refusing safe patch.');
+    // V5-18:328: a genuinely inapplicable case, classified explicitly with its scope condition (surfaced by --json).
+    throw Object.assign(new Error('Target is not strict UTF-8 text; refusing safe patch.'), {
+      classification: { status: 'inapplicable', reason: 'not-strict-utf8-text', scope: binaryLikeOrInvalid(beforeProfile) },
+    });
   }
   const anchorHits = countOccurrences(beforeProfile.text, anchor);
   const anchorStatus = anchorHits.count === 1 ? 'unique' : anchorHits.count === 0 ? 'not-found' : 'ambiguous';
@@ -136,6 +139,10 @@ async function applySafePatchLocked({ projectRoot = process.cwd(), filePath, anc
   };
 }
 
+function binaryLikeOrInvalid(profile) {
+  return profile.binaryLike ? 'target:binary-like-bytes' : 'target:invalid-utf8-bytes';
+}
+
 async function main() {
   const args = parseArgs();
   if (args.help || !args.file || !args.anchor || !args.oldString) {
@@ -143,15 +150,22 @@ async function main() {
     process.stdout.write(args.json ? `${JSON.stringify({ help })}\n` : `${help}\n`);
     return;
   }
-  const result = await applySafePatch({
-    projectRoot: process.env.CLAUDE_PROJECT_DIR || process.cwd(),
-    filePath: args.file,
-    anchor: args.anchor,
-    oldString: args.oldString,
-    newString: args.newString ?? '',
-    contextLines: args.contextLines,
-    expectSha: args.expectSha,
-  });
+  let result;
+  try {
+    result = await applySafePatch({
+      projectRoot: process.env.CLAUDE_PROJECT_DIR || process.cwd(),
+      filePath: args.file,
+      anchor: args.anchor,
+      oldString: args.oldString,
+      newString: args.newString ?? '',
+      contextLines: args.contextLines,
+      expectSha: args.expectSha,
+    });
+  } catch (error) {
+    // Exit code semantics are unchanged (the caller still exits 1 with the same stderr); --json adds the classification.
+    if (args.json && error?.classification) process.stdout.write(`${JSON.stringify({ ...error.classification, file: args.file, message: error.message })}\n`);
+    throw error;
+  }
   if (args.json) {
     process.stdout.write(`${JSON.stringify(result)}\n`);
   } else {
