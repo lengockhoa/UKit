@@ -161,7 +161,8 @@ describe('host differences and the policy-required review', () => {
     expect(cx.json.advisor.openFindings).toEqual([]);
     expect(sol(['status', '--json']).json.advisor.openFindings.map((f) => f.id)).toEqual([cl.json.items[0].id]);
     const dec = sol(['advise', '--dismiss', cl.json.items[0].id, '--note', 'n'], { env: host.codex });
-    expect(dec.status).toBe(0);
+    expect(dec.status).toBe(3);
+    expect(dec.stdout).toContain(`Not recorded (no finding updated — no such finding for task session in this session (not updated): ${cl.json.items[0].id}).`);
     expect(sol(['status', '--json']).json.advisor.openFindings).toHaveLength(1);
   });
 

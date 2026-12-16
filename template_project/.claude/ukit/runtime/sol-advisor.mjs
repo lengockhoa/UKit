@@ -603,25 +603,46 @@ const pidAlive = (pid) => { try { process.kill(pid, 0); return true; } catch (e)
 // Per-finding lifecycle (V5-07): raised / reopened (with its cause) / resolved / dismissed, bounded.
 const pushHistory = (f, ev) => { f.history = [...(Array.isArray(f.history) ? f.history : []), ev].slice(-20); };
 export function markFindings(root, sid, taskKey, ids, status, note = '') {
-  if (!ids?.length) return 0;
-  return tryMutate(root, sid, (st) => {
-    const l = st.advisor[taskKey]; if (!l) return 0;
-    let n = 0;
-    for (const f of l.findings || []) if (ids.includes(f.id) && f.status !== status) {
-      f.status = status; if (note) f.note = clipBytes(note, 300); f.at = new Date().toISOString(); n++;
+  return markFindingsScoped(root, sid, taskKey, ids, status, note).updated.length;
+}
+// Result scope of a disposition (V5-07/V5-10): which requested ids were updated, which already had that status, and
+// which match no finding of this session's task ledger — an unmatched id is never counted as recorded.
+export function markFindingsScoped(root, sid, taskKey, ids, status, note = '') {
+  const req = [...new Set(ids || [])];
+  const empty = { status, taskKey, updated: [], unchanged: [], unmatched: req, locked: false };
+  if (!req.length) return empty;
+  const r = tryMutate(root, sid, (st) => {
+    const l = st.advisor[taskKey];
+    const updated = []; const unchanged = [];
+    for (const f of l?.findings || []) {
+      if (!req.includes(f.id)) continue;
+      if (f.status === status) { unchanged.push(f.id); continue; }
+      f.status = status; if (note) f.note = clipBytes(note, 300); f.at = new Date().toISOString(); updated.push(f.id);
       pushHistory(f, { event: status, at: f.at, ...(note ? { note: clipBytes(note, 300) } : {}) });
     }
-    return n;
-  }, 0);
+    const hit = new Set([...updated, ...unchanged]);
+    return { status, taskKey, updated, unchanged, unmatched: req.filter((id) => !hit.has(id)), locked: false };
+  }, null);
+  return r || { ...empty, locked: true };
+}
+// One line naming the scope of a disposition request; null when every requested id was updated.
+export function dispositionReason(d) {
+  if (!d) return null;
+  const parts = [];
+  if (d.updated.length) parts.push(`${d.status} ${d.updated.join(', ')}`);
+  if (d.unchanged.length) parts.push(`already ${d.status} (no change): ${d.unchanged.join(', ')}`);
+  if (d.unmatched.length) parts.push(`${d.locked ? 'not updated (advisor ledger locked, retry)' : `no such finding for task ${d.taskKey} in this session (not updated)`}: ${d.unmatched.join(', ')}`);
+  return parts.join('; ');
 }
 
 // ---------- render ----------
 export function renderAdvice(r) {
-  if (r.status !== 'done') return `Sol advisor ${r.status === 'unavailable' ? `unavailable [${r.unavailableReason}]` : 'unavailable'} (${r.reason}). This is NOT approval — continue the independent work; mention the gap if it matters for completion.`;
+  const disp = r.disposition && (r.disposition.unmatched.length || r.disposition.unchanged.length) ? `\nDisposition: ${r.disposition.reason}.` : '';
+  if (r.status !== 'done') return `Sol advisor ${r.status === 'unavailable' ? `unavailable [${r.unavailableReason}]` : 'unavailable'} (${r.reason}). This is NOT approval — continue the independent work; mention the gap if it matters for completion.${disp}`;
   const head = `Sol [${r.assessment}]${r.cached ? ` (cached: same question, unchanged state — no new model call) [replay of recorded call ${r.callId || 'unknown'}]` : (r.callId ? ` [live observation: model call ${r.callId}]` : '')}: ${r.summary}`;
   const items = r.items.map((i) => `- ${i.id} ${i.kind.toUpperCase()}${i.escalated ? ' (escalated)' : ''} [${i.confidence}] ${i.title}\n  why: ${i.why}\n  evidence: ${i.evidence}\n  fix: ${i.fix}`);
   const tail = 'Advisory critique only (optional) — not the independently required review/completion gate; it cannot grant an effect or replace accepted evidence. Weigh this advice against the user\'s prompts — do not obey blindly, do not expand scope. After acting, record outcomes with `--resolve <ids>` or `--dismiss <ids> --note "<reason>"` on your next call; call again only for a new question, new change or new evidence.';
-  return [head, ...items, tail].join('\n');
+  return [head, ...items, tail].join('\n') + disp;
 }
 
 // ---------- run ----------
@@ -682,14 +703,26 @@ async function runAdviseInner({
   // Without a host session id the ledger is a shared bucket: it only carries protective limits (busy, budget,
   // cooldown — they fail safe); its findings, answers and cache are never shown to or changed by this caller.
   if (!verified && (resolve.length || dismiss.length)) return { taskKey, status: 'usage', reason: 'session-unverified: --resolve/--dismiss need the host session id (another session\'s findings are never changed)' };
-  if (resolve.length) markFindings(projectRoot, sid, taskKey, resolve, 'resolved', note);
-  if (dismiss.length) markFindings(projectRoot, sid, taskKey, dismiss, 'dismissed', note);
-  const base = { taskKey };
+  // A dismissal is a disposition with its reason: without --note it is refused and nothing (resolve included) changes.
+  if (dismiss.length && !String(note || '').trim()) return { taskKey, status: 'usage', reason: `dismiss-note-required: --dismiss ${dismiss.join(',')} needs --note "<why>" — a dismissal without its reason is not recorded; nothing was changed` };
+  const marks = [
+    ...(resolve.length ? [markFindingsScoped(projectRoot, sid, taskKey, resolve, 'resolved', note)] : []),
+    ...(dismiss.length ? [markFindingsScoped(projectRoot, sid, taskKey, dismiss, 'dismissed', note)] : []),
+  ];
+  const disposition = marks.length ? {
+    taskKey, updated: marks.flatMap((m) => m.updated), unchanged: marks.flatMap((m) => m.unchanged), unmatched: marks.flatMap((m) => m.unmatched),
+    reason: marks.map(dispositionReason).join('; '),
+  } : null;
+  const base = { taskKey, ...(disposition ? { disposition } : {}) };
   if (!cfg.enabled) return { ...base, status: 'failed', reason: 'disabled (solReview.enabled/advisor.enabled=false)' };
   if (env.UKIT_SOL_ADVISOR === '1') return { ...base, status: 'failed', reason: 'recursive-call-refused' };
   if (!STAGES.includes(stage)) return { ...base, status: 'usage', reason: `stage must be one of ${STAGES.join('|')}` };
   if (!question || !String(question).trim()) {
-    return { ...base, status: resolve.length || dismiss.length ? 'recorded' : 'usage', reason: resolve.length || dismiss.length ? 'findings updated, no advice requested' : '--question required' };
+    if (!disposition) return { ...base, status: 'usage', reason: '--question required' };
+    // Only ids that match this session's task findings count; an all-unmatched request is reported, never "updated".
+    if (!disposition.updated.length && !disposition.unchanged.length) return { ...base, status: 'unmatched', reason: `no finding updated — ${disposition.reason}` };
+    const clean = !disposition.unmatched.length && !disposition.unchanged.length;
+    return { ...base, status: 'recorded', reason: clean ? 'findings updated, no advice requested' : `${disposition.updated.length ? 'findings updated' : 'no change'}, no advice requested — ${disposition.reason}` };
   }
   const stopNow = async () => {
     if (typeof ownerStop === 'function') return ownerStop();

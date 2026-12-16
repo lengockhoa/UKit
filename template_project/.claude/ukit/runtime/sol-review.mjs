@@ -1396,7 +1396,7 @@ async function advise(o, root, out) {
   if (verified && ['done', 'failed', 'unavailable', 'cancelled'].includes(r.status)) await noteGoalWork(root, sid, { kind: 'sol', stage: o.stage || 'implementation', outcome: r.status === 'done' ? (r.assessment || 'done') : r.status, counts: countBy(r.items, 'kind'), ref: r.callId ? `advise:${r.callId}` : '' });
   if (r.status === 'usage') return out({ ...r, usage: ADVISE_USAGE }, 2);
   if (o.json) return out(r, code);
-  process.stdout.write(`${r.status === 'recorded' ? `Recorded (${r.reason}).` : renderAdvice(r)}\n`);
+  process.stdout.write(`${r.status === 'recorded' ? `Recorded (${r.reason}).` : r.status === 'unmatched' ? `Not recorded (${r.reason}).` : renderAdvice(r)}\n`);
   process.exitCode = code;
   return undefined;
 }

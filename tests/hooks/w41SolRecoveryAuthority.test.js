@@ -221,8 +221,9 @@ describe('supported input and failure semantics on the CLI', () => {
     const mm = cli(['--question', 'x', '--session', 'someone-else', '--json']);
     expect(mm.status).toBe(2);
     expect(JSON.parse(mm.stdout).reason).toMatch(/^session-mismatch/);
+    // An id that matches no finding of this session is reported as unmatched, never as recorded.
     const rec = cli(['--resolve', 'F-00000000', '--json']);
-    expect(rec.status).toBe(0);
-    expect(JSON.parse(rec.stdout)).toMatchObject({ status: 'recorded' });
+    expect(rec.status).toBe(3);
+    expect(JSON.parse(rec.stdout)).toMatchObject({ status: 'unmatched', disposition: { unmatched: ['F-00000000'], updated: [] } });
   }, 30000);
 });
