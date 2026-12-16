@@ -1,13 +1,14 @@
 // V5-19 delay + diagnosis-time measurement. Events go into the mission journal (kinds delay.start/delay.end,
 // diagnosis.failure/diagnosis.cause); event.ts is the recorded time. Nothing is estimated: an interval without both
 // ends, or a diagnosis without both a failure and a cause, is reported as UNKNOWN.
-//   recordDelayStart/End({projectRoot, missionId, id, reason: quota|approval|other, note?})
+//   recordDelayStart/End({projectRoot, missionId, id, reason: quota|approval|provider|worktree|resource|verification|other, note?})
 //   recordFailure/recordCause({projectRoot, missionId, id, text})
 //   summarizeDelays(events) -> pure; summarizeMissionDelays(projectRoot, missionId)
 import { appendEvent, readEventsOfKinds } from './store.mjs';
 import { redactText } from './redact.mjs';
 
-export const DELAY_REASONS = ['quota', 'approval', 'other'];
+// provider/worktree/resource/verification: consequential waits that are not quota or approval keep their own reason (V5-19).
+export const DELAY_REASONS = ['quota', 'approval', 'provider', 'worktree', 'resource', 'verification', 'other'];
 const KINDS = ['delay.start', 'delay.end', 'diagnosis.failure', 'diagnosis.cause'];
 const clean = (s, n = 200) => redactText(String(s ?? '')).text.replace(/\s+/g, ' ').trim().slice(0, n);
 const nonce = () => `${Date.now()}:${Math.random().toString(36).slice(2, 8)}`;
