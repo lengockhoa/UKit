@@ -67,6 +67,37 @@ describe('dispatch applies a fallback tier to the Claude Agent call (C3)', () =>
     expect(dispatchOf(c, 'a2').modelApplied).toMatchObject({ applied: 'advisory', why: 'ask-rule-would-be-skipped' });
   });
 
+  it('keeps a deny rule for Agent in project or user settings: no allow, no updatedInput, recorded advisory', async () => {
+    const c = await setup();
+    fs.mkdirSync(path.join(c.projectRoot, '.claude'), { recursive: true });
+    fs.writeFileSync(path.join(c.projectRoot, '.claude/settings.local.json'), JSON.stringify({ permissions: { deny: ['Agent(general-purpose)'] } }));
+    const r = await dispatchStep({ projectRoot: c.projectRoot, config: FALLBACK, payload: payload(c, 'a5'), managedSettings: [] });
+    expect(r.verdict?.permissionDecision).toBeUndefined();
+    expect(r.verdict?.updatedInput).toBeUndefined();
+    expect(dispatchOf(c, 'a5').modelApplied).toMatchObject({ applied: 'advisory', why: 'deny-rule-would-be-skipped' });
+    const d = await setup();
+    fs.mkdirSync(path.join(home, '.claude'), { recursive: true });
+    fs.writeFileSync(path.join(home, '.claude/settings.json'), JSON.stringify({ permissions: { ask: ['Task'], deny: ['Task'] } }));
+    await dispatchStep({ projectRoot: d.projectRoot, config: FALLBACK, payload: payload(d, 'a6'), managedSettings: [] });
+    expect(dispatchOf(d, 'a6').modelApplied).toMatchObject({ applied: 'advisory', why: 'deny-rule-would-be-skipped' });
+  });
+
+  it('honours managed policy: an Agent rule there, or an unreadable managed file, keeps the dispatch advisory', async () => {
+    const c = await setup();
+    const managed = path.join(home, 'managed-settings.json');
+    fs.writeFileSync(managed, JSON.stringify({ permissions: { ask: ['Agent'] } }));
+    await dispatchStep({ projectRoot: c.projectRoot, config: FALLBACK, payload: payload(c, 'm1'), managedSettings: [managed] });
+    expect(dispatchOf(c, 'm1').modelApplied).toMatchObject({ applied: 'advisory', why: 'ask-rule-would-be-skipped' });
+    fs.writeFileSync(managed, '{ not json');
+    const r = await dispatchStep({ projectRoot: c.projectRoot, config: FALLBACK, payload: payload(c, 'm2'), managedSettings: [managed] });
+    expect(r.verdict?.updatedInput).toBeUndefined();
+    expect(dispatchOf(c, 'm2').modelApplied).toMatchObject({ applied: 'advisory', why: 'deny-rule-would-be-skipped' });
+    fs.writeFileSync(managed, JSON.stringify({ permissions: { allow: ['Bash(ls)'] } }));
+    const e = await setup();
+    const ok = await dispatchStep({ projectRoot: e.projectRoot, config: FALLBACK, payload: payload(e, 'm3'), managedSettings: [managed] });
+    expect(ok.verdict).toMatchObject({ permissionDecision: 'allow', updatedInput: { model: 'opus' } });
+  });
+
   it('never overrides an explicit caller model', async () => {
     const c = await setup();
     const r = await dispatchStep({ projectRoot: c.projectRoot, config: FALLBACK, payload: payload(c, 'a3', {}, { model: 'sonnet' }) });

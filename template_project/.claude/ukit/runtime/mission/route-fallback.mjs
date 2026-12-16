@@ -130,11 +130,11 @@ export function resolveDirectorBinding(config = null) {
 // Guards: never downgrade, never override an explicit caller model, only when the change is real (final tier outranks both the
 // pre-change tier and the tier the caller's model already is), and `allow` (required by Claude Code for updatedInput to take effect)
 // is granted only where it cannot skip a prompt the user would otherwise see: known non-plan permission mode and no
-// permissions.ask rule for Agent/Task (askCovered). Anything else stays advisory.
+// Agent/Task permissions.ask or permissions.deny rule in any settings layer incl. managed policy (permissionRule). Anything else stays advisory.
 const TIER_ALIAS = { lite: 'haiku', code: 'sonnet', smart: 'opus' };
 const RANK = { lite: 1, code: 2, smart: 3 };
 const SAFE_MODES = new Set(['default', 'acceptEdits', 'bypassPermissions', 'dontAsk', 'auto']);
-export function planModelApplication({ engine = 'claude', tier = null, fromTier = null, requestedTier = null, explicitModel = '', permissionMode = '', askCovered = false, batch = false } = {}) {
+export function planModelApplication({ engine = 'claude', tier = null, fromTier = null, requestedTier = null, explicitModel = '', permissionMode = '', permissionRule = null, askCovered = false, batch = false } = {}) {
   if (!tier) return null;
   if (!fromTier || tier === fromTier) return requestedTier && RANK[requestedTier] < RANK[tier] ? { applied: 'advisory', why: 'model-below-lane' } : null;
   if (engine !== 'claude') return { applied: 'advisory', why: engine === 'omp' ? 'omp-bridge-cannot-rewrite-input' : 'codex-no-hooks' };
@@ -143,6 +143,7 @@ export function planModelApplication({ engine = 'claude', tier = null, fromTier 
   if (requestedTier && RANK[requestedTier] >= RANK[tier]) return { applied: 'advisory', why: 'already-at-tier' };
   if (batch || !TIER_ALIAS[tier]) return { applied: 'advisory', why: 'unsupported-shape' };
   if (!SAFE_MODES.has(permissionMode)) return { applied: 'advisory', why: 'permission-mode-unknown-or-plan' };
-  if (askCovered) return { applied: 'advisory', why: 'ask-rule-would-be-skipped' };
+  if (permissionRule === 'deny') return { applied: 'advisory', why: 'deny-rule-would-be-skipped' };
+  if (askCovered || permissionRule === 'ask') return { applied: 'advisory', why: 'ask-rule-would-be-skipped' };
   return { applied: 'applied-host-input', model: TIER_ALIAS[tier] };
 }

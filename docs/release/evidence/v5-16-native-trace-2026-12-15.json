@@ -19,7 +19,7 @@
   "ukitVersion": "5.2.59",
   "fixtures": {
     "standalone": {
-      "root": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-rust-trace-uZkUTo/standalone",
+      "root": "$TMPDIR/ukit-rust-trace-uZkUTo/standalone",
       "shape": [
         "Cargo.toml",
         "src/lib.rs",
@@ -79,7 +79,7 @@
       }
     },
     "workspace": {
-      "root": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-rust-trace-uZkUTo/workspace",
+      "root": "$TMPDIR/ukit-rust-trace-uZkUTo/workspace",
       "shape": [
         "Cargo.toml",
         "crates/core-lib/Cargo.toml",
@@ -144,7 +144,7 @@
       }
     },
     "mixed": {
-      "root": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-rust-trace-uZkUTo/mixed",
+      "root": "$TMPDIR/ukit-rust-trace-uZkUTo/mixed",
       "shape": [
         "package.json",
         "src/index.js",

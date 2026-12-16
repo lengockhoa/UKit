@@ -33,7 +33,7 @@ async function load(projectRoot, name) {
 }
 
 // C7: `verify <id> test <ref>` is proof of a RUN, never of a typed string. Accepted only when a passing
-// verification receipt for the same command sits in a session execution ledger (hook engines), or when
+// verification receipt for the same command, recorded on the current candidate, sits in a session execution ledger (hook engines), or when
 // `--run` executes the command here (Codex has no hooks, hence no ledger).
 const normCmd = (c) => String(c ?? '').replace(/\s+/g, ' ').trim();
 const RUN_TIMEOUT_MS = () => {
@@ -41,7 +41,18 @@ const RUN_TIMEOUT_MS = () => {
   return Number.isFinite(n) && n >= 100 ? Math.min(n, 3_600_000) : 600_000;
 };
 
-async function findLedgerRunProof(projectRoot, ref) {
+// A ledger receipt proves a run of the CURRENT candidate only: it must carry its own timestamp, be recent
+// (default 2 h, UKIT_MISSION_RUN_PROOF_MAX_AGE_MS, capped at 24 h) and postdate the HEAD commit.
+const RUN_PROOF_MAX_AGE_MS = () => {
+  const n = Number(process.env.UKIT_MISSION_RUN_PROOF_MAX_AGE_MS);
+  return Number.isFinite(n) && n >= 1000 ? Math.min(n, 86_400_000) : 7_200_000;
+};
+function headCommitMs(cwd) {
+  try { return Number(execFileSync('git', ['log', '-1', '--format=%ct', 'HEAD'], { cwd, encoding: 'utf8', timeout: 2000, stdio: ['ignore', 'pipe', 'ignore'] }).trim()) * 1000 || 0; } catch { return 0; }
+}
+
+async function findLedgerRunProof(projectRoot, ref, { now = Date.now() } = {}) {
+  const notBefore = Math.max(now - RUN_PROOF_MAX_AGE_MS(), headCommitMs(projectRoot));
   const dir = path.join(projectRoot, '.ukit', 'storage', 'cache', 'exec-ledger');
   let names;
   try { names = (await fsp.readdir(dir)).filter((n) => n.endsWith('.json')); } catch { return null; }
@@ -58,6 +69,7 @@ async function findLedgerRunProof(projectRoot, ref) {
       const ledger = JSON.parse(raw);
       for (const r of [...(ledger.receipts || [])].reverse()) {
         if (r?.kind === 'verification' && r.success === true && r.exitCode === 0 && !r.exitStatusUnproven
+          && Number.isFinite(r.ts) && r.ts >= notBefore && r.ts <= now + 60_000
           && normCmd(r.command) === want) return { exitCode: 0, source: `ledger:${n.replace(/\.json$/, '').slice(0, 24)}` };
       }
     } catch { /* unreadable ledger: not proof */ }

@@ -462,19 +462,33 @@ function nativeGoalProbe(engine, payload) {
   return pre && typeof pre === 'object' && pre.host === 'codex' ? () => toNativeSupport(pre) : null;
 }
 
-// True when any settings layer (project, local, user) has a permissions.ask rule for Agent/Task: `allow` would skip that prompt.
-function agentAskRuleExists(projectRoot) {
-  const files = [path.join(projectRoot, '.claude', 'settings.json'), path.join(projectRoot, '.claude', 'settings.local.json'), path.join(os.homedir(), '.claude', 'settings.json')];
-  for (const f of files) {
-    try {
-      const ask = JSON.parse(fs.readFileSync(f, 'utf8'))?.permissions?.ask;
-      if (Array.isArray(ask) && ask.some((r) => /^(Agent|Task)(\(|$)/.test(String(r)))) return true;
-    } catch { /* absent layer */ }
-  }
-  return false;
+// Managed-policy settings locations (Claude Code); highest-precedence layer, never writable by the project.
+export function managedSettingsFiles(platform = process.platform) {
+  if (platform === 'darwin') return ['/Library/Application Support/ClaudeCode/managed-settings.json'];
+  if (platform === 'win32') return [path.join(process.env.ProgramData || 'C:\\ProgramData', 'ClaudeCode', 'managed-settings.json'), path.join(process.env.ProgramFiles || 'C:\\Program Files', 'ClaudeCode', 'managed-settings.json')];
+  return ['/etc/claude-code/managed-settings.json'];
 }
 
-export async function dispatchStep({ projectRoot, payload, config } = {}) {
+// Which Agent/Task permission rule an `allow` + updatedInput would bypass, across every settings layer
+// (managed policy, project, local, user): 'deny' wins over 'ask'; null when no layer has one.
+// A layer that exists but cannot be read or parsed fails closed as 'deny' (its rules are unknown).
+function agentPermissionRule(projectRoot, managed = managedSettingsFiles()) {
+  const files = [...managed, path.join(projectRoot, '.claude', 'settings.json'), path.join(projectRoot, '.claude', 'settings.local.json'), path.join(os.homedir(), '.claude', 'settings.json')];
+  const hit = (rules) => Array.isArray(rules) && rules.some((r) => /^(Agent|Task)(\(|$)/.test(String(r).trim()));
+  let found = null;
+  for (const f of files) {
+    let perms;
+    try {
+      if (!fs.existsSync(f)) continue;
+      perms = JSON.parse(fs.readFileSync(f, 'utf8'))?.permissions ?? {};
+    } catch { return 'deny'; }
+    if (hit(perms.deny)) return 'deny';
+    if (hit(perms.ask)) found = 'ask';
+  }
+  return found;
+}
+
+export async function dispatchStep({ projectRoot, payload, config, managedSettings } = {}) {
   try {
     const cfg = config ?? readConfig(projectRoot);
     if (!missionEnabled(cfg) || !DISPATCH_TOOLS.has(payload?.tool_name)) return { ok: true, skipped: true };
@@ -533,7 +547,7 @@ export async function dispatchStep({ projectRoot, payload, config } = {}) {
       else if (wr.substituted) { routeFallback = wr.fallback; l = { ...l, tier: wr.tier, reason: `route-fallback ${wr.fallback.from}->${wr.tier} (${wr.fallback.reason})${l.reason ? `; ${l.reason}` : ''}` }; }
       // C3: an escalated/fallback tier is applied to the host call on Claude Code only; a caller model below the lane tier is recorded as an explicit advisory (see planModelApplication for the contract).
       const fromTier = l?.escalatedFrom || routeFallback?.from || null;
-      const plan = !wr.blocked && l?.tier ? planModelApplication({ engine, tier: l.tier, fromTier, requestedTier: l.requestedTier, explicitModel: model, permissionMode: str(payload.permission_mode), askCovered: payload.hook_event_name === 'PreToolUse' ? agentAskRuleExists(projectRoot) : true, batch: Boolean(batch) || parts.length !== 1 }) : null;
+      const plan = !wr.blocked && l?.tier ? planModelApplication({ engine, tier: l.tier, fromTier, requestedTier: l.requestedTier, explicitModel: model, permissionMode: str(payload.permission_mode), permissionRule: payload.hook_event_name === 'PreToolUse' ? agentPermissionRule(projectRoot, managedSettings) : 'ask', batch: Boolean(batch) || parts.length !== 1 }) : null;
       const dFiles = declaredFiles(batch ? p : input, it.text);
       res = await dispatchStart({ projectRoot, missionId, sessionKey, engine, toolUseId: ids[i], description: it.description, subagentType: it.known ? (it.agent || str(input.subagent_type) || str(input.agent)) : 'unknown-shape', model, background: it.background, cap, lane: l?.lane, tier: l?.tier, effort: l?.effort, reason: l?.reason, requestedTier: l?.requestedTier, key: akey, escalatedFrom: l?.escalatedFrom, routeFallback, routeBlocked, heavy: classifyHeavy(text), heavyCap: resolveHeavyCap(cfg), files: dFiles, worktree: launchDir(payload), parentAgent: str(payload.agent_id) || null, capBound, userOwnedDirty: userDirtyFiles(projectRoot, dFiles), resources: {}, director: resolveDirectorBinding(cfg), modelApplied: plan, nativeGoal: nativeGoalProbe(engine, payload), /* opt-in (V5-04 #105): recorded only when the dispatcher supplies ukit_anchors / ukit_playbook / ukit_proof; no engine emits them by default */ packet: { anchors: Array.isArray(p.ukit_anchors || input.ukit_anchors) ? (p.ukit_anchors || input.ukit_anchors).filter((x) => typeof x === 'string') : [], playbook: str(p.ukit_playbook || input.ukit_playbook), proof: str(p.ukit_proof || input.ukit_proof) }, ...bound });
       if (res?.controllerHeld) {

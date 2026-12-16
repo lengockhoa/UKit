@@ -7398,7 +7398,7 @@
             "name": "Bash",
             "subagent": null,
             "model": null,
-            "command": "cat /private/tmp/claude-501/-private-var-folders-ts-19rcd7fx4fs3cfl66t1vbpq00000gn-T-ukit-v5-live-1QKkpG-p13/5eebdac2-20 ...[+106 chars]",
+            "command": "cat /private/tmp/claude-<uid>/-$TMPDIR-ukit-v5-live-1QKkpG-p13/5eebdac2-20 ...[+106 chars]",
             "id": "toolu_01V4v7RE6w1BHybzc4uSoRfJ"
           },
           {
@@ -7412,7 +7412,7 @@
             "name": "Bash",
             "subagent": null,
             "model": null,
-            "command": "cat /private/tmp/claude-501/-private-var-folders-ts-19rcd7fx4fs3cfl66t1vbpq00000gn-T-ukit-v5-live-1QKkpG-p13/5eebdac2-20 ...[+59 chars]",
+            "command": "cat /private/tmp/claude-<uid>/-$TMPDIR-ukit-v5-live-1QKkpG-p13/5eebdac2-20 ...[+59 chars]",
             "id": "toolu_01FpQHJ8aiCZ8pDT7WTw7b6p"
           },
           {

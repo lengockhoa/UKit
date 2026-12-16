@@ -417,7 +417,9 @@ export async function loadCustomSkillEntries(projectRoot, catalogIds = []) {
     }
     const triggers = parseSkillTriggers(head);
     if (triggers.length === 0) continue;
-    const phrases = [...new Set([id, ...triggers])]
+    // Declared triggers route; the bare directory id joins them only when it is a compound name (a-b / a_b):
+    // a short single-word id like `api` would fire on any prose that mentions the word.
+    const phrases = [...new Set([...(/[-_]/.test(id) ? [id] : []), ...triggers])]
       .map((t) => escapeRe(t.toLowerCase()).replace(/\s+/g, '\\s+'));
     entries.push({
       id,

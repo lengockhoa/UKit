@@ -43,6 +43,10 @@ export function redact(text, { realHome = os.homedir(), root = null } = {}) {
   if (root) s = s.split(root).join('$W');
   if (realHome && realHome.length > 3) s = s.split(realHome).join('~');
   s = s.replace(/\/Users\/[^/\s"'`]+/g, '/Users/<user>').replace(/\/home\/[^/\s"'`]+/g, '/home/<user>');
+  // Per-machine temp roots leak the uid and the macOS per-user temp token, also in the host's dash-encoded form.
+  s = s.replace(/(?:\/private)?\/var\/folders\/[A-Za-z0-9_+-]{2}\/[A-Za-z0-9_+-]+\/[A-Z]/g, '$TMPDIR')
+    .replace(/-(?:private-)?var-folders-[A-Za-z0-9_+]{2}-[A-Za-z0-9_+]+-[A-Z]-/g, '-$TMPDIR-')
+    .replace(/\/(private\/)?tmp\/claude-\d+/g, '/$1tmp/claude-<uid>');
   for (const re of SECRET_RES) s = s.replace(re, '<redacted>');
   return s;
 }

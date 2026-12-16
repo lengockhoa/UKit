@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { runMission } from '../../src/cli/commands/mission.js';
 
@@ -43,15 +44,28 @@ describe('mission verify test evidence (C7)', () => {
   });
 
   it('accepts a command that has a passing ledger receipt', async () => {
-    ledger([{ kind: 'verification', command: 'node  --test', success: true, exitCode: 0 }]);
+    ledger([{ kind: 'verification', command: 'node  --test', success: true, exitCode: 0, ts: Date.now() }]);
     const r = await cli('verify', 'AC-1', 'test', 'node --test');
     expect(r.exit).toBe(0);
     expect(r.out).toContain('verified AC-1');
   });
 
   it('refuses when the ledger receipt failed', async () => {
-    ledger([{ kind: 'verification', command: 'node --test', success: false, exitCode: 1 }]);
+    ledger([{ kind: 'verification', command: 'node --test', success: false, exitCode: 1, ts: Date.now() }]);
     expect((await cli('verify', 'AC-1', 'test', 'node --test')).exit).toBe(1);
+  });
+
+  it('refuses a passing receipt that is old, undated or recorded before the current HEAD commit', async () => {
+    ledger([{ kind: 'verification', command: 'node --test', success: true, exitCode: 0, ts: Date.now() - 3 * 3_600_000 }]);
+    expect((await cli('verify', 'AC-1', 'test', 'node --test')).exit).toBe(1);
+    ledger([{ kind: 'verification', command: 'node --test', success: true, exitCode: 0 }]);
+    expect((await cli('verify', 'AC-1', 'test', 'node --test')).exit).toBe(1);
+    const git = (...a) => spawnSync('git', a, { cwd: root, timeout: 10_000, env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@example.invalid', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@example.invalid' } });
+    git('init', '-q'); git('add', 'package.json'); git('commit', '-qm', 'c');
+    ledger([{ kind: 'verification', command: 'node --test', success: true, exitCode: 0, ts: Date.now() - 600_000 }]);
+    const r = await cli('verify', 'AC-1', 'test', 'node --test');
+    expect(r.exit).toBe(1);
+    expect(r.out).not.toContain('verified AC-1');
   });
 
   it('--run executes the command and records it on exit 0', async () => {

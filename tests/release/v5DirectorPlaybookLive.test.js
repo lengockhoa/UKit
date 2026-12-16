@@ -81,6 +81,10 @@ describe.each(RECORDS)('v5 installed observation record $d', ({ record, raw }) =
     expect(raw).not.toMatch(/\/Users\/(?!<user>)[^/\s"]+/);
     expect(raw).not.toMatch(/\/home\/(?!<user>)[^/\s"]+/);
     expect(raw).not.toMatch(/ANTHROPIC_AUTH_TOKEN["']?\s*[:=]\s*["']?[A-Za-z0-9]/);
+    // Per-machine temp roots (uid, macOS per-user temp token), plain or in the host's dash-encoded form.
+    expect(raw).not.toMatch(/\/var\/folders\/[A-Za-z0-9_+-]{2}\//);
+    expect(raw).not.toMatch(/var-folders-[A-Za-z0-9_+]{2}-/);
+    expect(raw).not.toMatch(/\/tmp\/claude-\d+/);
   });
 });
 
@@ -152,6 +156,9 @@ describe('harness pure helpers', () => {
     expect(s).toContain(`${['', 'home', '<user>'].join('/')}/y`);
     expect(s).not.toMatch(/sk-abcdefghijklmnop/);
     expect(s).not.toMatch(/Bearer abcdefghijklmnopqrstu/);
+    const tok = ['', 'var', 'folders', 'ab', 'x1y2z3', 'T'].join('/');
+    const t = redact(`${['', 'private', 'tmp', 'claude-501'].join('/')}/-private-var-folders-ab-x1y2z3-T-run/f ${tok}/w`, { realHome: alice });
+    expect(t).toBe(`${['', 'private', 'tmp', 'claude-<uid>'].join('/')}/-$TMPDIR-run/f $TMPDIR/w`);
   });
 
   it('redactDeep walks arrays and objects', () => {

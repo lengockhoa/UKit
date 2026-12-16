@@ -41,6 +41,14 @@ describe('custom skill routing (C5)', () => {
     expect(h.stdout).not.toContain('acme-billing');
   });
 
+  it('a short single-word skill id is not a trigger by itself; a compound id still routes by name', async () => {
+    skill('api', 'triggers:\n  - openapi schema\n');
+    expect((await p.hook('add an api endpoint for invoices')).stdout).not.toContain('.claude/skills/api/SKILL.md');
+    expect((await p.hook('regenerate the openapi schema')).stdout).toContain('.claude/skills/api/SKILL.md');
+    skill('acme-billing', 'triggers:\n  - invoice export\n');
+    expect((await p.hook('use acme-billing for this')).stdout).toContain('.claude/skills/acme-billing/SKILL.md');
+  });
+
   it('route-task (Codex path) reaches the same custom skill', async () => {
     skill('acme-billing', 'triggers:\n  - invoice export\n');
     const r = p.codex('fix the invoice export bug');
