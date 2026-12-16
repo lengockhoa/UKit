@@ -1,0 +1,514 @@
+{
+  "kind": "ukit-v5-batch-closures",
+  "batch": 23,
+  "auditedBy": "independent read-only reviewers, 2026-12-16",
+  "rule": "The 60 items rejected in batches 21-22 close only when a rewritten test passes and an independent read-only audit ACCEPTs it; otherwise they stay partial with the precise remaining gap.",
+  "stats": {
+    "items": 60,
+    "accepted": 48,
+    "rejectedAgain": 0,
+    "keepPartial": 12
+  },
+  "audits": [
+    {
+      "file": "audit-A",
+      "accepted": 6,
+      "rejected": 0,
+      "fixVerdict": "CHANGES-REQUIRED"
+    },
+    {
+      "file": "audit-B",
+      "accepted": 6,
+      "rejected": 0,
+      "fixVerdict": "APPROVED"
+    },
+    {
+      "file": "audit-C",
+      "accepted": 6,
+      "rejected": 5,
+      "fixVerdict": "CHANGES-REQUIRED"
+    },
+    {
+      "file": "audit-D",
+      "accepted": 13,
+      "rejected": 2,
+      "fixVerdict": "APPROVED"
+    },
+    {
+      "file": "audit-E",
+      "accepted": 6,
+      "rejected": 8,
+      "fixVerdict": "CHANGES-REQUIRED"
+    },
+    {
+      "file": "audit-F1",
+      "accepted": 4,
+      "rejected": 0,
+      "fixVerdict": "APPROVED"
+    },
+    {
+      "file": "audit-F2",
+      "accepted": 7,
+      "rejected": 0,
+      "fixVerdict": "APPROVED"
+    }
+  ],
+  "entries": [
+    {
+      "item": "V5-01:124",
+      "lane": "F2",
+      "outcome": "keep-partial",
+      "reason": "Binding half is proven (stored English view keyed by original sha with prompt id, owner session and mission; failed attempts store nothing; dependent dispatch pointed at that record). The 'before dependent work' ordering is advisory by product design: hooks.mjs englishBriefAdvisory only tells a dependent brief to use the cached view or read the original, and a dependent dispatch is admitted when no view exists. A hard gate that denies dependents until a view is stored would block Vietnamese-brief workers whenever normalization is unavailable; that is a product decision, not made here."
+    },
+    {
+      "item": "V5-01:263",
+      "lane": "E",
+      "outcome": "keep-partial",
+      "reason": "The product binds one owner STOP to one mission, and all sessions of a root share that mission (existing contract tests v5StopAcrossSessions/w32/w43/w64 require a second session of the same root to be stopped too). Two distinct owner tasks in the SAME root therefore do not exist as separate STOP scopes; the two-root proof in b21 does not satisfy the same-root requirement and I did not change the contract. Same-root sessions do get separate journal prompts, requirements and English-view bindings (tests/trace/b23/e-owner-tasks-same-root.test.js)."
+    },
+    {
+      "item": "V5-04:136",
+      "lane": "E",
+      "textSha": "9f5f4ddc6e23865c",
+      "ref": "test:tests/trace/b23/e-isolated-writers-and-paths.test.js#[V5-04:136] two writers racing the same path in their OWN claimed worktrees both own it; inside one tree (or an unclaimed worktree) the second is refused naming the owner; a foreign claim of a taken worktree is refused",
+      "basis": "Real git worktrees claimed through the hook give per-worktree path ownership; same-tree and unclaimed conflicts still serialize.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-09:015",
+      "lane": "F2",
+      "textSha": "f21196c31e911ad6",
+      "ref": "test:tests/trace/b23/e-integration-owner-caps.test.js#cap-and-host-limit",
+      "basis": "One it() with one lease holder: omp host limit 2 binds omp dispatches (3rd denied), Claude dispatches (host limit 8 not lower) fill to the task-wide cap 8 counting the omp workers, the 9th is denied with the cap (no host-limit text), a second session adds no worker.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-01:015",
+      "lane": "F2",
+      "textSha": "f21196c31e911ad6",
+      "ref": "test:tests/trace/b23/e-integration-owner-caps.test.js#cap-and-host-limit",
+      "basis": "Same single it(): lower effective host limit takes effect (omp stops at 2 of 8) and the task-wide cap of 8 binds otherwise; primary owner generation stays 1.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-09:012",
+      "lane": "F2",
+      "textSha": "1beee886ac1a0c48",
+      "ref": "test:tests/trace/b23/e-owner-asks-essentials.test.js#[V5-09:012]",
+      "basis": "A single it() runs the real Stop-gate evaluateHandback over blocked needless permission questions (EN and VI) and over essential-credential, authorization and material-preference asks (EN and VI) that must reach the owner.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-09:487",
+      "lane": "E",
+      "outcome": "keep-partial",
+      "reason": "The product binds one owner STOP to one mission, and all sessions of a root share that mission (existing contract tests v5StopAcrossSessions/w32/w43/w64 require a second session of the same root to be stopped too). Two distinct owner tasks in the SAME root therefore do not exist as separate STOP scopes; the two-root proof in b21 does not satisfy the same-root requirement and I did not change the contract. Same-root sessions do get separate journal prompts, requirements and English-view bindings (tests/trace/b23/e-owner-tasks-same-root.test.js)."
+    },
+    {
+      "item": "V5-04:124",
+      "lane": "E",
+      "textSha": "4716387d85f1dc00",
+      "ref": "test:tests/trace/b23/e-isolated-writers-and-paths.test.js#[V5-04:124] declared targets that escape the project (outside path, symlink) are flagged on the dispatch and in the advisory, uncommitted user edits are flagged, a clean in-project target is neither; the dispatch is not silently altered",
+      "basis": "Declared targets escaping the project (outside path, symlink) are flagged on the dispatch; dirty user edits are preserved.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-08:349",
+      "lane": "D",
+      "textSha": "0a5493402b25a5ee",
+      "ref": "test:tests/trace/b23/lane-d-evidence.test.js#b23D-349",
+      "basis": "real capture hook + graph: AC-1 file change reopens only R-1 (stale lists exact file), sibling AC-3 keeps proof, rerun of AC-1 alone closes, a genuinely unproven R-3 stays unverified",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-08:320",
+      "lane": "D",
+      "textSha": "b1b84327d48448bf",
+      "ref": "test:tests/trace/b23/lane-d-evidence.test.js#b23D-320",
+      "basis": "owner steering moves T-1 revision; foreign-task/foreign-mission receipts rejected; R-2 proof stays usable and satisfied in closure audit",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-08:312",
+      "lane": "D",
+      "textSha": "e7ba13db16b85a84",
+      "ref": "test:tests/trace/b23/lane-d-evidence.test.js#b23D-312",
+      "basis": "after steering, replayed old receipt not credited, foreign-owner receipt rejected again with association, rerun on new revision restores closure",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-08:158",
+      "lane": "D",
+      "textSha": "4636f659eb95f6de",
+      "ref": "test:tests/trace/b23/lane-d-evidence.test.js#b23D-158",
+      "basis": "unchanged AC-2 finding identical and no new proof event across source change and prompt revision; counterfactual steering of T-2 does not reuse it",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-08:154",
+      "lane": "D",
+      "textSha": "25a9f125d31862cc",
+      "ref": "test:tests/trace/b23/lane-d-decisions.test.js#b23D-154",
+      "basis": "real T/R entities; decisionValidity marks a decision stale on task revision (steering), requirement cancellation and candidate change, unaffected decision stays valid (product change in plan.mjs/closure.mjs)",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-08:159",
+      "lane": "D",
+      "textSha": "a22bb59ca68c46e5",
+      "ref": "test:tests/trace/b23/lane-d-decisions.test.js#b23D-159",
+      "basis": "requirement/task/scope references on the decision and graph requirements unchanged across source change and steering; re-decide keeps refs and rebinds revision",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-08:148",
+      "lane": "D",
+      "textSha": "c1705f7eb14d8f37",
+      "ref": "test:tests/trace/b23/lane-d-decisions.test.js#b23D-148",
+      "basis": "reconcile names exact candidate-drift action; steering failure yields closure.recovery with exact task/revision condition that clears after a rerun",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-08:357",
+      "lane": "D",
+      "textSha": "ebedad87cbfb8f49",
+      "ref": "test:tests/trace/b23/lane-d-decisions.test.js#b23D-357",
+      "basis": "explainMissing states superseded candidate; steering-failed proof reported as not-closable with exact wait item; rejected receipt captured with true association",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-08:358",
+      "lane": "D",
+      "textSha": "f7e87c80005a026f",
+      "ref": "test:tests/trace/b23/lane-d-decisions.test.js#b23D-358",
+      "basis": "old candidate evidence not reused after candidate switch; after prompt revision old proof replay not a recheck, only a rerun at the new revision closes",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-10:376",
+      "lane": "D",
+      "textSha": "31ccd44e614cc85d",
+      "ref": "test:tests/trace/b23/lane-d-native-exit.test.js#b23D-376",
+      "basis": "real verifier run then real publish guard: consistent receipt accepted, signal/non-zero exit, narrowed scope and headline result mismatch each refused by name",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-08:353",
+      "lane": "D",
+      "textSha": "0d404054183eea40",
+      "ref": "test:tests/trace/b23/lane-d-decisions.test.js#b23D-353",
+      "basis": "job result for a different candidate than requested finalizes as failure with mismatch; late revision-1 worker receipt not finalized for revision-2 scope, revision-2 receipt is",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-10:017",
+      "lane": "F2",
+      "textSha": "b86517e6a5950f53",
+      "ref": "test:tests/trace/b23/lane-d-stop.test.js#[b23D-017]",
+      "basis": "One it(): an English-intake mission and a fresh Vietnamese-intake mission each bind delivery vi in language.json, inject the Vietnamese final-report instruction, reply-check CLI rejects an English report (wrong-language, exit 1) and accepts the Vietnamese one.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-08:017",
+      "lane": "F2",
+      "textSha": "b86517e6a5950f53",
+      "ref": "test:tests/trace/b23/lane-d-stop.test.js#[b23D-017]",
+      "basis": "Same real captureStep + reply-check CLI proof now covering both an English and a Vietnamese first prompt.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-08:373",
+      "lane": "D",
+      "textSha": "e4b2f115213a080a",
+      "ref": "test:tests/trace/b23/lane-d-stop.test.js#b23D-373",
+      "basis": "per engine claude/codex/omp: system-origin STOP ignored, owner STOP blocks jobs, acks and system resume do not lift, explicit owner resume does",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-10:443",
+      "lane": "D",
+      "textSha": "498d652e37c3a78f",
+      "ref": "test:tests/trace/b23/lane-d-stop.test.js#b23D-443",
+      "basis": "original + two steerings + later system-origin prompt: live requirement is latest valid steering, restore shows original and latest steering and not the system text",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-07:388",
+      "lane": "F2",
+      "outcome": "keep-partial",
+      "reason": "Replay vs live is proven only as the anti-loop cache replay (labelled replay of the recorded call, no new model call). A 'supported live observation' needs a real Codex model call: a codex stub on PATH is indistinguishable from the real CLI to the product, and no provenance exists that a stub cannot forge. Needs a live Codex run or a product-level signed-provenance design."
+    },
+    {
+      "item": "V5-07:387",
+      "lane": "E",
+      "textSha": "8b99edd6ebbd0052",
+      "ref": "test:tests/trace/b23/e-sol-advisor-independent-work.test.js#[V5-07:387] with the reviewer unavailable eligible independent work is admitted, runs and completes; after a real owner STOP neither advice nor new work starts; after the owner resumes both work again",
+      "basis": "Reviewer unavailable while eligible independent work is admitted, runs and completes; a real STOP then stops it and resume works.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-06:367",
+      "lane": "F2",
+      "textSha": "fde019048e83479c",
+      "ref": "test:tests/trace/b23/e-update-names-replaced-files.test.js#[V5-06:367]",
+      "basis": "Real runInstall upgrade 4.9.0 -> 5.0.0 from a modified template root where 15 other managed skills also change: the owner-edited code-review skill is named in full on its own 'you edited' line (never '+N more'), the 15 unedited upgrades are summarised separately and truncated, owner bytes found in the backup, owner-only files untouched.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-03:014",
+      "lane": "F2",
+      "textSha": "ecec70455268c264",
+      "ref": "test:tests/trace/b23/e-parallel-overlap.test.js#[V5-03:014]",
+      "basis": "M4 (after M2, unfinished) is listed BEFORE M3 (after done M1): the scheduler picks M3 beside the running M2 job and M4 is withheld; removing the after-check in plan.mjs makes the test fail (verified). Write-scope and heavy-cap holds are asserted through the real dispatch hook; the title no longer claims the hook enforces dependencies.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-14:227",
+      "lane": "E",
+      "outcome": "keep-partial",
+      "reason": "checkOwnerReport enforces the three Vietnamese sections (done / verified / remaining) but the product has no delivery-status section or check; asserting it would need a new report contract, so it is not honestly provable."
+    },
+    {
+      "item": "V5-14:084",
+      "lane": "E",
+      "outcome": "keep-partial",
+      "reason": "Meaningful difference is only computed by decideAcceptance (score gap); no product path turns that choice into a pending confirmation that goes through the prompt gate, so the end-to-end chain would be test-composed glue."
+    },
+    {
+      "item": "V5-14:243",
+      "lane": "E",
+      "outcome": "keep-partial",
+      "reason": "The product has no path that turns an owner reply to a route tie into the executed route: preferences come only from config and the prompt gate only instructs the agent; the reply-to-route chain cannot be observed without seeding config."
+    },
+    {
+      "item": "V5-14:406",
+      "lane": "E",
+      "outcome": "keep-partial",
+      "reason": "Same gap as V5-14:243: the owner reply is not wired to the dispatched route in the product, so the executed response cannot be observed end to end."
+    },
+    {
+      "item": "V5-14:263",
+      "lane": "F2",
+      "outcome": "keep-partial",
+      "reason": "Strengthened (hook stdout asserted to carry no owner question, no confirmation record exists, decisions.tsv carries one accept-applied row prev->new for the clear case and a choice-offered row for the tie), but the router hook is recommend-only and its emitted text does not name the route/intent, so the planned action actually starting cannot be observed from the hook; only state and the ledger row show the recommended route was applied."
+    },
+    {
+      "item": "V5-20:154",
+      "lane": "E",
+      "textSha": "a07d60d33c61df04",
+      "ref": "test:tests/trace/b23/e-steering-requirement-binding.test.js#[V5-20:154] proof for the steered requirement carries its task, requirement R-3 and candidate; proof naming another requirement is refused; another candidate invalidates it",
+      "basis": "After real steering, proof is recorded via the verify CLI bound to task, requirement R-3 and candidate; proof naming another requirement is refused (product: graph.mjs reqId binding); another candidate is stale.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-20:153",
+      "lane": "E",
+      "outcome": "keep-partial",
+      "reason": "Normalization records carry no candidate and the path has no workstream/candidate binding; reuse of the master record is proven (b21) but \"on the candidate it affects\" is not provable without a product design change."
+    },
+    {
+      "item": "V5-20:247",
+      "lane": "E",
+      "textSha": "5f33e8895fb085cd",
+      "ref": "test:tests/trace/b23/e-entry-point-language.test.js#[V5-20:247] the Claude hook, the Codex capture CLI and the omp bridge each journal the Vietnamese owner prompt with their own engine and lang vi, with no ukit_harness supplied by the caller",
+      "basis": "Claude hook, Codex capture CLI and omp bridge each journal the Vietnamese prompt with their own engine and lang vi, no ukit_harness supplied by the test.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:182",
+      "lane": "E",
+      "textSha": "80c1ad0df950d6d6",
+      "ref": "test:tests/trace/b23/e-edit-permission-and-stop.test.js#[V5-18:182] the gate allows the first edit and the patch keeps the executable mode; after a captured owner STOP the next edit is denied before it starts and the file stays byte-identical; a read-only file is refused unchanged",
+      "basis": "Single test: gate allows the first edit, patch keeps the executable mode, captured owner STOP denies the next edit leaving the file identical, read-only file refused unchanged.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "UVE-P2:L035",
+      "lane": "F1",
+      "textSha": "133a87d290e2e5bd",
+      "ref": "test:tests/trace/b23/uvePredictivePriority.test.js#predictive priority",
+      "basis": "All 7 its: dependency-distance order of the real plan, reported by selectExecution/selectTestsViaUve, reorder-only (verification evidence/categories unchanged), rank() history/combined modes.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "UVE-P2:L066",
+      "lane": "A",
+      "textSha": "ea680c7f420eaac0",
+      "ref": "test:tests/trace/b23/uveEnvValueKey.test.js#env value change of an allowlisted variable changes the key",
+      "basis": "Value change changes key (raw value not exposed), unrelated var does not; second test shows cached evidence not reused after NODE_ENV change.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "UVE-P2:L326",
+      "lane": "A",
+      "textSha": "a759cbfec01048aa",
+      "ref": "test:tests/trace/b23/uveKeyedIntegrity.test.js#plain-sha256 forged record with a hand-built receipt is rejected",
+      "basis": "Forged record with full hand-built receipt and recomputed plain sha256 (incl. projectId) is rejected via real writeEvidence/readEvidence; different-key and edited-body variants also rejected.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "UVE-P2:L333",
+      "lane": "B",
+      "textSha": "71753da8b2291586",
+      "ref": "test:tests/trace/b23/laneBGcInterrupt.test.js#GC interrupted midway",
+      "basis": "Real gcImpactCache interrupted midway through its new beforeRemove injection point (one of three orphans removed); live checkpoint intact and warm; next GC removes exactly the remaining orphans and is idempotent; second case: a stale reclaim tombstone from a dead reclaimer is swept by the next real lock acquisition.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "UVE-P2:L340",
+      "lane": "A",
+      "textSha": "9cce95fc928d4fdd",
+      "ref": "test:tests/trace/b23/uveKeyedIntegrity.test.js#record signed with a different key is rejected",
+      "basis": "Malicious store content (edited body, other-key signature, legacy sha, missing/unreadable key) all rejected through real read path.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "UVE-P2:L436",
+      "lane": "F1",
+      "textSha": "175fa99ba393baeb",
+      "ref": "test:tests/trace/b23/persistedSchemaCold.test.js#schema versioning",
+      "basis": "All its in the file (evidence, gate, shadow ledger, index, env.json, native pointer, test history, resource history) each discard an unknown schema as cold with a current-schema control.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "UVE-P2:L472",
+      "lane": "A",
+      "textSha": "4dae395b72dcf29b",
+      "ref": "test:tests/trace/b23/uveKeyedIntegrity.test.js#legacy unkeyed record is not trusted as proof",
+      "basis": "Hand-written pass records with plain sha256 integrity are refused and not re-signed; keyed secret absent from store files.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "UVE-P2:L473",
+      "lane": "A",
+      "textSha": "a759cbfec01048aa",
+      "ref": "test:tests/trace/b23/uveKeyedIntegrity.test.js#plain-sha256 forged record with a hand-built receipt is rejected",
+      "basis": "Same cache-poisoning proof: store-only writer cannot mint accepted record; valid record accepted across two reads.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "UVE-P2:L480",
+      "lane": "A",
+      "textSha": "ad55467af57a808d",
+      "ref": "test:tests/trace/b23/uveKeyedIntegrity.test.js#re-signed forged gate with plausible fields",
+      "basis": "Real evaluateGate opens a genuine hmac gate; a re-signed (plain sha256) forged gate with plausible fields is refused by readGate.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "UVE-P2:L535",
+      "lane": "F1",
+      "textSha": "48f100c28d2ac624",
+      "ref": "test:tests/trace/b23/uveStoreSecurityBoundaries.test.js#security boundary",
+      "basis": "All 12 its: traversal, linked store/ancestor, outside-root write/prune/env/impact, integrity, receipt, foreign project, unparseable/key-mismatch.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "UVE-P2:L258",
+      "lane": "B",
+      "textSha": "dab267b3d2ea78a5",
+      "ref": "test:tests/trace/b23/laneBWorkerRunner.test.js#worker memory: the runner measures real child RSS",
+      "basis": "Real runSuite drives real vitest children under /usr/bin/time; the product measures peak RSS itself, feeds it to shouldRecycle (policy limit 30 MB via ctx.recyclePolicy) and the summary records the recycle reason with that measured MB and that later batches ran fresh.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "UVE-P2:L259",
+      "lane": "B",
+      "outcome": "keep-partial",
+      "reason": "checkAction/snapshot leak detection cannot be wired into the runner honestly: reused batches run in a vitest child, and observing per-action leaked globals/env/process listeners requires an in-worker per-file hook, but vitest 2.x CLI has no --setupFiles flag (CACError Unknown option) and a NODE_OPTIONS/execArgv preload has no file boundary (framework's own listeners/globals false-positive). Needs a generated wrapper vitest config or a vitest plugin (product decision)."
+    },
+    {
+      "item": "UVE-P2:L267",
+      "lane": "B",
+      "textSha": "92e07b67a00a95cf",
+      "ref": "test:tests/trace/b23/laneBInterrupt.test.js#a runner really killed by a signal mid-batch",
+      "basis": "Real vitest child is actually SIGKILLed mid-batch by its own test; the real runBatch/classifyFailure/aggregate yield INCOMPLETE exit 2 with infraFailures, completed batch kept, and an unchanged-plan fresh rerun returns PASS.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "UVE-P2:L280",
+      "lane": "B",
+      "textSha": "22d107569df7c31a",
+      "ref": "test:tests/trace/b23/laneBSlotScheduler.test.js#anti-starvation: a normal waiter is admitted within maxBoosts+1",
+      "basis": "Real acquireSlot with its queue/state.json (cap 1, injected clock) under a fresh urgent arrival before every grant; test keeps no counter; normal waiter granted within maxBoosts+1; mutation of the product boost bookkeeping fails it; control with huge maxBoosts shows it would otherwise starve.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "UVE-P2:L527",
+      "lane": "B",
+      "textSha": "f3f62edd4b5e7ffb",
+      "ref": "test:tests/trace/b23/laneBSlotScheduler.test.js#anti-starvation: a normal waiter is admitted within maxBoosts+1",
+      "basis": "Scheduler fairness via the real acquireSlot queue/state.json: urgent-first priority holds (control case: victim waits through all urgent grants without the cap) yet the normal waiter is admitted within maxBoosts+1 grants using the product's own bookkeeping.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "UVE-P2:L166",
+      "lane": "C",
+      "textSha": "b63ef4f3230cb178",
+      "ref": "test:tests/trace/b23/selectorBlindBehaviour.test.js#selector blind: the real planner call",
+      "basis": "Shadow selection calls real planWithUve through runBlindSelection; planted failing/outside/false-negative lists never reach it nor change the selection.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "UVE:632",
+      "lane": "B",
+      "textSha": "31efb0deee8a7fb5",
+      "ref": "test:tests/trace/b23/laneBReuseDeclaration.test.js#a manifest lacking reuseSafe, or declaring it without a reason, is refused reuse",
+      "basis": "New product gate (reuseDeclaration in runWithReuseGate + isolationPolicy) refuses reuse for missing manifest / missing reuseSafe / missing reason even under persistentWorkers; real manifests all pass; declared reuseSafe=false is never auto-reused.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "UVE-P2:L515",
+      "lane": "C",
+      "textSha": "5d221e14d337ad1e",
+      "ref": "test:tests/trace/b23/nativeTargetUnverifiedReport.test.js#unverified native target: the delivery report",
+      "basis": "Product report code (formatReleaseReportVi via resolveNativeTargetClaims) lists darwin-x64 as unverified with its recorded reason, never verified; manifest flag without evidence rejected.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "UVE-P2:L423",
+      "lane": "C",
+      "textSha": "198e7a9bc95be32d",
+      "ref": "test:tests/trace/b23/uveNonExecutedBothClasses.test.js#non-executed explanation: both",
+      "basis": "Real plan: cached and proven-unaffected tests each carry their explanation; a required test does not.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "UVE-P2:L438",
+      "lane": "C",
+      "textSha": "d873865b6c8b15ae",
+      "ref": "test:tests/trace/b23/updateStateMigration.test.js#migration validated",
+      "basis": "Real runInstallPipeline update: legacy storage/config/UVE evidence migrated, wrong-typed/colliding skipped, invalid merged config untouched.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "UVE-P2:L439",
+      "lane": "C",
+      "textSha": "9ff30a346a6c6e77",
+      "ref": "test:tests/trace/b23/updateStateMigration.test.js#migration crash-safe",
+      "basis": "Fault seam kills the real update at each journal checkpoint; rerun reaches the uninterrupted result with no state lost.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "UVE-P2:L440",
+      "lane": "C",
+      "textSha": "2162c00a2146cdf4",
+      "ref": "test:tests/trace/b23/updateStateMigration.test.js#migration idempotent",
+      "basis": "Repeated real update leaves config and evidence byte-identical and managed hashes stable.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "UVE-P2:L441",
+      "lane": "F1",
+      "textSha": "9b7e89f82ad241ab",
+      "ref": "test:tests/trace/b23/updateStateMigration.test.js#migration recoverable",
+      "basis": "Two its: (a) backup holds byte-exact pre-migration config and an interrupted migration is reported/resumed; (b) real runUpdate with real createUpdateSnapshot/restoreUpdateSnapshot: the real migration dies after merging config.json, the product rollback restores the pre-migration config byte-exact (asserted changed before, OLD_CFG after, 'PROJECT files restored ... verified' output). Gap: the product snapshot does not cover UVE evidence files (regenerable, integrity-checked cache), so evidence byte-exactness on rollback is not claimed.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-04:105",
+      "lane": "F1",
+      "outcome": "keep-partial",
+      "reason": "Packet derivation from mission state is proven (recorded dispatch event). Delivering it to the worker via the dispatch hook additionalContext was implemented and tried, but an always-on '[assignment]' advisory breaks 8 existing contracts (first dispatch emits nothing; an unbound/other-task worker must not receive prompt ids/excerpt text; English-brief and scheduler advisories asserted absent), so it was reverted. Remaining gap: a worker-visible channel (e.g. opt-in/engine-aware updatedInput.prompt) needs a product decision on those contracts; today the packet reaches only the recorded event."
+    }
+  ]
+}
