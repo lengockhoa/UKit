@@ -510,7 +510,9 @@ async function findUp(rootDir, startDir, names) {
 export function parseToolchainChannel(name, text) {
   if (name === 'rust-toolchain.toml' || /^\s*\[toolchain\]/m.test(text)) {
     const m = /^\s*channel\s*=\s*["']([^"']+)["']/m.exec(text);
-    return m ? m[1].trim() : null;
+    // S35 audit: the channel lands in a shell command (`cargo +<channel>`); an unsafe value is dropped, not run.
+    const channel = m ? m[1].trim() : '';
+    return /^[\w.\-]+$/.test(channel) ? channel : null;
   }
   const line = String(text).split(/\r?\n/).map((l) => l.trim()).find(Boolean);
   return line && /^[\w.\-]+$/.test(line) ? line : null;
@@ -595,6 +597,10 @@ export function workspaceOwns(rootToml, relDir) {
   return members == null ? true : members.some((m) => globRe(m).test(relDir));
 }
 
+// S35 audit: plan commands are shell strings; a path or filter token outside [\w./-] is single-quoted.
+const shq = (s) => (/^[\w./-]+$/.test(s) ? s : `'${String(s).replace(/'/g, `'\\''`)}'`);
+const relManifest = (rootDir, dir) => shq(path.relative(rootDir, path.join(dir, 'Cargo.toml')).split(path.sep).join('/'));
+
 export async function deriveCargoCommands({ rootDir, targets = [], risky = false, rootManifest = true } = {}) {
   const commands = [];
   const featureCommands = [];
@@ -610,17 +616,22 @@ export async function deriveCargoCommands({ rootDir, targets = [], risky = false
     const owned = !rootManifest || workspaceOwns(rootToml, relCrate(found.dir));
     // Without a root manifest (or for a crate the root workspace does not own) cargo cannot select it from the
     // repo root: point it at the crate's manifest.
-    const manifest = rootManifest && owned ? '' : ` --manifest-path ${path.relative(rootDir, path.join(found.dir, 'Cargo.toml')).split(path.sep).join('/')}`;
+    const manifest = rootManifest && owned ? '' : ` --manifest-path ${relManifest(rootDir, found.dir)}`;
     const crate = { ...found, name: `${found.name}${manifest}${locked}` };
     if (manifest) nestedFallbacks.push(`${cargo} test${manifest}${locked}`);
     const relToCrate = path.relative(crate.dir, path.join(rootDir, target)).split(path.sep).join('/');
     const integration = /^tests\/([^/]+?)(?:\.rs|\/main\.rs)$/.exec(relToCrate);
     const stem = path.basename(relToCrate, '.rs');
+    // S35 audit: a bin/example/bench target is its own test harness; a name filter on it runs 0 tests (false green).
+    const kind = /^(src\/bin|examples|benches)\/([^/]+?)(?:\.rs$|\/)/.exec(relToCrate);
+    const harness = kind ? [{ 'src/bin': 'bin', examples: 'example', benches: 'bench' }[kind[1]], kind[2]] : null;
     let base;
     if (integration) {
-      base = `${cargo} test -p ${crate.name} --test ${integration[1]}`;
+      base = `${cargo} test -p ${crate.name} --test ${shq(integration[1])}`;
+    } else if (harness) {
+      base = `${cargo} test -p ${crate.name} --${harness[0]} ${shq(harness[1])}`;
     } else if (/^src\//.test(relToCrate) && !['lib', 'main', 'mod'].includes(stem)) {
-      base = `${cargo} test -p ${crate.name} ${stem}`;
+      base = `${cargo} test -p ${crate.name} ${shq(stem)}`;
     } else {
       base = `${cargo} test -p ${crate.name}`;
     }
@@ -628,11 +639,11 @@ export async function deriveCargoCommands({ rootDir, targets = [], risky = false
     const declared = parseCargoFeatures(await readText(path.join(found.dir, 'Cargo.toml')));
     const gated = gatedFeatures(await readText(path.join(rootDir, target))).filter((f) => declared.includes(f)).sort();
     if (gated.length) featureCommands.push(base.replace(' test -p ', ` test --features ${gated.join(',')} -p `));
-    if (/^src\//.test(relToCrate) && !integration) {
+    if (/^src\//.test(relToCrate) && !integration && !harness) {
       for (const dep of await findCrateDependents(rootDir, found)) {
         if (rootManifest && !workspaceOwns(rootToml, relCrate(dep.dir))) continue;
         const p = await cargoPolicy(rootDir, dep.dir);
-        const m = rootManifest ? '' : ` --manifest-path ${path.relative(rootDir, path.join(dep.dir, 'Cargo.toml')).split(path.sep).join('/')}`;
+        const m = rootManifest ? '' : ` --manifest-path ${relManifest(rootDir, dep.dir)}`;
         dependentCommands.push(`${p.cargo} test -p ${dep.name}${m}${p.locked}`);
       }
     }
@@ -655,7 +666,13 @@ export async function deriveCargoCommands({ rootDir, targets = [], risky = false
 // V5-16 S35: bug triage recommends a test command for its top target. A Rust target (a `.rs` file outside the cargo
 // `target/` dir) gets the cargo command of its owning crate; null means "not Rust" and the caller keeps its own runner.
 export async function cargoTestCommandFor(rootDir, file) {
-  if (typeof file !== 'string' || !/\.rs$/i.test(file) || /(^|\/)target\//.test(file)) return null;
+  if (typeof file !== 'string' || !/\.rs$/i.test(file)) return null;
+  // Only a cargo build dir is skipped: a `target/` next to a Cargo.toml (crate or workspace), not a `target` module.
+  const parts = file.split(/[\\/]/);
+  for (let i = 0; i < parts.length - 1; i += 1) {
+    if (parts[i] !== 'target') continue;
+    try { await fs.access(path.join(rootDir, ...parts.slice(0, i), 'Cargo.toml')); return null; } catch { /* a module dir */ }
+  }
   let rootManifest = false;
   try { await fs.access(path.join(rootDir, 'Cargo.toml')); rootManifest = true; } catch { /* nested crate only */ }
   const plan = await deriveCargoCommands({ rootDir, targets: [file], rootManifest });
