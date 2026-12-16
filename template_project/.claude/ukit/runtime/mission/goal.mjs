@@ -308,8 +308,10 @@ export async function dispatchStart({ projectRoot, missionId, sessionKey, engine
     let out = null;
     const r = await withMissionLock(projectRoot, missionId, async () => {
       // Read the standing STOP under the lock so a STOP recorded while we waited for it is honoured.
-      const stopNow = Boolean(standingOwnerStop(listPrompts(projectRoot, missionId)));
       const view = foldCached(projectRoot, missionId, sessionKey);
+      // A goal still stopped (its resume was refused, e.g. under a foreign controller lease) stays fenced even when a later
+      // prompt lifted the journal STOP: only a recorded goal.resume reopens it (V5-02 #386/#451).
+      const stopNow = Boolean(standingOwnerStop(listPrompts(projectRoot, missionId))) || Boolean(view.goal?.stopped);
       let { goal } = view;
       let activated = false;
       // Every event of this start is decided from the pre-start view, so they land as ONE batch (one fsync + one meta write).

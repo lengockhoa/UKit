@@ -162,6 +162,25 @@ describe('explicit resume under the controller fence', () => {
     expect(status(c).stopped).toBeTruthy();
     expect(kinds(c, 'goal.resume')).toHaveLength(0);
   });
+  // V5-02 #386 #451 (S30 installed replay): the refused resume prompt lifts the journal STOP, but the goal is still
+  // stopped, so the fence must keep refusing new work after the foreign lease is released, until a resume is recorded.
+  it('a goal still stopped after a refused resume admits no new dispatch once the lease is released', async () => {
+    const c = await planned();
+    await say(c, 'stop');
+    await acquireController({ ...lib(c), sessionKey: 's2' });
+    await say(c, 'tiếp tục với M2');
+    await releaseController({ ...lib(c), sessionKey: 's2' });
+    await agent(c, 'w9');
+    expect(status(c).stopped).toBeTruthy();
+    expect(kinds(c, 'dispatch.end').find((e) => e.data.toolUseId === 'w9')?.data.reason).toBe('owner-stop');
+    // control: a resume prompt with no foreign lease is recorded, reopens the goal and admits the next dispatch
+    await say(c, 'tiếp tục làm M2 đi');
+    expect(status(c).stopped).toBeNull();
+    expect(kinds(c, 'goal.resume')).toHaveLength(1);
+    await agent(c, 'w10');
+    expect(kinds(c, 'dispatch.end').find((e) => e.data.toolUseId === 'w10')).toBeUndefined();
+    expect(status(c).dispatches.find((d) => d.toolUseId === 'w10').status).toBe('running');
+  });
 });
 
 describe('controller authority and existing jobs before new reservations', () => {

@@ -1,0 +1,2840 @@
+{
+  "kind": "ukit-v5-02-goal-installed",
+  "scenarioFamily": "S30 goal",
+  "version": "5.2.63",
+  "recordedAt": "2026-12-16T06:45:20.224Z",
+  "node": "v22.22.1",
+  "platform": "Darwin arm64",
+  "candidate": {
+    "packed": "npm pack of the working tree",
+    "integrity": "sha512-ZEkbmZAZ2M6RwU+E8kckhqy+hbVDTr0h2YrqOHphAS7CS/7rCQmKfypUnwvBfSaTJefgODmxK+vwKeON38+ixw==",
+    "installedInto": "isolated npm prefix + isolated HOME"
+  },
+  "layout": {
+    "isolatedHome": "$W/home",
+    "realHomeTouched": false,
+    "projects": [
+      "p-main",
+      "p-other",
+      "p-stop"
+    ],
+    "realHomeUkitUntouched": true
+  },
+  "ledger": {
+    "row": "V5-02",
+    "openRequirements": 330
+  },
+  "checks": [
+    {
+      "id": "S30.candidate-resolved",
+      "ok": true,
+      "mode": "cli",
+      "why": "the installed ukit binary resolves inside the isolated prefix and reports the candidate version",
+      "observed": {
+        "installedVersion": "5.2.63",
+        "repoVersion": "5.2.63",
+        "ukitResolvesInsideIsolatedPrefix": true,
+        "cliVersionOutput": "ukit 5.2.63",
+        "tarballIntegrity": "sha512-ZEkbmZAZ2M6RwU+E8kckhqy+hbVDTr0h2YrqOHphAS7CS/7rCQmKfypUnwvBfSaTJefgODmxK+vwKeON38+ixw=="
+      }
+    },
+    {
+      "id": "S30.source-package-installed-same",
+      "ok": true,
+      "mode": "cli",
+      "why": "edited repo source, the packed package and the installed project copy of the goal runtime are byte-identical",
+      "observed": [
+        {
+          "file": "template_project/.claude/ukit/runtime/mission/goal.mjs",
+          "sha256": "d566c5889852d1b2",
+          "repoEqualsPackage": true,
+          "installedProjectCopyEqualsPackage": true
+        },
+        {
+          "file": "template_project/.claude/ukit/runtime/mission/hooks.mjs",
+          "sha256": "5fa073f9d6b18cfd",
+          "repoEqualsPackage": true,
+          "installedProjectCopyEqualsPackage": true
+        },
+        {
+          "file": "template_project/.claude/ukit/runtime/mission/controller.mjs",
+          "sha256": "9743ad74786e613b",
+          "repoEqualsPackage": true,
+          "installedProjectCopyEqualsPackage": true
+        },
+        {
+          "file": "template_project/.claude/ukit/runtime/mission/native-goal.mjs",
+          "sha256": "f603a601b4432475",
+          "repoEqualsPackage": true,
+          "installedProjectCopyEqualsPackage": true
+        },
+        {
+          "file": "template_project/.claude/ukit/runtime/mission/plan.mjs",
+          "sha256": "8a4ccb27bb838340",
+          "repoEqualsPackage": true,
+          "installedProjectCopyEqualsPackage": true
+        },
+        {
+          "file": "src/cli/commands/mission.js",
+          "sha256": "a1ee4b57c1bc2aeb",
+          "repoEqualsPackage": true,
+          "installedProjectCopyEqualsPackage": "n/a (CLI-side file, runs from the package)"
+        }
+      ]
+    },
+    {
+      "id": "S30.hook-entry-points-resolve",
+      "ok": true,
+      "mode": "replay",
+      "why": "every registered hook command runs the installed hook-chain-runner, and the dispatch tools (Agent, Task) plus prompt/stop/session-start events each have a registered group",
+      "observed": {
+        "hookCommands": 24,
+        "viaInstalledChainRunner": 24,
+        "groupsMatching": {
+          "preToolUseAgent": 2,
+          "preToolUseTask": 2,
+          "postToolUseAgent": 1,
+          "userPromptSubmit": 1,
+          "stop": 1,
+          "sessionStart": 1
+        }
+      }
+    },
+    {
+      "id": "S30.no-goal-before-dispatch",
+      "ok": true,
+      "mode": "replay",
+      "why": "an owner prompt and a non-dispatch tool call are journaled but activate no goal: activation waits for the first agent dispatch",
+      "observed": {
+        "userPromptsJournaled": 1,
+        "goalActivateEvents": 0,
+        "nonDispatchToolPreToolUseExits": [
+          0,
+          0
+        ],
+        "statusGoalLine": "(none)"
+      }
+    },
+    {
+      "id": "S30.first-dispatch-activates-one-goal",
+      "ok": true,
+      "mode": "replay",
+      "why": "the first PreToolUse Agent payload writes one goal.activate bound to the session's first owner prompt and one dispatch event on that goal, and `ukit mission status` reports it",
+      "observed": {
+        "goalActivateEvents": 1,
+        "goalId": "G-cdc0cf3961",
+        "boundPromptId": "P-1",
+        "firstUserPromptId": "P-1",
+        "dispatchGoalId": "G-cdc0cf3961",
+        "dispatchHost": "claude",
+        "dispatchSeq": 8,
+        "activateSeq": 7,
+        "denied": null,
+        "statusGoalLine": "[UKit] mission goal G-cdc0cf3961 (from P-1): 1 dispatch(es), 1 running, 0 open job(s)"
+      }
+    },
+    {
+      "id": "S30.replay-same-tool-use-id",
+      "ok": true,
+      "mode": "replay",
+      "why": "a replayed PreToolUse for the same tool_use_id (host retry) neither re-activates nor records a second dispatch",
+      "observed": {
+        "intended": {
+          "goalActivate": 1,
+          "dispatchEventsForId": 1
+        },
+        "observed": {
+          "goalActivate": 1,
+          "dispatchEventsForId": 1
+        },
+        "replayDenied": null
+      }
+    },
+    {
+      "id": "S30.concurrent-first-dispatch",
+      "ok": true,
+      "mode": "replay",
+      "why": "two concurrent first PreToolUse Agent hooks of one session produce exactly one goal.activate and two dispatches on it (activation is check-and-set under the mission lock)",
+      "observed": {
+        "intended": {
+          "goalActivate": 1,
+          "dispatchEvents": 2,
+          "distinctGoalIds": 1
+        },
+        "observed": {
+          "goalActivate": 1,
+          "dispatchEvents": 2,
+          "distinctGoalIds": 1
+        },
+        "hookExits": [
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "S30.nested-under-parent",
+      "ok": true,
+      "mode": "replay",
+      "why": "a launch from inside a subagent (agent_id set, same session) joins the parent goal and names its parent; only the unrelated control session opens a new goal",
+      "observed": {
+        "parentGoalId": "G-cdc0cf3961",
+        "nestedDispatchGoalId": "G-cdc0cf3961",
+        "parentAgent": "agent-worker-7",
+        "goalActivateInParentSession": 1,
+        "controlOtherSessionGoalId": "G-b9de5496c9",
+        "goalActivateDelta": 1
+      }
+    },
+    {
+      "id": "S30.assignments-attach-to-goal",
+      "ok": true,
+      "mode": "replay",
+      "why": "a replayed background test launch, a reviewer dispatch and the worker/job return paths (PostToolUse, task-notification) are all recorded on the one session goal",
+      "observed": {
+        "goalId": "G-cdc0cf3961",
+        "backgroundJob": {
+          "goalId": "G-cdc0cf3961",
+          "command": "yarn test",
+          "endStatus": "completed"
+        },
+        "reviewer": {
+          "goalId": "G-cdc0cf3961",
+          "subagentType": "code-reviewer"
+        },
+        "workerReturn": {
+          "status": "completed",
+          "goalId": "G-cdc0cf3961"
+        },
+        "goalActivateInSession": 1
+      }
+    },
+    {
+      "id": "S30.steering-keeps-binding",
+      "ok": true,
+      "mode": "replay",
+      "why": "a later owner prompt does not re-activate or rebind the goal; `ukit mission raw` returns the original requirement and the latest steering verbatim",
+      "observed": {
+        "goalActivateInSession": 1,
+        "goalPromptId": "P-1",
+        "latestSteeringPromptId": "P-5",
+        "nextDispatchGoalId": "G-cdc0cf3961",
+        "rawOriginalMatches": true,
+        "rawSteeringMatches": true,
+        "rawExits": [
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "S30.other-session-new-goal",
+      "ok": true,
+      "mode": "replay",
+      "why": "a distinct task in another session of the same project opens its own goal bound to its own prompt",
+      "observed": {
+        "firstSessionGoalId": "G-cdc0cf3961",
+        "otherSessionGoalId": "G-13641d4ca0",
+        "otherSessionBoundPromptId": "P-6",
+        "otherSessionFirstPromptId": "P-6",
+        "otherActivateSeq": 48
+      }
+    },
+    {
+      "id": "S30.unrelated-goal-preserved",
+      "ok": true,
+      "mode": "replay",
+      "why": "while the other task started, no event of the first session was written; afterwards the first session dispatches again on its original goal and both goals are reported separately",
+      "observed": {
+        "firstSessionEventsUnchangedDuringOtherTask": true,
+        "firstSessionNextDispatch": {
+          "goalId": "G-cdc0cf3961",
+          "seq": 50,
+          "denied": null
+        },
+        "statusFirst": "[UKit] mission goal G-cdc0cf3961 (from P-1): 5 dispatch(es), 4 running, 0 open job(s)",
+        "statusOther": "[UKit] mission goal G-13641d4ca0 (from P-6): 1 dispatch(es), 1 running, 0 open job(s)"
+      }
+    },
+    {
+      "id": "S30.same-session-reuses-goal",
+      "ok": true,
+      "mode": "replay",
+      "why": "a further dispatch in the same session and project reuses the bound goal",
+      "observed": {
+        "goalId": "G-cdc0cf3961",
+        "dispatchGoalId": "G-cdc0cf3961",
+        "goalActivateInSession": 1
+      }
+    },
+    {
+      "id": "S30.other-project-new-goal",
+      "ok": true,
+      "mode": "replay",
+      "why": "the same session id, prompt text and tool_use_id in another project get that project's own mission and goal; nothing is reused across projects",
+      "observed": {
+        "firstProjectMission": "M-mxprmy34af9a",
+        "otherProjectMission": "M-mxprn3dk34b8",
+        "firstProjectGoalId": "G-cdc0cf3961",
+        "otherProjectGoalId": "G-962ca5cc60",
+        "sameSessionIdAndToolUseId": true
+      }
+    },
+    {
+      "id": "S30.codex-cli-activation",
+      "ok": true,
+      "mode": "cli",
+      "why": "on the hookless Codex path the first `ukit mission dispatch start` activates one goal (engine codex) and the second joins it",
+      "observed": {
+        "captureOutput": "[UKit] mission: prompt captured.\nFinal report to owner: Vietnamese, sections Đã  ...[+545]",
+        "firstStart": "[UKit] mission: dispatch cx1 on goal G-3dac7c5019 (goal activated); run `ukit mission dispatch end cx1` when it finishes ...[+1]",
+        "secondStart": "[UKit] mission: dispatch cx2 on goal G-3dac7c5019; run `ukit mission dispatch end cx2` when it finishes.",
+        "repeatedStart": {
+          "exit": 0,
+          "out": "[UKit] mission: dispatch cx1 on goal G-3dac7c5019; run `ukit mission dispatch end cx1` when it finishes."
+        },
+        "goalActivate": 1,
+        "engine": "codex",
+        "dispatchEvents": 2
+      }
+    },
+    {
+      "id": "S30.native-status-cli",
+      "ok": true,
+      "mode": "cli",
+      "why": "the installed `ukit mission goal native` reports what each host adapter can observe: omp unobservable, Claude without a transcript unknown, Claude with a set goal active, Codex without a thread id unknown — each with its exact reason",
+      "observed": {
+        "omp": {
+          "status": "unobservable",
+          "reason": "omp-goal-interactive-only-no-readable-state",
+          "source": "none"
+        },
+        "claudeNoTranscript": {
+          "status": "unknown",
+          "reason": "no-transcript-path"
+        },
+        "claudeGoalSet": {
+          "status": "active",
+          "condition": "Ship the CSV export with tests"
+        },
+        "claudeNoGoal": {
+          "status": "none"
+        },
+        "codexNoThread": {
+          "status": "unknown",
+          "reason": "no-thread-id"
+        }
+      }
+    },
+    {
+      "id": "S30.activation-native-support",
+      "ok": true,
+      "mode": "replay",
+      "why": "each goal.activate records the support level actually observed: UKit continuation with an exact fallback reason when the native goal is unknown, unset or unobservable, native only when a set goal was read (counterfactual)",
+      "observed": {
+        "claudeNoTranscript": {
+          "mode": "ukit-continuation",
+          "fallbackReason": "native-state-unknown",
+          "limits": [
+            "goal-is-a-mission-event-not-a-host-object",
+            "native-goal-state-unknown",
+            "lifecycle-advances-only-on-hook-or-cli-events"
+          ]
+        },
+        "claudeNativeGoalSet": {
+          "mode": "native",
+          "continuationOwner": "host-native-goal",
+          "operation": "transcript:goal_status"
+        },
+        "claudeNoNativeGoal": {
+          "mode": "ukit-continuation",
+          "fallbackReason": "native-goal-not-set"
+        },
+        "ompFixture": {
+          "host": "omp",
+          "mode": "ukit-continuation",
+          "fallbackReason": "native-unavailable"
+        }
+      }
+    },
+    {
+      "id": "S30.native-met-not-closure",
+      "ok": true,
+      "mode": "replay",
+      "why": "replayed Stop hooks with a native goal judged met or cleared record nativeMetIsNotClosure and the UKit goal stays open (no goal.close, close-check not closable); an active native goal hands continuation to the host (control)",
+      "observed": {
+        "continuationEvents": [
+          {
+            "native": "met",
+            "owner": "ukit-stop-gate",
+            "nativeMetIsNotClosure": true
+          },
+          {
+            "native": "cleared",
+            "owner": "ukit-stop-gate",
+            "nativeMetIsNotClosure": true
+          },
+          {
+            "native": "active",
+            "owner": "host-native-goal",
+            "nativeMetIsNotClosure": false
+          }
+        ],
+        "goalCloseEvents": 0,
+        "closeCheck": {
+          "exit": 1,
+          "line": "[UKit] mission close-check: not-closable (0/8 requirement(s) satisfied)"
+        },
+        "statusGoalLine": "[UKit] mission goal G-89d44a6e97 (from P-9): 1 dispatch(es), 1 running, 0 open job(s)"
+      }
+    },
+    {
+      "id": "S30.stop-fences-new-dispatch",
+      "ok": true,
+      "mode": "replay",
+      "why": "an owner STOP records one goal.stop naming the running dispatch, and the next PreToolUse Agent is denied and recorded as killed for owner-stop",
+      "observed": {
+        "stopContextNamesRunning": true,
+        "stopContextHead": "[owner STOP] state saved (checkpoint #1); no new work starts until the owner explicitly resumes. Still running and owned by this task, stop them now with the ho ...[+56]",
+        "goalStopEvents": 1,
+        "runningAtStop": [
+          "w1"
+        ],
+        "newDispatchDenied": "Owner STOP is in effect for this session: no new tool, shell command, edit or subagent may start until the owner sends a ...[+53]",
+        "newDispatchEndReason": "owner-stop"
+      }
+    },
+    {
+      "id": "S30.stop-survives-session-restart-replay",
+      "ok": true,
+      "mode": "replay",
+      "why": "after replayed compact and resume SessionStart hooks and an \"ok\" acknowledgement the same goal is still stopped and a new dispatch is still denied; a repeated STOP adds no second goal.stop",
+      "observed": {
+        "afterCompactResumeAndAck": {
+          "newDispatchDenied": "Owner STOP is in effect for this session: no new tool, shell command, edit or su ...[+93]",
+          "goalResumeEvents": 0
+        },
+        "duplicateStopAddsNoEvent": true,
+        "secondStopContext": "[owner STOP] state saved (checkpoint #2); no new work starts until the owner explicitly resumes. Sti ...[+116]",
+        "goalActivateEvents": 1,
+        "statusGoalLine": "[UKit] mission goal G-cffa62c264 (from P-1): 3 dispatch(es), 1 running, 1 open job(s)"
+      }
+    },
+    {
+      "id": "S30.resume-refused-under-foreign-lease",
+      "ok": true,
+      "mode": "replay",
+      "why": "while another session holds the controller lease, an explicit owner resume prompt records no goal.resume and the goal stays stopped",
+      "observed": {
+        "controllerAcquireBySecondSession": "[UKit] mission: controller acquire ok (generation 1).",
+        "goalResumeEvents": 0,
+        "goalStopped": "stopped",
+        "resumePromptContext": "Owner prompt P-5 is Vietnamese: read the original directly — it is the source of truth for every requirement, term and name (do not translate or rewrite the ask ...[+672]"
+      }
+    },
+    {
+      "id": "S30.refused-resume-keeps-fence",
+      "ok": true,
+      "mode": "replay",
+      "why": "the refused resume lifted the journal STOP but not the goal stop: after the lease is released a new dispatch is still denied until a resume is recorded (regression: before the fix it was admitted)",
+      "observed": {
+        "controllerRelease": "[UKit] mission: controller release ok.",
+        "dispatchAfterReleaseDenied": "Owner STOP is in effect for this task: no new subagent may start until the owner ...[+61]",
+        "dispatchEndReason": "owner-stop",
+        "goalResumeEvents": 0
+      }
+    },
+    {
+      "id": "S30.resume-after-release",
+      "ok": true,
+      "mode": "replay",
+      "why": "with no foreign lease the owner resume records goal.resume on the original goal, settles the stop-requested worker as killed, and the next dispatch is admitted on the same goalId",
+      "observed": {
+        "goalResume": {
+          "count": 1,
+          "goalId": "G-cffa62c264",
+          "seq": 32
+        },
+        "originalGoalId": "G-cffa62c264",
+        "nextDispatch": {
+          "goalId": "G-cffa62c264",
+          "denied": null,
+          "seq": 37
+        },
+        "stopRequestedWorkerSettled": "killed",
+        "goalActivateEvents": 1
+      }
+    },
+    {
+      "id": "S30.no-secret-in-goal-events",
+      "ok": true,
+      "mode": "replay",
+      "why": "a prompt carrying a planted password and vendor key activates a goal normally, and neither value appears in any mission event or the status output",
+      "observed": {
+        "leakHits": [],
+        "goalActivateForSecretPrompt": 1,
+        "eventsScanned": 84
+      }
+    }
+  ],
+  "items": [
+    {
+      "item": "V5-02:001",
+      "verdict": "not-proved",
+      "why": "section heading / whole-workstream outcome: it bundles live long-request, sol-review and host-turn obligations beyond this replay harness",
+      "checks": [],
+      "textSha": "77286c42d9c5b62e"
+    },
+    {
+      "item": "V5-02:002",
+      "verdict": "not-proved",
+      "why": "section heading / whole-workstream outcome: it bundles live long-request, sol-review and host-turn obligations beyond this replay harness",
+      "checks": [],
+      "textSha": "e74714fcf8b432a9"
+    },
+    {
+      "item": "V5-02:003",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "c4559dcff7ed16c5"
+    },
+    {
+      "item": "V5-02:004",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "255f1619ea2f6b87"
+    },
+    {
+      "item": "V5-02:005",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "c33d0e323bad9b3e"
+    },
+    {
+      "item": "V5-02:006",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "890ab5635f32d512"
+    },
+    {
+      "item": "V5-02:007",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "aa2ae486d0c58842"
+    },
+    {
+      "item": "V5-02:009",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "43c9451ec8ab09ca"
+    },
+    {
+      "item": "V5-02:011",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "2ad18a73b09a8fb6"
+    },
+    {
+      "item": "V5-02:012",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "1beee886ac1a0c48"
+    },
+    {
+      "item": "V5-02:015",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "f21196c31e911ad6"
+    },
+    {
+      "item": "V5-02:016",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "4b5e82fcf3866930"
+    },
+    {
+      "item": "V5-02:017",
+      "verdict": "not-proved",
+      "why": "the Vietnamese owner-facing report is produced by the host model, not observed here",
+      "checks": [],
+      "textSha": "b86517e6a5950f53"
+    },
+    {
+      "item": "V5-02:018",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "26d4556fc32a3986"
+    },
+    {
+      "item": "V5-02:019",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "066ef74c67b01356"
+    },
+    {
+      "item": "V5-02:020",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "f6167ed6ec5596fc"
+    },
+    {
+      "item": "V5-02:021",
+      "verdict": "not-proved",
+      "why": "section heading / whole-workstream outcome: it bundles live long-request, sol-review and host-turn obligations beyond this replay harness",
+      "checks": [],
+      "textSha": "cb4f26c0c29e0c7f"
+    },
+    {
+      "item": "V5-02:022",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "9733f6006099eb13"
+    },
+    {
+      "item": "V5-02:023",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "0fbc9f6c7195f31f"
+    },
+    {
+      "item": "V5-02:024",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "5843a29ddd40edf9"
+    },
+    {
+      "item": "V5-02:025",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "b198ff39da9ef6a6"
+    },
+    {
+      "item": "V5-02:026",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "ec60e23bc10f46e6"
+    },
+    {
+      "item": "V5-02:027",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "6ae8f996b8cd2fcb"
+    },
+    {
+      "item": "V5-02:028",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "4af977faf3a4dc8d"
+    },
+    {
+      "item": "V5-02:029",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "23719e0a8250ad7d"
+    },
+    {
+      "item": "V5-02:030",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "bca766c709743f1d"
+    },
+    {
+      "item": "V5-02:031",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "cf8cedf4d23c5fd9"
+    },
+    {
+      "item": "V5-02:032",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "e4f5cdbcba959038"
+    },
+    {
+      "item": "V5-02:033",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "3d07f8a2b303b654"
+    },
+    {
+      "item": "V5-02:034",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "8a33d9ed64867170"
+    },
+    {
+      "item": "V5-02:035",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "ac555530df205e35"
+    },
+    {
+      "item": "V5-02:036",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "1717594c7b354bf1"
+    },
+    {
+      "item": "V5-02:037",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "d3d7b8100609a745"
+    },
+    {
+      "item": "V5-02:038",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "489de2f047c2a336"
+    },
+    {
+      "item": "V5-02:039",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "f650a3001bb3af72"
+    },
+    {
+      "item": "V5-02:040",
+      "verdict": "not-proved",
+      "why": "no baseline candidate was measured, so no comparison or improvement is claimed",
+      "checks": [],
+      "textSha": "3de537380bd39a7d"
+    },
+    {
+      "item": "V5-02:041",
+      "verdict": "not-proved",
+      "why": "section heading / whole-workstream outcome: it bundles live long-request, sol-review and host-turn obligations beyond this replay harness",
+      "checks": [],
+      "textSha": "5b810ef6bed81480"
+    },
+    {
+      "item": "V5-02:042",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "42bb1416ef2e794c"
+    },
+    {
+      "item": "V5-02:043",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "2cfb40951127669a"
+    },
+    {
+      "item": "V5-02:047",
+      "verdict": "proved",
+      "why": "a PreToolUse Agent launch carrying a subagent agent_id in the same session was recorded on the parent's existing goal (same goalId, parentAgent set, no second goal.activate); a launch in another session opened its own goal (control)",
+      "checks": [
+        "S30.nested-under-parent"
+      ],
+      "textSha": "d6fd5c91c49e7253"
+    },
+    {
+      "item": "V5-02:048",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "55c6209b0c556828"
+    },
+    {
+      "item": "V5-02:049",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "1aeadbba39419f00"
+    },
+    {
+      "item": "V5-02:050",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "34bdbb720507861f"
+    },
+    {
+      "item": "V5-02:051",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "7b877ca5574af8b4"
+    },
+    {
+      "item": "V5-02:052",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "f8603da10376116d"
+    },
+    {
+      "item": "V5-02:053",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "d2b82db818480d76"
+    },
+    {
+      "item": "V5-02:054",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "416cfd0818e6b645"
+    },
+    {
+      "item": "V5-02:055",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "da466323c7a907e3"
+    },
+    {
+      "item": "V5-02:056",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "b9a63daab20383da"
+    },
+    {
+      "item": "V5-02:058",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "21658d62ab46d051"
+    },
+    {
+      "item": "V5-02:061",
+      "verdict": "not-proved",
+      "why": "section heading / whole-workstream outcome: it bundles live long-request, sol-review and host-turn obligations beyond this replay harness",
+      "checks": [],
+      "textSha": "71e32925d479375f"
+    },
+    {
+      "item": "V5-02:068",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "c0071218ce8cb487"
+    },
+    {
+      "item": "V5-02:069",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "750cea7baf106d35"
+    },
+    {
+      "item": "V5-02:070",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "02370f47d73756e0"
+    },
+    {
+      "item": "V5-02:071",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "db25bba860df71a1"
+    },
+    {
+      "item": "V5-02:072",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "bc670ab366c8fbdb"
+    },
+    {
+      "item": "V5-02:073",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "59dfb892ec985ae7"
+    },
+    {
+      "item": "V5-02:074",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "03825b5c98ebda7b"
+    },
+    {
+      "item": "V5-02:075",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "23002ce72f79eddc"
+    },
+    {
+      "item": "V5-02:077",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "c9f720e0f2d3ed9d"
+    },
+    {
+      "item": "V5-02:078",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "303466598bf32659"
+    },
+    {
+      "item": "V5-02:079",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "cd3f6ca766908c93"
+    },
+    {
+      "item": "V5-02:080",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "c232c248cc12bb41"
+    },
+    {
+      "item": "V5-02:081",
+      "verdict": "not-proved",
+      "why": "section heading / whole-workstream outcome: it bundles live long-request, sol-review and host-turn obligations beyond this replay harness",
+      "checks": [],
+      "textSha": "a32843ede5b9ad3e"
+    },
+    {
+      "item": "V5-02:084",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "87196e179c18c221"
+    },
+    {
+      "item": "V5-02:087",
+      "verdict": "proved",
+      "why": "a replayed Claude Stop hook with a native goal judged met or cleared recorded goal.continuation with nativeMetIsNotClosure and left the UKit goal open (no goal.close; close-check not closable); an active native goal recorded owner host-native-goal without that flag (control)",
+      "checks": [
+        "S30.native-met-not-closure"
+      ],
+      "textSha": "8b2d2f8c247d3229"
+    },
+    {
+      "item": "V5-02:088",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "5f2131ad24093bc3"
+    },
+    {
+      "item": "V5-02:089",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "892027f9f80cefc1"
+    },
+    {
+      "item": "V5-02:090",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "d10ed2704ae3cd3c"
+    },
+    {
+      "item": "V5-02:091",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "d6cf212a67dd4377"
+    },
+    {
+      "item": "V5-02:093",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "fd72fcb25e907323"
+    },
+    {
+      "item": "V5-02:094",
+      "verdict": "not-proved",
+      "why": "no baseline candidate was measured, so no comparison or improvement is claimed",
+      "checks": [],
+      "textSha": "2c365833a05cee4f"
+    },
+    {
+      "item": "V5-02:095",
+      "verdict": "proved",
+      "why": "the installed CLI reports omp as unobservable and Claude without a transcript as unknown with the exact reason, and each goal.activate records the native support level with a fallbackReason (counterfactual: a transcript with an active native goal yields mode native)",
+      "checks": [
+        "S30.native-status-cli",
+        "S30.activation-native-support"
+      ],
+      "textSha": "23ef284c12bff299"
+    },
+    {
+      "item": "V5-02:096",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "593c7bad9f5fdb4a"
+    },
+    {
+      "item": "V5-02:097",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "b051fb6a2a5bb0cd"
+    },
+    {
+      "item": "V5-02:099",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "85651b999260b1b8"
+    },
+    {
+      "item": "V5-02:100",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "d5d04c0fae6817cc"
+    },
+    {
+      "item": "V5-02:101",
+      "verdict": "not-proved",
+      "why": "section heading / whole-workstream outcome: it bundles live long-request, sol-review and host-turn obligations beyond this replay harness",
+      "checks": [],
+      "textSha": "25a51ca735aa276d"
+    },
+    {
+      "item": "V5-02:103",
+      "verdict": "not-proved",
+      "why": "owner (session) and project mismatches were shown to get new goals, but no task-provenance mismatch (a new task after the goal closed in the same session) was driven: goal close was not run",
+      "checks": [],
+      "textSha": "c0845e001e8774fc"
+    },
+    {
+      "item": "V5-02:108",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "bb10730a94e4803e"
+    },
+    {
+      "item": "V5-02:109",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "de664312a547a3e7"
+    },
+    {
+      "item": "V5-02:110",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "584744c4faf8bfe2"
+    },
+    {
+      "item": "V5-02:111",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "b8c770a648c1bf8e"
+    },
+    {
+      "item": "V5-02:112",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "e8955b4ecbb42c84"
+    },
+    {
+      "item": "V5-02:113",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "534ac8fe8015d4aa"
+    },
+    {
+      "item": "V5-02:114",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "d441ec56c86a47ad"
+    },
+    {
+      "item": "V5-02:115",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "be73847b9dfd21d8"
+    },
+    {
+      "item": "V5-02:116",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "c66b919623ef6ade"
+    },
+    {
+      "item": "V5-02:117",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "e72450382f92a1ba"
+    },
+    {
+      "item": "V5-02:118",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "450df01ff43d202f"
+    },
+    {
+      "item": "V5-02:119",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "d33e1fbbad4a3352"
+    },
+    {
+      "item": "V5-02:120",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "f7ab3b99d10c2287"
+    },
+    {
+      "item": "V5-02:121",
+      "verdict": "not-proved",
+      "why": "section heading / whole-workstream outcome: it bundles live long-request, sol-review and host-turn obligations beyond this replay harness",
+      "checks": [],
+      "textSha": "55d87893effd7fa5"
+    },
+    {
+      "item": "V5-02:129",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "9f783d536dddfc7e"
+    },
+    {
+      "item": "V5-02:132",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "bb2d10586cd98473"
+    },
+    {
+      "item": "V5-02:134",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "9160c370587ab755"
+    },
+    {
+      "item": "V5-02:135",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "3fd786bd9d5cf8b2"
+    },
+    {
+      "item": "V5-02:140",
+      "verdict": "not-proved",
+      "why": "worker, background test and reviewer launches were replayed as hook payloads; no real background test job or reviewer ran",
+      "checks": [],
+      "textSha": "435bc94e76363791"
+    },
+    {
+      "item": "V5-02:141",
+      "verdict": "not-proved",
+      "why": "section heading / whole-workstream outcome: it bundles live long-request, sol-review and host-turn obligations beyond this replay harness",
+      "checks": [],
+      "textSha": "a80a04e57084b4bd"
+    },
+    {
+      "item": "V5-02:143",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "ecbc85074289263f"
+    },
+    {
+      "item": "V5-02:148",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "fe29b56a23c0a184"
+    },
+    {
+      "item": "V5-02:149",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "fdfd9fc125ea5942"
+    },
+    {
+      "item": "V5-02:150",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "f665504c56bbd680"
+    },
+    {
+      "item": "V5-02:151",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "e767f4980e26ef5f"
+    },
+    {
+      "item": "V5-02:152",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "1fb19eb258ae4f36"
+    },
+    {
+      "item": "V5-02:153",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "e857b07bf5bddcb0"
+    },
+    {
+      "item": "V5-02:154",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "639b7d4f1dc325fa"
+    },
+    {
+      "item": "V5-02:155",
+      "verdict": "not-proved",
+      "why": "no baseline candidate was measured, so no comparison or improvement is claimed",
+      "checks": [],
+      "textSha": "7fab090274660b22"
+    },
+    {
+      "item": "V5-02:156",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "98610810c89fe216"
+    },
+    {
+      "item": "V5-02:157",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "0c7a7b3e8d2fcb76"
+    },
+    {
+      "item": "V5-02:158",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "aff1a5aeecb6e22e"
+    },
+    {
+      "item": "V5-02:159",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "6a2b8aa38344d5fe"
+    },
+    {
+      "item": "V5-02:160",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "692122fe314053f2"
+    },
+    {
+      "item": "V5-02:161",
+      "verdict": "not-proved",
+      "why": "section heading / whole-workstream outcome: it bundles live long-request, sol-review and host-turn obligations beyond this replay harness",
+      "checks": [],
+      "textSha": "33335937d2a6635c"
+    },
+    {
+      "item": "V5-02:168",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "22ac26e0e10aeefb"
+    },
+    {
+      "item": "V5-02:169",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "56603c5b164c36d1"
+    },
+    {
+      "item": "V5-02:170",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "1b0f997e670da8ad"
+    },
+    {
+      "item": "V5-02:171",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "e14da9cf271ad7d1"
+    },
+    {
+      "item": "V5-02:172",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "67527b6b83853747"
+    },
+    {
+      "item": "V5-02:173",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "5aed59f7f9455986"
+    },
+    {
+      "item": "V5-02:174",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "5d4d98975cd97f4f"
+    },
+    {
+      "item": "V5-02:175",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "ca11fd88436a7833"
+    },
+    {
+      "item": "V5-02:176",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "71d4dc2168f250d9"
+    },
+    {
+      "item": "V5-02:177",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "cc1d43e97ec388eb"
+    },
+    {
+      "item": "V5-02:178",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "06c1679652bf6deb"
+    },
+    {
+      "item": "V5-02:179",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "25e12796909de9d7"
+    },
+    {
+      "item": "V5-02:180",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "2c6eb6d1ddbb81cf"
+    },
+    {
+      "item": "V5-02:181",
+      "verdict": "not-proved",
+      "why": "section heading / whole-workstream outcome: it bundles live long-request, sol-review and host-turn obligations beyond this replay harness",
+      "checks": [],
+      "textSha": "eae4aef1a922b7f7"
+    },
+    {
+      "item": "V5-02:185",
+      "verdict": "not-proved",
+      "why": "the stop survived replayed compact/resume SessionStart hooks only; a real host compaction, reconnect and native goal change were not performed",
+      "checks": [],
+      "textSha": "a236bf8e1fb8dc68"
+    },
+    {
+      "item": "V5-02:186",
+      "verdict": "not-proved",
+      "why": "the resume was checked against controller authority only; validation against the current scope was not exercised",
+      "checks": [],
+      "textSha": "383f2da6d442f6a0"
+    },
+    {
+      "item": "V5-02:188",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "baf585ecebc62d07"
+    },
+    {
+      "item": "V5-02:189",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "4842f13841161c2b"
+    },
+    {
+      "item": "V5-02:190",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "64d98d2d8ea21f2d"
+    },
+    {
+      "item": "V5-02:191",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "6c1e3a9dfd0dfaf6"
+    },
+    {
+      "item": "V5-02:192",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "ba0a1c8e8e4a5874"
+    },
+    {
+      "item": "V5-02:193",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "94938a5026c33dde"
+    },
+    {
+      "item": "V5-02:194",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "2113cf502a09249c"
+    },
+    {
+      "item": "V5-02:195",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "28983b31fbc82f3e"
+    },
+    {
+      "item": "V5-02:196",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "e09c09dc962fd2a3"
+    },
+    {
+      "item": "V5-02:197",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "0af92f0936c24158"
+    },
+    {
+      "item": "V5-02:198",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "f794f0019f065bd9"
+    },
+    {
+      "item": "V5-02:199",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "e4fe19cb7e1e5cc3"
+    },
+    {
+      "item": "V5-02:200",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "916f3e5f478061fa"
+    },
+    {
+      "item": "V5-02:201",
+      "verdict": "not-proved",
+      "why": "section heading / whole-workstream outcome: it bundles live long-request, sol-review and host-turn obligations beyond this replay harness",
+      "checks": [],
+      "textSha": "98cba749de65ddff"
+    },
+    {
+      "item": "V5-02:208",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "3d19ec36ebebf0f5"
+    },
+    {
+      "item": "V5-02:209",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "2d939c34b39eaf17"
+    },
+    {
+      "item": "V5-02:210",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "347905041b5e3df4"
+    },
+    {
+      "item": "V5-02:211",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "c571e6651c8b5759"
+    },
+    {
+      "item": "V5-02:212",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "e44ec59f2a95eb6b"
+    },
+    {
+      "item": "V5-02:213",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "9b24ac39d7d1ab21"
+    },
+    {
+      "item": "V5-02:214",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "1982c27ca4a7852d"
+    },
+    {
+      "item": "V5-02:215",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "71c4897be346a824"
+    },
+    {
+      "item": "V5-02:216",
+      "verdict": "not-proved",
+      "why": "no baseline candidate was measured, so no comparison or improvement is claimed",
+      "checks": [],
+      "textSha": "a12b30510893dba4"
+    },
+    {
+      "item": "V5-02:217",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "502f29d65e4f4d4c"
+    },
+    {
+      "item": "V5-02:218",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "56585e0705151d14"
+    },
+    {
+      "item": "V5-02:219",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "bbd12fd446ff6b92"
+    },
+    {
+      "item": "V5-02:220",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "8b01c2c7973eddee"
+    },
+    {
+      "item": "V5-02:221",
+      "verdict": "not-proved",
+      "why": "section heading / whole-workstream outcome: it bundles live long-request, sol-review and host-turn obligations beyond this replay harness",
+      "checks": [],
+      "textSha": "f20ef98e0923268e"
+    },
+    {
+      "item": "V5-02:222",
+      "verdict": "not-proved",
+      "why": "no baseline candidate was measured, so no comparison or improvement is claimed",
+      "checks": [],
+      "textSha": "51327b1c01e95b70"
+    },
+    {
+      "item": "V5-02:223",
+      "verdict": "not-proved",
+      "why": "no baseline candidate was measured, so no comparison or improvement is claimed",
+      "checks": [],
+      "textSha": "233dd04130e2241d"
+    },
+    {
+      "item": "V5-02:225",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "ce0dd957deaf94c5"
+    },
+    {
+      "item": "V5-02:227",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "e68a5bacc1436493"
+    },
+    {
+      "item": "V5-02:228",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "ad47104acd6454ad"
+    },
+    {
+      "item": "V5-02:229",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "a3305558d76dc126"
+    },
+    {
+      "item": "V5-02:230",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "bdfa569e4457cb7a"
+    },
+    {
+      "item": "V5-02:231",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "5eab59ce99f15c53"
+    },
+    {
+      "item": "V5-02:232",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "0dbde77284603a2b"
+    },
+    {
+      "item": "V5-02:233",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "054b7de075db7e32"
+    },
+    {
+      "item": "V5-02:234",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "85695965fcb6f85b"
+    },
+    {
+      "item": "V5-02:235",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "5606ed93cfccb552"
+    },
+    {
+      "item": "V5-02:236",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "6be5439de0ada5dd"
+    },
+    {
+      "item": "V5-02:237",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "0ab02cdfbd8e5b86"
+    },
+    {
+      "item": "V5-02:238",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "7a180d0262b45ef1"
+    },
+    {
+      "item": "V5-02:239",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "decde3fad09e6993"
+    },
+    {
+      "item": "V5-02:240",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "3cab21e5883433c9"
+    },
+    {
+      "item": "V5-02:241",
+      "verdict": "not-proved",
+      "why": "section heading / whole-workstream outcome: it bundles live long-request, sol-review and host-turn obligations beyond this replay harness",
+      "checks": [],
+      "textSha": "e440bb2fb3c7003c"
+    },
+    {
+      "item": "V5-02:242",
+      "verdict": "not-proved",
+      "why": "needs a real host run (ordinary long request, installed sol-review, real background job, reconnect) — replayed hook payloads are not that",
+      "checks": [],
+      "textSha": "3b364c096f5c0ab6"
+    },
+    {
+      "item": "V5-02:243",
+      "verdict": "not-proved",
+      "why": "needs a real host run (ordinary long request, installed sol-review, real background job, reconnect) — replayed hook payloads are not that",
+      "checks": [],
+      "textSha": "65d6de87c2e337cd"
+    },
+    {
+      "item": "V5-02:248",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "bc3e3f1a9b2d020c"
+    },
+    {
+      "item": "V5-02:249",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "b4a31368832e45e4"
+    },
+    {
+      "item": "V5-02:250",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "d2693f2a276ddca5"
+    },
+    {
+      "item": "V5-02:251",
+      "verdict": "proved",
+      "why": "a new owner prompt (material input to admission) did not re-activate or rebind the session goal, and the next dispatch was admitted on it; another session's state stayed untouched",
+      "checks": [
+        "S30.steering-keeps-binding",
+        "S30.unrelated-goal-preserved"
+      ],
+      "textSha": "444a08789c7c9874"
+    },
+    {
+      "item": "V5-02:252",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "40f0867d6b8e0eb9"
+    },
+    {
+      "item": "V5-02:253",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "26f2c9c1624d62a6"
+    },
+    {
+      "item": "V5-02:254",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "6c96e502e1e95567"
+    },
+    {
+      "item": "V5-02:255",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "3c11b23a5922d6a6"
+    },
+    {
+      "item": "V5-02:256",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "0a64e96d40f52a15"
+    },
+    {
+      "item": "V5-02:258",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "c34bfaa9e7082018"
+    },
+    {
+      "item": "V5-02:259",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "19e94429bdcdf315"
+    },
+    {
+      "item": "V5-02:260",
+      "verdict": "not-proved",
+      "why": "no baseline candidate was measured, so no comparison or improvement is claimed",
+      "checks": [],
+      "textSha": "1a67611e98af225a"
+    },
+    {
+      "item": "V5-02:261",
+      "verdict": "not-proved",
+      "why": "section heading / whole-workstream outcome: it bundles live long-request, sol-review and host-turn obligations beyond this replay harness",
+      "checks": [],
+      "textSha": "386c50c48db9a4fa"
+    },
+    {
+      "item": "V5-02:268",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "32f7e3884b7da3e8"
+    },
+    {
+      "item": "V5-02:269",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "1276b1fdb9d7ed68"
+    },
+    {
+      "item": "V5-02:270",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "c0ad21e100dde323"
+    },
+    {
+      "item": "V5-02:271",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "1affb02d0887aa70"
+    },
+    {
+      "item": "V5-02:272",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "e7085fb30a57b370"
+    },
+    {
+      "item": "V5-02:273",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "759e0acc1bc5fe73"
+    },
+    {
+      "item": "V5-02:274",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "1138bbb521cf7230"
+    },
+    {
+      "item": "V5-02:275",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "cd275198f779f99f"
+    },
+    {
+      "item": "V5-02:276",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "669aee677a3b64d9"
+    },
+    {
+      "item": "V5-02:277",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "f30efc24d5e824ef"
+    },
+    {
+      "item": "V5-02:278",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "862de662ea175b62"
+    },
+    {
+      "item": "V5-02:279",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "3b0ea3d73f75bdb7"
+    },
+    {
+      "item": "V5-02:280",
+      "verdict": "proved",
+      "why": "intended counts (1 goal.activate per session, 1 dispatch event per tool_use_id) were compared with the events the installed hooks wrote for a replayed PreToolUse and for two concurrent first dispatches of a fresh session",
+      "checks": [
+        "S30.replay-same-tool-use-id",
+        "S30.concurrent-first-dispatch"
+      ],
+      "textSha": "3e550a3f65d6664b"
+    },
+    {
+      "item": "V5-02:281",
+      "verdict": "not-proved",
+      "why": "section heading / whole-workstream outcome: it bundles live long-request, sol-review and host-turn obligations beyond this replay harness",
+      "checks": [],
+      "textSha": "6b26521906c9f262"
+    },
+    {
+      "item": "V5-02:288",
+      "verdict": "not-proved",
+      "why": "native goal capability was read from transcript fixtures and CLI only; live Codex app-server and live Claude /goal were not exercised",
+      "checks": [],
+      "textSha": "fa9d391504f621cb"
+    },
+    {
+      "item": "V5-02:289",
+      "verdict": "not-proved",
+      "why": "native goal capability was read from transcript fixtures and CLI only; live Codex app-server and live Claude /goal were not exercised",
+      "checks": [],
+      "textSha": "93f8460f58549aef"
+    },
+    {
+      "item": "V5-02:290",
+      "verdict": "not-proved",
+      "why": "native goal capability was read from transcript fixtures and CLI only; live Codex app-server and live Claude /goal were not exercised",
+      "checks": [],
+      "textSha": "0d377d733ad47a57"
+    },
+    {
+      "item": "V5-02:291",
+      "verdict": "not-proved",
+      "why": "native goal capability was read from transcript fixtures and CLI only; live Codex app-server and live Claude /goal were not exercised",
+      "checks": [],
+      "textSha": "52dc77b7a61e6c85"
+    },
+    {
+      "item": "V5-02:292",
+      "verdict": "not-proved",
+      "why": "native goal capability was read from transcript fixtures and CLI only; live Codex app-server and live Claude /goal were not exercised",
+      "checks": [],
+      "textSha": "2f1cada4e41673b0"
+    },
+    {
+      "item": "V5-02:293",
+      "verdict": "not-proved",
+      "why": "native goal capability was read from transcript fixtures and CLI only; live Codex app-server and live Claude /goal were not exercised",
+      "checks": [],
+      "textSha": "7e46b9e704effa8d"
+    },
+    {
+      "item": "V5-02:294",
+      "verdict": "not-proved",
+      "why": "native goal capability was read from transcript fixtures and CLI only; live Codex app-server and live Claude /goal were not exercised",
+      "checks": [],
+      "textSha": "bcf971c0d40a5f5c"
+    },
+    {
+      "item": "V5-02:295",
+      "verdict": "not-proved",
+      "why": "native goal capability was read from transcript fixtures and CLI only; live Codex app-server and live Claude /goal were not exercised",
+      "checks": [],
+      "textSha": "7ef3877dfec9951a"
+    },
+    {
+      "item": "V5-02:296",
+      "verdict": "not-proved",
+      "why": "native goal capability was read from transcript fixtures and CLI only; live Codex app-server and live Claude /goal were not exercised",
+      "checks": [],
+      "textSha": "d22d8c14bfb3d915"
+    },
+    {
+      "item": "V5-02:297",
+      "verdict": "not-proved",
+      "why": "native goal capability was read from transcript fixtures and CLI only; live Codex app-server and live Claude /goal were not exercised",
+      "checks": [],
+      "textSha": "c2cf1f04d38687c1"
+    },
+    {
+      "item": "V5-02:298",
+      "verdict": "not-proved",
+      "why": "native goal capability was read from transcript fixtures and CLI only; live Codex app-server and live Claude /goal were not exercised",
+      "checks": [],
+      "textSha": "3e3ad177c1d71ecd"
+    },
+    {
+      "item": "V5-02:299",
+      "verdict": "not-proved",
+      "why": "native goal capability was read from transcript fixtures and CLI only; live Codex app-server and live Claude /goal were not exercised",
+      "checks": [],
+      "textSha": "5e028e5230ccf3e8"
+    },
+    {
+      "item": "V5-02:300",
+      "verdict": "not-proved",
+      "why": "native goal capability was read from transcript fixtures and CLI only; live Codex app-server and live Claude /goal were not exercised",
+      "checks": [],
+      "textSha": "0712af448f5f5998"
+    },
+    {
+      "item": "V5-02:308",
+      "verdict": "proved",
+      "why": "while a distinct task started in another session (new goal, cited by its goal.activate seq), the first session's events were unchanged and its next dispatch was admitted on its original goalId (cited by dispatch seq)",
+      "checks": [
+        "S30.other-session-new-goal",
+        "S30.unrelated-goal-preserved"
+      ],
+      "textSha": "a90ef62fce2c2637"
+    },
+    {
+      "item": "V5-02:309",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "ef10319faa09a863"
+    },
+    {
+      "item": "V5-02:310",
+      "verdict": "not-proved",
+      "why": "no baseline candidate was measured, so no comparison or improvement is claimed",
+      "checks": [],
+      "textSha": "71a96acd6113ab5a"
+    },
+    {
+      "item": "V5-02:311",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "eb1c6ac81d8891d9"
+    },
+    {
+      "item": "V5-02:312",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "35a9e4941177652d"
+    },
+    {
+      "item": "V5-02:313",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "3e2ee585df57009d"
+    },
+    {
+      "item": "V5-02:314",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "43d6d7dfc5ad5056"
+    },
+    {
+      "item": "V5-02:315",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "471713aeb2ef7f0b"
+    },
+    {
+      "item": "V5-02:316",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "369cd72714803c75"
+    },
+    {
+      "item": "V5-02:317",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "c3143dd47472c20e"
+    },
+    {
+      "item": "V5-02:318",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "2c6452dd51e0734c"
+    },
+    {
+      "item": "V5-02:319",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "a349dd7bc4a40b4c"
+    },
+    {
+      "item": "V5-02:320",
+      "verdict": "proved",
+      "why": "a new host session placed in the same project (session placement) left the existing session's goal, dispatches and admission usable; a launch attached to a parent subagent (attached ownership) stayed on the parent goal without disturbing it",
+      "checks": [
+        "S30.unrelated-goal-preserved",
+        "S30.nested-under-parent"
+      ],
+      "textSha": "047ae3ffccceb7d2"
+    },
+    {
+      "item": "V5-02:322",
+      "verdict": "not-proved",
+      "why": "needs a real host run (ordinary long request, installed sol-review, real background job, reconnect) — replayed hook payloads are not that",
+      "checks": [],
+      "textSha": "81ca0963b52e9cbf"
+    },
+    {
+      "item": "V5-02:323",
+      "verdict": "not-proved",
+      "why": "needs a real host run (ordinary long request, installed sol-review, real background job, reconnect) — replayed hook payloads are not that",
+      "checks": [],
+      "textSha": "e71c7084a4619211"
+    },
+    {
+      "item": "V5-02:325",
+      "verdict": "not-proved",
+      "why": "needs a real host run (ordinary long request, installed sol-review, real background job, reconnect) — replayed hook payloads are not that",
+      "checks": [],
+      "textSha": "da4d6842e1f55d5e"
+    },
+    {
+      "item": "V5-02:329",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "5efd2f835f50d5a4"
+    },
+    {
+      "item": "V5-02:332",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "0f0569c67f2cd530"
+    },
+    {
+      "item": "V5-02:333",
+      "verdict": "not-proved",
+      "why": "no baseline candidate was measured, so no comparison or improvement is claimed",
+      "checks": [],
+      "textSha": "9dab8b0052ef395e"
+    },
+    {
+      "item": "V5-02:340",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "323c279d019d0089"
+    },
+    {
+      "item": "V5-02:342",
+      "verdict": "not-proved",
+      "why": "needs a real host run (ordinary long request, installed sol-review, real background job, reconnect) — replayed hook payloads are not that",
+      "checks": [],
+      "textSha": "39c4531cce047445"
+    },
+    {
+      "item": "V5-02:343",
+      "verdict": "not-proved",
+      "why": "needs a real host run (ordinary long request, installed sol-review, real background job, reconnect) — replayed hook payloads are not that",
+      "checks": [],
+      "textSha": "0abd34b396d7d037"
+    },
+    {
+      "item": "V5-02:344",
+      "verdict": "not-proved",
+      "why": "needs a real host run (ordinary long request, installed sol-review, real background job, reconnect) — replayed hook payloads are not that",
+      "checks": [],
+      "textSha": "9a2005f4e633231f"
+    },
+    {
+      "item": "V5-02:348",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "1812121d57ea491f"
+    },
+    {
+      "item": "V5-02:352",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "794a07405015287f"
+    },
+    {
+      "item": "V5-02:356",
+      "verdict": "not-proved",
+      "why": "no baseline candidate was measured, so no comparison or improvement is claimed",
+      "checks": [],
+      "textSha": "930826ce7e5d4317"
+    },
+    {
+      "item": "V5-02:368",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "fc6e9e13b7ab2fd0"
+    },
+    {
+      "item": "V5-02:369",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "9fead92ee110e60b"
+    },
+    {
+      "item": "V5-02:370",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "2b8c7dec380d11e2"
+    },
+    {
+      "item": "V5-02:371",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "5fd3a38fa3d09da4"
+    },
+    {
+      "item": "V5-02:372",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "77a02a7bcf31cb73"
+    },
+    {
+      "item": "V5-02:373",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "2f36dd38a383b7f1"
+    },
+    {
+      "item": "V5-02:374",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "aebd2df6e333923a"
+    },
+    {
+      "item": "V5-02:375",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "a6a9790ac5ddb76e"
+    },
+    {
+      "item": "V5-02:376",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "a4766bbd69f1ab50"
+    },
+    {
+      "item": "V5-02:377",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "2f3d640eac9e32e3"
+    },
+    {
+      "item": "V5-02:378",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "cd7da9e762881833"
+    },
+    {
+      "item": "V5-02:379",
+      "verdict": "not-proved",
+      "why": "no baseline candidate was measured, so no comparison or improvement is claimed",
+      "checks": [],
+      "textSha": "e52cc5f9973ae83e"
+    },
+    {
+      "item": "V5-02:381",
+      "verdict": "not-proved",
+      "why": "section heading / whole-workstream outcome: it bundles live long-request, sol-review and host-turn obligations beyond this replay harness",
+      "checks": [],
+      "textSha": "414c76afbaa64a71"
+    },
+    {
+      "item": "V5-02:388",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "bd72e5a359d0f588"
+    },
+    {
+      "item": "V5-02:389",
+      "verdict": "not-proved",
+      "why": "no baseline candidate was measured, so no comparison or improvement is claimed",
+      "checks": [],
+      "textSha": "6d78d262a32fdde2"
+    },
+    {
+      "item": "V5-02:390",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "ef3ec28cd3126fbc"
+    },
+    {
+      "item": "V5-02:391",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "ff59096b8612a721"
+    },
+    {
+      "item": "V5-02:392",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "f1f44846b6a67d38"
+    },
+    {
+      "item": "V5-02:393",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "3bfbbaa5473827e7"
+    },
+    {
+      "item": "V5-02:394",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "11654fd1a8499ac2"
+    },
+    {
+      "item": "V5-02:395",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "d667baf88142fd17"
+    },
+    {
+      "item": "V5-02:396",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "5d794e5a154265fc"
+    },
+    {
+      "item": "V5-02:397",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "0fd600d634f86b75"
+    },
+    {
+      "item": "V5-02:398",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "d220866f9d2af919"
+    },
+    {
+      "item": "V5-02:399",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "3ff65d66ff0e53d3"
+    },
+    {
+      "item": "V5-02:400",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "21844e468b3c46c1"
+    },
+    {
+      "item": "V5-02:407",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "5b335eff5b469a09"
+    },
+    {
+      "item": "V5-02:408",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "64f2be11f4b2d14e"
+    },
+    {
+      "item": "V5-02:409",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "6c09f4b4ca8b7717"
+    },
+    {
+      "item": "V5-02:410",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "6604c71f275d1c80"
+    },
+    {
+      "item": "V5-02:411",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "d2d31985eda43f07"
+    },
+    {
+      "item": "V5-02:412",
+      "verdict": "not-proved",
+      "why": "no baseline candidate was measured, so no comparison or improvement is claimed",
+      "checks": [],
+      "textSha": "af023232be452654"
+    },
+    {
+      "item": "V5-02:413",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "ec7d7722e5463911"
+    },
+    {
+      "item": "V5-02:414",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "e844ca5f0f7b7530"
+    },
+    {
+      "item": "V5-02:415",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "cf7de3e7eafc0307"
+    },
+    {
+      "item": "V5-02:416",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "0c89fe9558760c2d"
+    },
+    {
+      "item": "V5-02:417",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "d20c1451a7783f85"
+    },
+    {
+      "item": "V5-02:418",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "f072c2319ddd04b6"
+    },
+    {
+      "item": "V5-02:419",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "a2b6668659d90691"
+    },
+    {
+      "item": "V5-02:420",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "3b2fe36982d7b35b"
+    },
+    {
+      "item": "V5-02:421",
+      "verdict": "not-proved",
+      "why": "section heading / whole-workstream outcome: it bundles live long-request, sol-review and host-turn obligations beyond this replay harness",
+      "checks": [],
+      "textSha": "4c4f6d42a2a32e5b"
+    },
+    {
+      "item": "V5-02:422",
+      "verdict": "not-proved",
+      "why": "needs a real host run (ordinary long request, installed sol-review, real background job, reconnect) — replayed hook payloads are not that",
+      "checks": [],
+      "textSha": "b2fd439d1544c892"
+    },
+    {
+      "item": "V5-02:423",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "294941eab5569f82"
+    },
+    {
+      "item": "V5-02:426",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "085a4843ea6be14e"
+    },
+    {
+      "item": "V5-02:427",
+      "verdict": "not-proved",
+      "why": "the Vietnamese owner-facing report is produced by the host model, not observed here",
+      "checks": [],
+      "textSha": "0c653e804fa0995f"
+    },
+    {
+      "item": "V5-02:428",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "50b764f9d348b67e"
+    },
+    {
+      "item": "V5-02:429",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "337bb9465d45f680"
+    },
+    {
+      "item": "V5-02:430",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "23e636cf7d06c256"
+    },
+    {
+      "item": "V5-02:431",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "0bf86b4b04163ce8"
+    },
+    {
+      "item": "V5-02:432",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "8f8b49efe9adcfeb"
+    },
+    {
+      "item": "V5-02:433",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "f37290e18863cf90"
+    },
+    {
+      "item": "V5-02:434",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "ad5684b14af2e371"
+    },
+    {
+      "item": "V5-02:435",
+      "verdict": "not-proved",
+      "why": "no baseline candidate was measured, so no comparison or improvement is claimed",
+      "checks": [],
+      "textSha": "db957cb62e463eda"
+    },
+    {
+      "item": "V5-02:436",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "08adf40a025ba6be"
+    },
+    {
+      "item": "V5-02:437",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "52a3633a7491c620"
+    },
+    {
+      "item": "V5-02:438",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "42c99f1d602b91f9"
+    },
+    {
+      "item": "V5-02:439",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "60e3e23e05681f94"
+    },
+    {
+      "item": "V5-02:440",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "7f12b4281508e611"
+    },
+    {
+      "item": "V5-02:441",
+      "verdict": "not-proved",
+      "why": "section heading / whole-workstream outcome: it bundles live long-request, sol-review and host-turn obligations beyond this replay harness",
+      "checks": [],
+      "textSha": "2c6c9d377a2eaa7a"
+    },
+    {
+      "item": "V5-02:442",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "f8957ea34faded6f"
+    },
+    {
+      "item": "V5-02:443",
+      "verdict": "proved",
+      "why": "after a steering prompt the goal stays bound to the original prompt id, and the installed `ukit mission raw` returns both the original and the latest steering text verbatim",
+      "checks": [
+        "S30.steering-keeps-binding"
+      ],
+      "textSha": "498d652e37c3a78f"
+    },
+    {
+      "item": "V5-02:444",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "7bf5c31675bef2a1"
+    },
+    {
+      "item": "V5-02:445",
+      "verdict": "proved",
+      "why": "goal.mjs, hooks.mjs, controller.mjs, native-goal.mjs, plan.mjs and the mission CLI are byte-identical between the edited source, the packed package and the installed project copy",
+      "checks": [
+        "S30.source-package-installed-same"
+      ],
+      "textSha": "6ce205e0c92d1839"
+    },
+    {
+      "item": "V5-02:446",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "2b03b8519debdff2"
+    },
+    {
+      "item": "V5-02:447",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "aa7982d69c789cc7"
+    },
+    {
+      "item": "V5-02:449",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "251aef17c2e86c0c"
+    },
+    {
+      "item": "V5-02:451",
+      "verdict": "proved",
+      "why": "an owner STOP recorded goal.stop naming the running dispatch and denied new dispatches; the stop and the goal identity survived replayed compact/resume SessionStart hooks and an acknowledgement; a refused resume kept the fence; the recorded resume reopened the same goalId",
+      "checks": [
+        "S30.stop-fences-new-dispatch",
+        "S30.stop-survives-session-restart-replay",
+        "S30.refused-resume-keeps-fence",
+        "S30.resume-after-release"
+      ],
+      "textSha": "8c78aece4a78a766"
+    },
+    {
+      "item": "V5-02:452",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "e04aff6265cbe02d"
+    },
+    {
+      "item": "V5-02:455",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "147dce165277b359"
+    },
+    {
+      "item": "V5-02:456",
+      "verdict": "not-proved",
+      "why": "no baseline candidate was measured, so no comparison or improvement is claimed",
+      "checks": [],
+      "textSha": "bc7265907c2c44ed"
+    },
+    {
+      "item": "V5-02:457",
+      "verdict": "not-proved",
+      "why": "no baseline candidate was measured, so no comparison or improvement is claimed",
+      "checks": [],
+      "textSha": "f65892a28eb51a3a"
+    },
+    {
+      "item": "V5-02:458",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "82b9f2ed94459324"
+    },
+    {
+      "item": "V5-02:460",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "3bd76d7ec4e31dcd"
+    },
+    {
+      "item": "V5-02:461",
+      "verdict": "not-proved",
+      "why": "section heading / whole-workstream outcome: it bundles live long-request, sol-review and host-turn obligations beyond this replay harness",
+      "checks": [],
+      "textSha": "f8605e2fb4f6ed1a"
+    },
+    {
+      "item": "V5-02:481",
+      "verdict": "not-proved",
+      "why": "section heading / whole-workstream outcome: it bundles live long-request, sol-review and host-turn obligations beyond this replay harness",
+      "checks": [],
+      "textSha": "e419b043dff80b09"
+    },
+    {
+      "item": "V5-02:482",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "7d81d6c7f41e3590"
+    },
+    {
+      "item": "V5-02:483",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "23baf0220298b57d"
+    },
+    {
+      "item": "V5-02:484",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "30c06368c25fba29"
+    },
+    {
+      "item": "V5-02:485",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "806c0a4ec2738d88"
+    },
+    {
+      "item": "V5-02:489",
+      "verdict": "not-proved",
+      "why": "native goal capability was read from transcript fixtures and CLI only; live Codex app-server and live Claude /goal were not exercised",
+      "checks": [],
+      "textSha": "470677e14397c56f"
+    },
+    {
+      "item": "V5-02:493",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "118a203fcefcec26"
+    },
+    {
+      "item": "V5-02:494",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "176209907f52d32d"
+    },
+    {
+      "item": "V5-02:495",
+      "verdict": "not-proved",
+      "why": "no baseline candidate was measured, so no comparison or improvement is claimed",
+      "checks": [],
+      "textSha": "fc402dd25a6efc52"
+    },
+    {
+      "item": "V5-02:498",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "50c93dbe703774a0"
+    },
+    {
+      "item": "V5-02:499",
+      "verdict": "not-proved",
+      "why": "no S30 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host turn, another platform, a baseline or an update path this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "260f2489cd3e8c56"
+    },
+    {
+      "item": "V5-02:500",
+      "verdict": "not-proved",
+      "why": "section heading / whole-workstream outcome: it bundles live long-request, sol-review and host-turn obligations beyond this replay harness",
+      "checks": [],
+      "textSha": "970324fc7ae4987c"
+    }
+  ],
+  "totals": {
+    "proved": 10,
+    "notProved": 320
+  },
+  "measurements": {
+    "firstDispatchHookMs": {
+      "ms": 183,
+      "hooks": 2,
+      "note": "wall time of all PreToolUse Agent hook commands for the activating dispatch, one run"
+    }
+  },
+  "limits": [
+    "Every observation is \"replay\" (hook payload piped to the exact installed hook command) or \"cli\" (installed `ukit mission`): no live host turn and no model ran, so host enforcement of a deny verdict, real subagent launches, real background jobs and real compaction/reconnect are not observed.",
+    "Native goal state comes from hand-written Claude transcript fixtures and the CLI; live Claude `/goal`, live Codex app-server `thread/goal/get` and omp `--goal` were not exercised. The omp activation case is a payload with ukit_harness=omp replayed through the Claude settings, not the omp bridge.",
+    "Platform: one macOS run; Linux/Windows and other Node versions were not exercised. No baseline candidate was measured; the one hook timing in measurements is a single run, not a comparison.",
+    "Fixed in this cycle: a goal whose resume was refused under a foreign controller lease stayed stopped but admitted new dispatches once the lease was released (the refused resume prompt had lifted the journal STOP). dispatchStart now also fences on the session goal's own stopped state; regression test tests/mission/w52StopResume.test.js.",
+    "Goal close (`ukit mission close-check --close`) needs a closable requirement graph and was not driven; the after-close path of provenance reuse is covered only by the existing source tests."
+  ]
+}
