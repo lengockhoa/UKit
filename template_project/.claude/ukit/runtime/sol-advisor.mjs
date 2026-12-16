@@ -698,8 +698,9 @@ async function runAdviseInner({
 
   // Anti-loop: identical question + unchanged state returns the previous answer with no model call.
   // The advisor config (reviewer model, effort, access) is part of the environment the answer came from: a changed
-  // config never returns an answer produced under the old one.
-  const requestHash = sha([stage, String(question).trim(), ctx.diffHash, ctx.promptsKey, sha(evidenceText), sha(planText), ctx.ownerKey, files.join('|'), ctx.binding?.config || '',
+  // config never returns an answer produced under the old one. The git HEAD is part of the candidate too: a new commit
+  // with a clean tree (same empty dirty-diff) is a different candidate and never replays the old answer.
+  const requestHash = sha([stage, String(question).trim(), ctx.diffHash, ctx.binding?.head || '', ctx.promptsKey, sha(evidenceText), sha(planText), ctx.ownerKey, files.join('|'), ctx.binding?.config || '',
     // Only the primary's own resolve/dismiss decisions count as state change (new "open" findings from the
     // previous answer do not), so re-asking the same thing without acting on it hits the cache.
     (ledger0.findings || []).filter((f) => f.status !== 'open').map((f) => `${f.id}:${f.status}`).join(',')].join('\0'), 16);
