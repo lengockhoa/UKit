@@ -88,6 +88,23 @@ describe.each(RECORDS)('v5 installed observation record $d', ({ record, raw }) =
   });
 });
 
+describe('release evidence privacy', () => {
+  it('no committed release evidence record carries a per-machine temp root or a personal home path', () => {
+    const dir = path.join(ROOT, 'docs/release/evidence');
+    const files = fs.readdirSync(dir).filter((f) => f.endsWith('.json'));
+    expect(files.length).toBeGreaterThan(0);
+    for (const f of files) {
+      const text = fs.readFileSync(path.join(dir, f), 'utf8');
+      expect(text, f).not.toMatch(/\/var\/folders\/[A-Za-z0-9_+-]{2}\//);
+      expect(text, f).not.toMatch(/var-folders-[A-Za-z0-9_+]{2}-/);
+      expect(text, f).not.toMatch(/\/tmp\/claude-\d+/);
+      // GitHub-hosted runner homes are generic, not personal.
+      expect(text, f).not.toMatch(/\/Users\/(?!<user>|runner\b|RUNNER)[^/\s"]+/);
+      expect(text, f).not.toMatch(/\/home\/(?!<user>|runner\b|RUNNER)[^/\s"]+/);
+    }
+  });
+});
+
 describe('ledger closure by installed observation', () => {
   it('the ledger closes exactly the proved items the independent audit accepted', () => {
     // Kept name (ledger refs cite it): an item closed by ANY installed record must be accepted by the newest record that observed it.
