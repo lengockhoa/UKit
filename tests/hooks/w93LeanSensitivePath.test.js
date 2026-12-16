@@ -29,8 +29,9 @@ const bundle = (root) => {
   const dir = rev._buildBundleForTest({ projectRoot: root, phase: 'final', planText: 'P', approvedPlan: 'P' });
   const t = fs.readFileSync(path.join(dir, 'bundle.md'), 'utf8'); fs.rmSync(dir, { recursive: true, force: true }); return t;
 };
-const SENSITIVE = ['.env', 'pkg/.env.local', 'keys/tls.pem', 'certs/a.key', 'store.p12', 'id_ed25519', 'credentials.json', 'src/credentials-form.vue', '.npmrc', 'ci/build.npmrc', '.netrc', '.pgpass', '.git-credentials', 'bundle.pfx', '.ukit/storage/config.json', '.claude/ukit/runtime/x.mjs'];
-const SAFE = ['.env.example', 'id_ed25519.pub', 'src/env.js', 'docs/keys.md'];
+const SENSITIVE = ['.env', 'pkg/.env.local', 'keys/tls.pem', 'certs/a.key', 'store.p12', 'id_ed25519', 'credentials.json', 'src/credentials-form.vue', '.npmrc', 'ci/build.npmrc', '.netrc', '.pgpass', '.git-credentials', 'bundle.pfx', '.ukit/storage/config.json', '.claude/ukit/runtime/x.mjs', '.env.example', 'id_ed25519.pub'];
+// S36 audit (030c9e3d): any .env* (including .env.example) and any id_* SSH key file (including .pub) is withheld from Sol packets.
+const SAFE = ['src/env.js', 'docs/keys.md'];
 
 describe('V5-13 canonical secret path filter shared by the Sol advisor and the Sol review bundle', () => {
   // V5-13 #81
