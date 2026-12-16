@@ -2,7 +2,7 @@
 // Proves: the project-owner instructions (PROJECT_IMPORTANT.md) reach the agent on every normal entry path of an INSTALLED
 // project (real `ukit install --tools=all` into a project that already owns an AGENTS.md) -- Claude session, Claude
 // subagent (SubagentStart wired in installed settings), omp session_start (installed bridge), Codex (installed AGENTS.md
-// pointer, inspectProjectImportantWiring) -- and are not re-injected on tool/Stop paths. Cases: 1 (single journey).
+// pointer, inspectProjectImportantWiring) -- and are not re-injected on tool/Stop paths. Cases: 3 (journey, sol-advisor bundle, recovery sources).
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -98,5 +98,48 @@ describe('instructions are read along each affected normal entry path', () => {
     for (const lane of ['tool_call', 'tool_result', 'before_agent_start', 'session_stop']) {
       expect(JSON.stringify(bridge.HOOK_EVENT_MAP[lane] ?? [])).not.toContain('project-important');
     }
+  });
+  it('[V5-07:023] sol-review entry: the installed Sol advisor bundle carries the owner PROJECT_IMPORTANT text and the user AGENTS.md line', async () => {
+    installProject();
+    // Installed builder only; no Codex/network call (buildAdvisorContext assembles the bundle, runAdvise is not used).
+    const adv = await import(pathToFileURL(path.join(root, '.claude', 'ukit', 'runtime', 'sol-advisor.mjs')).href);
+    const bundle = await adv.buildAdvisorContext({ projectRoot: root, sessionId: 'default', stage: 'planning', question: 'q', engine: 'claude' });
+    const rules = bundle.text.slice(bundle.text.indexOf('# PROJECT RULES'));
+    expect(rules).toContain('### PROJECT_IMPORTANT.md');
+    expect(rules).toContain(MARK);
+    // The advisor reads the first repo instruction file (CLAUDE.md, else AGENTS.md): installed CLAUDE.md wins here ...
+    expect(rules).toContain('### CLAUDE.md');
+    // ... and without a CLAUDE.md (Codex-style project) the user's own AGENTS.md line is what reaches the bundle.
+    fs.rmSync(path.join(root, 'CLAUDE.md'));
+    const codex = await adv.buildAdvisorContext({ projectRoot: root, sessionId: 'default', stage: 'planning', question: 'q', engine: 'claude' });
+    expect(codex.text).toContain('### AGENTS.md');
+    expect(codex.text).toContain('USER-AGENTS-LINE');
+    expect(codex.text).toContain(MARK);
+  });
+
+  it('[V5-08:023] recovery entry: installed SessionStart hook on resume and compact, and omp runSessionCompact, deliver the owner text', async () => {
+    installProject();
+    const env = { ...process.env, CLAUDE_PROJECT_DIR: root };
+    const runner = path.join(root, '.claude', 'ukit', 'runtime', 'hook-chain-runner.mjs');
+    for (const source of ['resume', 'compact']) {
+      const r = spawnSync('node', [runner, '--emit-verdict', '-', `${path.join(root, '.claude', 'hooks', 'project-important.sh')}:8`], {
+        input: JSON.stringify({ hook_event_name: 'SessionStart', source, cwd: root }), env, encoding: 'utf8', timeout: 20_000,
+      });
+      expect(r.status, source).toBe(0);
+      expect(r.stdout, source).toContain(HEADER);
+      expect(r.stdout, source).toContain(MARK);
+    }
+    const bridge = await import(pathToFileURL(path.join(root, '.omp', 'hooks', 'pre', 'ukit-bridge.js')).href);
+    const sent = [];
+    const pi = {
+      exec: async (cmd, args, opts = {}) => {
+        const r = spawnSync(cmd, args, { cwd: opts.cwd || root, env, encoding: 'utf8' });
+        return { code: r.status ?? 1, stdout: r.stdout || '', stderr: r.stderr || '' };
+      },
+      sendMessage: (m) => sent.push(m), logger: { warn() {}, info() {} },
+    };
+    const ctxObj = { cwd: root, sessionManager: { getSessionId: () => 'o-2', getSessionFile: () => path.join(root, 'o-2.jsonl'), getBranch: () => [] } };
+    await bridge.runSessionCompact(pi, {}, { projectRoot: root, context: ctxObj });
+    expect(sent.map((m) => String(m.content)).join('\n')).toContain(MARK);
   });
 });
