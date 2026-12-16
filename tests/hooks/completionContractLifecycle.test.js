@@ -27,7 +27,7 @@ function mk() {
   dirs.push(root);
   const route = (input) => new Promise((resolve, reject) => {
     // Semantics, not latency: concurrent routes under gate load may overrun the 3000 ms router self-deadline.
-    const child = execFile(HOOK, [], { cwd: root, env: { ...process.env, CLAUDE_PROJECT_DIR: root, UKIT_HOOK_DEADLINE_MS: '15000' }, timeout: 20000, encoding: 'utf8' }, (err, stdout, stderr) => (err && !Number.isFinite(err.code) ? reject(err) : resolve({ stdout, stderr })));
+    const child = execFile(HOOK, [], { cwd: root, env: { ...process.env, CLAUDE_PROJECT_DIR: root, UKIT_HOOK_DEADLINE_MS: '15000', UKIT_HOOK_STAGE_MS: '15000' }, timeout: 20000, encoding: 'utf8' }, (err, stdout, stderr) => (err && !Number.isFinite(err.code) ? reject(err) : resolve({ stdout, stderr })));
     child.stdin.on('error', () => {});
     child.stdin.end(JSON.stringify(input));
   });

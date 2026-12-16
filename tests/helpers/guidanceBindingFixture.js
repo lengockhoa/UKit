@@ -45,7 +45,7 @@ export function seedCoding(surface, root) {
   if (!goldens.has(surface)) {
     const dir = freshRoot();
     const res = spec.hook
-      ? spawnSync(spec.hook, [], { cwd: dir, env: { ...process.env, CLAUDE_PROJECT_DIR: dir }, input: JSON.stringify({ session_id: 'S1', prompt: CODING }), encoding: 'utf8' })
+      ? spawnSync(spec.hook, [], { cwd: dir, env: { ...process.env, CLAUDE_PROJECT_DIR: dir, UKIT_HOOK_DEADLINE_MS: '15000', UKIT_HOOK_STAGE_MS: '15000' }, input: JSON.stringify({ session_id: 'S1', prompt: CODING }), encoding: 'utf8' })
       : spawnSync(process.execPath, [spec.cli, CODING, '--root', dir, '--session-id', 'S1', '--adapter', 'codex'], { cwd: path.resolve('.'), env: { ...process.env, UKIT_SELF_IMPROVE: '0' }, encoding: 'utf8' });
     if (res.status !== 0) throw new Error(`golden ${surface} route failed: ${res.stderr}`);
     goldens.set(surface, dir);

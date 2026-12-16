@@ -31,7 +31,7 @@ function hook(root, name, payload) {
     const child = execFile('bash', [path.join(root, '.claude/hooks', name)], {
       // This suite pins route–Stop semantics, not latency: under release-gate load the router overran its
       // 3000ms self-deadline (exit 0, no state file) on HEAD as well. Same headroom as nativePublicationRouting.
-      cwd: root, env: { ...process.env, CLAUDE_PROJECT_DIR: root, ...(name === 'skill-router.sh' ? { UKIT_HOOK_DEADLINE_MS: '15000' } : {}) }, timeout: 20000, encoding: 'utf8',
+      cwd: root, env: { ...process.env, CLAUDE_PROJECT_DIR: root, ...(name === 'skill-router.sh' ? { UKIT_HOOK_DEADLINE_MS: '15000', UKIT_HOOK_STAGE_MS: '15000' } : {}) }, timeout: 20000, encoding: 'utf8',
     }, (error, stdout) => {
       if (error) return reject(error);
       resolve(stdout.trim() ? stdout : '{}');

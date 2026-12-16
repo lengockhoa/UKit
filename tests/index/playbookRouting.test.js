@@ -216,7 +216,7 @@ describe('hook path emission parity (case 6)', () => {
   function runHook({ cwd, input }) {
     return execFileSync(SKILL_ROUTER_HOOK, [], {
       cwd,
-      env: { ...process.env, CLAUDE_PROJECT_DIR: cwd, UKIT_HOOK_DEADLINE_MS: '15000' },
+      env: { ...process.env, CLAUDE_PROJECT_DIR: cwd, UKIT_HOOK_DEADLINE_MS: '15000', UKIT_HOOK_STAGE_MS: '15000' },
       input: JSON.stringify(input),
       encoding: 'utf8',
       stdio: ['pipe', 'pipe', 'pipe'],
@@ -470,7 +470,7 @@ describe('small-feature fast path end-to-end (BL-010)', () => {
 
     execFileSync(SKILL_ROUTER_HOOK, [], {
       cwd: hookRoot,
-      env: { ...process.env, CLAUDE_PROJECT_DIR: hookRoot, UKIT_HOOK_DEADLINE_MS: '15000' },
+      env: { ...process.env, CLAUDE_PROJECT_DIR: hookRoot, UKIT_HOOK_DEADLINE_MS: '15000', UKIT_HOOK_STAGE_MS: '15000' },
       input: JSON.stringify({ prompt: 'create a search-list component' }),
       encoding: 'utf8',
       stdio: ['pipe', 'pipe', 'pipe'],

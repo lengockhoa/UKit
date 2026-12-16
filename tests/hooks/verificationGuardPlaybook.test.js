@@ -125,7 +125,7 @@ describe('verification-guard playbook-finding receipts (case 5)', () => {
   function runGuard(root, extraEnv = {}) {
     return spawnSync(process.execPath, [GUARD_HOOK], {
       cwd: root,
-      env: { ...process.env, CLAUDE_PROJECT_DIR: root, UKIT_HOOK_DEADLINE_MS: '15000', ...extraEnv },
+      env: { ...process.env, CLAUDE_PROJECT_DIR: root, UKIT_HOOK_DEADLINE_MS: '15000', UKIT_HOOK_STAGE_MS: '15000', ...extraEnv },
       input: JSON.stringify({ tool_input: { command: 'git status' } }),
       encoding: 'utf8',
     });
@@ -342,7 +342,7 @@ describe('verification-guard recipe-evidence findings (cases 2 + 5 guard side)',
   function runGuard(root) {
     return spawnSync(process.execPath, [GUARD_HOOK], {
       cwd: root,
-      env: { ...process.env, CLAUDE_PROJECT_DIR: root, UKIT_HOOK_DEADLINE_MS: '15000' },
+      env: { ...process.env, CLAUDE_PROJECT_DIR: root, UKIT_HOOK_DEADLINE_MS: '15000', UKIT_HOOK_STAGE_MS: '15000' },
       input: JSON.stringify({ tool_input: { command: 'git status' } }),
       encoding: 'utf8',
     });
