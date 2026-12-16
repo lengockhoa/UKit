@@ -234,6 +234,14 @@ async function runMemoryV2(projectRoot, homeDir, args) {
       throw new Error(`Cannot promote ${record.type} records (only derived_fact or episode).`);
     }
     const isUnreviewedCandidate = record.trust_tier === 'candidate' || record.meta?.legacyStatus === 'pending';
+    // Promotion counts as approval only for the candidates `memory approve` accepts (pattern / learning
+    // candidates). Anything else unreviewed — e.g. tech-intel claims mined from untrusted artifacts — must not
+    // become a verified rule through this path.
+    const isLearningCandidate = record.provenance === 'learning-candidate';
+    const approvable = String(record.provenance ?? '').includes('pattern-candidate') || isLearningCandidate;
+    if (isUnreviewedCandidate && !approvable) {
+      throw new Error(`Cannot promote unreviewed ${record.provenance ?? 'unknown'} record ${id}: only pattern or learning candidates can be approved; review it through its own workflow.`);
+    }
     // Explicit approval only — no auto-promotion (SPEC §11,
     // memoryV2.promotion.episodeToRuleRequiresApproval). The write goes
     // through mutateMemory with expectedRevision so a concurrent writer
@@ -256,7 +264,7 @@ async function runMemoryV2(projectRoot, homeDir, args) {
             // (trust_tier 'candidate' / legacyStatus 'pending') would otherwise
             // become a project_rule that recall still excludes.
             ...(isUnreviewedCandidate
-              ? { trust_tier: 'verified', meta: { ...record.meta, legacyStatus: 'approved' } }
+              ? { trust_tier: 'verified', confidence: 0.9, meta: { ...record.meta, legacyStatus: 'approved', ...(isLearningCandidate ? { status: 'approved' } : {}) } }
               : {}),
           },
         },

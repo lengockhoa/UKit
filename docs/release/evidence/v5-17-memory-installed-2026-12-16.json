@@ -795,7 +795,10 @@
         "S33.recall-match",
         "S33.hook-injection"
       ],
-      "textSha": "78e09e4aeabcf68c"
+      "textSha": "78e09e4aeabcf68c",
+      "audit": {
+        "verdict": "accepted"
+      }
     },
     {
       "item": "V5-17:049",
@@ -882,7 +885,11 @@
         "S33.identity-copy-separate",
         "S33.identity-clone-separate"
       ],
-      "textSha": "63c3435ccb8eb3ff"
+      "textSha": "63c3435ccb8eb3ff",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "The copy (p-id-copy) and the clone (p-id-clone) both have a different directory name from the original, so they are kept apart by the alias mismatch alone. The product's real copy-vs-owner rule (projectIdentity.js: same alias + matching stamp + original root still on disk => denied) is never tested: there is no copy with the same name in another parent while the original exists. 'According to actual owner and project scope' is only covered for the easy case."
+      }
     },
     {
       "item": "V5-17:068",
@@ -928,7 +935,10 @@
         "S33.identity-clone-separate",
         "S33.identity-move-recovers"
       ],
-      "textSha": "eb4591bff4369053"
+      "textSha": "eb4591bff4369053",
+      "audit": {
+        "verdict": "accepted"
+      }
     },
     {
       "item": "V5-17:081",
@@ -1037,7 +1047,11 @@
         "S33.hook-injection",
         "S33.hook-entry-points-resolve"
       ],
-      "textSha": "d06e54bdee2d8e89"
+      "textSha": "d06e54bdee2d8e89",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "The context the CLI recall builds for a freshly learned and promoted rule carries a wrong ' [stale]' tag (recall-match observed output: 'project_rule=src/billing.js needed 3 fix commits ... [stale]'). The hook line for the same record has no tag. Cause: learn stores the command evidence locator as 'commit:<sha40>', while memoryFreshness.checkWatermarkEvidence compares it to getHeadSha(), which returns a bare sha, so the record is always stale. The mapped checks use loose includes() and accept this wrong output, so they do not verify the context construction they claim to follow."
+      }
     },
     {
       "item": "V5-17:110",
@@ -1116,7 +1130,11 @@
       "checks": [
         "S33.forget-exact-scope"
       ],
-      "textSha": "539fbe10c75f615d"
+      "textSha": "539fbe10c75f615d",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Only the deletion scope was tested: forgetting one id archives just that record, a control record stays, and an unknown id errors. Record ownership is not tested at all: nobody tries to forget a record owned by another project, user scope or session, and nothing checks that ownership is resolved before deletion. Partial."
+      }
     },
     {
       "item": "V5-17:128",
@@ -1398,7 +1416,10 @@
       "checks": [
         "S33.no-secret-in-logs"
       ],
-      "textSha": "15aab40d37a094c0"
+      "textSha": "15aab40d37a094c0",
+      "audit": {
+        "verdict": "accepted"
+      }
     },
     {
       "item": "V5-17:208",
@@ -1596,7 +1617,11 @@
       "checks": [
         "S33.index-owners"
       ],
-      "textSha": "24eadb236db954ec"
+      "textSha": "24eadb236db954ec",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "This is a record/report instruction ('Record actual primary and index owners'). S33.index-owners only names two file paths and shows that index ids are record ids, which holds by construction because the index is built from the records. It does not identify the owning components or callers. This is adjacent proof, not the owners the sentence asks for."
+      }
     },
     {
       "item": "V5-17:249",
@@ -1655,7 +1680,10 @@
         "S33.learn-idempotent",
         "S33.episode-identity"
       ],
-      "textSha": "27bfa3db5a5c8f21"
+      "textSha": "27bfa3db5a5c8f21",
+      "audit": {
+        "verdict": "accepted"
+      }
     },
     {
       "item": "V5-17:258",
@@ -1687,7 +1715,11 @@
         "S33.identity-copy-separate",
         "S33.identity-clone-separate"
       ],
-      "textSha": "e84220db94d92377"
+      "textSha": "e84220db94d92377",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Move recovery was exercised for real. But the 'distinct copy stays separate' half was only shown for differently named copies and clones (alias miss), not at the support level the product claims: same-name copy with the original root present, which must be denied. Also, newRootRegisteredForSameProject=false and oldPathRecallExit=-1 (spawn ENOENT, because the cwd was removed) were accepted without examination."
+      }
     },
     {
       "item": "V5-17:267",
@@ -1731,7 +1763,11 @@
       "checks": [
         "S33.supersession-latest-wins"
       ],
-      "textSha": "77216cb2a3f954e9"
+      "textSha": "77216cb2a3f954e9",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Precedence was only shown for docs/MEMORY.md [id]/[supersedes] tags through the CLI recall. The canonical v2 decision store has its own supersedes/superseded_by fields (records.js, writeGate isLive), and that path is not exercised. The hook-injected lookup is not checked. 'Valid' (expiry) and 'active' are not combined into the precedence check. The counterfactual shows that without the tag the latest decision does not win, so 'latest' only holds where the tag is used."
+      }
     },
     {
       "item": "V5-17:289",
@@ -1810,7 +1846,11 @@
       "checks": [
         "S33.warm-cold-lookup"
       ],
-      "textSha": "25974f082d9e77fb"
+      "textSha": "25974f082d9e77fb",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "The run does not show that the warm lookup actually reused the persisted index: bm25Cache exposes stats() reused/built, and neither that nor the file mtime is observed. Timings were 135 ms vs 133 ms on a 22-entry corpus with 1 context line, so there is no visible warm/cold difference. Equal output is guaranteed by design (rankDocs recomputes IDF). The 'comparison' is two equivalent runs at a size where it is not meaningful."
+      }
     },
     {
       "item": "V5-17:308",
@@ -1910,7 +1950,11 @@
       "checks": [
         "S33.index-refresh-scope"
       ],
-      "textSha": "0f4f3336b9451a90"
+      "textSha": "0f4f3336b9451a90",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "The refresh scope is measured by diffing content hashes of index entries. A full rebuild gives identical hashes for unchanged entries, so this check cannot tell incremental refresh from full re-tokenisation and cannot fail on a non-incremental implementation. The real signal (bm25Cache stats().built/reused) is not observed. 'Change one record' was done as add (approve) then remove (forget), never as an edit of an existing record (changed=0 both times). The latency is the wall time of a whole CLI process plus a recall process on one machine, not the refresh itself."
+      }
     },
     {
       "item": "V5-17:345",
@@ -2591,5 +2635,12 @@
     "FINDING: `memory search` still returns results when memory.enabled=false (only `recall` and hook injection honour the toggle).",
     "Fixed in this cycle: `memory v2 promote` of an unreviewed candidate left trust_tier candidate / legacyStatus pending, so the promoted rule was never recalled (policy: non-authority-trust-tier); promote now upgrades trust like `memory approve`.",
     "Compaction recovery, normal `ukit update` (A33) and a baseline-vs-candidate overhead comparison were not exercised."
-  ]
+  ],
+  "audit": {
+    "by": "independent read-only reviewer, 2026-12-16",
+    "head": "387b32cd6c97ab8b686453c55c0d537030352b2a",
+    "rule": "only items with verdict proved AND audit.verdict accepted close a ledger item",
+    "accepted": 4,
+    "rejected": 8
+  }
 }
