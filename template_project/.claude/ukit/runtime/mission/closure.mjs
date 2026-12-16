@@ -12,7 +12,7 @@ import { candidateOf, evidenceStale } from './evidence.mjs';
 import { isLiveReq, loadGraph, taskRevision } from './graph.mjs';
 import { getPrompt, listPrompts, readPromptText } from './journal.mjs';
 import { goalStatus } from './goal.mjs';
-import { readPlan, standingOwnerStop } from './plan.mjs';
+import { decisionValidity, readPlan, standingOwnerStop } from './plan.mjs';
 import { readActive } from './store.mjs';
 import { listMaterials } from './materials.mjs';
 
@@ -45,7 +45,12 @@ export async function closureCheck({ projectRoot, missionId, sessionKey = 'codex
       const verdicts = evs.map((e) => evidenceStale(projectRoot, e, curCand));
       // Evidence minted for an older revision of the task (steering bumped it since) no longer counts.
       const rev = taskRevision(g.state.tasks[ac.taskId]);
-      if (evs.every((e) => Number.isInteger(e.taskRevision) && e.taskRevision < rev)) { staleAcs.set(ac.id, { files: [], reason: 'revision-changed' }); continue; }
+      if (evs.every((e) => Number.isInteger(e.taskRevision) && e.taskRevision < rev)) {
+        staleAcs.set(ac.id, { files: [], reason: 'revision-changed' });
+        const t = g.state.tasks[ac.taskId];
+        (rep.recovery ||= []).push({ id: ac.reqId || t?.reqIds?.[0], taskId: ac.taskId, provenRevision: Math.max(...evs.map((e) => e.taskRevision)), currentRevision: rev, steeredBy: t?.revisedBy || null });
+        continue;
+      }
       if (verdicts.every(Boolean)) staleAcs.set(ac.id, { files: [...new Set(verdicts.flatMap((v) => v.files))], reason: [...new Set(verdicts.map((v) => v.reason).filter(Boolean))].join(',') || undefined });
       else if (evs.every((e) => !e.files?.length)) (rep.candidateUnbound ||= []).push(ac.id);
     }
@@ -115,6 +120,8 @@ export async function closureCheck({ projectRoot, missionId, sessionKey = 'codex
     // A goal left stopped without a standing journal STOP (e.g. a resume prompt whose goal.resume never landed) is still open.
     rep.goalStopped = gs?.stopped && !rep.ownerStop ? { goalId: gs.goalId, ts: gs.stopped.ts } : null;
     const plan = readPlan(projectRoot, mid);
+    const sd = (await decisionValidity({ projectRoot, missionId: mid })).filter((d) => !d.valid);
+    if (sd.length) rep.staleDecisions = sd; // advisory: decisions whose task/requirement/candidate changed must be re-decided
     rep.blockers = (plan?.blockers || []).map((b) => ({ id: b.id, cause: b.cause }));
     // V5-09: each remaining blocker is named with its actual cause and the safe resume trigger (its prerequisite).
     const resumeOf = new Map((plan?.blockers || []).map((b) => [b.id, b.prerequisite || '']));
@@ -142,7 +149,10 @@ export async function closureCheck({ projectRoot, missionId, sessionKey = 'codex
     if (!rep.requirements.total && !Object.keys(g.state.reqs).length) rep.items.push('no requirements recorded');
     for (const d of rep.dropped) rep.items.push(`${d.id}: dropped requirement (${d.reason}); satisfy, defer or cancel it with an owner-visible reason`);
     for (const u of rep.unverified) rep.items.push(`${u.id}: ${u.reason === 'no-task' ? 'no task' : 'no verified AC evidence'}`);
-    for (const x of rep.stale) rep.items.push(`${x.id}: stale evidence (${[x.reason, ...x.files].filter(Boolean).join(', ')})`);
+    for (const x of rep.stale) {
+      const rc = (rep.recovery || []).find((q) => q.id === x.id);
+      rep.items.push(`${x.id}: stale evidence (${[x.reason, ...x.files].filter(Boolean).join(', ')})${rc ? `; re-verify ${rc.taskId} on revision ${rc.currentRevision}${rc.steeredBy ? ` (steered by ${rc.steeredBy})` : ''}, the proof recorded for revision ${rc.provenRevision} is not reused` : ''}`);
+    }
     for (const x of rep.refused) rep.items.push(`${x.id}: refused (${x.reason}, ${x.promptId})`);
     for (const j of rep.openJobs) rep.items.push(`open job ${j.id}`);
     if (rep.ownerStop) rep.items.push(`standing owner STOP (${rep.ownerStop.promptId})`);
