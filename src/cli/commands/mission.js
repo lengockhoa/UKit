@@ -440,10 +440,14 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
       if (argv.includes('--reserve') && lang.reserveNormalized) {
         // Reserve before translating: only the requester told `reserved` translates; others reuse or wait (no second call).
         // Agent-side translation of a long master can take many minutes: the reservation is only taken over after 30 min.
-        const r = lang.reserveNormalized({ projectRoot, missionId, sha: rec.textSha256, owner: `${sessionKey || 'cli'}-${process.pid}`, staleMs: 30 * 60 * 1000 });
+        // The reservation names the operation (prompt) and, when this session holds the controller lease, its generation.
+        const ctl = await load(projectRoot, 'controller.mjs');
+        const lease = ctl?.controllerStatus?.(projectRoot, missionId);
+        const gen = lease?.active && lease.owner === sessionKey && Number.isInteger(lease.generation) ? lease.generation : null;
+        const r = lang.reserveNormalized({ projectRoot, missionId, sha: rec.textSha256, owner: `${sessionKey || 'cli'}-${process.pid}`, staleMs: 30 * 60 * 1000, binding: { promptId: rec.promptId, sessionKey, ...(gen != null ? { controllerGeneration: gen } : {}) } });
         if (r.status === 'accepted') log(`[UKit] mission: normalization for ${pid} already stored; reuse it (no new translation).`);
         else if (r.status === 'reserved') log(`[UKit] mission: reserved normalization of ${pid}; translate it, then run \`ukit mission normalize --prompt ${pid} --file <english.md>\` (if the translation fails: \`ukit mission normalize --prompt ${pid} --release\`).`);
-        else if (r.status === 'pending') log(`[UKit] mission: normalization of ${pid} is being produced by another worker; wait and run \`ukit mission normalize --prompt ${pid}\` to read it (do not translate again).`);
+        else if (r.status === 'pending') log(`[UKit] mission: normalization of ${pid} is being produced by another worker; wait and run \`ukit mission normalize --prompt ${pid}\` to read it (do not translate again).${r.owner ? ` Reserved by ${r.owner}${r.binding?.controllerGeneration != null ? `, controller generation ${r.binding.controllerGeneration}` : ''}.` : ''}`);
         else { fail(`normalize reserve refused: ${r.reason}`); }
         return;
       }
@@ -461,7 +465,10 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
       const english = await fsp.readFile(path.resolve(projectRoot, file), 'utf8');
       const model = arg('--model') || process.env.UKIT_MODEL || 'unknown';
       const src = journal.readPromptText ? journal.readPromptText(projectRoot, missionId, rec) : null;
-      const res = lang.putNormalized({ projectRoot, missionId, sha: rec.textSha256, english: redact.redactText(english).text, model, source: src?.text, producer: `${sessionKey || 'cli'}-${process.pid}`, binding: { promptId: rec.promptId, sessionKey: rec.sessionKey } });
+      // The result stays attributed to the controller generation recorded when this session reserved it (not the one now current).
+      const mine = lang.reservationOf?.(projectRoot, missionId, rec.textSha256);
+      const gen = String(mine?.owner ?? '').startsWith(`${sessionKey || 'cli'}-`) ? mine.binding?.controllerGeneration : undefined;
+      const res = lang.putNormalized({ projectRoot, missionId, sha: rec.textSha256, english: redact.redactText(english).text, model, source: src?.text, producer: `${sessionKey || 'cli'}-${process.pid}`, binding: { promptId: rec.promptId, sessionKey: rec.sessionKey, controllerGeneration: gen } });
       lang.releaseNormalizedIntent?.({ projectRoot, missionId, sha: rec.textSha256 });
       if (!res.ok) { fail(res.reason === 'budget-exhausted' ? `normalization for ${pid} already stored (budget 1); reuse it.` : `normalize refused: ${res.reason}`); return; }
       log(`[UKit] mission: English representation stored for ${pid}.`);
