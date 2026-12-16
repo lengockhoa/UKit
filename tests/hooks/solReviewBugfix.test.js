@@ -1,5 +1,5 @@
 // /ukit:sol-review bug-fix regressions (B1-B10 + mirror parity). Unit-style, <= 20 cases; temp dirs removed in afterEach.
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, afterAll, beforeAll, beforeEach, afterEach } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -14,22 +14,30 @@ const GATE = path.join(ROOT, 'template_project/.claude/hooks/sol-review-gate.mjs
 const sol = await import(pathToFileURL(RT).href);
 const gate = await import(pathToFileURL(GATE).href);
 
-const FAKE = `#!/usr/bin/env node
-const fs = require('fs');
-const a = process.argv.slice(2);
-const val = (k) => { const i = a.indexOf(k); return i >= 0 ? a[i + 1] : null; };
-if (a[0] === '--version') { console.log('codex 9.9'); process.exit(0); }
-if (a[0] === 'exec' && a.includes('--help')) { console.log('--output-schema --sandbox'); process.exit(0); }
-if (a[0] === 'login') { console.log('Logged in'); process.exit(0); }
-if (a[0] === 'exec') {
-  if (process.env.FAKE_CODEX_LOG) fs.appendFileSync(process.env.FAKE_CODEX_LOG, JSON.stringify(a) + '\\n');
-  const schema = val('--output-schema');
-  if (!schema) { if (process.env.FAKE_RM_ROUTE) { try { fs.unlinkSync(process.env.FAKE_RM_ROUTE); } catch {} } console.log('OK'); process.exit(0); }
-  fs.readFileSync(0, 'utf8');
-  fs.writeFileSync(val('-o'), JSON.stringify({ verdict: 'ĐỒNG Ý', grounds: ['g'], findings: [] }));
-  process.exit(0);
-}
-process.exit(1);
+// POSIX sh stand-in for the codex CLI (same argv contract as before, minus a ~40 ms node start per call).
+// The argv log keeps one JSON-escaped argument per line.
+const FAKE = `#!/bin/sh
+a1="$1"; help=0; schema=""; out=""; prev=""
+for x in "$@"; do
+  [ "$x" = "--help" ] && help=1
+  [ "$prev" = "--output-schema" ] && schema="$x"
+  [ "$prev" = "-o" ] && out="$x"
+  prev="$x"
+done
+[ "$a1" = "--version" ] && { echo 'codex 9.9'; exit 0; }
+[ "$a1" = "exec" ] && [ "$help" = 1 ] && { echo '--output-schema --sandbox'; exit 0; }
+[ "$a1" = "login" ] && { echo 'Logged in'; exit 0; }
+if [ "$a1" = "exec" ]; then
+  [ -n "$FAKE_CODEX_LOG" ] && printf '%s\\n' "$@" | sed 's/\\\\/\\\\\\\\/g; s/"/\\\\"/g' >> "$FAKE_CODEX_LOG"
+  if [ -z "$schema" ]; then
+    [ -n "$FAKE_RM_ROUTE" ] && rm -f "$FAKE_RM_ROUTE"
+    echo OK; exit 0
+  fi
+  cat >/dev/null
+  printf '%s' '{"verdict":"ĐỒNG Ý","grounds":["g"],"findings":[]}' > "$out"
+  exit 0
+fi
+exit 1
 `;
 
 let tmp; let saved; const dirs = [];
@@ -37,6 +45,15 @@ const SID = 'bugfix-sess';
 const g = (cwd, ...x) => execFileSync('git', x, { cwd, stdio: ['ignore', 'pipe', 'ignore'] });
 const commit = (cwd) => g(cwd, '-c', 'user.email=a@b', '-c', 'user.name=t', 'commit', '-qm', 'i');
 const mk = () => { const d = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-solbf-'))); dirs.push(d); return d; };
+// Golden committed repos built once (real git), then copied without spawning git: a.txt committed as 'x\n' / '1\n'.
+const goldens = {};
+const buildGolden = (content) => {
+  const d = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-solbf-gold-')));
+  fs.writeFileSync(path.join(d, 'a.txt'), content); g(d, 'init', '-q'); g(d, 'add', '.'); commit(d); return d;
+};
+const seed = (gold, dest) => { fs.cpSync(goldens[gold], dest, { recursive: true }); return dest; };
+beforeAll(() => { goldens.x = buildGolden('x\n'); goldens.one = buildGolden('1\n'); });
+afterAll(() => { for (const d of Object.values(goldens)) fs.rmSync(d, { recursive: true, force: true }); });
 const bundle = (root, phase = 'plan') => {
   const dir = sol._buildBundleForTest({ projectRoot: root, phase, planText: 'P', approvedPlan: 'P' });
   const t = fs.readFileSync(path.join(dir, 'bundle.md'), 'utf8'); fs.rmSync(dir, { recursive: true, force: true }); return t;
@@ -74,12 +91,14 @@ describe('B1/B2/B4 bundle', () => {
   });
   it('B2 sensitive names (untracked and tracked-modified) are withheld, id_*.pub too (S36 superset of src/index/sensitivePath.js)', () => {
     const cases = [['id_ed25519', true], ['id_ecdsa', true], ['id_rsa', true], ['id_rsa.pub', true], ['.npmrc', true], ['.netrc', true], ['k.pfx', true], ['id_ed25519.pub', true], ['notes.txt', false]];
+    // one repo reused: each untracked name is written, bundled, then removed (same state as a fresh repo per name)
+    const repo = seed('x', mk());
     for (const [name, withheld] of cases) {
-      const repo = mk(); fs.writeFileSync(path.join(repo, 'a.txt'), 'x\n'); g(repo, 'init', '-q'); g(repo, 'add', '.'); commit(repo);
       fs.writeFileSync(path.join(repo, name), 'plain-body-zzz\n');
       expect(bundle(repo, 'final').includes('plain-body-zzz'), `untracked ${name}`).toBe(!withheld);
+      fs.rmSync(path.join(repo, name));
     }
-    const repo = mk(); fs.writeFileSync(path.join(repo, 'id_ecdsa'), 'old\n'); g(repo, 'init', '-q'); g(repo, 'add', '.'); commit(repo);
+    fs.writeFileSync(path.join(repo, 'id_ecdsa'), 'old\n'); g(repo, 'add', '.'); commit(repo);
     fs.writeFileSync(path.join(repo, 'id_ecdsa'), 'plain-body-zzz\n');
     const t = bundle(repo);
     expect(t).not.toContain('plain-body-zzz'); expect(t).toContain('id_ecdsa');
@@ -143,7 +162,7 @@ describe('S1 diff/listing race', () => {
     expect(sol.patchPathsAllowed('diff --git a/x b/x\n+1\ndiff --git a/old.txt b/conf/.env\n+K=1\n', sens)).toBe(false);
   });
   it('a failing git diff is reported as unavailable, never as an empty diff', () => {
-    const d = mk(); g(d, 'init', '-q'); fs.writeFileSync(path.join(d, 'a.txt'), '1\n'); g(d, 'add', '.'); commit(d);
+    const d = seed('one', mk());
     fs.writeFileSync(path.join(d, 'a.txt'), '2\n');
     // --no-ext-diff patch fails when the configured diff driver errors; force via an invalid diff.algorithm
     g(d, 'config', 'diff.algorithm', 'not-an-algorithm');
@@ -152,7 +171,7 @@ describe('S1 diff/listing race', () => {
     expect(out).toMatch(/diff unavailable: git diff failed|diff omitted: could not list changed files/);
   });
   it('real bundle of a quiet repo still carries the diff', () => {
-    const d = mk(); g(d, 'init', '-q'); fs.writeFileSync(path.join(d, 'a.txt'), '1\n'); g(d, 'add', '.'); commit(d);
+    const d = seed('one', mk());
     fs.writeFileSync(path.join(d, 'a.txt'), '2\n');
     expect(bundle(d)).toContain('+2');
   });
@@ -182,7 +201,7 @@ describe('B3 redactReason / B6 config / B9 args / B10 catalog', () => {
   it('B6 effort reaches codex argv as a TOML string', async () => {
     setCfg({ effort: 'medium' });
     const log = path.join(tmp, 'argv.log'); process.env.FAKE_CODEX_LOG = log;
-    fs.writeFileSync(path.join(tmp, 'a.txt'), 'x\n'); g(tmp, 'init', '-q'); g(tmp, 'add', 'a.txt'); commit(tmp);
+    seed('x', tmp);
     fs.appendFileSync(path.join(tmp, '.git/info/exclude'), 'bin/\ncodexhome/\n.ukit/\n');
     sol.writeActivation(tmp, { sessionId: SID, goal: 'g', details: {} });
     sol.bindActivation(tmp, { sessionId: SID, taskInstanceId: 'T1' });
@@ -207,43 +226,44 @@ describe('B3 redactReason / B6 config / B9 args / B10 catalog', () => {
 });
 
 describe('B5 lock', () => {
+  // pid of a process that has already exited (spawnSync reaps it): provably dead holder, one spawn for the block
+  let deadPid;
+  beforeAll(() => { const r = spawnSync(process.execPath, ['-e', '0']); expect(r.status).toBe(0); deadPid = r.pid; });
   const lockPath = () => path.join(tmp, 'state.json.lock');
   const writeLock = (info, ageSec) => { fs.writeFileSync(lockPath(), JSON.stringify(info)); const t = new Date(Date.now() - ageSec * 1000); fs.utimesSync(lockPath(), t, t); };
   it('live holder with an old lock is never stolen: waiter times out, lock intact', async () => {
     const child = spawn(process.execPath, ['-e', 'setTimeout(()=>{},20000)'], { stdio: 'ignore' });
     try {
       writeLock({ pid: child.pid, host: os.hostname(), token: 'live' }, 60);
-      process.env.UKIT_SOL_REVIEW_LOCK_WAIT_MS = '300';
+      process.env.UKIT_SOL_REVIEW_LOCK_WAIT_MS = '10';
       let err; try { sol._withLockForTest(path.join(tmp, 'state.json'), () => 1); } catch (e) { err = e; }
       expect(err?.code).toBe('SOL_LOCK_TIMEOUT');
       expect(JSON.parse(fs.readFileSync(lockPath(), 'utf8')).token).toBe('live');
     } finally { child.kill('SIGKILL'); }
   });
   it('dead holder with an old lock is recovered', () => {
-    const dead = spawnSync(process.execPath, ['-e', '0']);
-    expect(dead.status).toBe(0);
-    const c = spawnSync(process.execPath, ['-e', 'console.log(process.pid)']); const pid = Number(String(c.stdout).trim());
+    const pid = deadPid;
     writeLock({ pid, host: os.hostname(), token: 'dead' }, 60);
     expect(sol._withLockForTest(path.join(tmp, 'state.json'), () => 'ran')).toBe('ran');
     expect(fs.existsSync(lockPath())).toBe(false);
     writeLock({ pid, host: os.hostname(), token: '' }, 60);
-    process.env.UKIT_SOL_REVIEW_LOCK_WAIT_MS = '200';
+    process.env.UKIT_SOL_REVIEW_LOCK_WAIT_MS = '10';
     let e2; try { sol._withLockForTest(path.join(tmp, 'state.json'), () => 1); } catch (e) { e2 = e; }
     expect(e2?.code).toBe('SOL_LOCK_TIMEOUT'); // incomplete metadata waits for the hard limit
   });
   it('.steal held + stealable dead lock: waiter times out within the deadline (no spin)', () => {
-    const c = spawnSync(process.execPath, ['-e', 'console.log(process.pid)']); const pid = Number(String(c.stdout).trim());
+    const pid = deadPid;
     writeLock({ pid, host: os.hostname(), token: 'dead' }, 60);
     fs.writeFileSync(`${lockPath()}.steal`, '');
-    process.env.UKIT_SOL_REVIEW_LOCK_WAIT_MS = '300';
+    process.env.UKIT_SOL_REVIEW_LOCK_WAIT_MS = '15';
     const t0 = Date.now(); let err; try { sol._withLockForTest(path.join(tmp, 'state.json'), () => 1); } catch (e) { err = e; }
-    expect(err?.code).toBe('SOL_LOCK_TIMEOUT'); expect(Date.now() - t0).toBeLessThan(800);
+    expect(err?.code).toBe('SOL_LOCK_TIMEOUT'); expect(Date.now() - t0).toBeLessThan(300);
     const old = new Date(Date.now() - 6000); fs.utimesSync(`${lockPath()}.steal`, old, old);
     try { sol._withLockForTest(path.join(tmp, 'state.json'), () => 1); } catch { /* timeout expected */ }
     expect(fs.existsSync(`${lockPath()}.steal`)).toBe(true); // another reaper's mutex is never expired early
   });
   it('a lock replaced between re-check and rename survives the steal', () => {
-    const c = spawnSync(process.execPath, ['-e', 'console.log(process.pid)']); const pid = Number(String(c.stdout).trim());
+    const pid = deadPid;
     writeLock({ pid, host: os.hostname(), token: 'dead' }, 60);
     sol._stealLockForTest(lockPath(), () => { fs.unlinkSync(lockPath()); fs.writeFileSync(lockPath(), JSON.stringify({ pid: process.pid, host: os.hostname(), token: 'fresh' })); });
     expect(JSON.parse(fs.readFileSync(lockPath(), 'utf8')).token).toBe('fresh');
@@ -258,7 +278,7 @@ describe('B5 lock', () => {
 
 describe('B7 gate / B8 BOM / mirrors', () => {
   it('B7 post-preflight "needs a goal" block leaves no claim-only state file', async () => {
-    fs.writeFileSync(path.join(tmp, 'a.txt'), 'x\n'); g(tmp, 'init', '-q'); g(tmp, 'add', 'a.txt'); commit(tmp);
+    seed('x', tmp);
     const rd = path.join(tmp, '.ukit/storage/cache/route-state'); fs.mkdirSync(rd, { recursive: true });
     const route = path.join(rd, `${SID}.json`);
     fs.writeFileSync(route, JSON.stringify({ sessionId: SID, engine: 'claude', taskInstanceId: 'T1' }));
@@ -274,7 +294,7 @@ describe('B7 gate / B8 BOM / mirrors', () => {
     expect(fs.existsSync(sdir) ? fs.readdirSync(sdir).filter((f) => f.endsWith('.json') && f !== 'models') : []).toEqual([]);
   });
   it('B8 BOM counter and plan files are accepted by the CLI and hash like the no-BOM plan', () => {
-    fs.writeFileSync(path.join(tmp, 'a.txt'), 'x\n'); g(tmp, 'init', '-q'); g(tmp, 'add', 'a.txt'); commit(tmp);
+    seed('x', tmp);
     fs.appendFileSync(path.join(tmp, '.git/info/exclude'), 'bin/\ncodexhome/\n.ukit/\n*.md\n*.json\n');
     sol.writeActivation(tmp, { sessionId: SID, goal: 'g', details: {} });
     sol.bindActivation(tmp, { sessionId: SID, taskInstanceId: 'T1' });

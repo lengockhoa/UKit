@@ -1,5 +1,5 @@
 // V5-04/05: concurrent-subagent cap per main task + per-assignment lane on the dispatch record.
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { cleanRoots, setup } from './_wp3-helpers.js';
 import { runHook } from '../../template_project/.claude/hooks/mission-capture.mjs';
 import { dispatchStart, resolveSubagentCap, resolveParallelDefault, STALE_RUNNING_MS } from '../../template_project/.claude/ukit/runtime/mission/goal.mjs';
@@ -8,6 +8,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 afterEach(cleanRoots);
+// Durability (fsync after every journal/event append) is ~30 ms per hook call on a loaded disk and is not what these
+// tests assert (cap, lanes, slot accounting); the writes themselves still happen. Restored in afterAll.
+beforeAll(() => { vi.spyOn(fs, 'fsyncSync').mockImplementation(() => {}); });
+afterAll(() => { vi.restoreAllMocks(); });
 const hook = (c, payload, env) => runHook({ projectRoot: c.projectRoot, deadlineMs: 6000, env, payload: { session_id: c.sessionKey, ...payload } });
 const pre = (c, id, input = {}, env) => hook(c, { hook_event_name: 'PreToolUse', tool_name: 'Agent', tool_use_id: id, tool_input: { description: `work ${id}`, subagent_type: 'general', ...input } }, env);
 const post = (c, id, extra = {}) => hook(c, { hook_event_name: 'PostToolUse', tool_name: 'Agent', tool_use_id: id, ...extra });
