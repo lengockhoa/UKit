@@ -1,4 +1,5 @@
 import fsp from 'node:fs/promises';
+import fs from 'node:fs';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
@@ -95,6 +96,7 @@ export function printMissionHelp(log = console.log) {
   log('  restore     print the verified restoration text');
   log('  checkpoint  write a semantic checkpoint now');
   log('  capture "<prompt>" | --master <file>  journal a prompt or master file (Codex has no hooks)');
+  log('  handoff-context <file>  keep a textual handoff (a summary from another session/tool, file inside the project) as an unverified hypothesis with its source; never evidence');
   log('  metrics [--all] [--json] | metrics --compare <a> <b> [--json]  continuation efficiency from the journal: turns to completion, idle gaps after terminal events, duplicate dispatches/verifications');
   log('  reply-check [--playbook <id>] --file <reply.md> | "<text>"  check a final reply against the playbook Reply contract (Codex: no hooks)');
   log('  reply-check --owner-report [--literals a,b] --file <report.md>  check the final owner report: delivery language, sections, exact literals, ledger counts, release claims');
@@ -284,7 +286,10 @@ const RECEIPT_SUBS = new Set(['guard', 'normalize', 'controller', 'plan', 'close
 // command printed). Best-effort: a journal failure never changes the command's own result, and no mission = nothing to write.
 export async function runMission(opts = {}) {
   const argv = Array.isArray(opts.argv) ? opts.argv : [];
-  const sub = String(argv[0] ?? 'status').toLowerCase();
+  // Read the subcommand the same way runMissionCommand does: after `--session <key>` is removed, so
+  // `ukit mission --session X guard …` still leaves its receipt.
+  const { argv: args } = splitSessionArg(argv, opts.sessionKey ?? SESSION_KEY);
+  const sub = String(args[0] ?? 'status').toLowerCase();
   if (!RECEIPT_SUBS.has(sub)) return runMissionCommand(opts);
   const out = opts.log || console.log;
   const lines = []; const trace = {};
@@ -296,7 +301,7 @@ export async function runMission(opts = {}) {
     const code = Number(process.exitCode) || 0;
     process.exitCode = code || prev;
     try {
-      const op = String(argv[1] ?? '').toLowerCase() || undefined;
+      const op = String(args[1] ?? '').toLowerCase() || undefined;
       if (trace.missionId && !RECEIPT_READS[sub]?.has(op)) {
         const text = (v, n) => trace.safe(String(v ?? '')).replace(/\s+/g, ' ').trim().slice(0, n);
         await trace.store.appendEvent(trace.projectRoot, trace.missionId, {
@@ -308,12 +313,17 @@ export async function runMission(opts = {}) {
   }
 }
 
-async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = [], log = console.log, sessionKey: defaultKey = SESSION_KEY, trace = null } = {}) {
-  // `--session <key>` addresses another session's goal/mission (default: the Codex session).
+// `--session <key>` addresses another session's goal/mission (default: the Codex session).
+function splitSessionArg(rawArgv, defaultKey) {
   let argv = rawArgv; let sessionKey = defaultKey;
   const si = rawArgv.indexOf('--session');
   if (si >= 0 && !rawArgv[si + 1]) argv = rawArgv.filter((_, i) => i !== si);
-  if (si >= 0 && rawArgv[si + 1]) { sessionKey = rawArgv[si + 1].replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 80); argv = rawArgv.filter((_, i) => i !== si && i !== si + 1); }
+  if (si >= 0 && rawArgv[si + 1]) { sessionKey = String(rawArgv[si + 1]).replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 80); argv = rawArgv.filter((_, i) => i !== si && i !== si + 1); }
+  return { argv, sessionKey };
+}
+
+async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = [], log = console.log, sessionKey: defaultKey = SESSION_KEY, trace = null } = {}) {
+  const { argv, sessionKey } = splitSessionArg(rawArgv, defaultKey);
   const sub = (argv[0] ?? 'status').toLowerCase();
   if (['help', '--help', '-h'].includes(sub)) { printMissionHelp(log); return; }
   const fail = (msg) => { log(`[UKit] mission: ${msg}`); process.exitCode = 1; };
@@ -836,16 +846,27 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
     // proof level "hypothesis / unverified" - it is never evidence; only a verified AC can promote a claim.
     if (sub === 'handoff-context') {
       const rel = argv[1];
-      const abs = rel ? path.resolve(projectRoot, rel) : '';
-      const inside = abs && !path.relative(projectRoot, abs).startsWith('..') && !path.isAbsolute(path.relative(projectRoot, abs));
       if (!missionId) { fail('handoff-context: no active mission.'); return; }
-      if (!inside) { fail('handoff-context <file> needs a file inside the project.'); return; }
+      if (!rel) { fail('handoff-context <file> needs a file inside the project.'); return; }
+      // Containment is checked on REAL paths (a symlink inside the project that points outside is refused) and segment-wise
+      // (`..notes.md` is a normal name; only `..` or `../…` escapes). Only a regular file is read.
+      let real = '';
+      try {
+        const rootReal = fs.realpathSync(projectRoot);
+        real = fs.realpathSync(path.resolve(projectRoot, rel));
+        const r = path.relative(rootReal, real);
+        if (r === '' || r === '..' || r.startsWith(`..${path.sep}`) || path.isAbsolute(r)) real = '';
+        else if (!fs.statSync(real).isFile()) { fail(`handoff-context: ${rel} is not a regular file.`); return; }
+      } catch { fail(`handoff-context: cannot read ${rel}.`); return; }
+      if (!real) { fail('handoff-context <file> needs a file inside the project (symlinks leaving the project are refused).'); return; }
       let body = '';
-      try { body = (await fsp.readFile(abs, 'utf8')).slice(0, 4000); } catch { fail(`handoff-context: cannot read ${rel}.`); return; }
+      try { body = await fsp.readFile(real, 'utf8'); } catch { fail(`handoff-context: cannot read ${rel}.`); return; }
+      const source = path.relative(fs.realpathSync(projectRoot), real).split(path.sep).join('/');
       const wk = await load(projectRoot, 'working.mjs');
-      const r = wk ? await wk.recordMemoryItem({ projectRoot, missionId, bucket: 'hypothesis', text: body, source: path.relative(projectRoot, abs).split(path.sep).join('/') }) : null;
+      const r = wk ? await wk.recordMemoryItem({ projectRoot, missionId, bucket: 'hypothesis', text: body, source }) : null;
       if (!r?.ok) { fail('handoff-context: could not record.'); return; }
-      log(`[UKit] mission: handoff ${rel} kept as context ${r.id} (hypothesis/unverified, source ${rel}); it is not evidence.`);
+      const cut = r.truncated ? ` - shortened: only the first ${r.kept} of ${r.length} chars are kept; the full text stays in ${source}` : '';
+      log(`[UKit] mission: handoff ${source} kept as context ${r.id} (hypothesis/unverified, source ${source})${cut}; it is not evidence.`);
       return;
     }
     if (sub === 'maintain') {

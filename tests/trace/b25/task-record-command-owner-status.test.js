@@ -1,7 +1,7 @@
 // @test-size medium
 // Proves, per ledger row, that the real `ukit mission` command (and the runtime hook step where the Stop path owns it) leaves
 // its command, its evidence owner (session + channel) and its exact resulting status in the EXISTING mission event journal
-// (`events`), driven in a temp project with real state files. Cases: 9 (rows V5-08:329 .. V5-10:375); the rest are in
+// (`events`), driven in a temp project with real state files. Cases: 10 (rows V5-08:329 .. V5-10:375, plus the --session receipt case); the rest are in
 // task-record-command-owner-status-2.test.js.
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanRoots, mkRoot, cliAs, missionOf, events, receipts, receiptFor, writeJson, WORK } from './_e-helpers.js';
@@ -113,8 +113,20 @@ describe('command, evidence owner and exact status stay in the existing task rec
     expect(g[2].data.detail).toMatch(/release gate unmet .*missing: release-grant/);
     const grant = events(root, 'evidence.add').find((e) => e.data.kind === 'release-grant');
     expect(grant.data).toMatchObject({ ref: 'publish@1.0.0', ok: true, by: { session: 'ownerA' } });
+    // the candidate: each set is retained with its command receipt (owner + status) and the session that set it
+    expect(events(root, 'candidate.set').map((e) => [e.data.id, e.data.version, e.data.by?.session])).toEqual([['c1', '1.0.0', 'ownerA'], ['c2', '1.0.1', 'ownerA']]);
+    const cands = receiptFor(root, 'ownerA', /^plan candidate/);
+    expect(cands.map((r) => [r.data.command, r.sessionKey, r.engine, r.data.status, r.data.exitCode])).toEqual([
+      ['plan candidate c1 1.0.0', 'ownerA', OWNER_CHANNEL, 'ok', 0], ['plan candidate c2 1.0.1', 'ownerA', OWNER_CHANNEL, 'ok', 0]]);
+    expect(cands[1].data.detail).toMatch(/candidate c2/);
+    const [gr] = receiptFor(root, 'ownerA', /^plan grant 1\.0\.0/);
+    expect(gr).toMatchObject({ sessionKey: 'ownerA', engine: OWNER_CHANNEL, data: { command: 'plan grant 1.0.0 --by owner', status: 'ok', exitCode: 0 } });
+    // a candidate change by a session that does not hold the controller lease is refused and retained as refused
+    await A('controller', 'acquire');
+    const other = await cliAs(root, 'ownerB')('plan', 'candidate', 'c3', '1.0.2');
+    expect(other.code).toBe(1);
+    expect(receiptFor(root, 'ownerB', /^plan candidate c3/)[0].data).toMatchObject({ status: 'refused', exitCode: 1 });
     expect(events(root, 'candidate.set').map((e) => e.data.id)).toEqual(['c1', 'c2']);
-    expect(receiptFor(root, 'ownerA', /^plan grant 1\.0\.0/)[0].data.status).toBe('ok');
   });
 
   it('[V5-09:398] a native-exit verification run, the package candidate and the publication gate keep their exit status; a passing run alone does not authorize publication', async () => {
@@ -136,8 +148,32 @@ describe('command, evidence owner and exact status stay in the existing task rec
     expect(v[0].data.detail).toMatch(/exited 3/);
     const g = receiptFor(root, 'ownerA', /^guard npm publish/);
     expect(g[0].data.detail).toMatch(/missing: release-verify/);
-    expect(g[1].data.status).toBe('ok');
-    expect(events(root, 'candidate.set')[0].data).toMatchObject({ id: 'pkg-1', version: '1.0.0' });
+    expect(g.map((r) => [r.sessionKey, r.engine, r.data.command, r.data.status, r.data.exitCode])).toEqual([
+      ['ownerA', OWNER_CHANNEL, 'guard npm publish --tag latest', 'refused', 1], ['ownerA', OWNER_CHANNEL, 'guard npm publish --tag latest', 'ok', 0]]);
+    expect(g[1].data.detail).toMatch(/allowed \(publish command; no STOP, gates met\)/);
+    expect(v.map((r) => [r.sessionKey, r.engine])).toEqual([['ownerA', OWNER_CHANNEL], ['ownerA', OWNER_CHANNEL]]);
+    // the package candidate: its command receipt (owner + status) and the session that set it
+    expect(events(root, 'candidate.set')[0].data).toMatchObject({ id: 'pkg-1', version: '1.0.0', by: { session: 'ownerA' } });
+    const [cand] = receiptFor(root, 'ownerA', /^plan candidate pkg-1/);
+    expect(cand).toMatchObject({ sessionKey: 'ownerA', engine: OWNER_CHANNEL, data: { command: 'plan candidate pkg-1 1.0.0', status: 'ok', exitCode: 0 } });
+    expect(cand.data.detail).toMatch(/candidate pkg-1/);
+  });
+
+  it('a command addressed with --session <key> leaves its receipt under that session (subcommand read after the flag)', async () => {
+    const root = mkRoot(); const A = cliAs(root, 'ownerA');
+    await A('capture', WORK);
+    await A('capture', 'stop');
+    const X = cliAs(root, 'default-key'); // the flag, not the caller's default key, names the owner
+    const viaFlag = await X('--session', 'ownerA', 'guard', 'git', 'push', 'origin', 'main');
+    expect(viaFlag.code).toBe(1);
+    const [r] = receiptFor(root, 'ownerA', /guard git push/);
+    expect(r).toMatchObject({ engine: OWNER_CHANNEL, sessionKey: 'ownerA', data: { status: 'refused', exitCode: 1 } });
+    expect(r.data.command).toBe('--session ownerA guard git push origin main');
+    expect(r.data.detail).toMatch(/owner STOP is in effect/);
+    // a read addressed the same way stays a read (no receipt)
+    await X('--session', 'ownerA', 'plan', 'show');
+    expect(receipts(root, 'default-key')).toHaveLength(0);
+    expect(receipts(root).filter((x) => /plan show/.test(x.data.command))).toHaveLength(0);
   });
 
   it('[V5-09:352] a repeated Stop-hook entry records one continuation owner with its inputs and terminal outcome, and a release hands the owner to the host goal', async () => {
