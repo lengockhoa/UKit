@@ -760,7 +760,11 @@
       "checks": [
         "S30.nested-under-parent"
       ],
-      "textSha": "d6fd5c91c49e7253"
+      "textSha": "d6fd5c91c49e7253",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Nested launch is a Claude-only replay of a hand-written agent_id payload. It joins the parent goal only because it uses the same session key, so it proves nothing beyond S30.same-session-reuses-goal: parentAgent is copied from payload.agent_id (hooks.mjs:552) and plays no part in goal selection. There is no counterfactual where nesting logic matters, such as a nested launch with its own ownership/session key staying under the parent. The other session (the control) is not the relevant counterfactual. Codex spawn_agent nesting (codex-rollout) and omp subagents through the real bridge are not exercised."
+      }
     },
     {
       "item": "V5-02:048",
@@ -944,7 +948,11 @@
       "checks": [
         "S30.native-met-not-closure"
       ],
-      "textSha": "8b2d2f8c247d3229"
+      "textSha": "8b2d2f8c247d3229",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Native 'met'/'cleared' Goal state comes from hand-written Claude transcript fixtures, not a real /goal set/clear (the sentence names Goal clearing). 'Distinguish' has no positive control: verified main-task closure was never driven (limits: close-check --close not run), so a system that never closes would pass the same way. Codex native goal clearing (app-server) and omp are not exercised."
+      }
     },
     {
       "item": "V5-02:088",
@@ -996,7 +1004,11 @@
         "S30.native-status-cli",
         "S30.activation-native-support"
       ],
-      "textSha": "23ef284c12bff299"
+      "textSha": "23ef284c12bff299",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Covers only the observe side: CLI 'goal native' status strings and activation support. The 'execute' part (what an adapter cannot set/clear/drive natively) is not reported or checked. The omp activation case is a ukit_harness=omp payload replayed through Claude settings, not the real omp bridge (template_project/.omp/hooks/pre/ukit-bridge.js); the CLI '--engine omp' call is not the adapter either. Codex with a thread id was not exercised (only the no-thread unknown case)."
+      }
     },
     {
       "item": "V5-02:096",
@@ -1762,7 +1774,11 @@
         "S30.steering-keeps-binding",
         "S30.unrelated-goal-preserved"
       ],
-      "textSha": "444a08789c7c9874"
+      "textSha": "444a08789c7c9874",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Adjacent proof. The 'material input change' is an ordinary steering prompt, and the test never shows it is material to admission: nothing affected is shown invalidated. The check reduces to 'the goal keeps admitting after another prompt', which S30.same-session-reuses-goal already shows. No real admission input (controller lease/generation, plan candidate, cap/config, scope/task revision) is changed while unaffected state is checked as still usable."
+      }
     },
     {
       "item": "V5-02:252",
@@ -1919,7 +1935,10 @@
         "S30.replay-same-tool-use-id",
         "S30.concurrent-first-dispatch"
       ],
-      "textSha": "3e550a3f65d6664b"
+      "textSha": "3e550a3f65d6664b",
+      "audit": {
+        "verdict": "accepted"
+      }
     },
     {
       "item": "V5-02:281",
@@ -2027,7 +2046,10 @@
         "S30.other-session-new-goal",
         "S30.unrelated-goal-preserved"
       ],
-      "textSha": "a90ef62fce2c2637"
+      "textSha": "a90ef62fce2c2637",
+      "audit": {
+        "verdict": "accepted"
+      }
     },
     {
       "item": "V5-02:309",
@@ -2114,7 +2136,11 @@
         "S30.unrelated-goal-preserved",
         "S30.nested-under-parent"
       ],
-      "textSha": "047ae3ffccceb7d2"
+      "textSha": "047ae3ffccceb7d2",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Adjacent proof. Starting a different session is not a change to an input of the existing session's host placement (e.g. cwd/worktree move, resume under a new session id, reconnect). The attached-ownership part reuses the nested replay, which is just same-session reuse (see 047). Nothing affected is shown invalidated, so 'unaffected' is not distinguished."
+      }
     },
     {
       "item": "V5-02:322",
@@ -2634,7 +2660,10 @@
       "checks": [
         "S30.steering-keeps-binding"
       ],
-      "textSha": "498d652e37c3a78f"
+      "textSha": "498d652e37c3a78f",
+      "audit": {
+        "verdict": "accepted"
+      }
     },
     {
       "item": "V5-02:444",
@@ -2650,7 +2679,11 @@
       "checks": [
         "S30.source-package-installed-same"
       ],
-      "textSha": "6ce205e0c92d1839"
+      "textSha": "6ce205e0c92d1839",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Partial. Only 6 hand-picked files are compared byte-for-byte (repo == package == installed). The installed managed artifact set is not compared as a whole. There is no check that each engine's entry reaches that canonical copy: only the Claude settings hooks are shown to call the installed chain runner, while the omp bridge (.omp/hooks/pre/ukit-bridge.js) and the Codex CLI resolution path are not traced to the installed runtime."
+      }
     },
     {
       "item": "V5-02:446",
@@ -2683,7 +2716,11 @@
         "S30.refused-resume-keeps-fence",
         "S30.resume-after-release"
       ],
-      "textSha": "8c78aece4a78a766"
+      "textSha": "8c78aece4a78a766",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Authenticity is untested: no non-authentic STOP (STOP text in tool output, subagent/system-origin prompt, pasted content) is shown not to stop. 'Supported recovery' is only replayed SessionStart compact/resume payloads, and the same harness marks #185 not-proved for exactly that reason (no real compaction/reconnect), which is inconsistent. Claude hooks only: Codex 'mission capture' STOP/resume and the omp bridge are not exercised. Eligibility/operation state is shown only for the dispatch fence plus one killed settle."
+      }
     },
     {
       "item": "V5-02:452",
@@ -2836,5 +2873,12 @@
     "Platform: one macOS run; Linux/Windows and other Node versions were not exercised. No baseline candidate was measured; the one hook timing in measurements is a single run, not a comparison.",
     "Fixed in this cycle: a goal whose resume was refused under a foreign controller lease stayed stopped but admitted new dispatches once the lease was released (the refused resume prompt had lifted the journal STOP). dispatchStart now also fences on the session goal's own stopped state; regression test tests/mission/w52StopResume.test.js.",
     "Goal close (`ukit mission close-check --close`) needs a closable requirement graph and was not driven; the after-close path of provenance reuse is covered only by the existing source tests."
-  ]
+  ],
+  "audit": {
+    "by": "independent read-only reviewer, 2026-12-16",
+    "head": "945e9226f1768b9e664035b1fb8411aed31727bd",
+    "rule": "only items with verdict proved AND audit.verdict accepted close a ledger item",
+    "accepted": 3,
+    "rejected": 7
+  }
 }

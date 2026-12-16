@@ -53,6 +53,19 @@ describe('S30 installed goal record', () => {
     for (const i of record.items) expect(i.textSha, i.item).toMatch(/^[0-9a-f]{16,64}$/);
   });
 
+  it('the ledger closes only S30 items the independent audit accepted', () => {
+    expect(record.audit?.accepted).toBeGreaterThan(0);
+    const accepted = new Set(record.items.filter((i) => i.verdict === 'proved' && i.audit?.verdict === 'accepted').map((i) => i.item.split(':')[1]));
+    for (const i of record.items.filter((x) => x.verdict === 'proved')) expect(['accepted', 'rejected'], i.item).toContain(i.audit?.verdict);
+    const docKey = Object.keys(ledger.refs).find((k) => ledger.refs[k] === `doc:${rel}`);
+    const closed = ledger.requirements.filter((q) => q.status === 'done' && (q.evidence ?? []).includes(docKey)).map((q) => q.id);
+    for (const id of closed) {
+      const other = ledger.requirements.find((q) => q.id === id).evidence.filter((e) => e !== docKey && !/v5GoalInstalled/.test(ledger.refs[e]));
+      if (other.length === 0) expect(accepted.has(id), id).toBe(true);
+    }
+    for (const id of accepted) expect(closed, id).toContain(id);
+  });
+
   it('items carry a verdict and reason; totals match', () => {
     for (const i of record.items) { expect(['proved', 'not-proved']).toContain(i.verdict); expect(String(i.why).length, i.item).toBeGreaterThan(0); }
     expect(record.totals.proved).toBe(record.items.filter((i) => i.verdict === 'proved').length);
