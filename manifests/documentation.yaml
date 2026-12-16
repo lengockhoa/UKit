@@ -1086,6 +1086,17 @@ entries:
     validation: [manual]
     archive_policy: never
     notes: dir sourceTemplate ukit/storage/memory → dir path ending '/'
+  - id: tpl-ukit-storage-cache
+    path: template_project/ukit/storage/cache/
+    class: canonical
+    audience: [agent, maintainer]
+    owner: runtime
+    source_of_truth: template_project/ukit/storage/cache/
+    merge_strategy: skip
+    load_policy: never
+    validation: [manual]
+    archive_policy: never
+    notes: dir sourceTemplate ukit/storage/cache → seed-once live hook state (ownedSeed), never reset by update
   - id: tpl-claude-dir
     path: template_project/.claude/
     class: canonical

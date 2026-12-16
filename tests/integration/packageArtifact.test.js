@@ -518,7 +518,11 @@ describe('release artifact smoke', { timeout: process.platform === 'win32' ? 180
     //   schedule dispatch task binding, fail-closed update path). CI measured 11,975,574 with the 5.2.42 entry.
     //   Raised once 11,975,000 -> 11,985,000; packed ceiling unchanged.
     //   2026-12-11: Stop completion gate restored (owner decision) -> unpacked ceiling 11,985,000 -> 12,500,000 (measured 12,367,112).
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(12_500_000);
+    // 2026-12-16 5.2.64 batch 20: ~20 KB of new shipped runtime (seed-once runtime cache, safe-patch cross-process
+    //   lock, memory promote trust, cargo plan quoting/targets, rust .rs routing, Sol secret-path superset); the
+    //   dev-only scripts/e2e/v5-*-installed.mjs evidence harnesses are excluded from the package.
+    //   Measured 12,502,405. Raised once 12,500,000 -> 12,530,000; packed ceiling unchanged.
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(12_530_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)
@@ -605,6 +609,8 @@ describe('release artifact smoke', { timeout: process.platform === 'win32' ? 180
     // maintainer-only installed-project observation harness (V5-05/V5-06; registry install, isolated HOME, optional host turns)
     '!scripts/e2e/v5-director-playbook-live.mjs',
     '!scripts/e2e/v5-director-playbook-itemmap.json',
+    // maintainer-only installed-project evidence harnesses (V5 S23-S36 records; isolated HOME, loopback registry)
+    '!scripts/e2e/v5-*-installed.mjs',
     // maintainer-only predecessor->candidate migration check (V5-11; loopback registry, isolated HOME)
     '!scripts/release/migration-check.mjs',
     '!scripts/release/audit-template-skills.mjs',

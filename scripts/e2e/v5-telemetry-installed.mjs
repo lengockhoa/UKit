@@ -119,7 +119,7 @@ function baseEnv(prefix = PREFIX, extra = {}) {
 }
 const sh = (cmd, args, { cwd, env, input, timeout = 180000 } = {}) => {
   const t0 = process.hrtime.bigint();
-  const r = spawnSync(cmd, args, { cwd, input, encoding: 'utf8', timeout, env: env || baseEnv(), maxBuffer: 64 * 1024 * 1024 });
+  const r = spawnSync(cmd, args, { cwd, input, encoding: 'utf8', timeout: timeout, env: env || baseEnv(), maxBuffer: 64 * 1024 * 1024 });
   return { exit: r.status ?? (r.error ? -1 : -2), stdout: r.stdout || '', stderr: r.stderr || '', out: `${r.stdout || ''}${r.stderr || ''}`, ms: Number(process.hrtime.bigint() - t0) / 1e6 };
 };
 const step = (label, r, mode = 'cli') => { DATA.steps.push({ label, mode, exit: r.exit, out: cap(r.out ?? '', 400) }); return r; };

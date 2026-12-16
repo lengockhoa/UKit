@@ -136,7 +136,7 @@ function baseEnv(extra = {}) {
 }
 const sh = (cmd, args, { cwd, env, input, timeout = 180000 } = {}) => {
   const t0 = process.hrtime.bigint();
-  const r = spawnSync(cmd, args, { cwd, input, encoding: 'utf8', timeout, env: env || baseEnv(), maxBuffer: 64 * 1024 * 1024 });
+  const r = spawnSync(cmd, args, { cwd, input, encoding: 'utf8', timeout: timeout, env: env || baseEnv(), maxBuffer: 64 * 1024 * 1024 });
   return { exit: r.status ?? (r.error ? -1 : -2), stdout: r.stdout || '', stderr: r.stderr || '', out: `${r.stdout || ''}${r.stderr || ''}`, ms: Number(process.hrtime.bigint() - t0) / 1e6 };
 };
 const step = (label, r, mode = 'cli') => { DATA.steps.push({ label, mode, exit: r.exit, out: cap(r.out ?? '', 300) }); return r; };
@@ -184,7 +184,7 @@ function hookAsync(proj, event, tool, payload) {
   for (const g of hookGroups(proj, event, tool)) {
     for (const h of g.hooks) {
       runs.push(new Promise((resolve) => {
-        const c = spawn('sh', ['-c', h.command], { cwd: proj, env: baseEnv({ CLAUDE_PROJECT_DIR: proj }) });
+        const c = spawn('sh', ['-c', h.command], { cwd: proj, timeout: 300000, env: baseEnv({ CLAUDE_PROJECT_DIR: proj }) });
         let out = ''; let err = '';
         c.stdout.on('data', (d) => { out += d; }); c.stderr.on('data', (d) => { err += d; });
         c.on('close', (code) => resolve({ event, exit: code, stdout: out, stderr: err }));

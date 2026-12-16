@@ -157,7 +157,7 @@ function baseEnv(extra = {}) {
 }
 function sh(cmd, args, { cwd, env, input, timeout = 180000 } = {}) {
   const t0 = process.hrtime.bigint();
-  const r = spawnSync(cmd, args, { cwd, input, encoding: 'utf8', timeout, env: env || baseEnv(), maxBuffer: 64 * 1024 * 1024 });
+  const r = spawnSync(cmd, args, { cwd, input, encoding: 'utf8', timeout: timeout, env: env || baseEnv(), maxBuffer: 64 * 1024 * 1024 });
   return { exit: r.status ?? (r.error ? -1 : -2), stdout: r.stdout || '', stderr: r.stderr || '', out: `${r.stdout || ''}${r.stderr || ''}`, ms: Number(process.hrtime.bigint() - t0) / 1e6 };
 }
 const step = (label, r, mode = 'cli') => { DATA.steps.push({ label, mode, exit: r.exit, out: cap(r.out, 300) }); return r; };
@@ -417,7 +417,7 @@ function scenarioSafePatch(proj) {
 
 function spawnAsync(cmd, args, { cwd, env }) {
   return import('node:child_process').then(({ spawn }) => new Promise((resolve) => {
-    const c = spawn(cmd, args, { cwd, env }); let err = ''; let out = '';
+    const c = spawn(cmd, args, { cwd, env, timeout: 300000 }); let err = ''; let out = '';
     c.stdout.on('data', (b) => { out += b; }); c.stderr.on('data', (b) => { err += b; });
     c.on('close', (code) => resolve({ code, err, out }));
   }));

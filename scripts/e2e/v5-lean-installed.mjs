@@ -172,7 +172,7 @@ function baseEnv(extra = {}) {
   return { PATH: `${path.join(PREFIX, 'bin')}${path.delimiter}${process.env.PATH}`, HOME, USERPROFILE: HOME, npm_config_prefix: PREFIX, npm_config_cache: NPM_CACHE, npm_config_update_notifier: 'false', npm_config_fund: 'false', npm_config_audit: 'false', LANG: 'en_US.UTF-8', TERM: 'dumb', NO_COLOR: '1', TMPDIR: process.env.TMPDIR || '/tmp', ...extra };
 }
 const sh = (cmd, args, { cwd, env, input, timeout = 180000 } = {}) => {
-  const r = spawnSync(cmd, args, { cwd, input, encoding: 'utf8', timeout, env: env || baseEnv(), maxBuffer: 64 * 1024 * 1024 });
+  const r = spawnSync(cmd, args, { cwd, input, encoding: 'utf8', timeout: timeout, env: env || baseEnv(), maxBuffer: 64 * 1024 * 1024 });
   return { exit: r.status ?? (r.error ? -1 : -2), stdout: r.stdout || '', stderr: r.stderr || '', out: `${r.stdout || ''}${r.stderr || ''}` };
 };
 const step = (label, r, mode = 'cli') => { DATA.steps.push({ label, mode, exit: r.exit, out: cap(r.out ?? '', 300) }); return r; };
@@ -466,7 +466,7 @@ function parseArgs(argv) {
 
 /** Provenance of the candidate: git HEAD and whether the tree differs from it (docs/memory/topics ignored; it is auto-generated). */
 export function candidateGit(repo = REPO) {
-  const g = (args) => spawnSync('git', args, { cwd: repo, encoding: 'utf8' });
+  const g = (args) => spawnSync('git', args, { cwd: repo, encoding: 'utf8', timeout: 60000 });
   const head = g(['rev-parse', 'HEAD']);
   const st = g(['status', '--porcelain', '--', '.', ':(exclude)docs/memory/topics']);
   const ok = head.status === 0 && st.status === 0;

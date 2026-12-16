@@ -72,8 +72,8 @@ describe('B1/B2/B4 bundle', () => {
     const skipped = t2.split('# SKIPPED')[1];
     expect(skipped).toContain('pkg/.env'); expect(skipped).toContain('pkg/conf.txt');
   });
-  it('B2 sensitive names (untracked and tracked-modified) are withheld; .pub kept', () => {
-    const cases = [['id_ed25519', true], ['id_ecdsa', true], ['id_rsa', true], ['id_rsa.pub', false], ['.npmrc', true], ['.netrc', true], ['k.pfx', true], ['id_ed25519.pub', false]];
+  it('B2 sensitive names (untracked and tracked-modified) are withheld, id_*.pub too (S36 superset of src/index/sensitivePath.js)', () => {
+    const cases = [['id_ed25519', true], ['id_ecdsa', true], ['id_rsa', true], ['id_rsa.pub', true], ['.npmrc', true], ['.netrc', true], ['k.pfx', true], ['id_ed25519.pub', true], ['notes.txt', false]];
     for (const [name, withheld] of cases) {
       const repo = mk(); fs.writeFileSync(path.join(repo, 'a.txt'), 'x\n'); g(repo, 'init', '-q'); g(repo, 'add', '.'); commit(repo);
       fs.writeFileSync(path.join(repo, name), 'plain-body-zzz\n');

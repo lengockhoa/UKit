@@ -111,10 +111,11 @@ async function collectSkipMatrix() {
           id: item.id,
           relPath: `${toPosix(item.targetPath)}/${childRel}`,
           nested: true,
+          ownedSeed: item.ownedSeed === true,
         });
       }
     } else {
-      targets.push({ id: item.id, relPath: toPosix(item.targetPath), nested: false });
+      targets.push({ id: item.id, relPath: toPosix(item.targetPath), nested: false, ownedSeed: item.ownedSeed === true });
     }
   }
 
@@ -197,8 +198,9 @@ describe('owner-file preservation (mergeStrategy: skip)', { timeout: 120_000 }, 
     // managed_template children (docs/AI_HANDOFF/RULES.md, queued/README.md) since CR-13.
     // Decision: the skip pin counts ONLY genuinely skip targets (27 - 2 = 25). The managed
     // children are pinned separately below and covered by the managed_template tests.
-    expect(items.length).toBe(16);
-    expect(targets.length).toBe(25);
+    // 5.2.64: + runtime-cache (seed-once live hook state, ownedSeed) → 17 items.
+    expect(items.length).toBe(17);
+    expect(targets.length).toBe(29); // + 4 runtime-cache seed files
     expect(managedChildren.map((c) => c.relPath).sort()).toEqual(
       ['docs/AI_HANDOFF/RULES.md', 'docs/AI_HANDOFF/queued/README.md'].sort(),
     );
@@ -440,9 +442,15 @@ describe('owner-file preservation (mergeStrategy: skip)', { timeout: 120_000 }, 
         .filter(Boolean),
     );
 
+    // ownedSeed items (runtime-cache) are seed-once but deliberately tracked so uninstall removes the
+    // regenerable cache and update does not report it stale; every other skip target must stay untracked.
     const leaked = targets
+      .filter((target) => !target.ownedSeed)
       .map((target) => target.relPath)
       .filter((relPath) => tracked.has(relPath));
     expect(leaked, `skip targets leaked into install.json: ${leaked.join(', ')}`).toEqual([]);
+    const ownedSeed = targets.filter((target) => target.ownedSeed).map((target) => target.relPath);
+    expect(ownedSeed.length).toBeGreaterThan(0);
+    expect(ownedSeed.filter((relPath) => !tracked.has(relPath)), 'ownedSeed targets must stay tracked').toEqual([]);
   });
 });

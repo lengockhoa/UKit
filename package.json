@@ -59,6 +59,7 @@
     "!scripts/e2e/registry-consumer.mjs",
     "!scripts/e2e/v5-director-playbook-live.mjs",
     "!scripts/e2e/v5-director-playbook-itemmap.json",
+    "!scripts/e2e/v5-*-installed.mjs",
     "!scripts/release/migration-check.mjs",
     "!scripts/release/audit-template-skills.mjs",
     "!scripts/install/generate-v3-provenance.mjs",

@@ -146,7 +146,7 @@ function envFor(world, extra = {}) {
 const regEnv = (world, extra = {}) => envFor(world, { 'npm_config_@ngockhoale:registry': `http://127.0.0.1:${SERVER.address().port}/`, ...extra });
 const sh = (cmd, args, { cwd, env, input, timeout = 240000 } = {}) => {
   const t0 = process.hrtime.bigint();
-  const r = spawnSync(cmd, args, { cwd, input, encoding: 'utf8', timeout, env, maxBuffer: 64 * 1024 * 1024 });
+  const r = spawnSync(cmd, args, { cwd, input, encoding: 'utf8', timeout: timeout, env, maxBuffer: 64 * 1024 * 1024 });
   return { exit: r.status ?? (r.error ? -1 : -2), stdout: r.stdout || '', stderr: r.stderr || '', out: `${r.stdout || ''}${r.stderr || ''}`, ms: Number(process.hrtime.bigint() - t0) / 1e6 };
 };
 // Async runner: the local registry lives in THIS process, so a child that talks to it must not block the event loop.

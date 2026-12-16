@@ -172,7 +172,7 @@ function baseEnv(extra = {}) {
 const cargoEnv = () => baseEnv({ CARGO_HOME: path.join(W, 'cargo-home'), RUSTUP_HOME: process.env.RUSTUP_HOME || path.join(os.homedir(), '.rustup'), CARGO_NET_OFFLINE: 'true', CARGO_TERM_COLOR: 'never', CARGO_INCREMENTAL: '0' });
 const sh = (cmd, args, { cwd, env, input, timeout = 180000 } = {}) => {
   const t0 = Date.now();
-  const r = spawnSync(cmd, args, { cwd, input, encoding: 'utf8', timeout, env: env || baseEnv(), maxBuffer: 64 * 1024 * 1024 });
+  const r = spawnSync(cmd, args, { cwd, input, encoding: 'utf8', timeout: timeout, env: env || baseEnv(), maxBuffer: 64 * 1024 * 1024 });
   return { exit: r.status ?? (r.error ? -1 : -2), stdout: r.stdout || '', stderr: r.stderr || '', out: `${r.stdout || ''}${r.stderr || ''}`, ms: Date.now() - t0 };
 };
 const step = (label, r, mode = 'cli') => { DATA.steps.push({ label, mode, exit: r.exit, out: cap(r.out ?? '', 300) }); return r; };
@@ -323,7 +323,7 @@ function scenarioProvenance(proj) {
   check('candidate-resolved', pkg?.version === repoPkg?.version && inPrefix && ver.stdout.includes(repoPkg.version), { installedVersion: pkg?.version, headVersion: repoPkg?.version, ukitResolvesInsideIsolatedPrefix: inPrefix, cliVersionOutput: cap(ver.stdout.trim(), 60) }, 'the installed ukit binary resolves inside the isolated prefix and reports the version of the pinned candidate commit');
   const files = ['src/bug/triageBug.js', 'src/index/routeCatalog.js', 'src/index/verificationPlan.js', 'template_project/.claude/ukit/index/verification-plan.mjs', 'template_project/.claude/ukit/index/lib/index-core.mjs', 'template_project/.claude/ukit/index/route-catalog.mjs', 'template_project/.claude/ukit/index/route-task.mjs', 'template_project/.claude/ukit/index/triage.mjs', 'template_project/.claude/ukit/index/query-index.mjs', 'template_project/.claude/ukit/index/verify-context.mjs', 'template_project/.claude/ukit/index/test-batches.mjs', 'template_project/.claude/ukit/index/test-batches-adapters.mjs', 'template_project/.claude/ukit/index/project-intel.mjs', 'template_project/.claude/skills/rust/SKILL.md'];
   const rows = files.map((rel) => {
-    const head = spawnSync('git', ['show', `${PIN}:${rel}`], { cwd: REPO, maxBuffer: 64 * 1024 * 1024 });
+    const head = spawnSync('git', ['show', `${PIN}:${rel}`], { cwd: REPO, timeout: 60000, maxBuffer: 64 * 1024 * 1024 });
     const headSha = head.status === 0 ? sha256(head.stdout) : null;
     const pkgSha = exists(path.join(pkgDir, rel)) ? sha256(fs.readFileSync(path.join(pkgDir, rel))) : null;
     const projRel = rel.startsWith('template_project/') ? rel.replace('template_project/', '') : null;
@@ -331,7 +331,7 @@ function scenarioProvenance(proj) {
     return { file: rel, headEqualsPackage: headSha !== null && headSha === pkgSha, installedProjectCopyEqualsPackage: projRel ? projSha === pkgSha : 'n/a (CLI-side file, runs from the package)' };
   });
   check('source-package-installed-same', rows.every((r) => r.headEqualsPackage && r.installedProjectCopyEqualsPackage !== false), rows, 'the Rust-path sources at the pinned candidate commit, the packed package and the installed project copies are byte-identical');
-  const anc = FIX_COMMITS.map((c) => ({ commit: c, ancestorOfCandidate: spawnSync('git', ['merge-base', '--is-ancestor', c, PIN], { cwd: REPO }).status === 0 }));
+  const anc = FIX_COMMITS.map((c) => ({ commit: c, ancestorOfCandidate: spawnSync('git', ['merge-base', '--is-ancestor', c, PIN], { cwd: REPO, timeout: 60000 }).status === 0 }));
   check('fixes-in-candidate', anc.every((a) => a.ancestorOfCandidate), anc, 'all S35 product fix commits are ancestors of the pinned candidate commit');
 }
 
@@ -588,7 +588,7 @@ function parseArgs(argv) {
  * counted separately (they are excluded from the package, not part of the candidate).
  */
 export function candidateGit(repo = REPO, { archived = true, packedTree = null, commit = 'HEAD' } = {}) {
-  const g = (args) => spawnSync('git', args, { cwd: repo, encoding: 'utf8' });
+  const g = (args) => spawnSync('git', args, { cwd: repo, encoding: 'utf8', timeout: 60000 });
   const head = g(['rev-parse', `${commit}^{commit}`]);
   const headTree = g(['rev-parse', `${commit}^{tree}`]);
   const now = g(['rev-parse', 'HEAD']);
@@ -667,8 +667,8 @@ async function main() {
     } else OPTS.packedFrom = 'caller-supplied tarball (provenance not pinned)';
     const inst = step('npm install -g <candidate tarball>', sh('npm', ['install', '-g', '--prefix', PREFIX, OPTS.tarball, '--no-audit', '--no-fund'], { env: baseEnv(), timeout: 300000 }));
     if (inst.exit !== 0) throw new Error(`npm install -g failed: ${cap(inst.out, 300)}`);
-    const cv = spawnSync('cargo', ['--version'], { encoding: 'utf8', env: cargoEnv() });
-    const rv = spawnSync('rustc', ['--version'], { encoding: 'utf8', env: cargoEnv() });
+    const cv = spawnSync('cargo', ['--version'], { encoding: 'utf8', timeout: 60000, env: cargoEnv() });
+    const rv = spawnSync('rustc', ['--version'], { encoding: 'utf8', timeout: 60000, env: cargoEnv() });
     CARGO = cv.status === 0 ? { cargo: cv.stdout.trim(), rustc: rv.stdout.trim() } : null;
     const P = {
       crate: makeProject('p-crate', CRATE, { lockDirs: [''] }),
