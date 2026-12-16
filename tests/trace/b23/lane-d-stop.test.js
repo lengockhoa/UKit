@@ -1,6 +1,6 @@
 // @test-size medium
 // b23 lane D — owner-facing Vietnamese delivery decided by the product for English intake, authenticated owner STOP + explicit
-// resume across engines, original requirement + latest VALID steering reachable. Real capture hook, CLI and restore. 5 cases (3 + 3 engine variants - 1).
+// resume across engines, original requirement + latest VALID steering reachable. Real capture hook, CLI and restore. 5 cases (3 + 3 engine variants - 1); the delivery case covers an English AND a Vietnamese intake.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -14,12 +14,13 @@ import { renderRestore } from '../../../template_project/.claude/ukit/runtime/mi
 import { loadGraph } from '../../../template_project/.claude/ukit/runtime/mission/graph.mjs';
 
 let root;
+const extraRoots = [];
 let lines;
 const run = async (...argv) => { lines = []; process.exitCode = 0; await runMission({ projectRoot: root, argv, log: (l) => lines.push(l) }); return { out: lines.join('\n'), code: process.exitCode }; };
 const say = (prompt, extra = {}) => captureStep({ projectRoot: root, payload: { session_id: 'A', prompt, ...extra } });
 const mid = () => readActive(root).sessions.A.missionId;
 beforeEach(() => { root = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-b23d-stop-')); process.exitCode = 0; });
-afterEach(() => { fs.rmSync(root, { recursive: true, force: true }); process.exitCode = 0; });
+afterEach(() => { for (const d of extraRoots.splice(0)) fs.rmSync(d, { recursive: true, force: true }); fs.rmSync(root, { recursive: true, force: true }); process.exitCode = 0; });
 
 const VI_REPORT = [
   'Đã làm: thêm nút xuất CSV trong `src/reports/export.js`.',
@@ -30,7 +31,7 @@ const EN_REPORT = 'Done: added the CSV export button in src/reports/export.js. V
 const reportCheck = async (text) => { const f = path.join(root, 'reply.md'); fs.writeFileSync(f, text); return run('reply-check', '--owner-report', '--file', f); };
 
 describe('b23 D: delivery language, owner STOP and steering retention', () => {
-  it('[b23D-017] an English intake alone makes the product bind Vietnamese delivery, inject the Vietnamese final-report instruction and reject an English final report', async () => {
+  it('[b23D-017] for either input language (English and Vietnamese intake) the product binds Vietnamese delivery, injects the Vietnamese final-report instruction and rejects an English final report', async () => {
     const injected = await say('Add a CSV export button to the reports page.'); // English; nothing says "vi" anywhere in the test input
     expect(injected).toContain('Final report to owner: Vietnamese, sections Đã làm / Đã kiểm chứng / Cần làm thêm');
     expect(JSON.parse(fs.readFileSync(path.join(root, '.ukit', 'storage', 'mission', mid(), 'language.json'), 'utf8')).delivery).toBe('vi');
@@ -42,6 +43,17 @@ describe('b23 D: delivery language, owner STOP and steering retention', () => {
     expect(vi.code).toBe(0);
     // the binding is per mission and survives a later English prompt in the same mission
     expect(await say('Also add a date filter to the export.')).toContain('Final report to owner: Vietnamese');
+    // the other input language: a fresh mission whose first prompt is Vietnamese gets the same delivery, instruction and enforcement
+    extraRoots.push(root); root = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-b23d-stop-vi-'));
+    const viInjected = await say('Thêm nút xuất CSV vào trang báo cáo, gồm các cột ngày, số tiền và trạng thái.');
+    expect(viInjected).toContain('Final report to owner: Vietnamese, sections Đã làm / Đã kiểm chứng / Cần làm thêm');
+    expect(JSON.parse(fs.readFileSync(path.join(root, '.ukit', 'storage', 'mission', mid(), 'language.json'), 'utf8')).delivery).toBe('vi');
+    const viEn = await reportCheck(EN_REPORT);
+    expect(viEn.out).toContain('owner report wrong-language: report is en, delivery is vi');
+    expect(viEn.code).toBe(1);
+    const viVi = await reportCheck(VI_REPORT);
+    expect(viVi.out).not.toContain('wrong-language');
+    expect(viVi.code).toBe(0);
   });
 
   it.each(['claude', 'codex', 'omp'])('[b23D-373] authenticated owner STOP and explicit resume hold on the %s capture path, ignoring unauthenticated system text and acknowledgements', async (engine) => {
