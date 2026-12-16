@@ -28,15 +28,16 @@ describe('V5-16 platform differences on the real host', () => {
     write(root, 'tools/my crate/Cargo.toml', '[package]\nname = "nested"\nversion = "0.1.0"\n[features]\nfast = []\n');
     write(root, 'tools/my crate/src/lib.rs', '#[cfg(feature = "fast")]\npub fn f() {}\n');
     write(root, 'tools/my crate/src/util.rs', 'pub fn g() {}\n');
-    // Targets as the host reports them: backslashes on win32, slashes elsewhere.
+    // Targets as the host reports them: backslashes on win32, slashes elsewhere. A spaced path is single-quoted
+    // (S35 audit, 2b66b1f1): plan commands are run by Bash on Claude Code/omp and PowerShell on Codex, both literal.
     const target = ['tools', 'my crate', 'src', 'util.rs'].join(path.sep);
     const r = await deriveCargoCommands({ rootDir: root, targets: [target], risky: true, rootManifest: false });
-    expect(r.commands).toEqual(['cargo test -p nested --manifest-path tools/my crate/Cargo.toml util']);
-    expect(r.fallbackCommands).toEqual(['cargo test --manifest-path tools/my crate/Cargo.toml']);
+    expect(r.commands).toEqual(['cargo test -p nested --manifest-path 'tools/my crate/Cargo.toml' util']);
+    expect(r.fallbackCommands).toEqual(['cargo test --manifest-path 'tools/my crate/Cargo.toml'']);
     for (const c of [...r.commands, ...r.fallbackCommands]) expect(c).not.toContain('\\');
     // Feature-gated run keeps the same manifest path form.
     const lib = await deriveCargoCommands({ rootDir: root, targets: [['tools', 'my crate', 'src', 'lib.rs'].join(path.sep)], rootManifest: false });
-    expect(lib.commands).toContain('cargo test --features fast -p nested --manifest-path tools/my crate/Cargo.toml');
+    expect(lib.commands).toContain('cargo test --features fast -p nested --manifest-path 'tools/my crate/Cargo.toml'');
   });
 
   // V5-16 #072
