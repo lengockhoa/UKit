@@ -87,7 +87,8 @@ items:
     targetPath: .ukit/storage/cache
     requires:
       - runtime-config
-    mergeStrategy: overwrite_with_backup
+    # Live hook-written state (compact pressure, output/prompt history): seed once, never reset by an update.
+    mergeStrategy: skip
     variables: []
     enabledByDefault: true
     packs:
