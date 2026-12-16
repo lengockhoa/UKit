@@ -143,7 +143,6 @@ Round4 candidate state (2026-10-27, F-1..F-6 closed, awaiting NEW fingerprint de
 
 ## 3.5.13 SHIPPED — 2026-11-20 (memory-safe tests; also ships the 3.5.12 Stop-gate fix) · release:verify PASS on candidate 8d1cac79…f06d + independent review APPROVED (claude-sonnet-5-5, executor claude-opus-5-5); git c54824a5, tag/GitHub Release v3.5.13, npm 3.5.13, verify-release --post-publish PASS; clean npm consumer install delivered test-batches{,-adapters}.mjs, testing-quality/{SKILL.md,memory-safe-tests.md}, docs/memory/testing.md
 - Added: test-batches.mjs plan/run/audit/detect-leaks (pytest/vitest/jest; PASS/FAIL/INCOMPLETE/UNSAFE exit 0-3), testing-quality + code-review test rules, agents (Claude+omp), seed-once docs/memory/testing.md. Open (P3, advisory): detect-leaks does not surface an abnormal sampled-process exit; no live run on Windows; not run live inside Codex/omp hosts.
-
 ## 2026-11-20 field telemetry fix program — round 1 in 3.5.14
 - Fixed: #1 async-subagent WAIT, #2 reentrant evaluator-failure release, #3 printed runner status, #4 sensitive-guard FPs, #5 closed-cursor advisory, #11 ranked-table passthrough. Tools: scripts/audit/field-telemetry.mjs, field-replay.mjs.
 - Next (round 2+): #4b guard count/list shapes + jq label, item 16 safe-patch OK noise, item 17 playbook note relevance, #6, #7, #8, #9, #10, #14, then #12, #13, #15. Plan: docs/plans/2026-11-20-field-telemetry-fix-program.md.
