@@ -128,27 +128,6 @@ const TRIGGERS = [
   [/(^|\/)\.claude\/settings[^/]*\.json$/, 'claude settings'],
   [/(^|\/)\.nvmrc$|(^|\/)\.node-version$|(^|\/)\.tool-versions$/, 'node version pin'],
 ];
-// Files a runner config loads for EVERY test without any import edge from a test: declared setupFiles/globalSetup entries,
-// the config file itself, and everything those import (plugins, init hooks). A change to one can affect any test.
-const RUNNER_CONFIGS = ['vitest.config.js', 'vitest.config.mjs', 'vitest.config.cjs', 'vitest.config.ts', 'vitest.config.mts', 'jest.config.js', 'jest.config.cjs', 'jest.config.mjs', 'jest.config.ts'];
-const SETUP_KEY_RE = /\b(setupFiles|globalSetup|setupFilesAfterEnv|setupFilesAfterEach)\s*:\s*(\[[^\]]*\]|'[^'\n]*'|"[^"\n]*"|`[^`\n]*`)/g;
-export function declaredRuntimeFiles(root, graph) {
-  const out = new Map();
-  const add = (file, why) => { if (!out.has(file)) out.set(file, why); };
-  for (const cfg of RUNNER_CONFIGS) {
-    const text = readText(path.join(root, cfg));
-    if (text == null) continue;
-    const roots = [[cfg, `test runner config dependency of ${cfg}`]];
-    for (const m of text.matchAll(SETUP_KEY_RE)) {
-      for (const lit of m[2].matchAll(/(['"`])([^'"`\n]+)\1/g)) {
-        const rel = path.posix.normalize(toPosix(lit[2]).replace(/^<rootDir>\//, ''));
-        if (!rel.startsWith('..') && !path.posix.isAbsolute(rel)) roots.push([rel, `declared ${m[1]} entry (${rel}) or its dependency`]);
-      }
-    }
-    for (const [r, why] of roots) for (const n of graph.nodes.has(r) ? forwardClosure(graph, r) : [r]) add(n, why);
-  }
-  return out;
-}
 export function triggerFor(file) {
   for (const [re, why] of TRIGGERS) if (re.test(file)) return why;
   return null;
@@ -662,13 +641,11 @@ export function buildPlan({ root, universe, changed, base = 'HEAD', head = null,
   }
 
   // Changed-file classification.
-  const declaredRuntime = declaredRuntimeFiles(root, graph);
   const seedsReal = [];
   const directTests = new Map();
   for (const f of changed) {
     const trig = triggerFor(f);
     if (trig) return all(`shared-input-changed: ${f} (${trig})`);
-    if (declaredRuntime.has(f)) return all(`shared-input-changed: ${f} (${declaredRuntime.get(f)})`);
     const exists = fs.existsSync(path.join(root, f));
     const incoming = graph.rev.get(f)?.size ?? 0;
     // A leaf test (nobody imports it) only affects itself: it needs no index freshness.
@@ -888,9 +865,6 @@ export function reconcileReceipt(expected, summary) {
   return { verdict, problems, passed, exitCode: verdict === 'PASS' ? 0 : verdict === 'FAIL' ? 1 : verdict === 'UNSAFE' ? 3 : 2 };
 }
 
-// Attempt number of the passing result: 1 for a first-run pass; a test that needed retries reports its highest attempt count.
-const attemptOf = (summary, file) => Math.max(1, ...(summary.flaky ?? []).filter((x) => x.file === file).map((x) => Number(x.attempts) || 1));
-
 export function recordEvidence(root, plan, summary, passedFiles, { runner = {}, max = DEFAULT_EVIDENCE_MAX, index = undefined } = {}) {
   const idx = index === undefined ? loadIndex(root) : index;
   if (!idx.ok) return { written: 0, skipped: passedFiles.length, reason: idx.reason };
@@ -910,8 +884,8 @@ export function recordEvidence(root, plan, summary, passedFiles, { runner = {}, 
     if (planned !== undefined && planned !== key) { invalidated.push(f); continue; }
     if (plan?.keysFrozen && planned === undefined && plan.files?.[f]) { invalidated.push(f); continue; }
     try {
-      writeEvidence(root, { schema: UVE_SCHEMA, key, testFile: f, result: 'pass', durationMs: fr.durationMs ?? null, candidate: plan?.candidate ?? null, head: plan?.head ?? null, createdAt: new Date().toISOString(),
-      receipt: { runId: summary.runId, attempt: attemptOf(summary, f), exitCode: fr.batchExit, resultCount: fr.count, projectId: pid, partial: false } });
+      writeEvidence(root, { schema: UVE_SCHEMA, key, testFile: f, result: 'pass', durationMs: fr.durationMs ?? null, candidate: plan?.candidate ?? null, createdAt: new Date().toISOString(),
+      receipt: { runId: summary.runId, exitCode: fr.batchExit, resultCount: fr.count, projectId: pid, partial: false } });
     } catch { continue; } // unsafe store: record nothing, the file simply stays un-cached
     written += 1;
   }

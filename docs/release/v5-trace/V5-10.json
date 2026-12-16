@@ -329,8 +329,7 @@
     "r314": "test:tests/trace/b26/f2-installed-evaluator-inventory.test.js#[V5-10:238] the installed evaluator is ready only when",
     "r315": "test:tests/trace/b26/c-requirement-refs.test.js#[V5-10:220] changing evidence-derived owner report keeps the requirement id",
     "r316": "test:tests/trace/b26/d-effect-owner.test.js#[V5-10:073] the persistent effect along trusted job, attempt, owner and executed scope",
-    "r317": "test:tests/trace/b26/f1-replay-scope.test.js#[V5-10:097] operation effect reconciliation and no false completion: an intent without a receipt keeps the mission not closable with a named reason; the receipt closes it",
-    "r318": "test:tests/trace/b27/r2-uve-provenance.test.js#[V5-10:271 R2]"
+    "r317": "test:tests/trace/b26/f1-replay-scope.test.js#[V5-10:097] operation effect reconciliation and no false completion: an intent without a receipt keeps the mission not closable with a named reason; the receipt closes it"
   },
   "requirements": [
     {"id":"001","textSha":"33b1f854b9ba9200","status":"partial","evidence":["r294"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -603,13 +602,13 @@
     {"id":"268","textSha":"03fe96b4fad5353d","status":"done","evidence":["r180"],"gap":""},
     {"id":"269","textSha":"1ce48f893d48371a","status":"done","evidence":["r181"],"gap":""},
     {"id":"270","textSha":"5fe6a3621e41eea6","status":"partial","evidence":[],"gap":"no test keeps a missing authentic observation of receipt provenance visible as an exact prerequisite"},
-    {"id":"271","textSha":"198207e18c8f5c6e","status":"done","evidence":["r318"],"gap":""},
-    {"id":"272","textSha":"328f7013d9488040","status":"done","evidence":["r318"],"gap":""},
+    {"id":"271","textSha":"198207e18c8f5c6e","status":"partial","evidence":[],"gap":"no test shows unaffected state usable when a material input to receipt provenance changes"},
+    {"id":"272","textSha":"328f7013d9488040","status":"partial","evidence":[],"gap":"no test confirms receipt provenance after the supported update/resume path"},
     {"id":"273","textSha":"9e99f59997475827","status":"done","evidence":["r181"],"gap":""},
     {"id":"274","textSha":"2187a96be6e982c0","status":"done","evidence":["r308","r309","r310","r303"],"gap":""},
     {"id":"275","textSha":"760e8b3303ce2814","status":"done","evidence":["r182"],"gap":""},
     {"id":"276","textSha":"49e8493b9f431253","status":"done","evidence":["r70"],"gap":""},
-    {"id":"277","textSha":"a9153c41566a006d","status":"done","evidence":["r318"],"gap":""},
+    {"id":"277","textSha":"a9153c41566a006d","status":"partial","evidence":[],"gap":"no test compares intended and observed operation counts for receipt provenance"},
     {"id":"278","textSha":"79735d05e0bf3335","status":"done","evidence":["r273","r270"],"gap":""},
     {"id":"279","textSha":"2b5709b9f2c2b54a","status":"partial","evidence":[],"gap":"no test labels live observation vs controlled replay for receipt provenance"},
     {"id":"280","textSha":"4a15caa7378cbf12","status":"partial","evidence":[],"gap":"no benchmark compares time/resource effect for receipt provenance against an equivalent workload"},
