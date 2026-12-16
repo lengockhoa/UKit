@@ -343,7 +343,9 @@
     "r328": "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-spaced.json",
     "r329": "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-consumer-darwin-arm64-spaced.json",
     "r330": "doc:docs/release/evidence/v5-batch20-test-mapping.json",
-    "r331": "test:tests/mission/v5ControlsTogether.test.js#grant, STOP, bound worktree and operator publish control each hold in the same mission"
+    "r331": "test:tests/mission/v5ControlsTogether.test.js#grant, STOP, bound worktree and operator publish control each hold in the same mission",
+    "r332": "doc:docs/release/evidence/v5-11-update-installed-2026-12-16.json",
+    "r333": "test:tests/release/v5UpdateInstalled.test.js#the ledger closes only S23 items the independent audit accepted"
   },
   "requirements": [
     {"id":"001","textSha":"ed0033fa3edf5dc6","status":"partial","evidence":["r1"],"gap":"Restore journeys are fixture-based; no test proves V5-08 was implemented and verified through the installed workflow"},
@@ -548,7 +550,7 @@
     {"id":"200","textSha":"bccb880252ab6451","status":"partial","evidence":[],"gap":"No test asserts project identity and handoff isolation hands a verified result or exact outstanding prerequisite to the next real caller"},
     {"id":"201","textSha":"85de0edfeddef0fb","status":"done","evidence":["r156"],"gap":""},
     {"id":"202","textSha":"28c136fdd26f68a4","status":"done","evidence":["r156"],"gap":""},
-    {"id":"203","textSha":"98de66a4aca3224a","status":"partial","evidence":["r58","r157"],"gap":"Predecessor jobs, plan jobs and events preserved in fixture; evidence/owner controls/revisions across update not asserted"},
+    {"id":"203","textSha":"98de66a4aca3224a","status":"done","evidence":["r58","r157","r332","r333"],"gap":""},
     {"id":"204","textSha":"1aa0d565bae9731d","status":"done","evidence":["r158","r159","r160","r161"],"gap":""},
     {"id":"205","textSha":"a6e1f47f61cdc09c","status":"done","evidence":["r159","r162","r163"],"gap":""},
     {"id":"206","textSha":"d0fcc7e2a56145d8","status":"done","evidence":["r164"],"gap":""},
@@ -556,7 +558,7 @@
     {"id":"208","textSha":"95cd50ca947d1da4","status":"done","evidence":["r165"],"gap":""},
     {"id":"209","textSha":"aec66ac67798616c","status":"done","evidence":["r166"],"gap":""},
     {"id":"210","textSha":"2d72556b2dfd9722","status":"done","evidence":["r167"],"gap":""},
-    {"id":"211","textSha":"a0a48fd310b37116","status":"partial","evidence":[],"gap":"No test asserts custom settings and ownership protections stay effective along upgrade with unfinished work"},
+    {"id":"211","textSha":"a0a48fd310b37116","status":"partial","evidence":["r332"],"gap":"Installed scenario (docs/release/evidence/v5-11-update-installed-2026-12-16.json) marked it proved but the independent audit rejected it: Asks that custom settings and ownership protections stay EFFECTIVE. Checks only show the settings.json keys are still present (no behavioral check that the allow rule/env still apply) and the owner-modified managed file was overwritten (with backup). Claude adapter only; Codex/omp settings and owner"},
     {"id":"212","textSha":"33685909cffbb1bd","status":"done","evidence":["r168"],"gap":""},
     {"id":"213","textSha":"6ba425bdcfc5093c","status":"done","evidence":["r169"],"gap":""},
     {"id":"214","textSha":"257b180ed865b046","status":"done","evidence":["r170"],"gap":""},

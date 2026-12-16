@@ -124,3 +124,24 @@ describe('S23 helpers', () => {
     expect(compareSemver('5.10.0', '5.9.9')).toBeGreaterThan(0);
   });
 });
+
+describe('S23 ledger closure', () => {
+  it('the ledger closes only S23 items the independent audit accepted', () => {
+    expect(record.audit?.accepted).toBeGreaterThan(0);
+    const proved = record.items.filter((i) => i.verdict === 'proved');
+    for (const i of proved) expect(['accepted', 'rejected'], i.item).toContain(i.audit?.verdict);
+    const accepted = new Set(proved.filter((i) => i.audit.verdict === 'accepted').map((i) => i.item));
+    for (const [row, led] of Object.entries(ledgers)) {
+      const docKey = Object.keys(led.refs).find((k) => led.refs[k] === `doc:${rel}`);
+      if (!docKey) continue;
+      for (const q of led.requirements.filter((x) => x.status === 'done' && (x.evidence ?? []).includes(docKey))) {
+        const other = q.evidence.filter((e) => e !== docKey && !/v5UpdateInstalled/.test(led.refs[e]));
+        if (other.length === 0) expect(accepted.has(`${row}:${q.id}`), `${row}:${q.id}`).toBe(true);
+      }
+    }
+    for (const item of accepted) {
+      const [row, id] = item.split(':');
+      expect(ledgers[row].requirements.find((q) => q.id === id).status, item).toBe('done');
+    }
+  });
+});

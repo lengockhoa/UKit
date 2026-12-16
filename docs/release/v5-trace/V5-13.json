@@ -199,7 +199,9 @@
     "r184": "test:tests/mission/a38ReleaseProofKinds.test.js#a consumer-named requirement stays open until consumer proof is recorded",
     "r185": "doc:docs/release/evidence/v5-batch20-test-mapping.json",
     "r186": "test:tests/mission/v5ControlsTogether.test.js#grant, STOP, bound worktree and operator publish control each hold in the same mission",
-    "r187": "test:tests/mission/w51GoalIdentity.test.js#worker, reviewer, background job, failed-worker recovery and integration all carry one task id and one Goal id"
+    "r187": "test:tests/mission/w51GoalIdentity.test.js#worker, reviewer, background job, failed-worker recovery and integration all carry one task id and one Goal id",
+    "r188": "doc:docs/release/evidence/v5-11-update-installed-2026-12-16.json",
+    "r189": "test:tests/release/v5UpdateInstalled.test.js#the ledger closes only S23 items the independent audit accepted"
   },
   "requirements": [
     {"id":"001","textSha":"9deb7a858aaa4b7c","status":"partial","evidence":[],"gap":"process instruction; no product artifact proves it"},
@@ -467,7 +469,7 @@
     {"id":"263","textSha":"10a73a4b5c5ac1c0","status":"done","evidence":["r130","r91"],"gap":""},
     {"id":"264","textSha":"2543c040ca3837bd","status":"done","evidence":["r21","r131","r132"],"gap":""},
     {"id":"265","textSha":"10a4bc22fd13c672","status":"partial","evidence":[],"gap":"No test asserts: \"Exercise one valid old state and one rare supported configuration.\"; live measurement/consumer observation not available"},
-    {"id":"266","textSha":"c04720e84faf83c0","status":"partial","evidence":[],"gap":"No test asserts: \"Record which parts match and which require preservation.\"; live measurement/consumer observation not available"},
+    {"id":"266","textSha":"c04720e84faf83c0","status":"partial","evidence":["r188"],"gap":"Installed scenario (docs/release/evidence/v5-11-update-installed-2026-12-16.json) marked it proved but the independent audit rejected it: Record/report instruction. The supporting S23.managed-ledger-consistent check is loose: it tolerates up to 3 hash mismatches (hashBad <= withHash*0 + 3), has a vacuous clause (retired.length >= 0) and filters out the seed-once .ukit/storage stale entries the change itself creates."},
     {"id":"267","textSha":"663f50f2ec14dba8","status":"partial","evidence":[],"gap":"No test asserts: \"Establish evidence before selecting deletion candidates.\"; live measurement/consumer observation not available"},
     {"id":"268","textSha":"76c96c46858298be","status":"partial","evidence":[],"gap":"No test asserts: \"Reevaluate exact distinctions between duplicate and unique behavior if material inputs change before final int\"; live measurement/consumer observation not available"},
     {"id":"269","textSha":"2b7394461f6c6058","status":"partial","evidence":[],"gap":"No test asserts: \"Treat an effect claimed for characterize behavior and parity as open until the actual authoritative result can\"; live measurement/consumer observation not available"},
@@ -585,7 +587,7 @@
     {"id":"381","textSha":"588f610c1298ee07","status":"partial","evidence":[],"gap":"No test asserts: \"Prove no stale active copies survive user distribution at the actual support level claimed by this workstream.\"; live measurement/consumer observation not available"},
     {"id":"382","textSha":"1385bf1eae84093c","status":"done","evidence":["r93"],"gap":""},
     {"id":"383","textSha":"483e117c978202a8","status":"done","evidence":["r134"],"gap":""},
-    {"id":"384","textSha":"cb2a310dc81be19f","status":"partial","evidence":["r49"],"gap":"fixture predecessor (seedV3) with old managed file; no real published predecessor with prior managed copies"},
+    {"id":"384","textSha":"cb2a310dc81be19f","status":"done","evidence":["r49","r188","r189"],"gap":""},
     {"id":"385","textSha":"04b324e4bce1915b","status":"partial","evidence":["r147"],"gap":"mirror file list vs template checked; no check that no stale duplicate shadows the canonical owner in an updated consumer"},
     {"id":"386","textSha":"5564b17ae5db4963","status":"done","evidence":["r148"],"gap":""},
     {"id":"387","textSha":"2eeb9c6c0dedf142","status":"partial","evidence":[],"gap":"No test asserts: \"Verify A33 or A34 evidence at the actual supported scope.\"; live measurement/consumer observation not available"},

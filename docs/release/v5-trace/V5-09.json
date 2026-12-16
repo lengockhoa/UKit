@@ -277,7 +277,8 @@
     "r262": "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-spaced.json",
     "r263": "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-consumer-darwin-arm64-spaced.json",
     "r264": "doc:docs/release/evidence/v5-batch20-test-mapping.json",
-    "r265": "test:tests/mission/v5ControlsTogether.test.js#grant, STOP, bound worktree and operator publish control each hold in the same mission"
+    "r265": "test:tests/mission/v5ControlsTogether.test.js#grant, STOP, bound worktree and operator publish control each hold in the same mission",
+    "r266": "doc:docs/release/evidence/v5-11-update-installed-2026-12-16.json"
   },
   "requirements": [
     {"id":"001","textSha":"0aff690d45f8454d","status":"partial","evidence":[],"gap":"process/title instruction; no product artifact or test proves it"},
@@ -388,7 +389,7 @@
     {"id":"106","textSha":"0d483b7e47feec57","status":"done","evidence":["r76","r78","r79"],"gap":""},
     {"id":"107","textSha":"5820efbea82c4e19","status":"done","evidence":["r80","r76","r79"],"gap":""},
     {"id":"108","textSha":"c1009ca2538c1b82","status":"done","evidence":["r71"],"gap":""},
-    {"id":"109","textSha":"6d5f63e80e9f12cd","status":"partial","evidence":["r29","r53"],"gap":"a33 and packed-install tests exist; no test follows STOP across upgrade from the installed entry point to the owner"},
+    {"id":"109","textSha":"6d5f63e80e9f12cd","status":"partial","evidence":["r29","r53","r266"],"gap":"Installed scenario (docs/release/evidence/v5-11-update-installed-2026-12-16.json) marked it proved but the independent audit rejected it: Partial/adjacent: asks to follow STOP state, upgrade AND current controller from the entry point to the owning caller. Only the Stop hook replay (no host turn) reaching stop-coordinator is shown; the controller is only a status string read; the upgrade path is not traced to an owning caller."},
     {"id":"110","textSha":"5daf4aae31a3928c","status":"done","evidence":["r81"],"gap":""},
     {"id":"111","textSha":"2fdb883a03fca1de","status":"done","evidence":["r82"],"gap":""},
     {"id":"112","textSha":"9fb384729f8632b1","status":"partial","evidence":[],"gap":"no test shows reassessment of a resume/migration change that expands callers or owner authority"},
@@ -589,7 +590,7 @@
     {"id":"307","textSha":"03cae97dd2d44f76","status":"done","evidence":["r82"],"gap":""},
     {"id":"308","textSha":"4d3c478512defadc","status":"partial","evidence":[],"gap":"no test uses authorized fixtures for resume/migration mutation beyond tmp roots"},
     {"id":"309","textSha":"c94a05e8185a96ab","status":"done","evidence":["r84"],"gap":""},
-    {"id":"310","textSha":"91d99d6c88f05bc9","status":"partial","evidence":["r33","r76"],"gap":"unaffected state usable after input change for resume only partially; no test"},
+    {"id":"310","textSha":"91d99d6c88f05bc9","status":"partial","evidence":["r33","r76","r266"],"gap":"Installed scenario (docs/release/evidence/v5-11-update-installed-2026-12-16.json) marked it proved but the independent audit rejected it: Partial: the STOP decision class and controller status string are compared to the predecessor, but upgrade behavior is not compared to any baseline, and the controller is compared by its status text, not its behavior. Hook observations are replays without a host turn."},
     {"id":"311","textSha":"b6f0eb965566ad18","status":"done","evidence":["r194"],"gap":""},
     {"id":"312","textSha":"e350e7ef777e88d8","status":"done","evidence":["r195"],"gap":""},
     {"id":"313","textSha":"dc0af005a339f5a9","status":"done","evidence":["r81"],"gap":""},

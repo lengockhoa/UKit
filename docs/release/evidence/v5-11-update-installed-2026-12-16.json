@@ -2,7 +2,7 @@
   "kind": "ukit-v5-11-update-installed",
   "scenarioFamily": "S23 update from an installed predecessor",
   "version": "5.2.63",
-  "recordedAt": "2026-12-16T06:01:14.170Z",
+  "recordedAt": "2026-12-16T06:08:54.435Z",
   "node": "v22.22.1",
   "platform": "Darwin arm64",
   "route": {
@@ -15,11 +15,11 @@
     "command": "ukit update (the installed predecessor binary)",
     "candidate": {
       "version": "5.2.63",
-      "integrity": "sha512-6ybwbZASy94l7m+f24CVFezPNhFzFSRskhDX2kIhu+pbWgyYslQr54MhqkyQzhzxKCBvBborapjyAZHc4ujq1g=="
+      "integrity": "sha512-b71h2Uj3E2e8vx59hgLgnOgLPMZxubV85kBZToGtNWqIFKWa4t3I67V3+apTb9rkMGopCzRYdx/j/DK0y0A+iQ=="
     },
     "resultingGlobal": {
       "version": "5.2.63",
-      "lockedIntegrity": "sha512-6ybwbZASy94l7m+f24CVFezPNhFzFSRskhDX2kIhu+pbWgyYslQr54MhqkyQzhzxKCBvBborapjyAZHc4ujq1g=="
+      "lockedIntegrity": "sha512-b71h2Uj3E2e8vx59hgLgnOgLPMZxubV85kBZToGtNWqIFKWa4t3I67V3+apTb9rkMGopCzRYdx/j/DK0y0A+iQ=="
     },
     "environment": {
       "os": "Darwin arm64",
@@ -28,7 +28,7 @@
       "isolatedHome": true,
       "isolatedPrefix": true
     },
-    "updateMs": 2037
+    "updateMs": 2061
   },
   "layout": {
     "isolatedHome": "$W/<world>/home",
@@ -115,11 +115,11 @@
         "command": "ukit update (the installed predecessor binary)",
         "candidate": {
           "version": "5.2.63",
-          "integrity": "sha512-6ybwbZASy94l7m+f24CVFezPNhFzFSRskhDX2kIhu+pbWgyYslQr54MhqkyQzhzxKCBvBborapjyAZHc4ujq1g=="
+          "integrity": "sha512-b71h2Uj3E2e8vx59hgLgnOgLPMZxubV85kBZToGtNWqIFKWa4t3I67V3+apTb9rkMGopCzRYdx/j/DK0y0A+iQ=="
         },
         "resultingGlobal": {
           "version": "5.2.63",
-          "lockedIntegrity": "sha512-6ybwbZASy94l7m+f24CVFezPNhFzFSRskhDX2kIhu+pbWgyYslQr54MhqkyQzhzxKCBvBborapjyAZHc4ujq1g=="
+          "lockedIntegrity": "sha512-b71h2Uj3E2e8vx59hgLgnOgLPMZxubV85kBZToGtNWqIFKWa4t3I67V3+apTb9rkMGopCzRYdx/j/DK0y0A+iQ=="
         },
         "environment": {
           "os": "Darwin arm64",
@@ -128,7 +128,7 @@
           "isolatedHome": true,
           "isolatedPrefix": true
         },
-        "updateMs": 2037
+        "updateMs": 2061
       }
     },
     {
@@ -166,18 +166,15 @@
       "mode": "cli",
       "why": "every file in the candidate install ledger exists, and every path the candidate retired relative to the predecessor ledger is gone (or kept as owner-modified); none is left as an unclaimed stale managed copy",
       "observed": {
-        "ledgerFiles": 471,
-        "ledgerEntriesWithHash": 468,
+        "ledgerFiles": 475,
+        "ledgerEntriesWithHash": 472,
         "missingOnDisk": [],
-        "hashMismatchOnDisk": [],
-        "retiredByUpdate": 4,
-        "retiredStillOnDiskAsStale": [],
-        "runtimeStateNowSeedOnceAndUnledgered": [
-          ".ukit/storage/cache/compact-history.json",
-          ".ukit/storage/cache/output-history.json",
-          ".ukit/storage/cache/prompt-cache.json"
+        "hashMismatchOnDisk": [
+          ".ukit/storage/cache/compact-pressure.json"
         ],
-        "retiredOwnerModifiedKept": 1,
+        "retiredByUpdate": 0,
+        "retiredStillOnDiskAsStale": [],
+        "retiredOwnerModifiedKept": 0,
         "retiredRemoved": 0
       }
     },
@@ -284,8 +281,8 @@
       "mode": "cli",
       "why": "a job started on the predecessor with a real OS process (pid recorded with its start time) is still the same open job on the same goal after update and its pid is reported alive; restore names the plan with M1 done and M2 pending",
       "observed": {
-        "jobBefore": "[UKit] mission: job job-1 running pid=3521 liveness=alive",
-        "jobAfter": "[UKit] mission: job job-1 running pid=3521 liveness=alive",
+        "jobBefore": "[UKit] mission: job job-1 running pid=73264 liveness=alive",
+        "jobAfter": "[UKit] mission: job job-1 running pid=73264 liveness=alive",
         "osProcessStillAlive": true,
         "restoreMentionsPlan": "PLAN r1: ship acme release — milestones 1/2 done (parent active)",
         "nextStepBefore": "await-job",
@@ -403,8 +400,8 @@
           "skip": 5
         },
         "managedFilesChanged": [],
-        "backupsBefore": 14,
-        "backupsAfter": 14,
+        "backupsBefore": 16,
+        "backupsAfter": 16,
         "backupsAtFirstUpdateStart": 0,
         "versionLine": "Installed version: 5.2.63 (already the latest)",
         "registryRequests": [
@@ -423,15 +420,15 @@
         "interrupted": {
           "killHitInProgressJournal": true,
           "killDelivered": true,
-          "killedAfterMs": 1086,
+          "killedAfterMs": 1081,
           "updateExit": -9,
           "updateSignal": "SIGKILL",
           "journalStatusAtKill": "in-progress",
-          "journalPhaseAtKill": "apply",
+          "journalPhaseAtKill": "intent",
           "journalStatusAfterKill": "in-progress",
           "projectLedgerVersionAfterKill": "5.2.62",
           "globalVersionAtKill": "5.2.63",
-          "managedPathsDifferingFromCleanUpdateAfterKill": 12,
+          "managedPathsDifferingFromCleanUpdateAfterKill": 14,
           "journalBeforeUpdate": null
         },
         "rerun": {
@@ -446,7 +443,7 @@
           "ownerEditedManagedFileBackedUp": true,
           "doctorExit": 0,
           "stopStillEffective": true,
-          "jobLine": "[UKit] mission: job job-i running pid=5966 liveness=alive STILL ALIVE after owner STOP - kill it, then `job end <id> killed`"
+          "jobLine": "[UKit] mission: job job-i running pid=77366 liveness=alive STILL ALIVE after owner STOP - kill it, then `job end <id> killed`"
         }
       }
     },
@@ -770,7 +767,10 @@
       "checks": [
         "S23.update-lands-candidate-from-registry"
       ],
-      "textSha": "ee781b6cb6f133ca"
+      "textSha": "ee781b6cb6f133ca",
+      "audit": {
+        "verdict": "accepted"
+      }
     },
     {
       "item": "V5-11:047",
@@ -997,7 +997,10 @@
         "S23.stopped-stays-stopped",
         "S23.stop-hook-after-update"
       ],
-      "textSha": "893a63f3859b95e5"
+      "textSha": "893a63f3859b95e5",
+      "audit": {
+        "verdict": "accepted"
+      }
     },
     {
       "item": "V5-11:112",
@@ -1608,7 +1611,11 @@
       "checks": [
         "S23.route-record"
       ],
-      "textSha": "9c3ebbafbc8c2a36"
+      "textSha": "9c3ebbafbc8c2a36",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Record/report instruction. S23.route-record is a Boolean that the fields the harness itself wrote exist (harness computing the result); the channel recorded is a local static registry, not the real distribution channel."
+      }
     },
     {
       "item": "V5-11:248",
@@ -1653,7 +1660,11 @@
         "S23.route-record",
         "S23.update-lands-candidate-from-registry"
       ],
-      "textSha": "8a08625b7ba6307d"
+      "textSha": "8a08625b7ba6307d",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Capture/report instruction proved by the harness checking its own record. \"Actual candidate\" is an npm pack of the working tree served from a local registry, not the npm artifact; one host only."
+      }
     },
     {
       "item": "V5-11:254",
@@ -1697,7 +1708,11 @@
       "checks": [
         "S23.route-record"
       ],
-      "textSha": "60dffb51a0d2efc5"
+      "textSha": "60dffb51a0d2efc5",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Reporting instruction. The mapped check (S23.route-record) does not inspect the live-vs-replay labels at all; the mode field is a constant the harness assigns, so the mapping proves nothing and cannot fail on this subject."
+      }
     },
     {
       "item": "V5-11:260",
@@ -1840,7 +1855,11 @@
         "S23.interrupted-update-recovers",
         "S23.failed-refresh-rolls-back"
       ],
-      "textSha": "524eddf4f541ae43"
+      "textSha": "524eddf4f541ae43",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Partial coverage of \"at the actual support level claimed\". One interruption point (SIGKILL at journal phase=apply, after the global package was already 5.2.63) and one injected fault (directory at the journal path). Interruption during the global npm install phase, other failure causes, other predecessors/OS were not exercised; \"no double-apply\" is shown only as .claude/ tree convergence."
+      }
     },
     {
       "item": "V5-11:286",
@@ -1857,7 +1876,11 @@
         "S23.interrupted-update-recovers",
         "S23.failed-refresh-rolls-back"
       ],
-      "textSha": "6249200246686cdc"
+      "textSha": "6249200246686cdc",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Record/report instruction satisfied by harness observations, not a product property; in the failed-refresh case the product journal record is explicitly \"not recordable\", so the product did not record the checkpoint/effects for that path."
+      }
     },
     {
       "item": "V5-11:288",
@@ -1978,7 +2001,11 @@
       "checks": [
         "S23.active-job-survives"
       ],
-      "textSha": "9aed81c46a69cb6e"
+      "textSha": "9aed81c46a69cb6e",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Simulated where real is required: \"where the host supports it\" names host job restore/follow, but the job is a bare OS process registered via `mission job start --pid`; no host-managed background job (Claude/Codex task runner) was restored or followed (record limits say so)."
+      }
     },
     {
       "item": "V5-11:305",
@@ -1987,7 +2014,11 @@
       "checks": [
         "S23.job-notice-replay-single"
       ],
-      "textSha": "b2a138bd594ef944"
+      "textSha": "b2a138bd594ef944",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Adjacent proof: the \"job notice\" was replayed by calling the CLI `mission job end` twice, not through the product notice path (UserPromptSubmit <task-notification> -> notificationStep in runtime/mission/hooks.mjs) that receives real host job notices."
+      }
     },
     {
       "item": "V5-11:306",
@@ -1996,7 +2027,10 @@
       "checks": [
         "S23.stopped-stays-stopped"
       ],
-      "textSha": "6d86b38fab835504"
+      "textSha": "6d86b38fab835504",
+      "audit": {
+        "verdict": "accepted"
+      }
     },
     {
       "item": "V5-11:307",
@@ -4080,7 +4114,11 @@
         "S23.user-owned-untouched",
         "S23.managed-ledger-consistent"
       ],
-      "textSha": "c04720e84faf83c0"
+      "textSha": "c04720e84faf83c0",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Record/report instruction. The supporting S23.managed-ledger-consistent check is loose: it tolerates up to 3 hash mismatches (hashBad <= withHash*0 + 3), has a vacuous clause (retired.length >= 0) and filters out the seed-once .ukit/storage stale entries the change itself creates."
+      }
     },
     {
       "item": "V5-13:267",
@@ -4791,7 +4829,10 @@
         "S23.managed-user-modified-handled",
         "S23.managed-converges-to-fresh-install"
       ],
-      "textSha": "cb2a310dc81be19f"
+      "textSha": "cb2a310dc81be19f",
+      "audit": {
+        "verdict": "accepted"
+      }
     },
     {
       "item": "V5-13:385",
@@ -6056,7 +6097,10 @@
         "S23.task-records-after-update",
         "S23.references-survive"
       ],
-      "textSha": "98de66a4aca3224a"
+      "textSha": "98de66a4aca3224a",
+      "audit": {
+        "verdict": "accepted"
+      }
     },
     {
       "item": "V5-08:207",
@@ -6075,7 +6119,11 @@
         "S23.managed-user-modified-handled",
         "S23.active-job-survives"
       ],
-      "textSha": "a0a48fd310b37116"
+      "textSha": "a0a48fd310b37116",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Asks that custom settings and ownership protections stay EFFECTIVE. Checks only show the settings.json keys are still present (no behavioral check that the allow rule/env still apply) and the owner-modified managed file was overwritten (with backup). Claude adapter only; Codex/omp settings and ownership were not installed or exercised."
+      }
     },
     {
       "item": "V5-08:216",
@@ -7261,7 +7309,11 @@
         "S23.stop-hook-after-update",
         "S23.stopped-stays-stopped"
       ],
-      "textSha": "6d5f63e80e9f12cd"
+      "textSha": "6d5f63e80e9f12cd",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Partial/adjacent: asks to follow STOP state, upgrade AND current controller from the entry point to the owning caller. Only the Stop hook replay (no host turn) reaching stop-coordinator is shown; the controller is only a status string read; the upgrade path is not traced to an owning caller."
+      }
     },
     {
       "item": "V5-09:112",
@@ -7852,7 +7904,11 @@
         "S23.stop-hook-after-update",
         "S23.stopped-stays-stopped"
       ],
-      "textSha": "91d99d6c88f05bc9"
+      "textSha": "91d99d6c88f05bc9",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Partial: the STOP decision class and controller status string are compared to the predecessor, but upgrade behavior is not compared to any baseline, and the controller is compared by its status text, not its behavior. Hook observations are replays without a host turn."
+      }
     },
     {
       "item": "V5-09:314",
@@ -8498,5 +8554,12 @@
     "The interrupted update is a SIGKILL of the process tree triggered when the candidate install journal reports in-progress; the exact instruction at which it died depends on timing and is reported (not controlled). Power loss and disk-full were not exercised.",
     "The failed refresh is induced by an owner directory placed where a managed file is written; other failure causes were not injected.",
     "Authorization grants, release authority, npm publish, registry reconcile and native prebuilt matrix cells are outside this scenario."
-  ]
+  ],
+  "audit": {
+    "by": "independent read-only reviewer, 2026-12-16",
+    "head": "949888860d4eddc119e9fb4a3cb0f23f2ac2b64b",
+    "rule": "only items with verdict proved AND audit.verdict accepted close a ledger item",
+    "accepted": 5,
+    "rejected": 11
+  }
 }
