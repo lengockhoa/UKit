@@ -133,6 +133,25 @@ describe('b27 lane A: snapshot identity, concurrency and revision agreement', ()
     expect(symbolRows(symbol(root, 'parseWidget').out).map((x) => x.file)).toEqual(['src/alphaMoved.js']);
   });
 
+  it('[V5-18:300] after a delete is committed the index matches the accepted HEAD revision with no stale entry or edge', () => {
+    const root = makeRepo();
+    refresh(root);
+    const oldHead = git(root, 'rev-parse', 'HEAD');
+    git(root, 'rm', '-q', 'src/delta.js');
+    git(root, 'commit', '-q', '-m', 'delete delta');
+    expect(git(root, 'rev-parse', 'HEAD')).not.toBe(oldHead); // the accepted revision moved
+    const r = refresh(root, ['--changed', 'src/delta.js']);
+    expect(field(r.out, 'mode')).toBe('incremental');
+    expect(field(r.out, 'removed')).toBe('1');
+    const records = filesById(root);
+    expect(Object.keys(records).sort()).toEqual(headJsFiles(root)); // exactly the accepted revision's file set
+    for (const [rel, rec] of Object.entries(records)) expect(rec.sha256).toBe(headDigest(root, rel));
+    expect(symbolRows(symbol(root, 'dropLever').out)).toEqual([]); // the deleted file's symbols are not served
+    expect(idx(root, 'calls').items.map((c) => c.filePath)).not.toContain('src/delta.js');
+    expect(JSON.stringify(idx(root, 'relations'))).not.toContain('delta.js'); // no stale relation edge survives
+    expect(idx(root, 'imports').items).toEqual([{ from: 'src/gamma.js', to: './alpha.js', kind: 'import' }]); // live edges intact
+  });
+
   it('[V5-18:292] while the build lock is held by a live builder a query does not claim a refresh and reports the prior generation', async () => {
     const root = makeRepo();
     refresh(root);

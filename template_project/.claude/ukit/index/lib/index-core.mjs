@@ -491,6 +491,9 @@ async function buildCodeIndexInner({ rootDir = process.cwd(), changedFiles = nul
   let filesToParse = [];
   let reusedCodeFileCount = 0;
   let canReuseParsedArtifacts = false;
+  // V5-18:267: record the basis each reuse decision actually used (digest vs
+  // mtime for over-cap files), not an assumed one.
+  const reusedFileBases = new Set();
 
   for (const file of codeFiles) {
     const previousMeta = previousCodeMetaByPath.get(file.filePath);
@@ -498,6 +501,7 @@ async function buildCodeIndexInner({ rootDir = process.cwd(), changedFiles = nul
 
     if (isUnchanged) {
       reusableCodeFiles.push(file.filePath);
+      reusedFileBases.add(reuseBasisFor(file));
       continue;
     }
 
@@ -742,8 +746,9 @@ async function buildCodeIndexInner({ rootDir = process.cwd(), changedFiles = nul
     analogCount: analogs.length,
     parsedCodeFileCount: filesToParse.length,
     reusedCodeFileCount,
-    // V5-18:267 why reuse was safe: a reused file kept its size + sha256 digest (full path).
-    reuseBasis: 'file-digest-unchanged',
+    // V5-18:267 why reuse was safe: the actual basis per reused file (digest,
+    // mtime for digest-less over-cap files), omitted when nothing was reused.
+    reuseBasis: reusedCodeFileCount > 0 ? [...reusedFileBases].sort().join('+') : undefined,
     reusedTestsMap: canReuseTestsMap,
     reusedHotspots: canReuseHotspots,
     reusedRelations: canReuseRelations,
@@ -1152,6 +1157,9 @@ async function tryIncrementalIndexUpdate({ absoluteRoot, indexDir, changedPaths,
   let imports = [];
   const calls = [];
   let reusedCodeFileCount = 0;
+  // V5-18:267: the actual basis per reused file — a hinted file was re-checked
+  // (digest, or mtime when digest-less); an unhinted file was carried verbatim.
+  const reusedFileBases = new Set();
 
   // Full-path ordering: reused files first (sorted), then newly parsed files
   // (sorted), so a merged artifact carries the same item order a rebuild
@@ -1160,6 +1168,9 @@ async function tryIncrementalIndexUpdate({ absoluteRoot, indexDir, changedPaths,
     if (parsedSet.has(file.filePath)) {
       continue;
     }
+    reusedFileBases.add(hintUpdates.upserts.has(file.filePath)
+      ? reuseBasisFor(file)
+      : 'outside-hint-set');
     symbols.push(...(previousSymbolsByPath.get(file.filePath) ?? []));
     imports.push(...(previousImportsByPath.get(file.filePath) ?? []));
     calls.push(...(previousCallsByPath.get(file.filePath) ?? []));
@@ -1357,8 +1368,8 @@ async function tryIncrementalIndexUpdate({ absoluteRoot, indexDir, changedPaths,
     analogCount: analogs?.length ?? 0,
     parsedCodeFileCount: parsedFiles.length,
     reusedCodeFileCount,
-    // V5-18:267 why reuse was safe: hinted files are re-stat'ed and re-parsed only when their digest moved; unhinted files are carried.
-    reuseBasis: 'digest-unchanged-or-outside-hint-set',
+    // V5-18:267 why reuse was safe: the actual basis per reused file (hinted digest/mtime check, or carried verbatim).
+    reuseBasis: reusedCodeFileCount > 0 ? [...reusedFileBases].sort().join('+') : undefined,
     reusedTestsMap: canReuseTestsMap,
     reusedHotspots: canReuseHotspots,
     reusedRelations: canReuseRelations,
@@ -4985,6 +4996,15 @@ function areFileRecordSnapshotsEqual(previousRecords, nextRecords) {
 // bytes decide (a touch or checkout that keeps content keeps the parse; an
 // edit that keeps size+mtime is re-parsed). Files over MAX_CONTENT_HASH_BYTES
 // carry no hash and fall back to size+mtime.
+// V5-18:267 — name the basis a reuse decision actually used, matching
+// isSameFileContent: the digest decides when this record carries one; only
+// digest-less (over-cap) files fall back to size+mtime.
+function reuseBasisFor(next) {
+  return typeof next?.sha256 === 'string' && next.sha256
+    ? 'file-digest-unchanged'
+    : 'file-mtime-unchanged-no-digest';
+}
+
 function isSameFileContent(previous, next) {
   if (!previous || !next) return false;
   if (Number(previous.size ?? -1) !== Number(next.size ?? -1)) return false;
