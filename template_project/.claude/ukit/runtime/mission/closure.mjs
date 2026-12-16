@@ -8,7 +8,7 @@
 //   (readPromptText complete) AND its text carries no redacted region ([REDACTED:..]). Requirements carry a source span
 //   {promptId,start,end} when the extractor located the sentence: refusal then = overlap with a [REDACTED:..] marker in the stored
 //   text. Without a span, a prompt with redactions but a clean requirement text yields the warning 'span-unknown'.
-import { candidateOf, evidenceStale, producerLabel } from './evidence.mjs';
+import { candidateOf, evidenceStale } from './evidence.mjs';
 import { isLiveReq, loadGraph, taskRevision } from './graph.mjs';
 import { getPrompt, listPrompts, readPromptText } from './journal.mjs';
 import { goalStatus } from './goal.mjs';
@@ -53,12 +53,6 @@ export async function closureCheck({ projectRoot, missionId, sessionKey = 'codex
       }
       if (verdicts.every(Boolean)) staleAcs.set(ac.id, { files: [...new Set(verdicts.flatMap((v) => v.files))], reason: [...new Set(verdicts.map((v) => v.reason).filter(Boolean))].join(',') || undefined });
       else if (evs.every((e) => !e.files?.length)) (rep.candidateUnbound ||= []).push(ac.id);
-    }
-    // Who produced each piece of evidence; rejected/unavailable records are diagnostic, never proof. Display only.
-    rep.evidence = []; rep.diagnostics = [];
-    for (const ac of Object.values(g.state.acs)) {
-      for (const e of ac.evidence || []) rep.evidence.push({ ac: ac.id, kind: e.kind, ref: String(e.ref).slice(0, 120), producer: producerLabel(e.producer) });
-      for (const x of ac.rejected || []) rep.diagnostics.push({ ac: ac.id, kind: x.kind, ref: String(x.ref).slice(0, 120), reason: x.reason, producer: producerLabel(x.producer), label: 'diagnostic (not proof)' });
     }
     const missing = new Set(g.isComplete().missing);
     const staleOf = new Map();

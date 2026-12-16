@@ -22,25 +22,6 @@ export const envOf = () => ({ platform: process.platform, arch: process.arch });
 const ENV_KEYS = ['platform', 'arch', 'node'];
 const sameEnv = (a, b) => ENV_KEYS.every((k) => a?.[k] === undefined || b?.[k] === undefined || a[k] === b[k]);
 
-// Who produced a piece of evidence: engine (from the host's own env markers), session (sha256 of the key cut to 12 hex,
-// never the raw key), controller generation (integer|null) and the path it came through. Never throws.
-export function engineOf(env = process.env) {
-  try {
-    const keys = Object.keys(env || {}).filter((k) => env[k]);
-    if (String(env.UKIT_HARNESS || '').toLowerCase() === 'claude-code' || env.CLAUDECODE) return 'claude-code';
-    if (keys.some((k) => k.startsWith('CODEX_')) || String(env.UKIT_HARNESS || '').toLowerCase() === 'codex') return 'codex';
-    if (keys.some((k) => k.startsWith('OMP_')) || String(env.UKIT_HARNESS || '').toLowerCase() === 'omp') return 'omp';
-  } catch { /* unknown */ }
-  return 'unknown';
-}
-export function producerOf({ sessionKey, generation, env = process.env } = {}) {
-  let session = null;
-  try { if (sessionKey) session = crypto.createHash('sha256').update(String(sessionKey)).digest('hex').slice(0, 12); } catch { /* none */ }
-  return { engine: engineOf(env), session, generation: Number.isInteger(generation) ? generation : null, via: 'mission-verify' };
-}
-// Display label; records written before 5.2.70 carry no producer.
-export const producerLabel = (p) => (p && typeof p === 'object' ? `${p.engine || 'unknown'}/${p.session || 'unknown'} gen ${p.generation ?? 'n/a'}` : 'unknown (pre-5.2.70)');
-
 export function hashFile(projectRoot, rel) {
   try { return crypto.createHash('sha1').update(fs.readFileSync(path.resolve(projectRoot, rel))).digest('hex'); } catch { return null; }
 }

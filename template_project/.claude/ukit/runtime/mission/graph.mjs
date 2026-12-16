@@ -46,12 +46,6 @@ const OPEN_STEER = new Set(['pending', 'ready', 'in_progress', 'blocked', 'inval
 const EVIDENCE_KINDS = new Set(['receipt', 'test', 'commit', 'review']);
 const BIND_LRU = 2000;
 // Effective prompt revision of a task (absent = 1, the original). Content identity (id/title/reqIds) never changes.
-// Evidence producer (who recorded it): bounded, string-only fields; never the raw session key.
-const cleanProducer = (p) => {
-  if (!p || typeof p !== 'object') return null;
-  const f = (v) => (v == null ? null : String(v).slice(0, 80));
-  return { engine: f(p.engine) || 'unknown', session: f(p.session), generation: Number.isInteger(p.generation) ? p.generation : null, via: f(p.via) };
-};
 export const taskRevision = (t) => (Number.isInteger(t?.revision) && t.revision > 0 ? t.revision : 1);
 const STEER_TYPES = new Set(['refines', 'defect', 'supersedes']);
 const steerKeyOf = (text) => crypto.createHash('sha1').update(String(text).replace(/\s+/g, ' ').trim().toLowerCase()).digest('hex').slice(0, 16);
@@ -262,10 +256,9 @@ export function createGraph(snap) {
         const origin = {};
         for (const k of ['missionId', 'taskId', 'jobId', 'worktree']) if (evidence[k]) origin[k] = String(evidence[k]).slice(0, 200);
         if (Number.isInteger(evidence.taskRevision) && evidence.taskRevision > 0) origin.taskRevision = evidence.taskRevision;
-        const producer = cleanProducer(evidence.producer);
         const reject = (reason) => {
           g.lastRejection = reason;
-          emit('ac.reject', { id: acId, rejection: { reason, kind: evidence.kind, ref: ref.slice(0, 200), association: { missionId: g.missionId || null, taskId: ac.taskId }, origin, ...(producer ? { producer } : {}), diagnostic: true, ts: Date.now() } });
+          emit('ac.reject', { id: acId, rejection: { reason, kind: evidence.kind, ref: ref.slice(0, 200), association: { missionId: g.missionId || null, taskId: ac.taskId }, origin, ts: Date.now() } });
           return false;
         };
         if (evidence.missionId && g.missionId && evidence.missionId !== g.missionId) return reject('foreign-mission');
@@ -274,7 +267,7 @@ export function createGraph(snap) {
         // V5-20: proof stated for another requirement (e.g. the pre-steering one) never verifies this AC's requirement.
         if (evidence.reqId && ac.reqId && evidence.reqId !== ac.reqId) return reject('foreign-requirement');
         // A38: a result recorded as UNKNOWN/unavailable (live run, gateway, ...) is the absence of evidence, never proof.
-        if (/^\s*(unknown|unavailable)\s*(:.*)?$/i.test(ref)) return reject('unavailable-evidence');
+        if (/^\s*(unknown|unavailable)\s*(:.*)?$/i.test(ref)) { g.lastRejection = 'unavailable-evidence'; return false; }
         const root = g.projectRoot;
         // Replay: same kind+ref on this AC credits once. Exception: when every earlier record of it is stale only
         // because it came from another environment, the same check re-run here is fresh proof and is recorded
@@ -302,7 +295,6 @@ export function createGraph(snap) {
         if (evidence.runBound && Number.isInteger(evidence.runBound.exitCode)) rec.runBound = { exitCode: evidence.runBound.exitCode, via: String(evidence.runBound.via || '').slice(0, 60), ...(evidence.runBound.sha256 ? { sha256: String(evidence.runBound.sha256).slice(0, 64) } : {}), ts: Number(evidence.runBound.ts) || Date.now() };
         const cand = evidence.candidate || (root ? candidateOf(root) : null);
         if (cand) rec.candidate = cand;
-        if (producer) rec.producer = producer;
         rec.env = evidence.env && typeof evidence.env === 'object' ? evidence.env : envOf();
         if (bound?.files.length) { rec.files = bound.files; rec.hashes = evidence.hashes || bound.hashes; }
         emit('ac.update', { id: acId, evidence: rec });
