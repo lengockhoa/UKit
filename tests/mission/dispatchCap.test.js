@@ -183,6 +183,15 @@ describe('omp batch tasks[]', () => {
     await hook(c, { hook_event_name: 'UserPromptSubmit', prompt: '<task-notification><tool-use-id>b6</tool-use-id><status>completed</status></task-notification>' });
     expect(ends(c)).toHaveLength(3);
   });
+  it('a background batch is freed even when another session holds a dispatch with the same bare id', async () => {
+    const c = await setup();
+    await dispatchStart({ projectRoot: c.projectRoot, missionId: c.missionId, sessionKey: 'other-session', toolUseId: 'b9', host: 'claude' });
+    await batch(c, 'b9', 2, { async: true });
+    await endBatch(c, 'b9', 2);
+    await hook(c, { hook_event_name: 'UserPromptSubmit', prompt: '<task-notification><tool-use-id>b9</tool-use-id><status>completed</status></task-notification>' });
+    expect(ends(c).map((e) => e.data.toolUseId).sort()).toEqual(['b9:0', 'b9:1']);
+    expect(dispatches(c).filter((e) => e.data.toolUseId === 'b9')).toHaveLength(1);
+  });
 });
 
 describe('fail-open', () => {

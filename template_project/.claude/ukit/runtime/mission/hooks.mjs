@@ -785,7 +785,7 @@ async function notificationStep({ projectRoot, sessionKey, text }) {
       const taskId = b[1].match(/<task-id>([^<>]+)<\/task-id>/)?.[1]?.trim();
       if (toolUseId && status) {
         const r = await dispatchEnd({ projectRoot, missionId, toolUseId, status, sessionKey, force: true });
-        if (r?.reason === 'unknown-dispatch') { // omp batch: ids are toolUseId:index
+        if (r?.reason === 'unknown-dispatch' || r?.reason === 'foreign-dispatch') { // omp batch: ids are toolUseId:index (a bare id may belong to another session)
           const ids = new Set(readKeyedEvents(projectRoot, missionId, `${toolUseId}:`, { prefix: true, kinds: /^dispatch$/ }).map((e) => e.data.toolUseId));
           for (const id of ids) await dispatchEnd({ projectRoot, missionId, toolUseId: id, status, sessionKey, force: true });
         }
