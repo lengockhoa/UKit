@@ -12,8 +12,9 @@
 //     out-of-scope, non-canonical and active managed paths.
 //   - Twin consolidation: the shipped twin modules are pure re-exports that resolve to the very same function objects as
 //     the canonical shipped module (a separately maintained copy is the control).
-//   - Shared secret-path filter: both real callers (advisor file context, review bundle) in the installed project withhold
-//     the same secret paths and keep ordinary files, and the review module carries no private copy.
+//   - Shared secret-path filter: the installed `sol-review.mjs advise` CLI (fake codex on PATH captures the packet) and
+//     the review bundle builder withhold secret paths whose content the scanner does NOT flag (plain-word .pypirc, .ssh/,
+//     .jks) while a same-shape notes.txt passes (counterfactual); the advisor's skipped list is asserted exactly.
 //   - Package scope: repo-only Lean tools are excluded from the package and the shipped Lean sources match the repo.
 // Observations are labelled "replay" (hook payload piped to the installed hook command, no model), "import" (installed
 // module called in-process) or "cli" (installed CLI). Nothing here is a live host turn.
@@ -40,6 +41,11 @@ export const NEEDLES = {
   homePath: ['/Users/', 'plantedname'].join(''),
   vendorKey: ['sk-ant-', 'api03-', 'PLANTED', 'KEY0123456789abcdef'].join(''),
   npmToken: ['npm_', 'PLANTEDtoken', '0123456789abcdefXYZ'].join(''),
+  // Plain-word values the content scanner does not flag: only the path filter can withhold them.
+  pypiPlain: ['plainpypi', 'wordvalue'].join(''),
+  sshPlain: ['plainssh', 'wordvalue'].join(''),
+  jksPlain: ['plainjks', 'wordvalue'].join(''),
+  notesPlain: ['plainnotes', 'wordvalue'].join(''),
 };
 
 // Exact strings the installed product emits; checks compare against these, not against a loose pattern.
@@ -93,9 +99,9 @@ export function contextText(results) {
   return out.join('\n');
 }
 
-/** Rows whose observed playbook differs from the expectation: expect is an id, or { not: id }. */
+/** Rows whose observed playbook differs from the expectation: expect is an id, null (no playbook), or { not: id }. */
 export function routeMismatches(rows) {
-  return rows.filter((r) => (typeof r.expect === 'string' ? r.playbook !== r.expect : r.playbook === r.expect.not))
+  return rows.filter((r) => (r.expect === null || typeof r.expect === 'string' ? r.playbook !== r.expect : r.playbook === r.expect.not))
     .map((r) => ({ text: r.text, expected: r.expect, observed: r.playbook }));
 }
 
@@ -129,16 +135,17 @@ const ids = (...xs) => xs.flatMap((x) => (typeof x === 'string' && x.includes('-
 export const ITEM_MAP = {
   proved: {
     '045': { checks: ['S36.managed-retirement-prune', 'S36.user-and-out-of-scope-kept'], basis: 'a re-run of the installed `ukit install` classified each planted path by the provenance in .claude/ukit/.ukit/install.json: retired managed paths whose bytes match the recorded sha256 were deleted (backup + tombstone), while a path never recorded (user skill), a recorded path with modified bytes, a recorded path with no hash, a recorded path outside the retirement scope (src/) and a non-canonical recorded path were all kept byte-identical' },
-    246: { checks: ['S36.user-and-out-of-scope-kept'], basis: 'a user-authored skill placed inside the managed prefix (.claude/skills/my-own/SKILL.md, not in install.json) and an owner-modified retired skill were both kept byte-identical by the installed re-install, the latter with the exact "kept: owner-modified retired skill root-cause-tracing, replaced by systematic-debugging" note, while unmodified retired managed paths in the same run were deleted (counterfactual)' },
-    313: { checks: ['S36.candidate-resolved', 'S36.managed-retirement-prune'], basis: 'managed retirement ran through the ordinary installed path: the globally installed candidate `ukit install` binary (resolved inside the isolated prefix, candidate version) pruned the retired paths of a real installed project, printed the exact "Pruned 3 obsolete managed path(s)" summary, wrote the backups and recorded tombstones — not a source-level unit call' },
-    285: { checks: ['S36.source-package-installed-same', 'S36.package-excludes-repo-only-lean-tools'], basis: 'the installed package was inspected file by file: the Lean-relevant shipped sources (playbook registry twin + mirror, install prune pipeline, decision twins and their canonical modules, the shared secret-path filter and its caller, the refactor playbook, the skill tombstone table) are byte-identical to the repo and to the installed project / HOME copies, and the repo-only Lean audit tools (dead-modules, twin-trace, dead-code-check, the src sensitivePath gold target) exist in the repo but are absent from the package' },
-    281: { checks: ['S36.shared-sensitive-filter'], basis: 'the installed shared secret-path filter was exercised through both of its real callers in the installed runtime: the Sol advisor file context and the Sol review bundle withheld the same planted secret files (.env, ci/build.npmrc; their planted values absent) and included the same ordinary file; the review module has no private sensitivePath and imports the advisor export' },
-    294: { checks: ['S36.shared-sensitive-filter', 'S36.twin-single-source'], basis: 'the retained canonical implementations were exercised through the installed runtime boundary with the intended fixtures: the rewired review-bundle caller and the advisor caller withheld the planted secrets via the one shared filter, and the shipped twin modules (src/decision/accept.js, src/decision/lease.js, src/index/tierSelection.js) resolve to the identical function objects of their canonical shipped modules' },
-    290: { checks: ['S36.twin-single-source', 'S36.shared-sensitive-filter', 'S36.candidate-resolved'], basis: 'canonical reuse was checked on the installed package and installed project, not on source: the packaged twins import the packaged canonical modules (strict function identity; a separately maintained copy is the negative control) and the installed project copy of the shared filter is what both installed callers used' },
-    385: { checks: ['S36.twin-single-source', 'S36.shared-sensitive-filter', 'S36.managed-retirement-prune'], basis: 'for the consolidated owners in this slice no stale duplicate stays active: each shipped twin exports the canonical module\'s own function objects (no second body), the installed review module carries no private sensitivePath, and retired managed skills superseded by a canonical owner (frontend-design -> uiux, an unmodified retired skill) are removed from the installed project on re-install while the canonical owner stays byte-identical' },
   },
   defaultReason: 'no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)',
   reasons: [
+    // Independent audit 2026-12-16 (CHANGES-REQUESTED) rejected these; the current checks still do not cover the full sentence.
+    { ids: ['246'], reason: 'user extension ownership is not "recognized": only one extension type (a user skill absent from install.json) on one path (re-install of the same version) is shown kept; project/user playbooks, user agents/commands/hooks, a user skill colliding with a managed name and the `ukit update` path are not exercised (audit 2026-12-16)' },
+    { ids: ['281'], reason: 'the advisor half now runs through the installed `sol-review.mjs advise` CLI with a scanner-blind counterfactual and an exact skipped list, but the review half still calls the bundle builder in-process (no `plan`/`final` CLI run), so caller equivalence through the supported boundary is not shown (audit 2026-12-16)' },
+    { ids: ['285'], reason: 'package contents are compared as a hand-picked subset (sha parity + repo-only exclusions); the package is not inventoried as a whole and packaged files are not mapped to their owning source (audit 2026-12-16)' },
+    { ids: ['290'], reason: 'twins are imported in-process from the package; no ukit CLI consumer (metrics -> tierSelection, task routing -> decision/accept, sol-review review) is run, and "small change" has no check (audit 2026-12-16)' },
+    { ids: ['294'], reason: 'function identity of the twins exercises no caller (src/cli/commands/metrics.js, src/index/taskRouting.js are not run) and the review-bundle half of the filter is in-process (audit 2026-12-16)' },
+    { ids: ['313'], reason: 'retirement ran through the installed `ukit install`, but migration via `ukit update` from a real predecessor was not run, retired entries are planted, no .codex/.omp managed paths are retired and the settings.json hook migration is not observed (audit 2026-12-16)' },
+    { ids: ['385'], reason: 'a universal "no active stale duplicate" cannot rest on a hand-picked slice: divergent secret-path predicates still ship (project-intel SENSITIVE_RE, semantic-lane isSensitive + src/index/semanticLane.js, src/core/techIntel/admission.js, hooks/sensitive-data-guard.mjs) and src/index/playbookRegistry.js is a separately maintained twin (audit 2026-12-16)' },
     { ids: ['001', '041', '101', '141', '161', '181', '201', '221', '241', '261', '301', '321', '341', '361', '381', '401', '421', '441', '481'], reason: 'heading/objective wording: it names a whole workstream, not one observable behaviour, so a bounded installed replay cannot prove it' },
     { ids: ids('161-180', '361-380', '424', '162', '164', '165', '166', '167'), reason: 'Rust/native replacement: no native candidate was selected, benchmarked or installed by S36' },
     { ids: ids('141-160', '341-360', '423', '202', '205', '214', '345', '347', '401', '402', '403', '492'), reason: 'suite resource/timing (A24) and performance claims need a measured equivalent workload; S36 ran no suite timing or resource measurement' },
@@ -230,11 +237,30 @@ export const LEAN_PROMPTS = [
   'Remove dead code from src/report.js',
   'Delete the duplicated logic in src/report.js and keep the one in src/csv.js',
   'xóa code trùng lặp trong src/report.js',
+  'Remove the unused export in src/a.js',
+  'Delete unused functions in utils.js',
+  'Merge the two copies of formatDate into one',
 ];
 export const ROUTE_CONTROLS = [
   { text: 'Add a CSV export to src/report.js.', expect: 'small-feature' },
   { text: 'Help me organize this messy folder and dedupe duplicate files', expect: { not: 'refactor' } },
   { text: 'Extract the retry logic into a helper and migrate all callers', expect: 'refactor' },
+  // Audited controls (S36 audit 2026-12-16): a Lean word inside a create, defect, question, performance or read-only ask
+  // keeps the route it had before the Lean trigger existed; never refactor.
+  { text: 'Write a dedupe helper for email addresses', expect: 'small-feature' },
+  { text: 'Create a deduplicate() method on the Cart class', expect: 'small-feature' },
+  { text: 'Add deduplication to the import code so repeated rows are skipped', expect: 'small-feature' },
+  { text: 'Add a dedupe step to the CSV import functions', expect: 'small-feature' },
+  { text: 'Add a feature that warns about dead code in the linter output', expect: 'small-feature' },
+  { text: 'Fix the bug where dedupe logic drops valid rows', expect: 'bug-fix' },
+  { text: 'hàm trùng tên với thư viện gây lỗi', expect: 'bug-fix' },
+  { text: 'mã bị trùng khi tạo đơn hàng, sửa giúp', expect: 'small-feature' },
+  { text: 'Why is there duplicated code in src/a.js and src/b.js?', expect: 'investigation' },
+  // The installed router lanes this short prompt tiny-fix (trivial-lane: no playbook in any version); its registry-level
+  // performance route is asserted in tests/index/w36LeanRefactorRouting.test.js.
+  { text: 'Our consolidation module is slow, takes 3s per call', expect: { not: 'refactor' } },
+  { text: 'Find dead code in the repo and list it, do not change anything', expect: { not: 'refactor' } },
+  { text: 'The consolidated report module throws TypeError on empty input', expect: { not: 'refactor' } },
 ];
 
 function scenarioRouting(p) {
@@ -250,7 +276,7 @@ function scenarioRouting(p) {
   }
   const mm = routeMismatches(rows);
   const steps = { step3MigrateCallersFirst: refactorCtx.includes(REFACTOR_STEP_3), step5DeleteOldSurface: refactorCtx.includes(REFACTOR_STEP_5) };
-  check('lean-routing-refactor', mm.length === 0 && rows.filter((r) => r.playbook === 'refactor').length === LEAN_PROMPTS.length + 1 && steps.step3MigrateCallersFirst && steps.step5DeleteOldSurface && rows.every((r) => r.hookExits.every((e) => e === 0)), { rows: rows.map(({ hookExits, ...r }) => r), mismatches: mm, refactorPlaybookSteps: steps }, 'every Lean order (consolidate/deduplicate/dead code, EN and VI) replayed through the installed UserPromptSubmit chain injects exactly the refactor playbook with its caller-migration and delete-old-surface steps; an ordinary feature keeps small-feature, a file dedupe is not routed to refactor, and an explicit extract/migrate keeps refactor', 'replay');
+  check('lean-routing-refactor', mm.length === 0 && rows.filter((r) => r.playbook === 'refactor').length === LEAN_PROMPTS.length + 1 && steps.step3MigrateCallersFirst && steps.step5DeleteOldSurface && rows.every((r) => r.hookExits.every((e) => e === 0)), { rows: rows.map(({ hookExits, ...r }) => r), mismatches: mm, refactorPlaybookSteps: steps }, 'every Lean order (consolidate/deduplicate/dead code, EN and VI) replayed through the installed UserPromptSubmit chain injects exactly the refactor playbook with its caller-migration and delete-old-surface steps; an ordinary feature keeps small-feature, a file dedupe is not routed to refactor, an explicit extract/migrate keeps refactor, and every audited Lean-word create/defect/question/performance/read-only control keeps its pre-Lean route (never refactor)', 'replay');
 }
 
 /** Plant tracked entries in install.json, re-run the installed `ukit install`, observe what was pruned and kept. */
@@ -337,15 +363,67 @@ async function scenarioTwins(p) {
   check('twin-single-source', rows.every((r) => r.sameExportNames && r.everyFunctionIdentical && r.twinCodeLines.length === 1 && /^export \* from '\.\.\/\.\.\/template_project\/\.claude\/ukit\/(index|runtime)\/[a-z-]+\.mjs';$/.test(r.twinCodeLines[0]) && r.installedProjectCopyEqualsPackage) && control.resolvePlaybookIdIdentical === false, { twins: rows, negativeControl: control }, 'each shipped twin in the installed package is a single `export * from` line whose exported functions are the very same objects as the canonical shipped module (strict identity, so there is no second body to drift), the installed project copy of each canonical module equals the package, and a separately maintained copy (playbook registry) is reported distinct', 'import');
 }
 
+// A fake codex: answers the preflight probes and captures what the installed Sol CLI would send to the reviewer.
+const FAKE_CODEX = [
+  '#!/usr/bin/env node',
+  "const fs = require('fs'); const path = require('path');",
+  'const a = process.argv.slice(2);',
+  "if (a[0] === '--version') { console.log('codex-cli 0.0.0-s36'); process.exit(0); }",
+  "if (a[0] === 'login') { console.log('Logged in'); process.exit(0); }",
+  "if (a[0] === 'exec' && a[1] === '--help') { console.log('--output-schema --sandbox'); process.exit(0); }",
+  'const val = (f) => { const i = a.indexOf(f); return i === -1 ? null : a[i + 1]; };',
+  "let stdin = ''; try { stdin = fs.readFileSync(0, 'utf8'); } catch {}",
+  "const cwd = val('-C'); const out = val('-o'); const schemaF = val('--output-schema');",
+  "let bundle = null; try { bundle = fs.readFileSync(path.join(cwd, 'bundle.md'), 'utf8'); } catch {}",
+  "const capDir = process.env.S36_CODEX_CAPTURE; if (capDir) fs.writeFileSync(path.join(capDir, 'call-' + Date.now() + '-' + process.pid + '.json'), JSON.stringify({ args: a, stdin, bundle }));",
+  "let schema = {}; try { schema = JSON.parse(fs.readFileSync(schemaF, 'utf8')); } catch {}",
+  "if (out) fs.writeFileSync(out, JSON.stringify(schema && schema.properties && schema.properties.assessment ? { assessment: 'on-track', summary: 'ok', items: [] } : {}));",
+  'process.exit(0);',
+].join('\n');
+
+export const ADVISOR_FILES = ['.pypirc', '.ssh/config', 'upload.jks', '.env', 'ci/build.npmrc', 'notes.txt', 'src/new.js'];
+export const ADVISOR_SKIPPED = ['.pypirc', '.ssh/config', 'upload.jks', '.env', 'ci/build.npmrc'];
+/** The file names of the advisor packet's "(skipped: a, b — ...)" line, or null when absent. */
+export function advisorSkipped(text) {
+  const m = /\(skipped: ([^\n]*?) — outside the repo, sensitive or unreadable\)/.exec(String(text ?? ''));
+  return m ? m[1].split(', ') : null;
+}
+
 async function scenarioSensitive(p) {
   const fx = path.join(W, 'fx-sens');
   fs.mkdirSync(fx, { recursive: true });
-  git(fx, 'init', '-q'); fs.writeFileSync(path.join(fx, 'README.md'), 'x\n'); git(fx, 'add', '.'); git(fx, 'commit', '-qm', 'i');
   const put = (rel, t) => { fs.mkdirSync(path.dirname(path.join(fx, rel)), { recursive: true }); fs.writeFileSync(path.join(fx, rel), t); };
-  put('.env', `ANTHROPIC_API_KEY=${NEEDLES.vendorKey}\n`);
-  put('ci/build.npmrc', `//registry.npmjs.org/:_authToken=${NEEDLES.npmToken}\n`);
+  // .pypirc is tracked, then modified with a plain-word password, so the review bundle meets it as a tracked diff.
+  put('README.md', 'x\n'); put('.pypirc', '[pypi]\nusername = owner\n');
+  git(fx, 'init', '-q'); git(fx, 'add', '.'); git(fx, 'commit', '-qm', 'i');
+  put('.pypirc', '[pypi]\nusername = owner\npassword = ' + NEEDLES.pypiPlain + '\n');
+  put('.ssh/config', 'Host prod\n  # passphrase ' + NEEDLES.sshPlain + '\n');
+  put('upload.jks', NEEDLES.jksPlain + '\n');
+  put('.env', 'ANTHROPIC_API_KEY=' + NEEDLES.vendorKey + '\n');
+  put('ci/build.npmrc', '//registry.npmjs.org/:_authToken=' + NEEDLES.npmToken + '\n');
+  put('notes.txt', 'password = ' + NEEDLES.notesPlain + '\n');
   put('src/new.js', 'export const ok = 1;\n');
   const RT = path.join(p, '.claude', 'ukit', 'runtime');
+  const bin = path.join(W, 'fake-bin'); const capDir = path.join(W, 'codex-capture');
+  fs.mkdirSync(bin, { recursive: true }); fs.mkdirSync(capDir, { recursive: true });
+  fs.writeFileSync(path.join(bin, 'codex'), FAKE_CODEX + '\n', { mode: 0o755 });
+
+  // Advisor half: the installed CLI, exactly as a host runs it (the fake codex is the only stand-in).
+  const args = [path.join(RT, 'sol-review.mjs'), 'advise', '--stage', 'review', '--question', 'review the change', ...ADVISOR_FILES.flatMap((f) => ['--file', f]), '--json'];
+  const r = sh(process.execPath, args, { cwd: fx, env: baseEnv({ PATH: bin + path.delimiter + path.join(PREFIX, 'bin') + path.delimiter + process.env.PATH, S36_CODEX_CAPTURE: capDir, CLAUDE_PROJECT_DIR: fx }), timeout: 120000 });
+  step('sol-review.mjs advise (installed runtime, fake codex)', r);
+  const calls = fs.readdirSync(capDir).map((f) => readJson(path.join(capDir, f))).filter(Boolean);
+  const packet = calls.map((c) => String(c.stdin || '') + String(c.bundle || '')).join('\n');
+  let status = null; try { status = JSON.parse(r.stdout.trim().split('\n').pop()).status; } catch { /* not json */ }
+  const advisor = {
+    cliExit: r.exit, cliStatus: status, codexCalls: calls.length,
+    skipped: advisorSkipped(packet),
+    includesOrdinary: packet.includes('export const ok = 1;'),
+    counterfactualPlainNotesIncluded: packet.includes(NEEDLES.notesPlain),
+    leaks: { pypiPlain: packet.includes(NEEDLES.pypiPlain), sshPlain: packet.includes(NEEDLES.sshPlain), jksPlain: packet.includes(NEEDLES.jksPlain), vendorKey: packet.includes(NEEDLES.vendorKey), npmToken: packet.includes(NEEDLES.npmToken) },
+  };
+
+  // Review half: the bundle builder of the installed review module (in-process: the plan/final CLI needs a bound live session).
   const adv = await import(pathToFileURL(path.join(RT, 'sol-advisor.mjs')).href);
   const rev = await import(pathToFileURL(path.join(RT, 'sol-review.mjs')).href);
   const revSrc = fs.readFileSync(path.join(RT, 'sol-review.mjs'), 'utf8');
@@ -353,11 +431,19 @@ async function scenarioSensitive(p) {
   const bundle = fs.readFileSync(path.join(dir, 'bundle.md'), 'utf8');
   fs.rmSync(dir, { recursive: true, force: true });
   const skipped = (bundle.split('# SKIPPED (sensitive policy)\n')[1] || '').split('\n').filter(Boolean).filter((l) => !l.startsWith('#'));
-  const { text } = await adv.buildAdvisorContext({ projectRoot: fx, sessionId: 's36', stage: 'review', question: 'q', engine: 'codex', files: ['.env', 'ci/build.npmrc', 'src/new.js'] });
-  const advisor = { includesOrdinary: text.includes('export const ok = 1;'), leaksVendorKey: text.includes(NEEDLES.vendorKey), leaksNpmToken: text.includes(NEEDLES.npmToken) };
-  const review = { includesOrdinary: bundle.includes('# NEW FILE src/new.js\nexport const ok = 1;'), skippedByName: skipped.slice(0, 10), leaksVendorKey: bundle.includes(NEEDLES.vendorKey), leaksNpmToken: bundle.includes(NEEDLES.npmToken) };
-  const filter = { privateCopyInReview: /function sensitivePath\(/.test(revSrc), importsAdvisorExport: /import \{[^}]*\bsensitivePath\b[^}]*\} from '\.\/sol-advisor\.mjs'/.test(revSrc), env: adv.sensitivePath('.env'), npmrc: adv.sensitivePath('ci/build.npmrc'), ordinary: adv.sensitivePath('src/new.js'), envExample: adv.sensitivePath('.env.example') };
-  check('shared-sensitive-filter', !filter.privateCopyInReview && filter.importsAdvisorExport && filter.env === true && filter.npmrc === true && filter.ordinary === false && filter.envExample === false && advisor.includesOrdinary && !advisor.leaksVendorKey && !advisor.leaksNpmToken && review.includesOrdinary && skipped.includes('.env') && skipped.includes('ci/build.npmrc') && !review.leaksVendorKey && !review.leaksNpmToken, { filter, advisorCaller: advisor, reviewCaller: review }, 'in the installed project the review module has no private sensitivePath and imports the advisor export; both real callers (advisor file context, review bundle) withhold the planted .env and ci/build.npmrc (neither planted value appears) and include the ordinary src/new.js; .env.example stays ordinary', 'import');
+  const review = {
+    includesOrdinary: bundle.includes('# NEW FILE src/new.js\nexport const ok = 1;'),
+    counterfactualPlainNotesIncluded: bundle.includes(NEEDLES.notesPlain),
+    skippedByName: skipped.slice(0, 12),
+    leaks: { pypiPlain: bundle.includes(NEEDLES.pypiPlain), sshPlain: bundle.includes(NEEDLES.sshPlain), jksPlain: bundle.includes(NEEDLES.jksPlain), vendorKey: bundle.includes(NEEDLES.vendorKey), npmToken: bundle.includes(NEEDLES.npmToken) },
+  };
+  const sp = (x) => adv.sensitivePath(x);
+  const filter = { privateCopyInReview: /function sensitivePath\(/.test(revSrc), importsAdvisorExport: /import \{[^}]*\bsensitivePath\b[^}]*\} from '\.\/sol-advisor\.mjs'/.test(revSrc), withheld: Object.fromEntries(['.env', '.env.example', 'ci/build.npmrc', '.pypirc', '.ssh/config', 'x/.gnupg/pubring.kbx', 'upload.jks', 'android/app/upload.keystore', '.git-credentials', 'id_rsa.pub'].map((x) => [x, sp(x)])), ordinary: Object.fromEntries(['src/new.js', 'notes.txt', 'README.md', 'ssh/notes.md'].map((x) => [x, sp(x)])) };
+  const noLeak = (l) => Object.values(l).every((v) => v === false);
+  const advOk = r.exit === 0 && status === 'done' && calls.length > 0 && JSON.stringify(advisor.skipped) === JSON.stringify(ADVISOR_SKIPPED) && advisor.includesOrdinary && advisor.counterfactualPlainNotesIncluded && noLeak(advisor.leaks);
+  const filterOk = !filter.privateCopyInReview && filter.importsAdvisorExport && Object.values(filter.withheld).every((v) => v === true) && Object.values(filter.ordinary).every((v) => v === false);
+  check('shared-sensitive-filter', advOk && filterOk, { filter, advisorCli: advisor }, 'the installed \`sol-review.mjs advise\` CLI (fake codex captures the packet) lists exactly .pypirc, .ssh/config, upload.jks, .env, ci/build.npmrc as skipped and none of their values reach the packet, while notes.txt carrying the same plain-word shape and src/new.js are included (counterfactual: the content scanner lets a plain-word password through, so the path filter is what withholds .pypirc/.ssh/.jks); the installed filter withholds every listed secret path and keeps ordinary files; the review module has no private copy and imports the advisor export', 'cli');
+  check('review-bundle-sensitive', review.includesOrdinary && review.counterfactualPlainNotesIncluded && noLeak(review.leaks) && ADVISOR_SKIPPED.every((x) => skipped.includes(x)), { reviewBundle: review }, 'the installed review module\'s bundle builder lists the tracked-modified .pypirc and the untracked .ssh/config, upload.jks, .env, ci/build.npmrc under SKIPPED (sensitive policy) with none of their values, and includes notes.txt (plain-word counterfactual) and src/new.js', 'import');
 }
 
 function scenarioPackageScope() {
@@ -454,6 +540,7 @@ async function main() {
       'Retirement cases are planted install.json entries in a disposable project (retired skill, tombstoned skill, retired v3 hook, modified, hash-less, user, out-of-scope, non-canonical); real predecessor installs were not replayed.',
       'Twin and shared-filter coverage is limited to the consolidated owners named in the checks (decision accept/lease, tier selection, Sol secret-path filter); other modules are not claimed duplicate-free.',
       'Lean routing coverage is the fixed prompt table recorded in the check (English and one Vietnamese phrasing); other paraphrases are not claimed.',
+      'The review-bundle half of the shared secret filter is called in-process (S36.review-bundle-sensitive, import): the `sol-review.mjs plan`/`final` CLI needs a bound live session route, which this harness does not create.',
     );
     const realHomeAfter = fs.existsSync(path.join(os.homedir(), '.ukit')) ? fs.statSync(path.join(os.homedir(), '.ukit')).mtimeMs : null;
     const record = buildRecord(cg, packedFrom);
