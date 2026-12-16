@@ -2,11 +2,13 @@
 // b25 lane D V5-11:045 - package and project ownership distinctions survive a migration: the real install/update pipeline
 // (src/core/runInstallPipeline.js, the `ukit update` engine) in a disposable consumer replaces package-managed files from an
 // older installed layout, leaves project-owned files byte-identical, and the install.json ownership manifest classifies each
-// path the same way before and after. 1 case. The older layout is the real pipeline output at an older version (no packed v4 tarball exists).
+// path the same way before and after. 1 case. The older layout is a genuine v3 install record (schema 1, no tombstones, the retired v3 gate hook
+// tracked as managed) over a real pipeline tree - the same synthesized predecessor as tests/integration/mixedV3V4Update.test.js (no packed v3/v4 tarball exists).
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import { runInstallPipeline } from '../../../src/core/runInstallPipeline.js';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
@@ -34,16 +36,25 @@ const OWNED = {
   'PROJECT_IMPORTANT.md': '# Project Important Instructions\nOwner rule: never touch prod.\n',
 };
 const OWNER_SECTION = '\n## Team Rules\n- always run make lint before commit\n';
+const OLD_GATE = '.claude/hooks/completion-gate.sh'; // v3 managed hook, replaced by the coordinator-delegating gate in the current layout
+const OLD_GATE_BODY = '#!/bin/sh\n# v3 completion gate\nexit 2\n';
 const MANAGED = '.claude/skills/debugging-toolkit/SKILL.md';
 
 beforeAll(async () => {
   tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'b25-d-own-'));
   project = path.join(tmp, 'project'); home = path.join(tmp, 'home');
   await fs.mkdir(project, { recursive: true }); await fs.mkdir(home, { recursive: true });
-  await run('4.9.0');
+  await run('3.10.4');
   for (const [rel, text] of Object.entries(OWNED)) { await fs.mkdir(path.dirname(P(rel)), { recursive: true }); await fs.writeFile(P(rel), text); }
   await fs.appendFile(P('CLAUDE.md'), OWNER_SECTION);
   await fs.writeFile(P(MANAGED), '---\nname: debugging-toolkit\n---\n# OLD managed debugging rules\n'); // stale package-managed file
+  // regress the install record to the genuine older (v3) layout: schema 1, no tombstones, the old gate tracked as package-managed
+  await fs.writeFile(P(OLD_GATE), OLD_GATE_BODY);
+  const m3 = await meta();
+  delete m3.schemaVersion; delete m3.tombstones;
+  m3.version = '3.10.4';
+  m3.files = [...m3.files.filter((f) => f.p !== OLD_GATE), { p: OLD_GATE, t: 'hook', h: createHash('sha256').update(OLD_GATE_BODY).digest('hex') }];
+  await fs.writeFile(pc().installMetaPath, JSON.stringify(m3));
   before = await meta();
   update = await run('5.0.0');
   after = await meta();
@@ -55,8 +66,14 @@ describe('V5-11:045 migration keeps package and project ownership distinct', () 
   it('[V5-11:045] update replaces package-managed files to the packaged bytes, keeps project-owned files byte-identical, and the ownership manifest classifies every path the same after migration', async () => {
     // package-managed: the stale managed file is replaced to match the packaged source and the manifest advances
     expect(await read(MANAGED)).toBe(templateDebug);
-    expect(before.version).toBe('4.9.0');
+    expect(before.version).toBe('3.10.4');
     expect(after.version).toBe('5.0.0');
+    // the layout really changed: the v3 record (schema 1, no tombstones) becomes the current schema, and the old managed hook is replaced
+    expect(before.schemaVersion).toBeUndefined();
+    expect(after.schemaVersion).toBe(2);
+    expect(await read(OLD_GATE)).toContain('stop-coordinator.mjs');
+    expect(await read(OLD_GATE)).not.toBe(OLD_GATE_BODY);
+    expect(await read(OLD_GATE)).toBe(await fs.readFile(path.join(ROOT, 'template_project', OLD_GATE), 'utf8'));
     // project-owned: every owner file and the owner CLAUDE.md section is byte-identical and was never written
     for (const [rel, text] of Object.entries(OWNED)) {
       expect(await read(rel), rel).toBe(text);

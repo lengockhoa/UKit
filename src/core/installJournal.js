@@ -1,4 +1,6 @@
 import path from 'node:path';
+import os from 'node:os';
+import fsSync from 'node:fs';
 import fs from 'node:fs/promises';
 import { ensureDir, writeJson, readJsonIfExists } from './fileOps.js';
 
@@ -11,6 +13,19 @@ import { ensureDir, writeJson, readJsonIfExists } from './fileOps.js';
 export const JOURNAL_SCHEMA_VERSION = 1;
 export const journalPathFor = (installMetaPath) =>
   path.join(path.dirname(installMetaPath), 'install.journal.json');
+
+// The fault seam may only fire in a disposable consumer: a project that lives under the OS temp dir. Anywhere else
+// (a real checkout or setup) it is ignored, so an exported UKIT_TEST_FAULT_AT can never interrupt a real update.
+export function isDisposableConsumer(file) {
+  try {
+    const norm = (p) => (process.platform === 'win32' ? p.toLowerCase() : p);
+    const root = norm(fsSync.realpathSync(os.tmpdir()));
+    const real = norm(fsSync.realpathSync(file));
+    return real === root || real.startsWith(root.endsWith(path.sep) ? root : root + path.sep);
+  } catch {
+    return false;
+  }
+}
 
 export async function readJournal(installMetaPath) {
   try {
@@ -73,8 +88,8 @@ export class InstallJournal {
     await writeJson(this.file, this.state);
     // Test-only fault seam: UKIT_TEST_FAULT_AT=<checkpoint> aborts right after that checkpoint is
     // durable, simulating a kill mid-apply. Checkpoints: intent, apply, prune, pruneIntent,
-    // pruneDone, complete. Unset in production, so this is a no-op.
-    if (checkpoint && process.env.UKIT_TEST_FAULT_AT === checkpoint) {
+    // pruneDone, complete. Unset in production, so this is a no-op; ignored outside a disposable (temp-dir) consumer.
+    if (checkpoint && process.env.UKIT_TEST_FAULT_AT === checkpoint && isDisposableConsumer(this.file)) {
       throw new Error(`UKIT_TEST_FAULT: interrupted at ${checkpoint}`);
     }
   }
