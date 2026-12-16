@@ -33,14 +33,29 @@ function usage() {
 // lock keyed by the file's real path; the second writer then re-reads the first writer's bytes. Fail closed: a lock
 // that cannot be taken in time refuses the patch instead of writing unlocked.
 export const SAFE_PATCH_LOCK_WAIT_MS = 15_000;
+// Locks live in the project runtime storage so every engine (Claude Code, Codex, omp) shares them even when their
+// temp directories differ; the system temp dir is only a fallback when the project storage is not writable.
+async function safePatchLockDir(projectRoot) {
+  for (const dir of [path.join(path.resolve(projectRoot), '.ukit', 'storage', 'locks', 'safe-patch'), path.join(os.tmpdir(), 'ukit-safe-patch-locks')]) {
+    try { await fs.mkdir(dir, { recursive: true }); return dir; } catch { /* try the next location */ }
+  }
+  throw new Error('No writable location for the safe patch lock; nothing was written.');
+}
+const heldKeys = new Set();
 export async function applySafePatch(options = {}) {
-  const resolved = resolveProjectFile(options.projectRoot ?? process.cwd(), options.filePath);
+  const projectRoot = options.projectRoot ?? process.cwd();
+  const resolved = resolveProjectFile(projectRoot, options.filePath);
   if (!resolved) throw new Error('Missing --file.');
   let key = resolved.absolute;
   try { key = await fs.realpath(resolved.absolute); } catch { /* missing file: the unlocked path reports it */ }
-  const lockDir = path.join(os.tmpdir(), 'ukit-safe-patch-locks');
-  await fs.mkdir(lockDir, { recursive: true });
-  const outcome = await withAsyncLock(path.join(lockDir, createHash('sha256').update(key).digest('hex').slice(0, 32)), { deadlineMs: SAFE_PATCH_LOCK_WAIT_MS }, () => applySafePatchLocked(options));
+  // A nested safe patch on the same file in this process would wait on its own lock; refuse it at once instead.
+  if (heldKeys.has(key)) throw new Error(`A safe patch on ${resolved.relative} is already running in this process; nothing was written.`);
+  const lockDir = await safePatchLockDir(projectRoot);
+  heldKeys.add(key);
+  let outcome;
+  try {
+    outcome = await withAsyncLock(path.join(lockDir, createHash('sha256').update(key).digest('hex').slice(0, 32)), { deadlineMs: SAFE_PATCH_LOCK_WAIT_MS }, () => applySafePatchLocked(options));
+  } finally { heldKeys.delete(key); }
   if (outcome?.ok !== true) throw new Error(`Another safe patch holds the lock on ${resolved.relative}; nothing was written, retry.`);
   return outcome.value;
 }
@@ -101,7 +116,7 @@ async function applySafePatchLocked({ projectRoot = process.cwd(), filePath, anc
   // returns the new text verbatim, so `${x}`/`$&` land literally in the file.
   const nextText = beforeProfile.text.replace(oldForProfile, () => newForProfile);
   if (typeof beforeCommit === 'function') await beforeCommit();
-  // Narrows the race to the gap between this re-hash and the write below; it does not close it (no OS file lock).
+  // Last-moment re-hash: catches writers that bypass safe-patch (they do not take the lock held around this section).
   const current = createHash('sha256').update(await fs.readFile(resolved.absolute)).digest('hex');
   if (current !== beforeProfile.sha256) {
     throw new Error('Stale snapshot: file changed while the patch was being prepared; re-read before patching.');

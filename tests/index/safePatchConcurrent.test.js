@@ -31,6 +31,32 @@ describe('safe-patch concurrent writers', () => {
     expect(reported).toBe(N);
   }, 60000);
 
+  it('the lock lives in the project runtime storage so every engine shares it', async () => {
+    const d = mk();
+    fs.writeFileSync(path.join(d, 'a.txt'), 'one two\n');
+    const r = await run(d, ['--file', 'a.txt', '--anchor', 'one', '--old', 'two', '--new', 'X']);
+    expect(r.code, r.out).toBe(0);
+    expect(fs.statSync(path.join(d, '.ukit', 'storage', 'locks', 'safe-patch')).isDirectory()).toBe(true);
+  }, 30000);
+
+  it('a nested safe patch on the same file in one process is refused at once, not after the lock wait', async () => {
+    const { applySafePatch } = await import(SCRIPT);
+    const d = mk();
+    const f = path.join(d, 'n.txt');
+    fs.writeFileSync(f, 'alpha beta\ngamma delta\n');
+    let inner;
+    const t0 = Date.now();
+    const outer = await applySafePatch({
+      projectRoot: d, filePath: 'n.txt', anchor: 'alpha', oldString: 'beta', newString: 'B',
+      beforeCommit: async () => { inner = await applySafePatch({ projectRoot: d, filePath: 'n.txt', anchor: 'gamma', oldString: 'delta', newString: 'D' }).catch((e) => e); },
+    });
+    expect(Date.now() - t0).toBeLessThan(5000);
+    expect(inner).toBeInstanceOf(Error);
+    expect(inner.message).toMatch(/already running in this process/);
+    expect(outer.status).toBe('patched');
+    expect(fs.readFileSync(f, 'utf8')).toBe('alpha B\ngamma delta\n');
+  }, 30000);
+
   it('a refused patch leaves the file byte-identical and releases the lock', async () => {
     const d = mk();
     const f = path.join(d, 'a.txt');

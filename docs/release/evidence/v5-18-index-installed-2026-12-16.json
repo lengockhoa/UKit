@@ -1088,7 +1088,11 @@
       "checks": [
         "S28.duplicate-symbols"
       ],
-      "textSha": "23d5bc8b703249ea"
+      "textSha": "23d5bc8b703249ea",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Requires disambiguation of same-named members; the installed qualified lookup 'Foo.run' returns 0 rows (record limits admit this). Parent rows exist but duplicates are only flagged, not disambiguated through the product query path."
+      }
     },
     {
       "item": "V5-18:104",
@@ -1097,7 +1101,10 @@
       "checks": [
         "S28.stale-edit-refresh"
       ],
-      "textSha": "01a6a4b65454e86d"
+      "textSha": "01a6a4b65454e86d",
+      "audit": {
+        "verdict": "accepted"
+      }
     },
     {
       "item": "V5-18:112",
@@ -1121,7 +1128,11 @@
         "S28.safepatch-crlf-bom-exact",
         "S28.safepatch-scope-preserved"
       ],
-      "textSha": "0ffe413ca34175f7"
+      "textSha": "0ffe413ca34175f7",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Ownership proof is a uid equality check that cannot fail on a single-user machine; not a genuinely failable check of the ownership requirement."
+      }
     },
     {
       "item": "V5-18:129",
@@ -1424,7 +1435,10 @@
       "checks": [
         "S28.native-js-parity-and-cost"
       ],
-      "textSha": "62b7d165d1e47a41"
+      "textSha": "62b7d165d1e47a41",
+      "audit": {
+        "verdict": "accepted"
+      }
     },
     {
       "item": "V5-18:223",
@@ -1433,7 +1447,10 @@
       "checks": [
         "S28.time-to-correct-context"
       ],
-      "textSha": "c4466baa67e24b12"
+      "textSha": "c4466baa67e24b12",
+      "audit": {
+        "verdict": "accepted"
+      }
     },
     {
       "item": "V5-18:226",
@@ -1470,7 +1487,10 @@
       "checks": [
         "S28.labeled-symbol-precision"
       ],
-      "textSha": "5daf953146246b49"
+      "textSha": "5daf953146246b49",
+      "audit": {
+        "verdict": "accepted"
+      }
     },
     {
       "item": "V5-18:243",
@@ -1479,7 +1499,11 @@
       "checks": [
         "S28.path-and-literal-vs-live"
       ],
-      "textSha": "dfb24cd9c122307e"
+      "textSha": "dfb24cd9c122307e",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Literal comparison covers only new Error('...') message literals; the record admits other literals return no matches. Partial coverage of the sentence."
+      }
     },
     {
       "item": "V5-18:245",
@@ -1488,7 +1512,10 @@
       "checks": [
         "S28.source-vs-installed-same"
       ],
-      "textSha": "1e7a0fa1e2a2eaa7"
+      "textSha": "1e7a0fa1e2a2eaa7",
+      "audit": {
+        "verdict": "accepted"
+      }
     },
     {
       "item": "V5-18:246",
@@ -1498,7 +1525,11 @@
         "S28.candidate-resolved",
         "S28.cold-vs-incremental"
       ],
-      "textSha": "7bfd9fc3226f741e"
+      "textSha": "7bfd9fc3226f741e",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Process/report instruction; candidate identity ambiguous: working-tree pack labeled 5.2.63, a version already tagged (a3d103d2) and published, and the record carries no commit sha."
+      }
     },
     {
       "item": "V5-18:248",
@@ -1600,7 +1631,11 @@
         "S28.stale-edit-refresh",
         "S28.same-size-edit-digest"
       ],
-      "textSha": "1dfc504b0395b1d9"
+      "textSha": "1dfc504b0395b1d9",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Heading-level item; revision/snapshot identity is not exercised (harness itself declines 270/274/275), results do not cite a snapshot, no simultaneous queries across worktrees."
+      }
     },
     {
       "item": "V5-18:267",
@@ -1709,7 +1744,11 @@
         "S28.rename-delete-no-ghost",
         "S28.incremental-scope"
       ],
-      "textSha": "e153f85a1fce2de7"
+      "textSha": "e153f85a1fce2de7",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Dependency invalidation of affected dependents is not shown (record limits admit it); only changed-file reparse is proved."
+      }
     },
     {
       "item": "V5-18:287",
@@ -1718,7 +1757,11 @@
       "checks": [
         "S28.cold-vs-incremental"
       ],
-      "textSha": "846f4109e9229b1e"
+      "textSha": "846f4109e9229b1e",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "'Baseline' is redefined as the candidate's own cold build; the sentence compares against a baseline. Also single-machine timing used as a pass condition."
+      }
     },
     {
       "item": "V5-18:288",
@@ -1818,7 +1861,11 @@
       "checks": [
         "S28.parser-insufficient-fallback"
       ],
-      "textSha": "968f0e5ac31b42bd"
+      "textSha": "968f0e5ac31b42bd",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "For unparsed Lua the installed symbol query answers 'no matches'; the fallback shown is the harness calling anchor-search on a file it already knows, i.e. simulated, not the product fallback path."
+      }
     },
     {
       "item": "V5-18:307",
@@ -1827,7 +1874,11 @@
       "checks": [
         "S28.labeled-symbol-precision"
       ],
-      "textSha": "3e666fe8fcc644ef"
+      "textSha": "3e666fe8fcc644ef",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Report instruction; the labeled precision sample (unique exported top-level function names) is not representative and cannot exercise ambiguous/member cases."
+      }
     },
     {
       "item": "V5-18:308",
@@ -1929,7 +1980,11 @@
         "S28.digest-mismatch",
         "S28.safepatch-crlf-bom-exact"
       ],
-      "textSha": "c45dd0a4aae6eb75"
+      "textSha": "c45dd0a4aae6eb75",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "'Authorized' target: worktree-bound authorization (resolveEditTarget with allowedWorktree, used by pre-edit-backup/post-edit-verify hooks) is not exercised; only CLI project-root realpath containment is."
+      }
     },
     {
       "item": "V5-18:327",
@@ -2002,7 +2057,11 @@
         "S28.safepatch-crlf-bom-exact",
         "S28.safepatch-refusals"
       ],
-      "textSha": "589e49d85635c4ff"
+      "textSha": "589e49d85635c4ff",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Adapter/hook edit path (pre-edit-backup.mjs, post-edit-verify.mjs) is not exercised; only the safe-patch CLI is driven. Adjacent proof."
+      }
     },
     {
       "item": "V5-18:337",
@@ -2034,7 +2093,11 @@
         "S28.digest-mismatch",
         "S28.safepatch-crlf-bom-exact"
       ],
-      "textSha": "b5aed748fce75e85"
+      "textSha": "b5aed748fce75e85",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Allowed-path policy (bound worktree) is not exercised; root containment only. Partial."
+      }
     },
     {
       "item": "V5-18:341",
@@ -2045,7 +2108,11 @@
         "S28.concurrent-writer-refused",
         "S28.concurrent-index-builds"
       ],
-      "textSha": "acf4a10e0d953985"
+      "textSha": "acf4a10e0d953985",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Heading-level; no concurrency across distinct worktrees/scopes and ownership is declined; 8 parallel patches on one file in one root is partial."
+      }
     },
     {
       "item": "V5-18:345",
@@ -2054,7 +2121,10 @@
       "checks": [
         "S28.concurrent-patches-serialized"
       ],
-      "textSha": "f3d81001d963abdc"
+      "textSha": "f3d81001d963abdc",
+      "audit": {
+        "verdict": "accepted"
+      }
     },
     {
       "item": "V5-18:347",
@@ -2169,7 +2239,11 @@
         "S28.cold-vs-incremental",
         "S28.query-latency"
       ],
-      "textSha": "7b11b7bedefea746"
+      "textSha": "7b11b7bedefea746",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Rust-inspector choice requires comparison; incremental and query latency measured for native only, no JS reference comparison (the record's own gap names this). Single-machine timing."
+      }
     },
     {
       "item": "V5-18:365",
@@ -2179,7 +2253,10 @@
         "S28.native-js-parity-and-cost",
         "S28.native-selection-and-ownership"
       ],
-      "textSha": "d5154a32c84c1623"
+      "textSha": "d5154a32c84c1623",
+      "audit": {
+        "verdict": "accepted"
+      }
     },
     {
       "item": "V5-18:367",
@@ -2399,7 +2476,11 @@
         "S28.candidate-resolved",
         "S28.clean-consumer-install"
       ],
-      "textSha": "6fa3073a396ef193"
+      "textSha": "6fa3073a396ef193",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "'Exact candidate' is a working-tree pack labeled with the already-published 5.2.63 and has no commit binding."
+      }
     },
     {
       "item": "V5-18:403",
@@ -2409,7 +2490,10 @@
         "S28.index-built-symbols",
         "S28.safepatch-crlf-bom-exact"
       ],
-      "textSha": "053e809696cdfdb2"
+      "textSha": "053e809696cdfdb2",
+      "audit": {
+        "verdict": "accepted"
+      }
     },
     {
       "item": "V5-18:404",
@@ -2418,7 +2502,11 @@
       "checks": [
         "S28.native-selection-and-ownership"
       ],
-      "textSha": "e57d84b3ab33fbe8"
+      "textSha": "e57d84b3ab33fbe8",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Native selection observed only via UKIT_NATIVE_BIN override, which bypasses the default manifest protocol/platform/sha256 selection path."
+      }
     },
     {
       "item": "V5-18:405",
@@ -2666,7 +2754,10 @@
         "S28.helpers-same",
         "S28.source-vs-installed-same"
       ],
-      "textSha": "6ce205e0c92d1839"
+      "textSha": "6ce205e0c92d1839",
+      "audit": {
+        "verdict": "accepted"
+      }
     },
     {
       "item": "V5-18:446",
@@ -3054,5 +3145,12 @@
     "The symbol query matches names, not Class.method qualifiers (measurements.qualifiedLookup); duplicate names are returned as candidates marked needs-confirmation, never auto-selected.",
     "The literal search lane (query-index with an error-message-like string) covers single-line quoted error messages only; arbitrary code literals and non-error strings returned \"no matches\" in probing (see S28.path-and-literal-vs-live scope).",
     "Update from a supported predecessor package, Windows, Linux and a non-arm64 native binary were not exercised; one darwin run."
-  ]
+  ],
+  "audit": {
+    "by": "independent read-only reviewer, 2026-12-16",
+    "head": "387b32cd6c97ab8b686453c55c0d537030352b2a",
+    "rule": "only items with verdict proved AND audit.verdict accepted close a ledger item",
+    "accepted": 9,
+    "rejected": 16
+  }
 }
