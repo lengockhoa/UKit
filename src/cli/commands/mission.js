@@ -711,6 +711,8 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
         for (const i of rep.items) log(safe(`[UKit]   - ${i}`));
         for (const d of rep.deferred || []) log(safe(`[UKit]   deferred: ${d.id} (${d.reason})`));
         for (const d of rep.cancelled || []) log(safe(`[UKit]   cancelled: ${d.id} (${d.reason})`));
+        if (argv.includes('--producers')) for (const e of rep.evidence || []) log(safe(`[UKit]   evidence: ${e.ac} ${e.kind} ${e.ref} producer: ${e.producer}`));
+        for (const d of rep.diagnostics || []) log(safe(`[UKit]   ${d.label}: ${d.ac} ${d.kind} ${d.ref} (${d.reason}) producer: ${d.producer}`));
         for (const w of rep.warnings) log(`[UKit]   warning: ${w.id} ${w.code}`);
         if (rep.releaseScope && !rep.releaseScope.applicable) log(safe(`[UKit]   release: not applicable (${rep.releaseScope.reason}, ${rep.releaseScope.requirement})`));
         if (closed) log('[UKit] mission: goal closed (closure-verified).');
@@ -739,7 +741,9 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
       if (!missionId) { fail('verify needs an active mission (nothing captured yet).'); return; }
       const ctl = await load(projectRoot, 'controller.mjs');
       const gate = ctl ? await ctl.guardController({ projectRoot, missionId, sessionKey }) : { ok: true };
+      const evProducer = await load(projectRoot, 'evidence.mjs');
       if (!gate.ok) { fail(`refused (${gate.reason}): another session holds the controller lease for this mission; only the controller may record evidence.`); return; }
+      const producer = (() => { try { return evProducer ? evProducer.producerOf({ sessionKey, generation: Number.isInteger(gate.generation) ? gate.generation : null }) : null; } catch { return null; } })();
       let runBound = null;
       // An UNKNOWN/unavailable result is no evidence at all: let the graph reject it with its own reason.
       if (kind === 'test' && !/^\s*(unknown|unavailable)\s*(:.*)?$/i.test(ref)) {
@@ -755,6 +759,7 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
             await store.appendEvent(projectRoot, missionId, {
               kind: 'verify.run', dedupeKey: `verify.run:${Date.now()}:${run.sha}:${Math.random()}`, sessionKey,
               data: {
+                ...(producer ? { producer, evidenceOwner: producer.session } : {}),
                 target: safe(target).slice(0, 40), invocation: safe(ref).slice(0, 400),
                 env: evMod ? evMod.envOf() : { platform: process.platform, arch: process.arch },
                 ...(evMod ? { candidate: evMod.candidateOf(projectRoot) } : {}),
@@ -799,7 +804,7 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
         else { unknown = true; return false; }
         if (!ids.length) return false;
         for (const id of ids) {
-          if (g.recordEvidence(id, { kind, ref, ...(runBound ? { runBound } : {}), files: files || undefined, missionId, ...origin })) ok.push(id);
+          if (g.recordEvidence(id, { kind, ref, ...(producer ? { producer } : {}), ...(runBound ? { runBound } : {}), files: files || undefined, missionId, ...origin })) ok.push(id);
           else refused.push(`${id} (${g.lastRejection || 'rejected'})`);
         }
         return true;
