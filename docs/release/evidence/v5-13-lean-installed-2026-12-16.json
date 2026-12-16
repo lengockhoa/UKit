@@ -1,0 +1,2790 @@
+{
+  "kind": "ukit-v5-13-lean-installed",
+  "scenarioFamily": "S36 lean",
+  "version": "5.2.63",
+  "recordedAt": "2026-12-16T07:14:37.893Z",
+  "node": "v22.22.1",
+  "platform": "Darwin arm64",
+  "candidate": {
+    "gitHead": "153e72e5af13a1b6f254b1b0af9bee207de09822",
+    "dirty": false,
+    "packed": "npm pack of a detached git worktree of HEAD (the shared working tree had uncommitted edits)",
+    "integrity": "sha512-7QIAakI9EQcIEgulsTm+JbOYD4lEzcXu+UCso4PQ9oBPzHk20gdd/Ci0n/fW3oJPtz7o0C7I1EnexfEzw4UFUw==",
+    "installedInto": "isolated npm prefix + isolated HOME"
+  },
+  "layout": {
+    "isolatedHome": "$W/home",
+    "realHomeTouched": false,
+    "projects": [
+      "p-lean",
+      "p-prune"
+    ],
+    "realHomeUkitUntouched": true
+  },
+  "ledger": {
+    "row": "V5-13",
+    "openRequirements": 332
+  },
+  "checks": [
+    {
+      "id": "S36.candidate-resolved",
+      "ok": true,
+      "mode": "cli",
+      "why": "the installed ukit binary resolves inside the isolated prefix and reports the candidate version",
+      "observed": {
+        "installedVersion": "5.2.63",
+        "repoVersion": "5.2.63",
+        "ukitResolvesInsideIsolatedPrefix": true,
+        "cliVersionOutput": "ukit 5.2.63",
+        "tarballIntegrity": "sha512-7QIAakI9EQcIEgulsTm+JbOYD4lEzcXu+UCso4PQ9oBPzHk20gdd/Ci0n/fW3oJPtz7o0C7I1EnexfEzw4UFUw=="
+      }
+    },
+    {
+      "id": "S36.source-package-installed-same",
+      "ok": true,
+      "mode": "cli",
+      "why": "the Lean-relevant repo sources, the packed package and the installed project / HOME copies are byte-identical",
+      "observed": [
+        {
+          "file": "src/index/playbookRegistry.js",
+          "sha256": "c308ad843bd0ec89",
+          "repoEqualsPackage": true,
+          "installedCopy": null,
+          "installedCopyEqualsPackage": "n/a (CLI-side file, runs from the package)"
+        },
+        {
+          "file": "template_project/.claude/ukit/index/playbook-registry.mjs",
+          "sha256": "676c3471f8e4e344",
+          "repoEqualsPackage": true,
+          "installedCopy": ".claude/ukit/index/playbook-registry.mjs",
+          "installedCopyEqualsPackage": true
+        },
+        {
+          "file": "src/core/runInstallPipeline.js",
+          "sha256": "92f98003804a437a",
+          "repoEqualsPackage": true,
+          "installedCopy": null,
+          "installedCopyEqualsPackage": "n/a (CLI-side file, runs from the package)"
+        },
+        {
+          "file": "src/core/skillTombstones.js",
+          "sha256": "5bb47af826445f29",
+          "repoEqualsPackage": true,
+          "installedCopy": null,
+          "installedCopyEqualsPackage": "n/a (CLI-side file, runs from the package)"
+        },
+        {
+          "file": "template_project/.claude/ukit/index/lib/skill-tombstones.json",
+          "sha256": "ece4e9f9e3c30366",
+          "repoEqualsPackage": true,
+          "installedCopy": ".claude/ukit/index/lib/skill-tombstones.json",
+          "installedCopyEqualsPackage": true
+        },
+        {
+          "file": "src/decision/accept.js",
+          "sha256": "31e83e8dc32ce182",
+          "repoEqualsPackage": true,
+          "installedCopy": null,
+          "installedCopyEqualsPackage": "n/a (CLI-side file, runs from the package)"
+        },
+        {
+          "file": "src/decision/lease.js",
+          "sha256": "37090c934d87418b",
+          "repoEqualsPackage": true,
+          "installedCopy": null,
+          "installedCopyEqualsPackage": "n/a (CLI-side file, runs from the package)"
+        },
+        {
+          "file": "src/index/tierSelection.js",
+          "sha256": "bd10f41baf5b122e",
+          "repoEqualsPackage": true,
+          "installedCopy": null,
+          "installedCopyEqualsPackage": "n/a (CLI-side file, runs from the package)"
+        },
+        {
+          "file": "template_project/.claude/ukit/index/decision-accept.mjs",
+          "sha256": "efbfc72f6ac519d2",
+          "repoEqualsPackage": true,
+          "installedCopy": ".claude/ukit/index/decision-accept.mjs",
+          "installedCopyEqualsPackage": true
+        },
+        {
+          "file": "template_project/.claude/ukit/runtime/decision-lease.mjs",
+          "sha256": "29145da49c4cc490",
+          "repoEqualsPackage": true,
+          "installedCopy": ".claude/ukit/runtime/decision-lease.mjs",
+          "installedCopyEqualsPackage": true
+        },
+        {
+          "file": "template_project/.claude/ukit/index/tier-selection.mjs",
+          "sha256": "3dd7ab8e497fc7a7",
+          "repoEqualsPackage": true,
+          "installedCopy": ".claude/ukit/index/tier-selection.mjs",
+          "installedCopyEqualsPackage": true
+        },
+        {
+          "file": "template_project/.claude/ukit/runtime/sol-advisor.mjs",
+          "sha256": "ad7a2a4e77eaa845",
+          "repoEqualsPackage": true,
+          "installedCopy": ".claude/ukit/runtime/sol-advisor.mjs",
+          "installedCopyEqualsPackage": true
+        },
+        {
+          "file": "template_project/.claude/ukit/runtime/sol-review.mjs",
+          "sha256": "ee91e9afe6c4f721",
+          "repoEqualsPackage": true,
+          "installedCopy": ".claude/ukit/runtime/sol-review.mjs",
+          "installedCopyEqualsPackage": true
+        },
+        {
+          "file": "template_user/playbooks/refactor.md",
+          "sha256": "82ec7392d6e94823",
+          "repoEqualsPackage": true,
+          "installedCopy": "$HOME/.ukit/playbooks/refactor.md",
+          "installedCopyEqualsPackage": true
+        }
+      ]
+    },
+    {
+      "id": "S36.package-excludes-repo-only-lean-tools",
+      "ok": true,
+      "mode": "cli",
+      "why": "every repo-only Lean audit tool exists in the candidate source tree and is absent from the installed package (the repo-side presence is the control that keeps the absence meaningful)",
+      "observed": [
+        {
+          "file": "scripts/audit/dead-modules.mjs",
+          "inRepo": true,
+          "inPackage": false
+        },
+        {
+          "file": "scripts/audit/twin-trace.mjs",
+          "inRepo": true,
+          "inPackage": false
+        },
+        {
+          "file": "scripts/dev/dead-code-check.mjs",
+          "inRepo": true,
+          "inPackage": false
+        },
+        {
+          "file": "src/index/sensitivePath.js",
+          "inRepo": true,
+          "inPackage": false
+        },
+        {
+          "file": "scripts/audit/test-speed-inventory.mjs",
+          "inRepo": true,
+          "inPackage": false
+        }
+      ]
+    },
+    {
+      "id": "S36.lean-routing-refactor",
+      "ok": true,
+      "mode": "replay",
+      "why": "every Lean order (consolidate/deduplicate/dead code, EN and VI) replayed through the installed UserPromptSubmit chain injects exactly the refactor playbook with its caller-migration and delete-old-surface steps; an ordinary feature keeps small-feature, a file dedupe is not routed to refactor, and an explicit extract/migrate keeps refactor",
+      "observed": {
+        "rows": [
+          {
+            "text": "Consolidate the duplicate toCsv helpers in src/report.js and src/export.js into one module.",
+            "expect": "refactor",
+            "playbook": "refactor",
+            "injected": [
+              "refactor"
+            ]
+          },
+          {
+            "text": "Deduplicate the toCsv helper and remove the dead copy.",
+            "expect": "refactor",
+            "playbook": "refactor",
+            "injected": [
+              "refactor"
+            ]
+          },
+          {
+            "text": "Remove dead code from src/report.js",
+            "expect": "refactor",
+            "playbook": "refactor",
+            "injected": [
+              "refactor"
+            ]
+          },
+          {
+            "text": "Delete the duplicated logic in src/report.js and keep the one in src/csv.js",
+            "expect": "refactor",
+            "playbook": "refactor",
+            "injected": [
+              "refactor"
+            ]
+          },
+          {
+            "text": "xóa code trùng lặp trong src/report.js",
+            "expect": "refactor",
+            "playbook": "refactor",
+            "injected": [
+              "refactor"
+            ]
+          },
+          {
+            "text": "Add a CSV export to src/report.js.",
+            "expect": "small-feature",
+            "playbook": "small-feature",
+            "injected": [
+              "small-feature"
+            ]
+          },
+          {
+            "text": "Help me organize this messy folder and dedupe duplicate files",
+            "expect": {
+              "not": "refactor"
+            },
+            "playbook": null,
+            "injected": []
+          },
+          {
+            "text": "Extract the retry logic into a helper and migrate all callers",
+            "expect": "refactor",
+            "playbook": "refactor",
+            "injected": [
+              "refactor"
+            ]
+          }
+        ],
+        "mismatches": [],
+        "refactorPlaybookSteps": {
+          "step3MigrateCallersFirst": true,
+          "step5DeleteOldSurface": true
+        }
+      }
+    },
+    {
+      "id": "S36.twin-single-source",
+      "ok": true,
+      "mode": "import",
+      "why": "each shipped twin in the installed package is a single `export * from` line whose exported functions are the very same objects as the canonical shipped module (strict identity, so there is no second body to drift), the installed project copy of each canonical module equals the package, and a separately maintained copy (playbook registry) is reported distinct",
+      "observed": {
+        "twins": [
+          {
+            "twin": "src/decision/accept.js",
+            "canonical": "template_project/.claude/ukit/index/decision-accept.mjs",
+            "exportedFunctions": 3,
+            "sameExportNames": true,
+            "everyFunctionIdentical": true,
+            "twinCodeLines": [
+              "export * from '../../template_project/.claude/ukit/index/decision-accept.mjs';"
+            ],
+            "installedProjectCopyEqualsPackage": true
+          },
+          {
+            "twin": "src/decision/lease.js",
+            "canonical": "template_project/.claude/ukit/runtime/decision-lease.mjs",
+            "exportedFunctions": 6,
+            "sameExportNames": true,
+            "everyFunctionIdentical": true,
+            "twinCodeLines": [
+              "export * from '../../template_project/.claude/ukit/runtime/decision-lease.mjs';"
+            ],
+            "installedProjectCopyEqualsPackage": true
+          },
+          {
+            "twin": "src/index/tierSelection.js",
+            "canonical": "template_project/.claude/ukit/index/tier-selection.mjs",
+            "exportedFunctions": 7,
+            "sameExportNames": true,
+            "everyFunctionIdentical": true,
+            "twinCodeLines": [
+              "export * from '../../template_project/.claude/ukit/index/tier-selection.mjs';"
+            ],
+            "installedProjectCopyEqualsPackage": true
+          }
+        ],
+        "negativeControl": {
+          "twin": "src/index/playbookRegistry.js",
+          "resolvePlaybookIdIdentical": false
+        }
+      }
+    },
+    {
+      "id": "S36.shared-sensitive-filter",
+      "ok": true,
+      "mode": "import",
+      "why": "in the installed project the review module has no private sensitivePath and imports the advisor export; both real callers (advisor file context, review bundle) withhold the planted .env and ci/build.npmrc (neither planted value appears) and include the ordinary src/new.js; .env.example stays ordinary",
+      "observed": {
+        "filter": {
+          "privateCopyInReview": false,
+          "importsAdvisorExport": true,
+          "env": true,
+          "npmrc": true,
+          "ordinary": false,
+          "envExample": false
+        },
+        "advisorCaller": {
+          "includesOrdinary": true,
+          "leaksVendorKey": false,
+          "leaksNpmToken": false
+        },
+        "reviewCaller": {
+          "includesOrdinary": true,
+          "skippedByName": [
+            ".env",
+            "ci/build.npmrc"
+          ],
+          "leaksVendorKey": false,
+          "leaksNpmToken": false
+        }
+      }
+    },
+    {
+      "id": "S36.managed-retirement-prune",
+      "ok": true,
+      "mode": "cli",
+      "why": "the installed re-install deleted exactly the three retired managed paths whose bytes matched the recorded hash (a retired skill, a tombstoned skill superseded by uiux, a retired v3 .sh hook), wrote a byte-identical backup and a tombstone carrying the recorded hash for each, printed the exact \"Pruned 3\" summary, and left the active managed code-review skill byte-identical",
+      "observed": {
+        "installExit": 0,
+        "prunedLine": "[UKit] Pruned 3 obsolete managed path(s) — backups under .claude/ukit/.ukit/backups/.",
+        "removed": [
+          {
+            "path": ".claude/skills/retired-alpha/SKILL.md",
+            "existsAfter": false,
+            "backupBytesEqualOriginal": true,
+            "tombstoneHashEqualsRecorded": true,
+            "stillTracked": false
+          },
+          {
+            "path": ".claude/skills/frontend-design/SKILL.md",
+            "existsAfter": false,
+            "backupBytesEqualOriginal": true,
+            "tombstoneHashEqualsRecorded": true,
+            "stillTracked": false
+          },
+          {
+            "path": ".claude/hooks/protect-files.sh",
+            "existsAfter": false,
+            "backupBytesEqualOriginal": true,
+            "tombstoneHashEqualsRecorded": true,
+            "stillTracked": false
+          }
+        ],
+        "activeManaged": {
+          "path": ".claude/skills/code-review/SKILL.md",
+          "bytesUnchanged": true,
+          "matchesRecordedHash": true
+        },
+        "canonicalOwnerOfFrontendDesignPresent": true
+      }
+    },
+    {
+      "id": "S36.user-and-out-of-scope-kept",
+      "ok": true,
+      "mode": "cli",
+      "why": "in the same re-install that deleted three unmodified retired paths, an owner-modified retired skill (exact \"replaced by systematic-debugging\" note), an owner-modified obsolete skill and a hash-less entry (exact kept notes), a user skill never recorded by UKit, a recorded file outside the retirement scope and a non-canonical recorded path were all kept byte-identical",
+      "observed": {
+        "kept": [
+          {
+            "case": "retiredModified",
+            "path": ".claude/skills/root-cause-tracing/SKILL.md",
+            "bytesUnchanged": true
+          },
+          {
+            "case": "obsoleteModified",
+            "path": ".claude/skills/retired-beta/SKILL.md",
+            "bytesUnchanged": true
+          },
+          {
+            "case": "noHash",
+            "path": ".claude/skills/legacy-gamma/SKILL.md",
+            "bytesUnchanged": true
+          },
+          {
+            "case": "userSkill",
+            "path": ".claude/skills/my-own/SKILL.md",
+            "bytesUnchanged": true
+          },
+          {
+            "case": "outOfScope",
+            "path": "src/report.js",
+            "bytesUnchanged": true
+          },
+          {
+            "case": "nonCanonical",
+            "path": ".claude/skills/../../README.md",
+            "bytesUnchanged": true
+          }
+        ],
+        "exactNotes": {
+          "retiredModified": true,
+          "obsoleteModified": true,
+          "noHash": true,
+          "userSkillNotMentioned": true,
+          "outOfScopeNotMentioned": true
+        },
+        "sameRunRemovedCount": 3
+      }
+    }
+  ],
+  "items": [
+    {
+      "item": "V5-13:001",
+      "verdict": "not-proved",
+      "why": "heading/objective wording: it names a whole workstream, not one observable behaviour, so a bounded installed replay cannot prove it",
+      "checks": [],
+      "textSha": "9deb7a858aaa4b7c"
+    },
+    {
+      "item": "V5-13:002",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "fdf5007f2c96ff37"
+    },
+    {
+      "item": "V5-13:003",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "1370cff37152350c"
+    },
+    {
+      "item": "V5-13:004",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "b63bec0e98a2e010"
+    },
+    {
+      "item": "V5-13:005",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "c33d0e323bad9b3e"
+    },
+    {
+      "item": "V5-13:006",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "890ab5635f32d512"
+    },
+    {
+      "item": "V5-13:007",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "aa2ae486d0c58842"
+    },
+    {
+      "item": "V5-13:009",
+      "verdict": "not-proved",
+      "why": "the installed router injects the refactor playbook for Lean orders (S36.lean-routing-refactor), but identifying and stating which rule governs which action is conduct of a live model turn, not observed here",
+      "checks": [],
+      "textSha": "43c9451ec8ab09ca"
+    },
+    {
+      "item": "V5-13:011",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "2ad18a73b09a8fb6"
+    },
+    {
+      "item": "V5-13:012",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "1beee886ac1a0c48"
+    },
+    {
+      "item": "V5-13:014",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "ecec70455268c264"
+    },
+    {
+      "item": "V5-13:015",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "f21196c31e911ad6"
+    },
+    {
+      "item": "V5-13:016",
+      "verdict": "not-proved",
+      "why": "owner report content/language is a reply-contract property of a live turn, not produced by S36",
+      "checks": [],
+      "textSha": "4b5e82fcf3866930"
+    },
+    {
+      "item": "V5-13:017",
+      "verdict": "not-proved",
+      "why": "owner report content/language is a reply-contract property of a live turn, not produced by S36",
+      "checks": [],
+      "textSha": "b86517e6a5950f53"
+    },
+    {
+      "item": "V5-13:018",
+      "verdict": "not-proved",
+      "why": "no baseline candidate or representative workload was measured, so no time/resource/duplicate-count comparison is shown",
+      "checks": [],
+      "textSha": "26d4556fc32a3986"
+    },
+    {
+      "item": "V5-13:019",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "066ef74c67b01356"
+    },
+    {
+      "item": "V5-13:020",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "f6167ed6ec5596fc"
+    },
+    {
+      "item": "V5-13:023",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "0fbc9f6c7195f31f"
+    },
+    {
+      "item": "V5-13:024",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "7c5302ebe54c2a9b"
+    },
+    {
+      "item": "V5-13:025",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "b198ff39da9ef6a6"
+    },
+    {
+      "item": "V5-13:027",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "6ae8f996b8cd2fcb"
+    },
+    {
+      "item": "V5-13:028",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "4af977faf3a4dc8d"
+    },
+    {
+      "item": "V5-13:029",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "23719e0a8250ad7d"
+    },
+    {
+      "item": "V5-13:030",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "bca766c709743f1d"
+    },
+    {
+      "item": "V5-13:031",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "cf8cedf4d23c5fd9"
+    },
+    {
+      "item": "V5-13:032",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "e4f5cdbcba959038"
+    },
+    {
+      "item": "V5-13:034",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "8a33d9ed64867170"
+    },
+    {
+      "item": "V5-13:035",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "ac555530df205e35"
+    },
+    {
+      "item": "V5-13:036",
+      "verdict": "not-proved",
+      "why": "the installed router injects the refactor playbook for Lean orders (S36.lean-routing-refactor), but identifying and stating which rule governs which action is conduct of a live model turn, not observed here",
+      "checks": [],
+      "textSha": "1717594c7b354bf1"
+    },
+    {
+      "item": "V5-13:037",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "d3d7b8100609a745"
+    },
+    {
+      "item": "V5-13:038",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "489de2f047c2a336"
+    },
+    {
+      "item": "V5-13:039",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "f650a3001bb3af72"
+    },
+    {
+      "item": "V5-13:041",
+      "verdict": "not-proved",
+      "why": "heading/objective wording: it names a whole workstream, not one observable behaviour, so a bounded installed replay cannot prove it",
+      "checks": [],
+      "textSha": "43f4668924fa8070"
+    },
+    {
+      "item": "V5-13:045",
+      "verdict": "proved",
+      "why": "a re-run of the installed `ukit install` classified each planted path by the provenance in .claude/ukit/.ukit/install.json: retired managed paths whose bytes match the recorded sha256 were deleted (backup + tombstone), while a path never recorded (user skill), a recorded path with modified bytes, a recorded path with no hash, a recorded path outside the retirement scope (src/) and a non-canonical recorded path were all kept byte-identical",
+      "checks": [
+        "S36.managed-retirement-prune",
+        "S36.user-and-out-of-scope-kept"
+      ],
+      "textSha": "1c1c5a25dd544c10"
+    },
+    {
+      "item": "V5-13:046",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "50da57a86542b263"
+    },
+    {
+      "item": "V5-13:047",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "89fd506d7ac7849b"
+    },
+    {
+      "item": "V5-13:048",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "05a9225c470afe4f"
+    },
+    {
+      "item": "V5-13:049",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "b94d094e78faece3"
+    },
+    {
+      "item": "V5-13:050",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "9840f7282ed40b83"
+    },
+    {
+      "item": "V5-13:051",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "6905680dab8ecb4b"
+    },
+    {
+      "item": "V5-13:052",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "80169fd944336dc2"
+    },
+    {
+      "item": "V5-13:053",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "280bb01943d3ee23"
+    },
+    {
+      "item": "V5-13:054",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "c0fa3f3f012f035f"
+    },
+    {
+      "item": "V5-13:055",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "6e3d4e56a7257dba"
+    },
+    {
+      "item": "V5-13:056",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "b44c92d6b9e87596"
+    },
+    {
+      "item": "V5-13:057",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "6f8e711b8e48ff6e"
+    },
+    {
+      "item": "V5-13:058",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "6655e9f512c60099"
+    },
+    {
+      "item": "V5-13:059",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "3f62e7f5d4d1e53d"
+    },
+    {
+      "item": "V5-13:060",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "f26400fcd0a5b8b3"
+    },
+    {
+      "item": "V5-13:065",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "179b2b23455ed79a"
+    },
+    {
+      "item": "V5-13:068",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "5d8dfe1379d8742f"
+    },
+    {
+      "item": "V5-13:071",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "16f07e52f31c2f3a"
+    },
+    {
+      "item": "V5-13:082",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "bde11ca4161e26ba"
+    },
+    {
+      "item": "V5-13:089",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "ff9621f58e16d539"
+    },
+    {
+      "item": "V5-13:094",
+      "verdict": "not-proved",
+      "why": "no baseline candidate or representative workload was measured, so no time/resource/duplicate-count comparison is shown",
+      "checks": [],
+      "textSha": "db555730e6f4d52d"
+    },
+    {
+      "item": "V5-13:099",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "3e8045b169e2db01"
+    },
+    {
+      "item": "V5-13:101",
+      "verdict": "not-proved",
+      "why": "heading/objective wording: it names a whole workstream, not one observable behaviour, so a bounded installed replay cannot prove it",
+      "checks": [],
+      "textSha": "da1cf695e9a83132"
+    },
+    {
+      "item": "V5-13:103",
+      "verdict": "not-proved",
+      "why": "the item names the updater / supported update path; S36 re-ran `ukit install` of the same candidate but never ran `ukit update` from a predecessor version",
+      "checks": [],
+      "textSha": "a57c87bc37e0b055"
+    },
+    {
+      "item": "V5-13:107",
+      "verdict": "not-proved",
+      "why": "the prune records provenance (hash gate), a restore point (backup) and a tombstone {p, h, v, t}, but no reason or superseding owner is recorded for a deleted path (the \"replaced by\" text is only printed for a kept owner-modified retired skill), so supersession per removal is not shown",
+      "checks": [],
+      "textSha": "10f53f9ffcda892b"
+    },
+    {
+      "item": "V5-13:108",
+      "verdict": "not-proved",
+      "why": "the item names the updater / supported update path; S36 re-ran `ukit install` of the same candidate but never ran `ukit update` from a predecessor version",
+      "checks": [],
+      "textSha": "bc0b74fdafb48049"
+    },
+    {
+      "item": "V5-13:109",
+      "verdict": "not-proved",
+      "why": "the item names the updater / supported update path; S36 re-ran `ukit install` of the same candidate but never ran `ukit update` from a predecessor version",
+      "checks": [],
+      "textSha": "f5b2cd991af63bd6"
+    },
+    {
+      "item": "V5-13:111",
+      "verdict": "not-proved",
+      "why": "the item names the updater / supported update path; S36 re-ran `ukit install` of the same candidate but never ran `ukit update` from a predecessor version",
+      "checks": [],
+      "textSha": "14e5b8ed473d0df8"
+    },
+    {
+      "item": "V5-13:112",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "5dfcb365b0549a52"
+    },
+    {
+      "item": "V5-13:113",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "dad38aef7c0d02e4"
+    },
+    {
+      "item": "V5-13:117",
+      "verdict": "not-proved",
+      "why": "the item names the updater / supported update path; S36 re-ran `ukit install` of the same candidate but never ran `ukit update` from a predecessor version",
+      "checks": [],
+      "textSha": "22b84fe7071912a9"
+    },
+    {
+      "item": "V5-13:120",
+      "verdict": "not-proved",
+      "why": "the item names the updater / supported update path; S36 re-ran `ukit install` of the same candidate but never ran `ukit update` from a predecessor version",
+      "checks": [],
+      "textSha": "11579c8a88337dc5"
+    },
+    {
+      "item": "V5-13:125",
+      "verdict": "not-proved",
+      "why": "test portfolio audit (fixture/case consolidation, removed-test coverage) was not exercised by S36; it installs and drives product surfaces, not the repository test suite",
+      "checks": [],
+      "textSha": "60013ba48b894a84"
+    },
+    {
+      "item": "V5-13:126",
+      "verdict": "not-proved",
+      "why": "test portfolio audit (fixture/case consolidation, removed-test coverage) was not exercised by S36; it installs and drives product surfaces, not the repository test suite",
+      "checks": [],
+      "textSha": "3576d04c9dbeb3a3"
+    },
+    {
+      "item": "V5-13:127",
+      "verdict": "not-proved",
+      "why": "test portfolio audit (fixture/case consolidation, removed-test coverage) was not exercised by S36; it installs and drives product surfaces, not the repository test suite",
+      "checks": [],
+      "textSha": "e822fd69c9937bca"
+    },
+    {
+      "item": "V5-13:129",
+      "verdict": "not-proved",
+      "why": "test portfolio audit (fixture/case consolidation, removed-test coverage) was not exercised by S36; it installs and drives product surfaces, not the repository test suite",
+      "checks": [],
+      "textSha": "c06ebb38c5054291"
+    },
+    {
+      "item": "V5-13:132",
+      "verdict": "not-proved",
+      "why": "test portfolio audit (fixture/case consolidation, removed-test coverage) was not exercised by S36; it installs and drives product surfaces, not the repository test suite",
+      "checks": [],
+      "textSha": "d680a417489d3f80"
+    },
+    {
+      "item": "V5-13:141",
+      "verdict": "not-proved",
+      "why": "heading/objective wording: it names a whole workstream, not one observable behaviour, so a bounded installed replay cannot prove it",
+      "checks": [],
+      "textSha": "702ff169591e194b"
+    },
+    {
+      "item": "V5-13:148",
+      "verdict": "not-proved",
+      "why": "suite resource/timing (A24) and performance claims need a measured equivalent workload; S36 ran no suite timing or resource measurement",
+      "checks": [],
+      "textSha": "d990ca02ea212605"
+    },
+    {
+      "item": "V5-13:149",
+      "verdict": "not-proved",
+      "why": "suite resource/timing (A24) and performance claims need a measured equivalent workload; S36 ran no suite timing or resource measurement",
+      "checks": [],
+      "textSha": "e6012ef8ffd80b40"
+    },
+    {
+      "item": "V5-13:150",
+      "verdict": "not-proved",
+      "why": "suite resource/timing (A24) and performance claims need a measured equivalent workload; S36 ran no suite timing or resource measurement",
+      "checks": [],
+      "textSha": "d7065dd6f1855b46"
+    },
+    {
+      "item": "V5-13:151",
+      "verdict": "not-proved",
+      "why": "suite resource/timing (A24) and performance claims need a measured equivalent workload; S36 ran no suite timing or resource measurement",
+      "checks": [],
+      "textSha": "9d80f8ae74e2beb7"
+    },
+    {
+      "item": "V5-13:152",
+      "verdict": "not-proved",
+      "why": "suite resource/timing (A24) and performance claims need a measured equivalent workload; S36 ran no suite timing or resource measurement",
+      "checks": [],
+      "textSha": "e63976f6712ad771"
+    },
+    {
+      "item": "V5-13:153",
+      "verdict": "not-proved",
+      "why": "suite resource/timing (A24) and performance claims need a measured equivalent workload; S36 ran no suite timing or resource measurement",
+      "checks": [],
+      "textSha": "f0a4cf54805e953a"
+    },
+    {
+      "item": "V5-13:154",
+      "verdict": "not-proved",
+      "why": "suite resource/timing (A24) and performance claims need a measured equivalent workload; S36 ran no suite timing or resource measurement",
+      "checks": [],
+      "textSha": "17d9914e4fa4a8dd"
+    },
+    {
+      "item": "V5-13:155",
+      "verdict": "not-proved",
+      "why": "suite resource/timing (A24) and performance claims need a measured equivalent workload; S36 ran no suite timing or resource measurement",
+      "checks": [],
+      "textSha": "342d480f4fc2461e"
+    },
+    {
+      "item": "V5-13:156",
+      "verdict": "not-proved",
+      "why": "suite resource/timing (A24) and performance claims need a measured equivalent workload; S36 ran no suite timing or resource measurement",
+      "checks": [],
+      "textSha": "2ea9775582db36a2"
+    },
+    {
+      "item": "V5-13:157",
+      "verdict": "not-proved",
+      "why": "suite resource/timing (A24) and performance claims need a measured equivalent workload; S36 ran no suite timing or resource measurement",
+      "checks": [],
+      "textSha": "b6ede1446bb300c3"
+    },
+    {
+      "item": "V5-13:158",
+      "verdict": "not-proved",
+      "why": "suite resource/timing (A24) and performance claims need a measured equivalent workload; S36 ran no suite timing or resource measurement",
+      "checks": [],
+      "textSha": "cd1b67b33c144321"
+    },
+    {
+      "item": "V5-13:159",
+      "verdict": "not-proved",
+      "why": "suite resource/timing (A24) and performance claims need a measured equivalent workload; S36 ran no suite timing or resource measurement",
+      "checks": [],
+      "textSha": "e32a3a108daaa197"
+    },
+    {
+      "item": "V5-13:160",
+      "verdict": "not-proved",
+      "why": "suite resource/timing (A24) and performance claims need a measured equivalent workload; S36 ran no suite timing or resource measurement",
+      "checks": [],
+      "textSha": "053f18ed0b2411d9"
+    },
+    {
+      "item": "V5-13:161",
+      "verdict": "not-proved",
+      "why": "heading/objective wording: it names a whole workstream, not one observable behaviour, so a bounded installed replay cannot prove it",
+      "checks": [],
+      "textSha": "48f9c95fb2da4c35"
+    },
+    {
+      "item": "V5-13:162",
+      "verdict": "not-proved",
+      "why": "Rust/native replacement: no native candidate was selected, benchmarked or installed by S36",
+      "checks": [],
+      "textSha": "22c82e817008a41d"
+    },
+    {
+      "item": "V5-13:164",
+      "verdict": "not-proved",
+      "why": "Rust/native replacement: no native candidate was selected, benchmarked or installed by S36",
+      "checks": [],
+      "textSha": "da754e7989acf885"
+    },
+    {
+      "item": "V5-13:165",
+      "verdict": "not-proved",
+      "why": "Rust/native replacement: no native candidate was selected, benchmarked or installed by S36",
+      "checks": [],
+      "textSha": "1d2958014f029616"
+    },
+    {
+      "item": "V5-13:166",
+      "verdict": "not-proved",
+      "why": "Rust/native replacement: no native candidate was selected, benchmarked or installed by S36",
+      "checks": [],
+      "textSha": "b4e2e471618687ef"
+    },
+    {
+      "item": "V5-13:167",
+      "verdict": "not-proved",
+      "why": "Rust/native replacement: no native candidate was selected, benchmarked or installed by S36",
+      "checks": [],
+      "textSha": "5aaa63621020e66a"
+    },
+    {
+      "item": "V5-13:168",
+      "verdict": "not-proved",
+      "why": "Rust/native replacement: no native candidate was selected, benchmarked or installed by S36",
+      "checks": [],
+      "textSha": "773bdf29b517ad9d"
+    },
+    {
+      "item": "V5-13:169",
+      "verdict": "not-proved",
+      "why": "Rust/native replacement: no native candidate was selected, benchmarked or installed by S36",
+      "checks": [],
+      "textSha": "c5cacc0787535e53"
+    },
+    {
+      "item": "V5-13:170",
+      "verdict": "not-proved",
+      "why": "Rust/native replacement: no native candidate was selected, benchmarked or installed by S36",
+      "checks": [],
+      "textSha": "d0c201c59a37bc4b"
+    },
+    {
+      "item": "V5-13:171",
+      "verdict": "not-proved",
+      "why": "Rust/native replacement: no native candidate was selected, benchmarked or installed by S36",
+      "checks": [],
+      "textSha": "409808f1ff6ed5d1"
+    },
+    {
+      "item": "V5-13:172",
+      "verdict": "not-proved",
+      "why": "Rust/native replacement: no native candidate was selected, benchmarked or installed by S36",
+      "checks": [],
+      "textSha": "ad0718bac3de1acd"
+    },
+    {
+      "item": "V5-13:173",
+      "verdict": "not-proved",
+      "why": "Rust/native replacement: no native candidate was selected, benchmarked or installed by S36",
+      "checks": [],
+      "textSha": "6f4e27da7a1dadf9"
+    },
+    {
+      "item": "V5-13:174",
+      "verdict": "not-proved",
+      "why": "Rust/native replacement: no native candidate was selected, benchmarked or installed by S36",
+      "checks": [],
+      "textSha": "e64df224559fd0a6"
+    },
+    {
+      "item": "V5-13:175",
+      "verdict": "not-proved",
+      "why": "Rust/native replacement: no native candidate was selected, benchmarked or installed by S36",
+      "checks": [],
+      "textSha": "f57bf55b186ba6d7"
+    },
+    {
+      "item": "V5-13:176",
+      "verdict": "not-proved",
+      "why": "Rust/native replacement: no native candidate was selected, benchmarked or installed by S36",
+      "checks": [],
+      "textSha": "2b147cd2f9745268"
+    },
+    {
+      "item": "V5-13:177",
+      "verdict": "not-proved",
+      "why": "Rust/native replacement: no native candidate was selected, benchmarked or installed by S36",
+      "checks": [],
+      "textSha": "33eea8d3decf75ff"
+    },
+    {
+      "item": "V5-13:178",
+      "verdict": "not-proved",
+      "why": "Rust/native replacement: no native candidate was selected, benchmarked or installed by S36",
+      "checks": [],
+      "textSha": "6286d1ed13286ec0"
+    },
+    {
+      "item": "V5-13:179",
+      "verdict": "not-proved",
+      "why": "Rust/native replacement: no native candidate was selected, benchmarked or installed by S36",
+      "checks": [],
+      "textSha": "44345ba5291819a4"
+    },
+    {
+      "item": "V5-13:180",
+      "verdict": "not-proved",
+      "why": "Rust/native replacement: no native candidate was selected, benchmarked or installed by S36",
+      "checks": [],
+      "textSha": "c5bf037e91553036"
+    },
+    {
+      "item": "V5-13:181",
+      "verdict": "not-proved",
+      "why": "heading/objective wording: it names a whole workstream, not one observable behaviour, so a bounded installed replay cannot prove it",
+      "checks": [],
+      "textSha": "8545e5a403f3261d"
+    },
+    {
+      "item": "V5-13:182",
+      "verdict": "not-proved",
+      "why": "release/registry delivery, A33/A34 post-publish proof and final release gates were not exercised; S36 installs a local npm pack of the candidate only",
+      "checks": [],
+      "textSha": "151a6e049f3f7920"
+    },
+    {
+      "item": "V5-13:190",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "2b44ce79797e5eeb"
+    },
+    {
+      "item": "V5-13:193",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "24d048dea270e7b0"
+    },
+    {
+      "item": "V5-13:201",
+      "verdict": "not-proved",
+      "why": "heading/objective wording: it names a whole workstream, not one observable behaviour, so a bounded installed replay cannot prove it",
+      "checks": [],
+      "textSha": "4c49c0abc1c2c9ac"
+    },
+    {
+      "item": "V5-13:202",
+      "verdict": "not-proved",
+      "why": "suite resource/timing (A24) and performance claims need a measured equivalent workload; S36 ran no suite timing or resource measurement",
+      "checks": [],
+      "textSha": "0a6a14ec3a91d168"
+    },
+    {
+      "item": "V5-13:203",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "b078a7c4cfca855e"
+    },
+    {
+      "item": "V5-13:204",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "3470757a5cfbbf8a"
+    },
+    {
+      "item": "V5-13:205",
+      "verdict": "not-proved",
+      "why": "suite resource/timing (A24) and performance claims need a measured equivalent workload; S36 ran no suite timing or resource measurement",
+      "checks": [],
+      "textSha": "549849caa1657724"
+    },
+    {
+      "item": "V5-13:206",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "1dbd4eda31367918"
+    },
+    {
+      "item": "V5-13:207",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "820b0f6bc987487b"
+    },
+    {
+      "item": "V5-13:208",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "4da9dbc05a6d2b26"
+    },
+    {
+      "item": "V5-13:209",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "f951a43003c9d2d0"
+    },
+    {
+      "item": "V5-13:210",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "09d049985d5258dc"
+    },
+    {
+      "item": "V5-13:211",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "3bcee965a1d96501"
+    },
+    {
+      "item": "V5-13:212",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "deec89ad86de3761"
+    },
+    {
+      "item": "V5-13:213",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "c8f99a4850d4c99d"
+    },
+    {
+      "item": "V5-13:214",
+      "verdict": "not-proved",
+      "why": "suite resource/timing (A24) and performance claims need a measured equivalent workload; S36 ran no suite timing or resource measurement",
+      "checks": [],
+      "textSha": "2092bdfbd18a1086"
+    },
+    {
+      "item": "V5-13:215",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "3869b1c44bfc5a0b"
+    },
+    {
+      "item": "V5-13:216",
+      "verdict": "not-proved",
+      "why": "no baseline candidate or representative workload was measured, so no time/resource/duplicate-count comparison is shown",
+      "checks": [],
+      "textSha": "7ae95ddc7b4d167d"
+    },
+    {
+      "item": "V5-13:217",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "d190c90c076fb4c2"
+    },
+    {
+      "item": "V5-13:218",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "885914193d9c2d6e"
+    },
+    {
+      "item": "V5-13:219",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "dbabbef6e4d594a9"
+    },
+    {
+      "item": "V5-13:220",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "24d71ccd089cad97"
+    },
+    {
+      "item": "V5-13:221",
+      "verdict": "not-proved",
+      "why": "heading/objective wording: it names a whole workstream, not one observable behaviour, so a bounded installed replay cannot prove it",
+      "checks": [],
+      "textSha": "8d1a2666bec85bf8"
+    },
+    {
+      "item": "V5-13:222",
+      "verdict": "not-proved",
+      "why": "the prune records provenance (hash gate), a restore point (backup) and a tombstone {p, h, v, t}, but no reason or superseding owner is recorded for a deleted path (the \"replaced by\" text is only printed for a kept owner-modified retired skill), so supersession per removal is not shown",
+      "checks": [],
+      "textSha": "3da164f271f0df76"
+    },
+    {
+      "item": "V5-13:224",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "684c15ca31f5bb6d"
+    },
+    {
+      "item": "V5-13:225",
+      "verdict": "not-proved",
+      "why": "release/registry delivery, A33/A34 post-publish proof and final release gates were not exercised; S36 installs a local npm pack of the candidate only",
+      "checks": [],
+      "textSha": "97e26458551ff174"
+    },
+    {
+      "item": "V5-13:226",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "4731b4b58e55cd50"
+    },
+    {
+      "item": "V5-13:227",
+      "verdict": "not-proved",
+      "why": "owner report content/language is a reply-contract property of a live turn, not produced by S36",
+      "checks": [],
+      "textSha": "7ed844320ee1ed17"
+    },
+    {
+      "item": "V5-13:234",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "0ef9aefccde45869"
+    },
+    {
+      "item": "V5-13:235",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "96e198122d147730"
+    },
+    {
+      "item": "V5-13:241",
+      "verdict": "not-proved",
+      "why": "heading/objective wording: it names a whole workstream, not one observable behaviour, so a bounded installed replay cannot prove it",
+      "checks": [],
+      "textSha": "613a1844794cebce"
+    },
+    {
+      "item": "V5-13:246",
+      "verdict": "proved",
+      "why": "a user-authored skill placed inside the managed prefix (.claude/skills/my-own/SKILL.md, not in install.json) and an owner-modified retired skill were both kept byte-identical by the installed re-install, the latter with the exact \"kept: owner-modified retired skill root-cause-tracing, replaced by systematic-debugging\" note, while unmodified retired managed paths in the same run were deleted (counterfactual)",
+      "checks": [
+        "S36.user-and-out-of-scope-kept"
+      ],
+      "textSha": "f279fc6fbe8bd73e"
+    },
+    {
+      "item": "V5-13:247",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "e17be775d32f194d"
+    },
+    {
+      "item": "V5-13:248",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "35083e882d8e6af1"
+    },
+    {
+      "item": "V5-13:249",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "d8e5a0d70515f103"
+    },
+    {
+      "item": "V5-13:250",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "12e08b56a206bad2"
+    },
+    {
+      "item": "V5-13:251",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "b70e17dd8665026a"
+    },
+    {
+      "item": "V5-13:252",
+      "verdict": "not-proved",
+      "why": "the item names the updater / supported update path; S36 re-ran `ukit install` of the same candidate but never ran `ukit update` from a predecessor version",
+      "checks": [],
+      "textSha": "ed7d495a4173f11e"
+    },
+    {
+      "item": "V5-13:253",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "6fbc3185039e231d"
+    },
+    {
+      "item": "V5-13:254",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "13321fbe106b8dac"
+    },
+    {
+      "item": "V5-13:255",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "4f081272974018db"
+    },
+    {
+      "item": "V5-13:256",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "5bb9c3d14a1d4fb2"
+    },
+    {
+      "item": "V5-13:257",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "723dde2a2c15b6b1"
+    },
+    {
+      "item": "V5-13:258",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "a972946fe423eeef"
+    },
+    {
+      "item": "V5-13:259",
+      "verdict": "not-proved",
+      "why": "S36 labels its own observations replay/import/cli, but the item is about how the product reports live vs replay; no product report surface was exercised for that",
+      "checks": [],
+      "textSha": "a7f32fbdf31b4fd9"
+    },
+    {
+      "item": "V5-13:260",
+      "verdict": "not-proved",
+      "why": "no baseline candidate or representative workload was measured, so no time/resource/duplicate-count comparison is shown",
+      "checks": [],
+      "textSha": "b811ee28399d253d"
+    },
+    {
+      "item": "V5-13:261",
+      "verdict": "not-proved",
+      "why": "heading/objective wording: it names a whole workstream, not one observable behaviour, so a bounded installed replay cannot prove it",
+      "checks": [],
+      "textSha": "46964a61ef33c7b6"
+    },
+    {
+      "item": "V5-13:265",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "10a4bc22fd13c672"
+    },
+    {
+      "item": "V5-13:266",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "c04720e84faf83c0"
+    },
+    {
+      "item": "V5-13:267",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "663f50f2ec14dba8"
+    },
+    {
+      "item": "V5-13:268",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "76c96c46858298be"
+    },
+    {
+      "item": "V5-13:269",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "2b7394461f6c6058"
+    },
+    {
+      "item": "V5-13:270",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "802bedcce85a2c60"
+    },
+    {
+      "item": "V5-13:271",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "a0e75c84805f3c96"
+    },
+    {
+      "item": "V5-13:272",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "8a3c72322866af53"
+    },
+    {
+      "item": "V5-13:273",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "dad653d368401148"
+    },
+    {
+      "item": "V5-13:274",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "2f092e2323a46486"
+    },
+    {
+      "item": "V5-13:275",
+      "verdict": "not-proved",
+      "why": "the item names the updater / supported update path; S36 re-ran `ukit install` of the same candidate but never ran `ukit update` from a predecessor version",
+      "checks": [],
+      "textSha": "13c222266c1f13b7"
+    },
+    {
+      "item": "V5-13:276",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "d89a3bb914b3cc78"
+    },
+    {
+      "item": "V5-13:277",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "510dc4fd06e0e7bf"
+    },
+    {
+      "item": "V5-13:278",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "68bdeb09e919f03c"
+    },
+    {
+      "item": "V5-13:279",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "7592c0adb3dea90a"
+    },
+    {
+      "item": "V5-13:280",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "d5ea44d558ba1ff7"
+    },
+    {
+      "item": "V5-13:281",
+      "verdict": "proved",
+      "why": "the installed shared secret-path filter was exercised through both of its real callers in the installed runtime: the Sol advisor file context and the Sol review bundle withheld the same planted secret files (.env, ci/build.npmrc; their planted values absent) and included the same ordinary file; the review module has no private sensitivePath and imports the advisor export",
+      "checks": [
+        "S36.shared-sensitive-filter"
+      ],
+      "textSha": "0e6fc85a69a7def2"
+    },
+    {
+      "item": "V5-13:284",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "2163cda776f4a7f8"
+    },
+    {
+      "item": "V5-13:285",
+      "verdict": "proved",
+      "why": "the installed package was inspected file by file: the Lean-relevant shipped sources (playbook registry twin + mirror, install prune pipeline, decision twins and their canonical modules, the shared secret-path filter and its caller, the refactor playbook, the skill tombstone table) are byte-identical to the repo and to the installed project / HOME copies, and the repo-only Lean audit tools (dead-modules, twin-trace, dead-code-check, the src sensitivePath gold target) exist in the repo but are absent from the package",
+      "checks": [
+        "S36.source-package-installed-same",
+        "S36.package-excludes-repo-only-lean-tools"
+      ],
+      "textSha": "42c373b710b77af0"
+    },
+    {
+      "item": "V5-13:286",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "922f0a9271b0046c"
+    },
+    {
+      "item": "V5-13:287",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "65e5fd739768baeb"
+    },
+    {
+      "item": "V5-13:288",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "b84128ccb7fadacb"
+    },
+    {
+      "item": "V5-13:289",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "f56afca0877191c3"
+    },
+    {
+      "item": "V5-13:290",
+      "verdict": "proved",
+      "why": "canonical reuse was checked on the installed package and installed project, not on source: the packaged twins import the packaged canonical modules (strict function identity; a separately maintained copy is the negative control) and the installed project copy of the shared filter is what both installed callers used",
+      "checks": [
+        "S36.twin-single-source",
+        "S36.shared-sensitive-filter",
+        "S36.candidate-resolved"
+      ],
+      "textSha": "27edc6503e7bf161"
+    },
+    {
+      "item": "V5-13:291",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "6227d5b7ca02280b"
+    },
+    {
+      "item": "V5-13:292",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "21f0b21fbc31310e"
+    },
+    {
+      "item": "V5-13:293",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "e93253f474e99f24"
+    },
+    {
+      "item": "V5-13:294",
+      "verdict": "proved",
+      "why": "the retained canonical implementations were exercised through the installed runtime boundary with the intended fixtures: the rewired review-bundle caller and the advisor caller withheld the planted secrets via the one shared filter, and the shipped twin modules (src/decision/accept.js, src/decision/lease.js, src/index/tierSelection.js) resolve to the identical function objects of their canonical shipped modules",
+      "checks": [
+        "S36.shared-sensitive-filter",
+        "S36.twin-single-source"
+      ],
+      "textSha": "6380dd49ec888589"
+    },
+    {
+      "item": "V5-13:295",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "88e5fcfce3e5991f"
+    },
+    {
+      "item": "V5-13:296",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "427a125c6084319a"
+    },
+    {
+      "item": "V5-13:297",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "56a412ee1b290865"
+    },
+    {
+      "item": "V5-13:298",
+      "verdict": "not-proved",
+      "why": "the item names the updater / supported update path; S36 re-ran `ukit install` of the same candidate but never ran `ukit update` from a predecessor version",
+      "checks": [],
+      "textSha": "559071919ea71976"
+    },
+    {
+      "item": "V5-13:299",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "46f98319d354b71c"
+    },
+    {
+      "item": "V5-13:300",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "1ce0d25cb68b18b6"
+    },
+    {
+      "item": "V5-13:301",
+      "verdict": "not-proved",
+      "why": "heading/objective wording: it names a whole workstream, not one observable behaviour, so a bounded installed replay cannot prove it",
+      "checks": [],
+      "textSha": "f778b17d6e458f58"
+    },
+    {
+      "item": "V5-13:308",
+      "verdict": "not-proved",
+      "why": "the item names the updater / supported update path; S36 re-ran `ukit install` of the same candidate but never ran `ukit update` from a predecessor version",
+      "checks": [],
+      "textSha": "6e025c74289ab225"
+    },
+    {
+      "item": "V5-13:309",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "f4e250d77fa37441"
+    },
+    {
+      "item": "V5-13:310",
+      "verdict": "not-proved",
+      "why": "the item names the updater / supported update path; S36 re-ran `ukit install` of the same candidate but never ran `ukit update` from a predecessor version",
+      "checks": [],
+      "textSha": "019c042650606967"
+    },
+    {
+      "item": "V5-13:311",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "deeb3dffc7d6026b"
+    },
+    {
+      "item": "V5-13:312",
+      "verdict": "not-proved",
+      "why": "the item names the updater / supported update path; S36 re-ran `ukit install` of the same candidate but never ran `ukit update` from a predecessor version",
+      "checks": [],
+      "textSha": "628852c93ae7fbe2"
+    },
+    {
+      "item": "V5-13:313",
+      "verdict": "proved",
+      "why": "managed retirement ran through the ordinary installed path: the globally installed candidate `ukit install` binary (resolved inside the isolated prefix, candidate version) pruned the retired paths of a real installed project, printed the exact \"Pruned 3 obsolete managed path(s)\" summary, wrote the backups and recorded tombstones — not a source-level unit call",
+      "checks": [
+        "S36.candidate-resolved",
+        "S36.managed-retirement-prune"
+      ],
+      "textSha": "b664638dc63c1752"
+    },
+    {
+      "item": "V5-13:314",
+      "verdict": "not-proved",
+      "why": "the item names the updater / supported update path; S36 re-ran `ukit install` of the same candidate but never ran `ukit update` from a predecessor version",
+      "checks": [],
+      "textSha": "45951f7d23cbe3d2"
+    },
+    {
+      "item": "V5-13:315",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "6c70dcd86feb7db7"
+    },
+    {
+      "item": "V5-13:316",
+      "verdict": "not-proved",
+      "why": "the item names the updater / supported update path; S36 re-ran `ukit install` of the same candidate but never ran `ukit update` from a predecessor version",
+      "checks": [],
+      "textSha": "63b961ba03687430"
+    },
+    {
+      "item": "V5-13:317",
+      "verdict": "not-proved",
+      "why": "the item names the updater / supported update path; S36 re-ran `ukit install` of the same candidate but never ran `ukit update` from a predecessor version",
+      "checks": [],
+      "textSha": "e0910af6602cadec"
+    },
+    {
+      "item": "V5-13:318",
+      "verdict": "not-proved",
+      "why": "the item names the updater / supported update path; S36 re-ran `ukit install` of the same candidate but never ran `ukit update` from a predecessor version",
+      "checks": [],
+      "textSha": "34d80cf01cc11d76"
+    },
+    {
+      "item": "V5-13:319",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "4fe65d7e6a4d6642"
+    },
+    {
+      "item": "V5-13:320",
+      "verdict": "not-proved",
+      "why": "the item names the updater / supported update path; S36 re-ran `ukit install` of the same candidate but never ran `ukit update` from a predecessor version",
+      "checks": [],
+      "textSha": "15164cbf1cadaae7"
+    },
+    {
+      "item": "V5-13:321",
+      "verdict": "not-proved",
+      "why": "heading/objective wording: it names a whole workstream, not one observable behaviour, so a bounded installed replay cannot prove it",
+      "checks": [],
+      "textSha": "1764041d30fb394a"
+    },
+    {
+      "item": "V5-13:322",
+      "verdict": "not-proved",
+      "why": "test portfolio audit (fixture/case consolidation, removed-test coverage) was not exercised by S36; it installs and drives product surfaces, not the repository test suite",
+      "checks": [],
+      "textSha": "88f3f2bdf7283c79"
+    },
+    {
+      "item": "V5-13:324",
+      "verdict": "not-proved",
+      "why": "test portfolio audit (fixture/case consolidation, removed-test coverage) was not exercised by S36; it installs and drives product surfaces, not the repository test suite",
+      "checks": [],
+      "textSha": "8e7ff01f0d0d9189"
+    },
+    {
+      "item": "V5-13:325",
+      "verdict": "not-proved",
+      "why": "test portfolio audit (fixture/case consolidation, removed-test coverage) was not exercised by S36; it installs and drives product surfaces, not the repository test suite",
+      "checks": [],
+      "textSha": "acfa01f3165dba4b"
+    },
+    {
+      "item": "V5-13:326",
+      "verdict": "not-proved",
+      "why": "test portfolio audit (fixture/case consolidation, removed-test coverage) was not exercised by S36; it installs and drives product surfaces, not the repository test suite",
+      "checks": [],
+      "textSha": "fc1f79c39c95534e"
+    },
+    {
+      "item": "V5-13:327",
+      "verdict": "not-proved",
+      "why": "test portfolio audit (fixture/case consolidation, removed-test coverage) was not exercised by S36; it installs and drives product surfaces, not the repository test suite",
+      "checks": [],
+      "textSha": "7b32185b7f60848d"
+    },
+    {
+      "item": "V5-13:328",
+      "verdict": "not-proved",
+      "why": "test portfolio audit (fixture/case consolidation, removed-test coverage) was not exercised by S36; it installs and drives product surfaces, not the repository test suite",
+      "checks": [],
+      "textSha": "d9f75cf2fab82301"
+    },
+    {
+      "item": "V5-13:329",
+      "verdict": "not-proved",
+      "why": "test portfolio audit (fixture/case consolidation, removed-test coverage) was not exercised by S36; it installs and drives product surfaces, not the repository test suite",
+      "checks": [],
+      "textSha": "fe289d2bf7492c89"
+    },
+    {
+      "item": "V5-13:330",
+      "verdict": "not-proved",
+      "why": "test portfolio audit (fixture/case consolidation, removed-test coverage) was not exercised by S36; it installs and drives product surfaces, not the repository test suite",
+      "checks": [],
+      "textSha": "945a27d5d739cb9a"
+    },
+    {
+      "item": "V5-13:331",
+      "verdict": "not-proved",
+      "why": "test portfolio audit (fixture/case consolidation, removed-test coverage) was not exercised by S36; it installs and drives product surfaces, not the repository test suite",
+      "checks": [],
+      "textSha": "82d9cb59c9fe4674"
+    },
+    {
+      "item": "V5-13:332",
+      "verdict": "not-proved",
+      "why": "test portfolio audit (fixture/case consolidation, removed-test coverage) was not exercised by S36; it installs and drives product surfaces, not the repository test suite",
+      "checks": [],
+      "textSha": "b6a41030ab90e697"
+    },
+    {
+      "item": "V5-13:333",
+      "verdict": "not-proved",
+      "why": "test portfolio audit (fixture/case consolidation, removed-test coverage) was not exercised by S36; it installs and drives product surfaces, not the repository test suite",
+      "checks": [],
+      "textSha": "ca25bd555c391000"
+    },
+    {
+      "item": "V5-13:334",
+      "verdict": "not-proved",
+      "why": "test portfolio audit (fixture/case consolidation, removed-test coverage) was not exercised by S36; it installs and drives product surfaces, not the repository test suite",
+      "checks": [],
+      "textSha": "54e0eb6459dd9007"
+    },
+    {
+      "item": "V5-13:335",
+      "verdict": "not-proved",
+      "why": "test portfolio audit (fixture/case consolidation, removed-test coverage) was not exercised by S36; it installs and drives product surfaces, not the repository test suite",
+      "checks": [],
+      "textSha": "1bcc0cb5d5fdb730"
+    },
+    {
+      "item": "V5-13:336",
+      "verdict": "not-proved",
+      "why": "test portfolio audit (fixture/case consolidation, removed-test coverage) was not exercised by S36; it installs and drives product surfaces, not the repository test suite",
+      "checks": [],
+      "textSha": "1d8475ac65c808f2"
+    },
+    {
+      "item": "V5-13:337",
+      "verdict": "not-proved",
+      "why": "test portfolio audit (fixture/case consolidation, removed-test coverage) was not exercised by S36; it installs and drives product surfaces, not the repository test suite",
+      "checks": [],
+      "textSha": "bcafff9dddad5bb5"
+    },
+    {
+      "item": "V5-13:338",
+      "verdict": "not-proved",
+      "why": "test portfolio audit (fixture/case consolidation, removed-test coverage) was not exercised by S36; it installs and drives product surfaces, not the repository test suite",
+      "checks": [],
+      "textSha": "52d2026ab36d0107"
+    },
+    {
+      "item": "V5-13:339",
+      "verdict": "not-proved",
+      "why": "test portfolio audit (fixture/case consolidation, removed-test coverage) was not exercised by S36; it installs and drives product surfaces, not the repository test suite",
+      "checks": [],
+      "textSha": "0f649f5311e89d10"
+    },
+    {
+      "item": "V5-13:340",
+      "verdict": "not-proved",
+      "why": "test portfolio audit (fixture/case consolidation, removed-test coverage) was not exercised by S36; it installs and drives product surfaces, not the repository test suite",
+      "checks": [],
+      "textSha": "8a526cac40c98a36"
+    },
+    {
+      "item": "V5-13:341",
+      "verdict": "not-proved",
+      "why": "heading/objective wording: it names a whole workstream, not one observable behaviour, so a bounded installed replay cannot prove it",
+      "checks": [],
+      "textSha": "8729517cc10dbcdd"
+    },
+    {
+      "item": "V5-13:345",
+      "verdict": "not-proved",
+      "why": "suite resource/timing (A24) and performance claims need a measured equivalent workload; S36 ran no suite timing or resource measurement",
+      "checks": [],
+      "textSha": "e29bcd0a1c1a7575"
+    },
+    {
+      "item": "V5-13:347",
+      "verdict": "not-proved",
+      "why": "suite resource/timing (A24) and performance claims need a measured equivalent workload; S36 ran no suite timing or resource measurement",
+      "checks": [],
+      "textSha": "aa5ee060656ce51c"
+    },
+    {
+      "item": "V5-13:348",
+      "verdict": "not-proved",
+      "why": "suite resource/timing (A24) and performance claims need a measured equivalent workload; S36 ran no suite timing or resource measurement",
+      "checks": [],
+      "textSha": "7ac958b12e4351b8"
+    },
+    {
+      "item": "V5-13:349",
+      "verdict": "not-proved",
+      "why": "suite resource/timing (A24) and performance claims need a measured equivalent workload; S36 ran no suite timing or resource measurement",
+      "checks": [],
+      "textSha": "c76d42752ebd5ee8"
+    },
+    {
+      "item": "V5-13:350",
+      "verdict": "not-proved",
+      "why": "suite resource/timing (A24) and performance claims need a measured equivalent workload; S36 ran no suite timing or resource measurement",
+      "checks": [],
+      "textSha": "33233b149bd231d3"
+    },
+    {
+      "item": "V5-13:351",
+      "verdict": "not-proved",
+      "why": "suite resource/timing (A24) and performance claims need a measured equivalent workload; S36 ran no suite timing or resource measurement",
+      "checks": [],
+      "textSha": "b180f87a5eb9f074"
+    },
+    {
+      "item": "V5-13:352",
+      "verdict": "not-proved",
+      "why": "suite resource/timing (A24) and performance claims need a measured equivalent workload; S36 ran no suite timing or resource measurement",
+      "checks": [],
+      "textSha": "af505ea2ec6bdf15"
+    },
+    {
+      "item": "V5-13:353",
+      "verdict": "not-proved",
+      "why": "suite resource/timing (A24) and performance claims need a measured equivalent workload; S36 ran no suite timing or resource measurement",
+      "checks": [],
+      "textSha": "6b4d60e182813912"
+    },
+    {
+      "item": "V5-13:354",
+      "verdict": "not-proved",
+      "why": "suite resource/timing (A24) and performance claims need a measured equivalent workload; S36 ran no suite timing or resource measurement",
+      "checks": [],
+      "textSha": "0fef20ed2406805a"
+    },
+    {
+      "item": "V5-13:355",
+      "verdict": "not-proved",
+      "why": "suite resource/timing (A24) and performance claims need a measured equivalent workload; S36 ran no suite timing or resource measurement",
+      "checks": [],
+      "textSha": "989458ecb81fe43d"
+    },
+    {
+      "item": "V5-13:356",
+      "verdict": "not-proved",
+      "why": "suite resource/timing (A24) and performance claims need a measured equivalent workload; S36 ran no suite timing or resource measurement",
+      "checks": [],
+      "textSha": "e652e25ed87a0c13"
+    },
+    {
+      "item": "V5-13:357",
+      "verdict": "not-proved",
+      "why": "suite resource/timing (A24) and performance claims need a measured equivalent workload; S36 ran no suite timing or resource measurement",
+      "checks": [],
+      "textSha": "38ae84651c649534"
+    },
+    {
+      "item": "V5-13:358",
+      "verdict": "not-proved",
+      "why": "suite resource/timing (A24) and performance claims need a measured equivalent workload; S36 ran no suite timing or resource measurement",
+      "checks": [],
+      "textSha": "6aec4f408939216d"
+    },
+    {
+      "item": "V5-13:359",
+      "verdict": "not-proved",
+      "why": "suite resource/timing (A24) and performance claims need a measured equivalent workload; S36 ran no suite timing or resource measurement",
+      "checks": [],
+      "textSha": "e2fad380f4e92ae0"
+    },
+    {
+      "item": "V5-13:360",
+      "verdict": "not-proved",
+      "why": "suite resource/timing (A24) and performance claims need a measured equivalent workload; S36 ran no suite timing or resource measurement",
+      "checks": [],
+      "textSha": "ff13b99502018a28"
+    },
+    {
+      "item": "V5-13:361",
+      "verdict": "not-proved",
+      "why": "heading/objective wording: it names a whole workstream, not one observable behaviour, so a bounded installed replay cannot prove it",
+      "checks": [],
+      "textSha": "f549767ec24b91cf"
+    },
+    {
+      "item": "V5-13:362",
+      "verdict": "not-proved",
+      "why": "Rust/native replacement: no native candidate was selected, benchmarked or installed by S36",
+      "checks": [],
+      "textSha": "c3715fbd38acbf86"
+    },
+    {
+      "item": "V5-13:363",
+      "verdict": "not-proved",
+      "why": "Rust/native replacement: no native candidate was selected, benchmarked or installed by S36",
+      "checks": [],
+      "textSha": "b450f9799b0241fc"
+    },
+    {
+      "item": "V5-13:364",
+      "verdict": "not-proved",
+      "why": "Rust/native replacement: no native candidate was selected, benchmarked or installed by S36",
+      "checks": [],
+      "textSha": "5e5d62181ee78059"
+    },
+    {
+      "item": "V5-13:367",
+      "verdict": "not-proved",
+      "why": "Rust/native replacement: no native candidate was selected, benchmarked or installed by S36",
+      "checks": [],
+      "textSha": "b90131557a889ff7"
+    },
+    {
+      "item": "V5-13:368",
+      "verdict": "not-proved",
+      "why": "Rust/native replacement: no native candidate was selected, benchmarked or installed by S36",
+      "checks": [],
+      "textSha": "08450a8ba5e33e3a"
+    },
+    {
+      "item": "V5-13:369",
+      "verdict": "not-proved",
+      "why": "Rust/native replacement: no native candidate was selected, benchmarked or installed by S36",
+      "checks": [],
+      "textSha": "ce7d2589d545c4b7"
+    },
+    {
+      "item": "V5-13:370",
+      "verdict": "not-proved",
+      "why": "Rust/native replacement: no native candidate was selected, benchmarked or installed by S36",
+      "checks": [],
+      "textSha": "682ab629f4ed1e25"
+    },
+    {
+      "item": "V5-13:371",
+      "verdict": "not-proved",
+      "why": "Rust/native replacement: no native candidate was selected, benchmarked or installed by S36",
+      "checks": [],
+      "textSha": "546c50aadbf9a15a"
+    },
+    {
+      "item": "V5-13:372",
+      "verdict": "not-proved",
+      "why": "Rust/native replacement: no native candidate was selected, benchmarked or installed by S36",
+      "checks": [],
+      "textSha": "fe798e1486254e83"
+    },
+    {
+      "item": "V5-13:373",
+      "verdict": "not-proved",
+      "why": "Rust/native replacement: no native candidate was selected, benchmarked or installed by S36",
+      "checks": [],
+      "textSha": "c0e7ff301535e15c"
+    },
+    {
+      "item": "V5-13:374",
+      "verdict": "not-proved",
+      "why": "Rust/native replacement: no native candidate was selected, benchmarked or installed by S36",
+      "checks": [],
+      "textSha": "a021f51466910cea"
+    },
+    {
+      "item": "V5-13:375",
+      "verdict": "not-proved",
+      "why": "Rust/native replacement: no native candidate was selected, benchmarked or installed by S36",
+      "checks": [],
+      "textSha": "30480130428716e4"
+    },
+    {
+      "item": "V5-13:376",
+      "verdict": "not-proved",
+      "why": "Rust/native replacement: no native candidate was selected, benchmarked or installed by S36",
+      "checks": [],
+      "textSha": "58960292b85a299a"
+    },
+    {
+      "item": "V5-13:377",
+      "verdict": "not-proved",
+      "why": "Rust/native replacement: no native candidate was selected, benchmarked or installed by S36",
+      "checks": [],
+      "textSha": "60049acc0b0a15c8"
+    },
+    {
+      "item": "V5-13:378",
+      "verdict": "not-proved",
+      "why": "Rust/native replacement: no native candidate was selected, benchmarked or installed by S36",
+      "checks": [],
+      "textSha": "93518d356b4e7f9c"
+    },
+    {
+      "item": "V5-13:379",
+      "verdict": "not-proved",
+      "why": "Rust/native replacement: no native candidate was selected, benchmarked or installed by S36",
+      "checks": [],
+      "textSha": "afd4e81f7da9da01"
+    },
+    {
+      "item": "V5-13:380",
+      "verdict": "not-proved",
+      "why": "Rust/native replacement: no native candidate was selected, benchmarked or installed by S36",
+      "checks": [],
+      "textSha": "48e1160248827879"
+    },
+    {
+      "item": "V5-13:381",
+      "verdict": "not-proved",
+      "why": "heading/objective wording: it names a whole workstream, not one observable behaviour, so a bounded installed replay cannot prove it",
+      "checks": [],
+      "textSha": "588f610c1298ee07"
+    },
+    {
+      "item": "V5-13:385",
+      "verdict": "proved",
+      "why": "for the consolidated owners in this slice no stale duplicate stays active: each shipped twin exports the canonical module's own function objects (no second body), the installed review module carries no private sensitivePath, and retired managed skills superseded by a canonical owner (frontend-design -> uiux, an unmodified retired skill) are removed from the installed project on re-install while the canonical owner stays byte-identical",
+      "checks": [
+        "S36.twin-single-source",
+        "S36.shared-sensitive-filter",
+        "S36.managed-retirement-prune"
+      ],
+      "textSha": "04b324e4bce1915b"
+    },
+    {
+      "item": "V5-13:387",
+      "verdict": "not-proved",
+      "why": "release/registry delivery, A33/A34 post-publish proof and final release gates were not exercised; S36 installs a local npm pack of the candidate only",
+      "checks": [],
+      "textSha": "2eeb9c6c0dedf142"
+    },
+    {
+      "item": "V5-13:388",
+      "verdict": "not-proved",
+      "why": "S36 labels its own observations replay/import/cli, but the item is about how the product reports live vs replay; no product report surface was exercised for that",
+      "checks": [],
+      "textSha": "3508da9e26b6f971"
+    },
+    {
+      "item": "V5-13:389",
+      "verdict": "not-proved",
+      "why": "no baseline candidate or representative workload was measured, so no time/resource/duplicate-count comparison is shown",
+      "checks": [],
+      "textSha": "a3ea7e7e81c16978"
+    },
+    {
+      "item": "V5-13:390",
+      "verdict": "not-proved",
+      "why": "release/registry delivery, A33/A34 post-publish proof and final release gates were not exercised; S36 installs a local npm pack of the candidate only",
+      "checks": [],
+      "textSha": "e96b73ebb91d4a58"
+    },
+    {
+      "item": "V5-13:391",
+      "verdict": "not-proved",
+      "why": "release/registry delivery, A33/A34 post-publish proof and final release gates were not exercised; S36 installs a local npm pack of the candidate only",
+      "checks": [],
+      "textSha": "92f782391bd3b9ba"
+    },
+    {
+      "item": "V5-13:392",
+      "verdict": "not-proved",
+      "why": "release/registry delivery, A33/A34 post-publish proof and final release gates were not exercised; S36 installs a local npm pack of the candidate only",
+      "checks": [],
+      "textSha": "f0228424bc99f02a"
+    },
+    {
+      "item": "V5-13:393",
+      "verdict": "not-proved",
+      "why": "release/registry delivery, A33/A34 post-publish proof and final release gates were not exercised; S36 installs a local npm pack of the candidate only",
+      "checks": [],
+      "textSha": "e9ab0dad99bf3360"
+    },
+    {
+      "item": "V5-13:394",
+      "verdict": "not-proved",
+      "why": "release/registry delivery, A33/A34 post-publish proof and final release gates were not exercised; S36 installs a local npm pack of the candidate only",
+      "checks": [],
+      "textSha": "bcd096d529513344"
+    },
+    {
+      "item": "V5-13:395",
+      "verdict": "not-proved",
+      "why": "release/registry delivery, A33/A34 post-publish proof and final release gates were not exercised; S36 installs a local npm pack of the candidate only",
+      "checks": [],
+      "textSha": "0061c6cb8c4c85ac"
+    },
+    {
+      "item": "V5-13:396",
+      "verdict": "not-proved",
+      "why": "the item names the updater / supported update path; S36 re-ran `ukit install` of the same candidate but never ran `ukit update` from a predecessor version",
+      "checks": [],
+      "textSha": "f5b313fa31d158f7"
+    },
+    {
+      "item": "V5-13:397",
+      "verdict": "not-proved",
+      "why": "release/registry delivery, A33/A34 post-publish proof and final release gates were not exercised; S36 installs a local npm pack of the candidate only",
+      "checks": [],
+      "textSha": "70a4404bc56fedf6"
+    },
+    {
+      "item": "V5-13:398",
+      "verdict": "not-proved",
+      "why": "release/registry delivery, A33/A34 post-publish proof and final release gates were not exercised; S36 installs a local npm pack of the candidate only",
+      "checks": [],
+      "textSha": "308271b658030f52"
+    },
+    {
+      "item": "V5-13:399",
+      "verdict": "not-proved",
+      "why": "release/registry delivery, A33/A34 post-publish proof and final release gates were not exercised; S36 installs a local npm pack of the candidate only",
+      "checks": [],
+      "textSha": "755a4675ac387349"
+    },
+    {
+      "item": "V5-13:400",
+      "verdict": "not-proved",
+      "why": "release/registry delivery, A33/A34 post-publish proof and final release gates were not exercised; S36 installs a local npm pack of the candidate only",
+      "checks": [],
+      "textSha": "39bd8054b7c3dc76"
+    },
+    {
+      "item": "V5-13:401",
+      "verdict": "not-proved",
+      "why": "heading/objective wording: it names a whole workstream, not one observable behaviour, so a bounded installed replay cannot prove it",
+      "checks": [],
+      "textSha": "1a588b10b512546e"
+    },
+    {
+      "item": "V5-13:402",
+      "verdict": "not-proved",
+      "why": "suite resource/timing (A24) and performance claims need a measured equivalent workload; S36 ran no suite timing or resource measurement",
+      "checks": [],
+      "textSha": "8cad33b2ee45f6ce"
+    },
+    {
+      "item": "V5-13:403",
+      "verdict": "not-proved",
+      "why": "suite resource/timing (A24) and performance claims need a measured equivalent workload; S36 ran no suite timing or resource measurement",
+      "checks": [],
+      "textSha": "3142853ade3f606f"
+    },
+    {
+      "item": "V5-13:407",
+      "verdict": "not-proved",
+      "why": "owner report content/language is a reply-contract property of a live turn, not produced by S36",
+      "checks": [],
+      "textSha": "8d0d1652c1d123c1"
+    },
+    {
+      "item": "V5-13:408",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "51348d64323fecc5"
+    },
+    {
+      "item": "V5-13:409",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "69f57069de755676"
+    },
+    {
+      "item": "V5-13:410",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "f8a9f166f2bd48b7"
+    },
+    {
+      "item": "V5-13:411",
+      "verdict": "not-proved",
+      "why": "S36 labels its own observations replay/import/cli, but the item is about how the product reports live vs replay; no product report surface was exercised for that",
+      "checks": [],
+      "textSha": "7d9222695bbaaefc"
+    },
+    {
+      "item": "V5-13:412",
+      "verdict": "not-proved",
+      "why": "no baseline candidate or representative workload was measured, so no time/resource/duplicate-count comparison is shown",
+      "checks": [],
+      "textSha": "197b3d9ca33aa48a"
+    },
+    {
+      "item": "V5-13:413",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "5c3c50f46728c71d"
+    },
+    {
+      "item": "V5-13:414",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "ab6d6c02e8d055c7"
+    },
+    {
+      "item": "V5-13:415",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "daa44a7d2343a534"
+    },
+    {
+      "item": "V5-13:416",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "25a1a8e2b81736a5"
+    },
+    {
+      "item": "V5-13:417",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "06be1d00946b8cad"
+    },
+    {
+      "item": "V5-13:418",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "417a8774729acbd1"
+    },
+    {
+      "item": "V5-13:419",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "3866ee451b8a31ea"
+    },
+    {
+      "item": "V5-13:420",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "2333916c37899775"
+    },
+    {
+      "item": "V5-13:421",
+      "verdict": "not-proved",
+      "why": "heading/objective wording: it names a whole workstream, not one observable behaviour, so a bounded installed replay cannot prove it",
+      "checks": [],
+      "textSha": "cb098a5cc065df1b"
+    },
+    {
+      "item": "V5-13:422",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "7cb07bda94840849"
+    },
+    {
+      "item": "V5-13:423",
+      "verdict": "not-proved",
+      "why": "suite resource/timing (A24) and performance claims need a measured equivalent workload; S36 ran no suite timing or resource measurement",
+      "checks": [],
+      "textSha": "2661964a37240d09"
+    },
+    {
+      "item": "V5-13:424",
+      "verdict": "not-proved",
+      "why": "Rust/native replacement: no native candidate was selected, benchmarked or installed by S36",
+      "checks": [],
+      "textSha": "dc8f2b6e4989c9b2"
+    },
+    {
+      "item": "V5-13:426",
+      "verdict": "not-proved",
+      "why": "release/registry delivery, A33/A34 post-publish proof and final release gates were not exercised; S36 installs a local npm pack of the candidate only",
+      "checks": [],
+      "textSha": "d145611a54271357"
+    },
+    {
+      "item": "V5-13:427",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "3d21a59ffdad06c2"
+    },
+    {
+      "item": "V5-13:428",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "2da255fb6793dd25"
+    },
+    {
+      "item": "V5-13:429",
+      "verdict": "not-proved",
+      "why": "release/registry delivery, A33/A34 post-publish proof and final release gates were not exercised; S36 installs a local npm pack of the candidate only",
+      "checks": [],
+      "textSha": "779645d94458b6b3"
+    },
+    {
+      "item": "V5-13:430",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "25fb7c6c38600d8d"
+    },
+    {
+      "item": "V5-13:431",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "ac8e447feee26cdd"
+    },
+    {
+      "item": "V5-13:432",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "dcfb2ce3e93c2d28"
+    },
+    {
+      "item": "V5-13:433",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "0b3db5fc35bd97c2"
+    },
+    {
+      "item": "V5-13:434",
+      "verdict": "not-proved",
+      "why": "S36 labels its own observations replay/import/cli, but the item is about how the product reports live vs replay; no product report surface was exercised for that",
+      "checks": [],
+      "textSha": "ce2719c8324f73d3"
+    },
+    {
+      "item": "V5-13:435",
+      "verdict": "not-proved",
+      "why": "no baseline candidate or representative workload was measured, so no time/resource/duplicate-count comparison is shown",
+      "checks": [],
+      "textSha": "702317bdc6b191fb"
+    },
+    {
+      "item": "V5-13:436",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "15b56c74f487e742"
+    },
+    {
+      "item": "V5-13:437",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "19940e2378d6e8cc"
+    },
+    {
+      "item": "V5-13:438",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "3aa1018f0826f8ee"
+    },
+    {
+      "item": "V5-13:439",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "a7757c23c7504f4e"
+    },
+    {
+      "item": "V5-13:440",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "caffd236f0a92150"
+    },
+    {
+      "item": "V5-13:441",
+      "verdict": "not-proved",
+      "why": "heading/objective wording: it names a whole workstream, not one observable behaviour, so a bounded installed replay cannot prove it",
+      "checks": [],
+      "textSha": "71ee8ab1a4c63eab"
+    },
+    {
+      "item": "V5-13:442",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "ac3d29f5c321f4b6"
+    },
+    {
+      "item": "V5-13:443",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "498d652e37c3a78f"
+    },
+    {
+      "item": "V5-13:447",
+      "verdict": "not-proved",
+      "why": "release/registry delivery, A33/A34 post-publish proof and final release gates were not exercised; S36 installs a local npm pack of the candidate only",
+      "checks": [],
+      "textSha": "aa7982d69c789cc7"
+    },
+    {
+      "item": "V5-13:449",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "251aef17c2e86c0c"
+    },
+    {
+      "item": "V5-13:450",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "a5c7bc68b5063ec9"
+    },
+    {
+      "item": "V5-13:451",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "8c78aece4a78a766"
+    },
+    {
+      "item": "V5-13:456",
+      "verdict": "not-proved",
+      "why": "no baseline candidate or representative workload was measured, so no time/resource/duplicate-count comparison is shown",
+      "checks": [],
+      "textSha": "bc7265907c2c44ed"
+    },
+    {
+      "item": "V5-13:460",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "3bd76d7ec4e31dcd"
+    },
+    {
+      "item": "V5-13:461",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "f8605e2fb4f6ed1a"
+    },
+    {
+      "item": "V5-13:470",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "14ea518f70e14d8a"
+    },
+    {
+      "item": "V5-13:481",
+      "verdict": "not-proved",
+      "why": "heading/objective wording: it names a whole workstream, not one observable behaviour, so a bounded installed replay cannot prove it",
+      "checks": [],
+      "textSha": "3c37ff4384869ad1"
+    },
+    {
+      "item": "V5-13:482",
+      "verdict": "not-proved",
+      "why": "release/registry delivery, A33/A34 post-publish proof and final release gates were not exercised; S36 installs a local npm pack of the candidate only",
+      "checks": [],
+      "textSha": "c9eec9a0cccec27d"
+    },
+    {
+      "item": "V5-13:483",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "23baf0220298b57d"
+    },
+    {
+      "item": "V5-13:484",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "30c06368c25fba29"
+    },
+    {
+      "item": "V5-13:485",
+      "verdict": "not-proved",
+      "why": "release/registry delivery, A33/A34 post-publish proof and final release gates were not exercised; S36 installs a local npm pack of the candidate only",
+      "checks": [],
+      "textSha": "806c0a4ec2738d88"
+    },
+    {
+      "item": "V5-13:486",
+      "verdict": "not-proved",
+      "why": "owner report content/language is a reply-contract property of a live turn, not produced by S36",
+      "checks": [],
+      "textSha": "93a70301c2102016"
+    },
+    {
+      "item": "V5-13:487",
+      "verdict": "not-proved",
+      "why": "owner report content/language is a reply-contract property of a live turn, not produced by S36",
+      "checks": [],
+      "textSha": "c748529c7652d7a1"
+    },
+    {
+      "item": "V5-13:490",
+      "verdict": "not-proved",
+      "why": "the item names the updater / supported update path; S36 re-ran `ukit install` of the same candidate but never ran `ukit update` from a predecessor version",
+      "checks": [],
+      "textSha": "4e7beb1638aff3ce"
+    },
+    {
+      "item": "V5-13:491",
+      "verdict": "not-proved",
+      "why": "test portfolio audit (fixture/case consolidation, removed-test coverage) was not exercised by S36; it installs and drives product surfaces, not the repository test suite",
+      "checks": [],
+      "textSha": "1740867d03eaf859"
+    },
+    {
+      "item": "V5-13:492",
+      "verdict": "not-proved",
+      "why": "suite resource/timing (A24) and performance claims need a measured equivalent workload; S36 ran no suite timing or resource measurement",
+      "checks": [],
+      "textSha": "a66c4f5912b951fc"
+    },
+    {
+      "item": "V5-13:493",
+      "verdict": "not-proved",
+      "why": "owner report content/language is a reply-contract property of a live turn, not produced by S36",
+      "checks": [],
+      "textSha": "7534729e16ec830c"
+    },
+    {
+      "item": "V5-13:494",
+      "verdict": "not-proved",
+      "why": "owner report content/language is a reply-contract property of a live turn, not produced by S36",
+      "checks": [],
+      "textSha": "176209907f52d32d"
+    },
+    {
+      "item": "V5-13:495",
+      "verdict": "not-proved",
+      "why": "no baseline candidate or representative workload was measured, so no time/resource/duplicate-count comparison is shown",
+      "checks": [],
+      "textSha": "fc402dd25a6efc52"
+    },
+    {
+      "item": "V5-13:498",
+      "verdict": "not-proved",
+      "why": "owner report content/language is a reply-contract property of a live turn, not produced by S36",
+      "checks": [],
+      "textSha": "50c93dbe703774a0"
+    },
+    {
+      "item": "V5-13:499",
+      "verdict": "not-proved",
+      "why": "no S36 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "260f2489cd3e8c56"
+    }
+  ],
+  "totals": {
+    "checks": 8,
+    "passed": 8,
+    "findings": 0,
+    "proved": 8,
+    "notProved": 324
+  },
+  "limits": [
+    "Every observation is \"replay\" (hook payload piped to the installed hook command), \"import\" (installed module called in-process) or \"cli\" (installed CLI): no live Claude Code, Codex or omp turn and no model, so whether a host model follows the injected refactor playbook is not observed.",
+    "macOS only, one Node version, fresh install of the candidate plus a re-run of `ukit install`; the `ukit update` path from a predecessor version was not run.",
+    "No baseline candidate and no timing/resource measurement: no claim of lower suite time, fewer subprocesses, smaller package or faster execution is made; no Rust/native candidate was exercised.",
+    "Retirement cases are planted install.json entries in a disposable project (retired skill, tombstoned skill, retired v3 hook, modified, hash-less, user, out-of-scope, non-canonical); real predecessor installs were not replayed.",
+    "Twin and shared-filter coverage is limited to the consolidated owners named in the checks (decision accept/lease, tier selection, Sol secret-path filter); other modules are not claimed duplicate-free.",
+    "Lean routing coverage is the fixed prompt table recorded in the check (English and one Vietnamese phrasing); other paraphrases are not claimed."
+  ]
+}
