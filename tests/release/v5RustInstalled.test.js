@@ -20,25 +20,30 @@ describe('S35 installed Rust record', () => {
     expect(record.version).toMatch(/^\d+\.\d+\.\d+$/);
     for (const k of ['recordedAt', 'candidate', 'layout', 'checks', 'items', 'limits', 'totals', 'timings']) expect(record[k], k).toBeTruthy();
     expect(record.toolchain.cargo).toMatch(/^cargo \d+\.\d+\.\d+/);
-    expect(record.layout.realHomeTouched).toBe(false);
-    expect(record.layout.realHomeUkitUntouched).toBe(true);
-    expect(record.layout.projects).toEqual(['p-crate', 'p-inputs', 'p-js', 'p-mixed', 'p-workspace']);
+    expect(record.layout.realHome).toMatch(/not read or written/);
+    expect(record.layout).not.toHaveProperty('realHomeUkitUntouched');
+    expect(record.layout.projects).toEqual(['p-bin', 'p-crate', 'p-inputs', 'p-js', 'p-mixed', 'p-workspace']);
   });
 
-  it('pins a clean candidate packed from git HEAD that contains every S35 fix', () => {
+  it('pins a clean candidate packed from one pinned commit that contains every S35 fix', () => {
     expect(record.candidate.gitHead).toMatch(/^[0-9a-f]{40}$/);
+    // dirty = the packed tree differs from <pinned commit>^{tree} (hashed with git write-tree), not a worktree flag
     expect(record.candidate.dirty).toBe(false);
-    expect(record.candidate.packed).toMatch(/git archive HEAD/);
+    expect(record.candidate.packedTreeEqualsHead).toBe(true);
+    expect(record.candidate.packedTree).toMatch(/^[0-9a-f]{40}$/);
+    expect(record.candidate.packedTree).toBe(record.candidate.headTree);
+    expect(record.candidate.packed).toMatch(/git archive <pinned commit>/);
+    expect(record.candidate.packedTreeScope).toMatch(/untracked files and uncommitted worktree changes are excluded/);
     expect(record.candidate.integrity).toMatch(/^sha512-/);
     expect(o('candidate-resolved').installedVersion).toBe(record.version);
     expect(o('candidate-resolved').ukitResolvesInsideIsolatedPrefix).toBe(true);
     for (const f of o('source-package-installed-same')) { expect(f.headEqualsPackage, f.file).toBe(true); expect(f.installedProjectCopyEqualsPackage, f.file).not.toBe(false); }
     expect(o('fixes-in-candidate').map((x) => x.commit)).toEqual(FIX_COMMITS);
-    for (const x of o('fixes-in-candidate')) expect(x.ancestorOfHead, x.commit).toBe(true);
+    for (const x of o('fixes-in-candidate')) expect(x.ancestorOfCandidate, x.commit).toBe(true);
   });
 
   it('every check has an id, a mode, a reason and observed data; all non-finding checks pass', () => {
-    expect(record.checks.length).toBeGreaterThanOrEqual(19);
+    expect(record.checks.length).toBeGreaterThanOrEqual(21);
     for (const c of record.checks) {
       expect(c.id).toMatch(/^S35\./);
       expect(['cli', 'replay', 'import', 'cargo', 'finding']).toContain(c.mode);
@@ -69,6 +74,18 @@ describe('S35 installed Rust record', () => {
     expect(o('rust-skill-route').claudeHook[0]).toBe('rust');
     expect(o('rust-skill-route').controlHook).not.toContain('rust');
     expect(o('inputs-reevaluated').distinctPlans).toBe(5);
+    expect(o('rust-skill-route').controlRsHostCli.skills).not.toContain('rust');
+    expect(o('rust-skill-route').controlRsUrlHook).not.toContain('rust');
+    expect(o('rust-skill-route').controlDocsRsCodex.skills).not.toContain('rust');
+    expect(o('cargo-bin-target').planned.testsRan).toEqual(EXPECT.ranBinTool);
+    expect(o('cargo-bin-target').preFixFilterCounterfactual.testsRan).toEqual([]);
+    // 291: every re-evaluated command list runs on real cargo against a real lockfile
+    expect(o('inputs-actionable').lockfileGeneratedBy).toMatch(/cargo generate-lockfile/);
+    for (const r of o('inputs-actionable').runs) {
+      expect(r.runs.map((x) => x.command), r.label).toEqual(EXPECT.inputs[r.label]);
+      for (const x of r.runs) { expect(x.exit, x.command).toBe(0); expect(x.testsRan, x.command).toEqual(x.expectedRan); }
+    }
+    for (const r of o('inputs-actionable').perInput) expect(r, r.label).toEqual({ label: r.label, allRunsPass: true, triageFollows: true, routeFollows: true, runnerCargo: true });
   });
 
   it('every open ledger requirement is listed exactly once with its textSha', () => {
@@ -95,7 +112,9 @@ describe('S35 installed Rust record', () => {
       for (const c of i.checks) { expect(byCheck[c]?.ok, `${i.item} -> ${c}`).toBe(true); expect(byCheck[c].mode, `${i.item} -> ${c}`).not.toBe('finding'); }
     }
     // Undefined acceptance case A26, target-specific ownership and unmeasured "quick" feedback stay open.
-    for (const id of ['267', '044', '261']) expect(record.items.find((i) => i.item === `V5-16:${id}`)?.verdict, id).toBe('not-proved');
+    // 241/255/289 were rejected by the independent audit and are not re-proposed; 291 is re-proposed on real cargo runs.
+    expect(Object.keys(ITEM_MAP.proved)).toEqual(['291']);
+    for (const id of ['267', '044', '261', '241', '255', '289']) expect(record.items.find((i) => i.item === `V5-16:${id}`)?.verdict, id).toBe('not-proved');
   });
 
   it('records its limits and leaks no private path or planted secret', () => {
