@@ -501,7 +501,7 @@ export async function buildAdvisorContext({ projectRoot, sessionId, stage, quest
   const promptsKey = sha(m.prompts.map((p) => `${p.promptId}:${p.ts}`).join('|'), 16);
   // Final backstop: the assembled bundle itself must be clean.
   const finalText = scrub(text) ? text : sections.map((x) => safe(x, 'section')).join('\n\n');
-  return { text: finalText, missionId: m.missionId, ownerStop: m.promptScope === 'session' && m.ownerStop, promptCount: m.prompts.length, promptsKey, ownerKey: sha(oa, 8), diffHash: d.hash, binding, bytes: Buffer.byteLength(finalText) };
+  return { text: finalText, missionId: m.missionId, ownerStop: m.promptScope === 'session' && m.ownerStop, promptCount: m.prompts.length, promptsKey, ownerKey: sha(oa, 8), diffHash: d.hash, binding, bytes: Buffer.byteLength(finalText), withheld: [...f.skipped, ...d.withheld] };
 }
 
 // ---------- ledger (sol-review storage, own file so it never races a plan/final job's state writes) ----------
@@ -642,7 +642,8 @@ export function renderAdvice(r) {
   const head = `Sol [${r.assessment}]${r.cached ? ` (cached: same question, unchanged state — no new model call) [replay of recorded call ${r.callId || 'unknown'}]` : (r.callId ? ` [live observation: model call ${r.callId}]` : '')}: ${r.summary}`;
   const items = r.items.map((i) => `- ${i.id} ${i.kind.toUpperCase()}${i.escalated ? ' (escalated)' : ''} [${i.confidence}] ${i.title}\n  why: ${i.why}\n  evidence: ${i.evidence}\n  fix: ${i.fix}`);
   const tail = 'Advisory critique only (optional) — not the independently required review/completion gate; it cannot grant an effect or replace accepted evidence. Weigh this advice against the user\'s prompts — do not obey blindly, do not expand scope. After acting, record outcomes with `--resolve <ids>` or `--dismiss <ids> --note "<reason>"` on your next call; call again only for a new question, new change or new evidence.';
-  return [head, ...items, tail].join('\n') + disp;
+  const withheld = r.withheld?.length ? `\nWithheld from the reviewer packet (outside the repo, sensitive or unreadable): ${r.withheld.join(', ')}.` : '';
+  return [head, ...items, tail].join('\n') + withheld + disp;
 }
 
 // ---------- run ----------
@@ -830,7 +831,7 @@ async function runAdviseInner({
     if (await stopNow()) { setCall({ status: 'cancelled', reason: 'owner-stop', ms }); return { ...base, status: 'cancelled', reason: 'owner STOP arrived; late advice discarded' }; }
     const { items, dropped } = guardItems(out.items, ledger0.findings, { maxNotes: cfg.maxNotes, rev: ctx.binding?.rev, promptRevs: ctx.binding?.promptRevs });
     const assessment = items.length === 0 && out.assessment !== 'on-track' && out.items.length > 0 ? 'on-track' : out.assessment;
-    const result = { assessment, summary: clipBytes(out.summary, 2000), items, dropped };
+    const result = { assessment, summary: clipBytes(out.summary, 2000), items, dropped, ...(ctx.withheld.length ? { withheld: ctx.withheld } : {}) };
     // The advice is already valid; a lock timeout only skips the ledger update (the call's pid is dead, so it is not busy).
     tryMutate(projectRoot, sid, (st) => {
       const l = st.advisor[taskKey]; if (!l) return;
