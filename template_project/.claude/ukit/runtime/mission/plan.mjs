@@ -297,8 +297,10 @@ export async function clearPlanBlocker({ projectRoot, missionId, id, sessionKey 
 
 // A standing owner STOP is lifted only by a later owner work order. A status question or a pure prohibition
 // ("don't publish") after the STOP is not permission to resume (UKit v4 Stop replacement §5).
-export function standingOwnerStop(prompts) {
-  const users = (prompts || []).filter((p) => p.origin === 'user');
+// `sessionKey` scopes the STOP to one owner task (session): another session's STOP in the same mission does not bind it
+// (prompts with no recorded session stay conservative and count for everyone).
+export function standingOwnerStop(prompts, sessionKey = null) {
+  const users = (prompts || []).filter((p) => p.origin === 'user' && (sessionKey == null || !p.sessionKey || p.sessionKey === sessionKey));
   for (let i = users.length - 1; i >= 0; i -= 1) {
     const p = users[i];
     if (p.ownerStop) return { promptId: p.promptId };
@@ -326,13 +328,13 @@ export function missionOwnerStopFor(projectRoot, sessionIds = []) {
       if (typeof raw !== 'string' || !raw.trim()) continue;
       const key = raw.trim().replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 80);
       const mid = active?.sessions?.[key]?.missionId;
-      if (mid && lastOwnerStop(projectRoot, mid)) return true;
+      if (mid && lastOwnerStop(projectRoot, mid, key)) return true;
     }
   } catch { /* fail-open */ }
   return false;
 }
-function lastOwnerStop(projectRoot, missionId) {
-  try { return standingOwnerStop(listPrompts(projectRoot, missionId)); } catch { return null; }
+function lastOwnerStop(projectRoot, missionId, sessionKey = null) {
+  try { return standingOwnerStop(listPrompts(projectRoot, missionId), sessionKey); } catch { return null; }
 }
 
 // Bounded expansion list: only undecided/declined entries are evicted (oldest first); an accepted one backs its x-<id> milestone.

@@ -417,7 +417,7 @@ export async function runMission({ projectRoot = process.cwd(), argv: rawArgv = 
       const english = await fsp.readFile(path.resolve(projectRoot, file), 'utf8');
       const model = arg('--model') || process.env.UKIT_MODEL || 'unknown';
       const src = journal.readPromptText ? journal.readPromptText(projectRoot, missionId, rec) : null;
-      const res = lang.putNormalized({ projectRoot, missionId, sha: rec.textSha256, english: redact.redactText(english).text, model, source: src?.text, producer: `${sessionKey || 'cli'}-${process.pid}` });
+      const res = lang.putNormalized({ projectRoot, missionId, sha: rec.textSha256, english: redact.redactText(english).text, model, source: src?.text, producer: `${sessionKey || 'cli'}-${process.pid}`, binding: { promptId: rec.promptId, sessionKey: rec.sessionKey } });
       lang.releaseNormalizedIntent?.({ projectRoot, missionId, sha: rec.textSha256 });
       if (!res.ok) { fail(res.reason === 'budget-exhausted' ? `normalization for ${pid} already stored (budget 1); reuse it.` : `normalize refused: ${res.reason}`); return; }
       log(`[UKit] mission: English representation stored for ${pid}.`);

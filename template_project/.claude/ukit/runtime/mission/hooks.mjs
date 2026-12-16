@@ -432,8 +432,9 @@ export function englishExcerpts(projectRoot, missionId, graph, task) {
   } catch { return ''; }
 }
 
-export function englishBriefAdvisory(projectRoot, missionId) {
-  const vi = listPrompts(projectRoot, missionId, { origin: 'user' }).filter((p) => p.lang === 'vi').slice(-3);
+// `sessionKey` keeps the advisory to the dispatching owner task's own prompts when other tasks share the mission.
+export function englishBriefAdvisory(projectRoot, missionId, sessionKey = null) {
+  const vi = listPrompts(projectRoot, missionId, { origin: 'user' }).filter((p) => p.lang === 'vi' && (sessionKey == null || !p.sessionKey || p.sessionKey === sessionKey)).slice(-3);
   const cached = vi.filter((p) => getNormalized(projectRoot, missionId, p.textSha256));
   const base = '[language] This subagent brief is Vietnamese; write assignment briefs in English (final owner report stays Vietnamese).';
   if (cached.length) return `${base} Use the cached English representation of ${cached.map((p) => p.promptId).join(', ')}: ${cached.map((p) => path.join(missionDir(projectRoot, missionId), 'normalized', `${p.textSha256}.json`)).join(', ')} (field "english").`;
@@ -590,7 +591,7 @@ export async function dispatchStep({ projectRoot, payload, config, managedSettin
     // representation(s) of the owner's Vietnamese prompts (normalized/<sha>.json), or asks for one normalization first.
     const viBrief = shape.items.some((it) => detectLanguage(it.text).lang === 'vi');
     if (viBrief) {
-      const lang = englishBriefAdvisory(projectRoot, missionId);
+      const lang = englishBriefAdvisory(projectRoot, missionId, sessionKey);
       advisory = { additionalContext: advisory ? `${advisory.additionalContext}\n${lang}` : lang };
     }
     if (applyInput && res && payload.hook_event_name === 'PreToolUse') {
