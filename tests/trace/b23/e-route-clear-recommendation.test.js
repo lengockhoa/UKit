@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { writeAcceptCachedResult } from '../../../template_project/.claude/ukit/index/decision-accept-route.mjs';
 import { confirmationDir } from '../../../template_project/.claude/ukit/runtime/pending-confirmation.mjs';
 
@@ -15,7 +15,7 @@ const decisionsTsvOf = (d) => path.join(d, '.ukit', 'storage', 'decisions.tsv');
 let decisionsTsv;
 const PROMPT = 'Fix this writeFileAtomic EACCES bug';
 let dir; let stdout = '';
-beforeEach(() => {
+beforeAll(() => {
   dir = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'ukit-b23e-route-')); decisionsTsv = decisionsTsvOf(dir);
   fs.mkdirSync(path.join(dir, '.claude', 'skills', 'debugging-toolkit'), { recursive: true });
   fs.writeFileSync(path.join(dir, '.claude', 'skills', 'debugging-toolkit', 'SKILL.md'), '# debugging-toolkit\n');
@@ -24,7 +24,7 @@ beforeEach(() => {
   fs.writeFileSync(path.join(dir, 'package.json'), '{"name":"x"}\n');
   fs.writeFileSync(path.join(dir, '.ukit', 'storage', 'config.json'), JSON.stringify({ routing: { routeSchema: { stage: 'default' } }, decisionPlane: { stage: 'canary', accept: { enabled: true } } }));
 });
-afterEach(() => {
+afterAll(() => {
   for (let i = 0; ; i += 1) {
     try { fs.rmSync(dir, { recursive: true, force: true }); return; } catch (e) { if (i >= 30) throw e; Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 200); }
   }
