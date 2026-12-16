@@ -19,21 +19,13 @@ function walkManaged(dir, out = [], depth = 0) {
 // Generated index artifacts UVE planning reads (loadIndex): missing any of them means a half-built index.
 const GENERATED_INDEX_FILES = Object.freeze(['meta.json', 'imports.json', 'files.json']);
 
-const pkgName = (dir) => { try { const n = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'))?.name; return typeof n === 'string' && n ? n : null; } catch { return null; } };
-
 /** Nested copies of the source tree inside itself: the root's absolute path re-created under the root
- *  (copy with a full path), or a top-level directory that is the same package (cp -R into an existing dir). */
+ *  (copy with a full path). Same-named package folders (dist/, app/) are legitimate and never reported. */
 function nestedSourceCopies(rootDir) {
   const root = path.resolve(rootDir);
   const found = [];
   const rel = root.replace(/^[A-Za-z]:/, '').replace(/^[\\/]+/, '');
   if (rel && fs.existsSync(path.join(root, rel))) found.push(rel.split(/[\\/]/)[0]);
-  const name = pkgName(root);
-  if (name) {
-    let entries = [];
-    try { entries = fs.readdirSync(root, { withFileTypes: true }); } catch { /* unreadable root */ }
-    for (const e of entries) if (e.isDirectory() && e.name !== 'node_modules' && e.name !== '.git' && !found.includes(e.name) && pkgName(path.join(root, e.name)) === name) found.push(e.name);
-  }
   return found;
 }
 
@@ -60,7 +52,7 @@ export function checkVerifyEnvironment(rootDir) {
   add('index-generated', missingGen.length === 0, `generated index files missing: ${missingGen.map((f) => `.cache/index/${f}`).join(', ')}`, 'run `node .claude/ukit/index/refresh-index.mjs`');
 
   const nested = nestedSourceCopies(root);
-  add('nested-source-copy', nested.length === 0, `nested copy of the source tree inside the root: ${nested.join(', ')}`, 'remove the nested copy (copy the tree into an empty target, never with its absolute path) and re-run');
+  add('nested-source-copy', nested.length === 0, `nested copy of the source tree inside the root: ${nested.join(', ')}`, 'ask the owner to confirm it is a stray copy before removing it (copy the tree into an empty target, never with its absolute path), then re-run');
 
   let isLink = false;
   try { isLink = fs.lstatSync(path.join(root, 'node_modules')).isSymbolicLink(); } catch { /* absent */ }

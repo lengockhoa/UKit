@@ -36,15 +36,10 @@ describe('preflight detects known verification-environment failure classes', () 
     expect(c.detail).toContain(path.resolve(root).replace(/^[A-Za-z]:/, '').replace(/^[\\/]+/, '').split(/[\\/]/)[0]);
   });
 
-  // UVE-P2 L309
-  it('a top-level directory that is a copy of the same package is reported; a different workspace package is not', () => {
-    w('packages-web/package.json', JSON.stringify({ name: 'pf-web' }));
-    expect(check('nested-source-copy').ok).toBe(true); // counterfactual: an unrelated package is not a copy
-    w('pf-copy/package.json', JSON.stringify({ name: 'pf-fixture', version: '1.0.0' }));
-    const c = check('nested-source-copy');
-    expect(c.ok).toBe(false);
-    expect(c.detail).toContain('pf-copy');
-    expect(c.detail).not.toContain('packages-web');
+  it('same-named dist/ and app/ folders (publish output, Electron app) are not reported as nested copies', () => {
+    w('dist/package.json', JSON.stringify({ name: 'pf-fixture', version: '1.0.0' }));
+    w('app/package.json', JSON.stringify({ name: 'pf-fixture', version: '1.0.0' }));
+    expect(check('nested-source-copy').ok).toBe(true);
   });
 
   // UVE-P2 L312
