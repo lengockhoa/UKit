@@ -87,6 +87,21 @@ export function verifyWorktreeBinding({ projectRoot, sessionKey, worktree }) {
   } catch { return { worktree: null, source: 'claim', reason: 'error' }; }
 }
 
+/** V5-04: the session's own claimed, git-verified linked worktree that contains `cwd` (its realpath), else null (main tree / unproven). */
+export function isolatedWorktreeOf({ projectRoot, sessionKey, cwd }) {
+  try {
+    if (!cwd) return null;
+    const root = real(projectRoot); const at = real(cwd);
+    if (!root || !at) return null;
+    for (const wt of Object.keys(read(root).claims)) {
+      const rel = path.relative(wt, at);
+      if (rel.startsWith('..') || path.isAbsolute(rel)) continue;
+      return verifyWorktreeBinding({ projectRoot: root, sessionKey, worktree: wt }).worktree || null;
+    }
+    return null;
+  } catch { return null; }
+}
+
 /** The session's own claimed worktrees: exactly one provable = bound; several = ambiguous; none = unbound. */
 export function bindSessionWorktree({ projectRoot, sessionKey }) {
   try {

@@ -35,9 +35,12 @@ export function declaredFiles(input = {}, text = '') {
   }
   return [...new Set(list.map(normPath).filter(Boolean))].slice(0, 20);
 }
-export function fileConflict(files, running) {
+// V5-04: a write target is owned per writable tree: two dispatches each running in their own claimed isolated worktree never
+// contend for the same relative path; only dispatches sharing the same tree (the main tree = null) do.
+export function fileConflict(files, running, isolated = null) {
   if (!files?.length) return null;
   for (const r of running) {
+    if ((r.isolated || null) !== (isolated || null)) continue;
     const theirs = Array.isArray(r.files) ? r.files : [];
     const file = files.find((f) => theirs.includes(f));
     if (file) return { owner: r.toolUseId, file };

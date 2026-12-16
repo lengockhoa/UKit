@@ -31,7 +31,7 @@ import { renderRestore } from './restore.mjs';
 import { recordCompaction, recordInjection } from './metrics.mjs';
 import { redactText } from './redact.mjs';
 import { addEvidence } from './plan.mjs';
-import { recordSessionBase, claimWorktree, worktreeAddPath } from './worktree-binding.mjs';
+import { recordSessionBase, claimWorktree, worktreeAddPath, isolatedWorktreeOf } from './worktree-binding.mjs';
 import { parseOmpTaskPayload } from './omp-task-shape.mjs';
 import { parseReplyContract, checkReply, lastAssistantText } from '../playbook-reply.mjs';
 import { extractRequirements } from './classify.mjs';
@@ -550,7 +550,11 @@ export async function dispatchStep({ projectRoot, payload, config, managedSettin
       const fromTier = l?.escalatedFrom || routeFallback?.from || null;
       const plan = !wr.blocked && l?.tier ? planModelApplication({ engine, tier: l.tier, fromTier, requestedTier: l.requestedTier, explicitModel: model, permissionMode: str(payload.permission_mode), permissionRule: payload.hook_event_name === 'PreToolUse' ? agentPermissionRule(projectRoot, managedSettings) : 'ask', batch: Boolean(batch) || parts.length !== 1 }) : null;
       const dFiles = declaredFiles(batch ? p : input, it.text);
-      res = await dispatchStart({ projectRoot, missionId, sessionKey, engine, toolUseId: ids[i], description: it.description, subagentType: it.known ? (it.agent || str(input.subagent_type) || str(input.agent)) : 'unknown-shape', model, background: it.background, cap, lane: l?.lane, tier: l?.tier, effort: l?.effort, reason: l?.reason, requestedTier: l?.requestedTier, key: akey, escalatedFrom: l?.escalatedFrom, routeFallback, routeBlocked, heavy: classifyHeavy(text), heavyCap: resolveHeavyCap(cfg), files: dFiles, worktree: launchDir(payload), parentAgent: str(payload.agent_id) || null, capBound, userOwnedDirty: userDirtyFiles(projectRoot, dFiles), resources: {}, director: resolveDirectorBinding(cfg), modelApplied: plan, nativeGoal: nativeGoalProbe(engine, payload), /* opt-in (V5-04 #105): recorded only when the dispatcher supplies ukit_anchors / ukit_playbook / ukit_proof; no engine emits them by default */ packet: { anchors: Array.isArray(p.ukit_anchors || input.ukit_anchors) ? (p.ukit_anchors || input.ukit_anchors).filter((x) => typeof x === 'string') : [], playbook: str(p.ukit_playbook || input.ukit_playbook), proof: str(p.ukit_proof || input.ukit_proof) }, ...bound });
+      res = await dispatchStart({ projectRoot, missionId, sessionKey, engine, toolUseId: ids[i], description: it.description, subagentType: it.known ? (it.agent || str(input.subagent_type) || str(input.agent)) : 'unknown-shape', model, background: it.background, cap, lane: l?.lane, tier: l?.tier, effort: l?.effort, reason: l?.reason, requestedTier: l?.requestedTier, key: akey, escalatedFrom: l?.escalatedFrom, routeFallback, routeBlocked, heavy: classifyHeavy(text), heavyCap: resolveHeavyCap(cfg), files: dFiles, worktree: launchDir(payload), isolated: isolatedWorktreeOf({ projectRoot, sessionKey, cwd: launchDir(payload) }), parentAgent: str(payload.agent_id) || null, capBound, userOwnedDirty: userDirtyFiles(projectRoot, dFiles), pathProblems: declaredPathProblems(projectRoot, dFiles), resources: {}, director: resolveDirectorBinding(cfg), modelApplied: plan, nativeGoal: nativeGoalProbe(engine, payload), /* opt-in (V5-04 #105): recorded only when the dispatcher supplies ukit_anchors / ukit_playbook / ukit_proof; no engine emits them by default */ packet: { anchors: Array.isArray(p.ukit_anchors || input.ukit_anchors) ? (p.ukit_anchors || input.ukit_anchors).filter((x) => typeof x === 'string') : [], playbook: str(p.ukit_playbook || input.ukit_playbook), proof: str(p.ukit_proof || input.ukit_proof) }, ...bound });
+      if (res?.ok && res.pathProblems?.length) {
+        const msg = `[paths] declared write target(s) outside the project or escaping it through a symlink: ${res.pathProblems.map((x) => `${x.file} (${x.problem})`).join(', ')}. They are not owned by this worker's project scope; confirm them with the owner before writing.`;
+        advisory = { additionalContext: advisory ? `${advisory.additionalContext}\n${msg}` : msg };
+      }
       if (res?.controllerHeld) {
         for (const id of started) await dispatchEnd({ projectRoot, missionId, toolUseId: id, status: 'killed', sessionKey, force: true });
         res.verdict = { permissionDecision: 'deny', permissionDecisionReason: 'Another session holds the controller lease for this mission: only it may dispatch. Do not retry; wait for its lease to expire or hand over explicitly.' };
@@ -650,6 +654,25 @@ export function isBackgroundBashResult(payload) {
 }
 // V5-04 #124: before a write-capable dispatch, declared write targets that already carry uncommitted user edits (modified or
 // untracked in the project checkout) are listed on the dispatch record. Read-only `git status`; [] when git is unavailable.
+// V5-04 (124): declared write targets that leave the project (absolute/`..` path, or a symlink resolving outside) are flagged on the
+// dispatch record and surfaced as an advisory; they are never silently dropped. Pure path check, no git needed.
+export function declaredPathProblems(projectRoot, files) {
+  if (!Array.isArray(files) || !files.length) return [];
+  let root; try { root = fs.realpathSync(projectRoot); } catch { return []; }
+  const out = [];
+  for (const f of files) {
+    if (typeof f !== 'string' || !f) continue;
+    const abs = path.isAbsolute(f) ? path.normalize(f) : path.resolve(root, f);
+    let real = abs;
+    try { real = path.join(fs.realpathSync(path.dirname(abs)), path.basename(abs)); } catch { /* parent not present: judge the lexical path */ }
+    try { if (fs.lstatSync(real).isSymbolicLink()) real = fs.realpathSync(real); } catch { /* absent target */ }
+    const inside = (p) => { const r = path.relative(root, p); return r === '' || (!r.startsWith('..') && !path.isAbsolute(r)); };
+    if (!inside(abs)) out.push({ file: f, problem: 'outside-project' });
+    else if (!inside(real)) out.push({ file: f, problem: 'symlink-escape' });
+  }
+  return out.slice(0, 20);
+}
+
 export function userDirtyFiles(projectRoot, files) {
   if (!Array.isArray(files) || !files.length) return [];
   const git = (args) => execFileSync('git', ['-C', projectRoot, ...args], { encoding: 'utf8', timeout: 3000, stdio: ['ignore', 'pipe', 'ignore'] });
