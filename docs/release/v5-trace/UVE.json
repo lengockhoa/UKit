@@ -312,7 +312,8 @@
     "r285": "test:tests/integration/packageArtifactProject.test.js#can install a project from the packed artifact and run the shipped index/router helpers",
     "r286": "commit:9ab04c261f4b1c809f689b5148e0b2589a074c03",
     "r287": "test:tests/hooks/hookProcessWindowsBash.test.js#runs the full guard through Bash for a Windows transcript",
-    "r288": "test:tests/hooks/hookProcessWindowsBash.test.js#uses the configured Windows launcher and fails closed when it cannot start"
+    "r288": "test:tests/hooks/hookProcessWindowsBash.test.js#uses the configured Windows launcher and fails closed when it cannot start",
+    "r289": "doc:docs/release/evidence/v5-batch22-closures.json"
   },
   "requirements": [
     {"id":"001","textSha":"08bb453b0e133848","status":"partial","evidence":["r1","r195","r196"],"gap":"gate.json OPEN on all 5 platforms (run 48463443761, 24 comparisons each, 0 misses); measured 2026-12-10: a leaf edit skipped 325/1242 test files, 1829 s -> 1464 s (-19.9%), both PASS; one sample on one darwin host, per-requirement evidence still theme-level"},
@@ -946,7 +947,7 @@
     {"id":"629","textSha":"5cc8a0984766b333","status":"partial","evidence":["r15"],"gap":"persistent worker reuse is merged (v5/pworker is an ancestor of HEAD, commit 295e6c23) but stays off by default: it needs config persistentWorkers=true and an adapter with reuseArgs (test-batches.mjs); measured, not enabled"},
     {"id":"630","textSha":"52133a23a52b2a1f","status":"partial","evidence":["r15"],"gap":"persistent worker reuse is merged (v5/pworker is an ancestor of HEAD, commit 295e6c23) but stays off by default: it needs config persistentWorkers=true and an adapter with reuseArgs (test-batches.mjs); measured, not enabled"},
     {"id":"631","textSha":"428c6701236c0b6d","status":"partial","evidence":["r15"],"gap":"persistent worker reuse is merged (v5/pworker is an ancestor of HEAD, commit 295e6c23) but stays off by default: it needs config persistentWorkers=true and an adapter with reuseArgs (test-batches.mjs); measured, not enabled"},
-    {"id":"632","textSha":"31efb0deee8a7fb5","status":"partial","evidence":["r267"],"gap":"Adapters declare isolation.reuseSafe, but the explicit persistentWorkers path in runWithReuseGate checks adapter.reuseArgs without enforcing isolation.reuseSafe."},
+    {"id":"632","textSha":"31efb0deee8a7fb5","status":"partial","evidence":["r267","r289"],"gap":"Batch 22 test was rejected by the independent audit: Partial (lane self-flagged): only shows static manifests carry reuseSafe=false+reason; nothing REQUIRES/enforces the declaration - isolationPolicy grants persistent-reuse on config opt-in for any adapter with reuseArgs regardless of reuseSafe (test-batches.mjs ~L689), and a missing declaration is no"},
     {"id":"633","textSha":"78809592a6805384","status":"partial","evidence":["r15"],"gap":"persistent worker reuse is merged (v5/pworker is an ancestor of HEAD, commit 295e6c23) but stays off by default: it needs config persistentWorkers=true and an adapter with reuseArgs (test-batches.mjs); measured, not enabled"},
     {"id":"634","textSha":"abf098f128a337bd","status":"partial","evidence":["r15"],"gap":"persistent worker reuse is merged (v5/pworker is an ancestor of HEAD, commit 295e6c23) but stays off by default: it needs config persistentWorkers=true and an adapter with reuseArgs (test-batches.mjs); measured, not enabled"},
     {"id":"635","textSha":"fc3a06a4c3fe8f9c","status":"partial","evidence":["r15"],"gap":"persistent worker reuse is merged (v5/pworker is an ancestor of HEAD, commit 295e6c23) but stays off by default: it needs config persistentWorkers=true and an adapter with reuseArgs (test-batches.mjs); measured, not enabled"},

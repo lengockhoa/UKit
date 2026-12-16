@@ -318,7 +318,10 @@
     "r303": "test:tests/trace/b21/v5-01-intake-binding.test.js#[V5-01:062] the journaled original carries the sha of the exact original, its owner session, its origin and its mission, the mission records the real project root, the requirement points at that prompt, and later prompts never rewrite it",
     "r304": "doc:docs/release/evidence/v5-batch21-closures.json",
     "r305": "test:tests/trace/b21/v5-01-intake-binding.test.js#[V5-01:162] owner steering on the user prompt path changes the task, while the same steering text arriving as a system-origin prompt or a task notification changes nothing",
-    "r306": "test:tests/trace/b21/v5-09-owner-delivery.test.js#[V5-09:017][V5-01:017][V5-02:017] an English and a Vietnamese owner prompt both get the Vietnamese final-report instruction, and only a Vietnamese final report passes the owner-report check"
+    "r306": "test:tests/trace/b21/v5-09-owner-delivery.test.js#[V5-09:017][V5-01:017][V5-02:017] an English and a Vietnamese owner prompt both get the Vietnamese final-report instruction, and only a Vietnamese final report passes the owner-report check",
+    "r307": "test:tests/trace/b22/steeringContinuity.test.js#a second session restores the steering, the stale worker and its next action, and reads the exact steering text",
+    "r308": "doc:docs/release/evidence/v5-batch22-closures.json",
+    "r309": "test:tests/trace/b22/normalizationFanout.test.js#six concurrent workers and a later resumed session invoke the translation for one vietnamese source exactly once"
   },
   "requirements": [
     {"id":"001","textSha":"55c5d8b5d8842734","status":"partial","evidence":["r1","r2"],"gap":"no recorded installed-workflow run of V5-01 end to end in an authorized checkout; only component tests"},
@@ -496,7 +499,7 @@
     {"id":"173","textSha":"ae2191375cedbee5","status":"partial","evidence":["r4"],"gap":"process instruction; no product artifact proves it; no V5-01 artifact for this steering obligation"},
     {"id":"174","textSha":"f774c21892b11e88","status":"partial","evidence":["r4"],"gap":"process instruction; no product artifact proves it; no V5-01 artifact for this steering obligation"},
     {"id":"175","textSha":"c0003449024f1072","status":"partial","evidence":["r4"],"gap":"process instruction; no product artifact proves it; no V5-01 artifact for this steering obligation"},
-    {"id":"176","textSha":"37b053ebd27e2ca7","status":"partial","evidence":["r116"],"gap":"stale state visible in restore; no cross-session continuation of steering proven"},
+    {"id":"176","textSha":"37b053ebd27e2ca7","status":"done","evidence":["r116","r307","r308"],"gap":""},
     {"id":"177","textSha":"8a5b3731cff61216","status":"partial","evidence":["r4"],"gap":"process instruction; no product artifact proves it; no V5-01 artifact for this steering obligation"},
     {"id":"178","textSha":"38d494419e59a4fd","status":"partial","evidence":["r4"],"gap":"process instruction; no product artifact proves it; no V5-01 artifact for this steering obligation"},
     {"id":"179","textSha":"414426d7c27b2332","status":"partial","evidence":["r4"],"gap":"process instruction; no product artifact proves it; no V5-01 artifact for this steering obligation"},
@@ -644,7 +647,7 @@
     {"id":"321","textSha":"2006630d2d21d5b1","status":"done","evidence":["r215"],"gap":""},
     {"id":"322","textSha":"2e30a416c5a65712","status":"done","evidence":["r79"],"gap":""},
     {"id":"323","textSha":"ad810a0bc00667b0","status":"done","evidence":["r79","r13"],"gap":""},
-    {"id":"324","textSha":"93e5f82547202e74","status":"partial","evidence":["r80"],"gap":"single-store budget tested; no concurrent fan-out or resume count"},
+    {"id":"324","textSha":"93e5f82547202e74","status":"done","evidence":["r80","r309","r308"],"gap":""},
     {"id":"325","textSha":"9247a8eb767f997b","status":"done","evidence":["r216"],"gap":""},
     {"id":"326","textSha":"31006536fd575857","status":"done","evidence":["r217"],"gap":""},
     {"id":"327","textSha":"65bea14dda77402d","status":"done","evidence":["r218"],"gap":""},

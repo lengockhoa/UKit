@@ -1,0 +1,1642 @@
+{
+  "kind": "ukit-v5-batch-closures",
+  "batch": 22,
+  "auditedBy": "independent read-only reviewers, 2026-12-16",
+  "rule": "An open item closes only when its new behaviour test passes and an independent read-only audit ACCEPTs that the test proves the sentence; rejected or unaudited items close nothing.",
+  "stats": {
+    "mapped": 156,
+    "accepted": 132,
+    "rejected": 24
+  },
+  "audits": [
+    {
+      "file": "audit-l1",
+      "heads": null,
+      "accepted": 35,
+      "rejected": 1,
+      "fixVerdict": null
+    },
+    {
+      "file": "audit-l2",
+      "heads": null,
+      "accepted": 30,
+      "rejected": 9,
+      "fixVerdict": null
+    },
+    {
+      "file": "audit-l3",
+      "heads": null,
+      "accepted": 22,
+      "rejected": 7,
+      "fixVerdict": null
+    },
+    {
+      "file": "audit-l4",
+      "heads": null,
+      "accepted": 18,
+      "rejected": 1,
+      "fixVerdict": null
+    },
+    {
+      "file": "audit-l5",
+      "heads": null,
+      "accepted": 24,
+      "rejected": 5,
+      "fixVerdict": "CHANGES-NEEDED",
+      "fixReAudit": "nestedSourceCopies heuristic removed per requiredChanges (b22/l5 bf99e823); independent re-audit APPROVED, so the claims that depended on the fix stand"
+    },
+    {
+      "file": "audit-l6",
+      "heads": null,
+      "accepted": 3,
+      "rejected": 1,
+      "fixVerdict": null
+    }
+  ],
+  "entries": [
+    {
+      "item": "UVE-P2:L026",
+      "lane": 1,
+      "textSha": "6812eb2a8ed31ac5",
+      "ref": "test:tests/index/uve/w181EvidenceReuse.test.js#a recorded pass is reused as cached, with the matching key and run id explained; unchanged tests are not re-run",
+      "basis": "A recorded passing result whose evidence key still matches is reported cached with its key and run id and is not re-executed.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L027",
+      "lane": 1,
+      "textSha": "7d6114b998cfa266",
+      "ref": "test:tests/trace/b22/uveStatusAuthority.test.js#a test is proven unaffected only by a certain native-authority proof, never by the JS closure alone",
+      "basis": "Tests reach unaffected only under a certain native proof; null, uncertain, js-backend and partial impact keep closure-unaffected tests required.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L028",
+      "lane": 1,
+      "textSha": "86d17276a0f8fdb1",
+      "ref": "test:tests/index/uve/uveAuthority.test.js#no impact (native unavailable): everything the closure would skip is required, reason native-unavailable",
+      "basis": "Without a sound impact model every test the closure would skip is required with reason native-unavailable.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L030",
+      "lane": 1,
+      "textSha": "17fbe0e7e4d12483",
+      "ref": "test:tests/trace/b22/uveStatusAuthority.test.js#missing index, stale graph, untrusted cache, incomplete fingerprint and unsupported dependency model each lead to conservative execution",
+      "basis": "Each of the five named conditions is constructed on real uve.mjs and each yields required execution instead of skip/reuse.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L032",
+      "lane": 1,
+      "textSha": "d8781121059c3a93",
+      "ref": "test:tests/trace/b22/uveStatusAuthority.test.js#verified execution, valid cached evidence, verified non-impact and ranker additions are accounted and reported apart",
+      "basis": "Fresh execution is only the planned files with complete passing results; an incomplete receipt is not a PASS.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L033",
+      "lane": 1,
+      "textSha": "6cf08f1ae59371e1",
+      "ref": "test:tests/trace/b22/uveStatusAuthority.test.js#verified execution, valid cached evidence, verified non-impact and ranker additions are accounted and reported apart",
+      "basis": "Cached evidence is a separate status and a separate selection/report bucket from execution and non-impact.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L034",
+      "lane": 1,
+      "textSha": "75a028a7a60c6213",
+      "ref": "test:tests/trace/b22/uveStatusAuthority.test.js#verified execution, valid cached evidence, verified non-impact and ranker additions are accounted and reported apart",
+      "basis": "Proven-unaffected is its own status/report line and ranker additions are labeled apart without changing the native authority label.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L035",
+      "lane": 1,
+      "textSha": "133a87d290e2e5bd",
+      "ref": "test:tests/index/uve/uveSafetyPolicy.test.js#a semantic-added test is labeled as ranker-added, not as native proof",
+      "basis": "A semantic (probabilistic) addition is labeled ranker-added while plan authority stays the native label.",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Checks a different thing. The cited test proves that an LLM semantic addition is labeled 'ranker added' while plan authority stays native-impact. It never exercises prediction-based prioritization, i.e. the predictive ranking order from uve-rank.mjs history/combined modes, and never shows that ordering is reported or kept apart from verification evidence. If predictive ordering were mixed into the verification categories, this test would still pass."
+      }
+    },
+    {
+      "item": "UVE-P2:L037",
+      "lane": 1,
+      "textSha": "aee4342ecdcc16af",
+      "ref": "test:tests/trace/b22/uveSemanticRole.test.js#probabilistic confidence is never deterministic proof: high-confidence exclusions are ignored and ranker scores never change the set",
+      "basis": "High-confidence remove/unaffected/skip suggestions are ignored, plans stay required without native proof, and ranker scores only reorder.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L045",
+      "lane": 1,
+      "textSha": "481a78257db54aa8",
+      "ref": "test:tests/trace/b22/uveStatusAuthority.test.js#changed runtime or configuration inputs are identified by name and force every test required",
+      "basis": "Each config/runtime input change (vitest config, package.json, .env, .nvmrc, setup, environment) is named in forcedAll and forces all required, unlike a plain source change.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L048",
+      "lane": 1,
+      "textSha": "ef1354284cfc57e9",
+      "ref": "test:tests/index/uve/uveCoverageLane.test.js#promotes an unaffected/cached test that executed the changed file and records the missing static edge",
+      "basis": "Runtime coverage that observed the changed file promotes an unaffected/cached test and records the edge the static graph missed.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L049",
+      "lane": 1,
+      "textSha": "f80cbe00d5ba8e05",
+      "ref": "test:tests/index/uve/uveTriggers.test.js#non-literal dynamic load elsewhere in the project makes dependents unprovable (becomes a seed)",
+      "basis": "A non-literal dynamic load anywhere makes its dependents unprovable seeds instead of unaffected.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L051",
+      "lane": 1,
+      "textSha": "caadc10c88f75738",
+      "ref": "test:tests/index/uve/uveSemanticLane.test.js#applied: valid add promotes an unaffected test to required via applyRanker; model id + digest recorded",
+      "basis": "A valid semantic add promotes an unaffected test via the add-only ranker and records model id and context digest.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L053",
+      "lane": 1,
+      "textSha": "84c47e28c2c42b8f",
+      "ref": "test:tests/index/uve/uveRankOrder.test.js#nearest dependent first; same set; selection.execute follows plan.order",
+      "basis": "Ranking orders nearest dependents first without changing the selected set.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L055",
+      "lane": 1,
+      "textSha": "88c366fb4edb1d32",
+      "ref": "test:tests/index/uve/uveTriggers.test.js#non-literal dynamic import in a changed file",
+      "basis": "A non-literal dynamic import in a changed file forces all tests required.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L058",
+      "lane": 1,
+      "textSha": "dfda72e40d51269f",
+      "ref": "test:tests/index/uve/uveTriggers.test.js#non-literal require in a changed file",
+      "basis": "A non-literal require in a changed file forces all tests required.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L060",
+      "lane": 1,
+      "textSha": "bb798043ea449fa0",
+      "ref": "test:tests/trace/b22/uveStatusAuthority.test.js#generated code is still a test input: only UKit-owned outputs are ignored",
+      "basis": "A changed generated source makes its consumer required, an untracked generated artifact forces all, and only UKit outputs are ignored.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L064",
+      "lane": 1,
+      "textSha": "23b6a359b778075e",
+      "ref": "test:tests/trace/b22/uveStatusAuthority.test.js#database schema and migration changes are never treated as no-impact",
+      "basis": "Migration SQL and prisma schema changes force all required and trigger the schema-migration semantic gate; an in-graph schema module reaches its consumers.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L068",
+      "lane": 1,
+      "textSha": "3836f05ea4165d8c",
+      "ref": "test:tests/index/uve/uveDiscoveryConfig.test.js#widening the vitest include accounts every newly discovered test and forces all of them required",
+      "basis": "Widening the real vitest include via the CLI accounts every newly discovered test and forces them required.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L070",
+      "lane": 1,
+      "textSha": "c51eaa0efdae909c",
+      "ref": "test:tests/index/uve/uveSafetyPolicy.test.js#a lockfile change (dependency integrity) forces every test required",
+      "basis": "A lockfile change is classified as a lockfile trigger and forces every test required.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L072",
+      "lane": 1,
+      "textSha": "35f22c3ffa392d68",
+      "ref": "test:tests/trace/b22/uveStatusAuthority.test.js#security policy changes keep every possibly governed test required",
+      "basis": "Out-of-graph security policy files force all required; an in-graph policy module makes its governed dependents required and triggers security-auth.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L073",
+      "lane": 1,
+      "textSha": "fb8b1c70bbb6f968",
+      "ref": "test:tests/trace/b22/uveSemanticRole.test.js#absence of an observed runtime dependency never demotes a statically reachable test",
+      "basis": "A coverage map that did not observe the changed file leaves statically reachable tests required; observed edges only add.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L075",
+      "lane": 1,
+      "textSha": "de26071e4adeef89",
+      "ref": "test:tests/trace/b22/uveSemanticRole.test.js#LLM semantic reasoning adds discovered tests but cannot exclude a required test",
+      "basis": "Through planWithUve a semantic add promotes a test while a semantic remove of a required test is ignored.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L095",
+      "lane": 1,
+      "textSha": "8a2c7a53d976dceb",
+      "ref": "test:tests/trace/b22/uveSemanticRole.test.js#verified semantic dependency discoveries are persisted and reused without asking the model again",
+      "basis": "Validated discoveries are written to the hypothesis store and returned from it on the next call without invoking the model.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L096",
+      "lane": 1,
+      "textSha": "53bd94f78dddaafc",
+      "ref": "test:tests/trace/b22/uveSemanticRole.test.js#unverified hypotheses are kept separate from verified discoveries and never added",
+      "basis": "Unknown-id and unknown-symbol hypotheses are stored with status rejected separate from validated ones and never added, including on cache reuse.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L100",
+      "lane": 1,
+      "textSha": "02b910609653e6be",
+      "ref": "test:tests/trace/b22/uveRankHarness.test.js#the evaluation harness scores every ranking strategy on fix commits from git history and writes a recommendation",
+      "basis": "The real harness run on a temp git history writes APFD/percentile metrics for all six strategies plus a recommendation, and evaluates nothing without fix commits.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L116",
+      "lane": 1,
+      "textSha": "03557153eaf2dc22",
+      "ref": "test:tests/trace/b22/uveRankHarness.test.js#the harness evaluates chronologically: each fix row only sees failure history from earlier fixes",
+      "basis": "Harness rows follow commit order and each sees only earlier fixes failure history; the pure builder never leaks later commits.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L117",
+      "lane": 1,
+      "textSha": "15b7bd20e1dca5c1",
+      "ref": "test:tests/index/uveRank.test.js#has no future leakage",
+      "basis": "Failure events supplied for each commit come only from strictly earlier commits.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L120",
+      "lane": 1,
+      "textSha": "827fb2f1e6832486",
+      "ref": "test:tests/trace/b22/uveRankHarness.test.js#the ranker and its harness add no heavyweight inference runtime dependency",
+      "basis": "package.json and the ranker/harness sources contain no heavyweight inference runtime dependency, with a positive control for the matchers.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L232",
+      "lane": 1,
+      "textSha": "d31e57c04265e357",
+      "ref": "test:tests/trace/b22/uveStatusAuthority.test.js#dynamically generated test files and changed collection inputs stay fully accounted and required",
+      "basis": "A newly generated unindexed test file is accounted and required, and fixture/vitest config/workspace changes force all required.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L519",
+      "lane": 1,
+      "textSha": "b709fc196c5a3cc2",
+      "ref": "test:tests/trace/b22/uveStatusAuthority.test.js#graph construction resolves relative edges by extension and index file, skips packages and records unresolved imports",
+      "basis": "buildGraph resolves relative edges by extension and index file into fwd/rev/nodes, skips bare and node: specifiers, and records unresolved imports.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L520",
+      "lane": 1,
+      "textSha": "c0438701c2e78811",
+      "ref": "test:tests/native/impactParity.js.test.js#cold -> warm -> modified through a cycle, with early cutoff",
+      "basis": "The impact engine moves from cold to warm to modified through a cycle with early cutoff.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L526",
+      "lane": 1,
+      "textSha": "2b47ee740dbb4278",
+      "ref": "test:tests/index/uve/w181RankFeatures.test.js#insufficient history falls back to a transparent deterministic order with an explain record per file",
+      "basis": "With insufficient history the ranker falls back to a deterministic order with a per-file explain record.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L564",
+      "lane": 1,
+      "textSha": "23dc5783ffeed622",
+      "ref": "test:tests/index/uve/w181Classification.test.js#every discovered test has exactly one status and the counts sum to the universe",
+      "basis": "Every discovered test receives exactly one status and the counts sum to the universe.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L625",
+      "lane": 1,
+      "textSha": "4bde41236dbb0e4b",
+      "ref": "test:tests/trace/b22/uveSemanticRole.test.js#UVE expands impact to security, authorization and indirect integration tests while unrelated tests stay unaffected",
+      "basis": "An auth core change makes auth, permission and transitive integration tests required, invokes the security-auth semantic gate and leaves unrelated tests unaffected.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L627",
+      "lane": 1,
+      "textSha": "bf6741a4c8992ca6",
+      "ref": "test:tests/index/uve/w181SemanticLane.test.js#a decider can never make a required test unaffected: remove suggestions are ignored",
+      "basis": "A decider remove suggestion never turns a required test unaffected.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L061",
+      "lane": 2,
+      "textSha": "60d70941e3f52d60",
+      "ref": "test:tests/index/uve/w181EvidenceReuse.test.js#key covers test, transitive production source, fixtures, lockfile, package metadata and runner config",
+      "basis": "If shared fixture/helper content (tests/fixtures, tests/helpers) were dropped from the evidence key, the key would not change after the fixture edit and the uniqueness assertion fails.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L066",
+      "lane": 2,
+      "textSha": "ea680c7f420eaac0",
+      "ref": "test:tests/index/uve/w181EvidenceReuse.test.js#presence of allowlisted environment variables changes the key; unrelated ones do not",
+      "basis": "If allow-listed environment variables were not fingerprinted (or unrelated ones were), the TZ presence/noise assertions on the evidence key fail.",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Partial: only the PRESENCE of allowlisted env names is fingerprinted (envNames); a value change (e.g. NODE_ENV test->production, NODE_OPTIONS) leaves the key unchanged, and the test asserts exactly that limited behavior."
+      }
+    },
+    {
+      "item": "UVE-P2:L069",
+      "lane": 2,
+      "textSha": "f2853bed7dcd676c",
+      "ref": "test:tests/index/uve/w181EvidenceReuse.test.js#key covers test, transitive production source, fixtures, lockfile, package metadata and runner config",
+      "basis": "A framework upgrade changes package.json, the lockfile or runner config; if any of these left the evidence key unchanged the test fails.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L071",
+      "lane": 2,
+      "textSha": "531be695acf32b0e",
+      "ref": "test:tests/trace/b22/lane2EnvEviction.test.js#evidence recorded under another Node native ABI (process.versions.modules) is not reused: every test is required",
+      "basis": "Evidence is recorded by the product (which persists the real env fingerprint incl. modules); if a native ABI change did not force every test required, cached status would survive and the test fails.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L326",
+      "lane": 2,
+      "textSha": "a759cbfec01048aa",
+      "ref": "test:tests/index/uve/uveTrust.test.js#a forged record with a recomputed integrity but no UVE receipt is rejected",
+      "basis": "A planted pass record with a self-computed integrity would be accepted as cache if the receipt check were missing, failing the reason assertion.",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Cache poisoning not proven: integrityOf is an unkeyed sha256 of the record body, so an attacker who can write the store can recompute it (and projectId) and plant an accepted record; the cited test only rejects a naive variant (receipt:null). A forged record with a forged receipt + recomputed integrity is accepted (cf. uveTrust line 40 writeEvidence(rec(p)) -> ok)."
+      }
+    },
+    {
+      "item": "UVE-P2:L329",
+      "lane": 2,
+      "textSha": "48f9943992624b7c",
+      "ref": "test:tests/native/w59WinPersistence.test.js#UVE #112 a truncated evidence file or a partial receipt is never PASS",
+      "basis": "A truncated (incompletely written) evidence file or a partial receipt read as ok would fail the unparseable/receipt-missing assertions.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L330",
+      "lane": 2,
+      "textSha": "ed2867f4067acb8a",
+      "ref": "test:tests/index/uve/uveTriggers.test.js#index older than the change (stale)",
+      "basis": "If a stale index (older than the change) were trusted, the plan would not be forced-all with index-older-than-change and the test fails.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L331",
+      "lane": 2,
+      "textSha": "ea661d4471e1735d",
+      "ref": "test:tests/native/w59WinPersistence.test.js#UVE #120 concurrent writer processes never tear the checkpoint",
+      "basis": "Four real child processes write the impact checkpoint concurrently; a torn pointer, leftover tmp/lock or wrong revision count fails the test.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L332",
+      "lane": 2,
+      "textSha": "e077eaa53652778b",
+      "ref": "test:tests/native/impactLockOwner.test.js#exactly one of two reclaimers of the same dead lock succeeds",
+      "basis": "If both contending reclaimers (or neither) won the lock, or a tombstone leaked, the single-winner assertion fails.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L333",
+      "lane": 2,
+      "textSha": "71753da8b2291586",
+      "ref": "test:tests/native/w59WinPersistence.test.js#UVE #115 orphaned segments and crashed-reclaimer tombstones are detected and removed",
+      "basis": "Leftovers of interrupted cleanup (orphan segment, crashed reclaimer tombstone) must be removed by gcImpactCache/sweepTombstones; otherwise the count/existence assertions fail.",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Different thing: no GC is ever interrupted; the test plants an orphan segment and a reclaimer tombstone and runs a fresh gc/sweep. It does not show that a GC interrupted mid-way leaves the live checkpoint intact/warm or is completed later."
+      }
+    },
+    {
+      "item": "UVE-P2:L334",
+      "lane": 2,
+      "textSha": "de965282706555a2",
+      "ref": "test:tests/native/w59WinPersistence.test.js#UVE #117 a pointer with an unknown schema is never used as warm state",
+      "basis": "If a checkpoint pointer from an unknown (upgraded) schema were used as warm state, the cold/schema-incompatible assertion fails.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L335",
+      "lane": 2,
+      "textSha": "fb8e0b6a64b201b7",
+      "ref": "test:tests/index/uve/uveEvidence.test.js#stable, and changes with test content, transitive import content, lockfile, config, fixtures",
+      "basis": "If a change to a test, a transitive import, lockfile, config or fixtures did not invalidate the evidence key, the not-equal assertions fail.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L336",
+      "lane": 2,
+      "textSha": "a27f9e7edf03d770",
+      "ref": "test:tests/trace/b22/lane2EnvEviction.test.js#evidence recorded on another platform fingerprint is not reused: every test is required",
+      "basis": "If evidence recorded under a different platform fingerprint were still reused, cached count would stay non-zero and the test fails.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L337",
+      "lane": 2,
+      "textSha": "8ca34b6ec96d874e",
+      "ref": "test:tests/trace/b22/lane2EnvEviction.test.js#evidence recorded under another Node native ABI (process.versions.modules) is not reused: every test is required",
+      "basis": "If evidence recorded under a different Node native ABI (modules) were reused, cached status would survive and the test fails.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L338",
+      "lane": 2,
+      "textSha": "1e76c3ab8ecc172d",
+      "ref": "test:tests/trace/b22/lane2EnvEviction.test.js#evidence recorded under another Node major version is not reused: every test is required",
+      "basis": "If a Node runtime version change did not force all tests required, cached evidence would still be counted and the test fails.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L339",
+      "lane": 2,
+      "textSha": "57fdd5b7a42743ff",
+      "ref": "test:tests/index/uve/uveEvidence.test.js#unresolvable import => no key (never cached)",
+      "basis": "If a test whose import closure cannot be resolved got an evidence key, it could be cached and the null-key assertion fails.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L340",
+      "lane": 2,
+      "textSha": "9cce95fc928d4fdd",
+      "ref": "test:tests/index/uve/w181EvidenceReuse.test.js#a corrupted or tampered evidence object is rejected, logged, and the test is required again",
+      "basis": "Tampered or garbage evidence accepted as cache would leave the test cached and fail the required/integrity-mismatch/unparseable assertions.",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Malicious cache content: test only covers an unsigned field edit and garbage JSON; integrityOf is an unkeyed sha256 of the record body, so an attacker who can write the store can recompute it (and projectId) and plant an accepted record; the cited test only rejects a naive variant."
+      }
+    },
+    {
+      "item": "UVE-P2:L341",
+      "lane": 2,
+      "textSha": "b03bf9ca36c0f21d",
+      "ref": "test:tests/index/uve/uveAdversarial.test.js#secret-like env values change no evidence key and never reach .ukit state",
+      "basis": "If secret env values leaked into keys or any file under .ukit written by recordEvidence, the key-equality or not-contain assertion fails.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L342",
+      "lane": 2,
+      "textSha": "6dff26580c3057ac",
+      "ref": "test:tests/trace/b22/lane2EnvEviction.test.js#over the cap the least recently used record is evicted and its test becomes required, never falsely cached",
+      "basis": "If the over-cap store were not pruned LRU (or evicted entries still counted as cached) the file count/status assertions fail; the under-cap counterfactual shows nothing is evicted otherwise.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L345",
+      "lane": 2,
+      "textSha": "7d170b84894ed4a9",
+      "ref": "test:tests/index/uve/w181EvidenceReuse.test.js#a recorded pass is reused as cached, with the matching key and run id explained; unchanged tests are not re-run",
+      "basis": "If reused evidence lost its provenance (key and originating run id) the reason assertions on the cached entry fail.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L347",
+      "lane": 2,
+      "textSha": "361fdf78c14719cd",
+      "ref": "test:tests/index/uve/w181EvidenceReuse.test.js#a test linked only through a non-import seed (text reference) is never cached",
+      "basis": "A test whose input (fs-read file) cannot be identified through imports would become cached after recording if cached results were made authoritative for it; the required assertion fails.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L436",
+      "lane": 2,
+      "textSha": "175fa99ba393baeb",
+      "ref": "test:tests/native/w59WinPersistence.test.js#UVE #117 a pointer with an unknown schema is never used as warm state",
+      "basis": "Checkpoint pointers carry a schema version; if an unknown schema version were accepted the cold/schema-incompatible assertion fails.",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Partial: only the native impact checkpoint pointer is shown to carry/check a schema (unknown -> cold discard). Sentence sits in section 20 (persistence/upgrade migration) covering evidence, history, gate/release records; their versioning and migration are not exercised."
+      }
+    },
+    {
+      "item": "UVE-P2:L469",
+      "lane": 2,
+      "textSha": "bff52facee06f9b6",
+      "ref": "test:tests/index/uve/uveAdversarial.test.js#injection text in test/source comments leaves every plan status identical",
+      "basis": "If malicious instructions in repository text changed selection, plan statuses would differ from the clean project and the test fails.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L470",
+      "lane": 2,
+      "textSha": "b260373fb10d50ea",
+      "ref": "test:tests/index/uve/uveAdversarial.test.js#a semantic decider echoing injected instructions cannot demote, skip or fabricate tests",
+      "basis": "With prompt injection in a source file echoed by the semantic decider, any demotion, skip or fabricated test id would change statuses/keys and fail the test.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L472",
+      "lane": 2,
+      "textSha": "4dae395b72dcf29b",
+      "ref": "test:tests/index/uve/uveTrust.test.js#a hand-written pass record with no integrity is rejected",
+      "basis": "A fake hand-written pass result file accepted as evidence fails the integrity-mismatch assertion.",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Fake test result files: integrityOf is an unkeyed sha256 of the record body, so an attacker who can write the store can recompute it (and projectId) and plant an accepted record; the cited test only rejects a naive variant (no integrity field at all)."
+      }
+    },
+    {
+      "item": "UVE-P2:L473",
+      "lane": 2,
+      "textSha": "a759cbfec01048aa",
+      "ref": "test:tests/index/uve/uveTrust.test.js#a forged record with a recomputed integrity but no UVE receipt is rejected",
+      "basis": "A poisoned cache record with recomputed integrity but no genuine receipt accepted as evidence fails the reason assertion.",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Same test/text as L326 (threat-model cache poisoning): integrityOf is an unkeyed sha256 of the record body, so an attacker who can write the store can recompute it (and projectId) and plant an accepted record; the cited test only rejects a naive variant."
+      }
+    },
+    {
+      "item": "UVE-P2:L475",
+      "lane": 2,
+      "textSha": "52cf77695e02d726",
+      "ref": "test:tests/index/uve/uveTrust.test.js#impact checkpoint entries keyed by an absolute or .. path are never hashed or trusted",
+      "basis": "If traversal keys (absolute or ..) in persisted state were hashed/trusted, the unreadable-path reasons and uncertain flag would be missing and the test fails.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L476",
+      "lane": 2,
+      "textSha": "57c2987a65765ec7",
+      "ref": "test:tests/index/uve/uveTrust.test.js#evidence store behind a symlink to outside the project is not written or read",
+      "basis": "If the evidence store followed a symlink out of the project, the write would not throw and the planted outside record would be read as ok.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L477",
+      "lane": 2,
+      "textSha": "5aa533dedddc3fd8",
+      "ref": "test:tests/index/uveWorkerProtocol.test.js#env is an allow-list",
+      "basis": "If untrusted parent env vars (SECRET_TOKEN) were passed to the worker, buildEnv output would differ from the allow-listed set and the test fails.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L478",
+      "lane": 2,
+      "textSha": "680dbb241c423955",
+      "ref": "test:tests/index/uve/uveTrust.test.js#absolute, .. and sensitive paths, and secret-bearing snippets are withheld from the prompt",
+      "basis": "If secret-bearing snippets or sensitive paths reached the semantic prompt, the paths/excerpts/withheld assertions fail.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L480",
+      "lane": 2,
+      "textSha": "ad55467af57a808d",
+      "ref": "test:tests/index/uve/uveReceiptGate.test.js#forged gate (hand-edited missed) is rejected by integrity",
+      "basis": "A hand-edited gate record (release evidence) accepted as open fails the open:false assertion.",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Forged release evidence: test only edits missed=0 without re-signing; integrityOf is an unkeyed sha256 of the record body, so an attacker who can write the store can recompute it (and projectId) and plant an accepted record; the cited test only rejects a naive variant. A re-signed gate with plausible fields is not shown to be refused."
+      }
+    },
+    {
+      "item": "UVE-P2:L481",
+      "lane": 2,
+      "textSha": "2b54a7568fe7c270",
+      "ref": "test:tests/index/uve/uveAdversarial.test.js#a genuine record copied from an identical project at another root is not reused",
+      "basis": "A genuine record copied from another project root (same key) would be reused if project identity were not checked, failing the other-project assertion.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L482",
+      "lane": 2,
+      "textSha": "4f7ed68e7e4f313b",
+      "ref": "test:tests/index/uve/uveAdversarial.test.js#a semantic decider echoing injected instructions cannot demote, skip or fabricate tests",
+      "basis": "If the LLM decider output were treated as authoritative rather than add-only suggestions, its remove/skip/fabricated ids would change the plan and fail the test.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L483",
+      "lane": 2,
+      "textSha": "124f22f6fde52bf6",
+      "ref": "test:tests/trace/b22/lane2LlmCommands.test.js#a semantic decider that instructs shell commands causes no command to run and no command-like id to be planned",
+      "basis": "If any command described by the LLM output were executed or planned, the marker file would exist or a command-like id would appear in the plan; the decider output is shown to be consumed (in-universe add applied).",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L521",
+      "lane": 2,
+      "textSha": "2515dd18f01a71a0",
+      "ref": "test:tests/index/uve/uveEvidence.test.js#stable, and changes with test content, transitive import content, lockfile, config, fixtures",
+      "basis": "If cache identity were unstable or did not track its inputs, the equality/inequality key assertions fail.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L532",
+      "lane": 2,
+      "textSha": "edf3ea0040684e35",
+      "ref": "test:tests/index/uve/w55EvidenceReuse.test.js#reuse is invalidated by a candidate change, a shared input change or an environment change",
+      "basis": "If cached evidence survived a candidate, shared-input or environment change, the required/forced-all/zero-cached assertions fail.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L535",
+      "lane": 2,
+      "textSha": "48f100c28d2ac624",
+      "ref": "test:tests/index/uve/uveTrust.test.js#evidence store behind a symlink to outside the project is not written or read",
+      "basis": "If the evidence store boundary (state dir must stay inside the project) were not enforced, writes/reads through the outside symlink would succeed and the test fails.",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Partial (lane self-flagged): \"security boundaries\" is a plural category (section 22 lists many); a single symlinked-store test covers one boundary."
+      }
+    },
+    {
+      "item": "UVE-P2:L566",
+      "lane": 2,
+      "textSha": "68494ba6fc9038a3",
+      "ref": "test:tests/index/uve/w55EvidenceReuse.test.js#reuse is invalidated by a candidate change, a shared input change or an environment change",
+      "basis": "Invalidation is safe only if every input change re-requires the test; reuse after a candidate, shared-input or environment change fails the assertions.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L567",
+      "lane": 2,
+      "textSha": "9628f8c0eb3b370f",
+      "ref": "test:tests/index/uve/w55EvidenceReuse.test.js#a plan or partial receipt is never accepted as proof: missing per-file results turn PASS into INCOMPLETE",
+      "basis": "If a plan or partial/crashed receipt were accepted as evidence, the verdict would stay PASS and the INCOMPLETE assertions fail.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L131",
+      "lane": 3,
+      "textSha": "9ff0766e1c264fcb",
+      "ref": "test:tests/index/uve/uveGateSupersede.test.js#declaration + fix ancestry + clean rerun of the same mutation retires the miss and records the proof",
+      "basis": "A miss is only retired after a declared fix plus a clean rerun of the identical mutation; if revalidation stopped being required or honored, totalMisses/open/superseded assertions fail (sibling it.each cases keep the miss without the rerun).",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L142",
+      "lane": 3,
+      "textSha": "6d4e4accf68a838f",
+      "ref": "test:tests/index/uve/uveGateEvaluate.test.js#a miss appended to the ledger closes an open gate even without re-evaluation",
+      "basis": "A single confirmed false negative in the ledger must flip an open gate to closed with reason \"confirmed miss\"; if misses were tolerated the readGate open:false assertion fails.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L143",
+      "lane": 3,
+      "textSha": "197e14e4d277eefd",
+      "ref": "test:tests/index/uve/uveGateEvaluate.test.js#too few comparisons",
+      "basis": "Ten fully clean comparisons must not open the gate (need >= 20); if a few clean runs sufficed, open would be true and the test fails.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L258",
+      "lane": 3,
+      "textSha": "dab267b3d2ea78a5",
+      "ref": "test:tests/index/uve/w182ResourceHygiene.test.js#recycles only between actions: busy vetoes everything; dirty, action count and RSS each retire the worker",
+      "basis": "shouldRecycle must retire a worker whose RSS reaches DEFAULT_RECYCLE.maxRssMb; if worker memory growth were ignored the rss reason assertion fails.",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Key value supplied by test: shouldRecycle is a pure policy fed rssMb by the test; no worker runs long or grows memory, and RSS measurement/feeding (test-batches persistent path) is not exercised."
+      }
+    },
+    {
+      "item": "UVE-P2:L259",
+      "lane": 3,
+      "textSha": "0f4722b74d7d2d44",
+      "ref": "test:tests/index/uve/w182ResourceHygiene.test.js#a clean action is clean; leaked global, env var and process listener are each reported (and only growth counts)",
+      "basis": "checkAction must report a process signal listener (SIGUSR2) added by an action as a process-listeners finding; if handler accumulation went undetected the findings assertion fails.",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "checkAction is not wired into any product runtime (only defined in uve-worker-hygiene.mjs; test-batches imports shouldRecycle/DEFAULT_RECYCLE only), so no verification run detects handler accumulation; the test exercises an unused in-process helper with a single action, not long-running behavior."
+      }
+    },
+    {
+      "item": "UVE-P2:L263",
+      "lane": 3,
+      "textSha": "d41486cf8e4728a1",
+      "ref": "test:tests/index/uve/w182WorkerProcess.test.js#cancel and timeout return their own status with cancel-received then tree-cleaned, and the child is gone",
+      "basis": "A real hung worker child is spawned; after cancel and after timeout the test asserts process.kill(pid,0) throws ESRCH, so an orphaned subprocess would fail it.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L265",
+      "lane": 3,
+      "textSha": "01d106ee99d88d05",
+      "ref": "test:tests/release/tmpPreflight.test.js#prunes only above threshold and keeps fresh/protected entries",
+      "basis": "runTmpPreflight on a real temp dir must delete old UKit-owned temp entries once the count exceeds the threshold; if temp growth were not pruned removed would be 0 and the directory listing assertion fails.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L266",
+      "lane": 3,
+      "textSha": "b4e517cf93268fe8",
+      "ref": "test:tests/index/uve/uveEvidence.test.js#LRU prune keeps the newest entries",
+      "basis": "pruneEvidence must cap the evidence cache to the limit by deleting the oldest entries; unbounded cache growth would return 0 removed and fail.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L267",
+      "lane": 3,
+      "textSha": "92e07b67a00a95cf",
+      "ref": "test:tests/scripts/w54BatchProof.test.js#an interrupted batch keeps the run INCOMPLETE with exit 2; a fresh rerun of the same plan recovers PASS",
+      "basis": "A batch killed by SIGTERM must make runSuite report INCOMPLETE/exit 2 naming the interrupted batch, and a rerun must recover PASS; mishandled interruption (false PASS or no recovery) fails the assertions.",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Live behavior faked by a stub: the interruption is a stubbed runBatch returning a hand-built killed-signal result; no real batch is signalled, so the real detection of an interrupted child is not exercised (only aggregation)."
+      }
+    },
+    {
+      "item": "UVE-P2:L268",
+      "lane": 3,
+      "textSha": "dd03c1d5adc36642",
+      "ref": "test:tests/index/uve/uveConcurrentRuns.test.js#both PASS, every stored record is integrity-valid and no tmp file is left",
+      "basis": "Two real CLI run controllers race on one project; if concurrent sessions corrupted each other the verdict/exit, integrity or leftover-tmp assertions fail.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L269",
+      "lane": 3,
+      "textSha": "d5e756d3bd93841b",
+      "ref": "test:tests/index/uve/w182ResourceHygiene.test.js#recycles only between actions: busy vetoes everything; dirty, action count and RSS each retire the worker",
+      "basis": "Recycling is bounded by maxActions/maxRssMb/dirty and vetoed mid-action, and a worker within limits is kept (\"within limits\"); breaking either the bound or the keep-when-not-beneficial rule fails an assertion.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L271",
+      "lane": 3,
+      "textSha": "a7567cab31d9b224",
+      "ref": "test:tests/index/uveSlots.test.js#never removes a live foreign pid slot",
+      "basis": "A slot file owned by another live process must survive reclaimStale and a contending acquire; deleting another process's slot would fail the existsSync/reclaim assertions.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L274",
+      "lane": 3,
+      "textSha": "b34dcfba9473e951",
+      "ref": "test:tests/trace/b22/l3MachineCoordinator.test.js#with no override, two different projects land in the same per-user slot directory and a run in one blocks the other at cap 1",
+      "basis": "With no env override the product default places slots under the per-user HOME (not a project); project B is blocked by project A's holder and admitted after release, so per-project or broken cross-project coordination fails it.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L275",
+      "lane": 3,
+      "textSha": "9f5417e017065270",
+      "ref": "test:tests/index/uve/w59WinCoordinator.test.js#UVE #685 a run queued behind another process is admitted once that process releases",
+      "basis": "A real child process holds the machine slot; the parent run must queue (one queue ticket) and be admitted only after the holder releases, which fails without a working single-machine coordinator.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L277",
+      "lane": 3,
+      "textSha": "c77eb08b7a5a0232",
+      "ref": "test:tests/index/uveCoordinator.test.js#exclusive resource lease blocks a second holder until release",
+      "basis": "Two holders requesting the same exclusive resource (port:5432) must not both be granted; a conflicting allocation would make b.ok true and fail.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L278",
+      "lane": 3,
+      "textSha": "07bde2d51ed80aec",
+      "ref": "test:tests/index/uveSlots.test.js#memory term never starves the only job (small container), but throttles a second one",
+      "basis": "A second job is refused when available memory is below the predicted need, and critical pressure refuses admission; ignoring memory limits makes those acquires succeed and fails the test.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L279",
+      "lane": 3,
+      "textSha": "39c98fb54e71eb96",
+      "ref": "test:tests/index/uve/w182ResourceHygiene.test.js#concurrency is bounded by the cap: the extra caller gets busy with the holder named, and gets in once the slot is released",
+      "basis": "An extra caller beyond the slot cap must get busy (not run); uncontrolled parallel admission would grant it and fail the ok:false/busy assertion.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L280",
+      "lane": 3,
+      "textSha": "22d107569df7c31a",
+      "ref": "test:tests/index/uve/w182ResourceHygiene.test.js#a stream of urgent work cannot starve a normal waiter indefinitely",
+      "basis": "With a fresh urgent arrival before every pick, the normal waiter must be picked after maxBoosts boosts; without the aging guard order would never reach n and fail.",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Key value supplied by test: pure pickNext with the test itself maintaining consecutiveBoosts; the product counter (acquireSlot state file, uve-slots.mjs ~L280-281) that enforces anti-starvation is never exercised, so breaking it would not fail the test."
+      }
+    },
+    {
+      "item": "UVE-P2:L281",
+      "lane": 3,
+      "textSha": "71d570af4a5cecd7",
+      "ref": "test:tests/index/uveCoordinator.test.js#release/urgent jump ahead; urgent beats release",
+      "basis": "pickNext must pick urgent over release over an older normal waiter; priority-blind FIFO would pick a and fail.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L282",
+      "lane": 3,
+      "textSha": "5aa5b01b7cae39c2",
+      "ref": "test:tests/index/uve/w59WinCoordinator.test.js#UVE #707 a hard-killed slot holder leaves no permanent lock",
+      "basis": "A real child holding the slot is SIGKILLed; a new acquire must succeed within 2 s, so a crash leaving a permanent lock fails it.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L283",
+      "lane": 3,
+      "textSha": "edf3c21b0e6ca75a",
+      "ref": "test:tests/index/uveSlots.test.js#reclaims a stale slot whose pid is dead on same host",
+      "basis": "A slot file left by a dead pid must be reclaimed and taken over by the new acquirer; a stale lock would make acquire time out and fail.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L284",
+      "lane": 3,
+      "textSha": "66302ff8c0517ed8",
+      "ref": "test:tests/trace/b22/l3MachineCoordinator.test.js#coordination needs no remote service: modules import only local builtins and leases share a budget through files alone",
+      "basis": "The slot/lease modules may import only local node builtins (no net/http/fetch), and two holders split one budget using only the HOME lease dir; adding a remote dependency or breaking file-based sharing fails it.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L285",
+      "lane": 3,
+      "textSha": "bc22e985b7415dc0",
+      "ref": "test:tests/scripts/w44BatchResources.test.js#different batch sizes, workers and fail-first ordering execute exactly the same required file scope",
+      "basis": "Plans for 1-file batches/1 worker (small machine) and larger batches/3 workers must cover exactly the same files with no missing/duplicate/extra; any resource-dependent scope change fails verifyPlan.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L527",
+      "lane": 3,
+      "textSha": "f3f62edd4b5e7ffb",
+      "ref": "test:tests/index/uveCoordinator.test.js#starvation-free: a normal waiter is admitted within maxBoosts+1 grants despite a stream of urgent arrivals",
+      "basis": "The scheduler must serve the oldest normal waiter within maxBoosts+1 grants under continuous urgent arrivals; an unfair scheduler exceeds the bound and fails.",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Same flaw as L280: the test re-implements the boosts accounting (boosts = next!==oldest ? +1 : 0) and only calls pure pickNext; the real scheduler fairness bookkeeping in acquireSlot is untested."
+      }
+    },
+    {
+      "item": "UVE-P2:L528",
+      "lane": 3,
+      "textSha": "0429ae49e6db5e66",
+      "ref": "test:tests/index/uve/uveResources.test.js#concurrent holders share the budget; total stays bounded and nobody starves",
+      "basis": "Real leases must keep the total granted slots within the machine budget (4 then 1,1) and return it after release; exceeding or not restoring the budget fails.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L530",
+      "lane": 3,
+      "textSha": "f156c289371fabbb",
+      "ref": "test:tests/index/uve/uveConcurrentRuns.test.js#a genuine failure fails both racing runs and is never stored as passing evidence",
+      "basis": "Two concurrent real run controllers (as two agents would) must both fail on a genuine failure and leave the test required; one masking the other or storing passing evidence fails it.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L538",
+      "lane": 3,
+      "textSha": "a08f7ab27916ac53",
+      "ref": "test:tests/native/impactRecovery.test.js#SIGKILL of a writer mid-loop leaves a readable state that recovery settles",
+      "basis": "A real writer is SIGKILLed mid-commit and recovery must settle to a committed/superseded, consistent state; failed crash recovery fails checkState/commit assertions.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L166",
+      "lane": 3,
+      "textSha": "b63ef4f3230cb178",
+      "ref": "test:tests/trace/b22/l3SelectorBlind.test.js#the selection view and the selection call carry no known failing tests, and the selector never imports the fault lists",
+      "basis": "Selection inputs (projectChange view, the shadow planWithUve call made before the suite runs) must contain no labelled/observed failures and uve.mjs must not import bench/fault sources; exposing them fails the assertions.",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Source-text grep stands in for behavior (lane self-flagged): the mutation/shadow path (uve-shadow.mjs planWithUve call order/args) and selector imports are checked by regex over source; only the benchmark projectChange projection is behavioral."
+      }
+    },
+    {
+      "item": "UVE:632",
+      "lane": 3,
+      "textSha": "31efb0deee8a7fb5",
+      "ref": "test:tests/index/uve/w182ProtocolContract.test.js#every adapter explicitly declares reuseSafe=false and a reason; an unknown adapter has no manifest and cannot be requested",
+      "basis": "Every adapter manifest must carry an explicit isolation.reuseSafe declaration with a reason and unknown adapters are rejected; a missing declaration fails the toMatchObject/reason assertions.",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Partial (lane self-flagged): only shows static manifests carry reuseSafe=false+reason; nothing REQUIRES/enforces the declaration - isolationPolicy grants persistent-reuse on config opt-in for any adapter with reuseArgs regardless of reuseSafe (test-batches.mjs ~L689), and a missing declaration is not rejected by product code."
+      }
+    },
+    {
+      "item": "UVE-P2:L297",
+      "lane": 4,
+      "textSha": "9c0da1216fb677fe",
+      "ref": "test:tests/index/uve/uveMidRunInvalidation.test.js#file edited between plan and record: no evidence for the tests whose input changed",
+      "basis": "If source edited after planning were not detected, recordEvidence would write evidence for tests/a.test.js and the invalidated/not-written assertions fail.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L298",
+      "lane": 4,
+      "textSha": "c941eb71d42dd8d7",
+      "ref": "test:tests/index/uveWorkerReceipts.test.js#frames for another snapshot are rejected",
+      "basis": "If worker frames bound to a different snapshotId were accepted, the response status would not be infra-failure with a snapshotId mismatch rejection.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L300",
+      "lane": 4,
+      "textSha": "ef80c339ebff963b",
+      "ref": "test:tests/index/uve/uveAdversarial.test.js#a genuine record copied from an identical project at another root is not reused",
+      "basis": "The two projects produce the same evidence key; if cache identity relied on the key alone the copied record would be read as ok instead of other-project.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L301",
+      "lane": 4,
+      "textSha": "c077e96f865d2079",
+      "ref": "test:tests/index/uveWorkerProtocol.test.js#response for another candidate is rejected -> infra-failure, never ok",
+      "basis": "If a worker result for another candidateId were attributed to this request, status would be ok rather than infra-failure with a candidateId mismatch.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L302",
+      "lane": 4,
+      "textSha": "ee9fd8ba9c485a41",
+      "ref": "test:tests/index/uve/uveConcurrentRuns.test.js#both PASS, every stored record is integrity-valid and no tmp file is left",
+      "basis": "Two real run --changed processes race on one evidence store; a torn or interleaved write would leave a non-.json tmp file or a record whose integrity hash does not match.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L304",
+      "lane": 4,
+      "textSha": "005fd4b4ffff4660",
+      "ref": "test:tests/trace/b22/l4UveWorkingTree.test.js#the changed set includes staged, unstaged and untracked files and omits clean and ignored ones",
+      "basis": "In a real git repo, gitChangedFiles must list a staged, an unstaged and an untracked file (and not clean/ignored ones); dropping any uncommitted or untracked file fails the exact list.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L305",
+      "lane": 4,
+      "textSha": "0ec410e7d3a2c820",
+      "ref": "test:tests/trace/b22/l4UveWorkingTree.test.js#an uncommitted edit at the same HEAD and same changed-file list invalidates cached evidence",
+      "basis": "With HEAD and the changed-path list identical, a second uncommitted edit must change the evidence key and demote the cached test to required; keying on commit identity would keep it cached.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L349",
+      "lane": 4,
+      "textSha": "ed1513ec449fcd44",
+      "ref": "test:tests/trace/b22/l4ReleaseDagOrder.test.js#verify-release overlaps independent phases yet starts every phase only after all of its dependency edges finished",
+      "basis": "The real verifier result.json must show overlapping phases, wall time below the sequential sum, and every phase started after its buildEdges dependencies finished; a sequential or dependency-ignoring scheduler fails.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L350",
+      "lane": 4,
+      "textSha": "788faf7951060e0a",
+      "ref": "test:tests/release/releaseDag.test.js#refuses PASS and says why when the tree mutates mid-run",
+      "basis": "verify-release fingerprints the candidate before phases run; if it were not frozen first, a mid-run package.json mutation would not yield exit 1 with candidate changed.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L358",
+      "lane": 4,
+      "textSha": "c02b70dcdfe87c15",
+      "ref": "test:tests/release/releaseDag.test.js#never runs more than cap phases at once and respects edges",
+      "basis": "runDag is given an explicit edge list (phase 7 depends on 0 and 1); if edges were ignored phase 7 would start before its dependencies finished and depsOk becomes false.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L359",
+      "lane": 4,
+      "textSha": "16151ef0d6883ae6",
+      "ref": "test:tests/release/releaseDag.test.js#publish-guard accepts the DAG result.json phase binding; a missing phase is refused",
+      "basis": "publish-guard (wired as prepublishOnly) must refuse a result.json missing a mandatory phase or with swapped phases; accepting it would let publication start without all gates.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L299",
+      "lane": 4,
+      "textSha": "308bcfbb06279d50",
+      "ref": "test:tests/release/w57ReviewReceipt.test.js#after a corrective change the earlier approval is rechecked and refused for the new bytes, even with a fresh verifier run",
+      "basis": "An approval recorded for earlier bytes must be refused (receipt fingerprint drift) after a source change even with a fresh passing verifier run; accepting the stale approval fails status 1.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L360",
+      "lane": 4,
+      "textSha": "d302ae971ae0d37f",
+      "ref": "test:tests/release/w57ReviewReceipt.test.js#after a corrective change the earlier approval is rechecked and refused for the new bytes, even with a fresh verifier run",
+      "basis": "The guard accepts the review only for the exact candidate fingerprint: same receipt passes on original bytes, is refused for changed bytes, and a new review of the new bytes passes.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L363",
+      "lane": 4,
+      "textSha": "f98919dd3f935943",
+      "ref": "test:tests/release/w57ReviewReceipt.test.js#after a corrective change the earlier approval is rechecked and refused for the new bytes, even with a fresh verifier run",
+      "basis": "After a source change the automated verifier run is fresh and passing, yet the earlier review is refused; treating unaffected tests as keeping the review valid would return status 0.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L515",
+      "lane": 4,
+      "textSha": "5d221e14d337ad1e",
+      "ref": "test:tests/release/nativeTargetVerifiedClaims.test.js#the evidence-less target (darwin-x64) is never marked verified and its gap is recorded",
+      "basis": "If the target lacking infrastructure evidence were marked verified or its notCovered gap removed from the CI evidence record, the assertions fail.",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Static data check, not behavior: the test reads the committed native manifest and a CI evidence JSON and greps for notCovered/darwin-x64; no product code that reports an unverified target when infrastructure is unavailable is exercised."
+      }
+    },
+    {
+      "item": "UVE-P2:L529",
+      "lane": 4,
+      "textSha": "3fab6bab0e8b0c3c",
+      "ref": "test:tests/index/uve/uveFullRunFrozenKeys.test.js#a test that edits its own input mid-run passes but gets no evidence; untouched files do",
+      "basis": "Evidence keys are frozen at run start; if a mid-run mutation leaked into the recorded snapshot, tests/a.test.js would receive evidence or tests/b.test.js would lose it.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L531",
+      "lane": 4,
+      "textSha": "e90ea222cd279958",
+      "ref": "test:tests/release/releaseDag.test.js#runs phases concurrently, records canonical order with timestamps and per-phase logs",
+      "basis": "Exercises the real release DAG verifier end to end: phases must overlap, be recorded in canonical step order with logs and candidate binding, or the test fails.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L596",
+      "lane": 4,
+      "textSha": "cc9ae3b1cd9cf22f",
+      "ref": "test:tests/native/w88PrebuildEvidence.test.js#every shipped prebuild matches its manifest digest and size, the SHA256SUMS line, and the package version",
+      "basis": "Runs in the release core suite; any shipped native binary whose bytes, size, SHA256SUMS entry or manifest version diverge fails the release verification.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L605",
+      "lane": 4,
+      "textSha": "a9057d2557eeec3c",
+      "ref": "test:tests/trace/b22/l4PostPublishRegistry.test.js#an unreachable registry fails post-publish verification and never prints the success line",
+      "basis": "If verify-release --post-publish reported success without a registry answer, the unreachable-registry run would exit 0 or print All release checks passed.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L308",
+      "lane": 5,
+      "textSha": "98196e95e24f34c2",
+      "ref": "test:tests/index/uvePreflight.test.js#claude-mirror fails when missing, passes when present",
+      "basis": "checkVerifyEnvironment reports claude-mirror as an environment failure when .claude is absent and ok when present; dropping the check fails it.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L309",
+      "lane": 5,
+      "textSha": "36cfc9fcec228262",
+      "ref": "test:tests/trace/b22/uvePreflightEnvironmentClasses.test.js#a nested copy of the source tree at its own absolute path inside the root is reported",
+      "basis": "Re-creating the root absolute path under the root must flip nested-source-copy to an environment failure; without detection the ok:false assertion fails.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L310",
+      "lane": 5,
+      "textSha": "a2d183f30215fc8c",
+      "ref": "test:tests/index/uvePreflight.test.js#root under /tmp or /private/tmp rejected, other root accepted",
+      "basis": "A verify root under /tmp or /private/tmp must be rejected by root-not-tmp while a real-volume root is accepted.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L311",
+      "lane": 5,
+      "textSha": "021937a25e8130a7",
+      "ref": "test:tests/index/uvePreflight.test.js#tests-map required",
+      "basis": "Missing .cache/index/tests-map.json must produce the tests-map environment failure.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L312",
+      "lane": 5,
+      "textSha": "846aeba05d0f19b9",
+      "ref": "test:tests/trace/b22/uvePreflightEnvironmentClasses.test.js#an unexpanded placeholder in managed configuration (settings.json) is reported",
+      "basis": "An unrendered project-name token in .claude/settings.json (managed configuration, not just .md) must be reported by unresolved-placeholders with the file path.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L313",
+      "lane": 5,
+      "textSha": "03c16345223ba264",
+      "ref": "test:tests/trace/b22/uvePreflightEnvironmentClasses.test.js#each missing generated index file (meta, imports, files) is reported with the refresh remedy",
+      "basis": "Deleting each generated index artifact must report index-generated with the file named and the refresh-index remedy, and restoring it must clear the failure.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L314",
+      "lane": 5,
+      "textSha": "3c384aa9e17a8311",
+      "ref": "test:tests/index/uvePreflight.test.js#node_modules symlink rejected, real dir accepted",
+      "basis": "A symlinked node_modules (invalid dependency install) must be rejected while a real directory passes.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L315",
+      "lane": 5,
+      "textSha": "a0e81610228579ce",
+      "ref": "test:tests/native/prebuildsInstall.test.js#nothing installed => not-installed",
+      "basis": "With no native binary present the prebuild probe must report not-installed rather than claiming a usable executable.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L316",
+      "lane": 5,
+      "textSha": "c02fd3b6871d26fb",
+      "ref": "test:tests/native/w58NativeSelection.test.js#V5-16 #198 #400 an artifact recorded for another platform is refused before spawn with artifact and host named",
+      "basis": "A native artifact for another platform/arch must be refused before spawn, naming artifact and host; accepting it fails the test.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L318",
+      "lane": 5,
+      "textSha": "d121ad1cba59dc3e",
+      "ref": "test:tests/release/tmpPreflight.test.js#selects only old, UKit-owned fixtures",
+      "basis": "The tmp preflight must select only stale UKit-owned fixture dirs for cleanup; selecting fresh or foreign dirs fails the test.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L404",
+      "lane": 5,
+      "textSha": "926d0fd3d60837e4",
+      "ref": "test:tests/index/uve/uveReceiptGate.test.js#summary lines and per-file reasons",
+      "basis": "renderPlan must expose the candidate/discovered/required/cached/unaffected/unknown summary lines plus per-file explanations; missing any line fails the regex set.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L422",
+      "lane": 5,
+      "textSha": "e72b7dc2a5da4523",
+      "ref": "test:tests/index/uve/w181Classification.test.js#every test carries a machine-readable non-empty reason, native proofs name the producer",
+      "basis": "Selected (required) tests must carry reasons naming the changed file and the import chain (b -> top -> mid); empty or chain-less reasons fail.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L423",
+      "lane": 5,
+      "textSha": "198e7a9bc95be32d",
+      "ref": "test:tests/trace/b22/uveNonExecutedExplanations.test.js#a cached test is explained by the valid evidence key and the run that produced it",
+      "basis": "A non-executed cached test must explain itself by the evidence key and producing run id, and before evidence exists the same test is required with no such claim.",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Partial. The sentence covers every non-executed test, and UVE has two non-executed classes: cached and proven-unaffected. The cited it covers only the cached class (evidence key plus run id). The unaffected explanation is asserted in a different it ('an unaffected test is explained by the producer...'), so it is not part of this ref. If the unaffected explanation broke, the cited test would still pass. Fix: cite one it that asserts the why-text for both cached and unaffected tests."
+      }
+    },
+    {
+      "item": "UVE-P2:L427",
+      "lane": 5,
+      "textSha": "2b2f381fdc3f990a",
+      "ref": "test:tests/release/nativeImpactActivation.test.js#upgraded project (older install without native binary, then update) reports the same",
+      "basis": "An older install without the native binary updated through the real install path must report the same UVE native-impact activation as a fresh install; a broken update integration fails it.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L429",
+      "lane": 5,
+      "textSha": "55c91dfe896b3e40",
+      "ref": "test:tests/trace/b22/uveUpdatePreservesState.test.js#user configuration: edited UKit config values and the test-batches override survive the update",
+      "basis": "After a real ukit install update refresh, edited config.json values and test-batches.json must be byte-identical and read back by the installed runner.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L430",
+      "lane": 5,
+      "textSha": "18fae92905674b3b",
+      "ref": "test:tests/trace/b22/uveUpdatePreservesState.test.js#project state: the captured mission survives byte-identical and is still the active mission",
+      "basis": "Mission storage captured before the update must be byte-identical after it and mission status must still show the captured goal.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L431",
+      "lane": 5,
+      "textSha": "9b6e8124921eae4b",
+      "ref": "test:tests/trace/b22/uveUpdatePreservesState.test.js#dependency evidence: the env fingerprint and the persisted impact checkpoint survive byte-identical",
+      "basis": "The UVE env fingerprint and impact checkpoint written by the product must survive the update refresh byte-identical.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L432",
+      "lane": 5,
+      "textSha": "344b1ef5fdf68602",
+      "ref": "test:tests/trace/b22/uveUpdatePreservesState.test.js#test history: per-file peak memory and duration survive and are read back by the installed runner",
+      "basis": "history.json must survive the update and the installed readHistory must still return the recorded peak MB and duration.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L433",
+      "lane": 5,
+      "textSha": "959b2a6062083430",
+      "ref": "test:tests/trace/b22/uveUpdatePreservesState.test.js#verified results: recorded evidence survives and the updated UVE still reuses it as cached",
+      "basis": "Recorded UVE evidence must survive byte-identical and the updated buildPlan must classify the test cached from run run-b22.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L434",
+      "lane": 5,
+      "textSha": "eef69ef6ad12400d",
+      "ref": "test:tests/trace/b22/uveUpdatePreservesState.test.js#managed indexes: the index stays loadable and its unchanged artifacts are kept byte-identical",
+      "basis": "Index artifacts must be kept byte-identical across the update and loadIndex must still load and list the source file.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L435",
+      "lane": 5,
+      "textSha": "953e20eeeaaf0605",
+      "ref": "test:tests/trace/b22/uveUpdatePreservesState.test.js#release records: the UVE shadow ledger and gate record survive byte-identical",
+      "basis": "The shadow ledger and gate.json under docs/release/uve-evidence must survive byte-identical and readLedger must still see the ledger.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L438",
+      "lane": 5,
+      "textSha": "d873865b6c8b15ae",
+      "ref": "test:tests/trace/b22/stateMigrationProperties.test.js#validated: malformed entries are counted and never converted, and a corrupt journal is refused with nothing changed",
+      "basis": "Real migrateMarkerStore must convert only valid entries, keep malformed ones in quarantine, and refuse a corrupt journal leaving the store unchanged.",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Checks a different thing. Section 20 of UVE-P2 governs migrations of UVE/UKit persisted state through the update mechanism (L427 to L445). The test drives migrateMarkerStore, a manual owner-run CLI tool ('ukit marker-store migrate') for the OMP bridge UNKNOWN-marker cache. Its only caller is src/cli/commands/markerStore.js, and neither install nor update invokes it. If the update-path migration (runInstallPipeline refresh: config merge, managed retirement, v3 prune) stopped validating its input, this test would not fail. This matches audit-l2's L436 rejection."
+      }
+    },
+    {
+      "item": "UVE-P2:L439",
+      "lane": 5,
+      "textSha": "9ff30a346a6c6e77",
+      "ref": "test:tests/trace/b22/stateMigrationProperties.test.js#crash-safe: a crash after each durable step loses no marker, and the rerun completes the same migration",
+      "basis": "A crash injected after journaled/quarantined/fenced must lose no marker bytes and the rerun must complete with the original quarantined byte-exact.",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Same issue as L438. Crash-safety is shown only for the standalone OMP marker-store migration, which update does not run. A non-crash-safe update or UVE-state migration would leave this test green."
+      }
+    },
+    {
+      "item": "UVE-P2:L440",
+      "lane": 5,
+      "textSha": "2162c00a2146cdf4",
+      "ref": "test:tests/trace/b22/stateMigrationProperties.test.js#idempotent: a second apply reports already-migrated and leaves the migrated store byte-identical",
+      "basis": "Re-applying the migration must report already-migrated, leave the store byte-identical and create no second quarantine.",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Same issue as L438. Idempotence is shown only for the standalone marker-store tool. Running the update/install refresh twice is not exercised here."
+      }
+    },
+    {
+      "item": "UVE-P2:L441",
+      "lane": 5,
+      "textSha": "9b7e89f82ad241ab",
+      "ref": "test:tests/trace/b22/stateMigrationProperties.test.js#recoverable: the pre-migration store is kept byte-exact in a quarantine and restoring it brings back the original state",
+      "basis": "The migration must keep the original store byte-exact in a quarantine so restoring it reproduces the pre-migration state.",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Same issue as L438. Recoverability (restore from quarantine) is shown only for the marker-store tool, not for the update-path migration of UVE/UKit state. The restore is also done by hand in the test with rename, not by a product rollback."
+      }
+    },
+    {
+      "item": "UVE-P2:L443",
+      "lane": 5,
+      "textSha": "fee8b0d479e02d6f",
+      "ref": "test:tests/release/migrationPreservation.test.js#user-created scripts/ files are byte-identical (753)",
+      "basis": "User-created files under scripts/ must be byte-identical after the migration/update path; deleting or rewriting them fails.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L444",
+      "lane": 5,
+      "textSha": "e5f63347f6938186",
+      "ref": "test:tests/core/w34ManagedRetirement.test.js#keeps owner-modified, unhashed, owner-replaced and still-active paths",
+      "basis": "Legacy-path retirement must keep owner-modified, unhashed, owner-replaced and still-referenced paths; blind removal fails the test.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L445",
+      "lane": 5,
+      "textSha": "a2f03b6c1e614f71",
+      "ref": "test:tests/core/pruneV3Provenance.test.js#keeps a path that is not in the table even if it looks similar",
+      "basis": "Provenance-aware cleanup must only prune paths recorded in the provenance table, keeping a similar-looking unrecorded path.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "UVE-P2:L534",
+      "lane": 5,
+      "textSha": "5ed4783bbabf1b42",
+      "ref": "test:tests/release/nativeImpactActivation.test.js#upgraded project (older install without native binary, then update) reports the same",
+      "basis": "Upgrading an older install via the update path must yield the same native-impact state as a fresh install.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-09:443",
+      "lane": 6,
+      "textSha": "498d652e37c3a78f",
+      "ref": "test:tests/trace/b22/steeringContinuity.test.js#the exact original master and the latest steering are both reachable and new evidence binds to the latest revision",
+      "basis": "Fails if the journal stops returning the byte-exact master, the latest steering requirement (P-3) is not active/listed in restore, or new evidence is not bound to the latest task revision (r1 proof stays valid).",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-01:176",
+      "lane": 6,
+      "textSha": "37b053ebd27e2ca7",
+      "ref": "test:tests/trace/b22/steeringContinuity.test.js#a second session restores the steering, the stale worker and its next action, and reads the exact steering text",
+      "basis": "Fails if a second session restore loses the steering requirement, the stale-worker flag with its revisions and next action, the previous-session goal, or the exact steering bytes.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-01:324",
+      "lane": 6,
+      "textSha": "93e5f82547202e74",
+      "ref": "test:tests/trace/b22/normalizationFanout.test.js#six concurrent workers and a later resumed session invoke the translation for one vietnamese source exactly once",
+      "basis": "Fails if the reserve-before-invoke election or stored-record reuse breaks, letting a concurrent worker or a resumed session invoke the producer a second time or the measured call count exceed 1.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-04:105",
+      "lane": 6,
+      "textSha": "b336c57a30ab03a4",
+      "ref": "test:tests/trace/b22/assignmentRevision.test.js#a dispatch after owner steering records the current task revision together with anchors, Playbook, worktree, write scope and proof",
+      "basis": "Fails if the real dispatch hook stops recording the product-derived current task revision (2 after steering, 1 before) or drops anchors, Playbook, worktree, write scope or required proof from the assignment record.",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "The key values are supplied by the test, so only part of the sentence is proven. The test puts anchors, Playbook and proof into tool_input as ukit_anchors/ukit_playbook/ukit_proof, and the product only copies them into dispatch.packet. hooks.mjs:552 marks this as opt-in: 'recorded only when the dispatcher supplies ...; no engine emits them by default'. Nothing in the product derives these values or makes sure the assignment includes them. The test also reads the recorded event, not what the worker receives. The product-derived taskRevision (1 to 2) and the worktree/files recording are proven, but anchors, Playbook and proof are not."
+      }
+    }
+  ]
+}

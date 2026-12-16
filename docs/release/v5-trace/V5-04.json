@@ -325,7 +325,8 @@
     "r310": "test:tests/mission/v5ControlsTogether.test.js#grant, STOP, bound worktree and operator publish control each hold in the same mission",
     "r311": "doc:docs/release/evidence/v5-batch21-closures.json",
     "r312": "test:tests/trace/b21/v5-04-concurrent-ownership.test.js#[V5-04:136][V5-04:142] racing write dispatches that all declare the shared config file admit exactly one owner, the rest are refused naming that owner, disjoint files run in parallel, and the next writer is admitted only after the owner ends",
-    "r313": "test:tests/trace/b21/v5-09-stop-controller.test.js#[V5-04:451] STOP-like system or notification text does not stop the task, the owner STOP does, and an explicit resume restores eligibility on the same goal"
+    "r313": "test:tests/trace/b21/v5-09-stop-controller.test.js#[V5-04:451] STOP-like system or notification text does not stop the task, the owner STOP does, and an explicit resume restores eligibility on the same goal",
+    "r314": "doc:docs/release/evidence/v5-batch22-closures.json"
   },
   "requirements": [
     {"id":"001","textSha":"6d08341cfbd6e2c9","status":"partial","evidence":[],"gap":"process instruction; no product artifact proves it"},
@@ -432,7 +433,7 @@
     {"id":"102","textSha":"2d517642cd398324","status":"done","evidence":["r66"],"gap":""},
     {"id":"103","textSha":"c64908bc6d0f2d6e","status":"done","evidence":["r67"],"gap":""},
     {"id":"104","textSha":"1117e5e50e6439e4","status":"done","evidence":["r68"],"gap":""},
-    {"id":"105","textSha":"b336c57a30ab03a4","status":"partial","evidence":["r69"],"gap":"packet records lane/effort; revision, source anchors, Playbook, worktree, write scope and required proof not in the packet"},
+    {"id":"105","textSha":"b336c57a30ab03a4","status":"partial","evidence":["r69","r314"],"gap":"Batch 22 test was rejected by the independent audit: The key values are supplied by the test, so only part of the sentence is proven. The test puts anchors, Playbook and proof into tool_input as ukit_anchors/ukit_playbook/ukit_proof, and the product only copies them into dispatch.packet. hooks.mjs:552 marks this as opt-in: 'recorded only when the disp"},
     {"id":"106","textSha":"9019b2baf1bc6e9d","status":"done","evidence":["r70"],"gap":""},
     {"id":"107","textSha":"6cc62373fa73522a","status":"partial","evidence":["r71"],"gap":"reviewer independence text preserved; Sol independence and explicit primary integration ownership at dispatch not proven"},
     {"id":"108","textSha":"f628f20c00ed7b3b","status":"done","evidence":["r72"],"gap":""},

@@ -286,7 +286,9 @@
     "r271": "test:tests/trace/b21/v5-09-stop-controller.test.js#[V5-09:044] a foreign or stale controller cannot start, end, close or resume this task’s scheduling state; the authenticated holder can",
     "r272": "test:tests/trace/b21/v5-09-stop-controller.test.js#[V5-09:500] one owner STOP reaches the scheduler, the running workers, the live background job and the commit/publish guards, and a STOP racing new starts never leaves an unstopped worker",
     "r273": "test:tests/trace/b21/v5-09-stop-fence.test.js#[V5-09:488] after STOP a top-level Agent, a nested Agent launched by a running worker, every assignment of an omp Task batch and a new background shell job are all refused, and none holds a slot",
-    "r274": "test:tests/trace/b21/v5-09-stop-fence.test.js#[V5-09:490] acknowledgements, questions, prohibitions, system-origin \"continue\" and task notifications keep the fence; only an explicit owner resume re-admits work"
+    "r274": "test:tests/trace/b21/v5-09-stop-fence.test.js#[V5-09:490] acknowledgements, questions, prohibitions, system-origin \"continue\" and task notifications keep the fence; only an explicit owner resume re-admits work",
+    "r275": "test:tests/trace/b22/steeringContinuity.test.js#the exact original master and the latest steering are both reachable and new evidence binds to the latest revision",
+    "r276": "doc:docs/release/evidence/v5-batch22-closures.json"
   },
   "requirements": [
     {"id":"001","textSha":"0aff690d45f8454d","status":"partial","evidence":[],"gap":"process/title instruction; no product artifact or test proves it"},
@@ -731,7 +733,7 @@
     {"id":"440","textSha":"3e81c14cb30e093e","status":"partial","evidence":[],"gap":"no benchmark compares time/resource effect for final guard acceptance against an equivalent workload"},
     {"id":"441","textSha":"a94b6706ed5c3d52","status":"partial","evidence":["r26"],"gap":"v5Journey has a STOP journey and journey tests exist; no single end-to-end test combines all V5-09 workstreams (STOP, late, resume, dev-only, grant, release)"},
     {"id":"442","textSha":"efba1b8af9961fde","status":"partial","evidence":["r26","r237"],"gap":"no test binds each material V5-09 claim to evidence on the integrated result"},
-    {"id":"443","textSha":"498d652e37c3a78f","status":"partial","evidence":["r52","r2"],"gap":"original requirement reachable after restore is proven; latest steering evidence is tested in taskRevision"},
+    {"id":"443","textSha":"498d652e37c3a78f","status":"done","evidence":["r52","r2","r275","r276"],"gap":""},
     {"id":"444","textSha":"7bf5c31675bef2a1","status":"done","evidence":["r72"],"gap":""},
     {"id":"445","textSha":"6ce205e0c92d1839","status":"done","evidence":["r238"],"gap":""},
     {"id":"446","textSha":"2b03b8519debdff2","status":"partial","evidence":[],"gap":"no test records environment, invocation, expected, observed and terminal status for STOP guards"},
