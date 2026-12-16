@@ -102,7 +102,7 @@ describe('worker recycling and process-tree termination', () => {
       };
       for (const value of [limit - 1, limit]) {
         const worker = { actions: 0, rssMb: 0, dirty: false, reusedBatches: 0, fallbacks: [], [field]: value };
-        await runWithReuseGate({ persistentWorkers: true }, { reuseArgs: ['x'] },
+        await runWithReuseGate({ persistentWorkers: true }, { name: 'vitest', reuseArgs: ['x'] },
           { index: 1, files: ['f'], reuse: true }, worker, { runBatch });
       }
       expect(calls).toEqual([true, false]);

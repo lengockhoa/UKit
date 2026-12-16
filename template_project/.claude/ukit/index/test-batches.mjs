@@ -681,9 +681,23 @@ export function benchReuseDecision({ batchMs = [], reuseMs = [], orderDiffs = {}
   return { persistentReuse: faster && !orderDep, bestBatchMs: bestBatch, bestReuseMs: bestReuse, speedupVsBatch: Number((bestBatch / bestReuse).toFixed(2)), batchMsObservations: b, reason: reasons.join('; ') || 'faster and order-independent in this sample', policy: 'persistent reuse only if measurably faster AND no order dependence; manifest reuseSafe must also be true' };
 }
 
+// Worker reuse is only ever considered for an adapter whose manifest EXPLICITLY declares its reuse contract: a boolean
+// `isolation.reuseSafe` plus a non-empty `isolation.reason`. No manifest / missing or malformed declaration = fresh process,
+// even under the `persistentWorkers` opt-in. (A declared `reuseSafe:false` blocks automatic reuse; only the explicit owner
+// opt-in may override it, and every reused batch still passes the hygiene gate.)
+export function reuseDeclaration(manifest) {
+  const iso = manifest?.isolation;
+  if (!manifest) return { declared: false, reason: 'no capability manifest: reuse contract undeclared' };
+  if (typeof iso?.reuseSafe !== 'boolean') return { declared: false, reason: 'manifest does not declare isolation.reuseSafe (boolean)' };
+  if (typeof iso.reason !== 'string' || !iso.reason.trim()) return { declared: false, reason: 'manifest declares reuseSafe without an isolation.reason' };
+  return { declared: true, reuseSafe: iso.reuseSafe, reason: iso.reason };
+}
+
 export function isolationPolicy(framework, { evidence = null, persistent = false } = {}) {
   const m = adapterManifest(framework);
   const reasons = [];
+  const decl = reuseDeclaration(m);
+  if (m && !decl.declared) return { mode: 'fresh-process-batch', reasons: [`${decl.reason} (${framework}): fresh process`] };
   // Explicit config opt-in (`persistentWorkers`): reuse is allowed only for adapters that implement it, and every
   // reused batch is still gated at run time by the hygiene/contamination check with a fresh-process fallback.
   if (persistent && m && ADAPTERS[framework]?.reuseArgs) return { mode: 'persistent-reuse', reasons: ['config persistentWorkers=true; per-batch hygiene gate + fresh-process fallback on contamination'] };
@@ -963,7 +977,13 @@ const batchClean = (r) => r.complete && r.fileErrors.length === 0 && r.silentFil
 const failCount = (r) => r.results.filter((x) => x.outcome === 'failed' || x.outcome === 'error').length + r.fileErrors.length + (r.complete ? 0 : 1);
 export async function runWithReuseGate(ctx, adapter, batch, worker, deps = {}) {
   const run = deps.runBatch ?? runBatch;
-  const decision = worker ? shouldRecycle({ busy: false, dirty: worker.dirty, actions: worker.actions, rssMb: worker.rssMb ?? null }, DEFAULT_RECYCLE) : { recycle: true };
+  const decl = reuseDeclaration((deps.manifestFor ?? adapterManifest)(adapter.name));
+  if (ctx.persistentWorkers && batch.reuse && adapter.reuseArgs && worker && !decl.declared) {
+    worker.fallbacks.push({ index: batch.index, reason: `reuse refused: ${decl.reason}` });
+    return run(ctx, adapter, batch);
+  }
+  const decision = worker ? shouldRecycle({ busy: false, dirty: worker.dirty, actions: worker.actions, rssMb: worker.rssMb ?? null }, ctx.recyclePolicy ?? DEFAULT_RECYCLE) : { recycle: true };
+  if (worker && decision.recycle && !worker.recycleReason) worker.recycleReason = decision.reason;
   if (!ctx.persistentWorkers || !batch.reuse || !adapter.reuseArgs || !worker || decision.recycle) return run(ctx, adapter, batch);
   const reused = await run({ ...ctx, reuse: true }, adapter, batch);
   worker.reusedBatches += 1; worker.actions += batch.files.length;
@@ -1013,7 +1033,7 @@ async function runSuiteInner(ctx, framework, deps = {}) {
   summary.oversized = planned.oversized;
   if (planned.failFirst) summary.failFirst = planned.failFirst;
   summary.isolationPolicy = policy;
-  if (ctx.persistentWorkers) summary.persistentWorkers = { reusedBatches: worker.reusedBatches, fallbacks: worker.fallbacks, retired: worker.dirty };
+  if (ctx.persistentWorkers) summary.persistentWorkers = { reusedBatches: worker.reusedBatches, fallbacks: worker.fallbacks, retired: worker.dirty, ...(worker.recycleReason ? { recycled: worker.recycleReason } : {}) };
   summary.fileResults = uve.fileResultsOf(batchResults);
   // Flaky (passed only on retry) files are never clean evidence: fileOk() alone would accept them, evidenceOk() does not.
   for (const x of summary.flaky) if (summary.fileResults[x.file]) summary.fileResults[x.file].flaky = (summary.fileResults[x.file].flaky ?? 0) + 1;

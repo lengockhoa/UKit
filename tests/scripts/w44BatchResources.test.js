@@ -66,7 +66,7 @@ describe('sequential resource-aware batches', () => {
 
 describe('no duplicated subprocess or fixture work', () => {
   const ctx = { persistentWorkers: true };
-  const adapter = { reuseArgs: () => [] };
+  const adapter = { name: 'vitest', reuseArgs: () => [] };
   const res = (o = {}) => ({ index: 1, files: ['a'], complete: true, fileErrors: [], silentFiles: [], results: [{ id: 'a > x', outcome: 'passed' }], peakRss: 100 * MB, ...o });
 
   // V5-13 #146
