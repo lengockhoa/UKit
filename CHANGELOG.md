@@ -2,6 +2,17 @@
 
 All notable changes to UKit are documented here.
 
+## 5.2.67 - 2026-12-16
+
+### Batch 23: rewritten proofs for the 60 audit-rejected items; owner-class items decided item by item
+- UVE evidence integrity is now an HMAC keyed by a per-install key (`~/.ukit/uve-integrity.key`, mode 0600, created on first signing). A store-only writer can no longer re-forge a record; legacy unkeyed records are rejected and re-run, never re-signed. The values (hashed) of allow-listed environment variables are part of the evidence key. The threat model (`docs/release/uve-threat-model.md`) states the boundary. Because `uve.mjs` changed, earlier recorded shadow evidence no longer counts toward the gate until re-recorded (fails safe: the full suite runs).
+- UVE runner: worker reuse requires an adapter manifest that declares `reuseSafe` with a reason; `history.json` carries a schema number and an unknown schema is read as cold.
+- Release report: a native target is reported verified only with a passing evidence record; an empty, FAIL or missed record leaves it unverified with the reason.
+- Mission: a recorded decision goes stale when its task is revised or cancelled (`decisionValidity`), and the closure report names what must be re-verified with recovery details. The dispatch hook records an assignment packet derived from mission state (live requirements, Playbook, unverified acceptance) when the dispatcher supplies none; declared write paths that escape the project (judged on real paths, so a symlinked root alias is not flagged) are warned; writers in different claimed worktrees no longer conflict; evidence carries its requirement id and evidence naming another requirement is rejected.
+- Handback gate blocks needless permission questions (English and Vietnamese) while necessary questions still reach the owner; Sol advisor labels live observations and cached replays differently.
+- Install/update: owner-edited managed files that were replaced are listed in full on their own line with their backup location; unedited replacements are summarised.
+- Evidence: of the 60 items rejected in batches 21-22, 48 now close through rewritten tests accepted by an independent audit (11 after a fix round and re-audit); 12 stay partial with the precise remaining gap. The 1256 owner-class items were judged against their master sentence: 59 are n/a (33 crosswalk/reference headings, 13 build-run-only steps, 13 owner-publication-approval items superseded by PROJECT_IMPORTANT §4.4), each confirmed by a second independent reviewer; the other 1197 stay open with the artifact or product proof they need. Ledger: done 5570 -> 5618, n/a 10 -> 69 of 11789. Guard test `v5Batch23Closures`.
+
 ## 5.2.66 - 2026-12-16
 
 ### Batch 22: UVE (verification engine) behaviour tests mapped item by item; fixes found by them
