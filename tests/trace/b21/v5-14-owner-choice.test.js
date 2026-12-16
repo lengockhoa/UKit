@@ -56,7 +56,18 @@ describe('latest explicit authorized owner choice', () => {
 });
 
 describe('explicit owner option that differs from provider advice', () => {
-  it('[V5-14:242][V5-14:243] with the provider recommending "review", the owner\'s explicit "investigation" is what the route dispatcher applies', async () => {
+  it('[V5-14:263] a clear recommendation changes the dispatched route with no owner question and no owner input', async () => {
+    writeAcceptCachedResult(root, 'clear', ans('review', { probabilities: { review: 0.9, investigation: 0.05 } }), null);
+    const { rs, outcome } = await dispatch('clear');
+    expect(rs.intent.kind).toBe('review');
+    expect(outcome).toMatchObject({ applied: true, value: 'review' });
+    expect(outcome.choice).toBeUndefined();
+    expect(readPendingConfirmation(root, SID)).toBeNull();
+    // counterfactual: the same flow under a tie does not start the action; it stays on the deterministic route.
+    writeAcceptCachedResult(root, 'tie2', ans('review', { probabilities: TIE }), null);
+    expect((await dispatch('tie2')).rs.intent.kind).toBe('mutation');
+  });
+  it('[V5-14:242][V5-14:243][V5-14:406] with the provider recommending "review", the owner\'s explicit "investigation" is what the route dispatcher applies', async () => {
     writeAcceptCachedResult(root, 'tie', ans('review', { probabilities: TIE }), null);
     // counterfactual: without an owner choice nothing is applied and the provider's recommendation is only offered first.
     const none = await dispatch('tie');
@@ -122,6 +133,18 @@ describe('plain choices without typed phrases', () => {
     expect((await say('2')).stdout).toContain('(move-gcs)');
     propose();
     expect((await say('S3 nhé')).stdout).toContain('(keep-s3)');
+  });
+  it('[V5-14:301] one plain reply settles the choice: it is recorded, nothing stays pending, and a repeat reply is not treated as a second answer', async () => {
+    route('T1');
+    propose();
+    const r = await say('1');
+    expect(r.stdout).toContain('Owner chọn phương án "S3" (keep-s3)');
+    expect(r.stdout).toContain('tiếp tục cùng task');
+    expect(readPendingConfirmation(root, SID)).toBeNull();
+    expect(stored()).toMatchObject({ status: 'selected', selectedOption: 'keep-s3' });
+    // a further "2" is not a second interaction on the same choice: nothing changes.
+    expect((await say('2')).stdout).toBe('');
+    expect(stored().selectedOption).toBe('keep-s3');
   });
 });
 
