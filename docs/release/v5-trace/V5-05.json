@@ -273,7 +273,9 @@
     "r258": "doc:docs/release/evidence/v5-05-06-installed-live-2026-12-15.json",
     "r259": "test:tests/release/v5DirectorPlaybookLive.test.js#the ledger closes exactly the proved items the independent audit accepted",
     "r260": "doc:docs/release/evidence/v5-05-06-installed-live-2026-12-16.json",
-    "r261": "test:tests/release/v5DirectorPlaybookLive.test.js#the ledger closes exactly the items the newest record's independent audit accepted"
+    "r261": "test:tests/release/v5DirectorPlaybookLive.test.js#the ledger closes exactly the items the newest record's independent audit accepted",
+    "r262": "doc:docs/release/evidence/v5-batch20-test-mapping.json",
+    "r263": "test:tests/mission/v5ControlsTogether.test.js#grant, STOP, bound worktree and operator publish control each hold in the same mission"
   },
   "requirements": [
     {"id":"001","textSha":"8bd0e15888cd240b","status":"partial","evidence":[],"gap":"Process/conduct sentence \"Implement and verify V5-05 in the authorized UKit checkout through its normal installed work\": no product artifact or test proves it"},
@@ -285,7 +287,7 @@
     {"id":"007","textSha":"aa2ae486d0c58842","status":"partial","evidence":[],"gap":"Process/conduct sentence \"Resolve the exact accepted scope from the full master, authentic steering, and repository po\": no product artifact or test proves it"},
     {"id":"008","textSha":"5ef83c8711ae6ee4","status":"done","evidence":["r1"],"gap":""},
     {"id":"009","textSha":"43c9451ec8ab09ca","status":"partial","evidence":[],"gap":"Process/conduct sentence \"Use the current implementation, tests, Playbooks, Skills, and package workflow where they sa\": no product artifact or test proves it"},
-    {"id":"010","textSha":"370c35ae8719a63f","status":"partial","evidence":["r2","r3"],"gap":"audit downgrade: STOP and worktree ownership covered; actual authorization and operator controls not exercised."},
+    {"id":"010","textSha":"370c35ae8719a63f","status":"done","evidence":["r2","r3","r263","r262"],"gap":""},
     {"id":"011","textSha":"2ad18a73b09a8fb6","status":"partial","evidence":[],"gap":"Process/conduct sentence \"Decide routine reversible details with established defaults and eligible Unic Decision recom\": no product artifact or test proves it"},
     {"id":"012","textSha":"1beee886ac1a0c48","status":"partial","evidence":[],"gap":"Process/conduct sentence \"Ask the owner only for essential missing information, actual authorization, or a material un\": no product artifact or test proves it"},
     {"id":"013","textSha":"4a11f591710740d6","status":"done","evidence":["r4"],"gap":""},

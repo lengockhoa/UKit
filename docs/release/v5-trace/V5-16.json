@@ -227,7 +227,11 @@
     "r212": "test:tests/e2e/w160UpdateHygiene.test.js#reports a recorded file dropped from the new manifest that is still on disk unchanged",
     "r213": "doc:docs/release/registry-consumer-evidence/local-5.2.59-registry-update-hygiene-darwin-arm64-simple.json",
     "r214": "test:tests/e2e/w160UpdateHygiene.test.js#a path retired by a real re-install is removed and counted; leaving its bytes behind is caught",
-    "r215": "test:tests/e2e/w160UpdateHygiene.test.js#a tombstone never excuses UKit bytes left on disk; only owner bytes or an unhashed tombstone are allowed"
+    "r215": "test:tests/e2e/w160UpdateHygiene.test.js#a tombstone never excuses UKit bytes left on disk; only owner bytes or an unhashed tombstone are allowed",
+    "r216": "doc:docs/release/evidence/v5-batch20-test-mapping.json",
+    "r217": "test:tests/mission/v5ControlsTogether.test.js#grant, STOP, bound worktree and operator publish control each hold in the same mission",
+    "r218": "test:tests/mission/w51GoalIdentity.test.js#worker, reviewer, background job, failed-worker recovery and integration all carry one task id and one Goal id",
+    "r219": "test:tests/mission/w51GoalIdentity.test.js#with a dependency, a reviewer and an authorization pending, approved independent work is still ready and allowed"
   },
   "requirements": [
     {"id":"001","textSha":"ad6c615f4afe159c","status":"partial","evidence":[],"gap":"Process/conduct instruction to the implementing agent; no product artifact proves it"},
@@ -237,12 +241,12 @@
     {"id":"005","textSha":"c33d0e323bad9b3e","status":"partial","evidence":[],"gap":"Process/conduct instruction to the implementing agent; no product artifact proves it"},
     {"id":"006","textSha":"890ab5635f32d512","status":"partial","evidence":[],"gap":"Process/conduct instruction to the implementing agent; no product artifact proves it"},
     {"id":"007","textSha":"aa2ae486d0c58842","status":"partial","evidence":[],"gap":"Process/conduct instruction to the implementing agent; no product artifact proves it"},
-    {"id":"008","textSha":"5ef83c8711ae6ee4","status":"partial","evidence":[],"gap":"Process/conduct instruction to the implementing agent; no product artifact proves it"},
+    {"id":"008","textSha":"5ef83c8711ae6ee4","status":"done","evidence":["r218","r216"],"gap":""},
     {"id":"009","textSha":"43c9451ec8ab09ca","status":"partial","evidence":[],"gap":"Process/conduct instruction to the implementing agent; no product artifact proves it"},
-    {"id":"010","textSha":"370c35ae8719a63f","status":"partial","evidence":[],"gap":"Process/conduct instruction to the implementing agent; no product artifact proves it"},
+    {"id":"010","textSha":"370c35ae8719a63f","status":"done","evidence":["r217","r216"],"gap":""},
     {"id":"011","textSha":"2ad18a73b09a8fb6","status":"partial","evidence":[],"gap":"Process/conduct instruction to the implementing agent; no product artifact proves it"},
     {"id":"012","textSha":"1beee886ac1a0c48","status":"partial","evidence":[],"gap":"Process/conduct instruction to the implementing agent; no product artifact proves it"},
-    {"id":"013","textSha":"4a11f591710740d6","status":"partial","evidence":[],"gap":"Process/conduct instruction to the implementing agent; no product artifact proves it"},
+    {"id":"013","textSha":"4a11f591710740d6","status":"done","evidence":["r219","r216"],"gap":""},
     {"id":"014","textSha":"ecec70455268c264","status":"partial","evidence":[],"gap":"Process/conduct instruction to the implementing agent; no product artifact proves it"},
     {"id":"015","textSha":"f21196c31e911ad6","status":"partial","evidence":[],"gap":"Process/conduct instruction to the implementing agent; no product artifact proves it"},
     {"id":"016","textSha":"4b5e82fcf3866930","status":"partial","evidence":[],"gap":"Process/conduct instruction to the implementing agent; no product artifact proves it"},

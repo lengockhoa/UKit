@@ -4,17 +4,17 @@ Sinh bởi `node scripts/release/trace-classify.mjs` từ `docs/release/v5-trace
 Đây là phân loại để lập kế hoạch, KHÔNG phải bằng chứng: không mục nào đổi trạng thái vì file này. Mỗi mục chưa xong được xếp vào đúng một nhóm theo "gap" đã ghi trong ledger.
 Độ chính xác: quy tắc đọc chữ trong gap, không đọc code. Kiểm tay 60 mục ngẫu nhiên lúc tạo (5.2.61): khoảng 8% xếp nhóm còn tranh cãi. Gap viết trước một bản sửa có thể đã cũ (ví dụ V5-02 "no native adapter" viết trước adapter của batch 15) — trước khi đóng mục nào phải kiểm lại trên code hiện tại.
 
-Tổng mục chưa xong: **6526** (partial 6521, open 5).
+Tổng mục chưa xong: **6481** (partial 6476, open 5).
 
 ## Nhóm
 
 | Nhóm | Số mục | Ý nghĩa |
 |---|---:|---|
-| owner | 1277 | Chỉ owner quyết: câu quy trình/ứng xử của agent, tiêu đề, bước báo cáo — không có sản phẩm nào chứng minh được; owner chốt n/a có lý do, hoặc chỉ định bằng chứng chấp nhận |
+| owner | 1256 | Chỉ owner quyết: câu quy trình/ứng xử của agent, tiêu đề, bước báo cáo — không có sản phẩm nào chứng minh được; owner chốt n/a có lý do, hoặc chỉ định bằng chứng chấp nhận |
 | report | 287 | Báo cáo / bản ghi bằng chứng: báo cáo cuối tiếng Việt, tiêu chí hoàn thành, hoặc bản ghi "chạy gì, ở đâu, kết quả gì" cho từng câu — sinh được từ ledger + mission journal, owner xác nhận mẫu |
 | uve | 665 | UVE/UVE-P2 mới có bằng chứng theo chủ đề — cần test riêng cho từng dòng (kiểm chứng bằng test) |
-| test | 1219 | Kiểm chứng được bằng test trong repo — thiếu test khẳng định đúng câu đó |
-| live | 1707 | Cần chạy thật: dự án cài thật, registry npm, host Claude Code/Codex/omp, CI nhiều hệ điều hành, hoặc một chu kỳ release thật |
+| test | 1196 | Kiểm chứng được bằng test trong repo — thiếu test khẳng định đúng câu đó |
+| live | 1706 | Cần chạy thật: dự án cài thật, registry npm, host Claude Code/Codex/omp, CI nhiều hệ điều hành, hoặc một chu kỳ release thật |
 | measure | 959 | Cần đo đạc: hiệu năng, độ trễ, benchmark, eval độc lập — chạy nhiều lần, ghi số thật |
 | limit | 330 | Giới hạn kỹ thuật đã biết — cần làm thêm sản phẩm, hoặc owner chấp nhận giới hạn đó |
 | unclassified | 82 | Chưa phân loại được từ gap đã ghi — cần đọc tay |
@@ -25,49 +25,49 @@ Tổng mục chưa xong: **6526** (partial 6521, open 5).
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | UVE | 30 | 0 | 0 | 38 | 107 | 138 | 329 | 6 | 648 |
 | UVE-P2 | 0 | 0 | 665 | 2 | 7 | 0 | 0 | 0 | 674 |
-| V5-01 | 142 | 10 | 0 | 18 | 40 | 12 | 0 | 7 | 229 |
-| V5-02 | 45 | 13 | 0 | 24 | 211 | 34 | 0 | 4 | 331 |
-| V5-03 | 53 | 32 | 0 | 56 | 26 | 43 | 0 | 8 | 218 |
-| V5-04 | 108 | 19 | 0 | 20 | 28 | 35 | 0 | 6 | 216 |
-| V5-05 | 32 | 10 | 0 | 46 | 114 | 0 | 0 | 0 | 202 |
-| V5-06 | 42 | 16 | 0 | 75 | 131 | 1 | 0 | 0 | 265 |
-| V5-07 | 16 | 14 | 0 | 90 | 70 | 15 | 0 | 11 | 216 |
-| V5-08 | 8 | 16 | 0 | 87 | 72 | 19 | 0 | 7 | 209 |
-| V5-09 | 21 | 15 | 0 | 139 | 40 | 24 | 0 | 2 | 241 |
-| V5-10 | 36 | 0 | 0 | 111 | 53 | 18 | 0 | 1 | 219 |
-| V5-11 | 35 | 0 | 0 | 86 | 233 | 0 | 0 | 2 | 356 |
-| V5-12 | 73 | 20 | 0 | 11 | 33 | 125 | 0 | 5 | 267 |
-| V5-13 | 19 | 0 | 0 | 64 | 34 | 213 | 0 | 5 | 335 |
-| V5-14 | 44 | 28 | 0 | 61 | 56 | 32 | 0 | 1 | 222 |
-| V5-15 | 49 | 28 | 0 | 74 | 45 | 46 | 0 | 0 | 242 |
-| V5-16 | 184 | 28 | 0 | 39 | 28 | 24 | 0 | 7 | 310 |
-| V5-17 | 236 | 19 | 0 | 12 | 5 | 13 | 1 | 6 | 292 |
-| V5-18 | 34 | 0 | 0 | 57 | 45 | 163 | 0 | 2 | 301 |
-| V5-19 | 33 | 0 | 0 | 62 | 237 | 1 | 0 | 0 | 333 |
-| V5-20 | 37 | 19 | 0 | 47 | 92 | 3 | 0 | 2 | 200 |
+| V5-01 | 141 | 10 | 0 | 16 | 40 | 12 | 0 | 7 | 226 |
+| V5-02 | 45 | 13 | 0 | 23 | 211 | 34 | 0 | 4 | 330 |
+| V5-03 | 53 | 32 | 0 | 55 | 26 | 43 | 0 | 8 | 217 |
+| V5-04 | 108 | 19 | 0 | 18 | 27 | 35 | 0 | 6 | 213 |
+| V5-05 | 32 | 10 | 0 | 45 | 114 | 0 | 0 | 0 | 201 |
+| V5-06 | 39 | 16 | 0 | 75 | 131 | 1 | 0 | 0 | 262 |
+| V5-07 | 16 | 14 | 0 | 84 | 70 | 15 | 0 | 11 | 210 |
+| V5-08 | 8 | 16 | 0 | 86 | 72 | 19 | 0 | 7 | 208 |
+| V5-09 | 21 | 15 | 0 | 138 | 40 | 24 | 0 | 2 | 240 |
+| V5-10 | 36 | 0 | 0 | 107 | 53 | 18 | 0 | 1 | 215 |
+| V5-11 | 33 | 0 | 0 | 86 | 233 | 0 | 0 | 2 | 354 |
+| V5-12 | 73 | 20 | 0 | 10 | 33 | 125 | 0 | 5 | 266 |
+| V5-13 | 17 | 0 | 0 | 64 | 34 | 213 | 0 | 5 | 333 |
+| V5-14 | 44 | 28 | 0 | 60 | 56 | 32 | 0 | 1 | 221 |
+| V5-15 | 49 | 28 | 0 | 73 | 45 | 46 | 0 | 0 | 241 |
+| V5-16 | 181 | 28 | 0 | 39 | 28 | 24 | 0 | 7 | 307 |
+| V5-17 | 232 | 19 | 0 | 11 | 5 | 13 | 1 | 6 | 287 |
+| V5-18 | 32 | 0 | 0 | 57 | 45 | 163 | 0 | 2 | 299 |
+| V5-19 | 31 | 0 | 0 | 62 | 237 | 1 | 0 | 0 | 331 |
+| V5-20 | 35 | 19 | 0 | 47 | 92 | 3 | 0 | 2 | 198 |
 
 ## Lý do lặp lại nhiều nhất trong từng nhóm
 
 Các mục cùng một lý do thường đóng được bằng CÙNG một lần chạy hoặc CÙNG một quyết định của owner.
 
-### owner — 1277 mục, 255 lý do khác nhau
+### owner — 1256 mục, 255 lý do khác nhau
 
-- 165 · V5-17 · Process/hand-off sentence; no product artifact proves it
+- 164 · V5-17 · Process/hand-off sentence; no product artifact proves it
 - 79 · V5-04 · generic process/evidence-hygiene clause; no VN-N-specific test or commit proves this obligation for the subagent scheduler
-- 70 · V5-01, V5-03, V5-04, V5-11, V5-13 · process instruction; no product artifact proves it
-- 40 · V5-16, V5-17 · Process/conduct instruction to the implementing agent; no product artifact proves it
+- 66 · V5-01, V5-03, V5-04, V5-11, V5-13 · process instruction; no product artifact proves it
 - 38 · V5-05, V5-06 · Baseline/investigation step "…": an agent action; no repo test or artifact records it
 - 35 · V5-10 · heading/process wording; no product artifact or test proves it
-- 34 · V5-18, V5-19 · Conduct/intake instruction to the implementing agent; no product artifact or test proves "…"
+- 34 · V5-16, V5-17 · Process/conduct instruction to the implementing agent; no product artifact proves it
 - 32 · V5-18, V5-19 · Baseline/reproduction step with no stored artifact or test for this sentence: "…"
-- 32 · V5-05, V5-06 · Process/conduct sentence "…": no product artifact or test proves it
+- 30 · V5-18, V5-19 · Conduct/intake instruction to the implementing agent; no product artifact or test proves "…"
+- 29 · V5-05, V5-06 · Process/conduct sentence "…": no product artifact or test proves it
 - 24 · V5-16, V5-17 · Section heading
 - 23 · V5-12 · process instruction; no product artifact proves it (agent conduct for this VN-N run)
 - 20 · UVE · baseline only in the Sol plan; no repo-shipped audit artifact
 - 19 · V5-01 · process instruction; no product artifact proves it; baseline/process step with no product artifact proving it for VN-N
 - 17 · V5-03 · process instruction; no product artifact proves it for this row
-- 16 · V5-20 · process instruction; no product artifact proves it (row-level orchestration/scope directive).
-- … 240 lý do khác, 633 mục
+- 15 · V5-17 · Baseline/process instruction; no product artifact proves it
+- … 240 lý do khác, 631 mục
 
 ### report — 287 mục, 156 lý do khác nhau
 
@@ -92,11 +92,11 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 
 - 665 · UVE-P2 · Theme-level UVE coverage only; no line-specific proof recorded for this entry.
 
-### test — 1219 mục, 733 lý do khác nhau
+### test — 1196 mục, 712 lý do khác nhau
 
 - 110 · V5-05, V5-06 · No test shows this sentence: "…"; needs a test of the named behaviour, not found in tests/
 - 62 · V5-19 · Implement directive "…": existing vNTelemetry/dispatchSpan/delay tests do not pin this exact behaviour
-- 48 · V5-10 · no test proves, as a distinct case: "…"
+- 47 · V5-10 · no test proves, as a distinct case: "…"
 - 44 · V5-18 · Implement directive "…": no test pins this exact behaviour; related index/safe-patch tests do not cover i
 - 20 · UVE · no lean pass over UVE modules; upgrade from N.N.x state not tested in migration-check
 - 18 · V5-20 · No owner-steering amendment test for language policy (new VI steering, effective revision).
@@ -109,9 +109,9 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 11 · V5-11 · No test asserts: "…"; delivery audit/final status not proven
 - 9 · V5-20 · No inspection of generated Goal/worker/Sol/verification artifacts for English context.
 - 9 · V5-20 · No steering-during-active-work verification for new VI content handled once.
-- … 718 lý do khác, 797 mục
+- … 697 lý do khác, 775 mục
 
-### live — 1707 mục, 528 lý do khác nhau
+### live — 1706 mục, 528 lý do khác nhau
 
 - 167 · V5-11 · No test asserts: "…"; live observation on real installed consumer / registry not available
 - 134 · V5-19 · Verify step "…": needs a live installed-consumer or real stalled-run observation that no test or artifact
@@ -128,7 +128,7 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 18 · V5-20 · No recorded matched EN/VI installed run with normalization traces across fan-out/resume; baseline step lacks artifact.
 - 17 · V5-05, V5-06 · Installed observation on N.N.N (docs/release/evidence/vN-N-N-installed-live-N-N-N.json) did not prove it: wording demands real/live executio
 - 16 · UVE · no testmon evaluation; no non-JS graph; Windows/Linux execution host-limited
-- … 513 lý do khác, 911 mục
+- … 513 lý do khác, 910 mục
 
 ### measure — 959 mục, 333 lý do khác nhau
 

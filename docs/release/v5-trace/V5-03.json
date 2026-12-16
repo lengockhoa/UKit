@@ -306,7 +306,9 @@
     "r291": "test:tests/scripts/verifyReleaseSourceParity.test.js#passes when the local tag, the origin tag and GitHub Latest all name the candidate",
     "r292": "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-spaced.json",
     "r293": "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-consumer-darwin-arm64-spaced.json",
-    "r294": "test:tests/mission/a38ReleaseProofKinds.test.js#a consumer-named requirement stays open until consumer proof is recorded"
+    "r294": "test:tests/mission/a38ReleaseProofKinds.test.js#a consumer-named requirement stays open until consumer proof is recorded",
+    "r295": "doc:docs/release/evidence/v5-batch20-test-mapping.json",
+    "r296": "test:tests/mission/v5ControlsTogether.test.js#grant, STOP, bound worktree and operator publish control each hold in the same mission"
   },
   "requirements": [
     {"id":"001","textSha":"bf1b04a32271ced9","status":"partial","evidence":[],"gap":"V5-03 umbrella: individual seams are tested, but no single installed normal-workflow run of the whole slice on the current 5.2.33 candidate is recorded"},
@@ -318,7 +320,7 @@
     {"id":"007","textSha":"aa2ae486d0c58842","status":"partial","evidence":[],"gap":"process instruction; no product artifact resolves accepted scope from master + steering for this row"},
     {"id":"008","textSha":"5ef83c8711ae6ee4","status":"done","evidence":["r1"],"gap":""},
     {"id":"009","textSha":"43c9451ec8ab09ca","status":"partial","evidence":[],"gap":"process instruction; no product artifact proves it"},
-    {"id":"010","textSha":"370c35ae8719a63f","status":"partial","evidence":[],"gap":"decision-as-data guard tested; worktree ownership and operator controls honored during execution not shown by a decision-path test"},
+    {"id":"010","textSha":"370c35ae8719a63f","status":"done","evidence":["r296","r295"],"gap":""},
     {"id":"011","textSha":"2ad18a73b09a8fb6","status":"done","evidence":["r2","r3"],"gap":""},
     {"id":"012","textSha":"1beee886ac1a0c48","status":"partial","evidence":["r4","r5"],"gap":"audit downgrade: Only tie->choice and unavailable->no-ask covered; asking for missing info/authorization and suppressing other routine asks not exercised."},
     {"id":"013","textSha":"4a11f591710740d6","status":"done","evidence":["r6","r7"],"gap":""},

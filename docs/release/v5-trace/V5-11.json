@@ -174,7 +174,10 @@
     "r159": "test:tests/scripts/verifyReleaseSourceParity.test.js#passes when the local tag, the origin tag and GitHub Latest all name the candidate",
     "r160": "test:tests/release/stagedReleaseConflict.test.js#existing version with different integrity and no intent is a precise conflict, never published over",
     "r161": "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-spaced.json",
-    "r162": "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-consumer-darwin-arm64-spaced.json"
+    "r162": "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-consumer-darwin-arm64-spaced.json",
+    "r163": "doc:docs/release/evidence/v5-batch20-test-mapping.json",
+    "r164": "test:tests/mission/v5ControlsTogether.test.js#grant, STOP, bound worktree and operator publish control each hold in the same mission",
+    "r165": "test:tests/mission/w51GoalIdentity.test.js#worker, reviewer, background job, failed-worker recovery and integration all carry one task id and one Goal id"
   },
   "requirements": [
     {"id":"001","textSha":"5a2c122713e54b1c","status":"partial","evidence":[],"gap":"process instruction; no product artifact proves it"},
@@ -184,9 +187,9 @@
     {"id":"005","textSha":"c33d0e323bad9b3e","status":"partial","evidence":[],"gap":"process instruction; no product artifact proves it"},
     {"id":"006","textSha":"890ab5635f32d512","status":"partial","evidence":[],"gap":"process instruction; no product artifact proves it"},
     {"id":"007","textSha":"aa2ae486d0c58842","status":"partial","evidence":[],"gap":"process instruction; no product artifact proves it"},
-    {"id":"008","textSha":"5ef83c8711ae6ee4","status":"partial","evidence":[],"gap":"process instruction; no product artifact proves it"},
+    {"id":"008","textSha":"5ef83c8711ae6ee4","status":"done","evidence":["r165","r163"],"gap":""},
     {"id":"009","textSha":"43c9451ec8ab09ca","status":"partial","evidence":[],"gap":"process instruction; no product artifact proves it"},
-    {"id":"010","textSha":"370c35ae8719a63f","status":"partial","evidence":[],"gap":"process instruction; no product artifact proves it"},
+    {"id":"010","textSha":"370c35ae8719a63f","status":"done","evidence":["r164","r163"],"gap":""},
     {"id":"011","textSha":"2ad18a73b09a8fb6","status":"partial","evidence":[],"gap":"process instruction; no product artifact proves it"},
     {"id":"012","textSha":"1beee886ac1a0c48","status":"partial","evidence":[],"gap":"process instruction; no product artifact proves it"},
     {"id":"013","textSha":"4a11f591710740d6","status":"done","evidence":["r1"],"gap":""},

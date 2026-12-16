@@ -217,7 +217,11 @@
     "r202": "doc:docs/release/evidence/v5-05-06-installed-live-2026-12-15.json",
     "r203": "test:tests/release/v5DirectorPlaybookLive.test.js#the ledger closes exactly the proved items the independent audit accepted",
     "r204": "doc:docs/release/evidence/v5-05-06-installed-live-2026-12-16.json",
-    "r205": "test:tests/release/v5DirectorPlaybookLive.test.js#the ledger closes exactly the items the newest record's independent audit accepted"
+    "r205": "test:tests/release/v5DirectorPlaybookLive.test.js#the ledger closes exactly the items the newest record's independent audit accepted",
+    "r206": "doc:docs/release/evidence/v5-batch20-test-mapping.json",
+    "r207": "test:tests/mission/v5ControlsTogether.test.js#grant, STOP, bound worktree and operator publish control each hold in the same mission",
+    "r208": "test:tests/mission/w51GoalIdentity.test.js#worker, reviewer, background job, failed-worker recovery and integration all carry one task id and one Goal id",
+    "r209": "test:tests/mission/w51GoalIdentity.test.js#with a dependency, a reviewer and an authorization pending, approved independent work is still ready and allowed"
   },
   "requirements": [
     {"id":"001","textSha":"7c1cd5ff5f0dc2b2","status":"partial","evidence":[],"gap":"Process/conduct sentence \"Implement and verify V5-06 in the authorized UKit checkout through its normal installed work\": no product artifact or test proves it"},
@@ -227,12 +231,12 @@
     {"id":"005","textSha":"c33d0e323bad9b3e","status":"partial","evidence":[],"gap":"Process/conduct sentence \"Join the existing v5 integration task when this assignment belongs to it and its recorded ow\": no product artifact or test proves it"},
     {"id":"006","textSha":"890ab5635f32d512","status":"partial","evidence":[],"gap":"Process/conduct sentence \"Start a scoped root task through the normal runtime when the owner delegated this work indep\": no product artifact or test proves it"},
     {"id":"007","textSha":"aa2ae486d0c58842","status":"partial","evidence":[],"gap":"Process/conduct sentence \"Resolve the exact accepted scope from the full master, authentic steering, and repository po\": no product artifact or test proves it"},
-    {"id":"008","textSha":"5ef83c8711ae6ee4","status":"partial","evidence":[],"gap":"Process/conduct sentence \"Preserve the canonical task and Goal identity across dispatch, review, background jobs, reco\": no product artifact or test proves it"},
+    {"id":"008","textSha":"5ef83c8711ae6ee4","status":"done","evidence":["r208","r206"],"gap":""},
     {"id":"009","textSha":"43c9451ec8ab09ca","status":"partial","evidence":[],"gap":"Process/conduct sentence \"Use the current implementation, tests, Playbooks, Skills, and package workflow where they sa\": no product artifact or test proves it"},
-    {"id":"010","textSha":"370c35ae8719a63f","status":"partial","evidence":[],"gap":"Process/conduct sentence \"Honor actual authorization, STOP, worktree ownership, and operator controls during execution\": no product artifact or test proves it"},
+    {"id":"010","textSha":"370c35ae8719a63f","status":"done","evidence":["r207","r206"],"gap":""},
     {"id":"011","textSha":"2ad18a73b09a8fb6","status":"partial","evidence":[],"gap":"Process/conduct sentence \"Decide routine reversible details with established defaults and eligible Unic Decision recom\": no product artifact or test proves it"},
     {"id":"012","textSha":"1beee886ac1a0c48","status":"partial","evidence":[],"gap":"Process/conduct sentence \"Ask the owner only for essential missing information, actual authorization, or a material un\": no product artifact or test proves it"},
-    {"id":"013","textSha":"4a11f591710740d6","status":"partial","evidence":[],"gap":"Process/conduct sentence \"Continue approved independent work when a specific dependency, reviewer, or authorization is\": no product artifact or test proves it"},
+    {"id":"013","textSha":"4a11f591710740d6","status":"done","evidence":["r209","r206"],"gap":""},
     {"id":"014","textSha":"ecec70455268c264","status":"partial","evidence":[],"gap":"Process/conduct sentence \"Use parallel assignments when their dependencies, write scopes, and resource budgets allow u\": no product artifact or test proves it"},
     {"id":"015","textSha":"f21196c31e911ad6","status":"partial","evidence":[],"gap":"Process/conduct sentence \"Keep one primary integration owner and respect the task-wide worker cap and lower effective\": no product artifact or test proves it"},
     {"id":"016","textSha":"4b5e82fcf3866930","status":"partial","evidence":[],"gap":"Process/conduct sentence \"Use English for implementation, coordination, review, and verification work.\": no product artifact or test proves it"},

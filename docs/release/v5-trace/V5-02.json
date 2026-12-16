@@ -244,7 +244,9 @@
     "r229": "test:tests/e2e/w160SolReviewInstalledGoal.test.js#runs the hooks registered in the consumer settings.json from the consumer copies, not the repo template",
     "r230": "test:tests/e2e/w160SolReviewInstalledGoal.test.js#records the prompt, requirement, one goal.activate and the dispatch in order",
     "r231": "test:tests/e2e/w160SolReviewInstalledGoal.test.js#binds exactly one goal.activate to the mission/session and the dispatch of this task",
-    "r232": "test:tests/e2e/w160SolReviewInstalledGoal.test.js#records the honest goal support: ukit-continuation with an unknown native goal state"
+    "r232": "test:tests/e2e/w160SolReviewInstalledGoal.test.js#records the honest goal support: ukit-continuation with an unknown native goal state",
+    "r233": "doc:docs/release/evidence/v5-batch20-test-mapping.json",
+    "r234": "test:tests/mission/v5ControlsTogether.test.js#grant, STOP, bound worktree and operator publish control each hold in the same mission"
   },
   "requirements": [
     {"id":"001","textSha":"77286c42d9c5b62e","status":"partial","evidence":["r1","r2"],"gap":"Goal auto-activation implemented and fixture-tested; no recorded live installed run through the normal workflow closing V5-02 end to end"},
@@ -256,7 +258,7 @@
     {"id":"007","textSha":"aa2ae486d0c58842","status":"partial","evidence":[],"gap":"process instruction; no product artifact proves scope was resolved from full master + steering + policy"},
     {"id":"008","textSha":"5ef83c8711ae6ee4","status":"done","evidence":["r5","r6"],"gap":""},
     {"id":"009","textSha":"43c9451ec8ab09ca","status":"partial","evidence":[],"gap":"process instruction; no artifact proves reuse decision of existing tests/playbooks/skills for this slice"},
-    {"id":"010","textSha":"370c35ae8719a63f","status":"partial","evidence":["r7","r8","r9"],"gap":"reviewer downgrade: proof is fixture/synthetic or covers only part of this requirement's stated scope"},
+    {"id":"010","textSha":"370c35ae8719a63f","status":"done","evidence":["r7","r8","r9","r234","r233"],"gap":""},
     {"id":"011","textSha":"2ad18a73b09a8fb6","status":"partial","evidence":[],"gap":"process instruction; no test shows Unic Decision recommendations used for routine V5-02 details"},
     {"id":"012","textSha":"1beee886ac1a0c48","status":"partial","evidence":[],"gap":"process instruction; no product artifact proves owner questions were limited to essential items"},
     {"id":"013","textSha":"4a11f591710740d6","status":"done","evidence":["r10","r11"],"gap":""},

@@ -176,7 +176,10 @@
     "r161": "test:tests/release/stagedReleaseConflict.test.js#existing version with different integrity and no intent is a precise conflict, never published over",
     "r162": "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-spaced.json",
     "r163": "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-consumer-darwin-arm64-spaced.json",
-    "r164": "test:tests/mission/a38ReleaseProofKinds.test.js#a consumer-named requirement stays open until consumer proof is recorded"
+    "r164": "test:tests/mission/a38ReleaseProofKinds.test.js#a consumer-named requirement stays open until consumer proof is recorded",
+    "r165": "doc:docs/release/evidence/v5-batch20-test-mapping.json",
+    "r166": "test:tests/mission/v5ControlsTogether.test.js#grant, STOP, bound worktree and operator publish control each hold in the same mission",
+    "r167": "test:tests/mission/w51GoalIdentity.test.js#worker, reviewer, background job, failed-worker recovery and integration all carry one task id and one Goal id"
   },
   "requirements": [
     {"id":"001","textSha":"dfbe694e2947e75e","status":"partial","evidence":[],"gap":"Conduct/intake instruction to the implementing agent; no product artifact or test proves \"Implement and verify V5-19 in the authorized UKit checkout through its normal installed workfl…\""},
@@ -186,9 +189,9 @@
     {"id":"005","textSha":"c33d0e323bad9b3e","status":"partial","evidence":[],"gap":"Conduct/intake instruction to the implementing agent; no product artifact or test proves \"Join the existing v5 integration task when this assignment belongs to it and its recorded owne…\""},
     {"id":"006","textSha":"890ab5635f32d512","status":"partial","evidence":[],"gap":"Conduct/intake instruction to the implementing agent; no product artifact or test proves \"Start a scoped root task through the normal runtime when the owner delegated this work indepen…\""},
     {"id":"007","textSha":"aa2ae486d0c58842","status":"partial","evidence":[],"gap":"Conduct/intake instruction to the implementing agent; no product artifact or test proves \"Resolve the exact accepted scope from the full master, authentic steering, and repository poli…\""},
-    {"id":"008","textSha":"5ef83c8711ae6ee4","status":"partial","evidence":[],"gap":"Conduct/intake instruction to the implementing agent; no product artifact or test proves \"Preserve the canonical task and Goal identity across dispatch, review, background jobs, recove…\""},
+    {"id":"008","textSha":"5ef83c8711ae6ee4","status":"done","evidence":["r167","r165"],"gap":""},
     {"id":"009","textSha":"43c9451ec8ab09ca","status":"partial","evidence":[],"gap":"Conduct/intake instruction to the implementing agent; no product artifact or test proves \"Use the current implementation, tests, Playbooks, Skills, and package workflow where they sati…\""},
-    {"id":"010","textSha":"370c35ae8719a63f","status":"partial","evidence":[],"gap":"Conduct/intake instruction to the implementing agent; no product artifact or test proves \"Honor actual authorization, STOP, worktree ownership, and operator controls during execution.\""},
+    {"id":"010","textSha":"370c35ae8719a63f","status":"done","evidence":["r166","r165"],"gap":""},
     {"id":"011","textSha":"2ad18a73b09a8fb6","status":"done","evidence":["r1","r2","r3","r4"],"gap":""},
     {"id":"012","textSha":"1beee886ac1a0c48","status":"partial","evidence":[],"gap":"Conduct/intake instruction to the implementing agent; no product artifact or test proves \"Ask the owner only for essential missing information, actual authorization, or a material unre…\""},
     {"id":"013","textSha":"4a11f591710740d6","status":"done","evidence":["r5","r6"],"gap":""},

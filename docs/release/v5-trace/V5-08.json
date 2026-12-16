@@ -341,7 +341,9 @@
     "r326": "test:tests/scripts/verifyReleaseSourceParity.test.js#passes when the local tag, the origin tag and GitHub Latest all name the candidate",
     "r327": "test:tests/release/stagedReleaseConflict.test.js#existing version with different integrity and no intent is a precise conflict, never published over",
     "r328": "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-spaced.json",
-    "r329": "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-consumer-darwin-arm64-spaced.json"
+    "r329": "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-consumer-darwin-arm64-spaced.json",
+    "r330": "doc:docs/release/evidence/v5-batch20-test-mapping.json",
+    "r331": "test:tests/mission/v5ControlsTogether.test.js#grant, STOP, bound worktree and operator publish control each hold in the same mission"
   },
   "requirements": [
     {"id":"001","textSha":"ed0033fa3edf5dc6","status":"partial","evidence":["r1"],"gap":"Restore journeys are fixture-based; no test proves V5-08 was implemented and verified through the installed workflow"},
@@ -353,7 +355,7 @@
     {"id":"007","textSha":"aa2ae486d0c58842","status":"partial","evidence":["r9"],"gap":"Raw master recovered verbatim after restore; no test resolves accepted scope from master plus steering plus repo policy"},
     {"id":"008","textSha":"5ef83c8711ae6ee4","status":"done","evidence":["r10","r11","r12"],"gap":""},
     {"id":"009","textSha":"43c9451ec8ab09ca","status":"partial","evidence":[],"gap":"Process instruction; no test shows existing tests/playbooks/skills were reused for V5-08"},
-    {"id":"010","textSha":"370c35ae8719a63f","status":"partial","evidence":["r13","r14"],"gap":"STOP survives resume and non-controller writes are refused; no test covers worktree ownership and operator controls together during recovery"},
+    {"id":"010","textSha":"370c35ae8719a63f","status":"done","evidence":["r13","r14","r331","r330"],"gap":""},
     {"id":"011","textSha":"2ad18a73b09a8fb6","status":"partial","evidence":[],"gap":"No test asserts routine reversible details are decided via defaults or Unic Decision recommendations during recovery"},
     {"id":"012","textSha":"1beee886ac1a0c48","status":"partial","evidence":[],"gap":"No test asserts the owner is asked only for missing information or authorization during recovery"},
     {"id":"013","textSha":"4a11f591710740d6","status":"done","evidence":["r15","r16"],"gap":""},

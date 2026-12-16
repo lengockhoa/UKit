@@ -243,7 +243,9 @@
     "r228": "test:tests/release/stagedReleaseConflict.test.js#existing version with different integrity and no intent is a precise conflict, never published over",
     "r229": "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-spaced.json",
     "r230": "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-consumer-darwin-arm64-spaced.json",
-    "r231": "test:tests/mission/a38ReleaseProofKinds.test.js#a consumer-named requirement stays open until consumer proof is recorded"
+    "r231": "test:tests/mission/a38ReleaseProofKinds.test.js#a consumer-named requirement stays open until consumer proof is recorded",
+    "r232": "doc:docs/release/evidence/v5-batch20-test-mapping.json",
+    "r233": "test:tests/mission/w51GoalIdentity.test.js#worker, reviewer, background job, failed-worker recovery and integration all carry one task id and one Goal id"
   },
   "requirements": [
     {"id":"001","textSha":"98cfcc0c070ff49d","status":"partial","evidence":[],"gap":"process/report instruction; no product artifact proves it: 'Implement and verify V5-15 in the authorized UKit checkout through its normal installed workflow.'"},
@@ -253,7 +255,7 @@
     {"id":"005","textSha":"c33d0e323bad9b3e","status":"partial","evidence":[],"gap":"process/report instruction; no product artifact proves it: 'Join the existing v5 integration task when this assignment belongs to it and its recorded ownership matches.'"},
     {"id":"006","textSha":"890ab5635f32d512","status":"partial","evidence":[],"gap":"process/report instruction; no product artifact proves it: 'Start a scoped root task through the normal runtime when the owner delegated this work independently.'"},
     {"id":"007","textSha":"aa2ae486d0c58842","status":"partial","evidence":[],"gap":"process/report instruction; no product artifact proves it: 'Resolve the exact accepted scope from the full master, authentic steering, and repository policy.'"},
-    {"id":"008","textSha":"5ef83c8711ae6ee4","status":"partial","evidence":["r1"],"gap":"audit downgrade: Covers dispatch replay, review dispatch, session reopen; background jobs and integration identity not exercised."},
+    {"id":"008","textSha":"5ef83c8711ae6ee4","status":"done","evidence":["r1","r233","r232"],"gap":""},
     {"id":"009","textSha":"43c9451ec8ab09ca","status":"partial","evidence":[],"gap":"process/report instruction; no product artifact proves it: 'Use the current implementation, tests, Playbooks, Skills, and package workflow where they satisfy the requirement.'"},
     {"id":"010","textSha":"370c35ae8719a63f","status":"done","evidence":["r2"],"gap":""},
     {"id":"011","textSha":"2ad18a73b09a8fb6","status":"partial","evidence":[],"gap":"process/report instruction; no product artifact proves it: 'Decide routine reversible details with established defaults and eligible Unic Decision recommendations.'"},
