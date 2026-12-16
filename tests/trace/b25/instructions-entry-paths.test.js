@@ -2,7 +2,7 @@
 // Proves: the project-owner instructions (PROJECT_IMPORTANT.md) reach the agent on every normal entry path of an INSTALLED
 // project (real `ukit install --tools=all` into a project that already owns an AGENTS.md) -- Claude session, Claude
 // subagent (SubagentStart wired in installed settings), omp session_start (installed bridge), Codex (installed AGENTS.md
-// pointer, inspectProjectImportantWiring) -- and are not re-injected on tool/Stop paths. Cases: 4 (journey, sol-advisor bundle, recovery sources).
+// pointer, inspectProjectImportantWiring) -- and are not re-injected on tool/Stop paths. Cases: 5 (journey, sol-advisor bundle, recovery sources).
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -129,6 +129,27 @@ describe('instructions are read along each affected normal entry path', () => {
     const rules = adv.projectRules(root);
     for (let i = 0; i < 40; i++) expect(rules, `rule ${i}`).toContain(`MIRROR-RULE-${i}:`);
     expect(rules).toContain('AGENTS-ONLY-UNIQUE-LINE');
+  });
+
+  it('[V5-07:023] shared rules larger than one file budget (80 rules, >4500 bytes): CLAUDE.md excerpt keeps ~4400 bytes and the rules cut from it still reach Sol via AGENTS.md', async () => {
+    let rules80 = '# Team rules\n';
+    for (let i = 0; i < 80; i++) rules80 += `- WIDE-RULE-${String(i).padStart(2, '0')}: keep the important thing ${i} safe and tested.\n`;
+    expect(Buffer.byteLength(rules80)).toBeGreaterThan(4500);
+    installProject(rules80, rules80);
+    const adv = await import(pathToFileURL(path.join(root, '.claude', 'ukit', 'runtime', 'sol-advisor.mjs')).href);
+    const rules = adv.projectRules(root);
+    for (let i = 0; i < 80; i++) expect(rules, `rule ${i}`).toContain(`WIDE-RULE-${String(i).padStart(2, '0')}:`);
+    const start = rules.indexOf('### CLAUDE.md');
+    const end = rules.indexOf('### AGENTS.md');
+    expect(start).toBeGreaterThanOrEqual(0);
+    expect(end).toBeGreaterThan(start);
+    const claudeSection = rules.slice(start, end);
+    // A rule that starts near byte 4400 of CLAUDE.md is in the CLAUDE.md excerpt itself (per-file budget 4500, not 2250).
+    const near4400 = rules80.slice(0, 4400).split('\n').filter((l) => l.startsWith('- WIDE-RULE-')).pop().slice(0, 15);
+    expect(claudeSection).toContain(near4400);
+    // The rules past the excerpt arrive in the AGENTS.md section (dedupe is against the excerpt sent, not the full file).
+    expect(rules.slice(end)).toContain('WIDE-RULE-79:');
+    expect(claudeSection).not.toContain('WIDE-RULE-79:');
   });
 
   it('[V5-08:023] recovery entry: installed SessionStart hook on resume and compact, and omp runSessionCompact, deliver the owner text', async () => {
