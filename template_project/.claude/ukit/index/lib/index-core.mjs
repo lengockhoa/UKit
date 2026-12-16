@@ -4297,6 +4297,7 @@ const LOCAL_SYMBOL_FACTOR = 0.85; // unexported symbols (local function/class, m
 const SYMBOL_DECAY = 0.35; // k-th best symbol of a file adds score * SYMBOL_DECAY^k
 const SYMBOL_REASON_LIMIT = 3;
 const MIN_SUBSTRING_TOKEN_LENGTH = 3;
+const BOOST_ANCHOR_MIN_RATIO = 0.5; // only direct matches scoring >= this share of the best direct score propagate importer boosts
 const BOOST_LIFT_RATIO = 0.2; // import/hotspot/archetype boosts may add at most this share of a direct score (+1)
 const CONTENT_LANE_CONFIDENT_SCORE = 30; // a best direct score at/above this (exact symbol or path hit) skips the content lane
 const CONTENT_LANE_MIN_TOKENS = 3; // shorter queries are names, not messages
@@ -5430,6 +5431,14 @@ function applyImportGraphBoosts({
 }) {
   const scores = cloneScoreMap(directScores);
 
+  // Only strong direct matches propagate importer boosts: a weak incidental hit
+  // (one common token in a sibling script) must not lend every file that imports
+  // it a boost that outranks the real owner of the concept.
+  let maxDirect = 0;
+  for (const entry of directScores.values()) maxDirect = Math.max(maxDirect, entry.score);
+  const anchorFloor = BOOST_ANCHOR_MIN_RATIO * maxDirect;
+  const anchors = new Map([...directScores].filter(([, entry]) => entry.score >= anchorFloor));
+
   for (const [sourceFilePath] of directScores) {
     for (const targetFilePath of resolvedImportsBySource.get(sourceFilePath) ?? []) {
       const target = ensureScoreEntry(scores, targetFilePath, testsMapBySource);
@@ -5438,7 +5447,7 @@ function applyImportGraphBoosts({
     }
   }
 
-  for (const [matchedFilePath] of directScores) {
+  for (const [matchedFilePath] of anchors) {
     propagateImporterMatches({
       startFilePath: matchedFilePath,
       scores,
