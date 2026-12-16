@@ -127435,7 +127435,7 @@
    "status": "partial",
    "refs": [
     "test:tests/e2e/journeys/v5Journey.test.js#long EN and VI masters keep their tail requirements",
-    "test:tests/e2e/journeys/v5Journey.test.js#capture --master + close-check with session codex"
+    "test:tests/e2e/journeys/v5JourneyCodex.test.js#capture --master + close-check with session codex"
    ],
    "gap": "installed journeys use UserPromptSubmit/mission capture, not /ukit:sol-review; no long structured master via installed sol-review",
    "source": "UKit-v5-ALL-PROMPTS.txt#L27-526"
@@ -128461,7 +128461,7 @@
    "to": 422,
    "status": "partial",
    "refs": [
-    "test:tests/e2e/journeys/v5Journey.test.js#capture --master + close-check with session codex"
+    "test:tests/e2e/journeys/v5JourneyCodex.test.js#capture --master + close-check with session codex"
    ],
    "gap": "installed journey covers capture->close-check, not sol-review->dispatch->verification",
    "source": "UKit-v5-ALL-PROMPTS.txt#L27-526"
@@ -169313,7 +169313,7 @@
    "to": 48,
    "status": "partial",
    "refs": [
-    "test:tests/e2e/journeys/v5Journey.test.js#capture --master + close-check with session codex",
+    "test:tests/e2e/journeys/v5JourneyCodex.test.js#capture --master + close-check with session codex",
     "test:tests/integration/packageArtifactProject.test.js#can install a project from the packed artifact and run the shipped index/router helpers"
    ],
    "gap": "no test follows master/steering/gate from the installed entry to the owning caller",
@@ -171078,7 +171078,7 @@
    "status": "partial",
    "refs": [
     "test:tests/e2e/journeys/v5Journey.test.js#close-check is not-closable while a job runs / ACs are unverified, closable after verification",
-    "test:tests/e2e/journeys/v5Journey.test.js#capture --master + close-check with session codex"
+    "test:tests/e2e/journeys/v5JourneyCodex.test.js#capture --master + close-check with session codex"
    ],
    "gap": "journey tests use the real ukit binary but not a published install; no installed gate run",
    "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053"

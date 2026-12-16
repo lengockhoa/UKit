@@ -174,7 +174,7 @@
     "r159": "test:tests/mission/w86ApplicabilityAudit.test.js#every satisfied requirement in the audit is linked to the exact verifi",
     "r160": "test:tests/mission/w86ApplicabilityAudit.test.js#evidence for one task never verifies another: a receipt bound to a for",
     "r161": "test:tests/e2e/journeys/v5Journey.test.js#close-check is not-closable while a job runs / ACs are unverified, closable after verification",
-    "r162": "test:tests/e2e/journeys/v5Journey.test.js#capture --master + close-check with session codex",
+    "r162": "test:tests/e2e/journeys/v5JourneyCodex.test.js#capture --master + close-check with session codex",
     "r163": "test:tests/mission/w104EvidenceBinding.test.js#each satisfied requirement lists its prompt",
     "r164": "test:tests/mission/w104EvidenceBinding.test.js#evidence minted for an earlier task revision",
     "r165": "test:tests/mission/closure.test.js#exit 0 + json verdict when closable; exit 1 with items otherwise",

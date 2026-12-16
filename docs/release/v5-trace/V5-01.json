@@ -269,7 +269,7 @@
     "r254": "test:tests/mission/w51ClosureProof.test.js#a log line, a done plan milestone, plan evidence and an UNKNOWN result",
     "r255": "test:tests/hooks/w132SolCandidateBinding.test.js#reopens a resolved finding as candidate-changed",
     "r256": "test:tests/hooks/w132SolCandidateBinding.test.js#requirement-changed",
-    "r257": "test:tests/e2e/journeys/v5Journey.test.js#capture --master + close-check with session codex",
+    "r257": "test:tests/e2e/journeys/v5JourneyCodex.test.js#capture --master + close-check with session codex",
     "r258": "test:tests/mission/w84MissionJourneyB.test.js#audit lists every requirement id with its source span",
     "r259": "test:tests/mission/a38ClaimAudit.test.js#evidence recorded as UNKNOWN or unavailable is refused and does not close the claim",
     "r260": "test:tests/mission/w51ClosureProof.test.js#a receipt carrying a foreign candidate cannot close",

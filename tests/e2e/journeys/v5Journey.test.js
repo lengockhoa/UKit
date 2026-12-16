@@ -1,5 +1,5 @@
 // W1: V5 end-to-end journey over the real bin/ukit + the INSTALLED hook commands in a throwaway project.
-// Claude path = installed hooks (long EN + VI masters, Goal, jobs, STOP, restore, closure); Codex path = `ukit mission` only.
+// Claude path = installed hooks (long EN + VI masters, Goal, jobs, STOP, restore, closure). Codex path: v5JourneyCodex.test.js.
 // The Claude-path test verifies ACs through the installed graph runtime; the Codex path uses `ukit mission verify`.
 import { describe, it, expect, afterEach, beforeAll, afterAll } from 'vitest';
 import fs from 'node:fs';
@@ -128,22 +128,4 @@ describe('V5 journey: Claude Code path (installed hooks)', () => {
     cc(s, 'close-check', '--close');
     expect(ofKind(s, 'goal.close')).toHaveLength(1);
   }, TIMEOUT * 6);
-});
-
-describe('V5 journey: Codex path (no hooks)', () => {
-  it('capture --master + close-check with session codex', () => {
-    const s = cloneSandbox(golden);
-    fs.writeFileSync(path.join(s.project, 'master-en.md'), EN);
-    fs.writeFileSync(path.join(s.project, 'master-vi.md'), VI);
-    expect(mission(s, 'capture', '--master', 'master-en.md').out).toMatch(/prompt captured/);
-    expect(mission(s, 'capture', '--master', 'master-vi.md').out).toMatch(/prompt captured/);
-    const r = mission(s, 'close-check', '--json');
-    expect(r.status).toBe(1);
-    const rep = JSON.parse(r.stdout);
-    expect(rep.verdict).toBe('not-closable');
-    expect(rep.requirements.total).toBeGreaterThanOrEqual(4);
-    // Codex path verifies through the CLI verb, not the graph API.
-    expect(mission(s, 'verify', 'all', 'test', 'true # vitest#e2e', '--run').out).toMatch(/verified AC-/);
-    expect(JSON.parse(mission(s, 'close-check', '--json').stdout)).toMatchObject({ verdict: 'closable' });
-  }, TIMEOUT * 4);
 });
