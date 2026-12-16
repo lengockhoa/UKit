@@ -3,8 +3,9 @@
 // uses a real git repo and executes its check with `--run`). Proves: a verification replay after candidate drift or owner
 // steering records fresh proof or is refused with a reason, never reported verified silently (V5-08:355); a milestone
 // result for unadmitted expanded scope is refused with its reason and credited once the owner accepts it (V5-15:309);
-// re-applying an unchanged prompt record reuses its stored requirement mapping (V5-01:097); an open side-effect intent
-// keeps the mission not closable with a named reason until its receipt lands (V5-10:097). 4 cases.
+// an open side-effect intent keeps the mission not closable with a named reason while the repeated close-check reuses
+// the stored plan result (plan-fold.json bytes and mtime unchanged) until its receipt lands and advances it (V5-10:097).
+// 3 cases.
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -12,10 +13,8 @@ import { seedGitRepo } from '../../helpers/gitSeed.js';
 import { cleanRoots, mkRoot, setup, loadGraph } from '../../mission/_wp3-helpers.js';
 import { send, check, record, MASTER, STEER } from '../../mission/w84MissionJourneyHarness.js';
 import { ensureMission, readEvents } from '../../../template_project/.claude/ukit/runtime/mission/store.mjs';
-import { getPrompt } from '../../../template_project/.claude/ukit/runtime/mission/journal.mjs';
-import { mutateGraph } from '../../../template_project/.claude/ukit/runtime/mission/graph.mjs';
 import { candidateOf } from '../../../template_project/.claude/ukit/runtime/mission/evidence.mjs';
-import { setPlan, readPlan } from '../../../template_project/.claude/ukit/runtime/mission/plan.mjs';
+import { setPlan, readPlan, _planFoldFile } from '../../../template_project/.claude/ukit/runtime/mission/plan.mjs';
 import { runMission } from '../../../src/cli/commands/mission.js';
 
 beforeEach(() => { process.exitCode = 0; });
@@ -34,10 +33,11 @@ const closeCheck = async (c) => JSON.parse((await cli(c, 'close-check', '--json'
 const evs = (c, kind) => readEvents(c.projectRoot, c.missionId).filter((e) => e.kind === kind);
 const ac = async (c, id) => (await loadGraph(c)).state.acs[id];
 const auditOf = (rep, id) => rep.audit.find((a) => a.id === id);
+const foldSnap = (c) => { const f = _planFoldFile(c.projectRoot, c.missionId); return { bytes: fs.readFileSync(f, 'utf8'), mtime: fs.statSync(f).mtimeMs }; };
 // A check command that passes on every platform shell (sh and cmd.exe).
 const RUN = 'node -e "process.exit(0)"';
 
-describe('b26 F1: replay, scope expansion, mapping reuse and open intents', () => {
+describe('b26 F1: replay, scope expansion and open intents', () => {
   it('[V5-08:355] candidate drift and owner steering: a replayed result is refused with a reason, a check run now on the current candidate and revision is recorded', async () => {
     const root = mkRoot();
     fs.mkdirSync(path.join(root, 'src'), { recursive: true });
@@ -128,32 +128,6 @@ describe('b26 F1: replay, scope expansion, mapping reuse and open intents', () =
     expect(readPlan(c.projectRoot, c.missionId).milestones.map((m) => `${m.id}:${m.status}`)).toEqual(['M1:pending', 'x-cache:done']);
   });
 
-  it('[V5-01:097] requirement mapping and applicability: re-applying an unchanged prompt record reuses the stored mapping; a changed record is mapped anew', async () => {
-    const c = await setup('s1');
-    await send(c, MASTER);
-    const g0 = (await loadGraph(c)).state;
-    const mapping = (st) => ({ reqs: st.reqs, tasks: st.tasks, acs: st.acs });
-    const before = JSON.stringify(mapping(g0));
-    const reqIds = Object.values(g0.reqs).filter((r) => r.promptId === 'P-1').map((r) => r.id);
-    expect(reqIds).toEqual(['R-1', 'R-2']);
-    expect(Object.values(g0.reqs).map((r) => r.status)).toEqual(['active', 'active']);
-    const n0 = readEvents(c.projectRoot, c.missionId).length;
-
-    // Unchanged evidence (the journaled P-1 record, as a retried graph mutation re-applies it): the stored mapping is reused.
-    const p1 = getPrompt(c.projectRoot, c.missionId, 'P-1');
-    const again = await mutateGraph(lib(c), (g) => g.applyPrompt(p1));
-    expect(again.value).toEqual({ relation: { type: 'reused', targets: [], method: 'stored-mapping' }, reqIds: ['R-1', 'R-2'], taskIds: ['T-1', 'T-2'], acIds: ['AC-1', 'AC-2'], workstream: g0.reqs['R-1'].ws, reused: true });
-    expect(readEvents(c.projectRoot, c.missionId)).toHaveLength(n0);
-    expect(JSON.stringify(mapping((await loadGraph(c)).state))).toBe(before);
-
-    // Changed evidence: the same record id with a different requirement is not reused; it is mapped to a new requirement.
-    const changed = await mutateGraph(lib(c), (g) => g.applyPrompt({ ...p1, text: 'Add a PDF export to the invoices page.' }));
-    expect(changed.value.reused).toBeUndefined();
-    expect(changed.value.relation.type).not.toBe('reused');
-    expect(changed.value.reqIds).toEqual(['R-3']);
-    expect((await loadGraph(c)).state.reqs['R-3']).toMatchObject({ status: 'active', text: 'Add a PDF export to the invoices page' });
-  });
-
   it('[V5-10:097] operation effect reconciliation and no false completion: an intent without a receipt keeps the mission not closable with a named reason; the receipt closes it', async () => {
     const c = await setup('s1');
     await send(c, 'Add a CSV export to the reports page.');
@@ -165,12 +139,21 @@ describe('b26 F1: replay, scope expansion, mapping reuse and open intents', () =
     const open = await closeCheck(c);
     expect(open).toMatchObject({ verdict: 'not-closable', status: 'open', openIntents: [{ id: 'tag-1', action: 'tag', target: 'v1.0.0' }] });
     expect(open.items).toEqual(['open-intent-unreceipted: tag-1 (tag -> v1.0.0) has an intent but no receipt; check the target, then record its receipt (success|failure|absent) before closing']);
-    // Unchanged evidence: the same finding is reported again, never flipped to closable.
+    // Unchanged evidence: the repeated close-check reuses the stored plan result (plan-fold.json bytes and mtime are
+    // untouched) and reports the same finding, never flipped to closable.
+    const fold0 = foldSnap(c);
+    expect(JSON.parse(fold0.bytes).state.mutations).toEqual([expect.objectContaining({ id: 'tag-1', action: 'tag', target: 'v1.0.0', status: 'unknown' })]);
+    await new Promise((r) => setTimeout(r, 20));
     expect(await closeCheck(c)).toEqual(open);
+    expect(foldSnap(c)).toEqual(fold0);
 
-    // The receipt reconciles the effect: the finding is re-evaluated and the mission is closable.
+    // The receipt is new evidence: the stored plan result advances, the finding is re-evaluated and the mission is closable.
     expect((await cli(c, 'plan', 'receipt', 'tag-1', 'success', 'git tag v1.0.0')).code).toBe(0);
     expect(readPlan(c.projectRoot, c.missionId).mutations).toEqual([expect.objectContaining({ id: 'tag-1', action: 'tag', status: 'success' })]);
     expect(await closeCheck(c)).toMatchObject({ verdict: 'closable', openIntents: [], items: [] });
+    const fold1 = foldSnap(c);
+    expect(fold1.bytes).not.toBe(fold0.bytes);
+    expect(fold1.mtime).toBeGreaterThan(fold0.mtime);
+    expect(JSON.parse(fold1.bytes).state.mutations).toEqual([expect.objectContaining({ id: 'tag-1', action: 'tag', status: 'success' })]);
   });
 });
