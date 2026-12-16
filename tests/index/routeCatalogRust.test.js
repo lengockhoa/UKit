@@ -43,6 +43,11 @@ describe('rust route entry (V5-16)', () => {
     expect(score('prompt', prompt.toLowerCase())).toBe(0);
   });
 
+  // S35 re-audit: the host/URL guard must not drop real path forms of a Rust source file.
+  it.each(['fix ./src/parser.rs', 'panic at /home/u/proj/src/main.rs:5', 'open ~/proj/src/lib.rs', 'edit C:/proj/src/lib.rs', 'the test in src/parser.test.rs fails', 'see ../core/lib.rs', 'https://b92.rs is down'].map((p, i) => [p, i < 6]))('path form "%s" routes rust: %s', (prompt, routes) => {
+    expect(score('prompt', prompt.toLowerCase()) > 0).toBe(routes);
+  });
+
   it('does not route unrelated files or prompts', () => {
     expect(score('file', 'src/app.js')).toBe(0);
     expect(score('prompt', 'rename the button label')).toBe(0);
