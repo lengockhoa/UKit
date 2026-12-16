@@ -53,3 +53,21 @@ describe.each(variants)('%s triage test command', (_label, build, triage) => {
     expect(r.recommendedTestCommand.startsWith('npm test -- ')).toBe(true);
   });
 });
+
+// Hooks and tests stage partial index mirrors (index-core + its static deps only). index-core must stay loadable
+// without verification-plan.mjs and triage must degrade to its package-manager command, not throw.
+it('runtime index-core loads and triages from a staged mirror without verification-plan.mjs', async () => {
+  const tpl = path.resolve(import.meta.dirname, '..', '..', 'template_project', '.claude', 'ukit');
+  const ukit = path.join(base, 'staged', '.claude', 'ukit');
+  fs.mkdirSync(path.join(ukit, 'index', 'lib'), { recursive: true });
+  fs.cpSync(path.join(tpl, 'runtime'), path.join(ukit, 'runtime'), { recursive: true });
+  for (const f of ['index-core.mjs', 'polyglot-imports.mjs', 'semantic-lane.mjs']) fs.copyFileSync(path.join(tpl, 'index', 'lib', f), path.join(ukit, 'index', 'lib', f));
+  expect(fs.existsSync(path.join(ukit, 'index', 'verification-plan.mjs'))).toBe(false);
+  const core = await import(path.join(ukit, 'index', 'lib', 'index-core.mjs'));
+  const dir = fixture(CRATE);
+  await core.buildCodeIndex({ rootDir: dir });
+  const r = await core.triageBug({ rootDir: dir, signature: RUST_ERROR });
+  expect(r.suspectFiles[0]).toBe('src/parser.rs');
+  expect(typeof r.recommendedTestCommand).toBe('string');
+  expect(r.recommendedTestCommand.startsWith('cargo ')).toBe(false);
+});

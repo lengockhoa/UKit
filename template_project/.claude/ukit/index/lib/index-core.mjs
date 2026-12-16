@@ -6,7 +6,6 @@ import { execFile, spawnSync } from 'node:child_process';
 import { withFileLock } from '../../runtime/token-utils.mjs';
 import { withAsyncLock } from '../../runtime/async-lock.mjs';
 import { extractPolyglotImports, resolvePolyglotImports } from './polyglot-imports.mjs';
-import { cargoTestCommandFor } from '../verification-plan.mjs';
 import { embedConfig, looksLikeQuestion, semanticCandidates, fuseSemantic, semanticCacheSignature } from './semantic-lane.mjs';
 // native.mjs is optional like edit-graph.mjs: a partial install without it must
 // keep the JS discovery path instead of losing the whole index core.
@@ -2383,6 +2382,18 @@ function normalizeRelations(relations) {
 
 // ── Bug Triage ──
 
+// V5-16: the cargo command comes from verification-plan.mjs, loaded lazily so index-core stays loadable on its own
+// (hooks and staged/partial index mirrors that do not ship verification-plan.mjs). Missing module or a non-Rust file
+// -> null, and triage keeps its package-manager command.
+let cargoCommandForPromise = null;
+async function rustTestCommandFor(rootDir, file) {
+  if (typeof file !== 'string' || !/\.rs$/i.test(file)) return null;
+  cargoCommandForPromise ??= import('../verification-plan.mjs').then((m) => m.cargoTestCommandFor, () => null);
+  const fn = await cargoCommandForPromise;
+  if (typeof fn !== 'function') return null;
+  try { return await fn(rootDir, file); } catch { return null; }
+}
+
 export async function triageBug({ rootDir = process.cwd(), signature } = {}) {
   if (!signature || !signature.trim()) {
     throw new Error('Bug signature is required. Usage: node .claude/ukit/index/triage.mjs "<error signature>"');
@@ -2428,7 +2439,7 @@ export async function triageBug({ rootDir = process.cwd(), signature } = {}) {
     analogFiles: analogFiles.map((a) => a.filePath),
     reasons: top?.reasons ?? [],
     // V5-16: a Rust test file (or, with none, a Rust top suspect) gets its crate's cargo command.
-    recommendedTestCommand: await cargoTestCommandFor(rootDir, directRecommendedTestFile ?? inferredRecommendedTests[0]?.filePath ?? top?.filePath)
+    recommendedTestCommand: await rustTestCommandFor(rootDir, directRecommendedTestFile ?? inferredRecommendedTests[0]?.filePath ?? top?.filePath)
       ?? await buildTestCommand(
         rootDir,
         directRecommendedTestFile
