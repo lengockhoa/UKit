@@ -1410,7 +1410,8 @@ export function renderSummary(s) {
   for (const x of s.infraFailures ?? []) L.push(`  INFRA batch #${x.batch} ${x.kind}: ${x.error ?? ''}${x.note ? ` — ${x.note}` : ''}`);
   for (const o of (s.oversized ?? []).slice(0, 20)) L.push(`  OVERSIZED ${o.file}: ${o.cases} cases > ${o.category} budget ${o.budget}/file${o.exception ? ` (exception: ${o.exception})` : ''}`);
   for (const h of s.heavy) L.push(`  HEAVY ${h.file ?? `batch #${h.batch} (${h.files.length} files)`}: ${h.peakMb} MB (${h.attribution})`);
-  for (const w of s.warnings) L.push(`  warn ${w.kind}: ${Array.isArray(w.detail) ? w.detail.join(', ') : w.detail}`);
+  // A warning is either a typed { kind, detail } record or a plain sentence (e.g. the empty-inventory "not a pass" notice).
+  for (const w of s.warnings) L.push(typeof w === 'string' ? `  warn: ${w}` : `  warn ${w.kind}: ${Array.isArray(w.detail) ? w.detail.join(', ') : w.detail}`);
   for (const ch of s.isolation?.changed ?? []) L.push(`  UNSAFE guarded path changed: ${ch}`);
   if (s.deferred) L.push(`  DEFERRED: ${s.deferred}`);
   return L.join('\n');
