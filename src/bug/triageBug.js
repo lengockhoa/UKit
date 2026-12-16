@@ -4,6 +4,7 @@ import path from 'node:path';
 import { detectPackageManager } from '../core/packageManager.js';
 import { readJsonIfExists } from '../core/fileOps.js';
 import { inferRelatedTestsFromArtifacts, loadRelatedTestArtifacts } from '../index/relatedTests.js';
+import { cargoTestCommandFor } from '../index/verificationPlan.js';
 
 const DEEP_KEYWORDS = ['race', 'flaky', 'intermittent', 'timeout', 'deadlock'];
 
@@ -47,7 +48,9 @@ export async function triageBug({ rootDir = process.cwd(), signature } = {}) {
   const lane = deepByKeyword ? 'deep' : (fastByScore ? 'fast' : 'deep');
   const confidence = topResult ? Math.min(topResult.score / 20, 1) : 0;
 
-  const recommendedTest = await buildTestCommand(rootDir, recommendedTestFile);
+  // V5-16: a Rust test file (or, with none, a Rust top suspect) gets its crate's cargo command.
+  const recommendedTest = await cargoTestCommandFor(rootDir, directRecommendedTestFile ?? inferredRecommendedTests[0]?.filePath ?? topResult?.filePath)
+    ?? await buildTestCommand(rootDir, recommendedTestFile);
 
   const topAnalogs = topResult ? relatedArtifacts?.analogsMap.get(topResult.filePath) : null;
   const analogFiles = (Array.isArray(topAnalogs) ? topAnalogs : [])

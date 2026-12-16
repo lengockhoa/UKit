@@ -652,6 +652,16 @@ export async function deriveCargoCommands({ rootDir, targets = [], risky = false
   };
 }
 
+// V5-16 S35: bug triage recommends a test command for its top target. A Rust target (a `.rs` file outside the cargo
+// `target/` dir) gets the cargo command of its owning crate; null means "not Rust" and the caller keeps its own runner.
+export async function cargoTestCommandFor(rootDir, file) {
+  if (typeof file !== 'string' || !/\.rs$/i.test(file) || /(^|\/)target\//.test(file)) return null;
+  let rootManifest = false;
+  try { await fs.access(path.join(rootDir, 'Cargo.toml')); rootManifest = true; } catch { /* nested crate only */ }
+  const plan = await deriveCargoCommands({ rootDir, targets: [file], rootManifest });
+  return plan.commands[0] ?? plan.fallbackCommands[0] ?? (rootManifest ? 'cargo test' : null);
+}
+
 function buildScriptCommand(packageManager, scriptName, args = []) {
   const filteredArgs = args.filter(Boolean);
 

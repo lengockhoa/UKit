@@ -6,6 +6,7 @@ import { execFile, spawnSync } from 'node:child_process';
 import { withFileLock } from '../../runtime/token-utils.mjs';
 import { withAsyncLock } from '../../runtime/async-lock.mjs';
 import { extractPolyglotImports, resolvePolyglotImports } from './polyglot-imports.mjs';
+import { cargoTestCommandFor } from '../verification-plan.mjs';
 import { embedConfig, looksLikeQuestion, semanticCandidates, fuseSemantic, semanticCacheSignature } from './semantic-lane.mjs';
 // native.mjs is optional like edit-graph.mjs: a partial install without it must
 // keep the JS discovery path instead of losing the whole index core.
@@ -2426,12 +2427,14 @@ export async function triageBug({ rootDir = process.cwd(), signature } = {}) {
     suspectFiles: prioritized.map((x) => x.filePath),
     analogFiles: analogFiles.map((a) => a.filePath),
     reasons: top?.reasons ?? [],
-    recommendedTestCommand: await buildTestCommand(
-      rootDir,
-      directRecommendedTestFile
-        ?? inferredRecommendedTests[0]?.filePath
-        ?? '<target-test-file>',
-    ),
+    // V5-16: a Rust test file (or, with none, a Rust top suspect) gets its crate's cargo command.
+    recommendedTestCommand: await cargoTestCommandFor(rootDir, directRecommendedTestFile ?? inferredRecommendedTests[0]?.filePath ?? top?.filePath)
+      ?? await buildTestCommand(
+        rootDir,
+        directRecommendedTestFile
+          ?? inferredRecommendedTests[0]?.filePath
+          ?? '<target-test-file>',
+      ),
     suggestedLoop: [
       'Reproduce exactly once with the failing command',
       'Open only top 1-3 suspect files from index output',
