@@ -276,6 +276,7 @@ export async function buildInstallPlan({
       sourcePath,
       targetPath,
       mergeStrategy: fileItems[i].mergeStrategy ?? item.mergeStrategy,
+      ...(item.ownedSeed === true ? { ownedSeed: true } : {}),
       renderedContent,
       requires: item.requires ?? [],
       mode: fileItems[i].sourceMode,

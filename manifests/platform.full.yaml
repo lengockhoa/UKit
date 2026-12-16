@@ -88,7 +88,10 @@ items:
     requires:
       - runtime-config
     # Live hook-written state (compact pressure, output/prompt history): seed once, never reset by an update.
+    # ownedSeed: still tracked in install.json (so uninstall removes the regenerable cache and update does
+    # not report it stale); runtime-memory is user data and deliberately stays untracked.
     mergeStrategy: skip
+    ownedSeed: true
     variables: []
     enabledByDefault: true
     packs:

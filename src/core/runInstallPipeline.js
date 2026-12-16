@@ -78,7 +78,7 @@ function buildManagedRelativePathSet(plan, projectRoot) {
 function buildTrackedManagedRelativePathSet(plan, projectRoot) {
   return new Set(
     (plan?.entries || [])
-      .filter((entry) => entry?.mergeStrategy !== 'skip')
+      .filter((entry) => entry?.mergeStrategy !== 'skip' || entry?.ownedSeed === true)
       .map((entry) => normalizeRelativePath(path.relative(projectRoot, entry.targetPath)))
       .filter(Boolean),
   );
