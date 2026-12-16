@@ -10,7 +10,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { withAsyncLock } from '../async-lock.mjs';
-import { missionDir, writeJsonAtomicFile } from './store.mjs';
+import { missionDir, writeJsonAtomicFile, readActive } from './store.mjs';
+import { verifyWorktreeBinding } from './worktree-binding.mjs';
 
 export const CONTROLLER_TTL_MS = 15 * 60 * 1000;
 const file = (projectRoot, missionId) => path.join(missionDir(projectRoot, missionId), 'controller.json');
@@ -30,8 +31,37 @@ async function mutate(projectRoot, missionId, fn) {
   return r?.ok === true && r.value ? r.value : { ok: false, reason: 'busy' };
 }
 
-export async function acquireController({ projectRoot, missionId, sessionKey, ttlMs = CONTROLLER_TTL_MS, now = Date.now(), generation = null } = {}) {
+// V5-08 #122: before a session takes active control, the task, project and worktree it claims must be the ones this mission
+// is bound to (the lease itself only fences owner + generation). `claim` is optional; each given field is checked, none = unchanged.
+//   task     -> the mission id the caller means to control, and the session must not be bound to another mission
+//   project  -> must resolve to the repository root recorded on the mission
+//   worktree -> must be a git-listed worktree this session provably claimed (worktree-binding verdict)
+// -> {ok:false, reason:'identity-mismatch', field, detail} before any lease is read or written.
+const realOf = (p) => { try { return fs.realpathSync(p); } catch { return path.resolve(String(p)); } };
+export function checkControlClaim({ projectRoot, missionId, sessionKey, claim } = {}) {
+  if (!claim || typeof claim !== 'object') return null;
+  const bad = (field, detail) => ({ ok: false, reason: 'identity-mismatch', field, detail });
+  const active = readActive(projectRoot);
+  if (claim.task !== undefined && claim.task !== null) {
+    if (String(claim.task) !== missionId) return bad('task', `claimed ${claim.task}, mission is ${missionId}`);
+    const bound = active?.sessions?.[sessionKey]?.missionId;
+    if (bound && bound !== missionId) return bad('task', `session is bound to ${bound}`);
+  }
+  if (claim.project) {
+    const rec = active?.repoRoot;
+    if (!rec || realOf(rec) !== realOf(claim.project)) return bad('project', `claimed ${claim.project}, mission repository is ${rec || 'unrecorded'}`);
+  }
+  if (claim.worktree) {
+    const v = verifyWorktreeBinding({ projectRoot, sessionKey, worktree: claim.worktree });
+    if (!v.worktree) return bad('worktree', `${claim.worktree} is not a provable worktree of this session (${v.reason})`);
+  }
+  return null;
+}
+
+export async function acquireController({ projectRoot, missionId, sessionKey, ttlMs = CONTROLLER_TTL_MS, now = Date.now(), generation = null, claim = null } = {}) {
   if (!projectRoot || !missionId || !sessionKey) return { ok: false, reason: 'invalid' };
+  const mismatch = checkControlClaim({ projectRoot, missionId, sessionKey, claim });
+  if (mismatch) return mismatch;
   try {
     return await mutate(projectRoot, missionId, (cur, write) => {
       if (cur && active(cur, now) && cur.owner !== sessionKey) return { ok: false, reason: 'controller-held', holder: holderOf(cur) };

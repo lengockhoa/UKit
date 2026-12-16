@@ -109,7 +109,7 @@ export function printMissionHelp(log = console.log) {
   log('  job start <id> "<command>" [--pid N] | job end <id> [completed|failed|killed]  a background shell job of the current goal (Codex); --pid records the OS process + start time');
   log('  job status | job reconcile  liveness by pid+start time (alive|dead|reused|unknown); reconcile settles dead/reused jobs as failed');
   log('  worktree claim <path> | status [--json] | cleanup [--dry-run] [--json]   claim/report this session\'s worktrees; cleanup removes none (reports each claimed worktree as kept: ownership-unproven)');
-  log('  controller acquire [--ttl-min N] | renew | release | status   session-level controller lease: only the holder may dispatch/close; takeover after expiry bumps the generation');
+  log('  controller acquire [--ttl-min N] [--task id] [--project path] [--worktree path] | renew | release | status   session-level controller lease: only the holder may dispatch/close; takeover after expiry bumps the generation');
   log('  delay start <id> <quota|approval|provider|worktree|resource|verification|other> [note] | delay end <id> | delay report   record/summarize quota, approval, provider, worktree, resource or verification waits (UNKNOWN when unrecorded)');
   log('  diagnosis failure <id> "<what>" | diagnosis cause <id> "<cause>"   diagnosis time = failure observed to cause recorded');
   log('  plan [show|json]    durable multi-step plan: milestones, candidate, jobs, releases, next action');
@@ -189,8 +189,8 @@ async function runPlan({ projectRoot, missionId, args, log, fail, plan, safe, se
     if (op === 'start') {
       const min = Number(flag(args, '--deadline-min'));
       const str = (v) => (typeof v === 'string' ? v : '');
-      const key = str(flag(args, '--key')); const hostId = str(flag(args, '--host-id')); const blocks = str(flag(args, '--blocks')); const scope = str(flag(args, '--scope'));
-      const r = await plan.startJob({ ...ctx, jobId: args[0], kind: args[1], key, hostId, blocks, scope, deadlineMs: Number.isFinite(min) && min > 0 ? min * 60000 : undefined });
+      const key = str(flag(args, '--key')); const hostId = str(flag(args, '--host-id')); const blocks = str(flag(args, '--blocks')); const scope = str(flag(args, '--scope')); const owner = str(flag(args, '--owner')); const command = str(flag(args, '--command'));
+      const r = await plan.startJob({ ...ctx, jobId: args[0], kind: args[1], key, hostId, blocks, scope, owner, command, deadlineMs: Number.isFinite(min) && min > 0 ? min * 60000 : undefined });
       done(r, `job ${args[0]} started (attempt ${r.attempt ?? '?'})`);
       return;
     }
@@ -198,9 +198,9 @@ async function runPlan({ projectRoot, missionId, args, log, fail, plan, safe, se
       // --reported <outcome>: the genuine worker result when the recorded disposition differs (e.g. cancelled after STOP).
       const rep = flag(args, '--reported');
       const sc = flag(args, '--scope');
-      const cand = flag(args, '--candidate');
-      const r = await plan.endJob({ ...ctx, jobId: args[0], outcome: args[1], ref: args.slice(2).join(' '), reported: typeof rep === 'string' ? rep : '', scope: typeof sc === 'string' ? sc : '', candidate: typeof cand === 'string' ? cand : '' });
-      done(r, r?.candidateMismatch ? `job ${args[0]} recorded as failure: result ran on candidate "${r.candidateMismatch.executed}", not the job candidate "${r.candidateMismatch.requested}"` : r?.scopeMismatch ? `job ${args[0]} recorded as failure: executed scope "${r.scopeMismatch.executed}" is not the requested "${r.scopeMismatch.requested}"` : `job ${args[0]} ${args[1]}`);
+      const cand = flag(args, '--candidate'); const own = flag(args, '--owner'); const cmd = flag(args, '--command');
+      const r = await plan.endJob({ ...ctx, jobId: args[0], outcome: args[1], ref: args.slice(2).join(' '), reported: typeof rep === 'string' ? rep : '', scope: typeof sc === 'string' ? sc : '', candidate: typeof cand === 'string' ? cand : '', owner: typeof own === 'string' ? own : '', command: typeof cmd === 'string' ? cmd : '' });
+      done(r, r?.ownerMismatch ? `job ${args[0]} recorded as failure: result came from owner "${r.ownerMismatch.executed}", not the job owner "${r.ownerMismatch.requested}"` : r?.commandMismatch ? `job ${args[0]} recorded as failure: result is for command "${r.commandMismatch.executed}", not the job command "${r.commandMismatch.requested}"` : r?.candidateMismatch ? `job ${args[0]} recorded as failure: result ran on candidate "${r.candidateMismatch.executed}", not the job candidate "${r.candidateMismatch.requested}"` : r?.scopeMismatch ? `job ${args[0]} recorded as failure: executed scope "${r.scopeMismatch.executed}" is not the requested "${r.scopeMismatch.requested}"` : `job ${args[0]} ${args[1]}`);
       return;
     }
     fail('plan job start|end');
@@ -596,10 +596,12 @@ export async function runMission({ projectRoot = process.cwd(), argv: rawArgv = 
       const base = { projectRoot, missionId, sessionKey };
       if (op === 'status') { const st = ctl.controllerStatus(projectRoot, missionId); log(safe(st.held ? `[UKit] mission: controller ${st.owner} generation ${st.generation} ${st.active ? 'active' : 'expired'}` : '[UKit] mission: no controller lease (unfenced).')); return; }
       const min = Number(flag(rest, '--ttl-min'));
-      const r = op === 'acquire' ? await ctl.acquireController({ ...base, ...(Number.isFinite(min) && min > 0 ? { ttlMs: min * 60000 } : {}) })
+      // V5-08 #122: --task/--project/--worktree assert which task, repository and worktree this session means to control; a mismatch is refused.
+      const claim = {}; for (const k of ['task', 'project', 'worktree']) { const v = flag(rest, `--${k}`); if (typeof v === 'string' && v) claim[k] = v; }
+      const r = op === 'acquire' ? await ctl.acquireController({ ...base, ...(Number.isFinite(min) && min > 0 ? { ttlMs: min * 60000 } : {}), ...(Object.keys(claim).length ? { claim } : {}) })
         : op === 'renew' ? await ctl.renewController(base) : op === 'release' ? await ctl.releaseController(base) : null;
       if (!r) { fail('controller acquire|renew|release|status'); return; }
-      if (!r.ok) { fail(safe(`controller ${op} refused (${r.reason}${r.holder ? `; held by ${r.holder.owner} generation ${r.holder.generation}` : ''}).`)); return; }
+      if (!r.ok) { fail(safe(`controller ${op} refused (${r.reason}${r.field ? `: ${r.field} - ${r.detail}` : ''}${r.holder ? `; held by ${r.holder.owner} generation ${r.holder.generation}` : ''}).`)); return; }
       log(`[UKit] mission: controller ${op} ok${r.generation ? ` (generation ${r.generation}${r.tookOver ? ', took over' : ''})` : ''}.`);
       return;
     }

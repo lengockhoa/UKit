@@ -215,7 +215,7 @@ export async function jobStart({ projectRoot, missionId, sessionKey, engine = nu
     if (!ev.ok) return { ok: false, reason: ev.reason };
     // V5-08: a concurrent start of the same host task lost the dedupe race; the winner owns the plan job (no second one).
     if (ev.duplicate) return { ok: true, duplicate: true, goalId: g.goalId };
-    const j = await startJob({ projectRoot, missionId, jobId: `bash-${tid}`, kind: 'bash', key: tid, hostId: tid, blocks: clean(command, 80), owner: g.goalId });
+    const j = await startJob({ projectRoot, missionId, jobId: `bash-${tid}`, kind: 'bash', key: tid, hostId: tid, blocks: clean(command, 80), command, owner: g.goalId });
     return { ok: true, goalId: g.goalId, jobStarted: Boolean(j?.ok), ...(j?.ok ? {} : { jobReason: j?.reason }) };
   } catch { return { ok: false, reason: 'error' }; }
 }

@@ -133,7 +133,7 @@ export async function addEvidence({ projectRoot, missionId, kind, ref, ok = true
 // V5-09: a STOP stands on the journal whether or not a plan exists (a plan-less mission, e.g. a Codex CLI intent, must refuse too).
 const stopStands = (projectRoot, missionId, st) => Boolean(st ? st.ownerStop : (projectRoot && missionId && lastOwnerStop(projectRoot, missionId)));
 const sameJob = (j, kind, cand, key) => j.kind === kind && j.candidate === cand && (j.key || '') === key;
-export async function startJob({ projectRoot, missionId, jobId, kind, candidate, key = '', hostId = '', blocks = '', scope = '', deadlineMs = DEFAULT_JOB_DEADLINE_MS, owner = '', now = Date.now(), sessionKey = null, controllerGeneration = null } = {}) {
+export async function startJob({ projectRoot, missionId, jobId, kind, candidate, key = '', hostId = '', blocks = '', scope = '', deadlineMs = DEFAULT_JOB_DEADLINE_MS, owner = '', command = '', now = Date.now(), sessionKey = null, controllerGeneration = null } = {}) {
   { const fenced = await planFence(arguments[0]); if (fenced) return fenced; }
   if (!jobId || !kind) return { ok: false, reason: 'invalid' };
   const st = readPlan(projectRoot, missionId, { now });
@@ -153,12 +153,12 @@ export async function startJob({ projectRoot, missionId, jobId, kind, candidate,
   const by = sessionKey ? { session: clean(sessionKey, 80), ...(lease?.held && lease.owner === sessionKey ? { generation: lease.generation } : {}) } : null;
   // A job id is started at most once: the start is keyed on the job id so racing replays that all passed the checks above
   // collapse in the store's locked dedupe (one job.start); the losers see duplicate-job-id like a sequential replay would.
-  const r0 = await appendEvent(projectRoot, missionId, { kind: 'job.start', dedupeKey: `job.start:${clean(jobId, 80)}`, data: { jobId: clean(jobId, 80), kind: clean(kind, 40), key: k, candidate: cand, hostId: clean(hostId, 80), blocks: clean(blocks, 200), ...(scope ? { scope: clean(scope, 200) } : {}), startedAt: now, deadlineAt: now + Math.max(1000, deadlineMs), owner: clean(owner, 80), attempt, ...(by ? { by } : {}) } });
+  const r0 = await appendEvent(projectRoot, missionId, { kind: 'job.start', dedupeKey: `job.start:${clean(jobId, 80)}`, data: { jobId: clean(jobId, 80), kind: clean(kind, 40), key: k, candidate: cand, hostId: clean(hostId, 80), blocks: clean(blocks, 200), ...(scope ? { scope: clean(scope, 200) } : {}), startedAt: now, deadlineAt: now + Math.max(1000, deadlineMs), owner: clean(owner, 80), ...(command ? { command: clean(command, 160) } : {}), attempt, ...(by ? { by } : {}) } });
   if (r0?.duplicate) return { ok: false, reason: 'duplicate-job-id' };
   const r = { ok: Boolean(r0?.ok), reason: r0?.reason };
   return { ...r, attempt };
 }
-export async function endJob({ projectRoot, missionId, jobId, outcome, ref = '', reported = '', scope = '', candidate = '', sessionKey = null, controllerGeneration = null } = {}) {
+export async function endJob({ projectRoot, missionId, jobId, outcome, ref = '', reported = '', scope = '', candidate = '', owner = '', command = '', sessionKey = null, controllerGeneration = null } = {}) {
   { const fenced = await planFence(arguments[0]); if (fenced) return fenced; }
   if (!jobId || !JOB_OUTCOMES.has(outcome) || (reported && !JOB_OUTCOMES.has(reported))) return { ok: false, reason: 'invalid' };
   const jid = clean(jobId, 80);
@@ -171,6 +171,20 @@ export async function endJob({ projectRoot, missionId, jobId, outcome, ref = '',
     const conflict = { recorded, received: outcome, ref: clean(ref, 200) };
     await appendEvent(projectRoot, missionId, { kind: 'job.conflict', dedupeKey: `job.conflict:${jid}:${outcome}:${conflict.ref}`, data: { jobId: jid, ...conflict } });
     return { ok: true, duplicate: true, conflict };
+  }
+  // V5-08 #65: a result is never matched to a job unless it was started (the fold ignores an end without a start), and a success must also
+  // carry the job's own command and owner (each checked when the result names it), its candidate and its executed scope
+  // (checked below). Any mismatch is recorded as a failure with both values, never as success.
+  {
+    const job = readPlan(projectRoot, missionId)?.jobs.find((x) => x.jobId === jid);
+    const claims = [['owner', owner, job?.owner], ['command', command, job?.command]];
+    for (const [field, got, want] of claims) {
+      if (outcome === 'success' && got && want && clean(got, field === 'owner' ? 80 : 160) !== want) {
+        const mm = { requested: want, executed: clean(got, 160) };
+        const r = await emit(projectRoot, missionId, 'job.end', { jobId: jid, outcome: 'failure', ref: clean(ref, 200), [`${field}Mismatch`]: mm });
+        return { ...r, outcome: 'failure', [`${field}Mismatch`]: mm };
+      }
+    }
   }
   // V5-02 #145: a result names the candidate it ran on; one for another candidate than the job was started for is recorded
   // as a failure with both ids (never as success), so it cannot establish anything about the job's candidate.
@@ -410,7 +424,7 @@ function applyPlanEvents(st, events) {
         st.evidence = [...st.evidence, { kind: d.kind, ref: d.ref, ok: d.ok, summary: d.summary, candidate: d.candidate === null ? (st.candidate?.id || '') : d.candidate, ...(d.by ? { by: d.by } : {}), ts: e.ts }].slice(-60);
         break;
       case 'job.start': st.jobs = [...st.jobs, { ...d, status: 'running' }].slice(-40); break;
-      case 'job.end': { const j = st.jobs.find((x) => x.jobId === d.jobId); if (j && j.status === 'running') { j.status = d.outcome; j.ref = d.ref; j.endedAt = e.ts; if (d.reported) j.reported = d.reported; if (d.scope) j.executedScope = d.scope; if (d.scopeMismatch) j.scopeMismatch = d.scopeMismatch; if (d.scopeUnverified) j.executedScope = 'unknown'; if (d.candidateMismatch) j.candidateMismatch = d.candidateMismatch; } break; }
+      case 'job.end': { const j = st.jobs.find((x) => x.jobId === d.jobId); if (j && j.status === 'running') { j.status = d.outcome; j.ref = d.ref; j.endedAt = e.ts; if (d.reported) j.reported = d.reported; if (d.scope) j.executedScope = d.scope; if (d.scopeMismatch) j.scopeMismatch = d.scopeMismatch; if (d.scopeUnverified) j.executedScope = 'unknown'; if (d.candidateMismatch) j.candidateMismatch = d.candidateMismatch; if (d.ownerMismatch) j.ownerMismatch = d.ownerMismatch; if (d.commandMismatch) j.commandMismatch = d.commandMismatch; } break; }
       case 'job.conflict': { const j = st.jobs.find((x) => x.jobId === d.jobId); if (j) j.conflicts = [...(j.conflicts || []), { recorded: d.recorded, received: d.received, ref: d.ref || '', ts: e.ts }].slice(-5); break; }
       case 'release.record': {
         const i = st.releases.findIndex((r) => r.version === d.version && r.tag === d.tag);
