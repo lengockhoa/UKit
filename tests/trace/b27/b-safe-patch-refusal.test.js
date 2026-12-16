@@ -60,7 +60,23 @@ describe('safe-patch diagnostics and refusals', () => {
       expect(r.stderr).toBe('[ukit:safe-patch] ERROR: Target is not strict UTF-8 text; refusing safe patch.\n');
       expect(r.stdout).toBe('');
       expect(readBytes(d, file).equals(bytes)).toBe(true);
+      // --json classifies it explicitly as inapplicable with the scope condition; exit code semantics are unchanged
+      const j = safePatch(d, ['--file', file, '--anchor', '=', '--old', '=', '--new', '+', '--json']);
+      expect(j.code).toBe(1);
+      expect(j.stderr).toBe('[ukit:safe-patch] ERROR: Target is not strict UTF-8 text; refusing safe patch.\n');
+      expect(JSON.parse(j.stdout)).toMatchObject({
+        status: 'inapplicable',
+        reason: 'not-strict-utf8-text',
+        scope: file === 'b.bin' ? 'target:binary-like-bytes' : 'target:invalid-utf8-bytes',
+        file,
+      });
+      expect(readBytes(d, file).equals(bytes)).toBe(true);
     }
+    // an applicable-but-failing precondition is NOT classified inapplicable
+    const t = project({ 't.js': 'a = 1;\n' });
+    const miss = safePatch(t, ['--file', 't.js', '--anchor', 'zzz', '--old', 'a', '--new', 'b', '--json']);
+    expect(miss.code).toBe(1);
+    expect(miss.stdout).toBe('');
   });
 
   it('[V5-18:332] repeated old text is refused instead of silently choosing one, and a distinct case edits only the selected one', () => {

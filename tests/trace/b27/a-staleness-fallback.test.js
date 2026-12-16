@@ -8,7 +8,7 @@ import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
-  cleanTmp, field, filesById, hits, idx, indexDir, makeRepo, mkTmp, query, read, refresh, sha256, symbol, symbolRows, write,
+  cleanTmp, field, filesById, git, hits, idx, indexDir, makeRepo, mkTmp, query, read, refresh, sha256, symbol, symbolRows, write,
 } from './_indexFixture.js';
 
 afterEach(cleanTmp);
@@ -96,6 +96,22 @@ describe('b27 lane A: failure injection, recovery and staleness through the real
     expect(fs.readdirSync(elsewhere)).toEqual([]);
     const q = query(root, 'parseWidget', [], { cwd: elsewhere });
     expect(hits(q.out)[0]).toBe('src/alpha.js');
+    expect(fs.readdirSync(elsewhere)).toEqual([]);
+    // revision + file digest: clean files carry the HEAD blob digest of the fixture checkout
+    const clean = filesById(root);
+    for (const rel of Object.keys(clean)) expect(clean[rel].sha256).toBe(sha256(`${git(root, 'show', `HEAD:${rel}`)}\n`));
+    const fpClean = idx(root, 'meta').sourceFingerprint.digest;
+    // dirty input (uncommitted edit) refreshed from the unrelated cwd: only that file digest moves, and it is the dirty bytes, not HEAD
+    write(root, 'src/alpha.js', 'export function parseWidget() {\n  return 4242; // dirty\n}\n');
+    const dirty = refresh(root, [], { cwd: elsewhere });
+    expect(field(dirty.out, 'mode')).toBe('full');
+    expect(field(dirty.out, 'root')).toBe(root);
+    const after = filesById(root);
+    expect(after['src/alpha.js'].sha256).toBe(sha256(read(root, 'src/alpha.js')));
+    expect(after['src/alpha.js'].sha256).not.toBe(clean['src/alpha.js'].sha256);
+    expect(after['src/alpha.js'].sha256).not.toBe(sha256(`${git(root, 'show', 'HEAD:src/alpha.js')}\n`));
+    for (const rel of ['src/beta.js', 'src/gamma.js', 'src/delta.js']) expect(after[rel].sha256).toBe(clean[rel].sha256);
+    expect(idx(root, 'meta').sourceFingerprint.digest).not.toBe(fpClean);
     expect(fs.readdirSync(elsewhere)).toEqual([]);
   });
 

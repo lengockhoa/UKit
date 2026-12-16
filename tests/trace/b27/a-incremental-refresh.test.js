@@ -6,8 +6,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
-  cleanTmp, field, filesById, git, hits, idx, indexFingerprint, makeRepo, query, read, refresh, sha256, symbol,
-  symbolNames, symbolRows, write,
+  BASE_FILES, cleanTmp, field, filesById, git, hits, idx, indexFingerprint, makeRepo, query, read, refresh, sha256,
+  symbol, symbolNames, symbolRows, write,
 } from './_indexFixture.js';
 
 afterEach(cleanTmp);
@@ -175,6 +175,11 @@ describe('b27 lane A: incremental refresh through the real CLIs', () => {
     const safe = refresh(root, ['--changed', 'src/alpha.js']);
     expect(field(safe.out, 'reused')).toBe('3');
     expect(field(safe.out, 'incrementalFallbackReason')).toBeUndefined(); // nothing unsafe to explain
+    expect(field(safe.out, 'reuseBasis')).toBe('outside-hint-set'); // the recorded WHY: the 3 unhinted files were carried
+    // a hinted file whose bytes did not move is reused too (digest compared), and the basis names every basis used
+    const same = refresh(root, ['--changed', 'src/alpha.js']);
+    expect([field(same.out, 'parsed'), field(same.out, 'reused')]).toEqual(['0', '4']);
+    expect(field(same.out, 'reuseBasis')).toBe('file-digest-unchanged+outside-hint-set');
     // torn publish: meta recorded 99 files while files.json holds 4 -> merge refused, reason (with counts) is printed and warned
     const metaFile = path.join(root, '.cache', 'index', 'meta.json');
     const meta = JSON.parse(fs.readFileSync(metaFile, 'utf8'));
@@ -182,7 +187,25 @@ describe('b27 lane A: incremental refresh through the real CLIs', () => {
     fs.writeFileSync(metaFile, JSON.stringify(meta));
     const unsafe = refresh(root, ['--changed', 'src/alpha.js']);
     expect(field(unsafe.out, 'mode')).toBe('full');
+    expect(field(unsafe.out, 'reuseBasis')).toBe('file-digest-unchanged'); // the full path states its own reuse basis
     expect(field(unsafe.out, 'incrementalFallbackReason')).toBe('artifact-item-counts-mismatch (files.json: recorded 99, actual 4)');
     expect(unsafe.stderr).toContain('incremental refresh rejected: meta.artifactItemCounts artifact-item-counts-mismatch (files.json: recorded 99, actual 4)');
   });
+
+  it('[V5-18:267] a digest-less over-cap file is reused by size+mtime and the basis names mtime, not a digest', () => {
+    const pad = `// ${'p'.repeat(4090)}\n`; // few long comment lines: over-cap bytes without a huge parse tree
+    const big = `export function bigFn() {\n  return 1;\n}\n${pad.repeat(Math.ceil((8 * 1024 * 1024 + 1024) / pad.length))}`;
+    const root = makeRepo({ ...BASE_FILES, 'src/big.js': big });
+    expect(refresh(root).status).toBe(0);
+    expect(filesById(root)['src/big.js'].sha256).toBeNull(); // over MAX_CONTENT_HASH_BYTES: no digest is recorded
+    write(root, 'src/alpha.js', 'export function parseWidget() {\n  return 21;\n}\n'); // force a full rebuild
+    const r = refresh(root);
+    expect(field(r.out, 'mode')).toBe('full');
+    expect(field(r.out, 'parsed')).toBe('1');
+    expect(field(r.out, 'reused')).toBe('4');
+    // the actual bases: 3 files re-checked by digest, the digest-less big file by size+mtime
+    expect(field(r.out, 'reuseBasis')).toBe('file-digest-unchanged+file-mtime-unchanged-no-digest');
+    expect(idx(root, 'files').items.find((f) => f.filePath === 'src/big.js').sha256).toBeNull();
+    expect(symbolRows(symbol(root, 'bigFn').out).map((x) => x.file)).toEqual(['src/big.js']);
+  }, 30000);
 });
