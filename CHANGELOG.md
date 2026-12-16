@@ -2,6 +2,15 @@
 
 All notable changes to UKit are documented here.
 
+## 5.2.65 - 2026-12-16
+
+### Batch 21: behaviour tests mapped item by item to V5-01..V5-20; fixes found by them
+- Verification plan (Rust): crates that depend on a library only through a target-specific table (`[target.'cfg(unix)'.dependencies]`, `[target."cfg(windows)".dev-dependencies]`) now count as dependents, so an interface change verifies them too.
+- Mission delays (V5-19): `ukit mission delay start` accepts `provider`, `worktree`, `resource` and `verification` reasons, so these waits keep their own reason instead of falling into `other`.
+- Sol advisor: the git HEAD is part of the advice cache key, so a new commit with a clean tree never replays the answer given for the previous commit.
+- Index ranking: a dedicated regression test pins the 5.2.64 importer-boost anchor (a weak incidental match lends no `imports_match:` boost).
+- Evidence: trace tests for STOP/cancel fences, controller authority, ownership, worker limits, steering, Sol advice re-runs, update customization, memory guidance and owner delivery. Every item was checked by an independent read-only audit; the ledger closes only accepted items: 107 newly done (5331 -> 5438 of 11789), 36 rejected with reasons. A closure guard test checks that each closed item cites its own behaviour test.
+
 ## 5.2.64 - 2026-12-16
 
 ### Batch 20: installed-project scenarios for telemetry, update, memory, goal, STOP, Lean Code and Rust; fixes found by them
