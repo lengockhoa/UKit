@@ -59,6 +59,9 @@ export const BUDGETS = Object.freeze({
 export const TIME_BUDGETS_MS = Object.freeze({ unit: 2000, integration: 10_000, 'app-heavy': 30_000, e2e: 30_000 });
 export const TIME_TOLERANCE = Object.freeze({ ratio: 0.5, absMs: 500, minRuns: 2 }); // load noise allowance
 const HIST_RUNS = 7;
+// Persisted history schema. A file without `schema` is the legacy v1 layout (still read); a different schema is from an
+// incompatible UKit, so it is discarded as cold (empty history: planning falls back to estimates) and rewritten on the next run.
+export const HISTORY_SCHEMA = 1;
 
 export const EXIT = Object.freeze({ PASS: 0, FAIL: 1, INCOMPLETE: 2, UNSAFE: 3 });
 const MODES = new Set(['plan', 'run', 'audit', 'detect-leaks', 'uve']);
@@ -873,13 +876,17 @@ export function makeContext(args, root) {
 }
 
 export function readHistory(storage) {
-  try { const h = JSON.parse(fs.readFileSync(path.join(storage, 'history.json'), 'utf8')); return h && typeof h === 'object' ? h : { files: {} }; } catch { return { files: {} }; }
+  try {
+    const h = JSON.parse(fs.readFileSync(path.join(storage, 'history.json'), 'utf8'));
+    if (!h || typeof h !== 'object' || (h.schema !== undefined && h.schema !== HISTORY_SCHEMA)) return { files: {} };
+    return h;
+  } catch { return { files: {} }; }
 }
 
 // Only single-file batches give per-file memory truth; multi-file peaks stay batch-level evidence.
 // Per-file durations come from the framework report of any completed batch (planning hint for balancing).
 export function updateHistory(history, batchResults) {
-  const next = { files: { ...(history.files ?? {}) }, updatedAt: new Date().toISOString() };
+  const next = { schema: HISTORY_SCHEMA, files: { ...(history.files ?? {}) }, updatedAt: new Date().toISOString() };
   for (const b of batchResults) {
     if (!b.complete || !b.fileMs) continue;
     for (const [file, ms] of Object.entries(b.fileMs)) {

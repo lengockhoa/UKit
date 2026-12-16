@@ -51,8 +51,8 @@ export function resolveParallelDefault(config = null) {
   const n = Math.floor(Number(config?.handoff?.maxParallelAgents));
   return Math.min(resolveSubagentCap(config), Number.isFinite(n) && n >= 1 ? n : 2);
 }
-// V5-04 #105 (opt-in): extra assignment-packet fields recorded only when the dispatcher supplies them (source anchors, the
-// governing Playbook, the proof the worker must return). Nothing is inferred; absent fields leave no `packet` on the record.
+// V5-04 #105: assignment-packet fields (source anchors, the governing Playbook, the proof the worker must return). hooks.mjs
+// derives them from mission state (deriveAssignmentPacket) unless the dispatcher supplies them; absent fields leave no `packet`.
 // The launch directory is recorded as `worktree` but is NOT proof that it is the worker's assigned write boundary.
 function packetOf(p) {
   if (!p || typeof p !== 'object') return null;

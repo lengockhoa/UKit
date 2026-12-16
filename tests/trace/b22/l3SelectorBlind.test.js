@@ -30,10 +30,10 @@ describe('UVE selection is blind to the failures it is measured against', () => 
     // 2. Shadow: planWithUve is called before the suite runs, with only the changed paths (never failing/outside lists).
     const shadow = read('scripts/bench/uve-shadow.mjs');
     const loop = shadow.slice(shadow.indexOf('for (const m of MUTATIONS)'));
-    const call = loop.split('\n').find((l) => l.includes('uve.planWithUve('));
+    const call = loop.split('\n').find((l) => l.includes('runBlindSelection('));
     expect(call).toMatch(/changed/);
     expect(call).not.toMatch(/failing|outside|falseNeg|baselineFailed|MUTATIONS/);
-    expect(loop.indexOf('uve.planWithUve(')).toBeLessThan(loop.indexOf('runVitest(DIRS'));
+    expect(loop.indexOf('runBlindSelection(')).toBeLessThan(loop.indexOf('runVitest(DIRS'));
     // 3. The shipped selector cannot reach the fault/label sources at all.
     const uve = read('template_project/.claude/ukit/index/uve.mjs');
     const specs = [...uve.matchAll(/(?:from\s+|import\()\s*['"]([^'"]+)['"]/g)].map((m) => m[1]);

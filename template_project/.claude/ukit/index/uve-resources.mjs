@@ -258,7 +258,8 @@ export function coordinatorEnabled(root, env = process.env) {
 
 /** Highest measured per-file high-water (isolatedPeakMb) from test-batches history, +20 %; default when unmeasured. */
 export function workerMbFromHistory(storage) {
-  const files = readJson(path.join(storage, 'history.json'))?.files ?? {};
+  const hist = readJson(path.join(storage, 'history.json'));
+  const files = (hist && (hist.schema === undefined || hist.schema === 1) ? hist.files : null) ?? {}; // unknown schema: cold (default)
   const peaks = Object.values(files).map((f) => Number(f?.isolatedPeakMb)).filter((n) => Number.isFinite(n) && n > 0);
   return peaks.length ? Math.ceil(Math.max(...peaks) * 1.2) : DEFAULT_WORKER_MB;
 }
