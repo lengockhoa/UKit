@@ -92,7 +92,7 @@ export function runRegistryConsumer({ from = null, log = console.log, keep = fal
   const ukit = path.join(globalRootOf(prefix), PKG, 'bin', 'ukit');
   const installedVersion = () => readJson(path.join(globalRootOf(prefix), PKG, 'package.json'))?.version;
   const result = { ok: false, checks, platform: `${process.platform}-${process.arch}`, os: `${os.type()} ${os.release()}`, node: process.version, layout, projectDir: proj, from: null, latest: null };
-  const statusModel = () => { const r = node([ukit, 'status'], sub); return (/^\s*Model:\s+(\S+)/m.exec(r.out) || [])[1] ?? `status exit ${r.status}: ${r.out.slice(-200)}`; };
+  const statusModel = () => { const r = node([ukit, 'status'], sub); return (/^\s*(?:Router model|Model):\s+(\S+)/m.exec(r.out) || [])[1] ?? `status exit ${r.status}: ${r.out.slice(-200)}`; };
   try {
     const view = npm(['view', PKG, 'dist-tags.latest', 'versions', '--json'], { env });
     const meta = JSON.parse(view.stdout.slice(view.stdout.indexOf('{')));
