@@ -22,7 +22,8 @@
 //        intendMutation refuses on owner STOP, an unreconciled intent, or an already-succeeded id (no replay). Intent and
 //        receipt are keyed on id+attempt (racing duplicates collapse to one); the intent records the candidate it was made
 //        on and, for a session caller, its producer {session, generation?} (receipt: receiptBy).
-//   recordDecision({..., id, decision, scope?, rejected?, taskId?, reqId?, candidate?})   scoped decisions incl. rejected
+//   recordDecision({..., id, decision, scope?, rejected?, taskId?, reqId?, candidate?})   scoped decisions incl. rejected (binds the task revision)
+//   decisionValidity({projectRoot, missionId}) -> [{id, valid, reasons}]   stale after candidate / task-revision / requirement change
 //        experiments; bound to the task/requirement it serves and the candidate it was made on (default: current), so a
 //        later candidate change marks it stale (read-time) instead of silently reusing it.
 //   recordRelease({..., version, tag?, gitHead?, gitTags?, integrity?, candidate?, verifiedRef?, consumerRef?})   idempotent per version+tag;
@@ -65,6 +66,7 @@ import { classifyKind } from './classify.mjs';
 import { controllerStatus, guardController } from './controller.mjs';
 import { redactText } from './redact.mjs';
 import { selectRoleFlow, sanitizeRoleFlow, renderRoleFlow } from './roleflow.mjs';
+import { loadGraph, taskRevision } from './graph.mjs';
 
 export const PLAN_VERSION = 1;
 export const DEFAULT_MAX_JOB_ATTEMPTS = 2;
@@ -246,8 +248,33 @@ export async function recordDecision({ projectRoot, missionId, id, decision, sco
   { const fenced = await planFence(arguments[0]); if (fenced) return fenced; }
   if (!id || !decision) return { ok: false, reason: 'invalid' };
   // V5-12/V5-04: a decision whose validity depends on the task, requirement and candidate names them.
-  const cand = candidate === undefined ? (readPlan(projectRoot, missionId)?.candidate?.id || '') : clean(candidate, 80);
-  return emit(projectRoot, missionId, 'decision.record', { id: clean(id, 60), decision: clean(decision, 400), scope: clean(scope, 240), rejected: rejected === true, ...(taskId ? { taskId: clean(taskId, 40) } : {}), ...(reqId ? { reqId: clean(reqId, 40) } : {}), ...(cand ? { candidate: cand } : {}) });
+  const cur = readPlan(projectRoot, missionId);
+  const cand = candidate === undefined ? (cur?.candidate?.id || '') : clean(candidate, 80);
+  // Owner steering revises the task a decision was made for: the decision records the task revision it was made on
+  // (when the task is a real graph entity), so decisionValidity can tell it went stale. Revising a decision rebinds it.
+  const prev = (cur?.decisions || []).find((x) => x.id === clean(id, 60));
+  const boundTask = taskId || prev?.taskId || '';
+  let taskRev = null;
+  if (boundTask) { try { const g = await loadGraph({ projectRoot, missionId }); const t = g.state.tasks[boundTask]; if (t) taskRev = taskRevision(t); } catch { /* unbound */ } }
+  return emit(projectRoot, missionId, 'decision.record', { id: clean(id, 60), decision: clean(decision, 400), scope: clean(scope, 240), rejected: rejected === true, ...(taskId ? { taskId: clean(taskId, 40) } : {}), ...(reqId ? { reqId: clean(reqId, 40) } : {}), ...(cand ? { candidate: cand } : {}), ...(taskRev ? { taskRev } : {}) });
+}
+// Validity of every decision against the CURRENT candidate, task revision and requirement (the inputs its validity depends on).
+// -> [{id, valid, reasons: ['candidate-changed'|'task-revised'|'task-cancelled'|'requirement-not-live']}]
+export async function decisionValidity({ projectRoot, missionId } = {}) {
+  const st = readPlan(projectRoot, missionId);
+  if (!st) return [];
+  let g = null;
+  try { g = await loadGraph({ projectRoot, missionId }); } catch { /* candidate-only */ }
+  return st.decisions.map((d) => {
+    const reasons = [];
+    if (d.stale) reasons.push('candidate-changed');
+    const t = d.taskId ? g?.state.tasks[d.taskId] : null;
+    if (t && d.taskRev && taskRevision(t) > d.taskRev) reasons.push('task-revised');
+    if (t && t.status === 'cancelled') reasons.push('task-cancelled');
+    const r = d.reqId ? g?.state.reqs[d.reqId] : null;
+    if (d.reqId && g && Object.keys(g.state.reqs).length && (!r || (r.status !== 'active' && r.status !== 'conflict'))) reasons.push('requirement-not-live');
+    return { id: d.id, valid: reasons.length === 0, reasons };
+  });
 }
 export async function grantRelease({ projectRoot, missionId, action = 'publish', version, candidate, by = '', channel = '', sessionKey = null, controllerGeneration = null } = {}) {
   { const fenced = await planFence(arguments[0]); if (fenced) return fenced; }
@@ -408,7 +435,7 @@ function applyPlanEvents(st, events) {
         // V5-07 #98: changing an existing decision keeps its requirement, task and scope references unless new ones are given.
         const p = st.decisions[d.id];
         const taskId = d.taskId || p?.taskId; const reqId = d.reqId || p?.reqId;
-        st.decisions = { ...st.decisions, [d.id]: { id: d.id, decision: d.decision, scope: d.scope || p?.scope || '', rejected: d.rejected, ...(taskId ? { taskId } : {}), ...(reqId ? { reqId } : {}), ...(d.candidate ? { candidate: d.candidate } : {}), ...(p ? { revisedFrom: p.decision } : {}), ts: e.ts } };
+        st.decisions = { ...st.decisions, [d.id]: { id: d.id, decision: d.decision, scope: d.scope || p?.scope || '', rejected: d.rejected, ...(taskId ? { taskId } : {}), ...(reqId ? { reqId } : {}), ...(d.candidate ? { candidate: d.candidate } : {}), ...(d.taskRev ? { taskRev: d.taskRev } : {}), ...(p ? { revisedFrom: p.decision } : {}), ts: e.ts } };
         break;
       }
       case 'next.set':
