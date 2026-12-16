@@ -829,7 +829,10 @@
         "S36.managed-retirement-prune",
         "S36.user-and-out-of-scope-kept"
       ],
-      "textSha": "1c1c5a25dd544c10"
+      "textSha": "1c1c5a25dd544c10",
+      "audit": {
+        "verdict": "accepted"
+      }
     },
     {
       "item": "V5-13:046",
@@ -2933,5 +2936,12 @@
     "Twin and shared-filter coverage is limited to the consolidated owners named in the checks (decision accept/lease, tier selection, Sol secret-path filter); other modules are not claimed duplicate-free.",
     "Lean routing coverage is the fixed prompt table recorded in the check (English and one Vietnamese phrasing); other paraphrases are not claimed.",
     "The review-bundle half of the shared secret filter is called in-process (S36.review-bundle-sensitive, import): the `sol-review.mjs plan`/`final` CLI needs a bound live session route, which this harness does not create."
-  ]
+  ],
+  "audit": {
+    "by": "independent read-only reviewer, 2026-12-16",
+    "head": "551423c3",
+    "rule": "only items with verdict proved AND audit.verdict accepted close a ledger item",
+    "accepted": 1,
+    "rejected": 7
+  }
 }
