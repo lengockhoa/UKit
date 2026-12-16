@@ -29,11 +29,17 @@ describe('rust route entry (V5-16)', () => {
 
   // V5-16 S35: the installed UserPromptSubmit hook routes from the prompt alone (no --target); a prompt that names a
   // Rust source file must still select the rust skill, as a prompt naming a .vue file selects frontend-vue.
-  it.each(['fix the parser bug in src/parser.rs', 'why does crates/core/src/lib.rs panic?', 'tests/roundtrip.rs fails'])('routes a prompt naming a .rs file "%s"', (prompt) => {
+  it.each(['fix the parser bug in src/parser.rs', 'why does crates/core/src/lib.rs panic?', 'tests/roundtrip.rs fails', 'see main.rs:42', 'fix lib.rs.'])('routes a prompt naming a .rs file "%s"', (prompt) => {
     expect(score('prompt', prompt.toLowerCase())).toBeGreaterThan(0);
   });
 
   it.each(['update the users.rss feed', 'support rs-232 serial ports', 'fix the parser bug in src/parser.js'])('does not route a non-Rust lookalike "%s"', (prompt) => {
+    expect(score('prompt', prompt.toLowerCase())).toBe(0);
+  });
+
+  // S35 audit: a Serbian .rs host or URL (and the docs.rs host) is not a Rust source file, so a JS project prompt
+  // that mentions one must not select the rust skill.
+  it.each(['point the API base url at api.shop.rs and fix the login bug', 'fix the header layout, see example at https://www.b92.rs/page', 'update docs.rs link in README', 'call shop.rs/api/v1 from the client'])('does not route a .rs host or URL "%s"', (prompt) => {
     expect(score('prompt', prompt.toLowerCase())).toBe(0);
   });
 

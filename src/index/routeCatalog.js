@@ -87,7 +87,9 @@ export const ROUTE_CATALOG = [
     path: '.claude/skills/rust/SKILL.md',
     order: 4.6,
     signals: [
-      { type: 'prompt', regex: /\b(rust|rustc|rustup|rustfmt|cargo|clippy|crates\.io|(?:rust|cargo)\s+crates?|crates?\s+(?:feature|dependenc(?:y|ies)|version)|cargo\.toml|cargo\.lock|rust-toolchain|[\w./-]*\w\.rs)\b/i, score: 5 },
+      // A `.rs` file token only: not a host label (`api.shop.rs`, `www.b92.rs`), not a URL path segment, not the bare
+      // docs.rs host; a dotted stem or a following `/` is host/URL context, not a Rust source file.
+      { type: 'prompt', regex: /\b(rust|rustc|rustup|rustfmt|cargo|clippy|crates\.io|(?:rust|cargo)\s+crates?|crates?\s+(?:feature|dependenc(?:y|ies)|version)|cargo\.toml|cargo\.lock|rust-toolchain|(?<![\w.:/-])(?!docs\.rs(?![\w/-]|\.[\w/]))(?:[\w-]+\/)*[\w-]+\.rs(?![\w/-]|\.[\w/]))/i, score: 5 },
       { type: 'command', regex: /\b(cargo|rustc|rustup|rustfmt|clippy-driver)\b/i, score: 4 },
       { type: 'file', regex: /\.rs$|(?:^|\/)(?:Cargo\.(?:toml|lock)|rust-toolchain(?:\.toml)?)$/i, score: 5 },
     ],
