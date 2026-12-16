@@ -275,7 +275,11 @@
     "r260": "doc:docs/release/evidence/v5-05-06-installed-live-2026-12-16.json",
     "r261": "test:tests/release/v5DirectorPlaybookLive.test.js#the ledger closes exactly the items the newest record's independent audit accepted",
     "r262": "doc:docs/release/evidence/v5-batch20-test-mapping.json",
-    "r263": "test:tests/mission/v5ControlsTogether.test.js#grant, STOP, bound worktree and operator publish control each hold in the same mission"
+    "r263": "test:tests/mission/v5ControlsTogether.test.js#grant, STOP, bound worktree and operator publish control each hold in the same mission",
+    "r264": "test:tests/trace/b21/v503-language-delivery.test.js# input: capture injects the Vietnamese final-report instruction and the final owner report is accepted only in Vietnamese with its sections",
+    "r265": "doc:docs/release/evidence/v5-batch21-closures.json",
+    "r266": "test:tests/trace/b21/v503-worker-cap.test.js#[V5-03:015][V5-05:015] the Director is the single integration owner (lease holder dispatches, another session is refused; QC only on the integrated candidate), the task-wide cap of 8 denies the ninth worker, and a lower host limit (codex 3) is the effective cap while a higher one (omp 12) is ignored",
+    "r267": "test:tests/trace/b21/v505-effort-boundary.test.js# permission mode) a cross-module assignment raises effort to high while owner (session, goal, director), write scope (files), tier and the permission outcome stay identical to the medium-effort assignment"
   },
   "requirements": [
     {"id":"001","textSha":"8bd0e15888cd240b","status":"partial","evidence":[],"gap":"Process/conduct sentence \"Implement and verify V5-05 in the authorized UKit checkout through its normal installed work\": no product artifact or test proves it"},
@@ -292,9 +296,9 @@
     {"id":"012","textSha":"1beee886ac1a0c48","status":"partial","evidence":[],"gap":"Process/conduct sentence \"Ask the owner only for essential missing information, actual authorization, or a material un\": no product artifact or test proves it"},
     {"id":"013","textSha":"4a11f591710740d6","status":"done","evidence":["r4"],"gap":""},
     {"id":"014","textSha":"ecec70455268c264","status":"done","evidence":["r5"],"gap":""},
-    {"id":"015","textSha":"f21196c31e911ad6","status":"partial","evidence":["r6","r7"],"gap":"audit downgrade: Worker cap 8 and Director integration ownership shown; lower effective host limits not exercised."},
+    {"id":"015","textSha":"f21196c31e911ad6","status":"done","evidence":["r6","r7","r266","r265"],"gap":""},
     {"id":"016","textSha":"4b5e82fcf3866930","status":"partial","evidence":[],"gap":"Process/conduct sentence \"Use English for implementation, coordination, review, and verification work.\": no product artifact or test proves it"},
-    {"id":"017","textSha":"b86517e6a5950f53","status":"partial","evidence":["r8","r9"],"gap":"audit downgrade: Only language policy resolution/binding; no owner-facing final result shown in Vietnamese, EN input not exercised end to end."},
+    {"id":"017","textSha":"b86517e6a5950f53","status":"done","evidence":["r8","r9","r264","r265"],"gap":""},
     {"id":"018","textSha":"26d4556fc32a3986","status":"partial","evidence":[],"gap":"Process/conduct sentence \"Prefer a measured fast path that meets the same correctness, compatibility, and verification\": no product artifact or test proves it"},
     {"id":"019","textSha":"066ef74c67b01356","status":"partial","evidence":[],"gap":"Process/conduct sentence \"Keep task-specific changes within the assigned UKit scope and preserve unrelated user work.\": no product artifact or test proves it"},
     {"id":"020","textSha":"f6167ed6ec5596fc","status":"partial","evidence":[],"gap":"Process/conduct sentence \"Carry the actual implementation through integration, applicable verification, and required a\": no product artifact or test proves it"},
@@ -443,7 +447,7 @@
     {"id":"163","textSha":"8c87b9d5ff804352","status":"done","evidence":["r125"],"gap":""},
     {"id":"164","textSha":"145e0623336a3ac1","status":"done","evidence":["r125"],"gap":""},
     {"id":"165","textSha":"f12ea58390a23a78","status":"done","evidence":["r126","r127"],"gap":""},
-    {"id":"166","textSha":"04595683578fe52f","status":"partial","evidence":["r128"],"gap":"tier/risk independence shown; no test that High effort leaves owner, scope and permission unchanged"},
+    {"id":"166","textSha":"04595683578fe52f","status":"done","evidence":["r128","r267","r265"],"gap":""},
     {"id":"167","textSha":"ab678c74bb6798f1","status":"done","evidence":["r129"],"gap":""},
     {"id":"168","textSha":"4d4aee07fefe392d","status":"done","evidence":["r130"],"gap":""},
     {"id":"169","textSha":"ef82b69b65d59f4f","status":"done","evidence":["r123"],"gap":""},

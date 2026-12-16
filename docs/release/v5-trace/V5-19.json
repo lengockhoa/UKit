@@ -181,7 +181,10 @@
     "r166": "test:tests/mission/v5ControlsTogether.test.js#grant, STOP, bound worktree and operator publish control each hold in the same mission",
     "r167": "test:tests/mission/w51GoalIdentity.test.js#worker, reviewer, background job, failed-worker recovery and integration all carry one task id and one Goal id",
     "r168": "doc:docs/release/evidence/v5-19-telemetry-installed-2026-12-16.json",
-    "r169": "test:tests/release/v5TelemetryInstalled.test.js#the ledger closes only S26 items the independent audit accepted"
+    "r169": "test:tests/release/v5TelemetryInstalled.test.js#the ledger closes only S26 items the independent audit accepted",
+    "r170": "test:tests/trace/b21/v5-19-waits-stop-trace.test.js#[V5-19:084] waits on a provider, worktree ownership, a resource or verification are each recorded under their own reason (not folded into \"other\"), and an unknown reason still falls back to \"other\"",
+    "r171": "doc:docs/release/evidence/v5-batch21-closures.json",
+    "r172": "test:tests/trace/b21/v5-19-waits-stop-trace.test.js#[V5-19:182] an authentic owner STOP is recorded on the owner prompt and fences only the stopping mission session; a system prompt with the same word records no STOP"
   },
   "requirements": [
     {"id":"001","textSha":"dfbe694e2947e75e","status":"partial","evidence":[],"gap":"Conduct/intake instruction to the implementing agent; no product artifact or test proves \"Implement and verify V5-19 in the authorized UKit checkout through its normal installed workfl…\""},
@@ -267,7 +270,7 @@
     {"id":"081","textSha":"07de9f898ad167e9","status":"done","evidence":["r34","r35","r36"],"gap":""},
     {"id":"082","textSha":"b5951ec458e274fd","status":"done","evidence":["r37"],"gap":""},
     {"id":"083","textSha":"5ba6a5cd60efb698","status":"done","evidence":["r38"],"gap":""},
-    {"id":"084","textSha":"b197ef9b868385c1","status":"partial","evidence":[],"gap":"Implement directive \"Record consequential waits for provider, worktree ownership, resource, or verification.\": existing v5Telemetry/dispatchSpan/delay tests do not pin this exact behaviour"},
+    {"id":"084","textSha":"b197ef9b868385c1","status":"done","evidence":["r170","r171"],"gap":""},
     {"id":"085","textSha":"fd4ba5c93bf324b3","status":"done","evidence":["r39"],"gap":""},
     {"id":"086","textSha":"f113a270d5e582a2","status":"done","evidence":["r40"],"gap":""},
     {"id":"087","textSha":"de1cba1321562530","status":"partial","evidence":[],"gap":"Implement directive \"Record registry and consumer status when applicable without inferring completion.\": existing v5Telemetry/dispatchSpan/delay tests do not pin this exact behaviour"},
@@ -365,7 +368,7 @@
     {"id":"179","textSha":"1ba3f4f2c024986b","status":"done","evidence":["r121","r122"],"gap":""},
     {"id":"180","textSha":"669c5c3ecb70d185","status":"done","evidence":["r123"],"gap":""},
     {"id":"181","textSha":"8376b721d8c50c0a","status":"partial","evidence":[],"gap":"Implement directive \"Establish the current implementation and expected effect of authentic owner events and gate ob…\": existing v5Telemetry/dispatchSpan/delay tests do not pin this exact behaviour"},
-    {"id":"182","textSha":"b8751655501a7390","status":"partial","evidence":[],"gap":"Implement directive \"Record authentic owner STOP and actual fence scope.\": existing v5Telemetry/dispatchSpan/delay tests do not pin this exact behaviour"},
+    {"id":"182","textSha":"b8751655501a7390","status":"done","evidence":["r172","r171"],"gap":""},
     {"id":"183","textSha":"6c4c3f90bd5c7133","status":"done","evidence":["r124"],"gap":""},
     {"id":"184","textSha":"3face9b87d93d1d1","status":"done","evidence":["r52"],"gap":""},
     {"id":"185","textSha":"3350b108fd0629e3","status":"done","evidence":["r125"],"gap":""},

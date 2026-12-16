@@ -280,7 +280,13 @@
     "r265": "test:tests/mission/v5ControlsTogether.test.js#grant, STOP, bound worktree and operator publish control each hold in the same mission",
     "r266": "doc:docs/release/evidence/v5-11-update-installed-2026-12-16.json",
     "r267": "doc:docs/release/evidence/v5-09-stop-installed-2026-12-16.json",
-    "r268": "test:tests/release/v5StopInstalled.test.js#the ledger closes only S34 items the independent audit accepted"
+    "r268": "test:tests/release/v5StopInstalled.test.js#the ledger closes only S34 items the independent audit accepted",
+    "r269": "doc:docs/release/evidence/v5-batch21-closures.json",
+    "r270": "test:tests/trace/b21/v5-09-owner-delivery.test.js#[V5-09:017][V5-01:017][V5-02:017] an English and a Vietnamese owner prompt both get the Vietnamese final-report instruction, and only a Vietnamese final report passes the owner-report check",
+    "r271": "test:tests/trace/b21/v5-09-stop-controller.test.js#[V5-09:044] a foreign or stale controller cannot start, end, close or resume this task’s scheduling state; the authenticated holder can",
+    "r272": "test:tests/trace/b21/v5-09-stop-controller.test.js#[V5-09:500] one owner STOP reaches the scheduler, the running workers, the live background job and the commit/publish guards, and a STOP racing new starts never leaves an unstopped worker",
+    "r273": "test:tests/trace/b21/v5-09-stop-fence.test.js#[V5-09:488] after STOP a top-level Agent, a nested Agent launched by a running worker, every assignment of an omp Task batch and a new background shell job are all refused, and none holds a slot",
+    "r274": "test:tests/trace/b21/v5-09-stop-fence.test.js#[V5-09:490] acknowledgements, questions, prohibitions, system-origin \"continue\" and task notifications keep the fence; only an explicit owner resume re-admits work"
   },
   "requirements": [
     {"id":"001","textSha":"0aff690d45f8454d","status":"partial","evidence":[],"gap":"process/title instruction; no product artifact or test proves it"},
@@ -294,12 +300,12 @@
     {"id":"009","textSha":"43c9451ec8ab09ca","status":"partial","evidence":[],"gap":"process instruction to reuse existing assets; no product artifact proves it"},
     {"id":"010","textSha":"370c35ae8719a63f","status":"done","evidence":["r4","r265","r264"],"gap":""},
     {"id":"011","textSha":"2ad18a73b09a8fb6","status":"partial","evidence":["r5"],"gap":"no test shows an eligible Unic Decision recommendation deciding a routine reversible detail in this slice"},
-    {"id":"012","textSha":"1beee886ac1a0c48","status":"partial","evidence":["r5"],"gap":"no test shows the owner is asked only for essential info/authorization; only advisory-only keys are proven"},
+    {"id":"012","textSha":"1beee886ac1a0c48","status":"partial","evidence":["r5","r269"],"gap":"Batch 21 test was rejected by the independent audit: Only \"please run X\" handbacks are shown blocked. The \"only\" part (a non-essential owner question such as \"Do you want me to proceed?\" / \"Should I also add tests?\" is refused) is never exercised, so asking only for essential info/authorization/preference is not proved."},
     {"id":"013","textSha":"4a11f591710740d6","status":"done","evidence":["r6","r7"],"gap":""},
     {"id":"014","textSha":"ecec70455268c264","status":"done","evidence":["r8","r9","r10","r11"],"gap":""},
-    {"id":"015","textSha":"f21196c31e911ad6","status":"partial","evidence":["r12","r13"],"gap":"audit downgrade: Worker cap 8 and Director integration owner shown; lower effective host limits not exercised."},
+    {"id":"015","textSha":"f21196c31e911ad6","status":"partial","evidence":["r12","r13","r269"],"gap":"Batch 21 test was rejected by the independent audit: The cap and the lower host limit are proved, but the cited test proves \"one primary integration owner\" only by checking that every dispatch carries the same director field. That field is resolveDirectorBinding(cfg), a static config echo (hooks.mjs:552), and it is even claude-code for omp dispatches,"},
     {"id":"016","textSha":"4b5e82fcf3866930","status":"partial","evidence":["r14"],"gap":"only the policy default operating=en is tested; no test proves implementation/coordination work is conducted in English"},
-    {"id":"017","textSha":"b86517e6a5950f53","status":"partial","evidence":["r14"],"gap":"delivery=vi policy default is tested; no test proves the final owner-facing report is rendered in Vietnamese for both input languages"},
+    {"id":"017","textSha":"b86517e6a5950f53","status":"done","evidence":["r14","r270","r269"],"gap":""},
     {"id":"018","textSha":"26d4556fc32a3986","status":"partial","evidence":[],"gap":"measured fast-path preference; no test or benchmark records a fast path meeting the same criteria"},
     {"id":"019","textSha":"066ef74c67b01356","status":"partial","evidence":["r15"],"gap":"process instruction; ownership of unrelated user work is protected for sessions (a05) but not proven for repo files in this task"},
     {"id":"020","textSha":"f6167ed6ec5596fc","status":"partial","evidence":[],"gap":"process instruction to carry through integration and delivery; no product artifact proves it"},
@@ -326,7 +332,7 @@
     {"id":"041","textSha":"03890cc81a8e72fc","status":"partial","evidence":[],"gap":"heading; process wording, no product artifact proves it"},
     {"id":"042","textSha":"554d1e2ae5ec3b0e","status":"partial","evidence":["r19","r20","r17"],"gap":"investigation step; STOP path is exercised by tests (hooks, CLI, omp bridge) but no artifact traces commands/hooks/adapters/watchers"},
     {"id":"043","textSha":"52c8f0f446daf721","status":"partial","evidence":["r21","r22"],"gap":"investigation step; classifier tests prove behaviour (STOP vs ordinary turn end) but no artifact records host representation per adapter"},
-    {"id":"044","textSha":"7c1822c2fca62000","status":"partial","evidence":["r23","r22","r24"],"gap":"audit downgrade: Owner-control provenance (envelopes, unproven input) shown; task-scope authentication before scheduling change not shown."},
+    {"id":"044","textSha":"7c1822c2fca62000","status":"done","evidence":["r23","r22","r24","r271","r269"],"gap":""},
     {"id":"045","textSha":"e7285fe3bdd03c2d","status":"done","evidence":["r16","r25"],"gap":""},
     {"id":"046","textSha":"a17ef25fe620638e","status":"done","evidence":["r18"],"gap":""},
     {"id":"047","textSha":"4b835563dcad0851","status":"done","evidence":["r16"],"gap":""},
@@ -769,10 +775,10 @@
     {"id":"484","textSha":"30c06368c25fba29","status":"partial","evidence":[],"gap":"no test confirms user content, compatibility, permission controls and exclusions together"},
     {"id":"485","textSha":"806c0a4ec2738d88","status":"partial","evidence":["r239","r122"],"gap":"prepublishOnly and publishGuard cover the final test/review/package conditions; no test checks the level the task requires"},
     {"id":"486","textSha":"93a70301c2102016","status":"done","evidence":["r247","r248"],"gap":""},
-    {"id":"487","textSha":"c01265ddf357c9ad","status":"partial","evidence":["r26"],"gap":"no report-contract test for STOP evidence"},
-    {"id":"488","textSha":"3409d724e58a33f3","status":"partial","evidence":["r47"],"gap":"no report-contract test for fence evidence"},
+    {"id":"487","textSha":"c01265ddf357c9ad","status":"partial","evidence":["r26","r269"],"gap":"Batch 21 test was rejected by the independent audit: The \"exact task\" discrimination is shown only against a task in a separate mkRoot() project root (setup() creates a new root per call), so b1 not being named or stopped is trivially true. Another owner task in the same project/mission store is never present."},
+    {"id":"488","textSha":"3409d724e58a33f3","status":"done","evidence":["r47","r273","r269"],"gap":""},
     {"id":"489","textSha":"6d537217a9261dd8","status":"done","evidence":["r249"],"gap":""},
-    {"id":"490","textSha":"bb56ba0115d8a7b2","status":"partial","evidence":["r73"],"gap":"no report-contract test for valid-resume evidence"},
+    {"id":"490","textSha":"bb56ba0115d8a7b2","status":"done","evidence":["r73","r274","r269"],"gap":""},
     {"id":"491","textSha":"e5f422889954087a","status":"done","evidence":["r250"],"gap":""},
     {"id":"492","textSha":"57562ed22f7f6bae","status":"done","evidence":["r205"],"gap":""},
     {"id":"493","textSha":"7937a9c86089a7a0","status":"partial","evidence":[],"gap":"no report test carries remaining workstream proof for permission, release, adapters and final acceptance"},
@@ -782,6 +788,6 @@
     {"id":"497","textSha":"b700dd260704c180","status":"done","evidence":["r106","r159"],"gap":""},
     {"id":"498","textSha":"50c93dbe703774a0","status":"partial","evidence":["r52"],"gap":"restore tests keep evidence reusable; no cross-workstream reuse test"},
     {"id":"499","textSha":"260f2489cd3e8c56","status":"partial","evidence":[],"gap":"no test proves all recoverable work finishes before the summary"},
-    {"id":"500","textSha":"9e51c8871c972e76","status":"partial","evidence":["r16","r27","r37","r17"],"gap":"trace test exists in ownerStopTask (STOP lists running dispatches); no race-reproduction trace test spans scheduler/worker/job/guard"}
+    {"id":"500","textSha":"9e51c8871c972e76","status":"done","evidence":["r16","r27","r37","r17","r272","r269"],"gap":""}
   ]
 }

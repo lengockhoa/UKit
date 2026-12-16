@@ -233,7 +233,9 @@
     "r218": "test:tests/mission/w51GoalIdentity.test.js#worker, reviewer, background job, failed-worker recovery and integration all carry one task id and one Goal id",
     "r219": "test:tests/mission/w51GoalIdentity.test.js#with a dependency, a reviewer and an authorization pending, approved independent work is still ready and allowed",
     "r220": "doc:docs/release/evidence/v5-16-rust-installed-2026-12-16.json",
-    "r221": "test:tests/release/v5RustInstalled.test.js#the ledger closes only S35 items the independent audit accepted"
+    "r221": "test:tests/release/v5RustInstalled.test.js#the ledger closes only S35 items the independent audit accepted",
+    "r222": "test:tests/trace/b21/v5-16-cargo-ownership.test.js#[V5-16:044] crates that use the edited library only on some targets or only behind a feature are verified as dependents; a registry dependency is not",
+    "r223": "doc:docs/release/evidence/v5-batch21-closures.json"
   },
   "requirements": [
     {"id":"001","textSha":"ad6c615f4afe159c","status":"partial","evidence":[],"gap":"Process/conduct instruction to the implementing agent; no product artifact proves it"},
@@ -279,7 +281,7 @@
     {"id":"041","textSha":"7eabea88a6a92e16","status":"partial","evidence":[],"gap":"Section heading; individual discovery sentences 42-60 decided separately"},
     {"id":"042","textSha":"09fe52417f26f064","status":"done","evidence":["r1","r4"],"gap":""},
     {"id":"043","textSha":"2dee7d2f21f32df0","status":"done","evidence":["r5"],"gap":""},
-    {"id":"044","textSha":"d8d8f130d3337a0f","status":"partial","evidence":["r6"],"gap":"Feature-dependent ownership is tested; target-specific (cfg(target_*)/[target.*]) ownership has no test"},
+    {"id":"044","textSha":"d8d8f130d3337a0f","status":"done","evidence":["r6","r222","r223"],"gap":""},
     {"id":"045","textSha":"7001ec1b8a136509","status":"done","evidence":["r7","r8","r9","r10"],"gap":""},
     {"id":"046","textSha":"7264af6b0a939e3d","status":"done","evidence":["r1","r9"],"gap":""},
     {"id":"047","textSha":"ff4a9e48633e5009","status":"done","evidence":["r11","r12"],"gap":""},

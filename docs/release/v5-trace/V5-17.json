@@ -229,7 +229,10 @@
     "r214": "test:tests/mission/w51GoalIdentity.test.js#worker, reviewer, background job, failed-worker recovery and integration all carry one task id and one Goal id",
     "r215": "test:tests/mission/w51GoalIdentity.test.js#with a dependency, a reviewer and an authorization pending, approved independent work is still ready and allowed",
     "r216": "doc:docs/release/evidence/v5-17-memory-installed-2026-12-16.json",
-    "r217": "test:tests/release/v5MemoryInstalled.test.js#the ledger closes only S33 items the independent audit accepted"
+    "r217": "test:tests/release/v5MemoryInstalled.test.js#the ledger closes only S33 items the independent audit accepted",
+    "r218": "test:tests/trace/b21/v5-17-memory-authority.test.js#[V5-17:046] owner decision, verified fact, tentative observation and obsolete guidance each come back with a different, correct standing",
+    "r219": "doc:docs/release/evidence/v5-batch21-closures.json",
+    "r220": "test:tests/trace/b21/v5-17-memory-authority.test.js#[V5-17:084] the superseded guidance is retained and readable as archived history while only the replacement is current; an unrelated record is untouched"
   },
   "requirements": [
     {"id":"001","textSha":"c350d8915beb6068","status":"partial","evidence":[],"gap":"Process/conduct instruction to the implementing agent; no product artifact proves it"},
@@ -277,7 +280,7 @@
     {"id":"043","textSha":"b8258debc0ce39e3","status":"done","evidence":["r7","r6"],"gap":""},
     {"id":"044","textSha":"655b909c11d802b8","status":"done","evidence":["r8","r9","r6"],"gap":""},
     {"id":"045","textSha":"c25ff420d1fd3291","status":"done","evidence":["r10","r8"],"gap":""},
-    {"id":"046","textSha":"3ed578c112911427","status":"partial","evidence":["r11","r12"],"gap":"Tentative derived_fact vs promoted rule is tested; obsolete/superseded labelling covered separately; owner-decision type not asserted"},
+    {"id":"046","textSha":"3ed578c112911427","status":"done","evidence":["r11","r12","r218","r219"],"gap":""},
     {"id":"047","textSha":"bdd998eb22d80ceb","status":"done","evidence":["r13","r14"],"gap":""},
     {"id":"048","textSha":"78e09e4aeabcf68c","status":"done","evidence":["r15","r216","r217"],"gap":""},
     {"id":"049","textSha":"100baf280c9bc4b8","status":"partial","evidence":["r15"],"gap":"Process sentence; no test traces package->installed entry->owner path for memory"},
@@ -315,7 +318,7 @@
     {"id":"081","textSha":"0f24eb1bd6dd307b","status":"partial","evidence":[],"gap":"Section heading"},
     {"id":"082","textSha":"d74b9bed383610b8","status":"done","evidence":["r35","r36","r37"],"gap":""},
     {"id":"083","textSha":"034bbac7ea91458e","status":"partial","evidence":["r38","r39"],"gap":"Staleness from changed/deleted sources is tested; task-versus-source-version conflict resolution not"},
-    {"id":"084","textSha":"879c4c320eabc864","status":"partial","evidence":["r35","r40"],"gap":"Supersession and hygiene tested; an owner-direction-over-memory precedence test does not exist"},
+    {"id":"084","textSha":"879c4c320eabc864","status":"done","evidence":["r35","r40","r220","r219"],"gap":""},
     {"id":"085","textSha":"959e24e8b41a7b68","status":"done","evidence":["r41","r42"],"gap":""},
     {"id":"086","textSha":"1c91816ab4e81c59","status":"done","evidence":["r43","r44"],"gap":""},
     {"id":"087","textSha":"02dca0ca10aa1e6e","status":"done","evidence":["r45","r44"],"gap":""},

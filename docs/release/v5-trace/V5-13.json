@@ -203,7 +203,10 @@
     "r188": "doc:docs/release/evidence/v5-11-update-installed-2026-12-16.json",
     "r189": "test:tests/release/v5UpdateInstalled.test.js#the ledger closes only S23 items the independent audit accepted",
     "r190": "doc:docs/release/evidence/v5-13-lean-installed-2026-12-16.json",
-    "r191": "test:tests/release/v5LeanInstalled.test.js#the ledger closes only S36 items the independent audit accepted"
+    "r191": "test:tests/release/v5LeanInstalled.test.js#the ledger closes only S36 items the independent audit accepted",
+    "r192": "test:tests/trace/b21/v5-13-retirement-provenance.test.js#[V5-13:120] only the retired UKit Stop registration is removed: a user hook in the same group, the current completion gate, the live PostToolUse watchdog and unrelated custom keys are kept",
+    "r193": "doc:docs/release/evidence/v5-batch21-closures.json",
+    "r194": "test:tests/trace/b21/v5-13-retirement-provenance.test.js#[V5-13:107] each removal is reported with its specific reason, the superseding owner, the scope it was removed from and the backup location"
   },
   "requirements": [
     {"id":"001","textSha":"9deb7a858aaa4b7c","status":"partial","evidence":[],"gap":"process instruction; no product artifact proves it"},
@@ -312,7 +315,7 @@
     {"id":"104","textSha":"0903cb33b32c6b57","status":"done","evidence":["r50","r51"],"gap":""},
     {"id":"105","textSha":"d0c831af3833d583","status":"done","evidence":["r34"],"gap":""},
     {"id":"106","textSha":"ea348dd3cc576408","status":"done","evidence":["r52","r53"],"gap":""},
-    {"id":"107","textSha":"10f53f9ffcda892b","status":"partial","evidence":["r54"],"gap":"audit downgrade: Audit doc gives reasons, but several removals (qualityComparison, experimentPlan, contextPack) name no superseding owner"},
+    {"id":"107","textSha":"10f53f9ffcda892b","status":"done","evidence":["r54","r194","r193"],"gap":""},
     {"id":"108","textSha":"bc0b74fdafb48049","status":"partial","evidence":[],"gap":"No test asserts: \"Specify how updater, managed provenance, and superseded live paths hands off a verified result or precise outs\"; managed retirement via real updater not proven"},
     {"id":"109","textSha":"f5b2cd991af63bd6","status":"partial","evidence":[],"gap":"No test asserts: \"Follow updater, managed provenance, and superseded live paths from the package or installed entry point to the\"; managed retirement via real updater not proven"},
     {"id":"110","textSha":"230e3134a32b849b","status":"done","evidence":["r55"],"gap":""},
@@ -325,7 +328,7 @@
     {"id":"117","textSha":"22b84fe7071912a9","status":"partial","evidence":[],"gap":"No test asserts: \"Check whether earlier data, stored settings, or generated copies depend on the current behavior of updater, ma\"; managed retirement via real updater not proven"},
     {"id":"118","textSha":"046b75b5d5883cfc","status":"done","evidence":["r59"],"gap":""},
     {"id":"119","textSha":"839e925cb87ee62f","status":"done","evidence":["r60"],"gap":""},
-    {"id":"120","textSha":"11579c8a88337dc5","status":"partial","evidence":[],"gap":"No test asserts: \"Keep legitimate custom settings and ownership protections effective along updater, managed provenance, and sup\"; managed retirement via real updater not proven"},
+    {"id":"120","textSha":"11579c8a88337dc5","status":"done","evidence":["r192","r193"],"gap":""},
     {"id":"121","textSha":"2f4943fee13c68fd","status":"done","evidence":["r61"],"gap":""},
     {"id":"122","textSha":"794f0ca3b3fbd1c1","status":"done","evidence":["r62"],"gap":""},
     {"id":"123","textSha":"81b7346e338695ec","status":"done","evidence":["r63"],"gap":""},

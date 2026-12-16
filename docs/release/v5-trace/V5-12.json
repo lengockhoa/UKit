@@ -290,7 +290,10 @@
     "r275": "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-consumer-darwin-arm64-spaced.json",
     "r276": "test:tests/mission/a38ReleaseProofKinds.test.js#a consumer-named requirement stays open until consumer proof is recorded",
     "r277": "doc:docs/release/evidence/v5-batch20-test-mapping.json",
-    "r278": "test:tests/mission/v5ControlsTogether.test.js#grant, STOP, bound worktree and operator publish control each hold in the same mission"
+    "r278": "test:tests/mission/v5ControlsTogether.test.js#grant, STOP, bound worktree and operator publish control each hold in the same mission",
+    "r279": "test:tests/trace/b21/v5-12-dispatch-scheduler.test.js#[V5-12:015] [V5-07:015] one controller session owns dispatch; the custom task cap is enforced; a lower host limit wins over the task cap; a higher host limit never raises it",
+    "r280": "doc:docs/release/evidence/v5-batch21-closures.json",
+    "r281": "test:tests/trace/b21/v5-12-dispatch-scheduler.test.js#[V5-12:089] a custom task cap and same-file write ownership are both enforced by the dispatch scheduler while disjoint work still overlaps"
   },
   "requirements": [
     {"id":"001","textSha":"17739bda0cc7358e","status":"partial","evidence":[],"gap":"process instruction; no product artifact proves it (agent conduct for this V5-12 run)"},
@@ -307,7 +310,7 @@
     {"id":"012","textSha":"1beee886ac1a0c48","status":"partial","evidence":["r6","r7"],"gap":"audit downgrade: Only shows no-question on clear rec and one choice on a tie (preference); missing-info and authorization ask paths not exercised."},
     {"id":"013","textSha":"4a11f591710740d6","status":"done","evidence":["r8","r9"],"gap":""},
     {"id":"014","textSha":"ecec70455268c264","status":"done","evidence":["r10","r11"],"gap":""},
-    {"id":"015","textSha":"f21196c31e911ad6","status":"partial","evidence":["r12"],"gap":"task-wide cap 8 enforced; no test proves a single primary integration owner or lowering to a smaller effective host limit"},
+    {"id":"015","textSha":"f21196c31e911ad6","status":"done","evidence":["r12","r279","r280"],"gap":""},
     {"id":"016","textSha":"4b5e82fcf3866930","status":"partial","evidence":[],"gap":"process instruction; no product artifact proves it (agent conduct for this V5-12 run)"},
     {"id":"017","textSha":"b86517e6a5950f53","status":"partial","evidence":[],"gap":"no test asserts the V5-12 owner-facing final report is delivered in Vietnamese for English input"},
     {"id":"018","textSha":"26d4556fc32a3986","status":"partial","evidence":["r13"],"gap":"no measured fast path compared against v4 with equal correctness/verification criteria on the same task; v5-speed.md compares stage timings only"},
@@ -381,7 +384,7 @@
     {"id":"086","textSha":"b3bf1c40f3fd3ceb","status":"done","evidence":["r59"],"gap":""},
     {"id":"087","textSha":"ce4dbe22b8e1f97f","status":"partial","evidence":["r60","r61"],"gap":"reviewer downgrade: evidence is unit/synthetic selection logic or a failed level run, not this requirement's measured outcome"},
     {"id":"088","textSha":"4369d729fcdf7901","status":"done","evidence":["r62"],"gap":""},
-    {"id":"089","textSha":"9b2ba295d2a17cd7","status":"partial","evidence":["r63","r64"],"gap":"audit downgrade: Cap clamp tested only in resolver function; no test shows a custom cap enforced by the dispatch scheduler alongside file ownership."},
+    {"id":"089","textSha":"9b2ba295d2a17cd7","status":"done","evidence":["r63","r64","r281","r280"],"gap":""},
     {"id":"090","textSha":"6061071ee4896309","status":"done","evidence":["r65"],"gap":""},
     {"id":"091","textSha":"1e5f61bef649ec13","status":"done","evidence":["r66"],"gap":""},
     {"id":"092","textSha":"930d920e71b04382","status":"partial","evidence":["r67"],"gap":"no clean equal-quality n=1/4/8 comparison: n=4 and n=1 runs exited non-zero and n=8 timed out (evidence note: not green)"},
