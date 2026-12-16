@@ -2,12 +2,14 @@
   "kind": "ukit-v5-09-stop-installed",
   "scenarioFamily": "S34 stop",
   "version": "5.2.63",
-  "recordedAt": "2026-12-16T06:43:41.721Z",
+  "recordedAt": "2026-12-16T06:56:41.134Z",
   "node": "v22.22.1",
   "platform": "Darwin arm64",
   "candidate": {
+    "gitHead": "e1debc41043f0f32fe049e986abf210c5d137f2a",
+    "dirty": false,
     "packed": "npm pack of the working tree",
-    "integrity": "sha512-Vpj88vpqAZ8UJ+hiyfxtXmwR605pgNUK8VlMmjYJjzOiMBH6tM49JGM5Z6YgpA6f0Sw+cuq8+zDZh0DqAXh6Lg==",
+    "integrity": "sha512-eBW2DxFcTnvaEY2Gz02nS+IR+kCsQgcF6NDcfxpXbUr3v4/EbW8U3xoRWaUVVy1YyrNGcXbWtdifbihiQvH13A==",
     "installedInto": "isolated npm prefix + isolated HOME"
   },
   "layout": {
@@ -36,7 +38,7 @@
         "repoVersion": "5.2.63",
         "ukitResolvesInsideIsolatedPrefix": true,
         "cliVersionOutput": "ukit 5.2.63",
-        "tarballIntegrity": "sha512-Vpj88vpqAZ8UJ+hiyfxtXmwR605pgNUK8VlMmjYJjzOiMBH6tM49JGM5Z6YgpA6f0Sw+cuq8+zDZh0DqAXh6Lg=="
+        "tarballIntegrity": "sha512-eBW2DxFcTnvaEY2Gz02nS+IR+kCsQgcF6NDcfxpXbUr3v4/EbW8U3xoRWaUVVy1YyrNGcXbWtdifbihiQvH13A=="
       }
     },
     {
@@ -350,8 +352,8 @@
       "why": "after an owner \"stop\" the stopped session is denied Bash, Edit and Agent with the exact owner-STOP reason and the guard refuses commit/push/tag/publish (exit 1), a read-only command stays allowed and the running dispatch is listed; a second session bound to the same mission is fenced the same way (task-scoped STOP) while a session outside the mission is not",
       "observed": {
         "stopPromptListsRunningDispatch": true,
-        "bash": "Owner STOP is in effect for this session: no new tool, shell command, edit or subagent may start until the owner sends a new request. Do not retry; report the stop and wait.",
-        "edit": "Owner STOP is in effect for this session: no new tool, shell command, edit or subagent may start until the owner sends a new request. Do not retry; report the stop and wait.",
+        "bash": "Owner STOP is in effect for this task: no new tool, shell command, edit or subagent may start until the owner sends a new request. Do not retry; report the stop and wait.",
+        "edit": "Owner STOP is in effect for this task: no new tool, shell command, edit or subagent may start until the owner sends a new request. Do not retry; report the stop and wait.",
         "agent": "Owner STOP is in effect for this task: no new subagent may start until the owner sends a new request. Do not retry; report the stop and wait.",
         "guard": [
           {
@@ -380,7 +382,7 @@
           "out": "[UKit] mission guard: allowed."
         },
         "sameMissionSecondSession": {
-          "bash": "Owner STOP is in effect for this session: no new tool, shell command, edit or subagent may start until the owner sends a new request. Do not retry; report the stop and wait.",
+          "bash": "Owner STOP is in effect for this task: no new tool, shell command, edit or subagent may start until the owner sends a new request. Do not retry; report the stop and wait.",
           "guardCommitExit": 1
         },
         "sessionOutsideMission": {
@@ -412,7 +414,7 @@
         "restoreExcerpt": [
           "OWNER STOP / BLOCKERS (context refresh does not re-authorize):",
           "- owner STOP in P-3: wait for a new owner prompt",
-          "goal G-9943512c5f (from P-1): 2 dispatch(es), 1 running, 0 open job(s) [STOPPED]",
+          "goal G-7e51a5ef93 (from P-1): 2 dispatch(es), 1 running, 0 open job(s) [STOPPED]",
           "- pa1 [running] T-1 r1: edit report -> stop requested: confirm it ended"
         ]
       }
@@ -424,13 +426,13 @@
       "why": "the Claude hook, the omp bridge and the Codex CLI agree on scope (stopping session and same-mission session blocked, session outside the mission not) and the hook and omp block with the identical owner-STOP reason; the Codex dispatch started after STOP is refused and recorded killed",
       "observed": {
         "claudeHook": {
-          "stopped": "Owner STOP is in effect for this session: no new tool, shell command, edit or subagent may start until the owner sends a new request. Do not retry; report the stop and wait.",
+          "stopped": "Owner STOP is in effect for this task: no new tool, shell command, edit or subagent may start until the owner sends a new request. Do not retry; report the stop and wait.",
           "sameMission": "denied",
           "outside": "allowed"
         },
         "omp": {
           "runToolCallBlock": true,
-          "runToolCallReason": "Owner STOP is in effect for this session: no new tool, shell command, edit or subagent may start until the owner sends a new request. Do not retry; report the stop and wait.",
+          "runToolCallReason": "Owner STOP is in effect for this task: no new tool, shell command, edit or subagent may start until the owner sends a new request. Do not retry; report the stop and wait.",
           "ownerStopBlocksStart": {
             "stopped": true,
             "sameMission": true,
@@ -485,7 +487,7 @@
         "afterResume": {
           "bashDenied": false,
           "newDispatchExit": 0,
-          "newDispatchOut": "[UKit] mission: dispatch pw3 on goal G-9943512c5f; run `ukit mission dispatch end pw3` when it finishes.",
+          "newDispatchOut": "[UKit] mission: dispatch pw3 on goal G-7e51a5ef93; run `ukit mission dispatch end pw3` when it finishes.",
           "newDispatchRecordedOpen": true
         }
       }
@@ -523,20 +525,20 @@
         "otherHookAgent": "Another session holds the controller lease for this mission: only it may dispatch. Do not retry; wait for its lease to expire or hand over explicitly.",
         "holderDispatchStart": {
           "exit": 0,
-          "out": "[UKit] mission: dispatch w1 on goal G-84fc7d9997 (goal activated); run `ukit mission dispatch end w1` when it finishes."
+          "out": "[UKit] mission: dispatch w1 on goal G-f8db043ccd (goal activated); run `ukit mission dispatch end w1` when it finishes."
         },
         "dispatchesRecordedForOther": 0
       }
     },
     {
       "id": "S34.foreign-dispatch-end-diagnosis",
-      "ok": false,
-      "mode": "finding",
-      "why": "FINDING: ending the holder's dispatch from the non-holder session is refused (correct) but reported as unknown-dispatch, not as an ownership/controller mismatch; existing unit tests pin unknown-dispatch for a foreign session, so this is recorded, not changed",
+      "ok": true,
+      "mode": "cli",
+      "why": "ending the holder's dispatch from the non-holder session is refused with a foreign-dispatch diagnosis naming the owning session, and the holder's dispatch stays open (no dispatch.end recorded)",
       "observed": {
         "otherDispatchEnd": {
           "exit": 1,
-          "out": "[UKit] mission: dispatch w1 end failed (unknown-dispatch)."
+          "out": "[UKit] mission: dispatch w1 end refused (foreign-dispatch): it belongs to session cA; only that session may end it."
         }
       }
     },
@@ -2269,8 +2271,8 @@
   ],
   "totals": {
     "checks": 16,
-    "passed": 15,
-    "findings": 1,
+    "passed": 16,
+    "findings": 0,
     "proved": 7,
     "notProved": 233
   },
@@ -2278,7 +2280,6 @@
     "Every observation is \"replay\" (hook payload piped to the installed hook command), \"import\" (installed omp bridge function called in-process) or \"cli\" (installed CLI): no live Claude Code, Codex or omp turn and no model, so host-enforced denial, native interrupt (Esc/abort) and real process-exit races are not observed.",
     "macOS only, one Node version, fresh install of the candidate; the `ukit update` path from a predecessor was not run.",
     "No baseline candidate and no timing/resource measurement: no claim of fewer loops, lower latency or lower cost is made.",
-    "STOP wording coverage is the fixed phrase table recorded in the checks (English and Vietnamese); other languages and paraphrases are not claimed.",
-    "FINDING: `ukit mission dispatch end <id>` from a non-controller session for the controller's dispatch is refused with reason unknown-dispatch rather than a controller/ownership reason (unit tests pin that reason for foreign sessions); not changed in this cycle."
+    "STOP wording coverage is the fixed phrase table recorded in the checks (English and Vietnamese); other languages and paraphrases are not claimed."
   ]
 }
