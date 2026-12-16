@@ -258,7 +258,12 @@
     "r243": "test:tests/trace/b21/v5-07-routine-decisions.test.js#[V5-07:011] an eligible clear recommendation is applied",
     "r244": "doc:docs/release/evidence/v5-batch24-closures.json",
     "r245": "test:tests/trace/b23/e-owner-asks-essentials.test.js#needless permission questions about doable work",
-    "r246": "test:tests/trace/b24/bindingProvenance.test.js#b24-103-"
+    "r246": "test:tests/trace/b24/bindingProvenance.test.js#b24-103-",
+    "r247": "test:tests/trace/b25/laneAScopeOperator.test.js#[019] task changes stay inside",
+    "r248": "doc:docs/release/evidence/v5-batch25-closures.json",
+    "r249": "test:tests/trace/b25/d-plan-state.test.js#b25-069-provenance",
+    "r250": "test:tests/mission/w44CandidateCarry.test.js#evidence and jobs keep distinct source, host and artifact",
+    "r251": "test:tests/mission/w102StopProvenance.test.js#evidence and jobs keep the producing session"
   },
   "requirements": [
     {"id":"001","textSha":"77286c42d9c5b62e","status":"partial","evidence":["r1","r2"],"gap":"Goal auto-activation implemented and fixture-tested; no recorded live installed run through the normal workflow closing V5-02 end to end"},
@@ -279,7 +284,7 @@
     {"id":"016","textSha":"4b5e82fcf3866930","status":"partial","evidence":["r17","r18"],"gap":"operating language bound to en and advisory issued, but nothing enforces English in actual implementation/review work"},
     {"id":"017","textSha":"b86517e6a5950f53","status":"done","evidence":["r19","r20","r239","r238"],"gap":""},
     {"id":"018","textSha":"26d4556fc32a3986","status":"partial","evidence":[],"gap":"no measured fast-path vs baseline comparison exists for V5-02 dispatch"},
-    {"id":"019","textSha":"066ef74c67b01356","status":"partial","evidence":["r242"],"gap":"Batch 23 re-triage (product, not n/a): no direct test yet — needs \"template rule present in installed CLAUDE.md/AGENTS.md\""},
+    {"id":"019","textSha":"066ef74c67b01356","status":"done","evidence":["r242","r247","r248"],"gap":""},
     {"id":"020","textSha":"f6167ed6ec5596fc","status":"partial","evidence":[],"gap":"no recorded integrated delivery chain (verification + publish + consumer) tied specifically to V5-02"},
     {"id":"021","textSha":"cb4f26c0c29e0c7f","status":"partial","evidence":["r242"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"baseline trace of first dispatch for a long request and an installed sol-review invocation\""},
     {"id":"022","textSha":"9733f6006099eb13","status":"partial","evidence":[],"gap":"baseline: no recorded live baseline trace of an ordinary long request and an installed sol-review invocation"},
@@ -329,7 +334,7 @@
     {"id":"066","textSha":"3484e4a8b104c324","status":"done","evidence":["r3"],"gap":""},
     {"id":"067","textSha":"f8ffa7f2c86b3577","status":"done","evidence":["r37"],"gap":""},
     {"id":"068","textSha":"c0071218ce8cb487","status":"partial","evidence":["r242"],"gap":"Batch 23 re-triage (product, not n/a): no direct test yet — needs \"test that only the owner mutates canonical state while other roles add scoped evidence\""},
-    {"id":"069","textSha":"750cea7baf106d35","status":"partial","evidence":["r242"],"gap":"Batch 23 re-triage (product, not n/a): no direct test yet — needs \"test that evidence records source/host/artifact provenance\""},
+    {"id":"069","textSha":"750cea7baf106d35","status":"done","evidence":["r242","r249","r250","r251","r248"],"gap":""},
     {"id":"070","textSha":"02370f47d73756e0","status":"partial","evidence":["r242"],"gap":"Batch 23 re-triage (product, not n/a): no direct test yet — needs \"Runtime check/test showing the operation refuses or defers until named prerequisites are resolved.\""},
     {"id":"071","textSha":"db25bba860df71a1","status":"partial","evidence":["r242"],"gap":"Batch 23 re-triage (product, not n/a): no direct test yet — needs \"Evidence that any added caching/config/abstraction for this subsection is justified by measured workflow impact, plus cite shipped principle skills.\""},
     {"id":"072","textSha":"bc670ab366c8fbdb","status":"partial","evidence":["r1"],"gap":"omp task + Claude Agent activation wired in commit; no test asserting Goal activation on the omp path specifically"},

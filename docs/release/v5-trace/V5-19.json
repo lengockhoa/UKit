@@ -192,7 +192,10 @@
     "r177": "test:tests/trace/b23/e-integration-owner-caps.test.js#[V5-09:015][V5-01:015] cap-and-host-limit",
     "r178": "test:tests/trace/b21/v5-15-orchestration-limits.test.js#a Vietnamese owner prompt yields English implementation/planning instructions and English briefs for implementer, reviewer and verifier workers",
     "r179": "test:tests/trace/b23/lane-d-stop.test.js#for either input language (English and Vietnamese intake) the product binds Vietnamese delivery",
-    "r180": "test:tests/trace/b24/hostCapabilityRecord.test.js#[b24-026-capability]"
+    "r180": "test:tests/trace/b24/hostCapabilityRecord.test.js#[b24-026-capability]",
+    "r181": "test:tests/trace/b25/laneAScopeOperator.test.js#[019] task changes stay inside",
+    "r182": "doc:docs/release/evidence/v5-batch25-closures.json",
+    "r183": "test:tests/trace/b25/instructions-entry-paths.test.js#each load the owner instructions"
   },
   "requirements": [
     {"id":"001","textSha":"dfbe694e2947e75e","status":"partial","evidence":["r173"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -212,12 +215,12 @@
     {"id":"015","textSha":"f21196c31e911ad6","status":"done","evidence":["r173","r177","r175"],"gap":""},
     {"id":"016","textSha":"4b5e82fcf3866930","status":"done","evidence":["r173","r178","r175"],"gap":""},
     {"id":"017","textSha":"b86517e6a5950f53","status":"done","evidence":["r173","r179","r175"],"gap":""},
-    {"id":"018","textSha":"26d4556fc32a3986","status":"partial","evidence":["r173"],"gap":"Batch 23 re-triage (product, not n/a): no direct test yet — needs \"Shipped instruction/router test that the fast path keeps the same verification.\""},
-    {"id":"019","textSha":"066ef74c67b01356","status":"partial","evidence":["r173"],"gap":"Batch 23 re-triage (product, not n/a): no direct test yet — needs \"check installed template instructions/agents carry the no-unrelated-changes rule and Safe Patch preserves user work\""},
+    {"id":"018","textSha":"26d4556fc32a3986","status":"partial","evidence":["r173","r182"],"gap":"Batch 25 kept partial — remaining gap: \"Only comparator proof available is scripts/bench/speed-compare.mjs, which is not shipped (package.json files excludes scripts/bench/**) and is called by no shipped src/bin/template_project code; no installed instruction/router/runtime mechanism selects a fast path under equal checks/host/config/veri\""},
+    {"id":"019","textSha":"066ef74c67b01356","status":"done","evidence":["r173","r181","r182"],"gap":""},
     {"id":"020","textSha":"f6167ed6ec5596fc","status":"partial","evidence":["r173"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"published npm version with git tag/GitHub release parity and verification log\""},
     {"id":"021","textSha":"d65970a16369e099","status":"partial","evidence":["r173"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"A recorded reproduction of a stalled task plus a list of the existing telemetry and state owners, captured before the new event fields were added.\""},
     {"id":"022","textSha":"9733f6006099eb13","status":"done","evidence":["r7","r8"],"gap":""},
-    {"id":"023","textSha":"0fbc9f6c7195f31f","status":"partial","evidence":["r173"],"gap":"Batch 23 re-triage (product, not n/a): no direct test yet — needs \"Evidence that installed entry paths (Claude/Codex/omp, incl. subagents) load all applicable project instructions.\""},
+    {"id":"023","textSha":"0fbc9f6c7195f31f","status":"done","evidence":["r173","r183","r182"],"gap":""},
     {"id":"024","textSha":"b8bccb793a8b1f30","status":"na","evidence":["r173"],"gap":"N/A (Sol+Opus, owner-delegated 2026-12-16): na:build-process — \"Resolve the accepted master text and supporting acceptance conditions for V5-19 from th...\" tells the V5 builder what to read/resolve before working; no shipped behaviour or output is required."},
     {"id":"025","textSha":"b198ff39da9ef6a6","status":"partial","evidence":["r173"],"gap":"Batch 23 re-triage (product, not n/a): no direct test yet — needs \"resolve-context mirror/caller mapping shipped and tested, plus the shipped instruction to use it before editing.\""},
     {"id":"026","textSha":"ec60e23bc10f46e6","status":"done","evidence":["r173","r180","r175"],"gap":""},
