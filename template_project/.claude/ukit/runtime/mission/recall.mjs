@@ -8,6 +8,7 @@
 //   The index auto-rebuilds when the journal, graph revision or decision count changed since it was written.
 import path from 'node:path';
 import { foldText } from './classify.mjs';
+import { producerLabel } from './evidence.mjs';
 import { loadGraph } from './graph.mjs';
 import { getPrompt, listPrompts, readPromptText } from './journal.mjs';
 import { missionDir, readJsonFile, readJsonl, writeJsonAtomicFile } from './store.mjs';
@@ -121,7 +122,7 @@ export async function detail(id, { projectRoot, missionId } = {}) {
       if (!t) return null;
       return { kind: 'task', ...t, acs: (t.acIds || []).map((a) => g.state.acs[a]).filter(Boolean), blocker: g.state.blockers[id] || null };
     }
-    if (/^AC-/.test(id)) { const a = g.state.acs[id] || arch.find((i) => i.id === id); return a ? { kind: 'ac', ...a } : null; }
+    if (/^AC-/.test(id)) { const a = g.state.acs[id] || arch.find((i) => i.id === id); return a ? { kind: 'ac', ...a, evidence: (a.evidence || []).map((e) => ({ ...e, producerLabel: producerLabel(e.producer) })), rejected: (a.rejected || []).map((x) => ({ ...x, producerLabel: producerLabel(x.producer), label: 'diagnostic (not proof)' })) } : null; }
     const d = readMemoryItems(projectRoot, missionId).decisions.find((x) => x.id === id);
     return d ? { kind: 'decision', ...d } : null;
   } catch { return null; }
