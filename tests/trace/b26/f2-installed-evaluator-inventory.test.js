@@ -70,7 +70,9 @@ async function cli(sk, ...argv) {
   process.exitCode = 0;
   return { out: lines.join('\n'), code };
 }
-const hook = (sk, prompt) => hookMod.runHook({ projectRoot: proj, deadlineMs: 3000, env: {}, payload: { hook_event_name: 'UserPromptSubmit', prompt, session_id: sk } });
+// The hook's deadline is not under test here: a generous one keeps the capture of the 40 KB master from degrading
+// to a no-op on a loaded machine (the release gate runs this file in parallel with other heavy lanes).
+const hook = (sk, prompt) => hookMod.runHook({ projectRoot: proj, deadlineMs: 30000, env: {}, payload: { hook_event_name: 'UserPromptSubmit', prompt, session_id: sk } });
 const closeJson = async (sk) => JSON.parse((await cli(sk, 'close-check', '--json')).out);
 const missionDir = (id) => path.join(proj, '.ukit/storage/mission', id);
 const inventory = () => JSON.parse(fs.readFileSync(meta, 'utf8'));
