@@ -1,19 +1,62 @@
-# UVE evidence threat model
+# UVE threat model (requirements 421-440)
 
-Scope: the evidence store (`.ukit/storage/uve/evidence/`) and the gate record (`gate.json`).
+Scope: Universal Intelligent Verification Engine (`template_project/.claude/ukit/index/uve*.mjs`, `lib/impact.mjs`, `lib/native.mjs`, native impact op).
+Detailed per-boundary notes (B1-B5, WP-09): `docs/design/UVE-THREAT-MODEL.md`. This file is the release-facing summary plus the adversarial additions.
+Tests: `tests/index/uve/uveTrust.test.js` (trust boundaries), `tests/index/uve/uveAdversarial.test.js` (adversarial), `tests/index/uve/uveEvidence.test.js`.
 
-## Integrity
+## Assets
+- Evidence records `.ukit/storage/uve/evidence/<key>.json` (forged pass => test reported `cached`).
+- `docs/release/uve-evidence/gate.json` + shadow ledger (open gate => tests may be skipped).
+- Impact checkpoint / state dir, coverage map `.ukit/storage/uve/coverage.json`, semantic hypotheses store.
+- Worker control channel, native binary + manifest, the final verdict (green must mean every test ran or is proven safe).
 
-- Every evidence record and gate record carries `integrity = "hmac1:" + HMAC-SHA256(secret, canonical(body))`.
-- The secret is a per-install 32-byte random value at `~/.ukit/uve-integrity.key` (user layer, outside every project, never packaged in npm), mode 0600 where the OS supports it (a chmod failure on Windows is ignored). Created on first signing with `crypto.randomBytes`; reading never creates it.
-- Verification never trusts a record when the key is missing or unreadable: the test is re-run and a new key is made when the next record is written. Old records then fail and are re-run.
-- Legacy records (bare sha256 `integrity`) are rejected as `legacy-integrity`: re-run, never silently re-signed.
+## Trust boundaries
+1. Repo content (source, comments, test titles, test metadata) is untrusted data, never instructions.
+2. Remote decision service / LLM output is untrusted: add-only suggestions validated against the universe.
+3. Everything under `.ukit/` and the gate/ledger files is local state a tool or editor may tamper with.
+4. Test code under verification runs as a child with the user's privileges; its stdout/stderr/results are claims.
+5. Native artifact is trusted only after manifest platform + protocol + sha256 match.
 
-## Boundary
+## Attacker models
+- A1 malicious repo content (prompt injection in comments/test names, hostile test metadata).
+- A2 malicious/hallucinating model output (fabricated ids, commands, removals, schema abuse).
+- A3 local writer (hand-edited JSON, planted symlinks, copied cache from another project, concurrent writers).
+- A4 hostile test child (forges worker frames, writes files).
+- A5 tampered/mismatched native artifact.
+- Out of scope: attacker able to edit UVE's own source or run as the user with full control (integrity is a per-install keyed MAC: a same-user attacker who can read `~/.ukit/uve-integrity.key` or run code as the user can still sign records; UVE is tamper-evidence against store-only writers, not a sandbox).
 
-- Defeated: an attacker who can only write the evidence store/gate file (planted files, tampered CI cache, copied store) cannot recompute a valid integrity, so cache poisoning, malicious cache content, fake test result files and forged release evidence are refused.
-- Out of scope: a same-user attacker who can read `~/.ukit/uve-integrity.key` (or run code as the user) can sign anything. UVE is tamper-evidence against store-only writers, not a sandbox.
+## Threats and mitigations
+| Req | Threat | Mitigation (code) | Test |
+|---|---|---|---|
+| 421 | no model | this file + `docs/design/UVE-THREAT-MODEL.md` | - |
+| 422-423 | repo text/comments/test titles steer verification | plan is computed from hashes + import graph + native proof only; no repo text is read as policy (`uve.mjs` buildPlan); semantic lane is add-only (`applyRanker`, `applySemanticLane`) | uveAdversarial: injection text leaves plan; decider echoing injection |
+| 424 | LLM output schema | `suggestAdditionalTests` accepts only string ids present in universe, `add` action, symbols in known set, reason capped at 300 chars, <=200 entries (`uve-semantic.mjs`) | uveAdversarial: malformed shape; uveSemantic: fabricated ids |
+| 425 | generated commands outside authorization | model output is only test ids from the universe; UVE never executes model text; runner command comes from UVE config | uveAdversarial: command-like ids rejected |
+| 426 | test metadata forges success | evidence only from `recordEvidence` after `fileOk` (count>=1, passed>=1, no failure/collection error, complete batch, exit 0) + receipt | uveAdversarial: metadata forging cases; uveReceiptGate |
+| 427 | cache poisoning | `readEvidence`: schema, HMAC-SHA256 integrity (per-install key `~/.ukit/uve-integrity.key`, mode 0600, never in a project or npm; legacy bare-sha256 records rejected as `legacy-integrity` and re-run, never re-signed), key match, receipt, project id; corrupt/foreign objects => required; coverage map and semantic store: corrupt => ignored, add-only | uveAdversarial: corrupted evidence / coverage map; uveTrust |
+| 428 | cross-project contamination | `projectId` (realpath + package name) bound into receipt and checked on read; key includes package name | uveAdversarial: copied record from other root; uveTrust |
+| 429 | secrets in keys/logs/prompts | only allow-listed env names plus sha256 prefixes of their values enter keys (`ENV_ALLOWLIST`; raw values never do); records hold no env values; `buildPrompt` withholds sensitive paths/secret snippets | uveAdversarial: secret env canary; uveEvidence: env values never enter key; uveTrust: prompt withholding |
+| 430 | extra privileges via UVE | UVE spawns the project's own runner with the caller's privileges, no elevation, env filtered to allow-list for keys; no setuid/sudo paths | residual (no dedicated test) |
+| 431 | traversal / symlink escape | `stateDirSafe` + `KEY_RE`; checkpoint paths `safeRel` + realpath containment; evidence write is tmp+rename so a planted symlink at the target is replaced, not followed | uveTrust symlinked dirs; uveAdversarial: symlink target, coverage store |
+| 432 | concurrent writers | tmp+rename atomic writes with pid+random suffix; native owner lock + generation CAS | uveAdversarial: interleaved writers; tests/native/impactLockOwner.test.js |
+| 433 | inconsistent native identity | `resolveNativeBackend` checks manifest protocol, platform, sha256 before use; prebuild key per target | uveAdversarial: native artifact identity; tests/native/prebuildsInstall.test.js; uvePrebuiltKey |
+| 434-438 | keep review/security checks and features | policy: UVE only adds/skips with proof; release purpose ignores the gate (`gateForPurpose`); mandatory security tests never counted unaffected | uveSemantic: mandatory tests; uveReceiptGate: release |
+| 439 | adversarial tests | forged evidence, malicious source instructions, corrupted cache | uveTrust + uveAdversarial |
+| 440 | security verification before production-ready | these suites are in the standard batch run and `yarn release:verify` | release verify |
 
-## Cache key
+## Residual risks (explicit)
+- Evidence/gate integrity is a keyed MAC (HMAC-SHA256, `~/.ukit/uve-integrity.key`, 0600): a store-only writer cannot sign, but a same-user attacker who can read the key or run code as the user can still sign a plausible record. Run journal not implemented.
+- `rulesHash` covers `uve.mjs` only, not `uve-*.mjs` siblings, `lib/impact.mjs` or the native binary.
+- Test children can read the control-channel path and append frames with correct ids; only completeness rules limit damage.
+- `uve.mjs` `writeGate` / ledger writes do not use `stateDirSafe`: a symlinked `docs/release/uve-evidence` is followed (todo in uveAdversarial; needs a `uve.mjs` change, not fixed in this change). Impact is limited to a local writer who already controls the repo; `readGate` still demands integrity + ledger evidence.
+- `stateDirSafe` is check-then-use (TOCTOU) and Windows junctions are untested.
+- Native binary resolved via `UKIT_NATIVE_BIN` override skips manifest checks by design (explicit operator choice).
+- Secret scanner is format-based; unformatted secrets in snippets could reach the prompt (remote decision lane is default off).
+- Prompt injection in repo text can still influence add-only suggestions (extra tests run); it cannot skip or demote any test.
+- Requirement 430 and 434-438 are policy/structural and have no dedicated adversarial test.
 
-The key hashes the values of allow-listed environment variables (`ENV_ALLOWLIST`), never the raw values (NODE_OPTIONS may carry secrets); a value change invalidates cached evidence.
+## Integrity key, boundary and cache key (keyed integrity change)
+- Integrity: `integrity = "hmac1:" + HMAC-SHA256(secret, canonical(body))` for every evidence and gate record. The secret is created on first signing (`crypto.randomBytes`, 0600 where the OS supports it; a chmod failure on Windows is ignored); reading never creates it. Missing/unreadable key => no record is trusted, tests re-run.
+- Boundary: store-only writers (planted files, tampered CI cache, copied store) cannot mint a valid record. Out of scope: anyone who can read the key file or run as the user.
+- Cache key: allow-listed env values enter the key only as sha256 prefixes; a value change invalidates cached evidence.
+- Shadow evidence note: `uve.mjs` is hashed into `rulesHash`, so this edit changes its own hash. Previously recorded `docs/release/uve-evidence/shadow-ci-*.json` (and gates) no longer count toward the gate until re-recorded under the new hash. This fails safe: the gate stays closed and the full suite runs. No release claim may cite the old shadow evidence as gate proof.

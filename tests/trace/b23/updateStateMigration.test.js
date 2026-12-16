@@ -2,12 +2,14 @@
 // UVE-P2 §20 L438-L441: the REAL update path (runInstallPipeline = `ukit update`/`ukit install` refresh) migrates UKit/UVE
 // persisted state in two places: the legacy `ukit/storage` -> `.ukit/storage` move (carries UVE evidence) and the ownership
 // merge of `.ukit/storage/config.json`. Each of validated / crash-safe / idempotent / recoverable is proven on that path
-// (temp project, in-process, fault seam UKIT_TEST_FAULT_AT). 8 cases; no network.
+// (temp project, in-process, fault seam UKIT_TEST_FAULT_AT). The rollback case drives the real `runUpdate` + real
+// createUpdateSnapshot/restoreUpdateSnapshot. 5 cases; no network.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runInstallPipeline } from '../../../src/core/runInstallPipeline.js';
+import { createUpdateSnapshot, restoreUpdateSnapshot } from '../../../src/core/updateSafety.js';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
 const dirs = [];
@@ -148,5 +150,47 @@ describe('UVE-P2 §20 update-path state migration', { timeout: 120_000 }, () => 
     // The merge overwrote config.json only after saving the original bytes.
     expect(backups(p).some((x) => x.name.startsWith('config.json.') && x.text === OLD_CFG)).toBe(true);
     expect(JSON.parse(read(p, '.ukit/storage/config.json')).orchestration.allowUnsafeEval).toBe(false);
+  });
+
+  it('migration recoverable: a failed update refresh is rolled back by the real update rollback, restoring the pre-migration config byte-exact', async () => {
+    const p = mkProject();
+    put(p, '.claude/ukit/.ukit/install.json', JSON.stringify({ tool: 'ukit', version: '4.0.0', files: [] }));
+    put(p, '.ukit/storage/config.json', OLD_CFG);
+    const logs = [];
+    vi.spyOn(console, 'log').mockImplementation((m) => logs.push(String(m)));
+    vi.resetModules();
+    vi.doMock('../../../src/core/update.js', () => ({
+      UKIT_PACKAGE_NAME: '@ngockhoale/ukit', updateUkit: () => {}, readInstalledGlobalVersion: () => '4.0.1',
+      runInstallAfterUpdate: () => ({ ran: false, reason: 'install-exited-1' }), runAdvisorRefreshAfterUpdate: () => {},
+    }));
+    try {
+      const { runUpdate } = await import('../../../src/cli/commands/update.js');
+      let migratedConfig = null;
+      const safety = {
+        preflightUpdate: async () => ({ ok: true, problems: [] }),
+        // The refresh that runs after the snapshot is the real migration; it dies half-way (config already merged).
+        createUpdateSnapshot: async (a) => {
+          const snap = await createUpdateSnapshot(a);
+          process.env.UKIT_TEST_FAULT_AT = 'prune';
+          await update(p).catch(() => {});
+          delete process.env.UKIT_TEST_FAULT_AT;
+          migratedConfig = read(p, '.ukit/storage/config.json');
+          return snap;
+        },
+        restoreUpdateSnapshot,
+        verifyInstalledPackage: () => ({ status: 'ok', problems: [], notes: [] }),
+        isGlobalUkitLinked: () => true,
+        refreshAdvisor: () => {},
+      };
+      await runUpdate({ packageVersion: '4.0.0', argv: [], cwd: p, safety });
+      expect(migratedConfig).not.toBe(OLD_CFG); // the migration really changed the config before the failure
+      expect(JSON.parse(migratedConfig).orchestration.allowUnsafeEval).toBe(false);
+      expect(logs.join('\n')).toMatch(/PROJECT files restored from the snapshot and verified/);
+      expect(read(p, '.ukit/storage/config.json')).toBe(OLD_CFG); // product rollback, byte-exact
+    } finally {
+      vi.doUnmock('../../../src/core/update.js');
+      vi.resetModules();
+      process.exitCode = undefined;
+    }
   });
 });

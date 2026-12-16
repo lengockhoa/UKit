@@ -93,14 +93,25 @@ export function resolveUpdatePath({ from = null, evidence = null, version, finge
  */
 export function resolveNativeTargetClaims({ manifest = null, evidenceDocs = [] } = {}) {
   const docs = (Array.isArray(evidenceDocs) ? evidenceDocs : []).filter((d) => d && typeof d === 'object');
-  const named = new Set(docs.map((d) => d.platform).filter((v) => typeof v === 'string'));
+  // A record counts as proof only with a PASSING outcome: verdict PASS, or a non-empty results list with zero
+  // false negatives. An empty ledger, a FAIL verdict or any recorded miss never verifies the target it names.
+  const passing = (d) => {
+    if (typeof d.verdict === 'string') return d.verdict.toUpperCase() === 'PASS';
+    if (d.ok === false || (Number(d.falseNegatives) || 0) > 0) return false;
+    return Array.isArray(d.results) && d.results.length > 0 && d.falseNegatives === 0;
+  };
+  const named = new Set(docs.filter(passing).map((d) => d.platform).filter((v) => typeof v === 'string'));
+  const namedNotPassing = new Set(docs.filter((d) => !passing(d)).map((d) => d.platform).filter((v) => typeof v === 'string'));
   const verified = [];
   const unverified = [];
   for (const key of Object.keys(manifest?.targets ?? {})) {
     if (named.has(key)) { verified.push(key); continue; }
     const note = docs.map((d) => d.notCovered).find((n) => typeof n === 'string' && n.includes(key));
     const flagged = manifest.targets[key]?.verified === true;
-    unverified.push({ key, reason: note ? `không có bằng chứng: ${note}` : 'không có bản ghi bằng chứng nêu nền tảng này', ...(flagged ? { claimRejected: true } : {}) });
+    const reason = note ? `không có bằng chứng: ${note}`
+      : namedNotPassing.has(key) ? 'bản ghi bằng chứng nêu nền tảng này nhưng kết quả không đạt (rỗng, FAIL hoặc có sót)'
+        : 'không có bản ghi bằng chứng nêu nền tảng này';
+    unverified.push({ key, reason, ...(flagged ? { claimRejected: true } : {}) });
   }
   return { verified, unverified };
 }

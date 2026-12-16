@@ -16,6 +16,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { processStartToken, lockOwnerProvablyDead } from './lib/impact.mjs';
+import { HISTORY_SCHEMA } from './test-batches.mjs';
 
 export const PROFILE_SCHEMA = 1;
 export const DEFAULT_WORKER_MB = 512;
@@ -259,7 +260,7 @@ export function coordinatorEnabled(root, env = process.env) {
 /** Highest measured per-file high-water (isolatedPeakMb) from test-batches history, +20 %; default when unmeasured. */
 export function workerMbFromHistory(storage) {
   const hist = readJson(path.join(storage, 'history.json'));
-  const files = (hist && (hist.schema === undefined || hist.schema === 1) ? hist.files : null) ?? {}; // unknown schema: cold (default)
+  const files = (hist && (hist.schema === undefined || hist.schema === HISTORY_SCHEMA) ? hist.files : null) ?? {}; // unknown schema: cold (default)
   const peaks = Object.values(files).map((f) => Number(f?.isolatedPeakMb)).filter((n) => Number.isFinite(n) && n > 0);
   return peaks.length ? Math.ceil(Math.max(...peaks) * 1.2) : DEFAULT_WORKER_MB;
 }
