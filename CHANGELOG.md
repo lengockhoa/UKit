@@ -2,6 +2,16 @@
 
 All notable changes to UKit are documented here.
 
+## 5.2.69 - 2026-12-17
+
+### Batch 25: 100 more V5 requirements closed by independently audited behaviour tests
+- Sol advisor: the project-rules bundle now carries the project's own `AGENTS.md` beside `CLAUDE.md` and `PROJECT_IMPORTANT.md`. Each rule file gets its own 4500-byte budget, and `AGENTS.md` lines are deduplicated only against the `CLAUDE.md` excerpt actually sent, so rules cut from one file still reach Sol through the other.
+- Handoff context: source paths are contained by real path and path segment (a symlink or `..` cannot escape the project), truncation is reported honestly, and the help text and core instructions mention it. Mission command, owner and status receipts are kept; `--session` is recorded on receipts and the release candidate records its owning session; restore carries approvals.
+- Paths compare using the on-disk case; the `verify.run` invocation is redacted before it is journalled.
+- Install journal: the `UKIT_TEST_FAULT_AT` test seam only fires inside a disposable consumer under the OS temp dir, so an exported variable can never interrupt a real install or update.
+- Instructions: missing full stop in the core long-run rule.
+- Ledger: 100 items closed (142 planned). 41 stay partial with the exact gap, including the 15 publish-obligation items: on Sol's advice, prose regex/LLM must not gate Stop until a structured agent-owned publish obligation exists. 1 is rejected by the audit. Done 5754 -> 5854 of 11789. Guard test `tests/release/v5Batch25Closures.test.js`.
+
 ## 5.2.68 - 2026-12-16
 
 ### Batch 24: 136 more V5 requirements closed by independently audited behaviour tests
