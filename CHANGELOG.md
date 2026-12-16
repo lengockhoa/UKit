@@ -2,6 +2,16 @@
 
 All notable changes to UKit are documented here.
 
+## 5.2.71 - 2026-12-17
+
+### Batch 27: 101 more V5 requirements closed by independently audited behaviour tests; fixes found by them
+- Index refresh: the summary names the basis each reuse decision actually used (`reuseBasis`: `file-digest-unchanged`, `file-mtime-unchanged-no-digest` for digest-less over-cap files, or `outside-hint-set` for files an incremental hint run carried verbatim). A refused hint set that falls back to the full path prints `incrementalFallbackReason`. When a live builder holds the build lock, a warning on stderr says the prior generation is being served stale (stdout/JSON unchanged).
+- Safe patch: a target that is not strict UTF-8 is still refused with the same message and exit code; `--json` now also prints its classification (`inapplicable`, `not-strict-utf8-text`, binary-like vs invalid UTF-8 bytes).
+- Test batches: a plain-sentence warning (for example the empty-inventory "not a pass" notice) is printed as text instead of `undefined`.
+- Memory explain: shows what a hit supersedes and, for a superseded entry, who replaced it (`replacedBy`).
+- Sol advisor: the reply names the files withheld from the reviewer packet (outside the repo, sensitive or unreadable) instead of dropping them silently.
+- Ledger: 101 items closed; 82 stay partial with the exact gap (20 of them rejected by the audit, one left without an audit verdict). A further 18 planned items are left untouched: the audit rejected all their proofs and the product changes behind them (a Codex-home misdetection among them) were reverted, not shipped. Done 5914 -> 6015 of 11789. Guard test `tests/release/v5Batch27Closures.test.js`.
+
 ## 5.2.70 - 2026-12-17
 
 ### Batch 26: 60 more V5 requirements closed by independently audited behaviour tests; fixes found by them
