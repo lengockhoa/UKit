@@ -75,7 +75,13 @@ const MULTI_SURFACE_RE = /\b(across files|multi(?:ple)? files|multi[- ]?screen|s
 const WIRE_OR_SHIP_RE = /\b(?:wir(?:e|ed|ing)|integrat\w*|ship|deploy)\b(?:\s+[\w-]{1,20}){0,4}\s+into\b/i;
 const FORENSICS_TRIGGER_RE = /\b(hangs?|leaks?|leaking|memory (?:keeps )?growing|cpuprofile|heap\s*(?:dump|snapshot|profile)|memory profile|dropped (?:a )?(?:cpu|heap|profile) artifact)\b/i;
 // V5-13 Lean Code orders: dead code, or a consolidate/dedupe verb aimed at code (never files/pages).
-const LEAN_CODE_TRIGGER_RE = /\bdead[- ]code\b|\b(?:consolidat\w*|de-?duplicat\w*|dedupe)\b[^.\n]{0,60}?\b(?:helpers?|functions?|modules?|logic|code|implementations?|classes|methods?|copies|twins?)\b|\bduplicat(?:e|ed)\s+(?:code|helpers?|functions?|logic|implementations?|modules?)\b|(?<![\p{L}\p{N}_])(?:code|mã|hàm|logic)\s+(?:bị\s+)?trùng(?:\s+lặp)?(?![\p{L}\p{N}_])|(?<![\p{L}\p{N}_])code\s+(?:chết|thừa)(?![\p{L}\p{N}_])/iu;
+// V5-13 Lean Code: the object of the consolidate/dedupe/merge verb must be code (no preposition in between, so
+// "dedupe the rows in the import function" is data work), or the prompt names dead/unused/duplicated code.
+const LEAN_CODE_TRIGGER_RE = /\bdead[- ]code\b|\b(?:consolidat\w*|de-?duplicat\w*|dedupe|merge)\s+(?:(?!(?:in|of|on|to|from|into|for|at|within|with|across)\b)[\w.$()'-]+\s+){0,4}?(?:helpers?|functions?|modules?|logic|code|implementations?|classes|methods?|copies|twins?|utils?|utilities)\b|\bduplicat(?:e|ed)\s+(?:code|helpers?|functions?|logic|implementations?|modules?)\b|\bunused\s+(?:code|functions?|exports?|imports?|helpers?|methods?|variables?|modules?|classes|files?)\b|\b(?:two|both|duplicate[d]?)\s+copies\s+of\b|(?<![\p{L}\p{N}_])(?:code|mã|hàm|logic)\s+(?:bị\s+)?trùng(?:\s+lặp)?(?![\p{L}\p{N}_])|(?<![\p{L}\p{N}_])code\s+(?:chết|thừa)(?![\p{L}\p{N}_])/iu;
+// The imperative that makes a Lean trigger an order (not "consolidated", "deduplication", "find dead code").
+const LEAN_ORDER_VERB_RE = /\b(?:consolidate|de-?duplicate|dedupe|merge|remove|delete|drop|prune|strip|clean\s+up|get\s+rid\s+of)\b|(?<![\p{L}\p{N}_])(?:xóa|xoá|gộp|loại\s+bỏ|dọn(?:\s+dẹp)?)(?![\p{L}\p{N}_])/iu;
+// A read-only ask about dead/duplicated code ("list it, do not change anything") never takes a mutating playbook.
+const READ_ONLY_ASK_RE = /\b(?:do\s+not|don['’]?t|dont|without)\s+(?:change|chang(?:e|ing)|modify|modifying|edit|editing|touch|touching|delete|deleting|remove|removing)\b|\bread[- ]only\b|(?<![\p{L}\p{N}_])(?:đừng|không\s+được)\s+(?:sửa|xóa|xoá|thay\s+đổi)(?![\p{L}\p{N}_])/iu;
 const REFACTOR_TRIGGER_RE = /\b(extract|rename|restructure|refactor|split|move (?:this|the) (?:function|module|file|class|logic))\b/i;
 const DATA_MOVE_RE = /\b(schema|tables?|columns?|database|db|migration|data(?:base)? move|move (?:the |this )?(?:data|rows?|records?|sessions?))\b/i;
 const PERFORMANCE_TRIGGER_RE = /\b(slow|perf(?:ormance)?|takes? ~?\d|\d+ ?(?:ms|s|seconds?|minutes?)\b|latency|optimi[sz]e|speed up|baseline)\b/i;
@@ -333,8 +339,11 @@ export const PLAYBOOK_ROUTING_TABLE = Object.freeze([
     lanes: ['shared-edit', 'map-impact'],
     // V5-13 Lean Code: consolidating duplicated code or deleting dead code is a structure-only change.
     triggers: [/extract|rename|restructure|refactor|split|migrate all callers/i, LEAN_CODE_TRIGGER_RE],
-    // confusable pair 7: behavior must not change — no data/contract move.
-    discriminator: (s) => !s.instructionAudit && !s.dataMove,
+    // confusable pair 7: behavior must not change — no data/contract move. A Lean-only hit claims the row
+    // only as a Lean order (no defect/create/question/perf/read-only ask) so it never collides with the
+    // bug-fix, small-feature, investigation or performance rows.
+    discriminator: (s) => !s.instructionAudit && !s.dataMove
+      && (/extract|rename|restructure|refactor|split|migrate all callers/i.test(s.signalText) || s.leanCodeOrder),
   },
   {
     workGroup: 'performance',
@@ -530,6 +539,18 @@ function laneFallbackRow(s) {
   }
 }
 
+// V5-13: a Lean trigger is a structure-only order only when a Lean imperative leads (before any explain ask),
+// the prompt is not a question, and no defect, create, performance or read-only ask competes.
+function leanCodeOrder(signalText, verbScanText, s) {
+  if (!LEAN_CODE_TRIGGER_RE.test(signalText)) return false;
+  if (s.defectIdx !== -1 || s.createIdx !== -1 || s.explanationAsk || s.consultLead) return false;
+  if (FAULT_SYMPTOM_RE.test(signalText) || PERFORMANCE_TRIGGER_RE.test(signalText) || PERF_IMPROVE_RE.test(signalText)) return false;
+  if (READ_ONLY_ASK_RE.test(signalText) || /\?\s*$/.test(signalText)) return false;
+  const verbIdx = verbScanText.search(LEAN_ORDER_VERB_RE);
+  if (verbIdx === -1 || (s.explainIdx !== -1 && s.explainIdx < verbIdx)) return false;
+  return !s.questionAsk || verbIdx === verbScanText.search(/\S/);
+}
+
 async function buildRouteSignals({
   signalText,
   rawPromptText = '',
@@ -618,6 +639,7 @@ async function buildRouteSignals({
     measurable: /\d/.test(signalText) || MEASURABLE_RE.test(signalText),
     perfImproveOrder: PERF_IMPROVE_RE.test(signalText) && !SPEED_FEATURE_RE.test(signalText) && defectIdx === -1 && !questionAsk && !explanationAsk,
     dataMove: DATA_MOVE_RE.test(signalText),
+    leanCodeOrder: leanCodeOrder(signalText, verbScanText, { defectIdx, createIdx, explainIdx, consultLead, questionAsk, changeRequested, explanationAsk }),
     hasResumableRecord: await hasResumableRecord(projectRoot),
     // BL-026 review fix: ask to convert/author a skill — beats defect verbs in
     // the same sentence ("make this repeated fix flow a skill").
