@@ -28,13 +28,13 @@ describe('evidence key identity', () => {
   it('unrelated file change does not change the key', () => {
     const p = mk(); const k = keyOf(p); p.write('src/other.js', 'export const other = 7;\n'); expect(keyOf(p)).toBe(k);
   });
-  it('env values never enter the key; only allow-listed names do', () => {
+  it('only allow-listed env vars enter the key (their values as hashes); others never do', () => {
     const p = mk(); const k = keyOf(p);
     process.env.UVE_SECRET_TEST = 'hunter2'; const k2 = keyOf(p); delete process.env.UVE_SECRET_TEST;
     expect(k2).toBe(k);
     const had = process.env.TZ; process.env.TZ = 'UTC'; const a = keyOf(p); process.env.TZ = 'Asia/Tokyo'; const b = keyOf(p);
     if (had === undefined) delete process.env.TZ; else process.env.TZ = had;
-    expect(a).toBe(b); // value never hashed
+    expect(a).not.toBe(b); // allow-listed VALUE is hashed into the key (b23)
     expect(ENV_ALLOWLIST).toContain('TZ');
   });
   it('unresolvable import => no key (never cached)', () => {

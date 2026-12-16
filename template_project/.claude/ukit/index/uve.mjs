@@ -8,6 +8,7 @@
 // Plan statuses are required|cached|unaffected; `executed` replaces `required` once the run happened.
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -184,6 +185,8 @@ export function sharedInputs(root, hasher, runner = {}) {
     config: sha256(cfg.join('|')), lockfile: sha256(lock.join('|')), packageJson: hasher.file('package.json'), packageName: pkg?.name ?? null,
     fixtures: sha256([hasher.dir('tests/fixtures'), hasher.dir('tests/helpers'), hasher.file('tests/helpers.js')].join('|')),
     env: envFingerprint(), envNames: ENV_ALLOWLIST.filter((n) => process.env[n] !== undefined).sort(),
+    // Value HASHES (never raw values: NODE_OPTIONS may carry secrets): NODE_ENV test->production must change the key.
+    envValues: Object.fromEntries(ENV_ALLOWLIST.filter((n) => process.env[n] !== undefined).sort().map((n) => [n, sha256(String(process.env[n])).slice(0, 16)])),
   };
 }
 
@@ -214,7 +217,36 @@ export function evidenceKey(testFile, graph, hasher, shared) {
 
 export const evidenceDir = (root) => path.join(root, '.ukit', 'storage', 'uve', 'evidence');
 const bodyOf = (rec) => { const { integrity, ...body } = rec; return body; }; // eslint-disable-line no-unused-vars
-export const integrityOf = (rec) => sha256(canonical(bodyOf(rec)));
+// Keyed integrity: HMAC-SHA256 under a per-install secret that lives OUTSIDE the project/evidence store (user layer,
+// ~/.ukit/uve-integrity.key, 0600 where supported). A writer that only reaches the store cannot re-forge a record.
+// Legacy unkeyed records (bare 64-hex sha256) never verify: they are re-run, never re-signed. See docs/release/uve-threat-model.md.
+const INTEGRITY_PREFIX = 'hmac1:';
+export const integrityKeyPath = () => path.join(os.homedir(), '.ukit', 'uve-integrity.key');
+function readIntegrityKey() {
+  const t = readText(integrityKeyPath());
+  return t && /^[0-9a-f]{64}$/.test(t.trim()) ? t.trim() : null;
+}
+function ensureIntegrityKey() {
+  const have = readIntegrityKey();
+  if (have) return have;
+  const file = integrityKeyPath();
+  const key = crypto.randomBytes(32).toString('hex');
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const tmp = `${file}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`;
+  fs.writeFileSync(tmp, `${key}\n`, { mode: 0o600 });
+  try { fs.chmodSync(tmp, 0o600); } catch { /* chmod unsupported (Windows): best effort */ }
+  try { fs.linkSync(tmp, file); } catch { /* lost a creation race (or no hardlinks): adopt whoever won */ if (!readIntegrityKey()) fs.renameSync(tmp, file); }
+  try { fs.rmSync(tmp, { force: true }); } catch { /* ignore */ }
+  return readIntegrityKey() ?? key;
+}
+const mac = (key, rec) => `${INTEGRITY_PREFIX}${crypto.createHmac('sha256', key).update(canonical(bodyOf(rec))).digest('hex')}`;
+export const integrityOf = (rec) => mac(ensureIntegrityKey(), rec); // signing: creates the key on first use
+export function integrityValid(rec) { // verifying: never creates a key; a missing/unreadable key proves nothing
+  const key = readIntegrityKey();
+  if (!key || typeof rec?.integrity !== 'string' || !rec.integrity.startsWith(INTEGRITY_PREFIX)) return false;
+  const a = Buffer.from(rec.integrity); const b = Buffer.from(mac(key, rec));
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
 
 // Trust boundary: a record key becomes a file name and the store must live inside the project. A key that is not a
 // plain token (`..`, separators, absolute) or a store/state dir that is a symlink or resolves outside root is refused.
@@ -258,7 +290,7 @@ export function readEvidence(root, key, { log = null } = {}) {
   try { rec = JSON.parse(text); } catch { return reject('unparseable'); }
   if (!rec || typeof rec !== 'object') return reject('unparseable');
   if (rec.schema !== UVE_SCHEMA) return reject('schema-mismatch');
-  if (rec.integrity !== integrityOf(rec)) return reject('integrity-mismatch');
+  if (!integrityValid(rec)) return reject(/^[0-9a-f]{64}$/.test(String(rec.integrity)) ? 'legacy-integrity' : 'integrity-mismatch');
   if (rec.key !== key) return reject('key-mismatch');
   if (rec.result !== 'pass') return reject('not-pass');
   const r = rec.receipt;
@@ -475,7 +507,7 @@ export async function evaluateGate(root, { nativeProbe = () => probeNativeImpact
 export function readGate(root, file = gatePath(root), dir = ledgerDir(root)) {
   const rec = readJson(file);
   if (!rec) return { open: false, reason: 'no gate file (run: test-batches.mjs uve gate --evaluate)' };
-  if (rec.kind !== 'uve-gate' || rec.schema !== UVE_SCHEMA || rec.integrity !== integrityOf(rec)) return { open: false, reason: 'gate file invalid (schema/integrity)' };
+  if (rec.kind !== 'uve-gate' || rec.schema !== UVE_SCHEMA || !integrityValid(rec)) return { open: false, reason: 'gate file invalid (schema/integrity)' };
   const key = prebuildKey();
   if (!rec.platforms || typeof rec.platforms !== 'object') return { open: false, reason: 'gate record has no platform evidence (re-evaluate)' };
   const plat = rec.platforms[key];
