@@ -14,6 +14,9 @@ const HANDBACK = [
   /\b(?:paste|send|share)\s+(?:me\s+)?(?:back\s+)?the\s+(?:output|result|results|log|logs)\b/i,
   /\byou\s+(?:can|could|need\s+to|should|'ll\s+need\s+to|will\s+need\s+to|have\s+to)\s+(?:now\s+)?run\b/i,
   /\blet\s+me\s+know\s+(?:the\s+|what\s+the\s+)?(?:output|result|results)\b/i,
+  // V5-09 (012): a needless permission question about work the agent can simply do (owner-only asks release first, above).
+  /\b(?:do\s+you\s+want\s+me\s+to|would\s+you\s+like\s+me\s+to|want\s+me\s+to|shall\s+I|should\s+I\s+(?:also\s+)?(?:go\s+ahead|proceed|continue|add|run|fix|update|implement))\b/i,
+  /(?<![\p{L}\p{N}_])(?:(?:bạn|anh|chị)\s+có\s+muốn\s+(?:tôi|mình)|có\s+(?:cần|nên)\s+(?:tôi|mình)|(?:tôi|mình)\s+có\s+nên)(?![\p{L}\p{N}_])/iu,
 ];
 
 // Genuine owner-only needs: credentials, approval of an irreversible/production write, a product decision,
