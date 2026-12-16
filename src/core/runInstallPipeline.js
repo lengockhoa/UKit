@@ -601,7 +601,7 @@ export async function runInstallPipeline({
   }
 
   if (!dryRun) {
-    const { writes, skippedUpdates, skippedByAction } = await applyDiffResults(diffResults, {
+    const { writes, skippedUpdates, skippedByAction, replaced } = await applyDiffResults(diffResults, {
       backupRoot: pathConfig.backupRoot,
       projectRoot: pathConfig.projectRoot,
       recordedSidecarHashes,
@@ -843,6 +843,7 @@ export async function runInstallPipeline({
       codexPlugin,
       userLayer,
       prune: pruneResult,
+      replacedManaged: replaced ?? [],
       interruptedRun,
     };
   }

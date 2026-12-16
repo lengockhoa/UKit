@@ -342,6 +342,14 @@ export async function runInstall({ packageRoot, projectRoot, packageVersion, arg
     );
   }
 
+  // V5-06: a managed file whose existing content was replaced is named, with its backup — never only an aggregate count.
+  if (result.replacedManaged?.length) {
+    const shown = result.replacedManaged.slice(0, 12).map((r) => r.file);
+    console.log(
+      `[UKit] Replaced managed file(s), previous content kept in backups: ${shown.join(', ')}${result.replacedManaged.length > shown.length ? ` (+${result.replacedManaged.length - shown.length} more)` : ''} — backups under ${path.relative(projectRoot, pathConfig.backupRoot).split(path.sep).join('/')}/ (restore by copying the .bak back).`,
+    );
+  }
+
   // C92-C-02: pruned obsolete managed paths (e.g. a pack skill whose heuristic
   // flipped off) are backed up under .claude/ukit/.ukit/backups before unlink —
   // and the count is reported, never silent.

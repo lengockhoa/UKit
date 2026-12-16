@@ -210,7 +210,7 @@ export function buildMapping(source, english) {
 
 // Budget = 1 call per sha: a second store is refused (the first English representation is reused).
 // mapping omitted + source given -> the deterministic buildMapping() result is stored with its coverage.
-export function putNormalized({ projectRoot, missionId, sha, english, mapping, source, model = 'unknown', producer = null }) {
+export function putNormalized({ projectRoot, missionId, sha, english, mapping, source, model = 'unknown', producer = null, binding = null }) {
   try {
     if (!SHA.test(sha)) return { ok: false, reason: 'bad-sha' };
     if (typeof english !== 'string' || !english.trim()) return { ok: false, reason: 'empty' };
@@ -220,7 +220,7 @@ export function putNormalized({ projectRoot, missionId, sha, english, mapping, s
     if (fs.existsSync(f)) return { ok: false, reason: 'budget-exhausted', existing: getNormalized(projectRoot, missionId, sha) };
     fs.mkdirSync(path.dirname(f), { recursive: true });
     const built = !Array.isArray(mapping) && typeof source === 'string' ? buildMapping(source, english) : null;
-    const rec = { sourceSha256: sha, english, mapping: Array.isArray(mapping) ? mapping : (built?.mapping || []), ...(built ? { coverage: built.coverage, mappingMethod: 'deterministic-blocks-v1' } : {}), calls: 1, model: String(model), ...(producer ? { producer: String(producer).slice(0, 120) } : {}), missionId, ts: Date.now() };
+    const rec = { sourceSha256: sha, english, mapping: Array.isArray(mapping) ? mapping : (built?.mapping || []), ...(built ? { coverage: built.coverage, mappingMethod: 'deterministic-blocks-v1' } : {}), calls: 1, model: String(model), ...(producer ? { producer: String(producer).slice(0, 120) } : {}), ...(binding?.promptId ? { promptId: String(binding.promptId).slice(0, 40), ownerSession: binding.sessionKey ? String(binding.sessionKey).slice(0, 120) : null } : {}), missionId, ts: Date.now() };
     const tmp = `${f}.${process.pid}.${Math.random().toString(36).slice(2, 8)}.tmp`;
     fs.writeFileSync(tmp, JSON.stringify(rec));
     try { linkOrCopyExclusive(tmp, f); } finally { try { fs.rmSync(tmp, { force: true }); } catch { /* best effort */ } } // atomic + no-clobber
