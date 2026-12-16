@@ -1,0 +1,45 @@
+// S28 finding: parallel safe-patch processes on one file lost updates (a process reported "patched" but its edit was
+// overwritten by another). Writers are now serialized by a cross-process lock; every reported patch must be present.
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { afterAll, describe, expect, it } from 'vitest';
+
+const SCRIPT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'template_project', '.claude', 'ukit', 'index', 'safe-patch.mjs');
+const dirs = [];
+const mk = () => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'sp-conc-')); dirs.push(d); return d; };
+afterAll(() => { for (const d of dirs) fs.rmSync(d, { recursive: true, force: true }); });
+
+const run = (cwd, args) => new Promise((resolve) => {
+  const c = spawn(process.execPath, [SCRIPT, ...args], { cwd, env: { ...process.env, CLAUDE_PROJECT_DIR: cwd } });
+  let out = ''; c.stdout.on('data', (b) => { out += b; }); c.stderr.on('data', (b) => { out += b; });
+  c.on('close', (code) => resolve({ code, out }));
+});
+
+describe('safe-patch concurrent writers', () => {
+  it('every patch reported as patched is present in the final file', async () => {
+    const d = mk();
+    const N = 8;
+    fs.writeFileSync(path.join(d, 'race.txt'), Array.from({ length: 40 }, (_, i) => `line${i} marker${i}`).join('\n') + '\n');
+    const results = await Promise.all(Array.from({ length: N }, (_, i) => run(d, ['--file', 'race.txt', '--anchor', `line${i * 5} `, '--old', `marker${i * 5}`, '--new', `PATCHED${i * 5}`])));
+    const text = fs.readFileSync(path.join(d, 'race.txt'), 'utf8');
+    const reported = results.filter((r) => r.code === 0).length;
+    const present = (text.match(/PATCHED\d+/g) || []).length;
+    expect(present).toBe(reported);
+    expect(reported).toBe(N);
+  }, 60000);
+
+  it('a refused patch leaves the file byte-identical and releases the lock', async () => {
+    const d = mk();
+    const f = path.join(d, 'a.txt');
+    fs.writeFileSync(f, 'one two\n');
+    const bad = await run(d, ['--file', 'a.txt', '--anchor', 'zzz', '--old', 'two', '--new', 'X']);
+    expect(bad.code).toBe(1);
+    expect(fs.readFileSync(f, 'utf8')).toBe('one two\n');
+    const ok = await run(d, ['--file', 'a.txt', '--anchor', 'one', '--old', 'two', '--new', 'X']);
+    expect(ok.code).toBe(0);
+    expect(fs.readFileSync(f, 'utf8')).toBe('one X\n');
+  }, 30000);
+});

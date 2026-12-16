@@ -1,4 +1,6 @@
 import fs from 'node:fs/promises';
+import os from 'node:os';
+import { withAsyncLock } from '../runtime/async-lock.mjs';
 import { analyzeTextFile, normalizeNewlinesForProfile, publicTextProfile, writeTextWithProfile } from '../runtime/text-profile.mjs';
 import { buildLineWindow, countOccurrences, lineNumberForIndex, resolveProjectFile } from '../runtime/safe-patch-core.mjs';
 import { fileURLToPath } from 'node:url';
@@ -25,7 +27,25 @@ function usage() {
   return 'Usage: node .claude/ukit/index/safe-patch.mjs --file <path> --anchor <unique-anchor> --old <text> --new <text> [--json]';
 }
 
-export async function applySafePatch({ projectRoot = process.cwd(), filePath, anchor, oldString, newString, contextLines = 8, expectSha, beforeCommit } = {}) {
+// S28: the digest re-check below narrows the read-to-write gap but cannot close it, so two safe-patch processes on
+// one file could both pass it and the later write silently dropped the earlier "patched" result (observed: 8 parallel
+// patches, 5 reported patched, 4 present). The whole read -> verify -> write section now runs under a cross-process
+// lock keyed by the file's real path; the second writer then re-reads the first writer's bytes. Fail closed: a lock
+// that cannot be taken in time refuses the patch instead of writing unlocked.
+export const SAFE_PATCH_LOCK_WAIT_MS = 15_000;
+export async function applySafePatch(options = {}) {
+  const resolved = resolveProjectFile(options.projectRoot ?? process.cwd(), options.filePath);
+  if (!resolved) throw new Error('Missing --file.');
+  let key = resolved.absolute;
+  try { key = await fs.realpath(resolved.absolute); } catch { /* missing file: the unlocked path reports it */ }
+  const lockDir = path.join(os.tmpdir(), 'ukit-safe-patch-locks');
+  await fs.mkdir(lockDir, { recursive: true });
+  const outcome = await withAsyncLock(path.join(lockDir, createHash('sha256').update(key).digest('hex').slice(0, 32)), { deadlineMs: SAFE_PATCH_LOCK_WAIT_MS }, () => applySafePatchLocked(options));
+  if (outcome?.ok !== true) throw new Error(`Another safe patch holds the lock on ${resolved.relative}; nothing was written, retry.`);
+  return outcome.value;
+}
+
+async function applySafePatchLocked({ projectRoot = process.cwd(), filePath, anchor, oldString, newString, contextLines = 8, expectSha, beforeCommit } = {}) {
   const resolved = resolveProjectFile(projectRoot, filePath);
   if (!resolved) throw new Error('Missing --file.');
   // V5-15: the lexical check above does not follow symlinks; a link inside the project that points into another

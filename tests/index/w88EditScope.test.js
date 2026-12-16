@@ -45,13 +45,13 @@ describe('V5-18 concurrent patches stay attributable and scoped', () => {
   // V5-18 #153
   it('a patch overtaken by a concurrent write is refused and only the winner change is on disk', async () => {
     const d = mk({ 'c.js': 'const x = 10;\nconst y = 20;\n' });
-    let winner;
+    // The winner is a writer outside safe-patch (an editor, a formatter): a second safe-patch cannot enter the
+    // critical section any more (S28 file lock), so the digest re-check is what refuses the overtaken patch.
     const loser = applySafePatch({
       projectRoot: d, filePath: 'c.js', anchor: 'const x', oldString: '10', newString: '9',
-      beforeCommit: async () => { winner = await applySafePatch({ projectRoot: d, filePath: 'c.js', anchor: 'const y', oldString: '20', newString: '2' }); },
+      beforeCommit: async () => { fs.writeFileSync(path.join(d, 'c.js'), 'const x = 10;\nconst y = 2;\n'); },
     });
     await expect(loser).rejects.toThrow('Stale snapshot: file changed while the patch was being prepared; re-read before patching.');
-    expect(winner.status).toBe('patched');
     expect(fs.readFileSync(path.join(d, 'c.js'), 'utf8')).toBe('const x = 10;\nconst y = 2;\n');
   });
 
