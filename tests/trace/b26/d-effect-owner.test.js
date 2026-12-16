@@ -24,6 +24,16 @@ const lib = (c) => ({ projectRoot: c.projectRoot, missionId: c.missionId });
 const as = (c, sessionKey) => ({ ...lib(c), sessionKey });
 const send = (c, prompt) => captureStep({ projectRoot: c.projectRoot, payload: { prompt, session_id: c.sessionKey, ukit_harness: 'codex' } });
 const events = (c) => readEvents(c.projectRoot, c.missionId);
+// State rows only: a `cli.command` row is the audit receipt of a CLI call (ok or refused), not a state write.
+const stateEvents = (c) => events(c).filter((e) => e.kind !== 'cli.command');
+const receipts = (c) => events(c).filter((e) => e.kind === 'cli.command');
+// The refusal leaves exactly one audit receipt: status refused, the intruder's session, the refused command.
+const expectOneRefusedReceipt = (c, n0, argv) => {
+  const r = receipts(c);
+  expect(r).toHaveLength(n0 + 1);
+  expect(r[n0]).toMatchObject({ kind: 'cli.command', sessionKey: 'intruder', data: { status: 'refused', exitCode: 1, command: expect.stringContaining(argv[0]) } });
+  expect(r[n0].data.detail).toContain('refused (controller-held)');
+};
 const cli = async (c, argv, sessionKey) => {
   const lines = [];
   process.exitCode = 0;
@@ -142,9 +152,11 @@ describe('family 13: the persistent effect along X has one named owner and a non
     const refused = await cli(c, ['guard', 'npm', 'publish', '--tag', 'latest']);
     expect([refused.code, refused.out]).toEqual([1, '[UKit] mission guard: REFUSED - release gate unmet (not-eligible; missing: release-verify, review). Do not publish.']);
     // a non-owner session cannot supply the gate evidence; nothing is written
-    const rows = digest(events(c));
+    const rows = digest(stateEvents(c));
+    const n0 = receipts(c).length;
     expect((await cli(c, ['plan', 'evidence', 'release-verify', 'rv-forged'], 'intruder')).out).toContain('refused (controller-held)');
-    expect(digest(events(c))).toBe(rows);
+    expect(digest(stateEvents(c))).toBe(rows);
+    expectOneRefusedReceipt(c, n0, ['plan evidence release-verify rv-forged']);
     expect((await cli(c, ['plan', 'evidence', 'release-verify', 'rv-1'])).code).toBe(0);
     expect((await cli(c, ['plan', 'evidence', 'review', 'APPROVED'])).code).toBe(0);
     expect(readPlan(c.projectRoot, c.missionId).evidence.map((e) => [e.kind, e.candidate, e.by])).toEqual([['release-verify', 'cand-1', { session: 'codex', generation: 1 }], ['review', 'cand-1', { session: 'codex', generation: 1 }]]);
@@ -189,12 +201,15 @@ describe('family 13: the persistent effect along X has one named owner and a non
     const argv = ['verify', 'AC-1', 'test', 'node -e "process.exit(0)"', '--run', '--files', 'src/export.js'];
     const ac = async () => (await loadGraph(c)).state.acs['AC-1'];
     const before = digest(await ac());
-    const rows = digest(events(c));
-    // a non-owner session cannot record test evidence: refused before the test runs; no graph or event change
+    const rows = digest(stateEvents(c));
+    const n0 = receipts(c).length;
+    // a non-owner session cannot record test evidence: refused before the test runs; no graph or state event change
     const intruder = await cli(c, argv, 'intruder');
     expect([intruder.code, intruder.out]).toEqual([1, '[UKit] mission: refused (controller-held): another session holds the controller lease for this mission; only the controller may record evidence.']);
     expect(digest(await ac())).toBe(before);
-    expect(digest(events(c))).toBe(rows);
+    expect(digest(stateEvents(c))).toBe(rows);
+    expect(events(c).some((e) => e.kind === 'verify.run')).toBe(false);
+    expectOneRefusedReceipt(c, n0, ['verify AC-1 test']);
     // the lease holder runs the actual test and records it against the declared file scope
     const owner = await cli(c, argv);
     expect(owner.code).toBe(0);

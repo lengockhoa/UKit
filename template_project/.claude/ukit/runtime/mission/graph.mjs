@@ -274,7 +274,16 @@ export function createGraph(snap) {
         // (otherwise close-check stays environment-stale forever). After a code/file change a replayed ref is still
         // never reused (V5-10 #289) — that needs a new check.
         const same = (ac.evidence || []).filter((e) => e.kind === evidence.kind && e.ref === ref);
-        if (same.length && !(root && same.every((e) => evidenceStale(root, e)?.reason === 'environment-changed'))) return true;
+        if (same.length && !(root && same.every((e) => evidenceStale(root, e)?.reason === 'environment-changed'))) {
+          // V5-08: the replay is a no-op only while an earlier record of it still verifies this AC for the current
+          // candidate and task revision. Once every one went stale (candidate drift, changed file, steering bumped the
+          // revision) a bare replay is not proof: it is refused with a reason, while a check executed now
+          // (`--run`, exit 0) is fresh proof for the current candidate/revision and is recorded below.
+          const curRev = taskRevision(s.tasks[ac.taskId]);
+          const live = same.some((e) => !(Number.isInteger(e.taskRevision) && e.taskRevision < curRev) && !(root && evidenceStale(root, e)));
+          if (ac.status === 'verified' && live) return true;
+          if (evidence.runBound?.via !== 'run' || evidence.runBound.exitCode !== 0) return reject('replayed-stale-evidence');
+        }
         const mid = evidence.missionId || g.missionId || null;
         const bound = evidence.files && root ? bindFiles(root, evidence.files) : null;
         const rec = { kind: evidence.kind, ref, gitRev: evidence.gitRev || null, ts: evidence.ts || Date.now(), taskId: ac.taskId, taskRevision: origin.taskRevision || taskRevision(s.tasks[ac.taskId]) };
@@ -366,6 +375,15 @@ export function createGraph(snap) {
     applyPrompt(prompt, { classification } = {}) {
       try {
         if (!prompt || prompt.origin === 'system' || !prompt.text) return null;
+        // V5-01: re-applying the same prompt record (same promptId, every stored requirement still found in its text)
+        // reuses the stored requirement mapping and its applicability instead of minting new R/T/AC ids.
+        const prior = prompt.promptId ? Object.values(s.reqs).filter((r) => r && r.promptId === prompt.promptId).sort((a, b) => num(a.id) - num(b.id)) : [];
+        if (prior.length && prior.every((r) => String(prompt.text).includes(String(r.revisions?.[0]?.text ?? r.text)))) {
+          const reqIds = prior.map((r) => r.id);
+          const taskIds = Object.values(s.tasks).filter((t) => (t.reqIds || []).some((id) => reqIds.includes(id))).map((t) => t.id).sort((a, b) => num(a) - num(b));
+          const acIds = taskIds.flatMap((id) => s.tasks[id].acIds || []);
+          return { relation: { type: 'reused', targets: [], method: 'stored-mapping' }, reqIds, taskIds, acIds, workstream: prior[0].ws, reused: true };
+        }
         const reqsNow = Object.values(s.reqs);
         const cls = classification || (prompt.relation ? { relation: prompt.relation, extracted: prompt.extracted } : null)
           || classifyPrompt({ text: prompt.text, requirements: reqsNow });
@@ -513,9 +531,18 @@ function noteLast(g, events) {
 
 export async function loadGraph({ projectRoot, missionId } = {}) {
   try {
-    const snap = readSnapshot(projectRoot, missionId);
+    let snap = readSnapshot(projectRoot, missionId);
+    // V5-01: a graph.json that exists but cannot be read (torn/corrupt write) is a material failure. Fallback: the whole
+    // event log is replayed (the snapshot is only a cache) and the exact condition is kept on g.recovery for callers.
+    let recovery = null;
+    if (!snap || typeof snap !== 'object' || Array.isArray(snap)) {
+      const file = path.join(missionDir(projectRoot, missionId), 'graph.json');
+      if (fs.existsSync(file)) recovery = { condition: 'graph-snapshot-unreadable', file: 'graph.json', fallback: 'rebuilt-from-events' };
+      snap = null;
+    }
     const g = createGraph(snap);
     g.missionId = missionId || null; g.projectRoot = projectRoot || null;
+    if (recovery) g.recovery = recovery;
     try {
       const b = JSON.parse(fs.readFileSync(path.join(missionDir(projectRoot, missionId), 'bindings.json'), 'utf8'));
       for (const [iid, v] of Object.entries(b)) g.apply('bind', { iid, taskId: v.taskId, reqIds: v.reqIds });
@@ -523,6 +550,7 @@ export async function loadGraph({ projectRoot, missionId } = {}) {
     const events = readEventsSince(projectRoot, missionId, g.state.lastSeq, g.state.lastId);
     for (const e of events) if (e.kind !== 'prompt' && e.data) { g.apply(e.kind, e.data); g.state.lastSeq = Math.max(g.state.lastSeq, e.seq); }
     noteLast(g, events);
+    if (recovery) recovery.events = events.filter((e) => e.kind !== 'prompt').length;
     g.reclassifyLive();
     return g;
   } catch { return createGraph(); }

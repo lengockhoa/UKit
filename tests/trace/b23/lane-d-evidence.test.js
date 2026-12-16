@@ -84,8 +84,9 @@ describe('b23 D: evidence drift and owner/scope rechecks', () => {
     await rec(c, 'AC-2', { ref: 'audit', ...owned(c, 'T-2') });
     await send(c, STEER_CSV);
     await rec(c, 'AC-3', { ref: 'semicolon-test', ...owned(c, 'T-3') }); // the steering's own requirement, proven on its own task
-    // replay of the exact old receipt: accepted as a replay but not credited again; R-1 is still not satisfied
-    expect((await rec(c, 'AC-1', { ref: 'csv', ...owned(c, 'T-1') })).ok).toBe(true);
+    // replay of the exact old receipt (proven on revision 1, task now revision 2): refused with its reason, never credited
+    // again (b26/F1, V5-08:355: a bare replay after steering is not silently reported as verified); R-1 is still not satisfied
+    expect(await rec(c, 'AC-1', { ref: 'csv', ...owned(c, 'T-1') })).toEqual({ ok: false, why: 'replayed-stale-evidence' });
     expect((await loadGraph(c)).state.acs['AC-1'].evidence).toHaveLength(1);
     let r = await check(c);
     expect(r.verdict).toBe('not-closable');

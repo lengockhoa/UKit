@@ -146,6 +146,14 @@ export async function closureCheck({ projectRoot, missionId, sessionKey = 'codex
         rep.items.push(`release-consumer-proof-missing: ${pubReq.id}: registry proof recorded but no consumer install/update proof; record consumerRef via recordRelease`);
       }
     }
+    // V5-10: a side effect (push/tag/publish/commit) with an intent but no receipt may or may not have happened, so the
+    // mission is not closable until it is reconciled (receipt success|failure|absent). Named per intent; the publish intent
+    // already reported as release-receipt-missing is not listed twice.
+    rep.openIntents = (plan?.mutations || []).filter((m) => m.status === 'unknown').map((m) => ({ id: m.id, action: m.action, target: m.target || '' }));
+    for (const m of rep.openIntents) {
+      if (rep.release?.unreceipted === m.id) continue;
+      rep.items.push(`open-intent-unreceipted: ${m.id} (${m.action}${m.target ? ` -> ${m.target}` : ''}) has an intent but no receipt; check the target, then record its receipt (success|failure|absent) before closing`);
+    }
     if (!rep.requirements.total && !Object.keys(g.state.reqs).length) rep.items.push('no requirements recorded');
     for (const d of rep.dropped) rep.items.push(`${d.id}: dropped requirement (${d.reason}); satisfy, defer or cancel it with an owner-visible reason`);
     for (const u of rep.unverified) rep.items.push(`${u.id}: ${u.reason === 'no-task' ? 'no task' : 'no verified AC evidence'}`);

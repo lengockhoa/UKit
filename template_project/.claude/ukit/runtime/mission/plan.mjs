@@ -114,6 +114,15 @@ export async function setPlan({ projectRoot, missionId, objective, scope = '', r
 export async function updateMilestone({ projectRoot, missionId, id, status, note, evidenceRefs, sessionKey = null, controllerGeneration = null } = {}) {
   { const fenced = await planFence(arguments[0]); if (fenced) return fenced; }
   if (!id || !MILESTONE_STATUS.has(status)) return { ok: false, reason: 'invalid' };
+  // V5-15: an update the fold would drop (no plan, unknown id, or an expansion the owner has not accepted) is refused with
+  // its reason instead of a silent ok, so a result for unadmitted scope is never reported as recorded.
+  const mid = clean(id, 40);
+  const st = projectRoot && missionId ? readPlan(projectRoot, missionId) : null;
+  if (!st) return { ok: false, reason: 'no-plan' };
+  if (!st.milestones.some((m) => m.id === mid)) {
+    const x = mid.startsWith('x-') ? st.expansions.find((e) => `x-${e.id}` === mid) : null;
+    return { ok: false, reason: x ? `unadmitted-expansion (${x.status})` : 'unknown-milestone' };
+  }
   return emit(projectRoot, missionId, 'milestone.update', { id: clean(id, 40), status, note: clean(note || '', 300), evidenceRefs: (evidenceRefs || []).slice(0, 8).map((r) => clean(r, 200)) });
 }
 export async function setCandidate({ projectRoot, missionId, id, version = '', ref = '', sessionKey = null, controllerGeneration = null } = {}) {
@@ -340,7 +349,9 @@ export async function clearPlanBlocker({ projectRoot, missionId, id, sessionKey 
 // A standing owner STOP is lifted only by a later owner work order. A status question or a pure prohibition
 // ("don't publish") after the STOP is not permission to resume (UKit v4 Stop replacement §5).
 export function standingOwnerStop(prompts) {
-  const users = (prompts || []).filter((p) => p.origin === 'user');
+  // V5-08/V5-09: a journal record written before the `origin` field existed is an owner prompt (only `system` is not);
+  // an origin-less STOP therefore stands (fail safe) until a later owner work order explicitly releases it.
+  const users = (prompts || []).filter((p) => p && (p.origin === 'user' || p.origin == null));
   for (let i = users.length - 1; i >= 0; i -= 1) {
     const p = users[i];
     if (p.ownerStop) return { promptId: p.promptId };
@@ -513,6 +524,7 @@ export function foldPlan(events, { now = Date.now() } = {}) {
 // log. Written without the mission lock (atomic tmp+rename): a racing writer can only leave an older, still-valid snapshot.
 const PLAN_FOLD_VERSION = 2; // 2: st.trace (cold rebuild so older snapshots gain the full trace)
 const PLAN_KINDS = new Set(PLAN_KIND_LIST);
+const RECEIPT_TAIL_MAX = 64;
 const planFoldFile = (projectRoot, missionId) => path.join(missionDir(projectRoot, missionId), 'plan-fold.json');
 
 // Segment list identity (names + sizes of rotated segments): a rotation during an unlocked read changes it.
@@ -544,8 +556,10 @@ function rawPlanCached(projectRoot, missionId) {
   if (tail && tail.anchorSeq === snap.seq && tail.anchorId === snap.anchorId && contiguousAfter(tail.events, snap.seq)) {
     st = snap.state; seq = snap.seq; anchorId = snap.anchorId; trusted = true;
     events = tail.events.filter((e) => PLAN_KINDS.has(e.kind));
+    // Nothing new for the plan: no event at all, or only CLI audit receipts (`cli.command`, never a plan kind) within a
+    // bounded tail -> the stored fold is reused as is (not rewritten). Any other event, or a longer receipt tail, advances it.
+    if (!events.length && tail.events.length <= RECEIPT_TAIL_MAX && tail.events.every((e) => e.kind === 'cli.command')) return st;
     if (tail.events.length) { const last = tail.events.reduce((a, b) => (b.seq > a.seq ? b : a)); seq = last.seq; anchorId = last.id; }
-    else if (!events.length) return st; // nothing new
   } else {
     // Cold rebuild: pin the newest event first so the snapshot is consistent with the fold even under concurrent appends.
     const top = readEventsTail(projectRoot, missionId, Number.MAX_SAFE_INTEGER);

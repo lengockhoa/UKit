@@ -7,6 +7,7 @@ import { cleanRoots, setup } from '../../mission/_wp3-helpers.js';
 import { send, cli, lib, restore } from '../../mission/w84MissionJourneyHarness.js';
 import { setPlan, startJob, endJob, readPlan, _planFoldFile } from '../../../template_project/.claude/ukit/runtime/mission/plan.mjs';
 import { acquireController } from '../../../template_project/.claude/ukit/runtime/mission/controller.mjs';
+import { readEvents } from '../../../template_project/.claude/ukit/runtime/mission/store.mjs';
 
 afterEach(cleanRoots);
 
@@ -51,8 +52,12 @@ describe('findings from unchanged evidence are reused; changed evidence forces r
     expect(await cli(c, 'plan', 'reconcile', '--live-jobs', 'w1')).toContain('reconciled, no mismatch');
     const s0 = foldSnap(c);
     expect(JSON.parse(s0.bytes).state.jobs[0]).toMatchObject({ jobId: 'w1', status: 'running', owner: c.sessionKey, by: { session: c.sessionKey } });
-    // Unchanged journal: the stored fold is reused (not rebuilt or rewritten) and the finding is the same.
+    // Unchanged plan evidence (only the CLI's own `cli.command` audit receipts were appended since): the stored fold is
+    // reused (not rebuilt or rewritten) and the finding is the same.
+    const receipts = () => readEvents(c.projectRoot, c.missionId).filter((e) => e.kind === 'cli.command').length;
+    const r0 = receipts();
     expect(await cli(c, 'plan', 'reconcile', '--live-jobs', 'w1')).toContain('reconciled, no mismatch');
+    expect(receipts()).toBe(r0 + 1);
     expect(foldSnap(c)).toEqual(s0);
     // Changed input (host liveness): the owned job is re-evaluated as not live, with the bounded recovery action.
     const dead = await cli(c, 'plan', 'reconcile', '--live-jobs', 'other');

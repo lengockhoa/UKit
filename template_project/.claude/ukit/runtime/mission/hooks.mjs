@@ -552,6 +552,11 @@ export async function dispatchStep({ projectRoot, payload, config, managedSettin
       let bound = {}; let derived = null;
       try {
         const gr = await loadGraph({ projectRoot, missionId });
+        // V5-01: a dispatch over a recovered graph says so (exact condition + fallback), it never binds silently.
+        if (gr.recovery && i === 0) {
+          const rec = `[mission] RECOVERY ${gr.recovery.condition}: ${gr.recovery.file} unreadable; task binding uses the graph ${gr.recovery.fallback} (${gr.recovery.events ?? 0} journal event(s) replayed)`;
+          advisory = { additionalContext: advisory ? `${advisory.additionalContext}\n${rec}` : rec };
+        }
         const named = gr.state.tasks[p.task_id || input.task_id || input.ukit_task_id];
         const t = named || activeTaskOf(gr);
         if (t) { bound = { taskId: t.id, taskRevision: taskRevision(t) }; derived = deriveAssignmentPacket(projectRoot, missionId, gr, t); }
