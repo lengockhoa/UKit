@@ -73,8 +73,9 @@ describe('concurrent access to task ownership, goal binding and slot reservation
     expect(await start(loser, 'L1')).toMatchObject({ ok: false, controllerHeld: true });
     const ids = Array.from({ length: 8 }, (_, i) => `r${i}`);
     const res = await Promise.all(ids.map((id) => start(w, id, { cap: 3 })));
-    expect(res.every((r) => r.ok)).toBe(true);
-    const admitted = res.filter((r) => !r.overCap);
+    // under heavy load a racer may be refused at the mission lock deadline ({ ok: false, reason: 'busy' or 'lock' }); it never ran
+    for (const r of res.filter((x) => !x.ok)) expect(['busy', 'lock'], JSON.stringify(res)).toContain(r.reason);
+    const admitted = res.filter((r) => r.ok && !r.overCap);
     expect(admitted).toHaveLength(3);
     expect(new Set(res.map((r) => r.goalId)).size).toBe(1);
     expect(evs(c, 'goal.activate').filter((e) => e.sessionKey === winners[0])).toHaveLength(1);

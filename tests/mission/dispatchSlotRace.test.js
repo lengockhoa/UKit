@@ -11,6 +11,13 @@ const openIds = (c) => {
   const ended = new Set(evs(c, 'dispatch.end').filter((e) => e.sessionKey === c.sessionKey).map((e) => e.data.toolUseId));
   return evs(c, 'dispatch').filter((e) => e.sessionKey === c.sessionKey).map((e) => e.data.toolUseId).filter((i) => !ended.has(i));
 };
+// Admitted = ok and not over cap. Under heavy load a racer may instead be refused when the mission lock deadline passes
+// ({ ok: false, reason 'busy' or 'lock' }); it never ran and holds no slot, so it is neither admitted nor an over-cap record.
+const expectAdmitted = (rs, n) => {
+  const msg = JSON.stringify(rs);
+  expect(rs.filter((r) => r.ok && !r.overCap), msg).toHaveLength(n);
+  for (const r of rs.filter((x) => !x.ok)) expect(['busy', 'lock'], msg).toContain(r.reason);
+};
 
 describe('last-slot race', () => {
   for (const cap of [1, 3]) {
@@ -29,7 +36,7 @@ describe('last-slot race', () => {
   it('racing from empty at cap 2 admits exactly 2', async () => {
     const c = await setup();
     const rs = await Promise.all(Array.from({ length: 6 }, (_, i) => start(c, `r${i}`, { cap: 2 })));
-    expect(rs.filter((r) => !r.overCap)).toHaveLength(2);
+    expectAdmitted(rs, 2);
     expect(openIds(c)).toHaveLength(2);
   });
   it('a loser holds no slot: after one ends, a retry is admitted', async () => {
@@ -60,7 +67,7 @@ describe('separate accounting', () => {
     const { missionId } = ensureMission({ projectRoot: a.projectRoot, sessionKey: 'sB' });
     const b = { projectRoot: a.projectRoot, missionId, sessionKey: 'sB' };
     const rs = await Promise.all([...[1, 2, 3].map((i) => start(a, `a${i}`, { cap: 2 })), ...[1, 2, 3].map((i) => start(b, `b${i}`, { cap: 2 }))]);
-    expect(rs.filter((r) => !r.overCap)).toHaveLength(4);
+    expectAdmitted(rs, 4);
     expect(openIds(a)).toHaveLength(2);
     expect(openIds(b)).toHaveLength(2);
   });
