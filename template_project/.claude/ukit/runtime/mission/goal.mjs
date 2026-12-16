@@ -437,7 +437,7 @@ export async function dispatchEnd({ projectRoot, missionId, toolUseId, status = 
     try {
       const sk = sessionKey ?? disp.sessionKey;
       if (r.ok && !r.duplicate && sk != null) {
-        const sp = await startSpan(projectRoot, String(sk), `dispatch:${clean(disp.data.subagentType, 40) || 'agent'}`, { startedAt: Number(disp.data.startedAt) || Date.now(), goalId: disp.data.goalId, missionId, event: 'dispatch', tool: 'Agent' });
+        const sp = await startSpan(projectRoot, String(sk), `dispatch:${clean(disp.data.subagentType, 40) || 'agent'}`, { startedAt: Number(disp.data.startedAt) || Date.now(), goalId: disp.data.goalId, missionId, event: 'dispatch', tool: 'Agent', toolUseId: disp.data.toolUseId });
         await sp.end(status);
       }
     } catch { /* telemetry is advisory */ }

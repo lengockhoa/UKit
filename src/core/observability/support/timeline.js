@@ -9,6 +9,7 @@ const MAX_FILES = 200;
 const MAX_ROWS_PER_FILE = 5000;
 // V5-19: hook-name prefixes of non-hook units of work recorded through startSpan.
 const WORK_PREFIXES = ['dispatch:', 'sol:'];
+const SUCCESS_OUTCOMES = new Set(['ok', 'completed']);
 const STALE_RUNNING_MS = 6 * 3600 * 1000; // same horizon as mission/goal.mjs STALE_RUNNING_MS
 
 // Running jobs/dispatches of a goal, read from the mission goal-fold snapshot. Anything unreadable -> none.
@@ -86,6 +87,7 @@ export function buildTimeline({ projectRoot, session = null, trace = null, goal 
         ts: Number.isFinite(r.ts) ? r.ts : 0,
         event: r.hookEvent ?? null,
         tool: r.toolName ?? null,
+        toolUseId: typeof r.toolUseId === 'string' ? r.toolUseId : null,
         hook: r.hook ?? null,
         elapsedMs: Number.isFinite(r.elapsedMs) ? r.elapsedMs : null,
         outcome: r.outcome ?? 'ok',
@@ -100,7 +102,8 @@ export function buildTimeline({ projectRoot, session = null, trace = null, goal 
   const traces = [...groups.values()].map((g) => {
     g.hooks.sort((a, b) => a.ts - b.ts);
     const steps = g.hooks.filter((h) => !h.chain && !h.work && h.elapsedMs !== null).map((h) => h.elapsedMs).sort((a, b) => a - b);
-    const failures = g.hooks.filter((h) => h.outcome !== 'ok');
+    // A work span (dispatch:*) ends with its dispatch status; `completed` is the success terminal, not a failure.
+    const failures = g.hooks.filter((h) => !SUCCESS_OUTCOMES.has(h.outcome));
     return {
       ...g,
       startTs: g.hooks[0]?.ts ?? 0,

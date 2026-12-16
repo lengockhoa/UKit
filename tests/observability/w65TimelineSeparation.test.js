@@ -82,3 +82,17 @@ describe('V5-19 evidence continues from current state', () => {
     expect(traces[0].summary.outcomes).toEqual({ error: 1 });
   });
 });
+
+describe('V5-19 a completed dispatch is not counted as a failure', () => {
+  it('completed is a success terminal; failed and killed dispatches stay failures with their exact outcome', () => {
+    const root = tmp();
+    writeRows(root, 's1', [
+      row({ spanId: 'a', ts: 1, hook: 'dispatch:code-reviewer', hookEvent: 'dispatch', elapsedMs: 40, outcome: 'completed' }),
+      row({ spanId: 'b', ts: 2, hook: 'dispatch:builder', hookEvent: 'dispatch', elapsedMs: 50, outcome: 'failed' }),
+      row({ spanId: 'c', ts: 3, hook: 'dispatch:scout', hookEvent: 'dispatch', elapsedMs: 60, outcome: 'killed' }),
+    ]);
+    const t = buildTimeline({ projectRoot: root }).traces[0];
+    expect(t.summary.failures).toBe(2);
+    expect(t.summary.outcomes).toEqual({ failed: 1, killed: 1 });
+  });
+});

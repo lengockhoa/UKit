@@ -58,7 +58,7 @@ export function createHookTrace(projectRoot, sessionId) {
  * file the timeline reads, stamped with the session+goal trace. `startedAt` lets a later process
  * (the PostToolUse that ends a dispatch) close a span that began in an earlier one.
  */
-export async function startSpan(projectRoot, sessionId, name, { startedAt = Date.now(), goalId = null, missionId = null, event = 'span', tool = null } = {}) {
+export async function startSpan(projectRoot, sessionId, name, { startedAt = Date.now(), goalId = null, missionId = null, event = 'span', tool = null, toolUseId = null } = {}) {
   const noop = { end: async () => false };
   try {
     const { recordHookTiming } = await import('./hook-telemetry.mjs');
@@ -72,7 +72,7 @@ export async function startSpan(projectRoot, sessionId, name, { startedAt = Date
         if (ended) return false;
         ended = true;
         try {
-          return recordHookTiming({ sessionId, projectRoot, event, tool, hook: name, elapsedMs: Math.max(0, Date.now() - startedAt), outcome, span });
+          return recordHookTiming({ sessionId, projectRoot, event, tool, ...(toolUseId ? { toolUseId } : {}), hook: name, elapsedMs: Math.max(0, Date.now() - startedAt), outcome, span });
         } catch { return false; }
       },
     };

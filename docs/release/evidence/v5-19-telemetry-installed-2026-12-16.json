@@ -1,0 +1,2948 @@
+{
+  "kind": "ukit-v5-19-telemetry-installed",
+  "scenarioFamily": "S26 telemetry lifecycle",
+  "version": "5.2.63",
+  "recordedAt": "2026-12-16T05:41:09.243Z",
+  "node": "v22.22.1",
+  "platform": "Darwin arm64",
+  "candidate": {
+    "packed": "npm pack of the working tree",
+    "integrity": "sha512-O8MkzKWiNC963p2+rcHSUSooI3R7NTz7Ptddn3sahtJJ0QR6mH4+Omq+Uo0VBOho0jo9jJTIK0WMxcmM8oONiQ==",
+    "installedInto": "isolated npm prefix + isolated HOME",
+    "baselineTarball": {
+      "integrity": "sha512-inagV6QMViRqQFqOucaLoZWbeLyjipHublOiPZjm/4vBkQrIObMwza4HkQF3lPHFdMYQoOJJXQSna8+AIleA5g=="
+    }
+  },
+  "layout": {
+    "isolatedHome": "$W/home",
+    "realHomeTouched": false,
+    "projects": [
+      "p-base",
+      "p-cand-one",
+      "p-chain",
+      "p-nodata",
+      "p-ovh-default",
+      "p-ovh-off",
+      "p-priv",
+      "p-rel",
+      "p-sink",
+      "p-state"
+    ],
+    "realHomeUkitUntouched": true
+  },
+  "ledger": {
+    "row": "V5-19",
+    "openRequirements": 331
+  },
+  "checks": [
+    {
+      "id": "S26.identity-chain",
+      "ok": true,
+      "mode": "replay",
+      "why": "session -> mission -> goal -> dispatch toolUseId are the same values in the journal event, the PreToolUse launch row and the dispatch span row",
+      "observed": {
+        "session": "sess-chain",
+        "promptSessionKey": "sess-chain",
+        "mission": "M-mxppc2s8efb7",
+        "goalActivate": "G-067ac6c909",
+        "dispatchGoal": "G-067ac6c909",
+        "dispatchSession": "sess-chain",
+        "spanRowGoal": "G-067ac6c909",
+        "spanRowMission": "M-mxppc2s8efb7",
+        "spanRowToolUseId": "tu-1",
+        "launchRowMission": "M-mxppc2s8efb7",
+        "launchRowToolUseId": "tu-1"
+      }
+    },
+    {
+      "id": "S26.same-looking-distinct",
+      "ok": true,
+      "mode": "replay",
+      "why": "two dispatches with identical type and brief keep their own toolUseId, span id and outcome; the failed one is not merged with them",
+      "observed": {
+        "tu2": "completed",
+        "tu3": "completed",
+        "tu2Span": "span-15efcd33ae6c",
+        "tu3Span": "span-9452bc427d17",
+        "tu4": "failed",
+        "sameDescription": [
+          "same brief",
+          "same brief"
+        ]
+      }
+    },
+    {
+      "id": "S26.counts-equal-injected",
+      "ok": true,
+      "mode": "cli",
+      "why": "journal dispatch events, end events, span rows and timeline work rows each equal the 5 injected dispatches, with the 4+1 outcome split",
+      "observed": {
+        "injectedDispatches": 5,
+        "dispatchEvents": 5,
+        "endEvents": 5,
+        "spanRows": 5,
+        "timelineWorkRows": 5,
+        "outcomes": {
+          "completed": 4,
+          "failed": 1
+        }
+      }
+    },
+    {
+      "id": "S26.failure-count-exact",
+      "ok": true,
+      "mode": "cli",
+      "why": "the timeline counts exactly the one failed dispatch as a failure; the 4 completed dispatches are not failures",
+      "observed": {
+        "failures": 1,
+        "outcomes": {
+          "failed": 1
+        },
+        "hooks": 44
+      }
+    },
+    {
+      "id": "S26.replay-and-foreign-receipt",
+      "ok": true,
+      "mode": "replay",
+      "why": "two repeated PostToolUse callbacks for tu-1 and one receipt for a never-started id changed no journal event, span row or timeline row",
+      "observed": {
+        "before": {
+          "ends": 5,
+          "disp": 5,
+          "rows": 5,
+          "events": 16
+        },
+        "after": {
+          "ends": 5,
+          "disp": 5,
+          "rows": 5,
+          "events": 16,
+          "foreignEvents": 0
+        },
+        "timelineWorkRowsAfter": 5
+      }
+    },
+    {
+      "id": "S26.open-dispatch-pending",
+      "ok": true,
+      "mode": "replay",
+      "why": "after a mission read refreshes the fold snapshot, a started dispatch with no terminal event is listed as pending by its id and no span row (completion) exists for it",
+      "observed": {
+        "pending": [
+          "dispatch:tu-open"
+        ],
+        "spanRows": 5,
+        "pendingBeforeMissionRead": 0
+      }
+    },
+    {
+      "id": "S26.open-dispatch-reconciled",
+      "ok": true,
+      "mode": "replay",
+      "why": "the supported end event clears the pending entry and adds exactly one span row",
+      "observed": {
+        "pendingAfter": [],
+        "spanRows": 6
+      }
+    },
+    {
+      "id": "S26.candidate-resolved",
+      "ok": true,
+      "mode": "cli",
+      "why": "the installed ukit binary resolves inside the isolated prefix and reports the candidate version of the packed tarball",
+      "observed": {
+        "installedVersion": "5.2.63",
+        "repoVersion": "5.2.63",
+        "ukitResolvesInsideIsolatedPrefix": true,
+        "cliVersionOutput": "ukit 5.2.63",
+        "tarballIntegrity": "sha512-O8MkzKWiNC963p2+rcHSUSooI3R7NTz7Ptddn3sahtJJ0QR6mH4+Omq+Uo0VBOho0jo9jJTIK0WMxcmM8oONiQ=="
+      }
+    },
+    {
+      "id": "S26.source-package-installed-same",
+      "ok": true,
+      "mode": "cli",
+      "why": "edited repo source, the packed package and the installed project copies of the telemetry owners are byte-identical",
+      "observed": [
+        {
+          "file": "template_project/.claude/ukit/runtime/hook-span.mjs",
+          "repoEqualsPackage": true,
+          "installedProjectCopyEqualsPackage": true
+        },
+        {
+          "file": "template_project/.claude/ukit/runtime/mission/goal.mjs",
+          "repoEqualsPackage": true,
+          "installedProjectCopyEqualsPackage": true
+        },
+        {
+          "file": "template_project/.claude/ukit/runtime/hook-telemetry.mjs",
+          "repoEqualsPackage": true,
+          "installedProjectCopyEqualsPackage": true
+        },
+        {
+          "file": "src/core/observability/support/timeline.js",
+          "repoEqualsPackage": true,
+          "installedProjectCopyEqualsPackage": "n/a (CLI-side file, runs from the package)"
+        }
+      ]
+    },
+    {
+      "id": "S26.hook-entry-points-resolve",
+      "ok": true,
+      "mode": "cli",
+      "why": "every registered hook command runs the installed hook-chain-runner under $CLAUDE_PROJECT_DIR/.claude/ukit",
+      "observed": {
+        "hookCommands": 24,
+        "viaInstalledChainRunner": 24
+      }
+    },
+    {
+      "id": "S26.ready-state",
+      "ok": true,
+      "mode": "cli",
+      "why": "with a plan and nothing pending the next step is the first milestone",
+      "observed": {
+        "nextStep": {
+          "kind": "milestone",
+          "milestone": "M1",
+          "action": "Start M1: build"
+        }
+      }
+    },
+    {
+      "id": "S26.stalled-job-diagnosed",
+      "ok": true,
+      "mode": "cli",
+      "why": "a job past its deadline with no end receipt is diagnosed as reconcile-job naming its host id (bash-77), not as running or done",
+      "observed": {
+        "nextStep": {
+          "kind": "reconcile-job",
+          "job": {
+            "jobId": "j1",
+            "kind": "test",
+            "key": "",
+            "status": "timeout",
+            "hostId": "bash-77"
+          }
+        },
+        "job": {
+          "status": "timeout",
+          "derived": "deadline-passed",
+          "hostId": "bash-77"
+        }
+      }
+    },
+    {
+      "id": "S26.stalled-job-blocks-retry",
+      "ok": true,
+      "mode": "cli",
+      "why": "a new job is refused while the stalled one is unreconciled; the plan view names the host id",
+      "observed": {
+        "planShow": "PLAN r1: ship telemetry — milestones 0/3 done (parent active)\n- M1:pending M2:pending M3:pending\n- job j1 test timeout (deadline-passed)\n- next (reconcile-job): check host task bash-77 (test) before any retry; endJob with its real outcome",
+        "retryExit": 1,
+        "retryOut": "[UKit] mission: plan job j2 started (attempt ?) failed (unreconciled-timeout).",
+        "jobIds": [
+          "j1"
+        ]
+      }
+    },
+    {
+      "id": "S26.stalled-job-reconciled",
+      "ok": true,
+      "mode": "cli",
+      "why": "plan reconcile names the unreconciled job; ending it with its real outcome settles it and moves the next step on",
+      "observed": {
+        "reconcileOutput": "[UKit] mission plan mismatch: job j1 (test) recorded running but not live in this host -> endJob j1 failure (suspended) or read its output, then follow bounded recovery",
+        "jobStatus": "failure",
+        "nextKind": "recover-job",
+        "strategy": "retry"
+      }
+    },
+    {
+      "id": "S26.blocked-state-and-resume-trace",
+      "ok": true,
+      "mode": "cli",
+      "why": "a blocker is the next step with its exact cause and prerequisite; clearing that prerequisite is what changes the next step",
+      "observed": {
+        "blocked": {
+          "kind": "blocked",
+          "blockers": [
+            {
+              "id": "creds",
+              "cause": "npm token missing",
+              "prerequisite": "owner runs npm login",
+              "milestone": "",
+              "ts": 1797399644835
+            }
+          ]
+        },
+        "afterClear": {
+          "kind": "recover-job",
+          "job": {
+            "jobId": "j1",
+            "kind": "test",
+            "key": "",
+            "status": "failure"
+          },
+          "strategy": "retry"
+        }
+      }
+    },
+    {
+      "id": "S26.stop-with-active-dispatch",
+      "ok": true,
+      "mode": "replay",
+      "why": "STOP replayed through UserPromptSubmit with a dispatch running: next step is stopped, publish guard refuses (exit 1), and the late legitimate end is still recorded exactly once while stopped holds",
+      "observed": {
+        "stopHookOutput": "{\"hookSpecificOutput\":{\"hookEventName\":\"UserPromptSubmit\",\"additionalContext\":\"[owner STOP] state saved (checkpoint #1); no new work starts until the owner expl ...[+152]",
+        "nextStep": {
+          "kind": "stopped",
+          "reason": "owner STOP in P-2; wait for a new owner prompt"
+        },
+        "guardExit": 1,
+        "guardOut": "[UKit] mission guard: REFUSED - owner STOP is in effect; no commit/push/tag/publish until the owner explicitly resumes. Do not run it.",
+        "lateEndEvents": 1,
+        "lateEndStatus": "completed",
+        "nextAfterLateEnd": "stopped"
+      }
+    },
+    {
+      "id": "S26.telemetry-does-not-advance",
+      "ok": true,
+      "mode": "cli",
+      "why": "collect, digest, export-support and timeline ran under STOP: next step, owner stop and every milestone status are unchanged",
+      "observed": {
+        "before": {
+          "next": {
+            "kind": "stopped",
+            "reason": "owner STOP in P-2; wait for a new owner prompt"
+          },
+          "ms": [
+            "pending",
+            "pending",
+            "pending"
+          ],
+          "stop": {
+            "promptId": "P-2"
+          }
+        },
+        "after": {
+          "next": {
+            "kind": "stopped",
+            "reason": "owner STOP in P-2; wait for a new owner prompt"
+          },
+          "ms": [
+            "pending",
+            "pending",
+            "pending"
+          ],
+          "stop": {
+            "promptId": "P-2"
+          }
+        }
+      }
+    },
+    {
+      "id": "S26.resume-after-stop",
+      "ok": true,
+      "mode": "replay",
+      "why": "a new owner prompt after STOP lifts the stopped state: the next step is the settled failed job recovery (retry), not stopped",
+      "observed": {
+        "nextStep": {
+          "kind": "recover-job",
+          "job": {
+            "jobId": "j1",
+            "kind": "test",
+            "key": "",
+            "status": "failure"
+          },
+          "strategy": "retry"
+        },
+        "ownerStop": null,
+        "resumeHookExit": [
+          0
+        ]
+      }
+    },
+    {
+      "id": "S26.four-states-distinct",
+      "ok": true,
+      "mode": "cli",
+      "why": "ready (milestone) / stalled (reconcile-job) / blocked / stopped each have their own distinct next-step kind",
+      "observed": {
+        "kinds": [
+          "milestone",
+          "reconcile-job",
+          "blocked",
+          "stopped"
+        ]
+      }
+    },
+    {
+      "id": "S26.log-line-cannot-close",
+      "ok": true,
+      "mode": "cli",
+      "why": "a completed-dispatch telemetry row plus a typed test reference cannot verify AC-1: verify is refused, close-check stays not-closable and AC-1 stays unverified",
+      "observed": {
+        "verifyOut": "[UKit] mission: refused: no passing run of `npm test` is recorded for this project. Run the command first (hook engines record it automatically), or use `ukit mission verify AC-1 test npm test --run`  ...[+43]",
+        "closeCheckExit": 1,
+        "closeCheckOut": "[UKit] mission close-check: not-closable (0/2 requirement(s) satisfied)\n[UKit]   - R-1: no verified AC evidence\n[UKit]   - R-2: no verified AC evidence",
+        "ac": "{\n  \"kind\": \"ac\",\n  \"id\": \"AC-1\",\n  \"taskId\": \"T-1\",\n  \"status\": \"unverified\",\n  \"reqId\": \"R-1\"\n}"
+      }
+    },
+    {
+      "id": "S26.missing-release-permission",
+      "ok": true,
+      "mode": "cli",
+      "why": "a release gate that names release-grant and has no grant makes the publish guard refuse (exit 1) with its reason",
+      "observed": {
+        "guardExit": 1,
+        "guardOut": "[UKit] mission guard: REFUSED - release gate unmet (not-eligible; missing: plan). Do not publish.",
+        "releaseGates": [
+          "release-verify",
+          "release-grant"
+        ]
+      }
+    },
+    {
+      "id": "S26.no-data-explicit",
+      "ok": true,
+      "mode": "cli",
+      "why": "no provider usage was supplied: usage reports no_data/no_usage_records and every total is null/\"unknown (0 records)\" rather than 0",
+      "observed": {
+        "verdict": "no_data",
+        "reason": "no_usage_records",
+        "totals": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "humanLine": "Readiness: no_data (no_usage_records)"
+      }
+    },
+    {
+      "id": "S26.empty-store-unknown",
+      "ok": true,
+      "mode": "cli",
+      "why": "on a store with no observation, flush time and support lag are null (unknown) and the timeline says no rows were found instead of reporting zero latency",
+      "observed": {
+        "lastFlush": null,
+        "supportLagMs": null,
+        "timeline": "timeline: no hook latency rows found"
+      }
+    },
+    {
+      "id": "S26.redaction-all-outputs",
+      "ok": true,
+      "mode": "replay",
+      "why": "planted password, planted home path and vendor key are absent from every stored telemetry file, every telemetry command output, the blocked-hook output and the support bundle; raw session/tool ids are pseudonymized; controls show the plant reached the system (journal holds the redaction marker, guard fired) and the bundle is non-empty",
+      "observed": {
+        "leakHits": [],
+        "rawIdHits": [],
+        "rawTraceIdInBundle": false,
+        "controls": {
+          "journalRedactedPassword": true,
+          "journalKeptNoPlainPassword": true,
+          "blockedGuardFired": true,
+          "scannedFiles": 27,
+          "bundleFiles": 6,
+          "recordsProjected": 5,
+          "recordsLines": 5,
+          "rejectedRecords": 39,
+          "recordsIn": 44
+        }
+      }
+    },
+    {
+      "id": "S26.cause-discoverable-after-redaction",
+      "ok": false,
+      "mode": "finding",
+      "why": "FINDING (not an item proof): after redaction does the support bundle still carry the failed dispatch outcome and hook name?",
+      "observed": {
+        "failedRecordsInBundle": 0,
+        "failedOutcomes": [],
+        "hookNameInBundle": false
+      }
+    },
+    {
+      "id": "S26.partial-write-no-leak",
+      "ok": true,
+      "mode": "cli",
+      "why": "a torn trailing record is reported as exactly its byte length in partial_tail_bytes, adds no record, and its secret fragment appears in neither the digest nor any support-bundle file",
+      "observed": {
+        "partialTailBytes": 108,
+        "tornBytes": 108,
+        "recordsBefore": 52,
+        "recordsAfter": 52,
+        "leakHits": [],
+        "scannedFiles": 15
+      }
+    },
+    {
+      "id": "S26.sink-unavailable-work-correct",
+      "ok": true,
+      "mode": "replay",
+      "why": "with the hook-latency sink unwritable the hook still exits 0 with the byte-identical verdict, no row is fabricated, and after the sink returns exactly one run worth of rows appears (no backfill burst)",
+      "observed": {
+        "rowsPerRun": 4,
+        "rowsBefore": 13,
+        "rowsWhileUnwritable": 13,
+        "rowsAfterRestore": 17,
+        "hookExitsWhileUnwritable": [
+          0,
+          0
+        ],
+        "verdictEqualsControl": true,
+        "verdictEqualsAfterRestore": true
+      }
+    },
+    {
+      "id": "S26.recovery-no-duplicates",
+      "ok": true,
+      "mode": "cli",
+      "why": "a second collect after recovery adds no record: the count stays identical",
+      "observed": {
+        "recordsAfterFirstCollect": 19,
+        "recordsAfterSecondCollect": 19,
+        "secondCollectTail": "  flush: ok written=0 dropped=0 remaining=0 |   support: skipped reason=min_interval | status: complete"
+      }
+    },
+    {
+      "id": "S26.overhead-measured",
+      "ok": true,
+      "mode": "replay",
+      "why": "startup/process latency, throughput and storage bytes were measured for the same workload with telemetry recording on and off",
+      "observed": {
+        "workload": "8 identical PreToolUse/Read hook replays per stage, one process chain per run, same host, same candidate",
+        "default": {
+          "runs": 8,
+          "hookProcessMsMedian": 72,
+          "hookProcessMsMax": 76,
+          "throughputRunsPerSec": 13.77,
+          "hookLatencyBytes": 13403,
+          "observabilityBytes": 28943,
+          "segmentRecords": 43
+        },
+        "off": {
+          "runs": 8,
+          "hookProcessMsMedian": 72,
+          "hookProcessMsMax": 74,
+          "throughputRunsPerSec": 13.75,
+          "hookLatencyBytes": 13403,
+          "observabilityBytes": 125,
+          "segmentRecords": 0
+        },
+        "note": "single-machine wall-clock; informational, not a performance claim; baseline here is telemetry-off, not the previous package version"
+      }
+    },
+    {
+      "id": "S26.baseline-vs-candidate-link",
+      "ok": true,
+      "mode": "replay",
+      "why": "identical single completed dispatch: baseline (pre-fix tarball) writes a span row with toolUseId null and counts it as 1 failure; candidate row carries tu-1 and counts 0 failures",
+      "observed": {
+        "baseline": {
+          "version": "5.2.63",
+          "spanRowToolUseId": null,
+          "completedDispatchCountedAsFailures": 1,
+          "outcome": "completed"
+        },
+        "candidate": {
+          "version": "5.2.63",
+          "spanRowToolUseId": "tu-1",
+          "completedDispatchCountedAsFailures": 0,
+          "outcome": "completed"
+        }
+      }
+    }
+  ],
+  "items": [
+    {
+      "item": "V5-19:001",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "dfbe694e2947e75e"
+    },
+    {
+      "item": "V5-19:002",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "c53cd29c7534a8f4"
+    },
+    {
+      "item": "V5-19:003",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "d076442f5884988c"
+    },
+    {
+      "item": "V5-19:004",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "faeef42f6101f4bd"
+    },
+    {
+      "item": "V5-19:005",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "c33d0e323bad9b3e"
+    },
+    {
+      "item": "V5-19:006",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "890ab5635f32d512"
+    },
+    {
+      "item": "V5-19:007",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "aa2ae486d0c58842"
+    },
+    {
+      "item": "V5-19:009",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "43c9451ec8ab09ca"
+    },
+    {
+      "item": "V5-19:012",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "1beee886ac1a0c48"
+    },
+    {
+      "item": "V5-19:014",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "ecec70455268c264"
+    },
+    {
+      "item": "V5-19:015",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "f21196c31e911ad6"
+    },
+    {
+      "item": "V5-19:016",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "4b5e82fcf3866930"
+    },
+    {
+      "item": "V5-19:017",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "b86517e6a5950f53"
+    },
+    {
+      "item": "V5-19:018",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "26d4556fc32a3986"
+    },
+    {
+      "item": "V5-19:019",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "066ef74c67b01356"
+    },
+    {
+      "item": "V5-19:020",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "f6167ed6ec5596fc"
+    },
+    {
+      "item": "V5-19:021",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "d65970a16369e099"
+    },
+    {
+      "item": "V5-19:023",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "0fbc9f6c7195f31f"
+    },
+    {
+      "item": "V5-19:024",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "b8bccb793a8b1f30"
+    },
+    {
+      "item": "V5-19:025",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "b198ff39da9ef6a6"
+    },
+    {
+      "item": "V5-19:026",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "ec60e23bc10f46e6"
+    },
+    {
+      "item": "V5-19:028",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "4af977faf3a4dc8d"
+    },
+    {
+      "item": "V5-19:029",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "23719e0a8250ad7d"
+    },
+    {
+      "item": "V5-19:030",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "bca766c709743f1d"
+    },
+    {
+      "item": "V5-19:031",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "cf8cedf4d23c5fd9"
+    },
+    {
+      "item": "V5-19:032",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "e4f5cdbcba959038"
+    },
+    {
+      "item": "V5-19:034",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "8a33d9ed64867170"
+    },
+    {
+      "item": "V5-19:035",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "ac555530df205e35"
+    },
+    {
+      "item": "V5-19:036",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "1717594c7b354bf1"
+    },
+    {
+      "item": "V5-19:037",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "d3d7b8100609a745"
+    },
+    {
+      "item": "V5-19:040",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "3de537380bd39a7d"
+    },
+    {
+      "item": "V5-19:041",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "ea7ed709724dde5f"
+    },
+    {
+      "item": "V5-19:042",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "fe1aaa3fdb0ad573"
+    },
+    {
+      "item": "V5-19:044",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "888eaf0190e4fcfd"
+    },
+    {
+      "item": "V5-19:046",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "fe1f5da305b6382b"
+    },
+    {
+      "item": "V5-19:049",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "13264be00b3d5f27"
+    },
+    {
+      "item": "V5-19:051",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "2f2881d2b7a9e5e3"
+    },
+    {
+      "item": "V5-19:052",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "a6d17b05ea0f1929"
+    },
+    {
+      "item": "V5-19:053",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "e3e44ac57da58a75"
+    },
+    {
+      "item": "V5-19:054",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "269138cd676a2825"
+    },
+    {
+      "item": "V5-19:055",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "67b86786f8ee1f03"
+    },
+    {
+      "item": "V5-19:057",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "0ca52c412ebe3c00"
+    },
+    {
+      "item": "V5-19:058",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "ebce88e88680c7e4"
+    },
+    {
+      "item": "V5-19:059",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "c923b0a3dc031559"
+    },
+    {
+      "item": "V5-19:060",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "c209fbe7bb2873a5"
+    },
+    {
+      "item": "V5-19:068",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "ae727d6a85498b48"
+    },
+    {
+      "item": "V5-19:071",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "fb3763940032ce8a"
+    },
+    {
+      "item": "V5-19:084",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "b197ef9b868385c1"
+    },
+    {
+      "item": "V5-19:087",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "de1cba1321562530"
+    },
+    {
+      "item": "V5-19:089",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "5aa5c3f4acc03720"
+    },
+    {
+      "item": "V5-19:094",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "da7bec86d986cdbd"
+    },
+    {
+      "item": "V5-19:099",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "52ec7c3713f8ebf3"
+    },
+    {
+      "item": "V5-19:112",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "397230b27cf32436"
+    },
+    {
+      "item": "V5-19:120",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "d3076104ac9145f8"
+    },
+    {
+      "item": "V5-19:129",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "d147d2faa23d24c2"
+    },
+    {
+      "item": "V5-19:132",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "2e42df248def1c96"
+    },
+    {
+      "item": "V5-19:150",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "8fad6e344de723f3"
+    },
+    {
+      "item": "V5-19:155",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "1e6968ca8ab97e40"
+    },
+    {
+      "item": "V5-19:158",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "3a842854c5152647"
+    },
+    {
+      "item": "V5-19:160",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "573f9a7a2a30a795"
+    },
+    {
+      "item": "V5-19:162",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "623a3eb06e327c5c"
+    },
+    {
+      "item": "V5-19:173",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "9f11b2e6835040c3"
+    },
+    {
+      "item": "V5-19:181",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "8376b721d8c50c0a"
+    },
+    {
+      "item": "V5-19:182",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "b8751655501a7390"
+    },
+    {
+      "item": "V5-19:186",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "19a75cef95180433"
+    },
+    {
+      "item": "V5-19:188",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "7502d35a950a6259"
+    },
+    {
+      "item": "V5-19:189",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "d85926945a03fd7a"
+    },
+    {
+      "item": "V5-19:190",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "a0a835a08b9ccbf2"
+    },
+    {
+      "item": "V5-19:191",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "1eccaddd708736bd"
+    },
+    {
+      "item": "V5-19:192",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "8a72abde3bc05b75"
+    },
+    {
+      "item": "V5-19:194",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "c389e05ad910a155"
+    },
+    {
+      "item": "V5-19:195",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "6fd11f7c2a2cf3b4"
+    },
+    {
+      "item": "V5-19:197",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "11eaec7e20166591"
+    },
+    {
+      "item": "V5-19:199",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "9b6455c8a43ef005"
+    },
+    {
+      "item": "V5-19:200",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "39ec76bf26a8f9da"
+    },
+    {
+      "item": "V5-19:201",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "9432fb2eaf1e1419"
+    },
+    {
+      "item": "V5-19:208",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "fb0b0fbf62ce3fe4"
+    },
+    {
+      "item": "V5-19:211",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "fc8a93f5c5748f83"
+    },
+    {
+      "item": "V5-19:216",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "65ac6288c78bf20a"
+    },
+    {
+      "item": "V5-19:219",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "d5ba108f59968fa2"
+    },
+    {
+      "item": "V5-19:220",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "a716d1eaac1233ef"
+    },
+    {
+      "item": "V5-19:221",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "f74e01960af60a27"
+    },
+    {
+      "item": "V5-19:223",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "bb271f5079db9c5e"
+    },
+    {
+      "item": "V5-19:226",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "e203f03c25ad810f"
+    },
+    {
+      "item": "V5-19:227",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "d42d78da8d81a505"
+    },
+    {
+      "item": "V5-19:229",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "42f6d8ebe6e3740d"
+    },
+    {
+      "item": "V5-19:230",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "a55b1997133060e8"
+    },
+    {
+      "item": "V5-19:231",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "c6a64add53a6d714"
+    },
+    {
+      "item": "V5-19:233",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "86144a95e3c56362"
+    },
+    {
+      "item": "V5-19:234",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "e0a44665a0a6b057"
+    },
+    {
+      "item": "V5-19:235",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "e1a2f2ddb3d73323"
+    },
+    {
+      "item": "V5-19:238",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "3ba286e2ea12b689"
+    },
+    {
+      "item": "V5-19:239",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "6c98b7ef08866e65"
+    },
+    {
+      "item": "V5-19:241",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "7899affd916e3e30"
+    },
+    {
+      "item": "V5-19:242",
+      "verdict": "proved",
+      "why": "a real job with a passed deadline and no end receipt was reproduced in a disposable installed project (state observed through the installed CLI)",
+      "checks": [
+        "S26.stalled-job-diagnosed",
+        "S26.stalled-job-blocks-retry"
+      ],
+      "textSha": "af2c2e372de64af1"
+    },
+    {
+      "item": "V5-19:243",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "8ad638f9c9a68c21"
+    },
+    {
+      "item": "V5-19:244",
+      "verdict": "proved",
+      "why": "the unfixed baseline tarball shows the exact missing link (dispatch span row without toolUseId, and a completed dispatch counted as a failure); the candidate restores both",
+      "checks": [
+        "S26.baseline-vs-candidate-link"
+      ],
+      "textSha": "9b049e02802d7813"
+    },
+    {
+      "item": "V5-19:245",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "6233ca9154492c40"
+    },
+    {
+      "item": "V5-19:246",
+      "verdict": "proved",
+      "why": "a dispatch timeline row was traced to its canonical mission dispatch event through session, mission, goal and toolUseId",
+      "checks": [
+        "S26.identity-chain"
+      ],
+      "textSha": "609d34303e33d32c"
+    },
+    {
+      "item": "V5-19:247",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "424148ab5db6597b"
+    },
+    {
+      "item": "V5-19:248",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "4ac4ba8361b6181a"
+    },
+    {
+      "item": "V5-19:249",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "981460ee3965b969"
+    },
+    {
+      "item": "V5-19:250",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "5348dacf00606fb9"
+    },
+    {
+      "item": "V5-19:251",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "502376d18e1cf659"
+    },
+    {
+      "item": "V5-19:252",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "59f2f9b84b69de23"
+    },
+    {
+      "item": "V5-19:253",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "77b7c01fba0d5789"
+    },
+    {
+      "item": "V5-19:254",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "bfb682a1e7528019"
+    },
+    {
+      "item": "V5-19:255",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "aa3f4e1a9b91ae55"
+    },
+    {
+      "item": "V5-19:256",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "f0a791b44bc60adc"
+    },
+    {
+      "item": "V5-19:257",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "e3d37a6b319496f1"
+    },
+    {
+      "item": "V5-19:258",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "611543e337087722"
+    },
+    {
+      "item": "V5-19:259",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "4b549558582f7cfd"
+    },
+    {
+      "item": "V5-19:260",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "495f82c2deeb7e4d"
+    },
+    {
+      "item": "V5-19:261",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "5b7d4461bb338f89"
+    },
+    {
+      "item": "V5-19:262",
+      "verdict": "not-proved",
+      "why": "the item names several assignments with same-looking JOB commands; S26 exercised same-looking dispatches only (not jobs with identical commands)",
+      "checks": [],
+      "textSha": "eb02b34e9497e56a"
+    },
+    {
+      "item": "V5-19:263",
+      "verdict": "proved",
+      "why": "launch (PreToolUse), operation (dispatch span) and exit (dispatch end) of each dispatch join on toolUseId + goalId + missionId; two same-looking dispatches stay separate",
+      "checks": [
+        "S26.identity-chain",
+        "S26.same-looking-distinct"
+      ],
+      "textSha": "6bbe49228c6a7760"
+    },
+    {
+      "item": "V5-19:264",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "66dce2455396c7f8"
+    },
+    {
+      "item": "V5-19:265",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "4ba3fd2c1bd03a23"
+    },
+    {
+      "item": "V5-19:266",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "d84622894db6cb84"
+    },
+    {
+      "item": "V5-19:267",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "04e5b752b072708a"
+    },
+    {
+      "item": "V5-19:268",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "05177462b2c40f9a"
+    },
+    {
+      "item": "V5-19:269",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "76d38369be6b9d41"
+    },
+    {
+      "item": "V5-19:270",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "dabf073f99a048c8"
+    },
+    {
+      "item": "V5-19:271",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "eb1f66e260b411dd"
+    },
+    {
+      "item": "V5-19:272",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "cefcad1e4c30a7f5"
+    },
+    {
+      "item": "V5-19:273",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "d055f2a086c74b9a"
+    },
+    {
+      "item": "V5-19:274",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "8988e6337b770a5a"
+    },
+    {
+      "item": "V5-19:275",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "44467be49343fac3"
+    },
+    {
+      "item": "V5-19:276",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "d6e26f8198d05cf3"
+    },
+    {
+      "item": "V5-19:277",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "c4632cd6727ef539"
+    },
+    {
+      "item": "V5-19:278",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "8106b0dbff4e159b"
+    },
+    {
+      "item": "V5-19:279",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "5e9efd03a0ec1a28"
+    },
+    {
+      "item": "V5-19:280",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "3056b943fcea72d8"
+    },
+    {
+      "item": "V5-19:281",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "d749f182a311a051"
+    },
+    {
+      "item": "V5-19:282",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "c4bb0b64a29dabd5"
+    },
+    {
+      "item": "V5-19:283",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "f2c2ac69024f0deb"
+    },
+    {
+      "item": "V5-19:284",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "93a5870bf9306b9c"
+    },
+    {
+      "item": "V5-19:285",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "25dfbf2f7740b8b1"
+    },
+    {
+      "item": "V5-19:286",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "da9b3dfc2d7fc170"
+    },
+    {
+      "item": "V5-19:287",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "8481c50e793a4315"
+    },
+    {
+      "item": "V5-19:288",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "696ceb198c0156d1"
+    },
+    {
+      "item": "V5-19:289",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "8e7e9feb3932c09f"
+    },
+    {
+      "item": "V5-19:290",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "a84a394579ee7b31"
+    },
+    {
+      "item": "V5-19:291",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "9f6adbce1f4473da"
+    },
+    {
+      "item": "V5-19:292",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "229cece5838ca78f"
+    },
+    {
+      "item": "V5-19:293",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "6daddfdd4a8fbb07"
+    },
+    {
+      "item": "V5-19:294",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "b411625c297b0956"
+    },
+    {
+      "item": "V5-19:295",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "125f484f826f4133"
+    },
+    {
+      "item": "V5-19:296",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "2c14a134ad3f6914"
+    },
+    {
+      "item": "V5-19:297",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "80e52b43e437fd9c"
+    },
+    {
+      "item": "V5-19:298",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "7573543c9b5119ba"
+    },
+    {
+      "item": "V5-19:299",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "aa024866b00bdcce"
+    },
+    {
+      "item": "V5-19:300",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "7b4ba01188cfd847"
+    },
+    {
+      "item": "V5-19:301",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "aabdc38ce4cd82e7"
+    },
+    {
+      "item": "V5-19:303",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "029db63820b9bd7b"
+    },
+    {
+      "item": "V5-19:304",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "8c1c9dd0e4912ca3"
+    },
+    {
+      "item": "V5-19:305",
+      "verdict": "not-proved",
+      "why": "S26 shows a foreign receipt is not accepted, but no surface labels observed-vs-accepted events, so the distinction is not demonstrated",
+      "checks": [],
+      "textSha": "87729977d650e618"
+    },
+    {
+      "item": "V5-19:306",
+      "verdict": "proved",
+      "why": "repeating the same input produced no extra dispatch/end/timeline rows (no artificial progress)",
+      "checks": [
+        "S26.replay-and-foreign-receipt"
+      ],
+      "textSha": "9926f854d94dd340"
+    },
+    {
+      "item": "V5-19:307",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "01108e271fbf2087"
+    },
+    {
+      "item": "V5-19:308",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "4e0d9ac6727e8280"
+    },
+    {
+      "item": "V5-19:309",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "237e537efced490f"
+    },
+    {
+      "item": "V5-19:310",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "e5ecd87bd5a330ab"
+    },
+    {
+      "item": "V5-19:311",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "fe612f4bd9b8b8a0"
+    },
+    {
+      "item": "V5-19:312",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "af66a19c841e1684"
+    },
+    {
+      "item": "V5-19:313",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "415cb134c3df61ab"
+    },
+    {
+      "item": "V5-19:314",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "1e24a873d8725818"
+    },
+    {
+      "item": "V5-19:315",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "97087f961cf6eb82"
+    },
+    {
+      "item": "V5-19:316",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "97190a555644d3b4"
+    },
+    {
+      "item": "V5-19:317",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "2d6720c5dd9b3f71"
+    },
+    {
+      "item": "V5-19:318",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "4257bff26f36793e"
+    },
+    {
+      "item": "V5-19:319",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "33c5ceca34f572b8"
+    },
+    {
+      "item": "V5-19:320",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "338b2a6a9f2ed85d"
+    },
+    {
+      "item": "V5-19:321",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "89dd20fe7577d2da"
+    },
+    {
+      "item": "V5-19:322",
+      "verdict": "proved",
+      "why": "no provider usage measure was supplied; usage readiness reports no_data with null totals",
+      "checks": [
+        "S26.no-data-explicit"
+      ],
+      "textSha": "c29d321320fd4d80"
+    },
+    {
+      "item": "V5-19:323",
+      "verdict": "proved",
+      "why": "with usage no_data the diagnosis still names the exact stalled job host id and next action",
+      "checks": [
+        "S26.no-data-explicit",
+        "S26.stalled-job-diagnosed"
+      ],
+      "textSha": "e7fb7805e1bd3c72"
+    },
+    {
+      "item": "V5-19:324",
+      "verdict": "proved",
+      "why": "a dispatch and a job with no terminal event stayed visible as pending/timeout and were reconciled by a supported end receipt",
+      "checks": [
+        "S26.open-dispatch-pending",
+        "S26.stalled-job-reconciled"
+      ],
+      "textSha": "ce1862c3f26bbeda"
+    },
+    {
+      "item": "V5-19:326",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "7382045f832fad7c"
+    },
+    {
+      "item": "V5-19:327",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "40028ed3a598dfc1"
+    },
+    {
+      "item": "V5-19:328",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "53aa98f554d08c0b"
+    },
+    {
+      "item": "V5-19:329",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "2534c356dbd0b120"
+    },
+    {
+      "item": "V5-19:330",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "efd0b28939ed740a"
+    },
+    {
+      "item": "V5-19:331",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "033fe637c453f336"
+    },
+    {
+      "item": "V5-19:332",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "e2e30358d62f2144"
+    },
+    {
+      "item": "V5-19:333",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "3c27a2fb0017de4a"
+    },
+    {
+      "item": "V5-19:334",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "9c78cd95ac9126c8"
+    },
+    {
+      "item": "V5-19:335",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "ab1d80f305fc4a66"
+    },
+    {
+      "item": "V5-19:336",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "36f215eab4fa9a92"
+    },
+    {
+      "item": "V5-19:337",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "f6550255077a3c90"
+    },
+    {
+      "item": "V5-19:338",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "17f7f5c6e4fff45a"
+    },
+    {
+      "item": "V5-19:339",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "fddef260f993af07"
+    },
+    {
+      "item": "V5-19:340",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "3d718a9aa79371c6"
+    },
+    {
+      "item": "V5-19:341",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "c7bdcbda217734a4"
+    },
+    {
+      "item": "V5-19:343",
+      "verdict": "not-proved",
+      "why": "rotated logs were not exercised (redaction of normal logs, digest and the support bundle is proved by S26.redaction-all-outputs but the item names rotated logs too)",
+      "checks": [],
+      "textSha": "7274aba8c5432d7a"
+    },
+    {
+      "item": "V5-19:344",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "303451577106cef3"
+    },
+    {
+      "item": "V5-19:345",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "e51f4b5dbd638851"
+    },
+    {
+      "item": "V5-19:346",
+      "verdict": "proved",
+      "why": "a torn trailing record holding a secret fragment is counted as partial_tail_bytes and never reaches digest or the support bundle",
+      "checks": [
+        "S26.partial-write-no-leak"
+      ],
+      "textSha": "b4f3d66a90b968f9"
+    },
+    {
+      "item": "V5-19:347",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "f1a2f4ca5c07af33"
+    },
+    {
+      "item": "V5-19:348",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "eeab11f8b88058a2"
+    },
+    {
+      "item": "V5-19:349",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "4c06bec9011dc1e8"
+    },
+    {
+      "item": "V5-19:350",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "f249fe801d3b76fa"
+    },
+    {
+      "item": "V5-19:351",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "32db3386a37e383f"
+    },
+    {
+      "item": "V5-19:352",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "48c67161f363b29e"
+    },
+    {
+      "item": "V5-19:353",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "92dcee357a8b1886"
+    },
+    {
+      "item": "V5-19:354",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "63d844f50139a499"
+    },
+    {
+      "item": "V5-19:355",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "e42d01343afd20d8"
+    },
+    {
+      "item": "V5-19:356",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "41326f85c97ab938"
+    },
+    {
+      "item": "V5-19:357",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "d083a725d200609f"
+    },
+    {
+      "item": "V5-19:358",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "b3026292547a7aec"
+    },
+    {
+      "item": "V5-19:359",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "6bc1d4b71ad25d8d"
+    },
+    {
+      "item": "V5-19:360",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "1c125854ddd5f6ad"
+    },
+    {
+      "item": "V5-19:361",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "b8d987060cbf54ac"
+    },
+    {
+      "item": "V5-19:363",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "95c5ef97f89979dc"
+    },
+    {
+      "item": "V5-19:366",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "5b0d22a092396729"
+    },
+    {
+      "item": "V5-19:367",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "b3159844763c0f5a"
+    },
+    {
+      "item": "V5-19:368",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "8a7348270730c3cb"
+    },
+    {
+      "item": "V5-19:369",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "592035d904e2663a"
+    },
+    {
+      "item": "V5-19:370",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "622be64f21639d5c"
+    },
+    {
+      "item": "V5-19:371",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "28a10f0f8e393aaa"
+    },
+    {
+      "item": "V5-19:372",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "b56912793adec358"
+    },
+    {
+      "item": "V5-19:373",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "4d3a73415a282740"
+    },
+    {
+      "item": "V5-19:374",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "795fa4be1199a272"
+    },
+    {
+      "item": "V5-19:375",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "39d1c136e27c6881"
+    },
+    {
+      "item": "V5-19:376",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "db6bee9e111416df"
+    },
+    {
+      "item": "V5-19:377",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "eb2af4243206dcd7"
+    },
+    {
+      "item": "V5-19:378",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "332fddbc4ec3d8c2"
+    },
+    {
+      "item": "V5-19:379",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "2d55783819122743"
+    },
+    {
+      "item": "V5-19:380",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "2404d1afe970939c"
+    },
+    {
+      "item": "V5-19:381",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "fed3dbbe9a818e6e"
+    },
+    {
+      "item": "V5-19:382",
+      "verdict": "proved",
+      "why": "owner STOP replayed through UserPromptSubmit while a dispatch was running; nextStep became stopped and the guard refused publish",
+      "checks": [
+        "S26.stop-with-active-dispatch"
+      ],
+      "textSha": "fd0a830717c5da75"
+    },
+    {
+      "item": "V5-19:383",
+      "verdict": "proved",
+      "why": "a late legitimate dispatch end arriving after STOP was recorded while the stopped state held",
+      "checks": [
+        "S26.stop-with-active-dispatch"
+      ],
+      "textSha": "86830ff5e0207dae"
+    },
+    {
+      "item": "V5-19:384",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "761ccb9d6e5cf4a4"
+    },
+    {
+      "item": "V5-19:385",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "43e854ece8de388a"
+    },
+    {
+      "item": "V5-19:386",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "0b5c332996b4c631"
+    },
+    {
+      "item": "V5-19:387",
+      "verdict": "proved",
+      "why": "telemetry rows and collect/digest/export under STOP changed neither the next step nor any milestone state",
+      "checks": [
+        "S26.telemetry-does-not-advance"
+      ],
+      "textSha": "a34280791ded1d17"
+    },
+    {
+      "item": "V5-19:388",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "05c216129c849686"
+    },
+    {
+      "item": "V5-19:389",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "2f280d120520fc63"
+    },
+    {
+      "item": "V5-19:390",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "684c1d823021f937"
+    },
+    {
+      "item": "V5-19:391",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "b31c21da135bfe82"
+    },
+    {
+      "item": "V5-19:392",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "5f7b27e51de538ac"
+    },
+    {
+      "item": "V5-19:393",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "2e6bcf98a304dae6"
+    },
+    {
+      "item": "V5-19:394",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "6074c9c1c8d3f7c6"
+    },
+    {
+      "item": "V5-19:395",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "a05407b694eee6c0"
+    },
+    {
+      "item": "V5-19:396",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "0bf2ec698831c73e"
+    },
+    {
+      "item": "V5-19:397",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "8788ce978a134086"
+    },
+    {
+      "item": "V5-19:398",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "ea2b4570540988b8"
+    },
+    {
+      "item": "V5-19:399",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "9535ff49703b6c5e"
+    },
+    {
+      "item": "V5-19:400",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "e149ab547e9bd15f"
+    },
+    {
+      "item": "V5-19:401",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "94b54811e4bdf759"
+    },
+    {
+      "item": "V5-19:402",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "ada64e943aaaef6d"
+    },
+    {
+      "item": "V5-19:403",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "a4b52efc41a62cbc"
+    },
+    {
+      "item": "V5-19:404",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "94aa11af597f6d4d"
+    },
+    {
+      "item": "V5-19:405",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "85ca1c8a19ed775b"
+    },
+    {
+      "item": "V5-19:406",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "22831268b0d4018f"
+    },
+    {
+      "item": "V5-19:407",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "5b91ea1cd8e4604c"
+    },
+    {
+      "item": "V5-19:408",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "7927f7fdeae398cf"
+    },
+    {
+      "item": "V5-19:409",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "17bd9f387a7672cb"
+    },
+    {
+      "item": "V5-19:410",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "f08fb9e8553e652d"
+    },
+    {
+      "item": "V5-19:411",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "7b7ede68aefb0f07"
+    },
+    {
+      "item": "V5-19:412",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "341726d8eb1d3b43"
+    },
+    {
+      "item": "V5-19:413",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "e490d503f8444e09"
+    },
+    {
+      "item": "V5-19:414",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "0cafc16e5371c0ef"
+    },
+    {
+      "item": "V5-19:415",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "491f99b7b0eacfbc"
+    },
+    {
+      "item": "V5-19:416",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "7e9ccc03af39bcb0"
+    },
+    {
+      "item": "V5-19:417",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "cdde77229baf1040"
+    },
+    {
+      "item": "V5-19:418",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "03eb99013640ac87"
+    },
+    {
+      "item": "V5-19:419",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "c00c080ec1068a4d"
+    },
+    {
+      "item": "V5-19:420",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "8120f8307b0cc574"
+    },
+    {
+      "item": "V5-19:421",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "12b5c8225483f658"
+    },
+    {
+      "item": "V5-19:422",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "0ec6151707a73cbb"
+    },
+    {
+      "item": "V5-19:423",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "590c1fde920e83dc"
+    },
+    {
+      "item": "V5-19:424",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "c2e6326a3930066e"
+    },
+    {
+      "item": "V5-19:425",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "893a861f52953820"
+    },
+    {
+      "item": "V5-19:426",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "716860bb8cfd1f28"
+    },
+    {
+      "item": "V5-19:427",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "31addca5414fd70f"
+    },
+    {
+      "item": "V5-19:428",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "8a3cd60546baccd7"
+    },
+    {
+      "item": "V5-19:429",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "01f16dc5a211e1a0"
+    },
+    {
+      "item": "V5-19:430",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "71211453f6dc71f4"
+    },
+    {
+      "item": "V5-19:431",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "7aa5674b3b2e6098"
+    },
+    {
+      "item": "V5-19:432",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "884ca42544e9df20"
+    },
+    {
+      "item": "V5-19:433",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "b4a87411fee229b1"
+    },
+    {
+      "item": "V5-19:434",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "8f1549978415e237"
+    },
+    {
+      "item": "V5-19:435",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "fbd02367ba8a38ef"
+    },
+    {
+      "item": "V5-19:436",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "dfbdc96a71a1ef53"
+    },
+    {
+      "item": "V5-19:437",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "7d4217846e2f1284"
+    },
+    {
+      "item": "V5-19:438",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "8fed76c21e0dad6b"
+    },
+    {
+      "item": "V5-19:439",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "944f026fc968b486"
+    },
+    {
+      "item": "V5-19:440",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "df3ef4d14f513a50"
+    },
+    {
+      "item": "V5-19:441",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "802ab63fbeba359b"
+    },
+    {
+      "item": "V5-19:442",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "7aa61a3195dbdd7f"
+    },
+    {
+      "item": "V5-19:443",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "498d652e37c3a78f"
+    },
+    {
+      "item": "V5-19:444",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "7bf5c31675bef2a1"
+    },
+    {
+      "item": "V5-19:445",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "6ce205e0c92d1839"
+    },
+    {
+      "item": "V5-19:446",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "2b03b8519debdff2"
+    },
+    {
+      "item": "V5-19:447",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "aa7982d69c789cc7"
+    },
+    {
+      "item": "V5-19:448",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "42fce1c9db2a70d5"
+    },
+    {
+      "item": "V5-19:449",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "251aef17c2e86c0c"
+    },
+    {
+      "item": "V5-19:450",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "a5c7bc68b5063ec9"
+    },
+    {
+      "item": "V5-19:451",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "8c78aece4a78a766"
+    },
+    {
+      "item": "V5-19:452",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "e04aff6265cbe02d"
+    },
+    {
+      "item": "V5-19:453",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "2042ca7b3e3bcd35"
+    },
+    {
+      "item": "V5-19:454",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "900b14d56913af7b"
+    },
+    {
+      "item": "V5-19:455",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "147dce165277b359"
+    },
+    {
+      "item": "V5-19:456",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "bc7265907c2c44ed"
+    },
+    {
+      "item": "V5-19:457",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "f65892a28eb51a3a"
+    },
+    {
+      "item": "V5-19:458",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "82b9f2ed94459324"
+    },
+    {
+      "item": "V5-19:459",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "e4548f630406e32c"
+    },
+    {
+      "item": "V5-19:460",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "3bd76d7ec4e31dcd"
+    },
+    {
+      "item": "V5-19:461",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "f8605e2fb4f6ed1a"
+    },
+    {
+      "item": "V5-19:462",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "cb840ff2c5a5d109"
+    },
+    {
+      "item": "V5-19:469",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "6acfeef28e331b88"
+    },
+    {
+      "item": "V5-19:470",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "14ea518f70e14d8a"
+    },
+    {
+      "item": "V5-19:471",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "6e45e89d3994dcb9"
+    },
+    {
+      "item": "V5-19:481",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "79a23e18e54263e3"
+    },
+    {
+      "item": "V5-19:482",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "d71cc06a4378a0c9"
+    },
+    {
+      "item": "V5-19:483",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "23baf0220298b57d"
+    },
+    {
+      "item": "V5-19:484",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "30c06368c25fba29"
+    },
+    {
+      "item": "V5-19:485",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "806c0a4ec2738d88"
+    },
+    {
+      "item": "V5-19:486",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "93a70301c2102016"
+    },
+    {
+      "item": "V5-19:487",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "cc49a587918a7513"
+    },
+    {
+      "item": "V5-19:488",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "2948cd46f3e673ad"
+    },
+    {
+      "item": "V5-19:489",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "e511f94ab60f0afb"
+    },
+    {
+      "item": "V5-19:490",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "a578fd01a6b402f0"
+    },
+    {
+      "item": "V5-19:491",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "03d94ea009430ae6"
+    },
+    {
+      "item": "V5-19:492",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "4367e2f07f11f056"
+    },
+    {
+      "item": "V5-19:493",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "bd376d1a204609d9"
+    },
+    {
+      "item": "V5-19:494",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "176209907f52d32d"
+    },
+    {
+      "item": "V5-19:495",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "fc402dd25a6efc52"
+    },
+    {
+      "item": "V5-19:497",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "b700dd260704c180"
+    },
+    {
+      "item": "V5-19:498",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "50c93dbe703774a0"
+    },
+    {
+      "item": "V5-19:499",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "260f2489cd3e8c56"
+    },
+    {
+      "item": "V5-19:500",
+      "verdict": "not-proved",
+      "why": "no S26 check covers the specific subject of this item (it is a process/conduct instruction, a generic acceptance wording, or needs live host/owner evidence this installed replay harness cannot produce)",
+      "checks": [],
+      "textSha": "52189136da2aa3fe"
+    }
+  ],
+  "totals": {
+    "proved": 12,
+    "notProved": 319
+  },
+  "measurements": {
+    "overhead": {
+      "workload": "8 identical PreToolUse/Read hook replays per stage, one process chain per run, same host, same candidate",
+      "default": {
+        "runs": 8,
+        "hookProcessMsMedian": 72,
+        "hookProcessMsMax": 76,
+        "throughputRunsPerSec": 13.77,
+        "hookLatencyBytes": 13403,
+        "observabilityBytes": 28943,
+        "segmentRecords": 43
+      },
+      "off": {
+        "runs": 8,
+        "hookProcessMsMedian": 72,
+        "hookProcessMsMax": 74,
+        "throughputRunsPerSec": 13.75,
+        "hookLatencyBytes": 13403,
+        "observabilityBytes": 125,
+        "segmentRecords": 0
+      },
+      "note": "single-machine wall-clock; informational, not a performance claim; baseline here is telemetry-off, not the previous package version"
+    }
+  },
+  "limits": [
+    "Every observation is \"replay\" (hook payload piped to the installed hook command) or \"cli\" (installed CLI): no live host turn, no model, so host-enforced behaviour is not observed.",
+    "Hook rows reach the support bundle only through `ukit telemetry collect`; session-boot, memory and retrieval records are rejected by the default-deny support allowlist (reported in the manifest coverage as rejected_records), so the support bundle carries tool/dispatch records, not every stored record.",
+    "The measurement baseline is telemetry-off on the same candidate, not the previous package version; numbers are single-machine wall-clock and make no performance claim.",
+    "A sink failure is simulated by making the hook-latency directory unwritable; a slow sink, disk-full and rotation under size pressure were not exercised.",
+    "Timeline pending/stale entries come from the goal-fold snapshot, which is refreshed by mission reads, not by the dispatch hook itself: immediately after a dispatch start the timeline shows no pending entry until a mission command runs (observed as pendingBeforeMissionRead; not fixed here).",
+    "The stalled-job state is a plan job whose 1 s minimum deadline passed in a disposable project; no real hung host process was observed."
+  ]
+}

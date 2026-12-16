@@ -36,6 +36,16 @@ describe('dispatch span (V5-19)', () => {
     expect(r.traceId).toMatch(/^trace-/);
     expect(r).not.toHaveProperty('parentSpanId');
   });
+  it('two same-looking dispatches stay distinguishable: each span row carries its own toolUseId, also in the timeline', async () => {
+    const root = tmp(); seed(root);
+    for (const id of ['tu-a', 'tu-b']) await dispatchStart({ projectRoot: root, missionId: MID, sessionKey: 's1', engine: 'claude', toolUseId: id, description: 'same brief', subagentType: 'reviewer', now: Date.now() - 20 });
+    await dispatchEnd({ projectRoot: root, missionId: MID, toolUseId: 'tu-b', status: 'failed', sessionKey: 's1' });
+    await dispatchEnd({ projectRoot: root, missionId: MID, toolUseId: 'tu-a', status: 'completed', sessionKey: 's1' });
+    const rows = rowsOf(root, 's1');
+    expect(rows.map((r) => [r.toolUseId, r.outcome]).sort()).toEqual([['tu-a', 'completed'], ['tu-b', 'failed']]);
+    const work = buildTimeline({ projectRoot: root }).traces[0].hooks.filter((h) => h.work);
+    expect(work.map((h) => [h.toolUseId, h.outcome]).sort()).toEqual([['tu-a', 'completed'], ['tu-b', 'failed']]);
+  });
   it('timeline shows the dispatch span as work, never in hook step p50/p95', async () => {
     const root = tmp(); seed(root);
     await dispatchStart({ projectRoot: root, missionId: MID, sessionKey: 's1', toolUseId: 't1', subagentType: 'reviewer', now: Date.now() - 5000 });
