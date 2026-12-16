@@ -13,6 +13,7 @@ function goodTree() {
   w('CLAUDE.md'); w('AGENTS.md');
   w('.ukit/storage/config.json', '{}');
   w('.cache/index/tests-map.json', '{}');
+  for (const g of ['meta.json', 'imports.json', 'files.json']) w(`.cache/index/${g}`, '{}');
   fs.mkdirSync(path.join(root, 'node_modules'));
 }
 
