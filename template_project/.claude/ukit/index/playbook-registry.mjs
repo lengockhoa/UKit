@@ -74,6 +74,8 @@ const MULTI_SURFACE_RE = /\b(across files|multi(?:ple)? files|multi[- ]?screen|s
 // signal does not apply. Confusable pair 5's feature-side veto.
 const WIRE_OR_SHIP_RE = /\b(?:wir(?:e|ed|ing)|integrat\w*|ship|deploy)\b(?:\s+[\w-]{1,20}){0,4}\s+into\b/i;
 const FORENSICS_TRIGGER_RE = /\b(hangs?|leaks?|leaking|memory (?:keeps )?growing|cpuprofile|heap\s*(?:dump|snapshot|profile)|memory profile|dropped (?:a )?(?:cpu|heap|profile) artifact)\b/i;
+// V5-13 Lean Code orders: dead code, or a consolidate/dedupe verb aimed at code (never files/pages).
+const LEAN_CODE_TRIGGER_RE = /\bdead[- ]code\b|\b(?:consolidat\w*|de-?duplicat\w*|dedupe)\b[^.\n]{0,60}?\b(?:helpers?|functions?|modules?|logic|code|implementations?|classes|methods?|copies|twins?)\b|\bduplicat(?:e|ed)\s+(?:code|helpers?|functions?|logic|implementations?|modules?)\b|(?<![\p{L}\p{N}_])(?:code|mã|hàm|logic)\s+(?:bị\s+)?trùng(?:\s+lặp)?(?![\p{L}\p{N}_])|(?<![\p{L}\p{N}_])code\s+(?:chết|thừa)(?![\p{L}\p{N}_])/iu;
 const REFACTOR_TRIGGER_RE = /\b(extract|rename|restructure|refactor|split|move (?:this|the) (?:function|module|file|class|logic))\b/i;
 const DATA_MOVE_RE = /\b(schema|tables?|columns?|database|db|migration|data(?:base)? move|move (?:the |this )?(?:data|rows?|records?|sessions?))\b/i;
 const PERFORMANCE_TRIGGER_RE = /\b(slow|perf(?:ormance)?|takes? ~?\d|\d+ ?(?:ms|s|seconds?|minutes?)\b|latency|optimi[sz]e|speed up|baseline)\b/i;
@@ -329,7 +331,8 @@ export const PLAYBOOK_ROUTING_TABLE = Object.freeze([
     workGroup: 'refactor',
     playbookId: 'refactor',
     lanes: ['shared-edit', 'map-impact'],
-    triggers: [/extract|rename|restructure|refactor|split|migrate all callers/i],
+    // V5-13 Lean Code: consolidating duplicated code or deleting dead code is a structure-only change.
+    triggers: [/extract|rename|restructure|refactor|split|migrate all callers/i, LEAN_CODE_TRIGGER_RE],
     // confusable pair 7: behavior must not change — no data/contract move.
     discriminator: (s) => !s.instructionAudit && !s.dataMove,
   },
