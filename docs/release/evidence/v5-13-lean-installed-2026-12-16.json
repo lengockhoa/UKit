@@ -2,14 +2,14 @@
   "kind": "ukit-v5-13-lean-installed",
   "scenarioFamily": "S36 lean",
   "version": "5.2.63",
-  "recordedAt": "2026-12-16T07:14:37.893Z",
+  "recordedAt": "2026-12-16T07:31:44.166Z",
   "node": "v22.22.1",
   "platform": "Darwin arm64",
   "candidate": {
-    "gitHead": "153e72e5af13a1b6f254b1b0af9bee207de09822",
+    "gitHead": "96a486c7c6728b512081406afab53f5ef5108c74",
     "dirty": false,
     "packed": "npm pack of a detached git worktree of HEAD (the shared working tree had uncommitted edits)",
-    "integrity": "sha512-7QIAakI9EQcIEgulsTm+JbOYD4lEzcXu+UCso4PQ9oBPzHk20gdd/Ci0n/fW3oJPtz7o0C7I1EnexfEzw4UFUw==",
+    "integrity": "sha512-ZrkAEaXN/KUbAwcQ6i47lYW+qTy7OwFxd4hqf93EtJVCxANO40eZAhRACgPIH+x10sZHJVR2AobXXMtq1xdhFw==",
     "installedInto": "isolated npm prefix + isolated HOME"
   },
   "layout": {
@@ -36,7 +36,7 @@
         "repoVersion": "5.2.63",
         "ukitResolvesInsideIsolatedPrefix": true,
         "cliVersionOutput": "ukit 5.2.63",
-        "tarballIntegrity": "sha512-7QIAakI9EQcIEgulsTm+JbOYD4lEzcXu+UCso4PQ9oBPzHk20gdd/Ci0n/fW3oJPtz7o0C7I1EnexfEzw4UFUw=="
+        "tarballIntegrity": "sha512-ZrkAEaXN/KUbAwcQ6i47lYW+qTy7OwFxd4hqf93EtJVCxANO40eZAhRACgPIH+x10sZHJVR2AobXXMtq1xdhFw=="
       }
     },
     {
@@ -47,14 +47,14 @@
       "observed": [
         {
           "file": "src/index/playbookRegistry.js",
-          "sha256": "c308ad843bd0ec89",
+          "sha256": "42f1e07b1daea44e",
           "repoEqualsPackage": true,
           "installedCopy": null,
           "installedCopyEqualsPackage": "n/a (CLI-side file, runs from the package)"
         },
         {
           "file": "template_project/.claude/ukit/index/playbook-registry.mjs",
-          "sha256": "676c3471f8e4e344",
+          "sha256": "df3ccb03e7100033",
           "repoEqualsPackage": true,
           "installedCopy": ".claude/ukit/index/playbook-registry.mjs",
           "installedCopyEqualsPackage": true
@@ -124,7 +124,7 @@
         },
         {
           "file": "template_project/.claude/ukit/runtime/sol-advisor.mjs",
-          "sha256": "ad7a2a4e77eaa845",
+          "sha256": "a9b8a20bae2e87c6",
           "repoEqualsPackage": true,
           "installedCopy": ".claude/ukit/runtime/sol-advisor.mjs",
           "installedCopyEqualsPackage": true
@@ -182,7 +182,7 @@
       "id": "S36.lean-routing-refactor",
       "ok": true,
       "mode": "replay",
-      "why": "every Lean order (consolidate/deduplicate/dead code, EN and VI) replayed through the installed UserPromptSubmit chain injects exactly the refactor playbook with its caller-migration and delete-old-surface steps; an ordinary feature keeps small-feature, a file dedupe is not routed to refactor, and an explicit extract/migrate keeps refactor",
+      "why": "every Lean order (consolidate/deduplicate/dead code, EN and VI) replayed through the installed UserPromptSubmit chain injects exactly the refactor playbook with its caller-migration and delete-old-surface steps; an ordinary feature keeps small-feature, a file dedupe is not routed to refactor, an explicit extract/migrate keeps refactor, and every audited Lean-word create/defect/question/performance/read-only control keeps its pre-Lean route (never refactor)",
       "observed": {
         "rows": [
           {
@@ -226,6 +226,30 @@
             ]
           },
           {
+            "text": "Remove the unused export in src/a.js",
+            "expect": "refactor",
+            "playbook": "refactor",
+            "injected": [
+              "refactor"
+            ]
+          },
+          {
+            "text": "Delete unused functions in utils.js",
+            "expect": "refactor",
+            "playbook": "refactor",
+            "injected": [
+              "refactor"
+            ]
+          },
+          {
+            "text": "Merge the two copies of formatDate into one",
+            "expect": "refactor",
+            "playbook": "refactor",
+            "injected": [
+              "refactor"
+            ]
+          },
+          {
             "text": "Add a CSV export to src/report.js.",
             "expect": "small-feature",
             "playbook": "small-feature",
@@ -248,6 +272,102 @@
             "injected": [
               "refactor"
             ]
+          },
+          {
+            "text": "Write a dedupe helper for email addresses",
+            "expect": "small-feature",
+            "playbook": "small-feature",
+            "injected": [
+              "small-feature"
+            ]
+          },
+          {
+            "text": "Create a deduplicate() method on the Cart class",
+            "expect": "small-feature",
+            "playbook": "small-feature",
+            "injected": [
+              "small-feature"
+            ]
+          },
+          {
+            "text": "Add deduplication to the import code so repeated rows are skipped",
+            "expect": "small-feature",
+            "playbook": "small-feature",
+            "injected": [
+              "small-feature"
+            ]
+          },
+          {
+            "text": "Add a dedupe step to the CSV import functions",
+            "expect": "small-feature",
+            "playbook": "small-feature",
+            "injected": [
+              "small-feature"
+            ]
+          },
+          {
+            "text": "Add a feature that warns about dead code in the linter output",
+            "expect": "small-feature",
+            "playbook": "small-feature",
+            "injected": [
+              "small-feature"
+            ]
+          },
+          {
+            "text": "Fix the bug where dedupe logic drops valid rows",
+            "expect": "bug-fix",
+            "playbook": "bug-fix",
+            "injected": [
+              "bug-fix"
+            ]
+          },
+          {
+            "text": "hàm trùng tên với thư viện gây lỗi",
+            "expect": "bug-fix",
+            "playbook": "bug-fix",
+            "injected": [
+              "bug-fix"
+            ]
+          },
+          {
+            "text": "mã bị trùng khi tạo đơn hàng, sửa giúp",
+            "expect": "small-feature",
+            "playbook": "small-feature",
+            "injected": [
+              "small-feature"
+            ]
+          },
+          {
+            "text": "Why is there duplicated code in src/a.js and src/b.js?",
+            "expect": "investigation",
+            "playbook": "investigation",
+            "injected": [
+              "investigation"
+            ]
+          },
+          {
+            "text": "Our consolidation module is slow, takes 3s per call",
+            "expect": {
+              "not": "refactor"
+            },
+            "playbook": null,
+            "injected": []
+          },
+          {
+            "text": "Find dead code in the repo and list it, do not change anything",
+            "expect": {
+              "not": "refactor"
+            },
+            "playbook": null,
+            "injected": []
+          },
+          {
+            "text": "The consolidated report module throws TypeError on empty input",
+            "expect": {
+              "not": "refactor"
+            },
+            "playbook": null,
+            "injected": []
           }
         ],
         "mismatches": [],
@@ -307,30 +427,77 @@
     {
       "id": "S36.shared-sensitive-filter",
       "ok": true,
-      "mode": "import",
-      "why": "in the installed project the review module has no private sensitivePath and imports the advisor export; both real callers (advisor file context, review bundle) withhold the planted .env and ci/build.npmrc (neither planted value appears) and include the ordinary src/new.js; .env.example stays ordinary",
+      "mode": "cli",
+      "why": "the installed `sol-review.mjs advise` CLI (fake codex captures the packet) lists exactly .pypirc, .ssh/config, upload.jks, .env, ci/build.npmrc as skipped and none of their values reach the packet, while notes.txt carrying the same plain-word shape and src/new.js are included (counterfactual: the content scanner lets a plain-word password through, so the path filter is what withholds .pypirc/.ssh/.jks); the installed filter withholds every listed secret path and keeps ordinary files; the review module has no private copy and imports the advisor export",
       "observed": {
         "filter": {
           "privateCopyInReview": false,
           "importsAdvisorExport": true,
-          "env": true,
-          "npmrc": true,
-          "ordinary": false,
-          "envExample": false
+          "withheld": {
+            ".env": true,
+            ".env.example": true,
+            "ci/build.npmrc": true,
+            ".pypirc": true,
+            ".ssh/config": true,
+            "x/.gnupg/pubring.kbx": true,
+            "upload.jks": true,
+            "android/app/upload.keystore": true,
+            ".git-credentials": true,
+            "id_rsa.pub": true
+          },
+          "ordinary": {
+            "src/new.js": false,
+            "notes.txt": false,
+            "README.md": false,
+            "ssh/notes.md": false
+          }
         },
-        "advisorCaller": {
-          "includesOrdinary": true,
-          "leaksVendorKey": false,
-          "leaksNpmToken": false
-        },
-        "reviewCaller": {
-          "includesOrdinary": true,
-          "skippedByName": [
+        "advisorCli": {
+          "cliExit": 0,
+          "cliStatus": "done",
+          "codexCalls": 1,
+          "skipped": [
+            ".pypirc",
+            ".ssh/config",
+            "upload.jks",
             ".env",
             "ci/build.npmrc"
           ],
-          "leaksVendorKey": false,
-          "leaksNpmToken": false
+          "includesOrdinary": true,
+          "counterfactualPlainNotesIncluded": true,
+          "leaks": {
+            "pypiPlain": false,
+            "sshPlain": false,
+            "jksPlain": false,
+            "vendorKey": false,
+            "npmToken": false
+          }
+        }
+      }
+    },
+    {
+      "id": "S36.review-bundle-sensitive",
+      "ok": true,
+      "mode": "import",
+      "why": "the installed review module's bundle builder lists the tracked-modified .pypirc and the untracked .ssh/config, upload.jks, .env, ci/build.npmrc under SKIPPED (sensitive policy) with none of their values, and includes notes.txt (plain-word counterfactual) and src/new.js",
+      "observed": {
+        "reviewBundle": {
+          "includesOrdinary": true,
+          "counterfactualPlainNotesIncluded": true,
+          "skippedByName": [
+            ".pypirc",
+            ".env",
+            ".ssh/config",
+            "ci/build.npmrc",
+            "upload.jks"
+          ],
+          "leaks": {
+            "pypiPlain": false,
+            "sshPlain": false,
+            "jksPlain": false,
+            "vendorKey": false,
+            "npmToken": false
+          }
         }
       }
     },
@@ -1387,11 +1554,9 @@
     },
     {
       "item": "V5-13:246",
-      "verdict": "proved",
-      "why": "a user-authored skill placed inside the managed prefix (.claude/skills/my-own/SKILL.md, not in install.json) and an owner-modified retired skill were both kept byte-identical by the installed re-install, the latter with the exact \"kept: owner-modified retired skill root-cause-tracing, replaced by systematic-debugging\" note, while unmodified retired managed paths in the same run were deleted (counterfactual)",
-      "checks": [
-        "S36.user-and-out-of-scope-kept"
-      ],
+      "verdict": "not-proved",
+      "why": "user extension ownership is not \"recognized\": only one extension type (a user skill absent from install.json) on one path (re-install of the same version) is shown kept; project/user playbooks, user agents/commands/hooks, a user skill colliding with a managed name and the `ukit update` path are not exercised (audit 2026-12-16)",
+      "checks": [],
       "textSha": "f279fc6fbe8bd73e"
     },
     {
@@ -1613,11 +1778,9 @@
     },
     {
       "item": "V5-13:281",
-      "verdict": "proved",
-      "why": "the installed shared secret-path filter was exercised through both of its real callers in the installed runtime: the Sol advisor file context and the Sol review bundle withheld the same planted secret files (.env, ci/build.npmrc; their planted values absent) and included the same ordinary file; the review module has no private sensitivePath and imports the advisor export",
-      "checks": [
-        "S36.shared-sensitive-filter"
-      ],
+      "verdict": "not-proved",
+      "why": "the advisor half now runs through the installed `sol-review.mjs advise` CLI with a scanner-blind counterfactual and an exact skipped list, but the review half still calls the bundle builder in-process (no `plan`/`final` CLI run), so caller equivalence through the supported boundary is not shown (audit 2026-12-16)",
+      "checks": [],
       "textSha": "0e6fc85a69a7def2"
     },
     {
@@ -1629,12 +1792,9 @@
     },
     {
       "item": "V5-13:285",
-      "verdict": "proved",
-      "why": "the installed package was inspected file by file: the Lean-relevant shipped sources (playbook registry twin + mirror, install prune pipeline, decision twins and their canonical modules, the shared secret-path filter and its caller, the refactor playbook, the skill tombstone table) are byte-identical to the repo and to the installed project / HOME copies, and the repo-only Lean audit tools (dead-modules, twin-trace, dead-code-check, the src sensitivePath gold target) exist in the repo but are absent from the package",
-      "checks": [
-        "S36.source-package-installed-same",
-        "S36.package-excludes-repo-only-lean-tools"
-      ],
+      "verdict": "not-proved",
+      "why": "package contents are compared as a hand-picked subset (sha parity + repo-only exclusions); the package is not inventoried as a whole and packaged files are not mapped to their owning source (audit 2026-12-16)",
+      "checks": [],
       "textSha": "42c373b710b77af0"
     },
     {
@@ -1667,13 +1827,9 @@
     },
     {
       "item": "V5-13:290",
-      "verdict": "proved",
-      "why": "canonical reuse was checked on the installed package and installed project, not on source: the packaged twins import the packaged canonical modules (strict function identity; a separately maintained copy is the negative control) and the installed project copy of the shared filter is what both installed callers used",
-      "checks": [
-        "S36.twin-single-source",
-        "S36.shared-sensitive-filter",
-        "S36.candidate-resolved"
-      ],
+      "verdict": "not-proved",
+      "why": "twins are imported in-process from the package; no ukit CLI consumer (metrics -> tierSelection, task routing -> decision/accept, sol-review review) is run, and \"small change\" has no check (audit 2026-12-16)",
+      "checks": [],
       "textSha": "27edc6503e7bf161"
     },
     {
@@ -1699,12 +1855,9 @@
     },
     {
       "item": "V5-13:294",
-      "verdict": "proved",
-      "why": "the retained canonical implementations were exercised through the installed runtime boundary with the intended fixtures: the rewired review-bundle caller and the advisor caller withheld the planted secrets via the one shared filter, and the shipped twin modules (src/decision/accept.js, src/decision/lease.js, src/index/tierSelection.js) resolve to the identical function objects of their canonical shipped modules",
-      "checks": [
-        "S36.shared-sensitive-filter",
-        "S36.twin-single-source"
-      ],
+      "verdict": "not-proved",
+      "why": "function identity of the twins exercises no caller (src/cli/commands/metrics.js, src/index/taskRouting.js are not run) and the review-bundle half of the filter is in-process (audit 2026-12-16)",
+      "checks": [],
       "textSha": "6380dd49ec888589"
     },
     {
@@ -1793,12 +1946,9 @@
     },
     {
       "item": "V5-13:313",
-      "verdict": "proved",
-      "why": "managed retirement ran through the ordinary installed path: the globally installed candidate `ukit install` binary (resolved inside the isolated prefix, candidate version) pruned the retired paths of a real installed project, printed the exact \"Pruned 3 obsolete managed path(s)\" summary, wrote the backups and recorded tombstones — not a source-level unit call",
-      "checks": [
-        "S36.candidate-resolved",
-        "S36.managed-retirement-prune"
-      ],
+      "verdict": "not-proved",
+      "why": "retirement ran through the installed `ukit install`, but migration via `ukit update` from a real predecessor was not run, retired entries are planted, no .codex/.omp managed paths are retired and the settings.json hook migration is not observed (audit 2026-12-16)",
+      "checks": [],
       "textSha": "b664638dc63c1752"
     },
     {
@@ -2230,13 +2380,9 @@
     },
     {
       "item": "V5-13:385",
-      "verdict": "proved",
-      "why": "for the consolidated owners in this slice no stale duplicate stays active: each shipped twin exports the canonical module's own function objects (no second body), the installed review module carries no private sensitivePath, and retired managed skills superseded by a canonical owner (frontend-design -> uiux, an unmodified retired skill) are removed from the installed project on re-install while the canonical owner stays byte-identical",
-      "checks": [
-        "S36.twin-single-source",
-        "S36.shared-sensitive-filter",
-        "S36.managed-retirement-prune"
-      ],
+      "verdict": "not-proved",
+      "why": "a universal \"no active stale duplicate\" cannot rest on a hand-picked slice: divergent secret-path predicates still ship (project-intel SENSITIVE_RE, semantic-lane isSensitive + src/index/semanticLane.js, src/core/techIntel/admission.js, hooks/sensitive-data-guard.mjs) and src/index/playbookRegistry.js is a separately maintained twin (audit 2026-12-16)",
+      "checks": [],
       "textSha": "04b324e4bce1915b"
     },
     {
@@ -2773,11 +2919,11 @@
     }
   ],
   "totals": {
-    "checks": 8,
-    "passed": 8,
+    "checks": 9,
+    "passed": 9,
     "findings": 0,
-    "proved": 8,
-    "notProved": 324
+    "proved": 1,
+    "notProved": 331
   },
   "limits": [
     "Every observation is \"replay\" (hook payload piped to the installed hook command), \"import\" (installed module called in-process) or \"cli\" (installed CLI): no live Claude Code, Codex or omp turn and no model, so whether a host model follows the injected refactor playbook is not observed.",
@@ -2785,6 +2931,7 @@
     "No baseline candidate and no timing/resource measurement: no claim of lower suite time, fewer subprocesses, smaller package or faster execution is made; no Rust/native candidate was exercised.",
     "Retirement cases are planted install.json entries in a disposable project (retired skill, tombstoned skill, retired v3 hook, modified, hash-less, user, out-of-scope, non-canonical); real predecessor installs were not replayed.",
     "Twin and shared-filter coverage is limited to the consolidated owners named in the checks (decision accept/lease, tier selection, Sol secret-path filter); other modules are not claimed duplicate-free.",
-    "Lean routing coverage is the fixed prompt table recorded in the check (English and one Vietnamese phrasing); other paraphrases are not claimed."
+    "Lean routing coverage is the fixed prompt table recorded in the check (English and one Vietnamese phrasing); other paraphrases are not claimed.",
+    "The review-bundle half of the shared secret filter is called in-process (S36.review-bundle-sensitive, import): the `sol-review.mjs plan`/`final` CLI needs a bound live session route, which this harness does not create."
   ]
 }

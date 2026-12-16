@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { ITEM_MAP, KEPT_RETIRED_LINE, KIND, LEAN_PROMPTS, NEEDLES, PRUNED_LINE, buildItems, contextText, injectedPlaybooks, openIdsOf, routeMismatches, scanForLeaks, verdictFor } from '../../scripts/e2e/v5-lean-installed.mjs';
+import { ADVISOR_SKIPPED, ITEM_MAP, KEPT_RETIRED_LINE, KIND, LEAN_PROMPTS, NEEDLES, ROUTE_CONTROLS, advisorSkipped, PRUNED_LINE, buildItems, contextText, injectedPlaybooks, openIdsOf, routeMismatches, scanForLeaks, verdictFor } from '../../scripts/e2e/v5-lean-installed.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const rel = 'docs/release/evidence/v5-13-lean-installed-2026-12-16.json';
@@ -34,7 +34,7 @@ describe('S36 installed Lean Code record', () => {
   });
 
   it('every check has an id, a mode, a reason and non-empty observed data, and passed', () => {
-    expect(record.checks.length).toBeGreaterThanOrEqual(8);
+    expect(record.checks.length).toBeGreaterThanOrEqual(9);
     for (const c of record.checks) {
       expect(c.id).toMatch(/^S36\./);
       expect(['cli', 'replay', 'import', 'finding']).toContain(c.mode);
@@ -88,6 +88,16 @@ describe('S36 discriminating observations', () => {
     expect(r.rows.find((x) => x.text === 'Add a CSV export to src/report.js.').playbook).toBe('small-feature');
     expect(r.rows.find((x) => /dedupe duplicate files/.test(x.text)).playbook).not.toBe('refactor');
     expect(r.refactorPlaybookSteps).toEqual({ step3MigrateCallersFirst: true, step5DeleteOldSurface: true });
+    // Every audited Lean-word control (create/defect/question/performance/read-only) was replayed and none routed refactor.
+    for (const c of ROUTE_CONTROLS) expect(r.rows.find((x) => x.text === c.text), c.text).toBeTruthy();
+    expect(r.rows.filter((x) => x.playbook === 'refactor')).toHaveLength(LEAN_PROMPTS.length + 1);
+    expect(r.rows.find((x) => /^Fix the bug where dedupe/.test(x.text)).playbook).toBe('bug-fix');
+    expect(r.rows.find((x) => /^Why is there duplicated code/.test(x.text)).playbook).toBe('investigation');
+  });
+
+  it('records the audit outcome: only 045 is proposed proved', () => {
+    expect(Object.keys(ITEM_MAP.proved)).toEqual(['045']);
+    for (const id of ['246', '281', '285', '290', '294', '313', '385']) expect(record.items.find((i) => i.item === `V5-13:${id}`)?.verdict, id).toBe('not-proved');
   });
 
   it('re-install prunes exactly the unmodified retired managed paths with backup and tombstone', () => {
@@ -118,12 +128,25 @@ describe('S36 discriminating observations', () => {
     expect(t.negativeControl.resolvePlaybookIdIdentical).toBe(false);
   });
 
-  it('both real callers of the shared secret filter withhold the planted secrets and keep ordinary files', () => {
+  it('the installed advise CLI withholds scanner-blind secret paths by path, with a plain-word counterfactual', () => {
     const s = o('shared-sensitive-filter');
-    expect(s.filter).toEqual({ privateCopyInReview: false, importsAdvisorExport: true, env: true, npmrc: true, ordinary: false, envExample: false });
-    expect(s.advisorCaller).toEqual({ includesOrdinary: true, leaksVendorKey: false, leaksNpmToken: false });
-    expect(s.reviewCaller).toMatchObject({ includesOrdinary: true, leaksVendorKey: false, leaksNpmToken: false });
-    expect(s.reviewCaller.skippedByName).toEqual(expect.arrayContaining(['.env', 'ci/build.npmrc']));
+    expect(byCheck['S36.shared-sensitive-filter'].mode).toBe('cli');
+    expect(s.filter).toMatchObject({ privateCopyInReview: false, importsAdvisorExport: true });
+    for (const [p, v] of Object.entries(s.filter.withheld)) expect(v, p).toBe(true);
+    for (const [p, v] of Object.entries(s.filter.ordinary)) expect(v, p).toBe(false);
+    expect(Object.keys(s.filter.withheld)).toEqual(expect.arrayContaining(['.pypirc', '.ssh/config', 'x/.gnupg/pubring.kbx', 'upload.jks', 'android/app/upload.keystore', '.env.example']));
+    expect(s.advisorCli).toMatchObject({ cliExit: 0, cliStatus: 'done', includesOrdinary: true, counterfactualPlainNotesIncluded: true });
+    expect(s.advisorCli.codexCalls).toBeGreaterThan(0);
+    expect(s.advisorCli.skipped).toEqual(ADVISOR_SKIPPED);
+    expect(Object.values(s.advisorCli.leaks).every((v) => v === false)).toBe(true);
+  });
+
+  it('the review bundle builder skips the same paths and keeps the counterfactual', () => {
+    const r = o('review-bundle-sensitive').reviewBundle;
+    expect(byCheck['S36.review-bundle-sensitive'].mode).toBe('import');
+    expect(r).toMatchObject({ includesOrdinary: true, counterfactualPlainNotesIncluded: true });
+    expect([...r.skippedByName].sort()).toEqual([...ADVISOR_SKIPPED].sort());
+    expect(Object.values(r.leaks).every((v) => v === false)).toBe(true);
   });
 
   it('repo-only Lean tools exist in the source tree and are absent from the package', () => {
@@ -171,7 +194,14 @@ describe('helpers', () => {
     expect(injectedPlaybooks(undefined)).toEqual([]);
   });
 
+  it('advisorSkipped reads the packet skip line', () => {
+    expect(advisorSkipped('x\n(skipped: .pypirc, .env — outside the repo, sensitive or unreadable)\n')).toEqual(['.pypirc', '.env']);
+    expect(advisorSkipped('nothing')).toBeNull();
+  });
+
   it('routeMismatches flags a wrong route and a forbidden route', () => {
+    expect(routeMismatches([{ text: 'n', expect: null, playbook: null }])).toEqual([]);
+    expect(routeMismatches([{ text: 'm', expect: null, playbook: 'refactor' }]).map((m) => m.text)).toEqual(['m']);
     expect(routeMismatches([{ text: 'a', expect: 'refactor', playbook: 'refactor' }, { text: 'b', expect: { not: 'refactor' }, playbook: null }])).toEqual([]);
     expect(routeMismatches([{ text: 'c', expect: 'refactor', playbook: null }]).map((m) => m.text)).toEqual(['c']);
     expect(routeMismatches([{ text: 'd', expect: { not: 'refactor' }, playbook: 'refactor' }]).map((m) => m.text)).toEqual(['d']);
