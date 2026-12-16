@@ -17,7 +17,7 @@ import { latestCheckpoint, buildBuckets } from './checkpoint.mjs';
 import { redactText } from './redact.mjs';
 import { maintainMissionLocked, missionDir, missionRoot, readActive, reservedSafe, writeJsonAtomicFile } from './store.mjs';
 import { activeTaskOf, buildWorkingMemory, readMemoryItems } from './working.mjs';
-import { readPlan, renderPlan, standingOwnerStop } from './plan.mjs';
+import { publishDecision, readPlan, renderPlan, standingOwnerStop } from './plan.mjs';
 import { goalStatus, jobLiveness, predecessorGoals, renderGoal, staleDispatches } from './goal.mjs';
 import { controllerStatus } from './controller.mjs';
 import { languageState, renderLanguageLine } from './language.mjs';
@@ -79,6 +79,16 @@ export async function renderRestore({ projectRoot, missionId, sessionKey = 'defa
     // Durable plan (only when one was set): derived from plan events; precedes task detail so it survives the cap.
     const plan = readPlan(projectRoot, missionId);
     if (plan) L.push(renderPlan(plan, 900));
+    // V5-09 #225: only a GENUINE outstanding approval is listed - a release-grant still missing for the current candidate's version.
+    // A granted one is consumed, one bound to a superseded candidate is re-asked once for the new candidate, a stopped or already
+    // published version needs none. The grant is never inferred or self-issued here.
+    try {
+      const ver = plan?.candidate?.version;
+      const pd = ver ? publishDecision(plan, { version: ver }) : null;
+      if (pd && pd.decision === 'not-eligible' && pd.missing.includes('release-grant')) {
+        L.push(`APPROVALS awaiting the owner (candidate ${clip(plan.candidate.id, 24)}): release-grant for publish@${clip(ver, 40)} - ask once, never self-grant`);
+      }
+    } catch { /* advisory */ }
 
     // Session Goal (V5-02): identity, stop state and open jobs survive a new session.
     // A new session (resume after exit/compaction under a different session id) has no goal of its own yet: show the
@@ -143,7 +153,7 @@ export async function renderRestore({ projectRoot, missionId, sessionKey = 'defa
     }
     // V5-01 (183/303): required material still missing keeps its source prompt, so a new session knows the exact dependency.
     for (const m of listMaterials(projectRoot, missionId).filter((x) => x.status === 'missing').slice(0, 5)) L.push(`MISSING MATERIAL ${m.ref} (referenced by ${m.promptId}): place it in the project root; the next capture ingests it into this task`);
-    for (const h of b.hypotheses.slice(-5)) L.push(`HYPOTHESIS (unverified) ${h.id}: ${clip(h.text, 140)}`);
+    for (const h of b.hypotheses.slice(-5)) L.push(`HYPOTHESIS (unverified${h.source ? `, source ${clip(h.source, 80)}` : ''}) ${h.id}: ${clip(h.text, 140)}`);
     for (const a of b.assumptions.slice(-5)) L.push(`ASSUMPTION (needs validation) ${a.id}: ${clip(a.text, 140)}`);
     // V5-20: the language path (binding, per-prompt direct/normalized/pending, call count) is derived from disk, so a
     // reconnect or a post-compaction session keeps the same selection and never re-translates a normalized prompt.

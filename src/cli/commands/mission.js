@@ -275,7 +275,40 @@ async function runPlan({ projectRoot, missionId, args, log, fail, plan, safe, se
   fail(`unknown plan subcommand: ${sub}`);
 }
 
-export async function runMission({ projectRoot = process.cwd(), argv: rawArgv = [], log = console.log, sessionKey: defaultKey = SESSION_KEY } = {}) {
+// Commands whose outcome is an action or a gate verdict (not a read or a prompt capture, which the journal already keeps).
+const RECEIPT_READS = { plan: new Set(['show', 'json', 'trace', undefined]), controller: new Set(['status', undefined]), worktree: new Set(['status', 'cleanup', undefined]) };
+const RECEIPT_SUBS = new Set(['guard', 'normalize', 'controller', 'plan', 'close-check', 'verify', 'dispatch', 'job', 'worktree']);
+
+// V5-03/07/08/09/10/20: every gating or mutating `ukit mission` command leaves ONE `cli.command` record in the existing mission
+// event journal: the command, the owning session + channel, and the exact resulting status (ok|refused, exit code, the line the
+// command printed). Best-effort: a journal failure never changes the command's own result, and no mission = nothing to write.
+export async function runMission(opts = {}) {
+  const argv = Array.isArray(opts.argv) ? opts.argv : [];
+  const sub = String(argv[0] ?? 'status').toLowerCase();
+  if (!RECEIPT_SUBS.has(sub)) return runMissionCommand(opts);
+  const out = opts.log || console.log;
+  const lines = []; const trace = {};
+  const prev = process.exitCode;
+  process.exitCode = 0;
+  try {
+    await runMissionCommand({ ...opts, log: (l) => { lines.push(String(l)); out(l); }, trace });
+  } finally {
+    const code = Number(process.exitCode) || 0;
+    process.exitCode = code || prev;
+    try {
+      const op = String(argv[1] ?? '').toLowerCase() || undefined;
+      if (trace.missionId && !RECEIPT_READS[sub]?.has(op)) {
+        const text = (v, n) => trace.safe(String(v ?? '')).replace(/\s+/g, ' ').trim().slice(0, n);
+        await trace.store.appendEvent(trace.projectRoot, trace.missionId, {
+          kind: 'cli.command', dedupeKey: `cli.command:${Date.now()}:${Math.random()}`, sessionKey: trace.sessionKey, engine: 'cli',
+          data: { command: text(argv.join(' '), 240), status: code ? 'refused' : 'ok', exitCode: code, detail: text(lines.join(' | '), 400) },
+        });
+      }
+    } catch { /* the receipt is advisory */ }
+  }
+}
+
+async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = [], log = console.log, sessionKey: defaultKey = SESSION_KEY, trace = null } = {}) {
   // `--session <key>` addresses another session's goal/mission (default: the Codex session).
   let argv = rawArgv; let sessionKey = defaultKey;
   const si = rawArgv.indexOf('--session');
@@ -286,7 +319,7 @@ export async function runMission({ projectRoot = process.cwd(), argv: rawArgv = 
   const fail = (msg) => { log(`[UKit] mission: ${msg}`); process.exitCode = 1; };
   // An unknown subcommand is a usage error even before any mission exists — a typo such as
   // `ukit mission captur "<prompt>"` used to print "none active" and exit 0, silently dropping the prompt.
-  if (!['status', 'recall', 'detail', 'raw', 'restore', 'checkpoint', 'capture', 'plan', 'normalize', 'close-check', 'verify', 'reply-check', 'dispatch', 'job', 'maintain', 'delay', 'diagnosis', 'metrics', 'schedule-report', 'worktree', 'reconcile-codex', 'controller', 'guard', 'goal'].includes(sub)) {
+  if (!['status', 'recall', 'detail', 'raw', 'restore', 'checkpoint', 'capture', 'plan', 'normalize', 'close-check', 'verify', 'reply-check', 'dispatch', 'job', 'maintain', 'handoff-context', 'delay', 'diagnosis', 'metrics', 'schedule-report', 'worktree', 'reconcile-codex', 'controller', 'guard', 'goal'].includes(sub)) {
     printMissionHelp(log);
     process.exitCode = 1;
     return;
@@ -297,6 +330,7 @@ export async function runMission({ projectRoot = process.cwd(), argv: rawArgv = 
     const safe = (t) => redact.redactText(String(t ?? '')).text;
     const active = store.readActive(projectRoot);
     const missionId = active?.sessions?.[sessionKey]?.missionId || active?.activeMissionId || null;
+    if (trace) Object.assign(trace, { projectRoot, missionId, sessionKey, store, safe });
     const git = async () => {
       try {
         const { execFileSync } = await import('node:child_process');
@@ -796,6 +830,22 @@ export async function runMission({ projectRoot = process.cwd(), argv: rawArgv = 
       if (!rc) { fail('recall runtime unavailable.'); return; }
       const out = sub === 'recall' ? await rc.recall(arg, { projectRoot, missionId }) : await rc.detail(arg, { projectRoot, missionId });
       log(safe(typeof out === 'string' ? out : JSON.stringify(out, null, 2)));
+      return;
+    }
+    // V5-08 #047: a textual handoff (a summary written by another session or tool) is kept as CONTEXT with its source file and
+    // proof level "hypothesis / unverified" - it is never evidence; only a verified AC can promote a claim.
+    if (sub === 'handoff-context') {
+      const rel = argv[1];
+      const abs = rel ? path.resolve(projectRoot, rel) : '';
+      const inside = abs && !path.relative(projectRoot, abs).startsWith('..') && !path.isAbsolute(path.relative(projectRoot, abs));
+      if (!missionId) { fail('handoff-context: no active mission.'); return; }
+      if (!inside) { fail('handoff-context <file> needs a file inside the project.'); return; }
+      let body = '';
+      try { body = (await fsp.readFile(abs, 'utf8')).slice(0, 4000); } catch { fail(`handoff-context: cannot read ${rel}.`); return; }
+      const wk = await load(projectRoot, 'working.mjs');
+      const r = wk ? await wk.recordMemoryItem({ projectRoot, missionId, bucket: 'hypothesis', text: body, source: path.relative(projectRoot, abs).split(path.sep).join('/') }) : null;
+      if (!r?.ok) { fail('handoff-context: could not record.'); return; }
+      log(`[UKit] mission: handoff ${rel} kept as context ${r.id} (hypothesis/unverified, source ${rel}); it is not evidence.`);
       return;
     }
     if (sub === 'maintain') {

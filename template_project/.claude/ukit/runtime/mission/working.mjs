@@ -18,7 +18,7 @@ const BUCKETS = { decision: 'decision.add', hypothesis: 'hypothesis.add', assump
 const sha = (s) => crypto.createHash('sha1').update(String(s)).digest('hex').slice(0, 6);
 const PREFIX = { decision: 'D', hypothesis: 'H', assumption: 'A', failure: 'F' };
 
-export async function recordMemoryItem({ projectRoot, missionId, bucket, text, promptId, acId, status } = {}) {
+export async function recordMemoryItem({ projectRoot, missionId, bucket, text, promptId, acId, status, source } = {}) {
   try {
     const kind = BUCKETS[bucket];
     if (!kind || !text) return { ok: false, reason: 'invalid' };
@@ -27,6 +27,7 @@ export async function recordMemoryItem({ projectRoot, missionId, bucket, text, p
     const data = { id, text: clean };
     if (promptId) data.promptId = promptId;
     if (acId) data.acId = acId;
+    if (source) data.source = redactText(String(source)).text.slice(0, 160); // where an unverified claim came from (V5-08 #047)
     if (bucket === 'decision') data.status = status === 'rejected' ? 'rejected' : 'accepted';
     // The dedupe ring remembers ids for 512 events, so a status flip back (accepted -> rejected -> accepted)
     // must carry a fresh key or the last flip is dropped as a duplicate and the stale status wins.
