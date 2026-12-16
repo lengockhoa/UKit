@@ -2,6 +2,17 @@
 
 All notable changes to UKit are documented here.
 
+## 5.2.70 - 2026-12-17
+
+### Batch 26: 60 more V5 requirements closed by independently audited behaviour tests; fixes found by them
+- Stop loop breaker: the mission-progress input is computed once (`missionLoopProgress`) and passed on both the fresh and the watchdog-replay path, so alternating replayed Stop blocks trip the breaker. Mission progress now comes from the graph's last recorded event (`seq`/id) instead of the graph file's size and mtime, so a no-op TodoWrite that rewrites the file no longer counts as progress.
+- Task watchdog: restored `describeSplitReason`/`describePause`, which an earlier cleanup removed while still in use; a task past its hard budget threw instead of producing its split/pause stop block.
+- Mission: replay of an unreceipted mutation and a milestone update on a closed plan are refused; an owner STOP without an origin is still honoured; the closure report lists open intents; repeated Stop blocks are deduplicated. A repeated close-check reuses the stored plan fold byte for byte until a receipt arrives.
+- `ukit mission normalize --file`: the reservation's controller generation binds only to an exact session match (session `abc` no longer adopts the reservation of `abc-def`).
+- Sol advisor: findings the main agent does not address are reported as unmatched, and `--dismiss` requires `--note`.
+- Changelog correction for 5.2.69: its "missing full stop" bullet was wrong; the core long-run rule actually gained the sentence that a textual handoff from another session/tool is a claim kept as an unverified hypothesis (`ukit mission handoff-context`).
+- Ledger: 60 items closed; 91 stay partial with the exact gap (for example no dedupe of a re-delivered prompt). Done 5854 -> 5914 of 11789. Guard test `tests/release/v5Batch26Closures.test.js`.
+
 ## 5.2.69 - 2026-12-17
 
 ### Batch 25: 100 more V5 requirements closed by independently audited behaviour tests
