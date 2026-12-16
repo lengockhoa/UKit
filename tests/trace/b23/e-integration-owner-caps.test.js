@@ -41,16 +41,24 @@ describe('one primary integration owner under the worker cap and host limits', (
     expect(denyOf(await agent(c, 'p4', 'primary', 'omp'))).toContain('Another session holds the controller lease');
   });
 
-  it('[V5-09:015][V5-01:015] the lease holder on Claude Code is held at the task-wide cap of 8 (no host limit applies), and a second session adds no worker', async () => {
+  it('[V5-09:015][V5-01:015] cap-and-host-limit: one lease holder, mixed hosts: the lower omp host limit (2) binds omp dispatches, the task-wide cap of 8 binds Claude Code dispatches whose own host limit (8) is not lower, and a second session adds no worker', async () => {
     const c = await setup('primary');
-    writeConfig(c, { orchestration: { hostSubagentLimits: { omp: 2 } } });
+    writeConfig(c, { orchestration: { hostSubagentLimits: { omp: 2, claude: 8 } } });
     await say(c, 'Review every module of the reports service.', 'primary');
     expect((await acquireController({ projectRoot: c.projectRoot, missionId: c.missionId, sessionKey: 'primary' })).ok).toBe(true);
-    for (let i = 1; i <= 8; i++) expect(denyOf(await agent(c, `k${i}`, 'primary'))).toBeNull();
-    const d = denyOf(await agent(c, 'k9', 'primary'));
+    // lower effective host limit: omp stops at 2 although the task-wide cap would allow 8
+    expect(denyOf(await agent(c, 'o1', 'primary', 'omp'))).toBeNull();
+    expect(denyOf(await agent(c, 'o2', 'primary', 'omp'))).toBeNull();
+    expect(denyOf(await agent(c, 'o3', 'primary', 'omp'))).toContain('2 subagents already running for this task (omp host limit)');
+    // task-wide cap: the Claude host limit is not lower, so the cap of 8 applies (2 omp workers already count toward it)
+    for (let i = 1; i <= 6; i++) expect(denyOf(await agent(c, `k${i}`, 'primary', 'claude'))).toBeNull();
+    expect(running(c)).toHaveLength(8);
+    const d = denyOf(await agent(c, 'k7', 'primary', 'claude'));
     expect(d).toContain('8 subagents already running for this task');
     expect(d).not.toContain('host limit');
-    expect(denyOf(await agent(c, 'x1', 'secondary'))).toContain('Another session holds the controller lease');
+    // a lower host limit still binds omp once the lease holder is at the cap, and a second session adds no worker
+    expect(denyOf(await agent(c, 'o4', 'primary', 'omp'))).toContain('subagents already running for this task');
+    expect(denyOf(await agent(c, 'x1', 'secondary', 'claude'))).toContain('Another session holds the controller lease');
     expect(running(c)).toHaveLength(8);
     expect(controllerStatus(c.projectRoot, c.missionId)).toMatchObject({ owner: 'primary', generation: 1 });
   });

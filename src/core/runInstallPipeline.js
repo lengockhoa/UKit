@@ -605,6 +605,7 @@ export async function runInstallPipeline({
       backupRoot: pathConfig.backupRoot,
       projectRoot: pathConfig.projectRoot,
       recordedSidecarHashes,
+      recordedManagedHashes,
       packageVersion,
     });
 
