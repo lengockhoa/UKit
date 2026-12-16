@@ -68,6 +68,8 @@ export async function renderRestore({ projectRoot, missionId, sessionKey = 'defa
     if (mism.length) L.push(`RECONCILE BEFORE MUTATING: ${mism.join('; ')}. Re-verify state (git status, task ownership) before any write.`);
     L.push(`[mission ${missionId}] objective ${b.objective.promptId || '?'}: ${clip(b.objective.text, 240)}`);
     L.push(`repo ${git.branch || cp?.git?.branch || '?'}@${short(git.head || cp?.git?.head) || '?'}${git.dirty ? ' dirty' : ''} | checkpoint ${cp ? `#${cp.seq} (${cp.trigger})` : 'none'} | graph rev ${g.state.rev}`);
+    // V5-01: the exact recovery condition of a material graph failure is named, never silently absorbed.
+    if (g.recovery) L.push(`RECOVERY ${g.recovery.condition}: ${g.recovery.file} unreadable; task graph ${g.recovery.fallback} (${g.recovery.events ?? 0} journal event(s) replayed); the next graph write rewrites it`);
 
     const standingStop = standingOwnerStop(prompts);
     if (standingStop || b.stop.blockers.length) {

@@ -3157,10 +3157,35 @@ export async function stopCoordinationInput({ projectRoot, payload = {}, authori
         }
       }
     }
+    // V5-09: a stored mission-gate block is replayed only while the mission evidence it was decided from is unchanged:
+    // the session's mission plan (milestones, evidence, jobs, intents, blockers; structured records only) and the task
+    // graph snapshot are part of the key. Unknown state disables reuse rather than replaying a stale finding.
+    const mission = await missionCurrency(projectRoot, payload);
+    hash.update(mission); currency.update(mission);
     return { key: `${sessionKey}:${hash.digest('hex')}`, currency: currency.digest('hex') };
   }
 
   return stopInputKey();
+}
+
+async function missionCurrency(projectRoot, payload = {}) {
+  try {
+    const store = await import('./mission/store.mjs');
+    const sid = String(payload?.session_id || payload?.sessionId || 'default').replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 80) || 'default';
+    const active = store.readActive(projectRoot);
+    const mid = active?.sessions?.[sid]?.missionId || active?.activeMissionId;
+    if (!mid) return 'mission:none';
+    const plan = (await import('./mission/plan.mjs')).readPlan(projectRoot, mid);
+    const { updatedAt, ...planState } = plan || {};
+    let graph = 'missing';
+    try {
+      const stat = await fs.lstat(path.join(store.missionDir(projectRoot, mid), 'graph.json'), { bigint: true });
+      graph = `${stat.size}:${stat.mtimeNs}`;
+    } catch {}
+    return `mission:${mid}:${crypto.createHash('sha256').update(JSON.stringify(plan ? planState : null)).digest('hex')}:${graph}`;
+  } catch {
+    return `mission:unknown:${crypto.randomUUID()}`;
+  }
 }
 
 // ─── Mission continuity gate (WP5) ────────────────────────────────────────
@@ -3632,7 +3657,10 @@ export async function runStopCoordinator({
   // Bounded loop detection (fail-closed infra block keeps its own cap).
   try {
     const loop = await import('./loop-state.mjs');
-    merged = await loop.applyLoopBreak({ merged, projectRoot, runRoot: await resolveRunRoot(projectRoot, payload?.cwd), payload, sessionKey, now, lockBudgetMs });
+    // Mission plan/graph progress counts as work-state progress (b26/F1, V5-09:158); an unreadable mission stays one stable value.
+    const mission = await missionCurrency(projectRoot, payload);
+    const progressExtra = mission.startsWith('mission:unknown:') ? 'mission:unknown' : mission;
+    merged = await loop.applyLoopBreak({ merged, projectRoot, runRoot: await resolveRunRoot(projectRoot, payload?.cwd), payload, sessionKey, now, lockBudgetMs, progressExtra });
   } catch { /* detector failure keeps the original decision */ }
 
   // Termination contract (label only; no new hook, no LLM): every coordinated stop ends in one

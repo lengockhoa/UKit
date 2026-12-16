@@ -146,14 +146,16 @@ export async function recordBlock({ projectRoot, sessionId, hookEvent = 'Stop', 
   try { return await run(); } catch { return null; }
 }
 
-export async function applyLoopBreak({ merged, projectRoot, runRoot, payload, sessionKey, now, lockBudgetMs }) {
+export async function applyLoopBreak({ merged, projectRoot, runRoot, payload, sessionKey, now, lockBudgetMs, progressExtra = '' }) {
   if (merged.decision !== 'block' || merged.policyOwner === 'fail-closed') return merged;
   const cfg = await loadLoopConfig(projectRoot);
   if (!cfg.enabled) return merged;
   const mode = await trustedTaskMode(projectRoot, payload);
   const res = await recordBlock({
     projectRoot, sessionId: sessionKey, reasonCode: reasonCodeFor(merged.policyOwner, merged.reason), cause: merged.policyOwner || 'unknown',
-    fingerprint: await progressFingerprint(projectRoot, runRoot, payload), taskExecutionMode: mode,
+    // progressExtra: caller-owned work state outside the handoff/ledger/git inputs (the mission plan + task graph), so a
+    // block re-issued after recorded progress (e.g. a milestone done) is not misreported as "no change in the work state".
+    fingerprint: progressExtra ? sha(`${await progressFingerprint(projectRoot, runRoot, payload)}|${progressExtra}`) : await progressFingerprint(projectRoot, runRoot, payload), taskExecutionMode: mode,
     stopHookActive: payload?.stop_hook_active === true, now, cfg, lockBudgetMs,
   });
   if (!res?.limitReached) return merged;
