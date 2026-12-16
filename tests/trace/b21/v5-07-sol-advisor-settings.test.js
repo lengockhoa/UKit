@@ -10,6 +10,7 @@ import { seedGitRepo } from '../../helpers/gitSeed.js';
 
 const RT = path.resolve('template_project/.claude/ukit/runtime');
 const adv = await import(pathToFileURL(path.join(RT, 'sol-advisor.mjs')).href);
+const journal = await import(pathToFileURL(path.join(RT, 'mission/journal.mjs')).href);
 
 const FAKE = `#!/usr/bin/env node
 const fs = require('fs');
@@ -49,7 +50,7 @@ const FOUR = ['Parser misses null check on header', 'CSV export lacks the title 
 const git = (...a) => execFileSync('git', a, { cwd: tmp, encoding: 'utf8' });
 
 describe('V5-07 Sol advisor: custom settings, ownership, candidate binding and reporting', () => {
-  it('[V5-07:120] [V5-07:211] custom solReview settings shape the real call and the finding response; ownership keeps an unverified caller from changing findings', async () => {
+  it('[V5-07:120] custom solReview settings shape the real call and the finding response; ownership keeps an unverified caller from changing findings', async () => {
     cfg({ reviewerModel: 'team-sol-x', advisor: { effort: 'low', maxNotes: 2 } });
     process.env.FAKE_ADVICE = JSON.stringify({ assessment: 'adjust', summary: 's', items: FOUR.map((t) => item(t)) });
     const r = await ask();
@@ -73,7 +74,7 @@ describe('V5-07 Sol advisor: custom settings, ownership, candidate binding and r
     expect(adv.readAdvisorLedger(tmp, SID, 'session').findings.find((f) => f.id === fid).status).toBe('resolved');
   });
 
-  it('[V5-07:150] a changed custom setting is part of the revision applicability: the same question under a new config is a fresh call, never the old answer', async () => {
+  it('[V5-07:150] a changed custom setting is part of the revision applicability (the same question under a new config is a fresh call, never the old answer) and a caller without the owning session id never receives the cached answer of that session', async () => {
     cfg({ advisor: { maxNotes: 2 } });
     const a = await ask();
     const b = await ask();
@@ -85,6 +86,10 @@ describe('V5-07 Sol advisor: custom settings, ownership, candidate binding and r
     expect(c.cached).toBeUndefined();
     expect(calls()).toHaveLength(2);
     expect(calls()[1].input).toMatch(/advisor config: model=unic-sol effort=high repoAccess=false timeoutMs=300000 maxNotes=3/);
+    expect((await ask()).cached).toBe(true);
+    const anon = await ask({ sessionId: undefined });
+    expect(anon.cached).toBeUndefined();
+    expect(calls()).toHaveLength(3);
   });
 
   it('[V5-07:279] the packet is bound to the exact candidate: a new commit or a dirty edit changes the bound rev and forces a fresh call carrying the new diff', async () => {
@@ -132,5 +137,24 @@ describe('V5-07 Sol advisor: custom settings, ownership, candidate binding and r
     expect(un).toMatchObject({ status: 'unavailable', unavailableReason: 'quota' });
     expect(calls()).toHaveLength(1);
     expect(adv.renderAdvice(un)).toMatch(/unavailable \[quota\].*This is NOT approval — continue the independent work/);
+  });
+  it('[V5-07:449] affected advice is re-run (fresh model call, never the cached answer) after a source change, after material owner steering and after integration into a new commit; an unchanged state replays', async () => {
+    const say = (text) => journal.recordPrompt({ projectRoot: tmp, sessionKey: SID, sessionId: SID, text, origin: 'user' });
+    await say('Add CSV export.');
+    await ask();
+    expect((await ask()).cached).toBe(true);
+    expect(calls()).toHaveLength(1);
+    fs.writeFileSync(path.join(tmp, 'src/a.js'), 'export const a = 3;\n'); // source change
+    expect((await ask()).cached).toBeUndefined();
+    expect(calls()).toHaveLength(2);
+    await say('Also export as TSV, not only CSV.'); // owner steering
+    expect((await ask()).cached).toBeUndefined();
+    expect(calls()).toHaveLength(3);
+    expect(calls()[2].input).toContain('Also export as TSV, not only CSV.');
+    git('-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qam', 'integrate'); // integration
+    expect((await ask()).cached).toBeUndefined();
+    expect(calls()).toHaveLength(4);
+    expect((await ask()).cached).toBe(true);
+    expect(calls()).toHaveLength(4);
   });
 });
