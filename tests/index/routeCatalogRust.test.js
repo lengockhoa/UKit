@@ -27,6 +27,16 @@ describe('rust route entry (V5-16)', () => {
     expect(score('prompt', prompt.toLowerCase())).toBe(0);
   });
 
+  // V5-16 S35: the installed UserPromptSubmit hook routes from the prompt alone (no --target); a prompt that names a
+  // Rust source file must still select the rust skill, as a prompt naming a .vue file selects frontend-vue.
+  it.each(['fix the parser bug in src/parser.rs', 'why does crates/core/src/lib.rs panic?', 'tests/roundtrip.rs fails'])('routes a prompt naming a .rs file "%s"', (prompt) => {
+    expect(score('prompt', prompt.toLowerCase())).toBeGreaterThan(0);
+  });
+
+  it.each(['update the users.rss feed', 'support rs-232 serial ports', 'fix the parser bug in src/parser.js'])('does not route a non-Rust lookalike "%s"', (prompt) => {
+    expect(score('prompt', prompt.toLowerCase())).toBe(0);
+  });
+
   it('does not route unrelated files or prompts', () => {
     expect(score('file', 'src/app.js')).toBe(0);
     expect(score('prompt', 'rename the button label')).toBe(0);
