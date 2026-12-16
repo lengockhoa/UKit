@@ -329,6 +329,25 @@ export function describeHardAdvisory(result, id) {
   ].join(' ');
 }
 
+export function describeSplitReason({ id, result, hardBlocks, lastGreen }) {
+  const lastGreenLine = lastGreen?.iso
+    ? `last-green: ${lastGreen.iso} (${lastGreen.label || 'milestone'})`
+    : `last-green: none recorded`;
+  return [
+    `UKit watchdog: ${id} crossed its hard budget (elapsed ${result.elapsedMin.toFixed(1)}min > hardMin ${result.hardMin}min).`,
+    `Hard-trip count for this task: ${hardBlocks}/${HARD_BLOCK_CAP}.`,
+    `Action: split the remaining Acceptance Criteria into ${id}-b right now and continue from ${lastGreenLine}.`,
+    `Do not extend or skip — create ${id}-b carrying the unresolved Acceptance Criteria, run TDD there, and report status when both halves are green.`,
+  ].join(' ');
+}
+
+export function describePause({ id, result }) {
+  return [
+    `[ukit-watchdog] ${id} crossed its hard budget (elapsed ${result.elapsedMin.toFixed(1)}min > hardMin ${result.hardMin}min) but hardPolicy="pause".`,
+    `STOP and hand back to the user — do not auto-split.`,
+  ].join(' ');
+}
+
 export function describeDegraded({ id, hardBlocks }) {
   return [
     `[ukit-watchdog] ${id} has tripped its hard budget ${hardBlocks} times already; degrading to advisory so the orchestrator is not wedged.`,

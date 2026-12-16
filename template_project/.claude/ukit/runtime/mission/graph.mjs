@@ -375,15 +375,6 @@ export function createGraph(snap) {
     applyPrompt(prompt, { classification } = {}) {
       try {
         if (!prompt || prompt.origin === 'system' || !prompt.text) return null;
-        // V5-01: re-applying the same prompt record (same promptId, every stored requirement still found in its text)
-        // reuses the stored requirement mapping and its applicability instead of minting new R/T/AC ids.
-        const prior = prompt.promptId ? Object.values(s.reqs).filter((r) => r && r.promptId === prompt.promptId).sort((a, b) => num(a.id) - num(b.id)) : [];
-        if (prior.length && prior.every((r) => String(prompt.text).includes(String(r.revisions?.[0]?.text ?? r.text)))) {
-          const reqIds = prior.map((r) => r.id);
-          const taskIds = Object.values(s.tasks).filter((t) => (t.reqIds || []).some((id) => reqIds.includes(id))).map((t) => t.id).sort((a, b) => num(a) - num(b));
-          const acIds = taskIds.flatMap((id) => s.tasks[id].acIds || []);
-          return { relation: { type: 'reused', targets: [], method: 'stored-mapping' }, reqIds, taskIds, acIds, workstream: prior[0].ws, reused: true };
-        }
         const reqsNow = Object.values(s.reqs);
         const cls = classification || (prompt.relation ? { relation: prompt.relation, extracted: prompt.extracted } : null)
           || classifyPrompt({ text: prompt.text, requirements: reqsNow });

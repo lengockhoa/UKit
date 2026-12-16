@@ -3177,15 +3177,30 @@ async function missionCurrency(projectRoot, payload = {}) {
     if (!mid) return 'mission:none';
     const plan = (await import('./mission/plan.mjs')).readPlan(projectRoot, mid);
     const { updatedAt, ...planState } = plan || {};
-    let graph = 'missing';
+    // Graph progress = recorded events, not file metadata: graph.json is rewritten on every save (a no-op TodoWrite
+    // mirror included) and its in-memory `rev` also moves on load-time re-applies, so only the snapshot's event anchor
+    // (lastSeq + lastId of the newest recorded event folded in) counts. Missing and unreadable (torn) snapshots are each
+    // one stable value.
+    let graph = 'graph:missing';
     try {
-      const stat = await fs.lstat(path.join(store.missionDir(projectRoot, mid), 'graph.json'), { bigint: true });
-      graph = `${stat.size}:${stat.mtimeNs}`;
+      const raw = await fs.readFile(path.join(store.missionDir(projectRoot, mid), 'graph.json'), 'utf8');
+      try {
+        const snap = JSON.parse(raw);
+        graph = Number.isFinite(snap?.lastSeq) ? `graph:seq:${snap.lastSeq}:${snap.lastId ?? ''}` : 'graph:unreadable';
+      } catch { graph = 'graph:unreadable'; }
     } catch {}
     return `mission:${mid}:${crypto.createHash('sha256').update(JSON.stringify(plan ? planState : null)).digest('hex')}:${graph}`;
   } catch {
     return `mission:unknown:${crypto.randomUUID()}`;
   }
+}
+
+// Loop-breaker progress input (b26/F1, V5-09:158): mission plan/graph progress counts as work-state progress. Every
+// applyLoopBreak call site must pass this same value, or alternating paths would record each block as progress.
+// An unreadable mission state is one stable value (never a fresh uuid).
+async function missionLoopProgress(projectRoot, payload = {}) {
+  const mission = await missionCurrency(projectRoot, payload);
+  return mission.startsWith('mission:unknown:') ? 'mission:unknown' : mission;
 }
 
 // ─── Mission continuity gate (WP5) ────────────────────────────────────────
@@ -3540,7 +3555,8 @@ export async function runStopCoordinator({
         // reentrant chain can replay one block forever without advancing it.
         try {
           const loop = await import('./loop-state.mjs');
-          const merged = await loop.applyLoopBreak({ merged: decision, projectRoot, runRoot: await resolveRunRoot(projectRoot, payload?.cwd), payload, sessionKey, now, lockBudgetMs });
+          const progressExtra = await missionLoopProgress(projectRoot, payload);
+          const merged = await loop.applyLoopBreak({ merged: decision, projectRoot, runRoot: await resolveRunRoot(projectRoot, payload?.cwd), payload, sessionKey, now, lockBudgetMs, progressExtra });
           if (merged.loopBreak === true) merged.terminalOutcome = 'BLOCKED_AND_STOP';
           return { skip: null, merged };
         } catch { return { skip: null, merged: decision }; }
@@ -3657,9 +3673,8 @@ export async function runStopCoordinator({
   // Bounded loop detection (fail-closed infra block keeps its own cap).
   try {
     const loop = await import('./loop-state.mjs');
-    // Mission plan/graph progress counts as work-state progress (b26/F1, V5-09:158); an unreadable mission stays one stable value.
-    const mission = await missionCurrency(projectRoot, payload);
-    const progressExtra = mission.startsWith('mission:unknown:') ? 'mission:unknown' : mission;
+    // Same shared progress input as the watchdog-replay path above (missionLoopProgress).
+    const progressExtra = await missionLoopProgress(projectRoot, payload);
     merged = await loop.applyLoopBreak({ merged, projectRoot, runRoot: await resolveRunRoot(projectRoot, payload?.cwd), payload, sessionKey, now, lockBudgetMs, progressExtra });
   } catch { /* detector failure keeps the original decision */ }
 
