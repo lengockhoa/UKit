@@ -522,7 +522,10 @@ describe('release artifact smoke', { timeout: process.platform === 'win32' ? 180
     //   lock, memory promote trust, cargo plan quoting/targets, rust .rs routing, Sol secret-path superset); the
     //   dev-only scripts/e2e/v5-*-installed.mjs evidence harnesses are excluded from the package.
     //   Measured 12,502,405. Raised once 12,500,000 -> 12,530,000; packed ceiling unchanged.
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(12_530_000);
+    // 2026-12-16 5.2.67 batch 23: ~10 KB of new shipped runtime (UVE keyed HMAC integrity + env-value key, reuse-declaration
+    //   enforcement, decision revision validity, realpath path checks, live/replay advisor labels, owner-edit listing).
+    //   Measured 12,530,685. Raised once 12,530,000 -> 12,560,000; packed ceiling unchanged.
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(12_560_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)
