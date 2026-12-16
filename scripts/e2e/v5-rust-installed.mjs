@@ -2,7 +2,7 @@
 // Repo-only observation harness, scenario family S35 "rust" (V5-16: support Rust projects and measured native
 // implementation).
 //
-// Packs the CLEAN COMMITTED candidate (`git archive HEAD` -> npm pack; uncommitted files of other work in the worktree
+// Packs the CLEAN COMMITTED candidate (HEAD is resolved once to a pinned commit, then `git archive <commit>` -> npm pack; uncommitted files of other work in the worktree
 // never enter the package), installs it globally into an isolated npm prefix with an isolated HOME, runs `ukit install`
 // in disposable git projects (a standalone cargo crate, a cargo workspace with three members, a JS project with a nested
 // cargo crate, an input-change workspace and a plain JS control project) and drives the INSTALLED product: project-intel
@@ -37,7 +37,7 @@ export const NEEDLES = {
   vendorKey: ['sk-ant-', 'api03-', 'PLANTED', 'KEY0123456789abcdef'].join(''),
 };
 // Product fixes made for S35; the packed candidate must contain them.
-export const FIX_COMMITS = ['3ce392c4', '45808163', '54536b6f'];
+export const FIX_COMMITS = ['3ce392c4', '45808163', '54536b6f', '012d88a3', '2b66b1f1', '8bdfec86', '5e6cef0b'];
 
 // ---------------------------------------------------------------- expected values (stated before inspecting output)
 export const EXPECT = {
@@ -50,6 +50,11 @@ export const EXPECT = {
   wsCoreIntegration: ['cargo test -p core-lib --locked --test api'],
   wsUtil: ['cargo test -p util --locked'],
   mixedNative: ['cargo test -p fastcore --manifest-path native/Cargo.toml --locked hash'],
+  // a src/bin target is its own libtest harness: --bin, not a name filter (the pre-fix filter ran 0 tests, exit 0)
+  binTool: ['cargo test -p bc --locked --bin tool'],
+  binToolPreFixFilter: 'cargo test -p bc --locked tool',
+  ranBinTool: ['tests::doubles_two'],
+  ranWsUtil: ['tests::clamps'],
   triageCrate: 'cargo test -p ledger-core --locked parser',
   triageWorkspace: 'cargo test -p core-lib --locked parser',
   // libtest names each binary's executed tests; a filter or feature change shows up here.
@@ -132,20 +137,20 @@ const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => String(a + i
 const ids = (...xs) => xs.flatMap((x) => (typeof x === 'string' && x.includes('-') ? range(...x.split('-').map(Number)) : [String(x).padStart(3, '0')]));
 export const ITEM_MAP = {
   proved: {
-    241: { checks: ['S35.stack-detect', 'S35.plan-crate', 'S35.plan-workspace', 'S35.plan-mixed', 'S35.cargo-crate-targeted', 'S35.cargo-workspace-scope', 'S35.cargo-mixed', 'S35.js-control'], basis: 'the installed product resolves ownership in all three project shapes the workstream claims (standalone crate, 3-member cargo workspace, JS project with a nested crate and no root Cargo.toml) to exact cargo commands, and real cargo executes each of them from the project root with exit 0 and the expected tests; the JS control gets no cargo command' },
-    255: { checks: ['S35.plan-workspace', 'S35.cargo-workspace-scope'], basis: 'for an edit to the library crate core-lib, the installed plan includes `cargo test -p app --locked` for the path dependent app and not for the unrelated member util; real cargo runs app\'s test (tests::run_uses_core) against the changed core-lib, and util is never compiled by those commands while its own command does compile it (counterfactual)' },
-    289: { checks: ['S35.fixes-in-candidate', 'S35.source-package-installed-same', 'S35.rust-skill-route', 'S35.triage-real-cargo-error'], basis: 'after the two S35 corrective changes (triage test command, rust prompt routing) the proof was re-run on a candidate packed from a HEAD that contains both fix commits, with the edited sources byte-identical in repo HEAD, package and installed project: the installed triage now recommends the crate\'s cargo command for a real cargo error and the installed prompt hook now routes the rust skill; the JS control keeps npm and no rust skill' },
-    291: { checks: ['S35.inputs-reevaluated'], basis: 'material inputs of the installed Rust path were changed one at a time in one project (committed Cargo.lock added, crate rust-toolchain.toml added, an unrelated member gaining a path dependency, the gated feature removed from the manifest): both the long-lived in-process plan module (with its memo cache) and a fresh verify-context CLI process returned the new exact command list after each change, never the previous one' },
+    291: { checks: ['S35.inputs-reevaluated', 'S35.inputs-actionable'], basis: 'material inputs of the installed Rust path were changed one at a time in one workspace (a real `cargo generate-lockfile` Cargo.lock added, a crate rust-toolchain.toml added, an unrelated member gaining a path dependency with the lockfile regenerated, the gated feature removed from the manifest): the long-lived in-process plan module and a fresh verify-context CLI returned the new exact command list after each change; after each change real cargo executed every command of the new list with exit 0 and the expected libtest names, the installed triage CLI (its result cache no longer reuses a cargo recommendation) recommended the new first command, route-task --target (each input state routed as a fresh session) kept the rust skill with the new first command as next step, and the installed test-batches runner still detected cargo' },
   },
   defaultReason: 'no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)',
   reasons: [
+    { ids: ['241'], reason: 'standalone crate, 3-member workspace, JS project with a nested crate and a src/bin target (S35.cargo-bin-target) are proved with real cargo, but the support level the workstream claims is wider: excluded/vendored crates, a root-package workspace, a mixed repo with a root Cargo.toml plus package.json and a workspace-inherited path dependency are not in any S35 fixture, so ownership at the claimed level is not established (independent audit 2026-12-16)' },
+    { ids: ['255'], reason: 'the plan selects the direct path dependent app for a core-lib edit and real cargo runs app\'s test, but no change to core-lib was in place when it ran, no counterfactual shows a broken dependent being caught, and the installed planner selects direct dependents only (one level): transitive dependents (core <- app <- cli) are neither supported nor exercised (independent audit 2026-12-16)' },
+    { ids: ['289'], reason: 'process/evidence instruction: the record is re-run on a candidate that contains every corrective change, but no product mechanism that invalidates an earlier accepted verification after an edit (instead of reusing it) was exercised, and Rust language guidance is observed only as skill selection, not guidance content (independent audit 2026-12-16)' },
     { ids: ['044'], reason: 'feature-dependent ownership is observed (S35.plan-crate, S35.cargo-crate-targeted: a #[cfg(feature = "fast")] module gets exactly one --features fast run that runs the gated test), but target-specific ownership (#[cfg(target_os/target_arch ..)] code, [target.*] dependency tables) was not exercised, so the sentence is only half covered' },
     { ids: ['001', '041', '061', '081', '101', '121', '141', '161', '181', '201', '221', '301', '321', '341', '361', '401', '421', '441', '461', '481'], reason: 'workstream-level objective (establish the current implementation of a whole area, prove an area at the claimed support level, run the combined end-to-end journey, decide delivery scope): S35 covers only the Cargo-workflow slice of it, so the objective as a whole is not established' },
     { ids: ['267', '004', '482'], reason: 'acceptance case A26 (and the other A-references) is not defined anywhere in the repository; S35 records commands, output, scope and timing but cannot claim they satisfy an undefined acceptance case' },
     { ids: ['261', '076', '488', '276'], reason: 'S35 measured targeted cargo feedback (exact commands, tests run, elapsed time cold/warm) but no baseline or stated latency target exists, so "quick" and the applicable integrated coverage level are not established' },
     { ids: ['021', '305', '309', '310', '402', '094', '418', '202'], reason: 'no profiling of a bottleneck and no baseline-vs-candidate measurement of a native or runner change was performed' },
     { ids: ['122', '131', '164', '172', '178', '192', '196', '362', '368', '372', '378', '391', '395', '437', '430', '349'], reason: 'native/prebuilt topology, npm platform matrix and missing-target diagnosis were not exercised: S35 covers Cargo workflow support in installed projects only, on macOS' },
-    { ids: ['231'], reason: 'S35 drives the installed entry points (ukit CLI, project helpers, hook commands) and pins the Rust-path sources byte-identical from HEAD to package to project, but it did not trace each Cargo operation call chain from the entry point to its owning caller' },
+    { ids: ['231'], reason: 'S35 drives the installed entry points (ukit CLI, project helpers, hook commands) and pins the Rust-path sources byte-identical from the pinned candidate commit to package to project, but it did not trace each Cargo operation call chain from the entry point to its owning caller' },
     { ids: ['166', '223', '229', '429', '277', '300'], reason: 'only a fresh install of the candidate on one adapter set was run; the update path, omp skill loading and the accepted master revision were not exercised' },
     { ids: ['253', '258', '259', '455', '487', '296', '292'], reason: 'S35 labels its own observations cli/replay/import/cargo, but the item is about how the product captures or reports live vs replayed evidence; no product report surface was exercised for that' },
     { ids: ['059', '089', '120', '150', '211', '073', '069', '077', '078', '075'], reason: 'custom settings, profiles, concurrency, handoff and provenance policies of the verification path were not varied by S35' },
@@ -154,7 +159,7 @@ export const ITEM_MAP = {
 };
 
 // ---------------------------------------------------------------- run state
-let W = null; let HOME = null; let PREFIX = null; let NPM_CACHE = null; let OPTS = null; let CARGO = null;
+let W = null; let HOME = null; let PREFIX = null; let NPM_CACHE = null; let OPTS = null; let CARGO = null; let PIN = 'HEAD';
 const DATA = { checks: {}, order: [], steps: [], limits: [], timings: [] };
 const readJson = (p) => { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch { return null; } };
 const exists = (p) => { try { fs.lstatSync(p); return true; } catch { return false; } };
@@ -295,6 +300,11 @@ const MIXED = {
   'native/src/lib.rs': 'pub mod hash;\n',
   'native/src/hash.rs': 'pub fn hash(s: &str) -> u64 { s.bytes().fold(5381u64, |h, b| h.wrapping_mul(33) ^ b as u64) }\n\n#[cfg(test)]\nmod tests {\n    #[test]\n    fn hash_is_stable() { assert_eq!(super::hash(""), 5381); }\n}\n',
 };
+const BIN = {
+  'Cargo.toml': '[package]\nname = "bc"\nversion = "0.1.0"\nedition = "2021"\n',
+  'src/lib.rs': 'pub fn double(v: i64) -> i64 { v * 2 }\n',
+  'src/bin/tool.rs': 'fn main() { println!("{}", bc::double(2)); }\n\n#[cfg(test)]\nmod tests {\n    #[test]\n    fn doubles_two() { assert_eq!(bc::double(2), 4); }\n}\n',
+};
 const JS = {
   'package.json': '{\n  "name": "web",\n  "version": "1.0.0",\n  "scripts": { "test": "vitest run" }\n}\n',
   'src/parser.js': 'export function parseAmount(s) { return Number(s.trim()); }\n',
@@ -306,23 +316,23 @@ const JS = {
 function scenarioProvenance(proj) {
   const pkgDir = path.join(PREFIX, 'lib', 'node_modules', PKG);
   const pkg = readJson(path.join(pkgDir, 'package.json'));
-  const repoPkg = JSON.parse(sh('git', ['show', 'HEAD:package.json'], { cwd: REPO }).stdout || '{}');
+  const repoPkg = JSON.parse(sh('git', ['show', `${PIN}:package.json`], { cwd: REPO }).stdout || '{}');
   const which = sh('sh', ['-c', 'command -v ukit'], { cwd: proj });
   const ver = ukitIn(proj, ['--version']);
   const inPrefix = which.stdout.trim().startsWith(PREFIX);
-  check('candidate-resolved', pkg?.version === repoPkg?.version && inPrefix && ver.stdout.includes(repoPkg.version), { installedVersion: pkg?.version, headVersion: repoPkg?.version, ukitResolvesInsideIsolatedPrefix: inPrefix, cliVersionOutput: cap(ver.stdout.trim(), 60) }, 'the installed ukit binary resolves inside the isolated prefix and reports the candidate version of HEAD');
+  check('candidate-resolved', pkg?.version === repoPkg?.version && inPrefix && ver.stdout.includes(repoPkg.version), { installedVersion: pkg?.version, headVersion: repoPkg?.version, ukitResolvesInsideIsolatedPrefix: inPrefix, cliVersionOutput: cap(ver.stdout.trim(), 60) }, 'the installed ukit binary resolves inside the isolated prefix and reports the version of the pinned candidate commit');
   const files = ['src/bug/triageBug.js', 'src/index/routeCatalog.js', 'src/index/verificationPlan.js', 'template_project/.claude/ukit/index/verification-plan.mjs', 'template_project/.claude/ukit/index/lib/index-core.mjs', 'template_project/.claude/ukit/index/route-catalog.mjs', 'template_project/.claude/ukit/index/route-task.mjs', 'template_project/.claude/ukit/index/triage.mjs', 'template_project/.claude/ukit/index/query-index.mjs', 'template_project/.claude/ukit/index/verify-context.mjs', 'template_project/.claude/ukit/index/test-batches.mjs', 'template_project/.claude/ukit/index/test-batches-adapters.mjs', 'template_project/.claude/ukit/index/project-intel.mjs', 'template_project/.claude/skills/rust/SKILL.md'];
   const rows = files.map((rel) => {
-    const head = spawnSync('git', ['show', `HEAD:${rel}`], { cwd: REPO, maxBuffer: 64 * 1024 * 1024 });
+    const head = spawnSync('git', ['show', `${PIN}:${rel}`], { cwd: REPO, maxBuffer: 64 * 1024 * 1024 });
     const headSha = head.status === 0 ? sha256(head.stdout) : null;
     const pkgSha = exists(path.join(pkgDir, rel)) ? sha256(fs.readFileSync(path.join(pkgDir, rel))) : null;
     const projRel = rel.startsWith('template_project/') ? rel.replace('template_project/', '') : null;
     const projSha = projRel && exists(path.join(proj, projRel)) ? sha256(fs.readFileSync(path.join(proj, projRel))) : null;
     return { file: rel, headEqualsPackage: headSha !== null && headSha === pkgSha, installedProjectCopyEqualsPackage: projRel ? projSha === pkgSha : 'n/a (CLI-side file, runs from the package)' };
   });
-  check('source-package-installed-same', rows.every((r) => r.headEqualsPackage && r.installedProjectCopyEqualsPackage !== false), rows, 'the Rust-path sources at HEAD, the packed package and the installed project copies are byte-identical');
-  const anc = FIX_COMMITS.map((c) => ({ commit: c, ancestorOfHead: spawnSync('git', ['merge-base', '--is-ancestor', c, 'HEAD'], { cwd: REPO }).status === 0 }));
-  check('fixes-in-candidate', anc.every((a) => a.ancestorOfHead), anc, 'all S35 product fix commits are ancestors of the packed HEAD');
+  check('source-package-installed-same', rows.every((r) => r.headEqualsPackage && r.installedProjectCopyEqualsPackage !== false), rows, 'the Rust-path sources at the pinned candidate commit, the packed package and the installed project copies are byte-identical');
+  const anc = FIX_COMMITS.map((c) => ({ commit: c, ancestorOfCandidate: spawnSync('git', ['merge-base', '--is-ancestor', c, PIN], { cwd: REPO }).status === 0 }));
+  check('fixes-in-candidate', anc.every((a) => a.ancestorOfCandidate), anc, 'all S35 product fix commits are ancestors of the pinned candidate commit');
 }
 
 async function scenarioDetection(P) {
@@ -342,13 +352,18 @@ async function scenarioDetection(P) {
     claudeHook: hookSkills(P.crate, 'rs1', prompt), withTarget: routeSkills(P.crate, 'fix the parser bug', ['--target', 'src/parser.rs']),
     workspaceHook: hookSkills(P.workspace, 'rw1', 'why does crates/core/src/parser.rs reject negative amounts?'),
     controlCli: routeSkills(P.js, ctlPrompt), controlCodex: routeSkills(P.js, ctlPrompt, ['--adapter', 'codex']), controlHook: hookSkills(P.js, 'rj1', ctlPrompt),
+    // .rs hosts/URLs in a JS project are not Rust source files (S35 audit)
+    controlRsHostCli: routeSkills(P.js, 'point the API base url at api.shop.rs and fix the login bug'),
+    controlRsUrlHook: hookSkills(P.js, 'rj2', 'fix the header layout, see example at https://www.b92.rs/page'),
+    controlDocsRsCodex: routeSkills(P.js, 'update docs.rs link in README', ['--adapter', 'codex']),
   };
   const codexLink = path.join(P.crate, '.codex', 'skills');
   const codexSkill = { isSymlink: fs.lstatSync(codexLink).isSymbolicLink(), resolvesToClaudeSkill: fs.realpathSync(path.join(codexLink, 'rust', 'SKILL.md')) === fs.realpathSync(path.join(P.crate, '.claude', 'skills', 'rust', 'SKILL.md')), skillName: lineValue(fs.readFileSync(path.join(codexLink, 'rust', 'SKILL.md'), 'utf8'), 'name') };
   check('rust-skill-route', r.claudeCli.skills[0] === 'rust' && r.codexCli.skills[0] === 'rust' && r.claudeHook?.[0] === 'rust' && r.workspaceHook?.[0] === 'rust' && r.withTarget.skills[0] === 'rust' && r.withTarget.next === EXPECT.triageCrate
     && !r.controlCli.skills.includes('rust') && !r.controlCodex.skills.includes('rust') && Array.isArray(r.controlHook) && !r.controlHook.includes('rust')
+    && !r.controlRsHostCli.skills.includes('rust') && Array.isArray(r.controlRsUrlHook) && !r.controlRsUrlHook.includes('rust') && !r.controlDocsRsCodex.skills.includes('rust')
     && codexSkill.isSymlink && codexSkill.resolvesToClaudeSkill && codexSkill.skillName === 'rust', { ...r, codexSkill },
-  'a prompt naming a .rs file selects the installed rust skill first on the route-task CLI (Claude and Codex adapters) and on the replayed Claude UserPromptSubmit hook (crate and workspace); with --target the next step is the crate\'s cargo command; the Codex skills dir is a symlink resolving to the same rust SKILL.md; the same prompt naming a .js file in the JS control selects no rust skill', 'replay');
+  'a prompt naming a .rs file selects the installed rust skill first on the route-task CLI (Claude and Codex adapters) and on the replayed Claude UserPromptSubmit hook (crate and workspace); with --target the next step is the crate\'s cargo command; the Codex skills dir is a symlink resolving to the same rust SKILL.md; the same prompt naming a .js file in the JS control selects no rust skill, nor do JS-control prompts naming a .rs host (api.shop.rs), a .rs URL (https://www.b92.rs/page) or docs.rs', 'replay');
 }
 
 function scenarioIndex(P) {
@@ -480,25 +495,69 @@ function scenarioRunner(P) {
     'the installed test-batches runner detects cargo in the crate and the workspace (planning exactly their test-bearing files incl. integration tests) and does not claim cargo in the JS control (no vitest installed there, so it reports INCOMPLETE, exit 2); a real batched run of the workspace is PASS with zero failures');
 }
 
+// Expected libtest names for a planned workspace command (stated per crate/feature, not read from the output).
+const expectedRan = (cmd) => (/--features fast/.test(cmd) ? EXPECT.ranCrateParserFast : / -p core-lib /.test(cmd) ? EXPECT.ranCrateParser : / -p app\b/.test(cmd) ? EXPECT.ranWsApp : / -p util\b/.test(cmd) ? EXPECT.ranWsUtil : null);
+
 async function scenarioInputs() {
   const p = makeProject('p-inputs', WORKSPACE, { lockDirs: [] });
   const mod = await projectModule(p, 'verification-plan.mjs');
   const T = 'crates/core/src/parser.rs';
+  const SIG = 'error[E0308]: mismatched types\n --> crates/core/src/parser.rs:1:60';
+  // A real lockfile (cargo writes it on any build without --locked); a planted stand-in would make --locked fail.
+  const relock = (why) => {
+    if (!CARGO) { writeFiles(p, { 'Cargo.lock': 'version = 4\n' }); return null; }
+    const r = step(`cargo generate-lockfile (p-inputs: ${why})`, sh('cargo', ['generate-lockfile', '--offline'], { cwd: p, env: cargoEnv() }), 'cargo');
+    return r.exit;
+  };
   const take = async (label) => {
     const plan = await mod.deriveVerificationPlan({ rootDir: p, intent: 'fix the parser bug', targetFile: T });
     const cargoPlan = await mod.deriveCargoCommands({ rootDir: p, targets: [T] });
     const cli = helper(p, 'verify-context.mjs', ['--root', '.', '--target', T, 'fix the parser bug']);
-    return { label, inProcessPlan: plan.commands, cargoCommands: cargoPlan.commands, cliCommandsLine: lineValue(cli.stdout, 'commands') };
+    const tri = helper(p, 'triage.mjs', [SIG]);
+    // Each input state is routed as a fresh session: route-task's anti-loop rescue (by design) replaces `next` with
+    // execute-current-milestone when the same no-write milestone repeats across routes, which is not a Rust signal.
+    for (const f of ['skill-router-state.json', 'route-cache.json']) fs.rmSync(path.join(p, '.claude', 'ukit', f), { force: true });
+    const route = routeSkills(p, 'fix the parser bug', ['--target', T]);
+    const bp = helper(p, 'test-batches.mjs', ['plan', '--json']);
+    let runner = null; try { runner = JSON.parse(bp.stdout).framework ?? null; } catch { /* recorded as null */ }
+    const runs = CARGO ? cargoPlan.commands.map((c) => { const r = cargoRun(p, c); return { command: c, exit: r.exit, testsRan: r.ran, expectedRan: expectedRan(c) }; }) : null;
+    return { label, inProcessPlan: plan.commands, cargoCommands: cargoPlan.commands, cliCommandsLine: lineValue(cli.stdout, 'commands'), triageTest: lineValue(tri.stdout, 'test'), routeFirstSkill: route.skills[0] ?? null, routeNext: route.next, runnerFramework: runner, runs };
   };
   const rows = [await take('base')];
-  writeFiles(p, { 'Cargo.lock': '# This file is automatically @generated by Cargo.\nversion = 4\n' }); rows.push(await take('lock'));
+  // the base runs (no --locked) let cargo write a lockfile; remove it so the lock input below is introduced on its own
+  fs.rmSync(path.join(p, 'Cargo.lock'), { force: true });
+  const lockExits = [relock('lock input')]; rows.push(await take('lock'));
   writeFiles(p, { 'crates/core/rust-toolchain.toml': '[toolchain]\nchannel = "stable"\n' }); rows.push(await take('toolchain'));
-  writeFiles(p, { 'crates/util/Cargo.toml': '[package]\nname = "util"\nversion = "0.1.0"\nedition = "2021"\n\n[dependencies]\ncore-lib = { path = "../core" }\n' }); rows.push(await take('newDependent'));
+  writeFiles(p, { 'crates/util/Cargo.toml': '[package]\nname = "util"\nversion = "0.1.0"\nedition = "2021"\n\n[dependencies]\ncore-lib = { path = "../core" }\n' });
+  lockExits.push(relock('util gained a path dependency')); rows.push(await take('newDependent'));
   writeFiles(p, { 'crates/core/Cargo.toml': '[package]\nname = "core-lib"\nversion = "0.1.0"\nedition = "2021"\n' }); rows.push(await take('featureRemoved'));
   const bad = rows.filter((r) => !sameList(r.inProcessPlan, EXPECT.inputs[r.label]) || !sameList(r.cargoCommands, EXPECT.inputs[r.label]) || !cliShows({ commands: EXPECT.inputs[r.label], cliCommandsLine: r.cliCommandsLine }));
   const distinct = new Set(rows.map((r) => JSON.stringify(r.inProcessPlan))).size;
-  check('inputs-reevaluated', bad.length === 0 && distinct === rows.length, { rows, mismatches: bad.map((r) => r.label), distinctPlans: distinct },
+  check('inputs-reevaluated', bad.length === 0 && distinct === rows.length, { rows: rows.map(({ runs, ...r }) => r), mismatches: bad.map((r) => r.label), distinctPlans: distinct },
     'each material input change (root Cargo.lock added, crate rust-toolchain.toml added, util gains a path dependency on core-lib, feature `fast` removed from the manifest) changes the installed plan to the stated new command list in the same long-lived module instance and in a fresh CLI process; no step reuses the previous plan', 'import');
+  if (!CARGO) { check('inputs-actionable', null, null, 'cargo not available on this machine', 'cargo'); return; }
+  const actionable = rows.map((r) => ({
+    label: r.label,
+    allRunsPass: r.runs.length === EXPECT.inputs[r.label].length && r.runs.every((x) => x.exit === 0 && sameList(x.testsRan, x.expectedRan)),
+    triageFollows: r.triageTest === EXPECT.inputs[r.label][0],
+    routeFollows: r.routeFirstSkill === 'rust' && r.routeNext === EXPECT.inputs[r.label][0],
+    runnerCargo: r.runnerFramework === 'cargo',
+  }));
+  check('inputs-actionable', lockExits.every((e) => e === 0) && actionable.every((a) => a.allRunsPass && a.triageFollows && a.routeFollows && a.runnerCargo),
+    { lockfileGeneratedBy: 'cargo generate-lockfile --offline', lockExits, perInput: actionable, runs: rows.map((r) => ({ label: r.label, runs: r.runs })) },
+    'after each input change real cargo executes every command of the re-evaluated list from the workspace root with exit 0 and exactly the expected tests (the lockfile is a real cargo lockfile, regenerated when a manifest dependency changes); the installed triage recommends the new first command for a real-shaped cargo error in parser.rs, route-task --target (a fresh routing session per input state) keeps the rust skill with the new first command as next step, and test-batches still detects cargo', 'cargo');
+}
+
+async function scenarioBin(P) {
+  const plans = await plansOf(P.bin, ['src/bin/tool.rs']);
+  const row = plans['src/bin/tool.rs'];
+  const planOk = sameList(row.commands, EXPECT.binTool) && cliShows(row);
+  if (!CARGO) { check('cargo-bin-target', null, plans, 'cargo not available on this machine', 'cargo'); return; }
+  const run = cargoRun(P.bin, EXPECT.binTool[0]);
+  const preFix = cargoRun(P.bin, EXPECT.binToolPreFixFilter);
+  const strip = (r) => ({ command: r.command, exit: r.exit, testsRan: r.ran, filteredOut: Number((/(\d+) filtered out/.exec(r.stdout) || [])[1] ?? NaN) });
+  check('cargo-bin-target', planOk && run.exit === 0 && sameList(run.ran, EXPECT.ranBinTool) && preFix.exit === 0 && preFix.ran.length === 0, { plan: plans, planned: strip(run), preFixFilterCounterfactual: strip(preFix) },
+    'an edit to a src/bin target plans `--bin tool` (in-process and verify-context CLI) and real cargo runs the bin\'s own test; the pre-fix name-filter command `cargo test -p bc --locked tool` exits 0 while running no test at all (the false green the fix removes)', 'cargo');
 }
 
 function scenarioJsControl(P) {
@@ -521,25 +580,43 @@ function parseArgs(argv) {
 }
 
 /**
- * Provenance of the candidate. The package is packed from `git archive HEAD`, so its content is HEAD by construction;
- * `dirty` is true only when HEAD is unknown or the archive step failed. Uncommitted files of other work in the worktree
- * are counted (not packed) for transparency.
+ * Provenance of the candidate. HEAD is resolved ONCE to a pinned commit (other work may commit to this worktree while
+ * the scenario runs); the package is packed from the tree extracted by `git archive <commit>` (tracked files of that
+ * commit only: untracked files and uncommitted worktree changes are not packed). The extracted tree is hashed with
+ * `git write-tree` and compared to <commit>^{tree}; any difference, an unknown commit or a failed archive makes it dirty.
+ * Source comparison, fix ancestry and the version all read the same pinned commit. The worktree's own uncommitted/untracked files are
+ * counted separately (they are excluded from the package, not part of the candidate).
  */
-export function candidateGit(repo = REPO, { archived = true } = {}) {
+export function candidateGit(repo = REPO, { archived = true, packedTree = null, commit = 'HEAD' } = {}) {
   const g = (args) => spawnSync('git', args, { cwd: repo, encoding: 'utf8' });
-  const head = g(['rev-parse', 'HEAD']);
-  const st = g(['status', '--porcelain', '--', '.', ':(exclude)docs/memory/topics']);
-  const ok = head.status === 0 && st.status === 0;
-  return { gitHead: ok ? head.stdout.trim() : null, dirty: !ok || !archived, worktreeUncommittedNotPacked: ok ? st.stdout.split('\n').filter(Boolean).length : null };
+  const head = g(['rev-parse', `${commit}^{commit}`]);
+  const headTree = g(['rev-parse', `${commit}^{tree}`]);
+  const now = g(['rev-parse', 'HEAD']);
+  const tracked = g(['status', '--porcelain', '--untracked-files=no']);
+  const untracked = g(['status', '--porcelain', '--untracked-files=all']);
+  const ok = head.status === 0 && headTree.status === 0 && tracked.status === 0 && untracked.status === 0;
+  const count = (r) => r.stdout.split('\n').filter(Boolean).length;
+  const treeOk = ok && archived && packedTree === headTree.stdout.trim();
+  return {
+    gitHead: ok ? head.stdout.trim() : null,
+    headTree: ok ? headTree.stdout.trim() : null,
+    packedTree,
+    packedTreeEqualsHead: treeOk,
+    dirty: !treeOk,
+    worktreeHeadAtRecord: now.status === 0 ? now.stdout.trim() : null,
+    packedTreeScope: 'git archive <pinned commit>: tracked files of that commit only; untracked files and uncommitted worktree changes are excluded from the package',
+    worktreeTrackedChangesNotPacked: ok ? count(tracked) : null,
+    worktreeUntrackedNotPacked: ok ? count(untracked) - count(tracked) : null,
+  };
 }
 
-function buildRecord(archived) {
+function buildRecord(archived, packedTree) {
   const ledger = readJson(path.join(REPO, 'docs', 'release', 'v5-trace', `${LEDGER_ROW}.json`));
   const open = OPTS.openIds || openIdsOf(ledger);
-  const cg = candidateGit(REPO, { archived });
+  const cg = candidateGit(REPO, { archived, packedTree, commit: PIN });
   const items = buildItems(open, ITEM_MAP, DATA.checks).map((i) => (cg.dirty && i.verdict === 'proved' ? { ...i, verdict: 'not-proved', why: 'candidate was not packed from a clean committed tree or its git HEAD is unknown; provenance is not pinned' } : i));
   const shaOf = Object.fromEntries((ledger?.requirements || []).map((r) => [String(r.id), r.textSha]));
-  const repoPkg = JSON.parse(sh('git', ['show', 'HEAD:package.json'], { cwd: REPO }).stdout || '{}');
+  const repoPkg = JSON.parse(sh('git', ['show', `${PIN}:package.json`], { cwd: REPO }).stdout || '{}');
   const checks = DATA.order.map((id) => DATA.checks[id]);
   return {
     kind: KIND,
@@ -549,8 +626,8 @@ function buildRecord(archived) {
     node: process.version,
     platform: `${os.type()} ${os.arch()}`,
     toolchain: CARGO,
-    candidate: { gitHead: cg.gitHead, dirty: cg.dirty, packed: OPTS.packedFrom, worktreeUncommittedNotPacked: cg.worktreeUncommittedNotPacked, integrity: `sha512-${crypto.createHash('sha512').update(fs.readFileSync(OPTS.tarball)).digest('base64')}`, installedInto: 'isolated npm prefix + isolated HOME' },
-    layout: { isolatedHome: '$W/home', realHomeTouched: false, projects: fs.readdirSync(W).filter((d) => d.startsWith('p-')).sort() },
+    candidate: { ...cg, packed: OPTS.packedFrom, integrity: `sha512-${crypto.createHash('sha512').update(fs.readFileSync(OPTS.tarball)).digest('base64')}`, installedInto: 'isolated npm prefix + isolated HOME' },
+    layout: { isolatedHome: '$W/home', realHome: 'not read or written for ~/.ukit or ~/.claude: HOME, the npm prefix/cache and CARGO_HOME point inside $W (rustup toolchains are read via RUSTUP_HOME)', projects: fs.readdirSync(W).filter((d) => d.startsWith('p-')).sort() },
     ledger: { row: LEDGER_ROW, openRequirements: open.length },
     checks: checks.map((c) => ({ id: c.id, ok: c.ok, mode: c.mode, why: c.why, observed: c.observed })),
     timings: DATA.timings,
@@ -566,13 +643,16 @@ async function main() {
   W = fs.realpathSync(realRoot);
   HOME = path.join(W, 'home'); PREFIX = path.join(W, 'prefix'); NPM_CACHE = path.join(W, 'npm-cache');
   for (const d of [HOME, PREFIX, NPM_CACHE, path.join(W, 'cargo-home')]) fs.mkdirSync(d, { recursive: true });
-  const realHomeBefore = fs.existsSync(path.join(os.homedir(), '.ukit')) ? fs.statSync(path.join(os.homedir(), '.ukit')).mtimeMs : null;
-  let archived = false;
+  // Pin the candidate once: other work may commit to this worktree while the scenario runs.
+  const pin = spawnSync('git', ['rev-parse', 'HEAD^{commit}'], { cwd: REPO, encoding: 'utf8' });
+  if (pin.status !== 0) throw new Error('cannot resolve HEAD');
+  PIN = pin.stdout.trim();
+  let archived = false; let packedTree = null;
   try {
     if (!OPTS.tarball) {
-      // Pack HEAD, not the worktree: other work's uncommitted files must not enter the candidate.
+      // Pack the pinned commit, not the worktree: other work's uncommitted files must not enter the candidate.
       const src = path.join(W, 'candidate-src'); fs.mkdirSync(src, { recursive: true });
-      const ar = sh('sh', ['-c', 'git -C "$1" archive --format=tar HEAD | tar -x -C "$2"', 'archive', REPO, src], { timeout: 300000 });
+      const ar = sh('sh', ['-c', 'git -C "$1" archive --format=tar "$3" | tar -x -C "$2"', 'archive', REPO, src, PIN], { timeout: 300000 });
       if (ar.exit !== 0) throw new Error(`git archive failed: ${cap(ar.out, 300)}`);
       archived = true;
       const dest = path.join(W, 'pack'); fs.mkdirSync(dest, { recursive: true });
@@ -580,7 +660,10 @@ async function main() {
       const f = fs.readdirSync(dest).find((x) => x.endsWith('.tgz'));
       if (r.exit !== 0 || !f) throw new Error(`npm pack failed: ${cap(r.out, 300)}`);
       OPTS.tarball = path.join(dest, f);
-      OPTS.packedFrom = 'npm pack of `git archive HEAD` (clean committed tree)';
+      OPTS.packedFrom = 'npm pack of the tree extracted by `git archive <pinned commit>`';
+      // Hash the packed tree (after packing, so the throwaway .git never enters the tarball) to compare with <commit>^{tree}.
+      const wt = sh('sh', ['-c', 'cd "$1" && git init -q && git -c core.autocrlf=false -c core.safecrlf=false add -f -- . && git write-tree', 'tree', src], { timeout: 300000 });
+      packedTree = wt.exit === 0 ? wt.stdout.trim().split('\n').pop() : null;
     } else OPTS.packedFrom = 'caller-supplied tarball (provenance not pinned)';
     const inst = step('npm install -g <candidate tarball>', sh('npm', ['install', '-g', '--prefix', PREFIX, OPTS.tarball, '--no-audit', '--no-fund'], { env: baseEnv(), timeout: 300000 }));
     if (inst.exit !== 0) throw new Error(`npm install -g failed: ${cap(inst.out, 300)}`);
@@ -592,6 +675,7 @@ async function main() {
       workspace: makeProject('p-workspace', WORKSPACE, { lockDirs: [''] }),
       mixed: makeProject('p-mixed', MIXED, { lockDirs: ['native'] }),
       js: makeProject('p-js', JS),
+      bin: makeProject('p-bin', BIN, { lockDirs: [''] }),
     };
     scenarioProvenance(P.crate);
     await scenarioDetection(P);
@@ -600,6 +684,7 @@ async function main() {
     await scenarioJsControl(P);
     // cargo runs first on cold target dirs so the compile-scope observations are not masked by an earlier build.
     scenarioCargo(P);
+    await scenarioBin(P);
     scenarioRunner(P);
     await scenarioInputs();
     DATA.limits.push(
@@ -610,10 +695,10 @@ async function main() {
       'Timings (elapsedMs per cargo command, cold then warm) are recorded but there is no baseline or latency target, so no "quick"/"faster" claim is made; no profiling or native/prebuilt artifact was exercised.',
       'Fixtures carry a `/target` .gitignore as `cargo new` creates; `ukit install` itself does not add /target to .gitignore, and without it the index/project-intel would include target/ files (observed during preparation, not fixed).',
       'Rust `mod` declarations are not indexed as symbols (finding check S35.index-mod-symbols); module files and their items are.',
+      'The rust prompt signal for a named `.rs` file is a file-token rule (no host label, URL segment or bare docs.rs); it is not gated on Rust evidence in the project, so a prompt naming e.g. `src/x.rs` in a non-Rust project still adds the rust skill.',
+      'Dependents are selected one level deep (direct path dependents); transitive dependents and a broken-dependent counterfactual were not exercised.',
     );
-    const realHomeAfter = fs.existsSync(path.join(os.homedir(), '.ukit')) ? fs.statSync(path.join(os.homedir(), '.ukit')).mtimeMs : null;
-    const record = buildRecord(archived);
-    record.layout.realHomeUkitUntouched = realHomeBefore === realHomeAfter;
+    const record = buildRecord(archived, packedTree);
     const clean = redactDeep(record, { root: W, realHome: os.homedir() });
     const text = JSON.stringify(clean);
     const leaked = scanForLeaks({ record: text }, { ...NEEDLES, workRoot: W, realHome: os.homedir() });
