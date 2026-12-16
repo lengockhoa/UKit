@@ -251,7 +251,10 @@
     "r236": "test:tests/trace/b25/laneAScopeOperator.test.js#[019] task changes stay inside",
     "r237": "doc:docs/release/evidence/v5-batch25-closures.json",
     "r238": "test:tests/trace/b25/laneAScopeOperator.test.js#[039] ordinary operator and manual CI controls",
-    "r239": "test:tests/trace/b25/instructions-entry-paths.test.js#each load the owner instructions"
+    "r239": "test:tests/trace/b25/instructions-entry-paths.test.js#each load the owner instructions",
+    "r240": "test:tests/trace/b27/d-memory-supersession.test.js#[V5-17:293 R2]",
+    "r241": "doc:docs/release/evidence/v5-batch27-closures.json",
+    "r242": "test:tests/trace/b27/d-memory-supersession.test.js#[V5-17:297]"
   },
   "requirements": [
     {"id":"001","textSha":"c350d8915beb6068","status":"partial","evidence":["r221"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -546,11 +549,11 @@
     {"id":"290","textSha":"48d7ec72c0ee4e61","status":"done","evidence":["r141"],"gap":""},
     {"id":"291","textSha":"0a63bbc9fe000583","status":"done","evidence":["r142"],"gap":""},
     {"id":"292","textSha":"c98b51a3baa5adff","status":"partial","evidence":["r221"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"task record showing the claim open until an authoritative observed result is attached\""},
-    {"id":"293","textSha":"1d352821585d6778","status":"partial","evidence":["r221"],"gap":"Batch 23 re-triage (product, not n/a): no direct test yet — needs \"installed-workflow test showing the diagnostic/result is surfaced to users\""},
+    {"id":"293","textSha":"1d352821585d6778","status":"done","evidence":["r221","r240","r241"],"gap":""},
     {"id":"294","textSha":"56dc0282047735ef","status":"partial","evidence":["r221"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"test log exercising the runtime boundary with fixture and policy\""},
     {"id":"295","textSha":"74f204b5683b5cb6","status":"partial","evidence":["r221"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"scoped fixture tests for mutation, failure injection and recovery\""},
     {"id":"296","textSha":"eb97a26911772cc9","status":"done","evidence":["r143"],"gap":""},
-    {"id":"297","textSha":"9fcd70a7f1f7da8d","status":"partial","evidence":["r221"],"gap":"Batch 23 re-triage (product, not n/a): no direct test yet — needs \"test changing one input and asserting unaffected state remains usable\""},
+    {"id":"297","textSha":"9fcd70a7f1f7da8d","status":"done","evidence":["r221","r242","r241"],"gap":""},
     {"id":"298","textSha":"489f436981276228","status":"done","evidence":["r142"],"gap":""},
     {"id":"299","textSha":"3904576cf0844418","status":"partial","evidence":["r221"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"captured evidence record with candidate, environment, inputs and result\""},
     {"id":"300","textSha":"089f0ecd5d2abc7a","status":"partial","evidence":["r221"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"verification record citing the accepted master revision and candidate scope\""},

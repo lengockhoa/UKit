@@ -346,7 +346,9 @@
     "r331": "test:tests/trace/b25/laneAScopeOperator.test.js#[039] ordinary operator and manual CI controls",
     "r332": "test:tests/trace/b25/instructions-entry-paths.test.js#each load the owner instructions",
     "r333": "doc:docs/release/evidence/v5-batch26-closures.json",
-    "r334": "test:tests/trace/b26/e-reuse-unchanged.test.js#[V5-04:219] an unchanged worker cancel, owner fence, and active state restore"
+    "r334": "test:tests/trace/b26/e-reuse-unchanged.test.js#[V5-04:219] an unchanged worker cancel, owner fence, and active state restore",
+    "r335": "test:tests/trace/b27/d-director-routing.test.js#[V5-04:317]",
+    "r336": "doc:docs/release/evidence/v5-batch27-closures.json"
   },
   "requirements": [
     {"id":"001","textSha":"6d08341cfbd6e2c9","status":"partial","evidence":["r318"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -665,7 +667,7 @@
     {"id":"314","textSha":"c3502269a2473a80","status":"partial","evidence":["r318"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"recorded evidence (test run, capture, comparison or task-record entry) satisfying: Reevaluate appropriate live routing with source and acceptance context if material inputs change before final integration.\""},
     {"id":"315","textSha":"3e5be41ce7517c23","status":"done","evidence":["r208"],"gap":""},
     {"id":"316","textSha":"e23d0607368b0cee","status":"done","evidence":["r209"],"gap":""},
-    {"id":"317","textSha":"e562f06f87c4a5b9","status":"partial","evidence":["r69"],"gap":"audit downgrade: Only lane/effort recorded per dispatch; no Director routing decision or bounded handoff exercised."},
+    {"id":"317","textSha":"e562f06f87c4a5b9","status":"done","evidence":["r69","r335","r336"],"gap":""},
     {"id":"318","textSha":"e8405b7605346d5e","status":"done","evidence":["r210"],"gap":""},
     {"id":"319","textSha":"88beb8e1e19acbe2","status":"done","evidence":["r211"],"gap":""},
     {"id":"320","textSha":"e329807bfaa2b4a0","status":"done","evidence":["r212"],"gap":""},

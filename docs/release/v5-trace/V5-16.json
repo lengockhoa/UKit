@@ -264,7 +264,8 @@
     "r249": "test:tests/core/w96NativeInstalledConsumer.test.js#an installed manifest for another platform is a truthful",
     "r250": "test:tests/core/w96NativeInstalledConsumer.test.js#a corrupted installed binary is refused with the exact checksum-mismatch",
     "r251": "test:tests/trace/b25/d-native-platform-identity.test.js#b25-168-identity",
-    "r252": "test:tests/trace/b25/task-representation.test.js#[sentence-038]"
+    "r252": "test:tests/trace/b25/task-representation.test.js#[sentence-038]",
+    "r253": "doc:docs/release/evidence/v5-batch27-closures.json"
   },
   "requirements": [
     {"id":"001","textSha":"ad6c615f4afe159c","status":"partial","evidence":["r224"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -616,7 +617,7 @@
     {"id":"347","textSha":"24d5903b410a1cc4","status":"partial","evidence":["r224"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"task-record entry with the listed fields (commits/environment/timing) for the candidate\""},
     {"id":"348","textSha":"84ecef62cd76b426","status":"partial","evidence":["r224"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"installed-consumer evidence citing resolved caller and artifact version\""},
     {"id":"349","textSha":"dc61a5b6c9e6ba87","status":"partial","evidence":["r224"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"evidence record linking the proof to the requirement and remaining dependencies\""},
-    {"id":"350","textSha":"f56fa4ba70e1829c","status":"partial","evidence":["r73"],"gap":"No test varies capability/input across a rewired caller beyond old-binary capability negotiation"},
+    {"id":"350","textSha":"f56fa4ba70e1829c","status":"partial","evidence":["r73","r253"],"gap":"Batch 27 kept partial — remaining gap: \"Native caller capability variation is covered by tests/native/w141NativeCaller, but managed retirement of a superseded native caller on update needs a real prebuilt binary lifecycle (install, update, retire) with a host binary; no honest fixture within this lane.\""},
     {"id":"351","textSha":"e31c617752f31038","status":"partial","evidence":[],"gap":"No inapplicable-case record for canonical transition"},
     {"id":"352","textSha":"37ddfc948c7c544b","status":"partial","evidence":["r224"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"task-record entries with command, evidence owner and status\""},
     {"id":"353","textSha":"75da1369f14ebae4","status":"partial","evidence":["r224"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"task record reconciling receipt, result and scope\""},

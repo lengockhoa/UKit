@@ -396,7 +396,8 @@
     "r381": "test:tests/trace/b26/f1-replay-scope.test.js#[V5-08:355] candidate drift and owner steering: a replayed result is refused with a reason, a check run now on the current candidate and revision is recorded",
     "r382": "test:tests/trace/b26/d-effect-owner.test.js#[V5-08:195] the persistent effect along current checkout, project identity and owner scope",
     "r383": "test:tests/trace/b26/d-trigger-record.test.js#[V5-08:152] steering capture records its trigger, a hashed+redacted input, its return value and the side effects",
-    "r384": "test:tests/trace/b26/f1-stop-recovery.test.js#[V5-08:178] earlier data, stored settings and generated copies: an origin-less owner STOP stands in restore and closure until an explicit owner resume"
+    "r384": "test:tests/trace/b26/f1-stop-recovery.test.js#[V5-08:178] earlier data, stored settings and generated copies: an origin-less owner STOP stands in restore and closure until an explicit owner resume",
+    "r385": "doc:docs/release/evidence/v5-batch27-closures.json"
   },
   "requirements": [
     {"id":"001","textSha":"ed0033fa3edf5dc6","status":"partial","evidence":["r1"],"gap":"Restore journeys are fixture-based; no test proves V5-08 was implemented and verified through the installed workflow"},
@@ -716,7 +717,7 @@
     {"id":"315","textSha":"350cf36290424ac4","status":"done","evidence":["r210"],"gap":""},
     {"id":"316","textSha":"af434b326754a366","status":"partial","evidence":[],"gap":"No test confirms the user-facing result or diagnostic of foreign and stale receipts in the normal installed workflow"},
     {"id":"317","textSha":"93bf72ebb4d75d99","status":"partial","evidence":[],"gap":"foreign and stale receipts is exercised only through module/hook/CLI fixtures; no supported real runtime boundary run"},
-    {"id":"318","textSha":"9a7bce737ed0cb43","status":"partial","evidence":[],"gap":"Fixtures exist but none is specific to foreign and stale receipts mutation, failure injection or recovery"},
+    {"id":"318","textSha":"9a7bce737ed0cb43","status":"partial","evidence":["r385"],"gap":"Batch 27 kept partial — remaining gap: \"The sentence is about evidence owner and scope checks on receipts; Sol findings are not receipts. Foreign/stale mission evidence receipts live in mission/evidence.mjs and graph.mjs, which lane D must not touch or prove here; the b26 F2 test already covers foreign finding ids (V5-07:309).\""},
     {"id":"319","textSha":"d86b2b2224511937","status":"done","evidence":["r235"],"gap":""},
     {"id":"320","textSha":"b1b84327d48448bf","status":"done","evidence":["r335","r345","r344"],"gap":""},
     {"id":"321","textSha":"8c30cca389624a90","status":"partial","evidence":["r8","r103"],"gap":"Takeover tests in a temp mission; no two real sessions on a real host"},
