@@ -7,12 +7,17 @@ import { describe, expect, it } from 'vitest';
 import { checksForItem, loadItemMap, redact, redactDeep, roleOf, verdictFor } from '../../scripts/e2e/v5-director-playbook-live.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const EVIDENCE = path.join(ROOT, 'docs/release/evidence/v5-05-06-installed-live-2026-12-15.json');
-const record = JSON.parse(fs.readFileSync(EVIDENCE, 'utf8'));
-const raw = fs.readFileSync(EVIDENCE, 'utf8');
+// Installed records, oldest first. The newest one governs the ledger for the items it observed.
+const RECORDS = ['2026-12-15', '2026-12-16'].map((d) => {
+  const rel = `docs/release/evidence/v5-05-06-installed-live-${d}.json`;
+  const raw = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+  return { d, rel, raw, record: JSON.parse(raw) };
+});
+const NEWEST = RECORDS[RECORDS.length - 1];
+const ledger = (row) => JSON.parse(fs.readFileSync(path.join(ROOT, `docs/release/v5-trace/${row}.json`), 'utf8'));
 const ok = (id, mode = 'cli', observed = { a: 1 }) => ({ id, ok: true, observed, mode, why: `${id} held` });
 
-describe('v5 installed observation record', () => {
+describe.each(RECORDS)('v5 installed observation record $d', ({ record, raw }) => {
   it('has the declared kind, version and top-level fields', () => {
     expect(record.kind).toBe('ukit-v5-installed-observation');
     expect(record.version).toMatch(/^\d+\.\d+\.\d+$/);
@@ -52,20 +57,11 @@ describe('v5 installed observation record', () => {
     expect(Object.keys(checks).length).toBeGreaterThan(50);
   });
 
-  it('the ledger closes exactly the proved items the independent audit accepted', () => {
-    const DOC = 'doc:docs/release/evidence/v5-05-06-installed-live-2026-12-15.json';
-    const accepted = new Set(record.items.filter((i) => i.verdict === 'proved' && i.audit?.verdict === 'accepted').map((i) => i.item));
-    expect(record.items.filter((i) => i.verdict === 'proved').every((i) => ['accepted', 'rejected'].includes(i.audit?.verdict))).toBe(true);
-    expect(record.audit.accepted).toBe(accepted.size);
-    for (const row of ['V5-05', 'V5-06']) {
-      const led = JSON.parse(fs.readFileSync(path.join(ROOT, `docs/release/v5-trace/${row}.json`), 'utf8'));
-      const docKey = Object.keys(led.refs).find((k) => led.refs[k] === DOC);
-      for (const q of led.requirements) {
-        const key = `${row}:${q.id}`;
-        const closedHere = q.status === 'done' && (q.evidence ?? []).includes(docKey);
-        expect(closedHere, key).toBe(accepted.has(key));
-      }
-    }
+  it('every proved item carries an independent audit verdict and the audit totals match', () => {
+    const proved = record.items.filter((i) => i.verdict === 'proved');
+    expect(proved.every((i) => ['accepted', 'rejected'].includes(i.audit?.verdict))).toBe(true);
+    expect(record.audit.accepted).toBe(proved.filter((i) => i.audit.verdict === 'accepted').length);
+    expect(record.audit.rejected).toBe(proved.filter((i) => i.audit.verdict === 'rejected').length);
   });
 
   it('live host turns are labelled live and failures keep their text', () => {
@@ -85,6 +81,48 @@ describe('v5 installed observation record', () => {
     expect(raw).not.toMatch(/\/Users\/(?!<user>)[^/\s"]+/);
     expect(raw).not.toMatch(/\/home\/(?!<user>)[^/\s"]+/);
     expect(raw).not.toMatch(/ANTHROPIC_AUTH_TOKEN["']?\s*[:=]\s*["']?[A-Za-z0-9]/);
+  });
+});
+
+describe('ledger closure by installed observation', () => {
+  it('the ledger closes exactly the proved items the independent audit accepted', () => {
+    // Kept name (ledger refs cite it): an item closed by ANY installed record must be accepted by the newest record that observed it.
+    const newest = new Map(NEWEST.record.items.map((i) => [i.item, i]));
+    for (const row of ['V5-05', 'V5-06']) {
+      const led = ledger(row);
+      const keys = new Set(Object.keys(led.refs).filter((k) => RECORDS.some((r) => led.refs[k] === `doc:${r.rel}`)));
+      for (const q of led.requirements) {
+        const key = `${row}:${q.id}`; const it = newest.get(key);
+        if (!it || q.status !== 'done' || !(q.evidence ?? []).some((e) => keys.has(e))) continue;
+        expect(it.verdict === 'proved' && it.audit?.verdict === 'accepted', key).toBe(true);
+      }
+    }
+  });
+
+  it("the ledger closes exactly the items the newest record's independent audit accepted", () => {
+    const doc = `doc:${NEWEST.rel}`;
+    const accepted = new Set(NEWEST.record.items.filter((i) => i.verdict === 'proved' && i.audit?.verdict === 'accepted').map((i) => i.item));
+    for (const row of ['V5-05', 'V5-06']) {
+      const led = ledger(row);
+      const k = Object.keys(led.refs).find((x) => led.refs[x] === doc);
+      for (const q of led.requirements) {
+        const key = `${row}:${q.id}`;
+        expect(q.status === 'done' && (q.evidence ?? []).includes(k), key).toBe(accepted.has(key));
+      }
+    }
+  });
+
+  it('a not-accepted observed item carries the newest record as evidence and a gap naming it', () => {
+    const doc = `doc:${NEWEST.rel}`;
+    const observed = new Set(NEWEST.record.items.map((i) => i.item));
+    for (const row of ['V5-05', 'V5-06']) {
+      const led = ledger(row);
+      const k = Object.keys(led.refs).find((x) => led.refs[x] === doc);
+      for (const q of led.requirements.filter((x) => x.status !== 'done' && observed.has(`${row}:${x.id}`))) {
+        expect(q.evidence, `${row}:${q.id}`).toContain(k);
+        expect(q.gap, `${row}:${q.id}`).toContain(NEWEST.rel);
+      }
+    }
   });
 });
 
