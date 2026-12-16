@@ -254,7 +254,11 @@
     "r239": "test:tests/trace/b21/v5-09-owner-delivery.test.js#[V5-09:017][V5-01:017][V5-02:017] an English and a Vietnamese owner prompt both get the Vietnamese final-report instruction, and only a Vietnamese final report passes the owner-report check",
     "r240": "test:tests/trace/b21/v5-09-stop-controller.test.js#[V5-02:186] a resume is refused while another session holds the controller lease or with a superseded generation, a foreign session cannot reopen the goal, and the authorized holder reopens it",
     "r241": "test:tests/trace/b21/v5-09-stop-controller.test.js#[V5-02:075] racing sessions get exactly one controller lease, racing starts bind exactly one goal, and racing reservations never exceed the cap",
-    "r242": "doc:docs/release/evidence/v5-batch23-na-decisions.json"
+    "r242": "doc:docs/release/evidence/v5-batch23-na-decisions.json",
+    "r243": "test:tests/trace/b21/v5-07-routine-decisions.test.js#[V5-07:011] an eligible clear recommendation is applied",
+    "r244": "doc:docs/release/evidence/v5-batch24-closures.json",
+    "r245": "test:tests/trace/b23/e-owner-asks-essentials.test.js#needless permission questions about doable work",
+    "r246": "test:tests/trace/b24/bindingProvenance.test.js#b24-103-"
   },
   "requirements": [
     {"id":"001","textSha":"77286c42d9c5b62e","status":"partial","evidence":["r1","r2"],"gap":"Goal auto-activation implemented and fixture-tested; no recorded live installed run through the normal workflow closing V5-02 end to end"},
@@ -267,8 +271,8 @@
     {"id":"008","textSha":"5ef83c8711ae6ee4","status":"done","evidence":["r5","r6"],"gap":""},
     {"id":"009","textSha":"43c9451ec8ab09ca","status":"partial","evidence":["r242"],"gap":"Batch 23 re-triage (product, not n/a): no direct test yet — needs \"template core.md/AGENTS.md reuse rule present in installed projects\""},
     {"id":"010","textSha":"370c35ae8719a63f","status":"done","evidence":["r7","r8","r9","r234","r233"],"gap":""},
-    {"id":"011","textSha":"2ad18a73b09a8fb6","status":"partial","evidence":["r242"],"gap":"Batch 23 re-triage (product, not n/a): no direct test yet — needs \"test that routine decisions resolve via defaults/unic-decision without owner prompts\""},
-    {"id":"012","textSha":"1beee886ac1a0c48","status":"partial","evidence":["r242"],"gap":"Batch 23 re-triage (product, not n/a): no direct test yet — needs \"template rule present + Stop-gate test blocking needless owner hand-backs\""},
+    {"id":"011","textSha":"2ad18a73b09a8fb6","status":"done","evidence":["r242","r243","r244"],"gap":""},
+    {"id":"012","textSha":"1beee886ac1a0c48","status":"done","evidence":["r242","r245","r244"],"gap":""},
     {"id":"013","textSha":"4a11f591710740d6","status":"done","evidence":["r10","r11"],"gap":""},
     {"id":"014","textSha":"ecec70455268c264","status":"done","evidence":["r12","r13","r14"],"gap":""},
     {"id":"015","textSha":"f21196c31e911ad6","status":"partial","evidence":["r15","r16"],"gap":"cap and config limit enforced; no proof of a lower host-reported effective limit being respected or of single integration owner"},
@@ -359,7 +363,7 @@
     {"id":"100","textSha":"d5d04c0fae6817cc","status":"partial","evidence":["r242"],"gap":"Batch 23 re-triage (product, not n/a): no direct test yet — needs \"test that evidence records source/host/artifact provenance\""},
     {"id":"101","textSha":"25a51ca735aa276d","status":"partial","evidence":["r242"],"gap":"Batch 23 re-triage (product, not n/a): no direct test yet — needs \"Evidence that the Existing Goal isolation workstream is implemented on the candidate, with the current vs expected effect of host session placement and attached ownership recorded and verified.\""},
     {"id":"102","textSha":"596cb7ba10903c87","status":"done","evidence":["r222","r223","r224"],"gap":""},
-    {"id":"103","textSha":"c0845e001e8774fc","status":"partial","evidence":["r3","r47"],"gap":"audit downgrade: Shows replay/session isolation of goals; no negative case for mismatched owner, project or task provenance."},
+    {"id":"103","textSha":"c0845e001e8774fc","status":"done","evidence":["r3","r47","r246","r244"],"gap":""},
     {"id":"104","textSha":"c0096d5c22611be3","status":"done","evidence":["r48"],"gap":""},
     {"id":"105","textSha":"f3958eb4215fd868","status":"done","evidence":["r49"],"gap":""},
     {"id":"106","textSha":"04ca5ae2a70c6614","status":"done","evidence":["r49"],"gap":""},
