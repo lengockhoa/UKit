@@ -49,8 +49,12 @@ export async function triageBug({ rootDir = process.cwd(), signature } = {}) {
   const confidence = topResult ? Math.min(topResult.score / 20, 1) : 0;
 
   // V5-16: a Rust test file (or, with none, a Rust top suspect) gets its crate's cargo command.
-  const recommendedTest = await cargoTestCommandFor(rootDir, directRecommendedTestFile ?? inferredRecommendedTests[0]?.filePath ?? topResult?.filePath)
-    ?? await buildTestCommand(rootDir, recommendedTestFile);
+  // Same contract as index-core's rustTestCommandFor: a throw falls back to the package-manager command.
+  let cargoTest = null;
+  try {
+    cargoTest = await cargoTestCommandFor(rootDir, directRecommendedTestFile ?? inferredRecommendedTests[0]?.filePath ?? topResult?.filePath);
+  } catch { /* fall back below */ }
+  const recommendedTest = cargoTest ?? await buildTestCommand(rootDir, recommendedTestFile);
 
   const topAnalogs = topResult ? relatedArtifacts?.analogsMap.get(topResult.filePath) : null;
   const analogFiles = (Array.isArray(topAnalogs) ? topAnalogs : [])
