@@ -693,8 +693,27 @@ export async function runMission({ projectRoot = process.cwd(), argv: rawArgv = 
       if (kind === 'test' && !/^\s*(unknown|unavailable)\s*(:.*)?$/i.test(ref)) {
         if (runIt) {
           const run = runVerificationCommand(projectRoot, ref);
+          // V5-10 #446: every executed evaluator run (pass AND fail) is recorded in the mission journal with its
+          // environment, invocation, expected result, observed result and terminal status. A record is never evidence.
+          try {
+            const evMod = await load(projectRoot, 'evidence.mjs');
+            const g0 = await graphMod.loadGraph({ projectRoot, missionId });
+            const st0 = g0.state;
+            const ids = target === 'all' ? Object.keys(st0.acs) : st0.acs[target] ? [target] : [...(st0.tasks[target]?.acIds || [])];
+            await store.appendEvent(projectRoot, missionId, {
+              kind: 'verify.run', dedupeKey: `verify.run:${Date.now()}:${run.sha}:${Math.random()}`, sessionKey,
+              data: {
+                target: safe(target).slice(0, 40), invocation: ref.slice(0, 400),
+                env: evMod ? evMod.envOf() : { platform: process.platform, arch: process.arch },
+                ...(evMod ? { candidate: evMod.candidateOf(projectRoot) } : {}),
+                expected: ids.slice(0, 20).map((id) => ({ ac: id, text: safe(g0.acText(st0.acs[id])).slice(0, 200) })),
+                observed: { exitCode: run.exitCode, timedOut: run.timedOut, sha256: run.sha },
+                status: run.exitCode === 0 ? 'passed' : 'failed',
+              },
+            });
+          } catch { /* the record is best-effort; the verdict below never depends on it */ }
           if (run.exitCode !== 0) {
-            log(safe(`[UKit] mission: refused - \`${ref}\` ${run.timedOut ? 'timed out' : `exited ${run.exitCode}`}${run.tail ? ` (${run.tail})` : ''}; nothing recorded.`));
+            log(safe(`[UKit] mission: refused - \`${ref}\` ${run.timedOut ? 'timed out' : `exited ${run.exitCode}`}${run.tail ? ` (${run.tail})` : ''}; no evidence recorded (the failed run is logged).`));
             process.exitCode = 1; return;
           }
           runBound = { exitCode: 0, via: 'run', sha256: run.sha, ts: Date.now() };

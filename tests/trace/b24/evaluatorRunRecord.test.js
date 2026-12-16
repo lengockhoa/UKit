@@ -1,6 +1,6 @@
 // @test-size small
 // b24 lane E: the completion evaluator (`mission verify --run` + close-check) records the actual environment, invocation,
-// expected result, observed result and terminal status; a failing run is a refused terminal state (446, V5-10). 2 cases, real CLI in-process.
+// expected result, observed result and terminal status; a failing run is recorded (as a run record, never as evidence) and refused (446, V5-10). 2 cases, real CLI in-process.
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { cleanRoots, setup, feed, loadGraph } from '../../mission/_wp3-helpers.js';
 import { closureCheck } from '../../../template_project/.claude/ukit/runtime/mission/closure.mjs';
 import { candidateOf, envOf } from '../../../template_project/.claude/ukit/runtime/mission/evidence.mjs';
+import { readEvents } from '../../../template_project/.claude/ukit/runtime/mission/store.mjs';
 import { runMission } from '../../../src/cli/commands/mission.js';
 
 afterEach(() => { cleanRoots(); process.exitCode = 0; });
@@ -22,6 +23,7 @@ async function repo() {
   await feed(c, 'Add pagination to the audit table.');
   return c;
 }
+const runRecords = (c) => readEvents(c.projectRoot, c.missionId).filter((e) => e.kind === 'verify.run').map((e) => e.data);
 const check = (c) => closureCheck({ projectRoot: c.projectRoot, missionId: c.missionId, sessionKey: c.sessionKey });
 
 describe('the evaluator run record', () => {
@@ -41,17 +43,25 @@ describe('the evaluator run record', () => {
     expect(ev.runBound).toMatchObject({ exitCode: 0, via: 'run' }); // observed result: the exit code of the run that was executed here
     expect(ev.runBound.sha256).toMatch(/^[0-9a-f]{12}$/);
     expect((await loadGraph(c)).state.acs[ac0.id].status).toBe('verified'); // terminal status
+    const [rec] = runRecords(c); // the durable run record carries all five facts
+    expect(runRecords(c)).toHaveLength(1);
+    expect(rec).toMatchObject({ target: ac0.id, invocation: cmd, env: envOf(), candidate: candidateOf(c.projectRoot), status: 'passed',
+      observed: { exitCode: 0, timedOut: false, sha256: ev.runBound.sha256 }, expected: [{ ac: ac0.id, text: expected.slice(0, 200) }] });
     expect(await check(c)).toMatchObject({ verdict: 'closable', audit: [expect.objectContaining({ outcome: 'satisfied' })] });
   });
-  it('[b24-446-fail] a run that fails is refused with its observed exit code, nothing is recorded, and the terminal status stays unverified', async () => {
+  it('[b24-446-fail] a run that fails is refused with its observed exit code, is recorded as a failed run (env, invocation, expected, observed, status) yet never as evidence, and the AC stays unverified', async () => {
     const c = await repo();
     const ac0 = Object.values((await loadGraph(c)).state.acs)[0];
     const out = await cli(c, 'verify', ac0.id, 'test', 'node -e "process.exit(3)"', '--run');
-    expect(out).toMatch(/refused - `node -e "process.exit\(3\)"` exited 3; nothing recorded/);
+    expect(out).toMatch(/refused - `node -e "process.exit\(3\)"` exited 3; no evidence recorded/);
     expect(process.exitCode).toBe(1);
     const ac = (await loadGraph(c)).state.acs[ac0.id];
     expect(ac.status).not.toBe('verified');
-    expect(ac.evidence || []).toHaveLength(0);
+    expect(ac.evidence || []).toHaveLength(0); // never evidence
+    const recs = runRecords(c); // but the failing run itself is durably recorded
+    expect(recs).toHaveLength(1);
+    expect(recs[0]).toMatchObject({ target: ac0.id, invocation: 'node -e "process.exit(3)"', env: envOf(), candidate: candidateOf(c.projectRoot), status: 'failed',
+      observed: { exitCode: 3, timedOut: false, sha256: expect.stringMatching(/^[0-9a-f]{12}$/) }, expected: [{ ac: ac0.id, text: expect.stringMatching(/pagination/i) }] });
     const r = await check(c);
     expect(r.verdict).toBe('not-closable');
     expect(r.audit[0]).toMatchObject({ outcome: 'unverified' });
