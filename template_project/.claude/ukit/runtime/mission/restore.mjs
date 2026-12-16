@@ -15,7 +15,7 @@ import { loadGraph } from './graph.mjs';
 import { listPrompts } from './journal.mjs';
 import { latestCheckpoint, buildBuckets } from './checkpoint.mjs';
 import { redactText } from './redact.mjs';
-import { maintainMissionLocked, missionRoot, readActive, reservedSafe, writeJsonAtomicFile } from './store.mjs';
+import { maintainMissionLocked, missionDir, missionRoot, readActive, reservedSafe, writeJsonAtomicFile } from './store.mjs';
 import { activeTaskOf, buildWorkingMemory, readMemoryItems } from './working.mjs';
 import { readPlan, renderPlan, standingOwnerStop } from './plan.mjs';
 import { goalStatus, jobLiveness, predecessorGoals, renderGoal, staleDispatches } from './goal.mjs';
@@ -25,6 +25,13 @@ import { listMaterials } from './materials.mjs';
 
 const clip = (s, n) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? `${t.slice(0, n - 1)}…` : t; };
 const short = (h) => String(h || '').slice(0, 7);
+function activePlaybook(projectRoot, missionId) {
+  try {
+    const rec = JSON.parse(fs.readFileSync(path.join(missionDir(projectRoot, missionId), 'playbook-active.json'), 'utf8'));
+    if (!rec?.id || typeof rec.id !== 'string') return '';
+    return `ACTIVE PLAYBOOK ${clip(rec.id, 60)}: keep its numbered steps as todos (skip: <reason> / n/a: <reason>) and end with its Reply contract${typeof rec.file === 'string' && rec.file ? `; re-read ${clip(rec.file, 200)}` : ''}.`;
+  } catch { return ''; }
+}
 
 function identityMismatches({ active, missionId, sessionKey, git, cp, projectRoot }) {
   const out = [];
@@ -104,6 +111,11 @@ export async function renderRestore({ projectRoot, missionId, sessionKey = 'defa
       for (const d of p.goal.dispatches.filter((x) => x.status === 'running').slice(0, 5)) L.push(`- ${d.toolUseId} [running${d.background ? ', background' : ''}]${d.description ? `: ${clip(d.description, 60)}` : ''} -> ${d.stopRequested ? 'stop requested: confirm it ended' : 'await its result (do not relaunch)'}`);
     }
 
+    // V5-06: the playbook the router injected for this mission (playbook-active.json) is named after compaction, because the
+    // injected <ukit-playbook> block does not survive a summary and a continuation prompt does not re-inject the body.
+    const pb = activePlaybook(projectRoot, missionId);
+    if (pb) L.push(pb);
+
     const task = activeTaskOf(g);
     if (task) {
       L.push(`ACTIVE TASK ${task.id} [${task.status}]: ${clip(task.title, 160)}${task.paths?.length ? ` (paths: ${task.paths.slice(0, 5).join(', ')})` : ''}`);
@@ -147,7 +159,7 @@ export async function renderRestore({ projectRoot, missionId, sessionKey = 'defa
       // G22: the pointer may land in a fresh context window (same-id resume, compact without a new checkpoint), so it
       // still names a standing owner STOP and the durable plan's next step — the two facts a new window must not lose.
       const keep = [standingStop ? `owner STOP in ${standingStop.promptId}: wait for a new owner prompt` : '',
-        plan ? L.flatMap((l) => l.split('\n')).find((l) => l.startsWith('- next (')) || '' : '']
+        plan ? L.flatMap((l) => l.split('\n')).find((l) => l.startsWith('- next (')) || '' : '', pb ? pb.replace(/; re-read .*$/, '') : '']
         .filter(Boolean).map((x) => clip(x.replace(/^- /, ''), 220)).join('; ');
       return { text: `[mission ${missionId}] context unchanged since last restore (${hash})${keep ? `; ${keep}` : ''}; recall: ukit mission recall "<query>"`, hash, deduped: true, mismatches: mism };
     }

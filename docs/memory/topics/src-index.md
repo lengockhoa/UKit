@@ -1,7 +1,7 @@
 # Topic: src/index
-<!-- ukit-topic dir=src/index fingerprint=27bffb808793a6505b3867f346d4ac361eae86bc files=22 -->
+<!-- ukit-topic dir=src/index fingerprint=bbf90ff1385a9fc29a88be1de166c5b8b381d844 files=22 -->
 
-Generated skeleton for `src/index` (22 files, built 2026-12-11). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build src/index`. If the module changed since the build the page is stale: verify before relying on it.
+Generated skeleton for `src/index` (22 files, built 2026-12-15). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build src/index`. If the module changed since the build the page is stale: verify before relying on it.
 
 ## What it is for
 - `src/index/buildIndex.js`: Thin adapter: the index build algorithm lives once in the installed runtime (template_project/.claude/ukit/index/lib/index-core.mjs). Only CLI-only glue stays here.
@@ -19,9 +19,9 @@ Generated skeleton for `src/index` (22 files, built 2026-12-11). Facts below com
 - `src/index/playbookRegistry.js` exports deriveRouteOrchestrationSignals, hasDelegationOrder, loadRegistry, readPlaybookBody, resolvePlaybookId, resolvePlaybookRoute; imported by 5+ file(s)
 - `src/index/relatedTests.js` exports buildRelatedTestLookups, clearRelatedTestArtifactCache, inferRelatedTests, inferRelatedTestsFromArtifacts, loadRelatedTestArtifacts; imported by 5+ file(s)
 - `src/index/paths.js` exports getArtifactPath, getIndexDir, isLikelyTestFilePath, normalizeRelative; imported by 5+ file(s)
+- `src/index/routeCatalog.js` exports listCustomSkillIds, loadCustomSkillEntries, parseSkillTriggers; imported by 5+ file(s)
 - `src/index/resolveContext.js` exports classifyTask, resolveContext; imported by 5+ file(s)
 - `src/index/fixLoopEscalation.js`; imported by 5+ file(s)
-- `src/index/routeCatalog.js`; imported by 5+ file(s)
 - `src/index/routeResolver.js`; imported by 5+ file(s)
 - `src/index/sessionHistoryExtractor.js`; imported by 5+ file(s)
 - ... 8 more file(s) under `src/index`.

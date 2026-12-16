@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanRoots, setup } from './_wp3-helpers.js';
-import { playbookStep, replyCheckStep, sessionEndPlaybookStep } from '../../template_project/.claude/ukit/runtime/mission/hooks.mjs';
+import { playbookStep, replyCheckStep, sessionEndPlaybookStep, sessionRestoreStep } from '../../template_project/.claude/ukit/runtime/mission/hooks.mjs';
 import { runHook } from '../../template_project/.claude/hooks/mission-capture.mjs';
 import { readEvents } from '../../template_project/.claude/ukit/runtime/mission/store.mjs';
 import { readPlaybookBody } from '../../src/index/playbookRegistry.js';
@@ -19,6 +19,17 @@ const evidenceOf = (c) => readEvents(c.projectRoot, c.missionId).filter((e) => e
 const payload = (c, extra = {}) => ({ hook_event_name: 'UserPromptSubmit', session_id: c.sessionKey, ...extra });
 
 describe('playbookStep', () => {
+  it('the compaction restore names the active playbook, and drops it once a prompt routes to none', async () => {
+    const c = await setup();
+    const restore = () => sessionRestoreStep({ projectRoot: c.projectRoot, payload: { hook_event_name: 'SessionStart', source: 'compact', session_id: c.sessionKey } });
+    expect(await restore()).not.toMatch(/ACTIVE PLAYBOOK/);
+    await playbookStep({ projectRoot: c.projectRoot, payload: payload(c), playbookId: 'bug-fix', playbookFile: PB });
+    const text = await restore();
+    expect(text).toMatch(/ACTIVE PLAYBOOK bug-fix: keep its numbered steps as todos .*Reply contract/);
+    expect(text).toContain(PB);
+    await playbookStep({ projectRoot: c.projectRoot, payload: payload(c), playbookId: null });
+    expect(await restore()).not.toMatch(/ACTIVE PLAYBOOK/);
+  });
   it('records the injected playbook id as a mission event', async () => {
     const c = await setup();
     expect(await playbookStep({ projectRoot: c.projectRoot, payload: payload(c), playbookId: 'bug-fix', playbookFile: PB })).toBe('');

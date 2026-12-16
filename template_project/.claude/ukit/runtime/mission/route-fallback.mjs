@@ -124,7 +124,9 @@ export function resolveDirectorBinding(config = null) {
 // V5-05 #002/#065/#265: how an escalated / fallback tier reaches the host call. Pure decision; the caller emits the verdict.
 //   {applied:'applied-host-input', model:<alias>}  Claude Code only: hookSpecificOutput.updatedInput.model
 //   {applied:'advisory', why}                      Codex (no hooks), omp (bridge cannot rewrite input), or a guard held it back
-//   null                                           no tier change to apply
+//   {applied:'advisory', why:'model-below-lane'}   no tier change, but the caller's model is a lower tier than the lane: the
+//                                                  mismatch is recorded explicitly (the caller's model is never overridden here)
+//   null                                           no tier change to apply and no mismatch
 // Guards: never downgrade, never override an explicit caller model, only when the change is real (final tier outranks both the
 // pre-change tier and the tier the caller's model already is), and `allow` (required by Claude Code for updatedInput to take effect)
 // is granted only where it cannot skip a prompt the user would otherwise see: known non-plan permission mode and no
@@ -133,7 +135,8 @@ const TIER_ALIAS = { lite: 'haiku', code: 'sonnet', smart: 'opus' };
 const RANK = { lite: 1, code: 2, smart: 3 };
 const SAFE_MODES = new Set(['default', 'acceptEdits', 'bypassPermissions', 'dontAsk', 'auto']);
 export function planModelApplication({ engine = 'claude', tier = null, fromTier = null, requestedTier = null, explicitModel = '', permissionMode = '', askCovered = false, batch = false } = {}) {
-  if (!tier || !fromTier || tier === fromTier) return null;
+  if (!tier) return null;
+  if (!fromTier || tier === fromTier) return requestedTier && RANK[requestedTier] < RANK[tier] ? { applied: 'advisory', why: 'model-below-lane' } : null;
   if (engine !== 'claude') return { applied: 'advisory', why: engine === 'omp' ? 'omp-bridge-cannot-rewrite-input' : 'codex-no-hooks' };
   if (!(RANK[tier] > RANK[fromTier])) return { applied: 'advisory', why: 'would-downgrade' };
   if (explicitModel) return { applied: 'advisory', why: 'explicit-model' };

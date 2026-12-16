@@ -45,6 +45,8 @@ describe('planModelApplication (C3 decision)', () => {
     ['omp', { engine: 'omp' }, { applied: 'advisory', why: 'omp-bridge-cannot-rewrite-input' }],
     ['codex', { engine: 'codex' }, { applied: 'advisory', why: 'codex-no-hooks' }],
     ['batch', { batch: true }, { applied: 'advisory', why: 'unsupported-shape' }],
+    ['caller model below lane, no tier change', { fromTier: null, requestedTier: 'lite' }, { applied: 'advisory', why: 'model-below-lane' }],
+    ['caller model at lane, no tier change', { fromTier: null, requestedTier: 'smart' }, null],
   ])('%s', (_n, over, want) => { expect(planModelApplication({ ...base, ...over })).toEqual(want); });
 });
 
@@ -84,5 +86,14 @@ describe('dispatch applies a fallback tier to the Claude Agent call (C3)', () =>
     const r = await dispatchStep({ projectRoot: c.projectRoot, config: {}, payload: payload(c, 'a5') });
     expect(r.verdict?.updatedInput).toBeUndefined();
     expect(dispatchOf(c, 'a5').modelApplied).toBeUndefined();
+  });
+
+  it('records an explicit advisory when the caller model is below the lane tier without a tier change', async () => {
+    const c = await setup();
+    const r = await dispatchStep({ projectRoot: c.projectRoot, config: {}, payload: payload(c, 'a6', {}, { model: 'haiku', prompt: 'Decide the architecture for the module boundaries; ambiguous trade-offs; compare options.' }) });
+    expect(r.verdict?.updatedInput).toBeUndefined();
+    const d = dispatchOf(c, 'a6');
+    expect(d).toMatchObject({ tier: 'smart', requestedTier: 'lite' });
+    expect(d.modelApplied).toMatchObject({ applied: 'advisory', why: 'model-below-lane' });
   });
 });

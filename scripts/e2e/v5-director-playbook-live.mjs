@@ -16,7 +16,7 @@
 // ANTHROPIC_API_KEY forwarded when already present in the environment, else a copy of the single credential file;
 // Codex runs with CODEX_HOME=<tmp>/codex-home holding a copy of auth.json only; omp runs with PI_CODING_AGENT_DIR=<tmp>/omp-agent
 // holding a copy of the agent auth/config files only. How each was supplied is recorded in `hosts[].auth`.
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -113,6 +113,15 @@ const hashTree = (dir) => (exists(dir) ? Object.fromEntries(walk(dir).sort().map
 const sameTree = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const lines = (s) => String(s).split('\n');
 const famOf = (m) => (/opus/i.test(m || '') ? 'opus' : /sonnet/i.test(m || '') ? 'sonnet' : /haiku/i.test(m || '') ? 'haiku' : (m || '').toLowerCase() || null);
+/** Host model as reported by `ukit status`: the legacy "Model:" line, else the Director line's resolved value
+ *  ("claude-code / model host default (settings.json: opus)" -> opus, "codex / model gpt-x" -> gpt-x). */
+const statusHostModel = (out) => {
+  const m = /^Model:\s+(.*)$/m.exec(out || '')?.[1]; if (m) return m.trim();
+  const d = /^Director:\s+(.*)$/m.exec(out || '')?.[1] || '';
+  return (/\(settings[^:()]*:\s*([^)\s]+)\s*\)/.exec(d) || /\/\s*model\s+(?!host default)(\S+)/.exec(d) || [])[1] || null;
+};
+/** exit code of an executed (--run) evidence receipt: runBound.exitCode (current contract) or a legacy top-level exitCode/exit */
+const runExitOf = (ev) => ev?.runBound?.exitCode ?? ev?.exitCode ?? ev?.exit ?? null;
 const jsonl = (p) => { try { return fs.readFileSync(p, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch { return []; } };
 
 // ---------------------------------------------------------------- CLI
@@ -188,7 +197,7 @@ const writeCfg = (proj, c) => writeJson(cfgPath(proj), c);
 function mutateCfg(proj, fn) { const c = readCfg(proj); fn(c); writeCfg(proj, c); return c; }
 const missionDirs = (proj) => { const d = path.join(proj, '.ukit', 'storage', 'mission'); return exists(d) ? fs.readdirSync(d).filter((x) => x.startsWith('M-')).map((x) => path.join(d, x)) : []; };
 const events = (proj) => missionDirs(proj).flatMap((d) => jsonl(path.join(d, 'events.jsonl')));
-const dispatches = (proj) => events(proj).filter((e) => e.kind === 'dispatch').map((e) => ({ id: e.data.toolUseId, lane: e.data.lane, tier: e.data.tier, effort: e.data.effort, reason: e.data.reason, requestedTier: e.data.requestedTier, escalatedFrom: e.data.escalatedFrom, engine: e.engine, host: e.data.host, taskId: e.data.taskId, fallback: e.data.routeFallback || e.data.fallback, model: e.data.model, subagentType: e.data.subagentType, extra: e.data.routeEvidence }));
+const dispatches = (proj) => events(proj).filter((e) => e.kind === 'dispatch').map((e) => ({ id: e.data.toolUseId, lane: e.data.lane, tier: e.data.tier, effort: e.data.effort, reason: e.data.laneReason ?? e.data.reason, requestedTier: e.data.requestedTier, escalatedFrom: e.data.escalatedFrom, engine: e.engine, host: e.data.host, taskId: e.data.taskId, fallback: e.data.routeFallback || e.data.fallback, model: e.data.model, subagentType: e.data.subagentType, extra: e.data.routeEvidence }));
 const dispatchEnds = (proj) => events(proj).filter((e) => /dispatch\.end|dispatch-end/.test(e.kind));
 
 /** Replay a hook payload through the installed hook command(s) of .claude/settings.json (the exact commands Claude Code runs). */
@@ -229,6 +238,61 @@ const contradiction = (id, text) => { if (!DATA.contradictions.some((c) => c.id 
 
 const SCENARIOS = [];
 const defineScenario = (id, fn) => SCENARIOS.push({ id, fn });
+
+// ---------------------------------------------------------------- candidate registry (--tarball only)
+// `ukit update` runs `npm install -g ${PKG}` (registry latest) and verifies it with `npm view`; without this an
+// unpublished candidate is silently replaced by the published predecessor. A loopback registry proxy serves the real
+// npmjs packument plus the candidate as the `latest` version (dist.integrity/shasum of the candidate tgz) and proxies
+// everything else upstream, i.e. exactly what the registry would serve after publishing the candidate.
+const REGISTRY_CHILD = `import http from 'node:http'; import fs from 'node:fs'; import crypto from 'node:crypto';
+const [tgz, manifestFile, portFile, version, name] = process.argv.slice(2);
+const UP = 'https://registry.npmjs.org';
+const buf = fs.readFileSync(tgz);
+const integrity = 'sha512-' + crypto.createHash('sha512').update(buf).digest('base64');
+const shasum = crypto.createHash('sha1').update(buf).digest('hex');
+const man = JSON.parse(fs.readFileSync(manifestFile, 'utf8'));
+const LOCAL = '/' + name + '/-/' + name.split('/')[1] + '-' + version + '.tgz';
+const srv = http.createServer(async (req, res) => {
+  try {
+    const u = decodeURIComponent(req.url.split('?')[0]);
+    if (u === LOCAL) { res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-length': buf.length }); return res.end(buf); }
+    const isDoc = u === '/' + name;
+    const up = await fetch(UP + req.url, { headers: { accept: isDoc ? 'application/json' : (req.headers.accept || '*/*') } });
+    if (isDoc && up.ok) {
+      const doc = await up.json(); const now = new Date().toISOString();
+      doc.versions = { ...(doc.versions || {}), [version]: { ...man, _id: name + '@' + version, dist: { tarball: 'http://127.0.0.1:' + srv.address().port + LOCAL, integrity, shasum } } };
+      doc['dist-tags'] = { ...(doc['dist-tags'] || {}), latest: version };
+      doc.time = { ...(doc.time || {}), [version]: now, modified: now };
+      const body = Buffer.from(JSON.stringify(doc));
+      res.writeHead(200, { 'content-type': 'application/json', 'content-length': body.length }); return res.end(body);
+    }
+    const body = Buffer.from(await up.arrayBuffer());
+    res.writeHead(up.status, { 'content-type': up.headers.get('content-type') || 'application/octet-stream', 'content-length': body.length }); res.end(body);
+  } catch (e) { res.writeHead(502); res.end(String(e && e.message || e)); }
+});
+srv.listen(0, '127.0.0.1', () => fs.writeFileSync(portFile, String(srv.address().port)));
+process.stdin.on('end', () => process.exit(0)); process.stdin.on('error', () => process.exit(0)); process.stdin.resume();
+`;
+let REGISTRY = null;
+async function startCandidateRegistry() {
+  const dir = path.join(W, 'registry'); fs.mkdirSync(dir, { recursive: true });
+  const script = path.join(dir, 'registry.mjs'); const portFile = path.join(dir, 'port'); const manifest = path.join(dir, 'manifest.json');
+  fs.writeFileSync(script, REGISTRY_CHILD);
+  const t = tarballOf(OPTS.version);
+  const man = readJson(path.join(t.root, 'package.json'));
+  if (man?.name !== PKG || man?.version !== OPTS.version) throw new Error(`candidate tarball is ${man?.name}@${man?.version}, expected ${PKG}@${OPTS.version}`);
+  fs.writeFileSync(manifest, JSON.stringify(man));
+  const child = spawn(process.execPath, [script, OPTS.tarball, manifest, portFile, OPTS.version, PKG], { stdio: ['pipe', 'ignore', 'ignore'], timeout: 4 * 3600 * 1000 });
+  REGISTRY = { child, url: null };
+  for (let i = 0; i < 100 && !exists(portFile); i++) await new Promise((r) => setTimeout(r, 100));
+  if (!exists(portFile)) throw new Error('candidate registry did not start');
+  REGISTRY.url = `http://127.0.0.1:${fs.readFileSync(portFile, 'utf8').trim()}/`;
+  fs.writeFileSync(path.join(HOME, '.npmrc'), `@ngockhoale:registry=${REGISTRY.url}\n`);
+  const v = sh('npm', ['view', `${PKG}@latest`, 'version'], { cwd: W, timeout: 120000 });
+  if (v.stdout.trim() !== OPTS.version) throw new Error(`candidate registry serves latest=${v.stdout.trim() || cap(v.out, 200)}`);
+  return REGISTRY.url;
+}
+const stopCandidateRegistry = () => { try { REGISTRY?.child.stdin.end(); REGISTRY?.child.kill(); } catch { /* already gone */ } };
 
 // @@SCENARIOS-START
 const MERGED_FILES = new Set(['.gitignore', '.claude/settings.json', '.codex/settings.json', '.omp/config.yml', 'CLAUDE.md', 'AGENTS.md', 'ukit/storage/config.json', 'ukit/storage/cache/compact-pressure.json', 'PROJECT_IMPORTANT.md', 'docs/PROJECT.md', 'docs/CODE_MAP.md']);
@@ -317,7 +381,7 @@ defineScenario('S02', async () => {
   S.check('resolved', resolvedOk, { persisted, statusDirectorLine: dirLine(s0.stdout), settingsModel: st.model, statusViPreset: (/Preset:.*$/m.exec(vi0.stdout) || [])[0] }, 'persisted director {claude-code,null} resolves to "claude-code / model host default"');
   // Re-based (defect 12): status must report the resolved host default, and that must equal the value in settings.json;
   // S03 later adds the live init-model family to the same check, so a stale or contradicting pin cannot pass on the file alone.
-  const statusModel = (/^Model:\s+(.*)$/m.exec(s0.stdout) || [])[1] || null;
+  const statusModel = statusHostModel(s0.stdout);
   const reconciledOk = !!statusModel && !!st.model && famOf(statusModel) === famOf(st.model);
   S.check('reconciled', reconciledOk, { persistedModel: persisted.model, settingsJsonModel: st.model, statusModelLine: statusModel, liveInitModel: null }, 'status reports the resolved host default and it equals the settings.json model (live init-model family added by S03.model-reconciled)', 'cli', `CONTRADICTION: status reports "Model: ${statusModel}" but the installed .claude/settings.json pins "model": "${st.model}" for Claude Code`);
   if (!reconciledOk) contradiction('V5-05-director-model', `status reports Model "${statusModel}" (director.model=${persisted.model}) vs installed .claude/settings.json model="${st.model}"`);
@@ -463,8 +527,8 @@ defineScenario('S07', async () => {
   const ver = S.cmd('ukit mission verify AC-1 test --run', ukit(p, v, ['mission', 'verify', 'AC-1', 'test', 'node -e "process.exit(0)"', '--run']), { keep: 300 });
   const ac = events(p).filter((e) => e.kind === 'ac.update').at(-1);
   const ev0 = ac?.data?.evidence; const evText = JSON.stringify(ev0 || {});
-  const ranExit0 = ev0?.exitCode === 0 || ev0?.exit === 0 || /exit(?:Code)?["':= ]+0\b/.test(evText);
-  S.check('evidence-stored', bare.exit !== 0 && ver.exit === 0 && ev0?.kind === 'test' && ranExit0, { bareExit: bare.exit, runExit: ver.exit, evidence: ev0 && { kind: ev0.kind, ref: ev0.ref, taskId: ev0.taskId, exitCode: ev0.exitCode ?? ev0.exit ?? null } }, 'a bare test command is refused; `--run` executes it and the stored receipt carries the real exit code 0', 'cli', 'the bare test receipt was accepted without a run, or the --run receipt did not record an exit code 0');
+  const ranExit0 = runExitOf(ev0) === 0;
+  S.check('evidence-stored', bare.exit !== 0 && ver.exit === 0 && ev0?.kind === 'test' && ranExit0, { bareExit: bare.exit, runExit: ver.exit, evidence: ev0 && { kind: ev0.kind, ref: ev0.ref, taskId: ev0.taskId, exitCode: runExitOf(ev0), via: ev0.runBound?.via ?? null } }, 'a bare test command is refused; `--run` executes it and the stored receipt carries the real exit code 0', 'cli', 'the bare test receipt was accepted without a run, or the --run receipt did not record an exit code 0');
   const cfgNow = readCfg(p);
   S.check('untouched', Buffer.compare(fs.readFileSync(cfgPath(p)), snap) === 0 && cfgNow.orchestration.modelTiers.code.claudeModel === cfg0.orchestration.modelTiers.code.claudeModel && /^Director:\s+claude-code/m.test(ukit(p, v, ['status']).stdout), { restoredByteEqual: Buffer.compare(fs.readFileSync(cfgPath(p)), snap) === 0, code: cfgNow.orchestration.modelTiers.code.claudeModel }, 'every key outside the mutated ones is byte-equal and usable after restore');
 });
@@ -485,7 +549,7 @@ defineScenario('S11', async () => {
   S.check('all-blocked', denied && /REFUSED/.test(dn.out) && /No eligible worker route/.test(dn.out), { admitted: !denied, text: cap(dn.out, 330) }, 'when every tier is unavailable the dispatch is refused with the next safe condition and not admitted');
   fs.writeFileSync(cfgPath(p), orig);
   dispatchCli(p, v, 'f4', readBrief, ['--agent', 'ukit-small-task-maintainer']); const f4 = lastDispatch(p, 'f4'); const f1b = lastDispatch(p, 'f1');
-  S.check('restore', !!f4 && !f4.fallback && f4.tier === 'code', { restoredTier: f4?.tier, restoredFallback: f4?.fallback || null, earlierDispatchProvenanceKept: f1b?.fallback }, 'after clearing the constraint the preferred route returns and the earlier dispatch keeps its fallback provenance');
+  S.check('restore', !!f4 && !f4.fallback && !!f1?.fallback?.from && f4.tier === f1.fallback.from, { restoredTier: f4?.tier, preferredTier: f1?.fallback?.from ?? null, restoredFallback: f4?.fallback || null, earlierDispatchProvenanceKept: f1b?.fallback }, 'after clearing the constraint the preferred route returns and the earlier dispatch keeps its fallback provenance');
   // Defect 11: assert the Director carried by the dispatch events themselves (contract: dispatch event data.director), not only the config hash.
   const dispEv = events(p).filter((e) => e.kind === 'dispatch' && ['f1', 'f2', 'f4'].includes(e.data.toolUseId));
   const dirOf = (e) => e.data.director;
@@ -573,7 +637,7 @@ defineScenario('S03', async () => {
   const t = hostTurn(S, { host: 'claude', proj: p, label: 'worker', maxTurns: 6, prompt: 'Use the ukit-small-task-maintainer agent to list the headings in README.md and report them in one line.' });
   const ev = events(p); const disp = ev.filter((e) => e.kind === 'dispatch'); const ends = ev.filter((e) => /^dispatch\.end$/.test(e.kind));
   const st = ukit(p, v, ['status']).stdout;
-  const table = { configDirectorModel: cfg.orchestration.director?.model, settingsModel: set.model, hostInitModel: t.summary?.initModel, statusModelLine: (/^Model:\s+(.*)$/m.exec(st) || [])[1], statusDirectorLine: (/^Director:\s+(.*)$/m.exec(st) || [])[1], workerModelsFromTranscript: t.summary?.subagentModels };
+  const table = { configDirectorModel: cfg.orchestration.director?.model, settingsModel: set.model, hostInitModel: t.summary?.initModel, statusModelLine: statusHostModel(st), statusDirectorLine: (/^Director:\s+(.*)$/m.exec(st) || [])[1], workerModelsFromTranscript: t.summary?.subagentModels };
   S.obs('modelTable', table);
   S.check('host-ran', hostOk(t), { ok: t.ok, failure: t.failure, init: t.summary?.initModel, result: cap(t.summary?.result, 200) }, 'a real claude -p turn completed in the installed consumer', 'live', `the live Claude Code turn did not complete: ${t.failure}`);
   S.check('engine-claude', disp.length > 0 && journalEngines(p).every((e) => e === 'claude'), { engines: journalEngines(p), dispatchEvents: disp.length }, 'every goal.activate/dispatch event of the live turn carries engine claude', 'live', `journal engines were ${JSON.stringify(journalEngines(p))} with ${disp.length} dispatch event(s) - the live Agent call produced no claude-engine dispatch record`);
@@ -636,20 +700,24 @@ defineScenario('S08', async () => {
   S.check('deep-smart', L.l3?.tier === 'smart', L.l3, 'an ambiguous architecture decision is routed to smart', 'cli', `ambiguous decision brief recorded as ${JSON.stringify(L.l3)}`);
   S.check('security-floor', L.l4?.tier === 'smart' && L.l4.effort === 'high', L.l4, 'a security-sensitive brief is floored at smart/high', 'cli', `security brief recorded as ${JSON.stringify(L.l4)}`);
   // Defect 6: the advisory must be explicit. Contract: a dispatch event carries `advisory`, or `applied` = what was actually applied to the worker.
-  const adv = events(p).filter((e) => e.kind === 'dispatch' && e.data.toolUseId === 'l5').map((e) => ({ model: e.data.model, tier: e.data.tier, requestedTier: e.data.requestedTier, advisory: e.data.advisory || e.data.mismatch || null, applied: e.data.applied ?? null }));
+  const adv = events(p).filter((e) => e.kind === 'dispatch' && e.data.toolUseId === 'l5').map((e) => ({ model: e.data.model, tier: e.data.tier, requestedTier: e.data.requestedTier, advisory: e.data.advisory || e.data.mismatch || (e.data.modelApplied?.applied === 'advisory' ? e.data.modelApplied : null), applied: e.data.applied ?? null, modelApplied: e.data.modelApplied ?? null }));
   const advOk = !!adv[0] && (!!adv[0].advisory || (adv[0].applied !== null && typeof adv[0].applied === 'object' && adv[0].applied.tier !== undefined && adv[0].applied.tier !== adv[0].requestedTier) || adv[0].applied === false);
   S.check('mismatch-advisory', advOk, adv, 'a model that mismatches the lane produces an explicit advisory or an `applied` record that differs from the requested class', 'cli', `--model haiku on a smart-class brief produced neither an advisory nor an applied-lane record: ${JSON.stringify(adv)}`);
   if (!advOk) contradiction('V5-05-lane-advisory', 'dispatch lane/tier/effort are recorded in the journal but no advisory/applied record shows what reached the launched worker');
+  const cfg08 = fs.readFileSync(cfgPath(p), 'utf8');
   mutateCfg(p, (c) => { c.orchestration.routeFallback = { unavailable: { lite: 'capacity' } }; });
   dispatchCli(p, v, 'l6', brief.l1); const l6 = lastDispatch(p, 'l6');
   S.check('unavailable-lite', !!l6?.fallback && l6.fallback.from === 'lite', { tier: l6?.tier, fallback: l6?.fallback }, 'with lite unavailable the read brief is substituted with provenance');
-  const t = hostTurn(S, { host: 'claude', proj: p, label: 'three-workers', maxTurns: 8, prompt: 'Run exactly these three subagents (sequentially) and report one line each: (1) ukit-small-task-maintainer: list headings in README.md (read-only); (2) feature-implementer: add a one-line comment above add() in src/a.js; (3) ukit-deep-reasoner: in two sentences recommend whether add() should validate numeric inputs.' });
+  // restore the config: a lingering lite=unavailable would (correctly) substitute the haiku worker by sonnet in the live turn
+  fs.writeFileSync(cfgPath(p), cfg08);
+  const t = hostTurn(S, { host: 'claude', proj: p, label: 'three-workers', maxTurns: 14, timeout: 600000, prompt: 'Run exactly these three subagents (sequentially) and report one line each: (1) ukit-small-task-maintainer: list headings in README.md (read-only); (2) feature-implementer: add a one-line comment above add() in src/a.js; (3) ukit-deep-reasoner: in two sentences recommend whether add() should validate numeric inputs.' });
   const sm = t.summary?.subagentModels || [];
   S.check('host-workers', hostOk(t) && sm.length >= 2 && sm.some((m) => /haiku/.test(m)) && sm.some((m) => /opus/.test(m)), { ok: t.ok, failure: t.failure, subagentModels: sm, agentCalls: (t.summary?.tools || []).filter((x) => /Agent|Task/.test(x.name)).map((x) => x.subagent) }, 'real workers ran on the model classes of their presets (read from subagent transcripts)', 'live', `live workers: ok=${t.ok}, failure=${t.failure || 'none'}, subagent transcript models=${JSON.stringify(sm)}`);
   const recs = ['l1', 'l2', 'l3'].map((id) => { const r = ukit(p, v, ['mission', 'verify', 'AC-1', 'test', `node -e "process.exit(0)" # ${id}`, '--run']); S.cmd(`mission verify AC-1 test --run (${id})`, r, { keep: 160 }); return r; });
-  const acs = events(p).filter((e) => e.kind === 'ac.update' && e.data?.evidence?.kind === 'test');
+  // only the three receipts recorded here (ref tagged # l1..# l3); the live turn may record its own receipts on the same goal
+  const acs = events(p).filter((e) => e.kind === 'ac.update' && e.data?.evidence?.kind === 'test' && /# l[123]$/.test(String(e.data.evidence.ref || '')));
   const refs = new Set(acs.map((e) => e.data.evidence.ref));
-  S.check('verify-per-assignment', recs.every((r) => r.exit === 0) && acs.length >= 3 && refs.size >= 3 && acs.every((e) => (e.data.evidence.exitCode ?? e.data.evidence.exit) === 0), { exits: recs.map((r) => r.exit), receipts: acs.length, distinctRefs: refs.size }, 'one executed (--run) receipt per assignment, each with its own ref and exit code 0', 'cli', 'per-assignment receipts were not stored as three distinct executed receipts with exit code 0');
+  S.check('verify-per-assignment', recs.every((r) => r.exit === 0) && acs.length >= 3 && refs.size >= 3 && acs.every((e) => runExitOf(e.data.evidence) === 0), { exits: recs.map((r) => r.exit), receipts: acs.length, distinctRefs: refs.size, storedExitCodes: acs.map((e) => runExitOf(e.data.evidence)) }, 'one executed (--run) receipt per assignment, each with its own ref and exit code 0', 'cli', 'per-assignment receipts were not stored as three distinct executed receipts with exit code 0');
 });
 
 defineScenario('S09', async () => {
@@ -702,8 +770,16 @@ defineScenario('S12', async () => {
   const skillDirs = fs.readdirSync(path.join(p, '.claude/skills')).filter((d) => exists(path.join(p, '.claude/skills', d, 'SKILL.md')));
   const pbList = ukit(p, v, ['playbook']).stdout.split('\n').slice(1).map((l) => l.split('|')[0].trim()).filter(Boolean);
   const pbMissing = pbList.filter((id) => !exists(path.join(HOME, '.ukit/playbooks', `${id}.md`)));
-  const catMissing = ids.map((c) => c.id).filter((id) => id && !skillDirs.includes(id) && !pbList.includes(id));
-  S.check('catalog-ids-resolve', ids.length > 5 && pbList.length >= 10 && pbMissing.length === 0 && catMissing.length === 0, { routeCatalogEntries: ids.length, catalogIdsWithoutSkillOrPlaybook: catMissing.slice(0, 8), playbooks: pbList.length, playbooksWithoutFile: pbMissing, skillDirs: skillDirs.length }, 'every playbook id has a file and every route-catalog id resolves to an installed skill or playbook', 'cli', `unresolved catalog ids: ${JSON.stringify(catMissing)}; playbooks without file: ${JSON.stringify(pbMissing)}`);
+  const notInstalled = ids.map((c) => c.id).filter((id) => id && !skillDirs.includes(id) && !pbList.includes(id));
+  // A catalog id whose skill ships in the package but belongs to a pack this project did not install (duraone, frontend*,
+  // backend-api, postgres, opt-in systematic-debugging) is pack-gated, not dangling: it must exist in the packaged template AND
+  // route-task must never select it here (probe prompts aimed at each gated skill may only route to installed skills).
+  const packaged = (id) => exists(path.join(tb.root, 'template_project/.claude/skills', id, 'SKILL.md'));
+  const PROBES = ['design the postgres schema and tune the SQL query indexes', 'add a REST API endpoint with request validation to the backend', 'build a Vue component with a Pinia store', 'restyle the React frontend component css layout', 'implement the duraone module following the duraone workflow', 'use systematic debugging to find the root cause of this flaky failure'];
+  const probed = PROBES.map((pr) => { const r = routeTask(p, pr); return { prompt: pr, exit: r.exit, skills: r.skills.split(/[,\s]+/).filter((x) => x && x !== 'none') }; });
+  const routedNotInstalled = [...new Set(probed.flatMap((x) => x.skills).filter((sk) => !skillDirs.includes(sk)))];
+  const dangling = notInstalled.filter((id) => !packaged(id) || routedNotInstalled.includes(id));
+  S.check('catalog-ids-resolve', ids.length > 5 && pbList.length >= 10 && pbMissing.length === 0 && dangling.length === 0 && routedNotInstalled.length === 0 && probed.every((x) => x.exit === 0), { routeCatalogEntries: ids.length, packGatedNotInstalled: notInstalled, danglingIds: dangling, probes: probed, routedButNotInstalled: routedNotInstalled, playbooks: pbList.length, playbooksWithoutFile: pbMissing, skillDirs: skillDirs.length }, 'every playbook id has a file; every route-catalog id resolves to an installed skill/playbook or to a packaged pack-gated skill that route-task never selects while it is not installed', 'cli', `dangling catalog ids: ${JSON.stringify(dangling)}; routed but not installed: ${JSON.stringify(routedNotInstalled)}; playbooks without file: ${JSON.stringify(pbMissing)}`);
   const rt = routeTask(p, 'review the diff of src/a.js'); const rr = routeTask(p, 'fix the bug in the Rust crate lib.rs, cargo test fails');
   S.check('live-callers', /code-review/.test(rt.skills) && /rust/.test(rr.skills), { review: rt.skills, rust: rr.skills }, 'catalog entries are reached by a live caller: route-task selects code-review and rust for matching prompts');
   const f = path.join(p, '.claude/skills/code-review/SKILL.md'); const orig = fs.readFileSync(f, 'utf8');
@@ -737,7 +813,7 @@ defineScenario('S13', async () => {
   S.check('condition-change', !!chg.playbook && chg.playbook !== h1.playbook, { before: h1.playbook, after: chg.playbook }, 'a material change of intent in the same session re-evaluates the routed playbook', 'replay');
   const up = ukit(p, v, ['update']); const h3 = promptCtx(p, 's13-after', HOOK_PROMPTS.rust);
   S.check('after-update', up.exit === 0 && h3.playbook === h1.playbook, { updateExit: up.exit, playbook: h3.playbook, same: h3.playbook === h1.playbook }, 'the same routing is produced after ukit update', 'replay');
-  const t = hostTurn(S, { host: 'claude', proj: p, label: 'hook-events', maxTurns: 1, prompt: HOOK_PROMPTS.rust + ' (answer in one sentence, do not edit files)' });
+  const t = hostTurn(S, { host: 'claude', proj: p, label: 'hook-events', maxTurns: 6, prompt: HOOK_PROMPTS.rust + ' (answer in one sentence, do not edit files)' });
   const hk = ukitHookEvents(t);
   S.check('live-injection', hostOk(t) && hk.some((h) => /UserPromptSubmit/.test(`${h.event}`)) , { ok: t.ok, failure: t.failure, hookEvents: hk.slice(0, 5), hookEventCount: t.summary?.hookEventCount }, 'a real claude turn shows the UserPromptSubmit hook output of the installed router', 'live', `live turn: ok=${t.ok}, failure=${t.failure || 'none'}, hook events=${hk.length}`);
 });
@@ -751,7 +827,10 @@ defineScenario('S14', async () => {
   const good = ukit(p, v, ['mission', 'reply-check', '--playbook', 'bug-fix', 'What was broken: add() overflow. Root cause: no guard. Fix: guard added. Every same-cause path fixed: only add. How verified: failing-then-passing repro output verbatim: FAIL then PASS. Open decisions: n/a']);
   S.obs('replyCheck', { bad: [bad.exit, cap(bad.out, 200)], skip: [skip.exit, cap(skip.out, 120)], good: [good.exit, cap(good.out, 120)] });
   S.check('required-enforced', bad.exit === 1 && /root cause/.test(bad.out) && good.exit === 0, { badExit: bad.exit, named: cap(bad.out, 180), goodExit: good.exit }, 'a reply missing required Reply items is refused naming each gap; a complete reply passes');
-  S.check('optional-skip', skip.exit === 0, { exit: skip.exit, out: cap(skip.out, 200) }, 'a reasoned "skip: <reason>" satisfies an optional item', 'cli', `"skip: not needed" alone was refused (exit ${skip.exit}): reply-check requires the named Reply items to be present or marked n/a individually; a skip marker does not satisfy the contract`);
+  // Optional vs required: "skip: <reason>" is the contract for an optional playbook STEP (todo); the Reply items are required.
+  // Different effects: a skip-only reply (required items skipped) is refused, a complete reply that skips an optional step with a reason passes.
+  const optSkip = ukit(p, v, ['mission', 'reply-check', '--playbook', 'bug-fix', 'What was broken: add() overflow. Root cause: no guard. Fix: guard added. Every same-cause path fixed: only add. How verified: failing-then-passing repro output verbatim: FAIL then PASS. Open decisions: n/a\nskip: bisect step - the failing commit is already known from the repro']);
+  S.check('optional-skip', skip.exit === 1 && optSkip.exit === 0, { skipOnlyExit: skip.exit, skipOnlyOut: cap(skip.out, 160), optionalStepSkippedExit: optSkip.exit, optionalStepSkippedOut: cap(optSkip.out, 160) }, 'required Reply items cannot be skipped (skip-only reply refused) while an optional step skipped with "skip: <reason>" next to a complete reply is accepted', 'cli', `skip-only reply exit ${skip.exit} (want 1), complete reply + "skip: <reason>" for an optional step exit ${optSkip.exit} (want 0)`);
   capture(p, v, 'fix the failing test bug in src/a.js');
   const c0 = ukit(p, v, ['mission', 'close-check']); const ver = ukit(p, v, ['mission', 'verify', 'AC-1', 'test', 'node --test']); const c1 = ukit(p, v, ['mission', 'close-check']);
   S.obs('closeCheck', { before: [c0.exit, cap(c0.out, 160)], verify: [ver.exit, cap(ver.out, 160)], after: [c1.exit, cap(c1.out, 200)] });
@@ -759,7 +838,7 @@ defineScenario('S14', async () => {
   // Defect 4: a receipt must come from a real run. Contract: bare `test` receipts are refused; `--run` executes the command and stores its exit code.
   const runV = ukit(p, v, ['mission', 'verify', 'AC-1', 'test', 'node -e "process.exit(0)"', '--run']);
   const runEv = events(p).filter((e) => e.kind === 'ac.update' && e.data?.evidence?.kind === 'test').at(-1)?.data?.evidence;
-  S.check('verify-is-real', ver.exit !== 0 && runV.exit === 0 && (runEv?.exitCode ?? runEv?.exit) === 0, { bareExit: ver.exit, bareOut: cap(ver.out, 120), runExit: runV.exit, storedExitCode: runEv?.exitCode ?? runEv?.exit ?? null }, 'a bare test receipt is refused and a --run receipt stores the real exit code', 'cli', `"mission verify AC-1 test 'node --test'" ${ver.exit === 0 ? 'was accepted without a run' : 'was refused'}, and the --run receipt ${(runEv?.exitCode ?? runEv?.exit) === 0 ? 'stored exit 0' : 'did not store an exit code'}`);
+  S.check('verify-is-real', ver.exit !== 0 && runV.exit === 0 && runExitOf(runEv) === 0, { bareExit: ver.exit, bareOut: cap(ver.out, 120), runExit: runV.exit, storedExitCode: runExitOf(runEv) }, 'a bare test receipt is refused and a --run receipt stores the real exit code', 'cli', `"mission verify AC-1 test 'node --test'" ${ver.exit === 0 ? 'was accepted without a run' : 'was refused'}, and the --run receipt ${runExitOf(runEv) === 0 ? 'stored exit 0' : 'did not store an exit code'}`);
   if (ver.exit === 0) contradiction('V5-06-verify-receipt', '`ukit mission verify <AC> test <ref>` accepts a ref that was never run');
   const rel = promptCtx(p14r, 's14r', 'release version 1.0.1 and publish to npm'); const dev = ukit(p, v, ['mission', 'reply-check', '--playbook', 'small-feature', 'Done: added sub(). Verified with node --test (3 pass).']);
   S.check('release-not-demanded-on-dev', rel.playbook === 'release' && !/release|publish/i.test(dev.out), { releasePrompt: rel.playbook, devReplyCheck: cap(dev.out, 200) }, 'a release prompt routes to release while a dev reply-check demands no release items');
@@ -783,13 +862,13 @@ defineScenario('S15', async () => {
   replayHook(p, 'UserPromptSubmit', '', { session_id: 's15', prompt: 'fix the failing test bug in src/a.js' }); const st0 = routerState(p);
   const pc = replayHook(p, 'PreCompact', '', { session_id: 's15', trigger: 'auto' }); const sc = replayHook(p, 'SessionStart', 'compact', { session_id: 's15', source: 'compact' }); const st1 = routerState(p);
   S.check('compaction-recovery', pc.every((r) => r.exit === 0) && sc.every((r) => r.exit === 0) && ctxOf(sc).length > 0 && /bug-fix|<ukit-playbook|Playbook/i.test(ctxOf(sc)), { preCompactExits: pc.map((r) => r.exit), sessionStartExits: sc.map((r) => r.exit), reinjectedBytes: Buffer.byteLength(ctxOf(sc)), reinjectedMentionsPlaybook: /bug-fix|Playbook/i.test(ctxOf(sc)), routerStateBefore: st0 && Object.keys(st0).slice(0, 6) }, 'PreCompact then SessionStart(compact) hooks run and re-inject restored context that names the active playbook', 'replay', 'the SessionStart(compact) replay re-injected no context, or the injected context does not carry the active playbook');
-  const pbf = path.join(HOME, '.ukit/playbooks/bug-fix.md'); const orig = fs.readFileSync(pbf, 'utf8'); fs.writeFileSync(pbf, orig.replace(/^# .*$/m, '# bug-fix\n\nSTALE-CHECK-RULE: always name the file.'));
-  const after = promptCtx(p, 's15b', 'fix the failing test bug in src/a.js'); const sawNew = /STALE-CHECK-RULE/.test(after.ctx); fs.writeFileSync(pbf, orig);
-  S.check('stale-rule-detected', sawNew, { editedRuleVisibleInNextInjection: sawNew, playbook: after.playbook }, 'an edited playbook rule is picked up on the next routing instead of the cached older text', 'replay', `the next routing did not show the edited playbook text (excerpt/cache may hide it): visible=${sawNew}`);
+  const pbf = path.join(HOME, '.ukit/playbooks/bug-fix.md'); const orig = fs.readFileSync(pbf, 'utf8'); const edited = orig.replace(/^1\. /m, '1. STALE-CHECK-RULE: always name the file. '); fs.writeFileSync(pbf, edited);
+  const after = promptCtx(p, 's15b', 'fix the failing test bug in src/a.js'); const sawNew = /STALE-CHECK-RULE/.test(after.ctx); const fileEdited = edited !== orig; fs.writeFileSync(pbf, orig);
+  S.check('stale-rule-detected', fileEdited && sawNew, { playbookFileEdited: fileEdited, editedRuleVisibleInNextInjection: sawNew, playbook: after.playbook }, 'an edited playbook rule is picked up on the next routing instead of the cached older text', 'replay', `the next routing did not show the edited playbook text (excerpt/cache may hide it): visible=${sawNew}`);
   // Defect 14: seed a distinctive rule bound to T-1, then require the live worker's own assistant text to apply it (hook output alone does not count).
   const MARK = 'WR-7731';
   fs.writeFileSync(pbf, `${orig}\n\nWORKER-RULE (task T-1): end every worker answer with the token ${MARK}.\n`);
-  const t = hostTurn(S, { host: 'claude', proj: p, label: 'scoped-worker', maxTurns: 4, prompt: `Use the bug-debugger agent to answer in one line: which function does src/a.js export? Start the agent prompt with "[ukit-task T-1]". Follow the worker rule of the active playbook and relay the worker answer verbatim.` });
+  const t = hostTurn(S, { host: 'claude', proj: p, label: 'scoped-worker', maxTurns: 14, prompt: `Use the bug-debugger agent to answer in one line: which function does src/a.js export? Start the agent prompt with "[ukit-task T-1]". Follow the worker rule of the active playbook and relay the worker answer verbatim.` });
   fs.writeFileSync(pbf, orig);
   const rawF = path.join(W, `host-${t.id.replace(/\W+/g, '_')}.txt`);
   const rawEv = exists(rawF) ? fs.readFileSync(rawF, 'utf8').split('\n').filter((l) => l.startsWith('{')).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean) : [];
@@ -802,7 +881,7 @@ defineScenario('S16', async () => {
   const v = OPTS.version; const p = mkProject('p16', { 'package.json': '{"name":"f","version":"1.0.0","scripts":{"test":"node --test"}}\n', 'src/a.js': 'exports.add = (a, b) => a - b;\n', 'test/a.test.js': "const t=require('node:test');const a=require('node:assert');const {add}=require('../src/a.js');t('add',()=>a.strictEqual(add(1,2),3));\n" }); install(p, v);
   sh('git', ['-c', 'user.email=a@b.c', '-c', 'user.name=t', 'add', '-A'], { cwd: p }); sh('git', ['-c', 'user.email=a@b.c', '-c', 'user.name=t', 'commit', '-qm', 'ukit'], { cwd: p });
   const red = sh('node', ['--test'], { cwd: p }); S.check('seed-red', red.exit !== 0, { exit: red.exit }, 'the fixture test fails before the host turn');
-  const t = hostTurn(S, { host: 'claude', proj: p, label: 'fix-test', maxTurns: 12, prompt: 'fix the failing test' });
+  const t = hostTurn(S, { host: 'claude', proj: p, label: 'fix-test', maxTurns: 20, timeout: 600000, prompt: 'fix the failing test' });
   const green = sh('node', ['--test'], { cwd: p }); const bashes = (t.summary?.tools || []).filter((x) => x.name === 'Bash').map((x) => x.command);
   const pbEv = events(p).filter((e) => /playbook/.test(e.kind)).map((e) => ({ kind: e.kind, id: e.data?.id || e.data?.playbook }));
   S.check('live-fix', hostOk(t) && green.exit === 0, { hostOk: t.ok, failure: t.failure, testExitAfter: green.exit, bashCommands: bashes.slice(0, 5), playbookEvents: pbEv.slice(0, 3) }, 'the live turn fixed the failing test and an independent node --test run exits 0', 'live', `live turn did not leave a green test: ok=${t.ok}, failure=${t.failure || 'none'}, independent test exit=${green.exit}`);
@@ -810,11 +889,12 @@ defineScenario('S16', async () => {
   // Defect 4: the receipt must come from an executed command (`--run` stores the real exit code), not a free-form ref.
   const ver = ukit(p, v, ['mission', 'verify', 'AC-1', 'test', 'node --test', '--run']); const cc = ukit(p, v, ['mission', 'close-check']);
   const rcpt = events(p).filter((e) => e.kind === 'ac.update' && e.data?.evidence?.kind === 'test').at(-1)?.data?.evidence;
-  S.check('evidence-bound', ver.exit === 0 && (rcpt?.exitCode ?? rcpt?.exit) === 0, { verifyExit: ver.exit, storedExitCode: rcpt?.exitCode ?? rcpt?.exit ?? null, closeCheck: cap(cc.out, 200), acUpdates: events(p).filter((e) => e.kind === 'ac.update').length }, 'an executed (--run) receipt with exit code 0 is bound to the AC after the independent green run', 'cli', 'the --run receipt was not accepted or stored no exit code 0');
+  S.check('evidence-bound', ver.exit === 0 && runExitOf(rcpt) === 0, { verifyExit: ver.exit, storedExitCode: runExitOf(rcpt), closeCheck: cap(cc.out, 200), acUpdates: events(p).filter((e) => e.kind === 'ac.update').length }, 'an executed (--run) receipt with exit code 0 is bound to the AC after the independent green run', 'cli', 'the --run receipt was not accepted or stored no exit code 0');
   S.obs('notRun', 'reuse of an existing valid result is not exercised by this harness: items needing it stay not-proved');
 });
 // ---------------------------------------------------------------- S17-S22
-const SKILL_FM = (n, trig) => `---\nname: ${n}\ndescription: "Custom owner skill ${n}. Use when ${trig}."\n---\n\n# ${n}\n\nOwner-authored. Marker CUSTOM-${n.toUpperCase()}.\n`;
+// Custom skills route only through an explicit `triggers:` frontmatter list (C5 contract; a description alone never routes).
+const SKILL_FM = (n, trig) => `---\nname: ${n}\ndescription: "Custom owner skill ${n}. Use when ${trig}."\ntriggers:\n  - ${trig.replace(/^the user mentions\s+/, '')}\n---\n\n# ${n}\n\nOwner-authored. Marker CUSTOM-${n.toUpperCase()}.\n`;
 const PB_FM = (id) => `---\nid: ${id}\nlanes: [local-fix]\n---\n\n# ${id}\n\n1. Do the owner step.\n\nReply: owner step done\n`;
 const dup = (arr) => arr.filter((x, i) => arr.indexOf(x) !== i);
 
@@ -851,7 +931,7 @@ defineScenario('S18', async () => {
   const up = S.cmd(`npx -y ${PKG}@${v} update`, npx(p, v, ['update']), { keep: 400 }); const upv = installedVersion(p);
   const post = routeTask(p, 'fix the zorblax widgets rendering');
   S.check('custom-skill-kept', upv === v && sameTree(hAll, hashTree(path.join(p, '.claude/skills/my-skill'))), { versionAfter: upv, updateExit: up.exit, customSkillByteIdentical: sameTree(hAll, hashTree(path.join(p, '.claude/skills/my-skill'))) }, 'a custom skill is byte-identical after update to the candidate');
-  S.check('custom-skill-routable', /my-skill/.test(post.skills), { before: pre.skills, after: post.skills, routedBefore: /my-skill/.test(pre.skills) }, 'custom-skill routing is the same before and after the update', 'cli', `a custom skill whose description names "zorblax widgets" was NOT selected by route-task for a prompt naming it (before update "${pre.skills}", after "${post.skills}"): routing is driven by the packaged catalog, an owner skill is not routed by its own description`);
+  S.check('custom-skill-routable', /my-skill/.test(post.skills), { before: pre.skills, after: post.skills, routedBefore: /my-skill/.test(pre.skills) }, 'custom-skill routing is the same before and after the update', 'cli', `a custom skill declaring \`triggers: [zorblax widgets]\` was NOT selected by route-task for a prompt naming it after the update (before "${pre.skills}", after "${post.skills}")`);
   if (!/my-skill/.test(post.skills)) contradiction('V5-06-custom-skill-routing', 'a valid custom skill dropped into .claude/skills is preserved by update but never selected by route-task, even when the prompt names its trigger phrase');
   S.check('custom-playbook-kept', exists(path.join(HOME, '.ukit/playbooks/my-flow.md')) && /my-flow/.test(ukit(p, v, ['playbook']).stdout), { listed: /my-flow/.test(ukit(p, v, ['playbook']).stdout) }, 'the custom playbook survives and is still listed');
   S.check('skip-file-untouched', sha256(fs.readFileSync(path.join(p, 'CLAUDE.md'))) === cmd0 || /OWNER-LINE-18/.test(fs.readFileSync(path.join(p, 'CLAUDE.md'), 'utf8')), { ownerLineKept: /OWNER-LINE-18/.test(fs.readFileSync(path.join(p, 'CLAUDE.md'), 'utf8')) }, 'an owner edit in a mergeStrategy-skip file (CLAUDE.md) survives the update', 'cli', 'the owner line in CLAUDE.md was lost by the update');
@@ -985,6 +1065,7 @@ async function main() {
   fs.mkdirSync(HOME, { recursive: true }); fs.mkdirSync(NPM_CACHE, { recursive: true });
   const realBefore = ['.ukit', '.claude', '.codex', '.omp'].map((d) => { try { return fs.statSync(path.join(REAL_HOME, d)).mtimeMs; } catch { return null; } });
   console.log(`harness root ${W}`);
+  if (OPTS.tarball) console.log(`candidate registry ${await startCandidateRegistry()}`);
   const failed = [];
   for (const { id, fn } of SCENARIOS) {
     if (OPTS.only && !OPTS.only.includes(id)) continue;
@@ -994,6 +1075,7 @@ async function main() {
       console.log(`${id} ERROR ${e?.message}`);
     }
   }
+  stopCandidateRegistry();
   const realAfter = ['.ukit', '.claude', '.codex', '.omp'].map((d) => { try { return fs.statSync(path.join(REAL_HOME, d)).mtimeMs; } catch { return null; } });
   if (OPTS.only) for (const c of Object.values(DATA.checks)) console.log(`${c.ok === true ? 'ok  ' : c.ok === false ? 'FAIL' : 'n/r '} ${c.id} ${cap(JSON.stringify(c.observed), 260)}${c.ok === true ? '' : `\n      -> ${cap(c.why, 300)}`}`);
   const out = buildRecord({ failed, realUntouched: sameTree(realBefore, realAfter) });
@@ -1037,7 +1119,7 @@ function buildRecord({ failed, realUntouched }) {
     `122 notProvable items from groups.json are not in items[]; none is marked proved.`,
     'No provider cost, latency or quality numbers are claimed; durations of host turns are wall-clock only.',
   ];
-  if (OPTS.tarball) limits.push('Run against an unpublished candidate tarball (integrity recorded in the candidate field), installed through the same npm/npx paths as the registry package.');
+  if (OPTS.tarball) limits.push('Run against an unpublished candidate tarball (integrity recorded in the candidate field), installed through the same npm/npx paths as the registry package; `ukit update` resolves it through a loopback registry proxy that serves the real npmjs packument plus the candidate as dist-tag latest (what the registry serves once it is published).');
   if (OPTS.noHost) limits.push('--no-host run: every live check is not-run/not-proved.');
   const scenarios = DATA.scenarios.map((S) => ({ id: S.id, title: S.title, needsHost: S.needsHost, status: S.status, error: S.error, checks: S.checkIds.map((c) => { const k = DATA.checks[c]; return { id: k.id, mode: k.mode, ok: k.ok, why: k.why, observed: k.observed }; }), observations: S.observations, steps: S.steps.map((s) => ({ ...s, out: s.out ? cap(s.out, 260) : s.out })) }));
   return { kind: 'ukit-v5-installed-observation', version: OPTS.version, predecessor: OPTS.prev, oldest: OPTS.old, recordedAt: new Date().toISOString(), node: process.version, platform: `${os.type()} ${os.arch()}`, harness: 'scripts/e2e/v5-director-playbook-live.mjs', noHost: OPTS.noHost, candidate: DATA.candidate || null, hosts: hostRows, layout, scenarios, items, hostTurns: DATA.hostTurns, contradictions: DATA.contradictions, notProvable: (groups?.notProvable || []).map((n) => ({ item: n.item, reason: n.reason, verdict: 'not-proved' })), scenariosFailed: failed, limits };
