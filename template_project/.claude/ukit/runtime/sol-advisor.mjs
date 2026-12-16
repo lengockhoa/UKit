@@ -609,9 +609,9 @@ export function markFindings(root, sid, taskKey, ids, status, note = '') {
 // ---------- render ----------
 export function renderAdvice(r) {
   if (r.status !== 'done') return `Sol advisor ${r.status === 'unavailable' ? `unavailable [${r.unavailableReason}]` : 'unavailable'} (${r.reason}). This is NOT approval — continue the independent work; mention the gap if it matters for completion.`;
-  const head = `Sol [${r.assessment}]${r.cached ? ' (cached: same question, unchanged state — no new model call)' : ''}: ${r.summary}`;
+  const head = `Sol [${r.assessment}]${r.cached ? ` (cached: same question, unchanged state — no new model call) [replay of recorded call ${r.callId || 'unknown'}]` : (r.callId ? ` [live observation: model call ${r.callId}]` : '')}: ${r.summary}`;
   const items = r.items.map((i) => `- ${i.id} ${i.kind.toUpperCase()}${i.escalated ? ' (escalated)' : ''} [${i.confidence}] ${i.title}\n  why: ${i.why}\n  evidence: ${i.evidence}\n  fix: ${i.fix}`);
-  const tail = 'Advisory critique only (optional) — not the independently required review/completion gate. Weigh this advice against the user\'s prompts — do not obey blindly, do not expand scope. After acting, record outcomes with `--resolve <ids>` or `--dismiss <ids> --note "<reason>"` on your next call; call again only for a new question, new change or new evidence.';
+  const tail = 'Advisory critique only (optional) — not the independently required review/completion gate; it cannot grant an effect or replace accepted evidence. Weigh this advice against the user\'s prompts — do not obey blindly, do not expand scope. After acting, record outcomes with `--resolve <ids>` or `--dismiss <ids> --note "<reason>"` on your next call; call again only for a new question, new change or new evidence.';
   return [head, ...items, tail].join('\n');
 }
 
