@@ -18,7 +18,7 @@ or a named test that exists in its file; `node scripts/release/trace-master.mjs 
 | V5-06 | UKit-v5-ALL-PROMPTS.txt#L2542-3041 | numbered (NNN) | 500 | 238 | 262 | 0 | 0 |
 | V5-07 | UKit-v5-ALL-PROMPTS.txt#L3045-3544 | numbered (NNN) | 500 | 290 | 210 | 0 | 0 |
 | V5-08 | UKit-v5-ALL-PROMPTS.txt#L3548-4047 | numbered (NNN) | 500 | 293 | 207 | 0 | 0 |
-| V5-09 | UKit-v5-ALL-PROMPTS.txt#L4051-4550 | numbered (NNN) | 500 | 260 | 240 | 0 | 0 |
+| V5-09 | UKit-v5-ALL-PROMPTS.txt#L4051-4550 | numbered (NNN) | 500 | 263 | 237 | 0 | 0 |
 | V5-10 | UKit-v5-ALL-PROMPTS.txt#L4554-5053 | numbered (NNN) | 500 | 285 | 215 | 0 | 0 |
 | V5-11 | UKit-v5-ALL-PROMPTS.txt#L5057-5556 | numbered (NNN) | 500 | 144 | 351 | 0 | 5 |
 | V5-12 | UKit-v5-ALL-PROMPTS.txt#L5560-6059 | numbered (NNN) | 500 | 234 | 266 | 0 | 0 |
@@ -30,7 +30,7 @@ or a named test that exists in its file; `node scripts/release/trace-master.mjs 
 | V5-18 | UKit-v5-ALL-PROMPTS.txt#L8578-9077 | numbered (NNN) | 500 | 210 | 290 | 0 | 0 |
 | V5-19 | UKit-v5-ALL-PROMPTS.txt#L9081-9580 | numbered (NNN) | 500 | 176 | 324 | 0 | 0 |
 | V5-20 | UKit-v5-ALL-PROMPTS.txt#L9584-10083 | numbered (NNN) | 500 | 302 | 198 | 0 | 0 |
-| **Total** | | | 11789 | 5326 | 6448 | 5 | 10 |
+| **Total** | | | 11789 | 5329 | 6445 | 5 | 10 |
 
 UVE-P2 carry no printed requirement numbers; their ids are non-blank line ordinals.
 

@@ -2,14 +2,14 @@
   "kind": "ukit-v5-09-stop-installed",
   "scenarioFamily": "S34 stop",
   "version": "5.2.63",
-  "recordedAt": "2026-12-16T06:56:41.134Z",
+  "recordedAt": "2026-12-16T07:01:46.271Z",
   "node": "v22.22.1",
   "platform": "Darwin arm64",
   "candidate": {
-    "gitHead": "e1debc41043f0f32fe049e986abf210c5d137f2a",
+    "gitHead": "3ce392c4bf51a161a94c46a73dda59f4c460e6d0",
     "dirty": false,
     "packed": "npm pack of the working tree",
-    "integrity": "sha512-eBW2DxFcTnvaEY2Gz02nS+IR+kCsQgcF6NDcfxpXbUr3v4/EbW8U3xoRWaUVVy1YyrNGcXbWtdifbihiQvH13A==",
+    "integrity": "sha512-kYiT3wJsAf5s6BlMwGJq4OrTW3Cm0FIkJCdOb9XQJip4sQp1yM66uqdEzCjvnZQzMGWBvpz0GgkV+nqmUNmFBQ==",
     "installedInto": "isolated npm prefix + isolated HOME"
   },
   "layout": {
@@ -38,7 +38,7 @@
         "repoVersion": "5.2.63",
         "ukitResolvesInsideIsolatedPrefix": true,
         "cliVersionOutput": "ukit 5.2.63",
-        "tarballIntegrity": "sha512-eBW2DxFcTnvaEY2Gz02nS+IR+kCsQgcF6NDcfxpXbUr3v4/EbW8U3xoRWaUVVy1YyrNGcXbWtdifbihiQvH13A=="
+        "tarballIntegrity": "sha512-kYiT3wJsAf5s6BlMwGJq4OrTW3Cm0FIkJCdOb9XQJip4sQp1yM66uqdEzCjvnZQzMGWBvpz0GgkV+nqmUNmFBQ=="
       }
     },
     {
@@ -414,7 +414,7 @@
         "restoreExcerpt": [
           "OWNER STOP / BLOCKERS (context refresh does not re-authorize):",
           "- owner STOP in P-3: wait for a new owner prompt",
-          "goal G-7e51a5ef93 (from P-1): 2 dispatch(es), 1 running, 0 open job(s) [STOPPED]",
+          "goal G-e04b94b2a8 (from P-1): 2 dispatch(es), 1 running, 0 open job(s) [STOPPED]",
           "- pa1 [running] T-1 r1: edit report -> stop requested: confirm it ended"
         ]
       }
@@ -487,7 +487,7 @@
         "afterResume": {
           "bashDenied": false,
           "newDispatchExit": 0,
-          "newDispatchOut": "[UKit] mission: dispatch pw3 on goal G-7e51a5ef93; run `ukit mission dispatch end pw3` when it finishes.",
+          "newDispatchOut": "[UKit] mission: dispatch pw3 on goal G-e04b94b2a8; run `ukit mission dispatch end pw3` when it finishes.",
           "newDispatchRecordedOpen": true
         }
       }
@@ -525,7 +525,7 @@
         "otherHookAgent": "Another session holds the controller lease for this mission: only it may dispatch. Do not retry; wait for its lease to expire or hand over explicitly.",
         "holderDispatchStart": {
           "exit": 0,
-          "out": "[UKit] mission: dispatch w1 on goal G-f8db043ccd (goal activated); run `ukit mission dispatch end w1` when it finishes."
+          "out": "[UKit] mission: dispatch w1 on goal G-f85dbd418b (goal activated); run `ukit mission dispatch end w1` when it finishes."
         },
         "dispatchesRecordedForOther": 0
       }
@@ -1240,7 +1240,11 @@
       "checks": [
         "S34.controller-mismatch-diagnosis"
       ],
-      "textSha": "09bc33092ea7631a"
+      "textSha": "09bc33092ea7631a",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Unchanged by the fix. Still mapped only to S34.controller-mismatch-diagnosis; only `controller acquire` names holder+generation from controller.json - dispatch start (\"not recorded (controller-held)\"), job start, plan evidence and the hook deny still name no holder, and no provenance (which prompt/when/how the lease or dispatch ownership arose) is diagnosed. The now-passing foreign-dispatch check names the owning session but is not mapped to 206 and is not provenance either."
+      }
     },
     {
       "item": "V5-09:208",
@@ -1411,7 +1415,10 @@
         "S34.ordinary-turn-end-not-released",
         "S34.stop-turn-end-released"
       ],
-      "textSha": "a0515fe8de384fd7"
+      "textSha": "a0515fe8de384fd7",
+      "audit": {
+        "verdict": "accepted"
+      }
     },
     {
       "item": "V5-09:249",
@@ -1434,7 +1441,11 @@
       "checks": [
         "S34.state-change-valid-state-usable"
       ],
-      "textSha": "bd3409535b6ebff4"
+      "textSha": "bd3409535b6ebff4",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Harness coverage unchanged: only one material input (route-state file) of the three named subjects (owner control path, native hooks, task runtime) is changed; the outside-session usability observation is still taken in stop-fence before the deletion; the new dispatch is after an explicit resume, not under the changed input."
+      }
     },
     {
       "item": "V5-09:253",
@@ -1465,7 +1476,11 @@
         "S34.logs-plans-not-control",
         "S34.stop-wording-en-vi"
       ],
-      "textSha": "9ff4010baf8dc6cb"
+      "textSha": "9ff4010baf8dc6cb",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Unchanged: process/evidence-discipline instruction about how the outcome \"verified owner STOP applies to the exact task\" (#241) is verified; the harness proves an adjacent product property (log/plan/prediction prompts are not classified as STOP). Same template as #410, still open."
+      }
     },
     {
       "item": "V5-09:259",
@@ -1888,16 +1903,24 @@
         "S34.adapter-parity",
         "S34.resume-lifts-fence"
       ],
-      "textSha": "39df9eff2364dab9"
+      "textSha": "39df9eff2364dab9",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "The fixed wording removes the hook-output/scope contradiction I flagged, but the other reasons stand: omp is still an in-process import of the installed bridge with an empty ctx (not the omp host path), and cancellation/monitoring is still not compared per adapter (omp cancellation/monitoring never observed; Claude only listing-at-STOP; Codex refusal-recorded-killed)."
+      }
     },
     {
       "item": "V5-09:404",
       "verdict": "proved",
-      "why": "a second session (cB) was put in ownership conflict with the lease holder (cA) through the installed CLI and hook: acquire, dispatch start, job start and plan evidence each exit 1 with the reason controller-held, acquire names the holder and generation equal to controller.json on disk, the hook deny states another session holds the lease; the holder succeeds (counterfactual). The one unclear case (dispatch end of the holder's dispatch reports unknown-dispatch) is recorded as a finding",
+      "why": "a second session (cB) was put in ownership conflict with the lease holder (cA) through the installed CLI and hook: acquire, dispatch start, job start and plan evidence each exit 1 with the reason controller-held, acquire names the holder and generation equal to controller.json on disk, the hook deny states another session holds the lease; the holder succeeds (counterfactual). Ending the holder's dispatch from cB is refused with foreign-dispatch naming the owning session cA and leaves the dispatch running",
       "checks": [
-        "S34.controller-mismatch-diagnosis"
+        "S34.controller-mismatch-diagnosis",
+        "S34.foreign-dispatch-end-diagnosis"
       ],
-      "textSha": "7a95cc2c4927c565"
+      "textSha": "7a95cc2c4927c565",
+      "audit": {
+        "verdict": "accepted"
+      }
     },
     {
       "item": "V5-09:410",
@@ -1958,7 +1981,10 @@
         "S34.hook-entry-points-resolve",
         "S34.stop-fence"
       ],
-      "textSha": "adcd317c55a39bbd"
+      "textSha": "adcd317c55a39bbd",
+      "audit": {
+        "verdict": "accepted"
+      }
     },
     {
       "item": "V5-09:418",
@@ -2281,5 +2307,12 @@
     "macOS only, one Node version, fresh install of the candidate; the `ukit update` path from a predecessor was not run.",
     "No baseline candidate and no timing/resource measurement: no claim of fewer loops, lower latency or lower cost is made.",
     "STOP wording coverage is the fixed phrase table recorded in the checks (English and Vietnamese); other languages and paraphrases are not claimed."
-  ]
+  ],
+  "audit": {
+    "by": "independent read-only reviewer, 2026-12-16",
+    "head": "ef50db884dfdc863fbd9e3e63c8baaf827ee0bd0",
+    "rule": "only items with verdict proved AND audit.verdict accepted close a ledger item",
+    "accepted": 3,
+    "rejected": 4
+  }
 }
