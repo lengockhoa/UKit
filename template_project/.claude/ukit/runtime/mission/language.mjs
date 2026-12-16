@@ -220,7 +220,7 @@ export function putNormalized({ projectRoot, missionId, sha, english, mapping, s
     if (fs.existsSync(f)) return { ok: false, reason: 'budget-exhausted', existing: getNormalized(projectRoot, missionId, sha) };
     fs.mkdirSync(path.dirname(f), { recursive: true });
     const built = !Array.isArray(mapping) && typeof source === 'string' ? buildMapping(source, english) : null;
-    const rec = { sourceSha256: sha, english, mapping: Array.isArray(mapping) ? mapping : (built?.mapping || []), ...(built ? { coverage: built.coverage, mappingMethod: 'deterministic-blocks-v1' } : {}), calls: 1, model: String(model), ...(producer ? { producer: String(producer).slice(0, 120) } : {}), ...(binding?.promptId ? { promptId: String(binding.promptId).slice(0, 40), ownerSession: binding.sessionKey ? String(binding.sessionKey).slice(0, 120) : null } : {}), missionId, ts: Date.now() };
+    const rec = { sourceSha256: sha, english, mapping: Array.isArray(mapping) ? mapping : (built?.mapping || []), ...(built ? { coverage: built.coverage, mappingMethod: 'deterministic-blocks-v1' } : {}), calls: 1, model: String(model), ...(producer ? { producer: String(producer).slice(0, 120) } : {}), ...(binding?.promptId ? { promptId: String(binding.promptId).slice(0, 40), ownerSession: binding.sessionKey ? String(binding.sessionKey).slice(0, 120) : null, ...(Number.isInteger(binding.controllerGeneration) ? { controllerGeneration: binding.controllerGeneration } : {}) } : {}), missionId, ts: Date.now() };
     const tmp = `${f}.${process.pid}.${Math.random().toString(36).slice(2, 8)}.tmp`;
     fs.writeFileSync(tmp, JSON.stringify(rec));
     try { linkOrCopyExclusive(tmp, f); } finally { try { fs.rmSync(tmp, { force: true }); } catch { /* best effort */ } } // atomic + no-clobber
@@ -277,7 +277,9 @@ function clearIntent(f) {
 // CLI split of requestNormalized for agent-side translation (Claude Code, Codex, omp): `ukit mission normalize --reserve`
 // runs the election step only; the agent translates only on `reserved`, then `--file` stores the result and clears it.
 // -> {status:'accepted', record} | {status:'reserved'} | {status:'pending', owner, ts} | {status:'refused', reason}
-export function reserveNormalized({ projectRoot, missionId, sha, owner = `pid-${process.pid}`, staleMs = 120000 }) {
+// `binding` ({promptId, sessionKey, controllerGeneration}) is stored on the reservation: the in-flight work stays attributable to
+// the operation (prompt) and controller (session lease generation) that started it, also after a controller change.
+export function reserveNormalized({ projectRoot, missionId, sha, owner = `pid-${process.pid}`, staleMs = 120000, binding = null }) {
   if (!SHA.test(sha)) return { status: 'refused', reason: 'bad-sha' };
   const f = intentFile(projectRoot, missionId, sha);
   for (let i = 0; i < 3; i += 1) {
@@ -285,18 +287,21 @@ export function reserveNormalized({ projectRoot, missionId, sha, owner = `pid-${
     if (hit) { clearIntent(f); return { status: 'accepted', record: hit }; }
     try {
       fs.mkdirSync(path.dirname(f), { recursive: true });
-      fs.writeFileSync(f, JSON.stringify({ owner, ts: Date.now(), missionId, sha }), { flag: 'wx' });
+      fs.writeFileSync(f, JSON.stringify({ owner, ts: Date.now(), missionId, sha, ...(binding ? { binding } : {}) }), { flag: 'wx' });
       return { status: 'reserved' };
     } catch (e) {
       if (e?.code !== 'EEXIST') return { status: 'refused', reason: 'error' };
       const st = intentState(f);
       if (!st) continue; // released meanwhile: re-enter the election
-      if (Date.now() - st.ts <= staleMs) return { status: 'pending', owner: st.it?.owner, ts: st.ts };
+      if (Date.now() - st.ts <= staleMs) return { status: 'pending', owner: st.it?.owner, ts: st.ts, binding: st.it?.binding ?? null };
       takeOverStale(f, st);
     }
   }
   return { status: 'pending' };
 }
+
+// The live reservation record (owner, ts, binding) or null: how a producer reads back who and which operation it was elected for.
+export const reservationOf = (projectRoot, missionId, sha) => (SHA.test(sha) ? readIntent(intentFile(projectRoot, missionId, sha)) : null);
 
 // ownerPrefix given: only a reservation whose owner starts with it is released (a worker never drops another's election).
 // -> {released, owner?}

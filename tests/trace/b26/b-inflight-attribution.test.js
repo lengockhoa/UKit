@@ -1,15 +1,16 @@
 // @test-size small
-// Lane B family 8: in-flight / accepted work keeps the controller (session lease generation or owning session) and the
+// Lane B family 8: in-flight / accepted work (incl. the real `ukit mission normalize --reserve` path) keeps the controller (session lease generation or owning session) and the
 // operation id that started it, across a controller change, a foreign completion and a concurrent requester. 4 cases.
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { cleanRoots, mkRoot, setup } from './_laneB-helpers.js';
-import { recordPrompt } from '../../../template_project/.claude/ukit/runtime/mission/journal.mjs';
+import { cleanRoots, cli, mkRoot, setup } from './_laneB-helpers.js';
+import { runHook } from '../../../template_project/.claude/hooks/mission-capture.mjs';
+import { listPrompts, recordPrompt } from '../../../template_project/.claude/ukit/runtime/mission/journal.mjs';
 import { readEvents } from '../../../template_project/.claude/ukit/runtime/mission/store.mjs';
 import { acquireController, controllerStatus } from '../../../template_project/.claude/ukit/runtime/mission/controller.mjs';
 import { dispatchStart, dispatchEnd, goalStatus } from '../../../template_project/.claude/ukit/runtime/mission/goal.mjs';
-import { requestNormalized, releaseNormalizedIntent } from '../../../template_project/.claude/ukit/runtime/mission/language.mjs';
+import { getNormalized, reservationOf } from '../../../template_project/.claude/ukit/runtime/mission/language.mjs';
 import { planAdaptiveDecomposition, emitResumableRun } from '../../../template_project/.claude/ukit/index/route-task.mjs';
 import { dispatchSubtask, completeSubtask } from '../../../template_project/.claude/ukit/runtime/plan-dispatch.mjs';
 import { readResumableRun } from '../../../template_project/.claude/ukit/runtime/resumable-run.mjs';
@@ -99,21 +100,44 @@ describe('lane B in-flight attribution', () => {
     expect((await stored()).attempts[t1.id]).toBeUndefined();
   });
 
-  it('[V5-01:090] an in-flight requirement normalization stays reserved to its producer; others wait, cannot release it, and reuse its record', async () => {
+  it('[V5-01:090] ukit mission normalize --reserve keeps the in-flight translation attributed to its session, prompt and controller generation', async () => {
     const c = setup('s1');
-    const sha = 'a'.repeat(64);
-    let finish;
-    const gate = new Promise((r) => { finish = r; });
-    const first = requestNormalized({ projectRoot: c.projectRoot, missionId: c.missionId, sha, owner: 's1:op-norm-1', source: 'Thêm xuất CSV', produce: async () => { await gate; return 'Add CSV export'; }, model: 'm-1' });
-    await new Promise((r) => setImmediate(r));
-    // a second requester sees the reservation attributed to the original controller and operation
-    const waiting = await requestNormalized({ projectRoot: c.projectRoot, missionId: c.missionId, sha, owner: 's2:op-norm-2', produce: async () => { throw new Error('must not run'); } });
-    expect(waiting).toMatchObject({ status: 'pending', owner: 's1:op-norm-1' });
-    expect(releaseNormalizedIntent({ projectRoot: c.projectRoot, missionId: c.missionId, sha, ownerPrefix: 's2:' })).toEqual({ released: false, owner: 's1:op-norm-1' });
-    finish();
-    const done = await first;
-    expect(done).toMatchObject({ status: 'accepted', produced: true, record: { english: 'Add CSV export', producer: 's1:op-norm-1', model: 'm-1', missionId: c.missionId } });
-    const reused = await requestNormalized({ projectRoot: c.projectRoot, missionId: c.missionId, sha, owner: 's2:op-norm-3', produce: async () => { throw new Error('must not run'); } });
-    expect(reused).toMatchObject({ status: 'accepted', reused: true, record: { producer: 's1:op-norm-1' } });
+    const prompt = (text) => runHook({ projectRoot: c.projectRoot, deadlineMs: 3000, env: {}, payload: { hook_event_name: 'UserPromptSubmit', prompt: text, session_id: 's1' } });
+    const ukit = (sk, ...a) => cli(c.projectRoot, sk, ...a);
+    await prompt('Thêm chức năng xuất CSV cho trang báo cáo của khách hàng');
+    const [p1] = listPrompts(c.projectRoot, c.missionId, { origin: 'user' });
+    expect(p1).toMatchObject({ promptId: 'P-1', lang: 'vi', sessionKey: 's1' });
+    // s1 takes control (generation 1) and reserves the translation of P-1 through the real CLI
+    expect(await ukit('s1', 'controller', 'acquire', '--ttl-min', '1')).toMatchObject({ exitCode: 0 });
+    const r1 = await ukit('s1', 'normalize', '--prompt', 'P-1', '--reserve');
+    expect(r1).toMatchObject({ exitCode: 0 });
+    expect(r1.out).toMatch(/reserved normalization of P-1/);
+    const held = reservationOf(c.projectRoot, c.missionId, p1.textSha256);
+    expect(held.owner).toMatch(/^s1-\d+$/);
+    expect(held.binding).toEqual({ promptId: 'P-1', sessionKey: 's1', controllerGeneration: 1 });
+    // the controller changes while the translation is in flight: s2 takes over as generation 2
+    expect(await acquireController({ projectRoot: c.projectRoot, missionId: c.missionId, sessionKey: 's2', now: Date.now() + 120_000 })).toMatchObject({ ok: true, generation: 2, tookOver: true });
+    expect(controllerStatus(c.projectRoot, c.missionId)).toMatchObject({ owner: 's2', generation: 2 });
+    // the new controller sees the reservation attributed to the original session and generation, may not translate again, and cannot release it
+    const r2 = await ukit('s2', 'normalize', '--prompt', 'P-1', '--reserve');
+    expect(r2.exitCode).toBe(0);
+    expect(r2.out).toContain(`(do not translate again). Reserved by ${held.owner}, controller generation 1.`);
+    const rel = await ukit('s2', 'normalize', '--prompt', 'P-1', '--release');
+    expect(rel).toMatchObject({ exitCode: 1 });
+    expect(rel.out).toContain(`reservation of P-1 is held by ${held.owner}`);
+    expect(reservationOf(c.projectRoot, c.missionId, p1.textSha256).owner).toBe(held.owner);
+    // the original session delivers: the accepted record keeps its session, prompt, producer and generation 1 (not the current generation 2)
+    fs.writeFileSync(path.join(c.projectRoot, 'english.md'), 'Add a CSV export feature to the customer report page\n');
+    const done = await ukit('s1', 'normalize', '--prompt', 'P-1', '--file', 'english.md');
+    expect(done).toMatchObject({ exitCode: 0 });
+    expect(done.out).toMatch(/English representation stored for P-1/);
+    const stored = getNormalized(c.projectRoot, c.missionId, p1.textSha256);
+    expect(stored).toMatchObject({ promptId: 'P-1', ownerSession: 's1', controllerGeneration: 1, missionId: c.missionId });
+    expect(stored.producer).toBe(held.owner);
+    expect(reservationOf(c.projectRoot, c.missionId, p1.textSha256)).toBeNull();
+    // any later requester reuses the accepted work; it stays attributed to the original controller
+    const r3 = await ukit('s2', 'normalize', '--prompt', 'P-1', '--reserve');
+    expect(r3.out).toMatch(/already stored; reuse it/);
+    expect(getNormalized(c.projectRoot, c.missionId, p1.textSha256)).toMatchObject({ ownerSession: 's1', controllerGeneration: 1 });
   });
 });

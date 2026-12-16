@@ -1,12 +1,13 @@
 // @test-size small
 // Lane B family 7: the supported inputs of `ukit mission capture` (project/master binding) and of the candidate / owner
-// steering commands keep working, and each unsupported input fails with its stable message, exit 1 and no state change. 2 cases.
+// steering commands keep working, and each unsupported input fails with its stable message, exit 1 and no state change; owner STOP/resume go through the real capture hook. 2 cases.
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanRoots, cli, mkRoot, setup } from './_laneB-helpers.js';
-import { listPrompts, readPromptText, recordPrompt } from '../../../template_project/.claude/ukit/runtime/mission/journal.mjs';
+import { listPrompts, readPromptText } from '../../../template_project/.claude/ukit/runtime/mission/journal.mjs';
 import { readActive } from '../../../template_project/.claude/ukit/runtime/mission/store.mjs';
+import { runHook } from '../../../template_project/.claude/hooks/mission-capture.mjs';
 import { setPlan, readPlan } from '../../../template_project/.claude/ukit/runtime/mission/plan.mjs';
 
 afterEach(cleanRoots);
@@ -72,11 +73,25 @@ describe('lane B input and failure semantics', () => {
     // guard input: a command is required
     r = await s('guard');
     expect(r).toEqual({ exitCode: 1, out: '[UKit] mission: guard needs the command: ukit mission guard <command>' });
-    // owner steering input: a structured STOP record refuses new jobs with the stable message; read-only commands still pass
-    await recordPrompt({ projectRoot: c.projectRoot, missionId: c.missionId, sessionKey: 's1', text: 'stop', ownerStop: true });
+    // owner steering input: STOP and resume arrive as host UserPromptSubmit payloads through the real capture hook
+    const prompt = (text, extra = {}) => runHook({ projectRoot: c.projectRoot, deadlineMs: 3000, env: {}, payload: { hook_event_name: 'UserPromptSubmit', prompt: text, session_id: 's1', ...extra } });
+    const ownerStops = () => listPrompts(c.projectRoot, c.missionId, { origin: 'user' }).map((p) => [p.text, p.ownerStop]);
+    const refusal = /^\[UKit\] mission: refused: owner STOP is in effect for this task — no new job or side effect \(commit\/tag\/publish\) may start until the owner explicitly resumes\./;
+    expect((await prompt('Add CSV export to the report page')).code).toBe(0);
+    expect((await prompt('stop')).stdout).toMatch(/\[owner STOP\] state saved/);
     r = await s('plan', 'job', 'start', 'j-1', 'verify');
     expect(r.exitCode).toBe(1);
-    expect(r.out).toMatch(/^\[UKit\] mission: refused: owner STOP is in effect for this task — no new job or side effect \(commit\/tag\/publish\) may start until the owner explicitly resumes\./);
+    expect(r.out).toMatch(refusal);
     expect(await s('guard', 'git', 'log')).toEqual({ exitCode: 0, out: '[UKit] mission guard: allowed.' });
+    // a bare acknowledgement is not an explicit resume: the STOP still stands
+    await prompt('ok');
+    expect((await s('plan', 'job', 'start', 'j-1', 'verify')).out).toMatch(refusal);
+    // an explicit resume prompt lifts it; the supported job input then works
+    await prompt('continue with the release');
+    expect(ownerStops()).toEqual([['Add CSV export to the report page', false], ['stop', true], ['ok', false], ['continue with the release', false]]);
+    expect(await s('plan', 'job', 'start', 'j-1', 'verify')).toEqual({ exitCode: 0, out: expect.stringMatching(/^\[UKit\] mission plan: job j-1/) });
+    // structured host STOP signal (no STOP words in the text) is honoured by the same hook
+    await prompt('please look at the logs', { ukit_owner_input: 'contains-stop' });
+    expect((await s('plan', 'job', 'start', 'j-2', 'review')).out).toMatch(refusal);
   });
 });
