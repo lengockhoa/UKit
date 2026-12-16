@@ -1,11 +1,11 @@
 // @test-size small
 // Batch 22 lane 5: regression tests for known verification-environment failure classes (UVE-P2 §14),
 // driven through the real uve-preflight checks on a temp tree. 6 cases, temp fs only.
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { checkVerifyEnvironment } from '../../../template_project/.claude/ukit/index/uve-preflight.mjs';
+import { checkVerifyEnvironment, nestedSourceCopies } from '../../../template_project/.claude/ukit/index/uve-preflight.mjs';
 
 let root;
 const w = (rel, txt = 'x') => { const p = path.join(root, rel); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, txt); };
@@ -34,12 +34,21 @@ describe('preflight detects known verification-environment failure classes', () 
     const c = check('nested-source-copy');
     expect(c).toMatchObject({ ok: false, class: 'environment' });
     expect(c.detail).toContain(path.resolve(root).replace(/^[A-Za-z]:/, '').replace(/^[\\/]+/, '').split(/[\\/]/)[0]);
+    // The remedy never tells an agent to delete without the owner's confirmation.
+    expect(c.remedy).toMatch(/owner/);
+    expect(c.remedy).toMatch(/confirm/);
   });
 
   it('same-named dist/ and app/ folders (publish output, Electron app) are not reported as nested copies', () => {
     w('dist/package.json', JSON.stringify({ name: 'pf-fixture', version: '1.0.0' }));
     w('app/package.json', JSON.stringify({ name: 'pf-fixture', version: '1.0.0' }));
     expect(check('nested-source-copy').ok).toBe(true);
+    // Single-segment root (container WORKDIR /app with a real app/ folder) is never a nested copy.
+    const spy = vi.spyOn(fs, 'existsSync').mockReturnValue(true);
+    try {
+      expect(nestedSourceCopies(path.resolve('/app'))).toEqual([]);
+      expect(nestedSourceCopies(path.resolve('/srv/app'))).toEqual([path.resolve('/srv/app').replace(/^[A-Za-z]:/, '').replace(/^[\\/]+/, '').split(/[\\/]/)[0]]);
+    } finally { spy.mockRestore(); }
   });
 
   // UVE-P2 L312

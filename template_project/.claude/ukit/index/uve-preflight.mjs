@@ -21,11 +21,15 @@ const GENERATED_INDEX_FILES = Object.freeze(['meta.json', 'imports.json', 'files
 
 /** Nested copies of the source tree inside itself: the root's absolute path re-created under the root
  *  (copy with a full path). Same-named package folders (dist/, app/) are legitimate and never reported. */
-function nestedSourceCopies(rootDir) {
+// KEEP (test-only export): uvePreflightEnvironmentClasses.test.js pins the single-segment root rule.
+export function nestedSourceCopies(rootDir) {
   const root = path.resolve(rootDir);
   const found = [];
   const rel = root.replace(/^[A-Za-z]:/, '').replace(/^[\\/]+/, '');
-  if (rel && fs.existsSync(path.join(root, rel))) found.push(rel.split(/[\\/]/)[0]);
+  // A one-segment root (/app in a container) re-created under itself is an ordinary folder
+  // (Next.js/Rails app/), not a copy made with an absolute path: need at least two segments.
+  if (rel.split(/[\\/]/).filter(Boolean).length < 2) return found;
+  if (fs.existsSync(path.join(root, rel))) found.push(rel.split(/[\\/]/)[0]);
   return found;
 }
 
