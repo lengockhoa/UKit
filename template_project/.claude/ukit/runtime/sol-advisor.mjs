@@ -178,11 +178,17 @@ function git(cwd, args, max = 32 * 1024 * 1024) {
   try { return String(execFileSync('git', args, { cwd, stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: max, timeout: 15000 })); } catch { return ''; }
 }
 // V5-13: the one secret-path filter shared by the Sol advisor packet and the Sol review bundle (sol-review imports it).
+// It is a superset of the repo predicate src/index/sensitivePath.js (installed runtime cannot import src/; the
+// superset is locked by tests/hooks/s36SolSensitivePath.test.js): any .env* (an .env.example can hold real values),
+// key/cert/keystore files, credential/rc files (.npmrc .netrc .pypirc .pgpass .git-credentials credentials*),
+// SSH key files, anything under .ssh/.aws/.gnupg, plus UKit runtime state.
 export function sensitivePath(rel) {
-  const p = String(rel).split(path.sep).join('/');
-  const b = path.posix.basename(p);
-  if (/^\.env/i.test(b) && b !== '.env.example') return true;
-  if (/\.(pem|key|p12|pfx)$/i.test(b) || (/^id_(rsa|dsa|ed25519|ecdsa)/i.test(b) && !/\.pub$/i.test(b)) || /^credentials/i.test(b) || /\.npmrc$/i.test(b) || /^\.(netrc|pgpass|git-credentials)$/i.test(b)) return true;
+  const p = String(rel).replace(/\\/g, '/').split(path.sep).join('/');
+  const segs = p.split('/');
+  const b = segs[segs.length - 1] || '';
+  if (/^\.env/i.test(b)) return true;
+  if (/\.(pem|key|p12|pfx|jks|keystore)$/i.test(b) || /^id_(rsa|dsa|ed25519|ecdsa)/i.test(b) || /^credentials?/i.test(b) || /\.npmrc$/i.test(b) || /^\.(netrc|pypirc|pgpass|git-credentials)(\.[^/]*)?$/i.test(b)) return true;
+  if (segs.some((s) => s === '.ssh' || s === '.aws' || s === '.gnupg')) return true;
   return p.startsWith('.ukit/storage/') || p.startsWith('.claude/ukit/');
 }
 const scrub = (text) => (scanText(text).hasSecret ? null : text);
