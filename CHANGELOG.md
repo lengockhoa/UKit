@@ -2,6 +2,14 @@
 
 All notable changes to UKit are documented here.
 
+## 5.2.68 - 2026-12-16
+
+### Batch 24: 136 more V5 requirements closed by independently audited behaviour tests
+- Mission control: taking the controller lease can now be fenced by a task/project/worktree claim (`ukit mission controller acquire --task/--project/--worktree`); a mismatched claim is refused before the lease is read or written. Paths compare case-insensitively and separator-insensitively on Windows.
+- Mission jobs: a job records its launch command; `plan job end --owner/--command` records a success whose owner or command does not match the job as a failure (`ownerMismatch`/`commandMismatch`).
+- `ukit mission verify --run` now journals every executed run (pass or fail) as a `verify.run` event with environment, invocation, expected (acceptance ids and text), observed (exit code, timeout, output hash) and status. A failed run is still never evidence.
+- Ledger: 136 items closed (158 planned; 22 stay partial with the exact gap — e.g. no queued/cancelling dispatch state, no landing gate before dependent dispatch, no permission grant check on mutation intents, owner preference vs a clear recommendation, Stop continuation not fenced to the lease holder). Guard test `tests/release/v5Batch24Closures.test.js`.
+
 ## 5.2.67 - 2026-12-16
 
 ### Batch 23: rewritten proofs for the 60 audit-rejected items; owner-class items decided item by item
