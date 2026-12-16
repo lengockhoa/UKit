@@ -1,6 +1,6 @@
 // @test-size medium
 // b23 lane E: path ownership resolved per writable tree (two sessions in their own claimed git worktrees vs one shared tree) and the
-// pre-dispatch verification of declared source paths + user-owned edits, through the real capture hook on real git worktrees. 2 cases.
+// pre-dispatch verification of declared source paths + user-owned edits, through the real capture hook on real git worktrees. 3 cases.
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -63,5 +63,20 @@ describe('source paths and user-owned modifications are verified before write-ca
     const clean = await agent('s1', 'd2', ['src/b.js'], root);
     expect(dispatchOf('d2').pathProblems).toBeUndefined();
     expect(ctxOf(clean)).not.toContain('[paths]');
+  });
+
+  it('[V5-04:124-alias] an absolute in-project path reached through a symlinked alias of the project root (macOS /var vs /private/var) is not flagged, while an absolute path that really leaves the project still is', async () => {
+    await say('s1', 'Refactor src/b.js.');
+    const alias = `${root}-alias`;
+    fs.symlinkSync(fs.realpathSync(root), alias, 'dir'); extra.push(alias);
+    const viaAlias = path.join(alias, 'src', 'b.js');
+    const newViaAlias = path.join(alias, 'src', 'not-yet-created.js');
+    const outside = path.join(path.dirname(fs.realpathSync(root)), 'elsewhere-b23.js');
+    const r = await agent('s1', 'al1', [viaAlias, newViaAlias, outside], root);
+    expect(denied(r)).toBe(false);
+    expect(dispatchOf('al1').pathProblems).toEqual([{ file: outside, problem: 'outside-project' }]);
+    const ctx = ctxOf(r);
+    expect(ctx).toContain('[paths]'); expect(ctx).toContain(outside);
+    expect(ctx).not.toContain(viaAlias); expect(ctx).not.toContain(newViaAlias);
   });
 });

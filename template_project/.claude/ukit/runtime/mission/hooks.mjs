@@ -677,6 +677,17 @@ export function isBackgroundBashResult(payload) {
 // untracked in the project checkout) are listed on the dispatch record. Read-only `git status`; [] when git is unavailable.
 // V5-04 (124): declared write targets that leave the project (absolute/`..` path, or a symlink resolving outside) are flagged on the
 // dispatch record and surfaced as an advisory; they are never silently dropped. Pure path check, no git needed.
+function realOrNearest(p) {
+  let cur = p; let tail = '';
+  for (let i = 0; i < 64; i++) {
+    try { return tail ? path.join(fs.realpathSync(cur), tail) : fs.realpathSync(cur); } catch { /* absent: climb */ }
+    const parent = path.dirname(cur);
+    if (parent === cur) return p;
+    tail = tail ? path.join(path.basename(cur), tail) : path.basename(cur);
+    cur = parent;
+  }
+  return p;
+}
 export function declaredPathProblems(projectRoot, files) {
   if (!Array.isArray(files) || !files.length) return [];
   let root; try { root = fs.realpathSync(projectRoot); } catch { return []; }
@@ -684,11 +695,12 @@ export function declaredPathProblems(projectRoot, files) {
   for (const f of files) {
     if (typeof f !== 'string' || !f) continue;
     const abs = path.isAbsolute(f) ? path.normalize(f) : path.resolve(root, f);
-    let real = abs;
-    try { real = path.join(fs.realpathSync(path.dirname(abs)), path.basename(abs)); } catch { /* parent not present: judge the lexical path */ }
-    try { if (fs.lstatSync(real).isSymbolicLink()) real = fs.realpathSync(real); } catch { /* absent target */ }
-    const inside = (p) => { const r = path.relative(root, p); return r === '' || (!r.startsWith('..') && !path.isAbsolute(r)); };
-    if (!inside(abs)) out.push({ file: f, problem: 'outside-project' });
+    // Judge on real paths: realpath of the target, else of its nearest existing ancestor + the absent tail. A symlinked alias of the
+    // project root (macOS /var -> /private/var) therefore is not "outside"; a symlink that really leaves the project still is.
+    const real = realOrNearest(abs);
+    const fold = (p) => (process.platform === 'win32' ? p.toLowerCase() : p);
+    const inside = (p) => { const r = path.relative(fold(root), fold(p)); return r === '' || (!r.startsWith('..') && !path.isAbsolute(r)); };
+    if (!inside(abs) && !(path.isAbsolute(f) && inside(real))) out.push({ file: f, problem: 'outside-project' });
     else if (!inside(real)) out.push({ file: f, problem: 'symlink-escape' });
   }
   return out.slice(0, 20);

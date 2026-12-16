@@ -127,7 +127,7 @@ async function removeLegacySidecar(sidecarPath, recordedSidecarHash, templateRen
   return false;
 }
 
-export async function applyDiffResults(diffResults, { backupRoot, projectRoot, recordedSidecarHashes = null, packageVersion = null } = {}) {
+export async function applyDiffResults(diffResults, { backupRoot, projectRoot, recordedSidecarHashes = null, recordedManagedHashes = null, packageVersion = null } = {}) {
   const writes = [];
   let skippedUpdates = 0;
   const skippedByAction = { create: 0, update: 0 };
@@ -219,7 +219,12 @@ export async function applyDiffResults(diffResults, { backupRoot, projectRoot, r
       const backupPath = path.join(backupRoot, `${relPath}.${timestamp}.bak`);
       try {
         await copyFileSafe(entry.targetPath, backupPath);
-        replaced.push({ file: relPath.split(path.sep).join('/'), backup: backupPath });
+        // Owner-edited = the bytes on disk differ from what UKit last recorded for this file (no record: cannot prove untouched, so
+        // it counts as edited). Reported separately and in full; an unedited upgrade replacement is only summarised.
+        const existing = entry.existingContent;
+        const recorded = recordedManagedHashes?.get(entry.targetPath);
+        const ownerEdited = existing == null || !recorded || sha256Hex(Buffer.isBuffer(existing) ? existing : Buffer.from(String(existing), 'utf8')) !== recorded;
+        replaced.push({ file: relPath.split(path.sep).join('/'), backup: backupPath, ownerEdited });
       } catch (backupError) {
         if (backupError.code === 'EPERM' || backupError.code === 'EACCES') {
           console.warn(
