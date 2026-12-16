@@ -38,6 +38,11 @@ async function mutate(projectRoot, missionId, fn) {
 //   worktree -> must be a git-listed worktree this session provably claimed (worktree-binding verdict)
 // -> {ok:false, reason:'identity-mismatch', field, detail} before any lease is read or written.
 const realOf = (p) => { try { return fs.realpathSync(p); } catch { return path.resolve(String(p)); } };
+// Windows paths compare case-insensitively with either separator; POSIX stays exact.
+export const samePath = (a, b, platform = process.platform) => {
+  const n = (p) => (platform === 'win32' ? realOf(p).replace(/\\/g, '/').toLowerCase() : realOf(p));
+  return n(a) === n(b);
+};
 export function checkControlClaim({ projectRoot, missionId, sessionKey, claim } = {}) {
   if (!claim || typeof claim !== 'object') return null;
   const bad = (field, detail) => ({ ok: false, reason: 'identity-mismatch', field, detail });
@@ -49,7 +54,7 @@ export function checkControlClaim({ projectRoot, missionId, sessionKey, claim } 
   }
   if (claim.project) {
     const rec = active?.repoRoot;
-    if (!rec || realOf(rec) !== realOf(claim.project)) return bad('project', `claimed ${claim.project}, mission repository is ${rec || 'unrecorded'}`);
+    if (!rec || !samePath(rec, claim.project)) return bad('project', `claimed ${claim.project}, mission repository is ${rec || 'unrecorded'}`);
   }
   if (claim.worktree) {
     const v = verifyWorktreeBinding({ projectRoot, sessionKey, worktree: claim.worktree });

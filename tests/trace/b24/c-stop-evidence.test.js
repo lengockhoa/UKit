@@ -1,6 +1,6 @@
 // @test-size small
 // b24 lane C: owner STOP evidence and recovery on the real capture hook, goal/job runtime and plan fold in a temp project.
-// 3 cases: a log/plan entry/prediction is not a verified owner STOP (V5-09:258); STOP between real process exit and the
+// 4 cases (258 has two: evidence kinds, and exact-task scoping across two missions): a log/plan entry/prediction is not a verified owner STOP (V5-09:258); STOP between real process exit and the
 // completion callback (V5-09:282); STOP preserves in-flight operation state and eligibility through recovery (V5-03/17:451).
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -13,7 +13,7 @@ import { recordPrompt } from '../../../template_project/.claude/ukit/runtime/mis
 import { setPlan, setNext, updateMilestone, readPlan, nextStep, startJob, endJob, intendMutation, confirmMutation, guardCommand, missionOwnerStopFor } from '../../../template_project/.claude/ukit/runtime/mission/plan.mjs';
 import { dispatchStart, jobStart, jobEnd, goalStatus, jobLiveness } from '../../../template_project/.claude/ukit/runtime/mission/goal.mjs';
 import { renderRestore } from '../../../template_project/.claude/ukit/runtime/mission/restore.mjs';
-import { readEvents } from '../../../template_project/.claude/ukit/runtime/mission/store.mjs';
+import { readEvents, ensureMission, readActive, writeJsonAtomicFile } from '../../../template_project/.claude/ukit/runtime/mission/store.mjs';
 
 afterEach(cleanRoots);
 const say = (c, prompt, extra = {}) => captureStep({ projectRoot: c.projectRoot, payload: { session_id: c.sessionKey, prompt, ...extra } });
@@ -48,6 +48,43 @@ describe('owner STOP evidence', () => {
     expect(guardCommand('npm publish', { stop: stopped(c) })).toMatchObject({ allowed: false, reason: 'owner-stop' });
     expect(await gateDenies(c, 'Agent')).toBe(true);
     expect((await startJob({ projectRoot: c.projectRoot, missionId: c.missionId, jobId: 'j2', kind: 'test' })).reason).toBe('owner-stop');
+  });
+});
+
+describe('owner STOP applies to the exact task', () => {
+  it('[b24C-258] an owner STOP in mission B (named by A-side logs, plan and next action) leaves mission A running while B is stopped; A own STOP then stops A', async () => {
+    const c = await setup('A');
+    // fork: clear the active mission so session B opens its own mission in the same project
+    const act = readActive(c.projectRoot); act.activeMissionId = null; writeJsonAtomicFile(path.join(c.projectRoot, '.ukit', 'storage', 'mission', 'active.json'), act);
+    const B = ensureMission({ projectRoot: c.projectRoot, sessionKey: 'B' });
+    const b = { projectRoot: c.projectRoot, missionId: B.missionId, sessionKey: 'B' };
+    expect(B.missionId).not.toBe(c.missionId);
+    await say(c, 'implement the export feature in src/export.js and publish it');
+    await say(b, 'implement the import feature in src/import.js and publish it');
+    await setPlan({ projectRoot: c.projectRoot, missionId: c.missionId, objective: 'export', milestones: [{ id: 'M1', title: 'export' }] });
+    // A-side evidence naming B's STOP: worklog, plan next action
+    fs.mkdirSync(path.join(c.projectRoot, 'docs'), { recursive: true });
+    fs.writeFileSync(path.join(c.projectRoot, 'docs', 'WORKLOG.md'), '- owner STOP on mission B and everything else\n');
+    await setNext({ projectRoot: c.projectRoot, missionId: c.missionId, action: 'owner STOP issued for the other task' });
+    await say(b, 'stop');
+    const stoppedB = () => missionOwnerStopFor(c.projectRoot, ['B']);
+    expect(stoppedB()).toBe(true);
+    expect(await gateDenies(b, 'Agent')).toBe(true);
+    // A is untouched
+    expect(stopped(c)).toBe(false);
+    expect(readPlan(c.projectRoot, c.missionId).ownerStop).toBeFalsy();
+    expect(nextStep(readPlan(c.projectRoot, c.missionId)).kind).not.toBe('stopped');
+    expect(await gateDenies(c, 'Agent')).toBe(false);
+    expect((await startJob({ projectRoot: c.projectRoot, missionId: c.missionId, jobId: 'jA', kind: 'test' })).ok).toBe(true);
+    expect((await intendMutation({ projectRoot: c.projectRoot, missionId: c.missionId, id: 'pubA', action: 'npm publish' })).ok).toBe(true);
+    expect(guardCommand('npm publish', { stop: stopped(c) }).allowed).toBe(true);
+    // B itself is stopped for the same operations
+    expect((await startJob({ ...b, jobId: 'jB', kind: 'test' })).reason).toBe('owner-stop');
+    expect(guardCommand('npm publish', { stop: stoppedB() })).toMatchObject({ allowed: false, reason: 'owner-stop' });
+    // A own STOP stops A
+    await say(c, 'stop');
+    expect(stopped(c)).toBe(true);
+    expect(await gateDenies(c, 'Agent')).toBe(true);
   });
 });
 

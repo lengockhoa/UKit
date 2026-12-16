@@ -24,8 +24,8 @@ describe('b24 lane B: work split and shared-owner landing', () => {
   it('[V5-04:082] work is split by real outputs (files named in the brief), dependencies (milestone after) and write ownership (second writer of an owned file waits)', async () => {
     const c = await setup();
     await hook(c, { hook_event_name: 'UserPromptSubmit', prompt: 'Build the receipt feature.' });
-    await setPlan({ projectRoot: c.projectRoot, missionId: c.missionId, objective: 'receipt', milestones: [{ id: 'M-contract', title: 'contract' }, { id: 'M-dep', title: 'dependent', after: ['M-contract'] }, { id: 'M-ind', title: 'independent' }] });
-    // dependencies: the dependent output is not offered until the contract it follows is done
+    await setPlan({ projectRoot: c.projectRoot, missionId: c.missionId, objective: 'receipt', milestones: [{ id: 'M-dep', title: 'dependent', after: ['M-contract'] }, { id: 'M-contract', title: 'contract' }, { id: 'M-ind', title: 'independent' }] });
+    // dependencies: the dependent is listed FIRST yet withheld until the contract it follows is done (without the check M-dep would win)
     expect(nextStep(readPlan(c.projectRoot, c.missionId)).milestone).toBe('M-contract');
     // outputs: write targets come from the brief (no explicit files field); a read-only mention is not an output
     expect(denied(await pre(c, 'w-contract', 'Edit src/contract.js to print two decimals.'))).toBe(false);
@@ -42,6 +42,7 @@ describe('b24 lane B: work split and shared-owner landing', () => {
     await updateMilestone({ projectRoot: c.projectRoot, missionId: c.missionId, id: 'M-contract', status: 'done' });
     await endAgent(c, 'r-1');
     await endAgent(c, 'w-ind');
+    await updateMilestone({ projectRoot: c.projectRoot, missionId: c.missionId, id: 'M-ind', status: 'done' });
     expect(nextStep(readPlan(c.projectRoot, c.missionId)).milestone).toBe('M-dep');
     expect(denied(await pre(c, 'w-dep2', 'Implement src/dependent.js and update src/contract.js callers.'))).toBe(false);
     expect(dispatchOf(c, 'w-dep2').data.files).toEqual(['src/dependent.js', 'src/contract.js']);
