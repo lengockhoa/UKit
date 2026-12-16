@@ -264,6 +264,8 @@ export function createGraph(snap) {
         if (evidence.missionId && g.missionId && evidence.missionId !== g.missionId) return reject('foreign-mission');
         // A receipt issued for another task (e.g. a similar command run for it) never verifies this AC.
         if (evidence.taskId && evidence.taskId !== ac.taskId) return reject('foreign-task');
+        // V5-20: proof stated for another requirement (e.g. the pre-steering one) never verifies this AC's requirement.
+        if (evidence.reqId && ac.reqId && evidence.reqId !== ac.reqId) return reject('foreign-requirement');
         // A38: a result recorded as UNKNOWN/unavailable (live run, gateway, ...) is the absence of evidence, never proof.
         if (/^\s*(unknown|unavailable)\s*(:.*)?$/i.test(ref)) { g.lastRejection = 'unavailable-evidence'; return false; }
         const root = g.projectRoot;
@@ -276,6 +278,7 @@ export function createGraph(snap) {
         const mid = evidence.missionId || g.missionId || null;
         const bound = evidence.files && root ? bindFiles(root, evidence.files) : null;
         const rec = { kind: evidence.kind, ref, gitRev: evidence.gitRev || null, ts: evidence.ts || Date.now(), taskId: ac.taskId, taskRevision: origin.taskRevision || taskRevision(s.tasks[ac.taskId]) };
+        if (ac.reqId) rec.reqId = ac.reqId; // proof is bound to the requirement it verifies (V5-20)
         if (mid) rec.missionId = mid;
         if (origin.jobId) rec.jobId = origin.jobId;
         if (origin.worktree) rec.worktree = origin.worktree;
