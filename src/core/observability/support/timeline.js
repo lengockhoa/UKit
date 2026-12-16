@@ -9,7 +9,7 @@ const MAX_FILES = 200;
 const MAX_ROWS_PER_FILE = 5000;
 // V5-19: hook-name prefixes of non-hook units of work recorded through startSpan.
 const WORK_PREFIXES = ['dispatch:', 'sol:'];
-const SUCCESS_OUTCOMES = new Set(['ok', 'completed']);
+const SUCCESS_OUTCOMES = new Set(['ok', 'completed', 'done']); // 'done' = Sol advise/review success terminal
 const STALE_RUNNING_MS = 6 * 3600 * 1000; // same horizon as mission/goal.mjs STALE_RUNNING_MS
 
 // Running jobs/dispatches of a goal, read from the mission goal-fold snapshot. Anything unreadable -> none.

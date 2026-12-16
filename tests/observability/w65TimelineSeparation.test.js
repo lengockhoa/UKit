@@ -95,4 +95,15 @@ describe('V5-19 a completed dispatch is not counted as a failure', () => {
     expect(t.summary.failures).toBe(2);
     expect(t.summary.outcomes).toEqual({ failed: 1, killed: 1 });
   });
+
+  it('a successful Sol advise/review span (status done) is not a failure; an error span still is', () => {
+    const root = tmp();
+    writeRows(root, 's1', [
+      row({ spanId: 'a', ts: 1, hook: 'sol:advise', hookEvent: 'sol', elapsedMs: 40, outcome: 'done' }),
+      row({ spanId: 'b', ts: 2, hook: 'sol:review', hookEvent: 'sol', elapsedMs: 50, outcome: 'error' }),
+    ]);
+    const t = buildTimeline({ projectRoot: root }).traces[0];
+    expect(t.summary.failures).toBe(1);
+    expect(t.summary.outcomes).toEqual({ error: 1 });
+  });
 });

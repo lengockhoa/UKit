@@ -4,7 +4,7 @@ Sinh bởi `node scripts/release/trace-classify.mjs` từ `docs/release/v5-trace
 Đây là phân loại để lập kế hoạch, KHÔNG phải bằng chứng: không mục nào đổi trạng thái vì file này. Mỗi mục chưa xong được xếp vào đúng một nhóm theo "gap" đã ghi trong ledger.
 Độ chính xác: quy tắc đọc chữ trong gap, không đọc code. Kiểm tay 60 mục ngẫu nhiên lúc tạo (5.2.61): khoảng 8% xếp nhóm còn tranh cãi. Gap viết trước một bản sửa có thể đã cũ (ví dụ V5-02 "no native adapter" viết trước adapter của batch 15) — trước khi đóng mục nào phải kiểm lại trên code hiện tại.
 
-Tổng mục chưa xong: **6481** (partial 6476, open 5).
+Tổng mục chưa xong: **6474** (partial 6469, open 5).
 
 ## Nhóm
 
@@ -14,8 +14,8 @@ Tổng mục chưa xong: **6481** (partial 6476, open 5).
 | report | 287 | Báo cáo / bản ghi bằng chứng: báo cáo cuối tiếng Việt, tiêu chí hoàn thành, hoặc bản ghi "chạy gì, ở đâu, kết quả gì" cho từng câu — sinh được từ ledger + mission journal, owner xác nhận mẫu |
 | uve | 665 | UVE/UVE-P2 mới có bằng chứng theo chủ đề — cần test riêng cho từng dòng (kiểm chứng bằng test) |
 | test | 1196 | Kiểm chứng được bằng test trong repo — thiếu test khẳng định đúng câu đó |
-| live | 1706 | Cần chạy thật: dự án cài thật, registry npm, host Claude Code/Codex/omp, CI nhiều hệ điều hành, hoặc một chu kỳ release thật |
-| measure | 959 | Cần đo đạc: hiệu năng, độ trễ, benchmark, eval độc lập — chạy nhiều lần, ghi số thật |
+| live | 1698 | Cần chạy thật: dự án cài thật, registry npm, host Claude Code/Codex/omp, CI nhiều hệ điều hành, hoặc một chu kỳ release thật |
+| measure | 960 | Cần đo đạc: hiệu năng, độ trễ, benchmark, eval độc lập — chạy nhiều lần, ghi số thật |
 | limit | 330 | Giới hạn kỹ thuật đã biết — cần làm thêm sản phẩm, hoặc owner chấp nhận giới hạn đó |
 | unclassified | 82 | Chưa phân loại được từ gap đã ghi — cần đọc tay |
 
@@ -43,7 +43,7 @@ Tổng mục chưa xong: **6481** (partial 6476, open 5).
 | V5-16 | 181 | 28 | 0 | 39 | 28 | 24 | 0 | 7 | 307 |
 | V5-17 | 232 | 19 | 0 | 11 | 5 | 13 | 1 | 6 | 287 |
 | V5-18 | 32 | 0 | 0 | 57 | 45 | 163 | 0 | 2 | 299 |
-| V5-19 | 31 | 0 | 0 | 62 | 237 | 1 | 0 | 0 | 331 |
+| V5-19 | 31 | 0 | 0 | 62 | 229 | 2 | 0 | 0 | 324 |
 | V5-20 | 35 | 19 | 0 | 47 | 92 | 3 | 0 | 2 | 198 |
 
 ## Lý do lặp lại nhiều nhất trong từng nhóm
@@ -111,15 +111,15 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 9 · V5-20 · No steering-during-active-work verification for new VI content handled once.
 - … 697 lý do khác, 775 mục
 
-### live — 1706 mục, 528 lý do khác nhau
+### live — 1698 mục, 529 lý do khác nhau
 
 - 167 · V5-11 · No test asserts: "…"; live observation on real installed consumer / registry not available
 - 134 · V5-19 · Verify step "…": needs a live installed-consumer or real stalled-run observation that no test or artifact
 - 122 · V5-05, V5-06 · Needs authentic installed/live observation for "…"; only source or fixture tests exist
 - 59 · V5-18, V5-19 · Integrated-journey, delivery or report step "…": needs real installed-consumer/registry/owner-report evid
-- 54 · V5-19 · Verify step "…": needs a live installed-consumer or real stalled-run observation that no test or artifact records
 - 50 · V5-05, V5-06 · Installed observation on N.N.N (docs/release/evidence/vN-N-N-installed-live-N-N-N.json) did not prove it: independent audit rejected the obs
 - 50 · V5-11, V5-13 · No test asserts: "…"; integration/delivery/report step; needs the real release cycle
+- 42 · V5-19 · Verify step "…": needs a live installed-consumer or real stalled-run observation that no test or artifact records
 - 29 · UVE · simulated restart only; no power-loss test; non-darwin unverified
 - 24 · V5-05, V5-06 · Integrated journey step "…": release-gate evidence on the exact candidate, no standing test
 - 19 · UVE · no contention benefit shown; cgroup/Windows paths injected only
@@ -128,9 +128,9 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 18 · V5-20 · No recorded matched EN/VI installed run with normalization traces across fan-out/resume; baseline step lacks artifact.
 - 17 · V5-05, V5-06 · Installed observation on N.N.N (docs/release/evidence/vN-N-N-installed-live-N-N-N.json) did not prove it: wording demands real/live executio
 - 16 · UVE · no testmon evaluation; no non-JS graph; Windows/Linux execution host-limited
-- … 513 lý do khác, 910 mục
+- … 514 lý do khác, 914 mục
 
-### measure — 959 mục, 333 lý do khác nhau
+### measure — 960 mục, 334 lý do khác nhau
 
 - 159 · V5-13 · No test asserts: "…"; live measurement/consumer observation not available
 - 153 · V5-18 · Verify step "…": needs a live installed-consumer or measured run that no test or stored artifact records
@@ -147,7 +147,7 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 17 · V5-12 · native/deterministic improvement not verified: no measured old vs new run with behavior/failure parity on a real workload
 - 15 · V5-12 · optimization choice not verified: no comparison of a faster-looking alternative with end-to-end proof and total time
 - 14 · V5-02 · generic engineering-practice clause; no measured baseline-vs-candidate run on an installed consumer for this clause
-- … 318 lý do khác, 398 mục
+- … 319 lý do khác, 399 mục
 
 ### limit — 330 mục, 34 lý do khác nhau
 

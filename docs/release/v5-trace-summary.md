@@ -28,9 +28,9 @@ or a named test that exists in its file; `node scripts/release/trace-master.mjs 
 | V5-16 | UKit-v5-ALL-PROMPTS.txt#L7572-8071 | numbered (NNN) | 500 | 193 | 305 | 2 | 0 |
 | V5-17 | UKit-v5-ALL-PROMPTS.txt#L8075-8574 | numbered (NNN) | 500 | 213 | 286 | 1 | 0 |
 | V5-18 | UKit-v5-ALL-PROMPTS.txt#L8578-9077 | numbered (NNN) | 500 | 201 | 299 | 0 | 0 |
-| V5-19 | UKit-v5-ALL-PROMPTS.txt#L9081-9580 | numbered (NNN) | 500 | 169 | 331 | 0 | 0 |
+| V5-19 | UKit-v5-ALL-PROMPTS.txt#L9081-9580 | numbered (NNN) | 500 | 176 | 324 | 0 | 0 |
 | V5-20 | UKit-v5-ALL-PROMPTS.txt#L9584-10083 | numbered (NNN) | 500 | 302 | 198 | 0 | 0 |
-| **Total** | | | 11789 | 5298 | 6476 | 5 | 10 |
+| **Total** | | | 11789 | 5305 | 6469 | 5 | 10 |
 
 UVE-P2 carry no printed requirement numbers; their ids are non-blank line ordinals.
 

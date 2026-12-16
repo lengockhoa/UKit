@@ -1229,7 +1229,10 @@
         "S26.stalled-job-diagnosed",
         "S26.stalled-job-blocks-retry"
       ],
-      "textSha": "af2c2e372de64af1"
+      "textSha": "af2c2e372de64af1",
+      "audit": {
+        "verdict": "accepted"
+      }
     },
     {
       "item": "V5-19:243",
@@ -1245,7 +1248,10 @@
       "checks": [
         "S26.baseline-vs-candidate-link"
       ],
-      "textSha": "9b049e02802d7813"
+      "textSha": "9b049e02802d7813",
+      "audit": {
+        "verdict": "accepted"
+      }
     },
     {
       "item": "V5-19:245",
@@ -1261,7 +1267,10 @@
       "checks": [
         "S26.identity-chain"
       ],
-      "textSha": "609d34303e33d32c"
+      "textSha": "609d34303e33d32c",
+      "audit": {
+        "verdict": "accepted"
+      }
     },
     {
       "item": "V5-19:247",
@@ -1383,7 +1392,10 @@
         "S26.identity-chain",
         "S26.same-looking-distinct"
       ],
-      "textSha": "6bbe49228c6a7760"
+      "textSha": "6bbe49228c6a7760",
+      "audit": {
+        "verdict": "accepted"
+      }
     },
     {
       "item": "V5-19:264",
@@ -1679,7 +1691,10 @@
       "checks": [
         "S26.replay-and-foreign-receipt"
       ],
-      "textSha": "9926f854d94dd340"
+      "textSha": "9926f854d94dd340",
+      "audit": {
+        "verdict": "accepted"
+      }
     },
     {
       "item": "V5-19:307",
@@ -1793,7 +1808,11 @@
       "checks": [
         "S26.no-data-explicit"
       ],
-      "textSha": "c29d321320fd4d80"
+      "textSha": "c29d321320fd4d80",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Vacuous setup. The check runs `ukit telemetry usage` on a freshly installed project with no records at all (verdict_reason no_usage_records). No provider usage measure is withheld from otherwise present usage. The product has that exact path, a model record without the PROVIDER measure giving unknown_only/estimated_only and the categories-partial gap, and it was never exercised."
+      }
     },
     {
       "item": "V5-19:323",
@@ -1803,7 +1822,11 @@
         "S26.no-data-explicit",
         "S26.stalled-job-diagnosed"
       ],
-      "textSha": "e7fb7805e1bd3c72"
+      "textSha": "e7fb7805e1bd3c72",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "The harness composes this result itself. no-data-explicit was observed in project p-nodata and stalled-job-diagnosed in project p-state. No observation shows a diagnosis staying useful while usage is no_data in the same project or state."
+      }
     },
     {
       "item": "V5-19:324",
@@ -1813,7 +1836,10 @@
         "S26.open-dispatch-pending",
         "S26.stalled-job-reconciled"
       ],
-      "textSha": "ce1862c3f26bbeda"
+      "textSha": "ce1862c3f26bbeda",
+      "audit": {
+        "verdict": "accepted"
+      }
     },
     {
       "item": "V5-19:326",
@@ -1955,7 +1981,10 @@
       "checks": [
         "S26.partial-write-no-leak"
       ],
-      "textSha": "b4f3d66a90b968f9"
+      "textSha": "b4f3d66a90b968f9",
+      "audit": {
+        "verdict": "accepted"
+      }
     },
     {
       "item": "V5-19:347",
@@ -2188,7 +2217,11 @@
       "checks": [
         "S26.stop-with-active-dispatch"
       ],
-      "textSha": "fd0a830717c5da75"
+      "textSha": "fd0a830717c5da75",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Subject mismatch. The sentence names an active JOB. STOP was replayed with an active DISPATCH (tu-run), and plan job j1 had already been ended (failure) before STOP, so no job was active."
+      }
     },
     {
       "item": "V5-19:383",
@@ -2197,7 +2230,11 @@
       "checks": [
         "S26.stop-with-active-dispatch"
       ],
-      "textSha": "86830ff5e0207dae"
+      "textSha": "86830ff5e0207dae",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Partial. A late dispatch end after STOP was recorded once, but there was no reconnect: no session restart, resume or SessionStart(resume) before the late event. The sentence names reconnect and replay."
+      }
     },
     {
       "item": "V5-19:384",
@@ -2227,7 +2264,11 @@
       "checks": [
         "S26.telemetry-does-not-advance"
       ],
-      "textSha": "a34280791ded1d17"
+      "textSha": "a34280791ded1d17",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Partial and weakly discriminating. The mapped check compares only nextStep, ownerStop and milestone status before and after collect/digest/export/timeline. It ran only under owner STOP, which already pins the next step. Nothing checks \"authorize\": no guard or close-check after the telemetry commands, and log-line-cannot-close is not mapped. Telemetry was never run in a ready state, where advancement would be observable."
+      }
     },
     {
       "item": "V5-19:388",
@@ -2944,5 +2985,12 @@
     "A sink failure is simulated by making the hook-latency directory unwritable; a slow sink, disk-full and rotation under size pressure were not exercised.",
     "Timeline pending/stale entries come from the goal-fold snapshot, which is refreshed by mission reads, not by the dispatch hook itself: immediately after a dispatch start the timeline shows no pending entry until a mission command runs (observed as pendingBeforeMissionRead; not fixed here).",
     "The stalled-job state is a plan job whose 1 s minimum deadline passed in a disposable project; no real hung host process was observed."
-  ]
+  ],
+  "audit": {
+    "by": "independent read-only reviewer, 2026-12-16",
+    "head": "e7173c6d2093004478d9b0a861b96d767d575d22",
+    "rule": "only items with verdict proved AND audit.verdict accepted close a ledger item",
+    "accepted": 7,
+    "rejected": 5
+  }
 }
