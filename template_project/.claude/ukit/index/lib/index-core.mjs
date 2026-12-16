@@ -161,7 +161,8 @@ const DISCOVERED_EXTENSIONS = new Set([...TRACKED_EXTENSIONS, ...STYLE_EXTENSION
 // function-expression consts, class 'method' rows and TS interface/enum/type ('type') rows.
 // v12: file records and the source fingerprint carry a content sha256, so an
 // edit that keeps size and mtime is no longer served from a stale index.
-export const INDEX_SCHEMA_VERSION = 13;
+// v14: class 'method' rows carry parent (owning class) so same-named methods of two classes in one file are both indexed.
+export const INDEX_SCHEMA_VERSION = 14;
 // Files above this size are fingerprinted by size+mtime only (sha256 null) —
 // the same cap the native backend applies, so both backends agree.
 export const MAX_CONTENT_HASH_BYTES = 8 * 1024 * 1024;
@@ -3540,7 +3541,7 @@ export function extractSymbols(filePath, content) {
       addMatches(/^[ \t]*(?:export\s+)?(?:declare\s+)?type\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*(?:<[^=\n]*>)?\s*=/gm, 'type');
     }
     // Class methods: indented `name(args) {` lines inside a balanced class body.
-    for (const classMatch of content.matchAll(/(?:^|[^\w$.])class\s+[A-Za-z_$][A-Za-z0-9_$]*(?:\s+extends\s+[\w$.]+(?:\([^)]*\))?)?\s*\{/g)) {
+    for (const classMatch of content.matchAll(/(?:^|[^\w$.])class\s+([A-Za-z_$][A-Za-z0-9_$]*)(?:\s+extends\s+[\w$.]+(?:\([^)]*\))?)?\s*\{/g)) {
       const bodyStart = classMatch.index + classMatch[0].length;
       const classBody = sliceBalancedBlock(content, bodyStart);
       if (!classBody) {
@@ -3550,7 +3551,8 @@ export function extractSymbols(filePath, content) {
         if (CLASS_METHOD_SKIP.has(methodMatch[1])) {
           continue;
         }
-        addSymbol(methodMatch[1], 'method', bodyStart + methodMatch.index + methodMatch[0].indexOf(methodMatch[1]));
+        // parent = owning class: same-named methods of different classes in one file stay distinct rows.
+        addSymbol(methodMatch[1], 'method', bodyStart + methodMatch.index + methodMatch[0].indexOf(methodMatch[1]), { parent: classMatch[1] });
       }
     }
 
