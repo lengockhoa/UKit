@@ -542,7 +542,8 @@ async function cargoPolicy(rootDir, crateDir) {
 
 // V5-16 L264: an interface change in a library crate must verify the workspace crates that depend on it by path.
 // Section-scoped scan of the manifests under the repo (bounded depth; target/node_modules/.git skipped).
-const CARGO_DEP_SECTION = /^\[(?:[\w.\-"]+\.)?(?:dev-|build-)?dependencies(?:\.[^\]]+)?\][ \t]*\r?$([\s\S]*?)(?=^\s*\[|(?![\s\S]))/gm;
+// Target-specific tables quote a cfg() predicate: [target.'cfg(unix)'.dependencies] / [target."cfg(windows)".dev-dependencies.x].
+const CARGO_DEP_SECTION = /^\[(?:target\.(?:'[^'\]\n]*'|"[^"\]\n]*")\.|[\w.\-"]+\.)?(?:dev-|build-)?dependencies(?:\.[^\]]+)?\][ \t]*\r?$([\s\S]*?)(?=^\s*\[|(?![\s\S]))/gm;
 const escRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 // The workspace declares the crate by path in [workspace.dependencies] (inline or as a table): members that inherit it
 // (`core-lib.workspace = true`, `core-lib = { workspace = true }`) depend on it by path too.
