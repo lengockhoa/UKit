@@ -1,3 +1,4 @@
+// @test-size large
 // Regression (field 3.4.67, gate hardening - narrow lane): a mid-turn SUPPLEMENTARY
 // guidance message from the owner was routed as a NEW task by the shared Claude/OMP
 // binding path: a fresh taskInstanceId was minted, so the in-flight task's open

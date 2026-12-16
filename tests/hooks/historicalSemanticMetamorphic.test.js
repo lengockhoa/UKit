@@ -1,3 +1,4 @@
+// @test-size large
 import { describe, it, expect, afterAll } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
