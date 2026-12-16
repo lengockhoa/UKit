@@ -6,7 +6,8 @@
 //
 // Scope, stated honestly:
 //   * It prevents NEW starts. It cannot cancel an operation that is already running — that is the host's `session_stop`.
-//   * Session-bound: an independent session in the same repo has its own route record and is never affected.
+//   * Task-scoped: the STOP fences the whole mission (task). A session of the same mission is fenced too, even if its own route record holds no STOP;
+//     a session outside the mission (an independent task in the same repo) has its own route record and is never affected.
 //   * The STOP never expires; only a genuine owner prompt (the router) lifts it. Quoted/hook-shaped text cannot.
 //   * Denying is terminal for the call and creates no continuation: the Stop lanes already release on a standing STOP.
 //   * Codex exposes no hook surface, so nothing here runs there (advisory-only engine; see manifests/hostCapabilities.yaml).
@@ -24,7 +25,7 @@ import { ownerStopGovernsStart } from '../ukit/runtime/execution-ledger.mjs';
 
 export const hookFailClosed = false;
 
-export const OWNER_STOP_REASON = 'Owner STOP is in effect for this session: no new tool, shell command, edit or subagent may start until the owner sends a new request. Do not retry; report the stop and wait.';
+export const OWNER_STOP_REASON = 'Owner STOP is in effect for this task: no new tool, shell command, edit or subagent may start until the owner sends a new request. Do not retry; report the stop and wait.';
 
 // Indeterminate read: deny only when a stop-state file exists and is a STOP or unreadable. Never throws.
 function stopStateMayExist(root, ids) {

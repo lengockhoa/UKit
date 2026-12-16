@@ -40,10 +40,16 @@ describe('S34 installed owner-STOP record', () => {
     }
   });
 
-  it('every non-finding check passed and the only finding is the documented non-pass', () => {
-    expect(record.checks.filter((c) => c.mode !== 'finding' && c.ok !== true).map((c) => c.id)).toEqual([]);
-    expect(record.checks.filter((c) => c.mode === 'finding').map((c) => c.id)).toEqual(['S34.foreign-dispatch-end-diagnosis']);
-    expect(byCheck['S34.foreign-dispatch-end-diagnosis'].ok).toBe(false);
+  it('every check passed, including the foreign dispatch end diagnosis, and no finding remains', () => {
+    expect(record.checks.filter((c) => c.ok !== true).map((c) => c.id)).toEqual([]);
+    expect(record.checks.filter((c) => c.mode === 'finding').map((c) => c.id)).toEqual([]);
+    expect(o('foreign-dispatch-end-diagnosis').otherDispatchEnd.out).toMatch(/refused \(foreign-dispatch\).*belongs to session cA/);
+  });
+
+  it('pins the candidate to a clean git HEAD; a dirty record proves nothing', () => {
+    expect(record.candidate.gitHead).toMatch(/^[0-9a-f]{40}$/);
+    expect(typeof record.candidate.dirty).toBe('boolean');
+    if (record.candidate.dirty) expect(record.items.filter((i) => i.verdict === 'proved')).toEqual([]);
   });
 
   it('every open ledger requirement is listed exactly once with its textSha', () => {
@@ -142,8 +148,7 @@ describe('S34 discriminating observations', () => {
     expect(c.otherAcquire.exit).toBe(1);
     expect(c.otherAcquire.out).toContain(`held by ${c.leaseOnDisk.owner} generation ${c.leaseOnDisk.generation}`);
     for (const k of ['otherDispatchStart', 'otherJobStart', 'otherPlanEvidence']) { expect(c[k].exit, k).toBe(1); expect(c[k].out, k).toContain('controller-held'); }
-    expect(o('foreign-dispatch-end-diagnosis').otherDispatchEnd.out).toContain('unknown-dispatch');
-    expect(record.limits.some((l) => /FINDING/.test(l) && /unknown-dispatch/.test(l))).toBe(true);
+    expect(o('foreign-dispatch-end-diagnosis').otherDispatchEnd.out).toContain('foreign-dispatch');
   });
 });
 

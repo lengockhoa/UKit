@@ -10,7 +10,7 @@ import { installBase, removeTmp, project } from './w94InstalledStopHarness.js';
 beforeAll(installBase);
 afterAll(removeTmp);
 
-const STOP_REASON = /^Owner STOP is in effect for this session: no new tool, shell command, edit or subagent may start/;
+const STOP_REASON = /^Owner STOP is in effect for this task: no new tool, shell command, edit or subagent may start/;
 
 function stoppedRun() {
   const p = project();

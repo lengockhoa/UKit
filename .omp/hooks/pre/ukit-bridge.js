@@ -297,7 +297,7 @@ export function parentSessionIdOf(context = {}) {
   }
 }
 
-const OWNER_STOP_START_REASON = 'Owner STOP is in effect for this session: no new tool, shell command, edit or subagent may start until the owner sends a new request. Do not retry; report the stop and wait.';
+const OWNER_STOP_START_REASON = 'Owner STOP is in effect for this task: no new tool, shell command, edit or subagent may start until the owner sends a new request. Do not retry; report the stop and wait.';
 export async function ownerStopBlocksStart(projectRoot, event = {}, context = {}) {
   try {
     const meta = runtimeMetadata(event, context);

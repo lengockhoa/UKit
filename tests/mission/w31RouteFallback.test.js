@@ -163,7 +163,7 @@ describe('dispatch path (hook and Codex share dispatchStart)', () => {
     expect(ev).toMatchObject({ sessionKey: c.sessionKey, engine: 'codex' });
     expect(ev.data.toolUseId).toBe('own');
     const foreign = await dispatchEnd({ projectRoot: c.projectRoot, missionId: c.missionId, toolUseId: 'own', sessionKey: 'other-session', status: 'completed' });
-    expect(foreign).toMatchObject({ ok: false, reason: 'unknown-dispatch' });
+    expect(foreign).toMatchObject({ ok: false, reason: 'foreign-dispatch' });
     expect(goalStatus(c.projectRoot, c.missionId, c.sessionKey).dispatches.find((x) => x.toolUseId === 'own').status).toBe('running');
   });
   // V5-05 #213

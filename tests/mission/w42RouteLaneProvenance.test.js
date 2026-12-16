@@ -95,7 +95,7 @@ describe('engine provenance and attribution', () => {
     const c = await setup();
     await pre(c, 'mine', { description: 'impl', prompt: IMPL });
     const foreign = await dispatchAsync({ projectRoot: c.projectRoot, missionId: c.missionId, toolUseId: 'mine', sessionKey: 'intruder' });
-    expect(foreign).toMatchObject({ ok: false, reason: 'unknown-dispatch' });
+    expect(foreign).toMatchObject({ ok: false, reason: 'foreign-dispatch' });
     expect(events(c).some((e) => e.kind === 'dispatch.async')).toBe(false);
   });
   // V5-05 #77
@@ -103,7 +103,7 @@ describe('engine provenance and attribution', () => {
     const c = await setup();
     await pre(c, 'own', { description: 'impl', prompt: IMPL }, { ukit_harness: 'omp' });
     const r = await dispatchEnd({ projectRoot: c.projectRoot, missionId: c.missionId, toolUseId: 'own', sessionKey: 'other', status: 'failed' });
-    expect(r.reason).toBe('unknown-dispatch');
+    expect(r).toMatchObject({ reason: 'foreign-dispatch', ownerSession: c.sessionKey });
     expect(endOf(c, 'own')).toBeUndefined();
     expect(goalStatus(c.projectRoot, c.missionId, c.sessionKey).dispatches.find((d) => d.toolUseId === 'own').status).toBe('running');
   });

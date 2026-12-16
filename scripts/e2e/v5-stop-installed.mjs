@@ -32,7 +32,7 @@ export const NEEDLES = {
 };
 
 // Exact strings the installed product emits; a check compares against these, not against a loose pattern.
-export const OWNER_STOP_DENY = 'Owner STOP is in effect for this session: no new tool, shell command, edit or subagent may start until the owner sends a new request. Do not retry; report the stop and wait.';
+export const OWNER_STOP_DENY = 'Owner STOP is in effect for this task: no new tool, shell command, edit or subagent may start until the owner sends a new request. Do not retry; report the stop and wait.';
 export const OWNER_STOP_DISPATCH = 'Owner STOP is in effect for this task: no new subagent may start until the owner sends a new request. Do not retry; report the stop and wait.';
 export const GUARD_REFUSED = '[UKit] mission guard: REFUSED - owner STOP is in effect; no commit/push/tag/publish until the owner explicitly resumes. Do not run it.';
 export const STOP_RELEASED = '[ukit-stop-coordinator] stop allowed: the owner requested STOP.';
@@ -330,7 +330,7 @@ function scenarioController(p) {
   const named = /held by (\S+) generation (\d+)/.exec(acqB.out);
   check('controller-mismatch-diagnosis', acqA.exit === 0 && !!lease && named?.[1] === lease.owner && Number(named?.[2]) === lease.generation && lease.owner === 'cA' && acqB.exit === 1 && /controller-held/.test(acqB.out) && dB.exit === 1 && dB.out.endsWith('dispatch w1 not recorded (controller-held).') && jB.exit === 1 && jB.out.endsWith('job j1 start failed (controller-held).') && pB.exit === 1 && pB.out.includes('refused (controller-held): another session holds the controller lease') && hB.deny && String(hB.denyReason).startsWith('Another session holds the controller lease for this mission: only it may dispatch.') && dA.exit === 0 && !kinds(p, 'dispatch', 'cB').length && kinds(p, 'dispatch', 'cA').some((ev) => ev.data?.toolUseId === 'w1'), { leaseOnDisk: { owner: lease?.owner, generation: lease?.generation }, holderAcquire: acqA, otherAcquire: acqB, otherDispatchStart: dB, otherJobStart: jB, otherPlanEvidence: { exit: pB.exit, out: cap(pB.out, 200) }, otherHookAgent: hB.denyReason, holderDispatchStart: { exit: dA.exit, out: cap(dA.out, 120) }, dispatchesRecordedForOther: kinds(p, 'dispatch', 'cB').length }, 'a non-holder session gets a controller-held refusal on acquire, dispatch, job and plan writes and a hook deny that names the cause; the holder and generation it names equal controller.json on disk; nothing is recorded for the non-holder while the holder succeeds');
   const eB = m('dispatch', 'end', 'w1', '--session', 'cB');
-  check('foreign-dispatch-end-diagnosis', eB.exit === 1 && /controller-held|another session|owned by/.test(eB.out), { otherDispatchEnd: eB }, 'FINDING: ending the holder\'s dispatch from the non-holder session is refused (correct) but reported as unknown-dispatch, not as an ownership/controller mismatch; existing unit tests pin unknown-dispatch for a foreign session, so this is recorded, not changed', 'finding');
+  check('foreign-dispatch-end-diagnosis', eB.exit === 1 && /refused \(foreign-dispatch\)/.test(eB.out) && /belongs to session cA/.test(eB.out) && !/unknown-dispatch/.test(eB.out) && kinds(p, 'dispatch.end', 'cA').filter((ev) => ev.data?.toolUseId === 'w1').length === 0, { otherDispatchEnd: eB }, 'ending the holder\'s dispatch from the non-holder session is refused with a foreign-dispatch diagnosis naming the owning session, and the holder\'s dispatch stays open (no dispatch.end recorded)');
   const cap1 = m('capture', '--session', 'cA', 'stop');
   const d2 = m('dispatch', 'start', 'w2', 'more', '--session', 'cA');
   const w2End = kinds(p, 'dispatch.end', 'cA').filter((ev) => ev.data?.toolUseId === 'w2').map((ev) => ev.data.status);
@@ -351,10 +351,21 @@ function parseArgs(argv) {
   return o;
 }
 
+/** Provenance of the candidate: git HEAD and whether the tree differs from it (docs/memory/topics ignored; it is auto-generated). */
+export function candidateGit(repo = REPO) {
+  const git = (args) => spawnSync('git', args, { cwd: repo, encoding: 'utf8' });
+  const head = git(['rev-parse', 'HEAD']);
+  const st = git(['status', '--porcelain', '--', '.', ':(exclude)docs/memory/topics']);
+  const ok = head.status === 0 && st.status === 0;
+  return { gitHead: ok ? head.stdout.trim() : null, dirty: ok ? st.stdout.trim() !== '' : true };
+}
+
 function buildRecord() {
   const ledger = readJson(path.join(REPO, 'docs', 'release', 'v5-trace', 'V5-09.json'));
   const open = OPTS.openIds || openIdsOf(ledger);
-  const items = buildItems(open, ITEM_MAP, DATA.checks);
+  const cg = candidateGit();
+  // A dirty (or unknowable) tree has no commit identity: nothing may be marked proved against it.
+  const items = buildItems(open, ITEM_MAP, DATA.checks).map((i) => (cg.dirty && i.verdict === 'proved' ? { ...i, verdict: 'not-proved', why: 'candidate tree is dirty or its git HEAD is unknown; provenance is not pinned' } : i));
   const shaOf = Object.fromEntries((ledger?.requirements || []).map((r) => [String(r.id), r.textSha]));
   const repoPkg = readJson(path.join(REPO, 'package.json'));
   const checks = DATA.order.map((id) => DATA.checks[id]);
@@ -365,7 +376,7 @@ function buildRecord() {
     recordedAt: new Date().toISOString(),
     node: process.version,
     platform: `${os.type()} ${os.arch()}`,
-    candidate: { packed: 'npm pack of the working tree', integrity: `sha512-${crypto.createHash('sha512').update(fs.readFileSync(OPTS.tarball)).digest('base64')}`, installedInto: 'isolated npm prefix + isolated HOME' },
+    candidate: { gitHead: cg.gitHead, dirty: cg.dirty, packed: 'npm pack of the working tree', integrity: `sha512-${crypto.createHash('sha512').update(fs.readFileSync(OPTS.tarball)).digest('base64')}`, installedInto: 'isolated npm prefix + isolated HOME' },
     layout: { isolatedHome: '$W/home', realHomeTouched: false, projects: fs.readdirSync(W).filter((d) => d.startsWith('p-')) },
     ledger: { row: 'V5-09', openRequirements: open.length },
     checks: checks.map((c) => ({ id: c.id, ok: c.ok, mode: c.mode, why: c.why, observed: c.observed })),
@@ -403,7 +414,6 @@ async function main() {
       'macOS only, one Node version, fresh install of the candidate; the `ukit update` path from a predecessor was not run.',
       'No baseline candidate and no timing/resource measurement: no claim of fewer loops, lower latency or lower cost is made.',
       'STOP wording coverage is the fixed phrase table recorded in the checks (English and Vietnamese); other languages and paraphrases are not claimed.',
-      'FINDING: `ukit mission dispatch end <id>` from a non-controller session for the controller\'s dispatch is refused with reason unknown-dispatch rather than a controller/ownership reason (unit tests pin that reason for foreign sessions); not changed in this cycle.',
     );
     const realHomeAfter = fs.existsSync(path.join(os.homedir(), '.ukit')) ? fs.statSync(path.join(os.homedir(), '.ukit')).mtimeMs : null;
     const record = buildRecord();

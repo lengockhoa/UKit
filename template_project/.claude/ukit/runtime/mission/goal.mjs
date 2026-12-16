@@ -381,6 +381,8 @@ export async function dispatchStart({ projectRoot, missionId, sessionKey, engine
 // A host tool-use id is only unique within its own session: another session of the same mission may reuse it. When the caller
 // names its session, only that session's events for the id count (a foreign end/async must never touch another session's dispatch).
 const ownEvents = (evs, sessionKey) => (sessionKey == null ? evs : evs.filter((e) => e.sessionKey === sessionKey));
+// When the session-filtered lookup is empty but the id is open under another session, name that owner instead of "unknown".
+const foreignDispatch = (all, sessionKey) => { const d = sessionKey == null ? null : all.find((e) => e.kind === 'dispatch' && e.sessionKey !== sessionKey); return d ? { ok: false, reason: 'foreign-dispatch', ownerSession: d.sessionKey } : { ok: false, reason: 'unknown-dispatch' }; };
 
 // V5-04: the host launched the agent asynchronously (Claude Code `isAsync`/`async_launched` ack) even though the call did
 // not ask for run_in_background. The dispatch keeps its slot as background work until its task-notification ends it.
@@ -388,9 +390,10 @@ export async function dispatchAsync({ projectRoot, missionId, toolUseId, session
   try {
     const tid = clean(toolUseId, 80);
     if (!projectRoot || !missionId || !tid) return { ok: false, reason: 'invalid' };
-    const evs = ownEvents(readKeyedEvents(projectRoot, missionId, tid, { kinds: GOAL_KINDS, open: 'dispatch' }), sessionKey);
+    const all = readKeyedEvents(projectRoot, missionId, tid, { kinds: GOAL_KINDS, open: 'dispatch' });
+    const evs = ownEvents(all, sessionKey);
     const disp = evs.find((e) => e.kind === 'dispatch');
-    if (!disp) return { ok: false, reason: 'unknown-dispatch' };
+    if (!disp) return foreignDispatch(all, sessionKey);
     if (evs.some((e) => e.kind === 'dispatch.end')) return { ok: true, skipped: 'ended' };
     if (disp.data.background || evs.some((e) => e.kind === 'dispatch.async')) return { ok: true, skipped: 'background-launch-ack' };
     const r = await appendEvent(projectRoot, missionId, { kind: 'dispatch.async', dedupeKey: `dispatch.async:${disp.sessionKey}:${tid}`, sessionKey: sessionKey ?? disp.sessionKey, engine: disp.engine, data: { goalId: disp.data.goalId, toolUseId: tid } });
@@ -403,9 +406,10 @@ export async function dispatchEnd({ projectRoot, missionId, toolUseId, status = 
   try {
     const tid = clean(toolUseId, 80);
     if (!projectRoot || !missionId || !tid || !OUTCOME[status]) return { ok: false, reason: 'invalid' };
-    const evs = ownEvents(readKeyedEvents(projectRoot, missionId, tid, { kinds: GOAL_KINDS, open: 'dispatch' }), sessionKey);
+    const all = readKeyedEvents(projectRoot, missionId, tid, { kinds: GOAL_KINDS, open: 'dispatch' });
+    const evs = ownEvents(all, sessionKey);
     const disp = evs.find((e) => e.kind === 'dispatch');
-    if (!disp) return { ok: false, reason: 'unknown-dispatch' };
+    if (!disp) return foreignDispatch(all, sessionKey);
     const bg = Boolean(disp.data.background) || evs.some((e) => e.kind === 'dispatch.async');
     if (bg && !force) return { ok: true, skipped: 'background-launch-ack' };
     const r = await appendEvent(projectRoot, missionId, { kind: 'dispatch.end', dedupeKey: `dispatch.end:${disp.sessionKey}:${tid}`, sessionKey: sessionKey ?? disp.sessionKey, engine: disp.engine, data: { goalId: disp.data.goalId, toolUseId: tid, status, ...(observedModel ? { observedModel: clean(observedModel, 60), requestedModel: disp.data.model || null, ...(classifyModelTier(observedModel) ? { observedTier: classifyModelTier(observedModel) } : {}) } : {}) } });

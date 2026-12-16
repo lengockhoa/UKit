@@ -533,6 +533,7 @@ export async function runMission({ projectRoot = process.cwd(), argv: rawArgv = 
         const r = sub === 'dispatch'
           ? await goalMod.dispatchEnd({ projectRoot, missionId, toolUseId: id, status, sessionKey, force: true, resultText: words.slice(1).join(' ') })
           : await goalMod.jobEnd({ projectRoot, missionId, sessionKey, taskId: id, status });
+        if (r?.reason === 'foreign-dispatch') { fail(`${sub} ${id} end refused (foreign-dispatch): it belongs to session ${r.ownerSession}; only that session may end it.`); return; }
         if (!r?.ok) { fail(`${sub} ${id} end failed (${r?.reason || 'error'}).`); return; }
         log(`[UKit] mission: ${sub} ${id} ${r.skipped ? `not open (${r.skipped})` : r.duplicate ? 'already ended' : status}.`);
         return;
