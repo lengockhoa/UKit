@@ -168,6 +168,9 @@ describe('owner STOP traced through scheduler, workers, background jobs and rele
     const g = goalStatus(c.projectRoot, c.missionId, c.sessionKey);
     raced.forEach((r, i) => {
       const d = g.dispatches.find((x) => x.toolUseId === racers[i]);
+      // A racer refused before it reached the journal (e.g. the mission lock timed out under load) left no record
+      // and never ran: it must not report itself as admitted.
+      if (!d) { expect(r.ok, JSON.stringify(r)).not.toBe(true); return; }
       if (r.ownerStop) expect(d.status).not.toBe('running');
       else expect(d.status === 'running' ? d.stopRequested : true).toBe(true);
     });
