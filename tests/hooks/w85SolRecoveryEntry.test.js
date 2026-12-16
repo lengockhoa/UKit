@@ -95,7 +95,7 @@ describe('reviewer advice cannot grant effects', () => {
     await say('Goal.');
     advice([item('Exporter drops the last row')]);
     const text = adv.renderAdvice(await ask());
-    expect(text).toContain('Advisory critique only (optional) — not the independently required review/completion gate.');
+    expect(text).toContain('Advisory critique only (optional) — not the independently required review/completion gate; it cannot grant an effect or replace accepted evidence.');
     expect(text).toContain('--resolve <ids>');
   });
 
