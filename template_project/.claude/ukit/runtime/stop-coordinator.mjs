@@ -3322,7 +3322,16 @@ export async function evaluateMissionGate({ merged, projectRoot, payload = {}, o
     }
 
     const done = g.isComplete();
+    // V5-01 (020): a requirement that asks to publish is not complete on verified ACs alone; the authorized delivery must
+    // also carry its receipt and post-publish (registry) proof. Fail-open: an unreadable closure check never holds Stop.
+    let releaseOpen = null;
     if (done.complete) {
+      try {
+        const rep = await (await import('./mission/closure.mjs')).closureCheck({ projectRoot, missionId: mid, sessionKey: sid });
+        if (rep?.release?.code) releaseOpen = rep.items.find((x) => x.startsWith(rep.release.code)) || rep.release.code;
+      } catch { releaseOpen = null; }
+    }
+    if (done.complete && !releaseOpen) {
       await missionGateEmit(projectRoot, 'MISSION_COMPLETED_VERIFIED', { missionId: mid });
       return merged;
     }
@@ -3335,6 +3344,7 @@ export async function evaluateMissionGate({ merged, projectRoot, payload = {}, o
       ...ready.map((t) => `${t.id} ${String(t.title).slice(0, 80)}`),
       ...unverified.map((t) => `verify ${t.id} ${String(t.title).slice(0, 60)}`),
       ...drift.map((f) => `${f.code} ${f.ref}`),
+      ...(releaseOpen ? [String(releaseOpen).slice(0, 200)] : []),
     ];
     const advise = (text) => ({ ...merged, systemMessage: [merged.systemMessage, text].filter(Boolean).join('\n') });
     if (!items.length) {
@@ -3360,7 +3370,7 @@ export async function evaluateMissionGate({ merged, projectRoot, payload = {}, o
     return {
       ...merged,
       decision: 'block',
-      reason: `UKit mission continuity: ${done.missing.length} requirement(s) (${done.missing.slice(0, 3).join(', ')}) lack verified acceptance evidence. Next: ${named}${items.length > 3 ? ` (+${items.length - 3} more)` : ''}. Continue the mission, or state BLOCKED with the reason; todo-completed or planned work is not verification.`,
+      reason: `UKit mission continuity: ${releaseOpen && !done.missing.length ? 'requirements are verified but the required authorized delivery is not proven' : `${done.missing.length} requirement(s) (${done.missing.slice(0, 3).join(', ')}) lack verified acceptance evidence`}. Next: ${named}${items.length > 3 ? ` (+${items.length - 3} more)` : ''}. Continue the mission, or state BLOCKED with the reason; todo-completed or planned work is not verification.`,
       policyOwner: 'mission-gate',
       policies: [...(merged.policies || []), 'mission-gate'],
     };
