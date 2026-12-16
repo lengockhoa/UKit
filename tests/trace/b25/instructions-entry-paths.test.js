@@ -2,7 +2,7 @@
 // Proves: the project-owner instructions (PROJECT_IMPORTANT.md) reach the agent on every normal entry path of an INSTALLED
 // project (real `ukit install --tools=all` into a project that already owns an AGENTS.md) -- Claude session, Claude
 // subagent (SubagentStart wired in installed settings), omp session_start (installed bridge), Codex (installed AGENTS.md
-// pointer, inspectProjectImportantWiring) -- and are not re-injected on tool/Stop paths. Cases: 3 (journey, sol-advisor bundle, recovery sources).
+// pointer, inspectProjectImportantWiring) -- and are not re-injected on tool/Stop paths. Cases: 4 (journey, sol-advisor bundle, recovery sources).
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -21,11 +21,12 @@ afterEach(() => {
 
 // Real installer into a temp git project that already has its own AGENTS.md; HOME isolated so user-level side
 // effects (support folder, codex plugin) stay in a temp dir. Then the owner file gets a marker.
-function installProject() {
+function installProject(userRules = '# my own agents\nUSER-AGENTS-LINE\n', claudeRules = null) {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-b25-instr-'));
   home = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-b25-home-'));
   fs.mkdirSync(path.join(root, '.git'));
-  fs.writeFileSync(path.join(root, 'AGENTS.md'), '# my own agents\nUSER-AGENTS-LINE\n', 'utf8');
+  fs.writeFileSync(path.join(root, 'AGENTS.md'), userRules, 'utf8');
+  if (claudeRules) fs.writeFileSync(path.join(root, 'CLAUDE.md'), claudeRules, 'utf8');
   const r = spawnSync(process.execPath, [UKIT_BIN, 'install', '--tools=all'], {
     cwd: root, encoding: 'utf8', timeout: 120_000, input: '',
     env: { ...process.env, HOME: home, USERPROFILE: home, UKIT_DECISION_BASE_URL: 'http://127.0.0.1:9' },
@@ -117,6 +118,17 @@ describe('instructions are read along each affected normal entry path', () => {
       expect(r, engine).toContain('USER-AGENTS-LINE');
       expect(r, engine).toContain(MARK);
     }
+  });
+
+  it('[V5-07:023] CLAUDE.md and AGENTS.md holding the same 40 user rules (>2250 bytes): the last rule and an AGENTS-only line still reach the bundle', async () => {
+    let rules40 = '# Team rules\n';
+    for (let i = 0; i < 40; i++) rules40 += `- MIRROR-RULE-${i}: do the important thing number ${i} carefully with tests.\n`;
+    expect(Buffer.byteLength(rules40)).toBeGreaterThan(2250);
+    installProject(`${rules40}AGENTS-ONLY-UNIQUE-LINE\n`, rules40);
+    const adv = await import(pathToFileURL(path.join(root, '.claude', 'ukit', 'runtime', 'sol-advisor.mjs')).href);
+    const rules = adv.projectRules(root);
+    for (let i = 0; i < 40; i++) expect(rules, `rule ${i}`).toContain(`MIRROR-RULE-${i}:`);
+    expect(rules).toContain('AGENTS-ONLY-UNIQUE-LINE');
   });
 
   it('[V5-08:023] recovery entry: installed SessionStart hook on resume and compact, and omp runSessionCompact, deliver the owner text', async () => {

@@ -31,7 +31,7 @@ const ASSESSMENTS = ['on-track', 'adjust', 'rethink'];
 const NOISE = new Set(['stop', 'done', 'lgtm', 'ok', 'okay', 'no issues', 'no issue', 'on track', 'looks good', 'continue', 'nothing to add', 'none', 'n a', 'fine', 'proceed', 'all good']);
 const MAX_CONSECUTIVE_FAILURES = 3;
 const FAILURE_COOLDOWN_MS = 10 * 60 * 1000;
-const CAP = Object.freeze({ prompts: 24000, firstPrompt: 8000, latestPrompt: 6000, middlePrompt: 700, instructions: 9000, diff: 60000, files: 40000, evidence: 16000, plan: 12000, mission: 6000, total: 170000 });
+const CAP = Object.freeze({ prompts: 24000, firstPrompt: 8000, latestPrompt: 6000, middlePrompt: 700, ruleFile: 4500, instructions: 13500, diff: 60000, files: 40000, evidence: 16000, plan: 12000, mission: 6000, total: 170000 });
 
 const sha = (s, n = 12) => crypto.createHash('sha256').update(String(s)).digest('hex').slice(0, n);
 const safeSeg = (v) => String(v || 'default').trim().replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 96) || 'default';
@@ -312,17 +312,19 @@ export function renderPrompts(prompts, { budget = CAP.prompts, originalKnown = t
 export function projectRules(projectRoot) {
   const parts = [];
   const imp = safe(readText(path.join(projectRoot, 'PROJECT_IMPORTANT.md')) || readText(path.join(projectRoot, 'docs', 'PROJECT_IMPORTANT.md')), 'PROJECT_IMPORTANT.md');
-  if (imp) parts.push(`### PROJECT_IMPORTANT.md\n${clipBytes(imp, Math.floor(CAP.instructions / 2))}`);
-  // Both repo instruction files: Sol runs outside the repo, so this bundle is its only copy. CLAUDE.md first; AGENTS.md
-  // (the Codex/omp file, which also carries the user's own rules) adds only the lines CLAUDE.md does not already hold.
+  if (imp) parts.push(`### PROJECT_IMPORTANT.md\n${clipBytes(imp, CAP.ruleFile)}`);
+  // Both repo instruction files: Sol runs outside the repo, so this bundle is its only copy. Each file has its own budget
+  // (CAP.ruleFile; the three together fit CAP.instructions). AGENTS.md (the Codex/omp file, which also carries the user's own
+  // rules) adds only the lines absent from the CLAUDE.md excerpt actually SENT -- never from the full file, or a rule cut
+  // from the excerpt would reach Sol from neither file.
   const claude = safe(readText(path.join(projectRoot, 'CLAUDE.md')), 'CLAUDE.md');
   const agents = safe(readText(path.join(projectRoot, 'AGENTS.md')), 'AGENTS.md');
-  const share = claude && agents ? Math.floor(CAP.instructions / 4) : Math.floor(CAP.instructions / 2);
-  if (claude) parts.push(`### CLAUDE.md (excerpt — full file readable at ./CLAUDE.md)\n${clipBytes(claude, share)}`);
+  let sent = '';
+  if (claude) { sent = clipBytes(claude, CAP.ruleFile); parts.push(`### CLAUDE.md (excerpt — full file readable at ./CLAUDE.md)\n${sent}`); }
   if (agents) {
-    const known = new Set(claude ? claude.split(/\r?\n/) : []);
+    const known = new Set(sent ? sent.split(/\r?\n/) : []);
     const own = claude ? agents.split(/\r?\n/).filter((l) => l.trim() && !known.has(l)).join('\n') : agents;
-    if (own.trim()) parts.push(`### AGENTS.md${claude ? ' (lines not in CLAUDE.md)' : ''} (excerpt — full file readable at ./AGENTS.md)\n${clipBytes(own, share)}`);
+    if (own.trim()) parts.push(`### AGENTS.md${claude ? ' (lines not in the CLAUDE.md excerpt)' : ''} (excerpt — full file readable at ./AGENTS.md)\n${clipBytes(own, CAP.ruleFile)}`);
   }
   return parts.join('\n\n') || '(no project instruction files found)';
 }
