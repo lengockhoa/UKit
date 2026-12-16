@@ -85,7 +85,27 @@ export function resolveUpdatePath({ from = null, evidence = null, version, finge
   return from ? { from, verified: false } : null;
 }
 
-export function formatReleaseReportVi(summary, { candidate = null, updatePath = null, limits = null } = {}) {
+/**
+ * Native prebuild target claims (UVE-P2 L515): a target is "verified" only when an evidence record names it as its
+ * `platform` (a manifest `verified: true` flag alone is never proof, and a `notCovered` note is never proof). Every
+ * other target is reported by name as unverified, with the recorded reason when an evidence record says why
+ * (e.g. no runner for it) - never silently implied to be covered.
+ */
+export function resolveNativeTargetClaims({ manifest = null, evidenceDocs = [] } = {}) {
+  const docs = (Array.isArray(evidenceDocs) ? evidenceDocs : []).filter((d) => d && typeof d === 'object');
+  const named = new Set(docs.map((d) => d.platform).filter((v) => typeof v === 'string'));
+  const verified = [];
+  const unverified = [];
+  for (const key of Object.keys(manifest?.targets ?? {})) {
+    if (named.has(key)) { verified.push(key); continue; }
+    const note = docs.map((d) => d.notCovered).find((n) => typeof n === 'string' && n.includes(key));
+    const flagged = manifest.targets[key]?.verified === true;
+    unverified.push({ key, reason: note ? `không có bằng chứng: ${note}` : 'không có bản ghi bằng chứng nêu nền tảng này', ...(flagged ? { claimRejected: true } : {}) });
+  }
+  return { verified, unverified };
+}
+
+export function formatReleaseReportVi(summary, { candidate = null, updatePath = null, limits = null, nativeTargets = null } = {}) {
   const s = summary ?? describeRelease(null);
   const consumer = s.state === 'usable' ? 'đạt (cài sạch từ latest)' : (s.state === 'verified-next' || s.state === 'promoted' ? 'đạt từ kênh next' : 'chưa xác minh');
   const lines = [
@@ -102,6 +122,9 @@ export function formatReleaseReportVi(summary, { candidate = null, updatePath = 
   if (updatePath?.from) lines.push(`Đường cập nhật: ${updatePath.from} -> ${s.version ?? 'không rõ'} qua ukit update${updatePath.verified ? '' : ' (chưa kiểm chứng trong lần chạy này)'}`);
   // Verification limits (host/platform/fixture) are stated, never implied to be universal.
   if (limits) lines.push(`Giới hạn kiểm chứng: ${limits}`);
+  // Native targets without evidence are named, never reported as verified (infrastructure unavailable != verified).
+  if (nativeTargets?.verified?.length) lines.push(`Nền tảng native đã kiểm chứng: ${nativeTargets.verified.join(', ')}`);
+  for (const t of nativeTargets?.unverified ?? []) lines.push(`Nền tảng native CHƯA kiểm chứng: ${t.key} (${t.reason})`);
   if (s.adopted) lines.push('Lưu ý: bản đã có sẵn trên registry và được nhận lại, không phát hành lần hai.');
   if (s.failed) lines.push(`Dừng tại ${s.failed.stage}: ${s.failed.reason}`);
   // Next safe resume trigger: the ledger keeps every receipted step, so re-running the same command continues here.

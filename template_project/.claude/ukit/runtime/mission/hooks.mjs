@@ -218,6 +218,27 @@ async function checkPendingPlaybook({ projectRoot, missionId, payload }) {
   return clip(`[playbook] ${act.id} Reply contract: last reply lacked ${verdict.missing.slice(0, 3).join('; ')}${verdict.missing.length > 3 ? ` (+${verdict.missing.length - 3} more)` : ''} — include it or say n/a.`, 240);
 }
 
+// V5-04 (105): the assignment packet is derived from real mission state, not only from what a dispatcher supplies.
+// Source anchors = the live requirements of the bound task at its effective revision (incl. steering requirements) as
+// `R-n (P-n start-end)`; Playbook = the playbook the router recorded on the mission; required proof = the task's
+// acceptance criteria still to be verified. A value the dispatcher supplies explicitly wins over the derived one.
+export function deriveAssignmentPacket(projectRoot, missionId, graph, task) {
+  try {
+    const steerIds = (task?.revisionLog || []).flatMap((e) => (Array.isArray(e?.reqIds) ? e.reqIds : []));
+    const ids = [...new Set([...(task?.reqIds || []), ...steerIds])];
+    const anchors = ids.map((id) => graph.state.reqs[id]).filter((r) => r && r.status !== 'superseded' && r.status !== 'cancelled')
+      .map((r) => `${r.id} (${r.promptId}${r.span && r.span.promptId === r.promptId ? ` ${r.span.start}-${r.span.end}` : ''})`).slice(0, 10);
+    const acs = (task?.acIds || []).map((id) => graph.state.acs[id]).filter((a) => a && a.status !== 'verified');
+    const proof = acs.length ? `evidence for ${acs.map((a) => `${a.id}${a.text ? ` ${a.text}` : ` ${String(task.title || '').slice(0, 60)}`}`).join('; ')}` : '';
+    const act = readActiveFile(projectRoot, missionId);
+    return { anchors, playbook: str(act?.id), proof };
+  } catch { return null; }
+}
+function assignmentPacket({ supplied, derived }) {
+  const own = Array.isArray(supplied.anchors) ? supplied.anchors.filter((x) => typeof x === 'string') : [];
+  return { anchors: own.length ? own : (derived?.anchors || []), playbook: str(supplied.playbook) || derived?.playbook || '', proof: str(supplied.proof) || derived?.proof || '' };
+}
+
 // V5-06: the session's LAST reply has no next prompt, so SessionEnd (Claude Code) / session_stop (omp) runs the same
 // check once. Never creates a mission, never emits model output, never blocks; a later prompt does not re-check.
 export async function sessionEndPlaybookStep({ projectRoot, payload, config } = {}) {
@@ -525,12 +546,12 @@ export async function dispatchStep({ projectRoot, payload, config, managedSettin
       const model = it.model || str(input.model);
       const akey = assignmentKey(text);
       const failures = (goalStatus(projectRoot, missionId, sessionKey)?.dispatches || []).filter((d) => d.status === 'failed' && d.key === akey).length;
-      let bound = {};
+      let bound = {}; let derived = null;
       try {
         const gr = await loadGraph({ projectRoot, missionId });
         const named = gr.state.tasks[p.task_id || input.task_id || input.ukit_task_id];
         const t = named || activeTaskOf(gr);
-        if (t) bound = { taskId: t.id, taskRevision: taskRevision(t) };
+        if (t) { bound = { taskId: t.id, taskRevision: taskRevision(t) }; derived = deriveAssignmentPacket(projectRoot, missionId, gr, t); }
         // V5-01 (145): a worker bound to an explicit task gets the exact applicable excerpts plus the resolver for more.
         const ex = named ? taskExcerpts(gr, named) : '';
         if (ex) advisory = { additionalContext: advisory ? `${advisory.additionalContext}\n${ex}` : ex };
@@ -549,7 +570,7 @@ export async function dispatchStep({ projectRoot, payload, config, managedSettin
       const fromTier = l?.escalatedFrom || routeFallback?.from || null;
       const plan = !wr.blocked && l?.tier ? planModelApplication({ engine, tier: l.tier, fromTier, requestedTier: l.requestedTier, explicitModel: model, permissionMode: str(payload.permission_mode), permissionRule: payload.hook_event_name === 'PreToolUse' ? agentPermissionRule(projectRoot, managedSettings) : 'ask', batch: Boolean(batch) || parts.length !== 1 }) : null;
       const dFiles = declaredFiles(batch ? p : input, it.text);
-      res = await dispatchStart({ projectRoot, missionId, sessionKey, engine, toolUseId: ids[i], description: it.description, subagentType: it.known ? (it.agent || str(input.subagent_type) || str(input.agent)) : 'unknown-shape', model, background: it.background, cap, lane: l?.lane, tier: l?.tier, effort: l?.effort, reason: l?.reason, requestedTier: l?.requestedTier, key: akey, escalatedFrom: l?.escalatedFrom, routeFallback, routeBlocked, heavy: classifyHeavy(text), heavyCap: resolveHeavyCap(cfg), files: dFiles, worktree: launchDir(payload), parentAgent: str(payload.agent_id) || null, capBound, userOwnedDirty: userDirtyFiles(projectRoot, dFiles), resources: {}, director: resolveDirectorBinding(cfg), modelApplied: plan, nativeGoal: nativeGoalProbe(engine, payload), /* opt-in (V5-04 #105): recorded only when the dispatcher supplies ukit_anchors / ukit_playbook / ukit_proof; no engine emits them by default */ packet: { anchors: Array.isArray(p.ukit_anchors || input.ukit_anchors) ? (p.ukit_anchors || input.ukit_anchors).filter((x) => typeof x === 'string') : [], playbook: str(p.ukit_playbook || input.ukit_playbook), proof: str(p.ukit_proof || input.ukit_proof) }, ...bound });
+      res = await dispatchStart({ projectRoot, missionId, sessionKey, engine, toolUseId: ids[i], description: it.description, subagentType: it.known ? (it.agent || str(input.subagent_type) || str(input.agent)) : 'unknown-shape', model, background: it.background, cap, lane: l?.lane, tier: l?.tier, effort: l?.effort, reason: l?.reason, requestedTier: l?.requestedTier, key: akey, escalatedFrom: l?.escalatedFrom, routeFallback, routeBlocked, heavy: classifyHeavy(text), heavyCap: resolveHeavyCap(cfg), files: dFiles, worktree: launchDir(payload), parentAgent: str(payload.agent_id) || null, capBound, userOwnedDirty: userDirtyFiles(projectRoot, dFiles), resources: {}, director: resolveDirectorBinding(cfg), modelApplied: plan, nativeGoal: nativeGoalProbe(engine, payload), packet: assignmentPacket({ supplied: { anchors: p.ukit_anchors || input.ukit_anchors, playbook: p.ukit_playbook || input.ukit_playbook, proof: p.ukit_proof || input.ukit_proof }, derived }), ...bound });
       if (res?.controllerHeld) {
         for (const id of started) await dispatchEnd({ projectRoot, missionId, toolUseId: id, status: 'killed', sessionKey, force: true });
         res.verdict = { permissionDecision: 'deny', permissionDecisionReason: 'Another session holds the controller lease for this mission: only it may dispatch. Do not retry; wait for its lease to expire or hand over explicitly.' };
