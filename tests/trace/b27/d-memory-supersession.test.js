@@ -1,7 +1,7 @@
 // @test-size small
 // b27 lane D — supersession and owner direction in project memory: the user-facing `ukit memory recall` (the real CLI
 // binary, temp HOME + temp project) shows the owner's newer direction as current and names what it replaced, and
-// superseding one note (and later superseding again) leaves every unrelated note recallable. 2 cases.
+// superseding one note (and later superseding again) leaves every unrelated note recallable. 3 cases.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -14,7 +14,7 @@ import { search } from '../../../src/core/memory/retrieval.js';
 
 const BIN = path.resolve('bin/ukit');
 let base; let home; let root; let pid; let ids;
-const add = (text, extra = {}) => addRecord(root, { type: 'project_rule', scope: 'repo', text, createdBy: 'tester', projectId: pid, ...extra }, { homeDir: home });
+const add = (text, extra = {}) => addRecord(root, { type: 'project_rule', scope: 'repo', text, createdBy: 'tester', projectId: pid, ...extra }, { homeDir: home }); // createdBy 'tester' is the creator a supersession entry must name
 const cli = (...args) => spawnSync(process.execPath, [BIN, 'memory', ...args], {
   cwd: root, encoding: 'utf8', timeout: 30000, env: { PATH: process.env.PATH, HOME: home, USERPROFILE: home, UKIT_NO_UPDATE_CHECK: '1' },
 });
@@ -44,6 +44,21 @@ describe('supersession, source version and owner direction', () => {
     expect(why.status, why.stderr).toBe(0);
     const diag = JSON.parse(why.stdout);
     expect(diag.excluded.superseded).toContainEqual(expect.objectContaining({ id: ids.oldRule, supersededBy: ids.newRule, reason: 'superseded' }));
+  });
+
+  it('[V5-17:293 R2] --explain names the current hit\'s source ref and the note it supersedes, and the replacement\'s creator, in both the JSON and the printed lines', () => {
+    const q = 'omega deploys go through release script tarball upload';
+    const diag = JSON.parse(cli('recall', '--explain', '--json', q).stdout);
+    const cur = diag.hits.find((h) => h.id === ids.newRule);
+    expect(cur).toBeTruthy();
+    expect(cur.supersedes).toEqual([ids.oldRule]);
+    expect(cur.source).toMatchObject({ kind: expect.any(String), ref: expect.stringMatching(/\S/) });
+    expect(diag.excluded.superseded).toContainEqual(expect.objectContaining({ id: ids.oldRule, supersededBy: ids.newRule, replacedByCreator: 'tester' }));
+    const text = cli('recall', '--explain', q);
+    expect(text.status, text.stderr).toBe(0);
+    expect(text.stdout).toContain(`source=${cur.source.kind}:${cur.source.ref}`);
+    expect(text.stdout).toContain(`supersedes=${ids.oldRule}`);
+    expect(text.stdout).toContain(`superseded ${ids.oldRule} -> ${ids.newRule} reason=superseded replacedBy=tester`);
   });
 
   it('[V5-17:297] changing the owner direction again supersedes only the note it names: the earlier replacement becomes history and every unrelated note stays recallable', async () => {

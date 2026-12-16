@@ -2,7 +2,7 @@
 // b27 lane D — the Sol advisor (runAdvise: real ledger, real packet builder, real git checkout in a temp project; only
 // the external Codex CLI is replaced by an in-process fake that records the packet it was sent and writes its answer):
 // finding identity under rewording, malformed/unavailable replies and recovery, candidate change reopening only the
-// affected finding, and packet scoping of withheld/outside files. 3 cases.
+// affected finding, packet scoping of withheld/outside files, and the withheld list surfaced to the owner. 4 cases.
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -129,5 +129,22 @@ describe('scoped evidence handoff to the Codex plugin', () => {
       expect(packets[1]).toContain('MUTATED-MARKER');
       expect(packets[0]).not.toContain('MUTATED-MARKER');
     } finally { fs.rmSync(outside, { recursive: true, force: true }); }
+  });
+
+  it('[V5-07:270 R2] the advise result and its rendered text list the withheld files to the owner, never their content, and list none when everything was in scope', async () => {
+    fs.writeFileSync(path.join(tmp, '.env'), 'API_TOKEN=abc123supersecretvalue\n');
+    const clean = await ask([], 'handoff', { files: ['src/b.js'] });
+    expect(clean.withheld).toBeUndefined();
+    expect(adv.renderAdvice(clean)).not.toContain('Withheld from the reviewer packet');
+    const r = await ask([], 'handoff again', { files: ['src/b.js', '.env', '../outside-b27.txt'] });
+    expect(r.status).toBe('done');
+    expect(r.withheld).toEqual(['.env', '../outside-b27.txt']);
+    const shown = adv.renderAdvice(r);
+    expect(shown).toContain('Withheld from the reviewer packet');
+    expect(shown).toContain('.env, ../outside-b27.txt');
+    expect(shown).not.toContain('abc123supersecretvalue');
+    expect(shown).not.toContain('src/b.js'); // the packet itself still carries the in-scope file's content
+    expect(packets.at(-1)).toContain('export const b = 1;');
+    expect(packets.at(-1)).toContain('.env'); // withheld in the packet by name only
   });
 });

@@ -140,11 +140,12 @@ export function formatRecallDiagnosis(diag) {
     lines.push(`   status=${h.status} supersededBy=${h.supersededBy ?? 'none'} freshness=${h.freshness ?? 'n/a'} validity=${h.validity ?? 'n/a'}`);
     lines.push(`   score=${h.score.total} (bm25=${h.score.bm25} x typePrior=${h.score.typePrior}) reasons=${h.reasons.join(',') || 'none'}`);
     lines.push(`   source=${h.source.kind}:${h.source.ref}`);
+    if (h.supersedes?.length) lines.push(`   supersedes=${h.supersedes.join(',')}`);
     lines.push(`   preview: ${h.snippet}`);
   });
   const ex = diag.excluded;
   lines.push(`excluded: forgotten/archived=${ex.forgottenOrArchived} superseded=${ex.supersededCount} byReason=${JSON.stringify(ex.byReason)}`);
-  for (const s of ex.superseded) lines.push(`   superseded ${s.id} -> ${s.supersededBy}${s.reason ? ` reason=${s.reason}` : ''}`);
+  for (const s of ex.superseded) lines.push(`   superseded ${s.id} -> ${s.supersededBy}${s.reason ? ` reason=${s.reason}` : ''}${s.replacedByCreator ? ` replacedBy=${s.replacedByCreator}` : ''}`);
   for (const [reason, ids] of Object.entries(ex.idsByReason ?? {})) {
     for (const id of ids) lines.push(`   excluded ${id} reason=${reason}`);
   }
