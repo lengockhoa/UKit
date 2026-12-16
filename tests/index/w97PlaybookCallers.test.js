@@ -69,6 +69,10 @@ describe('user customization through the real schema and its evidence producer',
     expect(p.routeState(h.sid).playbookFile).toBe(rec.file);
     const mid = readActive(p.root).sessions[h.sid].missionId;
     expect(JSON.parse(fs.readFileSync(path.join(missionDir(p.root, mid), 'playbook-active.json'), 'utf8'))).toMatchObject({ id: 'bug-fix', file: rec.file, checked: false });
-    expect(readEvents(p.root, mid).filter((e) => e.kind === 'playbook.injected').map((e) => e.data)).toEqual([{ playbookId: 'bug-fix' }]);
+    // the injection record names the playbook, its status and the owning session (one record, no replacement)
+    const inj = readEvents(p.root, mid).filter((e) => e.kind === 'playbook.injected');
+    expect(inj.map((e) => e.data)).toEqual([{ playbookId: 'bug-fix', status: 'injected' }]);
+    expect(inj[0].sessionKey).toBe(h.sid);
+    expect(inj[0].engine).toBe('claude');
   });
 });

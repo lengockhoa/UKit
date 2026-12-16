@@ -293,7 +293,9 @@ export async function playbookStep({ projectRoot, payload, playbookId = null, pl
     const prev = readActiveFile(projectRoot, missionId);
     writeActiveFile(projectRoot, missionId, playbookId ? { id: String(playbookId), file: playbookFile || null, ts: Date.now(), checked: false } : { id: null, ts: Date.now(), checked: true });
     if (playbookId && prev?.id !== playbookId) {
-      await appendEvent(projectRoot, missionId, { kind: 'playbook.injected', dedupeKey: `playbook:${Date.now()}:${playbookId}`, data: { playbookId: clip(playbookId, 60) } });
+      // V5-03/10/20: the injection keeps its owner (session + engine) and its resulting status in the existing journal.
+      const engine = ['omp', 'codex'].includes(payload?.ukit_harness) ? payload.ukit_harness : 'claude';
+      await appendEvent(projectRoot, missionId, { kind: 'playbook.injected', dedupeKey: `playbook:${Date.now()}:${playbookId}`, sessionKey, engine, data: { playbookId: clip(playbookId, 60), status: 'injected',...(prev?.id ? { replaced: clip(prev.id, 60) } : {}) } });
     }
     return note;
   } catch { return ''; }

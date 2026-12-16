@@ -17,16 +17,19 @@ import {
 const BUCKETS = { decision: 'decision.add', hypothesis: 'hypothesis.add', assumption: 'assumption.add', failure: 'failure.add' };
 const sha = (s) => crypto.createHash('sha1').update(String(s)).digest('hex').slice(0, 6);
 const PREFIX = { decision: 'D', hypothesis: 'H', assumption: 'A', failure: 'F' };
+export const MEMORY_ITEM_MAX = 400; // chars kept per memory item (after redaction)
 
-export async function recordMemoryItem({ projectRoot, missionId, bucket, text, promptId, acId, status } = {}) {
+export async function recordMemoryItem({ projectRoot, missionId, bucket, text, promptId, acId, status, source } = {}) {
   try {
     const kind = BUCKETS[bucket];
     if (!kind || !text) return { ok: false, reason: 'invalid' };
-    const clean = redactText(String(text)).text.slice(0, 400);
+    const full = redactText(String(text)).text;
+    const clean = full.slice(0, MEMORY_ITEM_MAX);
     const id = `${PREFIX[bucket]}-${sha(clean)}`;
     const data = { id, text: clean };
     if (promptId) data.promptId = promptId;
     if (acId) data.acId = acId;
+    if (source) data.source = redactText(String(source)).text.slice(0, 160); // where an unverified claim came from (V5-08 #047)
     if (bucket === 'decision') data.status = status === 'rejected' ? 'rejected' : 'accepted';
     // The dedupe ring remembers ids for 512 events, so a status flip back (accepted -> rejected -> accepted)
     // must carry a fresh key or the last flip is dropped as a duplicate and the stale status wins.
@@ -37,7 +40,8 @@ export async function recordMemoryItem({ projectRoot, missionId, bucket, text, p
       if (cur) dedupeKey += `:${Date.now()}:${crypto.randomBytes(3).toString('hex')}`;
     }
     const r = await appendEvent(projectRoot, missionId, { kind, dedupeKey, ref: { promptId }, data });
-    return { ok: Boolean(r.ok), id };
+    // kept/length let a caller say truthfully when the stored text is shorter than what it was given.
+    return { ok: Boolean(r.ok), id, kept: clean.length, length: full.length, truncated: full.length > clean.length };
   } catch { return { ok: false, reason: 'error' }; }
 }
 

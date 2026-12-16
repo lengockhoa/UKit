@@ -119,7 +119,8 @@ export async function updateMilestone({ projectRoot, missionId, id, status, note
 export async function setCandidate({ projectRoot, missionId, id, version = '', ref = '', sessionKey = null, controllerGeneration = null } = {}) {
   { const fenced = await planFence(arguments[0]); if (fenced) return fenced; }
   if (!id) return { ok: false, reason: 'invalid' };
-  return emit(projectRoot, missionId, 'candidate.set', { id: clean(id, 80), version: clean(version, 40), ref: clean(ref, 200) });
+  // `by` names the session that set the candidate (its evidence owner), like evidence/intent/receipt records.
+  return emit(projectRoot, missionId, 'candidate.set', { id: clean(id, 80), version: clean(version, 40), ref: clean(ref, 200), ...byOf(projectRoot, missionId, sessionKey) });
 }
 export async function addEvidence({ projectRoot, missionId, kind, ref, ok = true, summary = '', candidate, sessionKey = null, controllerGeneration = null } = {}) {
   { const fenced = await planFence(arguments[0]); if (fenced) return fenced; }
