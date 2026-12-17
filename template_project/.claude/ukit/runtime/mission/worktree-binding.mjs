@@ -88,13 +88,13 @@ export function verifyWorktreeBinding({ projectRoot, sessionKey, worktree }) {
 }
 
 /** V5-04: the session's own claimed, git-verified linked worktree that contains `cwd` (its realpath), else null (main tree / unproven). */
-export function isolatedWorktreeOf({ projectRoot, sessionKey, cwd }) {
+export function isolatedWorktreeOf({ projectRoot, sessionKey, cwd, platform = process.platform }) {
   try {
     if (!cwd) return null;
     const root = real(projectRoot); const at = real(cwd);
     if (!root || !at) return null;
     for (const wt of Object.keys(read(root).claims)) {
-      const fold = (p) => (process.platform === 'win32' ? p.toLowerCase() : p); // same case rule as declaredPathProblems
+      const fold = (p) => (platform === 'win32' ? p.toLowerCase() : p); // same case rule as declaredPathProblems
       const rel = path.relative(fold(wt), fold(at));
       if (rel === '..' || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel)) continue;
       return verifyWorktreeBinding({ projectRoot: root, sessionKey, worktree: wt }).worktree || null;
