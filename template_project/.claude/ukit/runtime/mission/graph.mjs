@@ -258,7 +258,8 @@ export function createGraph(snap) {
         if (Number.isInteger(evidence.taskRevision) && evidence.taskRevision > 0) origin.taskRevision = evidence.taskRevision;
         const reject = (reason) => {
           g.lastRejection = reason;
-          emit('ac.reject', { id: acId, rejection: { reason, kind: evidence.kind, ref: ref.slice(0, 200), association: { missionId: g.missionId || null, taskId: ac.taskId }, origin, ts: Date.now() } });
+          // V5-17/19/03: a diagnostic observation stays linked to the producer that attempted the record.
+          emit('ac.reject', { id: acId, rejection: { reason, kind: evidence.kind, ref: ref.slice(0, 200), association: { missionId: g.missionId || null, taskId: ac.taskId }, origin, ...(evidence.producer && typeof evidence.producer === 'object' ? { producer: evidence.producer } : {}), ts: Date.now() } });
           return false;
         };
         if (evidence.missionId && g.missionId && evidence.missionId !== g.missionId) return reject('foreign-mission');
@@ -296,6 +297,17 @@ export function createGraph(snap) {
         const cand = evidence.candidate || (root ? candidateOf(root) : null);
         if (cand) rec.candidate = cand;
         rec.env = evidence.env && typeof evidence.env === 'object' ? evidence.env : envOf();
+        // V5-17/19/03/15/06 + V5-14/15/18 retain rows: the record keeps its canonical producer (engine + session
+        // digest + controller generation), the session that owns the evidence (12-hex, never the raw key), the
+        // command that produced it, its exact resulting status and, when one stands, the owner STOP it was
+        // captured under.
+        if (evidence.producer && typeof evidence.producer === 'object') {
+          rec.producer = evidence.producer;
+          if (evidence.producer.session) rec.evidenceOwner = evidence.producer.session;
+        }
+        if (evidence.command) rec.command = String(evidence.command).slice(0, 400);
+        if (evidence.status) rec.status = String(evidence.status).slice(0, 40);
+        if (evidence.ownerStop) rec.ownerStop = String(evidence.ownerStop).slice(0, 40);
         if (bound?.files.length) { rec.files = bound.files; rec.hashes = evidence.hashes || bound.hashes; }
         emit('ac.update', { id: acId, evidence: rec });
         const t = s.tasks[ac.taskId];

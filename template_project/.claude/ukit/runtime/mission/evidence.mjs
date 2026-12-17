@@ -34,6 +34,44 @@ export function bindFiles(projectRoot, files) {
   return { files: list, hashes };
 }
 
+// Producer provenance (V5-17/19/03/15/06 + audit-F #1): which engine produced a record. Mirrors detectHost
+// (src/core/agentRuntime/adapters.js) semantics — an explicit identity wins first, then curated marker sets,
+// and ambiguous or absent markers resolve 'unknown' (never a guessed engine). CODEX_HOME is deliberately NOT
+// a codex marker: a user shell profile exports it everywhere, so it would mislabel omp and plain shells.
+const ENGINE_MARKERS = {
+  omp: ['OMP_HOME', 'OMP_SESSION_ID', 'ORCA_OMP_SOURCE_AGENT_DIR'],
+  'claude-code': ['CLAUDECODE', 'CLAUDE_CODE_ENTRYPOINT'],
+  codex: ['CODEX_SANDBOX', 'CODEX_CI', 'ORCA_CODEX_HOME'],
+};
+const ENGINES = new Set(Object.keys(ENGINE_MARKERS));
+
+export function engineOf(env = process.env) {
+  const src = env && typeof env === 'object' ? env : {};
+  const explicit = src.UKIT_HOST ?? src.UKIT_HARNESS;
+  if (typeof explicit === 'string' && explicit) return ENGINES.has(explicit) ? explicit : 'unknown';
+  const hits = Object.keys(ENGINE_MARKERS).filter((name) => ENGINE_MARKERS[name].some((k) => src[k] != null));
+  return hits.length === 1 ? hits[0] : 'unknown';
+}
+
+// The canonical producer stamp for evidence records and diagnostics. `session` is a 12-hex digest of the
+// session key (the raw key is never persisted); `generation` binds the controller lease only when the caller
+// holds it; `command` names the operation that produced the record.
+export function producerOf({ sessionKey = null, controllerGeneration = null, command = null, env = process.env } = {}) {
+  const p = { engine: engineOf(env) };
+  if (sessionKey) p.session = crypto.createHash('sha256').update(String(sessionKey)).digest('hex').slice(0, 12);
+  if (Number.isInteger(controllerGeneration) && controllerGeneration > 0) p.generation = controllerGeneration;
+  if (command) p.command = String(command).slice(0, 400);
+  return p;
+}
+
+// Human label for a record's producer (audit-F #2): a record without a producer stamp is current-version data
+// with unknown provenance — it gets the neutral label, never a version guess like "pre-5.2.70".
+export function producerLabel(record) {
+  const p = record?.producer;
+  if (!p || typeof p !== 'object' || !p.engine || p.engine === 'unknown') return 'unknown (no producer recorded)';
+  return String(p.engine);
+}
+
 // Files of one evidence record whose current content differs from the recorded hash.
 export function staleFiles(projectRoot, ev) {
   if (!ev?.files?.length) return [];
