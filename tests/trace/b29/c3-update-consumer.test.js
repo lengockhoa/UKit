@@ -91,7 +91,11 @@ describe('b29 C3: npm platform surface and ordinary-npm update consumer', () => 
     expect(stdout).toContain('Refreshing this project: ukit install');
     expect(stdout).toContain('Update complete'); // the real flow ran to its terminal line
     expect(stdout).not.toContain('ABORTED'); // registry provenance verification passed on the installed bytes
-    expect(globalPkg()).toBe(JSON.parse(fs.readFileSync(path.join(REPO, 'package.json'), 'utf8')).version);
+    // update reinstalls the registry's latest published candidate — which in a pre-publish
+    // verification window may be older than the repo's own bumped package.json version.
+    const registryLatest = execFileSync('npm', ['view', '@ngockhoale/ukit', 'version'], { encoding: 'utf8', env: npmEnv(), timeout: 120000 }).trim();
+    expect(registryLatest).toMatch(/^\d+\.\d+\.\d+$/);
+    expect(globalPkg()).toBe(registryLatest);
     const meta = JSON.parse(fs.readFileSync(metaPath, 'utf8'));
     expect(meta.version).toBe(globalPkg()); // the consumer record keeps matching the global install after update
     expect(fs.existsSync(path.join(proj, '.claude/ukit/.ukit/install.journal.json'))).toBe(false);
