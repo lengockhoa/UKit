@@ -2,6 +2,12 @@
 
 All notable changes to UKit are documented here.
 
+## 5.2.72 - 2026-12-17
+
+### Batch 28: 148 more V5 requirements closed by independently audited behaviour tests; mission evidence provenance
+- Mission evidence provenance (the audit-F product fix, now shipped): `engineOf` resolves the running engine with the same semantics as `detectHost` — an explicit `UKIT_HOST`/`UKIT_HARNESS` wins first (an unknown value resolves to `unknown`), curated markers only, and `CODEX_HOME` alone is never a codex marker (a shell profile exports it everywhere); ambiguity resolves to `unknown`. `producerOf()` stamps the engine plus a 12-hex session digest — the raw session key is never persisted. Verify-run records (pass and fail), evidence records, stop receipts and safe-patch `--json` receipts (patched and refused) now retain `command`, `evidenceOwner` and the exact status; genuinely old records without a producer render the neutral label `unknown (no producer recorded)`.
+- Ledger: 148 items closed; 2 stay partial with the exact gap (host-side skill/playbook session loading and module-private notification scanning are not observable from tests). Done 6015 -> 6163 of 11789 (open 5705 -> 5557). Guard test `tests/release/v5Batch28Closures.test.js`; per-item evidence in `docs/release/evidence/v5-batch28-closures.json`.
+
 ## 5.2.71 - 2026-12-17
 
 ### Batch 27: 101 more V5 requirements closed by independently audited behaviour tests; fixes found by them
