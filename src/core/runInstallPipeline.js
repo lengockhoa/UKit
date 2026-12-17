@@ -807,6 +807,17 @@ export async function runInstallPipeline({
     // failed. Record the absolute node + bin path of THIS install instead.
     await writeCliLocator({ projectRoot: pathConfig.projectRoot, packageRoot: pathConfig.packageRoot, packageVersion });
 
+    // Persistent verification metadata (.ukit/storage/uve) migration: a supported update migrates
+    // legacy state in place — versioned and idempotent (a newer/unknown schema is never rewritten).
+    // Best effort: a failed state migration never fails the install.
+    try {
+      const uve = await import(new URL('../../template_project/.claude/ukit/index/uve.mjs', import.meta.url).href);
+      const migration = uve.migrateUveState?.(pathConfig.projectRoot);
+      if (migration?.migrated) console.log(`[UKit] Migrated persistent verification metadata (schema ${migration.from} -> ${migration.to}).`);
+    } catch (error) {
+      console.warn(`[UKit] Warning: verification metadata migration skipped — ${String(error?.message ?? error).slice(0, 120)}`);
+    }
+
     // Advisory: auto-install the official OpenAI Codex plugin for Claude Code (local scope).
     // Never fails the install; independent of Codex CLI presence and the codex adapter.
     let codexPlugin;
