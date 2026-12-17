@@ -312,6 +312,46 @@ export function pruneEvidence(root, max = DEFAULT_EVIDENCE_MAX) {
   return drop.length;
 }
 
+// ---------------------------------------------------------------- persistent verification metadata (.ukit/storage/uve)
+// env.json is the persistent "last verified environment" metadata. Schema 0 = legacy bare env
+// fingerprint (unversioned); schema 1 = { schema, env }. A supported update migrates schema 0
+// in place (versioned, idempotent, values preserved); a newer/unknown schema is NEVER rewritten
+// or destroyed - the reader treats it as an environment change and forces a full run (fail closed).
+export const UVE_STATE_SCHEMA = 1;
+export const uveStatePath = (root) => path.join(root, '.ukit', 'storage', 'uve', 'env.json');
+
+/** Env fingerprint from disk: current shape -> `.env`; legacy shape -> the object itself;
+ *  unknown/newer schema -> the raw record (never silently reused: it cannot equal the live fingerprint);
+ *  absent/unparseable/not-an-object -> null. */
+export function readUveState(root) {
+  const raw = readJson(uveStatePath(root));
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  if (raw.schema === undefined) return raw; // legacy schema 0: the bare env fingerprint
+  if (raw.schema === UVE_STATE_SCHEMA && raw.env && typeof raw.env === 'object' && !Array.isArray(raw.env)) return raw.env;
+  return raw; // unknown/newer schema: kept on disk, never silently reused
+}
+
+/** Migrate persistent verification metadata to the current schema version. Idempotent: a current
+ *  record is a byte-level no-op; a newer/unknown schema is never rewritten. Returns {migrated, ...}. */
+export function migrateUveState(root, { now = new Date().toISOString() } = {}) {
+  const dir = path.join(root, '.ukit', 'storage', 'uve');
+  const file = uveStatePath(root);
+  if (!stateDirSafe(root, dir)) return { migrated: false, reason: 'unsafe-store' };
+  const raw = readJson(file);
+  if (raw === null || raw === undefined) return { migrated: false, reason: 'absent' };
+  if (typeof raw !== 'object' || Array.isArray(raw)) return { migrated: false, reason: 'unreadable' };
+  if (raw.schema === UVE_STATE_SCHEMA) return { migrated: false, reason: 'current' };
+  if (raw.schema !== undefined) return { migrated: false, reason: 'unknown-schema' };
+  const migrated = { schema: UVE_STATE_SCHEMA, env: raw, migratedFrom: 0, migratedAt: now };
+  try {
+    fs.mkdirSync(dir, { recursive: true });
+    const tmp = `${file}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`;
+    fs.writeFileSync(tmp, `${JSON.stringify(migrated)}\n`);
+    fs.renameSync(tmp, file);
+  } catch (e) { return { migrated: false, reason: String(e?.message ?? e).slice(0, 120) }; }
+  return { migrated: true, from: 0, to: UVE_STATE_SCHEMA };
+}
+
 // ---------------------------------------------------------------- gate (selection may skip only with zero missed seeded faults)
 // The gate opens ONLY for daily/targeted `run --changed`. Release verification always runs the full suite (gateForPurpose).
 // It is produced by `evaluateGate` from the shadow evidence ledger (docs/release/uve-evidence/shadow-*.json), never by hand.
@@ -623,7 +663,7 @@ export function buildPlan({ root, universe, changed, base = 'HEAD', head = null,
 
   // Node version / platform change since the last UVE run invalidates every assumption.
   const env = envFingerprint();
-  if (lastEnv === undefined) lastEnv = readJson(path.join(root, '.ukit', 'storage', 'uve', 'env.json'));
+  if (lastEnv === undefined) lastEnv = readUveState(root);
   if (lastEnv && canonical(lastEnv) !== canonical(env)) return all(`environment-changed: ${canonical(lastEnv)} -> ${canonical(env)}`);
 
   const graph = planGraph = buildGraph(root, idx);
@@ -894,7 +934,7 @@ export function recordEvidence(root, plan, summary, passedFiles, { runner = {}, 
     const dir = path.join(root, '.ukit', 'storage', 'uve');
     if (!stateDirSafe(root, dir)) throw new Error('unsafe');
     fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(path.join(dir, 'env.json'), `${JSON.stringify(envFingerprint())}\n`);
+    fs.writeFileSync(path.join(dir, 'env.json'), `${JSON.stringify({ schema: UVE_STATE_SCHEMA, env: envFingerprint() })}\n`);
   } catch { /* best effort */ }
   return { written, skipped: passedFiles.length - written, invalidated };
 }

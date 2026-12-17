@@ -20,8 +20,9 @@ function recordedThenEnvEdited(field, value) {
   record(p, plan(p, ['src/leaf.js'], { lastEnv: null }), ['tests/a.test.js', 'tests/b.test.js']);
   const before = plan(p, ['src/leaf.js']); // lastEnv read from the product-written env.json
   const env = JSON.parse(fs.readFileSync(envFile(p), 'utf8'));
-  expect(env[field]).toBe({ modules: process.versions.modules, node: process.version.split('.')[0], platform: process.platform }[field]);
-  fs.writeFileSync(envFile(p), JSON.stringify({ ...env, [field]: value }));
+  expect(env.schema).toBe(1); // the product writes the fingerprint versioned: { schema, env }
+  expect(env.env[field]).toBe({ modules: process.versions.modules, node: process.version.split('.')[0], platform: process.platform }[field]);
+  fs.writeFileSync(envFile(p), JSON.stringify({ ...env, env: { ...env.env, [field]: value } }));
   return { before, after: plan(p, ['src/leaf.js']) };
 }
 
