@@ -331,7 +331,9 @@
     "r316": "test:tests/trace/b28/r-update-real-predecessor.test.js#[V5-18:408] a discriminating condition fails unless BOTH installed and updated entry behavior are implemented",
     "r317": "test:tests/trace/b28/r-update-real-predecessor.test.js#[V5-18:415] preserved relevant behavior is included in the verification of the installed and the updated entry",
     "r318": "test:tests/trace/b28/r-installed-master-revision.test.js#[V5-18:419] the package, managed Skill and actual consumer entries all check a material input variation covered by the contract",
-    "r319": "test:tests/trace/b28/r-update-preserve-and-counts.test.js#[V5-18:409] intended vs observed operation counts on the installed entries"
+    "r319": "test:tests/trace/b28/r-update-preserve-and-counts.test.js#[V5-18:409] intended vs observed operation counts on the installed entries",
+    "r320": "test:tests/trace/b29/p2-producer-lf.test.js#measured Rust inspector choice: the canonical producer is stamped on the record and the failed-run and rejected-ref diagnostics link to it",
+    "r321": "doc:docs/release/evidence/v5-batch29-closures.json"
   },
   "requirements": [
     {"id":"001","textSha":"d48b37e40cc665ff","status":"partial","evidence":["r213"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -508,7 +510,7 @@
     {"id":"172","textSha":"b6868219398731f1","status":"done","evidence":["r130"],"gap":""},
     {"id":"173","textSha":"0b3f2dc7c378e00e","status":"partial","evidence":[],"gap":"Implement directive \"Reassess the chosen change for measured Rust inspector choice if it expands affected callers, …\": no test pins this exact behaviour; related index/safe-patch tests do not cover i"},
     {"id":"174","textSha":"d92047ec13813dee","status":"partial","evidence":[],"gap":"Implement directive \"Scope measured Rust inspector choice to the smallest actual code or configuration change that …\": no test pins this exact behaviour; related index/safe-patch tests do not cover i"},
-    {"id":"175","textSha":"5f323b4b90adaa84","status":"partial","evidence":[],"gap":"Implement directive \"Identify the canonical evidence producer for measured Rust inspector choice and keep diagnosti…\": no test pins this exact behaviour; related index/safe-patch tests do not cover i"},
+    {"id":"175","textSha":"5f323b4b90adaa84","status":"done","evidence":["r320","r321"],"gap":""},
     {"id":"176","textSha":"957ed6e9b0563bbe","status":"partial","evidence":[],"gap":"Implement directive \"Keep enough exact evidence for another authorized session to continue measured Rust inspector …\": no test pins this exact behaviour; related index/safe-patch tests do not cover i"},
     {"id":"177","textSha":"963d6c7c6695d319","status":"partial","evidence":[],"gap":"Implement directive \"Define the real ready condition for measured Rust inspector choice using observable policy, so…\": no test pins this exact behaviour; related index/safe-patch tests do not cover i"},
     {"id":"178","textSha":"4784298dd752e143","status":"done","evidence":["r131"],"gap":""},

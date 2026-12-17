@@ -309,7 +309,10 @@
     "r294": "test:tests/bench/w94SpeedCompare.test.js#a re-run on the same host and configuration reproduces",
     "r295": "test:tests/bench/w94SpeedCompare.test.js#detects a materially different workload",
     "r296": "test:tests/trace/b28/e-controller.test.js#[e-12-179] repeated blocks with an unchanged work state trip the breaker at the cap",
-    "r297": "doc:docs/release/evidence/v5-batch28-closures.json"
+    "r297": "doc:docs/release/evidence/v5-batch28-closures.json",
+    "r298": "test:tests/trace/b29/e3-semantics.test.js#[e3-12-180] owner-turn and no-progress input semantics: a new owner turn resets the continuation budget, a same-prompt router re-key keeps counting, evidence-free continuations grow the no-progress streak",
+    "r299": "doc:docs/release/evidence/v5-batch29-closures.json",
+    "r300": "test:tests/trace/b29/d3-accept-binding.test.js#[V5-12:178]"
   },
   "requirements": [
     {"id":"001","textSha":"17739bda0cc7358e","status":"partial","evidence":["r282"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -489,9 +492,9 @@
     {"id":"175","textSha":"04dd90f1dfb40cf6","status":"partial","evidence":["r282"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence records linked to their canonical producer.\""},
     {"id":"176","textSha":"b726cdeb5e6aad59","status":"partial","evidence":["r282"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Persisted state/evidence enabling resume from another session.\""},
     {"id":"177","textSha":"22f8bbb3c718baf7","status":"partial","evidence":["r282"],"gap":"Batch 23 re-triage (product, not n/a): no direct test yet — needs \"Test of the ready condition gating the operation.\""},
-    {"id":"178","textSha":"f3dc739c1f8df64c","status":"partial","evidence":["r282"],"gap":"Batch 23 re-triage (product, not n/a): no direct test yet — needs \"Evidence (upgrade/compat test or recorded check) that existing stored state, settings and generated copies remain compatible with the changed behaviour.\""},
+    {"id":"178","textSha":"f3dc739c1f8df64c","status":"done","evidence":["r282","r300","r299"],"gap":""},
     {"id":"179","textSha":"81b2d7d58d3d85e6","status":"done","evidence":["r282","r296","r297"],"gap":""},
-    {"id":"180","textSha":"110989a77f8bc139","status":"partial","evidence":["r282"],"gap":"Batch 23 re-triage (product, not n/a): no direct test yet — needs \"Regression tests on existing input/failure cases.\""},
+    {"id":"180","textSha":"110989a77f8bc139","status":"done","evidence":["r282","r298","r299"],"gap":""},
     {"id":"181","textSha":"8e9ae9b52004f003","status":"partial","evidence":[],"gap":"no V5-12 measurement-hygiene contract artifact"},
     {"id":"182","textSha":"44af31edbe8308fa","status":"done","evidence":["r131"],"gap":""},
     {"id":"183","textSha":"7a8922adab73c95c","status":"done","evidence":["r132"],"gap":""},

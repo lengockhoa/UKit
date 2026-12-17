@@ -1,0 +1,1299 @@
+{
+  "kind": "ukit-v5-batch-closures",
+  "batch": 29,
+  "auditedBy": "independent read-only reviewers, 2026-12-18 (head c566705c; fix1 round re-audited in place @ 7151b05e)",
+  "rule": "An item closes only when its cited test drives the real entry point, asserts every clause of the exact master sentence, and an independent read-only audit ACCEPTs it; otherwise it stays partial with the precise remaining gap.",
+  "stats": {
+    "items": 150,
+    "accepted": 134,
+    "rejected": 2,
+    "keepPartial": 14
+  },
+  "audits": [
+    {
+      "file": "audit-R",
+      "accepted": 3,
+      "rejected": 0,
+      "fixVerdict": "APPROVED"
+    },
+    {
+      "file": "audit-B3",
+      "accepted": 7,
+      "rejected": 0,
+      "fixVerdict": "APPROVED"
+    },
+    {
+      "file": "audit-E3",
+      "accepted": 20,
+      "rejected": 0,
+      "fixVerdict": "APPROVED"
+    },
+    {
+      "file": "audit-A3",
+      "accepted": 6,
+      "rejected": 0,
+      "fixVerdict": "APPROVED"
+    },
+    {
+      "file": "audit-P2",
+      "accepted": 3,
+      "rejected": 0,
+      "fixVerdict": "APPROVED"
+    },
+    {
+      "file": "audit-S",
+      "accepted": 18,
+      "rejected": 0,
+      "fixVerdict": "APPROVED"
+    },
+    {
+      "file": "audit-F3",
+      "accepted": 18,
+      "rejected": 1,
+      "fixVerdict": "APPROVED"
+    },
+    {
+      "file": "audit-D3",
+      "accepted": 24,
+      "rejected": 0,
+      "fixVerdict": "APPROVED"
+    },
+    {
+      "file": "audit-C3",
+      "accepted": 35,
+      "rejected": 1,
+      "fixVerdict": "APPROVED"
+    }
+  ],
+  "entries": [
+    {
+      "item": "V5-16:095",
+      "lane": "R",
+      "textSha": "ba7f4f4229875aa0",
+      "ref": "test:tests/trace/b29/r-playbook-load-status.test.js#[v5-16-095-load]",
+      "basis": "Newly proved half (b28 proved malformed-frontmatter -> unverified registry status, not re-tested): the real consumer run drives the DELIVERED template manifest (template_user/playbooks/feature-implementation.md frontmatter id) through execution-ledger.mjs consuming playbook-execution.mjs — a real recordExecutionReceipt handback records the run under the delivered playbook id while the same dispatch under a foreign id is rejected with zero handbacks; the sibling case [v5-16-095-unobservable] in the same file proves the clear-status clauses: a codex handback keeps unobservable parts NAMED (acceptance.unsupported contains 'worker-attribution', effective model 'UNKNOWN', effort 'UNSUPPORTED', effortBinding 'none', verdict never PASS) and an attributable claude-code handback is judged on evidence ('worker-claim-without-evidence' hard failure, real model reported, effortBinding 'dispatch-param') — no silent PASS on either path.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-09:208",
+      "lane": "R",
+      "textSha": "ba4953227e1f8364",
+      "ref": "test:tests/trace/b29/r-ledger-notification-ownership.test.js#[v5-09-208-pending]",
+      "basis": "Newly proved half (b28 proved the hook consumes host-written transcript data; this proves the internal notification-ownership call site — scanHostNotifications read by pendingBackgroundJob at :3650 on the run path — from a REAL hook binary run): a real --record hook run stores the launch receipt, then repeated --evaluate-stop hook runs show the stored receipt's CURRENT re-check — while the transcript holds no host task-notification the Stop decision is the 'UKit WAIT: background job bg7 is pending' release; after the host notification lands in the transcript the SAME stored receipt flips to a block that no longer names the job as pending, and the sibling case [v5-09-208-exit-diagnostic] proves the recovery diagnostic flips both ways ('no ingested completion (pending or unsupported host evidence)' -> 'has host completion exit 0' reading the notification's exit code); host-side diagnostics delivery is out of scope per the retarget note.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "UVE:444",
+      "lane": "R",
+      "textSha": "bbdfbf29f336f295",
+      "ref": "test:tests/trace/b29/r-uve-state-migration.test.js#[uve-444-migrate]",
+      "basis": "Target is .ukit/storage/uve/env.json persistent verification metadata (NOT install.journal.json; uve.mjs schemaVersion fail-closed already proved, not re-tested): a supported update (the real runInstallPipeline run driven by `ukit update`, via the new migrateUveState call after writeCliLocator) migrates the legacy schema-0 state in place with values preserved and explicit schema 1 + migratedFrom/migratedAt record; [uve-444-idempotent] proves a repeat update is a byte-identical no-op; [uve-444-fail-closed] proves a newer/unknown schema (99) is never rewritten or destroyed; [uve-444-consumer] proves the real plan consumer (buildPlan with lastEnv unset, reading the state file from disk) keeps migrated state usable (no environment-changed invalidation) and fails closed on unknown schema by forcing a full run — the supported update was implemented in this lane (template uve.mjs + runInstallPipeline wiring).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-15:093",
+      "lane": "B3",
+      "textSha": "6de549357f14df9f",
+      "ref": "test:tests/trace/b29/b-decision-binding.test.js#a stored decision applies to its own prompt only, is reused for the same inputs, and an off-candidate answer is refused",
+      "basis": "All clauses asserted on the real accept plane (fetchAcceptDecisionInline + applyRouteDecisionAccept, real gateway child, real accept-decisions cache file, real decisions.tsv). Task binding: the cached decision re-serves only the exact promptText it was produced for (cache key = promptText sha) and a different prompt gets reason 'unavailable' with the deterministic mutation default; reuse binding: hasAcceptCachedResult true and gateway-calls.log stays at 1 line after a second route. Candidate binding: an accepted answer outside ROUTE_SHADOW_QUESTIONS ('deploy-to-prod') is refused reason 'off-candidate' even for its own prompt, appliedValue stays 'mutation'.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-15:215",
+      "lane": "B3",
+      "textSha": "f613aa180845d988",
+      "ref": "test:tests/trace/b29/b-decision-binding.test.js#the same accepted answer survives only while the current requirement (risk floor, confidence policy) still allows it",
+      "basis": "Requirement binding for the meaningful performance-choice route (informational performance prompt): the stored accepted answer applies under the floor it was evaluated against (normal) and is refused 'guard-blocked' when the route's current risk floor is high-risk (a model answer may never relax a high-risk route to read-only), and repository policy re-checked at apply time (confidenceThreshold 0.99 vs answer confidence 0.95) refuses 'low-confidence'; every refusal is typed on the route receipt and the one application is registered in decisions.tsv with reason=confident-in-candidate prev=mutation new=informational.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-15:212",
+      "lane": "B3",
+      "textSha": "7f38cabfca58c1c3",
+      "ref": "test:tests/trace/b29/b-attribution.test.js#the reservation names operation + lease generation, survives a controller change, the stored result keeps the reserve-time generation, and an unleasable session records no generation",
+      "basis": "Real mission journal + controller lease + language reservation files, driven through the real `ukit mission normalize --reserve|--file` and `controller acquire|release` CLI (runMission in-process). Scoped in-flight work: reservationOf names the operation (binding {promptId:'P-2', sessionKey:'s1', controllerGeneration:1}) and exists only for that prompt's sha; attributable to original controller: after release+acquire by s2 (generation bumps to 2) the reservation is NOT rewritten and still names generation 1; accepted work: the stored record keeps the reserve-time generation (1, not the now-current 2) with FLAT fields promptId/ownerSession/controllerGeneration and producer /^s1-/; 'when relevant': a session holding no lease reserves fine and records no controllerGeneration at all.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-15:438",
+      "lane": "B3",
+      "textSha": "08f96fec55a14a2e",
+      "ref": "test:tests/trace/b29/b-scope-audit.test.js#mismatched scope/owner/command successes are failures with both values, an unscoped success is unverified, a matching one succeeds, replays conflict, and the deadline bound is recorded",
+      "basis": "Final-result verification of the mission plan audit, driven through the real `ukit mission plan job start|end` CLI on a real journal. Scope: a success reporting executed scope 'tests' vs requested 'tests/export' is recorded as failure carrying both values (scopeMismatch {requested, executed}), never as success; preserved relevant behavior: the mismatch-failure semantics free the work for recovery (retry with same kind is attempt 2) and a matching executed scope succeeds; speed: the deadline bound is recorded on the job (deadlineAt >= startedAt + deadline) and owner/command claims are verified the same way (ownerMismatch/commandMismatch with both values); a scoped success without an executed scope is kept with executedScope 'unknown'; a replayed disagreeing result never ends the job twice and is kept as provenance (job.conflict event {recorded, received}).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:196",
+      "lane": "B3",
+      "textSha": "255c51e2953d489c",
+      "ref": "test:tests/trace/b29/b-caller-contracts.test.js#an out-of-root target keeps the exact escape message and a real backup-hook refusal, a temp scratch target stays a silent skip, and a missing in-root file stays new-file/missing-after",
+      "basis": "Missing-target and failure diagnosis compared against the behavior the existing callers branch on. The shared resolver keeps the byte-stable 'Path escapes project root: <path>' message that post-edit-verify's refusal branch and stale-spec-check match on; the pre-edit backup hook (caller) turns it into a real refusal (code 1, no deny-decision JSON, same message in stderr) and resolveEditTarget rejects identically; the OS-temp scratch clause is exercised with a /tmp scratch target (silent skip code 0, empty stdout/stderr) because this sandbox project lives inside os.tmpdir() and isOsTempPath grants no exemption to a temp root containing the project — /tmp is a candidate root that never contains it, so the real caller contract (silent skip for scratch outside project scope) is still what is proven; a missing in-root file stays the typed new-file pre-edit / missing-after post-edit skip, never a crash. Companion cases in the same file pin the anchor-search statuses unique/not-found/ambiguous/non-text with window-only-when-unique shape and the post-edit truthful-skip contract (no-backup for missing or hash-mismatched baseline; backupEnabled:false disables outright).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-15:150",
+      "lane": "B3",
+      "textSha": "04424d7df400e5ef",
+      "ref": "test:tests/trace/b29/b-settings-edit.test.js#the runtime config is re-read each call: threshold change re-classifies, disable kills the hook, removal restores the default",
+      "basis": "Custom settings effective along the precise edit, through the real readRuntimeSafePatchConfig reader and real hooks: the safePatch config is re-read from .ukit/storage/config.json on every call — default largeFileLineThreshold leaves a 5-line file low-risk skipped with no backup dir; a custom threshold of 3 re-classifies the same file to a strict large-file with a real rollback baseline on disk matching the original bytes; removing the override restores the default classification on the next call; backupEnabled:false returns the typed {status:'disabled'} and is silent at the runBackupHook CLI surface. Companion case pins the edit itself: unique-anchor patch replaces exactly the old text with sha256 before/after receipt and CRLF profile preserved, a stale expectSha refuses with 'Stale snapshot' leaving bytes untouched, and a symlink inside the project pointing outside is refused by the realpath ownership check ('Path escapes project root') with the outside target never written through.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:089",
+      "lane": "B3",
+      "textSha": "d36b33e10186baad",
+      "ref": "test:tests/trace/b29/b-rust-guidance.test.js#rust routes by its catalog signals, the autoRoute setting gates only its entry, and the managed rust id ignores declared custom triggers",
+      "basis": "Rust language guidance: the managed rust catalog skill routes on real rust signals (.rs target, cargo/rust-toolchain words) with its real SKILL.md present, via routeTask modeOnly. Custom settings effective along the guidance: techIntel.autoRoute read from the real project config gates the requiresConfig technical-intelligence entry only (false -> dropped, prompt routes to nothing; restored -> routes again) while the rust route is untouched by that setting. Ownership protection: the managed rust skill's frontmatter triggers are excluded from custom routing (listCustomSkillIds filters catalog ids) — a prompt containing only the declared custom trigger phrase does not fire rust, while an unmanaged skill dir with the identical trigger does fire, proving the trigger parser works and the managed-id exclusion is the load-bearing guard. Deterministic inspection: deriveVerificationPlan over real Cargo.toml/Cargo.lock/rust-toolchain.toml files yields 'cargo test -p core-lib --locked parser'; a crate-level rust-toolchain.toml adds '+1.78.0'; removing Cargo.lock drops '--locked' (input-bound, not invented); unchanged inputs re-derive the identical command.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-05:005",
+      "lane": "E3",
+      "textSha": "c33d0e323bad9b3e",
+      "ref": "test:tests/trace/b29/e3-oc-tasks.test.js#[e3-oc-join] an assignment of an unbound session joins the existing active task and its recorded ownership; control joins on a matching claim and refuses a foreign task or project",
+      "basis": "Drives the real mission runtime (journal capture -> ensureMission join -> controller acquire): a second unbound session's assignment joins the existing active task whose recorded ownership matches (same missionId, listPrompts shows both sessions), the controller lease binds on the matching task/project claim (generation 1, held by the joining session), and a foreign task or foreign project claim is refused with identity-mismatch (exit 1, lease unchanged) — recorded ownership, not prose, decides the join.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-05:006",
+      "lane": "E3",
+      "textSha": "890ab5635f32d512",
+      "ref": "test:tests/trace/b29/e3-oc-tasks.test.js#[e3-oc-start] independently delegated work starts a scoped root task through the same normal runtime, with its own recorded repoRoot/session/engine and its own controller lease",
+      "basis": "On a fresh root, a first session's independently delegated assignment starts a new root task through the same normal runtime entry (capture -> ensureMission creates its own mission with act.repoRoot === realpath of the delegated root, its own session/engine journal records) and holds its own controller lease while refusing a foreign-task claim — scoped root task, normal runtime, no shared-state leakage.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-07:005",
+      "lane": "E3",
+      "textSha": "c33d0e323bad9b3e",
+      "ref": "test:tests/trace/b29/e3-oc-tasks.test.js#[e3-oc-join] an assignment of an unbound session joins the existing active task and its recorded ownership; control joins on a matching claim and refuses a foreign task or project",
+      "basis": "Same shared OC-join sentence (w4 rider): the same test drives the real join through the recorded ownership record (active.json sessions map + missionId) and the controller identity claim, so this row's outcome is recorded on the identical proof.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-07:006",
+      "lane": "E3",
+      "textSha": "890ab5635f32d512",
+      "ref": "test:tests/trace/b29/e3-oc-tasks.test.js#[e3-oc-start] independently delegated work starts a scoped root task through the same normal runtime, with its own recorded repoRoot/session/engine and its own controller lease",
+      "basis": "Same shared OC-start sentence (w4 rider): the same test proves the delegated start creates a scoped root task via the normal runtime (own mission, own repoRoot/session/engine records, own lease), so this row's outcome is recorded on the identical proof.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-08:005",
+      "lane": "E3",
+      "textSha": "c33d0e323bad9b3e",
+      "ref": "test:tests/trace/b29/e3-oc-tasks.test.js#[e3-oc-join] an assignment of an unbound session joins the existing active task and its recorded ownership; control joins on a matching claim and refuses a foreign task or project",
+      "basis": "Same shared OC-join sentence (w4 rider): the identical test drives ensureMission join + controller checkControlClaim against the recorded ownership, including the foreign-task/foreign-project refusals.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-08:006",
+      "lane": "E3",
+      "textSha": "890ab5635f32d512",
+      "ref": "test:tests/trace/b29/e3-oc-tasks.test.js#[e3-oc-start] independently delegated work starts a scoped root task through the same normal runtime, with its own recorded repoRoot/session/engine and its own controller lease",
+      "basis": "Same shared OC-start sentence (w4 rider): the identical test proves the scoped root task start with its own recorded ownership records and lease.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-09:005",
+      "lane": "E3",
+      "textSha": "c33d0e323bad9b3e",
+      "ref": "test:tests/trace/b29/e3-oc-tasks.test.js#[e3-oc-join] an assignment of an unbound session joins the existing active task and its recorded ownership; control joins on a matching claim and refuses a foreign task or project",
+      "basis": "Same shared OC-join sentence (w4 rider): the identical test is the join proof — recorded ownership matched, controller claim bound, mismatched claims refused.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-09:006",
+      "lane": "E3",
+      "textSha": "890ab5635f32d512",
+      "ref": "test:tests/trace/b29/e3-oc-tasks.test.js#[e3-oc-start] independently delegated work starts a scoped root task through the same normal runtime, with its own recorded repoRoot/session/engine and its own controller lease",
+      "basis": "Same shared OC-start sentence (w4 rider): the identical test is the delegated-start proof through the real runtime.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-10:005",
+      "lane": "E3",
+      "textSha": "c33d0e323bad9b3e",
+      "ref": "test:tests/trace/b29/e3-oc-tasks.test.js#[e3-oc-join] an assignment of an unbound session joins the existing active task and its recorded ownership; control joins on a matching claim and refuses a foreign task or project",
+      "basis": "Same shared OC-join sentence (w4 rider): the identical test drives the join decision from the structured ownership record (mission store), never from prompt text.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-10:006",
+      "lane": "E3",
+      "textSha": "890ab5635f32d512",
+      "ref": "test:tests/trace/b29/e3-oc-tasks.test.js#[e3-oc-start] independently delegated work starts a scoped root task through the same normal runtime, with its own recorded repoRoot/session/engine and its own controller lease",
+      "basis": "Same shared OC-start sentence (w4 rider): the identical test proves the scoped root task start with its own controller lease on a fresh root.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-09:377",
+      "lane": "E3",
+      "textSha": "dee36c84396b5911",
+      "ref": "test:tests/trace/b29/e3-capture-auth.test.js#[e3-09-377] a STOP-standing capture refuses the effect; a real work order authorizes it; the receipt settles only on the recorded intent with the real operation ref",
+      "basis": "Drives the real capture -> plan.mjs mutation flow: while owner STOP stands the effect is refused ('owner STOP is in effect', no mutation written); a real owner work order (continue capture) records the mutation intent; plan reconcile reports 'intent but no receipt'; the receipt settles ONLY against the recorded intent with the actual operation ref (the real git commit sha) — conflicting/ghost receipts are rejected — so the authorization carries a direct reference to the observed operation, not a claim.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-09:411",
+      "lane": "E3",
+      "textSha": "574d46fc639cd667",
+      "ref": "test:tests/trace/b29/e3-install-report.test.js#[e3-09-411] a completed install reports live state with no journal; an interrupted run is reported as an interrupted resume with truthful limits and owner files are never re-deleted",
+      "basis": "Drives the REAL install pipeline (runInstallPipeline via the installed-project harness, isolated HOME, disposable temp consumer): a completed install reports live state (install.json recorded, journal removed, describeInterruption null); a fault-seam-interrupted real run leaves its journal and the next run reports the resume with truthful limits (recorded phase, planned count, prunedPaths only for done entries) and 'owner files are never re-deleted'; the owner file written between runs survives byte-identical — live observation vs controlled replay distinguished in the reporting itself.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-10:411",
+      "lane": "E3",
+      "textSha": "320390d2ed9c5133",
+      "ref": "test:tests/trace/b29/e3-live-replay.test.js#[e3-10-411] a live --run records the observed result, a recorded ledger receipt replays via its own source, a stale replay is refused, and a failing run is never acceptance evidence",
+      "basis": "Drives the real `ukit mission verify` entry: a live --run records the observed exit code with runBound.via 'run'; a passing receipt in a real session execution ledger replays only through its own 'ledger:<name>' source (never reported as 'run'); a receipt predating the current HEAD is refused ('no passing run'); a failing live run records status 'failed' with the observed code and adds no acceptance evidence — every claimed requirement matches the actual verification record, live vs replay distinguished.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-19:186",
+      "lane": "E3",
+      "textSha": "19a75cef95180433",
+      "ref": "test:tests/trace/b29/e3-ov-reporting.test.js#[e3-19-186] permission refusals hold while outcome reports are emitted; advisory telemetry never upgrades a refusal and the release gate refuses identically with reports present",
+      "basis": "Drives the real permission gates across the reporting path: while owner STOP stands the guard refusal holds identically before/after an outcome.observed report is emitted and persisted (segments written, report landed, verdict unchanged); the advisory enforcement marker (codex) emitted alongside never upgrades the refusal; and the infrastructure permission (release gate) refuses identically with the reports present — owner and infrastructure permission intact across reporting.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-09:203",
+      "lane": "E3",
+      "textSha": "1bf30741ae65eb14",
+      "ref": "test:tests/trace/b29/e3-ps-guards.test.js#[e3-09-203] a host-stamped owner pause releases the stop (no continuation forced, state preserved); a peer-stamped or synthetic entry with the same words never decides the gate",
+      "basis": "Drives the real runStopCoordinator over real transcript JSONL: a host-stamped human turn (origin.kind 'human') releases the stop as user-interruption (decision null, WAIT_FOR_APPROVAL, 'No verification or continuation is forced', mission state preserved, no stop bookkeeping); peer-stamped, system-reminder-wrapped and sidechain entries carrying the same words never release the gate — the structured host stamp decides, never prose inference of user text.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-09:415",
+      "lane": "E3",
+      "textSha": "3fde8b77e34ea25c",
+      "ref": "test:tests/trace/b29/e3-ps-guards.test.js#[e3-09-415] the hookless adapter guard keeps the preserved relevant behaviour: owner-STOP refusal, allow after a real owner resume, and a publish claim refused until its dependent release gates verify",
+      "basis": "Drives the real `ukit mission guard` entry (the hookless adapter surface): with owner STOP standing (real capture 'stop') `guard git push` is refused ('REFUSED - owner STOP is in effect'); after a real owner resume the same command is allowed; a publish claim is refused ('REFUSED - release gate unmet') naming the missing dependent release gates while plain commit remains allowed — the adapter-specific guard verification includes the preserved relevant behavior, not just the new gate.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-09:438",
+      "lane": "E3",
+      "textSha": "25bebd95e162186e",
+      "basis": "Partial: the provable half is pinned by test:tests/trace/b29/e3-ps-guards.test.js#[e3-09-438] logs, plans and predictions are refused in place of final guard acceptance evidence; only a real run of the current candidate verifies (log/plan/prediction refs refused, failed runs logged but never evidence, only a real --run of the current candidate verifies). Remaining gap: `verify <AC> receipt \"<free text>\"` (kind receipt, no run proof check) is accepted as AC evidence and satisfies the closure audit with no warning, so final guard acceptance can rest on a free-text claim instead of preserved relevant behavior — the acceptance decision lives in runtime/mission/closure.mjs + graph.mjs + src/cli/commands/mission.js, all lane-forbidden for E3; fixing it needs a product change outside this lane.",
+      "outcome": "keep-partial",
+      "reason": "Partial: the provable half is pinned by test:tests/trace/b29/e3-ps-guards.test.js#[e3-09-438] logs, plans and predictions are refused in place of final guard acceptance evidence; only a real run of the current candidate verifies (log/plan/prediction refs refused, failed runs logged but never evidence, only a real --run of the current candidate verifies). Remaining gap: `verify <AC> receipt \"<free text>\"` (kind receipt, no run proof check) is accepted as AC evidence and satisfies the closure audit with no warning, so final guard acceptance can rest on a free-text claim instead of preserved relevant behavior — the acceptance decision lives in runtime/mission/closure.mjs + graph.mjs + src/cli/commands/mission.js, all lane-forbidden for E3; fixing it needs a product change outside this lane.",
+      "auditNote": "Verified the stated gap in product code, not prose: `ukit mission verify <AC> receipt <free-text>` (src/cli/commands/mission.js) only applies the run-proof gate under `if (kind === 'test' ...)`, so kind 'receipt' records evidence with no run proof; graph.mjs recordEvidence accepts kind 'receipt' with a free-text ref, and closure.mjs builds satisfied audit rows from any verified AC's evidence with no warning — final guard acceptance can rest on a free-text claim. The provable half is genuinely pinned by [e3-09-438] (log/plan/prediction refs refused with 'no passing run', a failed --run is logged but never evidence, only a real run of the current candidate verifies). The lane-forbidden-files claim (closure.mjs/graph.mjs/mission.js outside E3) is correct; keep-partial is the honest outcome.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-10:415",
+      "lane": "E3",
+      "textSha": "7713cf56b07cdb68",
+      "basis": "Partial: the provable half is pinned by test:tests/trace/b29/e3-ps-guards.test.js#[e3-10-415] the independent final claim audit accepts a requirement only after its dependent AC evidence exists, refuses --close before that, and re-stales on a candidate change (audit rows satisfied only with linked dependent AC results, verdict not-closable until all exist, re-stale on candidate change). Remaining gap: the same receipt-claim hole — `verify <AC> receipt \"<free text>\"` satisfies the independent audit's requirement row with no run proof and no warning (closure.mjs/graph.mjs/mission.js are lane-forbidden for E3), so the audit's independence from claims is not fully provable within this lane.",
+      "outcome": "keep-partial",
+      "reason": "Partial: the provable half is pinned by test:tests/trace/b29/e3-ps-guards.test.js#[e3-10-415] the independent final claim audit accepts a requirement only after its dependent AC evidence exists, refuses --close before that, and re-stales on a candidate change (audit rows satisfied only with linked dependent AC results, verdict not-closable until all exist, re-stale on candidate change). Remaining gap: the same receipt-claim hole — `verify <AC> receipt \"<free text>\"` satisfies the independent audit's requirement row with no run proof and no warning (closure.mjs/graph.mjs/mission.js are lane-forbidden for E3), so the audit's independence from claims is not fully provable within this lane.",
+      "auditNote": "Same verified receipt-claim hole: the independent final claim audit's satisfied rows come from verified ACs regardless of evidence kind (closure.mjs audit builder filters only on a.status==='verified' and evidence taskRevision), with no warning for kind 'receipt', so the audit is not fully independent of free-text claims. [e3-10-415] genuinely pins the provable half (audit rows unverified until dependent AC evidence exists, verdict not-closable before that, --close refused, re-stale to 'stale' on a candidate change). Keep-partial is honest.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-10:072",
+      "lane": "E3",
+      "textSha": "fc15beb7e5918349",
+      "ref": "test:tests/trace/b29/e3-semantics.test.js#[e3-10-072] safe-patch preserves CRLF+BOM bytes at the executed scope, refuses a stale attempt and an out-of-root target, and stamps the receipt with its engine",
+      "basis": "Drives the real applySafePatch: a stale attempt (file changed since the caller read it) refuses before writing and leaves the file byte-identical; a target outside the project root is refused ('Path escapes project root'); the executed patch preserves the file's platform text profile exactly (CRLF + BOM bytes kept, sibling LF file untouched) and the receipt stamps the engine it ran in (omp vs codex differ) — trusted job/attempt/owner/executed-scope differences preserved in the improved path.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-19:058",
+      "lane": "E3",
+      "textSha": "ebce88e88680c7e4",
+      "ref": "test:tests/trace/b29/e3-semantics.test.js#[e3-19-058] invalid input and foreign-task receipts are rejected without corrupting the ledger; the outcome verdict is derived from the authoritative receipt",
+      "basis": "Drives the real execution-ledger state: an unknown event type is rejected ('invalid-event') without creating any authoritative state; a successful write receipt yields verdict VERIFIED and a failed verification receipt yields FAILED (telemetry derived from, never contradicting, the authoritative receipt); a receipt naming another taskInstanceId is rejected ('receipt-task-mismatch') with the ledger bytes unchanged — supported input and failure semantics preserved at the authoritative state and telemetry ownership.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-19:194",
+      "lane": "E3",
+      "textSha": "c389e05ad910a155",
+      "ref": "test:tests/trace/b29/e3-semantics.test.js#[e3-19-194] owner events and gate observations keep their per-host engine and the real platform",
+      "basis": "Drives the real journal and the real `ukit mission verify` gate: owner prompt events recorded through the mission journal keep their per-host engine stamps ('omp', 'codex' preserved in order, per sessionKey, never flattened); gate observations (verify.run events) carry producer.engine from the harness the gate actually ran in (switched per call via UKIT_HARNESS) and env.platform equal to the real process.platform — host differences preserved at authentic owner events and gate observations.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:180",
+      "lane": "E3",
+      "textSha": "110989a77f8bc139",
+      "ref": "test:tests/trace/b29/e3-semantics.test.js#[e3-12-180] owner-turn and no-progress input semantics: a new owner turn resets the continuation budget, a same-prompt router re-key keeps counting, evidence-free continuations grow the no-progress streak",
+      "basis": "Drives the real incrementContinuation with the keys derived exactly as the real Stop-hook caller derives them (state.requestKey + evidencePromptKey over the router state's lastExplicitUserPromptText): a same-prompt router re-key keeps counting the continuation budget (2 -> 3) while evidence-free continuations grow the no-progress streak in step; a NEW owner turn (new prompt text) resets the budget to 1 so prior counting never suppresses new work, and the streak stays readable for the liveness breaker — supported input and failure semantics preserved at owner turns and no-progress work.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:154",
+      "lane": "A3",
+      "textSha": "ba7ee9eda513d06c",
+      "ref": "test:tests/trace/b29/a3-decision-binding.test.js#[A3-17154-task] a decision cached for one prompt task",
+      "basis": "All three clauses proven against the real decision-accept route (applyRouteDecisionAccept with the real .ukit/storage/cache/accept-decisions.json cache keyed by sha256(ROUTE_CONTRACT_VERSION\\npromptText)) in temp projects: task — a cached accepted answer applies to its own prompt but returns 'unavailable' for a different prompt while the deterministic baseline stays in force; candidate — an answer outside the ACCEPT_KEY candidate set ('deploy-to-prod') is refused with 'off-candidate' and the route keeps its deterministic value; requirement — the same cached answer that a normal-floor route accepts is refused with 'guard-blocked' when the requirement re-check runs with a high-risk floor (deterministic guard over any cached value).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:120",
+      "lane": "A3",
+      "textSha": "25c76403d99f4c53",
+      "ref": "test:tests/trace/b29/a3-index-query-settings.test.js#[A3-V516120-fusion] the index.fusion toggle drives the fusion lane",
+      "basis": "Real buildCodeIndex + queryCodeIndex + triageBug in temp projects: the owner's index.fusion=true in .ukit/storage/config.json drives the RRF fusion lane on a weak multi-token query with persisted retriever-lanes.jsonl telemetry (mode index-query, merge rrf, lanes.index and lanes.vector hits >0, vector-only hits carrying reason 'fusion:vector'), no new event when the setting is removed, and the event returns when restored; the packageManager pin (yarn@4.0.0) in package.json drives the derived runner command ('yarn test tests/core/reportView.test.js') and falls back to npm when removed, restored pin reapplies; index.semanticEmbed=false revokes embed consent (embedRevoked true, embedOptedIn false, signature 'no-consent') even against a v2 optIn manifest, and consent returns when the revocation is removed; with no config the ranking is byte-stable across queries and no fusion telemetry is written.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:059",
+      "lane": "A3",
+      "textSha": "0ed060f77bef2e21",
+      "ref": "test:tests/trace/b29/a3-cargo-detection.test.js#[A3-V516059-pin] the crate toolchain pin and the lockfile reach the derived cargo command",
+      "basis": "Real triageBug detection chain (index detection -> rustTestCommandFor -> deriveCargoCommands/cargoPolicy) over a real workspace fixture: the crate rust-toolchain.toml channel pin reaches the command as 'cargo +nightly test' and the Cargo.lock adds ' --locked' (both vanish when the pin/lockfile is removed and return when restored, with clearIndexArtifactCache between real rebuilds); the workspace-ownership boundary decides the command shape — an unowned crate is verified through its own manifest ('--manifest-path crates/app/Cargo.toml -p app') and when the root workspace takes ownership via members the same crate is verified from the root without the manifest-path override; the crate manifest's package name is the '-p' target (renaming to refund-core flips the command to '-p refund-core').",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-10:120",
+      "lane": "fix1",
+      "textSha": "148f9ef02fa5760e",
+      "ref": "test:tests/trace/b29/a3-source-config-impact.test.js#unsafe changedFiles hints are rejected to the safe-discovery fallback",
+      "basis": "New [A3-V510120-ownership] case cures the ownership conjunct the audit named (the settings half stays as accepted in the lane map): through the real buildCodeIndex entry point, absolute / '..' / NUL changedFiles hints each fall back to safe full discovery with summary.mode='full' and incrementalFallbackReason='unsafe-changed-file-hints' (normalizeChangedFileHints rejecting the hint set), and a lexically-safe hint whose symlink target realpaths OUTSIDE the root is refused by the realpath-inside-root gate (mode='full', incrementalFallbackReason='changed-hints-unresolvable'), with the external secret file never parsed into the index (query for its unique token returns no escaping path) while the previously proven dirty-input, tsconfig-mapping dependency-impact and real-source cases remain green.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-10:150",
+      "lane": "A3",
+      "textSha": "ada04b5c9a724ed2",
+      "ref": "test:tests/trace/b29/a3-task-type-policy.test.js#[A3-V510150-tasktype] the task type selects the playbook lane",
+      "basis": "Real registry, real route-task CLI delivery and the real router hook in a temp installed project: task type selects the playbook lane (defect 'Fix the login crash...' -> bug-fix/find-cause, delivery 'Publish the release to npm' -> release/review-release, ordinary build task -> small-feature, not the defect one); the owner's project playbook .ukit/playbooks/bug-fix.md wins the registry (loadRegistry record source 'project' with the owner file and lanes [find-cause]), resolvePlaybookId lands on it, the real route-task delivery injects the owner's body (B29-OWNER-STEP, not the builtin Binary-search text) and removing the owner file restores the builtin source and body; the techIntel.autoRoute policy toggle in .ukit/storage/config.json removes and reinstates the requiresConfig technical-intelligence route in the real hook's activeSkills through both directions (off -> absent, default -> present, off again -> absent).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-03:133",
+      "lane": "A3",
+      "textSha": "2d67a7d4701c689b",
+      "ref": "test:tests/trace/b29/a3-platform-classification.test.js#[A3-V503133-codex] the Codex CLI path classifies the task and delivers the playbook",
+      "basis": "Real classification on both host paths in temp installed projects: the Codex CLI path (route-task CLI spawn with --adapter codex) classifies the same bug prompt ('summary: task=', 'playbook: bug-fix') while its known host difference is preserved, not flattened (degraded=missing-transcript-path, routingContext.adapter='codex', route-state routeSummary.playbookId='bug-fix'); the hook path (real runSkillRouter with a transcript_path) classifies the same prompt to the same playbook — its guidance delivers '<ukit-playbook id=\"bug-fix\">' and the route-state records playbookId 'bug-fix' — without the Codex no-transcript degradation anywhere in its state; and on the omp path classifyPrompt's FILE_WRAPPER_LINE handling strips the omp <file name=...> wrapper markers so they never become requirements while the wrapped text classifies identically to the bare text (same relation.type, identical extracted requirement text containing 'validate the password').",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-07:236",
+      "lane": "P2",
+      "textSha": "ebd5f31fbc527714",
+      "ref": "test:tests/trace/b29/p2-producer-lf.test.js#integrated review and elapsed time: the canonical producer is stamped on the record and the failed-run and rejected-ref diagnostics link to it",
+      "basis": "Real `ukit mission capture` of the row's own sentence as the AC, real `controller acquire`, then real `ukit mission verify AC-1 test <cmd> --run --files` (cmd = a node -e that measures the real integrated-review state incl. the elapsed-time surface via sol-advisor advisorSummary) in a temp git project: the PERSISTED graph evidence record carries producer exactly equal to evidence.mjs producerOf({sessionKey, controllerGeneration:1, env}) computed from the real module (canonical producer identified — engine omp via UKIT_HARNESS, 12-hex session digest, generation 1, raw key never persisted), evidenceOwner, command, status passed, runBound exit 0 via run, candidate bound to the real fixture HEAD; the verify.run journal record for the FAILING run (diagnostic observation 1) and the graph's ac.reject diagnostic for the refused record (diagnostic observation 2) both carry the SAME producer object, and the failed record's expected[].text names the row's own sentence.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:175",
+      "lane": "P2",
+      "textSha": "5f323b4b90adaa84",
+      "ref": "test:tests/trace/b29/p2-producer-lf.test.js#measured Rust inspector choice: the canonical producer is stamped on the record and the failed-run and rejected-ref diagnostics link to it",
+      "basis": "Same real verify flow, driven with the row's own sentence as the AC and with commands that exercise the REAL Rust inspector choice through template_project/.claude/ukit/index/lib/native.mjs: the passing command runs resolveNativeBackend (native artifact absent -> JS reference choice with its typed reason printed), the failing command runs runNativeOp('discover') which falls back to JS with the typed reason and exits 2 — so the verify.run failed record is a genuine diagnostic observation of the measured inspector choice. The PERSISTED evidence record carries producer exactly equal to evidence.mjs producerOf (canonical producer identified), and BOTH diagnostics (failed verify.run record with observed.exitCode 2, and the ac.reject diagnostic for the refused record) carry the SAME producer object; the failed record's expected[].text names the row's own sentence.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-06:064",
+      "lane": "P2",
+      "textSha": "ea722c7b0f41d2e7",
+      "ref": "test:tests/trace/b29/p2-provenance-pr.test.js#precise applicability and evidence are retained on the admitted owner task (unadmitted scope is refused with its reason; the record survives plan writes)",
+      "basis": "Real CLI flow in a temp git project: `capture` of the row's own sentence (the owner admits the task), `plan set` (real plan) and `plan expansion propose e1` (proposed scope), then `verify AC-1 test <cmd> --run --files f.js` — the PERSISTED record retains precise applicability (kind test, exact ref/command, reqId bound to its requirement, taskId of the admitted owner task, runBound exit 0 via run, status passed) and its evidence (producer exactly equal to evidence.mjs producerOf, candidate head = real fixture HEAD, files ['f.js'] with per-file sha1 equal to the file's actual bytes); the applicability boundary is proven live: `plan milestone x-e1 done` on the UNADMITTED expansion is refused exit 1 with reason `unadmitted-expansion (proposed)` (plan.mjs:117-124) and no x-e1 milestone appears, while after the owner admits it via real `plan expansion accepted e1` the admitted x-<id> milestone retains its update (status done + note); the evidence record is asserted unchanged (same producer, hash, candidate) after all plan operations.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-03:150",
+      "lane": "S",
+      "textSha": "d7b38c7082e05faa",
+      "ref": "test:tests/trace/b29/s1-route-settings.test.js#[V5-03:150] techIntel.autoRoute=false drops the configured route along the real routing path, restore re-admits it, and a foreign route state is never reused",
+      "basis": "Through the REAL route-task.mjs CLI on a temp project, the legitimate custom setting techIntel.autoRoute=false in .ukit/storage/config.json drops the requiresConfig technical-intelligence route from the real routing decision (skills: none) while the default config routes it (skills: technical-intelligence), and deleting the setting re-admits it; the sibling ownership case proves on the same CLI path that a foreign session never takes the owned task instance (shared skill-router-state.json bytes stay with owner-session) while the owner reuses and republishes it.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-04:120",
+      "lane": "S",
+      "textSha": "df0c70fe89ea15fe",
+      "ref": "test:tests/trace/b29/s1-route-settings.test.js#[V5-04:120] orchestration.orchestratorModel steers the Director tier lane (bounded worker handoff) through the real CLI; without the setting no lane is emitted",
+      "basis": "The real route-task.mjs CLI emits no tierLane line without a stored setting, and with the owner's orchestration.orchestratorModel (claude-opus-4-5) in .ukit/storage/config.json the same prompt emits the Director tier-lane instruction routing work to a bounded code-tier worker handoff (tierLane: ... hand/worker), proving the saved custom setting stays effective along Director routing and bounded handoff.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-19:089",
+      "lane": "S",
+      "textSha": "5aa5c3f4acc03720",
+      "ref": "test:tests/trace/b29/s1-route-settings.test.js#[V5-19:089] the persisted admission/routing observation in the real session route-state sidecar honors techIntel.autoRoute, and restore re-admits the route",
+      "basis": "With techIntel.autoRoute=false the real CLI refuses the admission (skills: none); after restore (config deleted) the same real CLI re-admits the route (skills: technical-intelligence) AND persists the routing observation in the session's real .ukit/storage/cache/route-state/<session>.json sidecar (activeSkills contains technical-intelligence) — admission, routing and the persisted observation all honor the stored setting.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-09:150",
+      "lane": "S",
+      "textSha": "5762ab577261b11d",
+      "ref": "test:tests/trace/b29/s2-stopgate-settings.test.js#[V5-09:150] handoff.fullstack.stopGateEnabled=false releases the nonterminal-cursor stop along the real reentry path; restore blocks again; ownership still gates the verdict",
+      "basis": "Over a real RUN.md cursor with real bound handoff authority, evaluateHandoffCursor (the Stop-hook handoff lane of stop-coordinator.mjs) blocks by default, releases the SAME nonterminal stop (kind none) with the owner's handoff.fullstack.stopGateEnabled=false in .ukit/storage/config.json, and blocks again after the setting is removed; ownership protections hold on the same path with the setting present (NOT_OWNED session kind none, UNKNOWN session gets the blocked ownership-UNKNOWN advisory).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-09:120",
+      "lane": "S",
+      "textSha": "c5c70e619dd9fad7",
+      "ref": "test:tests/trace/b29/s2-stopgate-settings.test.js#[V5-09:120] a custom handoff.fullstack.maxAttemptsPerFailure moves the completion-gate failure release along the durable STOP state; the default releases at 2",
+      "basis": "Two real runs with real RUN.md cursors and open INDEX tasks: with no stored setting the second consecutive failing stop releases with 'maxAttemptsPerFailure 2' in the durable advisory (durable marker via markRunCursorPaused), while the owner's handoff.fullstack.maxAttemptsPerFailure=4 keeps three failing stops blocking and releases only at the fourth with 'maxAttemptsPerFailure 4' — the saved setting moves the durable STOP-state release along the real stop-coordinator evaluator (streak state in .ukit/storage/cache/stop-coordinator/state.json written by the product).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-09:059",
+      "lane": "S",
+      "textSha": "24b154ffc1644b17",
+      "ref": "test:tests/trace/b29/s2-stopgate-settings.test.js#[V5-09:059] the config.json toggle is effective along the owner control path and the ledger shared input currency: stopCoordinationInput covers config.json and its digest moves with the setting",
+      "basis": "The real stopCoordinationInput ledger currency digest covers .ukit/storage/config.json: changing the stored handoff.fullstack setting moves the digest (no stale reuse across the toggle), unchanged bytes digest identically (reuse), and on the same path the changed setting is effective on the real evaluator (stopGateEnabled=true blocks the nonterminal cursor stop; the disabled setting released it in the sibling case).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-05:089",
+      "lane": "S",
+      "textSha": "b756864b77967fd3",
+      "ref": "test:tests/trace/b29/s3-missiongate-settings.test.js#[V5-05:089] mission.enabled=false stands the real gate down for an active mission; restore re-arms it; a session the mission does not own is never hijacked",
+      "basis": "Through the real stop-coordinator mission gate (evaluateMissionGate over mission/store.readActive, mission/graph and mission/plan) on a real active mission with admitted requirements, the owner's saved mission.enabled=false in .ukit/storage/config.json stands the gate down (decision unchanged) and deleting the setting re-arms it (policyOwner mission-gate block naming the recorded requirement); the gate stays bound to the seeded registry (readActive.sessions.s1.missionId is the mission the block names).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-05:120",
+      "lane": "S",
+      "textSha": "408518ee9a656255",
+      "ref": "test:tests/trace/b29/s3-missiongate-settings.test.js#[V5-05:120] the gate reads the saved project setting from .ukit/storage/config.json at runtime: editing the file flips the gate without any restart",
+      "basis": "The real gate re-reads .ukit/storage/config.json at every stop: block with no setting, editing the file to mission.enabled=false flips the live gate to stand-down on the next stop (file contents asserted), and writing enabled=true re-arms it — the saved project setting stays effective along the whole lane path with no restart.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-05:211",
+      "lane": "S",
+      "textSha": "24cee2b5314c23aa",
+      "ref": "test:tests/trace/b29/s3-missiongate-settings.test.js#[V5-05:211] owner permissions outrank the gate on the same path: an owner STOP stop is released untouched even with open work and the setting enabled",
+      "basis": "On the same real mission-gate path with the setting enabled and open work present, the owner-permission protections hold: ownerStop=true passes through untouched (no mission-gate policy attached), and a merged decision already carrying a loop-breaker block stands as-is (never double-blocked or relaxed), while the ordinary stop over the same open work is held by the gate.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-08:120",
+      "lane": "S",
+      "textSha": "511aef3bdbf093e0",
+      "ref": "test:tests/trace/b29/s3-missiongate-settings.test.js#[V5-08:120] the gate block names the evidence scope (requirements lacking verified acceptance evidence); the saved setting stands it down",
+      "basis": "With mission.enabled=false the real gate stands down over the same live work; restored, the canonical mission-gate block names the evidence scope exactly ('UKit mission continuity ... lack verified acceptance evidence' with the admitted requirement text), proving the saved setting is effective along the gate's evidence-owner and scope checks on both sides of the toggle.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-08:150",
+      "lane": "S",
+      "textSha": "9ba405e50e729f3b",
+      "ref": "test:tests/trace/b29/s3-missiongate-settings.test.js#[V5-08:150] the gate reconciles the CURRENT source state at every stop: a new owner prompt changes the block items without any restart",
+      "basis": "The real gate reconciles the current mission graph at every stop: the first block names only R-1, after a new admitted owner prompt the next stop's block names R-2 and the pagination requirement (items reconciled against the current source revision, no restart), and the saved mission.enabled setting stands the same gate down (sibling case).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-09:089",
+      "lane": "S",
+      "textSha": "f2010a1bc87bd990",
+      "ref": "test:tests/trace/b29/s3-missiongate-settings.test.js#[V5-09:089] operation ownership and reconciliation: the owning session is held, a foreign session passes, and a wait decision is never converted into a block",
+      "basis": "On the real gate path the operation reconciliation is owned and bounded: the same unresolved state is blocked at most MISSION_GATE_MAX_SAME (2) times before the stop is released as 'no mission progress' (never approval), and a merged waitingOn decision is advised ('waiting on job-42 ... not completion') instead of blocked — while the saved mission.enabled setting stands the whole gate down (V5-05:120 case in the same file).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-10:089",
+      "lane": "S",
+      "textSha": "b6497bfeb049c6f1",
+      "ref": "test:tests/trace/b29/s3-missiongate-settings.test.js#[V5-10:089] no false completion: a complete decision over open work is converted to the canonical block; a genuinely closed mission is not blocked; the saved setting stands the gate down",
+      "basis": "The real gate converts a 'complete' decision over open admitted work into the canonical mission-gate block (no false completion), releases a genuinely quiet mission (no admitted requirements, no plan) unchanged, and the owner's saved mission.enabled=false stands even the false-completion conversion down — effect reconciliation and the no-false-completion protection both honor the stored setting along plan.mjs/stop-coordinator.mjs.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-20:059",
+      "lane": "S",
+      "textSha": "918129b133693feb",
+      "ref": "test:tests/trace/b29/s3-missiongate-settings.test.js#[V5-20:059] the real owner task entry records the exact original prompt; the saved setting records nothing and says so through the real capture hook",
+      "basis": "Through the real `ukit mission capture` entry, the saved mission.enabled=false yields the exact '[UKit] mission: recording disabled (mission.enabled false in .ukit/storage/config.json); prompt not captured.' and nothing is journaled; after restore the same owner prompt is journaled with its EXACT original text as an origin-user entry — the custom setting and the exact-original recording both hold along the real owner task entry.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-04:089",
+      "lane": "S",
+      "textSha": "f70b649bd89e499d",
+      "ref": "test:tests/trace/b29/s4-provider-settings.test.js#[V5-04:089] the project-owned index.fusion setting stays effective along the real query CLI dependency-ready query work, and never leaks to a project without it",
+      "basis": "The real query-index CLI on a real indexed temp repo: with the project-owned index.fusion=true in .ukit/storage/config.json the query writes a retriever-lanes.jsonl event (mode index-query, vector lane hits >=1, merge rrf), the setting stays effective after an incremental index update absorbs an edit, and an identical control project without the stored setting writes no fusion telemetry on the same queries — the setting is project-owned and effective along the real index query path.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-07:211",
+      "lane": "S",
+      "textSha": "69917886826cb9a0",
+      "ref": "test:tests/trace/b29/s4-provider-settings.test.js#[V5-07:211] solReview.enabled and the separately supported solReview.advisor.enabled each disable the real advisor lane from the project config; restore re-arms it",
+      "basis": "Through the real advisor entry (runAdvise in sol-advisor.mjs reading .ukit/storage/config.json), solReview.enabled=false fails the lane with exactly 'disabled (solReview.enabled/advisor.enabled=false)', the SEPARATELY supported ukit:advisor switch solReview.advisor.enabled=false disables it alone while solReview.enabled=true, and deleting the stored setting re-arms the lane (the call passes the disabled gate to the --question-required usage verdict) — both supported surfaces honor the saved settings.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-10:059",
+      "lane": "S",
+      "textSha": "f9f954baca1b036b",
+      "ref": "test:tests/trace/b29/s4-provider-settings.test.js#[V5-10:059 and V5-20:089] orchestration.routeCooldownMs steers the provider-availability cooldown written by the real dispatch completion; restore returns the shipped default",
+      "basis": "Through the real mission dispatch completion (goal.mjs dispatchStart + dispatchEnd, the path mission/hooks drives) over a real mission journal, the owner's orchestration.routeCooldownMs=123456 in .ukit/storage/config.json is honored: the route.unavailable event's until window equals now+123456 (tier, reason=quota asserted), and after restore the same failing dispatch gets the shipped 15-minute window; the canonical-gate half of the row is the mission-gate block proved on the same stop-coordinator path in s3-missiongate-settings.test.js.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-20:089",
+      "lane": "S",
+      "textSha": "223869bd843ba18e",
+      "ref": "test:tests/trace/b29/s4-provider-settings.test.js#[V5-10:059 and V5-20:089] orchestration.routeCooldownMs steers the provider-availability cooldown written by the real dispatch completion; restore returns the shipped default",
+      "basis": "Along the named goal.mjs entry the existing provider lane's availability reconciliation honors the saved setting: a quota-classified failed dispatch records route.unavailable {tier, reason:quota, until=now+orchestration.routeCooldownMs} through the real dispatchEnd, and the window returns to the shipped 15-minute default once the setting is removed — the custom setting stays effective along the provider reconciliation; the language-side intake has no config.json toggle (see keep-partial V5-20:120 for that boundary).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-04:059",
+      "lane": "S",
+      "textSha": "c941e909c816177c",
+      "basis": "The tail's named path (canonical worker launcher and supported host limits, mission/plan.mjs + mission/hostproc.mjs) reads no .ukit/storage/config.json toggle: neither module nor their worker-launch/host-limit code paths contain a config.json read (grep over both modules finds zero storage/config.json sites; the mission runtime's real config consumers are hooks.mjs/stop-coordinator.mjs/goal.mjs, which the mapped rows cover). Missing-toggle gap: there is no real key whose effect is observable along the worker-launcher/host-limits path, and creating a synthetic toggle is forbidden.",
+      "outcome": "keep-partial",
+      "reason": "The tail's named path (canonical worker launcher and supported host limits, mission/plan.mjs + mission/hostproc.mjs) reads no .ukit/storage/config.json toggle: neither module nor their worker-launch/host-limit code paths contain a config.json read (grep over both modules finds zero storage/config.json sites; the mission runtime's real config consumers are hooks.mjs/stop-coordinator.mjs/goal.mjs, which the mapped rows cover). Missing-toggle gap: there is no real key whose effect is observable along the worker-launcher/host-limits path, and creating a synthetic toggle is forbidden.",
+      "auditNote": "Gap is real: template_project/.claude/ukit/runtime/mission/plan.mjs and mission/hostproc.mjs contain zero .ukit/storage/config.json reads (grep verified), so no real toggle reaches the worker-launcher/host-limits tail; a synthetic toggle is forbidden, keep-partial is the honest outcome.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-04:150",
+      "lane": "S",
+      "textSha": "d7205a3bc5974a8f",
+      "basis": "The tail's named path (coordinated write ownership and dependencies, mission/plan.mjs + mission/hostproc.mjs) reads no .ukit/storage/config.json toggle: neither module has any storage/config.json read, so no real setting's effect is observable along coordinated write ownership. Missing-toggle gap: no real key reaches this path; a synthetic toggle is forbidden.",
+      "outcome": "keep-partial",
+      "reason": "The tail's named path (coordinated write ownership and dependencies, mission/plan.mjs + mission/hostproc.mjs) reads no .ukit/storage/config.json toggle: neither module has any storage/config.json read, so no real setting's effect is observable along coordinated write ownership. Missing-toggle gap: no real key reaches this path; a synthetic toggle is forbidden.",
+      "auditNote": "Gap is real: plan.mjs + hostproc.mjs read no .ukit/storage/config.json (zero grep hits), so no real setting's effect is observable along coordinated write ownership/dependencies on that tail.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-04:211",
+      "lane": "S",
+      "textSha": "dd43920fb5956368",
+      "basis": "The tail's named path (worker cancel, owner fence, and active state restore, mission/plan.mjs + mission/hostproc.mjs) reads no .ukit/storage/config.json toggle: neither module contains a storage/config.json read, so the cancel/fence/restore path has no real setting to keep effective. Missing-toggle gap: no real key reaches this path.",
+      "outcome": "keep-partial",
+      "reason": "The tail's named path (worker cancel, owner fence, and active state restore, mission/plan.mjs + mission/hostproc.mjs) reads no .ukit/storage/config.json toggle: neither module contains a storage/config.json read, so the cancel/fence/restore path has no real setting to keep effective. Missing-toggle gap: no real key reaches this path.",
+      "auditNote": "Gap is real: plan.mjs + hostproc.mjs contain zero config.json reads; the cancel/owner-fence/active-restore tail has no real stored key to keep effective.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-05:059",
+      "lane": "S",
+      "textSha": "ce3217b676e4c62a",
+      "basis": "The tail's named path (canonical Director resolver and start path, mission/plan.mjs + mission/hostproc.mjs) reads no .ukit/storage/config.json toggle: neither module has a storage/config.json read and the Director resolver/start path consumes no stored key. Missing-toggle gap: no real key reaches this path; the Director-side settings that DO exist (orchestration.orchestratorModel) live on the route-task path proven in V5-04:120.",
+      "outcome": "keep-partial",
+      "reason": "The tail's named path (canonical Director resolver and start path, mission/plan.mjs + mission/hostproc.mjs) reads no .ukit/storage/config.json toggle: neither module has a storage/config.json read and the Director resolver/start path consumes no stored key. Missing-toggle gap: no real key reaches this path; the Director-side settings that DO exist (orchestration.orchestratorModel) live on the route-task path proven in V5-04:120.",
+      "auditNote": "Gap is real: plan.mjs + hostproc.mjs read no config.json. The existing Director-side setting (orchestration.orchestratorModel, tier-lane.mjs:188) lives on the route-task path and is proven mapped under V5-04:120, not on this tail.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-08:059",
+      "lane": "S",
+      "textSha": "5e67de56d7531b21",
+      "basis": "The tail's named path (canonical handoff, checkpoint, and job state, mission/plan.mjs + mission/hostproc.mjs) reads no .ukit/storage/config.json toggle: neither module contains a storage/config.json read, so no real setting's effect is observable along handoff/checkpoint/job state in these modules. Missing-toggle gap: no real key reaches this path.",
+      "outcome": "keep-partial",
+      "reason": "The tail's named path (canonical handoff, checkpoint, and job state, mission/plan.mjs + mission/hostproc.mjs) reads no .ukit/storage/config.json toggle: neither module contains a storage/config.json read, so no real setting's effect is observable along handoff/checkpoint/job state in these modules. Missing-toggle gap: no real key reaches this path.",
+      "auditNote": "Gap is real: plan.mjs + hostproc.mjs contain zero config.json reads; no real key reaches handoff/checkpoint/job state in those modules.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-19:059",
+      "lane": "S",
+      "textSha": "c923b0a3dc031559",
+      "basis": "The tail's named path (existing events, support path, and task state, mission/plan.mjs + mission/hostproc.mjs) reads no .ukit/storage/config.json toggle: neither module contains a storage/config.json read. The real event/support/task-state settings that exist (mission.enabled capture) are proven along hooks/stop-coordinator paths (V5-20:059) and the stop gate (V5-09:150), not along this tail. Missing-toggle gap: no real key reaches the plan.mjs/hostproc.mjs tail.",
+      "outcome": "keep-partial",
+      "reason": "The tail's named path (existing events, support path, and task state, mission/plan.mjs + mission/hostproc.mjs) reads no .ukit/storage/config.json toggle: neither module contains a storage/config.json read. The real event/support/task-state settings that exist (mission.enabled capture) are proven along hooks/stop-coordinator paths (V5-20:059) and the stop gate (V5-09:150), not along this tail. Missing-toggle gap: no real key reaches the plan.mjs/hostproc.mjs tail.",
+      "auditNote": "Gap is real: plan.mjs + hostproc.mjs read no config.json. The real event/capture and stop-gate settings (mission.enabled) are proven on their own hooks/stop-coordinator rows (V5-20:059, V5-09:150), not on this tail.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-09:211",
+      "lane": "S",
+      "textSha": "652ae6f079dcaf35",
+      "basis": "The tail's named path (supported hooks, notification ownership, and diagnostics, execution-ledger.mjs + mission/journal.mjs) reads no .ukit/storage/config.json toggle: neither module contains a storage/config.json read (the hooks-side consumers that do read it — mission/hooks.mjs captureStep, hook-chain-runner.mjs — are proven via the stop-gate/capture rows). Missing-toggle gap: no real key reaches the ledger/journal tail.",
+      "outcome": "keep-partial",
+      "reason": "The tail's named path (supported hooks, notification ownership, and diagnostics, execution-ledger.mjs + mission/journal.mjs) reads no .ukit/storage/config.json toggle: neither module contains a storage/config.json read (the hooks-side consumers that do read it — mission/hooks.mjs captureStep, hook-chain-runner.mjs — are proven via the stop-gate/capture rows). Missing-toggle gap: no real key reaches the ledger/journal tail.",
+      "auditNote": "Gap is real: runtime/execution-ledger.mjs and mission/journal.mjs contain zero .ukit/storage/config.json reads (grep verified); hooks-side consumers that do read it (mission/hooks.mjs, stop-coordinator.mjs) are covered by the mapped stop-gate/capture rows.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-10:211",
+      "lane": "S",
+      "textSha": "72e55bdd4831a1e2",
+      "basis": "The tail's named path (evidence-derived owner report, execution-ledger.mjs + mission/journal.mjs) reads no .ukit/storage/config.json toggle: neither module contains a storage/config.json read, so no real setting's effect is observable along the evidence-derived owner report. Missing-toggle gap: no real key reaches this path.",
+      "outcome": "keep-partial",
+      "reason": "The tail's named path (evidence-derived owner report, execution-ledger.mjs + mission/journal.mjs) reads no .ukit/storage/config.json toggle: neither module contains a storage/config.json read, so no real setting's effect is observable along the evidence-derived owner report. Missing-toggle gap: no real key reaches this path.",
+      "auditNote": "Gap is real: execution-ledger.mjs + mission/journal.mjs contain zero config.json reads, so no real setting's effect is observable along the evidence-derived owner report tail.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-15:059",
+      "lane": "S",
+      "textSha": "93cb370c19ec3926",
+      "basis": "The tail's named path (authorized checkout, admitted master, and ownership, mission/worktree-binding.mjs + index/allocate-task-worktree.mjs) reads no .ukit/storage/config.json toggle: neither module contains a storage/config.json read (worktree-allocation.mjs imports async-lock/resumable-run only). The one settings-along-checkout behavior that exists — provision-worktree.mjs copying .ukit/storage/config.json into a new worktree — has no production caller wired into the allocate path (grep finds no importer of provision-worktree.mjs), so the custom settings' effectiveness along the authorized-checkout path is not reachable for honest proof. Missing-toggle gap: no real key reaches the worktree-binding/allocate tail.",
+      "outcome": "keep-partial",
+      "reason": "The tail's named path (authorized checkout, admitted master, and ownership, mission/worktree-binding.mjs + index/allocate-task-worktree.mjs) reads no .ukit/storage/config.json toggle: neither module contains a storage/config.json read (worktree-allocation.mjs imports async-lock/resumable-run only). The one settings-along-checkout behavior that exists — provision-worktree.mjs copying .ukit/storage/config.json into a new worktree — has no production caller wired into the allocate path (grep finds no importer of provision-worktree.mjs), so the custom settings' effectiveness along the authorized-checkout path is not reachable for honest proof. Missing-toggle gap: no real key reaches the worktree-binding/allocate tail.",
+      "auditNote": "Gap is real: mission/worktree-binding.mjs and index/allocate-task-worktree.mjs contain zero config.json reads. The one settings-along-checkout behavior (provision-worktree.mjs copying .ukit/storage/config.json) has no production caller — worktree-sweep.mjs only mentions provision-worktree in a comment, no import — so the copy path is unreachable for honest proof.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-19:120",
+      "lane": "S",
+      "textSha": "d3076104ac9145f8",
+      "basis": "The tail's named path (event identity and current operation provenance, scripts/release/verify-release.mjs + src/core/installJournal.js) reads no .ukit/storage/config.json toggle: verify-release.mjs is configured only through UKIT_VERIFY_* env knobs (no config.json read) and installJournal.js reads none, so no real stored setting's effect is observable along event identity/provenance recording. Missing-toggle gap: no real key reaches this path.",
+      "outcome": "keep-partial",
+      "reason": "The tail's named path (event identity and current operation provenance, scripts/release/verify-release.mjs + src/core/installJournal.js) reads no .ukit/storage/config.json toggle: verify-release.mjs is configured only through UKIT_VERIFY_* env knobs (no config.json read) and installJournal.js reads none, so no real stored setting's effect is observable along event identity/provenance recording. Missing-toggle gap: no real key reaches this path.",
+      "auditNote": "Gap is real: scripts/release/verify-release.mjs and src/core/installJournal.js contain zero config.json reads (grep verified); verify-release is configured via UKIT_VERIFY_* env knobs only, so no stored setting reaches event identity/provenance recording.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-20:120",
+      "lane": "S",
+      "textSha": "1c9e41f338d1fde0",
+      "basis": "The tail's named path (normalized meaning and source-to-requirement mapping, mission/language.mjs + mission/goal.mjs) has only one real config read: goal.mjs:423 reads orchestration.routeCooldownMs for the route.unavailable window (proved in V5-10:059/V5-20:089), which does not steer normalized meaning or source-to-requirement mapping; mission/language.mjs reads no .ukit/storage/config.json at all. Missing-toggle gap: no real key reaches the normalization/mapping path itself.",
+      "outcome": "keep-partial",
+      "reason": "The tail's named path (normalized meaning and source-to-requirement mapping, mission/language.mjs + mission/goal.mjs) has only one real config read: goal.mjs:423 reads orchestration.routeCooldownMs for the route.unavailable window (proved in V5-10:059/V5-20:089), which does not steer normalized meaning or source-to-requirement mapping; mission/language.mjs reads no .ukit/storage/config.json at all. Missing-toggle gap: no real key reaches the normalization/mapping path itself.",
+      "auditNote": "Gap is real: mission/language.mjs contains zero config.json reads; goal.mjs's single config read (goal.mjs:423 orchestration.routeCooldownMs) steers only the route.unavailable window (proved under V5-10:059/V5-20:089) and does not steer normalized meaning or source-to-requirement mapping.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-20:149",
+      "lane": "F3",
+      "textSha": "8ca388f9cfd61fb4",
+      "ref": "test:tests/trace/b29/f3-language-intake.test.js#[V5-20:149] supported steering input: a user-origin VI steering prompt is recorded in Vietnamese and amends the mission; system-origin steering records nothing usable",
+      "basis": "Real hook entry (hooks.captureStep) on a temp project: user-origin VI steering is recorded lang 'vi' origin 'user' with the preserved input contract; failure semantics preserved — a system-origin prompt is journaled as evidence but steers nothing (captureStep returns ''), an empty/blank steering is refused and never recorded; a second it() in the same file proves owner-STOP steering stops the goal ([owner STOP], 'no new work starts') instead of continuing.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-01:133",
+      "lane": "F3",
+      "textSha": "b7a666435677054f",
+      "ref": "test:tests/trace/b29/f3-language-intake.test.js#[V5-01:133] the normalization boundary preserves host forms: NFD (macOS) and NFC (Linux) input detect and fold identically",
+      "basis": "Host-difference preservation at the normalization boundary: NFD vs NFC of the same VI text gives identical detectLanguage verdict/score, identical isBareAcknowledgement and keepsOwnerStop folds, unaccented VI still detected, policy resolver deterministic. A second it() proves result reuse: first request produces once, a second request from a DIFFERENT owner reuses (reused:true) with the stored normalized/<sha>.json bytes byte-unchanged, a changed source sha produces anew, another mission never serves the record, and a non-sha is refused 'bad-sha'.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-01:194",
+      "lane": "F3",
+      "textSha": "7c0b34f5e314a863",
+      "ref": "test:tests/trace/b29/f3-recheck-restore.test.js#[V5-01:194] task restore renders the real mission (objective, plan, standing STOP); identity mismatch is named, not absorbed",
+      "basis": "Three it()s: (1) renderRestore renders the real mission (objective, PLAN r1, milestones, owner STOP) and a wrong repoRoot restore is named ('RECONCILE BEFORE MUTATING ... repository root differs'), with a unicode host session id ('séance:1') stored under the sanitized key still resolving the standing STOP — the host-difference path; (2) original lookup survives the 32KiB cap through the sha-verified side file with host-independent '/' refs and the exact original (NFD tail intact) returned; (3) receipt reconciliation reads the REAL .ukit/storage/cache/block-breaker.json state and re-reads it per call — stale entries read as none, exact-cause releasable-owner blocks release, foreign cause / fail-closed owner / losing-lane provenance veto stay blocks, normalizeBlockReason equality governs.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-04:133",
+      "lane": "F3",
+      "textSha": "b1a1a4aea704e687",
+      "ref": "test:tests/trace/b29/f3-worktree-platform.test.js#[V5-04:133] real isolated worktree: claim binds the asking session, a foreign session is refused, cwd-inside resolves the isolated writer, cleanup never removes",
+      "basis": "Real git worktrees: base = main-checkout HEAD, claim binds the asking session, a foreign session is refused (foreign-session, owner named), a git-unlisted real dir is never claimed, cwd-inside resolves the isolated writer only for the owner, cleanup removes nothing (kept: ownership-unproven). A second it() pins the platform difference on this host: path ownership stays case-sensitive on posix (a differently-cased claim key never matches a cwd and holds no binding; the canonical spelling keeps it). Limitation: the win32 case-folding branch itself (worktree-binding.mjs:97) cannot be driven on darwin — the posix counterpart is what this host can prove; noted here rather than hidden.",
+      "outcome": "rejected",
+      "reason": "Belongs keep-partial, not a full cure. The sentence requires the known supported platform/host difference to be preserved at path ownership; the proof drives only the posix half of worktree-binding.mjs isolatedWorktreeOf's fold rule (line ~97: 'process.platform === win32 ? p.toLowerCase() : p'). The posix side is genuinely proven (a differently-cased claim key hand-placed in the real worktrees.json never matches a cwd and holds no binding, the canonical spelling keeps it), but the win32 case-folding branch is not drivable on darwin: process.platform is read directly with no injectable platform parameter. Bar 4 therefore fails for the win32 half — deleting or corrupting the win32 fold (i.e. flattening the platform difference the PS row exists to guard) would fail no assertion in the cited test. Everything else the basis claims is real and proven on actual git worktrees (claim binds the asking session, foreign-session refusal naming the owner, git-unlisted dir never claimed, cwd-inside resolves the isolated writer for the owner only, cleanup removes nothing / kept:ownership-unproven), so the honest outcome is keep-partial with the win32 fold named as the remaining gap — not closure of the sentence."
+    },
+    {
+      "item": "V5-08:194",
+      "lane": "F3",
+      "textSha": "3779212730dd0ba4",
+      "ref": "test:tests/trace/b29/f3-worktree-platform.test.js#[V5-08:194] allocation binds to the current checkout HEAD, the realpath project identity (also through a host symlink alias) and the run-cursor owner scope",
+      "basis": "allocationPolicy refuses invalid task id / unauthorized task / outside frozen scope / invalid branch (owner scope lives in the run cursor); allocateTaskWorktree binds base = current checkout HEAD, branch handoff/task-007, realpath identity under the real project root, writes a status:'intent' exclusive authorization record (re-allocation refused 'already exists'); a macOS symlink alias resolves to the same realpath identity and claims land in the real project's store. A second it() proves the current checkout governs: a descended worktree HEAD stays bound, an orphan/diverged checkout loses it ('not-descended-from-base') and is never adopted; other session 'unclaimed'.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-20:336",
+      "lane": "F3",
+      "textSha": "322af48c7643bbd7",
+      "ref": "test:tests/trace/b29/f3-installed-flows.test.js#[V5-01:336] english representation through the installed path: reserve -> store once -> reuse, byte-unchanged stored result, English fast path refused",
+      "basis": "Ordinary installed path (packed npm artifact installed into a clean project; the artifact's own CLI drives the installed runtime): propagation across roles is observable — role 1 reserves the normalization of the journaled prompt, a second role (--session other-role) sees 'being produced by another worker' and does not translate again, and after the store a later role reads the stored English representation back through the same CLI.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-20:359",
+      "lane": "F3",
+      "textSha": "a0a96af0a21a45b5",
+      "ref": "test:tests/trace/b29/f3-installed-flows.test.js#[V5-20:359] new owner steering reaches the active mission through the installed path, and a standing owner STOP refuses new dispatches",
+      "basis": "Ordinary installed path: a new VI steering prompt captured through the installed CLI is journaled verbatim on the active mission (raw output shows it); a following owner STOP ('DỪNG LẠI') flips the standing stop and the next dispatch start through the normal dispatcher is REFUSED (exit 1, ownership protection), not allowed to start new work.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-09:290",
+      "lane": "F3",
+      "textSha": "80b106b400ec084f",
+      "ref": "test:tests/trace/b29/f3-installed-flows.test.js#[V5-09:290] late results through the installed path: a dispatch start/end pair is recorded with its observed effect; a foreign session cannot end it",
+      "basis": "Ordinary installed path: dispatch start d1 joins the goal ('dispatch d1 on goal ...'), the late result is recorded by dispatch end d1 completed — but only by the owning session; a foreign session's end is refused 'foreign-dispatch' naming the owner; mission status renders the recorded goal state.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-01:290",
+      "lane": "F3",
+      "textSha": "f34d5de8f209cc9e",
+      "ref": "test:tests/trace/b29/f3-installed-flows.test.js#[V5-01:290] requirement extraction through the installed path: a captured VI master yields requirement records and the verbatim original is readable",
+      "basis": "Ordinary installed path: capture --master of a VI master through the installed CLI activates the mission and the extracted requirements are visible in `mission status` (>= 2 requirement records from the two Yêu cầu segments); the verbatim original is readable back through `mission raw` (side-file round trip intact in the installed tree).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-01:336",
+      "lane": "F3",
+      "textSha": "7eb0f529db7a4c23",
+      "ref": "test:tests/trace/b29/f3-installed-flows.test.js#[V5-01:336] english representation through the installed path: reserve -> store once -> reuse, byte-unchanged stored result, English fast path refused",
+      "basis": "Ordinary installed path: normalize --reserve names the real prompt; a second role is told the translation is in progress by another worker; --file stores the English representation once ('English representation stored'); a second --file attempt hits the once-per-source budget ('already stored') with the stored normalized/<sha>.json bytes byte-unchanged; a later no-flag normalize reads the stored record back; an English prompt is refused normalization entirely ('is English ... 0 normalization calls').",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-20:348",
+      "lane": "F3",
+      "textSha": "6f74e9a4dedc7388",
+      "ref": "test:tests/trace/b29/f3-installed-flows.test.js#[V5-20:348] CB caller resolution and artifact version are real before the reuse counts as installed-consumer evidence",
+      "basis": "Caller resolution + artifact version verified, not assumed: the CLI that answered is the extracted packed artifact copy (its package.json version === the npm pack output version) and the install meta records the same version; the installed runtime governs (installed .claude/ukit/runtime/mission/language.mjs sha256 === the artifact template copy); the stored normalize record resolves the real caller — its sourceSha256 equals the textSha256 of the journaled prompt row it was produced from, and producer names the calling session-pid.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-05:208",
+      "lane": "F3",
+      "textSha": "3bbfa8f1e6c36cb5",
+      "ref": "test:tests/trace/b29/f3-recheck-restore.test.js#[V5-05:208] stored role flows are rechecked against current lane-adapter capabilities, and owner permissions recheck the stored prompt journal",
+      "basis": "A stale stored role flow with unknown roles / unsupported statuses is re-validated at the persistence boundary (sanitizeRoleFlow drops 'Wizard', coerces 'flying'->'skip', drops dangling after); live selection honours the same capability set (worker cap drops BA+Tester with recorded reason); owner permissions recheck the stored journal — an earlier release no longer authorizes once a later owner STOP exists, the new STOP overrides, and a question after the STOP is not a release.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-10:208",
+      "lane": "F3",
+      "textSha": "7a6bae0f45ac3f0d",
+      "ref": "test:tests/trace/b29/f3-language-intake.test.js#[V5-10:208] the stored owner report is rechecked when the evidence-derived ledger changes: required literals and candidate evidence re-evaluate per call",
+      "basis": "The same stored owner-report copy is rechecked against changed evidence-derived inputs each call: a new required literal fails it (literal-altered), a changed closure ledger fails the count claim (count-mismatch 'report 2/2, ledger 1/2'), a release claim without a recorded verified release is refused and re-admitted once the verified release exists, and an open ledger fails the copy that hides remaining items (open-items-hidden).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-10:239",
+      "lane": "F3",
+      "textSha": "f272436e2d54c795",
+      "ref": "test:tests/trace/b29/f3-recheck-restore.test.js#[V5-10:239] the review policy re-evaluates the stored criteria each time: claimed-vs-verified changes the action, round caps end inconclusive",
+      "basis": "evaluateReviewPolicy re-evaluates stored done criteria each call: verified -> finish; the same criteria regressed to claimed -> run-targeted-check; unevidenced cannot finish; the round cap ends 'inconclusive' (no infinite block); a fired suspicion forces independent-review with a named independent reviewer; the escalation-depth floor raises but never lowers the action.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-11:239",
+      "lane": "F3",
+      "textSha": "789c9450dbe5cd8e",
+      "ref": "test:tests/trace/b29/f3-recheck-restore.test.js#[V5-11:239] the owner outcome recorded on the evidence ledger changes the publish decision: verified release stops republish, unverified records demand post-publish verify",
+      "basis": "The stored plan is re-read per decision: a release record WITHOUT post-publish verification yields 'published-unverified' demanding post-publish-verify; recording the verification evidence (verifiedRef) flips the SAME stored plan to 'already-published' refusing republish; an owner STOP in the journal stops the publish decision outright ('stopped').",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-15:239",
+      "lane": "F3",
+      "textSha": "03dd99d6400db0ab",
+      "ref": "test:tests/trace/b29/f3-recheck-restore.test.js#[V5-15:239] a candidate change re-marks candidate-bound evidence, jobs and grants stale at read time; the new candidate is asked again, never silently reused",
+      "basis": "Candidate-bound evidence, jobs and grants recorded under cand-1 flip stale:true at READ time when the candidate changes to cand-2 (readPlan re-check, no rewrite); the new candidate misses release-grant ('not-eligible', explainMissing 'superseded candidate'), the old candidate's grant no longer fits, and failed evidence never counts as proof for any candidate.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-01:150",
+      "lane": "F3",
+      "textSha": "d0e93461854a0c31",
+      "ref": "test:tests/trace/b29/f3-installed-flows.test.js#[V5-01:150] custom settings stay effective along goal handoff through the normal dispatcher; restoring the default lifts the custom cap",
+      "basis": "The real .ukit/storage/config.json custom setting orchestration.maxConcurrentSubagents:1 governs the normal dispatcher on the installed path — the second concurrent dispatch is REFUSED (exit 1) over the custom cap; restoring the default settings admits the second dispatch again (settings effective, not baked in).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-01:120",
+      "lane": "F3",
+      "textSha": "2f00e576c65d9b50",
+      "ref": "test:tests/trace/b29/f3-index-fusion.test.js#[V5-01:120] fusion on runs the vector lane on a weak scope query and records lane telemetry; the setting absent keeps the result keyword-only",
+      "basis": "The real .ukit/storage/config.json index.fusion toggle governs the real index query path (query-index.mjs CLI, fresh process per state, recent-query cache cleared between states since it is fusion-blind): with the setting absent the weak scope query answers keyword-only and no retriever-lanes telemetry exists; with index.fusion:true the vector lane participates (lanes.vector.weightUsed > 0, vector paths recorded), the merged rrf scope is recorded, and each query is re-checked (one new event per fusion query).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-01:089",
+      "lane": "F3",
+      "textSha": "5babd922c2e3853b",
+      "ref": "test:tests/trace/b29/f3-language-intake.test.js#[V5-01:089] requirement mapping and applicability follow the real config.json language policy: a bound en delivery changes the owner-report contract; restoring config restores vi",
+      "basis": "The real .ukit/storage/config.json language policy: with language.delivery/operating 'en', captureStep binds delivery 'en' to the mission (bindings language.json) and the VI final-report contract is not applied (instruction omits the FINAL block); owner-report applicability follows the bound delivery — the same English report passes under en delivery and fails under vi (missing-section + wrong-language); without the custom setting the VI delivery contract applies again.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-03:059",
+      "lane": "D3",
+      "textSha": "d97a20746190878f",
+      "ref": "test:tests/trace/b29/d3-accept-settings.test.js#[V5-03:059]",
+      "basis": "custom confidenceThreshold written into the project's real .ukit/storage/config.json (read through the product's own config reader) governs both the unic-decision adapter result path and the canonical runtime accept caller: a higher custom threshold refuses an answer the default would apply; the ownership guards (disabled accept, non-definitive status) hold under the custom setting",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-03:089",
+      "lane": "D3",
+      "textSha": "50699ad3bcef67aa",
+      "ref": "test:tests/trace/b29/d3-accept-settings.test.js#[V5-03:089]",
+      "basis": "custom equivalenceMargin scopes the decision request to the actually tied options (wider margin pulls more candidates into the request, tighter drops them); an adapter answer naming an option outside the question's candidates is validated and never applied",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-03:120",
+      "lane": "D3",
+      "textSha": "cffc9f0f481a7f03",
+      "ref": "test:tests/trace/b29/d3-accept-settings.test.js#[V5-03:120]",
+      "basis": "the recommendation is invoked and its result applied only after the configured result validation passes; an invalid stored result (schema-invalid value) falls back deterministically even when a saved owner choice exists in config.json",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-03:211",
+      "lane": "D3",
+      "textSha": "4df3d033d6f66498",
+      "ref": "test:tests/trace/b29/d3-accept-settings.test.js#[V5-03:211]",
+      "basis": "a stale decision is refused on both staleness shapes (dead controller lease; non-definitive stored status) and the existing recovery paths restore application; with accept disabled in config.json the decision plane reads nothing",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-14:059",
+      "lane": "D3",
+      "textSha": "f6e8a6caa50e0dac",
+      "ref": "test:tests/trace/b29/d3-accept-settings.test.js#[V5-14:059]",
+      "basis": "the latest owner choice saved in config.json outranks both the valid default and the current recommendation, replaces an earlier saved choice on a new save, and an invalid saved choice is never granted",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-14:089",
+      "lane": "D3",
+      "textSha": "219e90783c195894",
+      "ref": "test:tests/trace/b29/d3-accept-settings.test.js#[V5-14:089]",
+      "basis": "the receipt names which source won (saved preference vs model vs default) and the default source follows the actual deterministic route taken; the custom equivalenceMargin steers the tie comparison the receipt reports",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-14:150",
+      "lane": "D3",
+      "textSha": "8800efe7139ed0cd",
+      "ref": "test:tests/trace/b29/d3-accept-settings.test.js#[V5-14:150]",
+      "basis": "decision applicability is stage-gated: granted at canary and default stages, refused at shadow and off with a typed reason; the saved owner choice never escapes its own tie scope nor the applicability guard",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-01:215",
+      "lane": "D3",
+      "textSha": "50ca31e154da0b93",
+      "ref": "test:tests/trace/b29/d3-accept-binding.test.js#[V5-01:215]",
+      "basis": "the accept decision is bound to the current task (prompt), requirement (decision key) and candidate: a changed task gets no stale reuse, a foreign-decision-key answer resolves to no-answer, and an off-candidate value is refused at the contract layer",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-06:215",
+      "lane": "D3",
+      "textSha": "633f563ba11ff0d9",
+      "ref": "test:tests/trace/b29/d3-accept-binding.test.js#[V5-06:215]",
+      "basis": "independent decision capabilities stay separate (one capability's answer never feeds another's contract) and the policy interaction decides jointly: guard x threshold x owner preference compose, with each layer's effect observable on the receipt",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:215",
+      "lane": "D3",
+      "textSha": "a4842f34c1c9489f",
+      "ref": "test:tests/trace/b29/d3-accept-binding.test.js#[V5-17:215]",
+      "basis": "privacy and diagnosis: the stored decision packet never carries the owner's prompt text (asserted against the persisted record) and every non-apply outcome carries a typed, diagnosable fallback reason on the receipt",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:178",
+      "lane": "D3",
+      "textSha": "f3dc739c1f8df64c",
+      "ref": "test:tests/trace/b29/d3-accept-binding.test.js#[V5-12:178]",
+      "basis": "stored copies are rechecked against current behavior: the same stored decision data under a changed policy yields a different outcome; while waiting, the choice is offered while the default still runs; each outcome is reconciled as a row in decisions.tsv",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-03:259",
+      "lane": "D3",
+      "textSha": "1c337387791ac1bc",
+      "ref": "test:tests/trace/b29/d3-accept-binding.test.js#[V5-03:259]",
+      "basis": "live observation vs controlled replay on the observable route operation: the live ask invokes the adapter (call counter increments) while replaying the stored stored answer invokes nothing (counter unchanged)",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-01:059",
+      "lane": "D3",
+      "textSha": "4ef6df65d56d1dcb",
+      "ref": "test:tests/trace/b29/d3-sol-settings.test.js#[V5-01:059]",
+      "basis": "custom solReview settings in the real .ukit/storage/config.json read by the advisor's own readAdvisorConfig at runAdvise: reviewerModel and advisor.effort land verbatim in the spawned reviewer command, advisor.maxNotes caps returned findings (budget drop on the tail), a malformed reviewerModel falls back to the default alias, disabled refuses with a typed reason and never spawns, and the ledger call record intakes stage/scrubbed question/requestHash/rev",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-07:044",
+      "lane": "D3",
+      "textSha": "1458d93c7684ef62",
+      "ref": "test:tests/trace/b29/d3-sol-settings.test.js#[V5-07:044]",
+      "basis": "the review operation is bound to the original root Goal (this session's first journaled prompt, recorded via the real journal recordPrompt) and its controller: the reviewer packet carries the root goal text and the CANDIDATE REVISION block; a finding filed under the claude engine+session ledger is invisible to a codex controller (readAdvisorLedger with the codex ledger key reads nothing) and a foreign-engine resolve of its id returns 'unmatched' without changing the finding; a new commit changes the binding rev so the same question binds to a different candidate",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-07:056",
+      "lane": "D3",
+      "textSha": "2f00f9214af958de",
+      "ref": "test:tests/trace/b29/d3-sol-settings.test.js#[V5-07:056]",
+      "basis": "stored advice copies are rechecked: an identical re-ask (same question, unchanged candidate rev, unchanged advisor config) replays the stored answer with no new call; a changed advisor config or a new candidate commit produces a NEW call with a different requestHash and a new answer — never a replay of the old copy",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-01:211",
+      "lane": "D3",
+      "textSha": "8b0f21c46846c2bb",
+      "ref": "test:tests/trace/b29/d3-review-policy.test.js#[V5-01:211]",
+      "basis": "evaluateReviewPolicy configured settings stay effective: custom fixLoopThreshold 3 keeps two same-fingerprint fix loops at run-targeted-check while the default escalates; custom cap 3 lets round 2 recheck while the default reports inconclusive with the exact rationale 'review round cap reached (round=2 >= cap=2)'; the claimed-verification signal still fires under lenient settings with namedCheck demanding the claimed verification be re-run; the fix-loop escalation bypasses a tiny custom cap; the output carries exactly the verified/notVerified/missingEvidence criteria it was given",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-07:178",
+      "lane": "D3",
+      "textSha": "bfd07e433a0e6227",
+      "ref": "test:tests/trace/b29/d3-review-policy.test.js#[V5-07:178]",
+      "basis": "stored policy copies are rechecked each stop against the real .claude/ukit/skill-router-state.json routeSummary: the stamped reviewRounds counter drives the same stored criteria to inconclusive at the cap and lastReviewPolicy is re-stamped; a policy change (criteria now verified) flips the same stored copy to finish; the review-verdict family only runs at its configured decisionPlane stage — stage off never asks the model (requestBatchImpl count 0) and the deterministic verdict answers (APPROVED-WITH-MINOR, fallbackCode stage-off); at stage 'default' the same batch id (same finding set) goes out and the W3-RV1 ownership clamp raises a model APPROVED weaker than the deterministic floor (fallbackCode safety-floor, verdictSource deterministic) while a non-weaker model verdict is used as-is (verdictSource model); the request layer is a fake requestBatchImpl, no gateway",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-07:239",
+      "lane": "D3",
+      "textSha": "1694bb540f8a2034",
+      "ref": "test:tests/trace/b29/d3-review-policy.test.js#[V5-07:239]",
+      "basis": "stored copies are rechecked against the current final candidate evidence and observed review cost: released evidence verifies the stored criteria (finish), withdrawn evidence re-demands the targeted check with the exact missing criterion named, a stored fixLoopCount of 2 escalates even with criteria verified, and a stored reviewRounds of 2 caps the loop at inconclusive with the round-cap rationale",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-19:211",
+      "lane": "D3",
+      "textSha": "fc8a93f5c5748f83",
+      "ref": "test:tests/trace/b29/d3-memory.test.js#[V5-19:211]",
+      "basis": "custom memory.sources in the real .ukit/storage/config.json (read through the product's own config reader) governs what recallForHook loads: only the configured source is ranked (provenance docs/memory/custom.md:1), the on-disk default docs/MEMORY.md is not consulted; the ownership boundary holds — a configured source resolving outside the project is never followed, the secret file outside the root is never read and the recall abstains with nothing leaked in the response",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-19:208",
+      "lane": "D3",
+      "textSha": "fb0b0fbf62ce3fe4",
+      "ref": "test:tests/trace/b29/d3-memory.test.js#[V5-19:208]",
+      "basis": "resolveRecordFreshness rechecks stored copies against the anchored file's current content: unchanged sha1 digest reads fresh (file-match), an edited source reads stale (file-changed), a deleted source reads stale (file-missing), and a locator resolving outside projectRoot is never followed — the verdict degrades to unknown (locator-unverifiable) even with the real file present there",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:194",
+      "lane": "D3",
+      "textSha": "8e82d0592a2098a9",
+      "ref": "test:tests/trace/b29/d3-memory.test.js#[V5-17:194]",
+      "basis": "platform/host differences preserved at the persistent formats: a win32-spelled memory source entry in config.json loads through recall with posix provenance docs/memory/win.md:1; win32-spelled install.json ledger entries ({p} backslash form) snapshot to the portable posix rel path with the correct sha256 in manifest.files; after a failed refresh rewrites the tracked file and tracks a new one, restoreUpdateSnapshot returns ok with the three snapshot-time tracked files restored, the original memo bytes hash-matching, and the refresh-created file removed",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:240",
+      "lane": "D3",
+      "textSha": "53108463ae9da061",
+      "ref": "test:tests/trace/b29/d3-closure.test.js#[V5-17:240]",
+      "basis": "exact recovery condition for material failure of the integrated validation and report, driven through the real mission CLI (capture/dispatch/verify/close-check) over a real master, journal and graph in a temp project: a defect steering revises the task so its recorded proof stops counting (close-check drift output names 'stale-ac AC-1', R-1 unverified); the bare replay of the same old proof is refused with the typed reason 'refused AC-1 (replayed-stale-evidence)'; the named recovery — re-executing the check now with --run — records fresh proof at the current revision and re-closes (stale 0, R-1 satisfied); and hash-bound file evidence names the exact changed file in the report ('R-1: stale evidence (src-export.js)') and releases again once the bytes match the recorded hash",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-07:278",
+      "lane": "D3",
+      "textSha": "bba01f70032d3f4b",
+      "ref": "test:tests/trace/b29/d3-impact.test.js#[V5-07:278]",
+      "basis": "resolveImpactContext over real .cache/index/{calls,imports,files,symbols}.json artifacts (the index's own persisted {items:[...]} shape) in a temp project: dependents are verified before acceptance — a caller counts only with its import edge into the changed file, a name-only symbol match is reported in unverifiedImpact (never as a caller), the test dependent is surfaced in relatedTests so it can actually be run; and the reviewer sees the exact work under review (changedFiles is the changed file) together with the effective installed master — the declared IMPACT_MIRROR_PAIRS counterpart template_project/.claude/ukit/index/lib/index-core.mjs with its exact reason string and the 'source -> mirror' explanation",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-14:255",
+      "lane": "D3",
+      "textSha": "bc5fc9e50d48fb1e",
+      "ref": "test:tests/trace/b29/d3-impact.test.js#[V5-14:255]",
+      "basis": "effective selection follows the actual governing source: the declared mirror pair resolves in BOTH directions — changing the installed mirror surfaces the governing source module as the counterpart (all four declared pairs that name the mirror resolve, with the index pair asserted exactly) and changing the source surfaces the mirror again; and dependents are verified before acceptance — a dependent still present in the index artifacts but deleted from the working tree is verified away (absent from callers, importers and unverifiedImpact) while the live dependent is accepted",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-09:348",
+      "lane": "C3",
+      "textSha": "210270668ac27f56",
+      "ref": "test:tests/trace/b29/c3-installed-consumer.test.js#[C3-idempotence-348] unchanged conditions do no unproductive work",
+      "basis": "A re-install driven through the real installed `bin/ukit install` reports unchanged (never re-created) only after the caller and artifact version are resolved from the install record, and every managed byte and mtime is verified untouched.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-09:371",
+      "lane": "C3",
+      "textSha": "73ca4cf04a5fd0e1",
+      "ref": "test:tests/trace/b29/c3-installed-consumer.test.js#[C3-owner-auth-371] the only eligible replacement is the file the owner really edited",
+      "basis": "The replacement effect fires only for the file recorded ownerEdited with a real backup (authentic matching owner authorization, resolved caller + version), while template-matching files are never replaced.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-10:348",
+      "lane": "C3",
+      "textSha": "b9a0fdd2b95380b6",
+      "ref": "test:tests/trace/b29/c3-installed-consumer.test.js#[C3-requirements-348] the install closes against its actual requirements",
+      "basis": "The install record is verified against the actual installed bytes: every manifest-managed path exists on disk and the recorded version equals the packaged candidate.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-10:371",
+      "lane": "C3",
+      "textSha": "4e495a2668c0356d",
+      "ref": "test:tests/trace/b29/c3-installed-consumer.test.js#[C3-complete-run-371] a complete run for the final candidate produces real outputs and exits clean",
+      "basis": "A complete run of the installed CLI exits clean with real outputs; when a material input is destroyed the update restores it and unaffected user state stays usable.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-10:417",
+      "lane": "C3",
+      "textSha": "8c27bf57e02b70fd",
+      "ref": "test:tests/trace/b29/c3-installed-consumer.test.js#[C3-claim-audit-417] every claimed requirement in the verification record matches the actual installed bytes",
+      "basis": "Each claimed requirement in the install's verification record is audited against the real installed bytes and observed operation counts, not taken as a claim.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-11:072",
+      "lane": "C3",
+      "textSha": "3e44c01644c58de0",
+      "ref": "test:tests/trace/b29/c3-installed-consumer.test.js#[C3-platform-userstate-072] installed managed paths are recorded host-neutral",
+      "basis": "Installed managed paths are recorded host-neutral (forward slashes only) and the user-owned state files survive with their ownership intact.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-11:089",
+      "lane": "C3",
+      "textSha": "53290ae9648acaf1",
+      "ref": "test:tests/trace/b29/c3-installed-consumer.test.js#[C3-settings-checkpoints-089] custom settings stay effective along the transaction checkpoint, idempotence and rollback",
+      "basis": "An interrupted install journals at its checkpoint without losing the custom config, and the retry finishes with the custom values still honored by the real config reader.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:150",
+      "lane": "C3",
+      "textSha": "11c5c44072f4f7f0",
+      "ref": "test:tests/trace/b29/c3-installed-consumer.test.js#[C3-retirement-rewiring-150] managed retirement rewires only the retired caller",
+      "basis": "The retired Stop registration is removed with a backup while the user hook, the live PostToolUse registration and custom settings stay effective through the real retire/rewire path.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-06:239",
+      "lane": "C3",
+      "textSha": "54957edd12fde14d",
+      "ref": "test:tests/trace/b29/c3-installed-consumer.test.js#[C3-earlier-data-239] earlier stored records are rechecked",
+      "basis": "A leftover journal from an interrupted install is rechecked by the diagnostics, consumed by the retry, and owner work done mid-interruption keeps its backup protection.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-13:089",
+      "lane": "fix1",
+      "textSha": "ff9621f58e16d539",
+      "ref": "test:tests/trace/b29/c3-installed-consumer.test.js#consumed by the real install-path config reader",
+      "basis": "New [C3-settings-retained-089] case cures the custom-settings half the audit named (the retained-implementation/ownership half stays proven by [C3-retained-impl-089]): with the env short-circuit (UKIT_CODEX_PLUGIN=off) removed so 'disabled-by-config' can only come from config, a custom .ukit/storage/config.json value (solReview.plugin.autoInstall=false + an unknown owner key) drives the real runInstallPipeline outcome (result.codexPlugin = status 'skipped', reason 'disabled-by-config' — the value read via the real reader loadRuntimeConfig at runInstallPipeline.js:509/525 and threaded into the codex-plugin advisory step at :827), the user-owned key wins the install's config migration and the unknown owner key survives verbatim, and the unchanged re-install (summary.unchanged>0, retained implementation not rewritten) re-reads the same config through the same reader with the custom setting still effective.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:093",
+      "lane": "C3",
+      "textSha": "0cf09ad21ad1a675",
+      "ref": "test:tests/trace/b29/c3-decision-binding.test.js#[C3-skill-decision-093] the managed Skill/Playbook routing decision applies only for its own requirement and candidate",
+      "basis": "decideAcceptance binds the Skill routing decision to its decisionKey and candidate: a different key, an off-candidate value or an invalid answer is refused with the deterministic value kept.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:215",
+      "lane": "C3",
+      "textSha": "2e461ac0e235bdc2",
+      "ref": "test:tests/trace/b29/c3-decision-binding.test.js#[C3-testperf-decision-215] a test-performance decision is invalidated when its bound candidate or guard changes",
+      "basis": "The same answer is refused off-candidate, guard-blocked and low-confidence, each keeping the current deterministic value for the test-performance decision.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:154",
+      "lane": "C3",
+      "textSha": "4bd51e164cbb378f",
+      "ref": "test:tests/trace/b29/c3-decision-binding.test.js#[C3-cleanup-decision-154] the canonical transition/cleanup decision is bound to its exact inputs",
+      "basis": "A retired UKit script is removable only on Stop-family events and stripping removes exactly those entries while every other registration stays — the decision is bound to its event/candidate inputs.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-06:089",
+      "lane": "C3",
+      "textSha": "fa0e0ea522c845e7",
+      "ref": "test:tests/trace/b29/c3-decision-binding.test.js#[C3-settings-rule-authority-089] legitimate custom settings change the requirement evaluator rule authority through the real policy reader",
+      "basis": "resolveAcceptPolicy honors a stricter custom confidenceThreshold (refuses what the default accepts), a saved owner preference settles a genuine tie, and accept-disabled keeps the deterministic authority.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:149",
+      "lane": "C3",
+      "textSha": "87862864a723af50",
+      "ref": "test:tests/trace/b29/c3-transition-cleanup.test.js#[C3-update-input-149] the supported input and failure semantics of the real update command are preserved",
+      "basis": "The real runUpdate refuses unknown options and positional arguments with the documented message before anything runs (project tree snapshotted byte-identical); mergeManagedTemplate failure semantics are separately proven in [C3-merge-semantics-149] (owner sections keep bytes, suspect content after an unclosed fence never rewritten).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:151",
+      "lane": "C3",
+      "textSha": "01844cadefa81909",
+      "ref": "test:tests/trace/b29/c3-transition-cleanup.test.js#[C3-restore-attribution-151] accepted restore work is attributable",
+      "basis": "After a simulated failed refresh the real restoreUpdateSnapshot names every restored file, hash-verifies them, removes only what the failed refresh created and reports previousGlobalVersion.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-11:120",
+      "lane": "C3",
+      "textSha": "5231f227d2ab05f1",
+      "ref": "test:tests/trace/b29/c3-transition-cleanup.test.js#[C3-restore-attribution-151] accepted restore work is attributable",
+      "basis": "The same restore path carries task-state/config migration: the custom .ukit/storage/config.json values (myCustom key) survive the failed refresh and restore, keeping custom settings effective along the transition.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:090",
+      "lane": "C3",
+      "textSha": "db1dedf7f1f5f86a",
+      "ref": "test:tests/trace/b29/c3-attribution-lock.test.js#[C3-skill-attribution-090] managed Skill/Playbook routing keeps its original controller and operation id",
+      "basis": "Through the real in-process router: a same-session continuation keeps the original taskInstanceId (origin fresh→continue) while a different session mints its own — work stays attributable to its original controller.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:212",
+      "lane": "C3",
+      "textSha": "604ecf0a48e3ea3b",
+      "ref": "test:tests/trace/b29/c3-attribution-lock.test.js#[C3-lock-attribution-212] shared-state lock work is attributable to a stamped owner",
+      "basis": "withAsyncLock stamps {pid, token} for the holder, refuses a contender busy (>=150ms wait) with the owner stamp intact, mints a fresh token per operation and reclaims a provably dead holder.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:209",
+      "lane": "C3",
+      "textSha": "a580ab5ccc53fab3",
+      "ref": "test:tests/trace/b29/c3-attribution-lock.test.js#[C3-testperf-recovery-209] a material test-performance failure has an exact recovery condition",
+      "basis": "The real test-batches runner attributes the failing file in its summary/history (files[f].failed), priorityTiers ranks the failed file tier 0, and the fixed rerun passes with exit 0 — an exact recovery condition, not a retry loop.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-11:031",
+      "lane": "C3",
+      "textSha": "cf8cedf4d23c5fd9",
+      "ref": "test:tests/trace/b29/c3-mission-regression.test.js#[C3-pretool-denial-regression-031] the pre-execution denial break-down is proven exactly",
+      "basis": "Focused regression on the previously uncovered reconcilePretoolDenial: the releasable exact-cause block is released as unenforceable, an independent obligation/foreign cause/fail-closed owner vetoes, and an allowed stop with exhausted denials stays BLOCKED — not COMPLETE.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-13:031",
+      "lane": "C3",
+      "textSha": "cf8cedf4d23c5fd9",
+      "ref": "test:tests/trace/b29/c3-mission-regression.test.js#[C3-pretool-denial-regression-031] the pre-execution denial break-down is proven exactly",
+      "basis": "Same real risk, different lane id: the stop-coordinator denial reconciliation had zero coverage; the exact release/veto matrix is now pinned through the real stop-coordinator.mjs.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-13:127",
+      "lane": "C3",
+      "textSha": "e822fd69c9937bca",
+      "ref": "test:tests/trace/b29/c3-mission-regression.test.js#[C3-pretool-denial-regression-031] the pre-execution denial break-down is proven exactly",
+      "basis": "Regression coverage only for the concrete remaining gap: the one untested function (reconcilePretoolDenial) in the stop path, with no drive-by additions.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:031",
+      "lane": "C3",
+      "textSha": "cf8cedf4d23c5fd9",
+      "ref": "test:tests/trace/b29/c3-mission-regression.test.js#[C3-pretool-denial-regression-031] the pre-execution denial break-down is proven exactly",
+      "basis": "Same risk introduced/repaired by the change (pretool-block-breaker wiring), proven through the real module: release, provenance veto, foreign-cause veto and fail-closed veto.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-13:224",
+      "lane": "C3",
+      "textSha": "684c15ca31f5bb6d",
+      "ref": "test:tests/trace/b29/c3-mission-regression.test.js#[C3-mission-stop-dependency-224] the plan <-> stop integration dependency is rechecked on real state",
+      "basis": "After the journal records an owner STOP, missionOwnerStopFor flips true for that session only and the plan reader still returns intact milestones — the plan/journal integration dependency rechecked on real state.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-06:120",
+      "lane": "C3",
+      "textSha": "9e0f872e2382dd5b",
+      "ref": "test:tests/trace/b29/c3-mission-regression.test.js#[C3-primary-worker-handoff-120] primary and worker Skill handoff stays attributable",
+      "basis": "A non-holder's evidence write is refused controller-held, the worker takeover mints its own generation, and each record keeps its own session/generation — custom settings and ownership protections stay effective across handoff.",
+      "outcome": "rejected",
+      "reason": "Sentence: 'Keep legitimate custom settings and ownership protections effective along primary and worker Skill handoff.' The cited test [C3-primary-worker-handoff-120] proves the ownership half well (non-holder evidence write refused controller-held; takeover mints its own generation; per-record session/generation preserved) through real controller.mjs/plan.mjs state. But the custom-settings clause is neither asserted nor reachable on the driven path: the test touches no config.json and the driven modules (mission/plan.mjs, mission/controller.mjs, mission/hostproc.mjs) read no .ukit/storage/config.json, so no real toggle exists to exercise. Ledger prior evidence is empty. Per PLAN Warning w5 the honest handling for a CT row whose tail has no real toggle is keep-partial naming the missing surface — instead the map's basis overclaims 'custom settings and ownership protections stay effective across handoff' while the test never exercises settings. Reject."
+    },
+    {
+      "item": "V5-10:194",
+      "lane": "C3",
+      "textSha": "de461cfd26b57106",
+      "ref": "test:tests/trace/b29/c3-update-consumer.test.js#[C3-npm-invocation-194] the npm spawn layer preserves platform/host differences",
+      "basis": "POSIX spawns npm directly with no shell; win32 routes through ComSpec cmd.exe (/d /s /c, verbatim args, caret doubling) and refuses every argument outside the strict allowlist, for both npmInvocation and spawnNpm.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:166",
+      "lane": "C3",
+      "textSha": "b4880fae82a916f1",
+      "ref": "test:tests/trace/b29/c3-update-consumer.test.js#[C3-update-native-166] the consumer proof uses ordinary npm installation and ukit update",
+      "basis": "Ordinary npm end to end: `npm pack` builds the artifact, `npm install -g` installs it into an isolated prefix, the installed `bin/ukit install` proves the consumer, and the installed `bin/ukit update` runs its real flow against the real npm registry (reinstall, registry provenance verification, project refresh) keeping the consumer record at the globally installed version.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:204",
+      "lane": "C3",
+      "textSha": "3448b6aaa8ac9874",
+      "ref": "test:tests/trace/b29/c3-release-gate.test.js#[C3-release-checks-204] the official release checks stay unique and the guard binds every run to exactly the official step list",
+      "basis": "releaseSteps labels are unique at the official count (CORE_BATCHES lanes), and the real publish guard refuses a run that declares fewer phases, renamed labels or reordered steps — the integration/migration/security/platform/release checks cannot be dropped, duplicated or reordered.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-10:369",
+      "lane": "C3",
+      "textSha": "e6d76922f34c8c88",
+      "ref": "test:tests/trace/b29/c3-release-gate.test.js#[C3-guard-native-exit-369] only a real native exit 0 gates a publish",
+      "basis": "The real guard refuses phases ending in non-zero exit, phase-deadline, signal or spawn-error termination, phases whose candidate moved, and a stored run from an earlier candidate — preserved relevant behavior of the final native-exit verification.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "UVE:434",
+      "lane": "C3",
+      "textSha": "6b1722672c541439",
+      "ref": "test:tests/trace/b29/c3-release-gate.test.js#[C3-review-security-434] the independent review requirements hold",
+      "basis": "The real guard refuses a reviewer message in the working session itself (self-review), a reviewer model equal to the executor's, any verdict but exactly APPROVED, and missing model metadata without disclosure, while review-policy forces independent-review on fired security-relevant suspicion signals even with all criteria verified.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-11:150",
+      "lane": "C3",
+      "textSha": "edaf04085bc5cc70",
+      "ref": "test:tests/trace/b29/c3-release-gate.test.js#[C3-guard-settings-150] disclosed reviewer-identity fallback stays an accepted setting",
+      "basis": "The disclosed identityFallback with a reason is honored end to end (dry-run PASS) while the same disclosure without its reason, forged identity and unbound provenance refuse — settings and ownership protections effective along the native-exit verifier, review and package provenance binding.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-11:178",
+      "lane": "C3",
+      "textSha": "9ad204e20e20b637",
+      "ref": "test:tests/trace/b29/c3-release-gate.test.js#[C3-journal-recheck-178] earlier stored data still depends on the current journal behavior",
+      "basis": "A leftover interrupted journal (even schema-less) is rechecked by the current readJournal/describeInterruption with pruned paths carried forward, a rollback on an interrupted journal keeps the interruption truthful, and a stale candidate's stored result.json is refused by the release guard.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-07:194",
+      "lane": "C3",
+      "textSha": "aa83d2c5a6690c2e",
+      "ref": "test:tests/trace/b29/c3-release-gate.test.js#[C3-review-platform-194] the advisor reviewer spawn preserves platform/host differences",
+      "basis": "spawnCodex routes allowlist-safe args through cmd.exe (/d /s /c, verbatim off) on win32, spawns codex directly for args cmd.exe treats specially, and always spawns codex directly on POSIX; review-policy resolution is host-independent (identical inputs resolve identically), and the npm platform layer is proven separately in [C3-npm-invocation-194].",
+      "outcome": "accepted"
+    },
+    {
+      "item": "UVE:435",
+      "lane": "C3",
+      "basis": "Established security checks are proven (tests/trace/b29/c3-release-gate.test.js [C3-guard-security-435]: receipt schema, transcript sha256 binding, conflicting-verdict scan, candidate drift all refuse through the real guard), but the 'live vulnerability intelligence' clause has no product mechanism anywhere in the named surfaces — scripts/release/verify-release.mjs, scripts/release/publish-guard-core.mjs and src/cli/commands/update.js contain no vulnerability/CVE/advisory lookup or reporting surface (grep-verified) — so that clause cannot be honestly tested without inventing a mechanism.",
+      "outcome": "keep-partial",
+      "reason": "Established security checks are proven (tests/trace/b29/c3-release-gate.test.js [C3-guard-security-435]: receipt schema, transcript sha256 binding, conflicting-verdict scan, candidate drift all refuse through the real guard), but the 'live vulnerability intelligence' clause has no product mechanism anywhere in the named surfaces — scripts/release/verify-release.mjs, scripts/release/publish-guard-core.mjs and src/cli/commands/update.js contain no vulnerability/CVE/advisory lookup or reporting surface (grep-verified) — so that clause cannot be honestly tested without inventing a mechanism.",
+      "auditNote": "The stated gap is real as scoped: grep-verified that scripts/release/verify-release.mjs, scripts/release/publish-guard-core.mjs and src/cli/commands/update.js contain no vulnerability/CVE/advisory lookup or reporting surface, so the 'live vulnerability intelligence' clause cannot be tested at those anchors without inventing a mechanism; the established-security-checks half is genuinely proven in [C3-guard-security-435] through the real guard. However, keep-partial must not be read as 'no live-VI surface exists in the product': a real one ships at template_project/.claude/ukit/security/intel.mjs (refreshIntel — live OSV/NVD/KEV/EPSS/EOL retrieval, fail-closed snapshot.complete=false on failure), driven by template_project/.claude/ukit/security/security.mjs ('intel' subcommand, security.mjs:175-177, wired as a finding-closing provider only with a fresh complete snapshot), shipped via manifests/platform.full.yaml:1754-1755 and the /ukit:security command + discover-security skill. A later batch can prove the live-VI clause against that real surface (e.g. failed/empty retrieval never reports safe); no faked security scan was submitted.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-06:211",
+      "lane": "fix1",
+      "textSha": "225ad2ab8ff8bc96",
+      "ref": "test:tests/trace/b29/c3-execution-authority.test.js#persists confirm-then-broad / ask-user-confirmation in the real route state",
+      "basis": "New [C3-authority-conservative-211] case cures the execution-authority half per the auditor's own steer (no decision-plane spawn needed): the real runSkillRouter (routeInProcess offline, same pattern as C3's attribution test) reads autonomy.level='conservative' from the real <root>/.ukit/storage/config.json, the broad risky prompt is classified non-trivial by the real inferTaskType (persisted line carries task=non-trivial), and the authority outcome — policyMode 'confirm-then-broad' (skill-router-core.mjs:2025) and nextActionType 'ask-user-confirmation' with nextActionCommand null over the broad-only 'yarn test' primary lane (:2194) — is persisted in the real route state file .claude/ukit/skill-router-state.json (:3337 compactRouteSummary), while the same prompt and project under the default autonomy auto-runs the same broad verification (policyMode != confirm-then-broad, nextActionType 'run-primary-verification'), proving the custom setting is load-bearing for the authority branch.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-13:059",
+      "lane": "fix1",
+      "textSha": "3f62e7f5d4d1e53d",
+      "ref": "test:tests/trace/b29/c3-execution-authority.test.js#persists confirm-then-broad / ask-user-confirmation in the real route state",
+      "basis": "Same [C3-authority-conservative-211] real-router case cures the 'commands/runtime' execution-authority slice the audit re-scoped for this row (keep-partial retracted per the auditor's note that the authority branch is config-steerable offline): the custom autonomy.level='conservative' setting written in the real .ukit/storage/config.json flows through the router's real loadRuntimeConfig (skill-router-core.mjs:364, config at :5155) into the real execution-authority branch, with the confirm-then-broad / ask-user-confirmation outcome persisted in the real route state and the default-autonomy contrast proving the setting (not a default) drives the outcome; the row's remaining breadth (hooks/adapters/generated-assets settings surfaces) is separately covered on the retained-implementation install path by the new [C3-settings-retained-089] case in c3-installed-consumer.test.js, which proves a custom config value survives the install's config migration verbatim.",
+      "outcome": "accepted"
+    }
+  ]
+}

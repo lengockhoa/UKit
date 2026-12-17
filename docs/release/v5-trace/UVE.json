@@ -334,7 +334,10 @@
     "r307": "test:tests/trace/b28/r-update-preserve-and-counts.test.js#[UVE:443] a user-created file inside a managed directory survives the update while its managed sibling is updated to the packaged bytes",
     "r308": "test:tests/trace/b28/r-uve-frameworks.test.js#[UVE:744] every supported framework is discovered with its installed version from authoritative metadata",
     "r309": "test:tests/trace/b28/r-uve-frameworks.test.js#[UVE:745] discovery does not assume one package manager, Python environment, Rust workspace or test configuration",
-    "r310": "test:tests/trace/b28/r-uve-concise-reporting.test.js#[UVE:478]"
+    "r310": "test:tests/trace/b28/r-uve-concise-reporting.test.js#[UVE:478]",
+    "r311": "test:tests/trace/b29/r-uve-state-migration.test.js#[uve-444-migrate]",
+    "r312": "doc:docs/release/evidence/v5-batch29-closures.json",
+    "r313": "test:tests/trace/b29/c3-release-gate.test.js#[C3-review-security-434] the independent review requirements hold"
   },
   "requirements": [
     {"id":"001","textSha":"08bb453b0e133848","status":"partial","evidence":["r1","r195","r196"],"gap":"gate.json OPEN on all 5 platforms (run 48463443761, 24 comparisons each, 0 misses); measured 2026-12-10: a leaf edit skipped 325/1242 test files, 1829 s -> 1464 s (-19.9%), both PASS; one sample on one darwin host, per-requirement evidence still theme-level"},
@@ -770,8 +773,8 @@
     {"id":"431","textSha":"5f116c6e120d4c93","status":"partial","evidence":["r78","r98","r99"],"gap":"writeGate/ledger have no stateDirSafe check (it.todo; uve.mjs frozen for shadow evidence)"},
     {"id":"432","textSha":"6760ba9c02873719","status":"done","evidence":["r78","r100"],"gap":""},
     {"id":"433","textSha":"abca0f560d6b5705","status":"done","evidence":["r78","r101"],"gap":""},
-    {"id":"434","textSha":"6b1722672c541439","status":"partial","evidence":["r40","r292"],"gap":"Batch 23 re-triage (product, not n/a): no direct test yet — needs \"test/gate showing security-sensitive changes still require independent review\""},
-    {"id":"435","textSha":"8cd9ba91bbe53358","status":"partial","evidence":["r87","r292"],"gap":"Batch 23 re-triage (product, not n/a): no direct test yet — needs \"test that security checks and live vulnerability intelligence are still enforced where applicable\""},
+    {"id":"434","textSha":"6b1722672c541439","status":"done","evidence":["r40","r292","r313","r312"],"gap":""},
+    {"id":"435","textSha":"8cd9ba91bbe53358","status":"partial","evidence":["r87","r292","r312"],"gap":"Batch 29 kept partial — remaining gap: \"Established security checks are proven (tests/trace/b29/c3-release-gate.test.js [C3-guard-security-435]: receipt schema, transcript sha256 binding, conflicting-verdict scan, candidate drift all refuse through the real guard), but the 'live vulnerability intelligence' clause has no product mechanism \""},
     {"id":"436","textSha":"1e92406abf21d48b","status":"partial","evidence":["r87","r292"],"gap":"Batch 23 re-triage (product, not n/a): no direct test yet — needs \"test that vulnerability checks are not skipped for locally-unrelated changes\""},
     {"id":"437","textSha":"ad2544a954fa7dad","status":"partial","evidence":["r87","r292"],"gap":"Batch 23 re-triage (product, not n/a): no direct test yet — needs \"regression evidence that existing features/integrations remain after security hardening\""},
     {"id":"438","textSha":"eb4d7adb20a8bf15","status":"partial","evidence":["r84","r292"],"gap":"Batch 23 re-triage (product, not n/a): no direct test yet — needs \"evidence that no legitimate functionality was disabled to obtain a security PASS\""},
@@ -780,7 +783,7 @@
     {"id":"441","textSha":"af130693ee10d2d3","status":"partial","evidence":["r294"],"gap":"Batch 27 kept partial — remaining gap: \"no ukit update UVE-state migration entry exists to drive; nothing to assert beyond the install pipeline already covered by UVE:444\""},
     {"id":"442","textSha":"3b54acb8daa61789","status":"done","evidence":["r294","r306","r299"],"gap":""},
     {"id":"443","textSha":"fb80c7a5a48fe4e2","status":"done","evidence":["r294","r307","r299"],"gap":""},
-    {"id":"444","textSha":"bbdfbf29f336f295","status":"partial","evidence":["r294"],"gap":"Batch 27 proof rejected by the independent audit — remaining gap: \"install.journal.json schemaVersion 1 is install metadata, not persistent verification metadata (.ukit/storage/uve); no versioned/idempotent UVE metadata migration driven; gap untouched\""},
+    {"id":"444","textSha":"bbdfbf29f336f295","status":"done","evidence":["r294","r311","r312"],"gap":""},
     {"id":"445","textSha":"9ab147d5d7e79253","status":"done","evidence":["r297","r294"],"gap":""},
     {"id":"446","textSha":"3d7fe56d86d4ec94","status":"partial","evidence":["r294"],"gap":"Batch 27 kept partial — remaining gap: \"schema/env mismatch of evidenceKey is covered only inside readEvidence unit tests; the 'before completing an update' clause has no observable update-time hook here (schema half is proved in UVE:447)\""},
     {"id":"447","textSha":"2b4c52030f1e4273","status":"done","evidence":["r295","r294"],"gap":""},
