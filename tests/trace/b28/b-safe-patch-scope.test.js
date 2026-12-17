@@ -162,9 +162,13 @@ describe('B2: scope reconciliation before results are used (V5-16:077) and calle
 
     writeBytes(repo, 'notes/patched.txt', 'caller sees this\n');
     const res = await applySafePatch({ projectRoot: repo, filePath: 'notes/patched.txt', anchor: 'caller sees this', oldString: 'caller sees this', newString: 'caller sees THIS' });
-    expect(Object.keys(res).sort()).toEqual(['after', 'anchor', 'before', 'file', 'sha256', 'status'].sort());
+    expect(Object.keys(res).sort()).toEqual(['after', 'anchor', 'before', 'command', 'evidenceOwner', 'file', 'sha256', 'status'].sort());
     expect(res.status).toBe('patched');
     expect(res.file).toBe('notes/patched.txt');
+    expect(res.command).toContain('safe-patch --file notes/patched.txt');
+    const { engineOf } = await import('../../../template_project/.claude/ukit/runtime/mission/evidence.mjs');
+    expect(res.evidenceOwner.engine).toBe(engineOf());
+    expect(res.evidenceOwner.engine).toBeTypeOf('string');
     expect(res.after.profile.sha256).toBe(sha(fsSync.readFileSync(join(repo, 'notes', 'patched.txt'))));
     expect(fsSync.readFileSync(join(repo, 'notes', 'patched.txt'), 'utf8')).toBe('caller sees THIS\n');
   });
