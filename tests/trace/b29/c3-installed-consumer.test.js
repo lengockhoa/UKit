@@ -11,8 +11,10 @@
 // fault-injected checkpoints, idempotence and rollback (V5-11:089), recorded managed paths are
 // host-neutral and user state survives (V5-11:072), managed retirement rewires only retired
 // callers while user hooks and settings stay effective (V5-16:150), an earlier stored journal is
-// rechecked by the diagnostics and the retry (V5-06:239), and a retained implementation is not
-// rewritten and still resolves its callers (V5-13:089). Cases: 10
+// rechecked by the diagnostics and the retry (V5-06:239), a retained implementation is not
+// rewritten and still resolves its callers (V5-13:089), and a custom .ukit/storage/config.json
+// value is read by the real install-path config reader (loadRuntimeConfig) and stays effective
+// along the retained-implementation reuse (V5-13:089 settings half). Cases: 11
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -224,5 +226,36 @@ describe('b29 C3: installed-consumer evidence through the real install pipeline'
     const mod = await import(pathToFileURL(projPath('.claude/ukit/runtime/async-lock.mjs')).href);
     expect(typeof mod.withAsyncLock).toBe('function');
     expect(mod.lockBudgetMs({ hookDeadlineMs: 5000, startedAt: Date.now() })).toBeGreaterThan(0);
+  });
+
+  it('[C3-settings-retained-089] a custom .ukit/storage/config.json value is consumed by the real install-path config reader, changes the real install outcome, and stays effective along the retained-implementation reuse', async () => {
+    begin();
+    // the harness env short-circuits the codex-plugin advisory (UKIT_CODEX_PLUGIN=off); remove it
+    // so the only way to reach reason 'disabled-by-config' is the real config reader's value
+    // (runInstallPipeline loads .ukit/storage/config.json via loadRuntimeConfig and passes
+    // solReview.plugin.autoInstall === false into the codex-plugin advisory step). The harness
+    // close() restores the saved env.
+    delete process.env.UKIT_CODEX_PLUGIN;
+
+    // the owner's legitimate custom setting, written into the real .ukit/storage/config.json
+    const configPath = projPath('.ukit/storage/config.json');
+    fs.mkdirSync(path.dirname(configPath), { recursive: true });
+    fs.writeFileSync(configPath, JSON.stringify({ solReview: { plugin: { autoInstall: false } }, myCustom: 'keepme' }));
+
+    const first = await ctx.install(PKG_VERSION);
+    expect(first.summary.create).toBeGreaterThan(0);
+    expect(first.codexPlugin).toMatchObject({ status: 'skipped', reason: 'disabled-by-config' }); // the real reader consumed the custom value (env var absent)
+    const cfgAfterInstall = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+    expect(cfgAfterInstall.solReview).toMatchObject({ plugin: { autoInstall: false } }); // user-owned key wins the install's config migration
+    expect(cfgAfterInstall.myCustom).toBe('keepme'); // unknown owner keys are kept verbatim
+
+    // retained-implementation reuse: the unchanged re-install re-reads the same custom config
+    // through the same real reader and the custom setting stays effective
+    const second = await ctx.install(PKG_VERSION);
+    expect(second.summary.unchanged).toBeGreaterThan(0);
+    expect(second.codexPlugin).toMatchObject({ status: 'skipped', reason: 'disabled-by-config' });
+    const cfgAfterReuse = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+    expect(cfgAfterReuse.solReview).toMatchObject({ plugin: { autoInstall: false } });
+    expect(cfgAfterReuse.myCustom).toBe('keepme');
   });
 });
