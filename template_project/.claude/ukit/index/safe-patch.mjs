@@ -3,6 +3,7 @@ import os from 'node:os';
 import { withAsyncLock } from '../runtime/async-lock.mjs';
 import { analyzeTextFile, normalizeNewlinesForProfile, publicTextProfile, writeTextWithProfile } from '../runtime/text-profile.mjs';
 import { buildLineWindow, countOccurrences, lineNumberForIndex, resolveProjectFile } from '../runtime/safe-patch-core.mjs';
+import { engineOf } from '../runtime/mission/evidence.mjs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
@@ -129,8 +130,13 @@ async function applySafePatchLocked({ projectRoot = process.cwd(), filePath, anc
   await writeTextWithProfile(resolved.absolute, nextText, beforeProfile);
   const afterProfile = await analyzeTextFile(resolved.absolute);
 
+  // V5-18/15 retain rows: the receipt retains the command that produced it and its evidence owner (the engine
+  // the patch ran in, per engineOf semantics — CODEX_HOME alone never claims codex).
+  const command = `safe-patch --file ${resolved.relative} --anchor ${anchor}`;
   return {
     status: 'patched',
+    command: command.slice(0, 400),
+    evidenceOwner: { engine: engineOf() },
     file: resolved.relative,
     anchor,
     sha256: { before: beforeProfile.sha256, after: afterProfile.sha256 },
@@ -163,7 +169,11 @@ async function main() {
     });
   } catch (error) {
     // Exit code semantics are unchanged (the caller still exits 1 with the same stderr); --json adds the classification.
-    if (args.json && error?.classification) process.stdout.write(`${JSON.stringify({ ...error.classification, file: args.file, message: error.message })}\n`);
+    // The refused patch keeps the same retention as a patched one: command, evidence owner, exact status.
+    if (args.json && error?.classification) {
+      const command = `safe-patch --file ${args.file}${args.anchor ? ` --anchor ${args.anchor}` : ''}`;
+      process.stdout.write(`${JSON.stringify({ ...error.classification, command: command.slice(0, 400), evidenceOwner: { engine: engineOf() }, file: args.file, message: error.message })}\n`);
+    }
     throw error;
   }
   if (args.json) {

@@ -740,6 +740,20 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
       const ctl = await load(projectRoot, 'controller.mjs');
       const gate = ctl ? await ctl.guardController({ projectRoot, missionId, sessionKey }) : { ok: true };
       if (!gate.ok) { fail(`refused (${gate.reason}): another session holds the controller lease for this mission; only the controller may record evidence.`); return; }
+      // V5-17/19/03 + retain rows: every record carries its canonical producer (engine + session digest +
+      // controller generation when this session holds the lease) and, when one stands, the owner STOP binding.
+      const evMod = await load(projectRoot, 'evidence.mjs');
+      const lease = ctl?.controllerStatus ? ctl.controllerStatus(projectRoot, missionId) : null;
+      const gen = lease?.active && lease.owner === sessionKey && Number.isInteger(lease.generation) ? lease.generation : null;
+      const producer = evMod?.producerOf ? evMod.producerOf({ sessionKey, controllerGeneration: gen }) : null;
+      const evidenceOwner = producer?.session || null;
+      let ownerStop = null;
+      try {
+        const planMod = await load(projectRoot, 'plan.mjs');
+        const jm = await load(projectRoot, 'journal.mjs');
+        const stop = planMod?.standingOwnerStop ? planMod.standingOwnerStop(jm.listPrompts(projectRoot, missionId)) : null;
+        if (stop?.promptId) ownerStop = String(stop.promptId).slice(0, 40);
+      } catch { /* the STOP binding is best-effort; the verify itself never depends on it */ }
       let runBound = null;
       // An UNKNOWN/unavailable result is no evidence at all: let the graph reject it with its own reason.
       if (kind === 'test' && !/^\s*(unknown|unavailable)\s*(:.*)?$/i.test(ref)) {
@@ -748,7 +762,7 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
           // V5-10 #446: every executed evaluator run (pass AND fail) is recorded in the mission journal with its
           // environment, invocation, expected result, observed result and terminal status. A record is never evidence.
           try {
-            const evMod = await load(projectRoot, 'evidence.mjs');
+            const evRun = await load(projectRoot, 'evidence.mjs');
             const g0 = await graphMod.loadGraph({ projectRoot, missionId });
             const st0 = g0.state;
             const ids = target === 'all' ? Object.keys(st0.acs) : st0.acs[target] ? [target] : [...(st0.tasks[target]?.acIds || [])];
@@ -756,8 +770,11 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
               kind: 'verify.run', dedupeKey: `verify.run:${Date.now()}:${run.sha}:${Math.random()}`, sessionKey,
               data: {
                 target: safe(target).slice(0, 40), invocation: safe(ref).slice(0, 400),
-                env: evMod ? evMod.envOf() : { platform: process.platform, arch: process.arch },
-                ...(evMod ? { candidate: evMod.candidateOf(projectRoot) } : {}),
+                command: safe(ref).slice(0, 400),
+                env: evRun ? evRun.envOf() : { platform: process.platform, arch: process.arch },
+                ...(evRun ? { candidate: evRun.candidateOf(projectRoot) } : {}),
+                ...(producer ? { producer, evidenceOwner } : {}),
+                ownerStop,
                 expected: ids.slice(0, 20).map((id) => ({ ac: id, text: safe(g0.acText(st0.acs[id])).slice(0, 200) })),
                 observed: { exitCode: run.exitCode, timedOut: run.timedOut, sha256: run.sha },
                 status: run.exitCode === 0 ? 'passed' : 'failed',
@@ -781,7 +798,7 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
       let ok = []; let refused = []; let unknown = false;
       // V5-10: `all` also re-targets verified ACs whose every evidence record went stale (changed file/candidate or older
       // task revision), so re-verification after a corrective change records fresh proof instead of being skipped.
-      const evMod = target === 'all' ? await load(projectRoot, 'evidence.mjs') : null;
+      const evAll = target === 'all' ? evMod : null;
       const cur = evMod ? evMod.candidateOf(projectRoot) : null;
       const staleAc = (a, st) => {
         const evs = a.evidence || [];
@@ -799,7 +816,11 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
         else { unknown = true; return false; }
         if (!ids.length) return false;
         for (const id of ids) {
-          if (g.recordEvidence(id, { kind, ref, ...(runBound ? { runBound } : {}), files: files || undefined, missionId, ...origin })) ok.push(id);
+          if (g.recordEvidence(id, {
+            kind, ref, ...(runBound ? { runBound } : {}), files: files || undefined, missionId, ...origin,
+            ...(producer ? { producer, command: ref, status: runBound ? (runBound.exitCode === 0 ? 'passed' : 'failed') : null } : {}),
+            ...(ownerStop ? { ownerStop } : {}),
+          })) ok.push(id);
           else refused.push(`${id} (${g.lastRejection || 'rejected'})`);
         }
         return true;

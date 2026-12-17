@@ -23,6 +23,9 @@ import { fileURLToPath } from 'node:url';
 import { spawn, spawnSync } from 'node:child_process';
 
 import { withAsyncLock } from './async-lock.mjs';
+// Producer provenance for records this hook writes (audit-F #2): receipts minted on the ledger-receipt path
+// carry the hook harness engine, so current-version records never read as pre-producer data.
+import { producerOf } from './mission/evidence.mjs';
 // Frozen RUN scope membership (TaskScope / ScopeQueue / ScopePlans, cycle-qualified):
 // the SAME selector filters the completion and blocked predicates below. Sandbox
 // runtimes that copy this file by an explicit sibling list must copy this module too.
@@ -3355,7 +3358,7 @@ export async function evaluateMissionGate({ merged, projectRoot, payload = {}, o
         for (const acId of t.acIds || []) {
           const ac = g.state.acs[acId];
           if (!ac || ac.status === 'verified' || (ac.evidence || []).some((e) => e.ref === receipt.ref)) continue;
-          if (g.recordEvidence(acId, { kind: 'receipt', ref: receipt.ref, gitRev: head, ts: receipt.ts })) changed = true;
+          if (g.recordEvidence(acId, { kind: 'receipt', ref: receipt.ref, gitRev: head, ts: receipt.ts, producer: producerOf({ command: `stop-receipt ${String(receipt.ref).slice(0, 180)}` }) })) changed = true;
         }
       }
       if (changed) await gm.persistGraph(g, { projectRoot, missionId: mid });
