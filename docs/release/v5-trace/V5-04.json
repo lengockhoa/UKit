@@ -348,7 +348,9 @@
     "r333": "doc:docs/release/evidence/v5-batch26-closures.json",
     "r334": "test:tests/trace/b26/e-reuse-unchanged.test.js#[V5-04:219] an unchanged worker cancel, owner fence, and active state restore",
     "r335": "test:tests/trace/b27/d-director-routing.test.js#[V5-04:317]",
-    "r336": "doc:docs/release/evidence/v5-batch27-closures.json"
+    "r336": "doc:docs/release/evidence/v5-batch27-closures.json",
+    "r337": "test:tests/trace/b28/e-controller.test.js#[e-04-419] worker cancel outcomes fold per status",
+    "r338": "doc:docs/release/evidence/v5-batch28-closures.json"
   },
   "requirements": [
     {"id":"001","textSha":"6d08341cfbd6e2c9","status":"partial","evidence":["r318"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -769,7 +771,7 @@
     {"id":"416","textSha":"8d2cfd25ce7eeb9a","status":"partial","evidence":["r318"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"recorded evidence (test run, capture, comparison or task-record entry) satisfying: Verify that the chosen implementation of sTOP, failure, and controlled takeover respects concrete project, owner, and operation limits.\""},
     {"id":"417","textSha":"afd7b01ac37833dc","status":"done","evidence":["r264"],"gap":""},
     {"id":"418","textSha":"7db4f0cf7c16186e","status":"done","evidence":["r265"],"gap":""},
-    {"id":"419","textSha":"075391d466375443","status":"partial","evidence":["r266","r143"],"gap":"audit downgrade: Only the owner fence (legacy claim, late release) varies; worker cancel and active-state restore under an input change are not exercised."},
+    {"id":"419","textSha":"075391d466375443","status":"done","evidence":["r266","r143","r337","r338"],"gap":""},
     {"id":"420","textSha":"4ee9cbd1fe115a40","status":"done","evidence":["r267"],"gap":""},
     {"id":"421","textSha":"ebd5bfcbdb2d41d3","status":"partial","evidence":["r17"],"gap":"overlap/total-time measured only for test workers, not AI subagents"},
     {"id":"422","textSha":"d62309ee3c7f6d54","status":"done","evidence":["r268"],"gap":""},

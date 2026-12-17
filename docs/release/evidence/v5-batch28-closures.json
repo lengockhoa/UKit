@@ -1,0 +1,1229 @@
+{
+  "kind": "ukit-v5-batch-closures",
+  "batch": 28,
+  "auditedBy": "independent read-only reviewers, 2026-12-17",
+  "rule": "An item closes only when its cited test drives the real entry point, asserts every clause of the exact master sentence, and an independent read-only audit ACCEPTs it; otherwise it stays partial with the precise remaining gap.",
+  "stats": {
+    "items": 150,
+    "accepted": 148,
+    "rejected": 0,
+    "keepPartial": 2
+  },
+  "audits": [
+    {
+      "file": "audit-A",
+      "accepted": 13,
+      "rejected": 0,
+      "fixVerdict": "APPROVED"
+    },
+    {
+      "file": "audit-B",
+      "accepted": 8,
+      "rejected": 0,
+      "fixVerdict": "APPROVED"
+    },
+    {
+      "file": "audit-C",
+      "accepted": 28,
+      "rejected": 0,
+      "fixVerdict": "APPROVED"
+    },
+    {
+      "file": "audit-D",
+      "accepted": 18,
+      "rejected": 0,
+      "fixVerdict": "APPROVED"
+    },
+    {
+      "file": "audit-E",
+      "accepted": 35,
+      "rejected": 0,
+      "fixVerdict": "APPROVED"
+    },
+    {
+      "file": "audit-P",
+      "accepted": 32,
+      "rejected": 0,
+      "fixVerdict": "APPROVED"
+    },
+    {
+      "file": "audit-R",
+      "accepted": 14,
+      "rejected": 0,
+      "fixVerdict": "APPROVED"
+    }
+  ],
+  "entries": [
+    {
+      "item": "V5-18:206",
+      "lane": "A",
+      "textSha": "5cf0804d21d2a5ac",
+      "ref": "test:tests/trace/b28/a-schema-settings.test.js#[V5-18:206] predecessor-schema managed index state is rebuilt to the shipped schema, never silently reused or merged",
+      "basis": "A predecessor-release managed index (every artifact rewritten at schemaVersion 13) is rebuilt, not reused or merged: the hinted refresh reports mode=full with incrementalFallbackReason=previous-artifacts-unusable, every on-disk artifact then carries INDEX_SCHEMA_VERSION 14, the rebuilt state is parsed from the current bytes (new symbol present, old absent) and equals a clean --force rebuild by fingerprint, and the query CLI applies the same policy by detecting the downgraded set as stale and refreshing it.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:356",
+      "lane": "A",
+      "textSha": "0e1a5fd9ae7648e1",
+      "ref": "test:tests/trace/b28/a-baseline-parity.test.js#[V5-17:356] an incremental build/update and the queries after it match a clean-rebuild baseline exactly",
+      "basis": "One hinted incremental update absorbs an edit, a rename, a dependent-import update, a delete and an add, and the resulting files/symbols/imports/calls/relations artifacts plus fingerprintDigest and the tests map equal the clean rebuild of the identical tree, while the queries issued after the incremental update (three text queries and one symbol query) return hits and symbol rows identical to the same queries against the clean-rebuild baseline.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:310",
+      "lane": "A",
+      "textSha": "7b79c5ecacb4e4ad",
+      "ref": "test:tests/trace/b28/a-baseline-parity.test.js#[V5-17:310] repeated query construction is byte-stable on its stored baseline and compact construction keeps parity for legacy and new keys",
+      "basis": "Repeating the identical query through the real CLI produces byte-identical stdout, no second cache entry and a byte-unchanged stored result; when the underlying bytes move the baseline is re-derived (stale index refreshed, new line number served, the old generation entry superseded by a new requestKey); and compact context construction keeps parity between the modern bestTokens/okTokens/mandatoryTokens/stopTokens keys and the legacy tokenThreshold/hardCapTokens keys (identical soft/hard/baseline thresholds and tiers, same phase decision at the same token count, different phase one token below).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:117",
+      "lane": "A",
+      "textSha": "6eac7f983d79ab23",
+      "ref": "test:tests/trace/b28/a-baseline-parity.test.js#[V5-17:117] earlier stored data, stored settings and generated copies are rechecked against current query and compact behavior",
+      "basis": "An earlier generated query-cache entry bound to the previous index generation is not served after the inputs move (the CLI refreshes, the answer names the new symbol and new top hit, and the new entry holds a different requestKey); the stored index.fusion setting still steers the current query behavior (index-query fusion event with merge=rrf written for this project); and an earlier generated context-capacity.json record still drives current compact construction (capacitySource=model with the recorded model's capacity, or capacitySource=env when the environment override takes documented precedence) without shifting the shipped tier baseline.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:117",
+      "lane": "A",
+      "textSha": "2ff8dd808b7cbdea",
+      "ref": "test:tests/trace/b28/a-baseline-parity.test.js#[V5-16:117] earlier stored data, a stored setting and generated copies are rechecked against the current parsing, indexing, discovery, validation and runner workloads",
+      "basis": "Against the current workloads, earlier stored data is rechecked before reuse (the edited file is re-parsed so the new symbol replaces the old, unchanged files' stored records are reused byte-identically only after digest validation, and every stored digest equals the live working-tree bytes), discovery re-runs (the newly added file joins the tracked set), the generated tests-map copy is rechecked/regenerated to bind the current parse at the current schema version, and a stored setting left by the earlier session (index.fusion) is still honoured by the query after the incremental indexing workload.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:156",
+      "lane": "A",
+      "textSha": "cad9783093fac0ac",
+      "ref": "test:tests/trace/b28/a-status-fallback.test.js#[V5-17:156] an index the caller cannot observe is answered from fallback-search with that status, never presented as an index result",
+      "basis": "When the managed index cannot be observed (a blocked .cache path) the real query CLI answers with the exact status line 'index unavailable — source: fallback-search (2 matches for: parseWidget)', every hit row is labelled reason=fallback-search with no claimed index score, and symbol mode labels its source 'fallback-search' rather than 'index'; the sibling case in the same file proves the label flips to 'source: index' once the index is observable and that an unexecutable index performance path names its fallback (incrementalFallbackReason: unsafe-changed-file-hints, artifact-item-counts-mismatch) instead of passing silently.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:150",
+      "lane": "A",
+      "textSha": "122904d781eed413",
+      "ref": "test:tests/trace/b28/a-schema-settings.test.js#[V5-17:150] the project-owned index.fusion setting stays effective along an incremental update and its queries, and never leaks across projects",
+      "basis": "A project-owned .ukit/storage/config.json with index.fusion=true keeps steering the real query CLI after an incremental update absorbs an edit (mode=incremental, then the weak query writes a retriever-lanes.jsonl event with mode=index-query, query=sha256(text), lanes.vector.hits>=1 and merge=rrf), while a second project running the identical workload without the stored setting writes no fusion telemetry — the setting neither leaks across projects nor loses effect along the update.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:120",
+      "lane": "A",
+      "textSha": "3705e1f78c134884",
+      "ref": "test:tests/trace/b28/a-schema-settings.test.js#[V5-17:120] custom settings drive both query fusion and compact context construction; legacy keys and the stored capacity record stay effective",
+      "basis": "One project config.json with custom compact tiers drives the real query CLI's fusion side (index-query event written), and the same config drives compact context construction through the real buildCompactThresholds (exact custom tiers, softThreshold=bestTokens, hardCapTokens=stopTokens), while with no stored settings the shipped tiers are unchanged (100k/150k/200k/250k), legacy keys (tokenThreshold/hardCapTokens) map to the identical tiers, and an earlier generated context-capacity.json record is honoured (capacitySource=model, 1,000,000 tokens for gpt-4.1, or capacitySource=env when the documented env override is present).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:310",
+      "lane": "A",
+      "textSha": "7c0686475e3dcf7c",
+      "ref": "test:tests/trace/b28/a-baseline-parity.test.js#[V5-16:310] discovery, parsing, indexing, validation and runner workloads all match the live tree and a clean baseline",
+      "basis": "Discovery matches the live tree exactly (the files artifact is precisely the fixture's tracked set including the test file), parsing matches the actual sources (symbol rows with real file/line, all three import rows including the test file's), validation matches (every stored digest equals the live working-tree bytes), the runner workload matches (the tests map binds test/alpha.test.js to its real source src/alpha.js and every row's sourceFile is in the discovered set), and after an incremental change is absorbed every artifact equals the clean rebuild (fingerprint, tests map, archetypes).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:090",
+      "lane": "A",
+      "textSha": "fca2eda11e858704",
+      "ref": "test:tests/trace/b28/a-attribution-concurrency.test.js#[V5-17:090] an in-flight build-lock section is attributed to its owning process, and a contender whose refresh is dropped is journaled under its own pid",
+      "basis": "A real separate OS process holding the index-build lock through the real async-lock module is attributed as the in-flight controller (lock file present, owner stamp pid equals that process's pid, token starts with '<pid>-', finite ts, positive pstart); a real query contender in its own process serves the stale prior generation with the exact 'WARNING: index refresh still pending (build lock held)' line, no interleaved publish occurs (meta.generatedAt unchanged), and its dropped operation is journaled in index-build.lock-drops.jsonl as reason=lock-wait-expired, file=index-build, pid equal to the contender process's own pid; after release the one real refresh's accepted generation has a single generatedAt across artifacts and equals the clean-rebuild fingerprint.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:151",
+      "lane": "A",
+      "textSha": "360769586c5a2ba7",
+      "ref": "test:tests/trace/b28/a-attribution-concurrency.test.js#[V5-17:151] racing index workers resolve to one attributed generation whose artifacts match a clean rebuild, with no interleaved corruption",
+      "basis": "Three real query processes released simultaneously on an unbuilt 60-file repo all exit 0, exactly one reports 'stale index refreshed' (one controller won the scope control), every racer returns the identical top selection src/mod7.js, the accepted generation is coherent (files/symbols generatedAt equal meta.generatedAt, meta.artifactItemCounts['files.json'] equals the actual item count, every stored digest matches the live bytes, lock file removed), and the raced generation equals a clean --force rebuild by fingerprint.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:136",
+      "lane": "A",
+      "textSha": "d73c5347d18fb130",
+      "ref": "test:tests/trace/b28/a-attribution-concurrency.test.js#[V5-16:136] concurrent access on the applicable Node-API topology resolves through the build-lock scope control without corrupting the selection",
+      "basis": "On the topology actually applicable in this tree (resolveNativeBackend() really returns ok:false reason:'not-installed', so every op runs through the Node fallback), three concurrent real query processes with the native override disabled resolve through the build-lock scope control to the same selection (src/mod3.js top hit, identical hit lists across all racers), the index stays consistent and non-corrupted (single generatedAt across meta/files, exactly 60 discovered files, every stored digest matches the live bytes, lock released), and the raced selection equals the clean-rebuild baseline selection for the same query.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:093",
+      "lane": "A",
+      "textSha": "b38dfb8645324c43",
+      "ref": "test:tests/trace/b28/a-attribution-concurrency.test.js#[V5-17:093] freshness and precedence decisions are bound to the current inputs: touched bytes invalidate \"fresh\", and cached answers follow the new generation",
+      "basis": "The freshness decision is bound to the current inputs: an mtime-only touch (size and content identical) turns the next 'skipped (cache fresh)' verdict into a real 'completed' rebuild; the precedence decision is bound to the current candidate input: after the source moves down two lines the cached answer from the old generation is superseded (stale index refreshed, new line 5 served, old line 3 absent); and a different candidate query holds its own bound decision (distinct top hit) with every cache entry keyed by its own requestKey.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-15:085",
+      "lane": "B",
+      "textSha": "ae7f53243d38d184",
+      "ref": "test:tests/trace/b28/b-safe-patch-profiles.test.js#old supported inputs keep their exact expected errors",
+      "basis": "Old supported inputs keep working: the CLI form (--file/--anchor/--old/--new/--expect-sha, cli-supported-inputs) still patches and prints the historical summary line and the in-process applySafePatch form still patches with expectSha; the 'actual expected errors' half asserts the exact historical messages verbatim for missing anchor/old, anchor not-found and ambiguous, old-text occurrence 0/2, outside the anchor window, path escaping the project root, stale expectSha, and non-strict-UTF-8 refusal with its inapplicable classification (all driven by throwing the real product code, never by supplying outcomes).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:194",
+      "lane": "B",
+      "textSha": "8a8be77a3a828ae9",
+      "ref": "test:tests/trace/b28/b-safe-patch-profiles.test.js#partial edits preserve the file profile",
+      "basis": "Partial edits: real applySafePatch runs over real byte fixtures prove CRLF, CR, mixed and BOM profiles are preserved byte-for-byte (no bare LF/CR introduced, BOM not stripped or doubled, replacement text re-encoded into the file's newline style) and a plain LF file gains no BOM; diagnostics: classifySafePatchRisk on real analyzeTextFile profiles yields shebang-bom/bom-sensitive/newline-sensitive/multilingual-text/shared-risk/large-file/non-text labels with the strict flag; ownership/host differences: the fail-open worktree binding (inferAdhocWorktree returns worktree:null with explicit reason 'adhoc-no-mission', never a guess) and the bound-worktree deny/allow behaviour asserted in b-safe-patch-scope.test.js (sibling-scope-denied).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:180",
+      "lane": "B",
+      "textSha": "800d7ca5865833b0",
+      "ref": "test:tests/trace/b28/b-native-inspector-fallback.test.js#supported input is preserved across the inspector choice",
+      "basis": "Supported input semantics: discoverProjectFiles (real index-core entry) over a temp project with .js and .rs inputs returns identical {path, sha256} records through the JS reference and through a crashed native backend (input-parity), and the same records under not-installed/disabled conditions; failure semantics: a crashing binary answers through JS with exact status {backend:'js', reason:'crashed'}, a missing binary is 'not-installed' with its path as detail, UKIT_NATIVE=0 is exactly 'disabled'; the Rust parser half pins raw-string/char-literal/lifetime masking semantics on real extractSymbols with graceful failure on malformed input.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:179",
+      "lane": "B",
+      "textSha": "06602b19fe80b0d4",
+      "ref": "test:tests/trace/b28/b-native-inspector-fallback.test.js#every material failure has its exact recovery/fallback condition",
+      "basis": "Exact recovery conditions for material failures of the native (Rust) backend, each asserted as the exact typed reason on real state: crash -> JS fallback + process-level disable ({ok:false, reason:'crashed'} via resolveNativeBackend) with JS records identical to the JS-only baseline; missing artifact -> 'not-installed' naming the path; explicit disable -> 'disabled'; request-level failure -> typed {ok:false, reason} envelope distinct from a crash; and resetNativeBackendCache is the exact condition that lifts a process-level disable (cache-reset-condition).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:196",
+      "lane": "B",
+      "textSha": "e41f8f98d07a339a",
+      "ref": "test:tests/trace/b28/b-safe-patch-scope.test.js#caller-contract-preserved",
+      "basis": "Existing legitimate caller dependencies asserted on the real flow (backupIfNeeded -> applySafePatch): the low-risk skip contract {status:'skipped', reason:'low-risk', file}, the applySafePatch result shape (status/file/anchor/sha256.before/after/before.profile/after.profile) with sha256.after equal to the hash of the real on-disk bytes, preservation compared against the pre-edit backup row (beforeHash equals the original bytes' sha, rollback bytes identical to the original, manifest row event/tool/riskLabels/profile as the callers read them).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:195",
+      "lane": "B",
+      "textSha": "75d68b109f5870a5",
+      "ref": "test:tests/trace/b28/b-safe-patch-scope.test.js#disk-effect-owned",
+      "basis": "The component owning the persistent effect is verified, not assumed: after the real applySafePatch the temp file on disk is read back and holds only the new text (old text gone, untouched line kept), and the result's sha256.after/before.profile.sha256 are proven equal to sha256 of the actual disk bytes before/after, so the patcher itself owns the persistent externally visible effect; the digest-guard case proves the patcher also owns the read-to-write window (a mid-flight write by another writer is refused with the stale-snapshot error).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:077",
+      "lane": "B",
+      "textSha": "c767b870f3b96524",
+      "ref": "test:tests/trace/b28/b-safe-patch-scope.test.js#sibling-scope-denied",
+      "basis": "Mismatched candidate scope is reconciled before any profile/dependent verification result is used: the real pre-edit-backup hook (runBackupHook) with real binding state (worktrees.json claim written by the product's own claimWorktree) denies a target inside a sibling linked worktree with code 1/deny:true, permissionDecision 'deny' and a reason naming the sibling worktree, and no backup/verification row is produced for the mismatched scope; the reconciled side (bound-scope-reconciled) shows the same bound session targeting its own allocated worktree is backed up with real profile rows; mismatched source identity (wrong expectSha) is refused before profile-based verification is used (arg-and-staleness-errors in b-safe-patch-profiles.test.js).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:060",
+      "lane": "B",
+      "textSha": "439df6d618e572eb",
+      "ref": "test:tests/trace/b28/b-attribution-scoping.test.js#lock-owner-attributed",
+      "basis": "Discovery (searchAnchor on a.js answers only for that file/query — no matches leak from b.js, status/count/window/line-scope and non-text attribution all scoped, discovery-scoped/discovery-window-scoped/discovery-non-text) and production callers (applySafePatch's cross-process lock keyed per real file path) stay attributable: while a lock is held the owner file on disk names pid/token/ts/pstart of the holding controller, a contender inside the deadline gets the typed busy outcome while the first controller's owner stamp stays, release removes it, and a nested patch on the same file is refused naming exactly that file while a different file has its own lock scope and patches cleanly.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-03:136",
+      "lane": "C",
+      "textSha": "635030dda158d7a6",
+      "ref": "test:tests/trace/b28/c1-concurrency.test.js#four OS processes route ordinary task prompts for one session at once",
+      "basis": "Real overlap: four separate OS processes released by a barrier file route prompts simultaneously against one shared project; the async-lock is load-bearing (each child gets its own classification/guidance result, the locked route state ends as one committed publication with no interleaved corruption of the published route state).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:075",
+      "lane": "C",
+      "textSha": "94e6b69858d863a2",
+      "ref": "test:tests/trace/b28/c1-concurrency.test.js#concurrent targeted and dependent verification attempts across OS processes all land in the locked progress state",
+      "basis": "Real overlap: barrier-released OS processes issue targeted and dependent verification attempts concurrently; every attempt lands in the locked progress state, the routed recommendation stays valid and the broad lane stays governed by its scope control.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:197",
+      "lane": "C",
+      "textSha": "f74513f8ad182d4f",
+      "ref": "test:tests/trace/b28/c2-journal-recovery.test.js#two real installers select and place the same prebuilt at once and converge on verified bytes",
+      "basis": "Real overlap: two barrier-released installer processes run installNativePrebuild concurrently on one installed project and converge (installed/unchanged) on bytes whose sha256 equals the placed manifest sha, with no .ukit-tmp residue; the journal half throws the real UKIT_TEST_FAULT at pruneDone after a real prune, leaves the v1 journal ({schemaVersion,status:'in-progress',phase:'prune'} with done-marked pruned paths), and the rerun resumes (interruptedRun with phase prune and prunedPaths), preserves the owner-recreated file bytes and removes the journal.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-10:186",
+      "lane": "C",
+      "textSha": "dbbddcd0615056df",
+      "ref": "test:tests/trace/b28/c3-artifact.test.js#a clean install from the packed npm artifact matches the artifact bytes and works, and the applicable update from the newer artifact applies",
+      "basis": "Both halves with both artifacts real: `npm pack` of this worktree, extracted like a consumer; clean install from artifact v1 puts artifact bytes on disk (route-task + managed skill sha-equal) and the installed stack actually works (route-task child runs); the applicable update from artifact v2 (real second artifact with a manifest-added skill) applies (install.json version = v2, v2-only skill delivered, route-task updated to v2 bytes).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-01:252",
+      "lane": "C",
+      "textSha": "cb8cb9feed187b92",
+      "ref": "test:tests/trace/b28/c3-artifact.test.js#after the update every admitted installed file still matches its recorded hash",
+      "basis": "Installed admission after the real artifact update: every entry in install.json files (>100 entries, p+h strings) hashes back to the on-disk bytes (zero mismatches over the whole inventory), and the v2-only skill plus the updated route-task carry their v2 artifact hashes — admission follows the update, not the predecessor.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-01:298",
+      "lane": "C",
+      "textSha": "ab0e5fda82ed2078",
+      "ref": "test:tests/trace/b28/c3-artifact.test.js#the installed runtime requirement extraction behaves correctly on the updated copy",
+      "basis": "The installed runtime's own classify.mjs extractRequirements runs as a real node child on the updated copy and produces the correct kinds (feature/test/prohibition), the exact requirement text, the single prohibition verbatim and the referenced file.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:164",
+      "lane": "C",
+      "textSha": "e17a67f650816deb",
+      "ref": "test:tests/trace/b28/c5-native.test.js#package integrity checks pass and the canonical installed loader owns every native selector decision",
+      "basis": "Integrity over the whole installed inventory (>100 tracked entries, zero hash mismatches) plus the native manifest provenance (protocol/platform/source/sha matches the placed binary Buffer); the installed lib/native.mjs owns every selector decision with a distinct reason: installed→native (resolveNativeBackend ok, describeNativeCapability reports every NATIVE_OP), disabled, platform-mismatch, checksum-mismatch, and restored-verified-reusable — each restore done in try/finally before any assertion can abort.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-13:166",
+      "lane": "C",
+      "textSha": "b4e2e471618687ef",
+      "ref": "test:tests/trace/b28/c5-native.test.js#the native package is consumed on the supported path and fails with the expected behavior off it",
+      "basis": "Supported path: real nativeHashFiles consumption through runNativeOp with lastStatus {op:hash,backend:native,source:installed} and the returned hash equal to crypto sha256. Off-path: a sunos manifest makes the wrapper return null (caller falls back to its JS reference) while runNativeOp reports the documented {ok:false,reason:'platform-mismatch'} with lastStatus backend js; a garbage-output binary with a valid sha manifest yields reason 'crashed' and the process disables the backend (resolveNativeBackend crashed) until reset.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:333",
+      "lane": "C",
+      "textSha": "26aa81282051a0c9",
+      "ref": "test:tests/trace/b28/c5-native.test.js#native ops match their JS baselines: hash, grep and comment-stripping are byte-equal on the same inputs",
+      "basis": "All three claimed ops against their JS baselines on the same inputs: hash equals crypto sha256 per file; grep (maxMatchesPerFile 10) equals a manual lower-cased line scan including the zero-match {size,lines:[]} contract; strip output is byte-equal to the installed index-core stripCommentsStringAware 1:1 port.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:082",
+      "lane": "C",
+      "textSha": "7407e7c464433d7b",
+      "ref": "test:tests/trace/b28/c4-update-ownership.test.js#the managed skill is updated through its canonical owner and the stray copy is not silently edited",
+      "basis": "Real v1→v2 update window over package roots (v1 manifest carries a skill the v2 manifest retires): the managed skill's post-update bytes equal the v2 package bytes (delivered only by the update), the owner-made stray skill keeps its bytes and never gains the v2 marker, and no backup of the stray path exists — the update never adopted or rewrote it.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-13:117",
+      "lane": "C",
+      "textSha": "22b84fe7071912a9",
+      "ref": "test:tests/trace/b28/c4-update-ownership.test.js#updater provenance records the superseded live path and the rerun never re-adopts it",
+      "basis": "The tombstone records {p, h: sha of the v1 skill bytes, v: v2}; the retired live path is gone; a rerun of the same v2 install rechecks provenance — the path stays retired, the tombstone survives and no files entry re-adopts it.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-13:056",
+      "lane": "C",
+      "textSha": "b44c92d6b9e87596",
+      "ref": "test:tests/trace/b28/c4-update-ownership.test.js#drifted generated assets are rechecked and restored; commands, runtime, hooks, adapters and tests stay on managed content",
+      "basis": "An owner edit inside a tracked overwrite_with_backup managed file is restored to the v2 package bytes by the update, and the pre-update drifted bytes survive as a nested backup (recursive walk finds route-task.mjs.<ts>.bak containing the drift marker); the never-drifted classes (hook) sit on managed bytes; the CLI locator points at the updated package (version + bin path).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-06:178",
+      "lane": "C",
+      "textSha": "6a107024ee0d9cb2",
+      "ref": "test:tests/trace/b28/c4-update-ownership.test.js#owner-managed policy files survive the ordinary update unchanged",
+      "basis": "Owner notes written into CLAUDE.md and PROJECT_IMPORTANT.md before the update survive verbatim while the managed guidance sections (## Core Rule / Project Important Instructions) are still present — merge strategies (managed_template / seed-once) held through the real update.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-06:056",
+      "lane": "C",
+      "textSha": "2daff2a4b5004b88",
+      "ref": "test:tests/trace/b28/c4-update-ownership.test.js#stored templates, project guidance and installed Skills still work after the managed-template change",
+      "basis": "After the update the managed skill carries the v2 marker, the installed route-task stack runs as a real child process on the updated copy (exit 0, summary delivered) and the installed Skills discovery still feeds the guidance surface (skills line containing code-review plus the playbook/workflow cue).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-15:127",
+      "lane": "C",
+      "textSha": "57c77838a4e2317e",
+      "ref": "test:tests/trace/b28/c4-update-ownership.test.js#service restart controls are current and user data survives the update",
+      "basis": "The runtime config (restart controls) carries the v2 version and a valid autonomy.level; the previous control file survives as a nested backup byte-equal to the pre-update bytes; the user-level HOME config is untouched (shellWatch.staleMinutes 44) and untracked user memory plus seed-once cache files survive.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "UVE:460",
+      "lane": "C",
+      "textSha": "4c74c333c4153450",
+      "ref": "test:tests/trace/b28/c6-uve.test.js#the upgraded installation retains UVE functionality with no user-performed manual cleanup",
+      "basis": "Real v1→v2 update window over an installed project with evidence receipts written by the PRE-update loader: the receipt bytes on disk are exactly what the pre-update run wrote (byte-equal map), the UPDATED loader validates every pre-update receipt (readEvidence ok with the original runId, integrityValid true), planning and assertInvariant work, and the gate workflow (writeGate/readGate/gateForPurpose/purposeFromEnv incl. UKIT_RELEASE_VERIFY=1→release) works — no user-performed manual cleanup anywhere in the scenario.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "UVE:467",
+      "lane": "C",
+      "textSha": "659238e087bf1bd0",
+      "ref": "test:tests/trace/b28/c6-uve.test.js#changing the shared authentication logic expands the security and integration coverage in evidence",
+      "basis": "The shared auth module's content changes (real mutation): the closure pulls unit+security+integration to required (counts.required 3, per-file status) while the proven-unaffected test stays unaffected; an unrelated change does not expand auth coverage (misc required, all auth tests unaffected); the expanded coverage lands in evidence as per-file receipts (written 3, each readEvidence ok + integrityValid under the updated loader).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "UVE:480",
+      "lane": "C",
+      "textSha": "db720617ea90a92c",
+      "ref": "test:tests/trace/b28/c6-uve.test.js#all essential existing UKit workflows remain functional after UVE integration",
+      "basis": "On the updated installed copy: the route/guidance workflow runs (route-task child exit 0 with summary), the index workflows work through the installed CLI against a fixture repo (refresh/query/hits/meta/read), the UVE gate runs through test-batches.mjs ([uve gate] OPEN|CLOSED), and the mission requirement-extraction workflow returns the exact prohibition — each through a real child process.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "UVE:769",
+      "lane": "C",
+      "textSha": "f99336dfc9e1ebde",
+      "ref": "test:tests/trace/b28/c2-journal-recovery.test.js#a native package change is refused without provenance and keeps the verified artifact",
+      "basis": "Provenance-aware rollback/upgrade-recovery: a foreign package with a fake manifest is refused (status skipped, reason checksum-mismatch) and the placed manifest bytes are unchanged; re-placing the verified artifact reports unchanged; the index cache schema downgrade on the installed index dir is recovered by a proven-safe rebuild ('stale index refreshed', schemaVersion restored).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "UVE:749",
+      "lane": "C",
+      "textSha": "3d3f7d0e92bbf3a6",
+      "ref": "test:tests/trace/b28/c6-uve.test.js#dependency evidence is built incrementally where sound and the broader baseline execution runs when required",
+      "basis": "Both halves: sound incremental reuse (the just-recorded run resolves to cached 3 + unaffected 1 with assertInvariant cached 3) and the broader baseline when required — an uncertain model on an unrecorded universe keeps everything required with zero unaffected and a conservative/fallback authority, and with no index at all the whole universe is forcedAll index-unavailable and required.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "UVE:463",
+      "lane": "C",
+      "textSha": "7a1fc9fe625a1287",
+      "ref": "test:tests/trace/b28/c9-scale.test.js#a project containing 10,000 tests builds its intelligence index correctly",
+      "basis": "A generated git project with 500 source modules and 500 test files (10,000 it() cases counted on disk) builds its intelligence index through the real refresh-index CLI: exit 0, files: 1000, meta artifacts at current schema (files.json 1000), tests-map connects each module to its test file, symbols extracted across the range, a unique symbol resolves by query; an incremental re-refresh of the same project stays correct with the same source fingerprint.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-10:262",
+      "lane": "C",
+      "textSha": "1d9ffd2353961618",
+      "ref": "test:tests/trace/b28/c7-batches.test.js#a real test is launched through the normal supported host and its verdict comes from the run itself",
+      "basis": "test-batches.mjs run mode (the normal supported host) launches a real vitest process on a fixture project: verdict PASS from the runner's own aggregation, the test body's side-effect file exists (the launched process really executed), batch.json shows a complete fresh process with resultCount 5 and durationMs > 0; the failing-run control on the same host yields verdict FAIL, exit 1 and the failed id — the host cannot call a real failure a pass.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-10:364",
+      "lane": "C",
+      "textSha": "9c269802505d6889",
+      "ref": "test:tests/trace/b28/c7-batches.test.js#expected skips and unavailable platforms are accurately represented, never counted as runs or failures",
+      "basis": "The real run represents both classes: counts.skipped 2 (an it.skip draft and a win32-gated case unavailable on this host), skipped never fails the verdict (PASS with empty failedIds), the inventory lists only runnable cases (3) while 5 are reported, and the unavailable-runtime representation is honest (timeWrapper('win32') is null — peak RSS unknown on Windows, documented fallback).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:217",
+      "lane": "C",
+      "textSha": "0d2f32aa875f881c",
+      "ref": "test:tests/trace/b28/c7-batches.test.js#parts of test performance engineering the adapter cannot observe keep an explicit unverified status",
+      "basis": "Every unobservable measurement keeps an explicit status: no comparable measurement → persistentReuse false + speedupVsBatch null + reason 'unverified'; measured-but-slower states the measurement; faster-but-order-dependent refuses via the isolation gate; explicit contract absence (reuseDeclaration null / missing reason / isolationPolicy fresh-process with reasons) never reuses silently; unknown RSS stays null, never coerced to 0.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:178",
+      "lane": "C",
+      "textSha": "52fc82997cd23a1b",
+      "ref": "test:tests/trace/b28/c7-batches.test.js#Windows/macOS/Linux runtime distinctions are rechecked: RSS units, time wrappers and free memory",
+      "basis": "The runtime distinctions the stored run evidence depends on: parseTimeRss of the same BSD text differs per platform (darwin bytes vs linux KiB×1024), GNU kbytes text converts on both, unknown text stays null and darwin bytes→MB rounds correctly; timeWrapper picks -l (darwin) / -v (linux) / null (win32, and darwin without the binary); availableMemoryMb parses vm_stat pages on darwin, falls back to freemem on linux/win32 and returns null for a NaN reading.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-10:178",
+      "lane": "C",
+      "textSha": "45631fff7fd27708",
+      "ref": "test:tests/trace/b28/c8-gate.test.js#stored candidate evidence is rechecked against the current bytes: drift is detected and runtime receipts are excluded",
+      "basis": "Four gates of the release verifier rechecked against stored data: candidateFingerprint detects managed-byte drift and new untracked files and returns to the stored fingerprint after restore while runtime receipts (.ukit/storage, docs/memory/topics) are excluded; the freeze gate honors a live verifier marker and ignores stale-dead/TTL-expired ones; the core work-queue gate refuses PASS when the queue was never published or chunks lack done markers and reads green only with every marker; a stored live lock makes a second verifier process exit 3 with the concurrent-run refusal instead of starting a duplicate.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:095",
+      "lane": "C",
+      "textSha": "ba7f4f4229875aa0",
+      "ref": "test:tests/trace/b28/c10-unverified.test.js#managed Skills and Playbooks keep explicit status: malformed playbooks are reported, never adopted; the skill inventory matches the manifest",
+      "basis": "Keep-partial (unverified part stated, not claimed). Observable and asserted: malformed playbook frontmatter gets explicit status {playbookId:null, frontmatterValid:false, reason:'malformed-frontmatter'} and can never be routed; the valid custom and builtin records carry id/lanes/source; every skill the manifest declares exists as delivered template bytes. UNVERIFIED by an installed-adapter test: whether a host actually loads a skill/playbook into an agent session — no product surface exists for that observation, so it stays explicit-unverified here.",
+      "outcome": "keep-partial",
+      "reason": "Observable and asserted: malformed playbook frontmatter gets explicit status {playbookId:null, frontmatterValid:false, reason:'malformed-frontmatter'} and can never be routed; the valid custom and builtin records carry id/lanes/source; every skill the manifest declares exists as delivered template bytes. UNVERIFIED by an installed-adapter test: whether a host actually loads a skill/playbook into an agent session — no product surface exists for that observation, so it stays explicit-unverified here.",
+      "auditNote": "AGREE with keep-partial. Observable half fully asserted in c10-unverified (malformed playbook frontmatter gets explicit {playbookId:null, frontmatterValid:false, reason:'malformed-frontmatter'} and cannot be routed; valid custom/builtin records carry id/lanes/source; every manifest-declared skill exists as delivered template bytes). The residual — whether a host actually loads a skill/playbook into an agent session — is host-internal (Claude Code/Codex/omp session mechanics) with no product surface an installed-adapter test can observe. Playbook consumption by the product's own consumer is separately proven in c3 (V5-18:211), so the remaining gap is genuinely the host-side loading half only.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-16:156",
+      "lane": "C",
+      "textSha": "2485bb3c02f2ac12",
+      "ref": "test:tests/trace/b28/c10-unverified.test.js#canonical transition and cleanup keep explicit status: claims refuse with reasons and cleanup removes nothing unproven",
+      "basis": "The canonical worktree transition/cleanup keeps explicit status at every step: claimWorktree refuses with documented reasons (not-listed-by-git, worktree-missing, foreign-session with owner named), the valid claim records session+base, verifyWorktreeBinding is provable (claimed-by-session), cleanup removes nothing in dry-run or real mode and reports kept {reason:'ownership-unproven'} while the directory survives, and a removed worktree's stale claim is reported worktree-removed, never adopted. Unobserved by design: actual deletion of owner data (cleanup refuses it — that refusal is the asserted behavior).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:211",
+      "lane": "C",
+      "textSha": "0f4a33fee156e0eb",
+      "ref": "test:tests/trace/b28/c3-artifact.test.js#owner custom settings and ownership protections stay effective through the update and the actual consumer uses the custom playbook",
+      "basis": "Across a real artifact v1→v2 update: seed-once owner docs keep their custom notes; the owner's custom playbook (frontmatter id+lanes) survives byte-for-byte and the ACTUAL consumer (route-task child on the updated copy) prints 'playbook: small-feature' and executes the owner's body steps verbatim; ownership protections hold — the managed skill stays owned by the artifact (v2 bytes) and owner content never bleeds into managed copies.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-09:208",
+      "lane": "C",
+      "textSha": "ba4953227e1f8364",
+      "ref": "test:tests/trace/b28/c11-telemetry.test.js#a supported hook rechecks stored settings at decision time: protectedPaths deny, plain files pass, diagnostics name the rule without the path",
+      "basis": "Keep-partial (unverified parts stated, not claimed). Verified: the real protect-files.mjs hook runs through its normal direct-run invocation (staged INPUT_FILE + CLAUDE_PROJECT_DIR) and rechecks stored settings at decision time — fileGuard.protectedPaths denies with rule FG-OWNER-ASSET, the same write passes with the setting absent and again after it is removed (not cached), ordinary files pass, and the refusal diagnostics name the rule without echoing the path; chain-runner mode escalates to ask + code 2. UNVERIFIED by an installed-adapter test: notification-ownership scanning (module-private scanHostNotifications/hostCompletionExit in execution-ledger.mjs — no exported or process-level surface) and whether the host actually delivers hook diagnostics to the model.",
+      "outcome": "keep-partial",
+      "reason": "Verified: the real protect-files.mjs hook runs through its normal direct-run invocation (staged INPUT_FILE + CLAUDE_PROJECT_DIR) and rechecks stored settings at decision time — fileGuard.protectedPaths denies with rule FG-OWNER-ASSET, the same write passes with the setting absent and again after it is removed (not cached), ordinary files pass, and the refusal diagnostics name the rule without echoing the path; chain-runner mode escalates to ask + code 2. UNVERIFIED by an installed-adapter test: notification-ownership scanning (module-private scanHostNotifications/hostCompletionExit in execution-ledger.mjs — no exported or process-level surface) and whether the host actually delivers hook diagnostics to the model.",
+      "auditNote": "AGREE with keep-partial. Verified half asserted in c11-telemetry: the real protect-files.mjs hook runs through its normal staged INPUT_FILE + CLAUDE_PROJECT_DIR invocation and rechecks stored settings at decision time (protectedPaths deny with rule FG-OWNER-ASSET, same write passes with the setting absent and after removal — not cached, ordinary files pass, diagnostics name the rule without echoing the path, chain-runner escalates to ask + code 2). Unverified halves confirmed genuinely unobservable: scanHostNotifications and hostCompletionExit are module-private function declarations in template_project/.claude/ukit/runtime/execution-ledger.mjs (verified by grep — no export, no process-level surface), and delivery of hook diagnostics to the model is host-internal.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-01:167",
+      "lane": "D",
+      "textSha": "0b64c0262a8a3db8",
+      "ref": "test:tests/trace/b28/d-sol-advisory-binding.test.js#[V5-01:167] a reviewer suggestion stays advisory (open) and only an owner disposition binds it",
+      "basis": "runAdvise (real sol-advisor entry, fake codex via injected spawn): suggestion stays status 'open'; equal re-raise dropped reason 'already-raised'; sessionId 'default' (unverified session) resolve → status 'usage' reason 'session-unverified'; owner resolve → 'recorded' + status 'resolved' with note; re-raise dropped 'already-resolved'; candidate file change → reopenCause 'candidate-changed' with history raised→resolved→reopened.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-10:333",
+      "lane": "D",
+      "textSha": "e5ca0817f54ea892",
+      "ref": "test:tests/trace/b28/d-sol-advisory-binding.test.js#[V5-10:333] the ledger call record captures the candidate, scrubbed inputs and the terminal result of each review call",
+      "basis": "runAdvise ledger keyed by engine+sessionId: call record carries id/stage/question (scrubbed)/requestHash/rev/promptRevs/bytes/status 'done'/ms/assessment/result.items; a malformed reviewer output records status 'failed'; findings scoped to the calling engine+session (another engine sees none).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-03:187",
+      "lane": "D",
+      "textSha": "d711dc55b63b8cdb",
+      "ref": "test:tests/trace/b28/d-owner-wait-continues.test.js#[V5-03:187] the same route keeps running on the escalated lane while the wait is open, another route is untouched, and the exhausted wait ends on the named owner boundary",
+      "basis": "applyFixLoopEscalation: escalate grants {unit:'generation', granted:3, remaining:3}; same-fingerprint re-emission → 'preserve' (lease consumed 3→2→1); different fingerprint → 'clear' untouched; exhausted (4th, fixLoopCount 2) → 'blocked' with reason naming fix-loop-exhausted and blocker=deeper-lane-still-failing; lease TTL expiry (clock +31min) → 'clear'.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-03:384",
+      "lane": "D",
+      "textSha": "2bc4808b83fd3246",
+      "ref": "test:tests/trace/b28/d-owner-choice-effect.test.js#[V5-03:384] a tie offers the simple choice with a choice-offered receipt; the owner answering it is saved (saved-preference reason) and the route actually runs the chosen kind",
+      "basis": "applyRouteDecisionAccept on a real score tie: {applied:false, reason:'equivalent-options'} + choice kind 'simple-choice' with options/recommended/difference.scores + decisions.tsv 'choice-offered' receipt; owner answer via saved preferences → {applied:true, value:'investigation', reason:'saved-preference'} AND routeSummary.intent.kind mutated to the chosen kind (actual effect) + 'accept-applied' receipt with prev/new; eligibility carries {source:'saved-preference', tiedOptions}.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-06:240",
+      "lane": "D",
+      "textSha": "75bafcd5617236cc",
+      "ref": "test:tests/trace/b28/d-owner-choice-effect.test.js#[V5-06:240] an unregistered decision key (catalog-adoption failure) never reaches the gateway and fails closed onto the deterministic action",
+      "basis": "runtimeDecide.decide with an unregistered decisionKey: {decidedBy:'fallback', code:'invalid', action:'escalate'} and the gateway client spy is NOT called (no invented confidence); decide(null) same fallback; exact recovery — registering the key in the registry makes the same call decidedBy 'model' via the gateway.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-05:085",
+      "lane": "D",
+      "textSha": "34d09e2a69436b54",
+      "ref": "test:tests/trace/b28/d-memory-store.test.js#[V5-05:085] proposing the same candidate twice reconciles to one pending copy and approval promotes it in place",
+      "basis": "proposePatternCandidate ×2 → same entry id, one pending candidate, one legacy mirror copy; lazy migration reconciles to exactly ONE v2 record (provenance 'legacy:pattern-candidate', meta.id = pc_* id, trust_tier 'candidate'); resolvePatternCandidate approve promotes IN PLACE (same record id, type project_rule, provenance '<prior>;promoted-from:<recordId>', trust_tier 'verified', valid_until null) with no duplicate copy and the legacy mirror status 'approved'.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:197",
+      "lane": "D",
+      "textSha": "9aae16be742cfa79",
+      "ref": "test:tests/trace/b28/d-memory-store.test.js#[V5-17:197] two concurrent OS processes writing the persistent store while the lock is held lose nothing",
+      "basis": "Real OS-process overlap: parent holds the records-file lock (withAsyncLock) until both spawned node children have signalled they are inside their write attempt; each child runs addRecord as a separate process. Both writes land serialized, store readable and valid, no lost update (event-based wait, no fixed sleep).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:252",
+      "lane": "D",
+      "textSha": "2e2d1a98e610eb5f",
+      "ref": "test:tests/trace/b28/d-memory-store.test.js#[V5-17:252] the v1→v2 migration keeps ownership (project binding, scope) and source (provenance) intact and is idempotent",
+      "basis": "Real legacy v1 files → loadRecords migrates conventions/activeRules/decisions/user-preferences with provenance 'legacy:*', project_id binding and created_by 'migration'; second loadRecords is idempotent (no duplicates); createUpdateSnapshot manifest covers docs/MEMORY.md + .ukit/storage/config.json; after update rewrites + restoreUpdateSnapshot, managed files restored byte-identical, tracked new file removed, and v2 memory data byte-identical.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:060",
+      "lane": "D",
+      "textSha": "e456028658a52262",
+      "ref": "test:tests/trace/b28/d-memory-store.test.js#[V5-17:060] accepted and in-flight memory work stays attributable to its original operation",
+      "basis": "mutateMemory with idempotencyKey: journal entry {op:'add', recordId, at}; replay with the same key → status 'duplicate' returning the SAME record id, journal unchanged; concurrent update armed with expectedRevision 99 → {status:'conflict', reason:'revision-mismatch'} and the original write's text survives.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:057",
+      "lane": "D",
+      "textSha": "a66f9c0d50ecc7ed",
+      "ref": "test:tests/trace/b28/d-write-gate.test.js#[V5-17:057] a strict write without source evidence is rejected with its exact recovery condition",
+      "basis": "mutateMemory strict (actor 'agent') add without evidence → {status:'rejected', code:'no-evidence', reason:'no-evidence: add evidence: a file path that exists, a commit sha, or an episode id'}; a symlink inside the project escaping it is also rejected with the same condition; each named recovery recovers: existing file 'docs/notes.md', a REAL git commit short sha (kind 'command'), a REAL ledger episode id (kind 'ledger') — all three admits persist.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:058",
+      "lane": "D",
+      "textSha": "d89d2cfb3ec181ab",
+      "ref": "test:tests/trace/b28/d-write-gate.test.js#[V5-17:058] supported failure semantics are preserved: exact too-large and near-duplicate reasons, secret rejections carry labels only",
+      "basis": "Exact too-large reason (1200-char cap, 'move the detail to docs/memory/'); near-duplicate reason names the live record id with the 'update it, or pass supersedes' outs (agent lane, 90% overlap) and the 'approve or reject that candidate instead' wording via checkProposalText (propose lane); a sk- secret in text → rejected reason 'secret-detected' with a labels array and the secret value never present in the serialized result; memory.writeGate 'off' disables the gate (strict write without evidence admitted); exportMemory keeps the {user, projects, sessions} shape.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:059",
+      "lane": "D",
+      "textSha": "2e1bc8bcc275f908",
+      "ref": "test:tests/trace/b28/d-write-gate.test.js#[V5-17:059] legitimate custom settings stay effective along the canonical paths",
+      "basis": "memoryV2.enabled=false: mutateMemory add → {status:'disabled'} and no records.json created (write knob effective); exportMemory reads the legacy project file the project owns (conventions survive into {user, projects, sessions}). memory.writeGate 'off' covered in the [V5-17:058] case of the same file.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:118",
+      "lane": "D",
+      "textSha": "9f85a0533d8069d3",
+      "ref": "test:tests/trace/b28/d-recall-fallback.test.js#[V5-17:118] a doc the ranker cannot read degrades recall to its exact deterministic fallback (empty ranked, abstained)",
+      "basis": "recallForHook with a doc whose text throws inside rankDocs → exact deterministic fallback {ranked: [], abstained: true} (never throws); recovery with a healthy pool ranks and returns the match; a failing annotate step is swallowed and the unannotated pool still ranks.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:212",
+      "lane": "D",
+      "textSha": "ae65057fd2a6dd67",
+      "ref": "test:tests/trace/b28/d-recall-fallback.test.js#[V5-17:212] mission prompts stay attributable: redaction happens before persist (labels+counts only, sha of the original)",
+      "basis": "recordPrompt: stored text carries '[REDACTED:credential assignment]', never the secret value; redactions = [{label, count}] only; textSha256 is the sha256 of the ORIGINAL text; record carries sessionKey/engine/origin/ownerStop; while the mission lock is held past the event deadline the prompt event is spooled to pending.jsonl with kind/sessionKey/ref.promptId intact, and drainSpool applies it into the event log with the same attribution and textSha256.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:211",
+      "lane": "D",
+      "textSha": "b72c32691e4cbbf4",
+      "ref": "test:tests/trace/b28/d-memory-validity.test.js#[V5-17:211] UKIT_MEMORY_VALIDITY=0 keeps the validity lane fully off (no anchors, docs untouched)",
+      "basis": "Kill switch: captureAnchors → 0, withValidity returns the same doc objects untouched (no validity marker, no rank change), no anchors.json written; without the switch the capture baseline anchors the doc's file evidence (sha1 recorded); anchorKey is stable across markdown line shifts (path+text hash), changes on edited text, and record ids anchor without the 'record:' prefix.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:217",
+      "lane": "D",
+      "textSha": "142b2d376694a948",
+      "ref": "test:tests/trace/b28/d-recall-fallback.test.js#[V5-17:217] the recall diagnosis gives clear status for what cannot be observed (non-file evidence freshness unknown/watermark-missing) and names live excluded records by reason",
+      "basis": "diagnoseRecall: file-backed hit freshness 'fresh' with projectMatch 'match'; commit-backed hit re-checked against the git HEAD watermark → 'fresh'; ledger-backed hit (no watermark source on the shipped lane) → freshness 'unknown' and resolveRecordFreshness returns exactly {state:'unknown', detail:'watermark-missing'}; the live record excluded for provenance 'learning-observation' is named in excluded.idsByReason['unverified-provenance'] and in formatRecallDiagnosis output, while its content never appears.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:333",
+      "lane": "D",
+      "textSha": "a8b99b6279c31a11",
+      "ref": "test:tests/trace/b28/d-memory-validity.test.js#[V5-17:333] the derived recent cache matches its baseline: writes dedupe by requestKey, the entries cap holds",
+      "basis": "writeRecentCacheEntry/readRecentCache baseline: same requestKey dedupes to one entry; filling past DEFAULT_RECENT_CACHE_MAX_ENTRIES (6) evicts the oldest and keeps newest-first order; touch read bumps an entry to the head without dropping others; a corrupt cache file degrades to {entries: []} (read) and null (entry read) instead of failing.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:208",
+      "lane": "D",
+      "textSha": "b93424d845965893",
+      "ref": "test:tests/trace/b28/d-memory-validity.test.js#[V5-17:208] stored records are re-checked against current behavior: a changed file is stale (file-changed), a deleted file is stale (file-missing)",
+      "basis": "resolveRecordFreshness on stored evidence: matching fs:<mtime>:<size> fingerprint → {fresh, file-match}; unrecognized fingerprint → {unknown, file-unverified}; content change → {stale, file-changed}; deleted file → {stale, file-missing}; a locator escaping the project → {unknown, locator-unverifiable} (never trusted).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-01:185",
+      "lane": "E",
+      "textSha": "6791ba9f867c6215",
+      "ref": "test:tests/trace/b28/e-controller.test.js#[e-01-185] a new session acquires only with a matching task/project claim",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-01:206",
+      "lane": "E",
+      "textSha": "f094dd7d8a735e8c",
+      "ref": "test:tests/trace/b28/e-verify.test.js#[e-01-206] each acceptance sentence gets its own requirement/task/AC",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-06:106",
+      "lane": "E",
+      "textSha": "eb9a3fa004a36165",
+      "ref": "test:tests/trace/b28/e-worktree.test.js#[e-06-106][e-17-187] a real linked worktree claimed",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-09:333",
+      "lane": "E",
+      "textSha": "0d384816b0c2e550",
+      "ref": "test:tests/trace/b28/e-closure.test.js#[e-09-333] close-check matches the evaluator baseline",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-09:356",
+      "lane": "E",
+      "textSha": "f816b4ef6b230e31",
+      "ref": "test:tests/trace/b28/e-stopcoord.test.js#[e-09-356] a moved cursor resets the streak and blocks again under reentry",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-09:308",
+      "lane": "E",
+      "textSha": "4d3c478512defadc",
+      "ref": "test:tests/trace/b28/e-stopfence.test.js#[e-09-308] under a standing owner STOP a status question, a pure prohibition and a bare acknowledgement are all captured WITHOUT resuming",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-09:275",
+      "lane": "E",
+      "textSha": "5bc84867a1a16244",
+      "ref": "test:tests/trace/b28/e-stopfence.test.js#[e-09-275] the supported resume path (a real owner work order) lifts the STOP",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-10:354",
+      "lane": "E",
+      "textSha": "ed3bf62f4b480c34",
+      "ref": "test:tests/trace/b28/e-closure.test.js#[e-10-354] the publish requirement from the master opens exactly the missing release gates in order",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-10:217",
+      "lane": "E",
+      "textSha": "7523d7b0d5b400aa",
+      "ref": "test:tests/trace/b28/e-closure.test.js#[e-10-217] an UNKNOWN/unavailable run is refused as evidence",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-11:304",
+      "lane": "E",
+      "textSha": "9aed81c46a69cb6e",
+      "ref": "test:tests/trace/b28/e-pilot.test.js#[e-11-304-pilot] restore shows the predecessor goal open job",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-19:197",
+      "lane": "E",
+      "textSha": "11eaec7e20166591",
+      "ref": "test:tests/trace/b28/e-journal.test.js#[e-19-197] parallel prompt records and plan writes keep distinct contiguous seqs",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-19:199",
+      "lane": "E",
+      "textSha": "9b6455c8a43ef005",
+      "ref": "test:tests/trace/b28/e-journal.test.js#[e-19-199] evidence minted for another mission or task is rejected",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-19:057",
+      "lane": "E",
+      "textSha": "0ca52c412ebe3c00",
+      "ref": "test:tests/trace/b28/e-journal.test.js#[e-19-057] an unreadable pid is UNKNOWN (never settled by silence)",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-19:060",
+      "lane": "E",
+      "textSha": "c209fbe7bb2873a5",
+      "ref": "test:tests/trace/b28/e-journal.test.js#[e-19-060] prompts keep their session+engine",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-20:056",
+      "lane": "E",
+      "textSha": "f29ba4adc9c87d1d",
+      "ref": "test:tests/trace/b28/e-plan.test.js#[e-20-056] a generated restore copy stored before an owner STOP is not reused blindly",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-20:156",
+      "lane": "E",
+      "textSha": "5fc3cf8d5fe29134",
+      "ref": "test:tests/trace/b28/e-lang.test.js#[e-20-156] a Vietnamese steering prompt starts unreserved with 0 calls",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-20:045",
+      "lane": "E",
+      "textSha": "439a8300b2182837",
+      "ref": "test:tests/trace/b28/e-plan.test.js#[e-20-045] a decision records task+req+candidate+task revision together",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-08:350",
+      "lane": "E",
+      "textSha": "22d7580136020b1d",
+      "ref": "test:tests/trace/b28/e-plan.test.js#[e-08-350] steering revises T-1",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:179",
+      "lane": "E",
+      "textSha": "81b2d7d58d3d85e6",
+      "ref": "test:tests/trace/b28/e-controller.test.js#[e-12-179] repeated blocks with an unchanged work state trip the breaker at the cap",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:379",
+      "lane": "E",
+      "textSha": "87a58188195b4897",
+      "ref": "test:tests/trace/b28/e-stopcoord.test.js#[e-17-379] the binding keeps its original owner at history[0]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:187",
+      "lane": "E",
+      "textSha": "826eaabbe82e1ae1",
+      "ref": "test:tests/trace/b28/e-worktree.test.js#[e-06-106][e-17-187] a real linked worktree claimed",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-07:427",
+      "lane": "E",
+      "textSha": "d8a415d1c758e34d",
+      "ref": "test:tests/trace/b28/e-closure.test.js#[e-07-427] hash-bound file evidence closes, stops closing when the file changes",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-04:419",
+      "lane": "E",
+      "textSha": "075391d466375443",
+      "ref": "test:tests/trace/b28/e-controller.test.js#[e-04-419] worker cancel outcomes fold per status",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:178",
+      "lane": "E",
+      "textSha": "fd43902c7e79d9dd",
+      "ref": "test:tests/trace/b28/e-stopcoord.test.js#[e-17-178] the release writes Paused: yes with Phase untouched",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-09:270",
+      "lane": "E",
+      "textSha": "85e62e19c1916b15",
+      "ref": "test:tests/trace/b28/e-pilot.test.js#[e-09-270-pilot] a real owner STOP captured via the CLI stops the goal",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-09:271",
+      "lane": "E",
+      "textSha": "ebb62d5c08490995",
+      "ref": "test:tests/trace/b28/e-stopfence.test.js#[e-09-271] a new dispatch and a new plan job are refused while STOP stands",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-09:272",
+      "lane": "E",
+      "textSha": "056000223f69f561",
+      "ref": "test:tests/trace/b28/e-stopfence.test.js#[e-09-272] under STOP the in-flight job still accepts its real outcome",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-09:293",
+      "lane": "E",
+      "textSha": "e057f9e34a916dd1",
+      "ref": "test:tests/trace/b28/e-stopfence.test.js#[e-09-293] job status is the user-facing diagnostic under STOP",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-09:294",
+      "lane": "E",
+      "textSha": "7d60e69be70097f1",
+      "ref": "test:tests/trace/b28/e-stopfence.test.js#[e-09-294] a stop-requested background dispatch keeps its genuine late result as cancelled+reported",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-09:295",
+      "lane": "E",
+      "textSha": "9dc8a35481437115",
+      "ref": "test:tests/trace/b28/e-stopfence.test.js#[e-09-295] the scoped recovery under STOP touches only the stale job",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-09:350",
+      "lane": "E",
+      "textSha": "bde3a4d4dd175287",
+      "ref": "test:tests/trace/b28/e-stopcoord.test.js#[e-09-350] the first stop blocks; the reentrant stop (stop_hook_active) is released by the valve",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-14:373",
+      "lane": "E",
+      "textSha": "4e467f38f375e2c3",
+      "ref": "test:tests/trace/b28/e-plan.test.js#[e-14-373] with the release-grant gate named, npm publish is refused while the grant is missing",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-15:248",
+      "lane": "E",
+      "textSha": "4b8ab89adeeea7b9",
+      "ref": "test:tests/trace/b28/e-worktree.test.js#[e-15-248] the claimed checkout names the owning mission",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-15:249",
+      "lane": "E",
+      "textSha": "ba5ab8b1d8395db0",
+      "ref": "test:tests/trace/b28/e-closure.test.js#[e-15-249] an appendix the master references but that is unreadable is recorded as missing material",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-15:297",
+      "lane": "E",
+      "textSha": "6b9a7ea1f472c2c5",
+      "ref": "test:tests/trace/b28/e-installed.test.js#[e-15-297] a verified requirement keeps its verdict/evidence across a defect aimed at the sibling one",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:175",
+      "lane": "P",
+      "textSha": "ed1207400577bb66",
+      "ref": "test:tests/trace/b28/p-producer-lf-1.test.js#the producer is stamped on the record and the failed-run diagnostic links to it",
+      "basis": "Real `ukit mission verify AC-1 test <cmd> --run` in a temp git project; the PERSISTED graph evidence record carries producer {engine (UKIT_HARNESS via detectHost-equivalent engineOf), session 12-hex digest (raw key never persisted), generation (held controller lease)}, evidenceOwner, command, status passed, candidate.head = real fixture HEAD, env.platform; the verify.run journal record for the FAILING run (the diagnostic observation) carries the same producer.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-19:053",
+      "lane": "P",
+      "textSha": "e3e44ac57da58a75",
+      "ref": "test:tests/trace/b28/p-producer-lf-1.test.js#the producer is stamped on the record and the failed-run diagnostic links to it",
+      "basis": "Real `ukit mission verify AC-1 test <cmd> --run` in a temp git project; the PERSISTED graph evidence record carries producer {engine (UKIT_HARNESS via detectHost-equivalent engineOf), session 12-hex digest (raw key never persisted), generation (held controller lease)}, evidenceOwner, command, status passed, candidate.head = real fixture HEAD, env.platform; the verify.run journal record for the FAILING run (the diagnostic observation) carries the same producer.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:236",
+      "lane": "P",
+      "textSha": "489f70c88f5ca70c",
+      "ref": "test:tests/trace/b28/p-producer-lf-1.test.js#the producer is stamped on the record and the failed-run diagnostic links to it",
+      "basis": "Real `ukit mission verify AC-1 test <cmd> --run` in a temp git project; the PERSISTED graph evidence record carries producer {engine (UKIT_HARNESS via detectHost-equivalent engineOf), session 12-hex digest (raw key never persisted), generation (held controller lease)}, evidenceOwner, command, status passed, candidate.head = real fixture HEAD, env.platform; the verify.run journal record for the FAILING run (the diagnostic observation) carries the same producer.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-14:236",
+      "lane": "P",
+      "textSha": "99180c00135a556e",
+      "ref": "test:tests/trace/b28/p-producer-lf-1.test.js#the producer is stamped on the record and the failed-run diagnostic links to it",
+      "basis": "Real `ukit mission verify AC-1 test <cmd> --run` in a temp git project; the PERSISTED graph evidence record carries producer {engine (UKIT_HARNESS via detectHost-equivalent engineOf), session 12-hex digest (raw key never persisted), generation (held controller lease)}, evidenceOwner, command, status passed, candidate.head = real fixture HEAD, env.platform; the verify.run journal record for the FAILING run (the diagnostic observation) carries the same producer.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-15:053",
+      "lane": "P",
+      "textSha": "31702dcc0493d974",
+      "ref": "test:tests/trace/b28/p-producer-lf-1.test.js#the producer is stamped on the record and the failed-run diagnostic links to it",
+      "basis": "Real `ukit mission verify AC-1 test <cmd> --run` in a temp git project; the PERSISTED graph evidence record carries producer {engine (UKIT_HARNESS via detectHost-equivalent engineOf), session 12-hex digest (raw key never persisted), generation (held controller lease)}, evidenceOwner, command, status passed, candidate.head = real fixture HEAD, env.platform; the verify.run journal record for the FAILING run (the diagnostic observation) carries the same producer.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-15:114",
+      "lane": "P",
+      "textSha": "6b90ec227c4fabac",
+      "ref": "test:tests/trace/b28/p-producer-lf-2.test.js#the producer is stamped on the record and the failed-run diagnostic links to it",
+      "basis": "Real `ukit mission verify AC-1 test <cmd> --run` in a temp git project; the PERSISTED graph evidence record carries producer {engine (UKIT_HARNESS via detectHost-equivalent engineOf), session 12-hex digest (raw key never persisted), generation (held controller lease)}, evidenceOwner, command, status passed, candidate.head = real fixture HEAD, env.platform; the verify.run journal record for the FAILING run (the diagnostic observation) carries the same producer.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-15:175",
+      "lane": "P",
+      "textSha": "285a933b63e8cec7",
+      "ref": "test:tests/trace/b28/p-producer-lf-2.test.js#the producer is stamped on the record and the failed-run diagnostic links to it",
+      "basis": "Real `ukit mission verify AC-1 test <cmd> --run` in a temp git project; the PERSISTED graph evidence record carries producer {engine (UKIT_HARNESS via detectHost-equivalent engineOf), session 12-hex digest (raw key never persisted), generation (held controller lease)}, evidenceOwner, command, status passed, candidate.head = real fixture HEAD, env.platform; the verify.run journal record for the FAILING run (the diagnostic observation) carries the same producer.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:053",
+      "lane": "P",
+      "textSha": "6f2844971de2f5d4",
+      "ref": "test:tests/trace/b28/p-producer-lf-2.test.js#the producer is stamped on the record and the failed-run diagnostic links to it",
+      "basis": "Real `ukit mission verify AC-1 test <cmd> --run` in a temp git project; the PERSISTED graph evidence record carries producer {engine (UKIT_HARNESS via detectHost-equivalent engineOf), session 12-hex digest (raw key never persisted), generation (held controller lease)}, evidenceOwner, command, status passed, candidate.head = real fixture HEAD, env.platform; the verify.run journal record for the FAILING run (the diagnostic observation) carries the same producer.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-03:114",
+      "lane": "P",
+      "textSha": "ea0c641003952363",
+      "ref": "test:tests/trace/b28/p-producer-lf-2.test.js#the producer is stamped on the record and the failed-run diagnostic links to it",
+      "basis": "Real `ukit mission verify AC-1 test <cmd> --run` in a temp git project; the PERSISTED graph evidence record carries producer {engine (UKIT_HARNESS via detectHost-equivalent engineOf), session 12-hex digest (raw key never persisted), generation (held controller lease)}, evidenceOwner, command, status passed, candidate.head = real fixture HEAD, env.platform; the verify.run journal record for the FAILING run (the diagnostic observation) carries the same producer.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-06:236",
+      "lane": "P",
+      "textSha": "476ff755f39d3388",
+      "ref": "test:tests/trace/b28/p-producer-lf-2.test.js#the producer is stamped on the record and the failed-run diagnostic links to it",
+      "basis": "Real `ukit mission verify AC-1 test <cmd> --run` in a temp git project; the PERSISTED graph evidence record carries producer {engine (UKIT_HARNESS via detectHost-equivalent engineOf), session 12-hex digest (raw key never persisted), generation (held controller lease)}, evidenceOwner, command, status passed, candidate.head = real fixture HEAD, env.platform; the verify.run journal record for the FAILING run (the diagnostic observation) carries the same producer.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:069",
+      "lane": "P",
+      "textSha": "167e457ccc76795b",
+      "ref": "test:tests/trace/b28/p-provenance-pr-1.test.js#keeps distinct provenance per record",
+      "basis": "Two real verify --run records for the same AC under different hosts (UKIT_HARNESS omp vs claude-code) with different command refs stay two persisted records: distinct producer.engine (host), distinct refs (source), each candidate.head bound to the real fixture HEAD (artifact).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:100",
+      "lane": "P",
+      "textSha": "121e5cac064b4706",
+      "ref": "test:tests/trace/b28/p-provenance-pr-1.test.js#keeps distinct provenance per record",
+      "basis": "Two real verify --run records for the same AC under different hosts (UKIT_HARNESS omp vs claude-code) with different command refs stay two persisted records: distinct producer.engine (host), distinct refs (source), each candidate.head bound to the real fixture HEAD (artifact).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-03:130",
+      "lane": "P",
+      "textSha": "651f87046954c49d",
+      "ref": "test:tests/trace/b28/p-provenance-pr-1.test.js#keeps distinct provenance per record",
+      "basis": "Two real verify --run records for the same AC under different hosts (UKIT_HARNESS omp vs claude-code) with different command refs stay two persisted records: distinct producer.engine (host), distinct refs (source), each candidate.head bound to the real fixture HEAD (artifact).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-19:191",
+      "lane": "P",
+      "textSha": "1eccaddd708736bd",
+      "ref": "test:tests/trace/b28/p-provenance-pr-1.test.js#keeps distinct provenance per record",
+      "basis": "Two real verify --run records for the same AC under different hosts (UKIT_HARNESS omp vs claude-code) with different command refs stay two persisted records: distinct producer.engine (host), distinct refs (source), each candidate.head bound to the real fixture HEAD (artifact).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:130",
+      "lane": "P",
+      "textSha": "d7707b468647ee35",
+      "ref": "test:tests/trace/b28/p-provenance-pr-2.test.js#keeps distinct provenance per record",
+      "basis": "Two real verify --run records for the same AC under different hosts (UKIT_HARNESS omp vs claude-code) with different command refs stay two persisted records: distinct producer.engine (host), distinct refs (source), each candidate.head bound to the real fixture HEAD (artifact).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:191",
+      "lane": "P",
+      "textSha": "781c0ec638a4f58e",
+      "ref": "test:tests/trace/b28/p-provenance-pr-2.test.js#keeps distinct provenance per record",
+      "basis": "Two real verify --run records for the same AC under different hosts (UKIT_HARNESS omp vs claude-code) with different command refs stay two persisted records: distinct producer.engine (host), distinct refs (source), each candidate.head bound to the real fixture HEAD (artifact).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-07:191",
+      "lane": "P",
+      "textSha": "f4f3791b04828b65",
+      "ref": "test:tests/trace/b28/p-provenance-pr-2.test.js#keeps distinct provenance per record",
+      "basis": "Two real verify --run records for the same AC under different hosts (UKIT_HARNESS omp vs claude-code) with different command refs stay two persisted records: distinct producer.engine (host), distinct refs (source), each candidate.head bound to the real fixture HEAD (artifact).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-06:191",
+      "lane": "P",
+      "textSha": "6dd7a98b361b8c16",
+      "ref": "test:tests/trace/b28/p-provenance-pr-2.test.js#keeps distinct provenance per record",
+      "basis": "Two real verify --run records for the same AC under different hosts (UKIT_HARNESS omp vs claude-code) with different command refs stay two persisted records: distinct producer.engine (host), distinct refs (source), each candidate.head bound to the real fixture HEAD (artifact).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-14:375",
+      "lane": "P",
+      "textSha": "6e52971ef27f44aa",
+      "ref": "test:tests/trace/b28/p-retain-task-record-1.test.js#task state, queue and continuation owner commands each retain command, owner and exact status",
+      "basis": "Real CLI: verify --run stamps the persisted evidence record + verify.run journal record with command, evidenceOwner (12-hex session digest), status passed; plan job start/end and controller acquire leave cli.command receipts with exact command, sessionKey+engine owner and ok status/exit code.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-14:329",
+      "lane": "P",
+      "textSha": "4df0ed9922cac96a",
+      "ref": "test:tests/trace/b28/p-retain-task-record-1.test.js#release and operation guards retain command, owner and exact refused/allowed status",
+      "basis": "Real CLI guard npm publish refused then allowed after the grant: each cli.command receipt retains command, sessionKey+engine and exact status refused(1)/ok(0) with the gate detail; plan set/candidate/grant receipts likewise.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-03:375",
+      "lane": "P",
+      "textSha": "da6ecc6816448f50",
+      "ref": "test:tests/trace/b28/p-retain-task-record-1.test.js#candidate proof selection and applicable guards retain command, owner and exact status",
+      "basis": "Real CLI: plan candidate receipt ok, verify --run verify.run record retains command/evidenceOwner/status passed, guard receipt retains exact refused status naming the missing grant.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-15:398",
+      "lane": "P",
+      "textSha": "721a613afdeb1997",
+      "ref": "test:tests/trace/b28/p-retain-task-record-1.test.js#obligation scope and actual tests retain command, owner and exact status",
+      "basis": "Real CLI: plan set (milestone scope) receipt ok; verify --run verify.run record retains command, evidenceOwner, status passed and the expected AC obligation; evidence record binds runBound exit 0.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-03:398",
+      "lane": "P",
+      "textSha": "d3cca6423e2e4015",
+      "ref": "test:tests/trace/b28/p-retain-task-record-2.test.js#controller interaction and guard enforcement retain owner and refused/allowed status per session",
+      "basis": "Real CLI: intruder controller acquire + verify refused receipts carry sessionKey owner + refused status/exit 1 with the holder detail; the owner guard receipt carries command, owner, ok status.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-14:352",
+      "lane": "P",
+      "textSha": "6b4d01de64e66a43",
+      "ref": "test:tests/trace/b28/p-retain-task-record-2.test.js#decision and grant applicability retain command, owner and exact refused/allowed status",
+      "basis": "Real CLI: plan decision receipt retains full command + owner + ok; the release-grant evidence event names publish@1.0.0; guard refused before the grant and ok after, each with exact status/exit code.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-07:375",
+      "lane": "P",
+      "textSha": "2d8afec0884c0fc0",
+      "ref": "test:tests/trace/b28/p-retain-task-record-2.test.js#configured review policy and close verdicts retain command, owner and exact status",
+      "basis": "Real CLI: plan set (configured review gate) receipt ok; close-check refused then closable receipts with exact statuses and details; verify all review receipt ok and the persisted review evidence record carries producer.session digest.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-15:352",
+      "lane": "P",
+      "textSha": "6a71cc49eac6103e",
+      "ref": "test:tests/trace/b28/p-safe-patch-receipt.test.js#precise source read and edit on the current candidate",
+      "basis": "Real safe-patch CLI --json: the receipt retains command (safe-patch --file ... --anchor ...), evidenceOwner.engine (engineOf, never CODEX_HOME-derived) and exact status patched; the repeat against the changed current candidate refuses with exit 1 and the file keeps the first edit.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:329",
+      "lane": "P",
+      "textSha": "d618bfc5b90f8584",
+      "ref": "test:tests/trace/b28/p-safe-patch-receipt.test.js#names the allowed path, the one-occurrence content revision",
+      "basis": "Real safe-patch CLI --json receipt: file = allowed relative path, sha256.before != after (content revision), disk bytes show exactly the requested one-occurrence transformation, plus command, evidenceOwner.engine and exact status patched.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:352",
+      "lane": "P",
+      "textSha": "806ee15f8c8e8d03",
+      "ref": "test:tests/trace/b28/p-safe-patch-receipt.test.js#snapshot boundaries and writer ownership",
+      "basis": "Real safe-patch CLI: a patched receipt carries command/evidenceOwner.engine/status; the second writer presenting the pre-edit expectSha is refused (exit 1, no patched receipt, Stale snapshot stderr) with the bytes unchanged — the snapshot boundary and the refused writer ownership.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:398",
+      "lane": "P",
+      "textSha": "27f25aee23a2d6b2",
+      "ref": "test:tests/trace/b28/p-safe-patch-receipt.test.js#refused partial edit keeps its diagnostic classification receipt",
+      "basis": "Real safe-patch CLI on a non-UTF-8 target: the --json classification receipt carries exact status inapplicable, reason not-strict-utf8-text, command and evidenceOwner.engine, and the bytes are untouched.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-09:253",
+      "lane": "P",
+      "textSha": "cf41f4985f36cce9",
+      "ref": "test:tests/trace/b28/p-stop-capture.test.js#the verify.run capture retains actual candidate, host, inputs and terminal result",
+      "basis": "With a verified owner STOP standing (capture stop), the real verify --run capture record retains candidate.head = real fixture HEAD, env.platform, invocation (inputs), observed exitCode + status passed (terminal result), all bound to ownerStop P-2; the persisted evidence record carries the same binding and producer.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-09:428",
+      "lane": "P",
+      "textSha": "96c9dee8a7ee460e",
+      "ref": "test:tests/trace/b28/p-stop-capture.test.js#the control stays effective across the capture",
+      "basis": "Same real flow: guard git push refused twice with exact recorded status (bare acknowledgement ok releases nothing — no false loop), allowed only after a real work order; each refusal names owner STOP in effect; the verify.run capture keeps the ownerStop binding.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:191",
+      "lane": "P",
+      "textSha": "b1031f6135ad2494",
+      "ref": "test:tests/trace/b28/p-provenance-pr-2.test.js#binds the edited bytes, its producer host and the patch owner",
+      "basis": "A REAL safe-patch CLI partial edit (its own --json receipt retains command + evidenceOwner.engine) then the real `ukit mission verify --run --files src/patched.js`: the persisted evidence record binds the edited file with the sha1 of the actual edited bytes (artifact), producer.engine omp (host), candidate.head = fixture HEAD and status passed — provenance distinct per record.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:254",
+      "lane": "R",
+      "textSha": "c79cb087c59ed62b",
+      "ref": "test:tests/trace/b28/r-installed-master-revision.test.js#[V5-18:254] the source CLI, managed Skill and parser tools under test are the accepted master revision",
+      "basis": "One real install of the shipped package (package.json version 5.2.71) into a disposable consumer with isolated HOME: install.json records exactly that version; the installed .claude/ukit tree is byte-identical (missing=[], differing=[]) to the packaged artifact at that revision; the managed Skill bytes equal the packaged Skill and the command it names (node .claude/ukit/index/refresh-index.mjs) exists in the installed index dir and is exercised for real (full refresh mode=full, query returns src/gamma.js); and the installed parser copy's symbol answer for mergeSprocket equals the packaged source copy's answer row for row, with the exact expected row asserted.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:313",
+      "lane": "R",
+      "textSha": "f224abca237601f3",
+      "ref": "test:tests/trace/b28/r-installed-master-revision.test.js#[V5-18:313] parser and symbol precision is proven through the ordinary installed path",
+      "basis": "A nested-symbol fixture (class methods, an arrow closure, an async method, a function nested in a function) is indexed by the packaged source CLI and by the ordinary installed CLI; the two symbols artifacts are identical item by item (JSON-serialized, sorted), the discovered name set is exactly Dispatch/dispatchOrder/wrap/flushQueue/outerOnly/deeplyNested, hand-checked positions are asserted on the installed copy's own artifact (dispatchOrder line 5, flushQueue line 9, deeplyNested line 14, all in src/order.js), the installed CLI answers a symbol query with exactly [{name:'flushQueue',file:'src/order.js',line:9}], and the files artifact holds exactly src/order.js.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:348",
+      "lane": "R",
+      "textSha": "c72657a8260a2204",
+      "ref": "test:tests/trace/b28/r-installed-master-revision.test.js#[V5-18:348] installed-consumer evidence names the artifact version and resolves the caller from the install record",
+      "basis": "install.json records the shipped version and the installed caller path is resolved from the product's own install record (meta.files entry for .claude/ukit/index/safe-patch.mjs, not supplied by the test); the resolved caller exists and equals the packaged bytes; two concurrent precise edits (one through the installed caller with a hold signal, one through the template copy) both land through the project's shared lock dir (.ukit/storage/locks/safe-patch holds exactly one entry during the race) with the file ending in the exact expected state, proving the consumer's concurrency contract works as installed.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:405",
+      "lane": "R",
+      "textSha": "72bc0e4974c261c7",
+      "ref": "test:tests/trace/b28/r-update-real-predecessor.test.js#[V5-18:405] the update really runs from the shipped predecessor template and its effects land on the affected state",
+      "basis": "A REAL previous template is used: template_project extracted from the shipped v5.2.70 tag via git archive is the templatesRoot of the first install. The predecessor install's bytes equal the predecessor template exactly on the files that changed between the tags and differ from the current template there; install.json flips 5.2.70 -> 5.2.71 over the update; after the update every changed managed file equals the current template bytes and differs from the predecessor install; and the fixture index built by the predecessor CLI stays servable by the updated CLI (query hit src/alpha.js) and merges a hinted incremental refresh (parsed=1, reused=3).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:408",
+      "lane": "R",
+      "textSha": "275f8563a02277c0",
+      "ref": "test:tests/trace/b28/r-update-real-predecessor.test.js#[V5-18:408] a discriminating condition fails unless BOTH installed and updated entry behavior are implemented",
+      "basis": "Installed side: the installed index tooling tree is byte-identical to the packaged source tree (missing=[], differing=[]) — a stale or partial install fails this. Updated side: the discriminator is output the predecessor refresh-index.mjs cannot print (verified: the incrementalFallbackReason unsafe-changed-file-hints line postdates v5.2.70) — the real updated CLI driven through the unsafe --changed ../outside.js hint path prints incrementalFallbackReason=unsafe-changed-file-hints with mode=full; and the updated entry's basic behaviors (fresh full refresh, query hit) still work, so a partially updated entry fails one of the three legs.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:415",
+      "lane": "R",
+      "textSha": "ec7c5b5e0373293f",
+      "ref": "test:tests/trace/b28/r-update-real-predecessor.test.js#[V5-18:415] preserved relevant behavior is included in the verification of the installed and the updated entry",
+      "basis": "The predecessor CLI's behaviour is captured as a baseline through real predecessor processes (full/incremental refresh fields, symbol names, merge-symbol rows, moved-symbol rows, query hit); the predecessor-built frozen artifacts survive the update byte-identical (same artifact key set, same bytes — schema unchanged); and the same scenarios driven through the UPDATED CLI reproduce the baseline exactly on every field, with the incremental contract re-asserted (mode=incremental, removed=2 for the rename+delete, parsed=1 reused=3) and the exact merge row preserved.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:419",
+      "lane": "R",
+      "textSha": "bf1db0f621ca0736",
+      "ref": "test:tests/trace/b28/r-installed-master-revision.test.js#[V5-18:419] the package, managed Skill and actual consumer entries all check a material input variation covered by the contract",
+      "basis": "Three entries — the packaged source CLI, the command named by the installed managed Skill, and the actual installed consumer CLI — each run the same material input variation covered by the refresh contract: a full refresh (mode=full, parsed=4, reused=0) versus a hinted incremental refresh after a real source edit (mode=incremental, parsed=1, reused=3). All three entries produce identical contract fields per variant and every entry is proven to have run; the full-vs-hinted outputs differ, proving the variation is material. This is a fresh b28 proof (the b27 audit recorded no verdict for the earlier one).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:409",
+      "lane": "R",
+      "textSha": "8c37ba272261d217",
+      "ref": "test:tests/trace/b28/r-update-preserve-and-counts.test.js#[V5-18:409] intended vs observed operation counts on the installed entries",
+      "basis": "On the installed entries: two intended refresh operations observe exactly one build (first refresh mode=full; second prints 'skipped (cache fresh)' and the meta.json artifact stays byte-identical) and the following query is served from that single build (hit src/alpha.js); a precise edit applies exactly its intended single replacement (exact file bytes after the patch, receipt status=patched); re-applying the same patch is refused with bytes unchanged, and an ambiguous anchor is refused with bytes unchanged — intended count equals observed count for every operation, no duplicate side effects.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "UVE:448",
+      "lane": "R",
+      "textSha": "e34414cfc18b0094",
+      "ref": "test:tests/trace/b28/r-update-preserve-and-counts.test.js#[UVE:448] existing test and release commands keep working through the real old-to-new migration window and the run history survives it",
+      "basis": "A real migration window: predecessor install (git archive v5.2.70 template), then the current-template update inside the test. The consumer's existing commands — npm test (test-batches run --json) and npm run release (test-batches audit --json) — are EXECUTED before the window (verdict PASS both) and again after it (verdict PASS both); the window really crossed an old-to-new tooling change (installed safe-patch bytes differ across it, version flips 5.2.70 -> 5.2.71); and the verification history written before the window (.ukit/storage/test-batches/runs) survives byte-identical through it.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "UVE:442",
+      "lane": "R",
+      "textSha": "3b54acb8daa61789",
+      "ref": "test:tests/trace/b28/r-update-preserve-and-counts.test.js#[UVE:442] user-owned settings, skills, project data, knowledge and verification history all survive the update clause by clause",
+      "basis": "Clause by clause across the real update: user settings.local.json, custom skill, PROJECT_IMPORTANT.md owner rule, docs/memory/topics knowledge file, docs/MEMORY.md owner content and index-dir owner notes all survive byte-identical; runtime config.json survives via the ownership merge (user autonomy.level=free-run wins, thresholds {customThing:42} and ownerKey survive exactly, template version merges in); CLAUDE.md survives as a section-merged managed template (owner section exactly once, byte-exact owner lines); and the update really ran (installed safe-patch equals current packaged bytes) while settings.local.json is not recorded as managed material.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "UVE:443",
+      "lane": "R",
+      "textSha": "fb80c7a5a48fe4e2",
+      "ref": "test:tests/trace/b28/r-update-preserve-and-counts.test.js#[UVE:443] a user-created file inside a managed directory survives the update while its managed sibling is updated to the packaged bytes",
+      "basis": "User-created files inside two managed directories (.claude/ukit/index/OWNER-NOTES.md and .claude/skills/debugging-toolkit/OWNER-NOTES.md) survive the update verbatim while their managed sibling in the SAME directory really moved (installed lib/index-core.mjs equals the current template bytes and differs from the predecessor template bytes); the owner notes are not recorded as managed material in install.json while the managed sibling is — the managed-vs-user distinction is proven by both halves.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "UVE:744",
+      "lane": "R",
+      "textSha": "478e27ad0e23b359",
+      "ref": "test:tests/trace/b28/r-uve-frameworks.test.js#[UVE:744] every supported framework is discovered with its installed version from authoritative metadata",
+      "basis": "The real plan command discovers all four supported frameworks from authoritative project metadata and each plan line carries the version of the artifact actually resolved for the project: vitest from package.json dep + installed bin (equals the installed vitest package.json version), pytest from pytest.ini + the project's python (equals an independent python3 -m pytest --version parse, 9.1.1), cargo from Cargo.toml + the project's toolchain (equals an independent cargo --version parse, 1.100.1), jest from package.json dep + jest.config (equals the npx-resolved jest version). No framework appears as a bare name only.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "UVE:745",
+      "lane": "R",
+      "textSha": "572629564e3fadce",
+      "ref": "test:tests/trace/b28/r-uve-frameworks.test.js#[UVE:745] discovery does not assume one package manager, Python environment, Rust workspace or test configuration",
+      "basis": "Each assumption axis is varied with identical authoritative metadata: yarn.lock / pnpm-lock.yaml / package-lock.json fixtures all plan the same vitest run; the project's own .venv interpreter is used (a --system-site-packages venv plans via its pytest while an EMPTY venv honestly fails with 'pytest collection failed' — no silent fallback to system python, status 2); a two-member Cargo workspace plans 2 test files versus 1 for a single crate; and vitest.config include: ['spec/**/*.test.js'] restricts the inventory to the 2 spec files while the file outside the configured include is not assumed.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "UVE:478",
+      "lane": "R",
+      "textSha": "46f2e5814ba6be95",
+      "ref": "test:tests/trace/b28/r-uve-concise-reporting.test.js#[UVE:478]",
+      "basis": "Driven by real runs: a real failing vitest run reports in-flight progress ('[test-batches] batch 1/1: 4 results, ... MB, ... s' on stderr), verdict + counts ('passed 3 · failed 1 · ...'), and exactly one concise FAILED line per real failure naming file > case ('FAILED tests/broken.test.js > bad part') with passing cases and files not listed; and the renderPlan lines from a real changed tree ('Verification candidate/Discovered tests/Required fresh execution/Valid reusable evidence/Proven unaffected/Unknown: 0' plus 'Per-file reasons (required/cached)') give one status line per discovered file whose reason is plain and actionable (index-unavailable ... 'run: node .claude/ukit/index/refresh-index.mjs' — the fix is stated, no UVE internals needed), and the same plan text drives the real gated run.",
+      "outcome": "accepted"
+    }
+  ]
+}

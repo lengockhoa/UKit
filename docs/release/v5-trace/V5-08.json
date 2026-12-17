@@ -397,7 +397,9 @@
     "r382": "test:tests/trace/b26/d-effect-owner.test.js#[V5-08:195] the persistent effect along current checkout, project identity and owner scope",
     "r383": "test:tests/trace/b26/d-trigger-record.test.js#[V5-08:152] steering capture records its trigger, a hashed+redacted input, its return value and the side effects",
     "r384": "test:tests/trace/b26/f1-stop-recovery.test.js#[V5-08:178] earlier data, stored settings and generated copies: an origin-less owner STOP stands in restore and closure until an explicit owner resume",
-    "r385": "doc:docs/release/evidence/v5-batch27-closures.json"
+    "r385": "doc:docs/release/evidence/v5-batch27-closures.json",
+    "r386": "test:tests/trace/b28/e-plan.test.js#[e-08-350] steering revises T-1",
+    "r387": "doc:docs/release/evidence/v5-batch28-closures.json"
   },
   "requirements": [
     {"id":"001","textSha":"ed0033fa3edf5dc6","status":"partial","evidence":["r1"],"gap":"Restore journeys are fixture-based; no test proves V5-08 was implemented and verified through the installed workflow"},
@@ -749,7 +751,7 @@
     {"id":"347","textSha":"cc05d5dee1be502f","status":"done","evidence":["r122","r253","r254"],"gap":""},
     {"id":"348","textSha":"7dcf933301249799","status":"done","evidence":["r21"],"gap":""},
     {"id":"349","textSha":"0a5493402b25a5ee","status":"done","evidence":["r335","r343","r344"],"gap":""},
-    {"id":"350","textSha":"22d7580136020b1d","status":"partial","evidence":[],"gap":"No test varies a material input or capability within the contract of candidate drift and owner steering"},
+    {"id":"350","textSha":"22d7580136020b1d","status":"done","evidence":["r386","r387"],"gap":""},
     {"id":"351","textSha":"80c5c81e737918c2","status":"partial","evidence":[],"gap":"No record of any inapplicable case with its scope condition for candidate drift and owner steering"},
     {"id":"352","textSha":"bd2e3ba2e42a3b63","status":"done","evidence":["r373","r367"],"gap":""},
     {"id":"353","textSha":"0d404054183eea40","status":"done","evidence":["r335","r353","r344"],"gap":""},

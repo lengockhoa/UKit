@@ -214,7 +214,9 @@
     "r199": "test:tests/trace/b25/task-representation.test.js#[sentence-038]",
     "r200": "doc:docs/release/evidence/v5-batch26-closures.json",
     "r201": "test:tests/trace/b26/c-requirement-refs.test.js#[V5-11:159] changing applicable native-exit verifier, review, and package provenance keeps the requirement id",
-    "r202": "test:tests/trace/b26/d-trigger-record.test.js#[V5-11:152] the exact release candidate intent and receipt record their command trigger"
+    "r202": "test:tests/trace/b26/d-trigger-record.test.js#[V5-11:152] the exact release candidate intent and receipt record their command trigger",
+    "r203": "test:tests/trace/b28/e-pilot.test.js#[e-11-304-pilot] restore shows the predecessor goal open job",
+    "r204": "doc:docs/release/evidence/v5-batch28-closures.json"
   },
   "requirements": [
     {"id":"001","textSha":"5a2c122713e54b1c","status":"partial","evidence":["r171"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -520,7 +522,7 @@
     {"id":"301","textSha":"a8e35209497dcbe6","status":"partial","evidence":[],"gap":"No test asserts: \"Prove original job and control state remain recoverable after update at the actual support level claimed by th\"; live observation on real installed consumer / registry not available"},
     {"id":"302","textSha":"5ab4fe1dfff7ad18","status":"partial","evidence":[],"gap":"No test asserts: \"Begin a real job and establish an independently stopped task on the predecessor.\"; live observation on real installed consumer / registry not available"},
     {"id":"303","textSha":"68672fd17c6a4e5f","status":"partial","evidence":[],"gap":"No test asserts: \"Update through the ordinary supported route.\"; live observation on real installed consumer / registry not available"},
-    {"id":"304","textSha":"9aed81c46a69cb6e","status":"partial","evidence":["r15","r166","r171"],"gap":"Batch 23 re-triage (product, not n/a): no direct test yet — needs \"Resume test reattaching to the original job id.\""},
+    {"id":"304","textSha":"9aed81c46a69cb6e","status":"done","evidence":["r15","r166","r171","r203","r204"],"gap":""},
     {"id":"305","textSha":"b2a138bd594ef944","status":"partial","evidence":["r166"],"gap":"Installed scenario (docs/release/evidence/v5-11-update-installed-2026-12-16.json) marked it proved but the independent audit rejected it: Adjacent proof: the \"job notice\" was replayed by calling the CLI `mission job end` twice, not through the product notice path (UserPromptSubmit <task-notification> -> notificationStep in runtime/mission/hooks.mjs) that receives real host job notices."},
     {"id":"306","textSha":"6d86b38fab835504","status":"done","evidence":["r166","r167"],"gap":""},
     {"id":"307","textSha":"a459a2cf2b209151","status":"partial","evidence":[],"gap":"No test asserts: \"Record genuine migration and A33 evidence for both states.\"; live observation on real installed consumer / registry not available"},

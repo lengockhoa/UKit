@@ -292,7 +292,9 @@
     "r277": "doc:docs/release/evidence/v5-batch25-closures.json",
     "r278": "test:tests/trace/b25/laneAScopeOperator.test.js#[039] ordinary operator and manual CI controls",
     "r279": "test:tests/trace/b25/instructions-entry-paths.test.js#each load the owner instructions",
-    "r280": "doc:docs/release/evidence/v5-batch26-closures.json"
+    "r280": "doc:docs/release/evidence/v5-batch26-closures.json",
+    "r281": "test:tests/trace/b28/d-memory-store.test.js#[V5-05:085] proposing the same candidate twice reconciles to one pending copy and approval promotes it in place",
+    "r282": "doc:docs/release/evidence/v5-batch28-closures.json"
   },
   "requirements": [
     {"id":"001","textSha":"8bd0e15888cd240b","status":"partial","evidence":["r268"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -379,7 +381,7 @@
     {"id":"082","textSha":"86b40f04937ef312","status":"done","evidence":["r53"],"gap":""},
     {"id":"083","textSha":"730742b533416909","status":"done","evidence":["r54","r55"],"gap":""},
     {"id":"084","textSha":"aa861cf470c44fd5","status":"done","evidence":["r56"],"gap":""},
-    {"id":"085","textSha":"34d09e2a69436b54","status":"partial","evidence":[],"gap":"No test shows this sentence: \"Reconcile duplicate managed copies through provenance and their current owner.\"; needs a test of the named behaviour, not found in tests/"},
+    {"id":"085","textSha":"34d09e2a69436b54","status":"done","evidence":["r281","r282"],"gap":""},
     {"id":"086","textSha":"4d2e5ac16f455e2a","status":"done","evidence":["r57"],"gap":""},
     {"id":"087","textSha":"a8371b503a453b5b","status":"done","evidence":["r58"],"gap":""},
     {"id":"088","textSha":"7471655eea015f99","status":"done","evidence":["r59"],"gap":""},
