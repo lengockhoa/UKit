@@ -68,7 +68,8 @@ describe('evidence under the final candidate', () => {
     expect(r.verdict).toBe('not-closable');
     expect(r.stale).toEqual([{ id: 'R-1', files: [], reason: 'candidate-changed' }]);
     expect(r.items).toContain('R-1: stale evidence (candidate-changed)');
-    await record(c, 'AC-1', { kind: 'receipt', ref: 'receipt for this candidate', candidate: candidateOf(c.projectRoot) });
+    // b30: a receipt is bound to run provenance (here: the job it came from) — a bare free-text receipt is refused by the closure audit
+    await record(c, 'AC-1', { kind: 'receipt', ref: 'receipt for this candidate', jobId: 'job-425', candidate: candidateOf(c.projectRoot) });
     expect((await check(c)).verdict).toBe('closable');
   });
 

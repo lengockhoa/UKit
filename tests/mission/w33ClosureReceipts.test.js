@@ -97,12 +97,12 @@ describe('receipt binding and invalidation', () => {
   it('the correct job receipt bound to another candidate does not count; the exact current match counts once', async () => {
     const c = await setup();
     const a = await req(c, 'Add the export button to the report page.');
-    await evidence(c, a.ac.id, { kind: 'receipt', ref: 'job-7', candidate: { head: 'deadbeef', dirtySha: 'aaaaaaaaaaaa' } });
+    await evidence(c, a.ac.id, { kind: 'receipt', ref: 'job-7', jobId: 'job-7', candidate: { head: 'deadbeef', dirtySha: 'aaaaaaaaaaaa' } });
     let r = await check(c);
     expect(r.verdict).toBe('not-closable');
     expect(r.stale).toEqual([{ id: a.rq.id, files: [], reason: 'candidate-changed' }]);
-    await evidence(c, a.ac.id, { kind: 'receipt', ref: 'job-8' });
-    await evidence(c, a.ac.id, { kind: 'receipt', ref: 'job-8' });
+    await evidence(c, a.ac.id, { kind: 'receipt', ref: 'job-8', jobId: 'job-8' });
+    await evidence(c, a.ac.id, { kind: 'receipt', ref: 'job-8', jobId: 'job-8' });
     r = await check(c);
     expect(r.verdict).toBe('closable');
     expect((await loadGraph(c)).state.acs[a.ac.id].evidence.map((e) => e.ref)).toEqual(['job-7', 'job-8']);

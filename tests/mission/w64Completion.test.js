@@ -30,7 +30,8 @@ describe('completion evidence', () => {
     for (const kind of ['test', 'commit', 'review', 'receipt']) {
       const c = await mission();
       const { g, ac } = await withAc(c);
-      expect(g.recordEvidence(ac.id, { kind, ref: `${kind}-ref-1` }), kind).toBe(true);
+      // b30: a receipt is legitimate evidence only when bound to run provenance (a bare free-text receipt is refused by the closure audit)
+      expect(g.recordEvidence(ac.id, { kind, ref: `${kind}-ref-1`, ...(kind === 'receipt' ? { jobId: 'job-127' } : {}) }), kind).toBe(true);
       await persistGraph(g, c);
       expect((await loadGraph(c)).state.acs[ac.id].status, kind).toBe('verified');
       const rr = await check(c); expect(rr.verdict, kind + JSON.stringify(rr.items)).toBe('closable');
