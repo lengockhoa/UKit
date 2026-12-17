@@ -10,6 +10,8 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanRoots, mkRoot, cliAs, events, missionOf, writeJson } from '../b25/_e-helpers.js';
 import { goalStatus } from '../../../template_project/.claude/ukit/runtime/mission/goal.mjs';
+import { listMaterials } from '../../../template_project/.claude/ukit/runtime/mission/materials.mjs';
+import { loadGraph } from '../../../template_project/.claude/ukit/runtime/mission/graph.mjs';
 
 afterEach(() => { cleanRoots(); process.exitCode = 0; });
 
@@ -154,5 +156,43 @@ describe('b28 E: close only on trustworthy evidence', () => {
     expect(r.rep.items.join('\n')).toMatch(/standing owner STOP \(P-\d+\)/);
     expect(r.rep.status).toBe('stopped');
     expect(r.rep.verdict).toBe('not-closable');
+  });
+});
+
+describe('b28 E: master-referenced material is injected on intake and recovered by the next capture', () => {
+  it('[e-15-249] an appendix the master references but that is unreadable is recorded as missing material with the exact recovery hint while satisfied requirements keep their verdict; placing the file and capturing again ingests it into the SAME mission and clears the missing dependency', async () => {
+    const c = await withMaster('Implement the CSV exporter in src/export.js.\nSee the attached appendix appendix-notes.md for the acceptance details.\n');
+    expect((await c.cli('verify', 'AC-1', 'test', PASSING, '--run')).out).toContain('verified AC-1');
+    // injection: the unreadable appendix is recorded on this mission, never silently dropped
+    expect(listMaterials(c.root, c.mid)).toEqual([expect.objectContaining({ ref: 'appendix-notes.md', promptId: 'P-1', status: 'missing' })]);
+    let r = await close(c);
+    expect(r.rep.materials).toEqual([{ ref: 'appendix-notes.md', promptId: 'P-1', reason: 'ENOENT' }]);
+    expect(r.rep.items.join('\n')).toContain('missing material appendix-notes.md (referenced by P-1, ENOENT); place it inside the project root - the next capture ingests it into this same task');
+    // only that dependency is open: the already-satisfied requirement keeps its verdict
+    expect(r.rep.requirements).toMatchObject({ total: 2, satisfied: 1 });
+    expect(r.rep.audit.find((x) => x.id === 'R-1').outcome).toBe('satisfied');
+    // recovery: the file appears and the next capture ingests it into the SAME mission (never a new mission)
+    fs.writeFileSync(path.join(c.root, 'appendix-notes.md'), 'The exporter must quote every field.\n');
+    expect((await c.cli('capture', 'continue the exporter work')).out).toContain('prompt captured');
+    expect(missionOf(c.root)).toBe(c.mid);
+    const after = listMaterials(c.root, c.mid);
+    expect(after).toHaveLength(1);
+    expect(after[0]).toMatchObject({ ref: 'appendix-notes.md', status: 'available' });
+    expect(after[0].ingestedPromptId).toMatch(/^P-\d+$/);
+    const avail = events(c.root, 'material.available');
+    expect(avail).toHaveLength(1);
+    expect(avail[0].data).toMatchObject({ ref: 'appendix-notes.md', forPrompt: 'P-1' });
+    // the ingested appendix rejoins the requirement that referenced it (extends -> RELATES_TO edge) and adds its own
+    expect(after[0].unlocked.reqIds).toContain('R-2');
+    const g = await loadGraph({ projectRoot: c.root, missionId: c.mid });
+    const apReq = Object.values(g.state.reqs).find((q) => q.text === 'The exporter must quote every field');
+    expect(apReq).toBeTruthy();
+    expect(g.state.edges).toEqual(expect.arrayContaining([expect.objectContaining({ from: apReq.id, to: 'R-2', type: 'RELATES_TO' })]));
+    r = await close(c);
+    expect(r.rep.materials).toEqual([]);
+    expect(r.rep.items.join('\n')).not.toContain('missing material');
+    expect(r.rep.requirements.total).toBe(4);
+    expect(r.rep.unverified.map((x) => x.id)).toEqual(['R-2', 'R-3', 'R-4']);
+    expect(r.rep.audit.find((x) => x.id === 'R-1').outcome).toBe('satisfied');
   });
 });

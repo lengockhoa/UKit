@@ -3,12 +3,13 @@
 // capture entry point (`ukit mission capture "stop"` -> captureStep -> journal STOP + goal.stop + checkpoint) and then
 // exercises scheduler/background operations (V5-09:271), failure injections (272), diagnostics (270-pilot + 293),
 // late results and reconciliation under STOP (294/295) and the supported resume path (275) through the mission CLI.
-// 6 cases.
+// 7 cases.
 import { spawn } from 'node:child_process';
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanRoots, mkRoot, cliAs, events, missionOf, writeJson, WORK } from '../b25/_e-helpers.js';
 import { goalStatus } from '../../../template_project/.claude/ukit/runtime/mission/goal.mjs';
-import { readPlan } from '../../../template_project/.claude/ukit/runtime/mission/plan.mjs';
+import { readPlan, standingOwnerStop } from '../../../template_project/.claude/ukit/runtime/mission/plan.mjs';
+import { listPrompts } from '../../../template_project/.claude/ukit/runtime/mission/journal.mjs';
 
 const kids = [];
 afterEach(() => { for (const k of kids.splice(0)) k.kill(); cleanRoots(); process.exitCode = 0; });
@@ -179,5 +180,31 @@ describe('b28 E: late results and reconciliation under a REAL owner STOP', () =>
     expect(pj2.status).toBe('running');
     expect(pj2.owner).toBe(goalId);
     expect(events(c.root, 'dispatch').find((e) => e.data.toolUseId === 'd2').data.goalId).toBe(goalId);
+  });
+});
+
+describe('b28 E: only a valid owner resume lifts the STOP (invalid captures never resume)', () => {
+  it('[e-09-308] under a standing owner STOP a status question, a pure prohibition and a bare acknowledgement are all captured WITHOUT resuming: the goal stays stopped, no goal.resume is recorded, the STOP still stands, and no new work starts', async () => {
+    const c = await withStop();
+    const stopPrompt = standingOwnerStop(listPrompts(c.root, c.mid)).promptId;
+    const stoppedBefore = goalStatus(c.root, c.mid, 's1').stopped;
+    for (const text of ['did the export finish yet?', 'do not publish the package', 'ok thanks']) {
+      expect((await c.cli('capture', text)).out).toContain('prompt captured');
+      const goal = goalStatus(c.root, c.mid, 's1');
+      expect(goal.stopped).toEqual(stoppedBefore); // the STOP stands: same goal, same checkpoint
+      expect(events(c.root, 'goal.resume')).toHaveLength(0);
+      expect(standingOwnerStop(listPrompts(c.root, c.mid))).toMatchObject({ promptId: stopPrompt });
+    }
+    // the fence still holds for every work entry after the invalid captures
+    const d = await c.cli('dispatch', 'start', 'd1', 'more work');
+    expect(d.code).toBe(1);
+    expect(d.out).toContain('Owner STOP is in effect');
+    const j = await c.cli('job', 'start', 'j9', 'sleep', '60');
+    expect(j.out).toContain('not attached (goal-stopped');
+    // the user-facing diagnostic names the standing STOP
+    const rep = JSON.parse((await c.cli('close-check', '--json')).out);
+    expect(rep.ownerStop).toMatchObject({ promptId: stopPrompt });
+    expect(rep.status).toBe('stopped');
+    expect(rep.items.join('\n')).toContain(`standing owner STOP (${stopPrompt})`);
   });
 });
