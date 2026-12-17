@@ -4,47 +4,47 @@ Sinh bởi `node scripts/release/trace-classify.mjs` từ `docs/release/v5-trace
 Đây là phân loại để lập kế hoạch, KHÔNG phải bằng chứng: không mục nào đổi trạng thái vì file này. Mỗi mục chưa xong được xếp vào đúng một nhóm theo "gap" đã ghi trong ledger.
 Độ chính xác: quy tắc đọc chữ trong gap, không đọc code. Kiểm tay 60 mục ngẫu nhiên lúc tạo (5.2.61): khoảng 8% xếp nhóm còn tranh cãi. Gap viết trước một bản sửa có thể đã cũ (ví dụ V5-02 "no native adapter" viết trước adapter của batch 15) — trước khi đóng mục nào phải kiểm lại trên code hiện tại.
 
-Tổng mục chưa xong: **5705** (partial 5701, open 4).
+Tổng mục chưa xong: **5557** (partial 5553, open 4).
 
 ## Nhóm
 
 | Nhóm | Số mục | Ý nghĩa |
 |---|---:|---|
 | owner | 1 | Chỉ owner quyết: câu quy trình/ứng xử của agent, tiêu đề, bước báo cáo — không có sản phẩm nào chứng minh được; owner chốt n/a có lý do, hoặc chỉ định bằng chứng chấp nhận |
-| report | 877 | Báo cáo / bản ghi bằng chứng: báo cáo cuối tiếng Việt, tiêu chí hoàn thành, hoặc bản ghi "chạy gì, ở đâu, kết quả gì" cho từng câu — sinh được từ ledger + mission journal, owner xác nhận mẫu |
+| report | 865 | Báo cáo / bản ghi bằng chứng: báo cáo cuối tiếng Việt, tiêu chí hoàn thành, hoặc bản ghi "chạy gì, ở đâu, kết quả gì" cho từng câu — sinh được từ ledger + mission journal, owner xác nhận mẫu |
 | uve | 514 | UVE/UVE-P2 mới có bằng chứng theo chủ đề — cần test riêng cho từng dòng (kiểm chứng bằng test) |
-| test | 1112 | Kiểm chứng được bằng test trong repo — thiếu test khẳng định đúng câu đó |
+| test | 1004 | Kiểm chứng được bằng test trong repo — thiếu test khẳng định đúng câu đó |
 | live | 1724 | Cần chạy thật: dự án cài thật, registry npm, host Claude Code/Codex/omp, CI nhiều hệ điều hành, hoặc một chu kỳ release thật |
 | measure | 827 | Cần đo đạc: hiệu năng, độ trễ, benchmark, eval độc lập — chạy nhiều lần, ghi số thật |
 | limit | 330 | Giới hạn kỹ thuật đã biết — cần làm thêm sản phẩm, hoặc owner chấp nhận giới hạn đó |
-| unclassified | 320 | Chưa phân loại được từ gap đã ghi — cần đọc tay |
+| unclassified | 292 | Chưa phân loại được từ gap đã ghi — cần đọc tay |
 
 ## Theo dòng
 
 | Dòng | owner | report | uve | test | live | measure | limit | unclassified | Tổng |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| UVE | 0 | 20 | 0 | 27 | 107 | 138 | 329 | 22 | 643 |
+| UVE | 0 | 20 | 0 | 21 | 107 | 138 | 329 | 16 | 631 |
 | UVE-P2 | 1 | 0 | 514 | 2 | 7 | 0 | 0 | 0 | 524 |
-| V5-01 | 0 | 85 | 0 | 48 | 40 | 12 | 0 | 14 | 199 |
+| V5-01 | 0 | 85 | 0 | 43 | 40 | 12 | 0 | 14 | 194 |
 | V5-02 | 0 | 23 | 0 | 46 | 211 | 34 | 0 | 3 | 317 |
-| V5-03 | 0 | 55 | 0 | 48 | 26 | 43 | 0 | 18 | 190 |
-| V5-04 | 0 | 78 | 0 | 37 | 27 | 35 | 0 | 15 | 192 |
-| V5-05 | 0 | 22 | 0 | 39 | 114 | 0 | 0 | 11 | 186 |
-| V5-06 | 0 | 31 | 0 | 56 | 131 | 1 | 0 | 16 | 235 |
-| V5-07 | 0 | 17 | 0 | 50 | 71 | 15 | 0 | 26 | 179 |
-| V5-08 | 0 | 16 | 0 | 37 | 73 | 19 | 0 | 16 | 161 |
-| V5-09 | 0 | 21 | 0 | 80 | 43 | 24 | 0 | 26 | 194 |
-| V5-10 | 0 | 14 | 0 | 73 | 53 | 16 | 0 | 22 | 178 |
-| V5-11 | 0 | 4 | 0 | 61 | 232 | 0 | 0 | 16 | 313 |
-| V5-12 | 0 | 36 | 0 | 50 | 33 | 125 | 0 | 7 | 251 |
-| V5-13 | 0 | 4 | 0 | 51 | 39 | 208 | 0 | 14 | 316 |
-| V5-14 | 0 | 54 | 0 | 39 | 57 | 27 | 0 | 10 | 187 |
-| V5-15 | 0 | 58 | 0 | 53 | 44 | 41 | 0 | 17 | 213 |
-| V5-16 | 0 | 138 | 0 | 82 | 28 | 24 | 0 | 11 | 283 |
-| V5-17 | 0 | 144 | 0 | 83 | 12 | 12 | 1 | 8 | 260 |
-| V5-18 | 0 | 16 | 0 | 45 | 55 | 49 | 0 | 36 | 201 |
-| V5-19 | 0 | 12 | 0 | 66 | 229 | 2 | 0 | 2 | 311 |
-| V5-20 | 0 | 29 | 0 | 39 | 92 | 2 | 0 | 10 | 172 |
+| V5-03 | 0 | 52 | 0 | 44 | 26 | 43 | 0 | 18 | 183 |
+| V5-04 | 0 | 78 | 0 | 36 | 27 | 35 | 0 | 15 | 191 |
+| V5-05 | 0 | 22 | 0 | 38 | 114 | 0 | 0 | 11 | 185 |
+| V5-06 | 0 | 31 | 0 | 50 | 131 | 1 | 0 | 16 | 229 |
+| V5-07 | 0 | 17 | 0 | 49 | 71 | 15 | 0 | 24 | 176 |
+| V5-08 | 0 | 16 | 0 | 36 | 73 | 19 | 0 | 16 | 160 |
+| V5-09 | 0 | 21 | 0 | 73 | 43 | 24 | 0 | 20 | 181 |
+| V5-10 | 0 | 14 | 0 | 66 | 53 | 16 | 0 | 22 | 171 |
+| V5-11 | 0 | 4 | 0 | 60 | 232 | 0 | 0 | 16 | 312 |
+| V5-12 | 0 | 36 | 0 | 49 | 33 | 125 | 0 | 7 | 250 |
+| V5-13 | 0 | 4 | 0 | 48 | 39 | 208 | 0 | 14 | 313 |
+| V5-14 | 0 | 50 | 0 | 39 | 57 | 27 | 0 | 9 | 182 |
+| V5-15 | 0 | 53 | 0 | 51 | 44 | 41 | 0 | 14 | 203 |
+| V5-16 | 0 | 138 | 0 | 69 | 28 | 24 | 0 | 12 | 271 |
+| V5-17 | 0 | 144 | 0 | 52 | 12 | 12 | 1 | 8 | 229 |
+| V5-18 | 0 | 16 | 0 | 36 | 55 | 49 | 0 | 25 | 181 |
+| V5-19 | 0 | 12 | 0 | 60 | 229 | 2 | 0 | 2 | 305 |
+| V5-20 | 0 | 29 | 0 | 36 | 92 | 2 | 0 | 10 | 169 |
 
 ## Lý do lặp lại nhiều nhất trong từng nhóm
 
@@ -54,7 +54,7 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 
 - 1 · UVE-P2 · Batch N kept partial: checkAction/snapshot leak detection cannot be wired into the runner honestly: reused batches run in a vitest child, an
 
-### report — 877 mục, 156 lý do khác nhau
+### report — 865 mục, 144 lý do khác nhau
 
 - 591 · UVE, V5-01, V5-02, V5-03, V5-04, V5-05, V5-06, V5-07, V5-09, V5-10, V5-11, V5-12, V5-13, V5-14, V5-15, V5-16, V5-17, V5-18, V5-19, V5-20 · Batch N re-triage (artifact, not n/a): no recorded evidence artifact yet — needs "…"
 - 26 · V5-05, V5-06 · Final-report step "…": process/report item, no product artifact proves it
@@ -71,30 +71,30 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 3 · V5-03 · no specific test or commit demonstrates this requirement (Definition of done and Vietnamese report); only theme-level coverage
 - 1 · V5-02 · acceptance matrix row is theme-level; no per-case link of AN/AN/AN/AN/AN/AN-AN to VN-N evidence
 - 1 · V5-09 · agent step (add regression proof); regression tests exist but nothing proves the step was done for each gap
-- … 141 lý do khác, 141 mục
+- … 129 lý do khác, 129 mục
 
 ### uve — 514 mục, 1 lý do khác nhau
 
 - 514 · UVE-P2 · Theme-level UVE coverage only; no line-specific proof recorded for this entry.
 
-### test — 1112 mục, 386 lý do khác nhau
+### test — 1004 mục, 346 lý do khác nhau
 
-- 399 · UVE, V5-01, V5-02, V5-03, V5-04, V5-05, V5-06, V5-07, V5-08, V5-09, V5-10, V5-11, V5-12, V5-13, V5-14, V5-15, V5-16, V5-17, V5-18, V5-19, V5-20 · Batch N re-triage (product, not n/a): no direct test yet — needs "…"
-- 80 · V5-05, V5-06 · No test shows this sentence: "…"; needs a test of the named behaviour, not found in tests/
-- 60 · V5-19 · Implement directive "…": existing vNTelemetry/dispatchSpan/delay tests do not pin this exact behaviour
-- 34 · V5-18 · Implement directive "…": no test pins this exact behaviour; related index/safe-patch tests do not cover i
-- 30 · V5-10 · no test proves, as a distinct case: "…"
+- 360 · UVE, V5-01, V5-02, V5-03, V5-04, V5-05, V5-06, V5-07, V5-08, V5-09, V5-10, V5-11, V5-12, V5-13, V5-14, V5-15, V5-16, V5-17, V5-18, V5-19, V5-20 · Batch N re-triage (product, not n/a): no direct test yet — needs "…"
+- 73 · V5-05, V5-06 · No test shows this sentence: "…"; needs a test of the named behaviour, not found in tests/
+- 54 · V5-19 · Implement directive "…": existing vNTelemetry/dispatchSpan/delay tests do not pin this exact behaviour
+- 28 · V5-10 · no test proves, as a distinct case: "…"
+- 27 · V5-18 · Implement directive "…": no test pins this exact behaviour; related index/safe-patch tests do not cover i
 - 13 · V5-02 · verify native Goal: no native adapter exists to exercise or observe for this clause
-- 10 · V5-13 · No test asserts: "…"; caller/ownership inventory beyond the dead-module audit not proven
 - 9 · V5-13 · No test asserts: "…"; baseline/entry-point resolution for the lean pass not proven
+- 9 · V5-13 · No test asserts: "…"; caller/ownership inventory beyond the dead-module audit not proven
 - 9 · V5-11 · No test asserts: "…"; delivery audit/final status not proven
 - 9 · V5-11 · No test asserts: "…"; ownership classification/preservation beyond fixtures not proven
 - 8 · V5-16 · Sentence not directly covered by a specific test; no product artifact proves it
-- 7 · UVE · no lean pass over UVE modules; upgrade from N.N.x state not tested in migration-check
 - 7 · V5-13 · No test asserts: "…"; final lean acceptance not proven
-- 7 · V5-13 · No test asserts: "…"; managed retirement via real updater not proven
-- 6 · V5-20 · No owner-steering amendment test for language policy (new VI steering, effective revision).
-- … 371 lý do khác, 424 mục
+- 6 · UVE · no lean pass over UVE modules; upgrade from N.N.x state not tested in migration-check
+- 6 · V5-13 · No test asserts: "…"; managed retirement via real updater not proven
+- 6 · V5-11 · No test asserts: "…"; upgrade graph from real vN predecessor via ukit update to candidate not proven
+- … 331 lý do khác, 380 mục
 
 ### live — 1724 mục, 566 lý do khác nhau
 
@@ -153,10 +153,10 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 7 · UVE · Worker protocol contract tested in isolation; no production runner invokes uve-worker-protocol.mjs to establish this behavior. Native impact
 - … 19 lý do khác, 20 mục
 
-### unclassified — 320 mục, 81 lý do khác nhau
+### unclassified — 292 mục, 79 lý do khác nhau
 
-- 212 · UVE, V5-01, V5-03, V5-04, V5-05, V5-06, V5-07, V5-08, V5-09, V5-10, V5-11, V5-12, V5-13, V5-14, V5-15, V5-16, V5-17, V5-18, V5-19, V5-20 · Batch N kept partial — remaining gap: "…"
-- 25 · UVE, V5-09, V5-10, V5-13, V5-14, V5-15, V5-18 · Batch N proof rejected by the independent audit — remaining gap: "…"
+- 204 · UVE, V5-01, V5-03, V5-04, V5-05, V5-06, V5-07, V5-08, V5-09, V5-10, V5-11, V5-12, V5-13, V5-14, V5-15, V5-16, V5-17, V5-18, V5-19, V5-20 · Batch N kept partial — remaining gap: "…"
+- 7 · UVE, V5-10, V5-13, V5-15 · Batch N proof rejected by the independent audit — remaining gap: "…"
 - 2 · V5-01, V5-09 · Batch N kept partial: The product binds one owner STOP to one mission, and all sessions of a root share that mission (existing contract test
 - 2 · V5-07, V5-08 · No final tests/review/package conditions record at the required level for VN-N
 - 2 · V5-07, V5-08 · No identification of canonical source and real user-facing caller recorded for VN-N
@@ -170,5 +170,5 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 1 · V5-11 · approval source is verification + independent APPROVED review (owner grant removed by policy); guard tests cover it but master asks for a re
 - 1 · V5-01 · attribution tested for dispatches, not for admission work in flight
 - 1 · V5-01 · Batch N kept partial: Binding half is proven (stored English view keyed by original sha with prompt id, owner session and mission; failed at
-- … 66 lý do khác, 66 mục
+- … 64 lý do khác, 64 mục
 
