@@ -647,9 +647,9 @@ export function renderAdvice(r) {
 }
 
 // ---------- run ----------
-function spawnCodex(args, spawnImpl, env, cwd) {
+export function spawnCodex(args, spawnImpl, env, cwd, platform = process.platform) {
   const opts = { stdio: ['pipe', 'ignore', 'pipe'], shell: false, env, cwd };
-  if (process.platform === 'win32' && args.every((a) => /^[\w.:=@,\\/ \-{}"]*$/.test(a))) {
+  if (platform === 'win32' && args.every((a) => /^[\w.:=@,\\/ \-{}"]*$/.test(a))) {
     return spawnImpl('cmd.exe', ['/d', '/s', '/c', 'codex', ...args], { ...opts, windowsVerbatimArguments: false });
   }
   return spawnImpl('codex', args, opts);
