@@ -2,6 +2,13 @@
 
 All notable changes to UKit are documented here.
 
+## 5.2.73 - 2026-12-18
+
+### Batch 29: 134 more V5 requirements closed by independently audited behaviour tests; persistent verification-metadata migration
+- Persistent verification metadata (`.ukit/storage/uve/env.json`) is now versioned (`{schema, env}`): a supported update migrates the legacy bare env fingerprint in place (idempotent, values preserved, atomic tmp+rename); a newer/unknown schema is never rewritten — the reader treats it as an environment change and forces a full run (fail closed). The install pipeline runs this migration best-effort: a failed migration never fails the install (warning on stderr); a successful one prints the schema range on stdout.
+- Sol advisor: `spawnCodex` is exported and takes an explicit platform argument, so the Windows `cmd.exe /d /s /c` path is exercised by a real test instead of faking `process.platform`.
+- Ledger: batch 29 resolved 150 items — 134 closed; 16 stay partial with the exact gap (2 audit-rejected: a win32 case-fold row that cannot be driven on darwin, and a settings row whose condition is not a real `.ukit/storage/config.json` toggle; 14 agreed keep-partial). Done 6163 -> 6297 of 11789 (partial 5553 -> 5419, open 4). Guard test `tests/release/v5Batch29Closures.test.js`; per-item evidence in `docs/release/evidence/v5-batch29-closures.json`.
+
 ## 5.2.72 - 2026-12-17
 
 ### Batch 28: 148 more V5 requirements closed by independently audited behaviour tests; mission evidence provenance
