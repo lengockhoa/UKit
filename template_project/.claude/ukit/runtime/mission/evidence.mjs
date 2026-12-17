@@ -35,8 +35,10 @@ export function bindFiles(projectRoot, files) {
 }
 
 // Producer provenance (V5-17/19/03/15/06 + audit-F #1): which engine produced a record. Mirrors detectHost
-// (src/core/agentRuntime/adapters.js) semantics — an explicit identity wins first, then curated marker sets,
-// and ambiguous or absent markers resolve 'unknown' (never a guessed engine). CODEX_HOME is deliberately NOT
+// (src/core/agentRuntime/adapters.js) on the identity-first / curated-markers / never-guess spine, with TWO
+// deliberate divergences (both per audit-F): engineOf also honours UKIT_HARNESS (detectHost reads UKIT_AGENT_ID
+// instead), and an explicit-but-unknown value short-circuits to 'unknown' instead of falling through to markers.
+// Ambiguous or absent markers resolve 'unknown' (never a guessed engine). CODEX_HOME is deliberately NOT
 // a codex marker: a user shell profile exports it everywhere, so it would mislabel omp and plain shells.
 const ENGINE_MARKERS = {
   omp: ['OMP_HOME', 'OMP_SESSION_ID', 'ORCA_OMP_SOURCE_AGENT_DIR'],

@@ -25,6 +25,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { withAsyncLock } from './async-lock.mjs';
 // Producer provenance for records this hook writes (audit-F #2): receipts minted on the ledger-receipt path
 // carry the hook harness engine, so current-version records never read as pre-producer data.
+// Sandbox runtimes that copy this file by an explicit sibling list must copy mission/evidence.mjs too.
 import { producerOf } from './mission/evidence.mjs';
 // Frozen RUN scope membership (TaskScope / ScopeQueue / ScopePlans, cycle-qualified):
 // the SAME selector filters the completion and blocked predicates below. Sandbox

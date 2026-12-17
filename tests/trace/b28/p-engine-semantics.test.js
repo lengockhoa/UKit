@@ -29,8 +29,8 @@ describe('engineOf matches detectHost semantics (audit-F #1)', () => {
     expect(engineOf({ UKIT_HARNESS: 'someshell', OMP_SESSION_ID: 'x' })).toBe('unknown');
   });
   it('producerOf stamps the engine, a 12-hex session digest (never the raw key) and the held generation', () => {
-    const p = producerOf({ sessionKey: 'sess-abc', controllerGeneration: 2, command: 'node test.js' });
-    expect(p.engine).toBe('unknown'); // no markers in the passed env
+    const p = producerOf({ sessionKey: 'sess-abc', controllerGeneration: 2, command: 'node test.js', env: {} });
+    expect(p.engine).toBe('unknown'); // the explicitly passed empty env, not the ambient one
     expect(p.session).toMatch(/^[0-9a-f]{12}$/);
     expect(p.session).not.toBe('sess-abc');
     expect(p.generation).toBe(2);

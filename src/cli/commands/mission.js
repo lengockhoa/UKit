@@ -762,7 +762,7 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
           // V5-10 #446: every executed evaluator run (pass AND fail) is recorded in the mission journal with its
           // environment, invocation, expected result, observed result and terminal status. A record is never evidence.
           try {
-            const evRun = await load(projectRoot, 'evidence.mjs');
+            const evRun = evMod;
             const g0 = await graphMod.loadGraph({ projectRoot, missionId });
             const st0 = g0.state;
             const ids = target === 'all' ? Object.keys(st0.acs) : st0.acs[target] ? [target] : [...(st0.tasks[target]?.acIds || [])];
@@ -798,13 +798,15 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
       let ok = []; let refused = []; let unknown = false;
       // V5-10: `all` also re-targets verified ACs whose every evidence record went stale (changed file/candidate or older
       // task revision), so re-verification after a corrective change records fresh proof instead of being skipped.
-      const evAll = target === 'all' ? evMod : null;
-      const cur = evMod ? evMod.candidateOf(projectRoot) : null;
+      // candidateOf shells out to git (2 spawns, 700ms cap each) — resolve it lazily: only the `all` path's
+      // staleAc re-verification reads it, so single-target verifies never pay that cost.
+      let cur = null;
+      const curOf = () => (cur ??= evMod.candidateOf(projectRoot));
       const staleAc = (a, st) => {
         const evs = a.evidence || [];
         if (!evMod || !evs.length) return false;
         const rev = graphMod.taskRevision ? graphMod.taskRevision(st.tasks[a.taskId]) : 1;
-        return evs.every((e) => (Number.isInteger(e.taskRevision) && e.taskRevision < rev) || Boolean(evMod.evidenceStale(projectRoot, e, cur)));
+        return evs.every((e) => (Number.isInteger(e.taskRevision) && e.taskRevision < rev) || Boolean(evMod.evidenceStale(projectRoot, e, curOf())));
       };
       const m = await graphMod.mutateGraph({ projectRoot, missionId }, (g) => {
         const st = g.state;
