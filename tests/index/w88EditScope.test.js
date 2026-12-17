@@ -191,8 +191,11 @@ describe('V5-18 installed entries reach the same canonical edit and inspector lo
     const r = run('safe-patch.mjs', ['--file', 'src/cfg.js', '--anchor', 'export const level', '--old', '"info"', '--new', '"warn"', '--json'], elsewhere, { CLAUDE_PROJECT_DIR: d });
     expect(r.code).toBe(0);
     const j = JSON.parse(r.out);
-    expect(Object.keys(j).sort()).toEqual(['after', 'anchor', 'before', 'file', 'sha256', 'status']);
+    // V5-17 provenance: the receipt retains the command and the evidence-owner stamp alongside the edit record.
+    expect(Object.keys(j).sort()).toEqual(['after', 'anchor', 'before', 'command', 'evidenceOwner', 'file', 'sha256', 'status']);
     expect(j).toMatchObject({ status: 'patched', file: 'src/cfg.js', anchor: 'export const level' });
+    expect(String(j.command)).toContain('safe-patch --file src/cfg.js');
+    expect(j.evidenceOwner).toMatchObject({ engine: expect.any(String) });
     expect(fs.existsSync(path.join(elsewhere, 'src'))).toBe(false);
     expect(fs.readFileSync(path.join(d, 'src/cfg.js'), 'utf8')).toBe('export const level = "warn";\n');
     const bad = run('safe-patch.mjs', ['--file', 'src/cfg.js', '--anchor', 'nope', '--old', 'x'], elsewhere, { CLAUDE_PROJECT_DIR: d });

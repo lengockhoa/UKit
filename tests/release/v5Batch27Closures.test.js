@@ -9,6 +9,9 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const relC = 'docs/release/evidence/v5-batch27-closures.json';
 const closures = JSON.parse(fs.readFileSync(path.join(ROOT, relC), 'utf8'));
+// Batch 28 retried batch-27 keep-partial/retry items; items it accepted are legitimately done.
+const closed28 = new Set(JSON.parse(fs.readFileSync(path.join(ROOT, 'docs/release/evidence/v5-batch28-closures.json'), 'utf8'))
+  .entries.filter((e) => e.outcome === 'accepted').map((e) => e.item));
 const rows = new Map();
 const rowOf = (item) => {
   const row = item.split(':')[0];
@@ -39,7 +42,10 @@ describe('batch 27 closures', () => {
     }
   });
 
-  it('no rejected or keep-partial item is closed', () => {
-    for (const e of closures.entries.filter((x) => x.outcome !== 'accepted')) expect(reqOf(e.item)?.status, e.item).not.toBe('done');
+  it('no rejected or keep-partial item is closed, except items a later batch (28) retried and accepted', () => {
+    for (const e of closures.entries.filter((x) => x.outcome !== 'accepted')) {
+      if (closed28.has(e.item)) expect(reqOf(e.item)?.status, e.item).toBe('done');
+      else expect(reqOf(e.item)?.status, e.item).not.toBe('done');
+    }
   });
 });

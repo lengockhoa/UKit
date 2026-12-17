@@ -32,7 +32,14 @@ const planLine = (root, args = []) => plan(root, args).stdout.split('\n').find((
 const realVitestVersion = () => JSON.parse(fs.readFileSync(path.join(NM, 'vitest', 'package.json'), 'utf8')).version;
 const realPytestVersion = () => { const r = spawnSync('python3', ['-m', 'pytest', '--version'], { encoding: 'utf8' }); return /pytest\s+([\d.]+)/.exec(`${r.stdout}${r.stderr}`)[1]; };
 const realCargoVersion = () => /cargo\s+([\d.]+)/.exec(spawnSync('cargo', ['--version'], { encoding: 'utf8' }).stdout)[1];
-const resolvedJestVersion = () => { const r = spawnSync('npx', ['--no-install', 'jest', '--version'], { encoding: 'utf8', timeout: 60000 }); return r.stdout.trim(); };
+// The jest artifact must be resolved deterministically: a bare `npx --no-install jest` depends on ambient machine
+// state (global installs / pre-existing npx caches) that an isolated test environment cannot rely on, so the fixture
+// installs its own jest from its package.json and the plan carries that locally resolved version.
+const installJest = (root) => {
+  const r = spawnSync('npm', ['install', '--no-audit', '--no-fund', '--loglevel=error'], { cwd: root, encoding: 'utf8', timeout: 600000 });
+  if (r.status !== 0) throw new Error(`fixture jest install failed (exit ${r.status}): ${(r.stderr || r.stdout || '').slice(-300)}`);
+  return JSON.parse(fs.readFileSync(path.join(root, 'node_modules', 'jest', 'package.json'), 'utf8')).version;
+};
 
 afterAll(() => { while (dirs.length) fs.rmSync(dirs.pop(), { recursive: true, force: true }); });
 
@@ -63,16 +70,17 @@ describe('b28 lane R: framework discovery from authoritative project metadata', 
     expect(planLine(cargo)).toBe(`[test-batches] plan cargo ${realCargoVersion()}: 1 files, unknown (file-level) tests, 1 batches`);
 
     // jest: detected from the project's authoritative metadata (package.json dep + jest.config), and the plan
-    // carries the version of the jest artifact actually resolved on this machine (the npx-resolved one)
+    // carries the version of the jest artifact actually resolved for the project (its own npm-installed jest)
     const js = mkRaw({
       'package.json': `${JSON.stringify({ name: 'fx-js', type: 'module', devDependencies: { jest: '^29.7.0' } })}\n`,
       'jest.config.js': 'export default {};\n',
       'tests/a.test.js': "import { it } from 'vitest';\nit('a', () => {});\n",
     });
+    const jestVer = installJest(js);
     const r = plan(js);
     expect(r.status).toBe(0);
     expect(r.out).toMatch(/jest/);
-    expect(r.stdout).toContain(`[test-batches] plan jest ${resolvedJestVersion()}: 1 files, unknown (file-level) tests, 1 batches`);
+    expect(r.stdout).toContain(`[test-batches] plan jest ${jestVer}: 1 files, unknown (file-level) tests, 1 batches`);
   });
 
   it('[UVE:745] discovery does not assume one package manager, Python environment, Rust workspace or test configuration: each variation is honored from the project itself', () => {

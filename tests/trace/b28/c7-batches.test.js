@@ -49,6 +49,7 @@ beforeAll(async () => {
     "import { describe, expect, it } from 'vitest';",
     "describe('platform and draft representation', () => {",
     "  it('always runs', () => { expect(1 + 1).toBe(2); });",
+    "  // 2026-12-17: intentional draft — the fixture itself proves skipped-count bookkeeping",
     "  it.skip('draft case not finished', () => { expect(true).toBe(false); });",
     "  it.runIf(process.platform === 'win32')('windows-only registry path', () => { expect(true).toBe(false); });",
     '});',
