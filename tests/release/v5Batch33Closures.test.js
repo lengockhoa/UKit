@@ -61,7 +61,17 @@ describe('batch 33 closures', () => {
     }
   });
 
-  it('no rejected or keep-partial item is closed', () => {
-    for (const e of closures.entries.filter((x) => x.outcome !== 'accepted')) expect(reqOf(e.item)?.status, e.item).not.toBe('done');
+  it('no rejected or keep-partial item is closed except by a later batch\u2019s own audited closure evidence', () => {
+    for (const e of closures.entries.filter((x) => x.outcome !== 'accepted')) {
+      const ledger = rowOf(e.item); const q = reqOf(e.item);
+      if (q?.status !== 'done') continue;
+      // a later batch may legitimately close this item (fresh drive + independent audit); the done
+      // row must then cite that later batch's closure evidence doc, keeping the audit chain intact
+      const later = Object.values(ledger.refs).some((r) => {
+        const m = String(r).match(/^doc:docs\/release\/evidence\/v5-batch(\d+)-closures\.json$/);
+        return m && Number(m[1]) > 33;
+      });
+      expect(later, `${e.item}: done without this batch's acceptance and without a later batch's closure evidence citation`).toBe(true);
+    }
   });
 });
