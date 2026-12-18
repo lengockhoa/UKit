@@ -2983,6 +2983,14 @@ Earlier V5 evidence files in `docs/release/evidence/`; what each proves is read 
 
 _(empty — later batches append here in the same format: batch number, `stats`, rule, lane audits, then the full per-item table: item · textSha · lane · outcome · ref, with keep-partial/rejected rows bolded.)_
 
+
+### Batch 30 progress checkpoint (durable, updated as work proceeds)
+
+- Base: `v5/w20-int` @ `09252279` (5.2.73 shipped). Pool: all 16 non-accepted batch-29 rows (`/Volumes/KHOA_EXTENAL/ukit-release-tmp/b30/pool.json` + `PLAN-b30.md`), 4 lanes on worktrees `b30/{cfg,plat,proof,vi}`.
+- Lanes COMPLETE: cfg 12/12 accepted (`f00bfae2` → `bc94cff4`; V5-06:120 added after the plan initially missed it — exhaustive-negation for 11 no-toggle rows + positive `routeCooldownMs` window proof for V5-20:120), plat 1/1 (`9d78f3d8` — injectable platform in `worktree-binding.mjs`, win32 fold drivable on darwin), proof 2/2 (`80acf6d0` — closure audit binds receipts to real run provenance (`receipt-without-run-proof`), full `tests/mission` 325 files/3287 tests PASS), vi 1/1 (`d56efa05` — live-VI clause via the real `template_project/.claude/ukit/security/intel.mjs` + real CLI flow; loopback fixture feed sanctioned by the surface's own endpoints()).
+- Audits: plat+vi ACCEPTED (`audit-plat-vi.json`, fixVerdict clean). cfg + proof auditors hit the 5-hour usage limit (429, glm-5.3-flash) at 07:39 mid-audit — reset 09:42:43, both resumed 10:27 via SendMessage. Interim findings pending their completion: cfg auditor flagged V5-15:059 — `resumable-run.mjs` (statically imported by `worktree-allocation.mjs`) contains real config.json reads the enumeration missed (verdict pending function-context check; may cascade to other items sharing the import); proof auditor mid-check on a ghost `--job` bypass probe.
+- Next: audits complete → fix round for any reject → apply-b30 merge to b30/int → guard test + trace regen → release 5.2.74 chain (verify → review → tag/push/GH/npm → parity → consumers → report table below).
+
 ### Batch 29 progress checkpoint (durable, updated as work proceeds)
 
 - Base: `v5/w20-int` @ `23cbc59e` (5.2.72). Pool: 150 items, 9 lanes (PLAN.md `## Lane <LANE>`, textSha-verified), expected ~101 closures.
