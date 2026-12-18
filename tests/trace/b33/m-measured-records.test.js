@@ -23,7 +23,9 @@
 //   family 028 — "Capture a representative failure or gap through the most direct supported
 //   baseline." Four real captures through supported entry points (installed harness), each with the
 //   environment and the result recorded: (1) the release verifier (scripts/release/verify-release.mjs,
-//   the w108 harness pattern) run against a disposable consumer with a failing core-lane tool — the
+//   the w108 harness pattern) run against a disposable consumer with a failing yarn stub (run
+//   serially, UKIT_VERIFY_CONCURRENCY=1 — natively honored by the shipped verifier — so the recorded
+//   failed phase is the first yarn-invoking phase in canonical order, deterministic across runs) — the
 //   persisted run record carries the invocation environment, the failed phase and its log; (2) the
 //   Sol advisor entry point with a fake codex quota failure (spawn + immediate completion, no
 //   sleeps) — status 'unavailable', never a verdict, the failed call persisted in the advisor
@@ -34,7 +36,10 @@
 //   capture class by an exact fragment of the row's own recorded gap text, asserted ONLY while the
 //   row is still partial (a flipped row carries its tie in the committed closure record). Four rows
 //   are honest keep-partial (V5-11/12/13/17 — upgrade graph, delegated-task baseline, lean-pass
-//   entry point, pre-change memory baseline).
+//   entry point, pre-change memory baseline). The nine CAPTURE_VERIFIER-tied rows
+//   (V5-01/03/05/06/10/14/15/18/19) are rejected per the round-2 audit verdict: capture 1 still runs
+//   below with its full determinism assertions, but it backs no closing row until the round-3 audit
+//   accepts the fixed state.
 //
 // Cases: 2. The per-row closure bar lives in m-measured-rows-a.test.js (family 018 accepted rows)
 // and m-measured-rows-b.test.js (family 028 accepted rows); those files are RED by design until
@@ -155,19 +160,26 @@ describe('b33 lane M, family 028 — representative failure capture through the 
     }
 
     // ---- capture 1: the release verifier (the most direct supported baseline entry point) against a
-    // disposable consumer with a failing core-lane tool. Env + result are recorded in the persisted
-    // run record: invocation (node/platform/arch/osRelease/cpus/probe config), failed phase, gate.
+    // disposable consumer with a failing yarn stub, run serially (concurrency 1). Env + result are
+    // recorded in the persisted run record: invocation (node/platform/arch/osRelease/cpus/probe
+    // config), failed phase, gate.
     const failing = await failingVerifierCapture();
     expect(failing.run.result, 'the recorded result is a failure').toBe('failed');
     expect(failing.run.gate).toMatchObject({ decision: 'refuse' });
-    // the environment is recorded (probe config + toolchain of the executing runtime)
-    expect(failing.invocation.config).toMatchObject({ UKIT_VERIFY_PROBE: 'b33-m028', UKIT_VERIFY_CONCURRENCY: '4' });
+    // the environment is recorded (probe config + toolchain of the executing runtime); the run is
+    // serial, which is what makes the recorded failed phase deterministic
+    expect(failing.invocation.config).toMatchObject({ UKIT_VERIFY_PROBE: 'b33-m028', UKIT_VERIFY_CONCURRENCY: '1' });
+    expect(failing.content.env.config.UKIT_VERIFY_CONCURRENCY, 'the persisted capture content records the serial run').toBe('1');
     expect(failing.invocation.platform).toBe(process.platform);
     expect(failing.invocation.node).toBe(process.version);
     // the captured failure itself is recorded: the failed phase + its log carry the real output
     expect(failing.failedIdx, 'a failed phase is recorded').toBeGreaterThan(-1);
-    expect(failing.phaseLog.includes('core lane boom: 3 failing'), 'the captured failure output is stored in the phase log').toBe(true);
+    expect(failing.phaseLog.includes('yarn stub boom: 3 failing'), 'the captured failure output is stored in the phase log').toBe(true);
     expect(failing.content.result.status, 'the capture content records the failure').toBe('failed');
+    // content/checks consistency: the recorded failedPhase is exactly the first failing recorded phase
+    const firstFailKey = Object.entries(failing.checks).find(([, v]) => v === 'fail')?.[0];
+    expect(firstFailKey, 'the recorded checks contain the failing phase').toBeTruthy();
+    expect(failing.content.result.failedPhase, 'the recorded failedPhase is the first failing recorded phase').toBe(firstFailKey.slice(firstFailKey.indexOf(': ') + 2));
 
     // ---- capture 2: reviewer unavailability through the Sol advisor entry point (the supported
     // advisor harness: fake codex on PATH over a temp git repo; the call completes when the spawned
