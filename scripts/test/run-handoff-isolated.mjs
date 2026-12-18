@@ -114,17 +114,30 @@ function main() {
       // Vet dependency symlinks too: one that resolves outside node_modules (for example a link
       // back to the source checkout) would let the copy write through to the owner's tree.
       const realModules = realpathSync(sourceModules);
-      cpSync(sourceModules, copyModules, {
-        recursive: true,
-        verbatimSymlinks: true,
-        mode: constants.COPYFILE_FICLONE,
-        filter: (src) => {
-          if (!lstatSync(src).isSymbolicLink()) return true;
-          const resolved = path.resolve(path.dirname(src), readlinkSync(src));
-          const rel = path.relative(realModules, resolved);
-          return !path.isAbsolute(readlinkSync(src)) && !rel.startsWith('..') && !path.isAbsolute(rel);
-        },
-      });
+      const cloneFilter = (src) => {
+        if (!lstatSync(src).isSymbolicLink()) return true;
+        const resolved = path.resolve(path.dirname(src), readlinkSync(src));
+        const rel = path.relative(realModules, resolved);
+        return !path.isAbsolute(readlinkSync(src)) && !rel.startsWith('..') && !path.isAbsolute(rel);
+      };
+      // COPYFILE_FICLONE is a pure optimization: when the source and destination live on
+      // filesystems that cannot cooperate (e.g. exFAT -> APFS), it can THROW (ENOSYS under
+      // FICLONE_FORCE) or, worse, RETURN SUCCESS having produced nothing at all — leaving the
+      // copy without dependencies and failing the install much later with a confusing
+      // ERR_MODULE_NOT_FOUND. Detect both outcomes and fall back to a plain recursive copy.
+      // Copy from the REAL path: with verbatimSymlinks on, a symlinked source root (a worktree
+      // borrowing the installed checkout's node_modules) is treated as one verbatim symlink and
+      // the whole clone silently produces nothing at all.
+      let cloned = false;
+      try {
+        cpSync(realModules, copyModules, { recursive: true, verbatimSymlinks: true, mode: constants.COPYFILE_FICLONE, filter: cloneFilter });
+        cloned = existsSync(copyModules) && readdirSync(copyModules).length > 0;
+      } catch {
+        cloned = false;
+      }
+      if (!cloned) {
+        cpSync(realModules, copyModules, { recursive: true, verbatimSymlinks: true, filter: cloneFilter });
+      }
     }
 
     const installCode = run(copyRoot, process.execPath, [path.join(copyRoot, 'bin', 'ukit'), 'install']);
