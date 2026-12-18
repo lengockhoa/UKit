@@ -405,7 +405,9 @@
     "r390": "test:tests/trace/b29/e3-oc-tasks.test.js#[e3-oc-start] independently delegated work starts a scoped root task through the same normal runtime, with its own recorded repoRoot/session/engine and its own controller lease",
     "r391": "test:tests/trace/b29/s3-missiongate-settings.test.js#[V5-08:120] the gate block names the evidence scope (requirements lacking verified acceptance evidence); the saved setting stands it down",
     "r392": "test:tests/trace/b29/s3-missiongate-settings.test.js#[V5-08:150] the gate reconciles the CURRENT source state at every stop: a new owner prompt changes the block items without any restart",
-    "r393": "test:tests/trace/b29/f3-worktree-platform.test.js#[V5-08:194] allocation binds to the current checkout HEAD, the realpath project identity (also through a host symlink alias) and the run-cursor owner scope"
+    "r393": "test:tests/trace/b29/f3-worktree-platform.test.js#[V5-08:194] allocation binds to the current checkout HEAD, the realpath project identity (also through a host symlink alias) and the run-cursor owner scope",
+    "r394": "test:tests/trace/b30/cfg-plan-hostproc.test.js#[V5-08:059] canonical handoff, checkpoint, and job state read no config.json: real suspend, verified next, and deadline recovery consume zero config reads",
+    "r395": "doc:docs/release/evidence/v5-batch30-closures.json"
   },
   "requirements": [
     {"id":"001","textSha":"ed0033fa3edf5dc6","status":"partial","evidence":["r1"],"gap":"Restore journeys are fixture-based; no test proves V5-08 was implemented and verified through the installed workflow"},
@@ -466,7 +468,7 @@
     {"id":"056","textSha":"09dcc662e92938a0","status":"done","evidence":["r48"],"gap":""},
     {"id":"057","textSha":"fe7363ec5017ed20","status":"done","evidence":["r49"],"gap":""},
     {"id":"058","textSha":"f2623d85606c8907","status":"done","evidence":["r50"],"gap":""},
-    {"id":"059","textSha":"5e67de56d7531b21","status":"partial","evidence":["r389"],"gap":"Batch 29 kept partial — remaining gap: \"The tail's named path (canonical handoff, checkpoint, and job state, mission/plan.mjs + mission/hostproc.mjs) reads no .ukit/storage/config.json toggle: neither module contains a storage/config.json read, so no real setting's effect is observable along handoff/checkpoint/job state in these modules. \""},
+    {"id":"059","textSha":"5e67de56d7531b21","status":"done","evidence":["r389","r394","r395"],"gap":""},
     {"id":"060","textSha":"b5fe6270449ff69c","status":"done","evidence":["r51"],"gap":""},
     {"id":"061","textSha":"8dd48a605b38a864","status":"done","evidence":["r52"],"gap":""},
     {"id":"062","textSha":"ced9b1e638583fbf","status":"done","evidence":["r19","r53","r54"],"gap":""},

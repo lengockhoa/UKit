@@ -136,7 +136,11 @@ export function makeResolver(root) {
       const abs = path.resolve(root, p);
       if (!name) return { ok: false, reason: 'test ref needs #name' };
       if (!abs.startsWith(path.resolve(root) + path.sep) || !existsSync(abs)) return { ok: false, reason: 'test file missing' };
-      return readFileSync(abs, 'utf8').includes(name) ? { ok: true, strong: true } : { ok: false, reason: 'test name not in file' };
+      const src = readFileSync(abs, 'utf8');
+      if (src.includes(name)) return { ok: true, strong: true };
+      // Titles containing quotes are escaped inside string literals — match unescaped literal content too.
+      if (!cache.has(`unesc:${p}`)) cache.set(`unesc:${p}`, [...src.matchAll(/(['"])(?:\\.|(?!\1)[^\\])*?\1/gs)].map((m) => m[0].slice(1, -1).replace(/\\(['"`\\])/g, '$1')));
+      return cache.get(`unesc:${p}`).some((t) => t.includes(name)) ? { ok: true, strong: true } : { ok: false, reason: 'test name not in file' };
     }
     if (kind === 'file' || kind === 'doc') {
       const abs = path.resolve(root, rest);

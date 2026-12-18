@@ -360,7 +360,10 @@
     "r345": "test:tests/trace/b29/s3-missiongate-settings.test.js#[V5-09:089] operation ownership and reconciliation: the owning session is held, a foreign session passes, and a wait decision is never converted into a block",
     "r346": "test:tests/trace/b29/f3-installed-flows.test.js#[V5-09:290] late results through the installed path: a dispatch start/end pair is recorded with its observed effect; a foreign session cannot end it",
     "r347": "test:tests/trace/b29/c3-installed-consumer.test.js#[C3-idempotence-348] unchanged conditions do no unproductive work",
-    "r348": "test:tests/trace/b29/c3-installed-consumer.test.js#[C3-owner-auth-371] the only eligible replacement is the file the owner really edited"
+    "r348": "test:tests/trace/b29/c3-installed-consumer.test.js#[C3-owner-auth-371] the only eligible replacement is the file the owner really edited",
+    "r349": "test:tests/trace/b30/cfg-ledger-journal.test.js#[V5-09:211] supported hooks, notification ownership, and diagnostics read no config.json: the real prompt capture, ownership readers and ledger sweep consume zero config reads",
+    "r350": "doc:docs/release/evidence/v5-batch30-closures.json",
+    "r351": "test:tests/trace/b30/proof-final-guard-receipts.test.js#[proof-09-438] a receipt whose --job names no recorded job is a ghost origin: warned at the record and refused by the audit, and ghost origins can never close"
   },
   "requirements": [
     {"id":"001","textSha":"0aff690d45f8454d","status":"partial","evidence":["r280"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -573,7 +576,7 @@
     {"id":"208","textSha":"ba4953227e1f8364","status":"done","evidence":["r320","r334","r335"],"gap":""},
     {"id":"209","textSha":"b33801b0407b7da6","status":"done","evidence":["r149"],"gap":""},
     {"id":"210","textSha":"7dd30620b9a29330","status":"done","evidence":["r150"],"gap":""},
-    {"id":"211","textSha":"652ae6f079dcaf35","status":"partial","evidence":["r335"],"gap":"Batch 29 kept partial — remaining gap: \"The tail's named path (supported hooks, notification ownership, and diagnostics, execution-ledger.mjs + mission/journal.mjs) reads no .ukit/storage/config.json toggle: neither module contains a storage/config.json read (the hooks-side consumers that do read it — mission/hooks.mjs captureStep, hook-c\""},
+    {"id":"211","textSha":"652ae6f079dcaf35","status":"done","evidence":["r335","r349","r350"],"gap":""},
     {"id":"212","textSha":"8403655892ff8db8","status":"done","evidence":["r151"],"gap":""},
     {"id":"213","textSha":"f0b1c86fa90207dc","status":"done","evidence":["r152"],"gap":""},
     {"id":"214","textSha":"bc1a61a46144684f","status":"done","evidence":["r153"],"gap":""},
@@ -800,7 +803,7 @@
     {"id":"435","textSha":"fe09f1ebf8d55f0a","status":"partial","evidence":[],"gap":"no test confirms dependents verified before accepting the final guard acceptance claim"},
     {"id":"436","textSha":"2a5f5f8ae68f37ff","status":"partial","evidence":[],"gap":"no discriminating whole-feature partial-implementation test for final guard acceptance"},
     {"id":"437","textSha":"52043fea9fa49f5c","status":"partial","evidence":[],"gap":"no test compares intended and observed operation counts for final guard acceptance"},
-    {"id":"438","textSha":"25bebd95e162186e","status":"partial","evidence":["r335"],"gap":"Batch 29 kept partial — remaining gap: \"Partial: the provable half is pinned by test:tests/trace/b29/e3-ps-guards.test.js#[e3-09-438] logs, plans and predictions are refused in place of final guard acceptance evidence; only a real run of the current candidate verifies (log/plan/prediction refs refused, failed runs logged but never evidenc\""},
+    {"id":"438","textSha":"25bebd95e162186e","status":"done","evidence":["r335","r351","r350"],"gap":""},
     {"id":"439","textSha":"03789435de84966c","status":"partial","evidence":[],"gap":"no test labels live observation vs controlled replay for final guard acceptance"},
     {"id":"440","textSha":"3e81c14cb30e093e","status":"partial","evidence":[],"gap":"no benchmark compares time/resource effect for final guard acceptance against an equivalent workload"},
     {"id":"441","textSha":"a94b6706ed5c3d52","status":"partial","evidence":["r26"],"gap":"v5Journey has a STOP journey and journey tests exist; no single end-to-end test combines all V5-09 workstreams (STOP, late, resume, dev-only, grant, release)"},

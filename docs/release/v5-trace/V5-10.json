@@ -354,7 +354,10 @@
     "r339": "test:tests/trace/b29/c3-installed-consumer.test.js#[C3-complete-run-371] a complete run for the final candidate produces real outputs and exits clean",
     "r340": "test:tests/trace/b29/c3-installed-consumer.test.js#[C3-claim-audit-417] every claimed requirement in the verification record matches the actual installed bytes",
     "r341": "test:tests/trace/b29/c3-update-consumer.test.js#[C3-npm-invocation-194] the npm spawn layer preserves platform/host differences",
-    "r342": "test:tests/trace/b29/c3-release-gate.test.js#[C3-guard-native-exit-369] only a real native exit 0 gates a publish"
+    "r342": "test:tests/trace/b29/c3-release-gate.test.js#[C3-guard-native-exit-369] only a real native exit 0 gates a publish",
+    "r343": "test:tests/trace/b30/cfg-ledger-journal.test.js#[V5-10:211] the evidence-derived owner report reads no config.json: real ledger/empty-evidence evaluation consumes zero config reads",
+    "r344": "doc:docs/release/evidence/v5-batch30-closures.json",
+    "r345": "test:tests/trace/b30/proof-final-guard-receipts.test.js#[proof-10-415] after a real candidate change a receipt citing an old candidate's run (its command or its result sha) stays unbound and the audit refuses it"
   },
   "requirements": [
     {"id":"001","textSha":"33b1f854b9ba9200","status":"partial","evidence":["r294"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -567,7 +570,7 @@
     {"id":"208","textSha":"7a6bae0f45ac3f0d","status":"done","evidence":["r336","r328"],"gap":""},
     {"id":"209","textSha":"f77a8a681ba58f90","status":"done","evidence":["r157"],"gap":""},
     {"id":"210","textSha":"67bddcc1552047e1","status":"done","evidence":["r127"],"gap":""},
-    {"id":"211","textSha":"72e55bdd4831a1e2","status":"partial","evidence":["r328"],"gap":"Batch 29 kept partial — remaining gap: \"The tail's named path (evidence-derived owner report, execution-ledger.mjs + mission/journal.mjs) reads no .ukit/storage/config.json toggle: neither module contains a storage/config.json read, so no real setting's effect is observable along the evidence-derived owner report. Missing-toggle gap: no r\""},
+    {"id":"211","textSha":"72e55bdd4831a1e2","status":"done","evidence":["r328","r343","r344"],"gap":""},
     {"id":"212","textSha":"0bbefe6d0738d4fb","status":"done","evidence":["r157"],"gap":""},
     {"id":"213","textSha":"7da67e8b0284a348","status":"done","evidence":["r158"],"gap":""},
     {"id":"214","textSha":"c6414fd3d8fd1e24","status":"done","evidence":["r159"],"gap":""},
@@ -771,7 +774,7 @@
     {"id":"412","textSha":"ef880c227a4ed55d","status":"partial","evidence":[],"gap":"no test confirms independent final claim audit after the supported update/resume path"},
     {"id":"413","textSha":"532ba900e5da921c","status":"partial","evidence":[],"gap":"no test captures candidate/host/inputs/terminal result for independent final claim audit"},
     {"id":"414","textSha":"3d92e1474b29e638","status":"done","evidence":["r158"],"gap":""},
-    {"id":"415","textSha":"7713cf56b07cdb68","status":"partial","evidence":["r328"],"gap":"Batch 29 kept partial — remaining gap: \"Partial: the provable half is pinned by test:tests/trace/b29/e3-ps-guards.test.js#[e3-10-415] the independent final claim audit accepts a requirement only after its dependent AC evidence exists, refuses --close before that, and re-stales on a candidate change (audit rows satisfied only with linked d\""},
+    {"id":"415","textSha":"7713cf56b07cdb68","status":"done","evidence":["r328","r345","r344"],"gap":""},
     {"id":"416","textSha":"09107ec475ab5f4a","status":"partial","evidence":[],"gap":"no discriminating whole-feature partial-implementation test for independent final claim audit"},
     {"id":"417","textSha":"8c27bf57e02b70fd","status":"done","evidence":["r340","r328"],"gap":""},
     {"id":"418","textSha":"171b562871dca2bd","status":"done","evidence":["r159"],"gap":""},

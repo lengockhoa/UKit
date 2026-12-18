@@ -301,7 +301,9 @@
     "r286": "test:tests/trace/b29/s3-missiongate-settings.test.js#[V5-05:089] mission.enabled=false stands the real gate down for an active mission; restore re-arms it; a session the mission does not own is never hijacked",
     "r287": "test:tests/trace/b29/s3-missiongate-settings.test.js#[V5-05:120] the gate reads the saved project setting from .ukit/storage/config.json at runtime: editing the file flips the gate without any restart",
     "r288": "test:tests/trace/b29/s3-missiongate-settings.test.js#[V5-05:211] owner permissions outrank the gate on the same path: an owner STOP stop is released untouched even with open work and the setting enabled",
-    "r289": "test:tests/trace/b29/f3-recheck-restore.test.js#[V5-05:208] stored role flows are rechecked against current lane-adapter capabilities, and owner permissions recheck the stored prompt journal"
+    "r289": "test:tests/trace/b29/f3-recheck-restore.test.js#[V5-05:208] stored role flows are rechecked against current lane-adapter capabilities, and owner permissions recheck the stored prompt journal",
+    "r290": "test:tests/trace/b30/cfg-plan-hostproc.test.js#[V5-05:059] canonical Director resolver and start path read no config.json: real setPlan start, milestone update and next-step consume zero config reads",
+    "r291": "doc:docs/release/evidence/v5-batch30-closures.json"
   },
   "requirements": [
     {"id":"001","textSha":"8bd0e15888cd240b","status":"partial","evidence":["r268"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -362,7 +364,7 @@
     {"id":"056","textSha":"55d34353fdcbe329","status":"done","evidence":["r30"],"gap":""},
     {"id":"057","textSha":"82879cec36d39944","status":"done","evidence":["r31"],"gap":""},
     {"id":"058","textSha":"b6e1d3cb65e76e2e","status":"done","evidence":["r32"],"gap":""},
-    {"id":"059","textSha":"ce3217b676e4c62a","status":"partial","evidence":["r16","r284"],"gap":"Batch 29 kept partial — remaining gap: \"The tail's named path (canonical Director resolver and start path, mission/plan.mjs + mission/hostproc.mjs) reads no .ukit/storage/config.json toggle: neither module has a storage/config.json read and the Director resolver/start path consumes no stored key. Missing-toggle gap: no real key reaches th\""},
+    {"id":"059","textSha":"ce3217b676e4c62a","status":"done","evidence":["r16","r284","r290","r291"],"gap":""},
     {"id":"060","textSha":"893cb76349cd7b79","status":"done","evidence":["r33"],"gap":""},
     {"id":"061","textSha":"f7543c39d40b2bb9","status":"partial","evidence":[],"gap":"No test shows this sentence: \"Establish the current implementation and expected effect of Claude Code, OMP, and configured\"; needs a test of the named behaviour, not found in tests/"},
     {"id":"062","textSha":"21d12fd93ac9aa02","status":"done","evidence":["r34"],"gap":""},

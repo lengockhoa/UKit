@@ -264,7 +264,9 @@
     "r249": "test:tests/trace/b29/d3-accept-binding.test.js#[V5-06:215]",
     "r250": "test:tests/trace/b29/c3-installed-consumer.test.js#[C3-earlier-data-239] earlier stored records are rechecked",
     "r251": "test:tests/trace/b29/c3-decision-binding.test.js#[C3-settings-rule-authority-089] legitimate custom settings change the requirement evaluator rule authority through the real policy reader",
-    "r252": "test:tests/trace/b29/c3-execution-authority.test.js#persists confirm-then-broad / ask-user-confirmation in the real route state"
+    "r252": "test:tests/trace/b29/c3-execution-authority.test.js#persists confirm-then-broad / ask-user-confirmation in the real route state",
+    "r253": "test:tests/trace/b30/cfg-evidence-ownership.test.js#[V5-06:120] the enumerated config surface of the handoff path is empty and the real lease/takeover/generation attribution consumes zero config reads",
+    "r254": "doc:docs/release/evidence/v5-batch30-closures.json"
   },
   "requirements": [
     {"id":"001","textSha":"7c1cd5ff5f0dc2b2","status":"partial","evidence":["r224"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -386,7 +388,7 @@
     {"id":"117","textSha":"fca0a5dc20ed7d9c","status":"done","evidence":["r56"],"gap":""},
     {"id":"118","textSha":"589021f73792424e","status":"done","evidence":["r57"],"gap":""},
     {"id":"119","textSha":"a59d343ac7b1db35","status":"done","evidence":["r58"],"gap":""},
-    {"id":"120","textSha":"9e0f872e2382dd5b","status":"partial","evidence":["r248"],"gap":"Batch 29 kept partial — remaining gap: \"Sentence: 'Keep legitimate custom settings and ownership protections effective along primary and worker Skill handoff.' The cited test [C3-primary-worker-handoff-120] proves the ownership half well (non-holder evidence write refused controller-held; takeover mints its own generation; per-record sess\""},
+    {"id":"120","textSha":"9e0f872e2382dd5b","status":"done","evidence":["r248","r253","r254"],"gap":""},
     {"id":"121","textSha":"2bdd134aefae8bea","status":"done","evidence":["r59"],"gap":""},
     {"id":"122","textSha":"8046a8b7e262c04d","status":"done","evidence":["r60"],"gap":""},
     {"id":"123","textSha":"c59be807d4e99c65","status":"done","evidence":["r61"],"gap":""},

@@ -209,7 +209,10 @@
     "r194": "test:tests/trace/b29/e3-semantics.test.js#[e3-19-194] owner events and gate observations keep their per-host engine and the real platform",
     "r195": "test:tests/trace/b29/s1-route-settings.test.js#[V5-19:089] the persisted admission/routing observation in the real session route-state sidecar honors techIntel.autoRoute, and restore re-admits the route",
     "r196": "test:tests/trace/b29/d3-memory.test.js#[V5-19:211]",
-    "r197": "test:tests/trace/b29/d3-memory.test.js#[V5-19:208]"
+    "r197": "test:tests/trace/b29/d3-memory.test.js#[V5-19:208]",
+    "r198": "test:tests/trace/b30/cfg-plan-hostproc.test.js#[V5-19:059] existing events, support path, and task state read no config.json: real event append, evidence, decision validity consume zero config reads",
+    "r199": "doc:docs/release/evidence/v5-batch30-closures.json",
+    "r200": "test:tests/trace/b30/cfg-release-provenance.test.js#[V5-19:120] the enumerated config surface is empty and the real install journal (event identity + provenance records) consumes zero config reads"
   },
   "requirements": [
     {"id":"001","textSha":"dfbe694e2947e75e","status":"partial","evidence":["r173"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -270,7 +273,7 @@
     {"id":"056","textSha":"f1c2f2e0a1636eb1","status":"done","evidence":["r19"],"gap":""},
     {"id":"057","textSha":"0ca52c412ebe3c00","status":"done","evidence":["r187","r185"],"gap":""},
     {"id":"058","textSha":"ebce88e88680c7e4","status":"done","evidence":["r193","r192"],"gap":""},
-    {"id":"059","textSha":"c923b0a3dc031559","status":"partial","evidence":["r192"],"gap":"Batch 29 kept partial — remaining gap: \"The tail's named path (existing events, support path, and task state, mission/plan.mjs + mission/hostproc.mjs) reads no .ukit/storage/config.json toggle: neither module contains a storage/config.json read. The real event/support/task-state settings that exist (mission.enabled capture) are proven alo\""},
+    {"id":"059","textSha":"c923b0a3dc031559","status":"done","evidence":["r192","r198","r199"],"gap":""},
     {"id":"060","textSha":"c209fbe7bb2873a5","status":"done","evidence":["r188","r185"],"gap":""},
     {"id":"061","textSha":"26d2a7c4dcbd7855","status":"done","evidence":["r20"],"gap":""},
     {"id":"062","textSha":"9b8e7f7b3dbfe079","status":"done","evidence":["r21"],"gap":""},
@@ -331,7 +334,7 @@
     {"id":"117","textSha":"5b9c3734f48dc058","status":"done","evidence":["r60"],"gap":""},
     {"id":"118","textSha":"497b76dd4be61ad0","status":"done","evidence":["r61"],"gap":""},
     {"id":"119","textSha":"632b0efe773ad851","status":"done","evidence":["r62"],"gap":""},
-    {"id":"120","textSha":"d3076104ac9145f8","status":"partial","evidence":["r192"],"gap":"Batch 29 kept partial — remaining gap: \"The tail's named path (event identity and current operation provenance, scripts/release/verify-release.mjs + src/core/installJournal.js) reads no .ukit/storage/config.json toggle: verify-release.mjs is configured only through UKIT_VERIFY_* env knobs (no config.json read) and installJournal.js reads \""},
+    {"id":"120","textSha":"d3076104ac9145f8","status":"done","evidence":["r192","r200","r199"],"gap":""},
     {"id":"121","textSha":"5c4a592a8d7d71e7","status":"done","evidence":["r63"],"gap":""},
     {"id":"122","textSha":"dedddd76d70e7933","status":"done","evidence":["r64"],"gap":""},
     {"id":"123","textSha":"9002af85325ad96b","status":"done","evidence":["r65"],"gap":""},

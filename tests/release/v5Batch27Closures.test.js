@@ -11,7 +11,7 @@ const relC = 'docs/release/evidence/v5-batch27-closures.json';
 const closures = JSON.parse(fs.readFileSync(path.join(ROOT, relC), 'utf8'));
 // Later batches retried batch-27 keep-partial/retry items; items they accepted are legitimately done.
 const closedLater = new Set();
-for (const f of ['docs/release/evidence/v5-batch28-closures.json', 'docs/release/evidence/v5-batch29-closures.json']) {
+for (const f of ['docs/release/evidence/v5-batch28-closures.json', 'docs/release/evidence/v5-batch29-closures.json', 'docs/release/evidence/v5-batch30-closures.json']) {
   for (const e of JSON.parse(fs.readFileSync(path.join(ROOT, f), 'utf8')).entries.filter((x) => x.outcome === 'accepted')) closedLater.add(e.item);
 }
 const rows = new Map();
