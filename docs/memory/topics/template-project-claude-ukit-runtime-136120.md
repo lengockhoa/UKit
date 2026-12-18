@@ -1,7 +1,7 @@
 # Topic: template_project/.claude/ukit/runtime
-<!-- ukit-topic dir=template_project/.claude/ukit/runtime fingerprint=2978e0fb2a6e4c6c4a1f6ef83db24834e41fec53 files=100 -->
+<!-- ukit-topic dir=template_project/.claude/ukit/runtime fingerprint=b286d2da57fbba208a516000f54e9ed653e576a5 files=100 -->
 
-Generated skeleton for `template_project/.claude/ukit/runtime` (100 files, built 2026-12-17). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build template_project/.claude/ukit/runtime`. If the module changed since the build the page is stale: verify before relying on it.
+Generated skeleton for `template_project/.claude/ukit/runtime` (100 files, built 2026-12-18). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build template_project/.claude/ukit/runtime`. If the module changed since the build the page is stale: verify before relying on it.
 
 ## What it is for
 - `template_project/.claude/ukit/runtime/sol-review.mjs`: sol-review.mjs — runtime for `/ukit:sol-review` (Opus main + Sonnet implementer + Sol reviewer via `codex exec`). Contract: docs/plans/SOL_REVIEW_DESIGN.md. Node built-ins + sibling runti...

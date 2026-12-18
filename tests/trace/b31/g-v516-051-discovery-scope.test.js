@@ -213,10 +213,12 @@ describe('b31 lane g16: the real project/workspace discovery change did not wide
   });
 
   it('[V5-16:051 basis] no recorded pre-change caller baseline exists in the row evidence or batch closure evidence — this test records the reassessment verdict and basis', () => {
-    // the row's only evidence ref (r224) is the batch-23 re-triage record: it names the need but carries no caller set
+    // the row's original evidence ref (r224) is the batch-23 re-triage record: it names the need but carries no caller set;
+    // the batch-31 closure record (r286) is the recorded reassessment this test pins
     const row = JSON.parse(fs.readFileSync(path.join(REPO, 'docs/release/v5-trace/V5-16.json'), 'utf8'));
     const item = row.requirements.find((r) => r.id === '051');
-    expect(item.evidence).toEqual(['r224']);
+    expect(item.evidence).toContain('r224');
+    expect(item.evidence).toContain(Object.keys(row.refs).find((k) => row.refs[k] === 'doc:docs/release/evidence/v5-batch31-closures.json'));
     expect(row.refs.r224).toBe('doc:docs/release/evidence/v5-batch23-na-decisions.json');
     const triage = JSON.parse(fs.readFileSync(path.join(REPO, 'docs/release/evidence/v5-batch23-na-decisions.json'), 'utf8'));
     const decision = triage.decisions.find((d) => d.key === 'V5-16:051');
