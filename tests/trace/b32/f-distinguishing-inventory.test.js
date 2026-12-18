@@ -143,6 +143,10 @@ const F = (o = {}) => ({ ref: 'new', status: 'open', severity: 'major', blocking
 const V = (verdict, findings = []) => ({ verdict, grounds: ['g'], findings });
 const unavail = (msg = 'quota exceeded') => ({ __exit: 1, __msg: msg });
 
+// Condition-based wait (b27 pattern): poll a predicate every 10 ms with a bounded timeout —
+// never a blind real sleep.
+const waitFor = async (pred, what) => { const end = Date.now() + 15000; while (!pred()) { if (Date.now() > end) throw new Error(`timed out: ${what}`); await new Promise((r) => setTimeout(r, 10)); } };
+
 const withSolRoot = async (fn, { routeState = false } = {}) => {
   const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-b32distingo-')));
   const fdir = path.join(tmp, 'fake');
@@ -244,7 +248,10 @@ describe('b32 distingo: the ledger inventory cites real tests that distinguish t
       fs.writeFileSync(path.join(h.tmp, 'src/a.js'), 'export const a = 2;\n');
       h.script({ ...V('CẦN SỬA', [F()]), __delayMs: 1500 });
       const p = h.final();
-      await new Promise((r) => setTimeout(r, 400));
+      // condition/event-based wait: the fake codex writes call-<n>.txt at spawn, before its 1500 ms
+      // verdict delay — the edit is asserted while the reviewer is demonstrably still in flight,
+      // never on a blind sleep
+      await waitFor(() => h.ccount() >= 1, 'delayed reviewer call started');
       expect((await h.edit()).code).toBe(0); // Opus keeps working while Sol thinks
       fs.writeFileSync(path.join(h.tmp, 'src/a.js'), 'export const a = 3;\n');
       const r = await p;
