@@ -378,7 +378,11 @@
     "r363": "test:tests/trace/b29/d3-review-policy.test.js#[V5-07:178]",
     "r364": "test:tests/trace/b29/d3-review-policy.test.js#[V5-07:239]",
     "r365": "test:tests/trace/b29/d3-impact.test.js#[V5-07:278]",
-    "r366": "test:tests/trace/b29/c3-release-gate.test.js#[C3-review-platform-194] the advisor reviewer spawn preserves platform/host differences"
+    "r366": "test:tests/trace/b29/c3-release-gate.test.js#[C3-review-platform-194] the advisor reviewer spawn preserves platform/host differences",
+    "r367": "test:tests/trace/b31/vi-owner-report-from-proof.test.js#[V5-07:486] tổng kết VI của V5-07 nêu kết quả X trên Y yêu cầu đã xác minh và hành vi cụ thể đã xác minh",
+    "r368": "doc:docs/release/evidence/v5-batch31-closures.json",
+    "r369": "test:tests/trace/b31/c-template-reuse.test.js#[V5-07:009] installed/template project instructions carry the code-reuse rule: both template instruction files carry \"reuse existing code\" and \"reuse verified knowledge first\"",
+    "r370": "test:tests/trace/b31/d-scope-resolution.test.js#[V5-07:007] accepted scope resolves from the full master, authentic steering and repository policy (real buildAdvisorContext over the journaled session)"
   },
   "requirements": [
     {"id":"001","textSha":"1cc8fc0c64aef677","status":"partial","evidence":["r323"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -387,9 +391,9 @@
     {"id":"004","textSha":"56fa1a7347bc8638","status":"partial","evidence":["r1"],"gap":"A04/A14/A15/A18 acceptance ids are not mapped to tests; only A14 has a journey test, none for A04/A15/A18 sol scope"},
     {"id":"005","textSha":"c33d0e323bad9b3e","status":"done","evidence":["r356","r357"],"gap":""},
     {"id":"006","textSha":"890ab5635f32d512","status":"done","evidence":["r358","r357"],"gap":""},
-    {"id":"007","textSha":"aa2ae486d0c58842","status":"partial","evidence":["r3","r4"],"gap":"Tests prove the advisor receives the full master and steering, but none shows accepted scope is resolved as the master+steering+repo policy for this slice"},
+    {"id":"007","textSha":"aa2ae486d0c58842","status":"done","evidence":["r3","r4","r370","r368"],"gap":""},
     {"id":"008","textSha":"5ef83c8711ae6ee4","status":"done","evidence":["r5","r6","r7"],"gap":""},
-    {"id":"009","textSha":"43c9451ec8ab09ca","status":"partial","evidence":["r323"],"gap":"Batch 23 re-triage (product, not n/a): no direct test yet — needs \"template core.md/AGENTS.md reuse rule present in installed projects\""},
+    {"id":"009","textSha":"43c9451ec8ab09ca","status":"done","evidence":["r323","r369","r368"],"gap":""},
     {"id":"010","textSha":"370c35ae8719a63f","status":"done","evidence":["r8","r9","r10","r310","r304"],"gap":""},
     {"id":"011","textSha":"2ad18a73b09a8fb6","status":"done","evidence":["r314","r312"],"gap":""},
     {"id":"012","textSha":"1beee886ac1a0c48","status":"done","evidence":["r324","r325"],"gap":""},
@@ -866,7 +870,7 @@
     {"id":"483","textSha":"23baf0220298b57d","status":"partial","evidence":[],"gap":"No identification of canonical source and real user-facing caller recorded for V5-07"},
     {"id":"484","textSha":"30c06368c25fba29","status":"partial","evidence":["r35"],"gap":"No confirmation of user-owned content, compatibility, permissions and exclusions for V5-07"},
     {"id":"485","textSha":"806c0a4ec2738d88","status":"partial","evidence":[],"gap":"No final tests/review/package conditions record at the required level for V5-07"},
-    {"id":"486","textSha":"93a70301c2102016","status":"partial","evidence":[],"gap":"Vietnamese summary is a conduct artifact; no test verifies a Vietnamese task outcome report for V5-07"},
+    {"id":"486","textSha":"93a70301c2102016","status":"done","evidence":["r367","r368"],"gap":""},
     {"id":"487","textSha":"b09b795cac18ddf0","status":"partial","evidence":["r1","r14"],"gap":"Only fixture evidence (fake codex), no real Sol invocation evidence to report"},
     {"id":"488","textSha":"034f1b79129aff2f","status":"done","evidence":["r187"],"gap":""},
     {"id":"489","textSha":"1fc9015d1dcb78b0","status":"partial","evidence":["r63","r77"],"gap":"Fixture evidence for timing; no current evidence statement for the report"},

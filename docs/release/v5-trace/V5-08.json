@@ -407,7 +407,11 @@
     "r392": "test:tests/trace/b29/s3-missiongate-settings.test.js#[V5-08:150] the gate reconciles the CURRENT source state at every stop: a new owner prompt changes the block items without any restart",
     "r393": "test:tests/trace/b29/f3-worktree-platform.test.js#[V5-08:194] allocation binds to the current checkout HEAD, the realpath project identity (also through a host symlink alias) and the run-cursor owner scope",
     "r394": "test:tests/trace/b30/cfg-plan-hostproc.test.js#[V5-08:059] canonical handoff, checkpoint, and job state read no config.json: real suspend, verified next, and deadline recovery consume zero config reads",
-    "r395": "doc:docs/release/evidence/v5-batch30-closures.json"
+    "r395": "doc:docs/release/evidence/v5-batch30-closures.json",
+    "r396": "test:tests/trace/b31/vi-owner-report-from-proof.test.js#[V5-08:494] V5-08 nêu ứng viên cuối chính xác kèm phiên bản, describe và giới hạn host, nền tảng, fixture",
+    "r397": "doc:docs/release/evidence/v5-batch31-closures.json",
+    "r398": "test:tests/trace/b31/c-template-reuse.test.js#[V5-08:009] installed/template project instructions carry the code-reuse rule: both template instruction files carry \"reuse existing code\" and \"reuse verified knowledge first\"",
+    "r399": "test:tests/trace/b31/d-scope-resolution.test.js#[V5-08:007] accepted scope resolves from the full master, authentic steering and repository policy (real buildAdvisorContext over the journaled session)"
   },
   "requirements": [
     {"id":"001","textSha":"ed0033fa3edf5dc6","status":"partial","evidence":["r1"],"gap":"Restore journeys are fixture-based; no test proves V5-08 was implemented and verified through the installed workflow"},
@@ -416,9 +420,9 @@
     {"id":"004","textSha":"d4f1babeff832c5c","status":"partial","evidence":["r1","r7","r8"],"gap":"A02/A03/A22/A33 partly covered by fixtures; no test mapped to A16-A19 ids and none against a real installed v4 consumer"},
     {"id":"005","textSha":"c33d0e323bad9b3e","status":"done","evidence":["r388","r389"],"gap":""},
     {"id":"006","textSha":"890ab5635f32d512","status":"done","evidence":["r390","r389"],"gap":""},
-    {"id":"007","textSha":"aa2ae486d0c58842","status":"partial","evidence":["r9"],"gap":"Raw master recovered verbatim after restore; no test resolves accepted scope from master plus steering plus repo policy"},
+    {"id":"007","textSha":"aa2ae486d0c58842","status":"done","evidence":["r9","r399","r397"],"gap":""},
     {"id":"008","textSha":"5ef83c8711ae6ee4","status":"done","evidence":["r10","r11","r12"],"gap":""},
-    {"id":"009","textSha":"43c9451ec8ab09ca","status":"partial","evidence":["r356"],"gap":"Batch 23 re-triage (product, not n/a): no direct test yet — needs \"template core.md/AGENTS.md reuse rule present in installed projects\""},
+    {"id":"009","textSha":"43c9451ec8ab09ca","status":"done","evidence":["r356","r398","r397"],"gap":""},
     {"id":"010","textSha":"370c35ae8719a63f","status":"done","evidence":["r13","r14","r331","r330"],"gap":""},
     {"id":"011","textSha":"2ad18a73b09a8fb6","status":"done","evidence":["r357","r358"],"gap":""},
     {"id":"012","textSha":"1beee886ac1a0c48","status":"done","evidence":["r359","r358"],"gap":""},
@@ -903,7 +907,7 @@
     {"id":"491","textSha":"54cbf41323d7ea5d","status":"done","evidence":["r200"],"gap":""},
     {"id":"492","textSha":"7ba73c4b171a1cde","status":"partial","evidence":["r89"],"gap":"Fixture evidence only; no current evidence statement for the report"},
     {"id":"493","textSha":"5dc15a62f9272b02","status":"partial","evidence":[],"gap":"No report carrying the remaining workstream proof for STOP, project identity, upgrade and end-to-end recovery"},
-    {"id":"494","textSha":"176209907f52d32d","status":"partial","evidence":[],"gap":"No statement of final candidate and host/platform/fixture limits"},
+    {"id":"494","textSha":"176209907f52d32d","status":"done","evidence":["r396","r397"],"gap":""},
     {"id":"495","textSha":"fc402dd25a6efc52","status":"partial","evidence":[],"gap":"No before/after measurements stated with workload and comparability conditions"},
     {"id":"496","textSha":"7c53b91410342dd9","status":"done","evidence":["r311","r312","r317","r318"],"gap":""},
     {"id":"497","textSha":"b700dd260704c180","status":"done","evidence":["r316"],"gap":""},

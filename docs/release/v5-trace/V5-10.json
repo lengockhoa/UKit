@@ -357,7 +357,10 @@
     "r342": "test:tests/trace/b29/c3-release-gate.test.js#[C3-guard-native-exit-369] only a real native exit 0 gates a publish",
     "r343": "test:tests/trace/b30/cfg-ledger-journal.test.js#[V5-10:211] the evidence-derived owner report reads no config.json: real ledger/empty-evidence evaluation consumes zero config reads",
     "r344": "doc:docs/release/evidence/v5-batch30-closures.json",
-    "r345": "test:tests/trace/b30/proof-final-guard-receipts.test.js#[proof-10-415] after a real candidate change a receipt citing an old candidate's run (its command or its result sha) stays unbound and the audit refuses it"
+    "r345": "test:tests/trace/b30/proof-final-guard-receipts.test.js#[proof-10-415] after a real candidate change a receipt citing an old candidate's run (its command or its result sha) stays unbound and the audit refuses it",
+    "r346": "test:tests/trace/b31/c-template-reuse.test.js#[V5-10:009] installed/template project instructions carry the code-reuse rule: both template instruction files carry \"reuse existing code\" and \"reuse verified knowledge first\"",
+    "r347": "doc:docs/release/evidence/v5-batch31-closures.json",
+    "r348": "test:tests/trace/b31/d-scope-resolution.test.js#[V5-10:007] accepted scope resolves from the full master, authentic steering and repository policy (real buildAdvisorContext over the journaled session)"
   },
   "requirements": [
     {"id":"001","textSha":"33b1f854b9ba9200","status":"partial","evidence":["r294"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -366,9 +369,9 @@
     {"id":"004","textSha":"a92fef9256a47b40","status":"na","evidence":["r294"],"gap":"N/A (Sol+Opus, owner-delegated 2026-12-16): na:heading — Crosswalk pointer to A-items; states no obligation of its own. (\"Use A01, A13 through A18, A20, A21, A35, and A38 as acceptance references for the cases...\")"},
     {"id":"005","textSha":"c33d0e323bad9b3e","status":"done","evidence":["r1","r327","r328"],"gap":""},
     {"id":"006","textSha":"890ab5635f32d512","status":"done","evidence":["r329","r328"],"gap":""},
-    {"id":"007","textSha":"aa2ae486d0c58842","status":"partial","evidence":["r2","r3"],"gap":"audit downgrade: Only master tail-requirement retention/spans tested; authentic steering and repository policy in scope resolution not exercised"},
+    {"id":"007","textSha":"aa2ae486d0c58842","status":"done","evidence":["r2","r3","r348","r347"],"gap":""},
     {"id":"008","textSha":"5ef83c8711ae6ee4","status":"done","evidence":["r1","r4","r275","r270"],"gap":""},
-    {"id":"009","textSha":"43c9451ec8ab09ca","status":"partial","evidence":["r294"],"gap":"Batch 23 re-triage (product, not n/a): no direct test yet — needs \"template core.md/AGENTS.md reuse rule present in installed projects\""},
+    {"id":"009","textSha":"43c9451ec8ab09ca","status":"done","evidence":["r294","r346","r347"],"gap":""},
     {"id":"010","textSha":"370c35ae8719a63f","status":"done","evidence":["r5","r6","r274","r270"],"gap":""},
     {"id":"011","textSha":"2ad18a73b09a8fb6","status":"done","evidence":["r295","r296"],"gap":""},
     {"id":"012","textSha":"1beee886ac1a0c48","status":"done","evidence":["r297","r296"],"gap":""},

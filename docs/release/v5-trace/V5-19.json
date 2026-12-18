@@ -212,7 +212,10 @@
     "r197": "test:tests/trace/b29/d3-memory.test.js#[V5-19:208]",
     "r198": "test:tests/trace/b30/cfg-plan-hostproc.test.js#[V5-19:059] existing events, support path, and task state read no config.json: real event append, evidence, decision validity consume zero config reads",
     "r199": "doc:docs/release/evidence/v5-batch30-closures.json",
-    "r200": "test:tests/trace/b30/cfg-release-provenance.test.js#[V5-19:120] the enumerated config surface is empty and the real install journal (event identity + provenance records) consumes zero config reads"
+    "r200": "test:tests/trace/b30/cfg-release-provenance.test.js#[V5-19:120] the enumerated config surface is empty and the real install journal (event identity + provenance records) consumes zero config reads",
+    "r201": "test:tests/trace/b31/c-template-reuse.test.js#[V5-19:009] installed/template project instructions carry the code-reuse rule: both template instruction files carry \"reuse existing code\" and \"reuse verified knowledge first\"",
+    "r202": "doc:docs/release/evidence/v5-batch31-closures.json",
+    "r203": "test:tests/trace/b31/d-scope-resolution.test.js#[V5-19:007] accepted scope resolves from the full master, authentic steering and repository policy (real buildAdvisorContext over the journaled session)"
   },
   "requirements": [
     {"id":"001","textSha":"dfbe694e2947e75e","status":"partial","evidence":["r173"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -221,9 +224,9 @@
     {"id":"004","textSha":"faeef42f6101f4bd","status":"na","evidence":["r173"],"gap":"N/A (Sol+Opus, owner-delegated 2026-12-16): na:heading — \"Use A16, A17, A19, A22, A31, and A32 as acceptance references for the cases and support...\" is a crosswalk pointer to T/A reference IDs and states no obligation of its own."},
     {"id":"005","textSha":"c33d0e323bad9b3e","status":"partial","evidence":["r173"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Mission/task record in the runtime showing the joined or created root task.\""},
     {"id":"006","textSha":"890ab5635f32d512","status":"partial","evidence":["r173"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Mission/task record in the runtime showing the joined or created root task.\""},
-    {"id":"007","textSha":"aa2ae486d0c58842","status":"partial","evidence":["r173"],"gap":"Batch 23 re-triage (product, not n/a): no direct test yet — needs \"Shipped intake/scope-resolution behaviour (sol-review master admission + playbook scope step) with a test or transcript showing scope resolved from master + steering + policy.\""},
+    {"id":"007","textSha":"aa2ae486d0c58842","status":"done","evidence":["r173","r203","r202"],"gap":""},
     {"id":"008","textSha":"5ef83c8711ae6ee4","status":"done","evidence":["r167","r165"],"gap":""},
-    {"id":"009","textSha":"43c9451ec8ab09ca","status":"partial","evidence":["r173"],"gap":"Batch 23 re-triage (product, not n/a): no direct test yet — needs \"template core.md/AGENTS.md reuse rule present in installed projects\""},
+    {"id":"009","textSha":"43c9451ec8ab09ca","status":"done","evidence":["r173","r201","r202"],"gap":""},
     {"id":"010","textSha":"370c35ae8719a63f","status":"done","evidence":["r166","r165"],"gap":""},
     {"id":"011","textSha":"2ad18a73b09a8fb6","status":"done","evidence":["r1","r2","r3","r4"],"gap":""},
     {"id":"012","textSha":"1beee886ac1a0c48","status":"done","evidence":["r173","r174","r175"],"gap":""},

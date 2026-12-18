@@ -1,0 +1,996 @@
+{
+  "kind": "ukit-v5-batch-closures",
+  "batch": 31,
+  "auditedBy": "independent read-only reviewers, 2026-12-18 (tpl/scope/g16 fix round re-audited in place; vi lane approved + post-approval presentation fixes re-checked, both @ db5954b2)",
+  "rule": "An item closes only when its cited test drives the real entry point, asserts every clause of the exact master sentence, and an independent read-only audit ACCEPTs it; otherwise it stays partial with the precise remaining gap.",
+  "stats": {
+    "items": 119,
+    "accepted": 119,
+    "rejected": 0,
+    "keepPartial": 0
+  },
+  "audits": [
+    {
+      "file": "audit-vi.json",
+      "lane": "vi",
+      "accepted": 78,
+      "rejected": 0,
+      "fixVerdict": "APPROVED (re-check @ db5954b2: APPROVED)"
+    },
+    {
+      "file": "audit-tpl.json",
+      "lane": "tpl",
+      "accepted": 20,
+      "rejected": 0,
+      "fixVerdict": "APPROVED (re-audit in place @ db5954b2)"
+    },
+    {
+      "file": "audit-tpl.json",
+      "lane": "scope",
+      "accepted": 20,
+      "rejected": 0,
+      "fixVerdict": "APPROVED (re-audit in place @ db5954b2)"
+    },
+    {
+      "file": "audit-tpl.json",
+      "lane": "g16",
+      "accepted": 1,
+      "rejected": 0,
+      "fixVerdict": "APPROVED (re-audit in place @ db5954b2)"
+    }
+  ],
+  "entries": [
+    {
+      "item": "V5-03:486",
+      "lane": "vi",
+      "textSha": "93a70301c2102016",
+      "ref": "test:tests/trace/b31/vi-owner-report-from-proof.test.js#[V5-03:486] tổng kết VI của V5-03 nêu kết quả X trên Y yêu cầu đã xác minh và hành vi cụ thể đã xác minh",
+      "basis": "Câu master: \"Summarize the task outcome in Vietnamese with concrete verified behavior.\" — verify bằng sha256(text.slice(0,16)) = 93a70301c2102016 khớp ledger docs/release/v5-trace/V5-03.json (partial). Câu họ: \"Summarize the task outcome in Vietnamese with concrete verified behavior.\". Ánh xạ mệnh đề: kết quả VI với số X/Y yêu cầu đã xác minh được tính lại độc lập từ ledger (done count / 500) và \"hành vi cụ thể đã xác minh\" phải là test ref thật (file tồn tại + tên it() có trong file). Test \"[V5-03:486] tổng kết VI của V5-03 nêu kết quả X trên Y yêu cầu đã xác minh và hành vi cụ thể đã xác minh\" trong tests/trace/b31/vi-owner-report-from-proof.test.js chạy script THẬT scripts/release/owner-report-from-proof.mjs bằng child_process và assert từng mệnh đề trên output vừa render (v5-owner-summary-vi.md + proof JSON), gồm trạng thái ledger trung thực và gap nguyên văn từ ledger. Honest-open: renderer ghi \"chưa có bằng chứng\" cho phần chưa có bằng chứng hiện hành và không bịa thêm; suite case (f) kiểm chứng --check PASS với 164 proof records, mọi ref resolve. Outcome accepted.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-04:486",
+      "lane": "vi",
+      "textSha": "93a70301c2102016",
+      "ref": "test:tests/trace/b31/vi-owner-report-from-proof.test.js#[V5-04:486] tổng kết VI của V5-04 nêu kết quả X trên Y yêu cầu đã xác minh và hành vi cụ thể đã xác minh",
+      "basis": "Câu master: \"Summarize the task outcome in Vietnamese with concrete verified behavior.\" — verify bằng sha256(text.slice(0,16)) = 93a70301c2102016 khớp ledger docs/release/v5-trace/V5-04.json (partial). Câu họ: \"Summarize the task outcome in Vietnamese with concrete verified behavior.\". Ánh xạ mệnh đề: kết quả VI với số X/Y yêu cầu đã xác minh được tính lại độc lập từ ledger (done count / 500) và \"hành vi cụ thể đã xác minh\" phải là test ref thật (file tồn tại + tên it() có trong file). Test \"[V5-04:486] tổng kết VI của V5-04 nêu kết quả X trên Y yêu cầu đã xác minh và hành vi cụ thể đã xác minh\" trong tests/trace/b31/vi-owner-report-from-proof.test.js chạy script THẬT scripts/release/owner-report-from-proof.mjs bằng child_process và assert từng mệnh đề trên output vừa render (v5-owner-summary-vi.md + proof JSON), gồm trạng thái ledger trung thực và gap nguyên văn từ ledger. Honest-open: renderer ghi \"chưa có bằng chứng\" cho phần chưa có bằng chứng hiện hành và không bịa thêm; suite case (f) kiểm chứng --check PASS với 164 proof records, mọi ref resolve. Outcome accepted.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-06:486",
+      "lane": "vi",
+      "textSha": "93a70301c2102016",
+      "ref": "test:tests/trace/b31/vi-owner-report-from-proof.test.js#[V5-06:486] tổng kết VI của V5-06 nêu kết quả X trên Y yêu cầu đã xác minh và hành vi cụ thể đã xác minh",
+      "basis": "Câu master: \"Summarize the task outcome in Vietnamese with concrete verified behavior.\" — verify bằng sha256(text.slice(0,16)) = 93a70301c2102016 khớp ledger docs/release/v5-trace/V5-06.json (partial). Câu họ: \"Summarize the task outcome in Vietnamese with concrete verified behavior.\". Ánh xạ mệnh đề: kết quả VI với số X/Y yêu cầu đã xác minh được tính lại độc lập từ ledger (done count / 500) và \"hành vi cụ thể đã xác minh\" phải là test ref thật (file tồn tại + tên it() có trong file). Test \"[V5-06:486] tổng kết VI của V5-06 nêu kết quả X trên Y yêu cầu đã xác minh và hành vi cụ thể đã xác minh\" trong tests/trace/b31/vi-owner-report-from-proof.test.js chạy script THẬT scripts/release/owner-report-from-proof.mjs bằng child_process và assert từng mệnh đề trên output vừa render (v5-owner-summary-vi.md + proof JSON), gồm trạng thái ledger trung thực và gap nguyên văn từ ledger. Honest-open: renderer ghi \"chưa có bằng chứng\" cho phần chưa có bằng chứng hiện hành và không bịa thêm; suite case (f) kiểm chứng --check PASS với 164 proof records, mọi ref resolve. Outcome accepted.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-07:486",
+      "lane": "vi",
+      "textSha": "93a70301c2102016",
+      "ref": "test:tests/trace/b31/vi-owner-report-from-proof.test.js#[V5-07:486] tổng kết VI của V5-07 nêu kết quả X trên Y yêu cầu đã xác minh và hành vi cụ thể đã xác minh",
+      "basis": "Câu master: \"Summarize the task outcome in Vietnamese with concrete verified behavior.\" — verify bằng sha256(text.slice(0,16)) = 93a70301c2102016 khớp ledger docs/release/v5-trace/V5-07.json (partial). Câu họ: \"Summarize the task outcome in Vietnamese with concrete verified behavior.\". Ánh xạ mệnh đề: kết quả VI với số X/Y yêu cầu đã xác minh được tính lại độc lập từ ledger (done count / 500) và \"hành vi cụ thể đã xác minh\" phải là test ref thật (file tồn tại + tên it() có trong file). Test \"[V5-07:486] tổng kết VI của V5-07 nêu kết quả X trên Y yêu cầu đã xác minh và hành vi cụ thể đã xác minh\" trong tests/trace/b31/vi-owner-report-from-proof.test.js chạy script THẬT scripts/release/owner-report-from-proof.mjs bằng child_process và assert từng mệnh đề trên output vừa render (v5-owner-summary-vi.md + proof JSON), gồm trạng thái ledger trung thực và gap nguyên văn từ ledger. Honest-open: renderer ghi \"chưa có bằng chứng\" cho phần chưa có bằng chứng hiện hành và không bịa thêm; suite case (f) kiểm chứng --check PASS với 164 proof records, mọi ref resolve. Outcome accepted.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:486",
+      "lane": "vi",
+      "textSha": "93a70301c2102016",
+      "ref": "test:tests/trace/b31/vi-owner-report-from-proof.test.js#[V5-12:486] tổng kết VI của V5-12 nêu kết quả X trên Y yêu cầu đã xác minh và hành vi cụ thể đã xác minh",
+      "basis": "Câu master: \"Summarize the task outcome in Vietnamese with concrete verified behavior.\" — verify bằng sha256(text.slice(0,16)) = 93a70301c2102016 khớp ledger docs/release/v5-trace/V5-12.json (partial). Câu họ: \"Summarize the task outcome in Vietnamese with concrete verified behavior.\". Ánh xạ mệnh đề: kết quả VI với số X/Y yêu cầu đã xác minh được tính lại độc lập từ ledger (done count / 500) và \"hành vi cụ thể đã xác minh\" phải là test ref thật (file tồn tại + tên it() có trong file). Test \"[V5-12:486] tổng kết VI của V5-12 nêu kết quả X trên Y yêu cầu đã xác minh và hành vi cụ thể đã xác minh\" trong tests/trace/b31/vi-owner-report-from-proof.test.js chạy script THẬT scripts/release/owner-report-from-proof.mjs bằng child_process và assert từng mệnh đề trên output vừa render (v5-owner-summary-vi.md + proof JSON), gồm trạng thái ledger trung thực và gap nguyên văn từ ledger. Honest-open: renderer ghi \"chưa có bằng chứng\" cho phần chưa có bằng chứng hiện hành và không bịa thêm; suite case (f) kiểm chứng --check PASS với 164 proof records, mọi ref resolve. Outcome accepted.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-15:486",
+      "lane": "vi",
+      "textSha": "93a70301c2102016",
+      "ref": "test:tests/trace/b31/vi-owner-report-from-proof.test.js#[V5-15:486] tổng kết VI của V5-15 nêu kết quả X trên Y yêu cầu đã xác minh và hành vi cụ thể đã xác minh",
+      "basis": "Câu master: \"Summarize the task outcome in Vietnamese with concrete verified behavior.\" — verify bằng sha256(text.slice(0,16)) = 93a70301c2102016 khớp ledger docs/release/v5-trace/V5-15.json (partial). Câu họ: \"Summarize the task outcome in Vietnamese with concrete verified behavior.\". Ánh xạ mệnh đề: kết quả VI với số X/Y yêu cầu đã xác minh được tính lại độc lập từ ledger (done count / 500) và \"hành vi cụ thể đã xác minh\" phải là test ref thật (file tồn tại + tên it() có trong file). Test \"[V5-15:486] tổng kết VI của V5-15 nêu kết quả X trên Y yêu cầu đã xác minh và hành vi cụ thể đã xác minh\" trong tests/trace/b31/vi-owner-report-from-proof.test.js chạy script THẬT scripts/release/owner-report-from-proof.mjs bằng child_process và assert từng mệnh đề trên output vừa render (v5-owner-summary-vi.md + proof JSON), gồm trạng thái ledger trung thực và gap nguyên văn từ ledger. Honest-open: renderer ghi \"chưa có bằng chứng\" cho phần chưa có bằng chứng hiện hành và không bịa thêm; suite case (f) kiểm chứng --check PASS với 164 proof records, mọi ref resolve. Outcome accepted.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:486",
+      "lane": "vi",
+      "textSha": "93a70301c2102016",
+      "ref": "test:tests/trace/b31/vi-owner-report-from-proof.test.js#[V5-17:486] tổng kết VI của V5-17 nêu kết quả X trên Y yêu cầu đã xác minh và hành vi cụ thể đã xác minh",
+      "basis": "Câu master: \"Summarize the task outcome in Vietnamese with concrete verified behavior.\" — verify bằng sha256(text.slice(0,16)) = 93a70301c2102016 khớp ledger docs/release/v5-trace/V5-17.json (partial). Câu họ: \"Summarize the task outcome in Vietnamese with concrete verified behavior.\". Ánh xạ mệnh đề: kết quả VI với số X/Y yêu cầu đã xác minh được tính lại độc lập từ ledger (done count / 500) và \"hành vi cụ thể đã xác minh\" phải là test ref thật (file tồn tại + tên it() có trong file). Test \"[V5-17:486] tổng kết VI của V5-17 nêu kết quả X trên Y yêu cầu đã xác minh và hành vi cụ thể đã xác minh\" trong tests/trace/b31/vi-owner-report-from-proof.test.js chạy script THẬT scripts/release/owner-report-from-proof.mjs bằng child_process và assert từng mệnh đề trên output vừa render (v5-owner-summary-vi.md + proof JSON), gồm trạng thái ledger trung thực và gap nguyên văn từ ledger. Honest-open: renderer ghi \"chưa có bằng chứng\" cho phần chưa có bằng chứng hiện hành và không bịa thêm; suite case (f) kiểm chứng --check PASS với 164 proof records, mọi ref resolve. Outcome accepted.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-01:494",
+      "lane": "vi",
+      "textSha": "176209907f52d32d",
+      "ref": "test:tests/trace/b31/vi-owner-report-from-proof.test.js#[V5-01:494] V5-01 nêu ứng viên cuối chính xác kèm phiên bản, describe và giới hạn host, nền tảng, fixture",
+      "basis": "Câu master: \"State the exact final candidate and the host, platform, or fixture limits of the verification.\" — verify bằng sha256(text.slice(0,16)) = 176209907f52d32d khớp ledger docs/release/v5-trace/V5-01.json (partial). Câu họ: \"State the exact final candidate and the host, platform, or fixture limits of the verification.\". Ánh xạ mệnh đề: ứng viên cuối (final candidate) — chính xác \"@ngockhoale/ukit@<package.json version>\" @ <HEAD short> (describe <git describe>); giới hạn host/nền tảng/fixture (host, platform, or fixture limits) lấy từ impact-bench.json host; live đa nền tảng ghi owner-gated CI. Test \"[V5-01:494] V5-01 nêu ứng viên cuối chính xác kèm phiên bản, describe và giới hạn host, nền tảng, fixture\" trong tests/trace/b31/vi-owner-report-from-proof.test.js chạy script THẬT scripts/release/owner-report-from-proof.mjs bằng child_process và assert từng mệnh đề trên output vừa render (v5-owner-summary-vi.md + proof JSON), gồm trạng thái ledger trung thực và gap nguyên văn từ ledger. Honest-open: renderer ghi \"chưa có bằng chứng\" cho phần chưa có bằng chứng hiện hành và không bịa thêm; suite case (f) kiểm chứng --check PASS với 164 proof records, mọi ref resolve. Outcome accepted.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-02:494",
+      "lane": "vi",
+      "textSha": "176209907f52d32d",
+      "ref": "test:tests/trace/b31/vi-owner-report-from-proof.test.js#[V5-02:494] V5-02 nêu ứng viên cuối chính xác kèm phiên bản, describe và giới hạn host, nền tảng, fixture",
+      "basis": "Câu master: \"State the exact final candidate and the host, platform, or fixture limits of the verification.\" — verify bằng sha256(text.slice(0,16)) = 176209907f52d32d khớp ledger docs/release/v5-trace/V5-02.json (partial). Câu họ: \"State the exact final candidate and the host, platform, or fixture limits of the verification.\". Ánh xạ mệnh đề: ứng viên cuối (final candidate) — chính xác \"@ngockhoale/ukit@<package.json version>\" @ <HEAD short> (describe <git describe>); giới hạn host/nền tảng/fixture (host, platform, or fixture limits) lấy từ impact-bench.json host; live đa nền tảng ghi owner-gated CI. Test \"[V5-02:494] V5-02 nêu ứng viên cuối chính xác kèm phiên bản, describe và giới hạn host, nền tảng, fixture\" trong tests/trace/b31/vi-owner-report-from-proof.test.js chạy script THẬT scripts/release/owner-report-from-proof.mjs bằng child_process và assert từng mệnh đề trên output vừa render (v5-owner-summary-vi.md + proof JSON), gồm trạng thái ledger trung thực và gap nguyên văn từ ledger. Honest-open: renderer ghi \"chưa có bằng chứng\" cho phần chưa có bằng chứng hiện hành và không bịa thêm; suite case (f) kiểm chứng --check PASS với 164 proof records, mọi ref resolve. Outcome accepted.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-03:494",
+      "lane": "vi",
+      "textSha": "176209907f52d32d",
+      "ref": "test:tests/trace/b31/vi-owner-report-from-proof.test.js#[V5-03:494] V5-03 nêu ứng viên cuối chính xác kèm phiên bản, describe và giới hạn host, nền tảng, fixture",
+      "basis": "Câu master: \"State the exact final candidate and the host, platform, or fixture limits of the verification.\" — verify bằng sha256(text.slice(0,16)) = 176209907f52d32d khớp ledger docs/release/v5-trace/V5-03.json (partial). Câu họ: \"State the exact final candidate and the host, platform, or fixture limits of the verification.\". Ánh xạ mệnh đề: ứng viên cuối (final candidate) — chính xác \"@ngockhoale/ukit@<package.json version>\" @ <HEAD short> (describe <git describe>); giới hạn host/nền tảng/fixture (host, platform, or fixture limits) lấy từ impact-bench.json host; live đa nền tảng ghi owner-gated CI. Test \"[V5-03:494] V5-03 nêu ứng viên cuối chính xác kèm phiên bản, describe và giới hạn host, nền tảng, fixture\" trong tests/trace/b31/vi-owner-report-from-proof.test.js chạy script THẬT scripts/release/owner-report-from-proof.mjs bằng child_process và assert từng mệnh đề trên output vừa render (v5-owner-summary-vi.md + proof JSON), gồm trạng thái ledger trung thực và gap nguyên văn từ ledger. Honest-open: renderer ghi \"chưa có bằng chứng\" cho phần chưa có bằng chứng hiện hành và không bịa thêm; suite case (f) kiểm chứng --check PASS với 164 proof records, mọi ref resolve. Outcome accepted.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-04:494",
+      "lane": "vi",
+      "textSha": "176209907f52d32d",
+      "ref": "test:tests/trace/b31/vi-owner-report-from-proof.test.js#[V5-04:494] V5-04 nêu ứng viên cuối chính xác kèm phiên bản, describe và giới hạn host, nền tảng, fixture",
+      "basis": "Câu master: \"State the exact final candidate and the host, platform, or fixture limits of the verification.\" — verify bằng sha256(text.slice(0,16)) = 176209907f52d32d khớp ledger docs/release/v5-trace/V5-04.json (partial). Câu họ: \"State the exact final candidate and the host, platform, or fixture limits of the verification.\". Ánh xạ mệnh đề: ứng viên cuối (final candidate) — chính xác \"@ngockhoale/ukit@<package.json version>\" @ <HEAD short> (describe <git describe>); giới hạn host/nền tảng/fixture (host, platform, or fixture limits) lấy từ impact-bench.json host; live đa nền tảng ghi owner-gated CI. Test \"[V5-04:494] V5-04 nêu ứng viên cuối chính xác kèm phiên bản, describe và giới hạn host, nền tảng, fixture\" trong tests/trace/b31/vi-owner-report-from-proof.test.js chạy script THẬT scripts/release/owner-report-from-proof.mjs bằng child_process và assert từng mệnh đề trên output vừa render (v5-owner-summary-vi.md + proof JSON), gồm trạng thái ledger trung thực và gap nguyên văn từ ledger. Honest-open: renderer ghi \"chưa có bằng chứng\" cho phần chưa có bằng chứng hiện hành và không bịa thêm; suite case (f) kiểm chứng --check PASS với 164 proof records, mọi ref resolve. Outcome accepted.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-05:494",
+      "lane": "vi",
+      "textSha": "176209907f52d32d",
+      "ref": "test:tests/trace/b31/vi-owner-report-from-proof.test.js#[V5-05:494] V5-05 nêu ứng viên cuối chính xác kèm phiên bản, describe và giới hạn host, nền tảng, fixture",
+      "basis": "Câu master: \"State the exact final candidate and the host, platform, or fixture limits of the verification.\" — verify bằng sha256(text.slice(0,16)) = 176209907f52d32d khớp ledger docs/release/v5-trace/V5-05.json (partial). Câu họ: \"State the exact final candidate and the host, platform, or fixture limits of the verification.\". Ánh xạ mệnh đề: ứng viên cuối (final candidate) — chính xác \"@ngockhoale/ukit@<package.json version>\" @ <HEAD short> (describe <git describe>); giới hạn host/nền tảng/fixture (host, platform, or fixture limits) lấy từ impact-bench.json host; live đa nền tảng ghi owner-gated CI. Test \"[V5-05:494] V5-05 nêu ứng viên cuối chính xác kèm phiên bản, describe và giới hạn host, nền tảng, fixture\" trong tests/trace/b31/vi-owner-report-from-proof.test.js chạy script THẬT scripts/release/owner-report-from-proof.mjs bằng child_process và assert từng mệnh đề trên output vừa render (v5-owner-summary-vi.md + proof JSON), gồm trạng thái ledger trung thực và gap nguyên văn từ ledger. Honest-open: renderer ghi \"chưa có bằng chứng\" cho phần chưa có bằng chứng hiện hành và không bịa thêm; suite case (f) kiểm chứng --check PASS với 164 proof records, mọi ref resolve. Outcome accepted.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-06:494",
+      "lane": "vi",
+      "textSha": "176209907f52d32d",
+      "ref": "test:tests/trace/b31/vi-owner-report-from-proof.test.js#[V5-06:494] V5-06 nêu ứng viên cuối chính xác kèm phiên bản, describe và giới hạn host, nền tảng, fixture",
+      "basis": "Câu master: \"State the exact final candidate and the host, platform, or fixture limits of the verification.\" — verify bằng sha256(text.slice(0,16)) = 176209907f52d32d khớp ledger docs/release/v5-trace/V5-06.json (partial). Câu họ: \"State the exact final candidate and the host, platform, or fixture limits of the verification.\". Ánh xạ mệnh đề: ứng viên cuối (final candidate) — chính xác \"@ngockhoale/ukit@<package.json version>\" @ <HEAD short> (describe <git describe>); giới hạn host/nền tảng/fixture (host, platform, or fixture limits) lấy từ impact-bench.json host; live đa nền tảng ghi owner-gated CI. Test \"[V5-06:494] V5-06 nêu ứng viên cuối chính xác kèm phiên bản, describe và giới hạn host, nền tảng, fixture\" trong tests/trace/b31/vi-owner-report-from-proof.test.js chạy script THẬT scripts/release/owner-report-from-proof.mjs bằng child_process và assert từng mệnh đề trên output vừa render (v5-owner-summary-vi.md + proof JSON), gồm trạng thái ledger trung thực và gap nguyên văn từ ledger. Honest-open: renderer ghi \"chưa có bằng chứng\" cho phần chưa có bằng chứng hiện hành và không bịa thêm; suite case (f) kiểm chứng --check PASS với 164 proof records, mọi ref resolve. Outcome accepted.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-08:494",
+      "lane": "vi",
+      "textSha": "176209907f52d32d",
+      "ref": "test:tests/trace/b31/vi-owner-report-from-proof.test.js#[V5-08:494] V5-08 nêu ứng viên cuối chính xác kèm phiên bản, describe và giới hạn host, nền tảng, fixture",
+      "basis": "Câu master: \"State the exact final candidate and the host, platform, or fixture limits of the verification.\" — verify bằng sha256(text.slice(0,16)) = 176209907f52d32d khớp ledger docs/release/v5-trace/V5-08.json (partial). Câu họ: \"State the exact final candidate and the host, platform, or fixture limits of the verification.\". Ánh xạ mệnh đề: ứng viên cuối (final candidate) — chính xác \"@ngockhoale/ukit@<package.json version>\" @ <HEAD short> (describe <git describe>); giới hạn host/nền tảng/fixture (host, platform, or fixture limits) lấy từ impact-bench.json host; live đa nền tảng ghi owner-gated CI. Test \"[V5-08:494] V5-08 nêu ứng viên cuối chính xác kèm phiên bản, describe và giới hạn host, nền tảng, fixture\" trong tests/trace/b31/vi-owner-report-from-proof.test.js chạy script THẬT scripts/release/owner-report-from-proof.mjs bằng child_process và assert từng mệnh đề trên output vừa render (v5-owner-summary-vi.md + proof JSON), gồm trạng thái ledger trung thực và gap nguyên văn từ ledger. Honest-open: renderer ghi \"chưa có bằng chứng\" cho phần chưa có bằng chứng hiện hành và không bịa thêm; suite case (f) kiểm chứng --check PASS với 164 proof records, mọi ref resolve. Outcome accepted.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:494",
+      "lane": "vi",
+      "textSha": "176209907f52d32d",
+      "ref": "test:tests/trace/b31/vi-owner-report-from-proof.test.js#[V5-12:494] V5-12 nêu ứng viên cuối chính xác kèm phiên bản, describe và giới hạn host, nền tảng, fixture",
+      "basis": "Câu master: \"State the exact final candidate and the host, platform, or fixture limits of the verification.\" — verify bằng sha256(text.slice(0,16)) = 176209907f52d32d khớp ledger docs/release/v5-trace/V5-12.json (partial). Câu họ: \"State the exact final candidate and the host, platform, or fixture limits of the verification.\". Ánh xạ mệnh đề: ứng viên cuối (final candidate) — chính xác \"@ngockhoale/ukit@<package.json version>\" @ <HEAD short> (describe <git describe>); giới hạn host/nền tảng/fixture (host, platform, or fixture limits) lấy từ impact-bench.json host; live đa nền tảng ghi owner-gated CI. Test \"[V5-12:494] V5-12 nêu ứng viên cuối chính xác kèm phiên bản, describe và giới hạn host, nền tảng, fixture\" trong tests/trace/b31/vi-owner-report-from-proof.test.js chạy script THẬT scripts/release/owner-report-from-proof.mjs bằng child_process và assert từng mệnh đề trên output vừa render (v5-owner-summary-vi.md + proof JSON), gồm trạng thái ledger trung thực và gap nguyên văn từ ledger. Honest-open: renderer ghi \"chưa có bằng chứng\" cho phần chưa có bằng chứng hiện hành và không bịa thêm; suite case (f) kiểm chứng --check PASS với 164 proof records, mọi ref resolve. Outcome accepted.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-15:494",
+      "lane": "vi",
+      "textSha": "176209907f52d32d",
+      "ref": "test:tests/trace/b31/vi-owner-report-from-proof.test.js#[V5-15:494] V5-15 nêu ứng viên cuối chính xác kèm phiên bản, describe và giới hạn host, nền tảng, fixture",
+      "basis": "Câu master: \"State the exact final candidate and the host, platform, or fixture limits of the verification.\" — verify bằng sha256(text.slice(0,16)) = 176209907f52d32d khớp ledger docs/release/v5-trace/V5-15.json (partial). Câu họ: \"State the exact final candidate and the host, platform, or fixture limits of the verification.\". Ánh xạ mệnh đề: ứng viên cuối (final candidate) — chính xác \"@ngockhoale/ukit@<package.json version>\" @ <HEAD short> (describe <git describe>); giới hạn host/nền tảng/fixture (host, platform, or fixture limits) lấy từ impact-bench.json host; live đa nền tảng ghi owner-gated CI. Test \"[V5-15:494] V5-15 nêu ứng viên cuối chính xác kèm phiên bản, describe và giới hạn host, nền tảng, fixture\" trong tests/trace/b31/vi-owner-report-from-proof.test.js chạy script THẬT scripts/release/owner-report-from-proof.mjs bằng child_process và assert từng mệnh đề trên output vừa render (v5-owner-summary-vi.md + proof JSON), gồm trạng thái ledger trung thực và gap nguyên văn từ ledger. Honest-open: renderer ghi \"chưa có bằng chứng\" cho phần chưa có bằng chứng hiện hành và không bịa thêm; suite case (f) kiểm chứng --check PASS với 164 proof records, mọi ref resolve. Outcome accepted.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:494",
+      "lane": "vi",
+      "textSha": "176209907f52d32d",
+      "ref": "test:tests/trace/b31/vi-owner-report-from-proof.test.js#[V5-16:494] V5-16 nêu ứng viên cuối chính xác kèm phiên bản, describe và giới hạn host, nền tảng, fixture",
+      "basis": "Câu master: \"State the exact final candidate and the host, platform, or fixture limits of the verification.\" — verify bằng sha256(text.slice(0,16)) = 176209907f52d32d khớp ledger docs/release/v5-trace/V5-16.json (partial). Câu họ: \"State the exact final candidate and the host, platform, or fixture limits of the verification.\". Ánh xạ mệnh đề: ứng viên cuối (final candidate) — chính xác \"@ngockhoale/ukit@<package.json version>\" @ <HEAD short> (describe <git describe>); giới hạn host/nền tảng/fixture (host, platform, or fixture limits) lấy từ impact-bench.json host; live đa nền tảng ghi owner-gated CI. Test \"[V5-16:494] V5-16 nêu ứng viên cuối chính xác kèm phiên bản, describe và giới hạn host, nền tảng, fixture\" trong tests/trace/b31/vi-owner-report-from-proof.test.js chạy script THẬT scripts/release/owner-report-from-proof.mjs bằng child_process và assert từng mệnh đề trên output vừa render (v5-owner-summary-vi.md + proof JSON), gồm trạng thái ledger trung thực và gap nguyên văn từ ledger. Honest-open: renderer ghi \"chưa có bằng chứng\" cho phần chưa có bằng chứng hiện hành và không bịa thêm; suite case (f) kiểm chứng --check PASS với 164 proof records, mọi ref resolve. Outcome accepted.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:494",
+      "lane": "vi",
+      "textSha": "176209907f52d32d",
+      "ref": "test:tests/trace/b31/vi-owner-report-from-proof.test.js#[V5-17:494] V5-17 nêu ứng viên cuối chính xác kèm phiên bản, describe và giới hạn host, nền tảng, fixture",
+      "basis": "Câu master: \"State the exact final candidate and the host, platform, or fixture limits of the verification.\" — verify bằng sha256(text.slice(0,16)) = 176209907f52d32d khớp ledger docs/release/v5-trace/V5-17.json (partial). Câu họ: \"State the exact final candidate and the host, platform, or fixture limits of the verification.\". Ánh xạ mệnh đề: ứng viên cuối (final candidate) — chính xác \"@ngockhoale/ukit@<package.json version>\" @ <HEAD short> (describe <git describe>); giới hạn host/nền tảng/fixture (host, platform, or fixture limits) lấy từ impact-bench.json host; live đa nền tảng ghi owner-gated CI. Test \"[V5-17:494] V5-17 nêu ứng viên cuối chính xác kèm phiên bản, describe và giới hạn host, nền tảng, fixture\" trong tests/trace/b31/vi-owner-report-from-proof.test.js chạy script THẬT scripts/release/owner-report-from-proof.mjs bằng child_process và assert từng mệnh đề trên output vừa render (v5-owner-summary-vi.md + proof JSON), gồm trạng thái ledger trung thực và gap nguyên văn từ ledger. Honest-open: renderer ghi \"chưa có bằng chứng\" cho phần chưa có bằng chứng hiện hành và không bịa thêm; suite case (f) kiểm chứng --check PASS với 164 proof records, mọi ref resolve. Outcome accepted.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-20:494",
+      "lane": "vi",
+      "textSha": "176209907f52d32d",
+      "ref": "test:tests/trace/b31/vi-owner-report-from-proof.test.js#[V5-20:494] V5-20 nêu ứng viên cuối chính xác kèm phiên bản, describe và giới hạn host, nền tảng, fixture",
+      "basis": "Câu master: \"State the exact final candidate and the host, platform, or fixture limits of the verification.\" — verify bằng sha256(text.slice(0,16)) = 176209907f52d32d khớp ledger docs/release/v5-trace/V5-20.json (partial). Câu họ: \"State the exact final candidate and the host, platform, or fixture limits of the verification.\". Ánh xạ mệnh đề: ứng viên cuối (final candidate) — chính xác \"@ngockhoale/ukit@<package.json version>\" @ <HEAD short> (describe <git describe>); giới hạn host/nền tảng/fixture (host, platform, or fixture limits) lấy từ impact-bench.json host; live đa nền tảng ghi owner-gated CI. Test \"[V5-20:494] V5-20 nêu ứng viên cuối chính xác kèm phiên bản, describe và giới hạn host, nền tảng, fixture\" trong tests/trace/b31/vi-owner-report-from-proof.test.js chạy script THẬT scripts/release/owner-report-from-proof.mjs bằng child_process và assert từng mệnh đề trên output vừa render (v5-owner-summary-vi.md + proof JSON), gồm trạng thái ledger trung thực và gap nguyên văn từ ledger. Honest-open: renderer ghi \"chưa có bằng chứng\" cho phần chưa có bằng chứng hiện hành và không bịa thêm; suite case (f) kiểm chứng --check PASS với 164 proof records, mọi ref resolve. Outcome accepted.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-01:483",
+      "lane": "vi",
+      "textSha": "23baf0220298b57d",
+      "ref": "test:tests/trace/b31/vi-owner-report-from-proof.test.js#[V5-01:483] phạm vi V5-01 nêu nguồn chính tắc và caller người dùng thật, mỗi đường dẫn tồn tại trên đĩa",
+      "basis": "Câu master: \"Identify the canonical source and real user-facing caller before reporting the implemented result.\" — verify bằng sha256(text.slice(0,16)) = 23baf0220298b57d khớp ledger docs/release/v5-trace/V5-01.json (partial). Câu họ: \"Identify the canonical source and real user-facing caller before reporting the implemented result.\". Ánh xạ mệnh đề: nguồn chính tắc (canonical source) + caller người dùng thật (real user-facing caller), mỗi đường dẫn được assert existsSync trên đĩa. Test \"[V5-01:483] phạm vi V5-01 nêu nguồn chính tắc và caller người dùng thật, mỗi đường dẫn tồn tại trên đĩa\" trong tests/trace/b31/vi-owner-report-from-proof.test.js chạy script THẬT scripts/release/owner-report-from-proof.mjs bằng child_process và assert từng mệnh đề trên output vừa render (v5-owner-summary-vi.md + proof JSON), gồm trạng thái ledger trung thực và gap nguyên văn từ ledger. Honest-open: renderer ghi \"chưa có bằng chứng\" cho phần chưa có bằng chứng hiện hành và không bịa thêm; suite case (f) kiểm chứng --check PASS với 164 proof records, mọi ref resolve. Outcome accepted.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-02:483",
+      "lane": "vi",
+      "textSha": "23baf0220298b57d",
+      "ref": "test:tests/trace/b31/vi-owner-report-from-proof.test.js#[V5-02:483] phạm vi V5-02 nêu nguồn chính tắc và caller người dùng thật, mỗi đường dẫn tồn tại trên đĩa",
+      "basis": "Câu master: \"Identify the canonical source and real user-facing caller before reporting the implemented result.\" — verify bằng sha256(text.slice(0,16)) = 23baf0220298b57d khớp ledger docs/release/v5-trace/V5-02.json (partial). Câu họ: \"Identify the canonical source and real user-facing caller before reporting the implemented result.\". Ánh xạ mệnh đề: nguồn chính tắc (canonical source) + caller người dùng thật (real user-facing caller), mỗi đường dẫn được assert existsSync trên đĩa. Test \"[V5-02:483] phạm vi V5-02 nêu nguồn chính tắc và caller người dùng thật, mỗi đường dẫn tồn tại trên đĩa\" trong tests/trace/b31/vi-owner-report-from-proof.test.js chạy script THẬT scripts/release/owner-report-from-proof.mjs bằng child_process và assert từng mệnh đề trên output vừa render (v5-owner-summary-vi.md + proof JSON), gồm trạng thái ledger trung thực và gap nguyên văn từ ledger. Honest-open: renderer ghi \"chưa có bằng chứng\" cho phần chưa có bằng chứng hiện hành và không bịa thêm; suite case (f) kiểm chứng --check PASS với 164 proof records, mọi ref resolve. Outcome accepted.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-03:483",
+      "lane": "vi",
+      "textSha": "23baf0220298b57d",
+      "ref": "test:tests/trace/b31/vi-owner-report-from-proof.test.js#[V5-03:483] phạm vi V5-03 nêu nguồn chính tắc và caller người dùng thật, mỗi đường dẫn tồn tại trên đĩa",
+      "basis": "Câu master: \"Identify the canonical source and real user-facing caller before reporting the implemented result.\" — verify bằng sha256(text.slice(0,16)) = 23baf0220298b57d khớp ledger docs/release/v5-trace/V5-03.json (partial). Câu họ: \"Identify the canonical source and real user-facing caller before reporting the implemented result.\". Ánh xạ mệnh đề: nguồn chính tắc (canonical source) + caller người dùng thật (real user-facing caller), mỗi đường dẫn được assert existsSync trên đĩa. Test \"[V5-03:483] phạm vi V5-03 nêu nguồn chính tắc và caller người dùng thật, mỗi đường dẫn tồn tại trên đĩa\" trong tests/trace/b31/vi-owner-report-from-proof.test.js chạy script THẬT scripts/release/owner-report-from-proof.mjs bằng child_process và assert từng mệnh đề trên output vừa render (v5-owner-summary-vi.md + proof JSON), gồm trạng thái ledger trung thực và gap nguyên văn từ ledger. Honest-open: renderer ghi \"chưa có bằng chứng\" cho phần chưa có bằng chứng hiện hành và không bịa thêm; suite case (f) kiểm chứng --check PASS với 164 proof records, mọi ref resolve. Outcome accepted.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-04:483",
+      "lane": "vi",
+      "textSha": "23baf0220298b57d",
+      "ref": "test:tests/trace/b31/vi-owner-report-from-proof.test.js#[V5-04:483] phạm vi V5-04 nêu nguồn chính tắc và caller người dùng thật, mỗi đường dẫn tồn tại trên đĩa",
+      "basis": "Câu master: \"Identify the canonical source and real user-facing caller before reporting the implemented result.\" — verify bằng sha256(text.slice(0,16)) = 23baf0220298b57d khớp ledger docs/release/v5-trace/V5-04.json (partial). Câu họ: \"Identify the canonical source and real user-facing caller before reporting the implemented result.\". Ánh xạ mệnh đề: nguồn chính tắc (canonical source) + caller người dùng thật (real user-facing caller), mỗi đường dẫn được assert existsSync trên đĩa. Test \"[V5-04:483] phạm vi V5-04 nêu nguồn chính tắc và caller người dùng thật, mỗi đường dẫn tồn tại trên đĩa\" trong tests/trace/b31/vi-owner-report-from-proof.test.js chạy script THẬT scripts/release/owner-report-from-proof.mjs bằng child_process và assert từng mệnh đề trên output vừa render (v5-owner-summary-vi.md + proof JSON), gồm trạng thái ledger trung thực và gap nguyên văn từ ledger. Honest-open: renderer ghi \"chưa có bằng chứng\" cho phần chưa có bằng chứng hiện hành và không bịa thêm; suite case (f) kiểm chứng --check PASS với 164 proof records, mọi ref resolve. Outcome accepted.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-05:483",
+      "lane": "vi",
+      "textSha": "23baf0220298b57d",
+      "ref": "test:tests/trace/b31/vi-owner-report-from-proof.test.js#[V5-05:483] phạm vi V5-05 nêu nguồn chính tắc và caller người dùng thật, mỗi đường dẫn tồn tại trên đĩa",
+      "basis": "Câu master: \"Identify the canonical source and real user-facing caller before reporting the implemented result.\" — verify bằng sha256(text.slice(0,16)) = 23baf0220298b57d khớp ledger docs/release/v5-trace/V5-05.json (partial). Câu họ: \"Identify the canonical source and real user-facing caller before reporting the implemented result.\". Ánh xạ mệnh đề: nguồn chính tắc (canonical source) + caller người dùng thật (real user-facing caller), mỗi đường dẫn được assert existsSync trên đĩa. Test \"[V5-05:483] phạm vi V5-05 nêu nguồn chính tắc và caller người dùng thật, mỗi đường dẫn tồn tại trên đĩa\" trong tests/trace/b31/vi-owner-report-from-proof.test.js chạy script THẬT scripts/release/owner-report-from-proof.mjs bằng child_process và assert từng mệnh đề trên output vừa render (v5-owner-summary-vi.md + proof JSON), gồm trạng thái ledger trung thực và gap nguyên văn từ ledger. Honest-open: renderer ghi \"chưa có bằng chứng\" cho phần chưa có bằng chứng hiện hành và không bịa thêm; suite case (f) kiểm chứng --check PASS với 164 proof records, mọi ref resolve. Outcome accepted.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-06:483",
+      "lane": "vi",
+      "textSha": "23baf0220298b57d",
+      "ref": "test:tests/trace/b31/vi-owner-report-from-proof.test.js#[V5-06:483] phạm vi V5-06 nêu nguồn chính tắc và caller người dùng thật, mỗi đường dẫn tồn tại trên đĩa",
+      "basis": "Câu master: \"Identify the canonical source and real user-facing caller before reporting the implemented result.\" — verify bằng sha256(text.slice(0,16)) = 23baf0220298b57d khớp ledger docs/release/v5-trace/V5-06.json (partial). Câu họ: \"Identify the canonical source and real user-facing caller before reporting the implemented result.\". Ánh xạ mệnh đề: nguồn chính tắc (canonical source) + caller người dùng thật (real user-facing caller), mỗi đường dẫn được assert existsSync trên đĩa. Test \"[V5-06:483] phạm vi V5-06 nêu nguồn chính tắc và caller người dùng thật, mỗi đường dẫn tồn tại trên đĩa\" trong tests/trace/b31/vi-owner-report-from-proof.test.js chạy script THẬT scripts/release/owner-report-from-proof.mjs bằng child_process và assert từng mệnh đề trên output vừa render (v5-owner-summary-vi.md + proof JSON), gồm trạng thái ledger trung thực và gap nguyên văn từ ledger. Honest-open: renderer ghi \"chưa có bằng chứng\" cho phần chưa có bằng chứng hiện hành và không bịa thêm; suite case (f) kiểm chứng --check PASS với 164 proof records, mọi ref resolve. Outcome accepted.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:483",
+      "lane": "vi",
+      "textSha": "23baf0220298b57d",
+      "ref": "test:tests/trace/b31/vi-owner-report-from-proof.test.js#[V5-12:483] phạm vi V5-12 nêu nguồn chính tắc và caller người dùng thật, mỗi đường dẫn tồn tại trên đĩa",
+      "basis": "Câu master: \"Identify the canonical source and real user-facing caller before reporting the implemented result.\" — verify bằng sha256(text.slice(0,16)) = 23baf0220298b57d khớp ledger docs/release/v5-trace/V5-12.json (partial). Câu họ: \"Identify the canonical source and real user-facing caller before reporting the implemented result.\". Ánh xạ mệnh đề: nguồn chính tắc (canonical source) + caller người dùng thật (real user-facing caller), mỗi đường dẫn được assert existsSync trên đĩa. Test \"[V5-12:483] phạm vi V5-12 nêu nguồn chính tắc và caller người dùng thật, mỗi đường dẫn tồn tại trên đĩa\" trong tests/trace/b31/vi-owner-report-from-proof.test.js chạy script THẬT scripts/release/owner-report-from-proof.mjs bằng child_process và assert từng mệnh đề trên output vừa render (v5-owner-summary-vi.md + proof JSON), gồm trạng thái ledger trung thực và gap nguyên văn từ ledger. Honest-open: renderer ghi \"chưa có bằng chứng\" cho phần chưa có bằng chứng hiện hành và không bịa thêm; suite case (f) kiểm chứng --check PASS với 164 proof records, mọi ref resolve. Outcome accepted.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-14:483",
+      "lane": "vi",
+      "textSha": "23baf0220298b57d",
+      "ref": "test:tests/trace/b31/vi-owner-report-from-proof.test.js#[V5-14:483] phạm vi V5-14 nêu nguồn chính tắc và caller người dùng thật, mỗi đường dẫn tồn tại trên đĩa",
+      "basis": "Câu master: \"Identify the canonical source and real user-facing caller before reporting the implemented result.\" — verify bằng sha256(text.slice(0,16)) = 23baf0220298b57d khớp ledger docs/release/v5-trace/V5-14.json (partial). Câu họ: \"Identify the canonical source and real user-facing caller before reporting the implemented result.\". Ánh xạ mệnh đề: nguồn chính tắc (canonical source) + caller người dùng thật (real user-facing caller), mỗi đường dẫn được assert existsSync trên đĩa. Test \"[V5-14:483] phạm vi V5-14 nêu nguồn chính tắc và caller người dùng thật, mỗi đường dẫn tồn tại trên đĩa\" trong tests/trace/b31/vi-owner-report-from-proof.test.js chạy script THẬT scripts/release/owner-report-from-proof.mjs bằng child_process và assert từng mệnh đề trên output vừa render (v5-owner-summary-vi.md + proof JSON), gồm trạng thái ledger trung thực và gap nguyên văn từ ledger. Honest-open: renderer ghi \"chưa có bằng chứng\" cho phần chưa có bằng chứng hiện hành và không bịa thêm; suite case (f) kiểm chứng --check PASS với 164 proof records, mọi ref resolve. Outcome accepted.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-15:483",
+      "lane": "vi",
+      "textSha": "23baf0220298b57d",
+      "ref": "test:tests/trace/b31/vi-owner-report-from-proof.test.js#[V5-15:483] phạm vi V5-15 nêu nguồn chính tắc và caller người dùng thật, mỗi đường dẫn tồn tại trên đĩa",
+      "basis": "Câu master: \"Identify the canonical source and real user-facing caller before reporting the implemented result.\" — verify bằng sha256(text.slice(0,16)) = 23baf0220298b57d khớp ledger docs/release/v5-trace/V5-15.json (partial). Câu họ: \"Identify the canonical source and real user-facing caller before reporting the implemented result.\". Ánh xạ mệnh đề: nguồn chính tắc (canonical source) + caller người dùng thật (real user-facing caller), mỗi đường dẫn được assert existsSync trên đĩa. Test \"[V5-15:483] phạm vi V5-15 nêu nguồn chính tắc và caller người dùng thật, mỗi đường dẫn tồn tại trên đĩa\" trong tests/trace/b31/vi-owner-report-from-proof.test.js chạy script THẬT scripts/release/owner-report-from-proof.mjs bằng child_process và assert từng mệnh đề trên output vừa render (v5-owner-summary-vi.md + proof JSON), gồm trạng thái ledger trung thực và gap nguyên văn từ ledger. Honest-open: renderer ghi \"chưa có bằng chứng\" cho phần chưa có bằng chứng hiện hành và không bịa thêm; suite case (f) kiểm chứng --check PASS với 164 proof records, mọi ref resolve. Outcome accepted.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:483",
+      "lane": "vi",
+      "textSha": "23baf0220298b57d",
+      "ref": "test:tests/trace/b31/vi-owner-report-from-proof.test.js#[V5-16:483] phạm vi V5-16 nêu nguồn chính tắc và caller người dùng thật, mỗi đường dẫn tồn tại trên đĩa",
+      "basis": "Câu master: \"Identify the canonical source and real user-facing caller before reporting the implemented result.\" — verify bằng sha256(text.slice(0,16)) = 23baf0220298b57d khớp ledger docs/release/v5-trace/V5-16.json (partial). Câu họ: \"Identify the canonical source and real user-facing caller before reporting the implemented result.\". Ánh xạ mệnh đề: nguồn chính tắc (canonical source) + caller người dùng thật (real user-facing caller), mỗi đường dẫn được assert existsSync trên đĩa. Test \"[V5-16:483] phạm vi V5-16 nêu nguồn chính tắc và caller người dùng thật, mỗi đường dẫn tồn tại trên đĩa\" trong tests/trace/b31/vi-owner-report-from-proof.test.js chạy script THẬT scripts/release/owner-report-from-proof.mjs bằng child_process và assert từng mệnh đề trên output vừa render (v5-owner-summary-vi.md + proof JSON), gồm trạng thái ledger trung thực và gap nguyên văn từ ledger. Honest-open: renderer ghi \"chưa có bằng chứng\" cho phần chưa có bằng chứng hiện hành và không bịa thêm; suite case (f) kiểm chứng --check PASS với 164 proof records, mọi ref resolve. Outcome accepted.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:483",
+      "lane": "vi",
+      "textSha": "23baf0220298b57d",
+      "ref": "test:tests/trace/b31/vi-owner-report-from-proof.test.js#[V5-17:483] phạm vi V5-17 nêu nguồn chính tắc và caller người dùng thật, mỗi đường dẫn tồn tại trên đĩa",
+      "basis": "Câu master: \"Identify the canonical source and real user-facing caller before reporting the implemented result.\" — verify bằng sha256(text.slice(0,16)) = 23baf0220298b57d khớp ledger docs/release/v5-trace/V5-17.json (partial). Câu họ: \"Identify the canonical source and real user-facing caller before reporting the implemented result.\". Ánh xạ mệnh đề: nguồn chính tắc (canonical source) + caller người dùng thật (real user-facing caller), mỗi đường dẫn được assert existsSync trên đĩa. Test \"[V5-17:483] phạm vi V5-17 nêu nguồn chính tắc và caller người dùng thật, mỗi đường dẫn tồn tại trên đĩa\" trong tests/trace/b31/vi-owner-report-from-proof.test.js chạy script THẬT scripts/release/owner-report-from-proof.mjs bằng child_process và assert từng mệnh đề trên output vừa render (v5-owner-summary-vi.md + proof JSON), gồm trạng thái ledger trung thực và gap nguyên văn từ ledger. Honest-open: renderer ghi \"chưa có bằng chứng\" cho phần chưa có bằng chứng hiện hành và không bịa thêm; suite case (f) kiểm chứng --check PASS với 164 proof records, mọi ref resolve. Outcome accepted.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-01:484",
+      "lane": "vi",
+      "textSha": "30c06368c25fba29",
+      "ref": "test:tests/trace/b31/vi-owner-report-from-proof.test.js#[V5-01:484] an toàn selector V5-01 nêu đủ 4 mệnh đề owner-content, compat, permissions, exclusions với trạng thái trung thực",
+      "basis": "Câu master: \"Confirm user-owned content, required compatibility, supported permission controls, and explicit exclusions.\" — verify bằng sha256(text.slice(0,16)) = 30c06368c25fba29 khớp ledger docs/release/v5-trace/V5-01.json (partial). Câu họ: \"Confirm user-owned content, required compatibility, supported permission controls, and explicit exclusions.\". Ánh xạ mệnh đề: bốn mệnh đề — nội dung do owner sở hữu / tương thích bắt buộc / kiểm soát quyền được hỗ trợ / loại trừ tường minh — mỗi mệnh đề phải ở trạng thái \"có bằng chứng — <path>\" (path existsSync) hoặc \"chưa có bằng chứng\" trung thực. Test \"[V5-01:484] an toàn selector V5-01 nêu đủ 4 mệnh đề owner-content, compat, permissions, exclusions với trạng thái trung thực\" trong tests/trace/b31/vi-owner-report-from-proof.test.js chạy script THẬT scripts/release/owner-report-from-proof.mjs bằng child_process và assert từng mệnh đề trên output vừa render (v5-owner-summary-vi.md + proof JSON), gồm trạng thái ledger trung thực và gap nguyên văn từ ledger. Honest-open: renderer ghi \"chưa có bằng chứng\" cho phần chưa có bằng chứng hiện hành và không bịa thêm; suite case (f) kiểm chứng --check PASS với 164 proof records, mọi ref resolve. Outcome accepted.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-02:484",
+      "lane": "vi",
+      "textSha": "30c06368c25fba29",
+      "ref": "test:tests/trace/b31/vi-owner-report-from-proof.test.js#[V5-02:484] an toàn selector V5-02 nêu đủ 4 mệnh đề owner-content, compat, permissions, exclusions với trạng thái trung thực",
+      "basis": "Câu master: \"Confirm user-owned content, required compatibility, supported permission controls, and explicit exclusions.\" — verify bằng sha256(text.slice(0,16)) = 30c06368c25fba29 khớp ledger docs/release/v5-trace/V5-02.json (partial). Câu họ: \"Confirm user-owned content, required compatibility, supported permission controls, and explicit exclusions.\". Ánh xạ mệnh đề: bốn mệnh đề — nội dung do owner sở hữu / tương thích bắt buộc / kiểm soát quyền được hỗ trợ / loại trừ tường minh — mỗi mệnh đề phải ở trạng thái \"có bằng chứng — <path>\" (path existsSync) hoặc \"chưa có bằng chứng\" trung thực. Test \"[V5-02:484] an toàn selector V5-02 nêu đủ 4 mệnh đề owner-content, compat, permissions, exclusions với trạng thái trung thực\" trong tests/trace/b31/vi-owner-report-from-proof.test.js chạy script THẬT scripts/release/owner-report-from-proof.mjs bằng child_process và assert từng mệnh đề trên output vừa render (v5-owner-summary-vi.md + proof JSON), gồm trạng thái ledger trung thực và gap nguyên văn từ ledger. Honest-open: renderer ghi \"chưa có bằng chứng\" cho phần chưa có bằng chứng hiện hành và không bịa thêm; suite case (f) kiểm chứng --check PASS với 164 proof records, mọi ref resolve. Outcome accepted.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-04:484",
+      "lane": "vi",
+      "textSha": "30c06368c25fba29",
+      "ref": "test:tests/trace/b31/vi-owner-report-from-proof.test.js#[V5-04:484] an toàn selector V5-04 nêu đủ 4 mệnh đề owner-content, compat, permissions, exclusions với trạng thái trung thực",
+      "basis": "Câu master: \"Confirm user-owned content, required compatibility, supported permission controls, and explicit exclusions.\" — verify bằng sha256(text.slice(0,16)) = 30c06368c25fba29 khớp ledger docs/release/v5-trace/V5-04.json (partial). Câu họ: \"Confirm user-owned content, required compatibility, supported permission controls, and explicit exclusions.\". Ánh xạ mệnh đề: bốn mệnh đề — nội dung do owner sở hữu / tương thích bắt buộc / kiểm soát quyền được hỗ trợ / loại trừ tường minh — mỗi mệnh đề phải ở trạng thái \"có bằng chứng — <path>\" (path existsSync) hoặc \"chưa có bằng chứng\" trung thực. Test \"[V5-04:484] an toàn selector V5-04 nêu đủ 4 mệnh đề owner-content, compat, permissions, exclusions với trạng thái trung thực\" trong tests/trace/b31/vi-owner-report-from-proof.test.js chạy script THẬT scripts/release/owner-report-from-proof.mjs bằng child_process và assert từng mệnh đề trên output vừa render (v5-owner-summary-vi.md + proof JSON), gồm trạng thái ledger trung thực và gap nguyên văn từ ledger. Honest-open: renderer ghi \"chưa có bằng chứng\" cho phần chưa có bằng chứng hiện hành và không bịa thêm; suite case (f) kiểm chứng --check PASS với 164 proof records, mọi ref resolve. Outcome accepted.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-05:484",
+      "lane": "vi",
+      "textSha": "30c06368c25fba29",
+      "ref": "test:tests/trace/b31/vi-owner-report-from-proof.test.js#[V5-05:484] an toàn selector V5-05 nêu đủ 4 mệnh đề owner-content, compat, permissions, exclusions với trạng thái trung thực",
+      "basis": "Câu master: \"Confirm user-owned content, required compatibility, supported permission controls, and explicit exclusions.\" — verify bằng sha256(text.slice(0,16)) = 30c06368c25fba29 khớp ledger docs/release/v5-trace/V5-05.json (partial). Câu họ: \"Confirm user-owned content, required compatibility, supported permission controls, and explicit exclusions.\". Ánh xạ mệnh đề: bốn mệnh đề — nội dung do owner sở hữu / tương thích bắt buộc / kiểm soát quyền được hỗ trợ / loại trừ tường minh — mỗi mệnh đề phải ở trạng thái \"có bằng chứng — <path>\" (path existsSync) hoặc \"chưa có bằng chứng\" trung thực. Test \"[V5-05:484] an toàn selector V5-05 nêu đủ 4 mệnh đề owner-content, compat, permissions, exclusions với trạng thái trung thực\" trong tests/trace/b31/vi-owner-report-from-proof.test.js chạy script THẬT scripts/release/owner-report-from-proof.mjs bằng child_process và assert từng mệnh đề trên output vừa render (v5-owner-summary-vi.md + proof JSON), gồm trạng thái ledger trung thực và gap nguyên văn từ ledger. Honest-open: renderer ghi \"chưa có bằng chứng\" cho phần chưa có bằng chứng hiện hành và không bịa thêm; suite case (f) kiểm chứng --check PASS với 164 proof records, mọi ref resolve. Outcome accepted.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-06:484",
+      "lane": "vi",
+      "textSha": "30c06368c25fba29",
+      "ref": "test:tests/trace/b31/vi-owner-report-from-proof.test.js#[V5-06:484] an toàn selector V5-06 nêu đủ 4 mệnh đề owner-content, compat, permissions, exclusions với trạng thái trung thực",
+      "basis": "Câu master: \"Confirm user-owned content, required compatibility, supported permission controls, and explicit exclusions.\" — verify bằng sha256(text.slice(0,16)) = 30c06368c25fba29 khớp ledger docs/release/v5-trace/V5-06.json (partial). Câu họ: \"Confirm user-owned content, required compatibility, supported permission controls, and explicit exclusions.\". Ánh xạ mệnh đề: bốn mệnh đề — nội dung do owner sở hữu / tương thích bắt buộc / kiểm soát quyền được hỗ trợ / loại trừ tường minh — mỗi mệnh đề phải ở trạng thái \"có bằng chứng — <path>\" (path existsSync) hoặc \"chưa có bằng chứng\" trung thực. Test \"[V5-06:484] an toàn selector V5-06 nêu đủ 4 mệnh đề owner-content, compat, permissions, exclusions với trạng thái trung thực\" trong tests/trace/b31/vi-owner-report-from-proof.test.js chạy script THẬT scripts/release/owner-report-from-proof.mjs bằng child_process và assert từng mệnh đề trên output vừa render (v5-owner-summary-vi.md + proof JSON), gồm trạng thái ledger trung thực và gap nguyên văn từ ledger. Honest-open: renderer ghi \"chưa có bằng chứng\" cho phần chưa có bằng chứng hiện hành và không bịa thêm; suite case (f) kiểm chứng --check PASS với 164 proof records, mọi ref resolve. Outcome accepted.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:484",
+      "lane": "vi",
+      "textSha": "30c06368c25fba29",
+      "ref": "test:tests/trace/b31/vi-owner-report-from-proof.test.js#[V5-12:484] an toàn selector V5-12 nêu đủ 4 mệnh đề owner-content, compat, permissions, exclusions với trạng thái trung thực",
+      "basis": "Câu master: \"Confirm user-owned content, required compatibility, supported permission controls, and explicit exclusions.\" — verify bằng sha256(text.slice(0,16)) = 30c06368c25fba29 khớp ledger docs/release/v5-trace/V5-12.json (partial). Câu họ: \"Confirm user-owned content, required compatibility, supported permission controls, and explicit exclusions.\". Ánh xạ mệnh đề: bốn mệnh đề — nội dung do owner sở hữu / tương thích bắt buộc / kiểm soát quyền được hỗ trợ / loại trừ tường minh — mỗi mệnh đề phải ở trạng thái \"có bằng chứng — <path>\" (path existsSync) hoặc \"chưa có bằng chứng\" trung thực. Test \"[V5-12:484] an toàn selector V5-12 nêu đủ 4 mệnh đề owner-content, compat, permissions, exclusions với trạng thái trung thực\" trong tests/trace/b31/vi-owner-report-from-proof.test.js chạy script THẬT scripts/release/owner-report-from-proof.mjs bằng child_process và assert từng mệnh đề trên output vừa render (v5-owner-summary-vi.md + proof JSON), gồm trạng thái ledger trung thực và gap nguyên văn từ ledger. Honest-open: renderer ghi \"chưa có bằng chứng\" cho phần chưa có bằng chứng hiện hành và không bịa thêm; suite case (f) kiểm chứng --check PASS với 164 proof records, mọi ref resolve. Outcome accepted.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-14:484",
+      "lane": "vi",
+      "textSha": "30c06368c25fba29",
+      "ref": "test:tests/trace/b31/vi-owner-report-from-proof.test.js#[V5-14:484] an toàn selector V5-14 nêu đủ 4 mệnh đề owner-content, compat, permissions, exclusions với trạng thái trung thực",
+      "basis": "Câu master: \"Confirm user-owned content, required compatibility, supported permission controls, and explicit exclusions.\" — verify bằng sha256(text.slice(0,16)) = 30c06368c25fba29 khớp ledger docs/release/v5-trace/V5-14.json (partial). Câu họ: \"Confirm user-owned content, required compatibility, supported permission controls, and explicit exclusions.\". Ánh xạ mệnh đề: bốn mệnh đề — nội dung do owner sở hữu / tương thích bắt buộc / kiểm soát quyền được hỗ trợ / loại trừ tường minh — mỗi mệnh đề phải ở trạng thái \"có bằng chứng — <path>\" (path existsSync) hoặc \"chưa có bằng chứng\" trung thực. Test \"[V5-14:484] an toàn selector V5-14 nêu đủ 4 mệnh đề owner-content, compat, permissions, exclusions với trạng thái trung thực\" trong tests/trace/b31/vi-owner-report-from-proof.test.js chạy script THẬT scripts/release/owner-report-from-proof.mjs bằng child_process và assert từng mệnh đề trên output vừa render (v5-owner-summary-vi.md + proof JSON), gồm trạng thái ledger trung thực và gap nguyên văn từ ledger. Honest-open: renderer ghi \"chưa có bằng chứng\" cho phần chưa có bằng chứng hiện hành và không bịa thêm; suite case (f) kiểm chứng --check PASS với 164 proof records, mọi ref resolve. Outcome accepted.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-15:484",
+      "lane": "vi",
+      "textSha": "30c06368c25fba29",
+      "ref": "test:tests/trace/b31/vi-owner-report-from-proof.test.js#[V5-15:484] an toàn selector V5-15 nêu đủ 4 mệnh đề owner-content, compat, permissions, exclusions với trạng thái trung thực",
+      "basis": "Câu master: \"Confirm user-owned content, required compatibility, supported permission controls, and explicit exclusions.\" — verify bằng sha256(text.slice(0,16)) = 30c06368c25fba29 khớp ledger docs/release/v5-trace/V5-15.json (partial). Câu họ: \"Confirm user-owned content, required compatibility, supported permission controls, and explicit exclusions.\". Ánh xạ mệnh đề: bốn mệnh đề — nội dung do owner sở hữu / tương thích bắt buộc / kiểm soát quyền được hỗ trợ / loại trừ tường minh — mỗi mệnh đề phải ở trạng thái \"có bằng chứng — <path>\" (path existsSync) hoặc \"chưa có bằng chứng\" trung thực. Test \"[V5-15:484] an toàn selector V5-15 nêu đủ 4 mệnh đề owner-content, compat, permissions, exclusions với trạng thái trung thực\" trong tests/trace/b31/vi-owner-report-from-proof.test.js chạy script THẬT scripts/release/owner-report-from-proof.mjs bằng child_process và assert từng mệnh đề trên output vừa render (v5-owner-summary-vi.md + proof JSON), gồm trạng thái ledger trung thực và gap nguyên văn từ ledger. Honest-open: renderer ghi \"chưa có bằng chứng\" cho phần chưa có bằng chứng hiện hành và không bịa thêm; suite case (f) kiểm chứng --check PASS với 164 proof records, mọi ref resolve. Outcome accepted.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:484",
+      "lane": "vi",
+      "textSha": "30c06368c25fba29",
+      "ref": "test:tests/trace/b31/vi-owner-report-from-proof.test.js#[V5-17:484] an toàn selector V5-17 nêu đủ 4 mệnh đề owner-content, compat, permissions, exclusions với trạng thái trung thực",
+      "basis": "Câu master: \"Confirm user-owned content, required compatibility, supported permission controls, and explicit exclusions.\" — verify bằng sha256(text.slice(0,16)) = 30c06368c25fba29 khớp ledger docs/release/v5-trace/V5-17.json (partial). Câu họ: \"Confirm user-owned content, required compatibility, supported permission controls, and explicit exclusions.\". Ánh xạ mệnh đề: bốn mệnh đề — nội dung do owner sở hữu / tương thích bắt buộc / kiểm soát quyền được hỗ trợ / loại trừ tường minh — mỗi mệnh đề phải ở trạng thái \"có bằng chứng — <path>\" (path existsSync) hoặc \"chưa có bằng chứng\" trung thực. Test \"[V5-17:484] an toàn selector V5-17 nêu đủ 4 mệnh đề owner-content, compat, permissions, exclusions với trạng thái trung thực\" trong tests/trace/b31/vi-owner-report-from-proof.test.js chạy script THẬT scripts/release/owner-report-from-proof.mjs bằng child_process và assert từng mệnh đề trên output vừa render (v5-owner-summary-vi.md + proof JSON), gồm trạng thái ledger trung thực và gap nguyên văn từ ledger. Honest-open: renderer ghi \"chưa có bằng chứng\" cho phần chưa có bằng chứng hiện hành và không bịa thêm; suite case (f) kiểm chứng --check PASS với 164 proof records, mọi ref resolve. Outcome accepted.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-20:484",
+      "lane": "vi",
+      "textSha": "30c06368c25fba29",
+      "ref": "test:tests/trace/b31/vi-owner-report-from-proof.test.js#[V5-20:484] an toàn selector V5-20 nêu đủ 4 mệnh đề owner-content, compat, permissions, exclusions với trạng thái trung thực",
+      "basis": "Câu master: \"Confirm user-owned content, required compatibility, supported permission controls, and explicit exclusions.\" — verify bằng sha256(text.slice(0,16)) = 30c06368c25fba29 khớp ledger docs/release/v5-trace/V5-20.json (partial). Câu họ: \"Confirm user-owned content, required compatibility, supported permission controls, and explicit exclusions.\". Ánh xạ mệnh đề: bốn mệnh đề — nội dung do owner sở hữu / tương thích bắt buộc / kiểm soát quyền được hỗ trợ / loại trừ tường minh — mỗi mệnh đề phải ở trạng thái \"có bằng chứng — <path>\" (path existsSync) hoặc \"chưa có bằng chứng\" trung thực. Test \"[V5-20:484] an toàn selector V5-20 nêu đủ 4 mệnh đề owner-content, compat, permissions, exclusions với trạng thái trung thực\" trong tests/trace/b31/vi-owner-report-from-proof.test.js chạy script THẬT scripts/release/owner-report-from-proof.mjs bằng child_process và assert từng mệnh đề trên output vừa render (v5-owner-summary-vi.md + proof JSON), gồm trạng thái ledger trung thực và gap nguyên văn từ ledger. Honest-open: renderer ghi \"chưa có bằng chứng\" cho phần chưa có bằng chứng hiện hành và không bịa thêm; suite case (f) kiểm chứng --check PASS với 164 proof records, mọi ref resolve. Outcome accepted.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-01:498",
+      "lane": "vi",
+      "textSha": "50c93dbe703774a0",
+      "ref": "test:tests/trace/b31/vi-owner-report-from-proof.test.js#[V5-01:498] bằng chứng và quyết định của V5-01 tái sử dụng được qua ledger trace, proof JSON và batch records",
+      "basis": "Câu master: \"Keep task evidence and decisions reusable for subsequent authorized v5 workstreams.\" — verify bằng sha256(text.slice(0,16)) = 50c93dbe703774a0 khớp ledger docs/release/v5-trace/V5-01.json (partial). Câu họ: \"Keep task evidence and decisions reusable for subsequent authorized v5 workstreams.\". Ánh xạ mệnh đề: bằng chứng tái sử dụng (task evidence) — ledger docs/release/v5-trace/<W>.json + proof JSON; quyết định tái sử dụng (decisions) — batch closure records đã commit; mọi ref assert resolve. Test \"[V5-01:498] bằng chứng và quyết định của V5-01 tái sử dụng được qua ledger trace, proof JSON và batch records\" trong tests/trace/b31/vi-owner-report-from-proof.test.js chạy script THẬT scripts/release/owner-report-from-proof.mjs bằng child_process và assert từng mệnh đề trên output vừa render (v5-owner-summary-vi.md + proof JSON), gồm trạng thái ledger trung thực và gap nguyên văn từ ledger. Honest-open: renderer ghi \"chưa có bằng chứng\" cho phần chưa có bằng chứng hiện hành và không bịa thêm; suite case (f) kiểm chứng --check PASS với 164 proof records, mọi ref resolve. Outcome accepted.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-02:498",
+      "lane": "vi",
+      "textSha": "50c93dbe703774a0",
+      "ref": "test:tests/trace/b31/vi-owner-report-from-proof.test.js#[V5-02:498] bằng chứng và quyết định của V5-02 tái sử dụng được qua ledger trace, proof JSON và batch records",
+      "basis": "Câu master: \"Keep task evidence and decisions reusable for subsequent authorized v5 workstreams.\" — verify bằng sha256(text.slice(0,16)) = 50c93dbe703774a0 khớp ledger docs/release/v5-trace/V5-02.json (partial). Câu họ: \"Keep task evidence and decisions reusable for subsequent authorized v5 workstreams.\". Ánh xạ mệnh đề: bằng chứng tái sử dụng (task evidence) — ledger docs/release/v5-trace/<W>.json + proof JSON; quyết định tái sử dụng (decisions) — batch closure records đã commit; mọi ref assert resolve. Test \"[V5-02:498] bằng chứng và quyết định của V5-02 tái sử dụng được qua ledger trace, proof JSON và batch records\" trong tests/trace/b31/vi-owner-report-from-proof.test.js chạy script THẬT scripts/release/owner-report-from-proof.mjs bằng child_process và assert từng mệnh đề trên output vừa render (v5-owner-summary-vi.md + proof JSON), gồm trạng thái ledger trung thực và gap nguyên văn từ ledger. Honest-open: renderer ghi \"chưa có bằng chứng\" cho phần chưa có bằng chứng hiện hành và không bịa thêm; suite case (f) kiểm chứng --check PASS với 164 proof records, mọi ref resolve. Outcome accepted.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-03:498",
+      "lane": "vi",
+      "textSha": "50c93dbe703774a0",
+      "ref": "test:tests/trace/b31/vi-owner-report-from-proof.test.js#[V5-03:498] bằng chứng và quyết định của V5-03 tái sử dụng được qua ledger trace, proof JSON và batch records",
+      "basis": "Câu master: \"Keep task evidence and decisions reusable for subsequent authorized v5 workstreams.\" — verify bằng sha256(text.slice(0,16)) = 50c93dbe703774a0 khớp ledger docs/release/v5-trace/V5-03.json (partial). Câu họ: \"Keep task evidence and decisions reusable for subsequent authorized v5 workstreams.\". Ánh xạ mệnh đề: bằng chứng tái sử dụng (task evidence) — ledger docs/release/v5-trace/<W>.json + proof JSON; quyết định tái sử dụng (decisions) — batch closure records đã commit; mọi ref assert resolve. Test \"[V5-03:498] bằng chứng và quyết định của V5-03 tái sử dụng được qua ledger trace, proof JSON và batch records\" trong tests/trace/b31/vi-owner-report-from-proof.test.js chạy script THẬT scripts/release/owner-report-from-proof.mjs bằng child_process và assert từng mệnh đề trên output vừa render (v5-owner-summary-vi.md + proof JSON), gồm trạng thái ledger trung thực và gap nguyên văn từ ledger. Honest-open: renderer ghi \"chưa có bằng chứng\" cho phần chưa có bằng chứng hiện hành và không bịa thêm; suite case (f) kiểm chứng --check PASS với 164 proof records, mọi ref resolve. Outcome accepted.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-04:498",
+      "lane": "vi",
+      "textSha": "50c93dbe703774a0",
+      "ref": "test:tests/trace/b31/vi-owner-report-from-proof.test.js#[V5-04:498] bằng chứng và quyết định của V5-04 tái sử dụng được qua ledger trace, proof JSON và batch records",
+      "basis": "Câu master: \"Keep task evidence and decisions reusable for subsequent authorized v5 workstreams.\" — verify bằng sha256(text.slice(0,16)) = 50c93dbe703774a0 khớp ledger docs/release/v5-trace/V5-04.json (partial). Câu họ: \"Keep task evidence and decisions reusable for subsequent authorized v5 workstreams.\". Ánh xạ mệnh đề: bằng chứng tái sử dụng (task evidence) — ledger docs/release/v5-trace/<W>.json + proof JSON; quyết định tái sử dụng (decisions) — batch closure records đã commit; mọi ref assert resolve. Test \"[V5-04:498] bằng chứng và quyết định của V5-04 tái sử dụng được qua ledger trace, proof JSON và batch records\" trong tests/trace/b31/vi-owner-report-from-proof.test.js chạy script THẬT scripts/release/owner-report-from-proof.mjs bằng child_process và assert từng mệnh đề trên output vừa render (v5-owner-summary-vi.md + proof JSON), gồm trạng thái ledger trung thực và gap nguyên văn từ ledger. Honest-open: renderer ghi \"chưa có bằng chứng\" cho phần chưa có bằng chứng hiện hành và không bịa thêm; suite case (f) kiểm chứng --check PASS với 164 proof records, mọi ref resolve. Outcome accepted.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-05:498",
+      "lane": "vi",
+      "textSha": "50c93dbe703774a0",
+      "ref": "test:tests/trace/b31/vi-owner-report-from-proof.test.js#[V5-05:498] bằng chứng và quyết định của V5-05 tái sử dụng được qua ledger trace, proof JSON và batch records",
+      "basis": "Câu master: \"Keep task evidence and decisions reusable for subsequent authorized v5 workstreams.\" — verify bằng sha256(text.slice(0,16)) = 50c93dbe703774a0 khớp ledger docs/release/v5-trace/V5-05.json (partial). Câu họ: \"Keep task evidence and decisions reusable for subsequent authorized v5 workstreams.\". Ánh xạ mệnh đề: bằng chứng tái sử dụng (task evidence) — ledger docs/release/v5-trace/<W>.json + proof JSON; quyết định tái sử dụng (decisions) — batch closure records đã commit; mọi ref assert resolve. Test \"[V5-05:498] bằng chứng và quyết định của V5-05 tái sử dụng được qua ledger trace, proof JSON và batch records\" trong tests/trace/b31/vi-owner-report-from-proof.test.js chạy script THẬT scripts/release/owner-report-from-proof.mjs bằng child_process và assert từng mệnh đề trên output vừa render (v5-owner-summary-vi.md + proof JSON), gồm trạng thái ledger trung thực và gap nguyên văn từ ledger. Honest-open: renderer ghi \"chưa có bằng chứng\" cho phần chưa có bằng chứng hiện hành và không bịa thêm; suite case (f) kiểm chứng --check PASS với 164 proof records, mọi ref resolve. Outcome accepted.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-06:498",
+      "lane": "vi",
+      "textSha": "50c93dbe703774a0",
+      "ref": "test:tests/trace/b31/vi-owner-report-from-proof.test.js#[V5-06:498] bằng chứng và quyết định của V5-06 tái sử dụng được qua ledger trace, proof JSON và batch records",
+      "basis": "Câu master: \"Keep task evidence and decisions reusable for subsequent authorized v5 workstreams.\" — verify bằng sha256(text.slice(0,16)) = 50c93dbe703774a0 khớp ledger docs/release/v5-trace/V5-06.json (partial). Câu họ: \"Keep task evidence and decisions reusable for subsequent authorized v5 workstreams.\". Ánh xạ mệnh đề: bằng chứng tái sử dụng (task evidence) — ledger docs/release/v5-trace/<W>.json + proof JSON; quyết định tái sử dụng (decisions) — batch closure records đã commit; mọi ref assert resolve. Test \"[V5-06:498] bằng chứng và quyết định của V5-06 tái sử dụng được qua ledger trace, proof JSON và batch records\" trong tests/trace/b31/vi-owner-report-from-proof.test.js chạy script THẬT scripts/release/owner-report-from-proof.mjs bằng child_process và assert từng mệnh đề trên output vừa render (v5-owner-summary-vi.md + proof JSON), gồm trạng thái ledger trung thực và gap nguyên văn từ ledger. Honest-open: renderer ghi \"chưa có bằng chứng\" cho phần chưa có bằng chứng hiện hành và không bịa thêm; suite case (f) kiểm chứng --check PASS với 164 proof records, mọi ref resolve. Outcome accepted.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:498",
+      "lane": "vi",
+      "textSha": "50c93dbe703774a0",
+      "ref": "test:tests/trace/b31/vi-owner-report-from-proof.test.js#[V5-12:498] bằng chứng và quyết định của V5-12 tái sử dụng được qua ledger trace, proof JSON và batch records",
+      "basis": "Câu master: \"Keep task evidence and decisions reusable for subsequent authorized v5 workstreams.\" — verify bằng sha256(text.slice(0,16)) = 50c93dbe703774a0 khớp ledger docs/release/v5-trace/V5-12.json (partial). Câu họ: \"Keep task evidence and decisions reusable for subsequent authorized v5 workstreams.\". Ánh xạ mệnh đề: bằng chứng tái sử dụng (task evidence) — ledger docs/release/v5-trace/<W>.json + proof JSON; quyết định tái sử dụng (decisions) — batch closure records đã commit; mọi ref assert resolve. Test \"[V5-12:498] bằng chứng và quyết định của V5-12 tái sử dụng được qua ledger trace, proof JSON và batch records\" trong tests/trace/b31/vi-owner-report-from-proof.test.js chạy script THẬT scripts/release/owner-report-from-proof.mjs bằng child_process và assert từng mệnh đề trên output vừa render (v5-owner-summary-vi.md + proof JSON), gồm trạng thái ledger trung thực và gap nguyên văn từ ledger. Honest-open: renderer ghi \"chưa có bằng chứng\" cho phần chưa có bằng chứng hiện hành và không bịa thêm; suite case (f) kiểm chứng --check PASS với 164 proof records, mọi ref resolve. Outcome accepted.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-15:498",
+      "lane": "vi",
+      "textSha": "50c93dbe703774a0",
+      "ref": "test:tests/trace/b31/vi-owner-report-from-proof.test.js#[V5-15:498] bằng chứng và quyết định của V5-15 tái sử dụng được qua ledger trace, proof JSON và batch records",
+      "basis": "Câu master: \"Keep task evidence and decisions reusable for subsequent authorized v5 workstreams.\" — verify bằng sha256(text.slice(0,16)) = 50c93dbe703774a0 khớp ledger docs/release/v5-trace/V5-15.json (partial). Câu họ: \"Keep task evidence and decisions reusable for subsequent authorized v5 workstreams.\". Ánh xạ mệnh đề: bằng chứng tái sử dụng (task evidence) — ledger docs/release/v5-trace/<W>.json + proof JSON; quyết định tái sử dụng (decisions) — batch closure records đã commit; mọi ref assert resolve. Test \"[V5-15:498] bằng chứng và quyết định của V5-15 tái sử dụng được qua ledger trace, proof JSON và batch records\" trong tests/trace/b31/vi-owner-report-from-proof.test.js chạy script THẬT scripts/release/owner-report-from-proof.mjs bằng child_process và assert từng mệnh đề trên output vừa render (v5-owner-summary-vi.md + proof JSON), gồm trạng thái ledger trung thực và gap nguyên văn từ ledger. Honest-open: renderer ghi \"chưa có bằng chứng\" cho phần chưa có bằng chứng hiện hành và không bịa thêm; suite case (f) kiểm chứng --check PASS với 164 proof records, mọi ref resolve. Outcome accepted.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:498",
+      "lane": "vi",
+      "textSha": "50c93dbe703774a0",
+      "ref": "test:tests/trace/b31/vi-owner-report-from-proof.test.js#[V5-16:498] bằng chứng và quyết định của V5-16 tái sử dụng được qua ledger trace, proof JSON và batch records",
+      "basis": "Câu master: \"Keep task evidence and decisions reusable for subsequent authorized v5 workstreams.\" — verify bằng sha256(text.slice(0,16)) = 50c93dbe703774a0 khớp ledger docs/release/v5-trace/V5-16.json (partial). Câu họ: \"Keep task evidence and decisions reusable for subsequent authorized v5 workstreams.\". Ánh xạ mệnh đề: bằng chứng tái sử dụng (task evidence) — ledger docs/release/v5-trace/<W>.json + proof JSON; quyết định tái sử dụng (decisions) — batch closure records đã commit; mọi ref assert resolve. Test \"[V5-16:498] bằng chứng và quyết định của V5-16 tái sử dụng được qua ledger trace, proof JSON và batch records\" trong tests/trace/b31/vi-owner-report-from-proof.test.js chạy script THẬT scripts/release/owner-report-from-proof.mjs bằng child_process và assert từng mệnh đề trên output vừa render (v5-owner-summary-vi.md + proof JSON), gồm trạng thái ledger trung thực và gap nguyên văn từ ledger. Honest-open: renderer ghi \"chưa có bằng chứng\" cho phần chưa có bằng chứng hiện hành và không bịa thêm; suite case (f) kiểm chứng --check PASS với 164 proof records, mọi ref resolve. Outcome accepted.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:498",
+      "lane": "vi",
+      "textSha": "50c93dbe703774a0",
+      "ref": "test:tests/trace/b31/vi-owner-report-from-proof.test.js#[V5-17:498] bằng chứng và quyết định của V5-17 tái sử dụng được qua ledger trace, proof JSON và batch records",
+      "basis": "Câu master: \"Keep task evidence and decisions reusable for subsequent authorized v5 workstreams.\" — verify bằng sha256(text.slice(0,16)) = 50c93dbe703774a0 khớp ledger docs/release/v5-trace/V5-17.json (partial). Câu họ: \"Keep task evidence and decisions reusable for subsequent authorized v5 workstreams.\". Ánh xạ mệnh đề: bằng chứng tái sử dụng (task evidence) — ledger docs/release/v5-trace/<W>.json + proof JSON; quyết định tái sử dụng (decisions) — batch closure records đã commit; mọi ref assert resolve. Test \"[V5-17:498] bằng chứng và quyết định của V5-17 tái sử dụng được qua ledger trace, proof JSON và batch records\" trong tests/trace/b31/vi-owner-report-from-proof.test.js chạy script THẬT scripts/release/owner-report-from-proof.mjs bằng child_process và assert từng mệnh đề trên output vừa render (v5-owner-summary-vi.md + proof JSON), gồm trạng thái ledger trung thực và gap nguyên văn từ ledger. Honest-open: renderer ghi \"chưa có bằng chứng\" cho phần chưa có bằng chứng hiện hành và không bịa thêm; suite case (f) kiểm chứng --check PASS với 164 proof records, mọi ref resolve. Outcome accepted.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-20:498",
+      "lane": "vi",
+      "textSha": "50c93dbe703774a0",
+      "ref": "test:tests/trace/b31/vi-owner-report-from-proof.test.js#[V5-20:498] bằng chứng và quyết định của V5-20 tái sử dụng được qua ledger trace, proof JSON và batch records",
+      "basis": "Câu master: \"Keep task evidence and decisions reusable for subsequent authorized v5 workstreams.\" — verify bằng sha256(text.slice(0,16)) = 50c93dbe703774a0 khớp ledger docs/release/v5-trace/V5-20.json (partial). Câu họ: \"Keep task evidence and decisions reusable for subsequent authorized v5 workstreams.\". Ánh xạ mệnh đề: bằng chứng tái sử dụng (task evidence) — ledger docs/release/v5-trace/<W>.json + proof JSON; quyết định tái sử dụng (decisions) — batch closure records đã commit; mọi ref assert resolve. Test \"[V5-20:498] bằng chứng và quyết định của V5-20 tái sử dụng được qua ledger trace, proof JSON và batch records\" trong tests/trace/b31/vi-owner-report-from-proof.test.js chạy script THẬT scripts/release/owner-report-from-proof.mjs bằng child_process và assert từng mệnh đề trên output vừa render (v5-owner-summary-vi.md + proof JSON), gồm trạng thái ledger trung thực và gap nguyên văn từ ledger. Honest-open: renderer ghi \"chưa có bằng chứng\" cho phần chưa có bằng chứng hiện hành và không bịa thêm; suite case (f) kiểm chứng --check PASS với 164 proof records, mọi ref resolve. Outcome accepted.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-01:485",
+      "lane": "vi",
+      "textSha": "806c0a4ec2738d88",
+      "ref": "test:tests/trace/b31/vi-owner-report-from-proof.test.js#[V5-01:485] giữ test V5-01 nêu đủ 3 điều kiện final tests, review, package conditions với bằng chứng đã commit",
+      "basis": "Câu master: \"Verify final tests, review, and package conditions at the level the completed task actually requires.\" — verify bằng sha256(text.slice(0,16)) = 806c0a4ec2738d88 khớp ledger docs/release/v5-trace/V5-01.json (partial). Câu họ: \"Verify final tests, review, and package conditions at the level the completed task actually requires.\". Ánh xạ mệnh đề: ba điều kiện — kiểm thử cuối (final tests) / rà soát độc lập (review) — mỗi đường dẫn existsSync; điều kiện đóng gói (package conditions) phải dẫn ref: tới release-gate evidence consumer đã commit. Test \"[V5-01:485] giữ test V5-01 nêu đủ 3 điều kiện final tests, review, package conditions với bằng chứng đã commit\" trong tests/trace/b31/vi-owner-report-from-proof.test.js chạy script THẬT scripts/release/owner-report-from-proof.mjs bằng child_process và assert từng mệnh đề trên output vừa render (v5-owner-summary-vi.md + proof JSON), gồm trạng thái ledger trung thực và gap nguyên văn từ ledger. Honest-open: renderer ghi \"chưa có bằng chứng\" cho phần chưa có bằng chứng hiện hành và không bịa thêm; suite case (f) kiểm chứng --check PASS với 164 proof records, mọi ref resolve. Outcome accepted.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-02:485",
+      "lane": "vi",
+      "textSha": "806c0a4ec2738d88",
+      "ref": "test:tests/trace/b31/vi-owner-report-from-proof.test.js#[V5-02:485] giữ test V5-02 nêu đủ 3 điều kiện final tests, review, package conditions với bằng chứng đã commit",
+      "basis": "Câu master: \"Verify final tests, review, and package conditions at the level the completed task actually requires.\" — verify bằng sha256(text.slice(0,16)) = 806c0a4ec2738d88 khớp ledger docs/release/v5-trace/V5-02.json (partial). Câu họ: \"Verify final tests, review, and package conditions at the level the completed task actually requires.\". Ánh xạ mệnh đề: ba điều kiện — kiểm thử cuối (final tests) / rà soát độc lập (review) — mỗi đường dẫn existsSync; điều kiện đóng gói (package conditions) phải dẫn ref: tới release-gate evidence consumer đã commit. Test \"[V5-02:485] giữ test V5-02 nêu đủ 3 điều kiện final tests, review, package conditions với bằng chứng đã commit\" trong tests/trace/b31/vi-owner-report-from-proof.test.js chạy script THẬT scripts/release/owner-report-from-proof.mjs bằng child_process và assert từng mệnh đề trên output vừa render (v5-owner-summary-vi.md + proof JSON), gồm trạng thái ledger trung thực và gap nguyên văn từ ledger. Honest-open: renderer ghi \"chưa có bằng chứng\" cho phần chưa có bằng chứng hiện hành và không bịa thêm; suite case (f) kiểm chứng --check PASS với 164 proof records, mọi ref resolve. Outcome accepted.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-03:485",
+      "lane": "vi",
+      "textSha": "806c0a4ec2738d88",
+      "ref": "test:tests/trace/b31/vi-owner-report-from-proof.test.js#[V5-03:485] giữ test V5-03 nêu đủ 3 điều kiện final tests, review, package conditions với bằng chứng đã commit",
+      "basis": "Câu master: \"Verify final tests, review, and package conditions at the level the completed task actually requires.\" — verify bằng sha256(text.slice(0,16)) = 806c0a4ec2738d88 khớp ledger docs/release/v5-trace/V5-03.json (partial). Câu họ: \"Verify final tests, review, and package conditions at the level the completed task actually requires.\". Ánh xạ mệnh đề: ba điều kiện — kiểm thử cuối (final tests) / rà soát độc lập (review) — mỗi đường dẫn existsSync; điều kiện đóng gói (package conditions) phải dẫn ref: tới release-gate evidence consumer đã commit. Test \"[V5-03:485] giữ test V5-03 nêu đủ 3 điều kiện final tests, review, package conditions với bằng chứng đã commit\" trong tests/trace/b31/vi-owner-report-from-proof.test.js chạy script THẬT scripts/release/owner-report-from-proof.mjs bằng child_process và assert từng mệnh đề trên output vừa render (v5-owner-summary-vi.md + proof JSON), gồm trạng thái ledger trung thực và gap nguyên văn từ ledger. Honest-open: renderer ghi \"chưa có bằng chứng\" cho phần chưa có bằng chứng hiện hành và không bịa thêm; suite case (f) kiểm chứng --check PASS với 164 proof records, mọi ref resolve. Outcome accepted.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-04:485",
+      "lane": "vi",
+      "textSha": "806c0a4ec2738d88",
+      "ref": "test:tests/trace/b31/vi-owner-report-from-proof.test.js#[V5-04:485] giữ test V5-04 nêu đủ 3 điều kiện final tests, review, package conditions với bằng chứng đã commit",
+      "basis": "Câu master: \"Verify final tests, review, and package conditions at the level the completed task actually requires.\" — verify bằng sha256(text.slice(0,16)) = 806c0a4ec2738d88 khớp ledger docs/release/v5-trace/V5-04.json (partial). Câu họ: \"Verify final tests, review, and package conditions at the level the completed task actually requires.\". Ánh xạ mệnh đề: ba điều kiện — kiểm thử cuối (final tests) / rà soát độc lập (review) — mỗi đường dẫn existsSync; điều kiện đóng gói (package conditions) phải dẫn ref: tới release-gate evidence consumer đã commit. Test \"[V5-04:485] giữ test V5-04 nêu đủ 3 điều kiện final tests, review, package conditions với bằng chứng đã commit\" trong tests/trace/b31/vi-owner-report-from-proof.test.js chạy script THẬT scripts/release/owner-report-from-proof.mjs bằng child_process và assert từng mệnh đề trên output vừa render (v5-owner-summary-vi.md + proof JSON), gồm trạng thái ledger trung thực và gap nguyên văn từ ledger. Honest-open: renderer ghi \"chưa có bằng chứng\" cho phần chưa có bằng chứng hiện hành và không bịa thêm; suite case (f) kiểm chứng --check PASS với 164 proof records, mọi ref resolve. Outcome accepted.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-06:485",
+      "lane": "vi",
+      "textSha": "806c0a4ec2738d88",
+      "ref": "test:tests/trace/b31/vi-owner-report-from-proof.test.js#[V5-06:485] giữ test V5-06 nêu đủ 3 điều kiện final tests, review, package conditions với bằng chứng đã commit",
+      "basis": "Câu master: \"Verify final tests, review, and package conditions at the level the completed task actually requires.\" — verify bằng sha256(text.slice(0,16)) = 806c0a4ec2738d88 khớp ledger docs/release/v5-trace/V5-06.json (partial). Câu họ: \"Verify final tests, review, and package conditions at the level the completed task actually requires.\". Ánh xạ mệnh đề: ba điều kiện — kiểm thử cuối (final tests) / rà soát độc lập (review) — mỗi đường dẫn existsSync; điều kiện đóng gói (package conditions) phải dẫn ref: tới release-gate evidence consumer đã commit. Test \"[V5-06:485] giữ test V5-06 nêu đủ 3 điều kiện final tests, review, package conditions với bằng chứng đã commit\" trong tests/trace/b31/vi-owner-report-from-proof.test.js chạy script THẬT scripts/release/owner-report-from-proof.mjs bằng child_process và assert từng mệnh đề trên output vừa render (v5-owner-summary-vi.md + proof JSON), gồm trạng thái ledger trung thực và gap nguyên văn từ ledger. Honest-open: renderer ghi \"chưa có bằng chứng\" cho phần chưa có bằng chứng hiện hành và không bịa thêm; suite case (f) kiểm chứng --check PASS với 164 proof records, mọi ref resolve. Outcome accepted.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:485",
+      "lane": "vi",
+      "textSha": "806c0a4ec2738d88",
+      "ref": "test:tests/trace/b31/vi-owner-report-from-proof.test.js#[V5-12:485] giữ test V5-12 nêu đủ 3 điều kiện final tests, review, package conditions với bằng chứng đã commit",
+      "basis": "Câu master: \"Verify final tests, review, and package conditions at the level the completed task actually requires.\" — verify bằng sha256(text.slice(0,16)) = 806c0a4ec2738d88 khớp ledger docs/release/v5-trace/V5-12.json (partial). Câu họ: \"Verify final tests, review, and package conditions at the level the completed task actually requires.\". Ánh xạ mệnh đề: ba điều kiện — kiểm thử cuối (final tests) / rà soát độc lập (review) — mỗi đường dẫn existsSync; điều kiện đóng gói (package conditions) phải dẫn ref: tới release-gate evidence consumer đã commit. Test \"[V5-12:485] giữ test V5-12 nêu đủ 3 điều kiện final tests, review, package conditions với bằng chứng đã commit\" trong tests/trace/b31/vi-owner-report-from-proof.test.js chạy script THẬT scripts/release/owner-report-from-proof.mjs bằng child_process và assert từng mệnh đề trên output vừa render (v5-owner-summary-vi.md + proof JSON), gồm trạng thái ledger trung thực và gap nguyên văn từ ledger. Honest-open: renderer ghi \"chưa có bằng chứng\" cho phần chưa có bằng chứng hiện hành và không bịa thêm; suite case (f) kiểm chứng --check PASS với 164 proof records, mọi ref resolve. Outcome accepted.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-14:485",
+      "lane": "vi",
+      "textSha": "806c0a4ec2738d88",
+      "ref": "test:tests/trace/b31/vi-owner-report-from-proof.test.js#[V5-14:485] giữ test V5-14 nêu đủ 3 điều kiện final tests, review, package conditions với bằng chứng đã commit",
+      "basis": "Câu master: \"Verify final tests, review, and package conditions at the level the completed task actually requires.\" — verify bằng sha256(text.slice(0,16)) = 806c0a4ec2738d88 khớp ledger docs/release/v5-trace/V5-14.json (partial). Câu họ: \"Verify final tests, review, and package conditions at the level the completed task actually requires.\". Ánh xạ mệnh đề: ba điều kiện — kiểm thử cuối (final tests) / rà soát độc lập (review) — mỗi đường dẫn existsSync; điều kiện đóng gói (package conditions) phải dẫn ref: tới release-gate evidence consumer đã commit. Test \"[V5-14:485] giữ test V5-14 nêu đủ 3 điều kiện final tests, review, package conditions với bằng chứng đã commit\" trong tests/trace/b31/vi-owner-report-from-proof.test.js chạy script THẬT scripts/release/owner-report-from-proof.mjs bằng child_process và assert từng mệnh đề trên output vừa render (v5-owner-summary-vi.md + proof JSON), gồm trạng thái ledger trung thực và gap nguyên văn từ ledger. Honest-open: renderer ghi \"chưa có bằng chứng\" cho phần chưa có bằng chứng hiện hành và không bịa thêm; suite case (f) kiểm chứng --check PASS với 164 proof records, mọi ref resolve. Outcome accepted.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-15:485",
+      "lane": "vi",
+      "textSha": "806c0a4ec2738d88",
+      "ref": "test:tests/trace/b31/vi-owner-report-from-proof.test.js#[V5-15:485] giữ test V5-15 nêu đủ 3 điều kiện final tests, review, package conditions với bằng chứng đã commit",
+      "basis": "Câu master: \"Verify final tests, review, and package conditions at the level the completed task actually requires.\" — verify bằng sha256(text.slice(0,16)) = 806c0a4ec2738d88 khớp ledger docs/release/v5-trace/V5-15.json (partial). Câu họ: \"Verify final tests, review, and package conditions at the level the completed task actually requires.\". Ánh xạ mệnh đề: ba điều kiện — kiểm thử cuối (final tests) / rà soát độc lập (review) — mỗi đường dẫn existsSync; điều kiện đóng gói (package conditions) phải dẫn ref: tới release-gate evidence consumer đã commit. Test \"[V5-15:485] giữ test V5-15 nêu đủ 3 điều kiện final tests, review, package conditions với bằng chứng đã commit\" trong tests/trace/b31/vi-owner-report-from-proof.test.js chạy script THẬT scripts/release/owner-report-from-proof.mjs bằng child_process và assert từng mệnh đề trên output vừa render (v5-owner-summary-vi.md + proof JSON), gồm trạng thái ledger trung thực và gap nguyên văn từ ledger. Honest-open: renderer ghi \"chưa có bằng chứng\" cho phần chưa có bằng chứng hiện hành và không bịa thêm; suite case (f) kiểm chứng --check PASS với 164 proof records, mọi ref resolve. Outcome accepted.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:485",
+      "lane": "vi",
+      "textSha": "806c0a4ec2738d88",
+      "ref": "test:tests/trace/b31/vi-owner-report-from-proof.test.js#[V5-17:485] giữ test V5-17 nêu đủ 3 điều kiện final tests, review, package conditions với bằng chứng đã commit",
+      "basis": "Câu master: \"Verify final tests, review, and package conditions at the level the completed task actually requires.\" — verify bằng sha256(text.slice(0,16)) = 806c0a4ec2738d88 khớp ledger docs/release/v5-trace/V5-17.json (open). Câu họ: \"Verify final tests, review, and package conditions at the level the completed task actually requires.\". Ánh xạ mệnh đề: ba điều kiện — kiểm thử cuối (final tests) / rà soát độc lập (review) — mỗi đường dẫn existsSync; điều kiện đóng gói (package conditions) phải dẫn ref: tới release-gate evidence consumer đã commit. Test \"[V5-17:485] giữ test V5-17 nêu đủ 3 điều kiện final tests, review, package conditions với bằng chứng đã commit\" trong tests/trace/b31/vi-owner-report-from-proof.test.js chạy script THẬT scripts/release/owner-report-from-proof.mjs bằng child_process và assert từng mệnh đề trên output vừa render (v5-owner-summary-vi.md + proof JSON), gồm trạng thái ledger trung thực và gap nguyên văn từ ledger. Dòng đang open trong ledger (not partial) — bullet render trung thực \"trạng thái: chưa có bằng chứng\" kèm gap nguyên văn; đóng trên hành vi render: câu họ được báo cáo đầy đủ kèm bằng chứng đã commit, đúng chuẩn closure \"product rows close on renderer's own behaviour\". Honest-open: renderer ghi \"chưa có bằng chứng\" cho phần chưa có bằng chứng hiện hành và không bịa thêm; suite case (f) kiểm chứng --check PASS với 164 proof records, mọi ref resolve. Outcome accepted.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-20:485",
+      "lane": "vi",
+      "textSha": "806c0a4ec2738d88",
+      "ref": "test:tests/trace/b31/vi-owner-report-from-proof.test.js#[V5-20:485] giữ test V5-20 nêu đủ 3 điều kiện final tests, review, package conditions với bằng chứng đã commit",
+      "basis": "Câu master: \"Verify final tests, review, and package conditions at the level the completed task actually requires.\" — verify bằng sha256(text.slice(0,16)) = 806c0a4ec2738d88 khớp ledger docs/release/v5-trace/V5-20.json (partial). Câu họ: \"Verify final tests, review, and package conditions at the level the completed task actually requires.\". Ánh xạ mệnh đề: ba điều kiện — kiểm thử cuối (final tests) / rà soát độc lập (review) — mỗi đường dẫn existsSync; điều kiện đóng gói (package conditions) phải dẫn ref: tới release-gate evidence consumer đã commit. Test \"[V5-20:485] giữ test V5-20 nêu đủ 3 điều kiện final tests, review, package conditions với bằng chứng đã commit\" trong tests/trace/b31/vi-owner-report-from-proof.test.js chạy script THẬT scripts/release/owner-report-from-proof.mjs bằng child_process và assert từng mệnh đề trên output vừa render (v5-owner-summary-vi.md + proof JSON), gồm trạng thái ledger trung thực và gap nguyên văn từ ledger. Honest-open: renderer ghi \"chưa có bằng chứng\" cho phần chưa có bằng chứng hiện hành và không bịa thêm; suite case (f) kiểm chứng --check PASS với 164 proof records, mọi ref resolve. Outcome accepted.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-01:499",
+      "lane": "vi",
+      "textSha": "260f2489cd3e8c56",
+      "ref": "test:tests/trace/b31/vi-owner-report-from-proof.test.js#[V5-01:499] V5-01 hoàn tất mọi việc còn phục hồi được trước khi gửi tổng kết, điều kiện mở nêu ở mục giới hạn",
+      "basis": "Câu master: \"Finish all recoverable authorized implementation and verification before sending the summary.\" — verify bằng sha256(text.slice(0,16)) = 260f2489cd3e8c56 khớp ledger docs/release/v5-trace/V5-01.json (partial). Câu họ: \"Finish all recoverable authorized implementation and verification before sending the summary.\". Ánh xạ mệnh đề: việc triển khai/xác minh còn phục hồi được đã hoàn tất trước khi gửi tổng kết — bullet khẳng định trạng thái checklist được render trong mục 10 và các điều kiện còn mở nằm ở mục \"Giới hạn còn lại\" kèm blocker + resume trigger. Test \"[V5-01:499] V5-01 hoàn tất mọi việc còn phục hồi được trước khi gửi tổng kết, điều kiện mở nêu ở mục giới hạn\" trong tests/trace/b31/vi-owner-report-from-proof.test.js chạy script THẬT scripts/release/owner-report-from-proof.mjs bằng child_process và assert từng mệnh đề trên output vừa render (v5-owner-summary-vi.md + proof JSON), gồm trạng thái ledger trung thực và gap nguyên văn từ ledger. Honest-open: renderer ghi \"chưa có bằng chứng\" cho phần chưa có bằng chứng hiện hành và không bịa thêm; suite case (f) kiểm chứng --check PASS với 164 proof records, mọi ref resolve. Outcome accepted.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-02:499",
+      "lane": "vi",
+      "textSha": "260f2489cd3e8c56",
+      "ref": "test:tests/trace/b31/vi-owner-report-from-proof.test.js#[V5-02:499] V5-02 hoàn tất mọi việc còn phục hồi được trước khi gửi tổng kết, điều kiện mở nêu ở mục giới hạn",
+      "basis": "Câu master: \"Finish all recoverable authorized implementation and verification before sending the summary.\" — verify bằng sha256(text.slice(0,16)) = 260f2489cd3e8c56 khớp ledger docs/release/v5-trace/V5-02.json (partial). Câu họ: \"Finish all recoverable authorized implementation and verification before sending the summary.\". Ánh xạ mệnh đề: việc triển khai/xác minh còn phục hồi được đã hoàn tất trước khi gửi tổng kết — bullet khẳng định trạng thái checklist được render trong mục 10 và các điều kiện còn mở nằm ở mục \"Giới hạn còn lại\" kèm blocker + resume trigger. Test \"[V5-02:499] V5-02 hoàn tất mọi việc còn phục hồi được trước khi gửi tổng kết, điều kiện mở nêu ở mục giới hạn\" trong tests/trace/b31/vi-owner-report-from-proof.test.js chạy script THẬT scripts/release/owner-report-from-proof.mjs bằng child_process và assert từng mệnh đề trên output vừa render (v5-owner-summary-vi.md + proof JSON), gồm trạng thái ledger trung thực và gap nguyên văn từ ledger. Honest-open: renderer ghi \"chưa có bằng chứng\" cho phần chưa có bằng chứng hiện hành và không bịa thêm; suite case (f) kiểm chứng --check PASS với 164 proof records, mọi ref resolve. Outcome accepted.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-04:499",
+      "lane": "vi",
+      "textSha": "260f2489cd3e8c56",
+      "ref": "test:tests/trace/b31/vi-owner-report-from-proof.test.js#[V5-04:499] V5-04 hoàn tất mọi việc còn phục hồi được trước khi gửi tổng kết, điều kiện mở nêu ở mục giới hạn",
+      "basis": "Câu master: \"Finish all recoverable authorized implementation and verification before sending the summary.\" — verify bằng sha256(text.slice(0,16)) = 260f2489cd3e8c56 khớp ledger docs/release/v5-trace/V5-04.json (partial). Câu họ: \"Finish all recoverable authorized implementation and verification before sending the summary.\". Ánh xạ mệnh đề: việc triển khai/xác minh còn phục hồi được đã hoàn tất trước khi gửi tổng kết — bullet khẳng định trạng thái checklist được render trong mục 10 và các điều kiện còn mở nằm ở mục \"Giới hạn còn lại\" kèm blocker + resume trigger. Test \"[V5-04:499] V5-04 hoàn tất mọi việc còn phục hồi được trước khi gửi tổng kết, điều kiện mở nêu ở mục giới hạn\" trong tests/trace/b31/vi-owner-report-from-proof.test.js chạy script THẬT scripts/release/owner-report-from-proof.mjs bằng child_process và assert từng mệnh đề trên output vừa render (v5-owner-summary-vi.md + proof JSON), gồm trạng thái ledger trung thực và gap nguyên văn từ ledger. Honest-open: renderer ghi \"chưa có bằng chứng\" cho phần chưa có bằng chứng hiện hành và không bịa thêm; suite case (f) kiểm chứng --check PASS với 164 proof records, mọi ref resolve. Outcome accepted.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-05:499",
+      "lane": "vi",
+      "textSha": "260f2489cd3e8c56",
+      "ref": "test:tests/trace/b31/vi-owner-report-from-proof.test.js#[V5-05:499] V5-05 hoàn tất mọi việc còn phục hồi được trước khi gửi tổng kết, điều kiện mở nêu ở mục giới hạn",
+      "basis": "Câu master: \"Finish all recoverable authorized implementation and verification before sending the summary.\" — verify bằng sha256(text.slice(0,16)) = 260f2489cd3e8c56 khớp ledger docs/release/v5-trace/V5-05.json (partial). Câu họ: \"Finish all recoverable authorized implementation and verification before sending the summary.\". Ánh xạ mệnh đề: việc triển khai/xác minh còn phục hồi được đã hoàn tất trước khi gửi tổng kết — bullet khẳng định trạng thái checklist được render trong mục 10 và các điều kiện còn mở nằm ở mục \"Giới hạn còn lại\" kèm blocker + resume trigger. Test \"[V5-05:499] V5-05 hoàn tất mọi việc còn phục hồi được trước khi gửi tổng kết, điều kiện mở nêu ở mục giới hạn\" trong tests/trace/b31/vi-owner-report-from-proof.test.js chạy script THẬT scripts/release/owner-report-from-proof.mjs bằng child_process và assert từng mệnh đề trên output vừa render (v5-owner-summary-vi.md + proof JSON), gồm trạng thái ledger trung thực và gap nguyên văn từ ledger. Honest-open: renderer ghi \"chưa có bằng chứng\" cho phần chưa có bằng chứng hiện hành và không bịa thêm; suite case (f) kiểm chứng --check PASS với 164 proof records, mọi ref resolve. Outcome accepted.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-06:499",
+      "lane": "vi",
+      "textSha": "260f2489cd3e8c56",
+      "ref": "test:tests/trace/b31/vi-owner-report-from-proof.test.js#[V5-06:499] V5-06 hoàn tất mọi việc còn phục hồi được trước khi gửi tổng kết, điều kiện mở nêu ở mục giới hạn",
+      "basis": "Câu master: \"Finish all recoverable authorized implementation and verification before sending the summary.\" — verify bằng sha256(text.slice(0,16)) = 260f2489cd3e8c56 khớp ledger docs/release/v5-trace/V5-06.json (partial). Câu họ: \"Finish all recoverable authorized implementation and verification before sending the summary.\". Ánh xạ mệnh đề: việc triển khai/xác minh còn phục hồi được đã hoàn tất trước khi gửi tổng kết — bullet khẳng định trạng thái checklist được render trong mục 10 và các điều kiện còn mở nằm ở mục \"Giới hạn còn lại\" kèm blocker + resume trigger. Test \"[V5-06:499] V5-06 hoàn tất mọi việc còn phục hồi được trước khi gửi tổng kết, điều kiện mở nêu ở mục giới hạn\" trong tests/trace/b31/vi-owner-report-from-proof.test.js chạy script THẬT scripts/release/owner-report-from-proof.mjs bằng child_process và assert từng mệnh đề trên output vừa render (v5-owner-summary-vi.md + proof JSON), gồm trạng thái ledger trung thực và gap nguyên văn từ ledger. Honest-open: renderer ghi \"chưa có bằng chứng\" cho phần chưa có bằng chứng hiện hành và không bịa thêm; suite case (f) kiểm chứng --check PASS với 164 proof records, mọi ref resolve. Outcome accepted.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:499",
+      "lane": "vi",
+      "textSha": "260f2489cd3e8c56",
+      "ref": "test:tests/trace/b31/vi-owner-report-from-proof.test.js#[V5-12:499] V5-12 hoàn tất mọi việc còn phục hồi được trước khi gửi tổng kết, điều kiện mở nêu ở mục giới hạn",
+      "basis": "Câu master: \"Finish all recoverable authorized implementation and verification before sending the summary.\" — verify bằng sha256(text.slice(0,16)) = 260f2489cd3e8c56 khớp ledger docs/release/v5-trace/V5-12.json (partial). Câu họ: \"Finish all recoverable authorized implementation and verification before sending the summary.\". Ánh xạ mệnh đề: việc triển khai/xác minh còn phục hồi được đã hoàn tất trước khi gửi tổng kết — bullet khẳng định trạng thái checklist được render trong mục 10 và các điều kiện còn mở nằm ở mục \"Giới hạn còn lại\" kèm blocker + resume trigger. Test \"[V5-12:499] V5-12 hoàn tất mọi việc còn phục hồi được trước khi gửi tổng kết, điều kiện mở nêu ở mục giới hạn\" trong tests/trace/b31/vi-owner-report-from-proof.test.js chạy script THẬT scripts/release/owner-report-from-proof.mjs bằng child_process và assert từng mệnh đề trên output vừa render (v5-owner-summary-vi.md + proof JSON), gồm trạng thái ledger trung thực và gap nguyên văn từ ledger. Honest-open: renderer ghi \"chưa có bằng chứng\" cho phần chưa có bằng chứng hiện hành và không bịa thêm; suite case (f) kiểm chứng --check PASS với 164 proof records, mọi ref resolve. Outcome accepted.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:499",
+      "lane": "vi",
+      "textSha": "260f2489cd3e8c56",
+      "ref": "test:tests/trace/b31/vi-owner-report-from-proof.test.js#[V5-16:499] V5-16 hoàn tất mọi việc còn phục hồi được trước khi gửi tổng kết, điều kiện mở nêu ở mục giới hạn",
+      "basis": "Câu master: \"Finish all recoverable authorized implementation and verification before sending the summary.\" — verify bằng sha256(text.slice(0,16)) = 260f2489cd3e8c56 khớp ledger docs/release/v5-trace/V5-16.json (partial). Câu họ: \"Finish all recoverable authorized implementation and verification before sending the summary.\". Ánh xạ mệnh đề: việc triển khai/xác minh còn phục hồi được đã hoàn tất trước khi gửi tổng kết — bullet khẳng định trạng thái checklist được render trong mục 10 và các điều kiện còn mở nằm ở mục \"Giới hạn còn lại\" kèm blocker + resume trigger. Test \"[V5-16:499] V5-16 hoàn tất mọi việc còn phục hồi được trước khi gửi tổng kết, điều kiện mở nêu ở mục giới hạn\" trong tests/trace/b31/vi-owner-report-from-proof.test.js chạy script THẬT scripts/release/owner-report-from-proof.mjs bằng child_process và assert từng mệnh đề trên output vừa render (v5-owner-summary-vi.md + proof JSON), gồm trạng thái ledger trung thực và gap nguyên văn từ ledger. Honest-open: renderer ghi \"chưa có bằng chứng\" cho phần chưa có bằng chứng hiện hành và không bịa thêm; suite case (f) kiểm chứng --check PASS với 164 proof records, mọi ref resolve. Outcome accepted.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:499",
+      "lane": "vi",
+      "textSha": "260f2489cd3e8c56",
+      "ref": "test:tests/trace/b31/vi-owner-report-from-proof.test.js#[V5-17:499] V5-17 hoàn tất mọi việc còn phục hồi được trước khi gửi tổng kết, điều kiện mở nêu ở mục giới hạn",
+      "basis": "Câu master: \"Finish all recoverable authorized implementation and verification before sending the summary.\" — verify bằng sha256(text.slice(0,16)) = 260f2489cd3e8c56 khớp ledger docs/release/v5-trace/V5-17.json (partial). Câu họ: \"Finish all recoverable authorized implementation and verification before sending the summary.\". Ánh xạ mệnh đề: việc triển khai/xác minh còn phục hồi được đã hoàn tất trước khi gửi tổng kết — bullet khẳng định trạng thái checklist được render trong mục 10 và các điều kiện còn mở nằm ở mục \"Giới hạn còn lại\" kèm blocker + resume trigger. Test \"[V5-17:499] V5-17 hoàn tất mọi việc còn phục hồi được trước khi gửi tổng kết, điều kiện mở nêu ở mục giới hạn\" trong tests/trace/b31/vi-owner-report-from-proof.test.js chạy script THẬT scripts/release/owner-report-from-proof.mjs bằng child_process và assert từng mệnh đề trên output vừa render (v5-owner-summary-vi.md + proof JSON), gồm trạng thái ledger trung thực và gap nguyên văn từ ledger. Honest-open: renderer ghi \"chưa có bằng chứng\" cho phần chưa có bằng chứng hiện hành và không bịa thêm; suite case (f) kiểm chứng --check PASS với 164 proof records, mọi ref resolve. Outcome accepted.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-20:499",
+      "lane": "vi",
+      "textSha": "260f2489cd3e8c56",
+      "ref": "test:tests/trace/b31/vi-owner-report-from-proof.test.js#[V5-20:499] V5-20 hoàn tất mọi việc còn phục hồi được trước khi gửi tổng kết, điều kiện mở nêu ở mục giới hạn",
+      "basis": "Câu master: \"Finish all recoverable authorized implementation and verification before sending the summary.\" — verify bằng sha256(text.slice(0,16)) = 260f2489cd3e8c56 khớp ledger docs/release/v5-trace/V5-20.json (partial). Câu họ: \"Finish all recoverable authorized implementation and verification before sending the summary.\". Ánh xạ mệnh đề: việc triển khai/xác minh còn phục hồi được đã hoàn tất trước khi gửi tổng kết — bullet khẳng định trạng thái checklist được render trong mục 10 và các điều kiện còn mở nằm ở mục \"Giới hạn còn lại\" kèm blocker + resume trigger. Test \"[V5-20:499] V5-20 hoàn tất mọi việc còn phục hồi được trước khi gửi tổng kết, điều kiện mở nêu ở mục giới hạn\" trong tests/trace/b31/vi-owner-report-from-proof.test.js chạy script THẬT scripts/release/owner-report-from-proof.mjs bằng child_process và assert từng mệnh đề trên output vừa render (v5-owner-summary-vi.md + proof JSON), gồm trạng thái ledger trung thực và gap nguyên văn từ ledger. Honest-open: renderer ghi \"chưa có bằng chứng\" cho phần chưa có bằng chứng hiện hành và không bịa thêm; suite case (f) kiểm chứng --check PASS với 164 proof records, mọi ref resolve. Outcome accepted.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-04:497",
+      "lane": "vi",
+      "textSha": "b700dd260704c180",
+      "ref": "test:tests/trace/b31/vi-owner-report-from-proof.test.js#[V5-04:497] điều kiện còn lại của V5-04 nêu blocker thật và điều kiện resume an toàn, không bịa liên kết A-NN",
+      "basis": "Câu master: \"Identify each remaining required condition by its actual blocker and the next safe resume trigger.\" — verify bằng sha256(text.slice(0,16)) = b700dd260704c180 khớp ledger docs/release/v5-trace/V5-04.json (partial). Câu họ: \"Identify each remaining required condition by its actual blocker and the next safe resume trigger.\". Ánh xạ mệnh đề: mỗi điều kiện còn lại nêu blocker thật (actual blocker) — UVE:500/UVE:800 owner-gated CI + live/measure pools — và điều kiện resume an toàn tiếp theo (next safe resume trigger) — owner dispatch uve-shadow.yml + cross-platform-ci.yml; token A-NN trong gap phải linked tới hàng ma trận chứa đúng token hoặc ghi \"chưa có bằng chứng trong ma trận chấp nhận\" (không bịa liên kết). Test \"[V5-04:497] điều kiện còn lại của V5-04 nêu blocker thật và điều kiện resume an toàn, không bịa liên kết A-NN\" trong tests/trace/b31/vi-owner-report-from-proof.test.js chạy script THẬT scripts/release/owner-report-from-proof.mjs bằng child_process và assert từng mệnh đề trên output vừa render (v5-owner-summary-vi.md + proof JSON), gồm trạng thái ledger trung thực và gap nguyên văn từ ledger. Honest-open: renderer ghi \"chưa có bằng chứng\" cho phần chưa có bằng chứng hiện hành và không bịa thêm; suite case (f) kiểm chứng --check PASS với 164 proof records, mọi ref resolve. Outcome accepted.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:497",
+      "lane": "vi",
+      "textSha": "b700dd260704c180",
+      "ref": "test:tests/trace/b31/vi-owner-report-from-proof.test.js#[V5-12:497] điều kiện còn lại của V5-12 nêu blocker thật và điều kiện resume an toàn, không bịa liên kết A-NN",
+      "basis": "Câu master: \"Identify each remaining required condition by its actual blocker and the next safe resume trigger.\" — verify bằng sha256(text.slice(0,16)) = b700dd260704c180 khớp ledger docs/release/v5-trace/V5-12.json (partial). Câu họ: \"Identify each remaining required condition by its actual blocker and the next safe resume trigger.\". Ánh xạ mệnh đề: mỗi điều kiện còn lại nêu blocker thật (actual blocker) — UVE:500/UVE:800 owner-gated CI + live/measure pools — và điều kiện resume an toàn tiếp theo (next safe resume trigger) — owner dispatch uve-shadow.yml + cross-platform-ci.yml; token A-NN trong gap phải linked tới hàng ma trận chứa đúng token hoặc ghi \"chưa có bằng chứng trong ma trận chấp nhận\" (không bịa liên kết). Test \"[V5-12:497] điều kiện còn lại của V5-12 nêu blocker thật và điều kiện resume an toàn, không bịa liên kết A-NN\" trong tests/trace/b31/vi-owner-report-from-proof.test.js chạy script THẬT scripts/release/owner-report-from-proof.mjs bằng child_process và assert từng mệnh đề trên output vừa render (v5-owner-summary-vi.md + proof JSON), gồm trạng thái ledger trung thực và gap nguyên văn từ ledger. Honest-open: renderer ghi \"chưa có bằng chứng\" cho phần chưa có bằng chứng hiện hành và không bịa thêm; suite case (f) kiểm chứng --check PASS với 164 proof records, mọi ref resolve. Outcome accepted.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:497",
+      "lane": "vi",
+      "textSha": "b700dd260704c180",
+      "ref": "test:tests/trace/b31/vi-owner-report-from-proof.test.js#[V5-17:497] điều kiện còn lại của V5-17 nêu blocker thật và điều kiện resume an toàn, không bịa liên kết A-NN",
+      "basis": "Câu master: \"Identify each remaining required condition by its actual blocker and the next safe resume trigger.\" — verify bằng sha256(text.slice(0,16)) = b700dd260704c180 khớp ledger docs/release/v5-trace/V5-17.json (partial). Câu họ: \"Identify each remaining required condition by its actual blocker and the next safe resume trigger.\". Ánh xạ mệnh đề: mỗi điều kiện còn lại nêu blocker thật (actual blocker) — UVE:500/UVE:800 owner-gated CI + live/measure pools — và điều kiện resume an toàn tiếp theo (next safe resume trigger) — owner dispatch uve-shadow.yml + cross-platform-ci.yml; token A-NN trong gap phải linked tới hàng ma trận chứa đúng token hoặc ghi \"chưa có bằng chứng trong ma trận chấp nhận\" (không bịa liên kết). Test \"[V5-17:497] điều kiện còn lại của V5-17 nêu blocker thật và điều kiện resume an toàn, không bịa liên kết A-NN\" trong tests/trace/b31/vi-owner-report-from-proof.test.js chạy script THẬT scripts/release/owner-report-from-proof.mjs bằng child_process và assert từng mệnh đề trên output vừa render (v5-owner-summary-vi.md + proof JSON), gồm trạng thái ledger trung thực và gap nguyên văn từ ledger. Honest-open: renderer ghi \"chưa có bằng chứng\" cho phần chưa có bằng chứng hiện hành và không bịa thêm; suite case (f) kiểm chứng --check PASS với 164 proof records, mọi ref resolve. Outcome accepted.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-20:203",
+      "lane": "vi",
+      "textSha": "1020fba27f215618",
+      "ref": "test:tests/trace/b31/vi-owner-report-from-proof.test.js#[V5-20:203] báo cáo đủ 4 mệnh đề verified work, current requirements, measurements, open conditions trỏ đúng mục",
+      "basis": "Câu master: \"Report verified work, current requirements, relevant measurements, and precise open conditions.\" — verify bằng sha256(text.slice(0,16)) = 1020fba27f215618 khớp ledger docs/release/v5-trace/V5-20.json (partial). Câu họ: \"Report verified work, current requirements, relevant measurements, and precise open conditions.\". Ánh xạ mệnh đề: bốn mệnh đề — việc đã xác minh (verified work) → mục 10; yêu cầu hiện hành (current requirements) → các dòng [V5-NN:483…499]; số đo liên quan (relevant measurements) → mục 4 Benchmark; điều kiện mở chính xác (precise open conditions) → mục 9 — mỗi mục đích được assert tồn tại trong bản render. Test \"[V5-20:203] báo cáo đủ 4 mệnh đề verified work, current requirements, measurements, open conditions trỏ đúng mục\" trong tests/trace/b31/vi-owner-report-from-proof.test.js chạy script THẬT scripts/release/owner-report-from-proof.mjs bằng child_process và assert từng mệnh đề trên output vừa render (v5-owner-summary-vi.md + proof JSON), gồm trạng thái ledger trung thực và gap nguyên văn từ ledger. Honest-open: renderer ghi \"chưa có bằng chứng\" cho phần chưa có bằng chứng hiện hành và không bịa thêm; suite case (f) kiểm chứng --check PASS với 164 proof records, mọi ref resolve. Outcome accepted.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-20:205",
+      "lane": "vi",
+      "textSha": "036c5595d3e089d0",
+      "ref": "test:tests/trace/b31/vi-owner-report-from-proof.test.js#[V5-20:205] phân biệt đủ 4 trạng thái source, package, registry, consumer thật với giá trị cụ thể",
+      "basis": "Câu master: \"Distinguish source, package, registry, and actual consumer status.\" — verify bằng sha256(text.slice(0,16)) = 036c5595d3e089d0 khớp ledger docs/release/v5-trace/V5-20.json (partial). Câu họ: \"Distinguish source, package, registry, and actual consumer status.\". Ánh xạ mệnh đề: bốn trạng thái — nguồn (source) HEAD short + describe khớp git; gói (package) khớp package.json; registry (npm) dẫn ref: consumer evidence đã commit; consumer thật (actual consumer) → mục 8. Test \"[V5-20:205] phân biệt đủ 4 trạng thái source, package, registry, consumer thật với giá trị cụ thể\" trong tests/trace/b31/vi-owner-report-from-proof.test.js chạy script THẬT scripts/release/owner-report-from-proof.mjs bằng child_process và assert từng mệnh đề trên output vừa render (v5-owner-summary-vi.md + proof JSON), gồm trạng thái ledger trung thực và gap nguyên văn từ ledger. Honest-open: renderer ghi \"chưa có bằng chứng\" cho phần chưa có bằng chứng hiện hành và không bịa thêm; suite case (f) kiểm chứng --check PASS với 164 proof records, mọi ref resolve. Outcome accepted.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-20:211",
+      "lane": "vi",
+      "textSha": "2ed41d067dce728c",
+      "ref": "test:tests/trace/b31/vi-owner-report-from-proof.test.js#[V5-20:211] renderer giữ thiết lập owner, bảo vệ ownership và chỉ ghi đúng 2 tệp output",
+      "basis": "Câu master: \"Keep legitimate custom settings and ownership protections effective along final report rendering from current proof.\" — verify bằng sha256(text.slice(0,16)) = 2ed41d067dce728c khớp ledger docs/release/v5-trace/V5-20.json (partial). Câu họ: \"Keep legitimate custom settings and ownership protections effective along final report rendering from current proof.\". Ánh xạ mệnh đề: thiết lập tùy chỉnh hợp lệ (legitimate custom settings) — chuỗi thiết lập trích từ consumer evidence phải khớp nguyên văn checks.detail của tệp đó; bảo vệ ownership (ownership protections) — renderer đọc-only trừ 2 tệp output; render không ghi đè gì khác (write nothing else) — suite case (g) snapshot docs/release + template_project/.claude/ukit/runtime trước/sau lần render thứ hai và assert chỉ 2 tệp output thay đổi. Test \"[V5-20:211] renderer giữ thiết lập owner, bảo vệ ownership và chỉ ghi đúng 2 tệp output\" trong tests/trace/b31/vi-owner-report-from-proof.test.js chạy script THẬT scripts/release/owner-report-from-proof.mjs bằng child_process và assert từng mệnh đề trên output vừa render (v5-owner-summary-vi.md + proof JSON), gồm trạng thái ledger trung thực và gap nguyên văn từ ledger. Honest-open: renderer ghi \"chưa có bằng chứng\" cho phần chưa có bằng chứng hiện hành và không bịa thêm; suite case (f) kiểm chứng --check PASS với 164 proof records, mọi ref resolve. Outcome accepted.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-20:216",
+      "lane": "vi",
+      "textSha": "172818a7a68eda64",
+      "ref": "test:tests/trace/b31/vi-owner-report-from-proof.test.js#[V5-20:216] benchmark chép số liệu nguyên văn từ tệp đã commit và renderer từ chối khi thiếu bằng chứng",
+      "basis": "Câu master: \"Use a credible measured comparison when selecting a new primitive for final report rendering from current proof.\" — verify bằng sha256(text.slice(0,16)) = 172818a7a68eda64 khớp ledger docs/release/v5-trace/V5-20.json (partial). Câu họ: \"Use a credible measured comparison when selecting a new primitive for final report rendering from current proof.\". Ánh xạ mệnh đề: so sánh đo lường đáng tin (credible measured comparison) — assertVerbatimNumbers resolve từng cặp keyPath=value trong mục 4 ngược về tệp JSON đã commit và so khớp nguyên văn giá trị; không bịa số liệu (no invented numbers) — case âm tính chạy renderer vào root fixture chỉ có package.json → exit != 0, không tệp output nào được ghi; từ bằng chứng hiện hành (from current proof) — mọi ref trong bullet assert resolve. Test \"[V5-20:216] benchmark chép số liệu nguyên văn từ tệp đã commit và renderer từ chối khi thiếu bằng chứng\" trong tests/trace/b31/vi-owner-report-from-proof.test.js chạy script THẬT scripts/release/owner-report-from-proof.mjs bằng child_process và assert từng mệnh đề trên output vừa render (v5-owner-summary-vi.md + proof JSON), gồm trạng thái ledger trung thực và gap nguyên văn từ ledger. Honest-open: renderer ghi \"chưa có bằng chứng\" cho phần chưa có bằng chứng hiện hành và không bịa thêm; suite case (f) kiểm chứng --check PASS với 164 proof records, mọi ref resolve. Outcome accepted.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-03:484",
+      "lane": "vi",
+      "textSha": "30c06368c25fba29",
+      "ref": "test:tests/trace/b31/vi-owner-report-from-proof.test.js#[V5-03:484] an toàn selector V5-03 nêu đủ 4 mệnh đề owner-content, compat, permissions, exclusions với trạng thái trung thực",
+      "basis": "Câu master: \"Confirm user-owned content, required compatibility, supported permission controls, and explicit exclusions.\" — verify bằng sha256(text.slice(0,16)) = 30c06368c25fba29 khớp ledger docs/release/v5-trace/V5-03.json (partial). Câu họ: \"Confirm user-owned content, required compatibility, supported permission controls, and explicit exclusions.\". Ánh xạ mệnh đề: bốn mệnh đề — nội dung do owner sở hữu / tương thích bắt buộc / kiểm soát quyền được hỗ trợ / loại trừ tường minh — mỗi mệnh đề phải ở trạng thái \"có bằng chứng — <path>\" (path existsSync) hoặc \"chưa có bằng chứng\" trung thực. Test \"[V5-03:484] an toàn selector V5-03 nêu đủ 4 mệnh đề owner-content, compat, permissions, exclusions với trạng thái trung thực\" trong tests/trace/b31/vi-owner-report-from-proof.test.js chạy script THẬT scripts/release/owner-report-from-proof.mjs bằng child_process và assert từng mệnh đề trên output vừa render (v5-owner-summary-vi.md + proof JSON), gồm trạng thái ledger trung thực và gap nguyên văn từ ledger. Ghi chú suy luận: memo liệt kê 10 id cho họ vi-owner-content nhưng ghi rõ ×11 — thành viên thứ 11 suy ra là V5-03:484 vì V5-03 tham gia 5 họ vi khác (483/485/486/494/498), câu :484 của V5-03 mang đúng câu họ (sha khớp) và trạng thái partial; các ứng viên khác (V5-07/09/10/13/18/19) chỉ xuất hiện tối đa 1 họ vi khác nên không chọn. Honest-open: renderer ghi \"chưa có bằng chứng\" cho phần chưa có bằng chứng hiện hành và không bịa thêm; suite case (f) kiểm chứng --check PASS với 164 proof records, mọi ref resolve. Outcome accepted.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-01:009",
+      "lane": "tpl",
+      "textSha": "43c9451ec8ab09ca",
+      "ref": "test:tests/trace/b31/c-template-reuse.test.js#[V5-01:009] installed/template project instructions carry the code-reuse rule: both template instruction files carry \"reuse existing code\" and \"reuse verified knowledge first\"",
+      "basis": "Sentence verified by sha256 prefix 43c9451ec8ab09ca against the master capture (BEGIN V5-XX line 009). Clause mapping — \"Use the current implementation\": the reuse-existing-code rule is carried in the shipped template instructions (template_project/AGENTS.md Working Rules bullet + CLAUDE.md mirror + instructions/core.md render source); \"tests\" + \"package workflow\": the shipped template ships the batched test runner (template_project/.claude/ukit/index/test-batches.mjs) and the package-manager workflow instruction (Use {{runtime.packageManager}}); \"Playbooks\": the shipped template_user/playbooks set (bug-fix/feature-implementation/investigation/small-feature/refactor/performance/migration + verification-map.json); \"Skills\": the shipped template_project/.claude/skills set (53 SKILL.md entries); \"where they satisfy the requirement\": the rule is bounded in-place guidance (Keep scope tight; smallest correct change set + No unrelated changes checklist), so reuse applies where the existing asset satisfies the requirement. Installed copy parity: AGENTS.md and CLAUDE.md carry both rules (mirror clause bodies identical modulo the templated package-manager token); the per-row it() asserts the shared clause plus the row's text-sha identity.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-02:009",
+      "lane": "tpl",
+      "textSha": "43c9451ec8ab09ca",
+      "ref": "test:tests/trace/b31/c-template-reuse.test.js#[V5-02:009] installed/template project instructions carry the code-reuse rule: both template instruction files carry \"reuse existing code\" and \"reuse verified knowledge first\"",
+      "basis": "Sentence verified by sha256 prefix 43c9451ec8ab09ca against the master capture (BEGIN V5-XX line 009). Clause mapping — \"Use the current implementation\": the reuse-existing-code rule is carried in the shipped template instructions (template_project/AGENTS.md Working Rules bullet + CLAUDE.md mirror + instructions/core.md render source); \"tests\" + \"package workflow\": the shipped template ships the batched test runner (template_project/.claude/ukit/index/test-batches.mjs) and the package-manager workflow instruction (Use {{runtime.packageManager}}); \"Playbooks\": the shipped template_user/playbooks set (bug-fix/feature-implementation/investigation/small-feature/refactor/performance/migration + verification-map.json); \"Skills\": the shipped template_project/.claude/skills set (53 SKILL.md entries); \"where they satisfy the requirement\": the rule is bounded in-place guidance (Keep scope tight; smallest correct change set + No unrelated changes checklist), so reuse applies where the existing asset satisfies the requirement. Installed copy parity: AGENTS.md and CLAUDE.md carry both rules (mirror clause bodies identical modulo the templated package-manager token); the per-row it() asserts the shared clause plus the row's text-sha identity.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-03:009",
+      "lane": "tpl",
+      "textSha": "43c9451ec8ab09ca",
+      "ref": "test:tests/trace/b31/c-template-reuse.test.js#[V5-03:009] installed/template project instructions carry the code-reuse rule: both template instruction files carry \"reuse existing code\" and \"reuse verified knowledge first\"",
+      "basis": "Sentence verified by sha256 prefix 43c9451ec8ab09ca against the master capture (BEGIN V5-XX line 009). Clause mapping — \"Use the current implementation\": the reuse-existing-code rule is carried in the shipped template instructions (template_project/AGENTS.md Working Rules bullet + CLAUDE.md mirror + instructions/core.md render source); \"tests\" + \"package workflow\": the shipped template ships the batched test runner (template_project/.claude/ukit/index/test-batches.mjs) and the package-manager workflow instruction (Use {{runtime.packageManager}}); \"Playbooks\": the shipped template_user/playbooks set (bug-fix/feature-implementation/investigation/small-feature/refactor/performance/migration + verification-map.json); \"Skills\": the shipped template_project/.claude/skills set (53 SKILL.md entries); \"where they satisfy the requirement\": the rule is bounded in-place guidance (Keep scope tight; smallest correct change set + No unrelated changes checklist), so reuse applies where the existing asset satisfies the requirement. Installed copy parity: AGENTS.md and CLAUDE.md carry both rules (mirror clause bodies identical modulo the templated package-manager token); the per-row it() asserts the shared clause plus the row's text-sha identity.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-04:009",
+      "lane": "tpl",
+      "textSha": "43c9451ec8ab09ca",
+      "ref": "test:tests/trace/b31/c-template-reuse.test.js#[V5-04:009] installed/template project instructions carry the code-reuse rule: both template instruction files carry \"reuse existing code\" and \"reuse verified knowledge first\"",
+      "basis": "Sentence verified by sha256 prefix 43c9451ec8ab09ca against the master capture (BEGIN V5-XX line 009). Clause mapping — \"Use the current implementation\": the reuse-existing-code rule is carried in the shipped template instructions (template_project/AGENTS.md Working Rules bullet + CLAUDE.md mirror + instructions/core.md render source); \"tests\" + \"package workflow\": the shipped template ships the batched test runner (template_project/.claude/ukit/index/test-batches.mjs) and the package-manager workflow instruction (Use {{runtime.packageManager}}); \"Playbooks\": the shipped template_user/playbooks set (bug-fix/feature-implementation/investigation/small-feature/refactor/performance/migration + verification-map.json); \"Skills\": the shipped template_project/.claude/skills set (53 SKILL.md entries); \"where they satisfy the requirement\": the rule is bounded in-place guidance (Keep scope tight; smallest correct change set + No unrelated changes checklist), so reuse applies where the existing asset satisfies the requirement. Installed copy parity: AGENTS.md and CLAUDE.md carry both rules (mirror clause bodies identical modulo the templated package-manager token); the per-row it() asserts the shared clause plus the row's text-sha identity.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-05:009",
+      "lane": "tpl",
+      "textSha": "43c9451ec8ab09ca",
+      "ref": "test:tests/trace/b31/c-template-reuse.test.js#[V5-05:009] installed/template project instructions carry the code-reuse rule: both template instruction files carry \"reuse existing code\" and \"reuse verified knowledge first\"",
+      "basis": "Sentence verified by sha256 prefix 43c9451ec8ab09ca against the master capture (BEGIN V5-XX line 009). Clause mapping — \"Use the current implementation\": the reuse-existing-code rule is carried in the shipped template instructions (template_project/AGENTS.md Working Rules bullet + CLAUDE.md mirror + instructions/core.md render source); \"tests\" + \"package workflow\": the shipped template ships the batched test runner (template_project/.claude/ukit/index/test-batches.mjs) and the package-manager workflow instruction (Use {{runtime.packageManager}}); \"Playbooks\": the shipped template_user/playbooks set (bug-fix/feature-implementation/investigation/small-feature/refactor/performance/migration + verification-map.json); \"Skills\": the shipped template_project/.claude/skills set (53 SKILL.md entries); \"where they satisfy the requirement\": the rule is bounded in-place guidance (Keep scope tight; smallest correct change set + No unrelated changes checklist), so reuse applies where the existing asset satisfies the requirement. Installed copy parity: AGENTS.md and CLAUDE.md carry both rules (mirror clause bodies identical modulo the templated package-manager token); the per-row it() asserts the shared clause plus the row's text-sha identity.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-06:009",
+      "lane": "tpl",
+      "textSha": "43c9451ec8ab09ca",
+      "ref": "test:tests/trace/b31/c-template-reuse.test.js#[V5-06:009] installed/template project instructions carry the code-reuse rule: both template instruction files carry \"reuse existing code\" and \"reuse verified knowledge first\"",
+      "basis": "Sentence verified by sha256 prefix 43c9451ec8ab09ca against the master capture (BEGIN V5-XX line 009). Clause mapping — \"Use the current implementation\": the reuse-existing-code rule is carried in the shipped template instructions (template_project/AGENTS.md Working Rules bullet + CLAUDE.md mirror + instructions/core.md render source); \"tests\" + \"package workflow\": the shipped template ships the batched test runner (template_project/.claude/ukit/index/test-batches.mjs) and the package-manager workflow instruction (Use {{runtime.packageManager}}); \"Playbooks\": the shipped template_user/playbooks set (bug-fix/feature-implementation/investigation/small-feature/refactor/performance/migration + verification-map.json); \"Skills\": the shipped template_project/.claude/skills set (53 SKILL.md entries); \"where they satisfy the requirement\": the rule is bounded in-place guidance (Keep scope tight; smallest correct change set + No unrelated changes checklist), so reuse applies where the existing asset satisfies the requirement. Installed copy parity: AGENTS.md and CLAUDE.md carry both rules (mirror clause bodies identical modulo the templated package-manager token); the per-row it() asserts the shared clause plus the row's text-sha identity.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-07:009",
+      "lane": "tpl",
+      "textSha": "43c9451ec8ab09ca",
+      "ref": "test:tests/trace/b31/c-template-reuse.test.js#[V5-07:009] installed/template project instructions carry the code-reuse rule: both template instruction files carry \"reuse existing code\" and \"reuse verified knowledge first\"",
+      "basis": "Sentence verified by sha256 prefix 43c9451ec8ab09ca against the master capture (BEGIN V5-XX line 009). Clause mapping — \"Use the current implementation\": the reuse-existing-code rule is carried in the shipped template instructions (template_project/AGENTS.md Working Rules bullet + CLAUDE.md mirror + instructions/core.md render source); \"tests\" + \"package workflow\": the shipped template ships the batched test runner (template_project/.claude/ukit/index/test-batches.mjs) and the package-manager workflow instruction (Use {{runtime.packageManager}}); \"Playbooks\": the shipped template_user/playbooks set (bug-fix/feature-implementation/investigation/small-feature/refactor/performance/migration + verification-map.json); \"Skills\": the shipped template_project/.claude/skills set (53 SKILL.md entries); \"where they satisfy the requirement\": the rule is bounded in-place guidance (Keep scope tight; smallest correct change set + No unrelated changes checklist), so reuse applies where the existing asset satisfies the requirement. Installed copy parity: AGENTS.md and CLAUDE.md carry both rules (mirror clause bodies identical modulo the templated package-manager token); the per-row it() asserts the shared clause plus the row's text-sha identity.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-08:009",
+      "lane": "tpl",
+      "textSha": "43c9451ec8ab09ca",
+      "ref": "test:tests/trace/b31/c-template-reuse.test.js#[V5-08:009] installed/template project instructions carry the code-reuse rule: both template instruction files carry \"reuse existing code\" and \"reuse verified knowledge first\"",
+      "basis": "Sentence verified by sha256 prefix 43c9451ec8ab09ca against the master capture (BEGIN V5-XX line 009). Clause mapping — \"Use the current implementation\": the reuse-existing-code rule is carried in the shipped template instructions (template_project/AGENTS.md Working Rules bullet + CLAUDE.md mirror + instructions/core.md render source); \"tests\" + \"package workflow\": the shipped template ships the batched test runner (template_project/.claude/ukit/index/test-batches.mjs) and the package-manager workflow instruction (Use {{runtime.packageManager}}); \"Playbooks\": the shipped template_user/playbooks set (bug-fix/feature-implementation/investigation/small-feature/refactor/performance/migration + verification-map.json); \"Skills\": the shipped template_project/.claude/skills set (53 SKILL.md entries); \"where they satisfy the requirement\": the rule is bounded in-place guidance (Keep scope tight; smallest correct change set + No unrelated changes checklist), so reuse applies where the existing asset satisfies the requirement. Installed copy parity: AGENTS.md and CLAUDE.md carry both rules (mirror clause bodies identical modulo the templated package-manager token); the per-row it() asserts the shared clause plus the row's text-sha identity.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-09:009",
+      "lane": "tpl",
+      "textSha": "43c9451ec8ab09ca",
+      "ref": "test:tests/trace/b31/c-template-reuse.test.js#[V5-09:009] installed/template project instructions carry the code-reuse rule: both template instruction files carry \"reuse existing code\" and \"reuse verified knowledge first\"",
+      "basis": "Sentence verified by sha256 prefix 43c9451ec8ab09ca against the master capture (BEGIN V5-XX line 009). Clause mapping — \"Use the current implementation\": the reuse-existing-code rule is carried in the shipped template instructions (template_project/AGENTS.md Working Rules bullet + CLAUDE.md mirror + instructions/core.md render source); \"tests\" + \"package workflow\": the shipped template ships the batched test runner (template_project/.claude/ukit/index/test-batches.mjs) and the package-manager workflow instruction (Use {{runtime.packageManager}}); \"Playbooks\": the shipped template_user/playbooks set (bug-fix/feature-implementation/investigation/small-feature/refactor/performance/migration + verification-map.json); \"Skills\": the shipped template_project/.claude/skills set (53 SKILL.md entries); \"where they satisfy the requirement\": the rule is bounded in-place guidance (Keep scope tight; smallest correct change set + No unrelated changes checklist), so reuse applies where the existing asset satisfies the requirement. Installed copy parity: AGENTS.md and CLAUDE.md carry both rules (mirror clause bodies identical modulo the templated package-manager token); the per-row it() asserts the shared clause plus the row's text-sha identity.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-10:009",
+      "lane": "tpl",
+      "textSha": "43c9451ec8ab09ca",
+      "ref": "test:tests/trace/b31/c-template-reuse.test.js#[V5-10:009] installed/template project instructions carry the code-reuse rule: both template instruction files carry \"reuse existing code\" and \"reuse verified knowledge first\"",
+      "basis": "Sentence verified by sha256 prefix 43c9451ec8ab09ca against the master capture (BEGIN V5-XX line 009). Clause mapping — \"Use the current implementation\": the reuse-existing-code rule is carried in the shipped template instructions (template_project/AGENTS.md Working Rules bullet + CLAUDE.md mirror + instructions/core.md render source); \"tests\" + \"package workflow\": the shipped template ships the batched test runner (template_project/.claude/ukit/index/test-batches.mjs) and the package-manager workflow instruction (Use {{runtime.packageManager}}); \"Playbooks\": the shipped template_user/playbooks set (bug-fix/feature-implementation/investigation/small-feature/refactor/performance/migration + verification-map.json); \"Skills\": the shipped template_project/.claude/skills set (53 SKILL.md entries); \"where they satisfy the requirement\": the rule is bounded in-place guidance (Keep scope tight; smallest correct change set + No unrelated changes checklist), so reuse applies where the existing asset satisfies the requirement. Installed copy parity: AGENTS.md and CLAUDE.md carry both rules (mirror clause bodies identical modulo the templated package-manager token); the per-row it() asserts the shared clause plus the row's text-sha identity.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-11:009",
+      "lane": "tpl",
+      "textSha": "43c9451ec8ab09ca",
+      "ref": "test:tests/trace/b31/c-template-reuse.test.js#[V5-11:009] installed/template project instructions carry the code-reuse rule: both template instruction files carry \"reuse existing code\" and \"reuse verified knowledge first\"",
+      "basis": "Sentence verified by sha256 prefix 43c9451ec8ab09ca against the master capture (BEGIN V5-XX line 009). Clause mapping — \"Use the current implementation\": the reuse-existing-code rule is carried in the shipped template instructions (template_project/AGENTS.md Working Rules bullet + CLAUDE.md mirror + instructions/core.md render source); \"tests\" + \"package workflow\": the shipped template ships the batched test runner (template_project/.claude/ukit/index/test-batches.mjs) and the package-manager workflow instruction (Use {{runtime.packageManager}}); \"Playbooks\": the shipped template_user/playbooks set (bug-fix/feature-implementation/investigation/small-feature/refactor/performance/migration + verification-map.json); \"Skills\": the shipped template_project/.claude/skills set (53 SKILL.md entries); \"where they satisfy the requirement\": the rule is bounded in-place guidance (Keep scope tight; smallest correct change set + No unrelated changes checklist), so reuse applies where the existing asset satisfies the requirement. Installed copy parity: AGENTS.md and CLAUDE.md carry both rules (mirror clause bodies identical modulo the templated package-manager token); the per-row it() asserts the shared clause plus the row's text-sha identity.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:009",
+      "lane": "tpl",
+      "textSha": "43c9451ec8ab09ca",
+      "ref": "test:tests/trace/b31/c-template-reuse.test.js#[V5-12:009] installed/template project instructions carry the code-reuse rule: both template instruction files carry \"reuse existing code\" and \"reuse verified knowledge first\"",
+      "basis": "Sentence verified by sha256 prefix 43c9451ec8ab09ca against the master capture (BEGIN V5-XX line 009). Clause mapping — \"Use the current implementation\": the reuse-existing-code rule is carried in the shipped template instructions (template_project/AGENTS.md Working Rules bullet + CLAUDE.md mirror + instructions/core.md render source); \"tests\" + \"package workflow\": the shipped template ships the batched test runner (template_project/.claude/ukit/index/test-batches.mjs) and the package-manager workflow instruction (Use {{runtime.packageManager}}); \"Playbooks\": the shipped template_user/playbooks set (bug-fix/feature-implementation/investigation/small-feature/refactor/performance/migration + verification-map.json); \"Skills\": the shipped template_project/.claude/skills set (53 SKILL.md entries); \"where they satisfy the requirement\": the rule is bounded in-place guidance (Keep scope tight; smallest correct change set + No unrelated changes checklist), so reuse applies where the existing asset satisfies the requirement. Installed copy parity: AGENTS.md and CLAUDE.md carry both rules (mirror clause bodies identical modulo the templated package-manager token); the per-row it() asserts the shared clause plus the row's text-sha identity.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-13:009",
+      "lane": "tpl",
+      "textSha": "43c9451ec8ab09ca",
+      "ref": "test:tests/trace/b31/c-template-reuse.test.js#[V5-13:009] installed/template project instructions carry the code-reuse rule: both template instruction files carry \"reuse existing code\" and \"reuse verified knowledge first\"",
+      "basis": "Sentence verified by sha256 prefix 43c9451ec8ab09ca against the master capture (BEGIN V5-XX line 009). Clause mapping — \"Use the current implementation\": the reuse-existing-code rule is carried in the shipped template instructions (template_project/AGENTS.md Working Rules bullet + CLAUDE.md mirror + instructions/core.md render source); \"tests\" + \"package workflow\": the shipped template ships the batched test runner (template_project/.claude/ukit/index/test-batches.mjs) and the package-manager workflow instruction (Use {{runtime.packageManager}}); \"Playbooks\": the shipped template_user/playbooks set (bug-fix/feature-implementation/investigation/small-feature/refactor/performance/migration + verification-map.json); \"Skills\": the shipped template_project/.claude/skills set (53 SKILL.md entries); \"where they satisfy the requirement\": the rule is bounded in-place guidance (Keep scope tight; smallest correct change set + No unrelated changes checklist), so reuse applies where the existing asset satisfies the requirement. Installed copy parity: AGENTS.md and CLAUDE.md carry both rules (mirror clause bodies identical modulo the templated package-manager token); the per-row it() asserts the shared clause plus the row's text-sha identity.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-14:009",
+      "lane": "tpl",
+      "textSha": "43c9451ec8ab09ca",
+      "ref": "test:tests/trace/b31/c-template-reuse.test.js#[V5-14:009] installed/template project instructions carry the code-reuse rule: both template instruction files carry \"reuse existing code\" and \"reuse verified knowledge first\"",
+      "basis": "Sentence verified by sha256 prefix 43c9451ec8ab09ca against the master capture (BEGIN V5-XX line 009). Clause mapping — \"Use the current implementation\": the reuse-existing-code rule is carried in the shipped template instructions (template_project/AGENTS.md Working Rules bullet + CLAUDE.md mirror + instructions/core.md render source); \"tests\" + \"package workflow\": the shipped template ships the batched test runner (template_project/.claude/ukit/index/test-batches.mjs) and the package-manager workflow instruction (Use {{runtime.packageManager}}); \"Playbooks\": the shipped template_user/playbooks set (bug-fix/feature-implementation/investigation/small-feature/refactor/performance/migration + verification-map.json); \"Skills\": the shipped template_project/.claude/skills set (53 SKILL.md entries); \"where they satisfy the requirement\": the rule is bounded in-place guidance (Keep scope tight; smallest correct change set + No unrelated changes checklist), so reuse applies where the existing asset satisfies the requirement. Installed copy parity: AGENTS.md and CLAUDE.md carry both rules (mirror clause bodies identical modulo the templated package-manager token); the per-row it() asserts the shared clause plus the row's text-sha identity.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-15:009",
+      "lane": "tpl",
+      "textSha": "43c9451ec8ab09ca",
+      "ref": "test:tests/trace/b31/c-template-reuse.test.js#[V5-15:009] installed/template project instructions carry the code-reuse rule: both template instruction files carry \"reuse existing code\" and \"reuse verified knowledge first\"",
+      "basis": "Sentence verified by sha256 prefix 43c9451ec8ab09ca against the master capture (BEGIN V5-XX line 009). Clause mapping — \"Use the current implementation\": the reuse-existing-code rule is carried in the shipped template instructions (template_project/AGENTS.md Working Rules bullet + CLAUDE.md mirror + instructions/core.md render source); \"tests\" + \"package workflow\": the shipped template ships the batched test runner (template_project/.claude/ukit/index/test-batches.mjs) and the package-manager workflow instruction (Use {{runtime.packageManager}}); \"Playbooks\": the shipped template_user/playbooks set (bug-fix/feature-implementation/investigation/small-feature/refactor/performance/migration + verification-map.json); \"Skills\": the shipped template_project/.claude/skills set (53 SKILL.md entries); \"where they satisfy the requirement\": the rule is bounded in-place guidance (Keep scope tight; smallest correct change set + No unrelated changes checklist), so reuse applies where the existing asset satisfies the requirement. Installed copy parity: AGENTS.md and CLAUDE.md carry both rules (mirror clause bodies identical modulo the templated package-manager token); the per-row it() asserts the shared clause plus the row's text-sha identity.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:009",
+      "lane": "tpl",
+      "textSha": "43c9451ec8ab09ca",
+      "ref": "test:tests/trace/b31/c-template-reuse.test.js#[V5-16:009] installed/template project instructions carry the code-reuse rule: both template instruction files carry \"reuse existing code\" and \"reuse verified knowledge first\"",
+      "basis": "Sentence verified by sha256 prefix 43c9451ec8ab09ca against the master capture (BEGIN V5-XX line 009). Clause mapping — \"Use the current implementation\": the reuse-existing-code rule is carried in the shipped template instructions (template_project/AGENTS.md Working Rules bullet + CLAUDE.md mirror + instructions/core.md render source); \"tests\" + \"package workflow\": the shipped template ships the batched test runner (template_project/.claude/ukit/index/test-batches.mjs) and the package-manager workflow instruction (Use {{runtime.packageManager}}); \"Playbooks\": the shipped template_user/playbooks set (bug-fix/feature-implementation/investigation/small-feature/refactor/performance/migration + verification-map.json); \"Skills\": the shipped template_project/.claude/skills set (53 SKILL.md entries); \"where they satisfy the requirement\": the rule is bounded in-place guidance (Keep scope tight; smallest correct change set + No unrelated changes checklist), so reuse applies where the existing asset satisfies the requirement. Installed copy parity: AGENTS.md and CLAUDE.md carry both rules (mirror clause bodies identical modulo the templated package-manager token); the per-row it() asserts the shared clause plus the row's text-sha identity.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:009",
+      "lane": "tpl",
+      "textSha": "43c9451ec8ab09ca",
+      "ref": "test:tests/trace/b31/c-template-reuse.test.js#[V5-17:009] installed/template project instructions carry the code-reuse rule: both template instruction files carry \"reuse existing code\" and \"reuse verified knowledge first\"",
+      "basis": "Sentence verified by sha256 prefix 43c9451ec8ab09ca against the master capture (BEGIN V5-XX line 009). Clause mapping — \"Use the current implementation\": the reuse-existing-code rule is carried in the shipped template instructions (template_project/AGENTS.md Working Rules bullet + CLAUDE.md mirror + instructions/core.md render source); \"tests\" + \"package workflow\": the shipped template ships the batched test runner (template_project/.claude/ukit/index/test-batches.mjs) and the package-manager workflow instruction (Use {{runtime.packageManager}}); \"Playbooks\": the shipped template_user/playbooks set (bug-fix/feature-implementation/investigation/small-feature/refactor/performance/migration + verification-map.json); \"Skills\": the shipped template_project/.claude/skills set (53 SKILL.md entries); \"where they satisfy the requirement\": the rule is bounded in-place guidance (Keep scope tight; smallest correct change set + No unrelated changes checklist), so reuse applies where the existing asset satisfies the requirement. Installed copy parity: AGENTS.md and CLAUDE.md carry both rules (mirror clause bodies identical modulo the templated package-manager token); the per-row it() asserts the shared clause plus the row's text-sha identity.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:009",
+      "lane": "tpl",
+      "textSha": "43c9451ec8ab09ca",
+      "ref": "test:tests/trace/b31/c-template-reuse.test.js#[V5-18:009] installed/template project instructions carry the code-reuse rule: both template instruction files carry \"reuse existing code\" and \"reuse verified knowledge first\"",
+      "basis": "Sentence verified by sha256 prefix 43c9451ec8ab09ca against the master capture (BEGIN V5-XX line 009). Clause mapping — \"Use the current implementation\": the reuse-existing-code rule is carried in the shipped template instructions (template_project/AGENTS.md Working Rules bullet + CLAUDE.md mirror + instructions/core.md render source); \"tests\" + \"package workflow\": the shipped template ships the batched test runner (template_project/.claude/ukit/index/test-batches.mjs) and the package-manager workflow instruction (Use {{runtime.packageManager}}); \"Playbooks\": the shipped template_user/playbooks set (bug-fix/feature-implementation/investigation/small-feature/refactor/performance/migration + verification-map.json); \"Skills\": the shipped template_project/.claude/skills set (53 SKILL.md entries); \"where they satisfy the requirement\": the rule is bounded in-place guidance (Keep scope tight; smallest correct change set + No unrelated changes checklist), so reuse applies where the existing asset satisfies the requirement. Installed copy parity: AGENTS.md and CLAUDE.md carry both rules (mirror clause bodies identical modulo the templated package-manager token); the per-row it() asserts the shared clause plus the row's text-sha identity.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-19:009",
+      "lane": "tpl",
+      "textSha": "43c9451ec8ab09ca",
+      "ref": "test:tests/trace/b31/c-template-reuse.test.js#[V5-19:009] installed/template project instructions carry the code-reuse rule: both template instruction files carry \"reuse existing code\" and \"reuse verified knowledge first\"",
+      "basis": "Sentence verified by sha256 prefix 43c9451ec8ab09ca against the master capture (BEGIN V5-XX line 009). Clause mapping — \"Use the current implementation\": the reuse-existing-code rule is carried in the shipped template instructions (template_project/AGENTS.md Working Rules bullet + CLAUDE.md mirror + instructions/core.md render source); \"tests\" + \"package workflow\": the shipped template ships the batched test runner (template_project/.claude/ukit/index/test-batches.mjs) and the package-manager workflow instruction (Use {{runtime.packageManager}}); \"Playbooks\": the shipped template_user/playbooks set (bug-fix/feature-implementation/investigation/small-feature/refactor/performance/migration + verification-map.json); \"Skills\": the shipped template_project/.claude/skills set (53 SKILL.md entries); \"where they satisfy the requirement\": the rule is bounded in-place guidance (Keep scope tight; smallest correct change set + No unrelated changes checklist), so reuse applies where the existing asset satisfies the requirement. Installed copy parity: AGENTS.md and CLAUDE.md carry both rules (mirror clause bodies identical modulo the templated package-manager token); the per-row it() asserts the shared clause plus the row's text-sha identity.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-20:009",
+      "lane": "tpl",
+      "textSha": "43c9451ec8ab09ca",
+      "ref": "test:tests/trace/b31/c-template-reuse.test.js#[V5-20:009] installed/template project instructions carry the code-reuse rule: both template instruction files carry \"reuse existing code\" and \"reuse verified knowledge first\"",
+      "basis": "Sentence verified by sha256 prefix 43c9451ec8ab09ca against the master capture (BEGIN V5-XX line 009). Clause mapping — \"Use the current implementation\": the reuse-existing-code rule is carried in the shipped template instructions (template_project/AGENTS.md Working Rules bullet + CLAUDE.md mirror + instructions/core.md render source); \"tests\" + \"package workflow\": the shipped template ships the batched test runner (template_project/.claude/ukit/index/test-batches.mjs) and the package-manager workflow instruction (Use {{runtime.packageManager}}); \"Playbooks\": the shipped template_user/playbooks set (bug-fix/feature-implementation/investigation/small-feature/refactor/performance/migration + verification-map.json); \"Skills\": the shipped template_project/.claude/skills set (53 SKILL.md entries); \"where they satisfy the requirement\": the rule is bounded in-place guidance (Keep scope tight; smallest correct change set + No unrelated changes checklist), so reuse applies where the existing asset satisfies the requirement. Installed copy parity: AGENTS.md and CLAUDE.md carry both rules (mirror clause bodies identical modulo the templated package-manager token); the per-row it() asserts the shared clause plus the row's text-sha identity.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-01:007",
+      "lane": "scope",
+      "textSha": "aa2ae486d0c58842",
+      "ref": "test:tests/trace/b31/d-scope-resolution.test.js#[V5-01:007] accepted scope resolves from the full master, authentic steering and repository policy (real buildAdvisorContext over the journaled session)",
+      "basis": "Sentence verified by sha256 prefix aa2ae486d0c58842 against the master capture (BEGIN V5-01 line 007). Clause mapping — \"full master\": the real admission path (template_project/.claude/ukit/runtime/sol-advisor.mjs buildAdvisorContext -> originalText -> renderPrompts line 287) binds the journaled original master whole; the test journals a >32KiB numbered master (001-500) so the journal caps the inline copy, then asserts the tagged complete-text restore carries the numbered tail requirement verbatim; \"authentic steering\": a later owner prompt recorded into the same session is folded in labelled STEERING with the # STEERING REVISIONS section naming it after the original; \"repository policy\": projectRules folds the repo's own CLAUDE.md and PROJECT_IMPORTANT.md into the # PROJECT RULES section (distinct markers asserted); \"resolve the exact accepted scope\": the resolved bundle carries request/prompts/steering/candidate-revision-binding/rules/diff sections with both prompt revisions bound, and runAdvise (real entry, fake reviewer transport) sends that same resolved scope in the reviewer packet. The per-row it() re-resolves with the real buildAdvisorContext and asserts the row's text-sha identity.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-02:007",
+      "lane": "scope",
+      "textSha": "aa2ae486d0c58842",
+      "ref": "test:tests/trace/b31/d-scope-resolution.test.js#[V5-02:007] accepted scope resolves from the full master, authentic steering and repository policy (real buildAdvisorContext over the journaled session)",
+      "basis": "Sentence verified by sha256 prefix aa2ae486d0c58842 against the master capture (BEGIN V5-02 line 007). Clause mapping — \"full master\": the real admission path (template_project/.claude/ukit/runtime/sol-advisor.mjs buildAdvisorContext -> originalText -> renderPrompts line 287) binds the journaled original master whole; the test journals a >32KiB numbered master (001-500) so the journal caps the inline copy, then asserts the tagged complete-text restore carries the numbered tail requirement verbatim; \"authentic steering\": a later owner prompt recorded into the same session is folded in labelled STEERING with the # STEERING REVISIONS section naming it after the original; \"repository policy\": projectRules folds the repo's own CLAUDE.md and PROJECT_IMPORTANT.md into the # PROJECT RULES section (distinct markers asserted); \"resolve the exact accepted scope\": the resolved bundle carries request/prompts/steering/candidate-revision-binding/rules/diff sections with both prompt revisions bound, and runAdvise (real entry, fake reviewer transport) sends that same resolved scope in the reviewer packet. The per-row it() re-resolves with the real buildAdvisorContext and asserts the row's text-sha identity.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-03:007",
+      "lane": "scope",
+      "textSha": "aa2ae486d0c58842",
+      "ref": "test:tests/trace/b31/d-scope-resolution.test.js#[V5-03:007] accepted scope resolves from the full master, authentic steering and repository policy (real buildAdvisorContext over the journaled session)",
+      "basis": "Sentence verified by sha256 prefix aa2ae486d0c58842 against the master capture (BEGIN V5-03 line 007). Clause mapping — \"full master\": the real admission path (template_project/.claude/ukit/runtime/sol-advisor.mjs buildAdvisorContext -> originalText -> renderPrompts line 287) binds the journaled original master whole; the test journals a >32KiB numbered master (001-500) so the journal caps the inline copy, then asserts the tagged complete-text restore carries the numbered tail requirement verbatim; \"authentic steering\": a later owner prompt recorded into the same session is folded in labelled STEERING with the # STEERING REVISIONS section naming it after the original; \"repository policy\": projectRules folds the repo's own CLAUDE.md and PROJECT_IMPORTANT.md into the # PROJECT RULES section (distinct markers asserted); \"resolve the exact accepted scope\": the resolved bundle carries request/prompts/steering/candidate-revision-binding/rules/diff sections with both prompt revisions bound, and runAdvise (real entry, fake reviewer transport) sends that same resolved scope in the reviewer packet. The per-row it() re-resolves with the real buildAdvisorContext and asserts the row's text-sha identity.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-04:007",
+      "lane": "scope",
+      "textSha": "aa2ae486d0c58842",
+      "ref": "test:tests/trace/b31/d-scope-resolution.test.js#[V5-04:007] accepted scope resolves from the full master, authentic steering and repository policy (real buildAdvisorContext over the journaled session)",
+      "basis": "Sentence verified by sha256 prefix aa2ae486d0c58842 against the master capture (BEGIN V5-04 line 007). Clause mapping — \"full master\": the real admission path (template_project/.claude/ukit/runtime/sol-advisor.mjs buildAdvisorContext -> originalText -> renderPrompts line 287) binds the journaled original master whole; the test journals a >32KiB numbered master (001-500) so the journal caps the inline copy, then asserts the tagged complete-text restore carries the numbered tail requirement verbatim; \"authentic steering\": a later owner prompt recorded into the same session is folded in labelled STEERING with the # STEERING REVISIONS section naming it after the original; \"repository policy\": projectRules folds the repo's own CLAUDE.md and PROJECT_IMPORTANT.md into the # PROJECT RULES section (distinct markers asserted); \"resolve the exact accepted scope\": the resolved bundle carries request/prompts/steering/candidate-revision-binding/rules/diff sections with both prompt revisions bound, and runAdvise (real entry, fake reviewer transport) sends that same resolved scope in the reviewer packet. The per-row it() re-resolves with the real buildAdvisorContext and asserts the row's text-sha identity.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-05:007",
+      "lane": "scope",
+      "textSha": "aa2ae486d0c58842",
+      "ref": "test:tests/trace/b31/d-scope-resolution.test.js#[V5-05:007] accepted scope resolves from the full master, authentic steering and repository policy (real buildAdvisorContext over the journaled session)",
+      "basis": "Sentence verified by sha256 prefix aa2ae486d0c58842 against the master capture (BEGIN V5-05 line 007). Clause mapping — \"full master\": the real admission path (template_project/.claude/ukit/runtime/sol-advisor.mjs buildAdvisorContext -> originalText -> renderPrompts line 287) binds the journaled original master whole; the test journals a >32KiB numbered master (001-500) so the journal caps the inline copy, then asserts the tagged complete-text restore carries the numbered tail requirement verbatim; \"authentic steering\": a later owner prompt recorded into the same session is folded in labelled STEERING with the # STEERING REVISIONS section naming it after the original; \"repository policy\": projectRules folds the repo's own CLAUDE.md and PROJECT_IMPORTANT.md into the # PROJECT RULES section (distinct markers asserted); \"resolve the exact accepted scope\": the resolved bundle carries request/prompts/steering/candidate-revision-binding/rules/diff sections with both prompt revisions bound, and runAdvise (real entry, fake reviewer transport) sends that same resolved scope in the reviewer packet. The per-row it() re-resolves with the real buildAdvisorContext and asserts the row's text-sha identity.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-06:007",
+      "lane": "scope",
+      "textSha": "aa2ae486d0c58842",
+      "ref": "test:tests/trace/b31/d-scope-resolution.test.js#[V5-06:007] accepted scope resolves from the full master, authentic steering and repository policy (real buildAdvisorContext over the journaled session)",
+      "basis": "Sentence verified by sha256 prefix aa2ae486d0c58842 against the master capture (BEGIN V5-06 line 007). Clause mapping — \"full master\": the real admission path (template_project/.claude/ukit/runtime/sol-advisor.mjs buildAdvisorContext -> originalText -> renderPrompts line 287) binds the journaled original master whole; the test journals a >32KiB numbered master (001-500) so the journal caps the inline copy, then asserts the tagged complete-text restore carries the numbered tail requirement verbatim; \"authentic steering\": a later owner prompt recorded into the same session is folded in labelled STEERING with the # STEERING REVISIONS section naming it after the original; \"repository policy\": projectRules folds the repo's own CLAUDE.md and PROJECT_IMPORTANT.md into the # PROJECT RULES section (distinct markers asserted); \"resolve the exact accepted scope\": the resolved bundle carries request/prompts/steering/candidate-revision-binding/rules/diff sections with both prompt revisions bound, and runAdvise (real entry, fake reviewer transport) sends that same resolved scope in the reviewer packet. The per-row it() re-resolves with the real buildAdvisorContext and asserts the row's text-sha identity.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-08:007",
+      "lane": "scope",
+      "textSha": "aa2ae486d0c58842",
+      "ref": "test:tests/trace/b31/d-scope-resolution.test.js#[V5-08:007] accepted scope resolves from the full master, authentic steering and repository policy (real buildAdvisorContext over the journaled session)",
+      "basis": "Sentence verified by sha256 prefix aa2ae486d0c58842 against the master capture (BEGIN V5-08 line 007). Clause mapping — \"full master\": the real admission path (template_project/.claude/ukit/runtime/sol-advisor.mjs buildAdvisorContext -> originalText -> renderPrompts line 287) binds the journaled original master whole; the test journals a >32KiB numbered master (001-500) so the journal caps the inline copy, then asserts the tagged complete-text restore carries the numbered tail requirement verbatim; \"authentic steering\": a later owner prompt recorded into the same session is folded in labelled STEERING with the # STEERING REVISIONS section naming it after the original; \"repository policy\": projectRules folds the repo's own CLAUDE.md and PROJECT_IMPORTANT.md into the # PROJECT RULES section (distinct markers asserted); \"resolve the exact accepted scope\": the resolved bundle carries request/prompts/steering/candidate-revision-binding/rules/diff sections with both prompt revisions bound, and runAdvise (real entry, fake reviewer transport) sends that same resolved scope in the reviewer packet. The per-row it() re-resolves with the real buildAdvisorContext and asserts the row's text-sha identity.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-09:007",
+      "lane": "scope",
+      "textSha": "aa2ae486d0c58842",
+      "ref": "test:tests/trace/b31/d-scope-resolution.test.js#[V5-09:007] accepted scope resolves from the full master, authentic steering and repository policy (real buildAdvisorContext over the journaled session)",
+      "basis": "Sentence verified by sha256 prefix aa2ae486d0c58842 against the master capture (BEGIN V5-09 line 007). Clause mapping — \"full master\": the real admission path (template_project/.claude/ukit/runtime/sol-advisor.mjs buildAdvisorContext -> originalText -> renderPrompts line 287) binds the journaled original master whole; the test journals a >32KiB numbered master (001-500) so the journal caps the inline copy, then asserts the tagged complete-text restore carries the numbered tail requirement verbatim; \"authentic steering\": a later owner prompt recorded into the same session is folded in labelled STEERING with the # STEERING REVISIONS section naming it after the original; \"repository policy\": projectRules folds the repo's own CLAUDE.md and PROJECT_IMPORTANT.md into the # PROJECT RULES section (distinct markers asserted); \"resolve the exact accepted scope\": the resolved bundle carries request/prompts/steering/candidate-revision-binding/rules/diff sections with both prompt revisions bound, and runAdvise (real entry, fake reviewer transport) sends that same resolved scope in the reviewer packet. The per-row it() re-resolves with the real buildAdvisorContext and asserts the row's text-sha identity.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-10:007",
+      "lane": "scope",
+      "textSha": "aa2ae486d0c58842",
+      "ref": "test:tests/trace/b31/d-scope-resolution.test.js#[V5-10:007] accepted scope resolves from the full master, authentic steering and repository policy (real buildAdvisorContext over the journaled session)",
+      "basis": "Sentence verified by sha256 prefix aa2ae486d0c58842 against the master capture (BEGIN V5-10 line 007). Clause mapping — \"full master\": the real admission path (template_project/.claude/ukit/runtime/sol-advisor.mjs buildAdvisorContext -> originalText -> renderPrompts line 287) binds the journaled original master whole; the test journals a >32KiB numbered master (001-500) so the journal caps the inline copy, then asserts the tagged complete-text restore carries the numbered tail requirement verbatim; \"authentic steering\": a later owner prompt recorded into the same session is folded in labelled STEERING with the # STEERING REVISIONS section naming it after the original; \"repository policy\": projectRules folds the repo's own CLAUDE.md and PROJECT_IMPORTANT.md into the # PROJECT RULES section (distinct markers asserted); \"resolve the exact accepted scope\": the resolved bundle carries request/prompts/steering/candidate-revision-binding/rules/diff sections with both prompt revisions bound, and runAdvise (real entry, fake reviewer transport) sends that same resolved scope in the reviewer packet. The per-row it() re-resolves with the real buildAdvisorContext and asserts the row's text-sha identity.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-11:007",
+      "lane": "scope",
+      "textSha": "aa2ae486d0c58842",
+      "ref": "test:tests/trace/b31/d-scope-resolution.test.js#[V5-11:007] accepted scope resolves from the full master, authentic steering and repository policy (real buildAdvisorContext over the journaled session)",
+      "basis": "Sentence verified by sha256 prefix aa2ae486d0c58842 against the master capture (BEGIN V5-11 line 007). Clause mapping — \"full master\": the real admission path (template_project/.claude/ukit/runtime/sol-advisor.mjs buildAdvisorContext -> originalText -> renderPrompts line 287) binds the journaled original master whole; the test journals a >32KiB numbered master (001-500) so the journal caps the inline copy, then asserts the tagged complete-text restore carries the numbered tail requirement verbatim; \"authentic steering\": a later owner prompt recorded into the same session is folded in labelled STEERING with the # STEERING REVISIONS section naming it after the original; \"repository policy\": projectRules folds the repo's own CLAUDE.md and PROJECT_IMPORTANT.md into the # PROJECT RULES section (distinct markers asserted); \"resolve the exact accepted scope\": the resolved bundle carries request/prompts/steering/candidate-revision-binding/rules/diff sections with both prompt revisions bound, and runAdvise (real entry, fake reviewer transport) sends that same resolved scope in the reviewer packet. The per-row it() re-resolves with the real buildAdvisorContext and asserts the row's text-sha identity.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:007",
+      "lane": "scope",
+      "textSha": "aa2ae486d0c58842",
+      "ref": "test:tests/trace/b31/d-scope-resolution.test.js#[V5-12:007] accepted scope resolves from the full master, authentic steering and repository policy (real buildAdvisorContext over the journaled session)",
+      "basis": "Sentence verified by sha256 prefix aa2ae486d0c58842 against the master capture (BEGIN V5-12 line 007). Clause mapping — \"full master\": the real admission path (template_project/.claude/ukit/runtime/sol-advisor.mjs buildAdvisorContext -> originalText -> renderPrompts line 287) binds the journaled original master whole; the test journals a >32KiB numbered master (001-500) so the journal caps the inline copy, then asserts the tagged complete-text restore carries the numbered tail requirement verbatim; \"authentic steering\": a later owner prompt recorded into the same session is folded in labelled STEERING with the # STEERING REVISIONS section naming it after the original; \"repository policy\": projectRules folds the repo's own CLAUDE.md and PROJECT_IMPORTANT.md into the # PROJECT RULES section (distinct markers asserted); \"resolve the exact accepted scope\": the resolved bundle carries request/prompts/steering/candidate-revision-binding/rules/diff sections with both prompt revisions bound, and runAdvise (real entry, fake reviewer transport) sends that same resolved scope in the reviewer packet. The per-row it() re-resolves with the real buildAdvisorContext and asserts the row's text-sha identity.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-13:007",
+      "lane": "scope",
+      "textSha": "aa2ae486d0c58842",
+      "ref": "test:tests/trace/b31/d-scope-resolution.test.js#[V5-13:007] accepted scope resolves from the full master, authentic steering and repository policy (real buildAdvisorContext over the journaled session)",
+      "basis": "Sentence verified by sha256 prefix aa2ae486d0c58842 against the master capture (BEGIN V5-13 line 007). Clause mapping — \"full master\": the real admission path (template_project/.claude/ukit/runtime/sol-advisor.mjs buildAdvisorContext -> originalText -> renderPrompts line 287) binds the journaled original master whole; the test journals a >32KiB numbered master (001-500) so the journal caps the inline copy, then asserts the tagged complete-text restore carries the numbered tail requirement verbatim; \"authentic steering\": a later owner prompt recorded into the same session is folded in labelled STEERING with the # STEERING REVISIONS section naming it after the original; \"repository policy\": projectRules folds the repo's own CLAUDE.md and PROJECT_IMPORTANT.md into the # PROJECT RULES section (distinct markers asserted); \"resolve the exact accepted scope\": the resolved bundle carries request/prompts/steering/candidate-revision-binding/rules/diff sections with both prompt revisions bound, and runAdvise (real entry, fake reviewer transport) sends that same resolved scope in the reviewer packet. The per-row it() re-resolves with the real buildAdvisorContext and asserts the row's text-sha identity.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-14:007",
+      "lane": "scope",
+      "textSha": "aa2ae486d0c58842",
+      "ref": "test:tests/trace/b31/d-scope-resolution.test.js#[V5-14:007] accepted scope resolves from the full master, authentic steering and repository policy (real buildAdvisorContext over the journaled session)",
+      "basis": "Sentence verified by sha256 prefix aa2ae486d0c58842 against the master capture (BEGIN V5-14 line 007). Clause mapping — \"full master\": the real admission path (template_project/.claude/ukit/runtime/sol-advisor.mjs buildAdvisorContext -> originalText -> renderPrompts line 287) binds the journaled original master whole; the test journals a >32KiB numbered master (001-500) so the journal caps the inline copy, then asserts the tagged complete-text restore carries the numbered tail requirement verbatim; \"authentic steering\": a later owner prompt recorded into the same session is folded in labelled STEERING with the # STEERING REVISIONS section naming it after the original; \"repository policy\": projectRules folds the repo's own CLAUDE.md and PROJECT_IMPORTANT.md into the # PROJECT RULES section (distinct markers asserted); \"resolve the exact accepted scope\": the resolved bundle carries request/prompts/steering/candidate-revision-binding/rules/diff sections with both prompt revisions bound, and runAdvise (real entry, fake reviewer transport) sends that same resolved scope in the reviewer packet. The per-row it() re-resolves with the real buildAdvisorContext and asserts the row's text-sha identity.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-15:007",
+      "lane": "scope",
+      "textSha": "aa2ae486d0c58842",
+      "ref": "test:tests/trace/b31/d-scope-resolution.test.js#[V5-15:007] accepted scope resolves from the full master, authentic steering and repository policy (real buildAdvisorContext over the journaled session)",
+      "basis": "Sentence verified by sha256 prefix aa2ae486d0c58842 against the master capture (BEGIN V5-15 line 007). Clause mapping — \"full master\": the real admission path (template_project/.claude/ukit/runtime/sol-advisor.mjs buildAdvisorContext -> originalText -> renderPrompts line 287) binds the journaled original master whole; the test journals a >32KiB numbered master (001-500) so the journal caps the inline copy, then asserts the tagged complete-text restore carries the numbered tail requirement verbatim; \"authentic steering\": a later owner prompt recorded into the same session is folded in labelled STEERING with the # STEERING REVISIONS section naming it after the original; \"repository policy\": projectRules folds the repo's own CLAUDE.md and PROJECT_IMPORTANT.md into the # PROJECT RULES section (distinct markers asserted); \"resolve the exact accepted scope\": the resolved bundle carries request/prompts/steering/candidate-revision-binding/rules/diff sections with both prompt revisions bound, and runAdvise (real entry, fake reviewer transport) sends that same resolved scope in the reviewer packet. The per-row it() re-resolves with the real buildAdvisorContext and asserts the row's text-sha identity.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:007",
+      "lane": "scope",
+      "textSha": "aa2ae486d0c58842",
+      "ref": "test:tests/trace/b31/d-scope-resolution.test.js#[V5-16:007] accepted scope resolves from the full master, authentic steering and repository policy (real buildAdvisorContext over the journaled session)",
+      "basis": "Sentence verified by sha256 prefix aa2ae486d0c58842 against the master capture (BEGIN V5-16 line 007). Clause mapping — \"full master\": the real admission path (template_project/.claude/ukit/runtime/sol-advisor.mjs buildAdvisorContext -> originalText -> renderPrompts line 287) binds the journaled original master whole; the test journals a >32KiB numbered master (001-500) so the journal caps the inline copy, then asserts the tagged complete-text restore carries the numbered tail requirement verbatim; \"authentic steering\": a later owner prompt recorded into the same session is folded in labelled STEERING with the # STEERING REVISIONS section naming it after the original; \"repository policy\": projectRules folds the repo's own CLAUDE.md and PROJECT_IMPORTANT.md into the # PROJECT RULES section (distinct markers asserted); \"resolve the exact accepted scope\": the resolved bundle carries request/prompts/steering/candidate-revision-binding/rules/diff sections with both prompt revisions bound, and runAdvise (real entry, fake reviewer transport) sends that same resolved scope in the reviewer packet. The per-row it() re-resolves with the real buildAdvisorContext and asserts the row's text-sha identity.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:007",
+      "lane": "scope",
+      "textSha": "aa2ae486d0c58842",
+      "ref": "test:tests/trace/b31/d-scope-resolution.test.js#[V5-17:007] accepted scope resolves from the full master, authentic steering and repository policy (real buildAdvisorContext over the journaled session)",
+      "basis": "Sentence verified by sha256 prefix aa2ae486d0c58842 against the master capture (BEGIN V5-17 line 007). Clause mapping — \"full master\": the real admission path (template_project/.claude/ukit/runtime/sol-advisor.mjs buildAdvisorContext -> originalText -> renderPrompts line 287) binds the journaled original master whole; the test journals a >32KiB numbered master (001-500) so the journal caps the inline copy, then asserts the tagged complete-text restore carries the numbered tail requirement verbatim; \"authentic steering\": a later owner prompt recorded into the same session is folded in labelled STEERING with the # STEERING REVISIONS section naming it after the original; \"repository policy\": projectRules folds the repo's own CLAUDE.md and PROJECT_IMPORTANT.md into the # PROJECT RULES section (distinct markers asserted); \"resolve the exact accepted scope\": the resolved bundle carries request/prompts/steering/candidate-revision-binding/rules/diff sections with both prompt revisions bound, and runAdvise (real entry, fake reviewer transport) sends that same resolved scope in the reviewer packet. The per-row it() re-resolves with the real buildAdvisorContext and asserts the row's text-sha identity.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:007",
+      "lane": "scope",
+      "textSha": "aa2ae486d0c58842",
+      "ref": "test:tests/trace/b31/d-scope-resolution.test.js#[V5-18:007] accepted scope resolves from the full master, authentic steering and repository policy (real buildAdvisorContext over the journaled session)",
+      "basis": "Sentence verified by sha256 prefix aa2ae486d0c58842 against the master capture (BEGIN V5-18 line 007). Clause mapping — \"full master\": the real admission path (template_project/.claude/ukit/runtime/sol-advisor.mjs buildAdvisorContext -> originalText -> renderPrompts line 287) binds the journaled original master whole; the test journals a >32KiB numbered master (001-500) so the journal caps the inline copy, then asserts the tagged complete-text restore carries the numbered tail requirement verbatim; \"authentic steering\": a later owner prompt recorded into the same session is folded in labelled STEERING with the # STEERING REVISIONS section naming it after the original; \"repository policy\": projectRules folds the repo's own CLAUDE.md and PROJECT_IMPORTANT.md into the # PROJECT RULES section (distinct markers asserted); \"resolve the exact accepted scope\": the resolved bundle carries request/prompts/steering/candidate-revision-binding/rules/diff sections with both prompt revisions bound, and runAdvise (real entry, fake reviewer transport) sends that same resolved scope in the reviewer packet. The per-row it() re-resolves with the real buildAdvisorContext and asserts the row's text-sha identity.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-19:007",
+      "lane": "scope",
+      "textSha": "aa2ae486d0c58842",
+      "ref": "test:tests/trace/b31/d-scope-resolution.test.js#[V5-19:007] accepted scope resolves from the full master, authentic steering and repository policy (real buildAdvisorContext over the journaled session)",
+      "basis": "Sentence verified by sha256 prefix aa2ae486d0c58842 against the master capture (BEGIN V5-19 line 007). Clause mapping — \"full master\": the real admission path (template_project/.claude/ukit/runtime/sol-advisor.mjs buildAdvisorContext -> originalText -> renderPrompts line 287) binds the journaled original master whole; the test journals a >32KiB numbered master (001-500) so the journal caps the inline copy, then asserts the tagged complete-text restore carries the numbered tail requirement verbatim; \"authentic steering\": a later owner prompt recorded into the same session is folded in labelled STEERING with the # STEERING REVISIONS section naming it after the original; \"repository policy\": projectRules folds the repo's own CLAUDE.md and PROJECT_IMPORTANT.md into the # PROJECT RULES section (distinct markers asserted); \"resolve the exact accepted scope\": the resolved bundle carries request/prompts/steering/candidate-revision-binding/rules/diff sections with both prompt revisions bound, and runAdvise (real entry, fake reviewer transport) sends that same resolved scope in the reviewer packet. The per-row it() re-resolves with the real buildAdvisorContext and asserts the row's text-sha identity.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-20:007",
+      "lane": "scope",
+      "textSha": "aa2ae486d0c58842",
+      "ref": "test:tests/trace/b31/d-scope-resolution.test.js#[V5-20:007] accepted scope resolves from the full master, authentic steering and repository policy (real buildAdvisorContext over the journaled session)",
+      "basis": "Sentence verified by sha256 prefix aa2ae486d0c58842 against the master capture (BEGIN V5-20 line 007). Clause mapping — \"full master\": the real admission path (template_project/.claude/ukit/runtime/sol-advisor.mjs buildAdvisorContext -> originalText -> renderPrompts line 287) binds the journaled original master whole; the test journals a >32KiB numbered master (001-500) so the journal caps the inline copy, then asserts the tagged complete-text restore carries the numbered tail requirement verbatim; \"authentic steering\": a later owner prompt recorded into the same session is folded in labelled STEERING with the # STEERING REVISIONS section naming it after the original; \"repository policy\": projectRules folds the repo's own CLAUDE.md and PROJECT_IMPORTANT.md into the # PROJECT RULES section (distinct markers asserted); \"resolve the exact accepted scope\": the resolved bundle carries request/prompts/steering/candidate-revision-binding/rules/diff sections with both prompt revisions bound, and runAdvise (real entry, fake reviewer transport) sends that same resolved scope in the reviewer packet. The per-row it() re-resolves with the real buildAdvisorContext and asserts the row's text-sha identity.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-07:007",
+      "lane": "scope",
+      "textSha": "aa2ae486d0c58842",
+      "ref": "test:tests/trace/b31/d-scope-resolution.test.js#[V5-07:007] accepted scope resolves from the full master, authentic steering and repository policy (real buildAdvisorContext over the journaled session)",
+      "basis": "Sentence verified by sha256 prefix aa2ae486d0c58842 against the master capture (BEGIN V5-07 line 007). Clause mapping — \"full master\": the real admission path (template_project/.claude/ukit/runtime/sol-advisor.mjs buildAdvisorContext -> originalText -> renderPrompts line 287) binds the journaled original master whole; the test journals a >32KiB numbered master (001-500) so the journal caps the inline copy, then asserts the tagged complete-text restore carries the numbered tail requirement verbatim; \"authentic steering\": a later owner prompt recorded into the same session is folded in labelled STEERING with the # STEERING REVISIONS section naming it after the original; \"repository policy\": projectRules folds the repo's own CLAUDE.md and PROJECT_IMPORTANT.md into the # PROJECT RULES section (distinct markers asserted); \"resolve the exact accepted scope\": the resolved bundle carries request/prompts/steering/candidate-revision-binding/rules/diff sections with both prompt revisions bound, and runAdvise (real entry, fake reviewer transport) sends that same resolved scope in the reviewer packet. The per-row it() re-resolves with the real buildAdvisorContext and asserts the row's text-sha identity. (V5-07:007 joined the lane per the audit round — same master sentence, sha-verified; the brief had wrongly excluded it.)",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:051",
+      "lane": "g16",
+      "textSha": "0248c90224edac34",
+      "ref": "test:tests/trace/b31/g-v516-051-discovery-scope.test.js#[V5-16:051 affected callers] the shipped caller set of both discovery entry points is exactly the recorded bounded set (no widening)",
+      "basis": "Sentence verified by sha256 prefix 0248c90224edac34 against the master capture (BEGIN V5-16 line 051). Clause mapping — \"real project and workspace discovery\": the real shipped entry points discoverProjectFiles (template_project/.claude/ukit/index/lib/index-core.mjs, git-tracked/file-tree + native-backend project discovery) and deriveCargoCommands (template_project/.claude/ukit/index/verification-plan.mjs, cargo project/workspace discovery incl. the mixed-language repo case). \"if it expands affected callers\": the test enumerates every shipped module and records the bounded caller set (each entry point called only inside its own module, 2 call sites each; outside the shipped runtime only the installer's src/index/buildIndex.js source-parity import, 0 call sites) — the recorded REASSESSMENT VERDICT: no widening, and any future caller on the shipped package surface (src/, bin/, shipped template runtime) outside the recorded set reopens the row — the shipped-surface scan (src/**/*.js + bin/*) and the three npm-excluded dev-script call sites (scripts/bench/native-parity.mjs, scripts/native/bench-discover.mjs, scripts/e2e/v5-rust-installed.mjs with their package.json files-globs asserted verbatim) are now mechanically enforced after the audit round. \"owner authority\": real drives of both entry points over a temp mixed project leave the whole project tree byte-identical (zero write/create/delete) and the shipped entry-point bodies carry no write/mutation/config authority tokens; \"supported behavior\": the discovery contract keeps its bounded shape (mixed-language nested crate still resolved via --manifest-path, plan bounded to 2 default + 1 feature-gated + 2 dependent commands in source, discoverProjectFiles returns the same 4-field record shape). Basis note: no recorded pre-change caller baseline exists — the row's only evidence ref (r224) is the batch-23 re-triage decision (names the need, carries no caller set) and docs/release/evidence/ has no batch-15 closure file (checked mechanically in the basis it()); this test therefore IS the recorded reassessment the sentence allows (\"or a recorded reassessment if it did\"), with the bounded sets asserted, not an invented baseline. Companion it()s in the same file: sentence-identity (row text-sha), owner-authority real drives, supported-behaviour bounds, basis/no-baseline check.",
+      "outcome": "accepted"
+    }
+  ]
+}

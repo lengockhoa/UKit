@@ -363,7 +363,10 @@
     "r348": "test:tests/trace/b29/c3-installed-consumer.test.js#[C3-owner-auth-371] the only eligible replacement is the file the owner really edited",
     "r349": "test:tests/trace/b30/cfg-ledger-journal.test.js#[V5-09:211] supported hooks, notification ownership, and diagnostics read no config.json: the real prompt capture, ownership readers and ledger sweep consume zero config reads",
     "r350": "doc:docs/release/evidence/v5-batch30-closures.json",
-    "r351": "test:tests/trace/b30/proof-final-guard-receipts.test.js#[proof-09-438] a receipt whose --job names no recorded job is a ghost origin: warned at the record and refused by the audit, and ghost origins can never close"
+    "r351": "test:tests/trace/b30/proof-final-guard-receipts.test.js#[proof-09-438] a receipt whose --job names no recorded job is a ghost origin: warned at the record and refused by the audit, and ghost origins can never close",
+    "r352": "test:tests/trace/b31/c-template-reuse.test.js#[V5-09:009] installed/template project instructions carry the code-reuse rule: both template instruction files carry \"reuse existing code\" and \"reuse verified knowledge first\"",
+    "r353": "doc:docs/release/evidence/v5-batch31-closures.json",
+    "r354": "test:tests/trace/b31/d-scope-resolution.test.js#[V5-09:007] accepted scope resolves from the full master, authentic steering and repository policy (real buildAdvisorContext over the journaled session)"
   },
   "requirements": [
     {"id":"001","textSha":"0aff690d45f8454d","status":"partial","evidence":["r280"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -372,9 +375,9 @@
     {"id":"004","textSha":"35f640941e268ab1","status":"partial","evidence":[],"gap":"acceptance-reference instruction (A05,A08,A17,A19-A22,A33,A35); no test maps these cases to this row"},
     {"id":"005","textSha":"c33d0e323bad9b3e","status":"done","evidence":["r336","r335"],"gap":""},
     {"id":"006","textSha":"890ab5635f32d512","status":"done","evidence":["r337","r335"],"gap":""},
-    {"id":"007","textSha":"aa2ae486d0c58842","status":"partial","evidence":["r1","r2"],"gap":"audit downgrade: Whole long master extraction and steering revision shown; repository policy input to scope not exercised."},
+    {"id":"007","textSha":"aa2ae486d0c58842","status":"done","evidence":["r1","r2","r354","r353"],"gap":""},
     {"id":"008","textSha":"5ef83c8711ae6ee4","status":"done","evidence":["r3"],"gap":""},
-    {"id":"009","textSha":"43c9451ec8ab09ca","status":"partial","evidence":["r280"],"gap":"Batch 23 re-triage (product, not n/a): no direct test yet — needs \"template core.md/AGENTS.md reuse rule present in installed projects\""},
+    {"id":"009","textSha":"43c9451ec8ab09ca","status":"done","evidence":["r280","r352","r353"],"gap":""},
     {"id":"010","textSha":"370c35ae8719a63f","status":"done","evidence":["r4","r265","r264"],"gap":""},
     {"id":"011","textSha":"2ad18a73b09a8fb6","status":"done","evidence":["r5","r281","r282"],"gap":""},
     {"id":"012","textSha":"1beee886ac1a0c48","status":"done","evidence":["r5","r269","r279","r278"],"gap":""},
