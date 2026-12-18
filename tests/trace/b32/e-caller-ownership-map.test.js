@@ -23,7 +23,7 @@
 // mission/worktree-binding.mjs claimOwners) proves the unowned/conflicting-claim half of the mapping:
 // every claimed worktree maps to its owning session, a claim without a recorded base stays unowned
 // with its exact reason, and a conflicting foreign claim is refused while naming the actual owner —
-// the mapping never invents an owner. Cases: 23 (1 sentence-identity + 1 real entry point + 1
+// the mapping never invents an owner. Cases: 21 (1 sentence-identity + 1 real entry point + 1
 // claim-owner domain + 18 per-row cases, one literal it() per closed row for the ledger refs).
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
