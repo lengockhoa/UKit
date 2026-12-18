@@ -525,7 +525,10 @@ describe('release artifact smoke', { timeout: process.platform === 'win32' ? 180
     // 2026-12-16 5.2.67 batch 23: ~10 KB of new shipped runtime (UVE keyed HMAC integrity + env-value key, reuse-declaration
     //   enforcement, decision revision validity, realpath path checks, live/replay advisor labels, owner-edit listing).
     //   Measured 12,530,685. Raised once 12,530,000 -> 12,560,000; packed ceiling unchanged.
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(12_560_000);
+    // 2026-12-18 5.2.74 batch 30: receipt hardening in the shipped mission runtime (closure-audit receipt binding:
+    //   origin existence checks + candidate-scoped run resolution) and the injectable-platform worktree branch.
+    //   Measured 12,567,680. Raised once 12,560,000 -> 12,600,000; packed ceiling unchanged.
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(12_600_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)
