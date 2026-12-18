@@ -2,6 +2,13 @@
 
 All notable changes to UKit are documented here.
 
+## 5.2.75 - 2026-12-18
+
+### Batch 31: 119 more V5 requirements closed by independently audited behaviour tests; Vietnamese owner-summary renderer from committed proof
+- Shared owner artifact: `scripts/release/owner-report-from-proof.mjs` renders `docs/release/v5-owner-summary-vi.md` (Vietnamese checklist per V5-20:499: phạm vi, giữ test, an toàn selector, benchmark, dọn dẹp, commit identity, phiên npm, bằng chứng cài đặt, giới hạn còn lại) + `docs/release/v5-owner-summary-proof.json` (164 proof records; every cited ref resolves in-repo). Missing required proof refuses before writing anything; family-sentence sha mismatches against the ledger refuse too; the renderer writes only its 2 outputs; keyword-selected clause evidence and ledger gaps are disclosed verbatim in the rendered text.
+- Ledger: batch 31 closed 119 items — the owner-summary renderer rows (78, incl. the open row V5-17:485), template reuse-rule parity across workstreams (20 × :009), real master-admission scope resolution via buildAdvisorContext over a journaled >32 KiB master (20 × :007 incl. V5-07:007 which the brief had wrongly excluded), and the discovery-scope reassessment V5-16:051 whose caller tripwire now scans the whole shipped surface (src/, bin/, shipped template runtime) plus 3 npm-excluded dev-script call sites with their package.json files-globs asserted verbatim. Done 6313 -> 6432 of 11789 (partial 5403 -> 5286, open 4 -> 2 — only the owner-gated UVE:500/UVE:800 live-timing rows remain). Guard test `tests/release/v5Batch31Closures.test.js`; per-item evidence in `docs/release/evidence/v5-batch31-closures.json`.
+- Lane tests: `tests/trace/b31/{vi-owner-report-contract,vi-owner-report-rows-a,vi-owner-report-rows-b,c-template-reuse,d-scope-resolution,g-v516-051-discovery-scope}.test.js` (147 tests; the vi suite split contract 9 + rows-a 39 + rows-b 39 under the 40-case unit budget, it() titles byte-identical) — every cited it() title matches its ledger ref verbatim; audits by independent read-only reviewers (vi lane approved + post-approval presentation fixes re-checked; tpl/scope/g16 fix round re-audited in place).
+
 ## 5.2.74 - 2026-12-18
 
 ### Batch 30: the final 16 batch-29 rows closed by independently audited behaviour tests; mission receipt hardening
