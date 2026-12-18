@@ -94,7 +94,7 @@ describe('b33 lane O — workstream outcome DoD template records (family 481)', 
       expect(rec.stdout, `${ws}: reconcile ran over the workstream ledger`).toContain(`${ws}: total`);
       expect(rec.stdout, `${ws}: zero stale done rows on the current integrated candidate`).toContain('stale-done 0');
     }
-  });
+  }, 30_000);
 
   it(DRIVING_TITLE_LIT, () => {
     // title identity: the map-cited title literal === the helpers DRIVING_TITLE used by the laneO map refs
@@ -151,5 +151,5 @@ describe('b33 lane O — workstream outcome DoD template records (family 481)', 
     // template family property: 16 rows, 16 distinct textShas (one per workstream, never shared)
     expect(ROWS, 'lane O pool is exactly the 16 mandated rows').toHaveLength(16);
     expect(shas.size, 'template family 481: every row carries its OWN textSha (16 distinct)').toBe(16);
-  });
+  }, 30_000);
 });

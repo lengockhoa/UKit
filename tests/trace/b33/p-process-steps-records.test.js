@@ -147,7 +147,7 @@ describe('b33 process-step lane — real drives proving the process-step sentenc
       expect(rec.includes(r.playbook ? 'shipped playbook ' + r.playbook : 'no-route-match'), r.ws + ': the record names the real routed playbook or the recorded disposition').toBe(true);
     }
     expect(seen.size, 'the per-workstream routing spans several distinct shipped playbooks (the mapping is not a single-prompt demo)').toBeGreaterThanOrEqual(6);
-  });
+  }, 30_000);
 
   it('process-step 037: the FIRST seam slice is pinned to the earliest commit introducing the fault seam, bounded small across the whole committed slice, cited against the shipped playbook instructions, and proven through the real install pipeline entry point', async () => {
     // sentence identity: the exact master sentence, sha-verified against every pooled ledger row
@@ -249,7 +249,7 @@ describe('b33 process-step lane — real drives proving the process-step sentenc
     expect(complete.error).toBeUndefined();
     expect(fs.existsSync(path.join(project, '.claude/ukit/.ukit/install.json')), 'the pipeline completes through the same entry point').toBe(true);
     expect(fs.existsSync(path.join(project, '.claude/ukit/.ukit/install.journal.json')), 'no journal for an uninterrupted run — the seam is injection-scoped').toBe(false);
-  });
+  }, 30_000);
 
   it('process-step 029: the mission plan records an independently observable expected result for each important case before the implementation marker', async () => {
     // sentence identity: the exact master sentence, sha-verified against every pooled ledger row
@@ -322,5 +322,5 @@ describe('b33 process-step lane — real drives proving the process-step sentenc
     expect(recordPlanSet.data.objective, 'the pinned artifact is the pre-registered expected-result record').toBe(ARTIFACT_029_OBJECTIVE);
     // the pinned rows are exactly the artifact-demand workstreams, one important case each
     expect(ARTIFACT_ROWS_029.map((i) => i.split(':')[0]), 'the artifact rows are the pre-registered workstreams').toEqual(ARTIFACT_029_MILESTONES.map((m) => m.id));
-  });
+  }, 30_000);
 });

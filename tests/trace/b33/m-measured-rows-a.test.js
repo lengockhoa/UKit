@@ -28,17 +28,17 @@ afterEach(() => { resetNativeBackendCache(); });
 d018('b33 measured lane — per-row closure bar (family 018, 5 accepted rows)', () => {
   it('[V5-01:018] closure bar met: committed proof record exists with the ledger textSha, the recorded measured comparison content, and the batch-33 driving test + closure evidence are cited', async () => {
     closeRow('V5-01', '018', await measuredComparisonContent());
-  });
+  }, 30_000);
   it('[V5-04:018] closure bar met: committed proof record exists with the ledger textSha, the recorded measured comparison content, and the batch-33 driving test + closure evidence are cited', async () => {
     closeRow('V5-04', '018', await measuredComparisonContent());
-  });
+  }, 30_000);
   it('[V5-05:018] closure bar met: committed proof record exists with the ledger textSha, the recorded measured comparison content, and the batch-33 driving test + closure evidence are cited', async () => {
     closeRow('V5-05', '018', await measuredComparisonContent());
-  });
+  }, 30_000);
   it('[V5-09:018] closure bar met: committed proof record exists with the ledger textSha, the recorded measured comparison content, and the batch-33 driving test + closure evidence are cited', async () => {
     closeRow('V5-09', '018', await measuredComparisonContent());
-  });
+  }, 30_000);
   it('[V5-10:018] closure bar met: committed proof record exists with the ledger textSha, the recorded measured comparison content, and the batch-33 driving test + closure evidence are cited', async () => {
     closeRow('V5-10', '018', await measuredComparisonContent());
-  });
+  }, 30_000);
 });

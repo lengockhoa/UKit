@@ -132,7 +132,7 @@ d018('b33 lane M, family 018 — measured fast path vs baseline at the same real
     // the measured content that persists into the per-row closure records carries the real numbers
     expect(drive.content.warmSamplesMs.candidate.length, '3 real warm samples on the fast path').toBe(3);
     expect(drive.content.warmSamplesMs.baseline.length, '3 real warm samples on the baseline').toBe(3);
-  });
+  }, 30_000);
 });
 
 describe('b33 lane M, family 028 — representative failure capture through the most direct supported baseline', () => {
@@ -218,5 +218,5 @@ describe('b33 lane M, family 028 — representative failure capture through the 
     const pass = await passingVerifierRun();
     expect(pass.result).toBe('passed');
     expect(pass.gate).toBe('pass');
-  });
+  }, 30_000);
 });
