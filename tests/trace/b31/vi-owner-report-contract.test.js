@@ -107,7 +107,7 @@ describe('lane vi — owner-report-from-proof closes its rows by rendering from 
     expect(out).toContain('owner-report-from-proof --check PASS');
     expect(state.proofDoc.kind).toBe('ukit-v5-owner-summary-proof');
     expect(state.proofDoc.outputs).toEqual([MD, PROOF]);
-    expect(state.proofDoc.proof.length, 'one proof record per rendered checklist row').toBe(164);
+    expect(state.proofDoc.proof.length, 'one proof record per rendered checklist + process-step row').toBe(264);
     for (const rec of state.proofDoc.proof) {
       const [w, id] = String(rec.item).split(':');
       const req = ledger(w).requirements.find((r) => r.id === id);

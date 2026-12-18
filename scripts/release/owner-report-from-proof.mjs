@@ -114,13 +114,55 @@ const FAMILIES = {
       'từ bằng chứng hiện hành (from current proof)',
     ],
   },
+  // batch-32 process-step families: the SAME sentence in every master (ids zero-padded in the
+  // ledger — string keys). Each is proved by a committed test that drives the real runtime
+  // surface plus the committed batch-closure evidence that audited it.
+  '005': {
+    text: 'Join the existing v5 integration task when this assignment belongs to it and its recorded ownership matches.',
+    vi: 'Gia nhập task tích hợp v5 hiện có khi assignment này thuộc về nó và recorded ownership khớp.',
+    clauses: ['join task tích hợp đang active (join existing active task)', 'recorded ownership khớp (recorded ownership matches)'],
+  },
+  '006': {
+    text: 'Start a scoped root task through the normal runtime when the owner delegated this work independently.',
+    vi: 'Bắt đầu scoped root task qua runtime chuẩn khi owner uỷ quyền công việc này độc lập.',
+    clauses: ['scoped root task', 'qua runtime chuẩn (through the normal runtime)', 'owner uỷ quyền độc lập (owner delegated independently)'],
+  },
+  '032': {
+    text: 'Use a clean or disposable authorized consumer for mutations and failure injection that would disturb a real setup.',
+    vi: 'Dùng consumer sạch hoặc disposable được uỷ quyền cho mutation và failure injection có thể làm hỏng setup thật.',
+    clauses: ['consumer sạch/disposable được uỷ quyền (clean or disposable authorized consumer)', 'mutation + failure injection', 'không làm hỏng setup thật (would disturb a real setup)'],
+  },
+  '033': {
+    text: 'Record source commits, candidate inputs, tool and host versions, and actual executed scope where they affect proof.',
+    vi: 'Ghi source commit, candidate input, phiên bản tool/host và executed scope thật khi chúng ảnh hưởng đến bằng chứng.',
+    clauses: ['source commits', 'candidate inputs', 'tool/host versions', 'executed scope thật (actual executed scope)'],
+  },
+  '038': {
+    text: 'Use the existing task or handoff representation for crosswalk, progress, evidence, and blockers.',
+    vi: 'Dùng lại representation task/handoff hiện có cho crosswalk, tiến độ, bằng chứng và blocker.',
+    clauses: ['task/handoff representation hiện có (existing task or handoff representation)', 'crosswalk', 'progress', 'evidence', 'blockers'],
+  },
 };
 
 // 483-499 are the final-report checklist present in every master; 203/205/211/216 are the
 // report-from-proof clauses of the V5-20 master only (other masters use those ids for ordinary
 // product requirements with unrelated texts — the sha check would rightly refuse them).
+// 005/006/032/033/038 are the process-step sentences present (zero-padded) in every master —
+// proved by committed shared tests (see PROCESS_EVIDENCE below).
 const FAMILY_ORDER = [483, 484, 485, 486, 494, 497, 498, 499];
-const familiesFor = (w) => (w === 'V5-20' ? [...FAMILY_ORDER, 203, 205, 211, 216] : FAMILY_ORDER);
+const PROCESS_FAMILIES = ['005', '006', '032', '033', '038'];
+const familiesFor = (w) => (w === 'V5-20' ? [...FAMILY_ORDER, 203, 205, 211, 216, ...PROCESS_FAMILIES] : [...FAMILY_ORDER, ...PROCESS_FAMILIES]);
+
+// Process-step family evidence (all existence-checked before render): the committed test that
+// drives the real runtime surface for the sentence, plus the committed batch-closure evidence
+// that audited it, plus the disposable-consumer/bench artifacts for :032/:033.
+const PROCESS_EVIDENCE = {
+  '005': ['tests/trace/b29/e3-oc-tasks.test.js', 'docs/release/evidence/v5-batch29-closures.json'],
+  '006': ['tests/trace/b29/e3-oc-tasks.test.js', 'docs/release/evidence/v5-batch29-closures.json'],
+  '032': ['tests/trace/b25/d-fault-seam-disposable.test.js', 'docs/release/evidence/v5-batch25-closures.json'],
+  '033': ['tests/release/w132RunRecord.test.js', 'docs/release/evidence/impact-bench.json', 'docs/release/evidence/v5-batch25-closures.json'],
+  '038': ['tests/trace/b25/task-representation.test.js', 'docs/release/evidence/v5-batch25-closures.json'],
+};
 
 // Per-workstream canonical production surface + real user-facing caller. Every path is
 // existence-checked before render (a missing path refuses the render — never name a path that
@@ -299,6 +341,7 @@ function main() {
     `local-${evidenceVersion}-registry-fresh-darwin-arm64-spaced.json`,
   ].map((f) => pos(path.relative(root, path.join(consumerDir, f))));
   required.push(...consumerFiles);
+  for (const refs of Object.values(PROCESS_EVIDENCE)) required.push(...refs);
   for (const w of WORKSTREAMS) required.push(pos(path.join(TRACE_DIR, `${w}.json`)));
   required.push(pos(path.join(TRACE_DIR, 'UVE.json')));
   const missing = required.filter((rel) => !existsSync(path.join(root, rel)));
@@ -584,7 +627,7 @@ function main() {
     push(`### ${w} — ${shortTitle(r.title)}`);
     push('');
     if (ml) push(`Hàng ma trận chấp nhận: ref:${MATRIX}#L${ml}.`);
-    for (const id of [483, 484, 485, 486, 494, 497, 498, 499]) {
+    for (const id of [...FAMILY_ORDER, ...PROCESS_FAMILIES]) {
       const req = familyRow[`${w}:${id}`];
       if (!req) continue;
       const state = stateOf(req);
@@ -625,6 +668,21 @@ function main() {
         refs.push(OUT_PROOF, ...batchStats.slice(-2).map((b) => b.ref));
       } else if (id === 499) {
         detail = `việc triển khai/xác minh còn phục hồi được đã hoàn tất trước khi gửi tổng kết: trạng thái checklist hiện hành được render trong mục này; các điều kiện còn mở đã nêu ở mục "Giới hạn còn lại" với blocker + resume trigger, không còn việc được uỷ quyền có thể tiếp tục mà chưa ghi nhận`;
+      } else if (id === '005') {
+        detail = `hành vi runtime thật (test e3-oc-join): assignment của session chưa bind thuộc task tích hợp đang active join task đó khi recorded ownership khớp; control join trên claim khớp, từ chối task hoặc project lạ`;
+        refs.push(...PROCESS_EVIDENCE['005']);
+      } else if (id === '006') {
+        detail = `hành vi runtime thật (test e3-oc-start): công việc được owner uỷ quyền độc lập start scoped root task qua cùng runtime chuẩn, với repoRoot/session/engine riêng và controller lease riêng`;
+        refs.push(...PROCESS_EVIDENCE['006']);
+      } else if (id === '032') {
+        detail = `consumer sạch/disposable thật: bằng chứng consumer dùng một lần trong ${consumerDir} (temp-dir consumer, cài đặt + update không đụng setup thật); mutation/failure injection trong temp-dir consumer bị bỏ qua cho project ngoài nó (test b25-032-disposable)`;
+        refs.push(...PROCESS_EVIDENCE['032']);
+      } else if (id === '033') {
+        detail = `source commit + candidate input: candidate.head \`${head}\` + describe ghi trong proof JSON; tool/host versions + executed scope thật: run-record test (source commit = head thật, tool/host versions của runtime, từng shared step); host fields: impact-bench.json`;
+        refs.push(...PROCESS_EVIDENCE['033']);
+      } else if (id === '038') {
+        detail = `task/handoff representation hiện có: crosswalk yêu cầu→task/AC, milestone progress, bằng chứng bound và blocker hiển thị qua nextStep — không side file (test sentence-038 trên mission plan thật)`;
+        refs.push(...PROCESS_EVIDENCE['038']);
       }
       push(`- [${w}:${id}] ${FAMILIES[id].vi} — trạng thái: ${state}${state !== 'đã xác minh' ? ` — gap: ${quote(req.gap)}` : ''} — ${detail} — bằng chứng: ${refs.map(ref).join(', ')}`);
       addProof(`${w}:${id}`, req.textSha, `10. Trạng thái chi tiết theo workstream (${w})`, [...new Set(refs)]);

@@ -4,8 +4,8 @@
   "candidate": {
     "version": "5.2.75",
     "evidenceVersion": "5.2.75",
-    "head": "3ba14f0e49c0a483b9299f006f53f951bc5e84cc",
-    "describe": "v5.2.75"
+    "head": "e354a6cd7d8eb5df8e9d1d7b2c0711e716cb576e",
+    "describe": "v5.2.75-1-ge354a6cd"
   },
   "outputs": [
     "docs/release/v5-owner-summary-vi.md",
@@ -114,6 +114,72 @@
       ]
     },
     {
+      "item": "V5-01:005",
+      "textSha": "c33d0e323bad9b3e",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-01)",
+      "refs": [
+        "docs/release/v5-trace/V5-01.json",
+        "docs/release/v5-acceptance-matrix.md",
+        "docs/release/evidence/v5-batch23-na-decisions.json",
+        "docs/release/v5-acceptance-matrix.md#L17",
+        "tests/trace/b29/e3-oc-tasks.test.js",
+        "docs/release/evidence/v5-batch29-closures.json"
+      ]
+    },
+    {
+      "item": "V5-01:006",
+      "textSha": "890ab5635f32d512",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-01)",
+      "refs": [
+        "docs/release/v5-trace/V5-01.json",
+        "docs/release/v5-acceptance-matrix.md",
+        "docs/release/evidence/v5-batch23-na-decisions.json",
+        "docs/release/v5-acceptance-matrix.md#L17",
+        "tests/trace/b29/e3-oc-tasks.test.js",
+        "docs/release/evidence/v5-batch29-closures.json"
+      ]
+    },
+    {
+      "item": "V5-01:032",
+      "textSha": "e4f5cdbcba959038",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-01)",
+      "refs": [
+        "docs/release/v5-trace/V5-01.json",
+        "docs/release/v5-acceptance-matrix.md",
+        "docs/release/evidence/v5-batch23-na-decisions.json",
+        "docs/release/v5-acceptance-matrix.md#L17",
+        "tests/trace/b25/d-fault-seam-disposable.test.js",
+        "docs/release/evidence/v5-batch25-closures.json"
+      ]
+    },
+    {
+      "item": "V5-01:033",
+      "textSha": "3d07f8a2b303b654",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-01)",
+      "refs": [
+        "docs/release/v5-trace/V5-01.json",
+        "docs/release/v5-acceptance-matrix.md",
+        "docs/release/evidence/v5-batch23-na-decisions.json",
+        "docs/release/v5-acceptance-matrix.md#L17",
+        "tests/release/w132RunRecord.test.js",
+        "docs/release/evidence/impact-bench.json",
+        "docs/release/evidence/v5-batch25-closures.json"
+      ]
+    },
+    {
+      "item": "V5-01:038",
+      "textSha": "489de2f047c2a336",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-01)",
+      "refs": [
+        "docs/release/v5-trace/V5-01.json",
+        "docs/release/v5-acceptance-matrix.md",
+        "docs/release/evidence/v5-batch23-na-decisions.json",
+        "docs/release/v5-acceptance-matrix.md#L17",
+        "tests/trace/b25/task-representation.test.js",
+        "docs/release/evidence/v5-batch25-closures.json"
+      ]
+    },
+    {
       "item": "V5-02:483",
       "textSha": "23baf0220298b57d",
       "section": "10. Trạng thái chi tiết theo workstream (V5-02)",
@@ -206,6 +272,64 @@
         "tests/trace/b31/vi-owner-report-rows-b.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L18"
+      ]
+    },
+    {
+      "item": "V5-02:005",
+      "textSha": "c33d0e323bad9b3e",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-02)",
+      "refs": [
+        "docs/release/v5-trace/V5-02.json",
+        "docs/release/evidence/v5-batch23-na-decisions.json",
+        "docs/release/v5-acceptance-matrix.md#L18",
+        "tests/trace/b29/e3-oc-tasks.test.js",
+        "docs/release/evidence/v5-batch29-closures.json"
+      ]
+    },
+    {
+      "item": "V5-02:006",
+      "textSha": "890ab5635f32d512",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-02)",
+      "refs": [
+        "docs/release/v5-trace/V5-02.json",
+        "docs/release/evidence/v5-batch23-na-decisions.json",
+        "docs/release/v5-acceptance-matrix.md#L18",
+        "tests/trace/b29/e3-oc-tasks.test.js",
+        "docs/release/evidence/v5-batch29-closures.json"
+      ]
+    },
+    {
+      "item": "V5-02:032",
+      "textSha": "e4f5cdbcba959038",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-02)",
+      "refs": [
+        "docs/release/v5-trace/V5-02.json",
+        "docs/release/v5-acceptance-matrix.md#L18",
+        "tests/trace/b25/d-fault-seam-disposable.test.js",
+        "docs/release/evidence/v5-batch25-closures.json"
+      ]
+    },
+    {
+      "item": "V5-02:033",
+      "textSha": "3d07f8a2b303b654",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-02)",
+      "refs": [
+        "docs/release/v5-trace/V5-02.json",
+        "docs/release/v5-acceptance-matrix.md#L18",
+        "tests/release/w132RunRecord.test.js",
+        "docs/release/evidence/impact-bench.json",
+        "docs/release/evidence/v5-batch25-closures.json"
+      ]
+    },
+    {
+      "item": "V5-02:038",
+      "textSha": "489de2f047c2a336",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-02)",
+      "refs": [
+        "docs/release/v5-trace/V5-02.json",
+        "docs/release/v5-acceptance-matrix.md#L18",
+        "tests/trace/b25/task-representation.test.js",
+        "docs/release/evidence/v5-batch25-closures.json"
       ]
     },
     {
@@ -307,6 +431,67 @@
       ]
     },
     {
+      "item": "V5-03:005",
+      "textSha": "c33d0e323bad9b3e",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-03)",
+      "refs": [
+        "docs/release/v5-trace/V5-03.json",
+        "docs/release/evidence/v5-batch23-na-decisions.json",
+        "docs/release/v5-acceptance-matrix.md#L19",
+        "tests/trace/b29/e3-oc-tasks.test.js",
+        "docs/release/evidence/v5-batch29-closures.json"
+      ]
+    },
+    {
+      "item": "V5-03:006",
+      "textSha": "890ab5635f32d512",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-03)",
+      "refs": [
+        "docs/release/v5-trace/V5-03.json",
+        "docs/release/evidence/v5-batch23-na-decisions.json",
+        "docs/release/v5-acceptance-matrix.md#L19",
+        "tests/trace/b29/e3-oc-tasks.test.js",
+        "docs/release/evidence/v5-batch29-closures.json"
+      ]
+    },
+    {
+      "item": "V5-03:032",
+      "textSha": "e4f5cdbcba959038",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-03)",
+      "refs": [
+        "docs/release/v5-trace/V5-03.json",
+        "docs/release/evidence/v5-batch23-na-decisions.json",
+        "docs/release/v5-acceptance-matrix.md#L19",
+        "tests/trace/b25/d-fault-seam-disposable.test.js",
+        "docs/release/evidence/v5-batch25-closures.json"
+      ]
+    },
+    {
+      "item": "V5-03:033",
+      "textSha": "3d07f8a2b303b654",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-03)",
+      "refs": [
+        "docs/release/v5-trace/V5-03.json",
+        "docs/release/evidence/v5-batch23-na-decisions.json",
+        "docs/release/v5-acceptance-matrix.md#L19",
+        "tests/release/w132RunRecord.test.js",
+        "docs/release/evidence/impact-bench.json",
+        "docs/release/evidence/v5-batch25-closures.json"
+      ]
+    },
+    {
+      "item": "V5-03:038",
+      "textSha": "489de2f047c2a336",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-03)",
+      "refs": [
+        "docs/release/v5-trace/V5-03.json",
+        "docs/release/evidence/v5-batch23-na-decisions.json",
+        "docs/release/v5-acceptance-matrix.md#L19",
+        "tests/trace/b25/task-representation.test.js",
+        "docs/release/evidence/v5-batch25-closures.json"
+      ]
+    },
+    {
       "item": "V5-04:483",
       "textSha": "23baf0220298b57d",
       "section": "10. Trạng thái chi tiết theo workstream (V5-04)",
@@ -403,6 +588,67 @@
       ]
     },
     {
+      "item": "V5-04:005",
+      "textSha": "c33d0e323bad9b3e",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-04)",
+      "refs": [
+        "docs/release/v5-trace/V5-04.json",
+        "docs/release/evidence/v5-batch23-na-decisions.json",
+        "docs/release/v5-acceptance-matrix.md#L20",
+        "tests/trace/b29/e3-oc-tasks.test.js",
+        "docs/release/evidence/v5-batch29-closures.json"
+      ]
+    },
+    {
+      "item": "V5-04:006",
+      "textSha": "890ab5635f32d512",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-04)",
+      "refs": [
+        "docs/release/v5-trace/V5-04.json",
+        "docs/release/evidence/v5-batch23-na-decisions.json",
+        "docs/release/v5-acceptance-matrix.md#L20",
+        "tests/trace/b29/e3-oc-tasks.test.js",
+        "docs/release/evidence/v5-batch29-closures.json"
+      ]
+    },
+    {
+      "item": "V5-04:032",
+      "textSha": "e4f5cdbcba959038",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-04)",
+      "refs": [
+        "docs/release/v5-trace/V5-04.json",
+        "tests/e2e/journeys/v5AcceptanceA10.test.js",
+        "docs/release/v5-acceptance-matrix.md#L20",
+        "tests/trace/b25/d-fault-seam-disposable.test.js",
+        "docs/release/evidence/v5-batch25-closures.json"
+      ]
+    },
+    {
+      "item": "V5-04:033",
+      "textSha": "3d07f8a2b303b654",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-04)",
+      "refs": [
+        "docs/release/v5-trace/V5-04.json",
+        "docs/release/evidence/v5-batch23-na-decisions.json",
+        "docs/release/v5-acceptance-matrix.md#L20",
+        "tests/release/w132RunRecord.test.js",
+        "docs/release/evidence/impact-bench.json",
+        "docs/release/evidence/v5-batch25-closures.json"
+      ]
+    },
+    {
+      "item": "V5-04:038",
+      "textSha": "489de2f047c2a336",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-04)",
+      "refs": [
+        "docs/release/v5-trace/V5-04.json",
+        "docs/release/evidence/v5-batch23-na-decisions.json",
+        "docs/release/v5-acceptance-matrix.md#L20",
+        "tests/trace/b25/task-representation.test.js",
+        "docs/release/evidence/v5-batch25-closures.json"
+      ]
+    },
+    {
       "item": "V5-05:483",
       "textSha": "23baf0220298b57d",
       "section": "10. Trạng thái chi tiết theo workstream (V5-05)",
@@ -494,6 +740,65 @@
         "tests/trace/b31/vi-owner-report-rows-b.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L21"
+      ]
+    },
+    {
+      "item": "V5-05:005",
+      "textSha": "c33d0e323bad9b3e",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-05)",
+      "refs": [
+        "docs/release/v5-trace/V5-05.json",
+        "tests/trace/b29/e3-oc-tasks.test.js",
+        "docs/release/evidence/v5-batch29-closures.json",
+        "docs/release/v5-acceptance-matrix.md#L21"
+      ]
+    },
+    {
+      "item": "V5-05:006",
+      "textSha": "890ab5635f32d512",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-05)",
+      "refs": [
+        "docs/release/v5-trace/V5-05.json",
+        "tests/trace/b29/e3-oc-tasks.test.js",
+        "docs/release/evidence/v5-batch29-closures.json",
+        "docs/release/v5-acceptance-matrix.md#L21"
+      ]
+    },
+    {
+      "item": "V5-05:032",
+      "textSha": "e4f5cdbcba959038",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-05)",
+      "refs": [
+        "docs/release/v5-trace/V5-05.json",
+        "docs/release/evidence/v5-batch23-na-decisions.json",
+        "docs/release/v5-acceptance-matrix.md#L21",
+        "tests/trace/b25/d-fault-seam-disposable.test.js",
+        "docs/release/evidence/v5-batch25-closures.json"
+      ]
+    },
+    {
+      "item": "V5-05:033",
+      "textSha": "3d07f8a2b303b654",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-05)",
+      "refs": [
+        "docs/release/v5-trace/V5-05.json",
+        "tests/release/w108VerifierClaims.test.js",
+        "docs/release/v5-acceptance-matrix.md#L21",
+        "tests/release/w132RunRecord.test.js",
+        "docs/release/evidence/impact-bench.json",
+        "docs/release/evidence/v5-batch25-closures.json"
+      ]
+    },
+    {
+      "item": "V5-05:038",
+      "textSha": "489de2f047c2a336",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-05)",
+      "refs": [
+        "docs/release/v5-trace/V5-05.json",
+        "docs/release/evidence/v5-batch23-na-decisions.json",
+        "docs/release/v5-acceptance-matrix.md#L21",
+        "tests/trace/b25/task-representation.test.js",
+        "docs/release/evidence/v5-batch25-closures.json"
       ]
     },
     {
@@ -593,6 +898,67 @@
       ]
     },
     {
+      "item": "V5-06:005",
+      "textSha": "c33d0e323bad9b3e",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-06)",
+      "refs": [
+        "docs/release/v5-trace/V5-06.json",
+        "docs/release/evidence/v5-batch23-na-decisions.json",
+        "docs/release/v5-acceptance-matrix.md#L22",
+        "tests/trace/b29/e3-oc-tasks.test.js",
+        "docs/release/evidence/v5-batch29-closures.json"
+      ]
+    },
+    {
+      "item": "V5-06:006",
+      "textSha": "890ab5635f32d512",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-06)",
+      "refs": [
+        "docs/release/v5-trace/V5-06.json",
+        "docs/release/evidence/v5-batch23-na-decisions.json",
+        "docs/release/v5-acceptance-matrix.md#L22",
+        "tests/trace/b29/e3-oc-tasks.test.js",
+        "docs/release/evidence/v5-batch29-closures.json"
+      ]
+    },
+    {
+      "item": "V5-06:032",
+      "textSha": "e4f5cdbcba959038",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-06)",
+      "refs": [
+        "docs/release/v5-trace/V5-06.json",
+        "docs/release/evidence/v5-batch23-na-decisions.json",
+        "docs/release/v5-acceptance-matrix.md#L22",
+        "tests/trace/b25/d-fault-seam-disposable.test.js",
+        "docs/release/evidence/v5-batch25-closures.json"
+      ]
+    },
+    {
+      "item": "V5-06:033",
+      "textSha": "3d07f8a2b303b654",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-06)",
+      "refs": [
+        "docs/release/v5-trace/V5-06.json",
+        "docs/release/evidence/v5-batch23-na-decisions.json",
+        "docs/release/v5-acceptance-matrix.md#L22",
+        "tests/release/w132RunRecord.test.js",
+        "docs/release/evidence/impact-bench.json",
+        "docs/release/evidence/v5-batch25-closures.json"
+      ]
+    },
+    {
+      "item": "V5-06:038",
+      "textSha": "489de2f047c2a336",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-06)",
+      "refs": [
+        "docs/release/v5-trace/V5-06.json",
+        "docs/release/evidence/v5-batch23-na-decisions.json",
+        "docs/release/v5-acceptance-matrix.md#L22",
+        "tests/trace/b25/task-representation.test.js",
+        "docs/release/evidence/v5-batch25-closures.json"
+      ]
+    },
+    {
       "item": "V5-07:483",
       "textSha": "23baf0220298b57d",
       "section": "10. Trạng thái chi tiết theo workstream (V5-07)",
@@ -677,6 +1043,64 @@
         "docs/release/v5-trace/V5-07.json",
         "docs/release/evidence/v5-batch23-na-decisions.json",
         "tests/trace/b25/recoverable-before-summary.test.js",
+        "docs/release/evidence/v5-batch25-closures.json",
+        "docs/release/v5-acceptance-matrix.md#L23"
+      ]
+    },
+    {
+      "item": "V5-07:005",
+      "textSha": "c33d0e323bad9b3e",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-07)",
+      "refs": [
+        "docs/release/v5-trace/V5-07.json",
+        "tests/trace/b29/e3-oc-tasks.test.js",
+        "docs/release/evidence/v5-batch29-closures.json",
+        "docs/release/v5-acceptance-matrix.md#L23"
+      ]
+    },
+    {
+      "item": "V5-07:006",
+      "textSha": "890ab5635f32d512",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-07)",
+      "refs": [
+        "docs/release/v5-trace/V5-07.json",
+        "tests/trace/b29/e3-oc-tasks.test.js",
+        "docs/release/evidence/v5-batch29-closures.json",
+        "docs/release/v5-acceptance-matrix.md#L23"
+      ]
+    },
+    {
+      "item": "V5-07:032",
+      "textSha": "e4f5cdbcba959038",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-07)",
+      "refs": [
+        "docs/release/v5-trace/V5-07.json",
+        "docs/release/v5-acceptance-matrix.md#L23",
+        "tests/trace/b25/d-fault-seam-disposable.test.js",
+        "docs/release/evidence/v5-batch25-closures.json"
+      ]
+    },
+    {
+      "item": "V5-07:033",
+      "textSha": "3d07f8a2b303b654",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-07)",
+      "refs": [
+        "docs/release/v5-trace/V5-07.json",
+        "tests/hooks/solAdvisor.test.js",
+        "tests/release/w132RunRecord.test.js",
+        "tests/release/w122VerifierProvenance.test.js",
+        "docs/release/evidence/v5-batch25-closures.json",
+        "docs/release/v5-acceptance-matrix.md#L23",
+        "docs/release/evidence/impact-bench.json"
+      ]
+    },
+    {
+      "item": "V5-07:038",
+      "textSha": "489de2f047c2a336",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-07)",
+      "refs": [
+        "docs/release/v5-trace/V5-07.json",
+        "tests/trace/b25/task-representation.test.js",
         "docs/release/evidence/v5-batch25-closures.json",
         "docs/release/v5-acceptance-matrix.md#L23"
       ]
@@ -768,6 +1192,64 @@
         "docs/release/v5-trace/V5-08.json",
         "docs/release/evidence/v5-batch23-na-decisions.json",
         "tests/trace/b25/recoverable-before-summary.test.js",
+        "docs/release/evidence/v5-batch25-closures.json",
+        "docs/release/v5-acceptance-matrix.md#L24"
+      ]
+    },
+    {
+      "item": "V5-08:005",
+      "textSha": "c33d0e323bad9b3e",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-08)",
+      "refs": [
+        "docs/release/v5-trace/V5-08.json",
+        "tests/trace/b29/e3-oc-tasks.test.js",
+        "docs/release/evidence/v5-batch29-closures.json",
+        "docs/release/v5-acceptance-matrix.md#L24"
+      ]
+    },
+    {
+      "item": "V5-08:006",
+      "textSha": "890ab5635f32d512",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-08)",
+      "refs": [
+        "docs/release/v5-trace/V5-08.json",
+        "tests/trace/b29/e3-oc-tasks.test.js",
+        "docs/release/evidence/v5-batch29-closures.json",
+        "docs/release/v5-acceptance-matrix.md#L24"
+      ]
+    },
+    {
+      "item": "V5-08:032",
+      "textSha": "e4f5cdbcba959038",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-08)",
+      "refs": [
+        "docs/release/v5-trace/V5-08.json",
+        "tests/mission/w96InstalledRecoveryJourney.test.js",
+        "docs/release/v5-acceptance-matrix.md#L24",
+        "tests/trace/b25/d-fault-seam-disposable.test.js",
+        "docs/release/evidence/v5-batch25-closures.json"
+      ]
+    },
+    {
+      "item": "V5-08:033",
+      "textSha": "3d07f8a2b303b654",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-08)",
+      "refs": [
+        "docs/release/v5-trace/V5-08.json",
+        "docs/release/v5-acceptance-matrix.md#L24",
+        "tests/release/w132RunRecord.test.js",
+        "docs/release/evidence/impact-bench.json",
+        "docs/release/evidence/v5-batch25-closures.json"
+      ]
+    },
+    {
+      "item": "V5-08:038",
+      "textSha": "489de2f047c2a336",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-08)",
+      "refs": [
+        "docs/release/v5-trace/V5-08.json",
+        "tests/mission/plan.test.js",
+        "tests/trace/b25/task-representation.test.js",
         "docs/release/evidence/v5-batch25-closures.json",
         "docs/release/v5-acceptance-matrix.md#L24"
       ]
@@ -871,6 +1353,63 @@
       ]
     },
     {
+      "item": "V5-09:005",
+      "textSha": "c33d0e323bad9b3e",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-09)",
+      "refs": [
+        "docs/release/v5-trace/V5-09.json",
+        "tests/trace/b29/e3-oc-tasks.test.js",
+        "docs/release/evidence/v5-batch29-closures.json",
+        "docs/release/v5-acceptance-matrix.md#L25"
+      ]
+    },
+    {
+      "item": "V5-09:006",
+      "textSha": "890ab5635f32d512",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-09)",
+      "refs": [
+        "docs/release/v5-trace/V5-09.json",
+        "tests/trace/b29/e3-oc-tasks.test.js",
+        "docs/release/evidence/v5-batch29-closures.json",
+        "docs/release/v5-acceptance-matrix.md#L25"
+      ]
+    },
+    {
+      "item": "V5-09:032",
+      "textSha": "e4f5cdbcba959038",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-09)",
+      "refs": [
+        "docs/release/v5-trace/V5-09.json",
+        "tests/hooks/ownerStopControl.test.js",
+        "docs/release/v5-acceptance-matrix.md#L25",
+        "tests/trace/b25/d-fault-seam-disposable.test.js",
+        "docs/release/evidence/v5-batch25-closures.json"
+      ]
+    },
+    {
+      "item": "V5-09:033",
+      "textSha": "3d07f8a2b303b654",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-09)",
+      "refs": [
+        "docs/release/v5-trace/V5-09.json",
+        "docs/release/v5-acceptance-matrix.md#L25",
+        "tests/release/w132RunRecord.test.js",
+        "docs/release/evidence/impact-bench.json",
+        "docs/release/evidence/v5-batch25-closures.json"
+      ]
+    },
+    {
+      "item": "V5-09:038",
+      "textSha": "489de2f047c2a336",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-09)",
+      "refs": [
+        "docs/release/v5-trace/V5-09.json",
+        "docs/release/v5-acceptance-matrix.md#L25",
+        "tests/trace/b25/task-representation.test.js",
+        "docs/release/evidence/v5-batch25-closures.json"
+      ]
+    },
+    {
       "item": "V5-10:483",
       "textSha": "23baf0220298b57d",
       "section": "10. Trạng thái chi tiết theo workstream (V5-10)",
@@ -965,6 +1504,66 @@
       ]
     },
     {
+      "item": "V5-10:005",
+      "textSha": "c33d0e323bad9b3e",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-10)",
+      "refs": [
+        "docs/release/v5-trace/V5-10.json",
+        "tests/e2e/journeys/v5Journey.test.js",
+        "tests/trace/b29/e3-oc-tasks.test.js",
+        "docs/release/evidence/v5-batch29-closures.json",
+        "docs/release/v5-acceptance-matrix.md#L26"
+      ]
+    },
+    {
+      "item": "V5-10:006",
+      "textSha": "890ab5635f32d512",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-10)",
+      "refs": [
+        "docs/release/v5-trace/V5-10.json",
+        "tests/trace/b29/e3-oc-tasks.test.js",
+        "docs/release/evidence/v5-batch29-closures.json",
+        "docs/release/v5-acceptance-matrix.md#L26"
+      ]
+    },
+    {
+      "item": "V5-10:032",
+      "textSha": "e4f5cdbcba959038",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-10)",
+      "refs": [
+        "docs/release/v5-trace/V5-10.json",
+        "docs/release/evidence/v5-batch23-na-decisions.json",
+        "docs/release/v5-acceptance-matrix.md#L26",
+        "tests/trace/b25/d-fault-seam-disposable.test.js",
+        "docs/release/evidence/v5-batch25-closures.json"
+      ]
+    },
+    {
+      "item": "V5-10:033",
+      "textSha": "3d07f8a2b303b654",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-10)",
+      "refs": [
+        "docs/release/v5-trace/V5-10.json",
+        "docs/release/evidence/v5-batch23-na-decisions.json",
+        "docs/release/v5-acceptance-matrix.md#L26",
+        "tests/release/w132RunRecord.test.js",
+        "docs/release/evidence/impact-bench.json",
+        "docs/release/evidence/v5-batch25-closures.json"
+      ]
+    },
+    {
+      "item": "V5-10:038",
+      "textSha": "489de2f047c2a336",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-10)",
+      "refs": [
+        "docs/release/v5-trace/V5-10.json",
+        "docs/release/evidence/v5-batch23-na-decisions.json",
+        "docs/release/v5-acceptance-matrix.md#L26",
+        "tests/trace/b25/task-representation.test.js",
+        "docs/release/evidence/v5-batch25-closures.json"
+      ]
+    },
+    {
       "item": "V5-11:483",
       "textSha": "23baf0220298b57d",
       "section": "10. Trạng thái chi tiết theo workstream (V5-11)",
@@ -1048,6 +1647,65 @@
       "section": "10. Trạng thái chi tiết theo workstream (V5-11)",
       "refs": [
         "docs/release/v5-trace/V5-11.json",
+        "docs/release/v5-acceptance-matrix.md#L27"
+      ]
+    },
+    {
+      "item": "V5-11:005",
+      "textSha": "c33d0e323bad9b3e",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-11)",
+      "refs": [
+        "docs/release/v5-trace/V5-11.json",
+        "docs/release/evidence/v5-batch23-na-decisions.json",
+        "docs/release/v5-acceptance-matrix.md#L27",
+        "tests/trace/b29/e3-oc-tasks.test.js",
+        "docs/release/evidence/v5-batch29-closures.json"
+      ]
+    },
+    {
+      "item": "V5-11:006",
+      "textSha": "890ab5635f32d512",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-11)",
+      "refs": [
+        "docs/release/v5-trace/V5-11.json",
+        "docs/release/evidence/v5-batch23-na-decisions.json",
+        "docs/release/v5-acceptance-matrix.md#L27",
+        "tests/trace/b29/e3-oc-tasks.test.js",
+        "docs/release/evidence/v5-batch29-closures.json"
+      ]
+    },
+    {
+      "item": "V5-11:032",
+      "textSha": "e4f5cdbcba959038",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-11)",
+      "refs": [
+        "docs/release/v5-trace/V5-11.json",
+        "tests/trace/b25/d-fault-seam-disposable.test.js",
+        "docs/release/evidence/v5-batch25-closures.json",
+        "docs/release/v5-acceptance-matrix.md#L27"
+      ]
+    },
+    {
+      "item": "V5-11:033",
+      "textSha": "3d07f8a2b303b654",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-11)",
+      "refs": [
+        "docs/release/v5-trace/V5-11.json",
+        "tests/release/w132RunRecord.test.js",
+        "tests/release/w122VerifierProvenance.test.js",
+        "docs/release/evidence/v5-batch25-closures.json",
+        "docs/release/v5-acceptance-matrix.md#L27",
+        "docs/release/evidence/impact-bench.json"
+      ]
+    },
+    {
+      "item": "V5-11:038",
+      "textSha": "489de2f047c2a336",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-11)",
+      "refs": [
+        "docs/release/v5-trace/V5-11.json",
+        "tests/trace/b25/task-representation.test.js",
+        "docs/release/evidence/v5-batch25-closures.json",
         "docs/release/v5-acceptance-matrix.md#L27"
       ]
     },
@@ -1148,6 +1806,67 @@
       ]
     },
     {
+      "item": "V5-12:005",
+      "textSha": "c33d0e323bad9b3e",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-12)",
+      "refs": [
+        "docs/release/v5-trace/V5-12.json",
+        "docs/release/evidence/v5-batch23-na-decisions.json",
+        "docs/release/v5-acceptance-matrix.md#L28",
+        "tests/trace/b29/e3-oc-tasks.test.js",
+        "docs/release/evidence/v5-batch29-closures.json"
+      ]
+    },
+    {
+      "item": "V5-12:006",
+      "textSha": "890ab5635f32d512",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-12)",
+      "refs": [
+        "docs/release/v5-trace/V5-12.json",
+        "docs/release/evidence/v5-batch23-na-decisions.json",
+        "docs/release/v5-acceptance-matrix.md#L28",
+        "tests/trace/b29/e3-oc-tasks.test.js",
+        "docs/release/evidence/v5-batch29-closures.json"
+      ]
+    },
+    {
+      "item": "V5-12:032",
+      "textSha": "e4f5cdbcba959038",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-12)",
+      "refs": [
+        "docs/release/v5-trace/V5-12.json",
+        "docs/release/v5-speed.md",
+        "docs/release/v5-acceptance-matrix.md#L28",
+        "tests/trace/b25/d-fault-seam-disposable.test.js",
+        "docs/release/evidence/v5-batch25-closures.json"
+      ]
+    },
+    {
+      "item": "V5-12:033",
+      "textSha": "3d07f8a2b303b654",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-12)",
+      "refs": [
+        "docs/release/v5-trace/V5-12.json",
+        "docs/release/v5-speed.md",
+        "docs/release/v5-acceptance-matrix.md#L28",
+        "tests/release/w132RunRecord.test.js",
+        "docs/release/evidence/impact-bench.json",
+        "docs/release/evidence/v5-batch25-closures.json"
+      ]
+    },
+    {
+      "item": "V5-12:038",
+      "textSha": "489de2f047c2a336",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-12)",
+      "refs": [
+        "docs/release/v5-trace/V5-12.json",
+        "docs/release/evidence/v5-batch23-na-decisions.json",
+        "docs/release/v5-acceptance-matrix.md#L28",
+        "tests/trace/b25/task-representation.test.js",
+        "docs/release/evidence/v5-batch25-closures.json"
+      ]
+    },
+    {
       "item": "V5-13:483",
       "textSha": "23baf0220298b57d",
       "section": "10. Trạng thái chi tiết theo workstream (V5-13)",
@@ -1227,6 +1946,64 @@
       "section": "10. Trạng thái chi tiết theo workstream (V5-13)",
       "refs": [
         "docs/release/v5-trace/V5-13.json",
+        "docs/release/v5-acceptance-matrix.md#L29"
+      ]
+    },
+    {
+      "item": "V5-13:005",
+      "textSha": "c33d0e323bad9b3e",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-13)",
+      "refs": [
+        "docs/release/v5-trace/V5-13.json",
+        "docs/release/evidence/v5-batch23-na-decisions.json",
+        "docs/release/v5-acceptance-matrix.md#L29",
+        "tests/trace/b29/e3-oc-tasks.test.js",
+        "docs/release/evidence/v5-batch29-closures.json"
+      ]
+    },
+    {
+      "item": "V5-13:006",
+      "textSha": "890ab5635f32d512",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-13)",
+      "refs": [
+        "docs/release/v5-trace/V5-13.json",
+        "docs/release/evidence/v5-batch23-na-decisions.json",
+        "docs/release/v5-acceptance-matrix.md#L29",
+        "tests/trace/b29/e3-oc-tasks.test.js",
+        "docs/release/evidence/v5-batch29-closures.json"
+      ]
+    },
+    {
+      "item": "V5-13:032",
+      "textSha": "e4f5cdbcba959038",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-13)",
+      "refs": [
+        "docs/release/v5-trace/V5-13.json",
+        "tests/trace/b25/d-fault-seam-disposable.test.js",
+        "docs/release/evidence/v5-batch25-closures.json",
+        "docs/release/v5-acceptance-matrix.md#L29"
+      ]
+    },
+    {
+      "item": "V5-13:033",
+      "textSha": "3d07f8a2b303b654",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-13)",
+      "refs": [
+        "docs/release/v5-trace/V5-13.json",
+        "tests/release/w132RunRecord.test.js",
+        "docs/release/v5-acceptance-matrix.md#L29",
+        "docs/release/evidence/impact-bench.json",
+        "docs/release/evidence/v5-batch25-closures.json"
+      ]
+    },
+    {
+      "item": "V5-13:038",
+      "textSha": "489de2f047c2a336",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-13)",
+      "refs": [
+        "docs/release/v5-trace/V5-13.json",
+        "tests/trace/b25/task-representation.test.js",
+        "docs/release/evidence/v5-batch25-closures.json",
         "docs/release/v5-acceptance-matrix.md#L29"
       ]
     },
@@ -1325,6 +2102,67 @@
         "docs/release/v5-trace/V5-14.json",
         "tests/mission/w151GoalPlanCarry.test.js",
         "docs/release/v5-acceptance-matrix.md#L19"
+      ]
+    },
+    {
+      "item": "V5-14:005",
+      "textSha": "c33d0e323bad9b3e",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-14)",
+      "refs": [
+        "docs/release/v5-trace/V5-14.json",
+        "docs/release/evidence/v5-batch23-na-decisions.json",
+        "docs/release/v5-acceptance-matrix.md#L19",
+        "tests/trace/b29/e3-oc-tasks.test.js",
+        "docs/release/evidence/v5-batch29-closures.json"
+      ]
+    },
+    {
+      "item": "V5-14:006",
+      "textSha": "890ab5635f32d512",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-14)",
+      "refs": [
+        "docs/release/v5-trace/V5-14.json",
+        "docs/release/evidence/v5-batch23-na-decisions.json",
+        "docs/release/v5-acceptance-matrix.md#L19",
+        "tests/trace/b29/e3-oc-tasks.test.js",
+        "docs/release/evidence/v5-batch29-closures.json"
+      ]
+    },
+    {
+      "item": "V5-14:032",
+      "textSha": "e4f5cdbcba959038",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-14)",
+      "refs": [
+        "docs/release/v5-trace/V5-14.json",
+        "docs/release/evidence/v5-batch23-na-decisions.json",
+        "docs/release/v5-acceptance-matrix.md#L19",
+        "tests/trace/b25/d-fault-seam-disposable.test.js",
+        "docs/release/evidence/v5-batch25-closures.json"
+      ]
+    },
+    {
+      "item": "V5-14:033",
+      "textSha": "3d07f8a2b303b654",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-14)",
+      "refs": [
+        "docs/release/v5-trace/V5-14.json",
+        "docs/release/evidence/v5-batch23-na-decisions.json",
+        "docs/release/v5-acceptance-matrix.md#L19",
+        "tests/release/w132RunRecord.test.js",
+        "docs/release/evidence/impact-bench.json",
+        "docs/release/evidence/v5-batch25-closures.json"
+      ]
+    },
+    {
+      "item": "V5-14:038",
+      "textSha": "489de2f047c2a336",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-14)",
+      "refs": [
+        "docs/release/v5-trace/V5-14.json",
+        "docs/release/evidence/v5-batch23-na-decisions.json",
+        "docs/release/v5-acceptance-matrix.md#L19",
+        "tests/trace/b25/task-representation.test.js",
+        "docs/release/evidence/v5-batch25-closures.json"
       ]
     },
     {
@@ -1431,6 +2269,67 @@
       ]
     },
     {
+      "item": "V5-15:005",
+      "textSha": "c33d0e323bad9b3e",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-15)",
+      "refs": [
+        "docs/release/v5-trace/V5-15.json",
+        "docs/release/evidence/v5-batch23-na-decisions.json",
+        "docs/release/v5-acceptance-matrix.md#L35",
+        "tests/trace/b29/e3-oc-tasks.test.js",
+        "docs/release/evidence/v5-batch29-closures.json"
+      ]
+    },
+    {
+      "item": "V5-15:006",
+      "textSha": "890ab5635f32d512",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-15)",
+      "refs": [
+        "docs/release/v5-trace/V5-15.json",
+        "docs/release/evidence/v5-batch23-na-decisions.json",
+        "docs/release/v5-acceptance-matrix.md#L35",
+        "tests/trace/b29/e3-oc-tasks.test.js",
+        "docs/release/evidence/v5-batch29-closures.json"
+      ]
+    },
+    {
+      "item": "V5-15:032",
+      "textSha": "e4f5cdbcba959038",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-15)",
+      "refs": [
+        "docs/release/v5-trace/V5-15.json",
+        "docs/release/evidence/v5-batch23-na-decisions.json",
+        "docs/release/v5-acceptance-matrix.md#L35",
+        "tests/trace/b25/d-fault-seam-disposable.test.js",
+        "docs/release/evidence/v5-batch25-closures.json"
+      ]
+    },
+    {
+      "item": "V5-15:033",
+      "textSha": "3d07f8a2b303b654",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-15)",
+      "refs": [
+        "docs/release/v5-trace/V5-15.json",
+        "docs/release/evidence/v5-batch23-na-decisions.json",
+        "docs/release/v5-acceptance-matrix.md#L35",
+        "tests/release/w132RunRecord.test.js",
+        "docs/release/evidence/impact-bench.json",
+        "docs/release/evidence/v5-batch25-closures.json"
+      ]
+    },
+    {
+      "item": "V5-15:038",
+      "textSha": "489de2f047c2a336",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-15)",
+      "refs": [
+        "docs/release/v5-trace/V5-15.json",
+        "docs/release/evidence/v5-batch23-na-decisions.json",
+        "docs/release/v5-acceptance-matrix.md#L35",
+        "tests/trace/b25/task-representation.test.js",
+        "docs/release/evidence/v5-batch25-closures.json"
+      ]
+    },
+    {
       "item": "V5-16:483",
       "textSha": "23baf0220298b57d",
       "section": "10. Trạng thái chi tiết theo workstream (V5-16)",
@@ -1522,6 +2421,65 @@
         "docs/release/v5-trace/V5-16.json",
         "tests/trace/b31/vi-owner-report-rows-b.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
+        "docs/release/v5-acceptance-matrix.md#L30"
+      ]
+    },
+    {
+      "item": "V5-16:005",
+      "textSha": "c33d0e323bad9b3e",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-16)",
+      "refs": [
+        "docs/release/v5-trace/V5-16.json",
+        "docs/release/evidence/v5-batch23-na-decisions.json",
+        "docs/release/v5-acceptance-matrix.md#L30",
+        "tests/trace/b29/e3-oc-tasks.test.js",
+        "docs/release/evidence/v5-batch29-closures.json"
+      ]
+    },
+    {
+      "item": "V5-16:006",
+      "textSha": "890ab5635f32d512",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-16)",
+      "refs": [
+        "docs/release/v5-trace/V5-16.json",
+        "docs/release/evidence/v5-batch23-na-decisions.json",
+        "docs/release/v5-acceptance-matrix.md#L30",
+        "tests/trace/b29/e3-oc-tasks.test.js",
+        "docs/release/evidence/v5-batch29-closures.json"
+      ]
+    },
+    {
+      "item": "V5-16:032",
+      "textSha": "e4f5cdbcba959038",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-16)",
+      "refs": [
+        "docs/release/v5-trace/V5-16.json",
+        "tests/trace/b25/d-fault-seam-disposable.test.js",
+        "docs/release/evidence/v5-batch25-closures.json",
+        "docs/release/v5-acceptance-matrix.md#L30"
+      ]
+    },
+    {
+      "item": "V5-16:033",
+      "textSha": "3d07f8a2b303b654",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-16)",
+      "refs": [
+        "docs/release/v5-trace/V5-16.json",
+        "tests/release/w132RunRecord.test.js",
+        "tests/release/w122VerifierProvenance.test.js",
+        "docs/release/evidence/v5-batch25-closures.json",
+        "docs/release/v5-acceptance-matrix.md#L30",
+        "docs/release/evidence/impact-bench.json"
+      ]
+    },
+    {
+      "item": "V5-16:038",
+      "textSha": "489de2f047c2a336",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-16)",
+      "refs": [
+        "docs/release/v5-trace/V5-16.json",
+        "tests/trace/b25/task-representation.test.js",
+        "docs/release/evidence/v5-batch25-closures.json",
         "docs/release/v5-acceptance-matrix.md#L30"
       ]
     },
@@ -1622,6 +2580,67 @@
       ]
     },
     {
+      "item": "V5-17:005",
+      "textSha": "c33d0e323bad9b3e",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-17)",
+      "refs": [
+        "docs/release/v5-trace/V5-17.json",
+        "docs/release/evidence/v5-batch23-na-decisions.json",
+        "docs/release/v5-acceptance-matrix.md#L31",
+        "tests/trace/b29/e3-oc-tasks.test.js",
+        "docs/release/evidence/v5-batch29-closures.json"
+      ]
+    },
+    {
+      "item": "V5-17:006",
+      "textSha": "890ab5635f32d512",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-17)",
+      "refs": [
+        "docs/release/v5-trace/V5-17.json",
+        "docs/release/evidence/v5-batch23-na-decisions.json",
+        "docs/release/v5-acceptance-matrix.md#L31",
+        "tests/trace/b29/e3-oc-tasks.test.js",
+        "docs/release/evidence/v5-batch29-closures.json"
+      ]
+    },
+    {
+      "item": "V5-17:032",
+      "textSha": "e4f5cdbcba959038",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-17)",
+      "refs": [
+        "docs/release/v5-trace/V5-17.json",
+        "tests/integration/a33CrossVersionMemory.test.js",
+        "docs/release/v5-acceptance-matrix.md#L31",
+        "tests/trace/b25/d-fault-seam-disposable.test.js",
+        "docs/release/evidence/v5-batch25-closures.json"
+      ]
+    },
+    {
+      "item": "V5-17:033",
+      "textSha": "3d07f8a2b303b654",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-17)",
+      "refs": [
+        "docs/release/v5-trace/V5-17.json",
+        "docs/release/evidence/v5-batch23-na-decisions.json",
+        "docs/release/v5-acceptance-matrix.md#L31",
+        "tests/release/w132RunRecord.test.js",
+        "docs/release/evidence/impact-bench.json",
+        "docs/release/evidence/v5-batch25-closures.json"
+      ]
+    },
+    {
+      "item": "V5-17:038",
+      "textSha": "489de2f047c2a336",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-17)",
+      "refs": [
+        "docs/release/v5-trace/V5-17.json",
+        "docs/release/evidence/v5-batch23-na-decisions.json",
+        "docs/release/v5-acceptance-matrix.md#L31",
+        "tests/trace/b25/task-representation.test.js",
+        "docs/release/evidence/v5-batch25-closures.json"
+      ]
+    },
+    {
       "item": "V5-18:483",
       "textSha": "23baf0220298b57d",
       "section": "10. Trạng thái chi tiết theo workstream (V5-18)",
@@ -1700,6 +2719,67 @@
       "refs": [
         "docs/release/v5-trace/V5-18.json",
         "docs/release/v5-acceptance-matrix.md#L32"
+      ]
+    },
+    {
+      "item": "V5-18:005",
+      "textSha": "c33d0e323bad9b3e",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-18)",
+      "refs": [
+        "docs/release/v5-trace/V5-18.json",
+        "docs/release/evidence/v5-batch23-na-decisions.json",
+        "docs/release/v5-acceptance-matrix.md#L32",
+        "tests/trace/b29/e3-oc-tasks.test.js",
+        "docs/release/evidence/v5-batch29-closures.json"
+      ]
+    },
+    {
+      "item": "V5-18:006",
+      "textSha": "890ab5635f32d512",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-18)",
+      "refs": [
+        "docs/release/v5-trace/V5-18.json",
+        "docs/release/evidence/v5-batch23-na-decisions.json",
+        "docs/release/v5-acceptance-matrix.md#L32",
+        "tests/trace/b29/e3-oc-tasks.test.js",
+        "docs/release/evidence/v5-batch29-closures.json"
+      ]
+    },
+    {
+      "item": "V5-18:032",
+      "textSha": "e4f5cdbcba959038",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-18)",
+      "refs": [
+        "docs/release/v5-trace/V5-18.json",
+        "docs/release/evidence/v5-batch23-na-decisions.json",
+        "docs/release/v5-acceptance-matrix.md#L32",
+        "tests/trace/b25/d-fault-seam-disposable.test.js",
+        "docs/release/evidence/v5-batch25-closures.json"
+      ]
+    },
+    {
+      "item": "V5-18:033",
+      "textSha": "3d07f8a2b303b654",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-18)",
+      "refs": [
+        "docs/release/v5-trace/V5-18.json",
+        "tests/release/w122VerifierProvenance.test.js",
+        "docs/release/v5-acceptance-matrix.md#L32",
+        "tests/release/w132RunRecord.test.js",
+        "docs/release/evidence/impact-bench.json",
+        "docs/release/evidence/v5-batch25-closures.json"
+      ]
+    },
+    {
+      "item": "V5-18:038",
+      "textSha": "489de2f047c2a336",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-18)",
+      "refs": [
+        "docs/release/v5-trace/V5-18.json",
+        "docs/release/evidence/v5-batch23-na-decisions.json",
+        "docs/release/v5-acceptance-matrix.md#L32",
+        "tests/trace/b25/task-representation.test.js",
+        "docs/release/evidence/v5-batch25-closures.json"
       ]
     },
     {
@@ -1783,6 +2863,67 @@
       "refs": [
         "docs/release/v5-trace/V5-19.json",
         "docs/release/v5-acceptance-matrix.md#L33"
+      ]
+    },
+    {
+      "item": "V5-19:005",
+      "textSha": "c33d0e323bad9b3e",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-19)",
+      "refs": [
+        "docs/release/v5-trace/V5-19.json",
+        "docs/release/evidence/v5-batch23-na-decisions.json",
+        "docs/release/v5-acceptance-matrix.md#L33",
+        "tests/trace/b29/e3-oc-tasks.test.js",
+        "docs/release/evidence/v5-batch29-closures.json"
+      ]
+    },
+    {
+      "item": "V5-19:006",
+      "textSha": "890ab5635f32d512",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-19)",
+      "refs": [
+        "docs/release/v5-trace/V5-19.json",
+        "docs/release/evidence/v5-batch23-na-decisions.json",
+        "docs/release/v5-acceptance-matrix.md#L33",
+        "tests/trace/b29/e3-oc-tasks.test.js",
+        "docs/release/evidence/v5-batch29-closures.json"
+      ]
+    },
+    {
+      "item": "V5-19:032",
+      "textSha": "e4f5cdbcba959038",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-19)",
+      "refs": [
+        "docs/release/v5-trace/V5-19.json",
+        "docs/release/evidence/v5-batch23-na-decisions.json",
+        "docs/release/v5-acceptance-matrix.md#L33",
+        "tests/trace/b25/d-fault-seam-disposable.test.js",
+        "docs/release/evidence/v5-batch25-closures.json"
+      ]
+    },
+    {
+      "item": "V5-19:033",
+      "textSha": "3d07f8a2b303b654",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-19)",
+      "refs": [
+        "docs/release/v5-trace/V5-19.json",
+        "tests/mission/w91LifecycleDiagnosis.test.js",
+        "docs/release/v5-acceptance-matrix.md#L33",
+        "tests/release/w132RunRecord.test.js",
+        "docs/release/evidence/impact-bench.json",
+        "docs/release/evidence/v5-batch25-closures.json"
+      ]
+    },
+    {
+      "item": "V5-19:038",
+      "textSha": "489de2f047c2a336",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-19)",
+      "refs": [
+        "docs/release/v5-trace/V5-19.json",
+        "tests/mission/w91LifecycleDiagnosis.test.js",
+        "docs/release/v5-acceptance-matrix.md#L33",
+        "tests/trace/b25/task-representation.test.js",
+        "docs/release/evidence/v5-batch25-closures.json"
       ]
     },
     {
@@ -1883,6 +3024,69 @@
         "tests/trace/b31/vi-owner-report-rows-b.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L34"
+      ]
+    },
+    {
+      "item": "V5-20:005",
+      "textSha": "c33d0e323bad9b3e",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-20)",
+      "refs": [
+        "docs/release/v5-trace/V5-20.json",
+        "docs/release/v5-acceptance-matrix.md",
+        "docs/release/evidence/v5-batch23-na-decisions.json",
+        "docs/release/v5-acceptance-matrix.md#L34",
+        "tests/trace/b29/e3-oc-tasks.test.js",
+        "docs/release/evidence/v5-batch29-closures.json"
+      ]
+    },
+    {
+      "item": "V5-20:006",
+      "textSha": "890ab5635f32d512",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-20)",
+      "refs": [
+        "docs/release/v5-trace/V5-20.json",
+        "docs/release/v5-acceptance-matrix.md",
+        "docs/release/evidence/v5-batch23-na-decisions.json",
+        "docs/release/v5-acceptance-matrix.md#L34",
+        "tests/trace/b29/e3-oc-tasks.test.js",
+        "docs/release/evidence/v5-batch29-closures.json"
+      ]
+    },
+    {
+      "item": "V5-20:032",
+      "textSha": "e4f5cdbcba959038",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-20)",
+      "refs": [
+        "docs/release/v5-trace/V5-20.json",
+        "docs/release/v5-acceptance-matrix.md",
+        "docs/release/v5-acceptance-matrix.md#L34",
+        "tests/trace/b25/d-fault-seam-disposable.test.js",
+        "docs/release/evidence/v5-batch25-closures.json"
+      ]
+    },
+    {
+      "item": "V5-20:033",
+      "textSha": "3d07f8a2b303b654",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-20)",
+      "refs": [
+        "docs/release/v5-trace/V5-20.json",
+        "docs/release/v5-acceptance-matrix.md",
+        "docs/release/v5-acceptance-matrix.md#L34",
+        "tests/release/w132RunRecord.test.js",
+        "docs/release/evidence/impact-bench.json",
+        "docs/release/evidence/v5-batch25-closures.json"
+      ]
+    },
+    {
+      "item": "V5-20:038",
+      "textSha": "489de2f047c2a336",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-20)",
+      "refs": [
+        "docs/release/v5-trace/V5-20.json",
+        "docs/release/v5-acceptance-matrix.md",
+        "docs/release/v5-acceptance-matrix.md#L34",
+        "tests/trace/b25/task-representation.test.js",
+        "docs/release/evidence/v5-batch25-closures.json"
       ]
     },
     {
