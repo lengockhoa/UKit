@@ -17,13 +17,16 @@
 //       recordExecutionReceipt / readExecutionLedger / evaluateCompletion) with the workstream's
 //       REAL tracked candidate path (git ls-files-verified): a REAL git diff HEAD on that tracked
 //       path names the post-integration slice; the operation effects are banked as receipts (write
-//       + verification with the row's task identity); the user-owned file is hashed BEFORE any
-//       operation, out-of-scope writes are attempted against it (a foreign-cwd Edit and a
-//       foreign-task-identity Edit — the foreign identity owns the ledger and the task-scoped
-//       completion stays incomplete) and the bytes stay unchanged; claimed acceptance recorded
-//       under ANOTHER task never completes this task (out of scope) while the in-scope PASS does —
-//       plus the shipped create-intent write-scope guard (handoff-model-guard.sh) refusing
-//       out-of-scope writes (src and the user-owned owner/decisions.md) while allowing in-scope ones.
+//       + verification with the row's task identity); for user-owned state the drive attempts a
+//       genuinely out-of-scope write — an Edit whose file_path is OUTSIDE projectRoot — and asserts
+//       the shipped scope guard refuses it (rejected, 'outside-product-workspace') with ZERO
+//       receipts banked and the pre-operation baseline bytes unchanged. The ledger by itself has NO
+//       user-owned-file scope (asserted honestly: the in-root Edit of the same user-owned file
+//       banks as THIS task's ordinary in-scope write and same-task evaluateCompletion counts it as
+//       write evidence) — the real user-owned protection is the shipped scope-guard layer, asserted
+//       in expectScopeGuard (the create-intent hook guard refusing owner/decisions.md with 'not
+//       editable here'); claimed acceptance recorded under ANOTHER task never completes this task
+//       (out of scope) while the in-scope PASS does.
 //   455 "Distinguish real installed behavior from deterministic fixtures and source-only
 //       inspection." (textSha 147dce165277b359, 9 rows) — the prior audit downgraded exactly
 //       source-level-only evidence. This test drives the PACKAGED installed artifact: a real
@@ -170,29 +173,41 @@ const expectRow460 = async (ws) => {
     expect(vrec, `${ws}:460 operation effect banked exactly once`).toHaveLength(1);
     expect(vrec[0], `${ws}:460 verification effect is successful`).toMatchObject({ success: true, taskInstanceId: taskId });
 
-    // clause 3 — "user-owned state": the drive REALLY attempts out-of-scope operations against the
-    // user-owned file — a foreign-cwd Edit (banked under the foreign cwd, never as this task's
-    // verification) and a foreign-task-identity Edit (the re-keyed foreign ledger owns it) — and
-    // asserts the bytes are unchanged from the pre-operation baseline and the attempts never count
-    // as THIS task's evidence (the task-scoped completion for this task's state stays incomplete).
-    await post('Edit', { file_path: userOwnedPath }, { output: 'done' }, { cwd: foreignDir });
+    // clause 3 — "user-owned state": the drive attempts a genuinely out-of-scope write against the
+    // user-owned file — an Edit whose file_path is OUTSIDE projectRoot — and asserts the shipped
+    // scope guard in the record entry point refuses it (rejected, 'outside-product-workspace',
+    // execution-ledger.mjs) with ZERO receipts banked for the attempt and the pre-operation
+    // baseline bytes unchanged. Removing that shipped guard fails these assertions (the receipt
+    // would bank as an ordinary write) — the refusal is the real protection, not a banking
+    // behavior. The ledger by itself has NO user-owned-file scope, asserted honestly: the in-root
+    // Edit of the same user-owned file banks as THIS task's ordinary in-scope write and same-task
+    // evaluateCompletion counts it as this task's write evidence — so user-owned protection is
+    // attributed to the shipped scope-guard layer (this outside-product-workspace refusal plus the
+    // create-intent hook guard's 'not editable here' refusal asserted in expectScopeGuard).
+    const receiptsBeforeOutside = (await readLedger()).receipts.length;
+    const outsideAttempt = await post('Edit', { file_path: path.join(foreignDir, 'owner', 'decisions.md') }, { output: 'done' });
+    expect(outsideAttempt.rejected, `${ws}:460 the out-of-workspace user-owned attempt is refused by the shipped scope guard`).toBe(true);
+    expect(outsideAttempt.reason, `${ws}:460 the refusal carries the shipped scope reason`).toBe('outside-product-workspace');
     ledger = await readLedger();
-    expect(userOwnedWrites(ledger).length, `${ws}:460 the foreign-cwd attempt really targeted the user-owned file`).toBe(1);
-    expect(sha256File(userOwnedPath), `${ws}:460 user-owned state untouched by the foreign-cwd attempt`).toBe(userHashBefore);
+    expect(ledger.receipts.length, `${ws}:460 the refused attempt banks ZERO receipts`).toBe(receiptsBeforeOutside);
+    expect(ledger.receipts.some((r) => typeof r.file === 'string' && r.file.includes('ukit-b33-i460-foreign')),
+      `${ws}:460 no receipt names the out-of-workspace attempt`).toBe(false);
+    expect(sha256File(userOwnedPath), `${ws}:460 user-owned state untouched by the refused attempt`).toBe(userHashBefore);
+    await post('Edit', { file_path: userOwnedPath }, { output: 'done' });
+    ledger = await readLedger();
+    const inRootUserOwned = userOwnedWrites(ledger);
+    expect(inRootUserOwned.length, `${ws}:460 the in-root user-owned edit banks as an ordinary write receipt`).toBe(1);
+    expect(inRootUserOwned[0], `${ws}:460 the in-root user-owned write banks as a successful in-scope write`).toMatchObject({ kind: 'write', success: true, toolName: 'Edit' });
+    expect(ledger.taskInstanceId, `${ws}:460 the ledger has no user-owned scope: the write banks under THIS task's ledger`).toBe(taskId);
+    const sameTaskWithUserOwnedWrite = evaluateCompletion({ state: stateFor460(ws, taskId), ledger, cwd: root });
+    expect(sameTaskWithUserOwnedWrite.complete, `${ws}:460 the ledger has no user-owned scope: the in-root user-owned write counts as this task's write evidence`).toBe(true);
+    expect(sha256File(userOwnedPath), `${ws}:460 user-owned state bytes unchanged by the recorder drive`).toBe(userHashBefore);
+    // a Bash run from a foreign cwd is a scope check, not user-owned protection: it never banks as
+    // this task's in-scope verification
     await post('Bash', { command: variant.cmd }, { output: 'pass', exitCode: 0 }, { cwd: foreignDir });
     ledger = await readLedger();
     expect(ledger.receipts.filter((r) => r.kind === 'verification' && r.command === variant.cmd),
       `${ws}:460 the foreign-cwd run never banks as in-scope verification`).toHaveLength(1);
-    setStateTask(`${taskId}-other`);
-    await post('Edit', { file_path: userOwnedPath }, { output: 'done' });
-    ledger = await readLedger();
-    expect(ledger.taskInstanceId, `${ws}:460 the out-of-scope attempt is attributed outside this task`).not.toBe(taskId);
-    expect(userOwnedWrites(ledger).length, `${ws}:460 the foreign-identity attempt banks under the re-keyed foreign ledger`).toBe(1);
-    const outOfScopeUserOwned = evaluateCompletion({ state: stateFor460(ws, taskId), ledger, cwd: root });
-    expect(outOfScopeUserOwned.complete, `${ws}:460 the out-of-scope user-owned write never counts as this task's write evidence`).not.toBe(true);
-    expect(outOfScopeUserOwned.missingEvidence.length, `${ws}:460 the out-of-scope attempts leave this task incomplete`).toBeGreaterThan(0);
-    expect(sha256File(userOwnedPath), `${ws}:460 user-owned state untouched`).toBe(userHashBefore);
-    setStateTask(taskId);
 
     // clause 4 — "claimed acceptance against scope": the claimed acceptance is CHECKED against
     // this task's scope, three ways, mirroring the shipped stop-lifecycle cases b/c/d:
