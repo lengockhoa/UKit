@@ -1,0 +1,998 @@
+{
+  "kind": "ukit-v5-batch-closures",
+  "batch": 32,
+  "auditedBy": "independent read-only reviewers, 2026-12-18 (callers lane @ 14575b9c and distingo lane @ ba89a65a audited on their branch states + re-verified against merged b32/int; proof lane audited on merged b32/int @ 63b98d01; 63b98d01 adds only proof-lane test files + a comment fix over the merge)",
+  "rule": "An item closes only when its cited test drives the real entry point, asserts every clause of the exact master sentence, and an independent read-only audit ACCEPTs it; otherwise it stays partial with the precise remaining gap.",
+  "stats": {
+    "items": 113,
+    "accepted": 94,
+    "rejected": 0,
+    "keepPartial": 19
+  },
+  "audits": [
+    {
+      "file": "audit-b32.json",
+      "lane": "callers",
+      "accepted": 18,
+      "rejected": 0,
+      "fixVerdict": "APPROVED"
+    },
+    {
+      "file": "audit-b32.json",
+      "lane": "distingo",
+      "accepted": 3,
+      "rejected": 0,
+      "fixVerdict": "APPROVED"
+    },
+    {
+      "file": "audit-b32.json",
+      "lane": "proof",
+      "accepted": 73,
+      "rejected": 0,
+      "fixVerdict": "APPROVED"
+    }
+  ],
+  "entries": [
+    {
+      "item": "V5-01:025",
+      "lane": "callers",
+      "textSha": "b198ff39da9ef6a6",
+      "ref": "test:tests/trace/b32/e-caller-ownership-map.test.js#[V5-01:025] maps each material caller of the installed runtime owner to its owner module and generated or packaged copies (real resolveImpactContext over the shipped compact-threshold hook runtime)",
+      "basis": "Sentence verified by sha256 prefix b198ff39da9ef6a6 (master sentence without the '025. ' number prefix, whitespace-normalized) against the master capture (BEGIN V5-01 line 51) and the row's recorded textSha in docs/release/v5-trace/V5-01.json. Clause mapping — \"Map each material caller\": the real inventory (template_project/.claude/ukit/index/lib/index-core.mjs resolveImpactContext over a real buildCodeIndex fixture) enumerates the material caller as a verified row ({filePath, symbol, reason 'calls <export>'}) only with its import proof, surfaces the importers and the linked test dependent, and reports the name-only mention as unverifiedImpact — never as caller knowledge (asserted both ways). \"to its actual runtime owner\": the changed unit IS the shipped runtime owner module (real bytes copied from template_project/.claude/ukit/runtime/compact-threshold.mjs, the hook runtime an install generates); the mirror arrows name that owner as source, and the packaged npm source module (src/core/compact/threshold.js, real bytes) maps to the shipped template runtime surface through the shipped declared pair IMPACT_MIRROR_PAIRS with its real reason string, asserted in BOTH directions. \"and generated or packaged copies\": a byte-identical packaged copy of the owner is named as the edit-graph twin mirror counterpart ('edit-graph twin mirror') with real sha256 evidence from the real build; the real resolve-context.mjs entry point additionally runs as a child process over the same built index and names the owner as its explicit target ([caller clause: real entry point] case). Unowned/conflicting claims: the real worktree-binding claimOwners (template_project/.claude/ukit/runtime/mission/worktree-binding.mjs) over a real git repo with a real linked worktree maps every claimed worktree to its owning session, keeps an unbased claim unowned ('no-session-base') and a non-git-listed path unownable ('not-listed-by-git') with exact reasons, and refuses a conflicting foreign claim with reason 'foreign-session' naming the actual owner while the owner map stays unchanged ([caller clause: unowned and conflicting claims] case). Per-row it() drives all three real drives fresh per row plus the row's text-sha identity.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-02:025",
+      "lane": "callers",
+      "textSha": "b198ff39da9ef6a6",
+      "ref": "ledger: docs/release/v5-trace/V5-02.json requirements[id=025] (no closure test cited)",
+      "basis": "keep-partial — exact remaining gap (recorded in the row): \"baseline: no recorded live baseline trace of an ordinary long request and an installed sol-review invocation\". The row's recorded gap is baseline-shaped, not sentence-shaped: curing it needs a recorded live baseline run artifact (an ordinary long request plus an installed sol-review invocation with its trace), which no caller-ownership mapping test can produce — the caller→owner mapping machinery cannot generate a missing baseline trace. The sentence identity itself is verified for V5-02:025 in the [caller sentence identity] case (same textSha b198ff39da9ef6a6 as every workstream's requirement 025), but no closure is claimed: the mapping evidence would not cure the recorded baseline gap.",
+      "outcome": "keep-partial",
+      "reason": "The row's recorded gap is baseline-shaped, not sentence-shaped: curing it needs a recorded live baseline run artifact (an ordinary long request plus an installed sol-review invocation with its trace), which no caller-ownership mapping test can produce — the caller→owner mapping machinery cannot generate a missing baseline trace. The sentence identity itself is verified for V5-02:025 in the [caller sentence identity] case (same textSha b198ff39da9ef6a6 as every workstream's requirement 025), but no closure is claimed: the mapping evidence would not cure the recorded baseline gap.",
+      "auditNote": "ledger gap \"baseline: no recorded live baseline trace\" verbatim; baseline-artifact-shaped, no test can produce it; no closure claimed (map + file header agree)",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-03:025",
+      "lane": "callers",
+      "textSha": "b198ff39da9ef6a6",
+      "ref": "test:tests/trace/b32/e-caller-ownership-map.test.js#[V5-03:025] maps each material caller of the installed runtime owner to its owner module and generated or packaged copies (real resolveImpactContext over the shipped compact-threshold hook runtime)",
+      "basis": "Sentence verified by sha256 prefix b198ff39da9ef6a6 against the master capture (BEGIN V5-03 line 1057) and the row's recorded textSha. Clause mapping identical to V5-01:025 (shared sentence, shared mechanism): real resolveImpactContext caller inventory with import-proof verification and honest unverifiedImpact; real declared-pair mapping npm source ↔ shipped runtime surface in both directions; real edit-graph twin names the byte-identical packaged copy; real resolve-context.mjs entry point drive; real claimOwners unowned/conflicting-claim behaviour. Per-row it() drives all three real drives fresh per row plus the row's text-sha identity.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-04:025",
+      "lane": "callers",
+      "textSha": "b198ff39da9ef6a6",
+      "ref": "test:tests/trace/b32/e-caller-ownership-map.test.js#[V5-04:025] maps each material caller of the installed runtime owner to its owner module and generated or packaged copies (real resolveImpactContext over the shipped compact-threshold hook runtime)",
+      "basis": "Sentence verified by sha256 prefix b198ff39da9ef6a6 against the master capture (BEGIN V5-04 line 1560) and the row's recorded textSha. Clause mapping identical to V5-01:025 (shared sentence, shared mechanism): real resolveImpactContext caller inventory with import-proof verification and honest unverifiedImpact; real declared-pair mapping npm source ↔ shipped runtime surface in both directions; real edit-graph twin names the byte-identical packaged copy; real resolve-context.mjs entry point drive; real claimOwners unowned/conflicting-claim behaviour. Per-row it() drives all three real drives fresh per row plus the row's text-sha identity.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-05:025",
+      "lane": "callers",
+      "textSha": "b198ff39da9ef6a6",
+      "ref": "test:tests/trace/b32/e-caller-ownership-map.test.js#[V5-05:025] maps each material caller of the installed runtime owner to its owner module and generated or packaged copies (real resolveImpactContext over the shipped compact-threshold hook runtime)",
+      "basis": "Sentence verified by sha256 prefix b198ff39da9ef6a6 against the master capture (BEGIN V5-05 line 2063) and the row's recorded textSha. Clause mapping identical to V5-01:025 (shared sentence, shared mechanism): real resolveImpactContext caller inventory with import-proof verification and honest unverifiedImpact; real declared-pair mapping npm source ↔ shipped runtime surface in both directions; real edit-graph twin names the byte-identical packaged copy; real resolve-context.mjs entry point drive; real claimOwners unowned/conflicting-claim behaviour. Per-row it() drives all three real drives fresh per row plus the row's text-sha identity.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-06:025",
+      "lane": "callers",
+      "textSha": "b198ff39da9ef6a6",
+      "ref": "test:tests/trace/b32/e-caller-ownership-map.test.js#[V5-06:025] maps each material caller of the installed runtime owner to its owner module and generated or packaged copies (real resolveImpactContext over the shipped compact-threshold hook runtime)",
+      "basis": "Sentence verified by sha256 prefix b198ff39da9ef6a6 against the master capture (BEGIN V5-06 line 2566) and the row's recorded textSha. Clause mapping identical to V5-01:025 (shared sentence, shared mechanism): real resolveImpactContext caller inventory with import-proof verification and honest unverifiedImpact; real declared-pair mapping npm source ↔ shipped runtime surface in both directions; real edit-graph twin names the byte-identical packaged copy; real resolve-context.mjs entry point drive; real claimOwners unowned/conflicting-claim behaviour. Per-row it() drives all three real drives fresh per row plus the row's text-sha identity.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-07:025",
+      "lane": "callers",
+      "textSha": "b198ff39da9ef6a6",
+      "ref": "test:tests/trace/b32/e-caller-ownership-map.test.js#[V5-07:025] maps each material caller of the sol-review admission surface to its owner module and generated or packaged copies (real resolveImpactContext over the shipped sol-advisor runtime)",
+      "basis": "Sentence verified by sha256 prefix b198ff39da9ef6a6 against the master capture (BEGIN V5-07 line 3069) and the row's recorded textSha. The row's recorded gap qualifies the mapping \"for sol-review\", so this row's it() drives the mapping over the REAL sol-review surface: the owner module is the real shipped sol-advisor.mjs bytes (template_project/.claude/ukit/runtime/sol-advisor.mjs), and the material caller imports and calls its real export buildAdvisorContext with a proven import edge into that module; the name-only mention is reported as unverifiedImpact; the byte-identical packaged copy of the real sol-advisor bytes is named as the edit-graph twin mirror counterpart with real sha256 evidence. Clause mapping otherwise identical to V5-01:025 (real caller inventory, owner mapping, generated/packaged copies, real entry point, real claimOwners unowned/conflicting behaviour).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-08:025",
+      "lane": "callers",
+      "textSha": "b198ff39da9ef6a6",
+      "ref": "test:tests/trace/b32/e-caller-ownership-map.test.js#[V5-08:025] maps each material caller of the restore surface to its owner module and generated or packaged copies (real resolveImpactContext over the shipped mission/restore runtime)",
+      "basis": "Sentence verified by sha256 prefix b198ff39da9ef6a6 against the master capture (BEGIN V5-08 line 3572) and the row's recorded textSha. The row's recorded gap qualifies the mapping \"for restore\", so this row's it() drives the mapping over the REAL restore surface: the owner module is the real shipped mission/restore.mjs bytes (template_project/.claude/ukit/runtime/mission/restore.mjs), and the material caller imports and calls its real export renderRestore with a proven import edge into that module; the name-only mention is reported as unverifiedImpact; the byte-identical packaged copy (pack/mission/restore.mjs) is named as the edit-graph twin mirror counterpart with real sha256 evidence. Clause mapping otherwise identical to V5-01:025 (real caller inventory, owner mapping, generated/packaged copies, real entry point, real claimOwners unowned/conflicting behaviour).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-09:025",
+      "lane": "callers",
+      "textSha": "b198ff39da9ef6a6",
+      "ref": "test:tests/trace/b32/e-caller-ownership-map.test.js#[V5-09:025] maps each material caller of the STOP surface to its owner module and generated or packaged copies (real resolveImpactContext over the shipped stop-coordinator runtime)",
+      "basis": "Sentence verified by sha256 prefix b198ff39da9ef6a6 against the master capture (BEGIN V5-09 line 4075) and the row's recorded textSha. The row's recorded gap qualifies the mapping \"for STOP\", so this row's it() drives the mapping over the REAL STOP surface: the owner module is the real shipped stop-coordinator.mjs bytes (template_project/.claude/ukit/runtime/stop-coordinator.mjs), and the material caller imports and calls its real export emitDeadlineBlock with a proven import edge into that module; the name-only mention is reported as unverifiedImpact; the byte-identical packaged copy of the real stop-coordinator bytes is named as the edit-graph twin mirror counterpart with real sha256 evidence. Clause mapping otherwise identical to V5-01:025 (real caller inventory, owner mapping, generated/packaged copies, real entry point, real claimOwners unowned/conflicting behaviour).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-10:025",
+      "lane": "callers",
+      "textSha": "b198ff39da9ef6a6",
+      "ref": "test:tests/trace/b32/e-caller-ownership-map.test.js#[V5-10:025] maps each material caller of the installed runtime owner to its owner module and generated or packaged copies (real resolveImpactContext over the shipped compact-threshold hook runtime)",
+      "basis": "Sentence verified by sha256 prefix b198ff39da9ef6a6 against the master capture (BEGIN V5-10 line 4578) and the row's recorded textSha. Clause mapping identical to V5-01:025 (shared sentence, shared mechanism): real resolveImpactContext caller inventory with import-proof verification and honest unverifiedImpact; real declared-pair mapping npm source ↔ shipped runtime surface in both directions; real edit-graph twin names the byte-identical packaged copy; real resolve-context.mjs entry point drive; real claimOwners unowned/conflicting-claim behaviour. Per-row it() drives all three real drives fresh per row plus the row's text-sha identity.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-11:025",
+      "lane": "callers",
+      "textSha": "b198ff39da9ef6a6",
+      "ref": "test:tests/trace/b32/e-caller-ownership-map.test.js#[V5-11:025] maps each material caller of the installed runtime owner to its owner module and generated or packaged copies (real resolveImpactContext over the shipped compact-threshold hook runtime)",
+      "basis": "Sentence verified by sha256 prefix b198ff39da9ef6a6 against the master capture (BEGIN V5-11 line 5081) and the row's recorded textSha. The row's recorded gap is compound: the first clause is exactly the uncited sentence assertion (\"No test asserts: 'Map each material caller to its actual runtime owner and generated or packaged copies.'\") — fully cured by this test with the shared clause mapping (real resolveImpactContext caller inventory with import-proof verification and honest unverifiedImpact; declared-pair mapping both directions; edit-graph twin packaged copy; real resolve-context.mjs entry point; real claimOwners unowned/conflicting behaviour). The second clause of the recorded gap (\"upgrade graph from real v4 predecessor via ukit update to candidate not proven\") is a separate upgrade-graph requirement outside the sentence and outside this lane's mechanism — it belongs to its own row/lane and is NOT claimed cured here.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:025",
+      "lane": "callers",
+      "textSha": "b198ff39da9ef6a6",
+      "ref": "test:tests/trace/b32/e-caller-ownership-map.test.js#[V5-12:025] maps each material caller of the installed runtime owner to its owner module and generated or packaged copies (real resolveImpactContext over the shipped compact-threshold hook runtime)",
+      "basis": "Sentence verified by sha256 prefix b198ff39da9ef6a6 against the master capture (BEGIN V5-12 line 5584) and the row's recorded textSha. Clause mapping identical to V5-01:025 (shared sentence, shared mechanism): real resolveImpactContext caller inventory with import-proof verification and honest unverifiedImpact; real declared-pair mapping npm source ↔ shipped runtime surface in both directions; real edit-graph twin names the byte-identical packaged copy; real resolve-context.mjs entry point drive; real claimOwners unowned/conflicting-claim behaviour. Per-row it() drives all three real drives fresh per row plus the row's text-sha identity.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-13:025",
+      "lane": "callers",
+      "textSha": "b198ff39da9ef6a6",
+      "ref": "test:tests/trace/b32/e-caller-ownership-map.test.js#[V5-13:025] maps each material caller of the installed runtime owner to its owner module and generated or packaged copies (real resolveImpactContext over the shipped compact-threshold hook runtime)",
+      "basis": "Sentence verified by sha256 prefix b198ff39da9ef6a6 against the master capture (BEGIN V5-13 line 6087) and the row's recorded textSha. The row's recorded gap is compound: the first clause is exactly the uncited sentence assertion — fully cured by this test with the shared clause mapping (real resolveImpactContext caller inventory with import-proof verification and honest unverifiedImpact; declared-pair mapping both directions; edit-graph twin packaged copy; real resolve-context.mjs entry point; real claimOwners unowned/conflicting behaviour). The second clause of the recorded gap (\"baseline/entry-point resolution for the lean pass not proven\") is a separate lean-pass baseline requirement outside the sentence and outside this lane's mechanism — it belongs to its own row/lane and is NOT claimed cured here.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-14:025",
+      "lane": "callers",
+      "textSha": "b198ff39da9ef6a6",
+      "ref": "test:tests/trace/b32/e-caller-ownership-map.test.js#[V5-14:025] maps each material caller of the installed runtime owner to its owner module and generated or packaged copies (real resolveImpactContext over the shipped compact-threshold hook runtime)",
+      "basis": "Sentence verified by sha256 prefix b198ff39da9ef6a6 against the master capture (BEGIN V5-14 line 6590) and the row's recorded textSha. Clause mapping identical to V5-01:025 (shared sentence, shared mechanism): real resolveImpactContext caller inventory with import-proof verification and honest unverifiedImpact; real declared-pair mapping npm source ↔ shipped runtime surface in both directions; real edit-graph twin names the byte-identical packaged copy; real resolve-context.mjs entry point drive; real claimOwners unowned/conflicting-claim behaviour. Per-row it() drives all three real drives fresh per row plus the row's text-sha identity.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-15:025",
+      "lane": "callers",
+      "textSha": "b198ff39da9ef6a6",
+      "ref": "test:tests/trace/b32/e-caller-ownership-map.test.js#[V5-15:025] maps each material caller of the installed runtime owner to its owner module and generated or packaged copies (real resolveImpactContext over the shipped compact-threshold hook runtime)",
+      "basis": "Sentence verified by sha256 prefix b198ff39da9ef6a6 against the master capture (BEGIN V5-15 line 7093) and the row's recorded textSha. Clause mapping identical to V5-01:025 (shared sentence, shared mechanism): real resolveImpactContext caller inventory with import-proof verification and honest unverifiedImpact; real declared-pair mapping npm source ↔ shipped runtime surface in both directions; real edit-graph twin names the byte-identical packaged copy; real resolve-context.mjs entry point drive; real claimOwners unowned/conflicting-claim behaviour. Per-row it() drives all three real drives fresh per row plus the row's text-sha identity.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:025",
+      "lane": "callers",
+      "textSha": "b198ff39da9ef6a6",
+      "ref": "test:tests/trace/b32/e-caller-ownership-map.test.js#[V5-16:025] maps each material caller of the installed runtime owner to its owner module and generated or packaged copies (real resolveImpactContext over the shipped compact-threshold hook runtime)",
+      "basis": "Sentence verified by sha256 prefix b198ff39da9ef6a6 against the master capture (BEGIN V5-16 line 7596) and the row's recorded textSha. The row's recorded gap (\"Sentence not directly covered by a specific test; no product artifact proves it\") is cured directly: the cited test IS the specific direct test, and its evidence is product behaviour — the real resolveImpactContext over the real built index (real symbol/call extraction and real sha256 edit-graph twin hashing), the real resolve-context.mjs entry point as a child process, and the real claimOwners worktree machinery over a real git repo. Clause mapping identical to V5-01:025.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:025",
+      "lane": "callers",
+      "textSha": "b198ff39da9ef6a6",
+      "ref": "test:tests/trace/b32/e-caller-ownership-map.test.js#[V5-17:025] maps each material caller of the installed runtime owner to its owner module and generated or packaged copies (real resolveImpactContext over the shipped compact-threshold hook runtime)",
+      "basis": "Sentence verified by sha256 prefix b198ff39da9ef6a6 against the master capture (BEGIN V5-17 line 8099) and the row's recorded textSha. Clause mapping identical to V5-01:025 (shared sentence, shared mechanism): real resolveImpactContext caller inventory with import-proof verification and honest unverifiedImpact; real declared-pair mapping npm source ↔ shipped runtime surface in both directions; real edit-graph twin names the byte-identical packaged copy; real resolve-context.mjs entry point drive; real claimOwners unowned/conflicting-claim behaviour. Per-row it() drives all three real drives fresh per row plus the row's text-sha identity.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:025",
+      "lane": "callers",
+      "textSha": "b198ff39da9ef6a6",
+      "ref": "test:tests/trace/b32/e-caller-ownership-map.test.js#[V5-18:025] maps each material caller of the installed runtime owner to its owner module and generated or packaged copies (real resolveImpactContext over the shipped compact-threshold hook runtime)",
+      "basis": "Sentence verified by sha256 prefix b198ff39da9ef6a6 against the master capture (BEGIN V5-18 line 8602) and the row's recorded textSha. Clause mapping identical to V5-01:025 (shared sentence, shared mechanism): real resolveImpactContext caller inventory with import-proof verification and honest unverifiedImpact; real declared-pair mapping npm source ↔ shipped runtime surface in both directions; real edit-graph twin names the byte-identical packaged copy; real resolve-context.mjs entry point drive; real claimOwners unowned/conflicting-claim behaviour. Per-row it() drives all three real drives fresh per row plus the row's text-sha identity.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-19:025",
+      "lane": "callers",
+      "textSha": "b198ff39da9ef6a6",
+      "ref": "test:tests/trace/b32/e-caller-ownership-map.test.js#[V5-19:025] maps each material caller of the installed runtime owner to its owner module and generated or packaged copies (real resolveImpactContext over the shipped compact-threshold hook runtime)",
+      "basis": "Sentence verified by sha256 prefix b198ff39da9ef6a6 against the master capture (BEGIN V5-19 line 9105) and the row's recorded textSha. Clause mapping identical to V5-01:025 (shared sentence, shared mechanism): real resolveImpactContext caller inventory with import-proof verification and honest unverifiedImpact; real declared-pair mapping npm source ↔ shipped runtime surface in both directions; real edit-graph twin names the byte-identical packaged copy; real resolve-context.mjs entry point drive; real claimOwners unowned/conflicting-claim behaviour. Per-row it() drives all three real drives fresh per row plus the row's text-sha identity.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-20:025",
+      "lane": "callers",
+      "textSha": "b198ff39da9ef6a6",
+      "ref": "ledger: docs/release/v5-trace/V5-20.json requirements[id=025] (no closure test cited)",
+      "basis": "keep-partial — exact remaining gap (recorded in the row): \"No recorded matched EN/VI installed run with normalization traces across fan-out/resume; baseline step lacks artifact.\" The row's recorded gap is baseline/artifact-shaped, not sentence-shaped: curing it needs a recorded matched EN/VI installed run with normalization traces across fan-out/resume, which no caller-ownership mapping test can produce — the caller→owner mapping machinery cannot generate the missing baseline artifact. The sentence identity itself is verified for V5-20:025 in the [caller sentence identity] case (same textSha b198ff39da9ef6a6 as every workstream's requirement 025), but no closure is claimed: the mapping evidence would not cure the recorded baseline gap.",
+      "outcome": "keep-partial",
+      "reason": "\" The row's recorded gap is baseline/artifact-shaped, not sentence-shaped: curing it needs a recorded matched EN/VI installed run with normalization traces across fan-out/resume, which no caller-ownership mapping test can produce — the caller→owner mapping machinery cannot generate the missing baseline artifact. The sentence identity itself is verified for V5-20:025 in the [caller sentence identity] case (same textSha b198ff39da9ef6a6 as every workstream's requirement 025), but no closure is claimed: the mapping evidence would not cure the recorded baseline gap.",
+      "auditNote": "ledger gap \"No recorded matched EN/VI installed run; baseline step lacks artifact.\" verbatim; baseline-artifact-shaped; no closure claimed",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-01:030",
+      "lane": "distingo",
+      "textSha": "bca766c709743f1d",
+      "ref": "test:tests/trace/b32/f-distinguishing-inventory.test.js#[distingo sentence identity] sha256(master sentence) prefix equals the ledger textSha recorded for every V5-01:030..V5-20:030 row",
+      "basis": "Ledger evidence cites no distinguishing test: r4 = doc:docs/release/v5-acceptance-matrix.md, r312 = doc:docs/release/evidence/v5-batch23-na-decisions.json. The batch-23 need ('shipped instruction/tool ... plus per-slice evidence naming the tests that distinguish the failure') names no per-slice test for this row, so the distinguishing-test inventory the master sentence demands does not resolve. Remaining gap: per-slice evidence naming the tests that distinguish a material failure for V5-01.",
+      "outcome": "keep-partial",
+      "reason": "Ledger evidence cites no distinguishing test: r4 = doc:docs/release/v5-acceptance-matrix.md, r312 = doc:docs/release/evidence/v5-batch23-na-decisions.json. The batch-23 need ('shipped instruction/tool ... plus per-slice evidence naming the tests that distinguish the failure') names no per-slice test for this row, so the distinguishing-test inventory the master sentence demands does not resolve. Remaining gap: per-slice evidence naming the tests that distinguish a material failure for V5-01.",
+      "auditNote": "ledger evidence r4/r312 are docs-only (verified in ledger); gap precise; keep-partial, no closure claimed",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-02:030",
+      "lane": "distingo",
+      "textSha": "bca766c709743f1d",
+      "ref": "test:tests/trace/b32/f-distinguishing-inventory.test.js#[distingo sentence identity] sha256(master sentence) prefix equals the ledger textSha recorded for every V5-01:030..V5-20:030 row",
+      "basis": "Empty evidence (no refs at all); recorded gap stands: 'baseline: no recorded live baseline trace of an ordinary long request and an installed sol-review invocation'. No distinguishing test is cited, so the inventory cannot resolve.",
+      "outcome": "keep-partial",
+      "reason": "Empty evidence (no refs at all); recorded gap stands: 'baseline: no recorded live baseline trace of an ordinary long request and an installed sol-review invocation'. No distinguishing test is cited, so the inventory cannot resolve.",
+      "auditNote": "empty evidence (verified); gap quoted verbatim from ledger; no closure claimed",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-03:030",
+      "lane": "distingo",
+      "textSha": "bca766c709743f1d",
+      "ref": "test:tests/trace/b32/f-distinguishing-inventory.test.js#[distingo sentence identity] sha256(master sentence) prefix equals the ledger textSha recorded for every V5-01:030..V5-20:030 row",
+      "basis": "Ledger evidence cites no distinguishing test: r303 = doc:docs/release/evidence/v5-batch23-na-decisions.json only. Remaining gap: per-slice evidence naming the tests that distinguish a material failure for V5-03.",
+      "outcome": "keep-partial",
+      "reason": "Ledger evidence cites no distinguishing test: r303 = doc:docs/release/evidence/v5-batch23-na-decisions.json only. Remaining gap: per-slice evidence naming the tests that distinguish a material failure for V5-03.",
+      "auditNote": "docs-only per map; keep-partial",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-04:030",
+      "lane": "distingo",
+      "textSha": "bca766c709743f1d",
+      "ref": "test:tests/trace/b32/f-distinguishing-inventory.test.js#[V5-04:030] the inventory resolves: the cited cap and slot-race tests exist, and both entry points distinguish admission from denial (8 admitted vs the ninth denied; exactly one racer admitted at the last slot)",
+      "basis": "Inventory resolves: the row's evidence refs (r1, r13) cite real distinguishing tests — tests/mission/dispatchCap.test.js#eight run freely; the ninth is denied with a short reason (exists, exact title) and tests/mission/dispatchSlotRace.test.js#racers at cap-1 running admit exactly (exists as the parameterized title 'cap N: N+1 racers at cap-1 running admit exactly 1 more'). The lane test drives both subject entry points: the PreToolUse Agent hook admits 8 background dispatches and denies the ninth with the exact short reason (chain runner exit 2), and dispatchStart at cap 3 with cap-1 running admits exactly one concurrent racer while the 3 losers are over-cap records holding no slot (3 over-cap dispatch.end events, 3 open dispatches). Positive + contrast asserted at each entry point, so each cited test's failure would falsify the claimed behaviour.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-05:030",
+      "lane": "distingo",
+      "textSha": "bca766c709743f1d",
+      "ref": "test:tests/trace/b32/f-distinguishing-inventory.test.js#[distingo sentence identity] sha256(master sentence) prefix equals the ledger textSha recorded for every V5-01:030..V5-20:030 row",
+      "basis": "Ledger evidence cites no distinguishing test: r268 = doc:docs/release/evidence/v5-batch23-na-decisions.json only. Remaining gap: per-slice evidence naming the tests that distinguish a material failure for V5-05.",
+      "outcome": "keep-partial",
+      "reason": "Ledger evidence cites no distinguishing test: r268 = doc:docs/release/evidence/v5-batch23-na-decisions.json only. Remaining gap: per-slice evidence naming the tests that distinguish a material failure for V5-05.",
+      "auditNote": "docs-only per map; keep-partial",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-06:030",
+      "lane": "distingo",
+      "textSha": "bca766c709743f1d",
+      "ref": "test:tests/trace/b32/f-distinguishing-inventory.test.js#[distingo sentence identity] sha256(master sentence) prefix equals the ledger textSha recorded for every V5-01:030..V5-20:030 row",
+      "basis": "Ledger evidence cites no distinguishing test: r224 = doc:docs/release/evidence/v5-batch23-na-decisions.json only. Remaining gap: per-slice evidence naming the tests that distinguish a material failure for V5-06.",
+      "outcome": "keep-partial",
+      "reason": "Ledger evidence cites no distinguishing test: r224 = doc:docs/release/evidence/v5-batch23-na-decisions.json only. Remaining gap: per-slice evidence naming the tests that distinguish a material failure for V5-06.",
+      "auditNote": "docs-only per map; keep-partial",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-07:030",
+      "lane": "distingo",
+      "textSha": "bca766c709743f1d",
+      "ref": "test:tests/trace/b32/f-distinguishing-inventory.test.js#[V5-07:030] the inventory resolves: the cited replay, stale-answer and unavailable-reviewer tests exist, and the advisor entry points distinguish them (resolved stays resolved from cache; a late verdict on a changed diff is rejected as stale; quota is never approval while malformed blocks)",
+      "basis": "Inventory resolves: the row's evidence refs (r15, r16, r17) cite real distinguishing tests — tests/hooks/solFindingLifecycle.test.js#replay of an unchanged state keeps a resolved critical finding resolved, tests/hooks/solReviewAdvisorContract.test.js#Sol answers late on an old diff (prefix of the full title), tests/hooks/solReviewUnavailable.test.js#quota failure: unavailable result (prefix of the full title) — all exist with the cited titles. The lane test drives the subject entry points: runAdvise keeps a resolved critical finding resolved on an unchanged replay from cache with no third reviewer call; runReview(final) rejects a late verdict on a changed diff as stale recording no findings, no verdict and no obligation while the edit gate stayed open; runReview(plan) on quota is unavailable (marker set, gate passes, verdict unset, never approval) with the cited file's contrast — malformed output is a plain rejection that blocks the gate.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-08:030",
+      "lane": "distingo",
+      "textSha": "bca766c709743f1d",
+      "ref": "test:tests/trace/b32/f-distinguishing-inventory.test.js#[V5-08:030] the inventory resolves: the cited intent-receipt, replayed-launch and resume-reconcile tests exist, and the plan entry points distinguish them (intent without receipt is UNKNOWN and never replayed; replayed launch and duplicate notification are idempotent; resume never repeats publication)",
+      "basis": "Inventory resolves: the row's evidence refs (r26, r27, r28) cite real distinguishing tests — tests/mission/plan-boundaries.test.js#a mutation with intent but no receipt is UNKNOWN (prefix of the full title), tests/mission/goalJobs.test.js#replayed launch and duplicate notification are idempotent (exact), tests/mission/plan.test.js#resume reconciles actual state and never repeats publication (exact) — all exist with the cited titles. The lane test drives the subject entry points: intendMutation/nextStep/reconcile/confirmMutation make an unreceipted intent UNKNOWN (reconcile-mutation next step, 'never replay', re-intent refused 'unreconciled-intent', a succeeded one refused 'already-done', owner STOP refused); the capture hook makes a replayed background launch and a duplicate notification (even with a different status) idempotent — one goal.job, one goal.job.end, status stays completed; reconcile/publishDecision/recordRelease reconcile actual state on resume (registry already serves 1.0.0, job not live) and never repeat publication (published-unverified once, duplicate release recorded, then already-published).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-09:030",
+      "lane": "distingo",
+      "textSha": "bca766c709743f1d",
+      "ref": "test:tests/trace/b32/f-distinguishing-inventory.test.js#[distingo sentence identity] sha256(master sentence) prefix equals the ledger textSha recorded for every V5-01:030..V5-20:030 row",
+      "basis": "Empty evidence (no refs at all); recorded gap stands: 'agent step (identify existing distinguishing tests); no product artifact proves it'. No distinguishing test is cited, so the inventory cannot resolve.",
+      "outcome": "keep-partial",
+      "reason": "Empty evidence (no refs at all); recorded gap stands: 'agent step (identify existing distinguishing tests); no product artifact proves it'. No distinguishing test is cited, so the inventory cannot resolve.",
+      "auditNote": "empty evidence per map; keep-partial",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-10:030",
+      "lane": "distingo",
+      "textSha": "bca766c709743f1d",
+      "ref": "test:tests/trace/b32/f-distinguishing-inventory.test.js#[distingo sentence identity] sha256(master sentence) prefix equals the ledger textSha recorded for every V5-01:030..V5-20:030 row",
+      "basis": "Ledger evidence cites no distinguishing test: r294 = doc:docs/release/evidence/v5-batch23-na-decisions.json only. Remaining gap: per-slice evidence naming the tests that distinguish a material failure for V5-10.",
+      "outcome": "keep-partial",
+      "reason": "Ledger evidence cites no distinguishing test: r294 = doc:docs/release/evidence/v5-batch23-na-decisions.json only. Remaining gap: per-slice evidence naming the tests that distinguish a material failure for V5-10.",
+      "auditNote": "r294 docs-only verified in ledger; gap verbatim",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-11:030",
+      "lane": "distingo",
+      "textSha": "bca766c709743f1d",
+      "ref": "test:tests/trace/b32/f-distinguishing-inventory.test.js#[distingo sentence identity] sha256(master sentence) prefix equals the ledger textSha recorded for every V5-01:030..V5-20:030 row",
+      "basis": "Empty evidence (no refs at all); recorded gap stands: 'No test asserts: \"Identify existing tests and fixtures that already distinguish a material failure.\"; upgrade graph from real v4 predecessor via ukit update to candidate not proven'. No distinguishing test is cited, so the inventory cannot resolve.",
+      "outcome": "keep-partial",
+      "reason": "Empty evidence (no refs at all); recorded gap stands: 'No test asserts: \"Identify existing tests and fixtures that already distinguish a material failure.\"; upgrade graph from real v4 predecessor via ukit update to candidate not proven'. No distinguishing test is cited, so the inventory cannot resolve.",
+      "auditNote": "empty evidence per map; keep-partial",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-12:030",
+      "lane": "distingo",
+      "textSha": "bca766c709743f1d",
+      "ref": "test:tests/trace/b32/f-distinguishing-inventory.test.js#[distingo sentence identity] sha256(master sentence) prefix equals the ledger textSha recorded for every V5-01:030..V5-20:030 row",
+      "basis": "Ledger evidence cites no distinguishing test: r282 = doc:docs/release/evidence/v5-batch23-na-decisions.json only. Remaining gap: per-slice evidence naming the tests that distinguish a material failure for V5-12.",
+      "outcome": "keep-partial",
+      "reason": "Ledger evidence cites no distinguishing test: r282 = doc:docs/release/evidence/v5-batch23-na-decisions.json only. Remaining gap: per-slice evidence naming the tests that distinguish a material failure for V5-12.",
+      "auditNote": "docs-only per map; keep-partial",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-13:030",
+      "lane": "distingo",
+      "textSha": "bca766c709743f1d",
+      "ref": "test:tests/trace/b32/f-distinguishing-inventory.test.js#[distingo sentence identity] sha256(master sentence) prefix equals the ledger textSha recorded for every V5-01:030..V5-20:030 row",
+      "basis": "Empty evidence (no refs at all); recorded gap stands: 'No test asserts: \"Identify existing tests and fixtures that already distinguish a material failure.\"; baseline/entry-point resolution for the lean pass not proven'. No distinguishing test is cited, so the inventory cannot resolve.",
+      "outcome": "keep-partial",
+      "reason": "Empty evidence (no refs at all); recorded gap stands: 'No test asserts: \"Identify existing tests and fixtures that already distinguish a material failure.\"; baseline/entry-point resolution for the lean pass not proven'. No distinguishing test is cited, so the inventory cannot resolve.",
+      "auditNote": "empty evidence per map; keep-partial",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-14:030",
+      "lane": "distingo",
+      "textSha": "bca766c709743f1d",
+      "ref": "test:tests/trace/b32/f-distinguishing-inventory.test.js#[distingo sentence identity] sha256(master sentence) prefix equals the ledger textSha recorded for every V5-01:030..V5-20:030 row",
+      "basis": "Ledger evidence cites no distinguishing test: r276 = doc:docs/release/evidence/v5-batch23-na-decisions.json only. Remaining gap: per-slice evidence naming the tests that distinguish a material failure for V5-14.",
+      "outcome": "keep-partial",
+      "reason": "Ledger evidence cites no distinguishing test: r276 = doc:docs/release/evidence/v5-batch23-na-decisions.json only. Remaining gap: per-slice evidence naming the tests that distinguish a material failure for V5-14.",
+      "auditNote": "docs-only per map; keep-partial",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-15:030",
+      "lane": "distingo",
+      "textSha": "bca766c709743f1d",
+      "ref": "test:tests/trace/b32/f-distinguishing-inventory.test.js#[distingo sentence identity] sha256(master sentence) prefix equals the ledger textSha recorded for every V5-01:030..V5-20:030 row",
+      "basis": "Ledger evidence cites no distinguishing test: r240 = doc:docs/release/evidence/v5-batch23-na-decisions.json only. Remaining gap: per-slice evidence naming the tests that distinguish a material failure for V5-15.",
+      "outcome": "keep-partial",
+      "reason": "Ledger evidence cites no distinguishing test: r240 = doc:docs/release/evidence/v5-batch23-na-decisions.json only. Remaining gap: per-slice evidence naming the tests that distinguish a material failure for V5-15.",
+      "auditNote": "docs-only per map; keep-partial",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-16:030",
+      "lane": "distingo",
+      "textSha": "bca766c709743f1d",
+      "ref": "test:tests/trace/b32/f-distinguishing-inventory.test.js#[distingo sentence identity] sha256(master sentence) prefix equals the ledger textSha recorded for every V5-01:030..V5-20:030 row",
+      "basis": "Empty evidence (no refs at all); recorded gap stands: 'Sentence not directly covered by a specific test; no product artifact proves it'. No distinguishing test is cited, so the inventory cannot resolve.",
+      "outcome": "keep-partial",
+      "reason": "Empty evidence (no refs at all); recorded gap stands: 'Sentence not directly covered by a specific test; no product artifact proves it'. No distinguishing test is cited, so the inventory cannot resolve.",
+      "auditNote": "empty evidence verified; gap verbatim",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-17:030",
+      "lane": "distingo",
+      "textSha": "bca766c709743f1d",
+      "ref": "test:tests/trace/b32/f-distinguishing-inventory.test.js#[distingo sentence identity] sha256(master sentence) prefix equals the ledger textSha recorded for every V5-01:030..V5-20:030 row",
+      "basis": "Ledger evidence cites no distinguishing test: r221 = doc:docs/release/evidence/v5-batch23-na-decisions.json only. Remaining gap: per-slice evidence naming the tests that distinguish a material failure for V5-17.",
+      "outcome": "keep-partial",
+      "reason": "Ledger evidence cites no distinguishing test: r221 = doc:docs/release/evidence/v5-batch23-na-decisions.json only. Remaining gap: per-slice evidence naming the tests that distinguish a material failure for V5-17.",
+      "auditNote": "docs-only per map; keep-partial",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-18:030",
+      "lane": "distingo",
+      "textSha": "bca766c709743f1d",
+      "ref": "test:tests/trace/b32/f-distinguishing-inventory.test.js#[distingo sentence identity] sha256(master sentence) prefix equals the ledger textSha recorded for every V5-01:030..V5-20:030 row",
+      "basis": "Ledger evidence cites no distinguishing test: r213 = doc:docs/release/evidence/v5-batch23-na-decisions.json only. Remaining gap: per-slice evidence naming the tests that distinguish a material failure for V5-18.",
+      "outcome": "keep-partial",
+      "reason": "Ledger evidence cites no distinguishing test: r213 = doc:docs/release/evidence/v5-batch23-na-decisions.json only. Remaining gap: per-slice evidence naming the tests that distinguish a material failure for V5-18.",
+      "auditNote": "docs-only per map; keep-partial",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-19:030",
+      "lane": "distingo",
+      "textSha": "bca766c709743f1d",
+      "ref": "test:tests/trace/b32/f-distinguishing-inventory.test.js#[distingo sentence identity] sha256(master sentence) prefix equals the ledger textSha recorded for every V5-01:030..V5-20:030 row",
+      "basis": "Ledger evidence cites no distinguishing test: r173 = doc:docs/release/evidence/v5-batch23-na-decisions.json only. Remaining gap: per-slice evidence naming the tests that distinguish a material failure for V5-19.",
+      "outcome": "keep-partial",
+      "reason": "Ledger evidence cites no distinguishing test: r173 = doc:docs/release/evidence/v5-batch23-na-decisions.json only. Remaining gap: per-slice evidence naming the tests that distinguish a material failure for V5-19.",
+      "auditNote": "docs-only per map; keep-partial",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-20:030",
+      "lane": "distingo",
+      "textSha": "bca766c709743f1d",
+      "ref": "test:tests/trace/b32/f-distinguishing-inventory.test.js#[distingo sentence identity] sha256(master sentence) prefix equals the ledger textSha recorded for every V5-01:030..V5-20:030 row",
+      "basis": "Ledger evidence cites no distinguishing test: r1 = doc:docs/release/v5-acceptance-matrix.md only; recorded gap stands ('No recorded matched EN/VI installed run with normalization traces across fan-out/resume; baseline step lacks artifact'). The inventory cannot resolve.",
+      "outcome": "keep-partial",
+      "reason": "Ledger evidence cites no distinguishing test: r1 = doc:docs/release/v5-acceptance-matrix.md only; recorded gap stands ('No recorded matched EN/VI installed run with normalization traces across fan-out/resume; baseline step lacks artifact'). The inventory cannot resolve.",
+      "auditNote": "r1 docs-only verified; gap verbatim",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-01:005",
+      "lane": "proof",
+      "textSha": "c33d0e323bad9b3e",
+      "ref": "test:tests/trace/b32/h-proof-step-rows-a.test.js#[V5-01:005] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-29 e3-oc join-task driving test + batch-29 closure evidence are cited",
+      "basis": "Closure bar met on merged b32/int: the committed renderer artifact docs/release/v5-owner-summary-proof.json (264 records, commit 4285b986, generatedFrom scripts/release/owner-report-from-proof.mjs) carries a record for V5-01:005 whose textSha equals the ledger row's (sentence identity re-pinned by case 1 of h-proof-step-records.test.js) and whose refs resolve to tracked paths, citing the committed shared driving test tests/trace/b29/e3-oc-tasks.test.js ([e3-oc-join] drives the real runtime join-task surface through the real mission task runtime, positive + contrast) plus the batch-29 closure evidence docs/release/evidence/v5-batch29-closures.json that an independent audit already accepted for the identical sentence on V5-05/V5-07. Per-row closure case: h-proof-step-rows-a.test.js#[V5-01:005] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-29 e3-oc join-task driving test + batch-29 closure evidence are cited. Guard: the aggregate case 3 of h-proof-step-records.test.js reopens every row whose committed record disappears or drifts.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-02:005",
+      "lane": "proof",
+      "textSha": "c33d0e323bad9b3e",
+      "ref": "test:tests/trace/b32/h-proof-step-rows-a.test.js#[V5-02:005] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-29 e3-oc join-task driving test + batch-29 closure evidence are cited",
+      "basis": "Closure bar met on merged b32/int: the committed renderer artifact docs/release/v5-owner-summary-proof.json (264 records, commit 4285b986, generatedFrom scripts/release/owner-report-from-proof.mjs) carries a record for V5-02:005 whose textSha equals the ledger row's (sentence identity re-pinned by case 1 of h-proof-step-records.test.js) and whose refs resolve to tracked paths, citing the committed shared driving test tests/trace/b29/e3-oc-tasks.test.js ([e3-oc-join] drives the real runtime join-task surface through the real mission task runtime, positive + contrast) plus the batch-29 closure evidence docs/release/evidence/v5-batch29-closures.json that an independent audit already accepted for the identical sentence on V5-05/V5-07. Per-row closure case: h-proof-step-rows-a.test.js#[V5-02:005] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-29 e3-oc join-task driving test + batch-29 closure evidence are cited. Guard: the aggregate case 3 of h-proof-step-records.test.js reopens every row whose committed record disappears or drifts.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-03:005",
+      "lane": "proof",
+      "textSha": "c33d0e323bad9b3e",
+      "ref": "test:tests/trace/b32/h-proof-step-rows-a.test.js#[V5-03:005] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-29 e3-oc join-task driving test + batch-29 closure evidence are cited",
+      "basis": "Closure bar met on merged b32/int: the committed renderer artifact docs/release/v5-owner-summary-proof.json (264 records, commit 4285b986, generatedFrom scripts/release/owner-report-from-proof.mjs) carries a record for V5-03:005 whose textSha equals the ledger row's (sentence identity re-pinned by case 1 of h-proof-step-records.test.js) and whose refs resolve to tracked paths, citing the committed shared driving test tests/trace/b29/e3-oc-tasks.test.js ([e3-oc-join] drives the real runtime join-task surface through the real mission task runtime, positive + contrast) plus the batch-29 closure evidence docs/release/evidence/v5-batch29-closures.json that an independent audit already accepted for the identical sentence on V5-05/V5-07. Per-row closure case: h-proof-step-rows-a.test.js#[V5-03:005] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-29 e3-oc join-task driving test + batch-29 closure evidence are cited. Guard: the aggregate case 3 of h-proof-step-records.test.js reopens every row whose committed record disappears or drifts.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-04:005",
+      "lane": "proof",
+      "textSha": "c33d0e323bad9b3e",
+      "ref": "test:tests/trace/b32/h-proof-step-rows-a.test.js#[V5-04:005] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-29 e3-oc join-task driving test + batch-29 closure evidence are cited",
+      "basis": "Closure bar met on merged b32/int: the committed renderer artifact docs/release/v5-owner-summary-proof.json (264 records, commit 4285b986, generatedFrom scripts/release/owner-report-from-proof.mjs) carries a record for V5-04:005 whose textSha equals the ledger row's (sentence identity re-pinned by case 1 of h-proof-step-records.test.js) and whose refs resolve to tracked paths, citing the committed shared driving test tests/trace/b29/e3-oc-tasks.test.js ([e3-oc-join] drives the real runtime join-task surface through the real mission task runtime, positive + contrast) plus the batch-29 closure evidence docs/release/evidence/v5-batch29-closures.json that an independent audit already accepted for the identical sentence on V5-05/V5-07. Per-row closure case: h-proof-step-rows-a.test.js#[V5-04:005] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-29 e3-oc join-task driving test + batch-29 closure evidence are cited. Guard: the aggregate case 3 of h-proof-step-records.test.js reopens every row whose committed record disappears or drifts.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-06:005",
+      "lane": "proof",
+      "textSha": "c33d0e323bad9b3e",
+      "ref": "test:tests/trace/b32/h-proof-step-rows-a.test.js#[V5-06:005] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-29 e3-oc join-task driving test + batch-29 closure evidence are cited",
+      "basis": "Closure bar met on merged b32/int: the committed renderer artifact docs/release/v5-owner-summary-proof.json (264 records, commit 4285b986, generatedFrom scripts/release/owner-report-from-proof.mjs) carries a record for V5-06:005 whose textSha equals the ledger row's (sentence identity re-pinned by case 1 of h-proof-step-records.test.js) and whose refs resolve to tracked paths, citing the committed shared driving test tests/trace/b29/e3-oc-tasks.test.js ([e3-oc-join] drives the real runtime join-task surface through the real mission task runtime, positive + contrast) plus the batch-29 closure evidence docs/release/evidence/v5-batch29-closures.json that an independent audit already accepted for the identical sentence on V5-05/V5-07. Per-row closure case: h-proof-step-rows-a.test.js#[V5-06:005] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-29 e3-oc join-task driving test + batch-29 closure evidence are cited. Guard: the aggregate case 3 of h-proof-step-records.test.js reopens every row whose committed record disappears or drifts.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-11:005",
+      "lane": "proof",
+      "textSha": "c33d0e323bad9b3e",
+      "ref": "test:tests/trace/b32/h-proof-step-rows-a.test.js#[V5-11:005] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-29 e3-oc join-task driving test + batch-29 closure evidence are cited",
+      "basis": "Closure bar met on merged b32/int: the committed renderer artifact docs/release/v5-owner-summary-proof.json (264 records, commit 4285b986, generatedFrom scripts/release/owner-report-from-proof.mjs) carries a record for V5-11:005 whose textSha equals the ledger row's (sentence identity re-pinned by case 1 of h-proof-step-records.test.js) and whose refs resolve to tracked paths, citing the committed shared driving test tests/trace/b29/e3-oc-tasks.test.js ([e3-oc-join] drives the real runtime join-task surface through the real mission task runtime, positive + contrast) plus the batch-29 closure evidence docs/release/evidence/v5-batch29-closures.json that an independent audit already accepted for the identical sentence on V5-05/V5-07. Per-row closure case: h-proof-step-rows-a.test.js#[V5-11:005] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-29 e3-oc join-task driving test + batch-29 closure evidence are cited. Guard: the aggregate case 3 of h-proof-step-records.test.js reopens every row whose committed record disappears or drifts.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:005",
+      "lane": "proof",
+      "textSha": "c33d0e323bad9b3e",
+      "ref": "test:tests/trace/b32/h-proof-step-rows-a.test.js#[V5-12:005] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-29 e3-oc join-task driving test + batch-29 closure evidence are cited",
+      "basis": "Closure bar met on merged b32/int: the committed renderer artifact docs/release/v5-owner-summary-proof.json (264 records, commit 4285b986, generatedFrom scripts/release/owner-report-from-proof.mjs) carries a record for V5-12:005 whose textSha equals the ledger row's (sentence identity re-pinned by case 1 of h-proof-step-records.test.js) and whose refs resolve to tracked paths, citing the committed shared driving test tests/trace/b29/e3-oc-tasks.test.js ([e3-oc-join] drives the real runtime join-task surface through the real mission task runtime, positive + contrast) plus the batch-29 closure evidence docs/release/evidence/v5-batch29-closures.json that an independent audit already accepted for the identical sentence on V5-05/V5-07. Per-row closure case: h-proof-step-rows-a.test.js#[V5-12:005] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-29 e3-oc join-task driving test + batch-29 closure evidence are cited. Guard: the aggregate case 3 of h-proof-step-records.test.js reopens every row whose committed record disappears or drifts.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-13:005",
+      "lane": "proof",
+      "textSha": "c33d0e323bad9b3e",
+      "ref": "test:tests/trace/b32/h-proof-step-rows-a.test.js#[V5-13:005] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-29 e3-oc join-task driving test + batch-29 closure evidence are cited",
+      "basis": "Closure bar met on merged b32/int: the committed renderer artifact docs/release/v5-owner-summary-proof.json (264 records, commit 4285b986, generatedFrom scripts/release/owner-report-from-proof.mjs) carries a record for V5-13:005 whose textSha equals the ledger row's (sentence identity re-pinned by case 1 of h-proof-step-records.test.js) and whose refs resolve to tracked paths, citing the committed shared driving test tests/trace/b29/e3-oc-tasks.test.js ([e3-oc-join] drives the real runtime join-task surface through the real mission task runtime, positive + contrast) plus the batch-29 closure evidence docs/release/evidence/v5-batch29-closures.json that an independent audit already accepted for the identical sentence on V5-05/V5-07. Per-row closure case: h-proof-step-rows-a.test.js#[V5-13:005] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-29 e3-oc join-task driving test + batch-29 closure evidence are cited. Guard: the aggregate case 3 of h-proof-step-records.test.js reopens every row whose committed record disappears or drifts.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-14:005",
+      "lane": "proof",
+      "textSha": "c33d0e323bad9b3e",
+      "ref": "test:tests/trace/b32/h-proof-step-rows-a.test.js#[V5-14:005] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-29 e3-oc join-task driving test + batch-29 closure evidence are cited",
+      "basis": "Closure bar met on merged b32/int: the committed renderer artifact docs/release/v5-owner-summary-proof.json (264 records, commit 4285b986, generatedFrom scripts/release/owner-report-from-proof.mjs) carries a record for V5-14:005 whose textSha equals the ledger row's (sentence identity re-pinned by case 1 of h-proof-step-records.test.js) and whose refs resolve to tracked paths, citing the committed shared driving test tests/trace/b29/e3-oc-tasks.test.js ([e3-oc-join] drives the real runtime join-task surface through the real mission task runtime, positive + contrast) plus the batch-29 closure evidence docs/release/evidence/v5-batch29-closures.json that an independent audit already accepted for the identical sentence on V5-05/V5-07. Per-row closure case: h-proof-step-rows-a.test.js#[V5-14:005] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-29 e3-oc join-task driving test + batch-29 closure evidence are cited. Guard: the aggregate case 3 of h-proof-step-records.test.js reopens every row whose committed record disappears or drifts.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-15:005",
+      "lane": "proof",
+      "textSha": "c33d0e323bad9b3e",
+      "ref": "test:tests/trace/b32/h-proof-step-rows-a.test.js#[V5-15:005] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-29 e3-oc join-task driving test + batch-29 closure evidence are cited",
+      "basis": "Closure bar met on merged b32/int: the committed renderer artifact docs/release/v5-owner-summary-proof.json (264 records, commit 4285b986, generatedFrom scripts/release/owner-report-from-proof.mjs) carries a record for V5-15:005 whose textSha equals the ledger row's (sentence identity re-pinned by case 1 of h-proof-step-records.test.js) and whose refs resolve to tracked paths, citing the committed shared driving test tests/trace/b29/e3-oc-tasks.test.js ([e3-oc-join] drives the real runtime join-task surface through the real mission task runtime, positive + contrast) plus the batch-29 closure evidence docs/release/evidence/v5-batch29-closures.json that an independent audit already accepted for the identical sentence on V5-05/V5-07. Per-row closure case: h-proof-step-rows-a.test.js#[V5-15:005] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-29 e3-oc join-task driving test + batch-29 closure evidence are cited. Guard: the aggregate case 3 of h-proof-step-records.test.js reopens every row whose committed record disappears or drifts.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:005",
+      "lane": "proof",
+      "textSha": "c33d0e323bad9b3e",
+      "ref": "test:tests/trace/b32/h-proof-step-rows-a.test.js#[V5-16:005] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-29 e3-oc join-task driving test + batch-29 closure evidence are cited",
+      "basis": "Closure bar met on merged b32/int: the committed renderer artifact docs/release/v5-owner-summary-proof.json (264 records, commit 4285b986, generatedFrom scripts/release/owner-report-from-proof.mjs) carries a record for V5-16:005 whose textSha equals the ledger row's (sentence identity re-pinned by case 1 of h-proof-step-records.test.js) and whose refs resolve to tracked paths, citing the committed shared driving test tests/trace/b29/e3-oc-tasks.test.js ([e3-oc-join] drives the real runtime join-task surface through the real mission task runtime, positive + contrast) plus the batch-29 closure evidence docs/release/evidence/v5-batch29-closures.json that an independent audit already accepted for the identical sentence on V5-05/V5-07. Per-row closure case: h-proof-step-rows-a.test.js#[V5-16:005] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-29 e3-oc join-task driving test + batch-29 closure evidence are cited. Guard: the aggregate case 3 of h-proof-step-records.test.js reopens every row whose committed record disappears or drifts.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:005",
+      "lane": "proof",
+      "textSha": "c33d0e323bad9b3e",
+      "ref": "test:tests/trace/b32/h-proof-step-rows-a.test.js#[V5-17:005] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-29 e3-oc join-task driving test + batch-29 closure evidence are cited",
+      "basis": "Closure bar met on merged b32/int: the committed renderer artifact docs/release/v5-owner-summary-proof.json (264 records, commit 4285b986, generatedFrom scripts/release/owner-report-from-proof.mjs) carries a record for V5-17:005 whose textSha equals the ledger row's (sentence identity re-pinned by case 1 of h-proof-step-records.test.js) and whose refs resolve to tracked paths, citing the committed shared driving test tests/trace/b29/e3-oc-tasks.test.js ([e3-oc-join] drives the real runtime join-task surface through the real mission task runtime, positive + contrast) plus the batch-29 closure evidence docs/release/evidence/v5-batch29-closures.json that an independent audit already accepted for the identical sentence on V5-05/V5-07. Per-row closure case: h-proof-step-rows-a.test.js#[V5-17:005] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-29 e3-oc join-task driving test + batch-29 closure evidence are cited. Guard: the aggregate case 3 of h-proof-step-records.test.js reopens every row whose committed record disappears or drifts.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:005",
+      "lane": "proof",
+      "textSha": "c33d0e323bad9b3e",
+      "ref": "test:tests/trace/b32/h-proof-step-rows-a.test.js#[V5-18:005] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-29 e3-oc join-task driving test + batch-29 closure evidence are cited",
+      "basis": "Closure bar met on merged b32/int: the committed renderer artifact docs/release/v5-owner-summary-proof.json (264 records, commit 4285b986, generatedFrom scripts/release/owner-report-from-proof.mjs) carries a record for V5-18:005 whose textSha equals the ledger row's (sentence identity re-pinned by case 1 of h-proof-step-records.test.js) and whose refs resolve to tracked paths, citing the committed shared driving test tests/trace/b29/e3-oc-tasks.test.js ([e3-oc-join] drives the real runtime join-task surface through the real mission task runtime, positive + contrast) plus the batch-29 closure evidence docs/release/evidence/v5-batch29-closures.json that an independent audit already accepted for the identical sentence on V5-05/V5-07. Per-row closure case: h-proof-step-rows-a.test.js#[V5-18:005] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-29 e3-oc join-task driving test + batch-29 closure evidence are cited. Guard: the aggregate case 3 of h-proof-step-records.test.js reopens every row whose committed record disappears or drifts.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-19:005",
+      "lane": "proof",
+      "textSha": "c33d0e323bad9b3e",
+      "ref": "test:tests/trace/b32/h-proof-step-rows-a.test.js#[V5-19:005] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-29 e3-oc join-task driving test + batch-29 closure evidence are cited",
+      "basis": "Closure bar met on merged b32/int: the committed renderer artifact docs/release/v5-owner-summary-proof.json (264 records, commit 4285b986, generatedFrom scripts/release/owner-report-from-proof.mjs) carries a record for V5-19:005 whose textSha equals the ledger row's (sentence identity re-pinned by case 1 of h-proof-step-records.test.js) and whose refs resolve to tracked paths, citing the committed shared driving test tests/trace/b29/e3-oc-tasks.test.js ([e3-oc-join] drives the real runtime join-task surface through the real mission task runtime, positive + contrast) plus the batch-29 closure evidence docs/release/evidence/v5-batch29-closures.json that an independent audit already accepted for the identical sentence on V5-05/V5-07. Per-row closure case: h-proof-step-rows-a.test.js#[V5-19:005] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-29 e3-oc join-task driving test + batch-29 closure evidence are cited. Guard: the aggregate case 3 of h-proof-step-records.test.js reopens every row whose committed record disappears or drifts.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-20:005",
+      "lane": "proof",
+      "textSha": "c33d0e323bad9b3e",
+      "ref": "test:tests/trace/b32/h-proof-step-rows-a.test.js#[V5-20:005] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-29 e3-oc join-task driving test + batch-29 closure evidence are cited",
+      "basis": "Closure bar met on merged b32/int: the committed renderer artifact docs/release/v5-owner-summary-proof.json (264 records, commit 4285b986, generatedFrom scripts/release/owner-report-from-proof.mjs) carries a record for V5-20:005 whose textSha equals the ledger row's (sentence identity re-pinned by case 1 of h-proof-step-records.test.js) and whose refs resolve to tracked paths, citing the committed shared driving test tests/trace/b29/e3-oc-tasks.test.js ([e3-oc-join] drives the real runtime join-task surface through the real mission task runtime, positive + contrast) plus the batch-29 closure evidence docs/release/evidence/v5-batch29-closures.json that an independent audit already accepted for the identical sentence on V5-05/V5-07. Per-row closure case: h-proof-step-rows-a.test.js#[V5-20:005] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-29 e3-oc join-task driving test + batch-29 closure evidence are cited. Guard: the aggregate case 3 of h-proof-step-records.test.js reopens every row whose committed record disappears or drifts.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-01:006",
+      "lane": "proof",
+      "textSha": "890ab5635f32d512",
+      "ref": "test:tests/trace/b32/h-proof-step-rows-a.test.js#[V5-01:006] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-29 e3-oc root-task driving test + batch-29 closure evidence are cited",
+      "basis": "Closure bar met on merged b32/int: the committed renderer artifact docs/release/v5-owner-summary-proof.json (264 records, commit 4285b986, generatedFrom scripts/release/owner-report-from-proof.mjs) carries a record for V5-01:006 whose textSha equals the ledger row's (sentence identity re-pinned by case 1 of h-proof-step-records.test.js) and whose refs resolve to tracked paths, citing the committed shared driving test tests/trace/b29/e3-oc-tasks.test.js ([e3-oc-start] drives the real runtime root-task start surface through the real mission task runtime, positive + contrast) plus the batch-29 closure evidence docs/release/evidence/v5-batch29-closures.json that an independent audit already accepted for the identical sentence on V5-05/V5-07. Per-row closure case: h-proof-step-rows-a.test.js#[V5-01:006] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-29 e3-oc root-task driving test + batch-29 closure evidence are cited. Guard: the aggregate case 3 of h-proof-step-records.test.js reopens every row whose committed record disappears or drifts.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-02:006",
+      "lane": "proof",
+      "textSha": "890ab5635f32d512",
+      "ref": "test:tests/trace/b32/h-proof-step-rows-a.test.js#[V5-02:006] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-29 e3-oc root-task driving test + batch-29 closure evidence are cited",
+      "basis": "Closure bar met on merged b32/int: the committed renderer artifact docs/release/v5-owner-summary-proof.json (264 records, commit 4285b986, generatedFrom scripts/release/owner-report-from-proof.mjs) carries a record for V5-02:006 whose textSha equals the ledger row's (sentence identity re-pinned by case 1 of h-proof-step-records.test.js) and whose refs resolve to tracked paths, citing the committed shared driving test tests/trace/b29/e3-oc-tasks.test.js ([e3-oc-start] drives the real runtime root-task start surface through the real mission task runtime, positive + contrast) plus the batch-29 closure evidence docs/release/evidence/v5-batch29-closures.json that an independent audit already accepted for the identical sentence on V5-05/V5-07. Per-row closure case: h-proof-step-rows-a.test.js#[V5-02:006] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-29 e3-oc root-task driving test + batch-29 closure evidence are cited. Guard: the aggregate case 3 of h-proof-step-records.test.js reopens every row whose committed record disappears or drifts.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-03:006",
+      "lane": "proof",
+      "textSha": "890ab5635f32d512",
+      "ref": "test:tests/trace/b32/h-proof-step-rows-a.test.js#[V5-03:006] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-29 e3-oc root-task driving test + batch-29 closure evidence are cited",
+      "basis": "Closure bar met on merged b32/int: the committed renderer artifact docs/release/v5-owner-summary-proof.json (264 records, commit 4285b986, generatedFrom scripts/release/owner-report-from-proof.mjs) carries a record for V5-03:006 whose textSha equals the ledger row's (sentence identity re-pinned by case 1 of h-proof-step-records.test.js) and whose refs resolve to tracked paths, citing the committed shared driving test tests/trace/b29/e3-oc-tasks.test.js ([e3-oc-start] drives the real runtime root-task start surface through the real mission task runtime, positive + contrast) plus the batch-29 closure evidence docs/release/evidence/v5-batch29-closures.json that an independent audit already accepted for the identical sentence on V5-05/V5-07. Per-row closure case: h-proof-step-rows-a.test.js#[V5-03:006] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-29 e3-oc root-task driving test + batch-29 closure evidence are cited. Guard: the aggregate case 3 of h-proof-step-records.test.js reopens every row whose committed record disappears or drifts.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-04:006",
+      "lane": "proof",
+      "textSha": "890ab5635f32d512",
+      "ref": "test:tests/trace/b32/h-proof-step-rows-a.test.js#[V5-04:006] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-29 e3-oc root-task driving test + batch-29 closure evidence are cited",
+      "basis": "Closure bar met on merged b32/int: the committed renderer artifact docs/release/v5-owner-summary-proof.json (264 records, commit 4285b986, generatedFrom scripts/release/owner-report-from-proof.mjs) carries a record for V5-04:006 whose textSha equals the ledger row's (sentence identity re-pinned by case 1 of h-proof-step-records.test.js) and whose refs resolve to tracked paths, citing the committed shared driving test tests/trace/b29/e3-oc-tasks.test.js ([e3-oc-start] drives the real runtime root-task start surface through the real mission task runtime, positive + contrast) plus the batch-29 closure evidence docs/release/evidence/v5-batch29-closures.json that an independent audit already accepted for the identical sentence on V5-05/V5-07. Per-row closure case: h-proof-step-rows-a.test.js#[V5-04:006] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-29 e3-oc root-task driving test + batch-29 closure evidence are cited. Guard: the aggregate case 3 of h-proof-step-records.test.js reopens every row whose committed record disappears or drifts.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-06:006",
+      "lane": "proof",
+      "textSha": "890ab5635f32d512",
+      "ref": "test:tests/trace/b32/h-proof-step-rows-a.test.js#[V5-06:006] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-29 e3-oc root-task driving test + batch-29 closure evidence are cited",
+      "basis": "Closure bar met on merged b32/int: the committed renderer artifact docs/release/v5-owner-summary-proof.json (264 records, commit 4285b986, generatedFrom scripts/release/owner-report-from-proof.mjs) carries a record for V5-06:006 whose textSha equals the ledger row's (sentence identity re-pinned by case 1 of h-proof-step-records.test.js) and whose refs resolve to tracked paths, citing the committed shared driving test tests/trace/b29/e3-oc-tasks.test.js ([e3-oc-start] drives the real runtime root-task start surface through the real mission task runtime, positive + contrast) plus the batch-29 closure evidence docs/release/evidence/v5-batch29-closures.json that an independent audit already accepted for the identical sentence on V5-05/V5-07. Per-row closure case: h-proof-step-rows-a.test.js#[V5-06:006] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-29 e3-oc root-task driving test + batch-29 closure evidence are cited. Guard: the aggregate case 3 of h-proof-step-records.test.js reopens every row whose committed record disappears or drifts.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-11:006",
+      "lane": "proof",
+      "textSha": "890ab5635f32d512",
+      "ref": "test:tests/trace/b32/h-proof-step-rows-a.test.js#[V5-11:006] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-29 e3-oc root-task driving test + batch-29 closure evidence are cited",
+      "basis": "Closure bar met on merged b32/int: the committed renderer artifact docs/release/v5-owner-summary-proof.json (264 records, commit 4285b986, generatedFrom scripts/release/owner-report-from-proof.mjs) carries a record for V5-11:006 whose textSha equals the ledger row's (sentence identity re-pinned by case 1 of h-proof-step-records.test.js) and whose refs resolve to tracked paths, citing the committed shared driving test tests/trace/b29/e3-oc-tasks.test.js ([e3-oc-start] drives the real runtime root-task start surface through the real mission task runtime, positive + contrast) plus the batch-29 closure evidence docs/release/evidence/v5-batch29-closures.json that an independent audit already accepted for the identical sentence on V5-05/V5-07. Per-row closure case: h-proof-step-rows-a.test.js#[V5-11:006] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-29 e3-oc root-task driving test + batch-29 closure evidence are cited. Guard: the aggregate case 3 of h-proof-step-records.test.js reopens every row whose committed record disappears or drifts.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:006",
+      "lane": "proof",
+      "textSha": "890ab5635f32d512",
+      "ref": "test:tests/trace/b32/h-proof-step-rows-a.test.js#[V5-12:006] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-29 e3-oc root-task driving test + batch-29 closure evidence are cited",
+      "basis": "Closure bar met on merged b32/int: the committed renderer artifact docs/release/v5-owner-summary-proof.json (264 records, commit 4285b986, generatedFrom scripts/release/owner-report-from-proof.mjs) carries a record for V5-12:006 whose textSha equals the ledger row's (sentence identity re-pinned by case 1 of h-proof-step-records.test.js) and whose refs resolve to tracked paths, citing the committed shared driving test tests/trace/b29/e3-oc-tasks.test.js ([e3-oc-start] drives the real runtime root-task start surface through the real mission task runtime, positive + contrast) plus the batch-29 closure evidence docs/release/evidence/v5-batch29-closures.json that an independent audit already accepted for the identical sentence on V5-05/V5-07. Per-row closure case: h-proof-step-rows-a.test.js#[V5-12:006] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-29 e3-oc root-task driving test + batch-29 closure evidence are cited. Guard: the aggregate case 3 of h-proof-step-records.test.js reopens every row whose committed record disappears or drifts.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-13:006",
+      "lane": "proof",
+      "textSha": "890ab5635f32d512",
+      "ref": "test:tests/trace/b32/h-proof-step-rows-a.test.js#[V5-13:006] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-29 e3-oc root-task driving test + batch-29 closure evidence are cited",
+      "basis": "Closure bar met on merged b32/int: the committed renderer artifact docs/release/v5-owner-summary-proof.json (264 records, commit 4285b986, generatedFrom scripts/release/owner-report-from-proof.mjs) carries a record for V5-13:006 whose textSha equals the ledger row's (sentence identity re-pinned by case 1 of h-proof-step-records.test.js) and whose refs resolve to tracked paths, citing the committed shared driving test tests/trace/b29/e3-oc-tasks.test.js ([e3-oc-start] drives the real runtime root-task start surface through the real mission task runtime, positive + contrast) plus the batch-29 closure evidence docs/release/evidence/v5-batch29-closures.json that an independent audit already accepted for the identical sentence on V5-05/V5-07. Per-row closure case: h-proof-step-rows-a.test.js#[V5-13:006] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-29 e3-oc root-task driving test + batch-29 closure evidence are cited. Guard: the aggregate case 3 of h-proof-step-records.test.js reopens every row whose committed record disappears or drifts.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-14:006",
+      "lane": "proof",
+      "textSha": "890ab5635f32d512",
+      "ref": "test:tests/trace/b32/h-proof-step-rows-a.test.js#[V5-14:006] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-29 e3-oc root-task driving test + batch-29 closure evidence are cited",
+      "basis": "Closure bar met on merged b32/int: the committed renderer artifact docs/release/v5-owner-summary-proof.json (264 records, commit 4285b986, generatedFrom scripts/release/owner-report-from-proof.mjs) carries a record for V5-14:006 whose textSha equals the ledger row's (sentence identity re-pinned by case 1 of h-proof-step-records.test.js) and whose refs resolve to tracked paths, citing the committed shared driving test tests/trace/b29/e3-oc-tasks.test.js ([e3-oc-start] drives the real runtime root-task start surface through the real mission task runtime, positive + contrast) plus the batch-29 closure evidence docs/release/evidence/v5-batch29-closures.json that an independent audit already accepted for the identical sentence on V5-05/V5-07. Per-row closure case: h-proof-step-rows-a.test.js#[V5-14:006] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-29 e3-oc root-task driving test + batch-29 closure evidence are cited. Guard: the aggregate case 3 of h-proof-step-records.test.js reopens every row whose committed record disappears or drifts.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-15:006",
+      "lane": "proof",
+      "textSha": "890ab5635f32d512",
+      "ref": "test:tests/trace/b32/h-proof-step-rows-a.test.js#[V5-15:006] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-29 e3-oc root-task driving test + batch-29 closure evidence are cited",
+      "basis": "Closure bar met on merged b32/int: the committed renderer artifact docs/release/v5-owner-summary-proof.json (264 records, commit 4285b986, generatedFrom scripts/release/owner-report-from-proof.mjs) carries a record for V5-15:006 whose textSha equals the ledger row's (sentence identity re-pinned by case 1 of h-proof-step-records.test.js) and whose refs resolve to tracked paths, citing the committed shared driving test tests/trace/b29/e3-oc-tasks.test.js ([e3-oc-start] drives the real runtime root-task start surface through the real mission task runtime, positive + contrast) plus the batch-29 closure evidence docs/release/evidence/v5-batch29-closures.json that an independent audit already accepted for the identical sentence on V5-05/V5-07. Per-row closure case: h-proof-step-rows-a.test.js#[V5-15:006] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-29 e3-oc root-task driving test + batch-29 closure evidence are cited. Guard: the aggregate case 3 of h-proof-step-records.test.js reopens every row whose committed record disappears or drifts.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:006",
+      "lane": "proof",
+      "textSha": "890ab5635f32d512",
+      "ref": "test:tests/trace/b32/h-proof-step-rows-a.test.js#[V5-16:006] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-29 e3-oc root-task driving test + batch-29 closure evidence are cited",
+      "basis": "Closure bar met on merged b32/int: the committed renderer artifact docs/release/v5-owner-summary-proof.json (264 records, commit 4285b986, generatedFrom scripts/release/owner-report-from-proof.mjs) carries a record for V5-16:006 whose textSha equals the ledger row's (sentence identity re-pinned by case 1 of h-proof-step-records.test.js) and whose refs resolve to tracked paths, citing the committed shared driving test tests/trace/b29/e3-oc-tasks.test.js ([e3-oc-start] drives the real runtime root-task start surface through the real mission task runtime, positive + contrast) plus the batch-29 closure evidence docs/release/evidence/v5-batch29-closures.json that an independent audit already accepted for the identical sentence on V5-05/V5-07. Per-row closure case: h-proof-step-rows-a.test.js#[V5-16:006] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-29 e3-oc root-task driving test + batch-29 closure evidence are cited. Guard: the aggregate case 3 of h-proof-step-records.test.js reopens every row whose committed record disappears or drifts.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:006",
+      "lane": "proof",
+      "textSha": "890ab5635f32d512",
+      "ref": "test:tests/trace/b32/h-proof-step-rows-a.test.js#[V5-17:006] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-29 e3-oc root-task driving test + batch-29 closure evidence are cited",
+      "basis": "Closure bar met on merged b32/int: the committed renderer artifact docs/release/v5-owner-summary-proof.json (264 records, commit 4285b986, generatedFrom scripts/release/owner-report-from-proof.mjs) carries a record for V5-17:006 whose textSha equals the ledger row's (sentence identity re-pinned by case 1 of h-proof-step-records.test.js) and whose refs resolve to tracked paths, citing the committed shared driving test tests/trace/b29/e3-oc-tasks.test.js ([e3-oc-start] drives the real runtime root-task start surface through the real mission task runtime, positive + contrast) plus the batch-29 closure evidence docs/release/evidence/v5-batch29-closures.json that an independent audit already accepted for the identical sentence on V5-05/V5-07. Per-row closure case: h-proof-step-rows-a.test.js#[V5-17:006] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-29 e3-oc root-task driving test + batch-29 closure evidence are cited. Guard: the aggregate case 3 of h-proof-step-records.test.js reopens every row whose committed record disappears or drifts.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:006",
+      "lane": "proof",
+      "textSha": "890ab5635f32d512",
+      "ref": "test:tests/trace/b32/h-proof-step-rows-a.test.js#[V5-18:006] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-29 e3-oc root-task driving test + batch-29 closure evidence are cited",
+      "basis": "Closure bar met on merged b32/int: the committed renderer artifact docs/release/v5-owner-summary-proof.json (264 records, commit 4285b986, generatedFrom scripts/release/owner-report-from-proof.mjs) carries a record for V5-18:006 whose textSha equals the ledger row's (sentence identity re-pinned by case 1 of h-proof-step-records.test.js) and whose refs resolve to tracked paths, citing the committed shared driving test tests/trace/b29/e3-oc-tasks.test.js ([e3-oc-start] drives the real runtime root-task start surface through the real mission task runtime, positive + contrast) plus the batch-29 closure evidence docs/release/evidence/v5-batch29-closures.json that an independent audit already accepted for the identical sentence on V5-05/V5-07. Per-row closure case: h-proof-step-rows-a.test.js#[V5-18:006] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-29 e3-oc root-task driving test + batch-29 closure evidence are cited. Guard: the aggregate case 3 of h-proof-step-records.test.js reopens every row whose committed record disappears or drifts.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-19:006",
+      "lane": "proof",
+      "textSha": "890ab5635f32d512",
+      "ref": "test:tests/trace/b32/h-proof-step-rows-a.test.js#[V5-19:006] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-29 e3-oc root-task driving test + batch-29 closure evidence are cited",
+      "basis": "Closure bar met on merged b32/int: the committed renderer artifact docs/release/v5-owner-summary-proof.json (264 records, commit 4285b986, generatedFrom scripts/release/owner-report-from-proof.mjs) carries a record for V5-19:006 whose textSha equals the ledger row's (sentence identity re-pinned by case 1 of h-proof-step-records.test.js) and whose refs resolve to tracked paths, citing the committed shared driving test tests/trace/b29/e3-oc-tasks.test.js ([e3-oc-start] drives the real runtime root-task start surface through the real mission task runtime, positive + contrast) plus the batch-29 closure evidence docs/release/evidence/v5-batch29-closures.json that an independent audit already accepted for the identical sentence on V5-05/V5-07. Per-row closure case: h-proof-step-rows-a.test.js#[V5-19:006] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-29 e3-oc root-task driving test + batch-29 closure evidence are cited. Guard: the aggregate case 3 of h-proof-step-records.test.js reopens every row whose committed record disappears or drifts.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-20:006",
+      "lane": "proof",
+      "textSha": "890ab5635f32d512",
+      "ref": "test:tests/trace/b32/h-proof-step-rows-a.test.js#[V5-20:006] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-29 e3-oc root-task driving test + batch-29 closure evidence are cited",
+      "basis": "Closure bar met on merged b32/int: the committed renderer artifact docs/release/v5-owner-summary-proof.json (264 records, commit 4285b986, generatedFrom scripts/release/owner-report-from-proof.mjs) carries a record for V5-20:006 whose textSha equals the ledger row's (sentence identity re-pinned by case 1 of h-proof-step-records.test.js) and whose refs resolve to tracked paths, citing the committed shared driving test tests/trace/b29/e3-oc-tasks.test.js ([e3-oc-start] drives the real runtime root-task start surface through the real mission task runtime, positive + contrast) plus the batch-29 closure evidence docs/release/evidence/v5-batch29-closures.json that an independent audit already accepted for the identical sentence on V5-05/V5-07. Per-row closure case: h-proof-step-rows-a.test.js#[V5-20:006] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-29 e3-oc root-task driving test + batch-29 closure evidence are cited. Guard: the aggregate case 3 of h-proof-step-records.test.js reopens every row whose committed record disappears or drifts.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-01:032",
+      "lane": "proof",
+      "textSha": "e4f5cdbcba959038",
+      "ref": "test:tests/trace/b32/h-proof-step-rows-a.test.js#[V5-01:032] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 disposable-consumer driving test + batch-25 closure evidence are cited",
+      "basis": "Closure bar met on merged b32/int: the committed renderer artifact docs/release/v5-owner-summary-proof.json (264 records, commit 4285b986, generatedFrom scripts/release/owner-report-from-proof.mjs) carries a record for V5-01:032 whose textSha equals the ledger row's (sentence identity re-pinned by case 1 of h-proof-step-records.test.js) and whose refs resolve to tracked paths, citing the committed shared driving test tests/trace/b25/d-fault-seam-disposable.test.js ([b25-032-disposable] drives the real temp-dir consumer install + injected-interruption surface, positive + contrast) plus the batch-25 closure evidence docs/release/evidence/v5-batch25-closures.json that an independent audit accepted for the identical sentence. Per-row closure case: h-proof-step-rows-a.test.js#[V5-01:032] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 disposable-consumer driving test + batch-25 closure evidence are cited. Guard: the aggregate case 3 of h-proof-step-records.test.js reopens every row whose committed record disappears or drifts.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-02:032",
+      "lane": "proof",
+      "textSha": "e4f5cdbcba959038",
+      "ref": "test:tests/trace/b32/h-proof-step-rows-a.test.js#[V5-02:032] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 disposable-consumer driving test + batch-25 closure evidence are cited",
+      "basis": "Closure bar met on merged b32/int: the committed renderer artifact docs/release/v5-owner-summary-proof.json (264 records, commit 4285b986, generatedFrom scripts/release/owner-report-from-proof.mjs) carries a record for V5-02:032 whose textSha equals the ledger row's (sentence identity re-pinned by case 1 of h-proof-step-records.test.js) and whose refs resolve to tracked paths, citing the committed shared driving test tests/trace/b25/d-fault-seam-disposable.test.js ([b25-032-disposable] drives the real temp-dir consumer install + injected-interruption surface, positive + contrast) plus the batch-25 closure evidence docs/release/evidence/v5-batch25-closures.json that an independent audit accepted for the identical sentence. Per-row closure case: h-proof-step-rows-a.test.js#[V5-02:032] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 disposable-consumer driving test + batch-25 closure evidence are cited. Guard: the aggregate case 3 of h-proof-step-records.test.js reopens every row whose committed record disappears or drifts.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-03:032",
+      "lane": "proof",
+      "textSha": "e4f5cdbcba959038",
+      "ref": "test:tests/trace/b32/h-proof-step-rows-a.test.js#[V5-03:032] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 disposable-consumer driving test + batch-25 closure evidence are cited",
+      "basis": "Closure bar met on merged b32/int: the committed renderer artifact docs/release/v5-owner-summary-proof.json (264 records, commit 4285b986, generatedFrom scripts/release/owner-report-from-proof.mjs) carries a record for V5-03:032 whose textSha equals the ledger row's (sentence identity re-pinned by case 1 of h-proof-step-records.test.js) and whose refs resolve to tracked paths, citing the committed shared driving test tests/trace/b25/d-fault-seam-disposable.test.js ([b25-032-disposable] drives the real temp-dir consumer install + injected-interruption surface, positive + contrast) plus the batch-25 closure evidence docs/release/evidence/v5-batch25-closures.json that an independent audit accepted for the identical sentence. Per-row closure case: h-proof-step-rows-a.test.js#[V5-03:032] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 disposable-consumer driving test + batch-25 closure evidence are cited. Guard: the aggregate case 3 of h-proof-step-records.test.js reopens every row whose committed record disappears or drifts.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-04:032",
+      "lane": "proof",
+      "textSha": "e4f5cdbcba959038",
+      "ref": "test:tests/trace/b32/h-proof-step-rows-a.test.js#[V5-04:032] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 disposable-consumer driving test + batch-25 closure evidence are cited",
+      "basis": "Closure bar met on merged b32/int: the committed renderer artifact docs/release/v5-owner-summary-proof.json (264 records, commit 4285b986, generatedFrom scripts/release/owner-report-from-proof.mjs) carries a record for V5-04:032 whose textSha equals the ledger row's (sentence identity re-pinned by case 1 of h-proof-step-records.test.js) and whose refs resolve to tracked paths, citing the committed shared driving test tests/trace/b25/d-fault-seam-disposable.test.js ([b25-032-disposable] drives the real temp-dir consumer install + injected-interruption surface, positive + contrast) plus the batch-25 closure evidence docs/release/evidence/v5-batch25-closures.json that an independent audit accepted for the identical sentence. Per-row closure case: h-proof-step-rows-a.test.js#[V5-04:032] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 disposable-consumer driving test + batch-25 closure evidence are cited. Guard: the aggregate case 3 of h-proof-step-records.test.js reopens every row whose committed record disappears or drifts.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-05:032",
+      "lane": "proof",
+      "textSha": "e4f5cdbcba959038",
+      "ref": "test:tests/trace/b32/h-proof-step-rows-a.test.js#[V5-05:032] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 disposable-consumer driving test + batch-25 closure evidence are cited",
+      "basis": "Closure bar met on merged b32/int: the committed renderer artifact docs/release/v5-owner-summary-proof.json (264 records, commit 4285b986, generatedFrom scripts/release/owner-report-from-proof.mjs) carries a record for V5-05:032 whose textSha equals the ledger row's (sentence identity re-pinned by case 1 of h-proof-step-records.test.js) and whose refs resolve to tracked paths, citing the committed shared driving test tests/trace/b25/d-fault-seam-disposable.test.js ([b25-032-disposable] drives the real temp-dir consumer install + injected-interruption surface, positive + contrast) plus the batch-25 closure evidence docs/release/evidence/v5-batch25-closures.json that an independent audit accepted for the identical sentence. Per-row closure case: h-proof-step-rows-a.test.js#[V5-05:032] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 disposable-consumer driving test + batch-25 closure evidence are cited. Guard: the aggregate case 3 of h-proof-step-records.test.js reopens every row whose committed record disappears or drifts.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-06:032",
+      "lane": "proof",
+      "textSha": "e4f5cdbcba959038",
+      "ref": "test:tests/trace/b32/h-proof-step-rows-a.test.js#[V5-06:032] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 disposable-consumer driving test + batch-25 closure evidence are cited",
+      "basis": "Closure bar met on merged b32/int: the committed renderer artifact docs/release/v5-owner-summary-proof.json (264 records, commit 4285b986, generatedFrom scripts/release/owner-report-from-proof.mjs) carries a record for V5-06:032 whose textSha equals the ledger row's (sentence identity re-pinned by case 1 of h-proof-step-records.test.js) and whose refs resolve to tracked paths, citing the committed shared driving test tests/trace/b25/d-fault-seam-disposable.test.js ([b25-032-disposable] drives the real temp-dir consumer install + injected-interruption surface, positive + contrast) plus the batch-25 closure evidence docs/release/evidence/v5-batch25-closures.json that an independent audit accepted for the identical sentence. Per-row closure case: h-proof-step-rows-a.test.js#[V5-06:032] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 disposable-consumer driving test + batch-25 closure evidence are cited. Guard: the aggregate case 3 of h-proof-step-records.test.js reopens every row whose committed record disappears or drifts.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-07:032",
+      "lane": "proof",
+      "textSha": "e4f5cdbcba959038",
+      "ref": "test:tests/trace/b32/h-proof-step-rows-a.test.js#[V5-07:032] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 disposable-consumer driving test + batch-25 closure evidence are cited",
+      "basis": "Closure bar met on merged b32/int: the committed renderer artifact docs/release/v5-owner-summary-proof.json (264 records, commit 4285b986, generatedFrom scripts/release/owner-report-from-proof.mjs) carries a record for V5-07:032 whose textSha equals the ledger row's (sentence identity re-pinned by case 1 of h-proof-step-records.test.js) and whose refs resolve to tracked paths, citing the committed shared driving test tests/trace/b25/d-fault-seam-disposable.test.js ([b25-032-disposable] drives the real temp-dir consumer install + injected-interruption surface, positive + contrast) plus the batch-25 closure evidence docs/release/evidence/v5-batch25-closures.json that an independent audit accepted for the identical sentence. Per-row closure case: h-proof-step-rows-a.test.js#[V5-07:032] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 disposable-consumer driving test + batch-25 closure evidence are cited. Guard: the aggregate case 3 of h-proof-step-records.test.js reopens every row whose committed record disappears or drifts.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-09:032",
+      "lane": "proof",
+      "textSha": "e4f5cdbcba959038",
+      "ref": "test:tests/trace/b32/h-proof-step-rows-b.test.js#[V5-09:032] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 disposable-consumer driving test + batch-25 closure evidence are cited",
+      "basis": "Closure bar met on merged b32/int: the committed renderer artifact docs/release/v5-owner-summary-proof.json (264 records, commit 4285b986, generatedFrom scripts/release/owner-report-from-proof.mjs) carries a record for V5-09:032 whose textSha equals the ledger row's (sentence identity re-pinned by case 1 of h-proof-step-records.test.js) and whose refs resolve to tracked paths, citing the committed shared driving test tests/trace/b25/d-fault-seam-disposable.test.js ([b25-032-disposable] drives the real temp-dir consumer install + injected-interruption surface, positive + contrast) plus the batch-25 closure evidence docs/release/evidence/v5-batch25-closures.json that an independent audit accepted for the identical sentence. Per-row closure case: h-proof-step-rows-b.test.js#[V5-09:032] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 disposable-consumer driving test + batch-25 closure evidence are cited. Guard: the aggregate case 3 of h-proof-step-records.test.js reopens every row whose committed record disappears or drifts.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-10:032",
+      "lane": "proof",
+      "textSha": "e4f5cdbcba959038",
+      "ref": "test:tests/trace/b32/h-proof-step-rows-b.test.js#[V5-10:032] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 disposable-consumer driving test + batch-25 closure evidence are cited",
+      "basis": "Closure bar met on merged b32/int: the committed renderer artifact docs/release/v5-owner-summary-proof.json (264 records, commit 4285b986, generatedFrom scripts/release/owner-report-from-proof.mjs) carries a record for V5-10:032 whose textSha equals the ledger row's (sentence identity re-pinned by case 1 of h-proof-step-records.test.js) and whose refs resolve to tracked paths, citing the committed shared driving test tests/trace/b25/d-fault-seam-disposable.test.js ([b25-032-disposable] drives the real temp-dir consumer install + injected-interruption surface, positive + contrast) plus the batch-25 closure evidence docs/release/evidence/v5-batch25-closures.json that an independent audit accepted for the identical sentence. Per-row closure case: h-proof-step-rows-b.test.js#[V5-10:032] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 disposable-consumer driving test + batch-25 closure evidence are cited. Guard: the aggregate case 3 of h-proof-step-records.test.js reopens every row whose committed record disappears or drifts.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:032",
+      "lane": "proof",
+      "textSha": "e4f5cdbcba959038",
+      "ref": "test:tests/trace/b32/h-proof-step-rows-b.test.js#[V5-12:032] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 disposable-consumer driving test + batch-25 closure evidence are cited",
+      "basis": "Closure bar met on merged b32/int: the committed renderer artifact docs/release/v5-owner-summary-proof.json (264 records, commit 4285b986, generatedFrom scripts/release/owner-report-from-proof.mjs) carries a record for V5-12:032 whose textSha equals the ledger row's (sentence identity re-pinned by case 1 of h-proof-step-records.test.js) and whose refs resolve to tracked paths, citing the committed shared driving test tests/trace/b25/d-fault-seam-disposable.test.js ([b25-032-disposable] drives the real temp-dir consumer install + injected-interruption surface, positive + contrast) plus the batch-25 closure evidence docs/release/evidence/v5-batch25-closures.json that an independent audit accepted for the identical sentence. Per-row closure case: h-proof-step-rows-b.test.js#[V5-12:032] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 disposable-consumer driving test + batch-25 closure evidence are cited. Guard: the aggregate case 3 of h-proof-step-records.test.js reopens every row whose committed record disappears or drifts.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-14:032",
+      "lane": "proof",
+      "textSha": "e4f5cdbcba959038",
+      "ref": "test:tests/trace/b32/h-proof-step-rows-b.test.js#[V5-14:032] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 disposable-consumer driving test + batch-25 closure evidence are cited",
+      "basis": "Closure bar met on merged b32/int: the committed renderer artifact docs/release/v5-owner-summary-proof.json (264 records, commit 4285b986, generatedFrom scripts/release/owner-report-from-proof.mjs) carries a record for V5-14:032 whose textSha equals the ledger row's (sentence identity re-pinned by case 1 of h-proof-step-records.test.js) and whose refs resolve to tracked paths, citing the committed shared driving test tests/trace/b25/d-fault-seam-disposable.test.js ([b25-032-disposable] drives the real temp-dir consumer install + injected-interruption surface, positive + contrast) plus the batch-25 closure evidence docs/release/evidence/v5-batch25-closures.json that an independent audit accepted for the identical sentence. Per-row closure case: h-proof-step-rows-b.test.js#[V5-14:032] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 disposable-consumer driving test + batch-25 closure evidence are cited. Guard: the aggregate case 3 of h-proof-step-records.test.js reopens every row whose committed record disappears or drifts.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-15:032",
+      "lane": "proof",
+      "textSha": "e4f5cdbcba959038",
+      "ref": "test:tests/trace/b32/h-proof-step-rows-b.test.js#[V5-15:032] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 disposable-consumer driving test + batch-25 closure evidence are cited",
+      "basis": "Closure bar met on merged b32/int: the committed renderer artifact docs/release/v5-owner-summary-proof.json (264 records, commit 4285b986, generatedFrom scripts/release/owner-report-from-proof.mjs) carries a record for V5-15:032 whose textSha equals the ledger row's (sentence identity re-pinned by case 1 of h-proof-step-records.test.js) and whose refs resolve to tracked paths, citing the committed shared driving test tests/trace/b25/d-fault-seam-disposable.test.js ([b25-032-disposable] drives the real temp-dir consumer install + injected-interruption surface, positive + contrast) plus the batch-25 closure evidence docs/release/evidence/v5-batch25-closures.json that an independent audit accepted for the identical sentence. Per-row closure case: h-proof-step-rows-b.test.js#[V5-15:032] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 disposable-consumer driving test + batch-25 closure evidence are cited. Guard: the aggregate case 3 of h-proof-step-records.test.js reopens every row whose committed record disappears or drifts.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:032",
+      "lane": "proof",
+      "textSha": "e4f5cdbcba959038",
+      "ref": "test:tests/trace/b32/h-proof-step-rows-b.test.js#[V5-17:032] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 disposable-consumer driving test + batch-25 closure evidence are cited",
+      "basis": "Closure bar met on merged b32/int: the committed renderer artifact docs/release/v5-owner-summary-proof.json (264 records, commit 4285b986, generatedFrom scripts/release/owner-report-from-proof.mjs) carries a record for V5-17:032 whose textSha equals the ledger row's (sentence identity re-pinned by case 1 of h-proof-step-records.test.js) and whose refs resolve to tracked paths, citing the committed shared driving test tests/trace/b25/d-fault-seam-disposable.test.js ([b25-032-disposable] drives the real temp-dir consumer install + injected-interruption surface, positive + contrast) plus the batch-25 closure evidence docs/release/evidence/v5-batch25-closures.json that an independent audit accepted for the identical sentence. Per-row closure case: h-proof-step-rows-b.test.js#[V5-17:032] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 disposable-consumer driving test + batch-25 closure evidence are cited. Guard: the aggregate case 3 of h-proof-step-records.test.js reopens every row whose committed record disappears or drifts.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:032",
+      "lane": "proof",
+      "textSha": "e4f5cdbcba959038",
+      "ref": "test:tests/trace/b32/h-proof-step-rows-b.test.js#[V5-18:032] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 disposable-consumer driving test + batch-25 closure evidence are cited",
+      "basis": "Closure bar met on merged b32/int: the committed renderer artifact docs/release/v5-owner-summary-proof.json (264 records, commit 4285b986, generatedFrom scripts/release/owner-report-from-proof.mjs) carries a record for V5-18:032 whose textSha equals the ledger row's (sentence identity re-pinned by case 1 of h-proof-step-records.test.js) and whose refs resolve to tracked paths, citing the committed shared driving test tests/trace/b25/d-fault-seam-disposable.test.js ([b25-032-disposable] drives the real temp-dir consumer install + injected-interruption surface, positive + contrast) plus the batch-25 closure evidence docs/release/evidence/v5-batch25-closures.json that an independent audit accepted for the identical sentence. Per-row closure case: h-proof-step-rows-b.test.js#[V5-18:032] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 disposable-consumer driving test + batch-25 closure evidence are cited. Guard: the aggregate case 3 of h-proof-step-records.test.js reopens every row whose committed record disappears or drifts.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-19:032",
+      "lane": "proof",
+      "textSha": "e4f5cdbcba959038",
+      "ref": "test:tests/trace/b32/h-proof-step-rows-b.test.js#[V5-19:032] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 disposable-consumer driving test + batch-25 closure evidence are cited",
+      "basis": "Closure bar met on merged b32/int: the committed renderer artifact docs/release/v5-owner-summary-proof.json (264 records, commit 4285b986, generatedFrom scripts/release/owner-report-from-proof.mjs) carries a record for V5-19:032 whose textSha equals the ledger row's (sentence identity re-pinned by case 1 of h-proof-step-records.test.js) and whose refs resolve to tracked paths, citing the committed shared driving test tests/trace/b25/d-fault-seam-disposable.test.js ([b25-032-disposable] drives the real temp-dir consumer install + injected-interruption surface, positive + contrast) plus the batch-25 closure evidence docs/release/evidence/v5-batch25-closures.json that an independent audit accepted for the identical sentence. Per-row closure case: h-proof-step-rows-b.test.js#[V5-19:032] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 disposable-consumer driving test + batch-25 closure evidence are cited. Guard: the aggregate case 3 of h-proof-step-records.test.js reopens every row whose committed record disappears or drifts.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-20:032",
+      "lane": "proof",
+      "textSha": "e4f5cdbcba959038",
+      "ref": "test:tests/trace/b32/h-proof-step-rows-b.test.js#[V5-20:032] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 disposable-consumer driving test + batch-25 closure evidence are cited",
+      "basis": "Closure bar met on merged b32/int: the committed renderer artifact docs/release/v5-owner-summary-proof.json (264 records, commit 4285b986, generatedFrom scripts/release/owner-report-from-proof.mjs) carries a record for V5-20:032 whose textSha equals the ledger row's (sentence identity re-pinned by case 1 of h-proof-step-records.test.js) and whose refs resolve to tracked paths, citing the committed shared driving test tests/trace/b25/d-fault-seam-disposable.test.js ([b25-032-disposable] drives the real temp-dir consumer install + injected-interruption surface, positive + contrast) plus the batch-25 closure evidence docs/release/evidence/v5-batch25-closures.json that an independent audit accepted for the identical sentence. Per-row closure case: h-proof-step-rows-b.test.js#[V5-20:032] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 disposable-consumer driving test + batch-25 closure evidence are cited. Guard: the aggregate case 3 of h-proof-step-records.test.js reopens every row whose committed record disappears or drifts.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-01:033",
+      "lane": "proof",
+      "textSha": "3d07f8a2b303b654",
+      "ref": "test:tests/trace/b32/h-proof-step-rows-b.test.js#[V5-01:033] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 run-record driving test + batch-25 closure evidence are cited",
+      "basis": "Closure bar met on merged b32/int: the committed renderer artifact docs/release/v5-owner-summary-proof.json (264 records, commit 4285b986, generatedFrom scripts/release/owner-report-from-proof.mjs) carries a record for V5-01:033 whose textSha equals the ledger row's (sentence identity re-pinned by case 1 of h-proof-step-records.test.js) and whose refs resolve to tracked paths, citing the committed shared driving test tests/release/w132RunRecord.test.js (three it()s drive the real run-record fields: source commit + candidate inputs, tool + host versions, actual executed scope) plus docs/release/evidence/impact-bench.json (real host/platform fields) and the batch-25 closure evidence docs/release/evidence/v5-batch25-closures.json that an independent audit accepted for the identical sentence. Per-row closure case: h-proof-step-rows-b.test.js#[V5-01:033] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 run-record driving test + batch-25 closure evidence are cited. Guard: the aggregate case 3 of h-proof-step-records.test.js reopens every row whose committed record disappears or drifts.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-02:033",
+      "lane": "proof",
+      "textSha": "3d07f8a2b303b654",
+      "ref": "test:tests/trace/b32/h-proof-step-rows-b.test.js#[V5-02:033] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 run-record driving test + batch-25 closure evidence are cited",
+      "basis": "Closure bar met on merged b32/int: the committed renderer artifact docs/release/v5-owner-summary-proof.json (264 records, commit 4285b986, generatedFrom scripts/release/owner-report-from-proof.mjs) carries a record for V5-02:033 whose textSha equals the ledger row's (sentence identity re-pinned by case 1 of h-proof-step-records.test.js) and whose refs resolve to tracked paths, citing the committed shared driving test tests/release/w132RunRecord.test.js (three it()s drive the real run-record fields: source commit + candidate inputs, tool + host versions, actual executed scope) plus docs/release/evidence/impact-bench.json (real host/platform fields) and the batch-25 closure evidence docs/release/evidence/v5-batch25-closures.json that an independent audit accepted for the identical sentence. Per-row closure case: h-proof-step-rows-b.test.js#[V5-02:033] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 run-record driving test + batch-25 closure evidence are cited. Guard: the aggregate case 3 of h-proof-step-records.test.js reopens every row whose committed record disappears or drifts.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-03:033",
+      "lane": "proof",
+      "textSha": "3d07f8a2b303b654",
+      "ref": "test:tests/trace/b32/h-proof-step-rows-b.test.js#[V5-03:033] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 run-record driving test + batch-25 closure evidence are cited",
+      "basis": "Closure bar met on merged b32/int: the committed renderer artifact docs/release/v5-owner-summary-proof.json (264 records, commit 4285b986, generatedFrom scripts/release/owner-report-from-proof.mjs) carries a record for V5-03:033 whose textSha equals the ledger row's (sentence identity re-pinned by case 1 of h-proof-step-records.test.js) and whose refs resolve to tracked paths, citing the committed shared driving test tests/release/w132RunRecord.test.js (three it()s drive the real run-record fields: source commit + candidate inputs, tool + host versions, actual executed scope) plus docs/release/evidence/impact-bench.json (real host/platform fields) and the batch-25 closure evidence docs/release/evidence/v5-batch25-closures.json that an independent audit accepted for the identical sentence. Per-row closure case: h-proof-step-rows-b.test.js#[V5-03:033] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 run-record driving test + batch-25 closure evidence are cited. Guard: the aggregate case 3 of h-proof-step-records.test.js reopens every row whose committed record disappears or drifts.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-04:033",
+      "lane": "proof",
+      "textSha": "3d07f8a2b303b654",
+      "ref": "test:tests/trace/b32/h-proof-step-rows-b.test.js#[V5-04:033] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 run-record driving test + batch-25 closure evidence are cited",
+      "basis": "Closure bar met on merged b32/int: the committed renderer artifact docs/release/v5-owner-summary-proof.json (264 records, commit 4285b986, generatedFrom scripts/release/owner-report-from-proof.mjs) carries a record for V5-04:033 whose textSha equals the ledger row's (sentence identity re-pinned by case 1 of h-proof-step-records.test.js) and whose refs resolve to tracked paths, citing the committed shared driving test tests/release/w132RunRecord.test.js (three it()s drive the real run-record fields: source commit + candidate inputs, tool + host versions, actual executed scope) plus docs/release/evidence/impact-bench.json (real host/platform fields) and the batch-25 closure evidence docs/release/evidence/v5-batch25-closures.json that an independent audit accepted for the identical sentence. Per-row closure case: h-proof-step-rows-b.test.js#[V5-04:033] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 run-record driving test + batch-25 closure evidence are cited. Guard: the aggregate case 3 of h-proof-step-records.test.js reopens every row whose committed record disappears or drifts.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-06:033",
+      "lane": "proof",
+      "textSha": "3d07f8a2b303b654",
+      "ref": "test:tests/trace/b32/h-proof-step-rows-b.test.js#[V5-06:033] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 run-record driving test + batch-25 closure evidence are cited",
+      "basis": "Closure bar met on merged b32/int: the committed renderer artifact docs/release/v5-owner-summary-proof.json (264 records, commit 4285b986, generatedFrom scripts/release/owner-report-from-proof.mjs) carries a record for V5-06:033 whose textSha equals the ledger row's (sentence identity re-pinned by case 1 of h-proof-step-records.test.js) and whose refs resolve to tracked paths, citing the committed shared driving test tests/release/w132RunRecord.test.js (three it()s drive the real run-record fields: source commit + candidate inputs, tool + host versions, actual executed scope) plus docs/release/evidence/impact-bench.json (real host/platform fields) and the batch-25 closure evidence docs/release/evidence/v5-batch25-closures.json that an independent audit accepted for the identical sentence. Per-row closure case: h-proof-step-rows-b.test.js#[V5-06:033] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 run-record driving test + batch-25 closure evidence are cited. Guard: the aggregate case 3 of h-proof-step-records.test.js reopens every row whose committed record disappears or drifts.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-08:033",
+      "lane": "proof",
+      "textSha": "3d07f8a2b303b654",
+      "ref": "test:tests/trace/b32/h-proof-step-rows-b.test.js#[V5-08:033] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 run-record driving test + batch-25 closure evidence are cited",
+      "basis": "Closure bar met on merged b32/int: the committed renderer artifact docs/release/v5-owner-summary-proof.json (264 records, commit 4285b986, generatedFrom scripts/release/owner-report-from-proof.mjs) carries a record for V5-08:033 whose textSha equals the ledger row's (sentence identity re-pinned by case 1 of h-proof-step-records.test.js) and whose refs resolve to tracked paths, citing the committed shared driving test tests/release/w132RunRecord.test.js (three it()s drive the real run-record fields: source commit + candidate inputs, tool + host versions, actual executed scope) plus docs/release/evidence/impact-bench.json (real host/platform fields) and the batch-25 closure evidence docs/release/evidence/v5-batch25-closures.json that an independent audit accepted for the identical sentence. Per-row closure case: h-proof-step-rows-b.test.js#[V5-08:033] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 run-record driving test + batch-25 closure evidence are cited. Guard: the aggregate case 3 of h-proof-step-records.test.js reopens every row whose committed record disappears or drifts.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-09:033",
+      "lane": "proof",
+      "textSha": "3d07f8a2b303b654",
+      "ref": "test:tests/trace/b32/h-proof-step-rows-b.test.js#[V5-09:033] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 run-record driving test + batch-25 closure evidence are cited",
+      "basis": "Closure bar met on merged b32/int: the committed renderer artifact docs/release/v5-owner-summary-proof.json (264 records, commit 4285b986, generatedFrom scripts/release/owner-report-from-proof.mjs) carries a record for V5-09:033 whose textSha equals the ledger row's (sentence identity re-pinned by case 1 of h-proof-step-records.test.js) and whose refs resolve to tracked paths, citing the committed shared driving test tests/release/w132RunRecord.test.js (three it()s drive the real run-record fields: source commit + candidate inputs, tool + host versions, actual executed scope) plus docs/release/evidence/impact-bench.json (real host/platform fields) and the batch-25 closure evidence docs/release/evidence/v5-batch25-closures.json that an independent audit accepted for the identical sentence. Per-row closure case: h-proof-step-rows-b.test.js#[V5-09:033] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 run-record driving test + batch-25 closure evidence are cited. Guard: the aggregate case 3 of h-proof-step-records.test.js reopens every row whose committed record disappears or drifts.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-10:033",
+      "lane": "proof",
+      "textSha": "3d07f8a2b303b654",
+      "ref": "test:tests/trace/b32/h-proof-step-rows-b.test.js#[V5-10:033] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 run-record driving test + batch-25 closure evidence are cited",
+      "basis": "Closure bar met on merged b32/int: the committed renderer artifact docs/release/v5-owner-summary-proof.json (264 records, commit 4285b986, generatedFrom scripts/release/owner-report-from-proof.mjs) carries a record for V5-10:033 whose textSha equals the ledger row's (sentence identity re-pinned by case 1 of h-proof-step-records.test.js) and whose refs resolve to tracked paths, citing the committed shared driving test tests/release/w132RunRecord.test.js (three it()s drive the real run-record fields: source commit + candidate inputs, tool + host versions, actual executed scope) plus docs/release/evidence/impact-bench.json (real host/platform fields) and the batch-25 closure evidence docs/release/evidence/v5-batch25-closures.json that an independent audit accepted for the identical sentence. Per-row closure case: h-proof-step-rows-b.test.js#[V5-10:033] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 run-record driving test + batch-25 closure evidence are cited. Guard: the aggregate case 3 of h-proof-step-records.test.js reopens every row whose committed record disappears or drifts.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:033",
+      "lane": "proof",
+      "textSha": "3d07f8a2b303b654",
+      "ref": "test:tests/trace/b32/h-proof-step-rows-b.test.js#[V5-12:033] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 run-record driving test + batch-25 closure evidence are cited",
+      "basis": "Closure bar met on merged b32/int: the committed renderer artifact docs/release/v5-owner-summary-proof.json (264 records, commit 4285b986, generatedFrom scripts/release/owner-report-from-proof.mjs) carries a record for V5-12:033 whose textSha equals the ledger row's (sentence identity re-pinned by case 1 of h-proof-step-records.test.js) and whose refs resolve to tracked paths, citing the committed shared driving test tests/release/w132RunRecord.test.js (three it()s drive the real run-record fields: source commit + candidate inputs, tool + host versions, actual executed scope) plus docs/release/evidence/impact-bench.json (real host/platform fields) and the batch-25 closure evidence docs/release/evidence/v5-batch25-closures.json that an independent audit accepted for the identical sentence. Per-row closure case: h-proof-step-rows-b.test.js#[V5-12:033] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 run-record driving test + batch-25 closure evidence are cited. Guard: the aggregate case 3 of h-proof-step-records.test.js reopens every row whose committed record disappears or drifts.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-14:033",
+      "lane": "proof",
+      "textSha": "3d07f8a2b303b654",
+      "ref": "test:tests/trace/b32/h-proof-step-rows-b.test.js#[V5-14:033] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 run-record driving test + batch-25 closure evidence are cited",
+      "basis": "Closure bar met on merged b32/int: the committed renderer artifact docs/release/v5-owner-summary-proof.json (264 records, commit 4285b986, generatedFrom scripts/release/owner-report-from-proof.mjs) carries a record for V5-14:033 whose textSha equals the ledger row's (sentence identity re-pinned by case 1 of h-proof-step-records.test.js) and whose refs resolve to tracked paths, citing the committed shared driving test tests/release/w132RunRecord.test.js (three it()s drive the real run-record fields: source commit + candidate inputs, tool + host versions, actual executed scope) plus docs/release/evidence/impact-bench.json (real host/platform fields) and the batch-25 closure evidence docs/release/evidence/v5-batch25-closures.json that an independent audit accepted for the identical sentence. Per-row closure case: h-proof-step-rows-b.test.js#[V5-14:033] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 run-record driving test + batch-25 closure evidence are cited. Guard: the aggregate case 3 of h-proof-step-records.test.js reopens every row whose committed record disappears or drifts.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-15:033",
+      "lane": "proof",
+      "textSha": "3d07f8a2b303b654",
+      "ref": "test:tests/trace/b32/h-proof-step-rows-b.test.js#[V5-15:033] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 run-record driving test + batch-25 closure evidence are cited",
+      "basis": "Closure bar met on merged b32/int: the committed renderer artifact docs/release/v5-owner-summary-proof.json (264 records, commit 4285b986, generatedFrom scripts/release/owner-report-from-proof.mjs) carries a record for V5-15:033 whose textSha equals the ledger row's (sentence identity re-pinned by case 1 of h-proof-step-records.test.js) and whose refs resolve to tracked paths, citing the committed shared driving test tests/release/w132RunRecord.test.js (three it()s drive the real run-record fields: source commit + candidate inputs, tool + host versions, actual executed scope) plus docs/release/evidence/impact-bench.json (real host/platform fields) and the batch-25 closure evidence docs/release/evidence/v5-batch25-closures.json that an independent audit accepted for the identical sentence. Per-row closure case: h-proof-step-rows-b.test.js#[V5-15:033] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 run-record driving test + batch-25 closure evidence are cited. Guard: the aggregate case 3 of h-proof-step-records.test.js reopens every row whose committed record disappears or drifts.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:033",
+      "lane": "proof",
+      "textSha": "3d07f8a2b303b654",
+      "ref": "test:tests/trace/b32/h-proof-step-rows-b.test.js#[V5-17:033] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 run-record driving test + batch-25 closure evidence are cited",
+      "basis": "Closure bar met on merged b32/int: the committed renderer artifact docs/release/v5-owner-summary-proof.json (264 records, commit 4285b986, generatedFrom scripts/release/owner-report-from-proof.mjs) carries a record for V5-17:033 whose textSha equals the ledger row's (sentence identity re-pinned by case 1 of h-proof-step-records.test.js) and whose refs resolve to tracked paths, citing the committed shared driving test tests/release/w132RunRecord.test.js (three it()s drive the real run-record fields: source commit + candidate inputs, tool + host versions, actual executed scope) plus docs/release/evidence/impact-bench.json (real host/platform fields) and the batch-25 closure evidence docs/release/evidence/v5-batch25-closures.json that an independent audit accepted for the identical sentence. Per-row closure case: h-proof-step-rows-b.test.js#[V5-17:033] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 run-record driving test + batch-25 closure evidence are cited. Guard: the aggregate case 3 of h-proof-step-records.test.js reopens every row whose committed record disappears or drifts.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-20:033",
+      "lane": "proof",
+      "textSha": "3d07f8a2b303b654",
+      "ref": "test:tests/trace/b32/h-proof-step-rows-b.test.js#[V5-20:033] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 run-record driving test + batch-25 closure evidence are cited",
+      "basis": "Closure bar met on merged b32/int: the committed renderer artifact docs/release/v5-owner-summary-proof.json (264 records, commit 4285b986, generatedFrom scripts/release/owner-report-from-proof.mjs) carries a record for V5-20:033 whose textSha equals the ledger row's (sentence identity re-pinned by case 1 of h-proof-step-records.test.js) and whose refs resolve to tracked paths, citing the committed shared driving test tests/release/w132RunRecord.test.js (three it()s drive the real run-record fields: source commit + candidate inputs, tool + host versions, actual executed scope) plus docs/release/evidence/impact-bench.json (real host/platform fields) and the batch-25 closure evidence docs/release/evidence/v5-batch25-closures.json that an independent audit accepted for the identical sentence. Per-row closure case: h-proof-step-rows-b.test.js#[V5-20:033] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 run-record driving test + batch-25 closure evidence are cited. Guard: the aggregate case 3 of h-proof-step-records.test.js reopens every row whose committed record disappears or drifts.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-01:038",
+      "lane": "proof",
+      "textSha": "489de2f047c2a336",
+      "ref": "test:tests/trace/b32/h-proof-step-rows-b.test.js#[V5-01:038] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 task-representation driving test + batch-25 closure evidence are cited",
+      "basis": "Closure bar met on merged b32/int: the committed renderer artifact docs/release/v5-owner-summary-proof.json (264 records, commit 4285b986, generatedFrom scripts/release/owner-report-from-proof.mjs) carries a record for V5-01:038 whose textSha equals the ledger row's (sentence identity re-pinned by case 1 of h-proof-step-records.test.js) and whose refs resolve to tracked paths, citing the committed shared driving test tests/trace/b25/task-representation.test.js ([sentence-038] drives the real task/handoff representation: crosswalk, milestone progress, bound evidence, blocker shown by nextStep, no side file) plus the batch-25 closure evidence docs/release/evidence/v5-batch25-closures.json that an independent audit accepted for the identical sentence. Per-row closure case: h-proof-step-rows-b.test.js#[V5-01:038] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 task-representation driving test + batch-25 closure evidence are cited. Guard: the aggregate case 3 of h-proof-step-records.test.js reopens every row whose committed record disappears or drifts.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-02:038",
+      "lane": "proof",
+      "textSha": "489de2f047c2a336",
+      "ref": "test:tests/trace/b32/h-proof-step-rows-b.test.js#[V5-02:038] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 task-representation driving test + batch-25 closure evidence are cited",
+      "basis": "Closure bar met on merged b32/int: the committed renderer artifact docs/release/v5-owner-summary-proof.json (264 records, commit 4285b986, generatedFrom scripts/release/owner-report-from-proof.mjs) carries a record for V5-02:038 whose textSha equals the ledger row's (sentence identity re-pinned by case 1 of h-proof-step-records.test.js) and whose refs resolve to tracked paths, citing the committed shared driving test tests/trace/b25/task-representation.test.js ([sentence-038] drives the real task/handoff representation: crosswalk, milestone progress, bound evidence, blocker shown by nextStep, no side file) plus the batch-25 closure evidence docs/release/evidence/v5-batch25-closures.json that an independent audit accepted for the identical sentence. Per-row closure case: h-proof-step-rows-b.test.js#[V5-02:038] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 task-representation driving test + batch-25 closure evidence are cited. Guard: the aggregate case 3 of h-proof-step-records.test.js reopens every row whose committed record disappears or drifts.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-03:038",
+      "lane": "proof",
+      "textSha": "489de2f047c2a336",
+      "ref": "test:tests/trace/b32/h-proof-step-rows-b.test.js#[V5-03:038] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 task-representation driving test + batch-25 closure evidence are cited",
+      "basis": "Closure bar met on merged b32/int: the committed renderer artifact docs/release/v5-owner-summary-proof.json (264 records, commit 4285b986, generatedFrom scripts/release/owner-report-from-proof.mjs) carries a record for V5-03:038 whose textSha equals the ledger row's (sentence identity re-pinned by case 1 of h-proof-step-records.test.js) and whose refs resolve to tracked paths, citing the committed shared driving test tests/trace/b25/task-representation.test.js ([sentence-038] drives the real task/handoff representation: crosswalk, milestone progress, bound evidence, blocker shown by nextStep, no side file) plus the batch-25 closure evidence docs/release/evidence/v5-batch25-closures.json that an independent audit accepted for the identical sentence. Per-row closure case: h-proof-step-rows-b.test.js#[V5-03:038] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 task-representation driving test + batch-25 closure evidence are cited. Guard: the aggregate case 3 of h-proof-step-records.test.js reopens every row whose committed record disappears or drifts.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-04:038",
+      "lane": "proof",
+      "textSha": "489de2f047c2a336",
+      "ref": "test:tests/trace/b32/h-proof-step-rows-b.test.js#[V5-04:038] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 task-representation driving test + batch-25 closure evidence are cited",
+      "basis": "Closure bar met on merged b32/int: the committed renderer artifact docs/release/v5-owner-summary-proof.json (264 records, commit 4285b986, generatedFrom scripts/release/owner-report-from-proof.mjs) carries a record for V5-04:038 whose textSha equals the ledger row's (sentence identity re-pinned by case 1 of h-proof-step-records.test.js) and whose refs resolve to tracked paths, citing the committed shared driving test tests/trace/b25/task-representation.test.js ([sentence-038] drives the real task/handoff representation: crosswalk, milestone progress, bound evidence, blocker shown by nextStep, no side file) plus the batch-25 closure evidence docs/release/evidence/v5-batch25-closures.json that an independent audit accepted for the identical sentence. Per-row closure case: h-proof-step-rows-b.test.js#[V5-04:038] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 task-representation driving test + batch-25 closure evidence are cited. Guard: the aggregate case 3 of h-proof-step-records.test.js reopens every row whose committed record disappears or drifts.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-05:038",
+      "lane": "proof",
+      "textSha": "489de2f047c2a336",
+      "ref": "test:tests/trace/b32/h-proof-step-rows-b.test.js#[V5-05:038] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 task-representation driving test + batch-25 closure evidence are cited",
+      "basis": "Closure bar met on merged b32/int: the committed renderer artifact docs/release/v5-owner-summary-proof.json (264 records, commit 4285b986, generatedFrom scripts/release/owner-report-from-proof.mjs) carries a record for V5-05:038 whose textSha equals the ledger row's (sentence identity re-pinned by case 1 of h-proof-step-records.test.js) and whose refs resolve to tracked paths, citing the committed shared driving test tests/trace/b25/task-representation.test.js ([sentence-038] drives the real task/handoff representation: crosswalk, milestone progress, bound evidence, blocker shown by nextStep, no side file) plus the batch-25 closure evidence docs/release/evidence/v5-batch25-closures.json that an independent audit accepted for the identical sentence. Per-row closure case: h-proof-step-rows-b.test.js#[V5-05:038] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 task-representation driving test + batch-25 closure evidence are cited. Guard: the aggregate case 3 of h-proof-step-records.test.js reopens every row whose committed record disappears or drifts.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-06:038",
+      "lane": "proof",
+      "textSha": "489de2f047c2a336",
+      "ref": "test:tests/trace/b32/h-proof-step-rows-b.test.js#[V5-06:038] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 task-representation driving test + batch-25 closure evidence are cited",
+      "basis": "Closure bar met on merged b32/int: the committed renderer artifact docs/release/v5-owner-summary-proof.json (264 records, commit 4285b986, generatedFrom scripts/release/owner-report-from-proof.mjs) carries a record for V5-06:038 whose textSha equals the ledger row's (sentence identity re-pinned by case 1 of h-proof-step-records.test.js) and whose refs resolve to tracked paths, citing the committed shared driving test tests/trace/b25/task-representation.test.js ([sentence-038] drives the real task/handoff representation: crosswalk, milestone progress, bound evidence, blocker shown by nextStep, no side file) plus the batch-25 closure evidence docs/release/evidence/v5-batch25-closures.json that an independent audit accepted for the identical sentence. Per-row closure case: h-proof-step-rows-b.test.js#[V5-06:038] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 task-representation driving test + batch-25 closure evidence are cited. Guard: the aggregate case 3 of h-proof-step-records.test.js reopens every row whose committed record disappears or drifts.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-09:038",
+      "lane": "proof",
+      "textSha": "489de2f047c2a336",
+      "ref": "test:tests/trace/b32/h-proof-step-rows-b.test.js#[V5-09:038] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 task-representation driving test + batch-25 closure evidence are cited",
+      "basis": "Closure bar met on merged b32/int: the committed renderer artifact docs/release/v5-owner-summary-proof.json (264 records, commit 4285b986, generatedFrom scripts/release/owner-report-from-proof.mjs) carries a record for V5-09:038 whose textSha equals the ledger row's (sentence identity re-pinned by case 1 of h-proof-step-records.test.js) and whose refs resolve to tracked paths, citing the committed shared driving test tests/trace/b25/task-representation.test.js ([sentence-038] drives the real task/handoff representation: crosswalk, milestone progress, bound evidence, blocker shown by nextStep, no side file) plus the batch-25 closure evidence docs/release/evidence/v5-batch25-closures.json that an independent audit accepted for the identical sentence. Per-row closure case: h-proof-step-rows-b.test.js#[V5-09:038] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 task-representation driving test + batch-25 closure evidence are cited. Guard: the aggregate case 3 of h-proof-step-records.test.js reopens every row whose committed record disappears or drifts.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-10:038",
+      "lane": "proof",
+      "textSha": "489de2f047c2a336",
+      "ref": "test:tests/trace/b32/h-proof-step-rows-b.test.js#[V5-10:038] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 task-representation driving test + batch-25 closure evidence are cited",
+      "basis": "Closure bar met on merged b32/int: the committed renderer artifact docs/release/v5-owner-summary-proof.json (264 records, commit 4285b986, generatedFrom scripts/release/owner-report-from-proof.mjs) carries a record for V5-10:038 whose textSha equals the ledger row's (sentence identity re-pinned by case 1 of h-proof-step-records.test.js) and whose refs resolve to tracked paths, citing the committed shared driving test tests/trace/b25/task-representation.test.js ([sentence-038] drives the real task/handoff representation: crosswalk, milestone progress, bound evidence, blocker shown by nextStep, no side file) plus the batch-25 closure evidence docs/release/evidence/v5-batch25-closures.json that an independent audit accepted for the identical sentence. Per-row closure case: h-proof-step-rows-b.test.js#[V5-10:038] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 task-representation driving test + batch-25 closure evidence are cited. Guard: the aggregate case 3 of h-proof-step-records.test.js reopens every row whose committed record disappears or drifts.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:038",
+      "lane": "proof",
+      "textSha": "489de2f047c2a336",
+      "ref": "test:tests/trace/b32/h-proof-step-rows-b.test.js#[V5-12:038] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 task-representation driving test + batch-25 closure evidence are cited",
+      "basis": "Closure bar met on merged b32/int: the committed renderer artifact docs/release/v5-owner-summary-proof.json (264 records, commit 4285b986, generatedFrom scripts/release/owner-report-from-proof.mjs) carries a record for V5-12:038 whose textSha equals the ledger row's (sentence identity re-pinned by case 1 of h-proof-step-records.test.js) and whose refs resolve to tracked paths, citing the committed shared driving test tests/trace/b25/task-representation.test.js ([sentence-038] drives the real task/handoff representation: crosswalk, milestone progress, bound evidence, blocker shown by nextStep, no side file) plus the batch-25 closure evidence docs/release/evidence/v5-batch25-closures.json that an independent audit accepted for the identical sentence. Per-row closure case: h-proof-step-rows-b.test.js#[V5-12:038] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 task-representation driving test + batch-25 closure evidence are cited. Guard: the aggregate case 3 of h-proof-step-records.test.js reopens every row whose committed record disappears or drifts.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-14:038",
+      "lane": "proof",
+      "textSha": "489de2f047c2a336",
+      "ref": "test:tests/trace/b32/h-proof-step-rows-b.test.js#[V5-14:038] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 task-representation driving test + batch-25 closure evidence are cited",
+      "basis": "Closure bar met on merged b32/int: the committed renderer artifact docs/release/v5-owner-summary-proof.json (264 records, commit 4285b986, generatedFrom scripts/release/owner-report-from-proof.mjs) carries a record for V5-14:038 whose textSha equals the ledger row's (sentence identity re-pinned by case 1 of h-proof-step-records.test.js) and whose refs resolve to tracked paths, citing the committed shared driving test tests/trace/b25/task-representation.test.js ([sentence-038] drives the real task/handoff representation: crosswalk, milestone progress, bound evidence, blocker shown by nextStep, no side file) plus the batch-25 closure evidence docs/release/evidence/v5-batch25-closures.json that an independent audit accepted for the identical sentence. Per-row closure case: h-proof-step-rows-b.test.js#[V5-14:038] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 task-representation driving test + batch-25 closure evidence are cited. Guard: the aggregate case 3 of h-proof-step-records.test.js reopens every row whose committed record disappears or drifts.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-15:038",
+      "lane": "proof",
+      "textSha": "489de2f047c2a336",
+      "ref": "test:tests/trace/b32/h-proof-step-rows-b.test.js#[V5-15:038] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 task-representation driving test + batch-25 closure evidence are cited",
+      "basis": "Closure bar met on merged b32/int: the committed renderer artifact docs/release/v5-owner-summary-proof.json (264 records, commit 4285b986, generatedFrom scripts/release/owner-report-from-proof.mjs) carries a record for V5-15:038 whose textSha equals the ledger row's (sentence identity re-pinned by case 1 of h-proof-step-records.test.js) and whose refs resolve to tracked paths, citing the committed shared driving test tests/trace/b25/task-representation.test.js ([sentence-038] drives the real task/handoff representation: crosswalk, milestone progress, bound evidence, blocker shown by nextStep, no side file) plus the batch-25 closure evidence docs/release/evidence/v5-batch25-closures.json that an independent audit accepted for the identical sentence. Per-row closure case: h-proof-step-rows-b.test.js#[V5-15:038] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 task-representation driving test + batch-25 closure evidence are cited. Guard: the aggregate case 3 of h-proof-step-records.test.js reopens every row whose committed record disappears or drifts.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:038",
+      "lane": "proof",
+      "textSha": "489de2f047c2a336",
+      "ref": "test:tests/trace/b32/h-proof-step-rows-b.test.js#[V5-17:038] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 task-representation driving test + batch-25 closure evidence are cited",
+      "basis": "Closure bar met on merged b32/int: the committed renderer artifact docs/release/v5-owner-summary-proof.json (264 records, commit 4285b986, generatedFrom scripts/release/owner-report-from-proof.mjs) carries a record for V5-17:038 whose textSha equals the ledger row's (sentence identity re-pinned by case 1 of h-proof-step-records.test.js) and whose refs resolve to tracked paths, citing the committed shared driving test tests/trace/b25/task-representation.test.js ([sentence-038] drives the real task/handoff representation: crosswalk, milestone progress, bound evidence, blocker shown by nextStep, no side file) plus the batch-25 closure evidence docs/release/evidence/v5-batch25-closures.json that an independent audit accepted for the identical sentence. Per-row closure case: h-proof-step-rows-b.test.js#[V5-17:038] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 task-representation driving test + batch-25 closure evidence are cited. Guard: the aggregate case 3 of h-proof-step-records.test.js reopens every row whose committed record disappears or drifts.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:038",
+      "lane": "proof",
+      "textSha": "489de2f047c2a336",
+      "ref": "test:tests/trace/b32/h-proof-step-rows-b.test.js#[V5-18:038] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 task-representation driving test + batch-25 closure evidence are cited",
+      "basis": "Closure bar met on merged b32/int: the committed renderer artifact docs/release/v5-owner-summary-proof.json (264 records, commit 4285b986, generatedFrom scripts/release/owner-report-from-proof.mjs) carries a record for V5-18:038 whose textSha equals the ledger row's (sentence identity re-pinned by case 1 of h-proof-step-records.test.js) and whose refs resolve to tracked paths, citing the committed shared driving test tests/trace/b25/task-representation.test.js ([sentence-038] drives the real task/handoff representation: crosswalk, milestone progress, bound evidence, blocker shown by nextStep, no side file) plus the batch-25 closure evidence docs/release/evidence/v5-batch25-closures.json that an independent audit accepted for the identical sentence. Per-row closure case: h-proof-step-rows-b.test.js#[V5-18:038] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 task-representation driving test + batch-25 closure evidence are cited. Guard: the aggregate case 3 of h-proof-step-records.test.js reopens every row whose committed record disappears or drifts.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-20:038",
+      "lane": "proof",
+      "textSha": "489de2f047c2a336",
+      "ref": "test:tests/trace/b32/h-proof-step-rows-b.test.js#[V5-20:038] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 task-representation driving test + batch-25 closure evidence are cited",
+      "basis": "Closure bar met on merged b32/int: the committed renderer artifact docs/release/v5-owner-summary-proof.json (264 records, commit 4285b986, generatedFrom scripts/release/owner-report-from-proof.mjs) carries a record for V5-20:038 whose textSha equals the ledger row's (sentence identity re-pinned by case 1 of h-proof-step-records.test.js) and whose refs resolve to tracked paths, citing the committed shared driving test tests/trace/b25/task-representation.test.js ([sentence-038] drives the real task/handoff representation: crosswalk, milestone progress, bound evidence, blocker shown by nextStep, no side file) plus the batch-25 closure evidence docs/release/evidence/v5-batch25-closures.json that an independent audit accepted for the identical sentence. Per-row closure case: h-proof-step-rows-b.test.js#[V5-20:038] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 task-representation driving test + batch-25 closure evidence are cited. Guard: the aggregate case 3 of h-proof-step-records.test.js reopens every row whose committed record disappears or drifts.",
+      "outcome": "accepted"
+    }
+  ]
+}
