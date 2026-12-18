@@ -78,6 +78,60 @@ async function findLedgerRunProof(projectRoot, ref, { now = Date.now() } = {}) {
   return null;
 }
 
+// b30 (V5-09:438 / V5-10:415): a journaled verify.run of the same command (or a receipt citing its result sha) is a
+// recorded passing run — but only when it was observed on the CURRENT candidate; a run recorded on an older candidate
+// never proves the current one.
+async function findJournalRunProof(projectRoot, missionId, ref, store, evMod) {
+  let events;
+  try { events = store.readEvents(projectRoot, missionId); } catch { return null; }
+  const want = normCmd(ref);
+  const cur = evMod?.candidateOf ? evMod.candidateOf(projectRoot) : null;
+  for (const e of [...(events || [])].reverse()) {
+    const d = e?.data;
+    if (e?.kind !== 'verify.run' || d?.status !== 'passed') continue;
+    if (normCmd(d.command || d.invocation) !== want && !(d.observed?.sha256 && String(ref).includes(d.observed.sha256))) continue;
+    // fail-closed on candidate scope: a recorded run without a candidate, or on another one, is not current proof
+    if (!d.candidate || !cur || d.candidate.head !== cur.head || d.candidate.dirtySha !== cur.dirtySha) continue;
+    return { sha256: d.observed?.sha256 || null };
+  }
+  return null;
+}
+
+// b30: a receipt ref that names a recorded dispatch/job id cites provenance the mission actually stores.
+async function refCitesRecordedWork(projectRoot, missionId, ref, store, planMod) {
+  let events = [];
+  try { events = store.readEvents(projectRoot, missionId); } catch { return false; }
+  if (events.some((e) => e.kind === 'dispatch' && e.data?.toolUseId === ref)) return true;
+  try { return (planMod?.readPlan(projectRoot, missionId)?.jobs || []).some((j) => String(j.jobId || '') === ref); } catch { return false; }
+}
+
+// b30 (V5-09:438 / V5-10:415): a --job/--worktree origin is provenance only when THIS mission actually recorded it —
+// a dispatch/job.start for the id, or a worktree the mission claimed (`ukit mission worktree claim`) / dispatched in.
+// A ghost origin warns at the record; the closure audit refuses it either way.
+async function originResolves(projectRoot, missionId, origin, store, planMod, wb) {
+  const out = { job: false, worktree: false };
+  let events = [];
+  try { events = store.readEvents(projectRoot, missionId) || []; } catch { /* unrecorded */ }
+  if (origin.jobId) {
+    let jobs = [];
+    try { jobs = planMod?.readPlan(projectRoot, missionId)?.jobs || []; } catch { /* unrecorded */ }
+    const jid = String(origin.jobId);
+    out.job = events.some((e) => e.kind === 'dispatch' && String(e.data?.toolUseId || '') === jid)
+      || events.some((e) => e.kind === 'job.start' && String(e.data?.jobId || '') === jid)
+      || jobs.some((x) => String(x.jobId || '') === jid);
+  }
+  if (origin.worktree) {
+    const w = String(origin.worktree);
+    let claimed = {};
+    try { claimed = wb?.claimOwners ? wb.claimOwners(projectRoot) : {}; } catch { /* unclaimed */ }
+    out.worktree = Boolean(claimed[w]) || events.some((e) => e.kind === 'dispatch' && String(e.data?.worktree || '') === w);
+    if (!out.worktree) {
+      try { out.worktree = Boolean(claimed[fs.realpathSync(w)]); } catch { /* not a real path */ }
+    }
+  }
+  return out;
+}
+
 function runVerificationCommand(projectRoot, ref) {
   const res = spawnSync(ref, { cwd: projectRoot, shell: true, encoding: 'utf8', timeout: RUN_TIMEOUT_MS(), maxBuffer: 16 * 1024 * 1024 });
   const out = `${res.stdout || ''}${res.stderr || ''}`;
@@ -755,6 +809,18 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
         if (stop?.promptId) ownerStop = String(stop.promptId).slice(0, 40);
       } catch { /* the STOP binding is best-effort; the verify itself never depends on it */ }
       let runBound = null;
+      // b30 (V5-09:438 / V5-10:415): a receipt is a claim about a run made outside UKit's observation. When the cited
+      // ref resolves to a passing run this mission actually recorded (session execution ledger, or a journaled
+      // verify.run of the same command on the current candidate / its result sha), the record carries that run
+      // binding; otherwise it stays unbound and the closure audit will not let the mission rest on it.
+      if (kind === 'receipt') {
+        const ledgerProof = await findLedgerRunProof(projectRoot, ref);
+        if (ledgerProof) runBound = { exitCode: 0, via: ledgerProof.source, ts: Date.now() };
+        else {
+          const journalProof = await findJournalRunProof(projectRoot, missionId, ref, store, evMod);
+          if (journalProof) runBound = { exitCode: 0, via: 'journal', ...(journalProof.sha256 ? { sha256: journalProof.sha256 } : {}), ts: Date.now() };
+        }
+      }
       // An UNKNOWN/unavailable result is no evidence at all: let the graph reject it with its own reason.
       if (kind === 'test' && !/^\s*(unknown|unavailable)\s*(:.*)?$/i.test(ref)) {
         if (runIt) {
@@ -832,6 +898,19 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
       const r = m.persisted || { ok: true };
       if (!r?.ok) { fail(`evidence not persisted: ${String(r?.error || 'unknown error').slice(0, 120)}`); return; }
       if (ok.length) log(safe(`[UKit] mission: verified ${ok.join(', ')} by ${kind} ${ref}${r.spooled ? ` (${r.spooled} event(s) spooled; lock busy, applied on next write)` : ''}`));
+      // b30 (V5-09:438 / V5-10:415): an unbound receipt is a free-text claim — named at the record so the owner sees
+      // that the closure audit will not rest final acceptance on it.
+      if (ok.length && kind === 'receipt' && !runBound && !files && !origin.jobId && !origin.worktree
+        && !(await refCitesRecordedWork(projectRoot, missionId, ref, store, await load(projectRoot, 'plan.mjs')))) {
+        log(safe(`[UKit] mission: warning: receipt "${ref.slice(0, 80)}" carries no run provenance (no files, job, worktree or recorded run) — it will not satisfy the closure audit until it is bound.`));
+      }
+      // b30 (V5-09:438 / V5-10:415): a --job/--worktree origin counts as provenance only when this mission actually
+      // recorded it; a ghost origin is named at the record — the closure audit refuses it regardless of the warning.
+      if (ok.length && kind === 'receipt' && (origin.jobId || origin.worktree)) {
+        const o = await originResolves(projectRoot, missionId, origin, store, await load(projectRoot, 'plan.mjs'), await load(projectRoot, 'worktree-binding.mjs'));
+        if (origin.jobId && !o.job) log(safe(`[UKit] mission: warning: receipt --job "${String(origin.jobId).slice(0, 80)}" names no dispatch or job this mission recorded — it will not satisfy the closure audit until the job is recorded.`));
+        if (origin.worktree && !o.worktree) log(safe(`[UKit] mission: warning: receipt --worktree "${String(origin.worktree).slice(0, 80)}" is not a worktree this mission claimed or dispatched in — it will not satisfy the closure audit until the checkout is recorded (ukit mission worktree claim <path>).`));
+      }
       if (refused.length) { log(safe(`[UKit] mission: refused ${refused.join(', ')}`)); process.exitCode = 1; }
       return;
     }

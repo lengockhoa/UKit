@@ -11,7 +11,7 @@ import { captureStep } from '../../template_project/.claude/ukit/runtime/mission
 import { closureCheck } from '../../template_project/.claude/ukit/runtime/mission/closure.mjs';
 import { mutateGraph } from '../../template_project/.claude/ukit/runtime/mission/graph.mjs';
 import { candidateOf } from '../../template_project/.claude/ukit/runtime/mission/evidence.mjs';
-import { addEvidence, setPlan, updateMilestone } from '../../template_project/.claude/ukit/runtime/mission/plan.mjs';
+import { addEvidence, setPlan, updateMilestone, startJob } from '../../template_project/.claude/ukit/runtime/mission/plan.mjs';
 import { runMission } from '../../src/cli/commands/mission.js';
 
 afterEach(() => { cleanRoots(); process.exitCode = 0; });
@@ -68,7 +68,9 @@ describe('evidence under the final candidate', () => {
     expect(r.verdict).toBe('not-closable');
     expect(r.stale).toEqual([{ id: 'R-1', files: [], reason: 'candidate-changed' }]);
     expect(r.items).toContain('R-1: stale evidence (candidate-changed)');
-    await record(c, 'AC-1', { kind: 'receipt', ref: 'receipt for this candidate', candidate: candidateOf(c.projectRoot) });
+    // b30: a receipt is bound to run provenance (here: the job it came from, recorded so the origin exists) — a bare free-text receipt is refused by the closure audit
+    expect((await startJob({ ...lib(c), jobId: 'job-425', kind: 'work' })).ok).toBe(true);
+    await record(c, 'AC-1', { kind: 'receipt', ref: 'receipt for this candidate', jobId: 'job-425', candidate: candidateOf(c.projectRoot) });
     expect((await check(c)).verdict).toBe('closable');
   });
 

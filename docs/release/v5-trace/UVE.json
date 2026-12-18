@@ -337,7 +337,9 @@
     "r310": "test:tests/trace/b28/r-uve-concise-reporting.test.js#[UVE:478]",
     "r311": "test:tests/trace/b29/r-uve-state-migration.test.js#[uve-444-migrate]",
     "r312": "doc:docs/release/evidence/v5-batch29-closures.json",
-    "r313": "test:tests/trace/b29/c3-release-gate.test.js#[C3-review-security-434] the independent review requirements hold"
+    "r313": "test:tests/trace/b29/c3-release-gate.test.js#[C3-review-security-434] the independent review requirements hold",
+    "r314": "test:tests/trace/b30/vi-intel-live.test.js#[vi-435-flow-hookup] the /ukit:security flow actually drives the real intel surface: a live advisory reaches the scan report as a finding and `intel` reports live+complete, while offline the flow refuses a pass",
+    "r315": "doc:docs/release/evidence/v5-batch30-closures.json"
   },
   "requirements": [
     {"id":"001","textSha":"08bb453b0e133848","status":"partial","evidence":["r1","r195","r196"],"gap":"gate.json OPEN on all 5 platforms (run 48463443761, 24 comparisons each, 0 misses); measured 2026-12-10: a leaf edit skipped 325/1242 test files, 1829 s -> 1464 s (-19.9%), both PASS; one sample on one darwin host, per-requirement evidence still theme-level"},
@@ -774,7 +776,7 @@
     {"id":"432","textSha":"6760ba9c02873719","status":"done","evidence":["r78","r100"],"gap":""},
     {"id":"433","textSha":"abca0f560d6b5705","status":"done","evidence":["r78","r101"],"gap":""},
     {"id":"434","textSha":"6b1722672c541439","status":"done","evidence":["r40","r292","r313","r312"],"gap":""},
-    {"id":"435","textSha":"8cd9ba91bbe53358","status":"partial","evidence":["r87","r292","r312"],"gap":"Batch 29 kept partial — remaining gap: \"Established security checks are proven (tests/trace/b29/c3-release-gate.test.js [C3-guard-security-435]: receipt schema, transcript sha256 binding, conflicting-verdict scan, candidate drift all refuse through the real guard), but the 'live vulnerability intelligence' clause has no product mechanism \""},
+    {"id":"435","textSha":"8cd9ba91bbe53358","status":"done","evidence":["r87","r292","r312","r314","r315"],"gap":""},
     {"id":"436","textSha":"1e92406abf21d48b","status":"partial","evidence":["r87","r292"],"gap":"Batch 23 re-triage (product, not n/a): no direct test yet — needs \"test that vulnerability checks are not skipped for locally-unrelated changes\""},
     {"id":"437","textSha":"ad2544a954fa7dad","status":"partial","evidence":["r87","r292"],"gap":"Batch 23 re-triage (product, not n/a): no direct test yet — needs \"regression evidence that existing features/integrations remain after security hardening\""},
     {"id":"438","textSha":"eb4d7adb20a8bf15","status":"partial","evidence":["r84","r292"],"gap":"Batch 23 re-triage (product, not n/a): no direct test yet — needs \"evidence that no legitimate functionality was disabled to obtain a security PASS\""},

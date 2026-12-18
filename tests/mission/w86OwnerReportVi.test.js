@@ -137,8 +137,9 @@ describe('concise current evidence per outcome', () => {
   // V5-10 #488
   it('the audit links each requirement to its source prompt and the exact result; a replayed receipt is credited once', async () => {
     const c = await mission();
-    await cli(c, 'verify', 'AC-1', 'receipt', 'yarn vitest totals exit 0');
-    await cli(c, 'verify', 'AC-1', 'receipt', 'yarn vitest totals exit 0');
+    // b30: the receipt binds to the content it verified (--files); a bare free-text receipt is refused by the closure audit
+    await cli(c, 'verify', 'AC-1', 'receipt', 'yarn vitest totals exit 0', '--files', 'src/totals.js');
+    await cli(c, 'verify', 'AC-1', 'receipt', 'yarn vitest totals exit 0', '--files', 'src/totals.js');
     await cli(c, 'verify', 'AC-2', 'test', 'true # vitest csv 2 passed', '--run');
     const rep = await check(c);
     const a1 = rep.audit.find((a) => a.id === 'R-1');

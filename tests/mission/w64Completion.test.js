@@ -5,7 +5,7 @@ import { cleanRoots, setup, loadGraph, persistGraph } from './_wp3-helpers.js';
 import { runHook } from '../../template_project/.claude/hooks/mission-capture.mjs';
 import { readActive } from '../../template_project/.claude/ukit/runtime/mission/store.mjs';
 import { closureCheck } from '../../template_project/.claude/ukit/runtime/mission/closure.mjs';
-import { setPlanBlocker, setPlan } from '../../template_project/.claude/ukit/runtime/mission/plan.mjs';
+import { setPlanBlocker, setPlan, startJob } from '../../template_project/.claude/ukit/runtime/mission/plan.mjs';
 
 afterEach(cleanRoots);
 const say = (c, prompt) => runHook({ projectRoot: c.projectRoot, deadlineMs: 6000, env: {}, payload: { session_id: c.sessionKey, hook_event_name: 'UserPromptSubmit', prompt } });
@@ -30,7 +30,11 @@ describe('completion evidence', () => {
     for (const kind of ['test', 'commit', 'review', 'receipt']) {
       const c = await mission();
       const { g, ac } = await withAc(c);
-      expect(g.recordEvidence(ac.id, { kind, ref: `${kind}-ref-1` }), kind).toBe(true);
+      // b30: a receipt is legitimate evidence only when bound to run provenance (a bare free-text receipt is refused by the closure audit)
+      if (kind === 'receipt') { // the job origin it names must be one this mission actually recorded
+        expect((await startJob({ projectRoot: c.projectRoot, missionId: c.missionId, jobId: 'job-127', kind: 'work' })).ok).toBe(true);
+      }
+      expect(g.recordEvidence(ac.id, { kind, ref: `${kind}-ref-1`, ...(kind === 'receipt' ? { jobId: 'job-127' } : {}) }), kind).toBe(true);
       await persistGraph(g, c);
       expect((await loadGraph(c)).state.acs[ac.id].status, kind).toBe('verified');
       const rr = await check(c); expect(rr.verdict, kind + JSON.stringify(rr.items)).toBe('closable');

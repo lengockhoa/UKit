@@ -297,7 +297,9 @@
     "r282": "test:tests/trace/b29/b-attribution.test.js#the reservation names operation + lease generation, survives a controller change, the stored result keeps the reserve-time generation, and an unleasable session records no generation",
     "r283": "test:tests/trace/b29/b-scope-audit.test.js#mismatched scope/owner/command successes are failures with both values, an unscoped success is unverified, a matching one succeeds, replays conflict, and the deadline bound is recorded",
     "r284": "test:tests/trace/b29/b-settings-edit.test.js#the runtime config is re-read each call: threshold change re-classifies, disable kills the hook, removal restores the default",
-    "r285": "test:tests/trace/b29/f3-recheck-restore.test.js#[V5-15:239] a candidate change re-marks candidate-bound evidence, jobs and grants stale at read time; the new candidate is asked again, never silently reused"
+    "r285": "test:tests/trace/b29/f3-recheck-restore.test.js#[V5-15:239] a candidate change re-marks candidate-bound evidence, jobs and grants stale at read time; the new candidate is asked again, never silently reused",
+    "r286": "test:tests/trace/b30/cfg-worktree-allocate.test.js#[V5-15:059] the enumerated config surface is the TRUE closure set and the real in-process allocation + ownership binding consumes zero config reads",
+    "r287": "doc:docs/release/evidence/v5-batch30-closures.json"
   },
   "requirements": [
     {"id":"001","textSha":"98cfcc0c070ff49d","status":"partial","evidence":["r240"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -358,7 +360,7 @@
     {"id":"056","textSha":"ff25fa618afcda5e","status":"partial","evidence":["r258"],"gap":"Batch 26 kept partial — remaining gap: \"No admitted-master binding record or digest exists in the runtime, so earlier master/checkout ownership data has nothing that detects or handles it; needs a product decision and new records.\""},
     {"id":"057","textSha":"bf9ea0f87eb95071","status":"done","evidence":["r257","r258"],"gap":""},
     {"id":"058","textSha":"81bc3842a4d5274b","status":"done","evidence":["r259","r258"],"gap":""},
-    {"id":"059","textSha":"93cb370c19ec3926","status":"partial","evidence":["r280"],"gap":"Batch 29 kept partial — remaining gap: \"The tail's named path (authorized checkout, admitted master, and ownership, mission/worktree-binding.mjs + index/allocate-task-worktree.mjs) reads no .ukit/storage/config.json toggle: neither module contains a storage/config.json read (worktree-allocation.mjs imports async-lock/resumable-run only). \""},
+    {"id":"059","textSha":"93cb370c19ec3926","status":"done","evidence":["r280","r286","r287"],"gap":""},
     {"id":"060","textSha":"711f9274ded96499","status":"done","evidence":["r260","r258"],"gap":""},
     {"id":"061","textSha":"311c32fb2151cbfd","status":"partial","evidence":[],"gap":"no test body demonstrating this behaviour: 'Establish the current implementation and expected effect of requirement, compatibility, and authority assessment.'"},
     {"id":"062","textSha":"3e527302001ccec5","status":"partial","evidence":[],"gap":"no recorded evidence artifact: 'Define quality, correctness, compatibility, and evidence needed for the result.'"},

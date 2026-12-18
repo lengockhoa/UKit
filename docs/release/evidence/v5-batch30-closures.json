@@ -1,0 +1,172 @@
+{
+  "kind": "ukit-v5-batch-closures",
+  "batch": 30,
+  "auditedBy": "independent read-only reviewers, 2026-12-18 (cfg fix round re-audited in place @ e36119ba; proof fix round re-audit @ 0fb6363a)",
+  "rule": "An item closes only when its cited test drives the real entry point, asserts every clause of the exact master sentence, and an independent read-only audit ACCEPTs it; otherwise it stays partial with the precise remaining gap.",
+  "stats": {
+    "items": 16,
+    "accepted": 16,
+    "rejected": 0,
+    "keepPartial": 0
+  },
+  "audits": [
+    {
+      "file": "audit-cfg.json",
+      "lane": "cfg",
+      "accepted": 12,
+      "rejected": 0,
+      "fixVerdict": "APPROVED"
+    },
+    {
+      "file": "audit-plat-vi.json",
+      "lane": "plat",
+      "accepted": 1,
+      "rejected": 0,
+      "fixVerdict": "accepted"
+    },
+    {
+      "file": "audit-plat-vi.json",
+      "lane": "vi",
+      "accepted": 1,
+      "rejected": 0,
+      "fixVerdict": "accepted"
+    },
+    {
+      "file": "audit-proof.json",
+      "lane": "proof",
+      "accepted": 2,
+      "rejected": 0,
+      "fixVerdict": "APPROVED — fix commit 0fb6363a cures both audited bypasses. (1) Ghost origin: closure.mjs receiptBound now existence-checks origins — e.jobId must resolve to a dispatch toolUseId, a journal job.start event, or a plan.jobs entry (job ids also read from journal job.start events directly, independent of plan.set); e.worktree must be a claimed (worktree-binding claimOwners) or dispatched-in checkout, realpath-resolved on both sides; mission.js originResolves warns a ghost --job/--worktree at record time instead of its truthiness silencing the unbound-receipt warning. (2) Stale-candidate resurrection: receiptProvenance.runOf is candidate-scoped exactly like the record-time gate (sameCand compares head AND dirtySha against candidateOf at audit time) for BOTH the normCmd command match and the String(ref).includes(result-sha) path; runs without candidate data fail closed (unbound). Both original auditor probes and six new variants were re-run end-to-end against the real CLI + closure.mjs and are all refused; legitimate bound paths still accepted."
+    }
+  ],
+  "entries": [
+    {
+      "item": "V5-04:059",
+      "lane": "cfg",
+      "textSha": "c941e909c816177c",
+      "ref": "test:tests/trace/b30/cfg-plan-hostproc.test.js#[V5-04:059] canonical worker launcher and supported host limits read no config.json: the real host probe + real job launch/end consume zero config reads",
+      "basis": "Sentence verified (sha256 prefix match). Semantics: keep legitimate settings effective along the canonical worker launcher + supported host limits path. Exhaustive-negation closure: the transitive import graph of the real named modules (mission/plan.mjs + mission/hostproc.mjs) contains ZERO .ukit/storage/config.json read sites (walker over static/dynamic imports + require, in-repo), and the test drives the real entry points (processIdentity/processLiveness of the live worker process, real startJob/endJob over the real mission store) with builtin fs instrumented — zero config.json bytes consumed, so no setting exists on this path and none can be dropped; the path is vacuously setting-preserving. trace-master.mjs 'na' status exists (STATUSES includes 'na', gap reason required) but does not apply — disposition (a) used.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-04:150",
+      "lane": "cfg",
+      "textSha": "d7205a3bc5974a8f",
+      "ref": "test:tests/trace/b30/cfg-plan-hostproc.test.js#[V5-04:150] coordinated write ownership and dependencies read no config.json: intent/refusal/receipt plus the dependency-gated ready branch consume zero config reads",
+      "basis": "Sentence verified. Same exhaustive-negation semantics: zero config.json read sites reachable from plan.mjs+hostproc.mjs; the test drives the real coordinated-write ownership flow (intendMutation accepted, duplicate intent refused unreconciled-intent, confirmMutation receipt) and the real dependency gate (running job blocks m1, independent m2 keeps its ready branch via nextStep) with fs instrumented — zero config reads. Ownership/dependency protections are driven for real, so the 'ownership protections effective' half is positively proven; the settings half is vacuously closed.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-04:211",
+      "lane": "cfg",
+      "textSha": "dd43920fb5956368",
+      "ref": "test:tests/trace/b30/cfg-plan-hostproc.test.js#[V5-04:211] worker cancel, owner fence, and active state restore read no config.json: real cancel, real fence detection, real fold restore consume zero config reads",
+      "basis": "Sentence verified. Zero enumerated config sites from plan.mjs+hostproc.mjs; the test drives the real cancel path (endJob cancelled applied once, replayed end returns {ok,duplicate:true} and never applies twice), the real owner fence (missionOwnerStopFor over the real prompt journal — fail-open false with no standing STOP — plus real isBareAcknowledgement) and the real fold restore (readPlan rebuilds the cancelled job state from stored events) with fs instrumented — zero config reads.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-05:059",
+      "lane": "cfg",
+      "textSha": "ce3217b676e4c62a",
+      "ref": "test:tests/trace/b30/cfg-plan-hostproc.test.js#[V5-05:059] canonical Director resolver and start path read no config.json: real setPlan start, milestone update and next-step consume zero config reads",
+      "basis": "Sentence verified. Zero enumerated config sites; test drives the real Director start path (setPlan creates the plan — the one plan-creating event, updateMilestone, real fold via readPlan, nextStep resolves the milestone branch) with fs instrumented — zero config.json consumed along the canonical start path.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-08:059",
+      "lane": "cfg",
+      "textSha": "5e67de56d7531b21",
+      "ref": "test:tests/trace/b30/cfg-plan-hostproc.test.js#[V5-08:059] canonical handoff, checkpoint, and job state read no config.json: real suspend, verified next, and deadline recovery consume zero config reads",
+      "basis": "Sentence verified. Zero enumerated config sites; test drives the real handoff/checkpoint/job-state path (suspend records honest suspended state, setNext stores last verified action + next eligible action, a job past its deadline folds to status 'timeout' derived 'deadline-passed' with jobRecovery 'retry' and nextStep 'reconcile-job' — never still running) with fs instrumented — zero config reads.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-19:059",
+      "lane": "cfg",
+      "textSha": "c923b0a3dc031559",
+      "ref": "test:tests/trace/b30/cfg-plan-hostproc.test.js#[V5-19:059] existing events, support path, and task state read no config.json: real event append, evidence, decision validity consume zero config reads",
+      "basis": "Sentence verified. Zero enumerated config sites; test drives the real existing-events/support/task-state path (raw typed appendEvent into the canonical store, setCandidate, addEvidence, decisionValidity over the folded state) with fs instrumented — zero config.json consumed.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-09:211",
+      "lane": "cfg",
+      "textSha": "652ae6f079dcaf35",
+      "ref": "test:tests/trace/b30/cfg-ledger-journal.test.js#[V5-09:211] supported hooks, notification ownership, and diagnostics read no config.json: the real prompt capture, ownership readers and ledger sweep consume zero config reads",
+      "basis": "Sentence verified. FIX ROUND (audit CHANGES-REQUESTED cured): the original enumeration asserted only the two advisor sites — FALSE. The repaired walker (follows non-literal dynamic imports incl. the repo's import(new URL(...).href) and pathToFileURL(path.join(rootDir,...)) forms, detects config-path-then-read indirection, joins multi-line read calls) now enumerates the TRUE closure set of execution-ledger.mjs + mission/journal.mjs: the four runtime sites the audit named — sol-advisor.mjs:47, sol-review.mjs:41, safe-patch-core.mjs:56/58 (readRuntimeSafePatchConfig, a const-then-read the single-line heuristic missed, statically imported at execution-ledger.mjs:11) and observability-emit.mjs:700 (loadEmitConfig, reached ONLY via the non-literal dynamic import at execution-ledger.mjs:3712) — plus the genuinely reachable index-lane sites behind execution-ledger.mjs:5962/5965 (edit-graph.mjs:219, index-core.mjs:1682/5662, semantic-lane.mjs:595/736/744/760, unic-decision.mjs:490/561/564, uve.mjs:829) and the token-utils.mjs:40 configPath descriptor. The test asserts this exact file set with the audit-named lines present, then drives the real supported-hooks capture (recordPrompt/listPrompts/getPrompt/readPromptText), real ownership/diagnostic readers (readExecutionLedger, readSessionRouteState, ownerStopGovernsStart, checkpointPredecessorLink) and the real bounded ledger sweep with fs instrumented — the source-agnostic recorder shows ZERO config.json bytes consumed along the driven path, so none of the enumerated sites is executed and disposition (a) stands.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-10:211",
+      "lane": "cfg",
+      "textSha": "72e55bdd4831a1e2",
+      "ref": "test:tests/trace/b30/cfg-ledger-journal.test.js#[V5-10:211] the evidence-derived owner report reads no config.json: real ledger/empty-evidence evaluation consumes zero config reads",
+      "basis": "Sentence verified. FIX ROUND: same repaired enumeration as V5-09:211 (the audit found the identical false two-site assertion) — the true ledger/journal closure set is asserted exactly (4 runtime sites incl. safe-patch-core.mjs:56/58 and observability-emit.mjs:700, plus the reachable index-lane sites and the token-utils descriptor), with the audit-named lines checked present. Test drives the real evidence-derived owner-report path: with no stored state the real readers return null (readExecutionLedger, readResumableExecution) and hasUnfinishedCompletion({}) is false; an implement-mode state whose completion contract demands write/verification evidence but holds none is reported unfinished (evidence-derived, not claimed); a prompt that never ordered a mutation is never in debt — all with fs instrumented, and the source-agnostic recorder shows zero config.json reads: none of the enumerated sites is consumed on the driven owner-report path, so disposition (a) stands.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-15:059",
+      "lane": "cfg",
+      "textSha": "93cb370c19ec3926",
+      "ref": "test:tests/trace/b30/cfg-worktree-allocate.test.js#[V5-15:059] the enumerated config surface is the TRUE closure set and the real in-process allocation + ownership binding consumes zero config reads",
+      "basis": "Sentence verified. FIX ROUND (audit found the empty-set claim FALSE): the repaired walker enumerates the TRUE closure set of worktree-binding.mjs + index/allocate-task-worktree.mjs — worktree-allocation.mjs:6 statically pulls resumable-run.mjs whose readStageConfig:254 (readJson of buildRuntimePaths(projectRoot).configPath) and resumableRunSourceFingerprint:696 (fs.readFile of runtimePaths.configPath) are real config.json reads hidden behind the configPath indirection the single-line heuristic missed; token-utils.mjs:40 carries the configPath descriptor binding; resumable-run.mjs:1508's non-literal dynamic import reaches stop-coordinator.mjs's sites (893/3060/3307); plus the index-lane reads and task-watchdog/block-breaker/loop-state/usage-capture sites reachable in the same graph. The test asserts this exact file set with the audit-named lines present. The negation conclusion SURVIVES on the executed path: the in-process drive (recordSessionBase = real HEAD, allocateTaskWorktree honors the admitted RUN.md master and writes the real intent file, claimWorktree + verifyWorktreeBinding prove owning-session binding claimed-by-session and foreign-session refusal with worktree null) and the [V5-15:059-cli] real child run of allocate-task-worktree.mjs (fs instrumented via NODE_OPTIONS preload) both show ZERO config.json reads — allocateTaskWorktree only uses readTaskClaim/taskClaimsPath (config-free bodies, verified) — so none of the enumerated sites is consumed and disposition (a) stands.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-19:120",
+      "lane": "cfg",
+      "textSha": "d3076104ac9145f8",
+      "ref": "test:tests/trace/b30/cfg-release-provenance.test.js#[V5-19:120] the enumerated config surface is empty and the real install journal (event identity + provenance records) consumes zero config reads",
+      "basis": "Sentence verified. FIX ROUND: installJournal.js closure is genuinely site-free (3 files, re-verified) and that assertion stays; the verify-release half was FALSE — the repaired walker follows verify-release.mjs:167's non-literal dynamic import (pathToFileURL(path.join(rootDir, 'template_project/.claude/ukit/index/test-batches.mjs'))) into test-batches.mjs's closure, which contains REAL config.json read sites: the audit-named uve.mjs:829 (semanticEnabledIn) plus uve-resources.mjs:256, semantic-lane.mjs:595/736/744/760 and unic-decision.mjs:490/561/564. The test asserts this exact file set with uve.mjs:829 and uve-resources.mjs:256 checked present. The journal drive (begin/phase/pruneIntent/pruneDone/complete — completed operation removes its journal; interrupted journal reports exact phase/version/plannedWrites; recordGlobalRollback keeps provenance) and the real verify-release.mjs child run (temp candidate git repo, UKIT_VERIFY_NO_LOCK=1/NO_TMP_PREFLIGHT=1, fs instrumented) both consume ZERO config.json — the verifier imports only availableMemoryMb from test-batches and its provenance comes from UKIT_VERIFY_* env knobs, so none of the enumerated sites is executed and disposition (a) stands.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-20:120",
+      "lane": "cfg",
+      "textSha": "1c9e41f338d1fde0",
+      "ref": "test:tests/trace/b30/cfg-language-goal.test.js#[V5-20:120] the enumerated config surface is exactly goal.mjs:423 and the real normalization/mapping + ownership path consumes zero config reads",
+      "basis": "Sentence verified. Special handling per plan: goal.mjs:423 DOES read .ukit/storage/config.json (orchestration.routeCooldownMs). Enumeration from language.mjs+goal.mjs is exactly that one site (asserted, site text contains routeCooldownMs). The normalization/mapping path itself consumes zero config: resolveLanguagePolicy/bindDelivery take the language policy as an explicit caller parameter (never a disk read), and detectLanguage/literalsOf/forceOf/buildMapping/reserveNormalized/putNormalized/getNormalized plus the real ownership protection (foreign session refused foreign-dispatch with ownerSession reported; own session ends its dispatch) run with fs instrumented — zero config.json bytes. The ONE real read is positively proven live in [V5-20:120-live]: with the owner's real orchestration.routeCooldownMs=120000 stored in the temp project's .ukit/storage/config.json, a real failed dispatch (quota result text) through goal.mjs:423 opens route.unavailable for the stored window (118-121s), and the bare project falls back to the documented default (898-901s) — the stored setting demonstrably stays effective through the real code path.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-06:120",
+      "lane": "cfg",
+      "textSha": "9e0f872e2382dd5b",
+      "ref": "test:tests/trace/b30/cfg-evidence-ownership.test.js#[V5-06:120] the enumerated config surface of the handoff path is empty and the real lease/takeover/generation attribution consumes zero config reads",
+      "basis": "Sentence verified (sha256 prefix match): 'Keep legitimate custom settings and ownership protections effective along primary and worker Skill handoff.' Batch 29 kept this rejected on the assumption of a positive config toggle; the exhaustive-negation closure shows none exists: the transitive import graph of the real named handoff modules (mission/controller.mjs + mission/plan.mjs) contains ZERO .ukit/storage/config.json read sites, and the test drives the real handoff path with builtin fs instrumented — the primary holds the controller lease, a non-holder's evidence write is refused controller-held (and wrote nothing), the worker takeover after lease expiry mints its own generation (a live lease is never stolen), and each evidence record keeps its own session/generation (worker never borrows the primary's) — zero config.json bytes consumed, so no setting exists on this path and none can be dropped; the ownership half is positively proven. Complemented by [V5-06:120-recheck] (refusal leaves no record).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-04:133",
+      "lane": "plat",
+      "textSha": "b1a1a4aea704e687",
+      "ref": "test:tests/trace/b30/plat-worktree-platform.test.js#[V5-04:133] platform injected as win32 folds a differently-cased cwd into the session's claimed writer; the default (posix) rule keeps the same spelling distinct and foreign sessions stay refused",
+      "basis": "Master sentence verified: 'Preserve known supported platform and host differences at supported isolated writer and path ownership.' (sha256-16 b1a1a4aea704e687, UKit-v5-ALL-PROMPTS.txt L1668). Product change: isolatedWorktreeOf in template_project/.claude/ukit/runtime/mission/worktree-binding.mjs:96 takes an injectable platform argument (default process.platform, batch-29 spawnCodex precedent) so the win32 case-fold branch at the former line 97 is drivable on darwin with zero default-behaviour change on any platform. Test proves, on darwin: (clause 'known supported platform difference') win32 injected folds path case so a differently-cased cwd spelling (Work vs work basename variant, distinct under darwin's case-preserving realpath) resolves the session's own claimed, git-verified isolated writer exactly as win32 would, while the default host rule keeps the same spelling distinct (returns null) and the canonical spelling resolves under both rules; (clause 'path ownership') ownership holds even when the path folds — a foreign session is refused the writer through the folded path and claimOwners keeps the canonical owner; (clause 'supported isolated writer') the resolved value is the realpath of the git-listed, claim-verified linked worktree (verifyWorktreeBinding claimed-by-session), and under the win32 rule a differently-cased claim key that git does not list is refused (worktree-removed, never adopted) while the canonical spelling keeps the binding. Second it() in the same file pins the refuse/keep pair. Regression: tests/trace/b29/f3-worktree-platform.test.js (the only b29 f3 file importing this module, 4 cases incl. the V5-04:133 posix half and isolated-writer half) passes unchanged. Note: .claude/ukit/index/test-batches.mjs does not exist in this worktree; audit ran via the main repo helper (result recorded in executor report).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-09:438",
+      "lane": "proof",
+      "textSha": "25bebd95e162186e",
+      "ref": "test:tests/trace/b30/proof-final-guard-receipts.test.js#[proof-09-438] a receipt whose --job names no recorded job is a ghost origin: warned at the record and refused by the audit, and ghost origins can never close",
+      "basis": "The free-text hole is closed fail-closed and both audited bypasses are fixed: (1) GHOST ORIGIN — closure.mjs receiptBound existence-checks origins: e.jobId must resolve to a dispatch toolUseId, a journal job.start or a plan.jobs entry; e.worktree must be a claimed (worktree-binding) or dispatched-in checkout; a truthy id naming nothing recorded is refused ('receipt-without-run-proof', audit outcome 'unverified', --close exit 1) and mission.js warns the ghost --job/--worktree at the record instead of letting it silence the unbound warning (test 5: two ghost-origin receipts stay not-closable, close exit 1). (2) BARE FREE TEXT — refused with the precise reason (test 1). Bound legitimate shapes all still accepted (tests 2-4: ledger runBound, current-candidate journal verify.run, dispatch id, --files hashes; re-stale preserved).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-10:415",
+      "lane": "proof",
+      "textSha": "7713cf56b07cdb68",
+      "ref": "test:tests/trace/b30/proof-final-guard-receipts.test.js#[proof-10-415] after a real candidate change a receipt citing an old candidate's run (its command or its result sha) stays unbound and the audit refuses it",
+      "basis": "The independent final claim audit is now scoped to real, current, recorded provenance: (1) STALE-CANDIDATE RESURRECTION closed — closure.mjs receiptProvenance.runOf applies the same candidate scope as the record-time gate (verify.run events must match candidateOf(projectRoot) head+dirtySha) for BOTH match paths, so after a real commit a receipt citing the old command or a free-text ref merely containing the old run's result sha stays unbound and the audit refuses it (test 6); a fresh --run on the current candidate re-binds for real. (2) GHOST ORIGIN refused on the audit row path (same receiptBound as V5-09:438). (3) Recorded-run refs (dispatch id started+settled, plan job, mutation receipt) still accepted with the exact audit-row link (test 3); re-stale on content change preserved (test 4).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "UVE:435",
+      "lane": "vi",
+      "textSha": "8cd9ba91bbe53358",
+      "ref": "test:tests/trace/b30/vi-intel-live.test.js#[vi-435-flow-hookup] the /ukit:security flow actually drives the real intel surface: a live advisory reaches the scan report as a finding and `intel` reports live+complete, while offline the flow refuses a pass",
+      "basis": "Master sentence verified: 'Preserve established security checks and live vulnerability intelligence requirements where applicable.' (sha256 normalized .slice(0,16) = 8cd9ba91bbe53358). The established security checks stay pinned by test:tests/trace/b29/c3-release-gate.test.js#[C3-guard-security-435] (receipt schema, transcript sha256 binding, conflicting-verdict scan, candidate drift — re-run green on this base). The b29 gap ('live vulnerability intelligence has no product mechanism in the named gate surfaces') is closed by driving the real shipped live-VI surface template_project/.claude/ukit/security/intel.mjs — the module the /ukit:security flow (security.mjs, discover-security skill, .claude/commands/ukit/security.md) imports and runs. Six its, no product change needed: [vi-435-offline-fail-closed] offline/no-cache yields complete=false with zero advisories and zero matches (nothing fabricated; a throwing fetchImpl proves the offline path never touches the network), a fresh cache is served offline with byte-identical matches, a stale cache is flagged and never presented as safe; [vi-435-live-contract] the real API contract (snapshot id/takenAt/sources all ok+fresh, advisory alias-graph merge to the CVE, SUP-VULN-DEPS match with fixedIn/smallestFixedVersion/majorUpgradeRequired/EPSS enrichment bound to the real inventory source, runtime EOL feed -> SUP-EOL) with a deterministic cache re-run; [vi-435-named-lookup] named-vuln resolution only through cached advisory aliases/user alias map, unknown names yield zero ids; [vi-435-kev-escalation] KEV enrichment -> SUP-KEV with kevDateAdded and severity escalation; [vi-435-upstream-fail] a failing upstream never fakes completeness (empty cache -> zero fabricated matches; cached data served but complete=false/stale=true); [vi-435-flow-hookup] end to end through the real CLI entry (security.mjs main): offline scan marks intel incomplete, gate reasons cite intel, gate != SECURITY_PASS, exit 2; live scan reports intel complete and the advisory becomes a provenance-bound finding; `intel` reports live+complete. No fabricated scan submissions: advisories come only from the loopback fixture feed the surface itself sanctions (endpoints() accepts UKIT_SECURITY_INTEL_BASEURL on http loopback only).",
+      "outcome": "accepted"
+    }
+  ]
+}

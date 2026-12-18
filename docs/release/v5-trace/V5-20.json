@@ -283,7 +283,9 @@
     "r268": "test:tests/trace/b29/f3-language-intake.test.js#[V5-20:149] supported steering input: a user-origin VI steering prompt is recorded in Vietnamese and amends the mission; system-origin steering records nothing usable",
     "r269": "test:tests/trace/b29/f3-installed-flows.test.js#[V5-01:336] english representation through the installed path: reserve -> store once -> reuse, byte-unchanged stored result, English fast path refused",
     "r270": "test:tests/trace/b29/f3-installed-flows.test.js#[V5-20:359] new owner steering reaches the active mission through the installed path, and a standing owner STOP refuses new dispatches",
-    "r271": "test:tests/trace/b29/f3-installed-flows.test.js#[V5-20:348] CB caller resolution and artifact version are real before the reuse counts as installed-consumer evidence"
+    "r271": "test:tests/trace/b29/f3-installed-flows.test.js#[V5-20:348] CB caller resolution and artifact version are real before the reuse counts as installed-consumer evidence",
+    "r272": "test:tests/trace/b30/cfg-language-goal.test.js#[V5-20:120] the enumerated config surface is exactly goal.mjs:423 and the real normalization/mapping + ownership path consumes zero config reads",
+    "r273": "doc:docs/release/evidence/v5-batch30-closures.json"
   },
   "requirements": [
     {"id":"001","textSha":"a3e7c593e41acc76","status":"partial","evidence":["r1","r250"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -405,7 +407,7 @@
     {"id":"117","textSha":"9484de92ffad3998","status":"done","evidence":["r60"],"gap":""},
     {"id":"118","textSha":"9f3b096b585a5275","status":"done","evidence":["r15"],"gap":""},
     {"id":"119","textSha":"3d061e6bb6902562","status":"done","evidence":["r61"],"gap":""},
-    {"id":"120","textSha":"1c9e41f338d1fde0","status":"partial","evidence":["r1","r250","r266"],"gap":"Batch 29 kept partial — remaining gap: \"The tail's named path (normalized meaning and source-to-requirement mapping, mission/language.mjs + mission/goal.mjs) has only one real config read: goal.mjs:423 reads orchestration.routeCooldownMs for the route.unavailable window (proved in V5-10:059/V5-20:089), which does not steer normalized mean\""},
+    {"id":"120","textSha":"1c9e41f338d1fde0","status":"done","evidence":["r1","r250","r266","r272","r273"],"gap":""},
     {"id":"121","textSha":"f5810d0c9695dc94","status":"done","evidence":["r62"],"gap":""},
     {"id":"122","textSha":"66cd60ce42d9683a","status":"done","evidence":["r63"],"gap":""},
     {"id":"123","textSha":"91ca2dbd67ac8dff","status":"done","evidence":["r64"],"gap":""},

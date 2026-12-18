@@ -17,6 +17,9 @@ const rowOf = (item) => {
 };
 const reqOf = (item) => rowOf(item).requirements.find((q) => q.id === item.split(':')[1]);
 const keyOf = (ledger, ref) => Object.keys(ledger.refs).find((k) => ledger.refs[k] === ref);
+// Batch 30 retried batch-29 rejected/keep-partial items; items it accepted are legitimately done.
+const closedLater = new Set(JSON.parse(fs.readFileSync(path.join(ROOT, 'docs/release/evidence/v5-batch30-closures.json'), 'utf8'))
+  .entries.filter((e) => e.outcome === 'accepted').map((e) => e.item));
 
 describe('batch 29 closures', () => {
   it('lists each item once with an outcome, and the counts match', () => {
@@ -46,7 +49,10 @@ describe('batch 29 closures', () => {
     }
   });
 
-  it('no rejected or keep-partial item is closed', () => {
-    for (const e of closures.entries.filter((x) => x.outcome !== 'accepted')) expect(reqOf(e.item)?.status, e.item).not.toBe('done');
+  it('no rejected or keep-partial item is closed, except items a later batch (30) retried and accepted', () => {
+    for (const e of closures.entries.filter((x) => x.outcome !== 'accepted')) {
+      if (closedLater.has(e.item)) expect(reqOf(e.item)?.status, e.item).toBe('done');
+      else expect(reqOf(e.item)?.status, e.item).not.toBe('done');
+    }
   });
 });
