@@ -278,7 +278,8 @@
     "r263": "test:tests/trace/b32/h-proof-step-rows-a.test.js#[V5-02:006] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-29 e3-oc root-task driving test + batch-29 closure evidence are cited",
     "r264": "test:tests/trace/b32/h-proof-step-rows-a.test.js#[V5-02:032] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 disposable-consumer driving test + batch-25 closure evidence are cited",
     "r265": "test:tests/trace/b32/h-proof-step-rows-b.test.js#[V5-02:033] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 run-record driving test + batch-25 closure evidence are cited",
-    "r266": "test:tests/trace/b32/h-proof-step-rows-b.test.js#[V5-02:038] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 task-representation driving test + batch-25 closure evidence are cited"
+    "r266": "test:tests/trace/b32/h-proof-step-rows-b.test.js#[V5-02:038] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 task-representation driving test + batch-25 closure evidence are cited",
+    "r267": "doc:docs/release/evidence/v5-batch33-closures.json"
   },
   "requirements": [
     {"id":"001","textSha":"77286c42d9c5b62e","status":"partial","evidence":["r1","r2"],"gap":"Goal auto-activation implemented and fixture-tested; no recorded live installed run through the normal workflow closing V5-02 end to end"},
@@ -298,7 +299,7 @@
     {"id":"015","textSha":"f21196c31e911ad6","status":"partial","evidence":["r15","r16"],"gap":"cap and config limit enforced; no proof of a lower host-reported effective limit being respected or of single integration owner"},
     {"id":"016","textSha":"4b5e82fcf3866930","status":"partial","evidence":["r17","r18"],"gap":"operating language bound to en and advisory issued, but nothing enforces English in actual implementation/review work"},
     {"id":"017","textSha":"b86517e6a5950f53","status":"done","evidence":["r19","r20","r239","r238"],"gap":""},
-    {"id":"018","textSha":"26d4556fc32a3986","status":"partial","evidence":[],"gap":"no measured fast-path vs baseline comparison exists for V5-02 dispatch"},
+    {"id":"018","textSha":"26d4556fc32a3986","status":"partial","evidence":["r267"],"gap":"Batch 33 kept partial — remaining gap: \"Row gap (own ledger text): no measured fast-path vs baseline comparison exists for V5-02 dispatch. The lane measured drive measures the native impact op vs its JS twin, not dispatch. Remaining gap: a measured fast-path vs baseline drive of dispatch at equal correctness, compatibility and verificatio\""},
     {"id":"019","textSha":"066ef74c67b01356","status":"done","evidence":["r242","r247","r248"],"gap":""},
     {"id":"020","textSha":"f6167ed6ec5596fc","status":"partial","evidence":[],"gap":"no recorded integrated delivery chain (verification + publish + consumer) tied specifically to V5-02"},
     {"id":"021","textSha":"cb4f26c0c29e0c7f","status":"partial","evidence":["r242"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"baseline trace of first dispatch for a long request and an installed sol-review invocation\""},
@@ -761,7 +762,7 @@
     {"id":"478","textSha":"7def6d4c53799fda","status":"done","evidence":["r194","r202","r203","r205","r212"],"gap":""},
     {"id":"479","textSha":"0da5b3ed8fd92156","status":"done","evidence":["r202","r203"],"gap":""},
     {"id":"480","textSha":"abb96c2cd9701dc0","status":"done","evidence":["r202","r203","r213"],"gap":""},
-    {"id":"481","textSha":"e419b043dff80b09","status":"partial","evidence":["r242"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"per-outcome verification record against the current integrated candidate\""},
+    {"id":"481","textSha":"e419b043dff80b09","status":"partial","evidence":["r242","r267"],"gap":"Batch 33 kept partial — remaining gap: \"304 mandatory V5-02 outcomes still partial (195 done, 1 na) — the 481 DoD row closes only when its mandatory applicable set is done ∪ na\""},
     {"id":"482","textSha":"7d81d6c7f41e3590","status":"partial","evidence":[],"gap":"report: no V5-02 Vietnamese final report with per-case current evidence exists"},
     {"id":"483","textSha":"23baf0220298b57d","status":"done","evidence":["r254","r253"],"gap":""},
     {"id":"484","textSha":"30c06368c25fba29","status":"done","evidence":["r255","r253"],"gap":""},

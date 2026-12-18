@@ -303,7 +303,10 @@
     "r288": "test:tests/trace/b32/h-proof-step-rows-a.test.js#[V5-20:006] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-29 e3-oc root-task driving test + batch-29 closure evidence are cited",
     "r289": "test:tests/trace/b32/h-proof-step-rows-b.test.js#[V5-20:032] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 disposable-consumer driving test + batch-25 closure evidence are cited",
     "r290": "test:tests/trace/b32/h-proof-step-rows-b.test.js#[V5-20:033] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 run-record driving test + batch-25 closure evidence are cited",
-    "r291": "test:tests/trace/b32/h-proof-step-rows-b.test.js#[V5-20:038] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 task-representation driving test + batch-25 closure evidence are cited"
+    "r291": "test:tests/trace/b32/h-proof-step-rows-b.test.js#[V5-20:038] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 task-representation driving test + batch-25 closure evidence are cited",
+    "r292": "doc:docs/release/evidence/v5-batch33-closures.json",
+    "r293": "test:tests/trace/b33/i-integrated-rows-a.test.js#[V5-20:030] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-33 driving test + closure evidence are cited",
+    "r294": "test:tests/trace/b33/i-integrated-records.test.js#identifies the existing tests and fixtures that already distinguish a material failure over real drives, per pooled integrated-candidate row"
   },
   "requirements": [
     {"id":"001","textSha":"a3e7c593e41acc76","status":"partial","evidence":["r1","r250"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -323,7 +326,7 @@
     {"id":"015","textSha":"f21196c31e911ad6","status":"done","evidence":["r1","r250","r255","r252"],"gap":""},
     {"id":"016","textSha":"4b5e82fcf3866930","status":"done","evidence":["r1","r250","r256","r252"],"gap":""},
     {"id":"017","textSha":"b86517e6a5950f53","status":"partial","evidence":["r1"],"gap":"Only an injected instruction (language.test captureStep); no artifact proves the final delivered report is Vietnamese."},
-    {"id":"018","textSha":"26d4556fc32a3986","status":"partial","evidence":["r1","r250","r258"],"gap":"Batch 25 kept partial — remaining gap: \"Only comparator proof available is scripts/bench/speed-compare.mjs, which is not shipped (package.json files excludes scripts/bench/**) and is called by no shipped src/bin/template_project code; no installed instruction/router/runtime mechanism selects a fast path under equal checks/host/config/veri\""},
+    {"id":"018","textSha":"26d4556fc32a3986","status":"partial","evidence":["r1","r250","r258","r292"],"gap":"Batch 33 kept partial — remaining gap: \"Row gap (own ledger text, batch 25): the only comparator proof available is scripts/bench/speed-compare.mjs, which is not shipped (package.json files excludes scripts/bench/**) and is called by no shipped src/bin/template_project code, and no installed instruction/router/runtime mechanism selects a \""},
     {"id":"019","textSha":"066ef74c67b01356","status":"done","evidence":["r1","r250","r257","r258"],"gap":""},
     {"id":"020","textSha":"f6167ed6ec5596fc","status":"partial","evidence":["r1","r250"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"published npm version with git tag/GitHub release parity and verification log\""},
     {"id":"021","textSha":"3b200304e99956b4","status":"done","evidence":["r4"],"gap":""},
@@ -335,7 +338,7 @@
     {"id":"027","textSha":"6ae8f996b8cd2fcb","status":"partial","evidence":["r1"],"gap":"No recorded matched EN/VI installed run with normalization traces across fan-out/resume; baseline step lacks artifact."},
     {"id":"028","textSha":"4af977faf3a4dc8d","status":"partial","evidence":["r1"],"gap":"No recorded matched EN/VI installed run with normalization traces across fan-out/resume; baseline step lacks artifact."},
     {"id":"029","textSha":"23719e0a8250ad7d","status":"partial","evidence":["r1"],"gap":"No recorded matched EN/VI installed run with normalization traces across fan-out/resume; baseline step lacks artifact."},
-    {"id":"030","textSha":"bca766c709743f1d","status":"partial","evidence":["r1","r286"],"gap":"Batch 32 kept partial — remaining gap: \"Ledger evidence cites no distinguishing test: r1 = doc:docs/release/v5-acceptance-matrix.md only; recorded gap stands ('No recorded matched EN/VI installed run with normalization traces across fan-out/resume; baseline step lacks artifact'). The inventory cannot resolve.\""},
+    {"id":"030","textSha":"bca766c709743f1d","status":"done","evidence":["r1","r286","r293","r294","r292"],"gap":""},
     {"id":"031","textSha":"cf8cedf4d23c5fd9","status":"partial","evidence":["r1"],"gap":"No recorded matched EN/VI installed run with normalization traces across fan-out/resume; baseline step lacks artifact."},
     {"id":"032","textSha":"e4f5cdbcba959038","status":"done","evidence":["r1","r289","r286"],"gap":""},
     {"id":"033","textSha":"3d07f8a2b303b654","status":"done","evidence":["r1","r290","r286"],"gap":""},

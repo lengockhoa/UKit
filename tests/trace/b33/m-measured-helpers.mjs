@@ -140,9 +140,9 @@ export const CAPTURE_028 = {
 // capture represents (the honest basis, asserted flip-safely).
 export const FRAGMENT_028_KEEP_PARTIAL = {
   'V5-11': 'upgrade graph from real v4 predecessor via ukit update',
-  'V5-12': 'no recorded reproducible baseline of one ordinary end-to-end delegated task',
+  'V5-12': 'neither a delegated task nor a timing baseline',
   'V5-13': 'baseline/entry-point resolution for the lean pass not proven',
-  'V5-17': 'No recorded baseline failure capture for memory before V5-17 change',
+  'V5-17': 'pre-change memory failure capture through the memory runtime entry point',
 };
 
 const ledgerCache = new Map();
