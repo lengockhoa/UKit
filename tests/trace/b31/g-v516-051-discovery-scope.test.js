@@ -40,7 +40,7 @@ const SENTENCE_SHA = createHash('sha256').update(SENTENCE.replace(/\s+/g, ' ').t
 // module touches them: the installer's source-parity re-export (src/index/buildIndex.js imports the
 // name from the shipped module). Three dev-only scripts also call the entries; none ships — package
 // files-globs exclude them, asserted mechanically below. A new caller on the shipped surface (src/,
-// bin/, shipped scripts/) outside this set = a widened affected-caller set = this test fails.
+// bin/, shipped template runtime) outside this set = a widened affected-caller set = this test fails.
 const RECORDED_CALLERS = [
   { module: 'template_project/.claude/ukit/index/lib/index-core.mjs', entry: 'discoverProjectFiles', callSites: 2, definition: true },
   { module: 'template_project/.claude/ukit/index/verification-plan.mjs', entry: 'deriveCargoCommands', callSites: 2, definition: true },
