@@ -1,0 +1,1823 @@
+{
+  "kind": "ukit-v5-owner-summary-proof",
+  "generatedFrom": "scripts/release/owner-report-from-proof.mjs",
+  "candidate": {
+    "version": "5.2.74",
+    "head": "051eeb543cbc99c3c72a964f9ef9516cbefdd322",
+    "describe": "v5.2.74-4-g051eeb54"
+  },
+  "outputs": [
+    "docs/release/v5-owner-summary-vi.md",
+    "docs/release/v5-owner-summary-proof.json"
+  ],
+  "proof": [
+    {
+      "item": "V5-01:483",
+      "textSha": "23baf0220298b57d",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-01)",
+      "refs": [
+        "docs/release/v5-trace/V5-01.json",
+        "docs/release/v5-acceptance-matrix.md",
+        "docs/release/v5-acceptance-matrix.md#L17"
+      ]
+    },
+    {
+      "item": "V5-01:484",
+      "textSha": "30c06368c25fba29",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-01)",
+      "refs": [
+        "docs/release/v5-trace/V5-01.json",
+        "docs/release/v5-acceptance-matrix.md",
+        "docs/release/v5-acceptance-matrix.md#L17"
+      ]
+    },
+    {
+      "item": "V5-01:485",
+      "textSha": "806c0a4ec2738d88",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-01)",
+      "refs": [
+        "docs/release/v5-trace/V5-01.json",
+        "docs/release/v5-acceptance-matrix.md",
+        "docs/release/v5-acceptance-matrix.md#L17",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-consumer-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-consumer-darwin-arm64-spaced.json",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-fresh-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-fresh-darwin-arm64-spaced.json"
+      ]
+    },
+    {
+      "item": "V5-01:486",
+      "textSha": "93a70301c2102016",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-01)",
+      "refs": [
+        "docs/release/v5-trace/V5-01.json",
+        "tests/mission/w84LanguageIntake.test.js",
+        "docs/release/v5-acceptance-matrix.md#L17",
+        "tests/mission/masterR2Intake.test.js",
+        "tests/mission/language.test.js"
+      ]
+    },
+    {
+      "item": "V5-01:494",
+      "textSha": "176209907f52d32d",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-01)",
+      "refs": [
+        "docs/release/v5-trace/V5-01.json",
+        "docs/release/v5-acceptance-matrix.md",
+        "docs/release/v5-acceptance-matrix.md#L17"
+      ]
+    },
+    {
+      "item": "V5-01:497",
+      "textSha": "b700dd260704c180",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-01)",
+      "refs": [
+        "docs/release/v5-trace/V5-01.json",
+        "tests/mission/w51GoalIdentity.test.js",
+        "docs/release/v5-acceptance-matrix.md#L17",
+        "docs/release/v5-acceptance-matrix.md#L26"
+      ]
+    },
+    {
+      "item": "V5-01:498",
+      "textSha": "50c93dbe703774a0",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-01)",
+      "refs": [
+        "docs/release/v5-trace/V5-01.json",
+        "docs/release/v5-acceptance-matrix.md",
+        "docs/release/v5-acceptance-matrix.md#L17",
+        "docs/release/v5-owner-summary-proof.json",
+        "docs/release/evidence/v5-batch29-closures.json",
+        "docs/release/evidence/v5-batch30-closures.json"
+      ]
+    },
+    {
+      "item": "V5-01:499",
+      "textSha": "260f2489cd3e8c56",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-01)",
+      "refs": [
+        "docs/release/v5-trace/V5-01.json",
+        "docs/release/v5-acceptance-matrix.md",
+        "docs/release/v5-acceptance-matrix.md#L17"
+      ]
+    },
+    {
+      "item": "V5-02:483",
+      "textSha": "23baf0220298b57d",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-02)",
+      "refs": [
+        "docs/release/v5-trace/V5-02.json",
+        "docs/release/v5-acceptance-matrix.md#L18"
+      ]
+    },
+    {
+      "item": "V5-02:484",
+      "textSha": "30c06368c25fba29",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-02)",
+      "refs": [
+        "docs/release/v5-trace/V5-02.json",
+        "docs/release/v5-acceptance-matrix.md#L18"
+      ]
+    },
+    {
+      "item": "V5-02:485",
+      "textSha": "806c0a4ec2738d88",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-02)",
+      "refs": [
+        "docs/release/v5-trace/V5-02.json",
+        "docs/release/v5-acceptance-matrix.md#L18",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-consumer-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-consumer-darwin-arm64-spaced.json",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-fresh-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-fresh-darwin-arm64-spaced.json"
+      ]
+    },
+    {
+      "item": "V5-02:486",
+      "textSha": "93a70301c2102016",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-02)",
+      "refs": [
+        "docs/release/v5-trace/V5-02.json",
+        "tests/mission/w75GoalLifecycleEvidence.test.js",
+        "docs/release/v5-acceptance-matrix.md#L18",
+        "tests/mission/a05UnrelatedGoal.test.js",
+        "tests/mission/goal.test.js",
+        "tests/mission/v5GoalReplayEscalation.test.js"
+      ]
+    },
+    {
+      "item": "V5-02:494",
+      "textSha": "176209907f52d32d",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-02)",
+      "refs": [
+        "docs/release/v5-trace/V5-02.json",
+        "docs/release/v5-acceptance-matrix.md#L18"
+      ]
+    },
+    {
+      "item": "V5-02:497",
+      "textSha": "b700dd260704c180",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-02)",
+      "refs": [
+        "docs/release/v5-trace/V5-02.json",
+        "tests/mission/w52Closure.test.js",
+        "docs/release/v5-acceptance-matrix.md#L18"
+      ]
+    },
+    {
+      "item": "V5-02:498",
+      "textSha": "50c93dbe703774a0",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-02)",
+      "refs": [
+        "docs/release/v5-trace/V5-02.json",
+        "docs/release/v5-acceptance-matrix.md#L18",
+        "docs/release/v5-owner-summary-proof.json",
+        "docs/release/evidence/v5-batch29-closures.json",
+        "docs/release/evidence/v5-batch30-closures.json"
+      ]
+    },
+    {
+      "item": "V5-02:499",
+      "textSha": "260f2489cd3e8c56",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-02)",
+      "refs": [
+        "docs/release/v5-trace/V5-02.json",
+        "docs/release/v5-acceptance-matrix.md#L18"
+      ]
+    },
+    {
+      "item": "V5-03:483",
+      "textSha": "23baf0220298b57d",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-03)",
+      "refs": [
+        "docs/release/v5-trace/V5-03.json",
+        "docs/release/v5-acceptance-matrix.md#L19"
+      ]
+    },
+    {
+      "item": "V5-03:484",
+      "textSha": "30c06368c25fba29",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-03)",
+      "refs": [
+        "docs/release/v5-trace/V5-03.json",
+        "docs/release/v5-acceptance-matrix.md#L19"
+      ]
+    },
+    {
+      "item": "V5-03:485",
+      "textSha": "806c0a4ec2738d88",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-03)",
+      "refs": [
+        "docs/release/v5-trace/V5-03.json",
+        "docs/release/v5-acceptance-matrix.md#L19",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-consumer-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-consumer-darwin-arm64-spaced.json",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-fresh-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-fresh-darwin-arm64-spaced.json"
+      ]
+    },
+    {
+      "item": "V5-03:486",
+      "textSha": "93a70301c2102016",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-03)",
+      "refs": [
+        "docs/release/v5-trace/V5-03.json",
+        "docs/release/v5-acceptance-matrix.md#L19",
+        "tests/mission/v5DecisionGrantScope.test.js",
+        "tests/mission/v5PreferenceGrantExpansion.test.js"
+      ]
+    },
+    {
+      "item": "V5-03:494",
+      "textSha": "176209907f52d32d",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-03)",
+      "refs": [
+        "docs/release/v5-trace/V5-03.json",
+        "docs/release/v5-acceptance-matrix.md#L19"
+      ]
+    },
+    {
+      "item": "V5-03:497",
+      "textSha": "b700dd260704c180",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-03)",
+      "refs": [
+        "docs/release/v5-trace/V5-03.json",
+        "tests/mission/w53GuardsAndProof.test.js",
+        "docs/release/v5-acceptance-matrix.md#L19",
+        "docs/release/v5-acceptance-matrix.md#L35"
+      ]
+    },
+    {
+      "item": "V5-03:498",
+      "textSha": "50c93dbe703774a0",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-03)",
+      "refs": [
+        "docs/release/v5-trace/V5-03.json",
+        "docs/release/evidence/v5-batch23-na-decisions.json",
+        "docs/release/v5-acceptance-matrix.md#L19",
+        "docs/release/v5-owner-summary-proof.json",
+        "docs/release/evidence/v5-batch29-closures.json",
+        "docs/release/evidence/v5-batch30-closures.json"
+      ]
+    },
+    {
+      "item": "V5-03:499",
+      "textSha": "260f2489cd3e8c56",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-03)",
+      "refs": [
+        "docs/release/v5-trace/V5-03.json",
+        "docs/release/evidence/v5-batch23-na-decisions.json",
+        "tests/trace/b25/recoverable-before-summary.test.js",
+        "docs/release/evidence/v5-batch25-closures.json",
+        "docs/release/v5-acceptance-matrix.md#L19"
+      ]
+    },
+    {
+      "item": "V5-04:483",
+      "textSha": "23baf0220298b57d",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-04)",
+      "refs": [
+        "docs/release/v5-trace/V5-04.json",
+        "docs/release/v5-acceptance-matrix.md#L20"
+      ]
+    },
+    {
+      "item": "V5-04:484",
+      "textSha": "30c06368c25fba29",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-04)",
+      "refs": [
+        "docs/release/v5-trace/V5-04.json",
+        "docs/release/v5-acceptance-matrix.md#L20"
+      ]
+    },
+    {
+      "item": "V5-04:485",
+      "textSha": "806c0a4ec2738d88",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-04)",
+      "refs": [
+        "docs/release/v5-trace/V5-04.json",
+        "docs/release/v5-acceptance-matrix.md#L20",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-consumer-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-consumer-darwin-arm64-spaced.json",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-fresh-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-fresh-darwin-arm64-spaced.json"
+      ]
+    },
+    {
+      "item": "V5-04:486",
+      "textSha": "93a70301c2102016",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-04)",
+      "refs": [
+        "docs/release/v5-trace/V5-04.json",
+        "docs/release/v5-acceptance-matrix.md#L20",
+        "tests/e2e/journeys/v5AcceptanceA10.test.js",
+        "tests/mission/dispatchSchedule.test.js"
+      ]
+    },
+    {
+      "item": "V5-04:494",
+      "textSha": "176209907f52d32d",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-04)",
+      "refs": [
+        "docs/release/v5-trace/V5-04.json",
+        "docs/release/v5-acceptance-matrix.md#L20"
+      ]
+    },
+    {
+      "item": "V5-04:497",
+      "textSha": "b700dd260704c180",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-04)",
+      "refs": [
+        "docs/release/v5-trace/V5-04.json",
+        "docs/release/v5-acceptance-matrix.md#L20"
+      ]
+    },
+    {
+      "item": "V5-04:498",
+      "textSha": "50c93dbe703774a0",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-04)",
+      "refs": [
+        "docs/release/v5-trace/V5-04.json",
+        "docs/release/v5-acceptance-matrix.md#L20",
+        "docs/release/v5-owner-summary-proof.json",
+        "docs/release/evidence/v5-batch29-closures.json",
+        "docs/release/evidence/v5-batch30-closures.json"
+      ]
+    },
+    {
+      "item": "V5-04:499",
+      "textSha": "260f2489cd3e8c56",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-04)",
+      "refs": [
+        "docs/release/v5-trace/V5-04.json",
+        "docs/release/v5-acceptance-matrix.md#L20"
+      ]
+    },
+    {
+      "item": "V5-05:483",
+      "textSha": "23baf0220298b57d",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-05)",
+      "refs": [
+        "docs/release/v5-trace/V5-05.json",
+        "docs/release/v5-acceptance-matrix.md#L21"
+      ]
+    },
+    {
+      "item": "V5-05:484",
+      "textSha": "30c06368c25fba29",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-05)",
+      "refs": [
+        "docs/release/v5-trace/V5-05.json",
+        "docs/release/v5-acceptance-matrix.md#L21"
+      ]
+    },
+    {
+      "item": "V5-05:485",
+      "textSha": "806c0a4ec2738d88",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-05)",
+      "refs": [
+        "docs/release/v5-trace/V5-05.json",
+        "tests/release/w163DeliveryReport.test.js",
+        "docs/release/v5-acceptance-matrix.md#L21",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-consumer-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-consumer-darwin-arm64-spaced.json",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-fresh-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-fresh-darwin-arm64-spaced.json"
+      ]
+    },
+    {
+      "item": "V5-05:486",
+      "textSha": "93a70301c2102016",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-05)",
+      "refs": [
+        "docs/release/v5-trace/V5-05.json",
+        "tests/release/w163DeliveryReport.test.js",
+        "docs/release/v5-acceptance-matrix.md#L21",
+        "tests/release/v5DirectorPlaybookLive.test.js",
+        "tests/mission/routeFallback.test.js"
+      ]
+    },
+    {
+      "item": "V5-05:494",
+      "textSha": "176209907f52d32d",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-05)",
+      "refs": [
+        "docs/release/v5-trace/V5-05.json",
+        "docs/release/v5-acceptance-matrix.md#L21"
+      ]
+    },
+    {
+      "item": "V5-05:497",
+      "textSha": "b700dd260704c180",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-05)",
+      "refs": [
+        "docs/release/v5-trace/V5-05.json",
+        "tests/release/w108VerifierClaims.test.js",
+        "docs/release/v5-acceptance-matrix.md#L21",
+        "docs/release/v5-acceptance-matrix.md#L25"
+      ]
+    },
+    {
+      "item": "V5-05:498",
+      "textSha": "50c93dbe703774a0",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-05)",
+      "refs": [
+        "docs/release/v5-trace/V5-05.json",
+        "docs/release/v5-acceptance-matrix.md#L21",
+        "docs/release/v5-owner-summary-proof.json",
+        "docs/release/evidence/v5-batch29-closures.json",
+        "docs/release/evidence/v5-batch30-closures.json"
+      ]
+    },
+    {
+      "item": "V5-05:499",
+      "textSha": "260f2489cd3e8c56",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-05)",
+      "refs": [
+        "docs/release/v5-trace/V5-05.json",
+        "docs/release/v5-acceptance-matrix.md#L21"
+      ]
+    },
+    {
+      "item": "V5-06:483",
+      "textSha": "23baf0220298b57d",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-06)",
+      "refs": [
+        "docs/release/v5-trace/V5-06.json",
+        "docs/release/v5-acceptance-matrix.md#L22"
+      ]
+    },
+    {
+      "item": "V5-06:484",
+      "textSha": "30c06368c25fba29",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-06)",
+      "refs": [
+        "docs/release/v5-trace/V5-06.json",
+        "docs/release/v5-acceptance-matrix.md#L22"
+      ]
+    },
+    {
+      "item": "V5-06:485",
+      "textSha": "806c0a4ec2738d88",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-06)",
+      "refs": [
+        "docs/release/v5-trace/V5-06.json",
+        "docs/release/v5-acceptance-matrix.md#L22",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-consumer-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-consumer-darwin-arm64-spaced.json",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-fresh-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-fresh-darwin-arm64-spaced.json"
+      ]
+    },
+    {
+      "item": "V5-06:486",
+      "textSha": "93a70301c2102016",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-06)",
+      "refs": [
+        "docs/release/v5-trace/V5-06.json",
+        "docs/release/v5-acceptance-matrix.md#L22",
+        "tests/release/v5DirectorPlaybookLive.test.js",
+        "tests/core/userPlaybooks.test.js"
+      ]
+    },
+    {
+      "item": "V5-06:494",
+      "textSha": "176209907f52d32d",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-06)",
+      "refs": [
+        "docs/release/v5-trace/V5-06.json",
+        "docs/release/v5-acceptance-matrix.md#L22"
+      ]
+    },
+    {
+      "item": "V5-06:497",
+      "textSha": "b700dd260704c180",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-06)",
+      "refs": [
+        "docs/release/v5-trace/V5-06.json",
+        "tests/mission/w31PlaybookObligations.test.js",
+        "docs/release/v5-acceptance-matrix.md#L22",
+        "docs/release/v5-acceptance-matrix.md#L25"
+      ]
+    },
+    {
+      "item": "V5-06:498",
+      "textSha": "50c93dbe703774a0",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-06)",
+      "refs": [
+        "docs/release/v5-trace/V5-06.json",
+        "docs/release/v5-acceptance-matrix.md#L22",
+        "docs/release/v5-owner-summary-proof.json",
+        "docs/release/evidence/v5-batch29-closures.json",
+        "docs/release/evidence/v5-batch30-closures.json"
+      ]
+    },
+    {
+      "item": "V5-06:499",
+      "textSha": "260f2489cd3e8c56",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-06)",
+      "refs": [
+        "docs/release/v5-trace/V5-06.json",
+        "docs/release/v5-acceptance-matrix.md#L22"
+      ]
+    },
+    {
+      "item": "V5-07:483",
+      "textSha": "23baf0220298b57d",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-07)",
+      "refs": [
+        "docs/release/v5-trace/V5-07.json",
+        "docs/release/v5-acceptance-matrix.md#L23"
+      ]
+    },
+    {
+      "item": "V5-07:484",
+      "textSha": "30c06368c25fba29",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-07)",
+      "refs": [
+        "docs/release/v5-trace/V5-07.json",
+        "tests/hooks/solReviewSession.test.js",
+        "docs/release/v5-acceptance-matrix.md#L23"
+      ]
+    },
+    {
+      "item": "V5-07:485",
+      "textSha": "806c0a4ec2738d88",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-07)",
+      "refs": [
+        "docs/release/v5-trace/V5-07.json",
+        "docs/release/v5-acceptance-matrix.md#L23",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-consumer-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-consumer-darwin-arm64-spaced.json",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-fresh-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-fresh-darwin-arm64-spaced.json"
+      ]
+    },
+    {
+      "item": "V5-07:486",
+      "textSha": "93a70301c2102016",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-07)",
+      "refs": [
+        "docs/release/v5-trace/V5-07.json",
+        "docs/release/v5-acceptance-matrix.md#L23",
+        "tests/hooks/solReviewAdvisorContract.test.js",
+        "tests/hooks/solReviewUnavailable.test.js"
+      ]
+    },
+    {
+      "item": "V5-07:494",
+      "textSha": "176209907f52d32d",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-07)",
+      "refs": [
+        "docs/release/v5-trace/V5-07.json",
+        "tests/release/w135StagedCli.test.js",
+        "docs/release/v5-acceptance-matrix.md#L23"
+      ]
+    },
+    {
+      "item": "V5-07:497",
+      "textSha": "b700dd260704c180",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-07)",
+      "refs": [
+        "docs/release/v5-trace/V5-07.json",
+        "tests/hooks/w108SolAdvisorProvenance.test.js",
+        "docs/release/v5-acceptance-matrix.md#L23"
+      ]
+    },
+    {
+      "item": "V5-07:498",
+      "textSha": "50c93dbe703774a0",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-07)",
+      "refs": [
+        "docs/release/v5-trace/V5-07.json",
+        "docs/release/v5-acceptance-matrix.md#L23",
+        "docs/release/v5-owner-summary-proof.json",
+        "docs/release/evidence/v5-batch29-closures.json",
+        "docs/release/evidence/v5-batch30-closures.json"
+      ]
+    },
+    {
+      "item": "V5-07:499",
+      "textSha": "260f2489cd3e8c56",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-07)",
+      "refs": [
+        "docs/release/v5-trace/V5-07.json",
+        "docs/release/evidence/v5-batch23-na-decisions.json",
+        "tests/trace/b25/recoverable-before-summary.test.js",
+        "docs/release/evidence/v5-batch25-closures.json",
+        "docs/release/v5-acceptance-matrix.md#L23"
+      ]
+    },
+    {
+      "item": "V5-08:483",
+      "textSha": "23baf0220298b57d",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-08)",
+      "refs": [
+        "docs/release/v5-trace/V5-08.json",
+        "docs/release/v5-acceptance-matrix.md#L24"
+      ]
+    },
+    {
+      "item": "V5-08:484",
+      "textSha": "30c06368c25fba29",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-08)",
+      "refs": [
+        "docs/release/v5-trace/V5-08.json",
+        "tests/mission/w96InstalledRecoveryJourney.test.js",
+        "docs/release/v5-acceptance-matrix.md#L24"
+      ]
+    },
+    {
+      "item": "V5-08:485",
+      "textSha": "806c0a4ec2738d88",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-08)",
+      "refs": [
+        "docs/release/v5-trace/V5-08.json",
+        "docs/release/v5-acceptance-matrix.md#L24",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-consumer-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-consumer-darwin-arm64-spaced.json",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-fresh-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-fresh-darwin-arm64-spaced.json"
+      ]
+    },
+    {
+      "item": "V5-08:486",
+      "textSha": "93a70301c2102016",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-08)",
+      "refs": [
+        "docs/release/v5-trace/V5-08.json",
+        "tests/mission/w63OwnerSummaryVi.test.js",
+        "docs/release/v5-acceptance-matrix.md#L24",
+        "tests/mission/plan-boundaries.test.js",
+        "tests/mission/plan.test.js",
+        "tests/mission/evidenceBinding.test.js"
+      ]
+    },
+    {
+      "item": "V5-08:494",
+      "textSha": "176209907f52d32d",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-08)",
+      "refs": [
+        "docs/release/v5-trace/V5-08.json",
+        "docs/release/v5-acceptance-matrix.md#L24"
+      ]
+    },
+    {
+      "item": "V5-08:497",
+      "textSha": "b700dd260704c180",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-08)",
+      "refs": [
+        "docs/release/v5-trace/V5-08.json",
+        "tests/mission/w63PlanReconcile.test.js",
+        "docs/release/v5-acceptance-matrix.md#L24",
+        "docs/release/v5-acceptance-matrix.md#L25"
+      ]
+    },
+    {
+      "item": "V5-08:498",
+      "textSha": "50c93dbe703774a0",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-08)",
+      "refs": [
+        "docs/release/v5-trace/V5-08.json",
+        "docs/release/v5-acceptance-matrix.md#L24",
+        "docs/release/v5-owner-summary-proof.json",
+        "docs/release/evidence/v5-batch29-closures.json",
+        "docs/release/evidence/v5-batch30-closures.json"
+      ]
+    },
+    {
+      "item": "V5-08:499",
+      "textSha": "260f2489cd3e8c56",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-08)",
+      "refs": [
+        "docs/release/v5-trace/V5-08.json",
+        "docs/release/evidence/v5-batch23-na-decisions.json",
+        "tests/trace/b25/recoverable-before-summary.test.js",
+        "docs/release/evidence/v5-batch25-closures.json",
+        "docs/release/v5-acceptance-matrix.md#L24"
+      ]
+    },
+    {
+      "item": "V5-09:483",
+      "textSha": "23baf0220298b57d",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-09)",
+      "refs": [
+        "docs/release/v5-trace/V5-09.json",
+        "docs/release/evidence/v5-batch25-closures.json",
+        "docs/release/v5-acceptance-matrix.md#L25"
+      ]
+    },
+    {
+      "item": "V5-09:484",
+      "textSha": "30c06368c25fba29",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-09)",
+      "refs": [
+        "docs/release/v5-trace/V5-09.json",
+        "docs/release/evidence/v5-batch25-closures.json",
+        "docs/release/v5-acceptance-matrix.md#L25"
+      ]
+    },
+    {
+      "item": "V5-09:485",
+      "textSha": "806c0a4ec2738d88",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-09)",
+      "refs": [
+        "docs/release/v5-trace/V5-09.json",
+        "tests/release/publishGuard.test.js",
+        "tests/trace/b25/d-plan-state.test.js",
+        "tests/release/w152VerifierScope.test.js",
+        "tests/release/w163DeliveryReport.test.js",
+        "docs/release/evidence/v5-batch25-closures.json",
+        "docs/release/v5-acceptance-matrix.md#L25",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-consumer-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-consumer-darwin-arm64-spaced.json",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-fresh-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-fresh-darwin-arm64-spaced.json"
+      ]
+    },
+    {
+      "item": "V5-09:486",
+      "textSha": "93a70301c2102016",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-09)",
+      "refs": [
+        "docs/release/v5-trace/V5-09.json",
+        "tests/mission/w86OwnerReportVi.test.js",
+        "docs/release/v5-acceptance-matrix.md#L25",
+        "tests/mission/stopObligations.test.js",
+        "tests/mission/v5LifecycleReassess.test.js",
+        "tests/mission/ownerStopEngines.test.js"
+      ]
+    },
+    {
+      "item": "V5-09:494",
+      "textSha": "176209907f52d32d",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-09)",
+      "refs": [
+        "docs/release/v5-trace/V5-09.json",
+        "tests/mission/w86OwnerReportVi.test.js",
+        "docs/release/v5-acceptance-matrix.md#L25"
+      ]
+    },
+    {
+      "item": "V5-09:497",
+      "textSha": "b700dd260704c180",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-09)",
+      "refs": [
+        "docs/release/v5-trace/V5-09.json",
+        "tests/mission/plan.test.js",
+        "tests/mission/w33ClosureReceiptsJobs.test.js",
+        "docs/release/v5-acceptance-matrix.md#L25"
+      ]
+    },
+    {
+      "item": "V5-09:498",
+      "textSha": "50c93dbe703774a0",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-09)",
+      "refs": [
+        "docs/release/v5-trace/V5-09.json",
+        "tests/mission/restorePointerG22.test.js",
+        "tests/mission/w151GoalPlanCarry.test.js",
+        "docs/release/evidence/v5-batch25-closures.json",
+        "docs/release/v5-acceptance-matrix.md#L25",
+        "docs/release/v5-owner-summary-proof.json",
+        "docs/release/evidence/v5-batch29-closures.json",
+        "docs/release/evidence/v5-batch30-closures.json"
+      ]
+    },
+    {
+      "item": "V5-09:499",
+      "textSha": "260f2489cd3e8c56",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-09)",
+      "refs": [
+        "docs/release/v5-trace/V5-09.json",
+        "tests/trace/b25/recoverable-before-summary.test.js",
+        "docs/release/evidence/v5-batch25-closures.json",
+        "docs/release/v5-acceptance-matrix.md#L25"
+      ]
+    },
+    {
+      "item": "V5-10:483",
+      "textSha": "23baf0220298b57d",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-10)",
+      "refs": [
+        "docs/release/v5-trace/V5-10.json",
+        "docs/release/evidence/v5-batch25-closures.json",
+        "docs/release/v5-acceptance-matrix.md#L26"
+      ]
+    },
+    {
+      "item": "V5-10:484",
+      "textSha": "30c06368c25fba29",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-10)",
+      "refs": [
+        "docs/release/v5-trace/V5-10.json",
+        "docs/release/evidence/v5-batch25-closures.json",
+        "docs/release/v5-acceptance-matrix.md#L26"
+      ]
+    },
+    {
+      "item": "V5-10:485",
+      "textSha": "806c0a4ec2738d88",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-10)",
+      "refs": [
+        "docs/release/v5-trace/V5-10.json",
+        "tests/release/w152VerifierScope.test.js",
+        "docs/release/v5-acceptance-matrix.md#L26",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-consumer-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-consumer-darwin-arm64-spaced.json",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-fresh-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-fresh-darwin-arm64-spaced.json"
+      ]
+    },
+    {
+      "item": "V5-10:486",
+      "textSha": "93a70301c2102016",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-10)",
+      "refs": [
+        "docs/release/v5-trace/V5-10.json",
+        "tests/mission/w86OwnerReportVi.test.js",
+        "docs/release/v5-acceptance-matrix.md#L26",
+        "tests/mission/evidenceBinding.test.js",
+        "tests/mission/v5LifecycleReassess.test.js",
+        "tests/mission/v5DecisionGrantScope.test.js"
+      ]
+    },
+    {
+      "item": "V5-10:494",
+      "textSha": "176209907f52d32d",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-10)",
+      "refs": [
+        "docs/release/v5-trace/V5-10.json",
+        "tests/mission/w86OwnerReportVi.test.js",
+        "docs/release/v5-acceptance-matrix.md#L26"
+      ]
+    },
+    {
+      "item": "V5-10:497",
+      "textSha": "b700dd260704c180",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-10)",
+      "refs": [
+        "docs/release/v5-trace/V5-10.json",
+        "tests/mission/plan.test.js",
+        "tests/mission/w33ClosureReceiptsJobs.test.js",
+        "docs/release/v5-acceptance-matrix.md#L26"
+      ]
+    },
+    {
+      "item": "V5-10:498",
+      "textSha": "50c93dbe703774a0",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-10)",
+      "refs": [
+        "docs/release/v5-trace/V5-10.json",
+        "tests/e2e/journeys/v5Journey.test.js",
+        "tests/mission/w151GoalPlanCarry.test.js",
+        "docs/release/evidence/v5-batch25-closures.json",
+        "docs/release/v5-acceptance-matrix.md#L26",
+        "docs/release/v5-owner-summary-proof.json",
+        "docs/release/evidence/v5-batch29-closures.json",
+        "docs/release/evidence/v5-batch30-closures.json"
+      ]
+    },
+    {
+      "item": "V5-10:499",
+      "textSha": "260f2489cd3e8c56",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-10)",
+      "refs": [
+        "docs/release/v5-trace/V5-10.json",
+        "tests/trace/b25/recoverable-before-summary.test.js",
+        "docs/release/evidence/v5-batch25-closures.json",
+        "docs/release/v5-acceptance-matrix.md#L26"
+      ]
+    },
+    {
+      "item": "V5-11:483",
+      "textSha": "23baf0220298b57d",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-11)",
+      "refs": [
+        "docs/release/v5-trace/V5-11.json",
+        "docs/release/v5-acceptance-matrix.md#L27"
+      ]
+    },
+    {
+      "item": "V5-11:484",
+      "textSha": "30c06368c25fba29",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-11)",
+      "refs": [
+        "docs/release/v5-trace/V5-11.json",
+        "tests/core/w44UpdateJournal.test.js",
+        "docs/release/v5-acceptance-matrix.md#L27"
+      ]
+    },
+    {
+      "item": "V5-11:485",
+      "textSha": "806c0a4ec2738d88",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-11)",
+      "refs": [
+        "docs/release/v5-trace/V5-11.json",
+        "docs/release/v5-acceptance-matrix.md#L27",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-consumer-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-consumer-darwin-arm64-spaced.json",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-fresh-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-fresh-darwin-arm64-spaced.json"
+      ]
+    },
+    {
+      "item": "V5-11:486",
+      "textSha": "93a70301c2102016",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-11)",
+      "refs": [
+        "docs/release/v5-trace/V5-11.json",
+        "tests/release/w101StagedReport.test.js",
+        "docs/release/v5-acceptance-matrix.md#L27",
+        "tests/integration/interruptedUpdate.test.js",
+        "tests/core/w44UpdateJournal.test.js",
+        "tests/release/v5UpdateInstalled.test.js"
+      ]
+    },
+    {
+      "item": "V5-11:494",
+      "textSha": "176209907f52d32d",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-11)",
+      "refs": [
+        "docs/release/v5-trace/V5-11.json",
+        "docs/release/v5-acceptance-matrix.md#L27"
+      ]
+    },
+    {
+      "item": "V5-11:497",
+      "textSha": "b700dd260704c180",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-11)",
+      "refs": [
+        "docs/release/v5-trace/V5-11.json",
+        "tests/mission/w34TaskStateRelease.test.js",
+        "docs/release/v5-acceptance-matrix.md#L27",
+        "docs/release/v5-acceptance-matrix.md#L25",
+        "docs/release/v5-acceptance-matrix.md#L26"
+      ]
+    },
+    {
+      "item": "V5-11:498",
+      "textSha": "50c93dbe703774a0",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-11)",
+      "refs": [
+        "docs/release/v5-trace/V5-11.json",
+        "docs/release/v5-acceptance-matrix.md#L27",
+        "docs/release/v5-owner-summary-proof.json",
+        "docs/release/evidence/v5-batch29-closures.json",
+        "docs/release/evidence/v5-batch30-closures.json"
+      ]
+    },
+    {
+      "item": "V5-11:499",
+      "textSha": "260f2489cd3e8c56",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-11)",
+      "refs": [
+        "docs/release/v5-trace/V5-11.json",
+        "docs/release/v5-acceptance-matrix.md#L27"
+      ]
+    },
+    {
+      "item": "V5-12:483",
+      "textSha": "23baf0220298b57d",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-12)",
+      "refs": [
+        "docs/release/v5-trace/V5-12.json",
+        "docs/release/v5-acceptance-matrix.md#L28"
+      ]
+    },
+    {
+      "item": "V5-12:484",
+      "textSha": "30c06368c25fba29",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-12)",
+      "refs": [
+        "docs/release/v5-trace/V5-12.json",
+        "docs/release/v5-acceptance-matrix.md#L28"
+      ]
+    },
+    {
+      "item": "V5-12:485",
+      "textSha": "806c0a4ec2738d88",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-12)",
+      "refs": [
+        "docs/release/v5-trace/V5-12.json",
+        "docs/release/v5-acceptance-matrix.md#L28",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-consumer-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-consumer-darwin-arm64-spaced.json",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-fresh-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-fresh-darwin-arm64-spaced.json"
+      ]
+    },
+    {
+      "item": "V5-12:486",
+      "textSha": "93a70301c2102016",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-12)",
+      "refs": [
+        "docs/release/v5-trace/V5-12.json",
+        "docs/release/v5-acceptance-matrix.md#L28",
+        "tests/index/uve/w55EvidenceReuse.test.js",
+        "tests/mission/plan.test.js"
+      ]
+    },
+    {
+      "item": "V5-12:494",
+      "textSha": "176209907f52d32d",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-12)",
+      "refs": [
+        "docs/release/v5-trace/V5-12.json",
+        "docs/release/v5-acceptance-matrix.md#L28"
+      ]
+    },
+    {
+      "item": "V5-12:497",
+      "textSha": "b700dd260704c180",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-12)",
+      "refs": [
+        "docs/release/v5-trace/V5-12.json",
+        "docs/release/v5-acceptance-matrix.md#L28"
+      ]
+    },
+    {
+      "item": "V5-12:498",
+      "textSha": "50c93dbe703774a0",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-12)",
+      "refs": [
+        "docs/release/v5-trace/V5-12.json",
+        "docs/release/v5-acceptance-matrix.md#L28",
+        "docs/release/v5-owner-summary-proof.json",
+        "docs/release/evidence/v5-batch29-closures.json",
+        "docs/release/evidence/v5-batch30-closures.json"
+      ]
+    },
+    {
+      "item": "V5-12:499",
+      "textSha": "260f2489cd3e8c56",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-12)",
+      "refs": [
+        "docs/release/v5-trace/V5-12.json",
+        "docs/release/v5-acceptance-matrix.md#L28"
+      ]
+    },
+    {
+      "item": "V5-13:483",
+      "textSha": "23baf0220298b57d",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-13)",
+      "refs": [
+        "docs/release/v5-trace/V5-13.json",
+        "docs/release/v5-acceptance-matrix.md#L29"
+      ]
+    },
+    {
+      "item": "V5-13:484",
+      "textSha": "30c06368c25fba29",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-13)",
+      "refs": [
+        "docs/release/v5-trace/V5-13.json",
+        "docs/release/v5-acceptance-matrix.md#L29"
+      ]
+    },
+    {
+      "item": "V5-13:485",
+      "textSha": "806c0a4ec2738d88",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-13)",
+      "refs": [
+        "docs/release/v5-trace/V5-13.json",
+        "docs/release/v5-acceptance-matrix.md#L29",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-consumer-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-consumer-darwin-arm64-spaced.json",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-fresh-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-fresh-darwin-arm64-spaced.json"
+      ]
+    },
+    {
+      "item": "V5-13:486",
+      "textSha": "93a70301c2102016",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-13)",
+      "refs": [
+        "docs/release/v5-trace/V5-13.json",
+        "docs/release/v5-acceptance-matrix.md#L29",
+        "tests/audit/w44TwinParity.test.js"
+      ]
+    },
+    {
+      "item": "V5-13:494",
+      "textSha": "176209907f52d32d",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-13)",
+      "refs": [
+        "docs/release/v5-trace/V5-13.json",
+        "docs/release/v5-acceptance-matrix.md#L29"
+      ]
+    },
+    {
+      "item": "V5-13:497",
+      "textSha": "b700dd260704c180",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-13)",
+      "refs": [
+        "docs/release/v5-trace/V5-13.json",
+        "tests/mission/w34TaskStateRelease.test.js",
+        "docs/release/v5-acceptance-matrix.md#L29",
+        "docs/release/v5-acceptance-matrix.md#L20",
+        "docs/release/v5-acceptance-matrix.md#L25"
+      ]
+    },
+    {
+      "item": "V5-13:498",
+      "textSha": "50c93dbe703774a0",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-13)",
+      "refs": [
+        "docs/release/v5-trace/V5-13.json",
+        "docs/release/v5-acceptance-matrix.md#L29",
+        "docs/release/v5-owner-summary-proof.json",
+        "docs/release/evidence/v5-batch29-closures.json",
+        "docs/release/evidence/v5-batch30-closures.json"
+      ]
+    },
+    {
+      "item": "V5-13:499",
+      "textSha": "260f2489cd3e8c56",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-13)",
+      "refs": [
+        "docs/release/v5-trace/V5-13.json",
+        "docs/release/v5-acceptance-matrix.md#L29"
+      ]
+    },
+    {
+      "item": "V5-14:483",
+      "textSha": "23baf0220298b57d",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-14)",
+      "refs": [
+        "docs/release/v5-trace/V5-14.json",
+        "docs/release/evidence/v5-batch23-na-decisions.json",
+        "docs/release/v5-acceptance-matrix.md#L19"
+      ]
+    },
+    {
+      "item": "V5-14:484",
+      "textSha": "30c06368c25fba29",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-14)",
+      "refs": [
+        "docs/release/v5-trace/V5-14.json",
+        "docs/release/evidence/v5-batch23-na-decisions.json",
+        "docs/release/v5-acceptance-matrix.md#L19"
+      ]
+    },
+    {
+      "item": "V5-14:485",
+      "textSha": "806c0a4ec2738d88",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-14)",
+      "refs": [
+        "docs/release/v5-trace/V5-14.json",
+        "docs/release/evidence/v5-batch23-na-decisions.json",
+        "docs/release/v5-acceptance-matrix.md#L19",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-consumer-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-consumer-darwin-arm64-spaced.json",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-fresh-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-fresh-darwin-arm64-spaced.json"
+      ]
+    },
+    {
+      "item": "V5-14:486",
+      "textSha": "93a70301c2102016",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-14)",
+      "refs": [
+        "docs/release/v5-trace/V5-14.json",
+        "tests/mission/w151GoalPlanCarry.test.js",
+        "tests/release/w151StagedDelivery.test.js",
+        "docs/release/v5-acceptance-matrix.md#L19",
+        "tests/mission/v5DecisionGrantScope.test.js",
+        "tests/mission/v5PreferenceGrantExpansion.test.js",
+        "tests/mission/v5LifecycleReassess.test.js"
+      ]
+    },
+    {
+      "item": "V5-14:494",
+      "textSha": "176209907f52d32d",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-14)",
+      "refs": [
+        "docs/release/v5-trace/V5-14.json",
+        "tests/release/w151StagedDelivery.test.js",
+        "docs/release/v5-acceptance-matrix.md#L19"
+      ]
+    },
+    {
+      "item": "V5-14:497",
+      "textSha": "b700dd260704c180",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-14)",
+      "refs": [
+        "docs/release/v5-trace/V5-14.json",
+        "tests/release/w151StagedDelivery.test.js",
+        "docs/release/v5-acceptance-matrix.md#L19"
+      ]
+    },
+    {
+      "item": "V5-14:498",
+      "textSha": "50c93dbe703774a0",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-14)",
+      "refs": [
+        "docs/release/v5-trace/V5-14.json",
+        "tests/mission/w151GoalPlanCarry.test.js",
+        "docs/release/v5-acceptance-matrix.md#L19",
+        "docs/release/v5-owner-summary-proof.json",
+        "docs/release/evidence/v5-batch29-closures.json",
+        "docs/release/evidence/v5-batch30-closures.json"
+      ]
+    },
+    {
+      "item": "V5-14:499",
+      "textSha": "260f2489cd3e8c56",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-14)",
+      "refs": [
+        "docs/release/v5-trace/V5-14.json",
+        "tests/mission/w151GoalPlanCarry.test.js",
+        "docs/release/v5-acceptance-matrix.md#L19"
+      ]
+    },
+    {
+      "item": "V5-15:483",
+      "textSha": "23baf0220298b57d",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-15)",
+      "refs": [
+        "docs/release/v5-trace/V5-15.json",
+        "docs/release/evidence/v5-batch23-na-decisions.json",
+        "docs/release/v5-acceptance-matrix.md#L35"
+      ]
+    },
+    {
+      "item": "V5-15:484",
+      "textSha": "30c06368c25fba29",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-15)",
+      "refs": [
+        "docs/release/v5-trace/V5-15.json",
+        "docs/release/evidence/v5-batch23-na-decisions.json",
+        "docs/release/v5-acceptance-matrix.md#L35"
+      ]
+    },
+    {
+      "item": "V5-15:485",
+      "textSha": "806c0a4ec2738d88",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-15)",
+      "refs": [
+        "docs/release/v5-trace/V5-15.json",
+        "docs/release/evidence/v5-batch23-na-decisions.json",
+        "docs/release/v5-acceptance-matrix.md#L35",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-consumer-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-consumer-darwin-arm64-spaced.json",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-fresh-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-fresh-darwin-arm64-spaced.json"
+      ]
+    },
+    {
+      "item": "V5-15:486",
+      "textSha": "93a70301c2102016",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-15)",
+      "refs": [
+        "docs/release/v5-trace/V5-15.json",
+        "docs/release/evidence/v5-batch23-na-decisions.json",
+        "docs/release/v5-acceptance-matrix.md#L35",
+        "tests/mission/v5LifecycleReassess.test.js",
+        "tests/mission/v5ClosureClaimAudit.test.js",
+        "tests/hooks/safePatchProtocol.test.js"
+      ]
+    },
+    {
+      "item": "V5-15:494",
+      "textSha": "176209907f52d32d",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-15)",
+      "refs": [
+        "docs/release/v5-trace/V5-15.json",
+        "docs/release/evidence/v5-batch23-na-decisions.json",
+        "docs/release/v5-acceptance-matrix.md#L35"
+      ]
+    },
+    {
+      "item": "V5-15:497",
+      "textSha": "b700dd260704c180",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-15)",
+      "refs": [
+        "docs/release/v5-trace/V5-15.json",
+        "tests/mission/w136ScopeProvenance.test.js",
+        "docs/release/v5-acceptance-matrix.md#L35"
+      ]
+    },
+    {
+      "item": "V5-15:498",
+      "textSha": "50c93dbe703774a0",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-15)",
+      "refs": [
+        "docs/release/v5-trace/V5-15.json",
+        "docs/release/evidence/v5-batch23-na-decisions.json",
+        "docs/release/v5-acceptance-matrix.md#L35",
+        "docs/release/v5-owner-summary-proof.json",
+        "docs/release/evidence/v5-batch29-closures.json",
+        "docs/release/evidence/v5-batch30-closures.json"
+      ]
+    },
+    {
+      "item": "V5-15:499",
+      "textSha": "260f2489cd3e8c56",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-15)",
+      "refs": [
+        "docs/release/v5-trace/V5-15.json",
+        "docs/release/evidence/v5-batch23-na-decisions.json",
+        "tests/trace/b25/recoverable-before-summary.test.js",
+        "docs/release/evidence/v5-batch25-closures.json",
+        "docs/release/v5-acceptance-matrix.md#L35"
+      ]
+    },
+    {
+      "item": "V5-16:483",
+      "textSha": "23baf0220298b57d",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-16)",
+      "refs": [
+        "docs/release/v5-trace/V5-16.json",
+        "docs/release/v5-acceptance-matrix.md#L30"
+      ]
+    },
+    {
+      "item": "V5-16:484",
+      "textSha": "30c06368c25fba29",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-16)",
+      "refs": [
+        "docs/release/v5-trace/V5-16.json",
+        "tests/core/w96NativeInstalledConsumer.test.js",
+        "docs/release/v5-acceptance-matrix.md#L30"
+      ]
+    },
+    {
+      "item": "V5-16:485",
+      "textSha": "806c0a4ec2738d88",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-16)",
+      "refs": [
+        "docs/release/v5-trace/V5-16.json",
+        "tests/trace/b25/d-plan-state.test.js",
+        "tests/release/w152VerifierScope.test.js",
+        "tests/release/w163DeliveryReport.test.js",
+        "docs/release/evidence/v5-batch25-closures.json",
+        "docs/release/v5-acceptance-matrix.md#L30",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-consumer-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-consumer-darwin-arm64-spaced.json",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-fresh-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-fresh-darwin-arm64-spaced.json"
+      ]
+    },
+    {
+      "item": "V5-16:486",
+      "textSha": "93a70301c2102016",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-16)",
+      "refs": [
+        "docs/release/v5-trace/V5-16.json",
+        "tests/release/w101StagedReport.test.js",
+        "docs/release/v5-acceptance-matrix.md#L30",
+        "tests/index/verificationPlanCargo.test.js",
+        "tests/native/nativeGrep.test.js"
+      ]
+    },
+    {
+      "item": "V5-16:494",
+      "textSha": "176209907f52d32d",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-16)",
+      "refs": [
+        "docs/release/v5-trace/V5-16.json",
+        "docs/release/v5-acceptance-matrix.md#L30"
+      ]
+    },
+    {
+      "item": "V5-16:497",
+      "textSha": "b700dd260704c180",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-16)",
+      "refs": [
+        "docs/release/v5-trace/V5-16.json",
+        "tests/release/w101StagedReport.test.js",
+        "docs/release/v5-acceptance-matrix.md#L30"
+      ]
+    },
+    {
+      "item": "V5-16:498",
+      "textSha": "50c93dbe703774a0",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-16)",
+      "refs": [
+        "docs/release/v5-trace/V5-16.json",
+        "docs/release/v5-acceptance-matrix.md#L30",
+        "docs/release/v5-owner-summary-proof.json",
+        "docs/release/evidence/v5-batch29-closures.json",
+        "docs/release/evidence/v5-batch30-closures.json"
+      ]
+    },
+    {
+      "item": "V5-16:499",
+      "textSha": "260f2489cd3e8c56",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-16)",
+      "refs": [
+        "docs/release/v5-trace/V5-16.json",
+        "docs/release/v5-acceptance-matrix.md#L30"
+      ]
+    },
+    {
+      "item": "V5-17:483",
+      "textSha": "23baf0220298b57d",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-17)",
+      "refs": [
+        "docs/release/v5-trace/V5-17.json",
+        "docs/release/v5-acceptance-matrix.md#L31"
+      ]
+    },
+    {
+      "item": "V5-17:484",
+      "textSha": "30c06368c25fba29",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-17)",
+      "refs": [
+        "docs/release/v5-trace/V5-17.json",
+        "docs/release/v5-acceptance-matrix.md#L31"
+      ]
+    },
+    {
+      "item": "V5-17:485",
+      "textSha": "806c0a4ec2738d88",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-17)",
+      "refs": [
+        "docs/release/v5-trace/V5-17.json",
+        "docs/release/v5-acceptance-matrix.md#L31",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-consumer-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-consumer-darwin-arm64-spaced.json",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-fresh-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-fresh-darwin-arm64-spaced.json"
+      ]
+    },
+    {
+      "item": "V5-17:486",
+      "textSha": "93a70301c2102016",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-17)",
+      "refs": [
+        "docs/release/v5-trace/V5-17.json",
+        "docs/release/v5-acceptance-matrix.md#L31",
+        "tests/memory/v5Scenarios.test.js",
+        "tests/memory/staleGold.test.js"
+      ]
+    },
+    {
+      "item": "V5-17:494",
+      "textSha": "176209907f52d32d",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-17)",
+      "refs": [
+        "docs/release/v5-trace/V5-17.json",
+        "docs/release/v5-acceptance-matrix.md#L31"
+      ]
+    },
+    {
+      "item": "V5-17:497",
+      "textSha": "b700dd260704c180",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-17)",
+      "refs": [
+        "docs/release/v5-trace/V5-17.json",
+        "docs/release/v5-acceptance-matrix.md#L31"
+      ]
+    },
+    {
+      "item": "V5-17:498",
+      "textSha": "50c93dbe703774a0",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-17)",
+      "refs": [
+        "docs/release/v5-trace/V5-17.json",
+        "docs/release/v5-acceptance-matrix.md#L31",
+        "docs/release/v5-owner-summary-proof.json",
+        "docs/release/evidence/v5-batch29-closures.json",
+        "docs/release/evidence/v5-batch30-closures.json"
+      ]
+    },
+    {
+      "item": "V5-17:499",
+      "textSha": "260f2489cd3e8c56",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-17)",
+      "refs": [
+        "docs/release/v5-trace/V5-17.json",
+        "docs/release/v5-acceptance-matrix.md#L31"
+      ]
+    },
+    {
+      "item": "V5-18:483",
+      "textSha": "23baf0220298b57d",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-18)",
+      "refs": [
+        "docs/release/v5-trace/V5-18.json",
+        "docs/release/v5-acceptance-matrix.md#L32"
+      ]
+    },
+    {
+      "item": "V5-18:484",
+      "textSha": "30c06368c25fba29",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-18)",
+      "refs": [
+        "docs/release/v5-trace/V5-18.json",
+        "docs/release/v5-acceptance-matrix.md#L32"
+      ]
+    },
+    {
+      "item": "V5-18:485",
+      "textSha": "806c0a4ec2738d88",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-18)",
+      "refs": [
+        "docs/release/v5-trace/V5-18.json",
+        "docs/release/v5-acceptance-matrix.md#L32",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-consumer-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-consumer-darwin-arm64-spaced.json",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-fresh-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-fresh-darwin-arm64-spaced.json"
+      ]
+    },
+    {
+      "item": "V5-18:486",
+      "textSha": "93a70301c2102016",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-18)",
+      "refs": [
+        "docs/release/v5-trace/V5-18.json",
+        "docs/release/v5-acceptance-matrix.md#L32",
+        "tests/index/worktreeSnapshot.test.js",
+        "tests/release/v5IndexInstalled.test.js"
+      ]
+    },
+    {
+      "item": "V5-18:494",
+      "textSha": "176209907f52d32d",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-18)",
+      "refs": [
+        "docs/release/v5-trace/V5-18.json",
+        "docs/release/v5-acceptance-matrix.md#L32"
+      ]
+    },
+    {
+      "item": "V5-18:497",
+      "textSha": "b700dd260704c180",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-18)",
+      "refs": [
+        "docs/release/v5-trace/V5-18.json",
+        "docs/release/v5-acceptance-matrix.md#L32"
+      ]
+    },
+    {
+      "item": "V5-18:498",
+      "textSha": "50c93dbe703774a0",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-18)",
+      "refs": [
+        "docs/release/v5-trace/V5-18.json",
+        "docs/release/v5-acceptance-matrix.md#L32",
+        "docs/release/v5-owner-summary-proof.json",
+        "docs/release/evidence/v5-batch29-closures.json",
+        "docs/release/evidence/v5-batch30-closures.json"
+      ]
+    },
+    {
+      "item": "V5-18:499",
+      "textSha": "260f2489cd3e8c56",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-18)",
+      "refs": [
+        "docs/release/v5-trace/V5-18.json",
+        "docs/release/v5-acceptance-matrix.md#L32"
+      ]
+    },
+    {
+      "item": "V5-19:483",
+      "textSha": "23baf0220298b57d",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-19)",
+      "refs": [
+        "docs/release/v5-trace/V5-19.json",
+        "docs/release/v5-acceptance-matrix.md#L33"
+      ]
+    },
+    {
+      "item": "V5-19:484",
+      "textSha": "30c06368c25fba29",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-19)",
+      "refs": [
+        "docs/release/v5-trace/V5-19.json",
+        "docs/release/v5-acceptance-matrix.md#L33"
+      ]
+    },
+    {
+      "item": "V5-19:485",
+      "textSha": "806c0a4ec2738d88",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-19)",
+      "refs": [
+        "docs/release/v5-trace/V5-19.json",
+        "docs/release/v5-acceptance-matrix.md#L33",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-consumer-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-consumer-darwin-arm64-spaced.json",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-fresh-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-fresh-darwin-arm64-spaced.json"
+      ]
+    },
+    {
+      "item": "V5-19:486",
+      "textSha": "93a70301c2102016",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-19)",
+      "refs": [
+        "docs/release/v5-trace/V5-19.json",
+        "docs/release/v5-acceptance-matrix.md#L33",
+        "tests/release/v5TelemetryInstalled.test.js",
+        "tests/observability/w88TelemetryJourney.test.js",
+        "tests/mission/w37LifecycleTrace.test.js"
+      ]
+    },
+    {
+      "item": "V5-19:494",
+      "textSha": "176209907f52d32d",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-19)",
+      "refs": [
+        "docs/release/v5-trace/V5-19.json",
+        "docs/release/v5-acceptance-matrix.md#L33"
+      ]
+    },
+    {
+      "item": "V5-19:497",
+      "textSha": "b700dd260704c180",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-19)",
+      "refs": [
+        "docs/release/v5-trace/V5-19.json",
+        "docs/release/v5-acceptance-matrix.md#L33",
+        "docs/release/v5-acceptance-matrix.md#L25"
+      ]
+    },
+    {
+      "item": "V5-19:498",
+      "textSha": "50c93dbe703774a0",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-19)",
+      "refs": [
+        "docs/release/v5-trace/V5-19.json",
+        "docs/release/v5-acceptance-matrix.md#L33",
+        "docs/release/v5-owner-summary-proof.json",
+        "docs/release/evidence/v5-batch29-closures.json",
+        "docs/release/evidence/v5-batch30-closures.json"
+      ]
+    },
+    {
+      "item": "V5-19:499",
+      "textSha": "260f2489cd3e8c56",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-19)",
+      "refs": [
+        "docs/release/v5-trace/V5-19.json",
+        "docs/release/v5-acceptance-matrix.md#L33"
+      ]
+    },
+    {
+      "item": "V5-20:483",
+      "textSha": "23baf0220298b57d",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-20)",
+      "refs": [
+        "docs/release/v5-trace/V5-20.json",
+        "tests/e2e/journeys/w162InstalledBilingualB.test.js",
+        "docs/release/v5-acceptance-matrix.md#L34"
+      ]
+    },
+    {
+      "item": "V5-20:484",
+      "textSha": "30c06368c25fba29",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-20)",
+      "refs": [
+        "docs/release/v5-trace/V5-20.json",
+        "docs/release/v5-acceptance-matrix.md",
+        "docs/release/v5-acceptance-matrix.md#L34"
+      ]
+    },
+    {
+      "item": "V5-20:485",
+      "textSha": "806c0a4ec2738d88",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-20)",
+      "refs": [
+        "docs/release/v5-trace/V5-20.json",
+        "docs/release/v5-acceptance-matrix.md",
+        "docs/release/v5-acceptance-matrix.md#L34",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-consumer-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-consumer-darwin-arm64-spaced.json",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-fresh-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-fresh-darwin-arm64-spaced.json"
+      ]
+    },
+    {
+      "item": "V5-20:486",
+      "textSha": "93a70301c2102016",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-20)",
+      "refs": [
+        "docs/release/v5-trace/V5-20.json",
+        "tests/cli/w56OwnerReport.test.js",
+        "docs/release/v5-acceptance-matrix.md#L34",
+        "tests/mission/masterR2Intake.test.js",
+        "tests/cli/w56MatchedJourney.test.js",
+        "tests/mission/w56LanguageRestore.test.js"
+      ]
+    },
+    {
+      "item": "V5-20:494",
+      "textSha": "176209907f52d32d",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-20)",
+      "refs": [
+        "docs/release/v5-trace/V5-20.json",
+        "docs/release/v5-acceptance-matrix.md",
+        "docs/release/v5-acceptance-matrix.md#L34"
+      ]
+    },
+    {
+      "item": "V5-20:497",
+      "textSha": "b700dd260704c180",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-20)",
+      "refs": [
+        "docs/release/v5-trace/V5-20.json",
+        "tests/mission/w93MatchedJourney.test.js",
+        "docs/release/v5-acceptance-matrix.md#L34",
+        "docs/release/v5-acceptance-matrix.md#L26"
+      ]
+    },
+    {
+      "item": "V5-20:498",
+      "textSha": "50c93dbe703774a0",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-20)",
+      "refs": [
+        "docs/release/v5-trace/V5-20.json",
+        "docs/release/v5-acceptance-matrix.md",
+        "docs/release/v5-acceptance-matrix.md#L34",
+        "docs/release/v5-owner-summary-proof.json",
+        "docs/release/evidence/v5-batch29-closures.json",
+        "docs/release/evidence/v5-batch30-closures.json"
+      ]
+    },
+    {
+      "item": "V5-20:499",
+      "textSha": "260f2489cd3e8c56",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-20)",
+      "refs": [
+        "docs/release/v5-trace/V5-20.json",
+        "docs/release/v5-acceptance-matrix.md",
+        "docs/release/v5-acceptance-matrix.md#L34"
+      ]
+    },
+    {
+      "item": "V5-20:203",
+      "textSha": "1020fba27f215618",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-20)",
+      "refs": [
+        "docs/release/v5-trace/V5-20.json",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-consumer-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-consumer-darwin-arm64-spaced.json",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-fresh-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-fresh-darwin-arm64-spaced.json",
+        "docs/release/evidence/impact-bench.json",
+        "docs/release/evidence/uve-accel-bench-2026-12-07.json",
+        "docs/release/evidence/v5-20-language-intake-ab-2026-12-14.json",
+        "docs/release/uve-evidence/measured-run-2026-12-10.json",
+        "docs/release/v5-owner-summary-vi.md",
+        "docs/release/v5-owner-summary-proof.json"
+      ]
+    },
+    {
+      "item": "V5-20:205",
+      "textSha": "036c5595d3e089d0",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-20)",
+      "refs": [
+        "docs/release/v5-trace/V5-20.json",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-consumer-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-consumer-darwin-arm64-spaced.json",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-fresh-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-fresh-darwin-arm64-spaced.json",
+        "docs/release/evidence/impact-bench.json",
+        "docs/release/evidence/uve-accel-bench-2026-12-07.json",
+        "docs/release/evidence/v5-20-language-intake-ab-2026-12-14.json",
+        "docs/release/uve-evidence/measured-run-2026-12-10.json",
+        "docs/release/v5-owner-summary-vi.md",
+        "docs/release/v5-owner-summary-proof.json"
+      ]
+    },
+    {
+      "item": "V5-20:211",
+      "textSha": "2ed41d067dce728c",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-20)",
+      "refs": [
+        "docs/release/v5-trace/V5-20.json",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-consumer-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-consumer-darwin-arm64-spaced.json",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-fresh-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-fresh-darwin-arm64-spaced.json",
+        "docs/release/evidence/impact-bench.json",
+        "docs/release/evidence/uve-accel-bench-2026-12-07.json",
+        "docs/release/evidence/v5-20-language-intake-ab-2026-12-14.json",
+        "docs/release/uve-evidence/measured-run-2026-12-10.json",
+        "docs/release/v5-owner-summary-vi.md",
+        "docs/release/v5-owner-summary-proof.json"
+      ]
+    },
+    {
+      "item": "V5-20:216",
+      "textSha": "172818a7a68eda64",
+      "section": "10. Trạng thái chi tiết theo workstream (V5-20)",
+      "refs": [
+        "docs/release/v5-trace/V5-20.json",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-consumer-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-consumer-darwin-arm64-spaced.json",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-fresh-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.74-registry-fresh-darwin-arm64-spaced.json",
+        "docs/release/evidence/impact-bench.json",
+        "docs/release/evidence/uve-accel-bench-2026-12-07.json",
+        "docs/release/evidence/v5-20-language-intake-ab-2026-12-14.json",
+        "docs/release/uve-evidence/measured-run-2026-12-10.json",
+        "docs/release/v5-owner-summary-vi.md",
+        "docs/release/v5-owner-summary-proof.json"
+      ]
+    }
+  ]
+}
