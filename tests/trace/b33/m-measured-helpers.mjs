@@ -75,16 +75,14 @@ export const KEEP_PARTIAL = [
   'V5-14:018', 'V5-15:018', 'V5-16:018', 'V5-17:018', 'V5-18:018', 'V5-19:018', 'V5-20:018',
   'V5-11:028', 'V5-12:028', 'V5-13:028', 'V5-17:028',
 ];
-// Round-2 audit REJECTED rows (verdict final for this round's proposal state): the 9 CAPTURE_VERIFIER
-// 028 rows — substance passes (the capture runs in the family driving test with its determinism
-// assertions), but the auditor rejected them on the then-non-deterministic content contract; the
-// round-3 fix makes the recorded content deterministic, yet they keep NO per-row closure case until
-// the round-3 audit accepts them on the current fixed state (closure rule: an item closes only when
-// an independent read-only audit ACCEPTs it). Not keep-partial — these stay out of the rows files'
-// closeRow set, not tied to a ledger gap fragment.
-export const REJECTED = [
-  'V5-01:028', 'V5-03:028', 'V5-05:028', 'V5-06:028', 'V5-10:028', 'V5-14:028', 'V5-15:028', 'V5-18:028', 'V5-19:028',
-];
+// Round-2 audit REJECTED rows: emptied after the round-3 audit ACCEPTED the serial-capture
+// determinism fix on the current fixed state (UKIT_VERIFY_CONCURRENCY=1, natively honored by the
+// shipped verifier; the recorded CAPTURE_VERIFIER content proven byte-identical across 3 fresh
+// capture drives, contrast teeth intact) and ruled the 9 CAPTURE_VERIFIER 028 rows accept-eligible
+// with «no remaining gap beyond the mechanical restore pass» — so they carry per-row closure cases
+// and CAPTURE_028 tie entries again. The export is kept (empty) so the accepted-set derivation and
+// any later audit round keep a single place to carry a non-accepted list.
+export const REJECTED = [];
 export const ACCEPTED_FAMILIES = Object.fromEntries(Object.entries(FAMILIES).map(([id, wsList]) => [id, wsList.filter((w) => !KEEP_PARTIAL.includes(`${w}:${id}`) && !REJECTED.includes(`${w}:${id}`))]));
 
 export const ROWS = Object.entries(FAMILIES).flatMap(([id, wsList]) => wsList.map((w) => ({ item: `${w}:${id}`, ws: w, id })));
@@ -119,16 +117,24 @@ export const FRAGMENT_018_KEEP_PARTIAL = {
   'V5-19': 'scripts/bench/speed-compare.mjs',
   'V5-20': 'scripts/bench/speed-compare.mjs',
 };
-// Family 028 accepted rows (the 4 closing rows): per row, the capture class representing its
-// material gap and the exact fragment of the row's own recorded ledger gap text that ties them
-// (mechanical, not vibes). The 9 CAPTURE_VERIFIER-tied rows carry NO entry here — they are
-// REJECTED (see REJECTED above); the verifier capture itself still runs in the family driving test
-// with its determinism assertions, it just backs no closing row until the round-3 audit accepts it.
+// Family 028 accepted rows: per row, the capture class representing its material gap and the exact
+// fragment of the row's own recorded ledger gap text that ties them (mechanical, not vibes). The 9
+// CAPTURE_VERIFIER entries were restored after the round-3 audit accepted the serial-capture fix
+// (see REJECTED above) — the family driving test enforces every tie at the CAPTURE_028 walk.
 export const CAPTURE_028 = {
+  'V5-01': ['CAPTURE_VERIFIER', 'no recorded evidence artifact yet'],
+  'V5-03': ['CAPTURE_VERIFIER', 'no recorded evidence artifact yet'],
+  'V5-05': ['CAPTURE_VERIFIER', 'no recorded evidence artifact yet'],
+  'V5-06': ['CAPTURE_VERIFIER', 'Recorded baseline (failure reproduction or timing/resource measurement)'],
   'V5-07': ['CAPTURE_ADVISOR', 'Recorded baseline (failure reproduction or timing/resource measurement)'],
   'V5-08': ['CAPTURE_RECOVERY', 'recovery failure through a supported caller'],
   'V5-09': ['CAPTURE_DISPATCH', 'no product artifact proves it'],
+  'V5-10': ['CAPTURE_VERIFIER', 'Recorded baseline (failure reproduction or timing/resource measurement)'],
+  'V5-14': ['CAPTURE_VERIFIER', 'Recorded baseline (failure reproduction or timing/resource measurement)'],
+  'V5-15': ['CAPTURE_VERIFIER', 'Recorded baseline (failure reproduction or timing/resource measurement)'],
   'V5-16': ['CAPTURE_DISPATCH', 'no product artifact proves it'],
+  'V5-18': ['CAPTURE_VERIFIER', 'stored baseline output (failure/gap or timing) linked to the task record'],
+  'V5-19': ['CAPTURE_VERIFIER', 'stored baseline output (failure/gap or timing) linked to the task record'],
 };
 // Family 028 keep-partial rows: the fragment of each row's own gap naming the failure class no
 // capture represents (the honest basis, asserted flip-safely).

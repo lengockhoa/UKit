@@ -37,9 +37,10 @@
 //   row is still partial (a flipped row carries its tie in the committed closure record). Four rows
 //   are honest keep-partial (V5-11/12/13/17 — upgrade graph, delegated-task baseline, lean-pass
 //   entry point, pre-change memory baseline). The nine CAPTURE_VERIFIER-tied rows
-//   (V5-01/03/05/06/10/14/15/18/19) are rejected per the round-2 audit verdict: capture 1 still runs
-//   below with its full determinism assertions, but it backs no closing row until the round-3 audit
-//   accepts the fixed state.
+//   (V5-01/03/05/06/10/14/15/18/19) were restored after the round-3 audit ACCEPTED the serial-capture
+//   determinism fix (capture 1 below runs serially with its full determinism assertions; the recorded
+//   content is byte-identical across fresh drives and the contrast teeth stay intact), so they close
+//   on the CAPTURE_VERIFIER content again.
 //
 // Cases: 2. The per-row closure bar lives in m-measured-rows-a.test.js (family 018 accepted rows)
 // and m-measured-rows-b.test.js (family 028 accepted rows); those files are RED by design until
