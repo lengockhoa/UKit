@@ -4,7 +4,7 @@ Sinh bởi `node scripts/release/trace-classify.mjs` từ `docs/release/v5-trace
 Đây là phân loại để lập kế hoạch, KHÔNG phải bằng chứng: không mục nào đổi trạng thái vì file này. Mỗi mục chưa xong được xếp vào đúng một nhóm theo "gap" đã ghi trong ledger.
 Độ chính xác: quy tắc đọc chữ trong gap, không đọc code. Kiểm tay 60 mục ngẫu nhiên lúc tạo (5.2.61): khoảng 8% xếp nhóm còn tranh cãi. Gap viết trước một bản sửa có thể đã cũ (ví dụ V5-02 "no native adapter" viết trước adapter của batch 15) — trước khi đóng mục nào phải kiểm lại trên code hiện tại.
 
-Tổng mục chưa xong: **5423** (partial 5419, open 4).
+Tổng mục chưa xong: **5407** (partial 5403, open 4).
 
 ## Nhóm
 
@@ -17,34 +17,34 @@ Tổng mục chưa xong: **5423** (partial 5419, open 4).
 | live | 1724 | Cần chạy thật: dự án cài thật, registry npm, host Claude Code/Codex/omp, CI nhiều hệ điều hành, hoặc một chu kỳ release thật |
 | measure | 827 | Cần đo đạc: hiệu năng, độ trễ, benchmark, eval độc lập — chạy nhiều lần, ghi số thật |
 | limit | 330 | Giới hạn kỹ thuật đã biết — cần làm thêm sản phẩm, hoặc owner chấp nhận giới hạn đó |
-| unclassified | 305 | Chưa phân loại được từ gap đã ghi — cần đọc tay |
+| unclassified | 289 | Chưa phân loại được từ gap đã ghi — cần đọc tay |
 
 ## Theo dòng
 
 | Dòng | owner | report | uve | test | live | measure | limit | unclassified | Tổng |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| UVE | 0 | 20 | 0 | 19 | 107 | 138 | 329 | 16 | 629 |
+| UVE | 0 | 20 | 0 | 19 | 107 | 138 | 329 | 15 | 628 |
 | UVE-P2 | 1 | 0 | 514 | 2 | 7 | 0 | 0 | 0 | 524 |
 | V5-01 | 0 | 85 | 0 | 33 | 40 | 12 | 0 | 14 | 184 |
 | V5-02 | 0 | 23 | 0 | 46 | 211 | 34 | 0 | 3 | 317 |
 | V5-03 | 0 | 52 | 0 | 37 | 26 | 43 | 0 | 18 | 176 |
-| V5-04 | 0 | 78 | 0 | 30 | 27 | 35 | 0 | 19 | 189 |
-| V5-05 | 0 | 22 | 0 | 31 | 114 | 0 | 0 | 12 | 179 |
-| V5-06 | 0 | 31 | 0 | 44 | 131 | 1 | 0 | 17 | 224 |
+| V5-04 | 0 | 78 | 0 | 30 | 27 | 35 | 0 | 15 | 185 |
+| V5-05 | 0 | 22 | 0 | 31 | 114 | 0 | 0 | 11 | 178 |
+| V5-06 | 0 | 31 | 0 | 44 | 131 | 1 | 0 | 16 | 223 |
 | V5-07 | 0 | 17 | 0 | 39 | 71 | 15 | 0 | 24 | 166 |
-| V5-08 | 0 | 16 | 0 | 30 | 73 | 19 | 0 | 17 | 155 |
-| V5-09 | 0 | 21 | 0 | 58 | 43 | 24 | 0 | 21 | 167 |
-| V5-10 | 0 | 14 | 0 | 49 | 53 | 16 | 0 | 24 | 156 |
+| V5-08 | 0 | 16 | 0 | 30 | 73 | 19 | 0 | 16 | 154 |
+| V5-09 | 0 | 21 | 0 | 58 | 43 | 24 | 0 | 19 | 165 |
+| V5-10 | 0 | 14 | 0 | 49 | 53 | 16 | 0 | 22 | 154 |
 | V5-11 | 0 | 4 | 0 | 53 | 232 | 0 | 0 | 16 | 305 |
 | V5-12 | 0 | 36 | 0 | 47 | 33 | 125 | 0 | 7 | 248 |
 | V5-13 | 0 | 4 | 0 | 43 | 39 | 208 | 0 | 14 | 308 |
 | V5-14 | 0 | 50 | 0 | 35 | 57 | 27 | 0 | 9 | 178 |
-| V5-15 | 0 | 53 | 0 | 44 | 44 | 41 | 0 | 15 | 197 |
+| V5-15 | 0 | 53 | 0 | 44 | 44 | 41 | 0 | 14 | 196 |
 | V5-16 | 0 | 138 | 0 | 53 | 28 | 24 | 0 | 11 | 254 |
 | V5-17 | 0 | 144 | 0 | 48 | 12 | 12 | 1 | 8 | 225 |
 | V5-18 | 0 | 16 | 0 | 35 | 55 | 49 | 0 | 25 | 180 |
-| V5-19 | 0 | 12 | 0 | 52 | 229 | 2 | 0 | 4 | 299 |
-| V5-20 | 0 | 29 | 0 | 29 | 92 | 2 | 0 | 11 | 163 |
+| V5-19 | 0 | 12 | 0 | 52 | 229 | 2 | 0 | 2 | 297 |
+| V5-20 | 0 | 29 | 0 | 29 | 92 | 2 | 0 | 10 | 162 |
 
 ## Lý do lặp lại nhiều nhất trong từng nhóm
 
@@ -153,9 +153,9 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 7 · UVE · Worker protocol contract tested in isolation; no production runner invokes uve-worker-protocol.mjs to establish this behavior. Native impact
 - … 19 lý do khác, 20 mục
 
-### unclassified — 305 mục, 79 lý do khác nhau
+### unclassified — 289 mục, 79 lý do khác nhau
 
-- 218 · UVE, V5-01, V5-03, V5-04, V5-05, V5-06, V5-07, V5-08, V5-09, V5-10, V5-11, V5-12, V5-13, V5-14, V5-15, V5-16, V5-17, V5-18, V5-19, V5-20 · Batch N kept partial — remaining gap: "…"
+- 202 · UVE, V5-01, V5-03, V5-04, V5-05, V5-06, V5-07, V5-08, V5-09, V5-10, V5-11, V5-12, V5-13, V5-14, V5-15, V5-16, V5-17, V5-18, V5-19, V5-20 · Batch N kept partial — remaining gap: "…"
 - 6 · V5-10, V5-13, V5-15 · Batch N proof rejected by the independent audit — remaining gap: "…"
 - 2 · V5-01, V5-09 · Batch N kept partial: The product binds one owner STOP to one mission, and all sessions of a root share that mission (existing contract test
 - 2 · V5-07, V5-08 · No final tests/review/package conditions record at the required level for VN-N
