@@ -21,6 +21,7 @@
 import { expect } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -166,10 +167,19 @@ const assertVerbatimNumbers = (label) => {
   }
 };
 
+// Renders into a run-scoped temp dir via --out-dir: driving the REAL renderer must never write
+// the tracked docs/ tree — a tracked-file mutation mid-release-verify would change the candidate
+// fingerprint and invalidate the whole verify run ("candidate changed during verification").
+// Every assertion reads the freshly rendered output from the temp dir; the committed docs/
+// outputs are only refreshed by the maintainer at ship time (node scripts/release/owner-report-from-proof.mjs).
 export const render = () => {
-  runRenderer(); // drive the REAL script — every assertion below reads its freshly rendered output
-  state.mdText = fs.readFileSync(path.join(ROOT, MD), 'utf8');
-  state.proofDoc = JSON.parse(fs.readFileSync(path.join(ROOT, PROOF), 'utf8'));
+  state.outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'b31-vi-render-'));
+  runRenderer(['--out-dir', state.outDir]);
+  state.mdText = fs.readFileSync(path.join(state.outDir, path.basename(MD)), 'utf8');
+  state.proofDoc = JSON.parse(fs.readFileSync(path.join(state.outDir, path.basename(PROOF)), 'utf8'));
+};
+export const cleanupRender = () => {
+  if (state.outDir) { try { fs.rmSync(state.outDir, { recursive: true, force: true }); } catch { /* temp dir */ } state.outDir = null; }
 };
 
 const assertItem = (key) => {

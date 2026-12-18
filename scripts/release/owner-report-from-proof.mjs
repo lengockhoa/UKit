@@ -20,7 +20,7 @@
 
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
@@ -261,6 +261,15 @@ function main() {
   const check = argv.includes('--check');
   const rootIdx = argv.indexOf('--root');
   const root = rootIdx >= 0 ? path.resolve(argv[rootIdx + 1]) : DEFAULT_ROOT;
+  // --out-dir <dir> renders the two outputs into an existing directory instead of the repo
+  // docs/ tree — used by the closure tests so driving the real renderer never mutates tracked
+  // files (a tracked-file write mid-release-verify would change the candidate fingerprint).
+  // The refusal contract is unchanged: refusal happens before any write, in both modes.
+  const outDirIdx = argv.indexOf('--out-dir');
+  const outDir = outDirIdx >= 0 ? path.resolve(argv[outDirIdx + 1]) : null;
+  if (outDirIdx >= 0 && (!outDir || !existsSync(outDir) || !statSync(outDir).isDirectory())) {
+    throw new Refuse(`--out-dir must name an existing directory: ${argv[outDirIdx + 1] ?? ''}`);
+  }
   if (check) return checkOutputs(root);
 
   // ── input validation: refuse before writing anything when a required proof file is missing
@@ -643,11 +652,13 @@ function main() {
   }
   push('');
 
-  // ── write the ONLY two outputs
+  // ── write the ONLY two outputs (repo docs/ tree, or the --out-dir when given)
+  const mdTarget = outDir ? path.join(outDir, path.basename(OUT_MD)) : path.join(root, OUT_MD);
+  const proofTarget = outDir ? path.join(outDir, path.basename(OUT_PROOF)) : path.join(root, OUT_PROOF);
   const md = `${L.join('\n').replace(/\n+$/, '')}\n`;
-  writeFileSync(path.join(root, OUT_MD), md);
-  writeFileSync(path.join(root, OUT_PROOF), `${JSON.stringify({ kind: 'ukit-v5-owner-summary-proof', generatedFrom: 'scripts/release/owner-report-from-proof.mjs', candidate: { version, head, describe }, outputs: [OUT_MD, OUT_PROOF], proof }, null, 2)}\n`);
-  process.stdout.write(`wrote ${OUT_MD} (${proof.length} proof records) + ${OUT_PROOF}\n`);
+  writeFileSync(mdTarget, md);
+  writeFileSync(proofTarget, `${JSON.stringify({ kind: 'ukit-v5-owner-summary-proof', generatedFrom: 'scripts/release/owner-report-from-proof.mjs', candidate: { version, head, describe }, outputs: [OUT_MD, OUT_PROOF], proof }, null, 2)}\n`);
+  process.stdout.write(`wrote ${outDir ? mdTarget : OUT_MD} (${proof.length} proof records) + ${outDir ? proofTarget : OUT_PROOF}\n`);
 }
 
 // refs recorded in proof records are repo-relative paths that exist (+#L<line> optional)

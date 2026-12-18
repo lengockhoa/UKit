@@ -7,11 +7,15 @@
 // verbatim, via vi-owner-report-helpers.mjs.
 //
 // Cases: 39 (one literal it() per ledger row)
-import { describe, it, expect, beforeAll } from 'vitest';
-import { assertItem, render } from './vi-owner-report-helpers.mjs';
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { assertItem, render, cleanupRender } from './vi-owner-report-helpers.mjs';
 
 beforeAll(() => {
   render();
+});
+
+afterAll(() => {
+  cleanupRender();
 });
 
 describe('lane vi — owner-report-from-proof closes its rows by rendering from tracked proof (rows B)', () => {

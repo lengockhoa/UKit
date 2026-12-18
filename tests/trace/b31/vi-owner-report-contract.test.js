@@ -8,18 +8,22 @@
 // are shared, verbatim, via vi-owner-report-helpers.mjs.
 //
 // Cases: 9 (infrastructure/contract cases — one literal it() per contract clause)
-import { describe, it, expect, beforeAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
   ROOT, SCRIPT, MD, PROOF, MATRIX, WORKSTREAMS, VERSION, HEAD_SHORT, DESCRIBE,
-  state, render, runRenderer, ledger, section, refTokens, refResolves,
+  state, render, cleanupRender, runRenderer, ledger, section, refTokens, refResolves,
 } from './vi-owner-report-helpers.mjs';
 
 beforeAll(() => {
   render();
+});
+
+afterAll(() => {
+  cleanupRender();
 });
 
 describe('lane vi — owner-report-from-proof closes its rows by rendering from tracked proof', () => {
@@ -114,7 +118,7 @@ describe('lane vi — owner-report-from-proof closes its rows by rendering from 
     }
   });
 
-  it('(g) the renderer writes ONLY its two outputs (nothing else in the render scopes changes)', () => {
+  it('(g) the renderer writes ONLY its two outputs — into the --out-dir, never the tracked tree (nothing in the repo changes)', () => {
     const snapshot = (dir, into) => {
       for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
         const p = path.join(dir, e.name);
@@ -125,13 +129,22 @@ describe('lane vi — owner-report-from-proof closes its rows by rendering from 
     };
     const before = snapshot(path.join(ROOT, 'docs/release'), new Map());
     snapshot(path.join(ROOT, 'template_project/.claude/ukit/runtime'), before);
-    runRenderer();
-    const after = snapshot(path.join(ROOT, 'docs/release'), new Map());
-    snapshot(path.join(ROOT, 'template_project/.claude/ukit/runtime'), after);
-    const changed = [...after.keys()].filter((k) => before.get(k) !== after.get(k));
-    expect(changed.sort(), 'only the two outputs change').toEqual([MD, PROOF].sort());
+    const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'b31-vi-write-contract-'));
+    try {
+      runRenderer(['--out-dir', outDir]);
+      const after = snapshot(path.join(ROOT, 'docs/release'), new Map());
+      snapshot(path.join(ROOT, 'template_project/.claude/ukit/runtime'), after);
+      const changed = [...after.keys()].filter((k) => before.get(k) !== after.get(k));
+      expect(changed.sort(), 'zero tracked files change under --out-dir').toEqual([]);
+      // the two canonical outputs appear in the out-dir and nowhere else was created there
+      expect(fs.readFileSync(path.join(outDir, path.basename(MD)), 'utf8')).toContain('- Hợp đồng render:');
+      expect(fs.existsSync(path.join(outDir, path.basename(PROOF))), 'proof output in the out-dir').toBe(true);
+      const created = fs.readdirSync(outDir).sort();
+      expect(created, 'only the two outputs in the out-dir').toEqual([path.basename(MD), path.basename(PROOF)].sort());
+    } finally {
+      fs.rmSync(outDir, { recursive: true, force: true });
+    }
     expect(state.mdText).toContain(`- Hợp đồng render: script chỉ ghi \`${MD}\` và \`${PROOF}\`; không tạo tệp tạm, không ghi vào \`.ukit/\`, \`template_project/\` hay bất kỳ thư mục nào khác (V5-20:211).`);
-    state.mdText = fs.readFileSync(path.join(ROOT, MD), 'utf8'); // keep later assertions on the fresh render
   });
 
   it('(h) the npm version line matches package.json and cites the committed consumer evidence', () => {
