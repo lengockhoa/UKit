@@ -21,6 +21,9 @@
 //      reviewer.model must differ from reviewer.executorModel, and an observed
 //      model in the native message metadata must match reviewer.model (when the host exposes no
 //      model, reviewer.identityFallback + a fallbackReason must be disclosed),
+//   3. remote provenance (checkRemoteProvenance): the §4.2 ship order git push → GitHub Release →
+//      npm publish — the tag v<version> must be pushed to origin and a GitHub Release for it must
+//      exist BEFORE npm acts; any git/gh failure refuses (fail closed).
 // There is NO owner-authorization prerequisite (removed in 3.4.85 at the owner's request): a
 // candidate that is verified and independently approved publishes without any approval message.
 // HONEST LOCAL-INTEGRITY BOUNDARY: none of this is cryptographic authentication. Every cited
@@ -63,10 +66,65 @@ export function transcriptMentionsVersion(text, version) {
   return new RegExp(`(?<![\\w.-])v?${escaped}(?![\\w-]|\\.\\d)`).test(String(text));
 }
 
+// Remote provenance — §4.2 ship-order enforcement (git push → GitHub Release → npm publish). npm is
+// the LAST step: a version may only be published once its git tag v<version> is already pushed to
+// the origin remote and a GitHub Release for that tag exists in the origin repo. Publishing first
+// would put an npm version in front of users that no pushed tag or release explains or vouches for.
+// Both checks run plain `git`/`gh` subprocesses (engine-independent); ANY failure — missing
+// prerequisite, network error, missing CLI, timeout — refuses, i.e. the gate FAILS CLOSED: an
+// unverified remote never authorizes a publish. runGit/runGh are injectable so tests can exercise
+// the full decision matrix without network; the defaults resolve the same PATH binaries a
+// maintainer would invoke by hand.
+// Remote subprocess runner: same execFileSync pattern as the git() helper in main() (utf8, bounded
+// timeout) but fail-closed — a non-zero exit, spawn failure or timeout throws an error carrying the
+// child's stderr verbatim, so a refusal can surface the underlying command output.
+const runRemoteCommand = (file, args) => {
+  try {
+    return execFileSync(file, args, { encoding: 'utf8', timeout: 30_000, stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+  } catch (error) {
+    const stderr = error.stderr == null ? '' : String(error.stderr).trim();
+    const status = Number.isInteger(error.status) ? `exit ${error.status}` : (error.code ?? 'failed');
+    const message = error.message ?? '';
+    // Node's execFileSync already appends the child's stderr to error.message; avoid echoing it twice.
+    const detail = [message, stderr && !message.includes(stderr) ? stderr : ''].filter(Boolean).join('\n');
+    throw new Error(`${file} ${args.join(' ')} (${status})${detail ? `\n${detail}` : ''}`);
+  }
+};
+
+export function checkRemoteProvenance(version, { runGit, runGh } = {}) {
+  const git = runGit ?? ((args) => runRemoteCommand('git', args));
+  const gh = runGh ?? ((args) => runRemoteCommand('gh', args));
+  const tag = `v${version}`;
+  const tagRef = `refs/tags/${tag}`;
+  // (a) git push prerequisite: the tag must exist on the origin remote (at least one matching ref
+  // line; an annotated tag may additionally report its peeled `^{}` line — either counts).
+  let lsRemote;
+  try { lsRemote = String(git(['ls-remote', '--tags', 'origin', tagRef])); }
+  catch (error) {
+    return { ok: false, prerequisite: 'git-tag', reason: `remote git tag check failed: 'git ls-remote --tags origin ${tagRef}' errored — the git-push prerequisite of the §4.2 ship order (git push → GitHub Release → npm publish) is unverified for ${tag}: ${error.message}` };
+  }
+  const escaped = String(version).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const hasTag = lsRemote.split('\n').some((line) => new RegExp(`refs/tags/v${escaped}(\\^\\{\\})?$`).test(line));
+  if (!hasTag) {
+    return { ok: false, prerequisite: 'git-tag', reason: `remote tag missing: 'git ls-remote --tags origin ${tagRef}' returned no matching ref${lsRemote ? ` (output:\n${lsRemote})` : ' (empty output)'} — the git-push prerequisite of the §4.2 ship order (git push → GitHub Release → npm publish) is not satisfied for ${tag}; push the tag before publishing.` };
+  }
+  // (b) GitHub Release prerequisite: gh must resolve a release for the tag in the origin repo.
+  let release;
+  try { release = String(gh(['release', 'view', tag, '--json', 'name,tagName'])); }
+  catch (error) {
+    return { ok: false, prerequisite: 'github-release', reason: `GitHub Release missing or unresolvable: 'gh release view ${tag} --json name,tagName' errored — the GitHub-Release prerequisite of the §4.2 ship order (git push → GitHub Release → npm publish) is not satisfied for ${tag}: ${error.message}` };
+  }
+  return { ok: true, tag: tagRef, release: release || null };
+}
+
 function parseArgs(argv) {
   const args = {};
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--dry-run') args.dryRun = true;
+    else if (argv[i] === '--check-remote') {
+      if (i + 1 >= argv.length) { console.error('[release:publish-guard] --check-remote requires a version argument (e.g. --check-remote 1.2.3)'); process.exit(EXIT_USAGE); }
+      args.checkRemote = argv[++i];
+    }
     else if (argv[i] === '--verify-result' || argv[i] === '--review-receipt') args[argv[i].slice(2)] = argv[++i];
     else { console.error(`[release:publish-guard] unknown argument: ${argv[i]}`); process.exit(EXIT_USAGE); }
   }
@@ -168,6 +226,14 @@ function requireHostSource(options) {
 export async function main() {
   const args = parseArgs(process.argv.slice(2));
   const rootDir = process.cwd();
+  // Standalone read-only provenance check: reports whether the §4.2 ship-order prerequisites for a
+  // version already hold in the origin repo. No evidence, receipt or decision record is involved.
+  if (args.checkRemote) {
+    const remote = checkRemoteProvenance(args.checkRemote);
+    if (!remote.ok) fail(remote.reason);
+    console.log(`[release:publish-guard] PASS: remote provenance for v${args.checkRemote} — git tag and GitHub Release are both present in the origin repo (read-only check, no decision record).`);
+    return;
+  }
   const verifyResult = args['verify-result'] ?? process.env.UKIT_RELEASE_VERIFY_RESULT;
   const reviewReceipt = args['review-receipt'] ?? process.env.UKIT_RELEASE_REVIEW_RECEIPT;
   if (!verifyResult || !reviewReceipt) {
@@ -292,6 +358,12 @@ export async function main() {
   const nativeReviewedAt = Date.parse(inspectedReview.timestamp ?? '');
   if (!Number.isFinite(nativeReviewedAt)) fail('native reviewer message carries no timestamp — review recency cannot be bound.');
   if (nativeReviewedAt > now + FUTURE_SKEW_MS) fail(`native reviewer message timestamp ${inspectedReview.timestamp} is future-dated.`);
+
+  // 3) Remote provenance — §4.2 ship order (git push → GitHub Release → npm publish): the two
+  // remote prerequisites are checked AFTER the local evidence chain and BEFORE npm acts. A missing
+  // remote aborts prepublishOnly, so npm never uploads an unprovenanced version.
+  const remote = checkRemoteProvenance(version);
+  if (!remote.ok) fail(remote.reason);
 
   // All prerequisites hold. Decision record lives under .ukit/storage/ (fingerprint-excluded, no circularity).
   const dryRun = args.dryRun === true || /^(?:1|true)$/i.test(String(process.env.npm_config_dry_run ?? ''));

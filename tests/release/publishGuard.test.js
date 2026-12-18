@@ -125,9 +125,43 @@ function buildEvidence(root, { run = {}, receipt = {}, transcript = null, review
   return { fingerprint, root, resultPath, receiptPath, transcriptPath, evidenceDir };
 }
 
+// Remote-provenance fixtures: the guard now also enforces the §4.2 ship order (git push →
+// GitHub Release → npm publish). Fixtures have no real origin/GitHub, so every guard run gets
+// PATH-injected git/gh shims (created OUTSIDE the repo root — a file inside would shift the
+// candidate fingerprint) that satisfy the two remote checks for the fixture version; the git shim
+// delegates every other call (ls-files fingerprint, rev-parse HEAD) to the real binary by
+// stripping its own dir from PATH.
+function fakeRemoteBin() {
+  const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-guard-remote-bin-'));
+  roots.push(bin);
+  const gitShim = [
+    '#!/bin/sh',
+    'case "$1 $2" in',
+    `  "ls-remote --tags") printf '0123456789abcdef0123456789abcdef01234567\\trefs/tags/v${VERSION}\\n'; exit 0 ;;`,
+    'esac',
+    'PATH="${PATH#*:}" exec git "$@"',
+    '',
+  ].join('\n');
+  const ghShim = [
+    '#!/bin/sh',
+    'case "$1 $2 $3" in',
+    `  "release view v${VERSION}") printf '{"name":"v${VERSION}","tagName":"v${VERSION}"}\\n'; exit 0 ;;`,
+    'esac',
+    'echo "unexpected gh call: $*" >&2',
+    'exit 1',
+    '',
+  ].join('\n');
+  fs.writeFileSync(path.join(bin, 'git'), gitShim);
+  fs.writeFileSync(path.join(bin, 'gh'), ghShim);
+  fs.chmodSync(path.join(bin, 'git'), 0o755);
+  fs.chmodSync(path.join(bin, 'gh'), 0o755);
+  return bin;
+}
+
 function runGuard(root, args = [], env = {}) {
   return spawnSync(process.execPath, [GUARD, ...args], {
-    cwd: root, encoding: 'utf8', timeout: 20_000, env: { ...process.env, ...env },
+    cwd: root, encoding: 'utf8', timeout: 20_000,
+    env: { ...process.env, ...env, PATH: `${fakeRemoteBin()}:${process.env.PATH}` },
   });
 }
 const outputOf = (result) => `${result.stdout ?? ''}${result.stderr ?? ''}`;
