@@ -1,7 +1,7 @@
 # Topic: src/core/memory
-<!-- ukit-topic dir=src/core/memory fingerprint=287765fd05f993133a28acab39463e9788694c87 files=33 -->
+<!-- ukit-topic dir=src/core/memory fingerprint=b4d7587170218cbdc8f233c6ecc65de7f3b855a8 files=33 -->
 
-Generated skeleton for `src/core/memory` (33 files, built 2026-12-15). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build src/core/memory`. If the module changed since the build the page is stale: verify before relying on it.
+Generated skeleton for `src/core/memory` (33 files, built 2026-12-17). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build src/core/memory`. If the module changed since the build the page is stale: verify before relying on it.
 
 ## What it is for
 - `src/core/memory/topicPages.js`: Topic pages (3.5.5, decision D3'): per-module "mental model" pages under docs/memory/topics/<slug>.md. A page is a DETERMINISTIC skeleton built from the index (symbols), the edit graph (m...
@@ -22,8 +22,8 @@ Generated skeleton for `src/core/memory` (33 files, built 2026-12-15). Facts bel
 - `src/core/memory/memoryFlags.js` exports appendRolloutReceipt, isMemoryPlaneLive, latencyBandForMs, resolveMemoryStage; imported by 5+ file(s)
 - `src/core/memory/retrieval.js` exports expand, getContextInjection, resetRecordIndexForTests, search; imported by 5+ file(s)
 - `src/core/memory/bm25Cache.js` exports bm25IndexPath, docHash, loadBm25Cache; imported by 5+ file(s)
+- `src/core/memory/memoryFreshness.js` exports fileFingerprint, resolveRecordFreshness, sameWatermark; imported by 5+ file(s)
 - `src/core/memory/storeBackup.js` exports createBackup, diagnoseStore, restoreBackup; imported by 5+ file(s)
-- `src/core/memory/memoryFreshness.js` exports fileFingerprint, resolveRecordFreshness; imported by 5+ file(s)
 - `src/core/memory/migrate.js` exports needsMigration, runMigration; imported by 5+ file(s)
 - ... 19 more file(s) under `src/core/memory`.
 
@@ -40,7 +40,7 @@ Generated skeleton for `src/core/memory` (33 files, built 2026-12-15). Facts bel
 ## Mirrors and tests
 - mirror: `src/core/memory/memoryCheck.js` -> `template_project/.claude/ukit/runtime/memory-check.mjs`
 - mirror: `src/core/memory/topicPages.js` -> `template_project/.claude/ukit/runtime/memory-topics.mjs`
-- tests (81): `tests/audit/memory.test.js`, `tests/bench/memoryCanary.test.js`, `tests/bench/memoryCorpus.test.js`, `tests/cli/cliTelemetryFlush.test.js`, `tests/cli/doctorCommand.test.js`, `tests/cli/memoryCommand.test.js`, `tests/cli/memoryConfirm.test.js`, `tests/cli/memoryWriteGuard.test.js`, ...
+- tests (82): `tests/audit/memory.test.js`, `tests/bench/memoryCanary.test.js`, `tests/bench/memoryCorpus.test.js`, `tests/cli/cliTelemetryFlush.test.js`, `tests/cli/doctorCommand.test.js`, `tests/cli/memoryCommand.test.js`, `tests/cli/memoryConfirm.test.js`, `tests/cli/memoryWriteGuard.test.js`, ...
 
 ## Notes naming this module
 - [docs/MEMORY.md:17] [2026-11-15] Module pages and index vocabulary 3.5.5: src/core/memory/topicPages.js has a byte-identical mirror template_project/.claude/ukit/runtime/memory-topics.mjs; natural-language index changes are judged on the sealed sc...
