@@ -3210,6 +3210,64 @@ Release chain evidence (5.2.73):
 - Publish guard: PASS (dry-run + real), decision record `.ukit/storage/release-guard/publish-5.2.73.json`.
 - Ship chain: tag `v5.2.73` @ 284afa28 → push `v5/w20-int` + tag → GitHub Release <https://github.com/lengockhoa/UKit/releases/tag/v5.2.73> → `npm publish` (+ `@ngockhoale/ukit@5.2.73`, package size 6.8 MB).
 - CI: not dispatched (no owner `/ukit:ci-check` command this cycle — batch 26–27 precedent).
+
+### Batch 30 — shipped as 5.2.74 (2026-12-18)
+
+Pool: the final 16 non-closed batch-29 rows, retried in 4 lanes; **16/16 accepted, 0 rejected, 0 keep-partial** (evidence `docs/release/evidence/v5-batch30-closures.json`, stats `{items:16, accepted:16, rejected:0, keepPartial:0}`). Ledger after batch 30: **done 6313 / 11789, partial 5403, open 4** (up from done 6297 / partial 5419 / open 4 after batch 29).
+
+| Item | Lane | Outcome | textSha | Evidence test |
+|------|------|---------|---------|---------------|
+| V5-04:059 | cfg | accepted | c941e909c816177c | tests/trace/b30/cfg-plan-hostproc.test.js |
+| V5-04:150 | cfg | accepted | d7205a3bc5974a8f | tests/trace/b30/cfg-plan-hostproc.test.js |
+| V5-04:211 | cfg | accepted | dd43920fb5956368 | tests/trace/b30/cfg-plan-hostproc.test.js |
+| V5-05:059 | cfg | accepted | ce3217b676e4c62a | tests/trace/b30/cfg-plan-hostproc.test.js |
+| V5-08:059 | cfg | accepted | 5e67de56d7531b21 | tests/trace/b30/cfg-plan-hostproc.test.js |
+| V5-19:059 | cfg | accepted | c923b0a3dc031559 | tests/trace/b30/cfg-plan-hostproc.test.js |
+| V5-09:211 | cfg | accepted | 652ae6f079dcaf35 | tests/trace/b30/cfg-ledger-journal.test.js |
+| V5-10:211 | cfg | accepted | 72e55bdd4831a1e2 | tests/trace/b30/cfg-ledger-journal.test.js |
+| V5-15:059 | cfg | accepted | 93cb370c19ec3926 | tests/trace/b30/cfg-worktree-allocate.test.js |
+| V5-19:120 | cfg | accepted | d3076104ac9145f8 | tests/trace/b30/cfg-release-provenance.test.js |
+| V5-20:120 | cfg | accepted | 1c9e41f338d1fde0 | tests/trace/b30/cfg-language-goal.test.js |
+| V5-06:120 | cfg | accepted | 9e0f872e2382dd5b | tests/trace/b30/cfg-evidence-ownership.test.js |
+| V5-04:133 | plat | accepted | b1a1a4aea704e687 | tests/trace/b30/plat-worktree-platform.test.js |
+| V5-09:438 | proof | accepted | 25bebd95e162186e | tests/trace/b30/proof-final-guard-receipts.test.js |
+| V5-10:415 | proof | accepted | 7713cf56b07cdb68 | tests/trace/b30/proof-final-guard-receipts.test.js |
+| UVE:435 | vi | accepted | 8cd9ba91bbe53358 | tests/trace/b30/vi-intel-live.test.js |
+
+Audit/fix chain (per-lane independent audits, then in-place re-audit after fixes):
+
+- **cfg** (12 items): round 1 audit found defects in the walker/evidence paths → fix commit `e36119ba` rebuilt the closure walker (transitive import graph + require, in-repo, fs-instrumented real entry points) → re-audit **APPROVED, 12/12 accepted, 0 rejected** (`audit-cfg.json`).
+- **plat** (V5-04:133 — real isolated worktree, batch-29 F3-rejected): implemented the injectable-platform worktree branch → audit accepted (`audit-plat-vi.json`, fixVerdict `accepted`).
+- **vi** (UVE:435 — guard security checks, batch-29 keep-partial): accepted in the same nested audit.
+- **proof** (V5-09:438 + V5-10:415 — final publish-guard receipt binding): shipped receipt hardening (closure-audit receipt binding: origin existence checks + candidate-scoped run resolution in `template_project/.claude/ukit/runtime/mission/{closure.mjs,worktree-binding.mjs}`, mirrored byte-identical to the active runtime) in fix commit `0fb6363a`, which cures both audited bypasses (ghost-origin receipts, stale-candidate receipts) → audit "APPROVED — fix commit 0fb6363a cures both audited bypasses"; 9 adversarial re-bypass probes refused.
+
+Merge & gates:
+
+- Merge `f4302233` (b30/int → v5/w20-int) → release commit `c9739d3a` (5.2.74; package.json/manifest/CHANGELOG parity) → `node scripts/release/trace-master.mjs verify` **PASS 0 errors** (after the resolver learned quote-escaped test titles) → commit `2e014da6` (trace classification regen) → commit `7af43033` (pack-size ceiling 12,560,000 → 12,600,000 with dated comment; batch-30 receipt hardening adds ~37 KB shipped runtime, measured 12,567,680).
+- New guard test `tests/release/v5Batch30Closures.test.js` (3 cases: stats/outcomes, accepted-done with unescape-aware title matching, non-accepted-not-done); `v5Batch27/28/29Closures` closedLater exception sets extended to the batch-30 closure file (title "(28/29/30)" / "(29/30)" / "except items a later batch (30) retried and accepted").
+
+`yarn release:verify` run history (candidate fingerprint per tree):
+
+- Run 1 (fingerprint `896ca629…`, commit `c9739d3a`): FAILED phase 3 docs render — transient renderer/hook race; `docs:render:check` passed on the same tracked tree immediately after.
+- Run 2 (fingerprint `896ca629…`): FAILED core lane 1 — `traceClassify` committed classification stale after 16 trace rows moved to done → `trace-classify.mjs --root .` regen, commit `2e014da6`.
+- Run 3 (fingerprint `752b87ac…`, commit `2e014da6`): FAILED artifact smoke — packed unpackedSize 12,567,680 > ceiling 12,560,000 → ceiling raised to 12,600,000, commit `7af43033` (test's own convention, pre-ran 27/27).
+- Run 4 (fingerprint `2fac660307f5b8c6c8b7898b4d47497497d907dd0cf267acff53aad1416327aa`, commit `7af43033`): **PASS** — all 15 official phases native-exit 0 (926.1s; run evidence `ukit-release-run-4oiPhs`, every phase candidateBefore/After = `2fac6603…`).
+
+Independent review (all rounds APPROVED, 0 required findings; reviewer observed model `glm-5.4` ≠ executor `glm-5.3-flash`, native subagent transcripts):
+
+- Round 1: full review on `c9739d3a` — 217/217 tests across 33 files re-run by the reviewer itself.
+- Round 2 (delta `2e014da6`): classification regen only.
+- Round 3 (delta `2e014da6..7af43033`): pack ceiling +4/-1; reviewer independently measured the pack (`npm pack --dry-run --json`, raw 18,689,448 − 6,121,768 prebuilds = 12,567,680 byte-exact).
+- Fingerprint binding: the publish guard binds receipts to the candidate FINGERPRINT (sha256 over tracked + stable untracked files, mutable paths excluded), not the commit sha — the round-3 reviewer issued a binding confirmation naming fingerprint `2fac6603…` tied to 5.2.74 (native message `bb8fe208-a0a9-41a4-b163-278b1e74e24b` in subagent transcript `agent-a05edb82e62a3cd29.jsonl`), and the receipt `review-5.2.74` was rebuilt against it. The first guarded dry-run was REFUSED exactly for this (receipt held the commit sha `7af43033…`); after rebinding, guard PASS.
+
+Ship chain:
+
+- Tag `v5.2.74` @ `7af43033` → push `v5/w20-int` + tag (`7c554037..7af43033`) → GitHub Release <https://github.com/lengockhoa/UKit/releases/tag/v5.2.74> → `npm publish` (guard PASS: "candidate 2fac6603… (5.2.74) is verified (15 official native-exit phases), and independently APPROVED (native reviewer session bound)"; decision record `.ukit/storage/release-guard/publish-5.2.74.json`; package size 6.8 MB, 930 files).
+- Post-publish parity: **PASS** — package.json = npm registry = dist-tag `latest` = 5.2.74, integrity match (registry propagation observed ~6.5 min: specific-version E404 until 04:59, then visible).
+- Registry consumer evidence (4 flows, all `ok: true`, 0 failed checks): `local-5.2.74-registry-consumer-darwin-arm64-simple.json` (20 checks), `local-5.2.74-registry-consumer-darwin-arm64-spaced.json`, `local-5.2.74-registry-fresh-darwin-arm64-simple.json`, `local-5.2.74-registry-fresh-darwin-arm64-spaced.json` (fresh installs report version 5.2.74).
+- CI: not dispatched (no owner `/ukit:ci-check` command this cycle — batch 26–27 precedent).
+- Reviewer non-blocking notes carried to the pool: mission.js `refCitesRecordedWork` does not check journal `job.start` (over-warns, fails safe); `runOf` empty-ref/empty-command edge; pre-existing trust-model residuals (kind≠receipt free-text evidence; mintable job.start).
+
 ## 6. Footer
 
 - Generated and maintained by: GLM session (observed model `glm-5.3-flash`) in the isolated UKit worktree `.claude/worktrees/agent-a8a4d754efae0ba21` (branch `v5/w20-int`; started @ 23cbc59e / 5.2.72, batch 29 shipped @ 284afa28 / 5.2.73). The same session executed batch 29 end to end in that worktree (9 impl lanes + audits + fix round + closures + release chain — see §5); all numbers are copied from the named source files; missing fields render as `n/a`.
