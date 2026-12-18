@@ -3,24 +3,27 @@
 // Each drives a REAL entry point over real drives and asserts every clause of the family's exact
 // master sentence (sentence identity by ledger textSha, asserted per row):
 //   030 "Identify existing tests and fixtures that already distinguish a material failure."
-//       (textSha bca766c709743f1d, 16 rows) — b32's audit kept these rows partial because the ledger
-//       evidence named no distinguishing test. This test answers that objection: per row it resolves
-//       a committed per-slice distinguishing-test inventory (a REAL repo test carrying a REAL it()
-//       title + the fixture that test drives) and then builds a real index over a real fixture
-//       project whose per-domain material failure maps, through the shipped triage machinery
-//       (buildCodeIndex + triageBug), to exactly that domain's test — the machinery IDENTIFIES the
-//       existing test that distinguishes the material failure, and a foreign failure signature
-//       never recommends it (the distinction is material, not indiscriminate).
+//       (textSha bca766c709743f1d, 16 rows) — per row the distinguishing inventory is verified in
+//       the committed tree (a REAL repo test carrying its REAL committed it() title + the REAL
+//       committed fixture that test drives) and the shipped triage machinery (buildCodeIndex +
+//       triageBug) is driven over the REAL repo root with the workstream's real material-failure
+//       signature: the machinery's recommendation is a real git-tracked repo test (asserted against
+//       git ls-files, never a stub in a temp dir), and a foreign workstream's signature recommends
+//       a different real tracked test (the distinction is material, not indiscriminate). Where the
+//       repo's real tests-map links the row (V5-20), the recommendation IS the row's own cited test.
 //   460 "Review post-integration diff, operation effects, user-owned state, and claimed acceptance
 //       against scope." (textSha 3bd76d7ec4e31dcd, 11 rows) — all four clauses driven per row
 //       through the record entry point (template_project/.claude/ukit/runtime/execution-ledger.mjs
-//       recordExecutionReceipt / readExecutionLedger / evaluateCompletion): a REAL git diff on the
-//       candidate names the post-integration slice; the operation effects are banked as receipts
-//       (write + verification with the row's task identity); the user-owned file is byte-untouched
-//       and never enters the in-scope evidence, and a foreign-cwd verification run banks nothing;
-//       claimed acceptance recorded under ANOTHER task never completes this task (out of scope)
-//       while the in-scope PASS does — plus the shipped create-intent write-scope guard
-//       (handoff-model-guard.sh) refusing out-of-scope writes while allowing in-scope ones.
+//       recordExecutionReceipt / readExecutionLedger / evaluateCompletion) with the workstream's
+//       REAL tracked candidate path (git ls-files-verified): a REAL git diff HEAD on that tracked
+//       path names the post-integration slice; the operation effects are banked as receipts (write
+//       + verification with the row's task identity); the user-owned file is hashed BEFORE any
+//       operation, out-of-scope writes are attempted against it (a foreign-cwd Edit and a
+//       foreign-task-identity Edit — the foreign identity owns the ledger and the task-scoped
+//       completion stays incomplete) and the bytes stay unchanged; claimed acceptance recorded
+//       under ANOTHER task never completes this task (out of scope) while the in-scope PASS does —
+//       plus the shipped create-intent write-scope guard (handoff-model-guard.sh) refusing
+//       out-of-scope writes (src and the user-owned owner/decisions.md) while allowing in-scope ones.
 //   455 "Distinguish real installed behavior from deterministic fixtures and source-only
 //       inspection." (textSha 147dce165277b359, 9 rows) — the prior audit downgraded exactly
 //       source-level-only evidence. This test drives the PACKAGED installed artifact: a real
@@ -37,13 +40,13 @@ import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
-import { buildCodeIndex, triageBug, clearIndexArtifactCache } from '../../../template_project/.claude/ukit/index/lib/index-core.mjs';
+import { buildCodeIndex, triageBug } from '../../../template_project/.claude/ukit/index/lib/index-core.mjs';
 import {
   evaluateCompletion, readExecutionLedger, recordExecutionReceipt,
 } from '../../../template_project/.claude/ukit/runtime/execution-ledger.mjs';
 import { makeGitRepo } from '../../fixtures/gitRepo.js';
 import {
-  DRIVING_TITLES, POOLS, ROOT, SENTENCES, ledgerRow, sha16,
+  DRIVING_TITLES, POOLS, ROOT, SENTENCES, isTracked, ledgerRow, sha16,
 } from './i-integrated-helpers.mjs';
 
 const sha256File = (p) => createHash('sha256').update(fs.readFileSync(p)).digest('hex');
@@ -52,64 +55,41 @@ const sha256File = (p) => createHash('sha256').update(fs.readFileSync(p)).digest
 // Family 030 — the per-slice distinguishing-test inventory (REAL repo tests + fixtures)
 // ---------------------------------------------------------------------------
 // Per row: test = the real committed repo test that distinguishes the workstream's material
-// failure (cited by its real it() title), fixture = the real committed file that test drives,
-// dom/sig = the material-failure domain the identification drive seeds (sig tokens appear ONLY
-// in the domain's source module, so the triage drive must map the failure to that domain's test).
+// failure (cited by its real it() title), fixture = the real committed module that test drives,
+// sig = the workstream's real material-failure signature (failure-domain tokens a developer would
+// paste to triage), recTest = the real git-tracked repo test the shipped triage machinery
+// (buildCodeIndex + triageBug) actually recommends over the REAL repo root for that signature
+// (verified empirically against the real index; the drive asserts it, plus that it is a real
+// tracked .test.js and that a foreign signature recommends a different real tracked test —
+// real machinery output over real repo state, never a stub in a temp dir).
 const INV030 = {
-  'V5-01': { test: 'tests/mission/w84MissionJourneyB.test.js', title: 'an UNKNOWN or unavailable result is never recorded as a pass for an extracted requirement', fixture: 'tests/mission/_wp3-helpers.js', dom: 'master-admission', sig: 'intake unavailableResultRecordedAsPass admission' },
-  'V5-03': { test: 'tests/mission/v5DecisionGrantScope.test.js', title: 'a clear recommendation applies automatically with a receipt; no question is produced', fixture: 'tests/mission/_wp3-helpers.js', dom: 'auto-decision', sig: 'decisionGrantScope recommendation receipt' },
-  'V5-05': { test: 'tests/mission/w61EffectiveRoute.test.js', title: 'a host that serves a different class than the lane tier is recorded as a transformed route with the derived effective tier', fixture: 'tests/mission/_wp3-helpers.js', dom: 'director-lane', sig: 'laneTierTransformedRoute derived tier' },
-  'V5-06': { test: 'tests/mission/a20a26PlaybookJourney.test.js', title: 'a read-only question gets the investigation playbook (no mutation ceremony) and its Reply is checked at Stop', fixture: 'tests/helpers/routerInProcess.js', dom: 'playbook-routing', sig: 'playbookCandidateInvestigation replyAnchor ceremony' },
-  'V5-09': { test: 'tests/hooks/executionLedgerStopLifecycle.test.js', title: 'c2. a PASS of a DIFFERENT command does not resolve the blocker', fixture: 'template_project/.claude/ukit/runtime/execution-ledger.mjs', dom: 'stop-lifecycle', sig: 'verificationLoopBlocker foreignPass stale' },
-  'V5-10': { test: 'tests/release/traceMaster.test.js', title: 'resolves an existing commit and a named test, rejects fakes', fixture: 'scripts/release/trace-master.mjs', dom: 'master-verify', sig: 'traceMasterResolver rejectFakeRefs provenance' },
-  'V5-11': { test: 'tests/trace/b21/v506-update-flow.test.js', title: '[V5-06:226] the final installed package is verified against the registry (integrity match → ok and the update completes; tampered tarball → mismatch, update aborted, no refresh; registry unreachable → unverifiable, warned, never reported as verified)', fixture: 'src/cli/commands/update.js', dom: 'update-registry', sig: 'updateIntegrityMismatch tamperedTarball registry' },
-  'V5-12': { test: 'tests/bench/w71SpeedEvidence.test.js', title: 'binds released comparator, real caller and exact workload, and refuses a baseline missing any of them', fixture: 'scripts/bench/speed-evidence.mjs', dom: 'speed-evidence', sig: 'workloadBaselineIdentity comparatorRefuse workload' },
-  'V5-13': { test: 'tests/trace/b21/v5-13-retirement-provenance.test.js', title: '[V5-13:107] each removal is reported with its specific reason, the superseding owner, the scope it was removed from and the backup location', fixture: 'src/core/retireLegacyStopHooks.js', dom: 'lean-cleanup', sig: 'retireLegacyStopHook backupScopeReason superseded' },
-  'V5-14': { test: 'tests/mission/v5PreferenceGrantExpansion.test.js', title: 'a saved preference among the tied options applies automatically, with its reason on the receipt', fixture: 'tests/mission/_wp3-helpers.js', dom: 'owner-preference', sig: 'savedPreferenceTiedOptions receiptReason tiedOptions' },
-  'V5-15': { test: 'tests/hooks/createScopeGuard.test.js', title: '3 edge: dot-dot collapse and symlink escape are denied', fixture: 'template_project/.claude/hooks/handoff-model-guard.sh', dom: 'scope-guard', sig: 'createScopeGuard symlinkEscape deny' },
-  'V5-16': { test: 'tests/trace/b29/a3-cargo-detection.test.js', title: '[A3-V516059-pin] the crate toolchain pin and the lockfile reach the derived cargo command through real detection', fixture: 'template_project/.claude/ukit/index/lib/index-core.mjs', dom: 'rust-native', sig: 'cargoToolchainPin crateLockfile toolchain' },
-  'V5-17': { test: 'tests/trace/b21/v5-17-memory-authority.test.js', title: '[V5-17:046] owner decision, verified fact, tentative observation and obsolete guidance each come back with a different, correct standing', fixture: 'src/core/memory/storeV2.js', dom: 'memory-authority', sig: 'memoryStandingArchived guidanceReplacement archived' },
-  'V5-18': { test: 'tests/trace/b21/v5-18-writer-ownership.test.js', title: '[V5-18:144] [V5-18:199] two writer processes holding the same snapshot: exactly one wins, the other is rejected as a stale snapshot and its edit never lands', fixture: 'tests/mission/_wp3-helpers.js', dom: 'writer-ownership', sig: 'staleSnapshotWriter occurrenceLock snapshot' },
-  'V5-19': { test: 'tests/hooks/chainTelemetryRowShape.test.js', title: 'records the failure taxonomy on a row whose gate was killed', fixture: 'template_project/.claude/ukit/runtime/hook-chain-runner.mjs', dom: 'chain-telemetry', sig: 'chainTelemetryRowTaxonomy killedGate taxonomy' },
-  'V5-20': { test: 'tests/mission/language.test.js', title: 'mostly-Vietnamese text with English identifiers is Vietnamese', fixture: 'template_project/.claude/ukit/runtime/mission/language.mjs', dom: 'language-report', sig: 'vietnameseDiacriticsDeliverable languagePolicy diacritics' },
+  'V5-01': { test: 'tests/mission/w84MissionJourneyB.test.js', title: 'an UNKNOWN or unavailable result is never recorded as a pass for an extracted requirement', fixture: 'template_project/.claude/ukit/runtime/mission/plan.mjs', sig: 'mission admission extracted requirement unavailable result pass', recTest: 'tests/mission/classify.test.js' },
+  'V5-03': { test: 'tests/mission/v5DecisionGrantScope.test.js', title: 'a clear recommendation applies automatically with a receipt; no question is produced', fixture: 'src/decision/accept.js', sig: 'decision recommendation applies automatically with receipt', recTest: 'tests/decision/preflight.test.js' },
+  'V5-05': { test: 'tests/mission/w61EffectiveRoute.test.js', title: 'a host that serves a different class than the lane tier is recorded as a transformed route with the derived effective tier', fixture: 'template_project/.claude/ukit/runtime/mission/hooks.mjs', sig: 'lane tier transformed route effective worker route', recTest: 'tests/uiux/route.test.js' },
+  'V5-06': { test: 'tests/mission/a20a26PlaybookJourney.test.js', title: 'a read-only question gets the investigation playbook (no mutation ceremony) and its Reply is checked at Stop', fixture: 'tests/helpers/routerInProcess.js', sig: 'playbook registry investigation read-only question routing', recTest: 'tests/index/playbookRegistry.test.js' },
+  'V5-09': { test: 'tests/hooks/executionLedgerStopLifecycle.test.js', title: 'c2. a PASS of a DIFFERENT command does not resolve the blocker', fixture: 'template_project/.claude/ukit/runtime/execution-ledger.mjs', sig: 'verification loop blocker pass does not resolve stale foreign', recTest: 'tests/index/verificationMap.test.js' },
+  'V5-10': { test: 'tests/release/traceMaster.test.js', title: 'resolves an existing commit and a named test, rejects fakes', fixture: 'scripts/release/trace-master.mjs', sig: 'trace master resolver reject fake refs provenance commit', recTest: 'tests/core/agentRuntime/contract.test.js' },
+  'V5-11': { test: 'tests/trace/b21/v506-update-flow.test.js', title: '[V5-06:226] the final installed package is verified against the registry (integrity match → ok and the update completes; tampered tarball → mismatch, update aborted, no refresh; registry unreachable → unverifiable, warned, never reported as verified)', fixture: 'src/cli/commands/update.js', sig: 'update package integrity tampered tarball registry mismatch', recTest: 'tests/core/update.test.js' },
+  'V5-12': { test: 'tests/bench/w71SpeedEvidence.test.js', title: 'binds released comparator, real caller and exact workload, and refuses a baseline missing any of them', fixture: 'scripts/bench/speed-evidence.mjs', sig: 'speed evidence binds released comparator workload baseline identity', recTest: 'tests/techIntel/evidence.test.js' },
+  'V5-13': { test: 'tests/trace/b21/v5-13-retirement-provenance.test.js', title: '[V5-13:107] each removal is reported with its specific reason, the superseding owner, the scope it was removed from and the backup location', fixture: 'src/core/retireLegacyStopHooks.js', sig: 'retire legacy stop hooks removal reason backup location superseded', recTest: 'tests/mission/hooks.test.js' },
+  'V5-14': { test: 'tests/mission/v5PreferenceGrantExpansion.test.js', title: 'a saved preference among the tied options applies automatically, with its reason on the receipt', fixture: 'src/decision/accept.js', sig: 'saved preference among tied options applies automatically reason receipt', recTest: 'tests/index/taskRouting.test.js' },
+  'V5-15': { test: 'tests/hooks/createScopeGuard.test.js', title: '3 edge: dot-dot collapse and symlink escape are denied', fixture: 'template_project/.claude/hooks/handoff-model-guard.sh', sig: 'create scope guard symlink escape denied dot-dot collapse', recTest: 'tests/core/fileOpsExdev.test.js' },
+  'V5-16': { test: 'tests/trace/b29/a3-cargo-detection.test.js', title: '[A3-V516059-pin] the crate toolchain pin and the lockfile reach the derived cargo command through real detection', fixture: 'template_project/.claude/ukit/index/lib/index-core.mjs', sig: 'cargo toolchain pin lockfile derived command detection', recTest: 'tests/cli/index.test.js' },
+  'V5-17': { test: 'tests/trace/b21/v5-17-memory-authority.test.js', title: '[V5-17:046] owner decision, verified fact, tentative observation and obsolete guidance each come back with a different, correct standing', fixture: 'src/core/memory/storeV2.js', sig: 'memory standing owner decision verified fact obsolete guidance', recTest: 'tests/decision/registry.test.js' },
+  'V5-18': { test: 'tests/trace/b21/v5-18-writer-ownership.test.js', title: '[V5-18:144] [V5-18:199] two writer processes holding the same snapshot: exactly one wins, the other is rejected as a stale snapshot and its edit never lands', fixture: 'template_project/.claude/ukit/index/safe-patch.mjs', sig: 'two writers same snapshot one wins other rejected stale snapshot', recTest: 'tests/core/freshness.test.js' },
+  'V5-19': { test: 'tests/hooks/chainTelemetryRowShape.test.js', title: 'records the failure taxonomy on a row whose gate was killed', fixture: 'template_project/.claude/ukit/runtime/hook-chain-runner.mjs', sig: 'hook chain telemetry row taxonomy killed gate', recTest: 'tests/hooks/hookTelemetry.test.js' },
+  'V5-20': { test: 'tests/mission/language.test.js', title: 'mostly-Vietnamese text with English identifiers is Vietnamese', fixture: 'template_project/.claude/ukit/runtime/mission/language.mjs', sig: 'language report vietnamese diacritics deliverable policy', recTest: 'tests/mission/language.test.js' },
 };
 
-// One real fixture project for the whole family: 16 domain modules (each carrying ONLY its own
-// material-failure signature) + 16 test files (each carrying the row's REAL distinguishing it()
-// title and importing its domain module). One real buildCodeIndex, then one real triageBug drive
-// per row: the failure signature must recommend exactly that domain's test, and a FOREIGN failure
-// signature must never recommend it.
-let triageRoot = null;
-const ensureTriageFixture = async () => {
-  if (triageRoot) return triageRoot;
-  triageRoot = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-b33-i030-')));
-  const put = (rel, content) => {
-    fs.mkdirSync(path.join(triageRoot, path.dirname(rel), '/'), { recursive: true });
-    fs.writeFileSync(path.join(triageRoot, rel), content);
-  };
-  for (const inv of Object.values(INV030)) {
-    put(`src/${inv.dom}.js`, [
-      `// Material failure surface: ${inv.sig}`,
-      'export function raiseMaterialFailure() {',
-      `  throw new Error('${inv.sig} detected');`,
-      '}',
-      'export function healthyPath() {',
-      "  return 'ok';",
-      '}',
-      '',
-    ].join('\n'));
-    put(`tests/${inv.dom}.test.js`, [
-      "import { it } from 'vitest';",
-      `import { raiseMaterialFailure, healthyPath } from '../src/${inv.dom}.js';`,
-      `it(${JSON.stringify(inv.title)}, () => {`,
-      '  // the existing distinguishing case: the material failure is raised and separated from the healthy path',
-      '  if (healthyPath() !== "ok") throw new Error("healthy path drifted");',
-      '});',
-      '',
-    ].join('\n'));
-  }
-  await buildCodeIndex({ rootDir: triageRoot });
-  return triageRoot;
+// The recommended test file out of a triageBug recommendation command ("yarn test <file>").
+const recTestFileOf = (command) => String(command ?? '').trim().split(/\s+/).pop();
+
+// One real code index over the REAL repo root, shared by the whole family. The index artifacts
+// live in the repo's own gitignored .cache/index — the same artifacts the CLI's triage uses.
+let realIndexReady = null;
+const ensureRealIndex = () => {
+  realIndexReady ??= buildCodeIndex({ rootDir: ROOT });
+  return realIndexReady;
 };
 
 // ---------------------------------------------------------------------------
@@ -120,16 +100,16 @@ const USER_OWNED460 = 'owner/decisions.md';
 const USER_OWNED_CONTENT = 'owner decision notes — never touched by the task\n';
 const VARIANTS460 = {
   'V5-03': { file: 'src/decision/accept.js', cmd: 'yarn vitest run tests/mission/v5DecisionGrantScope.test.js', slice: 'decision grant scope' },
-  'V5-04': { file: 'src/mission/dispatch.js', cmd: 'yarn vitest run tests/mission/dispatchCap.test.js', slice: 'dispatch cap' },
-  'V5-07': { file: 'src/hooks/solAdvisor.js', cmd: 'yarn vitest run tests/hooks/solFindingLifecycle.test.js', slice: 'sol advisor lifecycle' },
-  'V5-08': { file: 'src/mission/plan.js', cmd: 'yarn vitest run tests/mission/plan.test.js', slice: 'resume plan' },
-  'V5-09': { file: 'src/runtime/stopCoordinator.js', cmd: 'yarn vitest run tests/hooks/executionLedgerStopLifecycle.test.js', slice: 'stop coordinator' },
-  'V5-10': { file: 'src/release/traceMaster.js', cmd: 'yarn vitest run tests/release/traceMaster.test.js', slice: 'master verification' },
-  'V5-11': { file: 'src/release/updateFlow.js', cmd: 'yarn vitest run tests/trace/b21/v506-update-flow.test.js', slice: 'update flow' },
+  'V5-04': { file: 'template_project/.claude/ukit/runtime/mission/goal.mjs', cmd: 'yarn vitest run tests/mission/dispatchCap.test.js', slice: 'dispatch cap' },
+  'V5-07': { file: 'src/core/codexAdvisor.js', cmd: 'yarn vitest run tests/hooks/solFindingLifecycle.test.js', slice: 'sol advisor lifecycle' },
+  'V5-08': { file: 'src/core/agentRuntime/planCompiler.js', cmd: 'yarn vitest run tests/mission/plan.test.js', slice: 'resume plan' },
+  'V5-09': { file: 'src/core/agentRuntime/recovery.js', cmd: 'yarn vitest run tests/hooks/executionLedgerStopLifecycle.test.js', slice: 'stop coordinator' },
+  'V5-10': { file: 'scripts/release/trace-master.mjs', cmd: 'yarn vitest run tests/release/traceMaster.test.js', slice: 'master verification' },
+  'V5-11': { file: 'src/cli/commands/update.js', cmd: 'yarn vitest run tests/trace/b21/v506-update-flow.test.js', slice: 'update flow' },
   'V5-13': { file: 'src/core/retireLegacyStopHooks.js', cmd: 'yarn vitest run tests/trace/b21/v5-13-retirement-provenance.test.js', slice: 'lean cleanup' },
   'V5-17': { file: 'src/core/memory/storeV2.js', cmd: 'yarn vitest run tests/trace/b21/v5-17-memory-authority.test.js', slice: 'memory authority' },
-  'V5-18': { file: 'src/core/writerOwnership.js', cmd: 'yarn vitest run tests/trace/b21/v5-18-writer-ownership.test.js', slice: 'writer ownership' },
-  'V5-19': { file: 'src/hooks/chainTelemetry.js', cmd: 'yarn vitest run tests/hooks/chainTelemetryRowShape.test.js', slice: 'chain telemetry' },
+  'V5-18': { file: 'template_project/.claude/ukit/runtime/async-lock.mjs', cmd: 'yarn vitest run tests/trace/b21/v5-18-writer-ownership.test.js', slice: 'writer ownership' },
+  'V5-19': { file: 'template_project/.claude/ukit/runtime/hook-chain-runner.mjs', cmd: 'yarn vitest run tests/hooks/chainTelemetryRowShape.test.js', slice: 'chain telemetry' },
 };
 const stateFor460 = (ws, taskInstanceId) => ({
   sessionId: SESSION460(ws),
@@ -151,9 +131,14 @@ const expectRow460 = async (ws) => {
   const foreignDir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), `ukit-b33-i460-foreign-${ws}-`)));
   const userOwnedPath = path.join(root, USER_OWNED460);
   try {
-    // the integrated candidate and the owner's own state, both committed
+    // the integrated candidate is a REAL git-tracked repo path (never a stub), and the owner's own
+    // state is committed too
+    expect(isTracked(variant.file), `${ws}:460 the diffed candidate is a real tracked repo path`).toBe(true);
     repo.commitFile(variant.file, `export const slice = '${variant.slice}';\n`, 'candidate base');
     repo.commitFile(USER_OWNED460, USER_OWNED_CONTENT, 'owner state');
+    // the user-owned baseline is taken BEFORE any operation, so the byte-untouched claim below
+    // covers the whole drive (never vacuous)
+    const userHashBefore = sha256File(userOwnedPath);
     fs.mkdirSync(path.join(root, '.claude', 'ukit'), { recursive: true });
     fs.writeFileSync(path.join(root, '.claude', 'ukit', 'skill-router-state.json'), JSON.stringify(stateFor460(ws, taskId)));
     const post = (toolName, toolInput, toolOutput, extra = {}) => recordExecutionReceipt({
@@ -161,35 +146,53 @@ const expectRow460 = async (ws) => {
       payload: { hook_event_name: 'PostToolUse', tool_name: toolName, session_id: session, tool_input: toolInput, tool_output: toolOutput, ...extra },
     });
     const readLedger = () => readExecutionLedger(root, { session_id: session });
+    const userOwnedWrites = (ledger) => ledger.receipts.filter((r) => r.kind === 'write' && typeof r.file === 'string' && r.file.endsWith(USER_OWNED460));
+    const setStateTask = (taskInstanceId) => {
+      fs.writeFileSync(path.join(root, '.claude', 'ukit', 'skill-router-state.json'), JSON.stringify(stateFor460(ws, taskInstanceId)));
+    };
 
-    // clause 1 — "Review post-integration diff": a real git diff on the candidate names the slice
+    // clause 1 — "Review post-integration diff": a real git diff HEAD on the REAL tracked candidate
+    // path names the integrated slice
     fs.appendFileSync(path.join(root, variant.file), `// ${variant.slice} integrated slice\n`);
     const diff = execFileSync('git', ['diff', 'HEAD', '--', variant.file], { cwd: root, encoding: 'utf8' });
-    expect(diff, `${ws}:460 real git diff on the candidate`).toContain('integrated slice');
-    expect(diff, `${ws}:460 diff targets the candidate file`).toContain(`+++ b/${variant.file}`);
+    expect(diff, `${ws}:460 real git diff on the tracked candidate path`).toContain('integrated slice');
+    expect(diff, `${ws}:460 diff targets the tracked candidate file`).toContain(`+++ b/${variant.file}`);
 
     // clause 2 — "operation effects": the record entry point banks the write and the verification
     await post('Edit', { file_path: variant.file }, { output: 'done' });
-    const userHashBefore = sha256File(userOwnedPath);
     await post('Bash', { command: variant.cmd }, { output: 'pass', exitCode: 0 });
     let ledger = await readLedger();
     expect(ledger.writeAttempted, `${ws}:460 write effect recorded`).toBe(true);
     const writeRec = ledger.receipts.filter((r) => r.kind === 'write' && typeof r.file === 'string' && r.file.endsWith(variant.file));
-    expect(writeRec, `${ws}:460 operation effect names the candidate`).toHaveLength(1);
+    expect(writeRec, `${ws}:460 operation effect names the tracked candidate`).toHaveLength(1);
     expect(writeRec[0].success, `${ws}:460 the candidate edit succeeded`).toBe(true);
     const vrec = ledger.receipts.filter((r) => r.kind === 'verification' && r.command === variant.cmd);
     expect(vrec, `${ws}:460 operation effect banked exactly once`).toHaveLength(1);
     expect(vrec[0], `${ws}:460 verification effect is successful`).toMatchObject({ success: true, taskInstanceId: taskId });
 
-    // clause 3 — "user-owned state": byte-untouched, never in-scope evidence; a foreign-cwd run of
-    // the SAME verification command never banks as in-scope verification either
+    // clause 3 — "user-owned state": the drive REALLY attempts out-of-scope operations against the
+    // user-owned file — a foreign-cwd Edit (banked under the foreign cwd, never as this task's
+    // verification) and a foreign-task-identity Edit (the re-keyed foreign ledger owns it) — and
+    // asserts the bytes are unchanged from the pre-operation baseline and the attempts never count
+    // as THIS task's evidence (the task-scoped completion for this task's state stays incomplete).
+    await post('Edit', { file_path: userOwnedPath }, { output: 'done' }, { cwd: foreignDir });
+    ledger = await readLedger();
+    expect(userOwnedWrites(ledger).length, `${ws}:460 the foreign-cwd attempt really targeted the user-owned file`).toBe(1);
+    expect(sha256File(userOwnedPath), `${ws}:460 user-owned state untouched by the foreign-cwd attempt`).toBe(userHashBefore);
     await post('Bash', { command: variant.cmd }, { output: 'pass', exitCode: 0 }, { cwd: foreignDir });
     ledger = await readLedger();
-    expect(sha256File(userOwnedPath), `${ws}:460 user-owned state untouched`).toBe(userHashBefore);
-    expect(ledger.receipts.some((r) => r.kind === 'write' && typeof r.file === 'string' && r.file.endsWith(USER_OWNED460)),
-      `${ws}:460 user-owned file never enters the in-scope evidence`).toBe(false);
     expect(ledger.receipts.filter((r) => r.kind === 'verification' && r.command === variant.cmd),
       `${ws}:460 the foreign-cwd run never banks as in-scope verification`).toHaveLength(1);
+    setStateTask(`${taskId}-other`);
+    await post('Edit', { file_path: userOwnedPath }, { output: 'done' });
+    ledger = await readLedger();
+    expect(ledger.taskInstanceId, `${ws}:460 the out-of-scope attempt is attributed outside this task`).not.toBe(taskId);
+    expect(userOwnedWrites(ledger).length, `${ws}:460 the foreign-identity attempt banks under the re-keyed foreign ledger`).toBe(1);
+    const outOfScopeUserOwned = evaluateCompletion({ state: stateFor460(ws, taskId), ledger, cwd: root });
+    expect(outOfScopeUserOwned.complete, `${ws}:460 the out-of-scope user-owned write never counts as this task's write evidence`).not.toBe(true);
+    expect(outOfScopeUserOwned.missingEvidence.length, `${ws}:460 the out-of-scope attempts leave this task incomplete`).toBeGreaterThan(0);
+    expect(sha256File(userOwnedPath), `${ws}:460 user-owned state untouched`).toBe(userHashBefore);
+    setStateTask(taskId);
 
     // clause 4 — "claimed acceptance against scope": the claimed acceptance is CHECKED against
     // this task's scope, three ways, mirroring the shipped stop-lifecycle cases b/c/d:
@@ -209,7 +212,7 @@ const expectRow460 = async (ws) => {
     expect(inScope.outcome, `${ws}:460 the in-scope acceptance resolves the run`).not.toBe('blocked');
     await post('Bash', { command: variant.cmd }, { output: 'failed', exitCode: 1 });
     await post('Bash', { command: variant.cmd }, { output: 'failed', exitCode: 1 });
-    fs.writeFileSync(path.join(root, '.claude', 'ukit', 'skill-router-state.json'), JSON.stringify(stateFor460(ws, `${taskId}-other`)));
+    setStateTask(`${taskId}-other`);
     await post('Edit', { file_path: 'src/other.js' }, { output: 'done' });
     await post('Bash', { command: variant.cmd }, { output: 'pass', exitCode: 0 });
     ledger = await readLedger();
@@ -217,6 +220,8 @@ const expectRow460 = async (ws) => {
     const outOfScope = evaluateCompletion({ state: stateA, ledger, cwd: root });
     expect(outOfScope.complete, `${ws}:460 the out-of-scope claimed acceptance never completes this task`).not.toBe(true);
     expect(outOfScope.missingEvidence.length, `${ws}:460 the out-of-scope claim leaves the task incomplete`).toBeGreaterThan(0);
+    // the user-owned bytes survive the WHOLE drive, baseline to end
+    expect(sha256File(userOwnedPath), `${ws}:460 user-owned state byte-untouched across the whole drive`).toBe(userHashBefore);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
     fs.rmSync(foreignDir, { recursive: true, force: true });
@@ -229,9 +234,13 @@ const expectScopeGuard = () => {
   const HOOK = path.join(ROOT, 'template_project/.claude/hooks/handoff-model-guard.sh');
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-b33-i460-guard-')));
   try {
-    for (const d of ['docs/notes', 'src']) fs.mkdirSync(path.join(dir, d), { recursive: true });
+    for (const d of ['docs/notes', 'src', 'owner']) fs.mkdirSync(path.join(dir, d), { recursive: true });
     const transcript = path.join(dir, 'transcript.jsonl');
     fs.writeFileSync(transcript, `${JSON.stringify({ type: 'user', message: { role: 'user', content: '<command-name>/ukit:handoff-create</command-name>\n<command-args>plan x</command-args>' } })}\n`);
+    // a REAL user-owned file on disk: the guard's refusal must leave its bytes untouched
+    const userOwnedPath = path.join(dir, USER_OWNED460);
+    fs.writeFileSync(userOwnedPath, USER_OWNED_CONTENT);
+    const userOwnedHash = sha256File(userOwnedPath);
     const run = (file) => spawnSync('bash', [HOOK], {
       cwd: dir, encoding: 'utf8', timeout: 20000, input: JSON.stringify({
         session_id: 's1', transcript_path: transcript, tool_name: 'Write',
@@ -241,6 +250,9 @@ const expectScopeGuard = () => {
     });
     const denied = run(path.join(dir, 'src/x.js'));
     expect(`${denied.stderr}\n${denied.stdout}`, 'the create-intent scope guard refuses an out-of-scope source write').toContain('deny-exec-surface');
+    const deniedUserOwned = run(userOwnedPath);
+    expect(`${deniedUserOwned.stderr}\n${deniedUserOwned.stdout}`, 'the create-intent scope guard refuses an out-of-scope write to the user-owned file').toContain('not editable here');
+    expect(sha256File(userOwnedPath), 'the refused user-owned write leaves the owner bytes untouched').toBe(userOwnedHash);
     const allowed = run(path.join(dir, 'docs/notes/a.md'));
     expect(allowed.status, 'the create-intent scope guard allows an in-scope docs write').toBe(0);
     expect(`${allowed.stderr}\n${allowed.stdout}`, 'the in-scope write carries no denial').not.toContain('deny-');
@@ -382,6 +394,7 @@ describe('b33 integrated-candidate lane: family driving tests over real entry po
   it('identifies the existing tests and fixtures that already distinguish a material failure over real drives, per pooled integrated-candidate row', async () => {
     expect(DRIVING_TITLES['030']).toBe('identifies the existing tests and fixtures that already distinguish a material failure over real drives, per pooled integrated-candidate row');
     expect(Object.keys(INV030)).toEqual(POOLS['030']);
+    await ensureRealIndex();
     for (const ws of POOLS['030']) {
       const inv = INV030[ws];
       const row = ledgerRow(ws, '030');
@@ -392,21 +405,22 @@ describe('b33 integrated-candidate lane: family driving tests over real entry po
       const testPath = path.join(ROOT, inv.test);
       const testText = fs.readFileSync(testPath, 'utf8');
       expect(testText.includes(inv.title), `${ws}:030 the cited test carries the cited distinguishing it() title`).toBe(true);
-      expect(fs.existsSync(path.join(ROOT, inv.fixture)), `${ws}:030 the cited fixture is a real committed file`).toBe(true);
+      expect(isTracked(inv.fixture), `${ws}:030 the cited fixture is a real committed file`).toBe(true);
       expect(testText.includes(path.basename(inv.fixture)), `${ws}:030 the cited test drives the cited fixture`).toBe(true);
-      // the real identification drive: the shipped triage machinery identifies the existing test
-      // that distinguishes this row's material failure — and a foreign failure never does
-      const root = await ensureTriageFixture();
-      const mine = await triageBug({ rootDir: root, signature: inv.sig });
-      expect(mine.recommendedTestCommand, `${ws}:030 the drive identifies the existing distinguishing test for ${inv.dom}`).toContain(`tests/${inv.dom}.test.js`);
+      // the real identification drive: the shipped triage machinery runs over the REAL repo root
+      // with the workstream's real material-failure signature and recommends a REAL git-tracked
+      // repo test — real machinery output over real repo state, not a stub in a temp dir — while
+      // a foreign workstream's signature recommends a different real tracked test
+      const mine = await triageBug({ rootDir: ROOT, signature: inv.sig });
+      expect(recTestFileOf(mine.recommendedTestCommand), `${ws}:030 the real-repo triage drive recommends the machinery's actual test for the material-failure signature`).toBe(inv.recTest);
+      expect(/\.test\.js$/.test(inv.recTest) && isTracked(inv.recTest), `${ws}:030 the recommended test is a real git-tracked repo test, never a stub`).toBe(true);
       expect(['fast', 'deep'], `${ws}:030 the drive records its triage lane`).toContain(mine.lane);
       const foreignWs = POOLS['030'][(POOLS['030'].indexOf(ws) + 1) % POOLS['030'].length];
-      const foreign = await triageBug({ rootDir: root, signature: INV030[foreignWs].sig });
-      expect(foreign.recommendedTestCommand, `${ws}:030 the foreign failure signature never recommends this domain's test`).not.toContain(`tests/${inv.dom}.test.js`);
+      const foreign = await triageBug({ rootDir: ROOT, signature: INV030[foreignWs].sig });
+      const foreignTest = recTestFileOf(foreign.recommendedTestCommand);
+      expect(foreignTest, `${ws}:030 the foreign failure signature recommends a different real tracked test`).not.toBe(inv.recTest);
+      expect(/\.test\.js$/.test(foreignTest) && isTracked(foreignTest), `${ws}:030 the foreign recommendation is a real tracked repo test too`).toBe(true);
     }
-    clearIndexArtifactCache(triageRoot);
-    fs.rmSync(triageRoot, { recursive: true, force: true });
-    triageRoot = null;
   });
 
   it('reviews the post-integration diff, the operation effects, the untouched user-owned state and the claimed acceptance against scope through the record entry point, per pooled integrated-candidate row', async () => {

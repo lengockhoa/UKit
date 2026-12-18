@@ -95,6 +95,26 @@ const resolveFileRef = (refStr) => {
 };
 export const refResolves = (refStr) => (refStr ? resolveFileRef(refStr) : false);
 
+// True when rel is a REAL git-tracked repo path (the 030/460 drives assert their recommended
+// test / diffed candidate are real tracked files, never a stub in a temp dir).
+export const isTracked = (rel) => trackedFiles.has(String(rel)) && fs.existsSync(path.join(ROOT, String(rel)));
+
+// The per-row closure-case it() titles in i-integrated-rows-a/b.test.js, parsed with the same
+// regex the apply-b33 step uses (/\bit\((['"])((?:\\.|(?!\1).)*?)\1/gs, \' unescaped), so a lane
+// map ref cites a byte-exact parsed it() title. Titles are literals in single quotes.
+const ROWS_FILES = ['tests/trace/b33/i-integrated-rows-a.test.js', 'tests/trace/b33/i-integrated-rows-b.test.js'];
+const ROW_TITLE_RE = /\bit\((['"])((?:\\.|(?!\1).)*?)\1/gs;
+const rowTitles = new Map();
+for (const rel of ROWS_FILES) {
+  const text = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+  for (const m of text.matchAll(ROW_TITLE_RE)) rowTitles.set(m[2].replace(/\\(['"`])/g, '$1'), rel);
+}
+export const rowRefFor = (item) => {
+  const title = [...rowTitles.entries()].find(([t]) => t.startsWith(`[${item}] closure bar met:`));
+  if (!title) throw new Error(`no per-row closure it() for ${item} in ${ROWS_FILES.join(' / ')} — the rows files keep it()s only for rows that close`);
+  return `test:${title[1]}#${title[0]}`;
+};
+
 // The full closure bar for one candidate row (clauses 1-4 above). Used by every per-row it() in
 // i-integrated-rows-a/b.test.js.
 export const closeRow = (ws, id) => {
@@ -111,9 +131,12 @@ export const closeRow = (ws, id) => {
   for (const r of refs) {
     expect(refResolves(r), `${item}: ref ${r} is a tracked repo path that resolves (clause 2)`).toBe(true);
   }
-  // clause 4: cites the family's committed batch-33 driving test (byte-exact family title) and the
-  // batch closure evidence, with a substantive recorded basis.
-  expect(rec.ref, `${item}: cites the batch-33 driving test (clause 4)`).toBe(`test:${DRIVING_TEST}#${DRIVING_TITLES[id]}`);
+  // clause 4: the record cites THIS row's per-row closure case in the rows file (byte-exact parsed
+  // it() title), plus the family's committed batch-33 driving test (byte-exact family title) and
+  // the batch closure evidence, with a substantive recorded basis.
+  expect(rec.ref, `${item}: cites this row's per-row closure case (clause 4)`).toBe(rowRefFor(item));
+  expect(refs.some((r) => r === `test:${DRIVING_TEST}#${DRIVING_TITLES[id]}`),
+    `${item}: cites the batch-33 driving test (clause 4)`).toBe(true);
   expect(refs.some((r) => String(r).replace(/^doc:/, '') === CLOSURES),
     `${item}: cites the batch-33 closure evidence (clause 4)`).toBe(true);
   expect(typeof rec.basis === 'string' && rec.basis.length > 40, `${item}: carries a substantive basis`).toBe(true);
