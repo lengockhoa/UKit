@@ -1669,6 +1669,18 @@ entries:
     archive_policy: never
     notes: UKit v5 acceptance matrix (V5-01..V5-20 -> evidence, gap, next task; status verified/partial/open); maintainer-only, not shipped to user projects
 
+  - id: docs-release-v5-owner-summary-vi
+    path: docs/release/v5-owner-summary-vi.md
+    class: canonical
+    audience: [owner, maintainer]
+    owner: product
+    source_of_truth: docs/release/v5-owner-summary-vi.md
+    merge_strategy: none
+    load_policy: on-demand
+    validation: [manual]
+    archive_policy: never
+    notes: Vietnamese owner checklist rendered from committed proof by scripts/release/owner-report-from-proof.mjs (refuses to write when required proof is missing); maintainer-owned release artifact, not shipped to user projects
+
   - id: docs-release-v5-baseline-4-0-1
     path: docs/release/v5-baseline-4.0.1.md
     class: canonical

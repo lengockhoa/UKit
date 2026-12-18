@@ -3,8 +3,8 @@
   "generatedFrom": "scripts/release/owner-report-from-proof.mjs",
   "candidate": {
     "version": "5.2.74",
-    "head": "4929522b5b651a2a8129c55334d0f108ca650816",
-    "describe": "v5.2.74-7-g4929522b"
+    "head": "477f5b2ac600769c7578774f2dbb8de6e7101aff",
+    "describe": "v5.2.74-9-g477f5b2a"
   },
   "outputs": [
     "docs/release/v5-owner-summary-vi.md",
@@ -18,7 +18,7 @@
       "refs": [
         "docs/release/v5-trace/V5-01.json",
         "docs/release/v5-acceptance-matrix.md",
-        "tests/trace/b31/vi-owner-report-from-proof.test.js",
+        "tests/trace/b31/vi-owner-report-rows-a.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L17"
       ]
@@ -30,7 +30,7 @@
       "refs": [
         "docs/release/v5-trace/V5-01.json",
         "docs/release/v5-acceptance-matrix.md",
-        "tests/trace/b31/vi-owner-report-from-proof.test.js",
+        "tests/trace/b31/vi-owner-report-rows-a.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L17"
       ]
@@ -42,7 +42,7 @@
       "refs": [
         "docs/release/v5-trace/V5-01.json",
         "docs/release/v5-acceptance-matrix.md",
-        "tests/trace/b31/vi-owner-report-from-proof.test.js",
+        "tests/trace/b31/vi-owner-report-rows-b.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L17",
         "docs/release/registry-consumer-evidence/local-5.2.74-registry-consumer-darwin-arm64-simple.json",
@@ -70,7 +70,7 @@
       "refs": [
         "docs/release/v5-trace/V5-01.json",
         "docs/release/v5-acceptance-matrix.md",
-        "tests/trace/b31/vi-owner-report-from-proof.test.js",
+        "tests/trace/b31/vi-owner-report-rows-a.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L17"
       ]
@@ -93,7 +93,7 @@
       "refs": [
         "docs/release/v5-trace/V5-01.json",
         "docs/release/v5-acceptance-matrix.md",
-        "tests/trace/b31/vi-owner-report-from-proof.test.js",
+        "tests/trace/b31/vi-owner-report-rows-b.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L17",
         "docs/release/v5-owner-summary-proof.json",
@@ -107,7 +107,7 @@
       "refs": [
         "docs/release/v5-trace/V5-01.json",
         "docs/release/v5-acceptance-matrix.md",
-        "tests/trace/b31/vi-owner-report-from-proof.test.js",
+        "tests/trace/b31/vi-owner-report-rows-b.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L17"
       ]
@@ -118,7 +118,7 @@
       "section": "10. Trạng thái chi tiết theo workstream (V5-02)",
       "refs": [
         "docs/release/v5-trace/V5-02.json",
-        "tests/trace/b31/vi-owner-report-from-proof.test.js",
+        "tests/trace/b31/vi-owner-report-rows-a.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L18"
       ]
@@ -129,7 +129,7 @@
       "section": "10. Trạng thái chi tiết theo workstream (V5-02)",
       "refs": [
         "docs/release/v5-trace/V5-02.json",
-        "tests/trace/b31/vi-owner-report-from-proof.test.js",
+        "tests/trace/b31/vi-owner-report-rows-a.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L18"
       ]
@@ -140,7 +140,7 @@
       "section": "10. Trạng thái chi tiết theo workstream (V5-02)",
       "refs": [
         "docs/release/v5-trace/V5-02.json",
-        "tests/trace/b31/vi-owner-report-from-proof.test.js",
+        "tests/trace/b31/vi-owner-report-rows-b.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L18",
         "docs/release/registry-consumer-evidence/local-5.2.74-registry-consumer-darwin-arm64-simple.json",
@@ -168,7 +168,7 @@
       "section": "10. Trạng thái chi tiết theo workstream (V5-02)",
       "refs": [
         "docs/release/v5-trace/V5-02.json",
-        "tests/trace/b31/vi-owner-report-from-proof.test.js",
+        "tests/trace/b31/vi-owner-report-rows-a.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L18"
       ]
@@ -189,7 +189,7 @@
       "section": "10. Trạng thái chi tiết theo workstream (V5-02)",
       "refs": [
         "docs/release/v5-trace/V5-02.json",
-        "tests/trace/b31/vi-owner-report-from-proof.test.js",
+        "tests/trace/b31/vi-owner-report-rows-b.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L18",
         "docs/release/v5-owner-summary-proof.json",
@@ -202,7 +202,7 @@
       "section": "10. Trạng thái chi tiết theo workstream (V5-02)",
       "refs": [
         "docs/release/v5-trace/V5-02.json",
-        "tests/trace/b31/vi-owner-report-from-proof.test.js",
+        "tests/trace/b31/vi-owner-report-rows-b.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L18"
       ]
@@ -213,7 +213,7 @@
       "section": "10. Trạng thái chi tiết theo workstream (V5-03)",
       "refs": [
         "docs/release/v5-trace/V5-03.json",
-        "tests/trace/b31/vi-owner-report-from-proof.test.js",
+        "tests/trace/b31/vi-owner-report-rows-a.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L19"
       ]
@@ -224,7 +224,7 @@
       "section": "10. Trạng thái chi tiết theo workstream (V5-03)",
       "refs": [
         "docs/release/v5-trace/V5-03.json",
-        "tests/trace/b31/vi-owner-report-from-proof.test.js",
+        "tests/trace/b31/vi-owner-report-rows-b.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L19"
       ]
@@ -235,7 +235,7 @@
       "section": "10. Trạng thái chi tiết theo workstream (V5-03)",
       "refs": [
         "docs/release/v5-trace/V5-03.json",
-        "tests/trace/b31/vi-owner-report-from-proof.test.js",
+        "tests/trace/b31/vi-owner-report-rows-b.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L19",
         "docs/release/registry-consumer-evidence/local-5.2.74-registry-consumer-darwin-arm64-simple.json",
@@ -250,7 +250,7 @@
       "section": "10. Trạng thái chi tiết theo workstream (V5-03)",
       "refs": [
         "docs/release/v5-trace/V5-03.json",
-        "tests/trace/b31/vi-owner-report-from-proof.test.js",
+        "tests/trace/b31/vi-owner-report-rows-a.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L19",
         "tests/mission/v5DecisionGrantScope.test.js",
@@ -263,7 +263,7 @@
       "section": "10. Trạng thái chi tiết theo workstream (V5-03)",
       "refs": [
         "docs/release/v5-trace/V5-03.json",
-        "tests/trace/b31/vi-owner-report-from-proof.test.js",
+        "tests/trace/b31/vi-owner-report-rows-a.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L19"
       ]
@@ -286,7 +286,7 @@
       "refs": [
         "docs/release/v5-trace/V5-03.json",
         "docs/release/evidence/v5-batch23-na-decisions.json",
-        "tests/trace/b31/vi-owner-report-from-proof.test.js",
+        "tests/trace/b31/vi-owner-report-rows-b.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L19",
         "docs/release/v5-owner-summary-proof.json",
@@ -311,7 +311,7 @@
       "section": "10. Trạng thái chi tiết theo workstream (V5-04)",
       "refs": [
         "docs/release/v5-trace/V5-04.json",
-        "tests/trace/b31/vi-owner-report-from-proof.test.js",
+        "tests/trace/b31/vi-owner-report-rows-a.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L20"
       ]
@@ -322,7 +322,7 @@
       "section": "10. Trạng thái chi tiết theo workstream (V5-04)",
       "refs": [
         "docs/release/v5-trace/V5-04.json",
-        "tests/trace/b31/vi-owner-report-from-proof.test.js",
+        "tests/trace/b31/vi-owner-report-rows-a.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L20"
       ]
@@ -333,7 +333,7 @@
       "section": "10. Trạng thái chi tiết theo workstream (V5-04)",
       "refs": [
         "docs/release/v5-trace/V5-04.json",
-        "tests/trace/b31/vi-owner-report-from-proof.test.js",
+        "tests/trace/b31/vi-owner-report-rows-b.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L20",
         "docs/release/registry-consumer-evidence/local-5.2.74-registry-consumer-darwin-arm64-simple.json",
@@ -348,7 +348,7 @@
       "section": "10. Trạng thái chi tiết theo workstream (V5-04)",
       "refs": [
         "docs/release/v5-trace/V5-04.json",
-        "tests/trace/b31/vi-owner-report-from-proof.test.js",
+        "tests/trace/b31/vi-owner-report-rows-a.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L20",
         "tests/e2e/journeys/v5AcceptanceA10.test.js",
@@ -361,7 +361,7 @@
       "section": "10. Trạng thái chi tiết theo workstream (V5-04)",
       "refs": [
         "docs/release/v5-trace/V5-04.json",
-        "tests/trace/b31/vi-owner-report-from-proof.test.js",
+        "tests/trace/b31/vi-owner-report-rows-a.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L20"
       ]
@@ -372,7 +372,7 @@
       "section": "10. Trạng thái chi tiết theo workstream (V5-04)",
       "refs": [
         "docs/release/v5-trace/V5-04.json",
-        "tests/trace/b31/vi-owner-report-from-proof.test.js",
+        "tests/trace/b31/vi-owner-report-rows-b.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L20"
       ]
@@ -383,7 +383,7 @@
       "section": "10. Trạng thái chi tiết theo workstream (V5-04)",
       "refs": [
         "docs/release/v5-trace/V5-04.json",
-        "tests/trace/b31/vi-owner-report-from-proof.test.js",
+        "tests/trace/b31/vi-owner-report-rows-b.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L20",
         "docs/release/v5-owner-summary-proof.json",
@@ -396,7 +396,7 @@
       "section": "10. Trạng thái chi tiết theo workstream (V5-04)",
       "refs": [
         "docs/release/v5-trace/V5-04.json",
-        "tests/trace/b31/vi-owner-report-from-proof.test.js",
+        "tests/trace/b31/vi-owner-report-rows-b.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L20"
       ]
@@ -407,7 +407,7 @@
       "section": "10. Trạng thái chi tiết theo workstream (V5-05)",
       "refs": [
         "docs/release/v5-trace/V5-05.json",
-        "tests/trace/b31/vi-owner-report-from-proof.test.js",
+        "tests/trace/b31/vi-owner-report-rows-a.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L21"
       ]
@@ -418,7 +418,7 @@
       "section": "10. Trạng thái chi tiết theo workstream (V5-05)",
       "refs": [
         "docs/release/v5-trace/V5-05.json",
-        "tests/trace/b31/vi-owner-report-from-proof.test.js",
+        "tests/trace/b31/vi-owner-report-rows-a.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L21"
       ]
@@ -455,7 +455,7 @@
       "section": "10. Trạng thái chi tiết theo workstream (V5-05)",
       "refs": [
         "docs/release/v5-trace/V5-05.json",
-        "tests/trace/b31/vi-owner-report-from-proof.test.js",
+        "tests/trace/b31/vi-owner-report-rows-a.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L21"
       ]
@@ -477,7 +477,7 @@
       "section": "10. Trạng thái chi tiết theo workstream (V5-05)",
       "refs": [
         "docs/release/v5-trace/V5-05.json",
-        "tests/trace/b31/vi-owner-report-from-proof.test.js",
+        "tests/trace/b31/vi-owner-report-rows-b.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L21",
         "docs/release/v5-owner-summary-proof.json",
@@ -490,7 +490,7 @@
       "section": "10. Trạng thái chi tiết theo workstream (V5-05)",
       "refs": [
         "docs/release/v5-trace/V5-05.json",
-        "tests/trace/b31/vi-owner-report-from-proof.test.js",
+        "tests/trace/b31/vi-owner-report-rows-b.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L21"
       ]
@@ -501,7 +501,7 @@
       "section": "10. Trạng thái chi tiết theo workstream (V5-06)",
       "refs": [
         "docs/release/v5-trace/V5-06.json",
-        "tests/trace/b31/vi-owner-report-from-proof.test.js",
+        "tests/trace/b31/vi-owner-report-rows-a.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L22"
       ]
@@ -512,7 +512,7 @@
       "section": "10. Trạng thái chi tiết theo workstream (V5-06)",
       "refs": [
         "docs/release/v5-trace/V5-06.json",
-        "tests/trace/b31/vi-owner-report-from-proof.test.js",
+        "tests/trace/b31/vi-owner-report-rows-a.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L22"
       ]
@@ -523,7 +523,7 @@
       "section": "10. Trạng thái chi tiết theo workstream (V5-06)",
       "refs": [
         "docs/release/v5-trace/V5-06.json",
-        "tests/trace/b31/vi-owner-report-from-proof.test.js",
+        "tests/trace/b31/vi-owner-report-rows-b.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L22",
         "docs/release/registry-consumer-evidence/local-5.2.74-registry-consumer-darwin-arm64-simple.json",
@@ -538,7 +538,7 @@
       "section": "10. Trạng thái chi tiết theo workstream (V5-06)",
       "refs": [
         "docs/release/v5-trace/V5-06.json",
-        "tests/trace/b31/vi-owner-report-from-proof.test.js",
+        "tests/trace/b31/vi-owner-report-rows-a.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L22",
         "tests/release/v5DirectorPlaybookLive.test.js",
@@ -551,7 +551,7 @@
       "section": "10. Trạng thái chi tiết theo workstream (V5-06)",
       "refs": [
         "docs/release/v5-trace/V5-06.json",
-        "tests/trace/b31/vi-owner-report-from-proof.test.js",
+        "tests/trace/b31/vi-owner-report-rows-a.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L22"
       ]
@@ -573,7 +573,7 @@
       "section": "10. Trạng thái chi tiết theo workstream (V5-06)",
       "refs": [
         "docs/release/v5-trace/V5-06.json",
-        "tests/trace/b31/vi-owner-report-from-proof.test.js",
+        "tests/trace/b31/vi-owner-report-rows-b.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L22",
         "docs/release/v5-owner-summary-proof.json",
@@ -586,7 +586,7 @@
       "section": "10. Trạng thái chi tiết theo workstream (V5-06)",
       "refs": [
         "docs/release/v5-trace/V5-06.json",
-        "tests/trace/b31/vi-owner-report-from-proof.test.js",
+        "tests/trace/b31/vi-owner-report-rows-b.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L22"
       ]
@@ -629,7 +629,7 @@
       "section": "10. Trạng thái chi tiết theo workstream (V5-07)",
       "refs": [
         "docs/release/v5-trace/V5-07.json",
-        "tests/trace/b31/vi-owner-report-from-proof.test.js",
+        "tests/trace/b31/vi-owner-report-rows-a.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L23",
         "tests/hooks/solReviewAdvisorContract.test.js",
@@ -731,7 +731,7 @@
       "section": "10. Trạng thái chi tiết theo workstream (V5-08)",
       "refs": [
         "docs/release/v5-trace/V5-08.json",
-        "tests/trace/b31/vi-owner-report-from-proof.test.js",
+        "tests/trace/b31/vi-owner-report-rows-a.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L24"
       ]
@@ -1056,7 +1056,7 @@
       "section": "10. Trạng thái chi tiết theo workstream (V5-12)",
       "refs": [
         "docs/release/v5-trace/V5-12.json",
-        "tests/trace/b31/vi-owner-report-from-proof.test.js",
+        "tests/trace/b31/vi-owner-report-rows-a.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L28"
       ]
@@ -1067,7 +1067,7 @@
       "section": "10. Trạng thái chi tiết theo workstream (V5-12)",
       "refs": [
         "docs/release/v5-trace/V5-12.json",
-        "tests/trace/b31/vi-owner-report-from-proof.test.js",
+        "tests/trace/b31/vi-owner-report-rows-a.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L28"
       ]
@@ -1078,7 +1078,7 @@
       "section": "10. Trạng thái chi tiết theo workstream (V5-12)",
       "refs": [
         "docs/release/v5-trace/V5-12.json",
-        "tests/trace/b31/vi-owner-report-from-proof.test.js",
+        "tests/trace/b31/vi-owner-report-rows-b.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L28",
         "docs/release/registry-consumer-evidence/local-5.2.74-registry-consumer-darwin-arm64-simple.json",
@@ -1093,7 +1093,7 @@
       "section": "10. Trạng thái chi tiết theo workstream (V5-12)",
       "refs": [
         "docs/release/v5-trace/V5-12.json",
-        "tests/trace/b31/vi-owner-report-from-proof.test.js",
+        "tests/trace/b31/vi-owner-report-rows-a.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L28",
         "tests/index/uve/w55EvidenceReuse.test.js",
@@ -1106,7 +1106,7 @@
       "section": "10. Trạng thái chi tiết theo workstream (V5-12)",
       "refs": [
         "docs/release/v5-trace/V5-12.json",
-        "tests/trace/b31/vi-owner-report-from-proof.test.js",
+        "tests/trace/b31/vi-owner-report-rows-a.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L28"
       ]
@@ -1117,7 +1117,7 @@
       "section": "10. Trạng thái chi tiết theo workstream (V5-12)",
       "refs": [
         "docs/release/v5-trace/V5-12.json",
-        "tests/trace/b31/vi-owner-report-from-proof.test.js",
+        "tests/trace/b31/vi-owner-report-rows-b.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L28"
       ]
@@ -1128,7 +1128,7 @@
       "section": "10. Trạng thái chi tiết theo workstream (V5-12)",
       "refs": [
         "docs/release/v5-trace/V5-12.json",
-        "tests/trace/b31/vi-owner-report-from-proof.test.js",
+        "tests/trace/b31/vi-owner-report-rows-b.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L28",
         "docs/release/v5-owner-summary-proof.json",
@@ -1141,7 +1141,7 @@
       "section": "10. Trạng thái chi tiết theo workstream (V5-12)",
       "refs": [
         "docs/release/v5-trace/V5-12.json",
-        "tests/trace/b31/vi-owner-report-from-proof.test.js",
+        "tests/trace/b31/vi-owner-report-rows-b.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L28"
       ]
@@ -1236,7 +1236,7 @@
       "refs": [
         "docs/release/v5-trace/V5-14.json",
         "docs/release/evidence/v5-batch23-na-decisions.json",
-        "tests/trace/b31/vi-owner-report-from-proof.test.js",
+        "tests/trace/b31/vi-owner-report-rows-a.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L19"
       ]
@@ -1248,7 +1248,7 @@
       "refs": [
         "docs/release/v5-trace/V5-14.json",
         "docs/release/evidence/v5-batch23-na-decisions.json",
-        "tests/trace/b31/vi-owner-report-from-proof.test.js",
+        "tests/trace/b31/vi-owner-report-rows-a.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L19"
       ]
@@ -1260,7 +1260,7 @@
       "refs": [
         "docs/release/v5-trace/V5-14.json",
         "docs/release/evidence/v5-batch23-na-decisions.json",
-        "tests/trace/b31/vi-owner-report-from-proof.test.js",
+        "tests/trace/b31/vi-owner-report-rows-b.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L19",
         "docs/release/registry-consumer-evidence/local-5.2.74-registry-consumer-darwin-arm64-simple.json",
@@ -1333,7 +1333,7 @@
       "refs": [
         "docs/release/v5-trace/V5-15.json",
         "docs/release/evidence/v5-batch23-na-decisions.json",
-        "tests/trace/b31/vi-owner-report-from-proof.test.js",
+        "tests/trace/b31/vi-owner-report-rows-a.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L35"
       ]
@@ -1345,7 +1345,7 @@
       "refs": [
         "docs/release/v5-trace/V5-15.json",
         "docs/release/evidence/v5-batch23-na-decisions.json",
-        "tests/trace/b31/vi-owner-report-from-proof.test.js",
+        "tests/trace/b31/vi-owner-report-rows-a.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L35"
       ]
@@ -1357,7 +1357,7 @@
       "refs": [
         "docs/release/v5-trace/V5-15.json",
         "docs/release/evidence/v5-batch23-na-decisions.json",
-        "tests/trace/b31/vi-owner-report-from-proof.test.js",
+        "tests/trace/b31/vi-owner-report-rows-b.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L35",
         "docs/release/registry-consumer-evidence/local-5.2.74-registry-consumer-darwin-arm64-simple.json",
@@ -1373,7 +1373,7 @@
       "refs": [
         "docs/release/v5-trace/V5-15.json",
         "docs/release/evidence/v5-batch23-na-decisions.json",
-        "tests/trace/b31/vi-owner-report-from-proof.test.js",
+        "tests/trace/b31/vi-owner-report-rows-a.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L35",
         "tests/mission/v5LifecycleReassess.test.js",
@@ -1388,7 +1388,7 @@
       "refs": [
         "docs/release/v5-trace/V5-15.json",
         "docs/release/evidence/v5-batch23-na-decisions.json",
-        "tests/trace/b31/vi-owner-report-from-proof.test.js",
+        "tests/trace/b31/vi-owner-report-rows-a.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L35"
       ]
@@ -1410,7 +1410,7 @@
       "refs": [
         "docs/release/v5-trace/V5-15.json",
         "docs/release/evidence/v5-batch23-na-decisions.json",
-        "tests/trace/b31/vi-owner-report-from-proof.test.js",
+        "tests/trace/b31/vi-owner-report-rows-b.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L35",
         "docs/release/v5-owner-summary-proof.json",
@@ -1435,7 +1435,7 @@
       "section": "10. Trạng thái chi tiết theo workstream (V5-16)",
       "refs": [
         "docs/release/v5-trace/V5-16.json",
-        "tests/trace/b31/vi-owner-report-from-proof.test.js",
+        "tests/trace/b31/vi-owner-report-rows-a.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L30"
       ]
@@ -1485,7 +1485,7 @@
       "section": "10. Trạng thái chi tiết theo workstream (V5-16)",
       "refs": [
         "docs/release/v5-trace/V5-16.json",
-        "tests/trace/b31/vi-owner-report-from-proof.test.js",
+        "tests/trace/b31/vi-owner-report-rows-a.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L30"
       ]
@@ -1506,7 +1506,7 @@
       "section": "10. Trạng thái chi tiết theo workstream (V5-16)",
       "refs": [
         "docs/release/v5-trace/V5-16.json",
-        "tests/trace/b31/vi-owner-report-from-proof.test.js",
+        "tests/trace/b31/vi-owner-report-rows-b.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L30",
         "docs/release/v5-owner-summary-proof.json",
@@ -1519,7 +1519,7 @@
       "section": "10. Trạng thái chi tiết theo workstream (V5-16)",
       "refs": [
         "docs/release/v5-trace/V5-16.json",
-        "tests/trace/b31/vi-owner-report-from-proof.test.js",
+        "tests/trace/b31/vi-owner-report-rows-b.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L30"
       ]
@@ -1530,7 +1530,7 @@
       "section": "10. Trạng thái chi tiết theo workstream (V5-17)",
       "refs": [
         "docs/release/v5-trace/V5-17.json",
-        "tests/trace/b31/vi-owner-report-from-proof.test.js",
+        "tests/trace/b31/vi-owner-report-rows-a.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L31"
       ]
@@ -1541,7 +1541,7 @@
       "section": "10. Trạng thái chi tiết theo workstream (V5-17)",
       "refs": [
         "docs/release/v5-trace/V5-17.json",
-        "tests/trace/b31/vi-owner-report-from-proof.test.js",
+        "tests/trace/b31/vi-owner-report-rows-a.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L31"
       ]
@@ -1552,7 +1552,7 @@
       "section": "10. Trạng thái chi tiết theo workstream (V5-17)",
       "refs": [
         "docs/release/v5-trace/V5-17.json",
-        "tests/trace/b31/vi-owner-report-from-proof.test.js",
+        "tests/trace/b31/vi-owner-report-rows-b.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L31",
         "docs/release/registry-consumer-evidence/local-5.2.74-registry-consumer-darwin-arm64-simple.json",
@@ -1567,7 +1567,7 @@
       "section": "10. Trạng thái chi tiết theo workstream (V5-17)",
       "refs": [
         "docs/release/v5-trace/V5-17.json",
-        "tests/trace/b31/vi-owner-report-from-proof.test.js",
+        "tests/trace/b31/vi-owner-report-rows-a.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L31",
         "tests/memory/v5Scenarios.test.js",
@@ -1580,7 +1580,7 @@
       "section": "10. Trạng thái chi tiết theo workstream (V5-17)",
       "refs": [
         "docs/release/v5-trace/V5-17.json",
-        "tests/trace/b31/vi-owner-report-from-proof.test.js",
+        "tests/trace/b31/vi-owner-report-rows-a.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L31"
       ]
@@ -1591,7 +1591,7 @@
       "section": "10. Trạng thái chi tiết theo workstream (V5-17)",
       "refs": [
         "docs/release/v5-trace/V5-17.json",
-        "tests/trace/b31/vi-owner-report-from-proof.test.js",
+        "tests/trace/b31/vi-owner-report-rows-b.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L31"
       ]
@@ -1602,7 +1602,7 @@
       "section": "10. Trạng thái chi tiết theo workstream (V5-17)",
       "refs": [
         "docs/release/v5-trace/V5-17.json",
-        "tests/trace/b31/vi-owner-report-from-proof.test.js",
+        "tests/trace/b31/vi-owner-report-rows-b.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L31",
         "docs/release/v5-owner-summary-proof.json",
@@ -1615,7 +1615,7 @@
       "section": "10. Trạng thái chi tiết theo workstream (V5-17)",
       "refs": [
         "docs/release/v5-trace/V5-17.json",
-        "tests/trace/b31/vi-owner-report-from-proof.test.js",
+        "tests/trace/b31/vi-owner-report-rows-b.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L31"
       ]
@@ -1801,7 +1801,7 @@
       "refs": [
         "docs/release/v5-trace/V5-20.json",
         "docs/release/v5-acceptance-matrix.md",
-        "tests/trace/b31/vi-owner-report-from-proof.test.js",
+        "tests/trace/b31/vi-owner-report-rows-b.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L34"
       ]
@@ -1813,7 +1813,7 @@
       "refs": [
         "docs/release/v5-trace/V5-20.json",
         "docs/release/v5-acceptance-matrix.md",
-        "tests/trace/b31/vi-owner-report-from-proof.test.js",
+        "tests/trace/b31/vi-owner-report-rows-b.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L34",
         "docs/release/registry-consumer-evidence/local-5.2.74-registry-consumer-darwin-arm64-simple.json",
@@ -1842,7 +1842,7 @@
       "refs": [
         "docs/release/v5-trace/V5-20.json",
         "docs/release/v5-acceptance-matrix.md",
-        "tests/trace/b31/vi-owner-report-from-proof.test.js",
+        "tests/trace/b31/vi-owner-report-rows-a.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L34"
       ]
@@ -1865,7 +1865,7 @@
       "refs": [
         "docs/release/v5-trace/V5-20.json",
         "docs/release/v5-acceptance-matrix.md",
-        "tests/trace/b31/vi-owner-report-from-proof.test.js",
+        "tests/trace/b31/vi-owner-report-rows-b.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L34",
         "docs/release/v5-owner-summary-proof.json",
@@ -1879,7 +1879,7 @@
       "refs": [
         "docs/release/v5-trace/V5-20.json",
         "docs/release/v5-acceptance-matrix.md",
-        "tests/trace/b31/vi-owner-report-from-proof.test.js",
+        "tests/trace/b31/vi-owner-report-rows-b.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L34"
       ]
