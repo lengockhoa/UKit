@@ -105,6 +105,33 @@ async function refCitesRecordedWork(projectRoot, missionId, ref, store, planMod)
   try { return (planMod?.readPlan(projectRoot, missionId)?.jobs || []).some((j) => String(j.jobId || '') === ref); } catch { return false; }
 }
 
+// b30 (V5-09:438 / V5-10:415): a --job/--worktree origin is provenance only when THIS mission actually recorded it —
+// a dispatch/job.start for the id, or a worktree the mission claimed (`ukit mission worktree claim`) / dispatched in.
+// A ghost origin warns at the record; the closure audit refuses it either way.
+async function originResolves(projectRoot, missionId, origin, store, planMod, wb) {
+  const out = { job: false, worktree: false };
+  let events = [];
+  try { events = store.readEvents(projectRoot, missionId) || []; } catch { /* unrecorded */ }
+  if (origin.jobId) {
+    let jobs = [];
+    try { jobs = planMod?.readPlan(projectRoot, missionId)?.jobs || []; } catch { /* unrecorded */ }
+    const jid = String(origin.jobId);
+    out.job = events.some((e) => e.kind === 'dispatch' && String(e.data?.toolUseId || '') === jid)
+      || events.some((e) => e.kind === 'job.start' && String(e.data?.jobId || '') === jid)
+      || jobs.some((x) => String(x.jobId || '') === jid);
+  }
+  if (origin.worktree) {
+    const w = String(origin.worktree);
+    let claimed = {};
+    try { claimed = wb?.claimOwners ? wb.claimOwners(projectRoot) : {}; } catch { /* unclaimed */ }
+    out.worktree = Boolean(claimed[w]) || events.some((e) => e.kind === 'dispatch' && String(e.data?.worktree || '') === w);
+    if (!out.worktree) {
+      try { out.worktree = Boolean(claimed[fs.realpathSync(w)]); } catch { /* not a real path */ }
+    }
+  }
+  return out;
+}
+
 function runVerificationCommand(projectRoot, ref) {
   const res = spawnSync(ref, { cwd: projectRoot, shell: true, encoding: 'utf8', timeout: RUN_TIMEOUT_MS(), maxBuffer: 16 * 1024 * 1024 });
   const out = `${res.stdout || ''}${res.stderr || ''}`;
@@ -876,6 +903,13 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
       if (ok.length && kind === 'receipt' && !runBound && !files && !origin.jobId && !origin.worktree
         && !(await refCitesRecordedWork(projectRoot, missionId, ref, store, await load(projectRoot, 'plan.mjs')))) {
         log(safe(`[UKit] mission: warning: receipt "${ref.slice(0, 80)}" carries no run provenance (no files, job, worktree or recorded run) — it will not satisfy the closure audit until it is bound.`));
+      }
+      // b30 (V5-09:438 / V5-10:415): a --job/--worktree origin counts as provenance only when this mission actually
+      // recorded it; a ghost origin is named at the record — the closure audit refuses it regardless of the warning.
+      if (ok.length && kind === 'receipt' && (origin.jobId || origin.worktree)) {
+        const o = await originResolves(projectRoot, missionId, origin, store, await load(projectRoot, 'plan.mjs'), await load(projectRoot, 'worktree-binding.mjs'));
+        if (origin.jobId && !o.job) log(safe(`[UKit] mission: warning: receipt --job "${String(origin.jobId).slice(0, 80)}" names no dispatch or job this mission recorded — it will not satisfy the closure audit until the job is recorded.`));
+        if (origin.worktree && !o.worktree) log(safe(`[UKit] mission: warning: receipt --worktree "${String(origin.worktree).slice(0, 80)}" is not a worktree this mission claimed or dispatched in — it will not satisfy the closure audit until the checkout is recorded (ukit mission worktree claim <path>).`));
       }
       if (refused.length) { log(safe(`[UKit] mission: refused ${refused.join(', ')}`)); process.exitCode = 1; }
       return;

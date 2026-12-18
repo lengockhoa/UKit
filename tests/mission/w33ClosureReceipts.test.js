@@ -14,6 +14,7 @@ import { acquireController } from '../../template_project/.claude/ukit/runtime/m
 import {
   setPlan, setCandidate, addEvidence, startJob, endJob, setPlanBlocker, readPlan, nextStep, renderPlan, publishDecision, explainMissing, guardCommand,
 } from '../../template_project/.claude/ukit/runtime/mission/plan.mjs';
+// b30: job origins on receipts are existence-checked, so the pinned job ids are recorded as real jobs first.
 import { recordExecutionReceipt } from '../../template_project/.claude/ukit/runtime/execution-ledger.mjs';
 import { runMission } from '../../src/cli/commands/mission.js';
 
@@ -97,6 +98,8 @@ describe('receipt binding and invalidation', () => {
   it('the correct job receipt bound to another candidate does not count; the exact current match counts once', async () => {
     const c = await setup();
     const a = await req(c, 'Add the export button to the report page.');
+    expect((await startJob(A(c, { jobId: 'job-7', kind: 'work' }))).ok).toBe(true);
+    expect((await startJob(A(c, { jobId: 'job-8', kind: 'work' }))).ok).toBe(true);
     await evidence(c, a.ac.id, { kind: 'receipt', ref: 'job-7', jobId: 'job-7', candidate: { head: 'deadbeef', dirtySha: 'aaaaaaaaaaaa' } });
     let r = await check(c);
     expect(r.verdict).toBe('not-closable');

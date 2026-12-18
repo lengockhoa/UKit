@@ -15,6 +15,8 @@ import { goalStatus } from './goal.mjs';
 import { decisionValidity, readPlan, standingOwnerStop } from './plan.mjs';
 import { readActive, readEvents } from './store.mjs';
 import { listMaterials } from './materials.mjs';
+import { claimOwners } from './worktree-binding.mjs';
+import fs from 'node:fs';
 
 // A requirement that asks to publish/release to npm obliges a publish receipt; dev-only missions carry no such obligation.
 const normCmd = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
@@ -39,21 +41,34 @@ export async function closureCheck({ projectRoot, missionId, sessionKey = 'codex
     const g = await loadGraph({ projectRoot, missionId: mid });
     // b30 (V5-09:438 / V5-10:415): a receipt is a claim about a run made outside UKit's observation. It counts as
     // acceptance evidence only when it is bound to run provenance: an executed-run binding (exit 0), content hashes
-    // (--files), an origin (--job/--worktree), or a ref that resolves to a run/job this mission actually recorded
-    // (a journaled verify.run of the same command or its result sha, a dispatch/job id, a successful mutation receipt).
-    // The journal is read lazily and only when a receipt reaches the audit without any static binding.
+    // (--files), an origin this mission actually recorded (--job on a dispatch/job.start, --worktree claimed or
+    // dispatched in), or a ref that resolves to a run/job this mission actually recorded (a journaled verify.run of
+    // the same command or its result sha, a dispatch/job id, a successful mutation receipt). Origins are
+    // existence-checked — a truthy id that names nothing recorded is a ghost, not provenance — and run resolution is
+    // candidate-scoped: a run recorded on an older candidate never proves the current one. The journal is read lazily
+    // and only when a receipt reaches the audit without any static binding.
     const plan = readPlan(projectRoot, mid);
+    const curCand = candidateOf(projectRoot);
     const receiptProvenance = (() => {
       let cache = null;
       const journal = () => {
         if (!cache) {
           let evs = [];
           try { evs = readEvents(projectRoot, mid); } catch { evs = []; }
+          const sameCand = (c) => Boolean(c && curCand && String(c.head || '') === String(curCand.head || '')
+            && String(c.dirtySha || '') === String(curCand.dirtySha || ''));
           cache = {
-            runs: evs.filter((e) => e.kind === 'verify.run' && e.data?.status === 'passed'),
+            runs: evs.filter((e) => e.kind === 'verify.run' && e.data?.status === 'passed' && sameCand(e.data.candidate)),
             dispatches: new Set(evs.filter((e) => e.kind === 'dispatch' && e.data?.toolUseId).map((e) => String(e.data.toolUseId))),
+            worktrees: new Set([
+              ...evs.filter((e) => e.kind === 'dispatch' && e.data?.worktree).map((e) => String(e.data.worktree)),
+              ...Object.keys(claimOwners(projectRoot)),
+            ]),
             mutations: (plan?.mutations || []).filter((m) => m.status === 'success'),
-            planJobs: new Set((plan?.jobs || []).map((j) => String(j.jobId || ''))),
+            planJobs: new Set([
+              ...evs.filter((e) => e.kind === 'job.start' && e.data?.jobId).map((e) => String(e.data.jobId)), // recorded jobs, plan or not
+              ...(plan?.jobs || []).map((j) => String(j.jobId || '')),
+            ]),
           };
         }
         return cache;
@@ -65,13 +80,19 @@ export async function closureCheck({ projectRoot, missionId, sessionKey = 'codex
             || (e.data?.observed?.sha256 && String(ref).includes(e.data.observed.sha256))) || null;
         },
         jobOf: (ref) => (journal().dispatches.has(String(ref)) || journal().planJobs.has(String(ref)) ? ref : null),
+        worktreeOf: (wt) => {
+          const w = String(wt ?? '');
+          if (journal().worktrees.has(w)) return w;
+          try { const r = fs.realpathSync(w); return journal().worktrees.has(r) ? r : null; } catch { return null; }
+        },
         mutationOf: (ref) => journal().mutations.find((m) => normCmd(m.ref || '') === normCmd(ref)) || null,
       };
     })();
     const receiptBound = (e) => Boolean(
       (e.runBound && e.runBound.exitCode === 0)
       || (Array.isArray(e.files) && e.files.length > 0 && e.hashes)
-      || e.jobId || e.worktree
+      || (e.jobId && receiptProvenance.jobOf(e.jobId))
+      || (e.worktree && receiptProvenance.worktreeOf(e.worktree))
       || receiptProvenance.runOf(e.ref) || receiptProvenance.jobOf(e.ref) || receiptProvenance.mutationOf(e.ref),
     );
     // A requirement whose verified ACs rest only on unbound receipts does not satisfy the audit: the acceptance
@@ -82,7 +103,6 @@ export async function closureCheck({ projectRoot, missionId, sessionKey = 'codex
     };
     // Per-file invalidation: an AC whose evidence covers a file that changed since is not verified.
     const staleAcs = new Map();
-    const curCand = candidateOf(projectRoot);
     for (const ac of Object.values(g.state.acs)) {
       const evs = ac.evidence || [];
       if (ac.status !== 'verified' || !evs.length) continue;
