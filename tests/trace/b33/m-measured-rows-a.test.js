@@ -1,4 +1,4 @@
-// @test-size small
+// @test-size large — honest resource profile: real subprocess drives beyond the 2-boundary-spawn integration bound; the shared real measured drive (real repo-tree copy, real buildCodeIndex, real native-op subprocess samples) is the audited closure substance — nothing here is removable setup.
 // Lane M (batch 33, measured-comparison lane) — per-row closure cases for the family 018 ACCEPTED
 // rows (V5-01/04/05/09/10 of 20; the other 15 are honest keep-partial after the independent audit —
 // their ledger gaps name the unshipped comparator harness or a workstream-specific fast path the

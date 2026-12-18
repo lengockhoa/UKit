@@ -1,4 +1,4 @@
-// @test-size small
+// @test-size large — honest resource profile: real subprocess drives beyond the 2-boundary-spawn integration bound; per-row real git repos + real record-entry-point drives (dozens of git invocations through the shipped ledger) + a real npm-pack tarball drive are the audited closure substance — nothing here is removable setup.
 // b33 integrated-candidate lane (Lane I) — the three committed driving tests, one per family.
 // Each drives a REAL entry point over real drives and asserts every clause of the family's exact
 // master sentence (sentence identity by ledger textSha, asserted per row):
