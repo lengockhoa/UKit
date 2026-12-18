@@ -15,7 +15,7 @@
 // record shape). No recorded pre-change caller baseline exists in the row's evidence or the batch
 // closure evidence (checked mechanically in the basis case), so this test IS the recorded
 // reassessment: the bounded sets asserted below reopen the row if any future change widens them.
-// Cases: 4
+// Cases: 6 (identity + affected callers incl. shipped-surface scan + owner authority + supported behavior + basis + dev-script exclusion)
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -36,15 +36,22 @@ const SENTENCE_SHA = createHash('sha256').update(SENTENCE.replace(/\s+/g, ' ').t
 // RECORDED REASSESSMENT VERDICT — the bounded caller set of the real discovery entry points on the
 // current shipped tree. discoverProjectFiles is called only inside its own module (buildCodeIndex
 // and the staleness/ensure path); deriveCargoCommands only inside its own module (the cargo plan
-// branch and the bug-triage command picker). Outside the shipped runtime exactly one module touches
-// them: the installer's source-parity re-export (src/index/buildIndex.js imports the name from the
-// shipped module). A caller outside this set = a widened affected-caller set = this test fails.
+// branch and the bug-triage command picker). Outside the shipped runtime exactly one SHIPPED-PACKAGE
+// module touches them: the installer's source-parity re-export (src/index/buildIndex.js imports the
+// name from the shipped module). Three dev-only scripts also call the entries; none ships — package
+// files-globs exclude them, asserted mechanically below. A new caller on the shipped surface (src/,
+// bin/, shipped scripts/) outside this set = a widened affected-caller set = this test fails.
 const RECORDED_CALLERS = [
   { module: 'template_project/.claude/ukit/index/lib/index-core.mjs', entry: 'discoverProjectFiles', callSites: 2, definition: true },
   { module: 'template_project/.claude/ukit/index/verification-plan.mjs', entry: 'deriveCargoCommands', callSites: 2, definition: true },
 ];
 const RECORDED_OUTSIDE_SHIPPED = [
   { module: 'src/index/buildIndex.js', entry: 'discoverProjectFiles', callSites: 0, importOnly: true },
+];
+const RECORDED_DEV_SCRIPT_CALLERS = [
+  { module: 'scripts/bench/native-parity.mjs', entry: 'discoverProjectFiles', excludedBy: '!scripts/bench/**' },
+  { module: 'scripts/native/bench-discover.mjs', entry: 'discoverProjectFiles', excludedBy: '!scripts/native/bench-*.mjs' },
+  { module: 'scripts/e2e/v5-rust-installed.mjs', entry: 'deriveCargoCommands', excludedBy: '!scripts/e2e/v5-*-installed.mjs' },
 ];
 
 const shippedModules = (dir, acc = []) => {
@@ -124,6 +131,44 @@ describe('b31 lane g16: the real project/workspace discovery change did not wide
       expect(callSitesOf(src, rec.entry), `${rec.module} ${rec.entry} call sites`).toHaveLength(rec.callSites);
       expect(src, `${rec.module} ${rec.entry} import-only`).toContain(rec.entry);
     }
+    // the WHOLE shipped package surface (src/**/*.js, bin/*) is scanned: any module mentioning either
+    // entry must be a recorded import-only surface — a new shipped caller reopens the row
+    const shippedSrc = [];
+    const scanJs = (dir) => {
+      for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+        const p = path.join(dir, e.name);
+        if (e.isDirectory()) scanJs(p);
+        else if (/\.(js|mjs|cjs)$/.test(e.name)) shippedSrc.push(path.relative(REPO, p));
+      }
+    };
+    scanJs(path.join(REPO, 'src'));
+    if (fs.existsSync(path.join(REPO, 'bin'))) scanJs(path.join(REPO, 'bin'));
+    const shippedMentions = [];
+    for (const rel of shippedSrc) {
+      const src = fs.readFileSync(path.join(REPO, rel), 'utf8');
+      for (const entry of ['discoverProjectFiles', 'deriveCargoCommands']) {
+        if (src.includes(entry)) shippedMentions.push({ module: rel, entry, callSites: callSitesOf(src, entry).length, importOnly: !callSitesOf(src, entry).length });
+      }
+    }
+    expect(shippedMentions).toEqual(RECORDED_OUTSIDE_SHIPPED);
+  });
+
+  it('[V5-16:051 dev-script callers] the three dev-only call sites exist but the npm package excludes every one of them (files globs asserted)', () => {
+    const pkgJson = JSON.parse(fs.readFileSync(path.join(REPO, 'package.json'), 'utf8'));
+    const files = pkgJson.files ?? [];
+    // exact recorded globs: the string must be present in package.json files AND actually cover the module
+    const globCovers = {
+      '!scripts/bench/**': (m) => m.startsWith('scripts/bench/'),
+      '!scripts/native/bench-*.mjs': (m) => /^scripts\/native\/bench-[^/]*\.mjs$/.test(m),
+      '!scripts/e2e/v5-*-installed.mjs': (m) => /^scripts\/e2e\/v5-[^/]*-installed\.mjs$/.test(m),
+    };
+    for (const rec of RECORDED_DEV_SCRIPT_CALLERS) {
+      const src = fs.readFileSync(path.join(REPO, rec.module), 'utf8');
+      expect(src, `${rec.module} still calls ${rec.entry}`).toContain(rec.entry); // recorded, not vanished
+      expect(files, `${rec.module}'s exclusion glob "${rec.excludedBy}" must be listed verbatim in package.json files`).toContain(rec.excludedBy);
+      expect(globCovers[rec.excludedBy](rec.module), `"${rec.excludedBy}" must cover ${rec.module}`).toBe(true);
+    }
+    expect(files.length).toBeGreaterThan(0);
   });
 
   it('[V5-16:051 owner authority] real drives of both entry points over a mixed project write nothing and the shipped bodies carry no write/config authority', async () => {

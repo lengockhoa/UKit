@@ -460,7 +460,7 @@ function main() {
   // ── 3. an toàn selector
   push(`## 3. An toàn selector (selector safety)`);
   push('');
-  push(`Điều kiện :484 theo từng workstream — bốn mệnh đề: nội dung do owner sở hữu, tương thích bắt buộc, kiểm soát quyền được hỗ trợ, loại trừ tường minh. Thiết lập tùy chỉnh của owner còn hiệu lực sau update là bằng chứng consumer ghi lại, không phải kết luận của renderer.`);
+  push(`Điều kiện :484 theo từng workstream — bốn mệnh đề: nội dung do owner sở hữu, tương thích bắt buộc, kiểm soát quyền được hỗ trợ, loại trừ tường minh. Thiết lập tùy chỉnh của owner còn hiệu lực sau update là bằng chứng consumer ghi lại, không phải kết luận của renderer. Bằng chứng theo mệnh đề được chọn bằng từ khóa của mệnh đề trong các test đã done của workstream (renderer không chấm điểm lại); trạng thái row vẫn lấy nguyên văn từ ledger.`);
   push('');
   for (const c of consumer) {
     if (c.settingSurvived) push(`- Thiết lập tùy chỉnh của owner còn hiệu lực sau \`ukit update\`: "${c.settingSurvived}" (ref:${c.ref})`);
@@ -479,7 +479,7 @@ function main() {
         clauseRefs.push(stripRef(m));
       } else parts.push(`${clause}: chưa có bằng chứng`);
     }
-    push(`- [${w}:484] ${FAMILIES[484].vi} — trạng thái: ${state} — ${parts.join('; ')}`);
+    push(`- [${w}:484] ${FAMILIES[484].vi} — trạng thái: ${state}${state !== 'đã xác minh' ? ` — gap: ${quote(req.gap)}` : ''} — ${parts.join('; ')}`);
   }
   push('');
 

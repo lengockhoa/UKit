@@ -1,6 +1,6 @@
 // @test-size small
-// b31 lane scope — ledger rows V5-01:007 .. V5-20:007 minus V5-07:007 (the shared master sentence;
-// every row file records the same text-sha aa2ae486d0c58842; V5-07:007 is another lane's item):
+// b31 lane scope — ledger rows V5-01:007 .. V5-20:007 (all 20; the shared master sentence;
+// every row file records the same text-sha aa2ae486d0c58842; V5-07:007 joins per the audit round):
 //   "Resolve the exact accepted scope from the full master, authentic steering, and repository policy."
 // Drives the REAL master-admission path (template_project/.claude/ukit/runtime/sol-advisor.mjs):
 // buildAdvisorContext — the function that resolves what one advisor session is bound to — over a
@@ -8,7 +8,7 @@
 // inline-capped by the journal, restored whole by originalText for plan/final reviews, sol-advisor
 // renderPrompts line 287), a later owner steering prompt, and repo policy files (CLAUDE.md +
 // PROJECT_IMPORTANT.md read by projectRules). runAdvise then proves the real admission path sends
-// that resolved scope in the reviewer packet. Cases: 25 (5 clause cases + 19 per-row cases, one
+// that resolved scope in the reviewer packet. Cases: 26 (6 clause/identity cases + 20 per-row cases, one
 // literal it() per row for the ledger refs).
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
@@ -27,8 +27,8 @@ const store = await import(pathToFileURL(path.join(RT, 'mission', 'store.mjs')).
 
 const SENTENCE = 'Resolve the exact accepted scope from the full master, authentic steering, and repository policy.';
 const sentenceSha = () => createHash('sha256').update(SENTENCE.replace(/\s+/g, ' ').trim()).digest('hex').slice(0, 16);
-// the lane's rows: every V5 row except V5-07 (whose id exists — asserted in the identity case)
-const SCOPE_ROWS = Array.from({ length: 20 }, (_, i) => `V5-${String(i + 1).padStart(2, '0')}`).filter((r) => r !== 'V5-07');
+// the lane's rows: every V5 row (the audit round added V5-07 back — its sentence is the shared one)
+const SCOPE_ROWS = Array.from({ length: 20 }, (_, i) => `V5-${String(i + 1).padStart(2, '0')}`);
 
 const SID = 'sess-b31-scope';
 const MASTER_TAIL = 'SCOPE-MASTER-TAIL: this final numbered requirement of the full master must reach the advisor whole, never as a clipped prefix.';
@@ -95,7 +95,6 @@ const expectRowClauses = async (row) => {
 describe('b31 lane scope: the real master-admission path resolves scope from full master, steering and repo policy', () => {
   it('[scope sentence identity] sha256(master sentence) prefix equals the ledger text-sha recorded for every scope row, and every listed row exists', () => {
     for (const row of SCOPE_ROWS) expect(sentenceSha(), row).toBe(rowSha(row));
-    expect(rowSha('V5-07')).toMatch(/^[0-9a-f]{16}$/); // exists, excluded by the lane spec
   });
 
   it('[scope clause: full master] buildAdvisorContext binds the original master whole: the numbered tail beyond the journal cap arrives complete', async () => {
@@ -172,6 +171,7 @@ describe('b31 lane scope: the real master-admission path resolves scope from ful
   it('[V5-04:007] accepted scope resolves from the full master, authentic steering and repository policy (real buildAdvisorContext over the journaled session)', async () => expectRowClauses('V5-04'));
   it('[V5-05:007] accepted scope resolves from the full master, authentic steering and repository policy (real buildAdvisorContext over the journaled session)', async () => expectRowClauses('V5-05'));
   it('[V5-06:007] accepted scope resolves from the full master, authentic steering and repository policy (real buildAdvisorContext over the journaled session)', async () => expectRowClauses('V5-06'));
+  it('[V5-07:007] accepted scope resolves from the full master, authentic steering and repository policy (real buildAdvisorContext over the journaled session)', async () => expectRowClauses('V5-07'));
   it('[V5-08:007] accepted scope resolves from the full master, authentic steering and repository policy (real buildAdvisorContext over the journaled session)', async () => expectRowClauses('V5-08'));
   it('[V5-09:007] accepted scope resolves from the full master, authentic steering and repository policy (real buildAdvisorContext over the journaled session)', async () => expectRowClauses('V5-09'));
   it('[V5-10:007] accepted scope resolves from the full master, authentic steering and repository policy (real buildAdvisorContext over the journaled session)', async () => expectRowClauses('V5-10'));

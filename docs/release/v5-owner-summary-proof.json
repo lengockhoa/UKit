@@ -3,8 +3,8 @@
   "generatedFrom": "scripts/release/owner-report-from-proof.mjs",
   "candidate": {
     "version": "5.2.74",
-    "head": "051eeb543cbc99c3c72a964f9ef9516cbefdd322",
-    "describe": "v5.2.74-4-g051eeb54"
+    "head": "6333006f06662a595c96233a3bf008d228916b62",
+    "describe": "v5.2.74-4-g6333006f"
   },
   "outputs": [
     "docs/release/v5-owner-summary-vi.md",
