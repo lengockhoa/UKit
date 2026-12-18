@@ -619,6 +619,12 @@ describe('release artifact smoke', { timeout: process.platform === 'win32' ? 180
     '!scripts/e2e/v5-*-installed.mjs',
     // maintainer-only predecessor->candidate migration check (V5-11; loopback registry, isolated HOME)
     '!scripts/release/migration-check.mjs',
+    // batch-31 owner-report renderer: renders docs/release/v5-owner-summary-vi.md from committed
+    // proof — a maintainer release artifact (the rendered docs ship, the renderer does not).
+    // No shipped src/bin/runtime import; driven by repo tests (tests/trace/b31/vi-*) and the
+    // maintainer at ship time. Exclusion keeps the pack under the 12.6 MB unpacked ceiling
+    // (45,748 bytes; measured 12,568,284).
+    '!scripts/release/owner-report-from-proof.mjs',
     '!scripts/release/audit-template-skills.mjs',
     '!scripts/install/generate-v3-provenance.mjs',
     // 3.4.72 release gate: only the small prepublishOnly dispatcher ships. The full gate core
