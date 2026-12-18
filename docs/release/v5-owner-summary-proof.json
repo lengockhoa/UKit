@@ -3,8 +3,9 @@
   "generatedFrom": "scripts/release/owner-report-from-proof.mjs",
   "candidate": {
     "version": "5.2.74",
-    "head": "6dbd222bdaad2f2077e37ea1244d2f8081ffa34b",
-    "describe": "v5.2.74-12-g6dbd222b"
+    "evidenceVersion": "5.2.74",
+    "head": "3e6c05a380424cc4b7bfc590deb0fc3ab8eb6947",
+    "describe": "v5.2.74-14-g3e6c05a3"
   },
   "outputs": [
     "docs/release/v5-owner-summary-vi.md",

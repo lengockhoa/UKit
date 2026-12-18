@@ -63,6 +63,20 @@ export const CLAUSES = {
 
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 export const VERSION = pkg.version;
+// The evidenced npm version: the highest version with committed consumer evidence — what npm
+// actually carries right now. On a bumped-but-unpublished candidate package.json is already at
+// the next version, so the tests render with --evidence-version <this> and pin the npm line to
+// it; the candidate line keeps pinning package.json's VERSION. Both agree outside a release bump.
+const evDir = path.join(ROOT, 'docs/release/registry-consumer-evidence');
+const evVersions = fs.readdirSync(evDir)
+  .map((f) => /^local-(\d+\.\d+\.\d+)-registry-consumer-darwin-arm64-simple\.json$/.exec(f)?.[1])
+  .filter(Boolean);
+if (evVersions.length === 0) throw new Error('no tracked consumer evidence — cannot derive the evidenced npm version');
+export const EVIDENCE_VERSION = evVersions.sort((a, b) => {
+  const [a1, a2, a3] = a.split('.').map(Number);
+  const [b1, b2, b3] = b.split('.').map(Number);
+  return (b1 - a1) || (b2 - a2) || (b3 - a3);
+})[0];
 const gitOut = (args) => { try { return execFileSync('git', args, { cwd: ROOT, encoding: 'utf8' }).trim(); } catch { return ''; } };
 const HEAD = gitOut(['rev-parse', 'HEAD']);
 export const HEAD_SHORT = HEAD ? HEAD.slice(0, 7) : 'unknown';
@@ -174,7 +188,7 @@ const assertVerbatimNumbers = (label) => {
 // outputs are only refreshed by the maintainer at ship time (node scripts/release/owner-report-from-proof.mjs).
 export const render = () => {
   state.outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'b31-vi-render-'));
-  runRenderer(['--out-dir', state.outDir]);
+  runRenderer(['--out-dir', state.outDir, '--evidence-version', EVIDENCE_VERSION]);
   state.mdText = fs.readFileSync(path.join(state.outDir, path.basename(MD)), 'utf8');
   state.proofDoc = JSON.parse(fs.readFileSync(path.join(state.outDir, path.basename(PROOF)), 'utf8'));
 };

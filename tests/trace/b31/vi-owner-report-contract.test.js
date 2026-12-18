@@ -14,7 +14,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
-  ROOT, SCRIPT, MD, PROOF, MATRIX, WORKSTREAMS, VERSION, HEAD_SHORT, DESCRIBE,
+  ROOT, SCRIPT, MD, PROOF, MATRIX, WORKSTREAMS, VERSION, EVIDENCE_VERSION, HEAD_SHORT, DESCRIBE,
   state, render, cleanupRender, runRenderer, ledger, section, refTokens, refResolves,
 } from './vi-owner-report-helpers.mjs';
 
@@ -131,7 +131,7 @@ describe('lane vi — owner-report-from-proof closes its rows by rendering from 
     snapshot(path.join(ROOT, 'template_project/.claude/ukit/runtime'), before);
     const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'b31-vi-write-contract-'));
     try {
-      runRenderer(['--out-dir', outDir]);
+      runRenderer(['--out-dir', outDir, '--evidence-version', EVIDENCE_VERSION]);
       const after = snapshot(path.join(ROOT, 'docs/release'), new Map());
       snapshot(path.join(ROOT, 'template_project/.claude/ukit/runtime'), after);
       const changed = [...after.keys()].filter((k) => before.get(k) !== after.get(k));
@@ -150,7 +150,7 @@ describe('lane vi — owner-report-from-proof closes its rows by rendering from 
   it('(h) the npm version line matches package.json and cites the committed consumer evidence', () => {
     const m = /- Phiên npm hiện hành: `([^`]+)` — bằng chứng: (.+)$/m.exec(state.mdText);
     expect(m, 'npm version line').toBeTruthy();
-    expect(m[1]).toBe(VERSION);
+    expect(m[1]).toBe(EVIDENCE_VERSION);
     expect(m[2]).toContain('ref:docs/release/registry-consumer-evidence/');
     for (const t of refTokens(m[0])) expect(refResolves(t), `ref ${t}`).toBe(true);
     expect(state.mdText).toContain(`- Gói (package): \`package.json\` phiên bản \`${VERSION}\` (ref:package.json).`);

@@ -278,14 +278,25 @@ function main() {
   const pkg = JSON.parse(readFileSync(pkgPath, 'utf8'));
   const version = pkg.version;
   if (!version) throw new Refuse('package.json carries no version');
+  // ── evidence version: the version npm/the registry actually carries and the committed
+  // consumer evidence documents. Defaults to the package version (ship time — both equal).
+  // --evidence-version lets a PRE-PUBLISH candidate render honestly: package.json is already
+  // at the next release version while npm still carries the previous one — the renderer then
+  // derives its required consumer files and the "Phiên npm hiện hành" line from the evidenced
+  // version instead of refusing, and discloses the unpublished candidate verbatim in that line.
+  const evIdx = argv.indexOf('--evidence-version');
+  const evidenceVersion = evIdx >= 0 ? String(argv[evIdx + 1] ?? '') : version;
+  if (evIdx >= 0 && !/^\d+\.\d+\.\d+(-[\w.]+)?$/.test(evidenceVersion)) {
+    throw new Refuse(`--evidence-version must be a semver version: ${argv[evIdx + 1] ?? ''}`);
+  }
 
   const required = [MATRIX, ...BENCH_JSON, ...BENCH_DOCS, ...RESUME_WORKFLOWS];
   const consumerDir = path.join(root, 'docs/release/registry-consumer-evidence');
   const consumerFiles = [
-    `local-${version}-registry-consumer-darwin-arm64-simple.json`,
-    `local-${version}-registry-consumer-darwin-arm64-spaced.json`,
-    `local-${version}-registry-fresh-darwin-arm64-simple.json`,
-    `local-${version}-registry-fresh-darwin-arm64-spaced.json`,
+    `local-${evidenceVersion}-registry-consumer-darwin-arm64-simple.json`,
+    `local-${evidenceVersion}-registry-consumer-darwin-arm64-spaced.json`,
+    `local-${evidenceVersion}-registry-fresh-darwin-arm64-simple.json`,
+    `local-${evidenceVersion}-registry-fresh-darwin-arm64-spaced.json`,
   ].map((f) => pos(path.relative(root, path.join(consumerDir, f))));
   required.push(...consumerFiles);
   for (const w of WORKSTREAMS) required.push(pos(path.join(TRACE_DIR, `${w}.json`)));
@@ -318,9 +329,12 @@ function main() {
   const headShort = head === 'unknown' ? 'unknown' : head.slice(0, 7);
   const describe = runGit(root, ['describe', '--tags', '--always']) ?? 'unknown';
   const subject = runGit(root, ['log', '-1', '--format=%s']) ?? '';
-  const tag = `v${version}`;
-  const tagLine = runGit(root, ['tag', '--list', tag]);
-  const tagExists = tagLine === tag;
+  // two tag identities: the candidate's own tag (may not exist pre-publish) and the shipped
+  // tag backing the evidenced npm version (the npm-line citation)
+  const candidateTag = `v${version}`;
+  const candidateTagExists = runGit(root, ['tag', '--list', candidateTag]) === candidateTag;
+  const evidenceTag = `v${evidenceVersion}`;
+  const evidenceTagExists = runGit(root, ['tag', '--list', evidenceTag]) === evidenceTag;
   const dirty = (runGit(root, ['status', '--porcelain']) ?? '').split('\n').filter(Boolean).length;
   const branch = runGit(root, ['rev-parse', '--abbrev-ref', 'HEAD']) ?? 'unknown';
   const worktreeList = (runGit(root, ['worktree', 'list', '--porcelain']) ?? '').split('\n').filter((l) => l.startsWith('worktree '));
@@ -419,8 +433,8 @@ function main() {
   push('');
 
   // candidate + limits (:494 source of truth)
-  push(`- Ứng viên cuối: \`@ngockhoale/ukit@${version}\` @ commit \`${headShort}\` (describe \`${describe}\`, nhánh \`${branch}\`)${tagExists ? `, tag \`${tag}\`` : ''}.`);
-  push(`- Giới hạn xác minh: ${hostLimits}; consumer/registry evidence hiện hành cho ${version} chạy trên darwin-arm64 (consumer + fresh, simple + spaced, project có khoảng trắng trong đường dẫn); các lần chạy live đa nền tảng thuộc owner-gated CI (mục "Giới hạn còn lại").`);
+  push(`- Ứng viên cuối: \`@ngockhoale/ukit@${version}\` @ commit \`${headShort}\` (describe \`${describe}\`, nhánh \`${branch}\`)${candidateTagExists ? `, tag \`${candidateTag}\`` : ''}.`);
+  push(`- Giới hạn xác minh: ${hostLimits}; consumer/registry evidence hiện hành cho ${evidenceVersion} chạy trên darwin-arm64 (consumer + fresh, simple + spaced, project có khoảng trắng trong đường dẫn); các lần chạy live đa nền tảng thuộc owner-gated CI (mục "Giới hạn còn lại").`);
   push(`- Commit identity: HEAD \`${head}\` — ${subject}${dirty ? ` — working tree có ${dirty} thay đổi chưa commit` : ' — working tree sạch'}.`);
   push('');
 
@@ -525,7 +539,7 @@ function main() {
   // ── 6. commit identity
   push(`## 6. Commit identity (danh tính commit)`);
   push('');
-  push(`- Nguồn (source): HEAD \`${head}\`, rút gọn \`${headShort}\`, describe \`${describe}\`, nhánh \`${branch}\`${tagExists ? `, tag \`${tag}\`` : `, tag \`${tag}\` chưa tồn tại trong git`}.`);
+  push(`- Nguồn (source): HEAD \`${head}\`, rút gọn \`${headShort}\`, describe \`${describe}\`, nhánh \`${branch}\`${candidateTagExists ? `, tag \`${candidateTag}\`` : `, tag \`${candidateTag}\` chưa tồn tại trong git`}.`);
   push(`- Chủ đề commit cuối: ${subject ? `\`${subject}\`` : 'chưa có bằng chứng'}.`);
   push('');
 
@@ -534,7 +548,7 @@ function main() {
   push('');
   push(`- Gói (package): \`package.json\` phiên bản \`${version}\` (ref:package.json).`);
   push(`- Registry (npm): trạng thái registry lấy từ bằng chứng consumer đã commit — ${consumer.map((c) => `${c.registryStep ? `"${c.registryStep}"` : 'chưa có bước registry'} (ref:${c.ref})`).join('; ') || 'chưa có bằng chứng'}.`);
-  push(`- Phiên npm hiện hành: \`${version}\` — bằng chứng: ${consumerFiles.map((f) => `ref:${f}`).join(', ')}${tagExists ? ` + tag \`${tag}\` trong git` : ''}.`);
+  push(`- Phiên npm hiện hành: \`${evidenceVersion}\` — bằng chứng: ${consumerFiles.map((f) => `ref:${f}`).join(', ')}${evidenceTagExists ? ` + tag \`${evidenceTag}\` trong git` : ''}${evidenceVersion === version ? '' : ` — ứng viên \`${version}\` chưa phát hành trên npm`}.`);
   push('');
 
   // ── 8. bằng chứng cài đặt
@@ -598,7 +612,7 @@ function main() {
         detail = `kết quả: workstream ${w} đạt ${c.done}/${r.requirements.length} yêu cầu đã xác minh trên ứng viên hiện hành; hành vi cụ thể đã xác minh: ${top.map((t) => `\`${stripRef(t)}\``).join('; ') || 'chưa có bằng chứng'}`;
         refs.push(...top.map((t) => stripRef(t).split('#')[0]));
       } else if (id === 494) {
-        detail = `ứng viên cuối (final candidate): \`@ngockhoale/ukit@${version}\` @ \`${headShort}\` (describe \`${describe}\`)${tagExists ? `, tag \`${tag}\`` : ''}; giới hạn host/nền tảng/fixture (host, platform, or fixture limits): ${hostLimits}; consumer/bench trên fixture dùng một lần darwin-arm64 — live đa nền tảng owner-gated CI`;
+        detail = `ứng viên cuối (final candidate): \`@ngockhoale/ukit@${version}\` @ \`${headShort}\` (describe \`${describe}\`)${candidateTagExists ? `, tag \`${candidateTag}\`` : ''}; giới hạn host/nền tảng/fixture (host, platform, or fixture limits): ${hostLimits}; consumer/bench trên fixture dùng một lần darwin-arm64 — live đa nền tảng owner-gated CI`;
       } else if (id === 497) {
         const open = aTokens[w];
         const cond = open.length
@@ -657,7 +671,7 @@ function main() {
   const proofTarget = outDir ? path.join(outDir, path.basename(OUT_PROOF)) : path.join(root, OUT_PROOF);
   const md = `${L.join('\n').replace(/\n+$/, '')}\n`;
   writeFileSync(mdTarget, md);
-  writeFileSync(proofTarget, `${JSON.stringify({ kind: 'ukit-v5-owner-summary-proof', generatedFrom: 'scripts/release/owner-report-from-proof.mjs', candidate: { version, head, describe }, outputs: [OUT_MD, OUT_PROOF], proof }, null, 2)}\n`);
+  writeFileSync(proofTarget, `${JSON.stringify({ kind: 'ukit-v5-owner-summary-proof', generatedFrom: 'scripts/release/owner-report-from-proof.mjs', candidate: { version, evidenceVersion, head, describe }, outputs: [OUT_MD, OUT_PROOF], proof }, null, 2)}\n`);
   process.stdout.write(`wrote ${outDir ? mdTarget : OUT_MD} (${proof.length} proof records) + ${outDir ? proofTarget : OUT_PROOF}\n`);
 }
 
