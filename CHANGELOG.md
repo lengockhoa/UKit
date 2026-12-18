@@ -2,6 +2,14 @@
 
 All notable changes to UKit are documented here.
 
+## 5.2.74 - 2026-12-18
+
+### Batch 30: the final 16 batch-29 rows closed by independently audited behaviour tests; mission receipt hardening
+- Mission receipt hardening (closure audit): a receipt is only bound to a run whose cited origins actually exist — a cited `--job` must resolve to a recorded dispatch id, a journal `job.start` event, or a `plan.jobs` entry, and a cited `--worktree` must be a claimed (worktree-binding) or dispatched-in checkout; ghost origins warn at record time instead of their truthiness silencing the unbound-receipt warning, and unbound receipts stay `not-closable` (`--close` exit 1). Run binding is candidate-scoped (head AND dirtySha, on both the command match and the result-sha-in-ref path), so after a real candidate change a receipt citing the old candidate's run stays unbound and audit-refused.
+- Worktree platform: `isolatedWorktreeOf` takes an injectable platform argument (default `process.platform`), so the win32 case-fold branch is drivable on any host; default behaviour is byte-identical on every platform.
+- trace-master: the test-ref resolver also matches titles whose quotes are escaped inside string literals (raw substring still wins first), so ledger refs can carry exact test titles containing apostrophes.
+- Ledger: batch 30 closed the last 16 non-accepted batch-29 rows (11 no-toggle rows proven by exhaustive config-surface enumeration + fs recorders, the win32 case-fold row, the two receipt rows, and the live vulnerability-intelligence row). Done 6297 -> 6313 of 11789 (partial 5419 -> 5403, open 4). Guard test `tests/release/v5Batch30Closures.test.js`; per-item evidence in `docs/release/evidence/v5-batch30-closures.json`.
+
 ## 5.2.73 - 2026-12-18
 
 ### Batch 29: 134 more V5 requirements closed by independently audited behaviour tests; persistent verification-metadata migration
