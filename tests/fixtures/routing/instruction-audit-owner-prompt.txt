@@ -1,0 +1,105 @@
+Carry out an evidence-based audit and reduction of the agent-facing guidance in the UKit repository. Replace as much mechanically enforceable prose as possible with executable checks, types, typed interfaces, lints, or tests. Then run a blinded A/B/C evaluation to determine which remaining guidance improves results enough to justify its context cost.
+
+Deliver the audit, the enforcement and pruning changes, the measured scorecard, and a reusable audit path in UKit. Use the current checkout as the source of truth for implementation details. Report the final outcome in Vietnamese.
+
+## 1. Integrate this into the existing UKit playbook
+
+Extend the Measurement portion of `template_user/playbooks/skill-evaluation.md` with a branch for auditing and reducing agent-facing guidance. Preserve the existing skill-authoring and measurement behavior. Use `skill-evaluation` as the primary playbook when the task itself is an instruction or context audit.
+
+Inspect the current routing implementation, including `src/index/playbookRegistry.js` and the installed registry mirror under `template_project/.claude/ukit/index/`. Update the existing route selection so explicit English and Vietnamese requests to audit `AGENTS.md`, skills, playbooks, agent rules, or instruction context select `skill-evaluation`. Exercise the specific request in this prompt as a regression case. Also test that ordinary bug fixes, verification requests, releases, and incidental mentions of skills continue to select their appropriate routes.
+
+Keep the audit branch short enough to survive the existing playbook injection limit. Put the required actions and the evidence to return in the part the agent actually receives. Place detailed fixtures, rubrics, and evaluation machinery behind explicit references or commands used only when the audit runs. Reuse UKit's current playbook, routing, test, release, and reporting machinery wherever it already provides the required behavior. Verify that the scorecard producer referenced by the playbook exists and works. Repair stale references and add only the missing functionality needed to produce real evidence.
+
+Prove both activation and execution. Show that the selected playbook is actually delivered and that following it produces the inventory and evaluation evidence. A route match alone is an activation result. A completed audit requires results from the checks and trials.
+
+## 2. Inventory the complete instruction surface before editing it
+
+Audit the UKit repository and the agent-facing guidance that UKit generates, installs, or injects. Include `AGENTS.md`, `CLAUDE.md`, `SKILL.md`, playbooks, Cursor rules, host adapter rules, architecture and specification Markdown, referenced instruction documents, and agent-directed text embedded in templates, configuration, or source code. Include nested files and generated copies where they affect what an agent receives. Trace generated copies and mirrors back to their canonical source.
+
+For every item, record its repository path, raw byte size, origin, ownership, audience, and delivery mechanism. Identify whether it is loaded at startup, injected by a route or hook, exposed as skill metadata, loaded on demand, read through a tool, or retained as a reference. Distinguish UKit-managed content from user-owned files and overrides. Record tokens separately from bytes. When the host cannot establish an exact delivered token count, label the estimate or measurement gap explicitly.
+
+Classify each substantive agent-facing claim into one of these three categories.
+
+- **Restates code or types.** Identify the canonical source that already establishes the same behavior. Mark the repeated agent instruction for removal after checking that it contains no unique requirement, exception, or essential navigation hint.
+- **Mechanically enforceable.** Identify the normal entry point where the rule matters. Specify the linter, compiler check, type, typed interface, guard, or test that can enforce it. Mark the prose for removal after that enforcement is implemented and verified.
+- **Requires judgment.** Identify the decision the agent must make and the information it needs. Treat the claim as a candidate for concise wording or on-demand guidance, subject to evidence about the workflows it serves.
+
+Record a location for each claim and its proposed action, rationale, and supporting evidence. Keep ownership, product compatibility, and human documentation value visible in the inventory. A document can contain both removable agent instructions and useful material for people.
+
+## 3. Add and verify executable enforcement before pruning
+
+Replace enforceable prose with the smallest check that works through the feature's normal entry point. Reuse existing types, parsers, validators, lint rules, fixtures, test utilities, and release checks. Add a new check only where it provides meaningful coverage that the existing checks lack. Give failures actionable diagnostics so an agent can retrieve the relevant instruction at the point of failure.
+
+For each converted rule, demonstrate that the check catches a representative violation and accepts legitimate use. Confirm that the change preserves supported workflows, compatibility, user-owned settings, skills and data, STOP behavior, permissions, approval rules, and release safeguards. Preserve the intended behavior of old installations and configured projects.
+
+Stage the mechanical changes separately from the final wording changes. Keep a recoverable snapshot of the original instruction corpus. Freeze a common evaluation baseline containing the same product source, types, lints, guards, tests, dependencies, and tooling for every arm. Retain the full original guidance for condition A. Keep the evaluation controller, hidden probes, and arm assignments outside the agent's task materials.
+
+Reduce root guidance to the concise information an agent needs before tools can help it, including genuine judgment calls and essential pointers to canonical commands and documentation. Move specialist material to the narrowest route or on-demand reference that serves it. Treat a repeated failure as a candidate for executable coverage whenever its expected behavior can be defined.
+
+## 4. Pre-register the A/B/C evaluation
+
+Select one or two real, representative tasks from UKit's history or current fixtures. Prefer two when they can be run reproducibly within the available budget. One should represent routine work, such as a real CLI or routing regression. The other should exercise a materially different workflow, such as `ukit update` with user-owned configuration, skills, or data. Record why each task was selected, which guidance it can test, and which areas remain outside its coverage.
+
+Before seeing trial results, record all of the following.
+
+- The exact task prompts, starting state, and expected outcomes.
+- An objective rubric, such as a 10-point scale, with clear scoring anchors.
+- Mandatory pass/fail probes and realistic stress cases, including relevant regressions and preservation requirements.
+- The exact instruction files or snippets in each arm and how the host will load or expose them.
+- The host, model, effort, tool access, execution budget, retry policy, and metrics.
+- The order of runs or a balanced ordering plan. Use the same retry and invalid-run criteria for all arms.
+- The pruning rule, tie handling, and conditions that make a result inconclusive.
+
+Use the following conditions.
+
+- **A — Full instructions.** The full current agent-facing instructions and skills from the captured baseline.
+- **B — Domain-only instructions.** Concise UKit-specific guidance that adds project knowledge, constraints, or judgment beyond what the common code and automated checks already establish.
+- **C — Minimal root instructions.** A minimal root instruction set and zero skills or extra agent-facing documents under test available to the trial agent. This is an isolated evaluation condition. Keep the common product code, tools, and executable protections in place.
+
+Choose the smallest eligible instruction set. An arm is eligible only when it satisfies the pre-registered mandatory probes for the tested workflows. Use a predetermined margin for retaining a larger set, for example a median improvement of at least 2 points on a 10-point rubric. Define the comparison per task so a result on a routine task cannot hide a regression in an important workflow. Record the actual context and execution costs alongside quality. Apply the registered rule consistently to the observed results.
+
+## 5. Run three fresh, isolated replicates per task and condition
+
+Run three independent replicates for each selected task in each arm. That is nine runs for one task or eighteen for two. Use clean commits or equivalent clean snapshots whose only treatment differences are the agent-facing texts under test and their presence in the trial. Verify the allowed differences with a manifest, content hashes, or a checked diff before starting.
+
+Use fresh sessions and isolated workspaces. Keep model settings, task prompts, legitimate tools, executable checks, and evaluation conditions identical. Isolate previous conversation history, persistent memory, route state, instruction copies, and access to other arms or prior solutions. Check the effective context rather than assuming that changing a file changed what the agent saw. Keep excluded guidance outside the trial agent's reach through inherited files, copied skills, alternate Git histories, cached summaries, and tool output.
+
+Capture each run's raw diff, build artifacts, probe outputs, transcript or supported trace, and usage data. Keep the evaluation environment isolated from real publication, production data, and unrelated repositories. If a normal packaging check depends on files deliberately withheld from an arm, document in advance how candidate patches will be evaluated against the same canonical build input. Apply the same method to every arm and retain all relevant checks.
+
+Audit the traces for contamination before accepting a run. For every relevant document or skill, distinguish these observations.
+
+- Its metadata or body was present in the actual startup or injected context.
+- The agent opened it or obtained its content through a tool.
+- The same content reached the agent indirectly through another file, summary, cache, or output.
+- It was available but had no observed use in that run.
+- The host evidence was insufficient to establish exposure.
+
+Record leaks and other invalid trials explicitly. Replace an invalid trial only under the registered rerun policy. Preserve genuine task failures as results. If isolation, usage reporting, or the independent judge is unavailable, identify the missing evidence and mark the affected conclusion as unverified or inconclusive.
+
+## 6. Grade blind and apply the pruning rule
+
+Use automated probe tests for objective behavior and a separate judge model for the registered quality rubric. Give the judge the fixed task statement and rubric, plus the blinded candidate diffs and built artifacts. Strip branch names, commit SHAs, arm labels, agent notes, logs, and other metadata that can identify the condition. Preserve meaningful code, paths, and behavior needed for grading. Keep transcripts, context exposure, token totals, and the arm key separate from the judge until scores are recorded.
+
+Use the automated probe results as mandatory evidence. A judge score cannot override a failed required check. Record results per task, arm, and replicate before combining them. Compare median quality, pass rates, time, rework, model calls, and token use. Include input, cache, and output usage where supported, and report time and cost per successful task when measurable. Identify where added text helped, where it hurt, and which effects remain uncertain.
+
+Apply the registered rule to the tested instruction bundles. Remove the in-scope UKit-managed prose rejected by the rule wherever the evidence supports the removal. For each actual deletion, identify whether it was redundant, is now enforced mechanically, or was shown to be unnecessary in the workflow it serves. Treat bundle-level results as bundle-level evidence. Use targeted checks or a narrower comparison when a deletion depends on attributing the result to an individual instruction. Retain untested specialist guidance on demand. A file that was never opened in these trials may still have been injected or may serve a workflow outside the sample.
+
+Implement executable coverage for recurring failure modes discovered during the audit whenever feasible. If a late change alters the common executable baseline or the treatment enough to affect the comparison, rerun the affected validation and clearly identify which scorecard applies to the final candidate.
+
+## 7. Verify release behavior and report the result
+
+Keep routine release verification lightweight. Reuse the existing `release:verify` path and its documentation, skill-template, and parity checks for deterministic validation. Reserve full model-driven A/B/C trials for explicit audits or significant changes to instruction delivery. Verify the updated playbook through the normal installed UKit entry points, including selection, actual delivery of the essential steps, and production of the expected evidence. Exercise the supported host paths affected by the change.
+
+Run the applicable UKit verification and release process. Follow the existing STOP, review, and publication authorization gates. Publish to npm when those gates permit it. Verify the published npm artifact by a clean install or update in an isolated environment, including the expected version, artifact identity, correct route selection, and playbook delivery. If a genuine prerequisite prevents publication or consumer verification, report the exact blocker and the evidence completed so far.
+
+The final report must include all of the following.
+
+1. The full inventory and claim classifications, with byte totals and measured or estimated context costs clearly distinguished.
+2. The rules moved to code, types, lints, or tests, with the exact checks that prove enforcement and legitimate use.
+3. The pre-registration and the complete A/B/C scorecard, including all valid trials, invalid trials, mandatory probe outcomes, and blinded judging results.
+4. The documents and skills injected, opened, indirectly exposed, or never observed in the sampled tasks, with any measurement gaps.
+5. Where extra guidance helped or hurt, which configuration won under the registered rule, and which conclusions are limited by coverage.
+6. The exact guidance removed, shortened, moved on demand, or retained, with evidence for each consequential decision.
+7. The UKit route, playbook, integration tests, release verification, and npm consumer evidence. Include the npm version and publication status.
+
+The outcome must demonstrate which guidance earns its context cost, which rules are enforced by software, and that users can obtain the verified result through UKit's normal npm delivery path.

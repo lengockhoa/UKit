@@ -172,6 +172,15 @@ async function releaseDelegatedClaims(payload, projectRoot) {
     if (response?.backgroundTaskId || (response?.agentId && response?.status === 'running')
       || (response?.async?.type === 'task' && response?.async?.state === 'running')
       || /^\s*Async agent launched successfully/i.test(typeof response === 'string' ? response : response?.output ?? response?.stdout ?? '')) return;
+    // Worker handback: record the worker's own observed model on the dispatch record (advisory).
+    try {
+      const agentId = response?.agentId;
+      const state = JSON.parse(await fsp.readFile(path.join(projectRoot, '.claude', 'ukit', 'skill-router-state.json'), 'utf8'));
+      if (state?.requestKey) {
+        const rec = await import(pathToFileURL(path.join(MODULE_DIR, '..', 'ukit', 'runtime', 'dispatch-record.mjs')).href);
+        await rec.recordWorkerObservedModel(projectRoot, { requestKey: state.requestKey, parentTranscriptPath: payload.transcript_path, agentId });
+      }
+    } catch { /* advisory */ }
     try {
       const dispatch = await import(pathToFileURL(path.join(MODULE_DIR, '..', 'ukit', 'runtime', 'plan-dispatch.mjs')).href);
       const subtaskId = dispatch.subtaskIdFromInput(payload.tool_input);

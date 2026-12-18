@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { analyzeTextFile, publicTextProfile } from '../runtime/text-profile.mjs';
-import { classifySafePatchRisk, parseJsonInput, pathExists, readRuntimeSafePatchConfig, resolveEditTarget } from '../runtime/safe-patch-core.mjs';
+import { classifySafePatchRisk, parseJsonInput, pathExists, readRuntimeSafePatchConfig, readBoundWorktree, resolveEditTarget } from '../runtime/safe-patch-core.mjs';
 import { fileURLToPath } from 'node:url';
 
 const isCli = Boolean(process.argv[1]) && path.basename(fileURLToPath(import.meta.url)) === path.basename(process.argv[1]);
@@ -52,7 +52,7 @@ export async function backupIfNeeded({ projectRoot, payload }) {
   await pruneOldBackups(projectRoot, config);
   const filePath = getFilePath(payload);
   if (!filePath) return { status: 'skipped', reason: 'no-file' };
-  const resolved = resolveEditTarget(projectRoot, filePath);
+  const resolved = resolveEditTarget(projectRoot, filePath, { allowedWorktree: readBoundWorktree(projectRoot, payload?.cwd, payload?.session_id || payload?.sessionId) });
   if (!(await pathExists(resolved.absolute))) return { status: 'skipped', reason: 'new-file', file: resolved.relative };
   const profile = await analyzeTextFile(resolved.absolute);
   const risk = classifySafePatchRisk(resolved.relative, profile, config);
@@ -91,6 +91,11 @@ export async function runBackupHook({ projectRoot, payloadText }) {
     return { code: 0, stdout, stderr: '' };
   } catch (error) {
     if (error?.osTemp) return { code: 0, stdout: '', stderr: '' }; // OS temp scratch target: silent skip
+    // V5-15: a task bound to one worktree must not write into a sibling; that refusal is a real deny, not an advisory backup failure.
+    if (error?.siblingWorktree) {
+      const reason = `${error.message} (target is inside sibling worktree ${error.siblingWorktree}; this task is bound to another worktree, so sibling-worktree writes are refused)`;
+      return { code: 1, stdout: `${JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: reason } })}\n`, stderr: `[ukit-safe-patch] backup ERROR: ${error.message}\n`, deny: true };
+    }
     return { code: 1, stdout: '', stderr: `[ukit-safe-patch] backup ERROR: ${error?.message || error}\n` };
   }
 }

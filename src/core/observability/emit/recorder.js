@@ -382,7 +382,7 @@ export function createRecorder({ root, config, queueSize, writer, clock, samplin
       }
     }
     // TASK-C91-015 (W3-OB2): the report latch lives in config.js at process
-    // scope — sessionBoot.js creates one recorder per emit, so a per-recorder
+    // scope — observability-emit.mjs creates one recorder per emit, so a per-recorder
     // flag re-reported CONFIG_INVALID on every emit. Mirror parity: claim
     // before queueing (the mirror sets its flag before the bounded write).
     if (samplingConfigInvalid() && !samplingConfigInvalidReported()) {

@@ -54,6 +54,14 @@ const activeText = (d, sid, how) => [
 
 // Claim → bounded preflight → commit (reattach the live task, or a new activation) → post-commit STOP check.
 // Returns { ok:true, details, reattached } or { ok:false, message, code }.
+async function masterRef(args) {
+  try {
+    const hooks = await import('../ukit/runtime/mission/hooks.mjs');
+    const p = hooks.parseMasterRef(args);
+    return p ? { ...p, hooks } : null;
+  } catch { return null; }
+}
+
 async function activate({ root, sid, payload, env, goal, deadlineMs, afterCommit }) {
   const claim = claimExpansion(root, { sessionId: sid });
   const pf = await Promise.race([
@@ -86,6 +94,7 @@ async function activate({ root, sid, payload, env, goal, deadlineMs, afterCommit
 }
 
 const confirmationMessage = (status, p) => (status === 'confirmed' ? `Owner xác nhận đề xuất "${p.summary}": thực hiện bước đó qua luồng chính thức và tiếp tục cùng task (giữ tiến độ, ledger, plan).`
+  : status === 'selected' ? `Owner chọn phương án "${p.options?.find((o) => o.id === p.selectedOption)?.label || p.selectedOption}" (${p.selectedOption}) cho đề xuất "${p.summary}": thực hiện đúng phương án đó và tiếp tục cùng task.`
   : status === 'declined' ? `Owner từ chối bước "${p.summary}": dừng bước đó, lưu tiến độ (docs/STATUS.md/mission), chờ hướng mới; không hỏi lại.`
     : status === 'expired' ? `Đề xuất "${p.summary}" đã hết hạn: KHÔNG thực hiện; báo owner là đề xuất đã hết hạn.`
       : status === 'wrong-task' ? `Câu trả lời không áp dụng cho đề xuất "${p.summary}" (task đã đổi): KHÔNG thực hiện bước đó.`
@@ -103,7 +112,7 @@ async function confirmationTurn(root, sid, payload, prompt) {
       return null; // STOP is handled by the router; the proposal is simply gone
     }
     const res = resolveConfirmation({ projectRoot: root, sessionId: sid, taskInstanceId: routeTaskAnyEngine(root, sid), reply: prompt });
-    const msg = confirmationMessage(res.status, p);
+    const msg = confirmationMessage(res.status, res.proposal || p);
     return msg ? `[ukit-confirm ${p.id}] ${msg}` : null;
   } catch { return null; }
 }
@@ -174,6 +183,16 @@ export async function runHook(ctx) {
       if (!cfg.enabled) return block(env, event, 'Sol review đang tắt (`solReview.enabled=false`). Gửi prompt thường để chạy theo default của UKit.');
       if (!sid) return block(env, event, 'Sol review cần session id của host (không xác định được session) — gửi prompt thường để chạy theo default của UKit.');
       let args = String(payload.command_args ?? '').trim();
+      // V5-01: a master file reference (--master <path> | @path) goes through the mission capture path (side file + sha256),
+      // confined to the project root. The goal text is whatever else the owner typed (or a pointer to the file).
+      const mref = args ? await masterRef(args) : null;
+      const mf = mref ? mref.hooks.readMasterFile(root, mref.ref) : null;
+      // A bare `@word` that is not a readable project file (scoped package, decorator, handle) stays plain goal text.
+      if (mref && (mf.ok || mref.explicit)) {
+        if (!mf.ok) return block(env, event, `Không đọc được master file "${mref.ref}" (${mf.reason}); chỉ chấp nhận file nằm trong thư mục dự án.`);
+        await mref.hooks.captureStep({ projectRoot: root, payload: { prompt: mf.text, session_id: sid, ukit_harness: 'claude' } });
+        args = mref.rest || `Complete the master file ${mf.rel} (captured in full in the mission journal).`;
+      }
       const deadlineMs = Number(ctx?.deadlineMs) > 0 ? Number(ctx.deadlineMs) : 30000;
       // No goal and no live task: the owner's last request in this session is the goal (no retype, no question).
       let fallback = false;

@@ -1,0 +1,7 @@
+[
+ {"id":"config-key","change":{"paths":["src/config/flags.js"]},"symbols":["readFlag"],"hidden":["tests/checkout.test.js"],"why":"checkout reads config key 'checkout.mode' by string"},
+ {"id":"dynamic-import","change":{"paths":["src/plugins/pdf.js"],"dynamicEdges":["src/loader.js"]},"symbols":["renderPdf"],"hidden":["tests/loader.test.js"],"why":"loader does import(`./plugins/${name}.js`)"},
+ {"id":"schema-consumer","change":{"paths":["db/schema/orders.sql"]},"symbols":["orders"],"hidden":["tests/reports.test.js"],"why":"report query selects columns by name; no import"},
+ {"id":"event-name","change":{"paths":["src/events/emit-paid.js"]},"symbols":["emitPaid"],"hidden":["tests/mailer.test.js"],"why":"mailer subscribes to 'order.paid' string"},
+ {"id":"env-flag","change":{"paths":["src/env/defaults.js"]},"symbols":["defaults"],"hidden":["tests/cache.test.js"],"why":"cache gates on process.env.CACHE_V2"}
+]

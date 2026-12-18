@@ -20,6 +20,8 @@ beforeEach(() => {
   fs.mkdirSync(path.join(tmp, '.claude', 'skills'), { recursive: true });
   fs.mkdirSync(path.join(tmp, '.claude', 'ukit', 'index'), { recursive: true });
   fs.copyFileSync(CATALOG, path.join(tmp, '.claude', 'ukit', 'index', 'route-catalog.mjs'));
+  fs.copyFileSync(path.join(path.dirname(CATALOG), 'lane-signals.mjs'), path.join(tmp, '.claude', 'ukit', 'index', 'lane-signals.mjs'));
+  fs.copyFileSync(path.join(path.dirname(CATALOG), 'publication-intent.mjs'), path.join(tmp, '.claude', 'ukit', 'index', 'publication-intent.mjs'));
 });
 afterEach(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
@@ -79,14 +81,14 @@ describe('implementation vs read-only classification matrix', () => {
     expect(kind(s)).not.toBe('READ_ONLY');
     const gated = { ...s, routeSummary: { ...s.routeSummary, executionMode: 'local-fix', executionContract: { ...(s.routeSummary?.executionContract ?? {}), completionEvidence: ['write-evidence', 'verification-evidence'] } } };
     const r = evaluateCompletion({ state: gated, ledger: {} });
-    expect(r.continue).toBe(true);
+    expect(r.complete).not.toBe(true);
     expect(r.missingEvidence).toEqual(expect.arrayContaining(['write-evidence']));
-    expect(String(r.reason || r.finalNotice || '')).not.toMatch(/released a read-only stop/i);
+    expect(String(r.reason || '')).not.toMatch(/released a read-only stop/i);
   });
 
   it('a real write keeps the gate even after a negated list; evidence satisfies it', () => {
     const s = route('Do not release, but implement the fix.');
     const gated = { ...s, routeSummary: { ...s.routeSummary, executionMode: 'local-fix', executionContract: { ...(s.routeSummary?.executionContract ?? {}), completionEvidence: ['write-evidence', 'verification-evidence'] } } };
-    expect(evaluateCompletion({ state: gated, ledger: {} }).continue).toBe(true);
+    expect(evaluateCompletion({ state: gated, ledger: {} }).missingEvidence).toEqual(expect.arrayContaining(['write-evidence']));
   });
 });

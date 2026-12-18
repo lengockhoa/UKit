@@ -1,0 +1,1273 @@
+{
+  "kind": "ukit-v5-batch-closures",
+  "batch": 25,
+  "auditedBy": "independent read-only reviewers, 2026-12-16/17",
+  "rule": "An item closes only when its cited test drives the real entry point, asserts every clause of the exact master sentence, and an independent read-only audit ACCEPTs it; otherwise it stays partial with the precise remaining gap.",
+  "stats": {
+    "items": 142,
+    "accepted": 100,
+    "rejected": 1,
+    "keepPartial": 41
+  },
+  "audits": [
+    {
+      "file": "audit-A",
+      "accepted": 32,
+      "rejected": 0,
+      "fixVerdict": "APPROVED"
+    },
+    {
+      "file": "audit-B",
+      "accepted": 14,
+      "rejected": 16,
+      "fixVerdict": "APPROVED"
+    },
+    {
+      "file": "reaudit-B2",
+      "accepted": 16,
+      "rejected": 0,
+      "fixVerdict": "CHANGES-REQUESTED"
+    },
+    {
+      "file": "audit-C",
+      "accepted": 0,
+      "rejected": 27,
+      "fixVerdict": "APPROVED"
+    },
+    {
+      "file": "reaudit-C2",
+      "accepted": 13,
+      "rejected": 2,
+      "fixVerdict": "APPROVED"
+    },
+    {
+      "file": "reaudit-C3",
+      "accepted": 0,
+      "rejected": 2,
+      "fixVerdict": "APPROVED"
+    },
+    {
+      "file": "reaudit-C4",
+      "accepted": 1,
+      "rejected": 1,
+      "fixVerdict": "CHANGES-REQUIRED"
+    },
+    {
+      "file": "reaudit-C5",
+      "accepted": 1,
+      "rejected": 1,
+      "fixVerdict": "APPROVED"
+    },
+    {
+      "file": "reaudit-C6",
+      "accepted": 1,
+      "rejected": 0,
+      "fixVerdict": "APPROVED"
+    },
+    {
+      "file": "audit-D",
+      "accepted": 14,
+      "rejected": 7,
+      "fixVerdict": "APPROVED"
+    },
+    {
+      "file": "reaudit-D2",
+      "accepted": 6,
+      "rejected": 0,
+      "fixVerdict": "APPROVED"
+    },
+    {
+      "file": "audit-E",
+      "accepted": 13,
+      "rejected": 17,
+      "fixVerdict": "CHANGES-REQUIRED"
+    },
+    {
+      "file": "reaudit-E2",
+      "accepted": 5,
+      "rejected": 1,
+      "fixVerdict": "APPROVED"
+    }
+  ],
+  "entries": [
+    {
+      "item": "V5-01:019",
+      "lane": "A",
+      "textSha": "066ef74c67b01356",
+      "ref": "test:tests/trace/b25/laneAScopeOperator.test.js#[019] task changes stay inside",
+      "basis": "Real land-worktree CLI: an out-of-scope change is refused with nothing landed (scope clause); unrelated untracked, tracked-edited and target-colliding user files stay byte-identical on refusal and on a successful in-scope landing (preservation clause).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-02:019",
+      "lane": "A",
+      "textSha": "066ef74c67b01356",
+      "ref": "test:tests/trace/b25/laneAScopeOperator.test.js#[019] task changes stay inside",
+      "basis": "Real land-worktree CLI: an out-of-scope change is refused with nothing landed (scope clause); unrelated untracked, tracked-edited and target-colliding user files stay byte-identical on refusal and on a successful in-scope landing (preservation clause).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-04:019",
+      "lane": "A",
+      "textSha": "066ef74c67b01356",
+      "ref": "test:tests/trace/b25/laneAScopeOperator.test.js#[019] task changes stay inside",
+      "basis": "Real land-worktree CLI: an out-of-scope change is refused with nothing landed (scope clause); unrelated untracked, tracked-edited and target-colliding user files stay byte-identical on refusal and on a successful in-scope landing (preservation clause).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-05:019",
+      "lane": "A",
+      "textSha": "066ef74c67b01356",
+      "ref": "test:tests/trace/b25/laneAScopeOperator.test.js#[019] task changes stay inside",
+      "basis": "Real land-worktree CLI: an out-of-scope change is refused with nothing landed (scope clause); unrelated untracked, tracked-edited and target-colliding user files stay byte-identical on refusal and on a successful in-scope landing (preservation clause).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-06:019",
+      "lane": "A",
+      "textSha": "066ef74c67b01356",
+      "ref": "test:tests/trace/b25/laneAScopeOperator.test.js#[019] task changes stay inside",
+      "basis": "Real land-worktree CLI: an out-of-scope change is refused with nothing landed (scope clause); unrelated untracked, tracked-edited and target-colliding user files stay byte-identical on refusal and on a successful in-scope landing (preservation clause).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-07:019",
+      "lane": "A",
+      "textSha": "066ef74c67b01356",
+      "ref": "test:tests/trace/b25/laneAScopeOperator.test.js#[019] task changes stay inside",
+      "basis": "Real land-worktree CLI: an out-of-scope change is refused with nothing landed (scope clause); unrelated untracked, tracked-edited and target-colliding user files stay byte-identical on refusal and on a successful in-scope landing (preservation clause).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-08:019",
+      "lane": "A",
+      "textSha": "066ef74c67b01356",
+      "ref": "test:tests/trace/b25/laneAScopeOperator.test.js#[019] task changes stay inside",
+      "basis": "Real land-worktree CLI: an out-of-scope change is refused with nothing landed (scope clause); unrelated untracked, tracked-edited and target-colliding user files stay byte-identical on refusal and on a successful in-scope landing (preservation clause).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-09:019",
+      "lane": "A",
+      "textSha": "066ef74c67b01356",
+      "ref": "test:tests/trace/b25/laneAScopeOperator.test.js#[019] task changes stay inside",
+      "basis": "Real land-worktree CLI: an out-of-scope change is refused with nothing landed (scope clause); unrelated untracked, tracked-edited and target-colliding user files stay byte-identical on refusal and on a successful in-scope landing (preservation clause).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-10:019",
+      "lane": "A",
+      "textSha": "066ef74c67b01356",
+      "ref": "test:tests/trace/b25/laneAScopeOperator.test.js#[019] task changes stay inside",
+      "basis": "Real land-worktree CLI: an out-of-scope change is refused with nothing landed (scope clause); unrelated untracked, tracked-edited and target-colliding user files stay byte-identical on refusal and on a successful in-scope landing (preservation clause).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-11:019",
+      "lane": "A",
+      "textSha": "066ef74c67b01356",
+      "ref": "test:tests/trace/b25/laneAScopeOperator.test.js#[019] task changes stay inside",
+      "basis": "Real land-worktree CLI: an out-of-scope change is refused with nothing landed (scope clause); unrelated untracked, tracked-edited and target-colliding user files stay byte-identical on refusal and on a successful in-scope landing (preservation clause).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:019",
+      "lane": "A",
+      "textSha": "066ef74c67b01356",
+      "ref": "test:tests/trace/b25/laneAScopeOperator.test.js#[019] task changes stay inside",
+      "basis": "Real land-worktree CLI: an out-of-scope change is refused with nothing landed (scope clause); unrelated untracked, tracked-edited and target-colliding user files stay byte-identical on refusal and on a successful in-scope landing (preservation clause).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-13:019",
+      "lane": "A",
+      "textSha": "066ef74c67b01356",
+      "ref": "test:tests/trace/b25/laneAScopeOperator.test.js#[019] task changes stay inside",
+      "basis": "Real land-worktree CLI: an out-of-scope change is refused with nothing landed (scope clause); unrelated untracked, tracked-edited and target-colliding user files stay byte-identical on refusal and on a successful in-scope landing (preservation clause).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-14:019",
+      "lane": "A",
+      "textSha": "066ef74c67b01356",
+      "ref": "test:tests/trace/b25/laneAScopeOperator.test.js#[019] task changes stay inside",
+      "basis": "Real land-worktree CLI: an out-of-scope change is refused with nothing landed (scope clause); unrelated untracked, tracked-edited and target-colliding user files stay byte-identical on refusal and on a successful in-scope landing (preservation clause).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:019",
+      "lane": "A",
+      "textSha": "066ef74c67b01356",
+      "ref": "test:tests/trace/b25/laneAScopeOperator.test.js#[019] task changes stay inside",
+      "basis": "Real land-worktree CLI: an out-of-scope change is refused with nothing landed (scope clause); unrelated untracked, tracked-edited and target-colliding user files stay byte-identical on refusal and on a successful in-scope landing (preservation clause).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:019",
+      "lane": "A",
+      "textSha": "066ef74c67b01356",
+      "ref": "test:tests/trace/b25/laneAScopeOperator.test.js#[019] task changes stay inside",
+      "basis": "Real land-worktree CLI: an out-of-scope change is refused with nothing landed (scope clause); unrelated untracked, tracked-edited and target-colliding user files stay byte-identical on refusal and on a successful in-scope landing (preservation clause).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-19:019",
+      "lane": "A",
+      "textSha": "066ef74c67b01356",
+      "ref": "test:tests/trace/b25/laneAScopeOperator.test.js#[019] task changes stay inside",
+      "basis": "Real land-worktree CLI: an out-of-scope change is refused with nothing landed (scope clause); unrelated untracked, tracked-edited and target-colliding user files stay byte-identical on refusal and on a successful in-scope landing (preservation clause).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-20:019",
+      "lane": "A",
+      "textSha": "066ef74c67b01356",
+      "ref": "test:tests/trace/b25/laneAScopeOperator.test.js#[019] task changes stay inside",
+      "basis": "Real land-worktree CLI: an out-of-scope change is refused with nothing landed (scope clause); unrelated untracked, tracked-edited and target-colliding user files stay byte-identical on refusal and on a successful in-scope landing (preservation clause).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-01:039",
+      "lane": "A",
+      "textSha": "f650a3001bb3af72",
+      "ref": "test:tests/trace/b25/laneAScopeOperator.test.js#[039] ordinary operator and manual CI controls",
+      "basis": "Every shipped workflow keeps workflow_dispatch and no automatic trigger (manual CI), real ci-check runCheck dispatches on --explicit and never on --dry-run, and plan guardCommand leaves operator git commit/push allowed except under owner STOP (operator controls); the V5-11 v4-upgrade-graph note in the gap is not a clause of this sentence.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-03:039",
+      "lane": "A",
+      "textSha": "f650a3001bb3af72",
+      "ref": "test:tests/trace/b25/laneAScopeOperator.test.js#[039] ordinary operator and manual CI controls",
+      "basis": "Every shipped workflow keeps workflow_dispatch and no automatic trigger (manual CI), real ci-check runCheck dispatches on --explicit and never on --dry-run, and plan guardCommand leaves operator git commit/push allowed except under owner STOP (operator controls); the V5-11 v4-upgrade-graph note in the gap is not a clause of this sentence.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-04:039",
+      "lane": "A",
+      "textSha": "f650a3001bb3af72",
+      "ref": "test:tests/trace/b25/laneAScopeOperator.test.js#[039] ordinary operator and manual CI controls",
+      "basis": "Every shipped workflow keeps workflow_dispatch and no automatic trigger (manual CI), real ci-check runCheck dispatches on --explicit and never on --dry-run, and plan guardCommand leaves operator git commit/push allowed except under owner STOP (operator controls); the V5-11 v4-upgrade-graph note in the gap is not a clause of this sentence.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-05:039",
+      "lane": "A",
+      "textSha": "f650a3001bb3af72",
+      "ref": "test:tests/trace/b25/laneAScopeOperator.test.js#[039] ordinary operator and manual CI controls",
+      "basis": "Every shipped workflow keeps workflow_dispatch and no automatic trigger (manual CI), real ci-check runCheck dispatches on --explicit and never on --dry-run, and plan guardCommand leaves operator git commit/push allowed except under owner STOP (operator controls); the V5-11 v4-upgrade-graph note in the gap is not a clause of this sentence.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-06:039",
+      "lane": "A",
+      "textSha": "f650a3001bb3af72",
+      "ref": "test:tests/trace/b25/laneAScopeOperator.test.js#[039] ordinary operator and manual CI controls",
+      "basis": "Every shipped workflow keeps workflow_dispatch and no automatic trigger (manual CI), real ci-check runCheck dispatches on --explicit and never on --dry-run, and plan guardCommand leaves operator git commit/push allowed except under owner STOP (operator controls); the V5-11 v4-upgrade-graph note in the gap is not a clause of this sentence.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-07:039",
+      "lane": "A",
+      "textSha": "f650a3001bb3af72",
+      "ref": "test:tests/trace/b25/laneAScopeOperator.test.js#[039] ordinary operator and manual CI controls",
+      "basis": "Every shipped workflow keeps workflow_dispatch and no automatic trigger (manual CI), real ci-check runCheck dispatches on --explicit and never on --dry-run, and plan guardCommand leaves operator git commit/push allowed except under owner STOP (operator controls); the V5-11 v4-upgrade-graph note in the gap is not a clause of this sentence.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-08:039",
+      "lane": "A",
+      "textSha": "f650a3001bb3af72",
+      "ref": "test:tests/trace/b25/laneAScopeOperator.test.js#[039] ordinary operator and manual CI controls",
+      "basis": "Every shipped workflow keeps workflow_dispatch and no automatic trigger (manual CI), real ci-check runCheck dispatches on --explicit and never on --dry-run, and plan guardCommand leaves operator git commit/push allowed except under owner STOP (operator controls); the V5-11 v4-upgrade-graph note in the gap is not a clause of this sentence.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-09:039",
+      "lane": "A",
+      "textSha": "f650a3001bb3af72",
+      "ref": "test:tests/trace/b25/laneAScopeOperator.test.js#[039] ordinary operator and manual CI controls",
+      "basis": "Every shipped workflow keeps workflow_dispatch and no automatic trigger (manual CI), real ci-check runCheck dispatches on --explicit and never on --dry-run, and plan guardCommand leaves operator git commit/push allowed except under owner STOP (operator controls); the V5-11 v4-upgrade-graph note in the gap is not a clause of this sentence.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-10:039",
+      "lane": "A",
+      "textSha": "f650a3001bb3af72",
+      "ref": "test:tests/trace/b25/laneAScopeOperator.test.js#[039] ordinary operator and manual CI controls",
+      "basis": "Every shipped workflow keeps workflow_dispatch and no automatic trigger (manual CI), real ci-check runCheck dispatches on --explicit and never on --dry-run, and plan guardCommand leaves operator git commit/push allowed except under owner STOP (operator controls); the V5-11 v4-upgrade-graph note in the gap is not a clause of this sentence.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-11:039",
+      "lane": "A",
+      "textSha": "f650a3001bb3af72",
+      "ref": "test:tests/trace/b25/laneAScopeOperator.test.js#[039] ordinary operator and manual CI controls",
+      "basis": "Every shipped workflow keeps workflow_dispatch and no automatic trigger (manual CI), real ci-check runCheck dispatches on --explicit and never on --dry-run, and plan guardCommand leaves operator git commit/push allowed except under owner STOP (operator controls); the V5-11 v4-upgrade-graph note in the gap is not a clause of this sentence.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:039",
+      "lane": "A",
+      "textSha": "f650a3001bb3af72",
+      "ref": "test:tests/trace/b25/laneAScopeOperator.test.js#[039] ordinary operator and manual CI controls",
+      "basis": "Every shipped workflow keeps workflow_dispatch and no automatic trigger (manual CI), real ci-check runCheck dispatches on --explicit and never on --dry-run, and plan guardCommand leaves operator git commit/push allowed except under owner STOP (operator controls); the V5-11 v4-upgrade-graph note in the gap is not a clause of this sentence.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-13:039",
+      "lane": "A",
+      "textSha": "f650a3001bb3af72",
+      "ref": "test:tests/trace/b25/laneAScopeOperator.test.js#[039] ordinary operator and manual CI controls",
+      "basis": "Every shipped workflow keeps workflow_dispatch and no automatic trigger (manual CI), real ci-check runCheck dispatches on --explicit and never on --dry-run, and plan guardCommand leaves operator git commit/push allowed except under owner STOP (operator controls); the V5-11 v4-upgrade-graph note in the gap is not a clause of this sentence.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:039",
+      "lane": "A",
+      "textSha": "f650a3001bb3af72",
+      "ref": "test:tests/trace/b25/laneAScopeOperator.test.js#[039] ordinary operator and manual CI controls",
+      "basis": "Every shipped workflow keeps workflow_dispatch and no automatic trigger (manual CI), real ci-check runCheck dispatches on --explicit and never on --dry-run, and plan guardCommand leaves operator git commit/push allowed except under owner STOP (operator controls); the V5-11 v4-upgrade-graph note in the gap is not a clause of this sentence.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:039",
+      "lane": "A",
+      "textSha": "f650a3001bb3af72",
+      "ref": "test:tests/trace/b25/laneAScopeOperator.test.js#[039] ordinary operator and manual CI controls",
+      "basis": "Every shipped workflow keeps workflow_dispatch and no automatic trigger (manual CI), real ci-check runCheck dispatches on --explicit and never on --dry-run, and plan guardCommand leaves operator git commit/push allowed except under owner STOP (operator controls); the V5-11 v4-upgrade-graph note in the gap is not a clause of this sentence.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:039",
+      "lane": "A",
+      "textSha": "f650a3001bb3af72",
+      "ref": "test:tests/trace/b25/laneAScopeOperator.test.js#[039] ordinary operator and manual CI controls",
+      "basis": "Every shipped workflow keeps workflow_dispatch and no automatic trigger (manual CI), real ci-check runCheck dispatches on --explicit and never on --dry-run, and plan guardCommand leaves operator git commit/push allowed except under owner STOP (operator controls); the V5-11 v4-upgrade-graph note in the gap is not a clause of this sentence.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-03:461",
+      "lane": "B",
+      "textSha": "f8605e2fb4f6ed1a",
+      "ref": "test:tests/trace/b25/recoverable-before-summary.test.js#recoverable-before-summary: a verified release of a slice stays intermediate",
+      "basis": "Real Stop gate: after a verified release with another milestone open the plan is intermediate (rendered and still blocking); only when the last milestone is done is it final and Stop released.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-07:461",
+      "lane": "B",
+      "textSha": "f8605e2fb4f6ed1a",
+      "ref": "test:tests/trace/b25/recoverable-before-summary.test.js#recoverable-before-summary: a verified release of a slice stays intermediate",
+      "basis": "Real Stop gate: after a verified release with another milestone open the plan is intermediate (rendered and still blocking); only when the last milestone is done is it final and Stop released.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-08:461",
+      "lane": "B",
+      "textSha": "f8605e2fb4f6ed1a",
+      "ref": "test:tests/trace/b25/recoverable-before-summary.test.js#recoverable-before-summary: a verified release of a slice stays intermediate",
+      "basis": "Real Stop gate: after a verified release with another milestone open the plan is intermediate (rendered and still blocking); only when the last milestone is done is it final and Stop released.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-09:461",
+      "lane": "B",
+      "textSha": "f8605e2fb4f6ed1a",
+      "ref": "test:tests/trace/b25/recoverable-before-summary.test.js#recoverable-before-summary: a verified release of a slice stays intermediate",
+      "basis": "Real Stop gate: after a verified release with another milestone open the plan is intermediate (rendered and still blocking); only when the last milestone is done is it final and Stop released.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-03:462",
+      "lane": "B",
+      "textSha": "cb840ff2c5a5d109",
+      "ref": "test:tests/mission/w135PlanCarry.test.js#while sibling work is still integrating the verified candidate and its proof stay current through plan revisions",
+      "basis": "Real plan runtime on a temp mission: candidate and release-verify proof stay current through a plan revision while the sibling milestone integrates, and the release milestone becomes next once siblings are done.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-09:462",
+      "lane": "B",
+      "textSha": "cb840ff2c5a5d109",
+      "ref": "test:tests/mission/w135PlanCarry.test.js#while sibling work is still integrating the verified candidate and its proof stay current through plan revisions",
+      "basis": "Real plan runtime on a temp mission: candidate and release-verify proof stay current through a plan revision while the sibling milestone integrates, and the release milestone becomes next once siblings are done.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-09:498",
+      "lane": "B",
+      "textSha": "50c93dbe703774a0",
+      "ref": "test:tests/mission/w151GoalPlanCarry.test.js#a decision and passing evidence survive a plan revision on the same candidate",
+      "basis": "Real plan runtime: decision and passing evidence survive a revision that adds the next workstream and are rendered; the companion test marks them superseded after a candidate change so reuse stays valid-only.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-10:498",
+      "lane": "B",
+      "textSha": "50c93dbe703774a0",
+      "ref": "test:tests/mission/w151GoalPlanCarry.test.js#a decision and passing evidence survive a plan revision on the same candidate",
+      "basis": "Real plan runtime: decision and passing evidence survive a revision that adds the next workstream and are rendered; the companion test marks them superseded after a candidate change so reuse stays valid-only.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-03:499",
+      "lane": "B",
+      "textSha": "260f2489cd3e8c56",
+      "ref": "test:tests/trace/b25/recoverable-before-summary.test.js#recoverable-before-summary: a failed recoverable verification",
+      "basis": "Real Stop gate stays blocked on a retry of the failed verification until it passes (then releases), and the real closure check plus owner-report check refuse a summary that hides an unverified requirement.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-07:499",
+      "lane": "B",
+      "textSha": "260f2489cd3e8c56",
+      "ref": "test:tests/trace/b25/recoverable-before-summary.test.js#recoverable-before-summary: a failed recoverable verification",
+      "basis": "Real Stop gate stays blocked on a retry of the failed verification until it passes (then releases), and the real closure check plus owner-report check refuse a summary that hides an unverified requirement.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-08:499",
+      "lane": "B",
+      "textSha": "260f2489cd3e8c56",
+      "ref": "test:tests/trace/b25/recoverable-before-summary.test.js#recoverable-before-summary: a failed recoverable verification",
+      "basis": "Real Stop gate stays blocked on a retry of the failed verification until it passes (then releases), and the real closure check plus owner-report check refuse a summary that hides an unverified requirement.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-09:499",
+      "lane": "B",
+      "textSha": "260f2489cd3e8c56",
+      "ref": "test:tests/trace/b25/recoverable-before-summary.test.js#recoverable-before-summary: a failed recoverable verification",
+      "basis": "Real Stop gate stays blocked on a retry of the failed verification until it passes (then releases), and the real closure check plus owner-report check refuse a summary that hides an unverified requirement.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-10:499",
+      "lane": "B",
+      "textSha": "260f2489cd3e8c56",
+      "ref": "test:tests/trace/b25/recoverable-before-summary.test.js#recoverable-before-summary: a failed recoverable verification",
+      "basis": "Real Stop gate stays blocked on a retry of the failed verification until it passes (then releases), and the real closure check plus owner-report check refuse a summary that hides an unverified requirement.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-15:499",
+      "lane": "B",
+      "textSha": "260f2489cd3e8c56",
+      "ref": "test:tests/trace/b25/recoverable-before-summary.test.js#recoverable-before-summary: a failed recoverable verification",
+      "basis": "Real Stop gate stays blocked on a retry of the failed verification until it passes (then releases), and the real closure check plus owner-report check refuse a summary that hides an unverified requirement.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-01:020",
+      "lane": "B4",
+      "outcome": "keep-partial",
+      "reason": "Stop cannot hold for a publish the agent owes: there is no structured, agent-owned publish obligation record (distinguishing mandatory publish from release prep, dry-run, owner-self-publish, cancelled). Prose regex/LLM inference must not gate the shared Stop path (Sol F-77c8c242/F-46f87c11; two re-audits found false holds and misses)."
+    },
+    {
+      "item": "V5-03:020",
+      "lane": "B4",
+      "outcome": "keep-partial",
+      "reason": "Stop cannot hold for a publish the agent owes: there is no structured, agent-owned publish obligation record (distinguishing mandatory publish from release prep, dry-run, owner-self-publish, cancelled). Prose regex/LLM inference must not gate the shared Stop path (Sol F-77c8c242/F-46f87c11; two re-audits found false holds and misses)."
+    },
+    {
+      "item": "V5-04:020",
+      "lane": "B4",
+      "outcome": "keep-partial",
+      "reason": "Stop cannot hold for a publish the agent owes: there is no structured, agent-owned publish obligation record (distinguishing mandatory publish from release prep, dry-run, owner-self-publish, cancelled). Prose regex/LLM inference must not gate the shared Stop path (Sol F-77c8c242/F-46f87c11; two re-audits found false holds and misses)."
+    },
+    {
+      "item": "V5-05:020",
+      "lane": "B4",
+      "outcome": "keep-partial",
+      "reason": "Stop cannot hold for a publish the agent owes: there is no structured, agent-owned publish obligation record (distinguishing mandatory publish from release prep, dry-run, owner-self-publish, cancelled). Prose regex/LLM inference must not gate the shared Stop path (Sol F-77c8c242/F-46f87c11; two re-audits found false holds and misses)."
+    },
+    {
+      "item": "V5-06:020",
+      "lane": "B4",
+      "outcome": "keep-partial",
+      "reason": "Stop cannot hold for a publish the agent owes: there is no structured, agent-owned publish obligation record (distinguishing mandatory publish from release prep, dry-run, owner-self-publish, cancelled). Prose regex/LLM inference must not gate the shared Stop path (Sol F-77c8c242/F-46f87c11; two re-audits found false holds and misses)."
+    },
+    {
+      "item": "V5-07:020",
+      "lane": "B4",
+      "outcome": "keep-partial",
+      "reason": "Stop cannot hold for a publish the agent owes: there is no structured, agent-owned publish obligation record (distinguishing mandatory publish from release prep, dry-run, owner-self-publish, cancelled). Prose regex/LLM inference must not gate the shared Stop path (Sol F-77c8c242/F-46f87c11; two re-audits found false holds and misses)."
+    },
+    {
+      "item": "V5-08:020",
+      "lane": "B4",
+      "outcome": "keep-partial",
+      "reason": "Stop cannot hold for a publish the agent owes: there is no structured, agent-owned publish obligation record (distinguishing mandatory publish from release prep, dry-run, owner-self-publish, cancelled). Prose regex/LLM inference must not gate the shared Stop path (Sol F-77c8c242/F-46f87c11; two re-audits found false holds and misses)."
+    },
+    {
+      "item": "V5-09:020",
+      "lane": "B4",
+      "outcome": "keep-partial",
+      "reason": "Stop cannot hold for a publish the agent owes: there is no structured, agent-owned publish obligation record (distinguishing mandatory publish from release prep, dry-run, owner-self-publish, cancelled). Prose regex/LLM inference must not gate the shared Stop path (Sol F-77c8c242/F-46f87c11; two re-audits found false holds and misses)."
+    },
+    {
+      "item": "V5-10:020",
+      "lane": "B4",
+      "outcome": "keep-partial",
+      "reason": "Stop cannot hold for a publish the agent owes: there is no structured, agent-owned publish obligation record (distinguishing mandatory publish from release prep, dry-run, owner-self-publish, cancelled). Prose regex/LLM inference must not gate the shared Stop path (Sol F-77c8c242/F-46f87c11; two re-audits found false holds and misses)."
+    },
+    {
+      "item": "V5-11:020",
+      "lane": "B4",
+      "outcome": "keep-partial",
+      "reason": "Stop cannot hold for a publish the agent owes: there is no structured, agent-owned publish obligation record (distinguishing mandatory publish from release prep, dry-run, owner-self-publish, cancelled). Prose regex/LLM inference must not gate the shared Stop path (Sol F-77c8c242/F-46f87c11; two re-audits found false holds and misses)."
+    },
+    {
+      "item": "V5-12:020",
+      "lane": "B4",
+      "outcome": "keep-partial",
+      "reason": "Stop cannot hold for a publish the agent owes: there is no structured, agent-owned publish obligation record (distinguishing mandatory publish from release prep, dry-run, owner-self-publish, cancelled). Prose regex/LLM inference must not gate the shared Stop path (Sol F-77c8c242/F-46f87c11; two re-audits found false holds and misses)."
+    },
+    {
+      "item": "V5-13:020",
+      "lane": "B4",
+      "outcome": "keep-partial",
+      "reason": "Stop cannot hold for a publish the agent owes: there is no structured, agent-owned publish obligation record (distinguishing mandatory publish from release prep, dry-run, owner-self-publish, cancelled). Prose regex/LLM inference must not gate the shared Stop path (Sol F-77c8c242/F-46f87c11; two re-audits found false holds and misses)."
+    },
+    {
+      "item": "V5-14:020",
+      "lane": "B4",
+      "outcome": "keep-partial",
+      "reason": "Stop cannot hold for a publish the agent owes: there is no structured, agent-owned publish obligation record (distinguishing mandatory publish from release prep, dry-run, owner-self-publish, cancelled). Prose regex/LLM inference must not gate the shared Stop path (Sol F-77c8c242/F-46f87c11; two re-audits found false holds and misses)."
+    },
+    {
+      "item": "V5-15:020",
+      "lane": "B4",
+      "outcome": "keep-partial",
+      "reason": "Stop cannot hold for a publish the agent owes: there is no structured, agent-owned publish obligation record (distinguishing mandatory publish from release prep, dry-run, owner-self-publish, cancelled). Prose regex/LLM inference must not gate the shared Stop path (Sol F-77c8c242/F-46f87c11; two re-audits found false holds and misses)."
+    },
+    {
+      "item": "V5-16:020",
+      "lane": "B4",
+      "outcome": "keep-partial",
+      "reason": "Stop cannot hold for a publish the agent owes: there is no structured, agent-owned publish obligation record (distinguishing mandatory publish from release prep, dry-run, owner-self-publish, cancelled). Prose regex/LLM inference must not gate the shared Stop path (Sol F-77c8c242/F-46f87c11; two re-audits found false holds and misses)."
+    },
+    {
+      "item": "V5-03:345",
+      "lane": "B4",
+      "textSha": "9b09b752869ed24d",
+      "ref": "test:tests/trace/b25/free-slot-ready-work.test.js#free-slot-ready-work: the job end that frees the cap slot makes Stop start the ready milestone with no owner prompt",
+      "basis": "Real dispatchStart(cap 1, background) holds the slot (second dispatch overCap) and Stop waits (waitingOn bg1, no block, nothing started); dispatchEnd(force) ends the job without any milestone marked done and the real Stop continuation then names Start M0 with no question/approval/waitingOn; the freed slot admits a new dispatch; removing dispatchEnd makes the test fail (verified).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-01:023",
+      "lane": "C2",
+      "textSha": "0fbc9f6c7195f31f",
+      "ref": "test:tests/trace/b25/instructions-entry-paths.test.js#each load the owner instructions",
+      "basis": "Real `ukit install --tools=all` into a temp git project with its own pre-existing AGENTS.md (isolated HOME): inspectProjectImportantWiring reports claude/omp/codex wired with agentsFallback true; installed AGENTS.md keeps the user line and names PROJECT_IMPORTANT.md; installed settings.json wires SubagentStart to project-important-subagent.mjs; installed SessionStart hook via chain runner, installed subagent hook and installed omp bridge runSessionStart each deliver the owner marker; installed settings/omp HOOK_EVENT_MAP do not re-inject on tool/prompt/Stop paths.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-03:023",
+      "lane": "C2",
+      "textSha": "0fbc9f6c7195f31f",
+      "ref": "test:tests/trace/b25/instructions-entry-paths.test.js#each load the owner instructions",
+      "basis": "Real `ukit install --tools=all` into a temp git project with its own pre-existing AGENTS.md (isolated HOME): inspectProjectImportantWiring reports claude/omp/codex wired with agentsFallback true; installed AGENTS.md keeps the user line and names PROJECT_IMPORTANT.md; installed settings.json wires SubagentStart to project-important-subagent.mjs; installed SessionStart hook via chain runner, installed subagent hook and installed omp bridge runSessionStart each deliver the owner marker; installed settings/omp HOOK_EVENT_MAP do not re-inject on tool/prompt/Stop paths.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-04:023",
+      "lane": "C2",
+      "textSha": "0fbc9f6c7195f31f",
+      "ref": "test:tests/trace/b25/instructions-entry-paths.test.js#each load the owner instructions",
+      "basis": "Real `ukit install --tools=all` into a temp git project with its own pre-existing AGENTS.md (isolated HOME): inspectProjectImportantWiring reports claude/omp/codex wired with agentsFallback true; installed AGENTS.md keeps the user line and names PROJECT_IMPORTANT.md; installed settings.json wires SubagentStart to project-important-subagent.mjs; installed SessionStart hook via chain runner, installed subagent hook and installed omp bridge runSessionStart each deliver the owner marker; installed settings/omp HOOK_EVENT_MAP do not re-inject on tool/prompt/Stop paths.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-05:023",
+      "lane": "C2",
+      "textSha": "0fbc9f6c7195f31f",
+      "ref": "test:tests/trace/b25/instructions-entry-paths.test.js#each load the owner instructions",
+      "basis": "Real `ukit install --tools=all` into a temp git project with its own pre-existing AGENTS.md (isolated HOME): inspectProjectImportantWiring reports claude/omp/codex wired with agentsFallback true; installed AGENTS.md keeps the user line and names PROJECT_IMPORTANT.md; installed settings.json wires SubagentStart to project-important-subagent.mjs; installed SessionStart hook via chain runner, installed subagent hook and installed omp bridge runSessionStart each deliver the owner marker; installed settings/omp HOOK_EVENT_MAP do not re-inject on tool/prompt/Stop paths.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-06:023",
+      "lane": "C2",
+      "textSha": "0fbc9f6c7195f31f",
+      "ref": "test:tests/trace/b25/instructions-entry-paths.test.js#each load the owner instructions",
+      "basis": "Real `ukit install --tools=all` into a temp git project with its own pre-existing AGENTS.md (isolated HOME): inspectProjectImportantWiring reports claude/omp/codex wired with agentsFallback true; installed AGENTS.md keeps the user line and names PROJECT_IMPORTANT.md; installed settings.json wires SubagentStart to project-important-subagent.mjs; installed SessionStart hook via chain runner, installed subagent hook and installed omp bridge runSessionStart each deliver the owner marker; installed settings/omp HOOK_EVENT_MAP do not re-inject on tool/prompt/Stop paths.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-07:023",
+      "lane": "C3",
+      "textSha": "0fbc9f6c7195f31f",
+      "ref": "test:tests/trace/b25/instructions-entry-paths.test.js#[V5-07:023]",
+      "basis": "Same real `ukit install --tools=all` project; installed .claude/ukit/runtime/sol-advisor.mjs buildAdvisorContext (no Codex/network) builds the advisor bundle; # PROJECT RULES contains PROJECT_IMPORTANT.md with the owner marker and the installed CLAUDE.md excerpt; with CLAUDE.md removed (Codex-style project) the user's own AGENTS.md line USER-AGENTS-LINE and the marker reach the bundle.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-08:023",
+      "lane": "C3",
+      "textSha": "0fbc9f6c7195f31f",
+      "ref": "test:tests/trace/b25/instructions-entry-paths.test.js#[V5-08:023]",
+      "basis": "Installed SessionStart chain (hook-chain-runner + project-important.sh) run with source=resume and source=compact each emit the owner header and marker; installed omp bridge runSessionCompact (session_compact) sends the marker as model-visible context. Startup and omp runSessionStart remain covered by the journey test.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-10:023",
+      "lane": "C2",
+      "textSha": "0fbc9f6c7195f31f",
+      "ref": "test:tests/trace/b25/instructions-entry-paths.test.js#each load the owner instructions",
+      "basis": "Real `ukit install --tools=all` into a temp git project with its own pre-existing AGENTS.md (isolated HOME): inspectProjectImportantWiring reports claude/omp/codex wired with agentsFallback true; installed AGENTS.md keeps the user line and names PROJECT_IMPORTANT.md; installed settings.json wires SubagentStart to project-important-subagent.mjs; installed SessionStart hook via chain runner, installed subagent hook and installed omp bridge runSessionStart each deliver the owner marker; installed settings/omp HOOK_EVENT_MAP do not re-inject on tool/prompt/Stop paths.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-11:023",
+      "lane": "C2",
+      "outcome": "keep-partial",
+      "reason": "Entry-path clause now proven on a real installed project, but the row gap (upgrade graph from a real v4 predecessor via ukit update to the candidate) is not exercised: ukit update performs npm install -g, no v4 package artifact is available offline.",
+      "auditNote": "Gap real: no ukit update from a real v4 predecessor to the candidate is exercised; the test is a fresh install only.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-12:023",
+      "lane": "C2",
+      "textSha": "0fbc9f6c7195f31f",
+      "ref": "test:tests/trace/b25/instructions-entry-paths.test.js#each load the owner instructions",
+      "basis": "Real `ukit install --tools=all` into a temp git project with its own pre-existing AGENTS.md (isolated HOME): inspectProjectImportantWiring reports claude/omp/codex wired with agentsFallback true; installed AGENTS.md keeps the user line and names PROJECT_IMPORTANT.md; installed settings.json wires SubagentStart to project-important-subagent.mjs; installed SessionStart hook via chain runner, installed subagent hook and installed omp bridge runSessionStart each deliver the owner marker; installed settings/omp HOOK_EVENT_MAP do not re-inject on tool/prompt/Stop paths.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-13:023",
+      "lane": "C2",
+      "outcome": "keep-partial",
+      "reason": "Entry-path clause now proven on a real installed project, but the row gap (baseline/entry-point resolution for the lean pass) is not touched by this test.",
+      "auditNote": "Gap real: lean-pass baseline/entry-point resolution is untouched by an install/hook test.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-14:023",
+      "lane": "C2",
+      "textSha": "0fbc9f6c7195f31f",
+      "ref": "test:tests/trace/b25/instructions-entry-paths.test.js#each load the owner instructions",
+      "basis": "Real `ukit install --tools=all` into a temp git project with its own pre-existing AGENTS.md (isolated HOME): inspectProjectImportantWiring reports claude/omp/codex wired with agentsFallback true; installed AGENTS.md keeps the user line and names PROJECT_IMPORTANT.md; installed settings.json wires SubagentStart to project-important-subagent.mjs; installed SessionStart hook via chain runner, installed subagent hook and installed omp bridge runSessionStart each deliver the owner marker; installed settings/omp HOOK_EVENT_MAP do not re-inject on tool/prompt/Stop paths.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-15:023",
+      "lane": "C2",
+      "textSha": "0fbc9f6c7195f31f",
+      "ref": "test:tests/trace/b25/instructions-entry-paths.test.js#each load the owner instructions",
+      "basis": "Real `ukit install --tools=all` into a temp git project with its own pre-existing AGENTS.md (isolated HOME): inspectProjectImportantWiring reports claude/omp/codex wired with agentsFallback true; installed AGENTS.md keeps the user line and names PROJECT_IMPORTANT.md; installed settings.json wires SubagentStart to project-important-subagent.mjs; installed SessionStart hook via chain runner, installed subagent hook and installed omp bridge runSessionStart each deliver the owner marker; installed settings/omp HOOK_EVENT_MAP do not re-inject on tool/prompt/Stop paths.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:023",
+      "lane": "C2",
+      "textSha": "0fbc9f6c7195f31f",
+      "ref": "test:tests/trace/b25/instructions-entry-paths.test.js#each load the owner instructions",
+      "basis": "Real `ukit install --tools=all` into a temp git project with its own pre-existing AGENTS.md (isolated HOME): inspectProjectImportantWiring reports claude/omp/codex wired with agentsFallback true; installed AGENTS.md keeps the user line and names PROJECT_IMPORTANT.md; installed settings.json wires SubagentStart to project-important-subagent.mjs; installed SessionStart hook via chain runner, installed subagent hook and installed omp bridge runSessionStart each deliver the owner marker; installed settings/omp HOOK_EVENT_MAP do not re-inject on tool/prompt/Stop paths.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:023",
+      "lane": "C2",
+      "textSha": "0fbc9f6c7195f31f",
+      "ref": "test:tests/trace/b25/instructions-entry-paths.test.js#each load the owner instructions",
+      "basis": "Real `ukit install --tools=all` into a temp git project with its own pre-existing AGENTS.md (isolated HOME): inspectProjectImportantWiring reports claude/omp/codex wired with agentsFallback true; installed AGENTS.md keeps the user line and names PROJECT_IMPORTANT.md; installed settings.json wires SubagentStart to project-important-subagent.mjs; installed SessionStart hook via chain runner, installed subagent hook and installed omp bridge runSessionStart each deliver the owner marker; installed settings/omp HOOK_EVENT_MAP do not re-inject on tool/prompt/Stop paths.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:023",
+      "lane": "C2",
+      "textSha": "0fbc9f6c7195f31f",
+      "ref": "test:tests/trace/b25/instructions-entry-paths.test.js#each load the owner instructions",
+      "basis": "Real `ukit install --tools=all` into a temp git project with its own pre-existing AGENTS.md (isolated HOME): inspectProjectImportantWiring reports claude/omp/codex wired with agentsFallback true; installed AGENTS.md keeps the user line and names PROJECT_IMPORTANT.md; installed settings.json wires SubagentStart to project-important-subagent.mjs; installed SessionStart hook via chain runner, installed subagent hook and installed omp bridge runSessionStart each deliver the owner marker; installed settings/omp HOOK_EVENT_MAP do not re-inject on tool/prompt/Stop paths.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-19:023",
+      "lane": "C2",
+      "textSha": "0fbc9f6c7195f31f",
+      "ref": "test:tests/trace/b25/instructions-entry-paths.test.js#each load the owner instructions",
+      "basis": "Real `ukit install --tools=all` into a temp git project with its own pre-existing AGENTS.md (isolated HOME): inspectProjectImportantWiring reports claude/omp/codex wired with agentsFallback true; installed AGENTS.md keeps the user line and names PROJECT_IMPORTANT.md; installed settings.json wires SubagentStart to project-important-subagent.mjs; installed SessionStart hook via chain runner, installed subagent hook and installed omp bridge runSessionStart each deliver the owner marker; installed settings/omp HOOK_EVENT_MAP do not re-inject on tool/prompt/Stop paths.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-06:018",
+      "lane": "C2",
+      "outcome": "keep-partial",
+      "reason": "Only comparator proof available is scripts/bench/speed-compare.mjs, which is not shipped (package.json files excludes scripts/bench/**) and is called by no shipped src/bin/template_project code; no installed instruction/router/runtime mechanism selects a fast path under equal checks/host/config/verifier parity, so no honest shipped-surface proof exists.",
+      "auditNote": "Agree the rows stay partial (nothing mapped, no proof produced), but the stated reason is factually wrong: a shipped measured fast path with a same-verification gate exists -- template_project/.claude/ukit/index/uve.mjs selects skipped tests only when gate.open (line ~841) and closes the gate on any confirmed miss (lines ~414, ~525), covered by tests/index/uve/{uveGateCli,uveCliRun,uveReceiptGate,w55EvidenceReuse}.test.js. Next round should evaluate whether that UVE gate (plus a per-sheet link) cures the 018 rows instead of declaring no shipped mechanism exists.",
+      "auditAgrees": false
+    },
+    {
+      "item": "V5-11:018",
+      "lane": "C2",
+      "outcome": "keep-partial",
+      "reason": "Only comparator proof available is scripts/bench/speed-compare.mjs, which is not shipped (package.json files excludes scripts/bench/**) and is called by no shipped src/bin/template_project code; no installed instruction/router/runtime mechanism selects a fast path under equal checks/host/config/verifier parity, so no honest shipped-surface proof exists.",
+      "auditNote": "Agree the rows stay partial (nothing mapped, no proof produced), but the stated reason is factually wrong: a shipped measured fast path with a same-verification gate exists -- template_project/.claude/ukit/index/uve.mjs selects skipped tests only when gate.open (line ~841) and closes the gate on any confirmed miss (lines ~414, ~525), covered by tests/index/uve/{uveGateCli,uveCliRun,uveReceiptGate,w55EvidenceReuse}.test.js. Next round should evaluate whether that UVE gate (plus a per-sheet link) cures the 018 rows instead of declaring no shipped mechanism exists.",
+      "auditAgrees": false
+    },
+    {
+      "item": "V5-13:018",
+      "lane": "C2",
+      "outcome": "keep-partial",
+      "reason": "Only comparator proof available is scripts/bench/speed-compare.mjs, which is not shipped (package.json files excludes scripts/bench/**) and is called by no shipped src/bin/template_project code; no installed instruction/router/runtime mechanism selects a fast path under equal checks/host/config/verifier parity, so no honest shipped-surface proof exists.",
+      "auditNote": "Agree the rows stay partial (nothing mapped, no proof produced), but the stated reason is factually wrong: a shipped measured fast path with a same-verification gate exists -- template_project/.claude/ukit/index/uve.mjs selects skipped tests only when gate.open (line ~841) and closes the gate on any confirmed miss (lines ~414, ~525), covered by tests/index/uve/{uveGateCli,uveCliRun,uveReceiptGate,w55EvidenceReuse}.test.js. Next round should evaluate whether that UVE gate (plus a per-sheet link) cures the 018 rows instead of declaring no shipped mechanism exists.",
+      "auditAgrees": false
+    },
+    {
+      "item": "V5-14:018",
+      "lane": "C2",
+      "outcome": "keep-partial",
+      "reason": "Only comparator proof available is scripts/bench/speed-compare.mjs, which is not shipped (package.json files excludes scripts/bench/**) and is called by no shipped src/bin/template_project code; no installed instruction/router/runtime mechanism selects a fast path under equal checks/host/config/verifier parity, so no honest shipped-surface proof exists.",
+      "auditNote": "Agree the rows stay partial (nothing mapped, no proof produced), but the stated reason is factually wrong: a shipped measured fast path with a same-verification gate exists -- template_project/.claude/ukit/index/uve.mjs selects skipped tests only when gate.open (line ~841) and closes the gate on any confirmed miss (lines ~414, ~525), covered by tests/index/uve/{uveGateCli,uveCliRun,uveReceiptGate,w55EvidenceReuse}.test.js. Next round should evaluate whether that UVE gate (plus a per-sheet link) cures the 018 rows instead of declaring no shipped mechanism exists.",
+      "auditAgrees": false
+    },
+    {
+      "item": "V5-15:018",
+      "lane": "C2",
+      "outcome": "keep-partial",
+      "reason": "Only comparator proof available is scripts/bench/speed-compare.mjs, which is not shipped (package.json files excludes scripts/bench/**) and is called by no shipped src/bin/template_project code; no installed instruction/router/runtime mechanism selects a fast path under equal checks/host/config/verifier parity, so no honest shipped-surface proof exists.",
+      "auditNote": "Agree the rows stay partial (nothing mapped, no proof produced), but the stated reason is factually wrong: a shipped measured fast path with a same-verification gate exists -- template_project/.claude/ukit/index/uve.mjs selects skipped tests only when gate.open (line ~841) and closes the gate on any confirmed miss (lines ~414, ~525), covered by tests/index/uve/{uveGateCli,uveCliRun,uveReceiptGate,w55EvidenceReuse}.test.js. Next round should evaluate whether that UVE gate (plus a per-sheet link) cures the 018 rows instead of declaring no shipped mechanism exists.",
+      "auditAgrees": false
+    },
+    {
+      "item": "V5-16:018",
+      "lane": "C2",
+      "outcome": "keep-partial",
+      "reason": "Only comparator proof available is scripts/bench/speed-compare.mjs, which is not shipped (package.json files excludes scripts/bench/**) and is called by no shipped src/bin/template_project code; no installed instruction/router/runtime mechanism selects a fast path under equal checks/host/config/verifier parity, so no honest shipped-surface proof exists.",
+      "auditNote": "Agree the rows stay partial (nothing mapped, no proof produced), but the stated reason is factually wrong: a shipped measured fast path with a same-verification gate exists -- template_project/.claude/ukit/index/uve.mjs selects skipped tests only when gate.open (line ~841) and closes the gate on any confirmed miss (lines ~414, ~525), covered by tests/index/uve/{uveGateCli,uveCliRun,uveReceiptGate,w55EvidenceReuse}.test.js. Next round should evaluate whether that UVE gate (plus a per-sheet link) cures the 018 rows instead of declaring no shipped mechanism exists.",
+      "auditAgrees": false
+    },
+    {
+      "item": "V5-17:018",
+      "lane": "C2",
+      "outcome": "keep-partial",
+      "reason": "Only comparator proof available is scripts/bench/speed-compare.mjs, which is not shipped (package.json files excludes scripts/bench/**) and is called by no shipped src/bin/template_project code; no installed instruction/router/runtime mechanism selects a fast path under equal checks/host/config/verifier parity, so no honest shipped-surface proof exists.",
+      "auditNote": "Agree the rows stay partial (nothing mapped, no proof produced), but the stated reason is factually wrong: a shipped measured fast path with a same-verification gate exists -- template_project/.claude/ukit/index/uve.mjs selects skipped tests only when gate.open (line ~841) and closes the gate on any confirmed miss (lines ~414, ~525), covered by tests/index/uve/{uveGateCli,uveCliRun,uveReceiptGate,w55EvidenceReuse}.test.js. Next round should evaluate whether that UVE gate (plus a per-sheet link) cures the 018 rows instead of declaring no shipped mechanism exists.",
+      "auditAgrees": false
+    },
+    {
+      "item": "V5-18:018",
+      "lane": "C2",
+      "outcome": "keep-partial",
+      "reason": "Only comparator proof available is scripts/bench/speed-compare.mjs, which is not shipped (package.json files excludes scripts/bench/**) and is called by no shipped src/bin/template_project code; no installed instruction/router/runtime mechanism selects a fast path under equal checks/host/config/verifier parity, so no honest shipped-surface proof exists.",
+      "auditNote": "Agree the rows stay partial (nothing mapped, no proof produced), but the stated reason is factually wrong: a shipped measured fast path with a same-verification gate exists -- template_project/.claude/ukit/index/uve.mjs selects skipped tests only when gate.open (line ~841) and closes the gate on any confirmed miss (lines ~414, ~525), covered by tests/index/uve/{uveGateCli,uveCliRun,uveReceiptGate,w55EvidenceReuse}.test.js. Next round should evaluate whether that UVE gate (plus a per-sheet link) cures the 018 rows instead of declaring no shipped mechanism exists.",
+      "auditAgrees": false
+    },
+    {
+      "item": "V5-19:018",
+      "lane": "C2",
+      "outcome": "keep-partial",
+      "reason": "Only comparator proof available is scripts/bench/speed-compare.mjs, which is not shipped (package.json files excludes scripts/bench/**) and is called by no shipped src/bin/template_project code; no installed instruction/router/runtime mechanism selects a fast path under equal checks/host/config/verifier parity, so no honest shipped-surface proof exists.",
+      "auditNote": "Agree the rows stay partial (nothing mapped, no proof produced), but the stated reason is factually wrong: a shipped measured fast path with a same-verification gate exists -- template_project/.claude/ukit/index/uve.mjs selects skipped tests only when gate.open (line ~841) and closes the gate on any confirmed miss (lines ~414, ~525), covered by tests/index/uve/{uveGateCli,uveCliRun,uveReceiptGate,w55EvidenceReuse}.test.js. Next round should evaluate whether that UVE gate (plus a per-sheet link) cures the 018 rows instead of declaring no shipped mechanism exists.",
+      "auditAgrees": false
+    },
+    {
+      "item": "V5-20:018",
+      "lane": "C2",
+      "outcome": "keep-partial",
+      "reason": "Only comparator proof available is scripts/bench/speed-compare.mjs, which is not shipped (package.json files excludes scripts/bench/**) and is called by no shipped src/bin/template_project code; no installed instruction/router/runtime mechanism selects a fast path under equal checks/host/config/verifier parity, so no honest shipped-surface proof exists.",
+      "auditNote": "Agree the rows stay partial (nothing mapped, no proof produced), but the stated reason is factually wrong: a shipped measured fast path with a same-verification gate exists -- template_project/.claude/ukit/index/uve.mjs selects skipped tests only when gate.open (line ~841) and closes the gate on any confirmed miss (lines ~414, ~525), covered by tests/index/uve/{uveGateCli,uveCliRun,uveReceiptGate,w55EvidenceReuse}.test.js. Next round should evaluate whether that UVE gate (plus a per-sheet link) cures the 018 rows instead of declaring no shipped mechanism exists.",
+      "auditAgrees": false
+    },
+    {
+      "item": "V5-09:483",
+      "lane": "C",
+      "outcome": "keep-partial",
+      "reason": "Existing tests prove the installed runtime is byte-identical to the package source and is the copy the CLI loads, and that the owner report check binds to the real ledger, but the product has no gate/record requiring canonical source and real caller to be identified BEFORE the implemented result is reported; that ordering is agent process behaviour with no product hook.",
+      "auditNote": "Gap is real: cited tests prove installed runtime == package source and report-check binding, but nothing in the product requires/records identifying canonical source and real caller before the result is reported; ordering is agent behaviour.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-10:483",
+      "lane": "C",
+      "outcome": "keep-partial",
+      "reason": "Existing tests prove the installed runtime is byte-identical to the package source and is the copy the CLI loads, and that the owner report check binds to the real ledger, but the product has no gate/record requiring canonical source and real caller to be identified BEFORE the implemented result is reported; that ordering is agent process behaviour with no product hook.",
+      "auditNote": "Gap is real: cited tests prove installed runtime == package source and report-check binding, but nothing in the product requires/records identifying canonical source and real caller before the result is reported; ordering is agent behaviour.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-07:033",
+      "lane": "D",
+      "textSha": "3d07f8a2b303b654",
+      "ref": "test:tests/release/w132RunRecord.test.js#records the actual executed scope: every shared step observed",
+      "refs": [
+        "test:tests/release/w132RunRecord.test.js#records the actual executed scope: every shared step observed",
+        "test:tests/release/w132RunRecord.test.js#records the source commit equal to the real checked-out head",
+        "test:tests/release/w132RunRecord.test.js#records tool and host versions of the executing runtime",
+        "test:tests/release/w122VerifierProvenance.test.js#records the candidate inputs as the fingerprint"
+      ],
+      "basis": "The real release verifier CLI is run on a git fixture checkout; its run record is asserted to hold the source commit equal to git HEAD, the candidate input fingerprint, node/platform/arch/OS versions and the executed scope (phase labels, expected count, input knobs), each clause by its own test.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-11:033",
+      "lane": "D",
+      "textSha": "3d07f8a2b303b654",
+      "ref": "test:tests/release/w132RunRecord.test.js#records the actual executed scope: every shared step observed",
+      "refs": [
+        "test:tests/release/w132RunRecord.test.js#records the actual executed scope: every shared step observed",
+        "test:tests/release/w132RunRecord.test.js#records the source commit equal to the real checked-out head",
+        "test:tests/release/w132RunRecord.test.js#records tool and host versions of the executing runtime",
+        "test:tests/release/w122VerifierProvenance.test.js#records the candidate inputs as the fingerprint"
+      ],
+      "basis": "The real release verifier CLI is run on a git fixture checkout; its run record is asserted to hold the source commit equal to git HEAD, the candidate input fingerprint, node/platform/arch/OS versions and the executed scope (phase labels, expected count, input knobs), each clause by its own test.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:033",
+      "lane": "D",
+      "textSha": "3d07f8a2b303b654",
+      "ref": "test:tests/release/w132RunRecord.test.js#records the actual executed scope: every shared step observed",
+      "refs": [
+        "test:tests/release/w132RunRecord.test.js#records the actual executed scope: every shared step observed",
+        "test:tests/release/w132RunRecord.test.js#records the source commit equal to the real checked-out head",
+        "test:tests/release/w132RunRecord.test.js#records tool and host versions of the executing runtime",
+        "test:tests/release/w122VerifierProvenance.test.js#records the candidate inputs as the fingerprint"
+      ],
+      "basis": "The real release verifier CLI is run on a git fixture checkout; its run record is asserted to hold the source commit equal to git HEAD, the candidate input fingerprint, node/platform/arch/OS versions and the executed scope (phase labels, expected count, input knobs), each clause by its own test.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-11:032",
+      "lane": "D2",
+      "textSha": "e4f5cdbcba959038",
+      "ref": "test:tests/trace/b25/d-fault-seam-disposable.test.js#b25-032-disposable",
+      "basis": "The real install pipeline run with UKIT_TEST_FAULT_AT set is interrupted in a temp-dir consumer but, aimed at a project outside the OS temp dir (product guard isDisposableConsumer in installJournal.js), the injection is ignored and the install completes untouched.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-13:032",
+      "lane": "D2",
+      "textSha": "e4f5cdbcba959038",
+      "ref": "test:tests/trace/b25/d-fault-seam-disposable.test.js#b25-032-disposable",
+      "basis": "The real install pipeline run with UKIT_TEST_FAULT_AT set is interrupted in a temp-dir consumer but, aimed at a project outside the OS temp dir (product guard isDisposableConsumer in installJournal.js), the injection is ignored and the install completes untouched.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:032",
+      "lane": "D2",
+      "textSha": "e4f5cdbcba959038",
+      "ref": "test:tests/trace/b25/d-fault-seam-disposable.test.js#b25-032-disposable",
+      "basis": "The real install pipeline run with UKIT_TEST_FAULT_AT set is interrupted in a temp-dir consumer but, aimed at a project outside the OS temp dir (product guard isDisposableConsumer in installJournal.js), the injection is ignored and the install completes untouched.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-11:040",
+      "lane": "D2",
+      "outcome": "keep-partial",
+      "reason": "Only elapsed time has a claim gate (speedClaim compares samplesMs). A resource-usage claim and a repeated-work claim have no comparable-baseline gate in scripts/bench/speed-compare.mjs (baselineRecord carries no resource or work-count fields) and no release flow measures them; honest cure needs new baseline fields plus a wired measurement, out of this bounded round.",
+      "auditNote": "Confirmed: scripts/bench/speed-compare.mjs baselineRecord (line 20) carries only samplesMs as a measured quantity; the claim gate (line 193) evaluates elapsed time only. No resource-usage or repeated-work claim is compared against a baseline (selectedChecks is context, not a counted work claim). Gap is real.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-09:485",
+      "lane": "D",
+      "textSha": "806c0a4ec2738d88",
+      "ref": "test:tests/trace/b25/d-plan-state.test.js#b25-485-level",
+      "refs": [
+        "test:tests/trace/b25/d-plan-state.test.js#b25-485-level",
+        "test:tests/release/w152VerifierScope.test.js#the official steps cover the core test lanes",
+        "test:tests/release/w163DeliveryReport.test.js#package conditions: the publish guard needs both"
+      ],
+      "basis": "New b25-485-level drives the real plan/closure runtime: a task that ships nothing closes on its own proof with no publish demanded, the default release level needs release-verify plus review on the exact candidate, a plan naming fewer or more gates (release-grant) demands exactly those; w152/w163 prove the verifier test lanes, package dry-run and the publish guard needing release verification and review receipt on the exact candidate.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:485",
+      "lane": "D",
+      "textSha": "806c0a4ec2738d88",
+      "ref": "test:tests/trace/b25/d-plan-state.test.js#b25-485-level",
+      "refs": [
+        "test:tests/trace/b25/d-plan-state.test.js#b25-485-level",
+        "test:tests/release/w152VerifierScope.test.js#the official steps cover the core test lanes",
+        "test:tests/release/w163DeliveryReport.test.js#package conditions: the publish guard needs both"
+      ],
+      "basis": "New b25-485-level drives the real plan/closure runtime: a task that ships nothing closes on its own proof with no publish demanded, the default release level needs release-verify plus review on the exact candidate, a plan naming fewer or more gates (release-grant) demands exactly those; w152/w163 prove the verifier test lanes, package dry-run and the publish guard needing release verification and review receipt on the exact candidate.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:447",
+      "lane": "D2",
+      "textSha": "aa7982d69c789cc7",
+      "ref": "test:tests/trace/b25/d-final-check-candidate.test.js#b25-447-exact-candidate",
+      "basis": "In a real git repo the acceptance entry point (closureCheck behind close-check) turns not-closable/stale and the final-check and review gates (publishDecision) turn not-eligible naming the superseded candidate id once the integrated candidate changes, and all accept again only with proof recorded on the new candidate.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-11:168",
+      "lane": "D",
+      "textSha": "b8112c6d08dd774e",
+      "ref": "test:tests/mission/w44CandidateCarry.test.js#a release grant made on one candidate no longer authorizes",
+      "refs": [
+        "test:tests/mission/w44CandidateCarry.test.js#a release grant made on one candidate no longer authorizes",
+        "test:tests/mission/w44CandidateCarry.test.js#a grant for another version on the same candidate",
+        "test:tests/mission/w161ReleaseScope.test.js#a grant for 1.0.0 on latest stops covering"
+      ],
+      "basis": "Real plan runtime: a grant/evidence bound to another candidate, version, channel or package version makes publishDecision not-eligible and explainMissing names the superseded identity, so the owner must reconcile before the release guard (guardCommand) lets publish run.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-11:229",
+      "lane": "D",
+      "textSha": "99e1b13c586459e0",
+      "ref": "test:tests/mission/w82JobContinuation.test.js#a success reported for another candidate is recorded as a failure",
+      "refs": [
+        "test:tests/mission/w82JobContinuation.test.js#a success reported for another candidate is recorded as a failure",
+        "test:tests/mission/w151GoalPlanCarry.test.js#the exact final candidate must appear verbatim"
+      ],
+      "basis": "A job result for another candidate is recorded as a failure with both candidate ids (evidence ledger) and the owner report must carry the exact final candidate, a changed one being reported as literal-altered (owner outcome).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-15:229",
+      "lane": "D",
+      "textSha": "41dc5d3171af7d87",
+      "ref": "test:tests/index/w78LandScopeGuard.test.js#candidate identity is confirmed",
+      "refs": [
+        "test:tests/index/w78LandScopeGuard.test.js#candidate identity is confirmed",
+        "test:tests/mission/w82JobContinuation.test.js#a success reported for another candidate is recorded as a failure",
+        "test:tests/mission/w151GoalPlanCarry.test.js#the exact final candidate must appear verbatim"
+      ],
+      "basis": "The real land script refuses (head-drift, nothing written) when the destination HEAD moved since the candidate scope was taken (candidate diff), plus the proof-ledger and owner-outcome halves: a result for another candidate is recorded as failure with both ids and a changed candidate is named in the owner report.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-11:077",
+      "lane": "D",
+      "textSha": "7a4ffeb8e621233a",
+      "ref": "test:tests/core/w44UpdateJournal.test.js#a wrong installed package name or a tarball integrity",
+      "refs": [
+        "test:tests/core/w44UpdateJournal.test.js#a wrong installed package name or a tarball integrity",
+        "test:tests/release/w163DeliveryReport.test.js#upgrade evidence for another build of the same version",
+        "test:tests/trace/b21/v506-update-customization.test.js#[V5-06:367]",
+        "test:tests/trace/b25/migration-ownership.test.js#V5-11:045"
+      ],
+      "basis": "Installed package identity (name, tarball integrity) mismatching the registry is reported as a mismatch to reconcile; upgrade evidence for another build of the same version stays unverified; an installed managed asset that differs from the packaged source is reconciled by the real update (reported as update, owner bytes backed up) while user state (custom Skill, local settings, owner section) stays byte-identical.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:199",
+      "lane": "D",
+      "textSha": "0b5c3de6c85366aa",
+      "ref": "test:tests/core/w96NativeInstalledConsumer.test.js#an installed manifest for another platform is a truthful",
+      "refs": [
+        "test:tests/core/w96NativeInstalledConsumer.test.js#an installed manifest for another platform is a truthful",
+        "test:tests/core/w96NativeInstalledConsumer.test.js#a corrupted installed binary is refused with the exact checksum-mismatch"
+      ],
+      "basis": "The installed native loader (real install into a disposable consumer, fresh node process) refuses a manifest for another platform as platform-mismatch with host detail and a corrupted binary as checksum-mismatch, both with JS fallback; the update repairs the binary (operator recovery). Mismatch detection only; no execution on another OS is claimed.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:168",
+      "lane": "D2",
+      "textSha": "29923c5d9f932c05",
+      "ref": "test:tests/trace/b25/d-native-platform-identity.test.js#b25-168-identity",
+      "basis": "The real installed loader resolveNativeBackend is driven with darwin-arm64, linux-x64 and win32-x64 hosts against manifests differing in OS only, arch only and both, each a platform-mismatch naming both keys, the exact identity accepted, and the .exe versus posix artifact name distinguished.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:199",
+      "lane": "D",
+      "textSha": "9775a25b53b7e22e",
+      "ref": "test:tests/bench/w94SpeedCompare.test.js#a re-run on the same host and configuration reproduces",
+      "refs": [
+        "test:tests/bench/w94SpeedCompare.test.js#a re-run on the same host and configuration reproduces",
+        "test:tests/bench/w94SpeedCompare.test.js#detects a materially different workload",
+        "test:tests/bench/w94SpeedCompare.test.js#a comparison value without a reference to the observed operation is UNKNOWN"
+      ],
+      "basis": "reproduce refuses a re-run on another host/arch; partitionByWorkload excludes a different fixture with a rationale; a counter without an observed-operation reference becomes UNKNOWN and the row stays open.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-10:274",
+      "lane": "D",
+      "textSha": "2187a96be6e982c0",
+      "ref": "test:tests/trace/b25/d-plan-state.test.js#b25-274-jobs",
+      "refs": [
+        "test:tests/trace/b25/d-plan-state.test.js#b25-274-jobs",
+        "test:tests/mission/w82JobContinuation.test.js#a candidate change makes bound evidence and jobs stale while unbound evidence stays usable",
+        "test:tests/mission/w123PlanOutcomes.test.js#proof for unaffected work stays valid"
+      ],
+      "basis": "Real plan runtime: a result changing a job owner or executed scope fails only that job (both values recorded) while other valid job outcomes and unbound evidence stay usable, a retry is attempt 2, and after a candidate change only candidate-bound state goes stale.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-15:251",
+      "lane": "D",
+      "textSha": "3373bddfd53f8291",
+      "ref": "test:tests/trace/b25/d-plan-state.test.js#b25-251-unaffected",
+      "refs": [
+        "test:tests/trace/b25/d-plan-state.test.js#b25-251-unaffected",
+        "test:tests/mission/w82JobContinuation.test.js#a candidate change makes bound evidence and jobs stale while unbound evidence stays usable",
+        "test:tests/mission/w93MatchedJourney.test.js#a late requirement in either language adds"
+      ],
+      "basis": "In a real git repo with the real closure runtime: HEAD moves by an unrelated commit (checkout), a late requirement is admitted (master), and the controller lease changes hands with a new generation (ownership); file-bound proof of the unaffected requirements stays satisfied, the previous owner proof keeps its producer, and only the new requirement is open.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-02:069",
+      "lane": "D",
+      "textSha": "750cea7baf106d35",
+      "ref": "test:tests/trace/b25/d-plan-state.test.js#b25-069-provenance",
+      "refs": [
+        "test:tests/trace/b25/d-plan-state.test.js#b25-069-provenance",
+        "test:tests/mission/w44CandidateCarry.test.js#evidence and jobs keep distinct source, host and artifact",
+        "test:tests/mission/w102StopProvenance.test.js#evidence and jobs keep the producing session"
+      ],
+      "basis": "Real plan/goal/controller runtime: evidence from a controller-held session (task ownership), a Goal-bound background job (owner = goal id, host task id) and an operation reservation (intent with head, candidate, session, generation) each keep their own provenance and keep it after a candidate change marks them stale.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-11:045",
+      "lane": "D2",
+      "textSha": "60dfda6248198a88",
+      "ref": "test:tests/trace/b25/migration-ownership.test.js#V5-11:045",
+      "basis": "The real update pipeline migrates a disposable consumer from a genuine v3 layout (schema-1 install record without tombstones, retired gate hook tracked as managed) to schema 2: the managed hook is replaced by the packaged bytes, project-owned files and the owner CLAUDE.md section stay byte-identical and unclaimed in the manifest before and after.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-08:329",
+      "lane": "E",
+      "textSha": "c57d34b613d97fed",
+      "ref": "test:tests/trace/b25/task-record-command-owner-status.test.js#[V5-08:329]",
+      "basis": "Drives the real mission CLI and reads back the cli.command receipt in the existing events journal carrying the command, owner session and exact resulting status.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-08:375",
+      "lane": "E2",
+      "outcome": "keep-partial",
+      "reason": "Not cured this round: STOP, refused guard and resume are shown in one session only. The cross-session STOP effect (session B guard under session A STOP) and an authenticated-owner vs assistant-origin STOP difference with a receipt naming the STOP owner are not asserted.",
+      "auditNote": "Confirmed: the cited case uses one session (ownerA) for STOP, guard and resume. Neither a cross-session STOP effect nor an authenticated-vs-assistant-origin STOP is asserted.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-08:398",
+      "lane": "E2",
+      "outcome": "keep-partial",
+      "reason": "Current checkout (git HEAD/branch of a real checkout) is not part of the controller identity check exercised in the temp project, and owner scope / handoff isolation are not exercised; only project and task identity mismatches on controller acquire are proven.",
+      "auditNote": "Confirmed: the temp project has no git checkout; only the --project/--task identity mismatches on controller acquire are exercised.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-08:352",
+      "lane": "E",
+      "textSha": "bd2e3ba2e42a3b63",
+      "ref": "test:tests/trace/b25/task-record-command-owner-status.test.js#[V5-08:352]",
+      "basis": "Drives the real mission CLI and reads back the cli.command receipt in the existing events journal carrying the command, owner session and exact resulting status.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-09:375",
+      "lane": "E2",
+      "textSha": "608703299583e0a3",
+      "ref": "test:tests/trace/b25/task-record-command-owner-status.test.js#[V5-09:375]",
+      "basis": "Real CLI in a temp project: the guard (refused naming release-grant / allowed / refused after candidate change), the grant and each candidate set are retained as cli.command receipts asserted for command, owner session, channel, status and exit code; candidate.set records now carry by.session (product change) and a candidate change by a non-lease-holder session is retained as refused and not applied.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-09:398",
+      "lane": "E2",
+      "textSha": "8f35d291c8231d8b",
+      "ref": "test:tests/trace/b25/task-record-command-owner-status.test.js#[V5-09:398]",
+      "basis": "Real CLI: the package candidate (plan candidate pkg-1 receipt with owner/status + candidate.set by.session), the native-exit verification runs (verify.run exit 3 then 0, receipts refused/ok with owner) and the publication guard (refused until release-verify evidence, then allowed; receipts with owner, channel, command, status) are each asserted.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-09:352",
+      "lane": "E",
+      "textSha": "7ea6212f342f5a24",
+      "ref": "test:tests/trace/b25/task-record-command-owner-status.test.js#[V5-09:352]",
+      "basis": "Drives the real mission CLI and reads back the cli.command receipt in the existing events journal carrying the command, owner session and exact resulting status.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-09:329",
+      "lane": "E",
+      "textSha": "fb9fd1681c9b04fe",
+      "ref": "test:tests/trace/b25/task-record-command-owner-status.test.js#[V5-09:329]",
+      "basis": "Drives the real mission CLI and reads back the cli.command receipt in the existing events journal carrying the command, owner session and exact resulting status.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-10:375",
+      "lane": "E2",
+      "outcome": "keep-partial",
+      "reason": "The repository release verifier (yarn release:verify / verify-release.mjs) is never run; its outcome is test-supplied plan evidence. No platform gate exists or is evaluated in the mission runtime beyond env.platform on verify --run.",
+      "auditNote": "Confirmed: release-verify evidence is recorded by the test via 'plan evidence ... [--fail]'; verify-release.mjs is never run. Platform appears only as verify.run env.platform.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-10:329",
+      "lane": "E2",
+      "outcome": "keep-partial",
+      "reason": "No Sol advisor record (sol-review advise) is written to the mission task record, and no same-session review is refused by the mission gate; only generic plan review evidence by a separate session is proven.",
+      "auditNote": "Confirmed: there is no sol-review advise record in the mission journal and no same-session review refusal.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-10:352",
+      "lane": "E2",
+      "textSha": "eef01d06896680b8",
+      "ref": "test:tests/trace/b25/task-record-command-owner-status-2.test.js#[V5-10:352]",
+      "basis": "Captured task type (req kind feature), the injected playbook records via the real playbookStep (session, engine omp, status injected, replacement), and the completion policy verdict (close-check refused listing unmet requirements, then closable after verified evidence) retained as cli.command receipts with owner, channel, status and exit code.",
+      "outcome": "rejected",
+      "reason": "The 'policy' reading is acceptable. V5-10 is the 'Applicability and existing gates' section, and close-check is an existing completion gate whose refused/ok verdict is kept with owner, channel, status and exit code. The 'task type' clause is not proven, though. The case asserts only req.add data.req {kind:'feature', promptId:'P-1'}. req.add carries sessionKey:null (probe on 2c36c2a2), and this case never asserts the owner of P-1 (prompt.sessionKey/engine). So removing the session from the prompt record still passes: bar 4 fails for the owner clause. capture leaves no cli.command receipt (capture is not in RECEIPT_SUBS, mission.js:27), so the classification has no command/exit-status record. That is the same gap the fixer keeps open for V5-03:329. Fix: in the [V5-10:352] case, assert events('prompt') P-1 {sessionKey:'ownerA', engine}. Then either add 'capture' to RECEIPT_SUBS, so capture leaves a cli.command receipt whose detail names the classification and guidance, and assert it, or keep the row partial with the V5-03:329 reason. The capture receipt would also cure V5-03:329."
+    },
+    {
+      "item": "V5-07:398",
+      "lane": "E2",
+      "outcome": "keep-partial",
+      "reason": "The review-permissions clause has no product behaviour in the mission runtime to exercise: nothing there restricts which session may record a review (the only reviewer-independence check is the repository publish guard reviewer transcript, which keeps no mission command/owner/status receipt). Only the release-gate half (channel-bound grant guard receipts) is proven.",
+      "auditNote": "Confirmed: mission plan.mjs (comment at l.53-55) defers review independence to the project's publish guard. The runtime has no check on which session may record review evidence, so there is no review-permission behaviour to journal.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-07:329",
+      "lane": "E2",
+      "textSha": "7b01c64188039473",
+      "ref": "test:tests/trace/b25/task-record-command-owner-status-2.test.js#[V5-07:329]",
+      "basis": "Real CLI: the primary decision (decision.record with task/req/rev + ok receipt), the code change (dispatch receipt with --files, dispatch record files, and AC evidence bound to src/export.js with its exact sha1 content hash) and the affected verification (verify --run --files receipt ok, verify.run passed, owner ownerA) are asserted.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-03:329",
+      "lane": "E2",
+      "outcome": "keep-partial",
+      "reason": "capture is not a receipt subcommand: the applicable guidance exists only in CLI stdout and the capture exit status is not journaled, so the classification/guidance record lacks command and resulting status.",
+      "auditNote": "Confirmed: 'capture' is absent from RECEIPT_SUBS (mission.js:27). Guidance is stdout-only and the capture exit code is not journaled. The same gap also blocks the task-type clause of V5-10:352 (see rejection).",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-03:352",
+      "lane": "E2",
+      "textSha": "41b7809ecd406b60",
+      "ref": "test:tests/trace/b25/task-record-command-owner-status-2.test.js#[V5-03:352]",
+      "basis": "Real CLI: the ready queue (T-1/T-2 open) is read from the graph and dispatches bind to the active open task T-1 and the named T-2 with revision; worker routing is resolved by the product from owner config (routeFallback unavailable code -> smart recorded on the dispatch, absent before the config) and the receipts keep command, owner, ok/refused status and the file-conflict refusal.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-20:352",
+      "lane": "E2",
+      "textSha": "214978bc5107ddb8",
+      "ref": "test:tests/trace/b25/task-record-command-owner-status-2.test.js#[V5-20:352]",
+      "basis": "Real CLI: a Vietnamese steering amendment (prompt owner ownerA) revises T-1 once; normalize --prompt P-2 --file stores the English representation (receipt ok with owner and mapping detail; stored record producer ownerA-<pid>) and the repeat is refused at budget 1 (receipt refused, exit 1); the effective revision is asserted as T-1 r2 on the dispatch bound to it, with its own ok receipt.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-20:329",
+      "lane": "E2",
+      "outcome": "keep-partial",
+      "reason": "Tools and Sol review are not retained as distinct records in the task record (generic plan review evidence is not Sol); goal and worker records lack command/status receipts.",
+      "auditNote": "The gap is real for tools, Sol and goal. One imprecision: 'worker records lack command/status receipts' is a test gap, not a product gap. 'dispatch start' IS a receipt subcommand (RECEIPT_SUBS) and leaves a cli.command receipt; the V5-20:329 case simply does not assert it. goal.activate has no receipt.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-07:038",
+      "lane": "E",
+      "textSha": "489de2f047c2a336",
+      "ref": "test:tests/trace/b25/task-representation.test.js#[sentence-038]",
+      "basis": "A single real mission run proves the task record retains the representation for this row.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-08:038",
+      "lane": "E",
+      "textSha": "489de2f047c2a336",
+      "ref": "test:tests/trace/b25/task-representation.test.js#[sentence-038]",
+      "basis": "A single real mission run proves the task record retains the representation for this row.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-11:038",
+      "lane": "E",
+      "textSha": "489de2f047c2a336",
+      "ref": "test:tests/trace/b25/task-representation.test.js#[sentence-038]",
+      "basis": "A single real mission run proves the task record retains the representation for this row.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-13:038",
+      "lane": "E",
+      "textSha": "489de2f047c2a336",
+      "ref": "test:tests/trace/b25/task-representation.test.js#[sentence-038]",
+      "basis": "A single real mission run proves the task record retains the representation for this row.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:038",
+      "lane": "E",
+      "textSha": "489de2f047c2a336",
+      "ref": "test:tests/trace/b25/task-representation.test.js#[sentence-038]",
+      "basis": "A single real mission run proves the task record retains the representation for this row.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-14:460",
+      "lane": "E",
+      "textSha": "3bd76d7ec4e31dcd",
+      "ref": "test:tests/trace/b25/post-integration-review.test.js#[sentence-460]",
+      "basis": "Real land-worktree and mission run proves post-integration review state is retained in the task record.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-15:460",
+      "lane": "E",
+      "textSha": "3bd76d7ec4e31dcd",
+      "ref": "test:tests/trace/b25/post-integration-review.test.js#[sentence-460]",
+      "basis": "Real land-worktree and mission run proves post-integration review state is retained in the task record.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-09:484",
+      "lane": "E2",
+      "outcome": "keep-partial",
+      "reason": "Only an explicit mergeStrategy skip exclusion (hand-built manifest entry) is proven; required compatibility and supported permission controls through the real install manifest / ukit update path are not asserted together.",
+      "auditNote": "Confirmed: the exclusion case uses a hand-built mergeStrategy skip manifest entry. Compatibility and permission controls are not in the same proof via the real update path.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-10:484",
+      "lane": "E2",
+      "outcome": "keep-partial",
+      "reason": "Same sentence and textSha as V5-09:484; same gap.",
+      "auditNote": "Same sentence/textSha as V5-09:484.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-09:225",
+      "lane": "E",
+      "textSha": "ece20840028071e9",
+      "ref": "test:tests/trace/b25/restore-approvals-handoff.test.js#[V5-09:225]",
+      "basis": "renderRestore lists only a genuine unconsumed release-grant on the current candidate, drops it after grant and re-lists it for a new candidate.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-08:047",
+      "lane": "E",
+      "textSha": "4f69dfcae722dea1",
+      "ref": "test:tests/trace/b25/restore-approvals-handoff.test.js#[V5-08:047] a textual handoff is restored",
+      "basis": "handoff-context keeps the text as an unverified hypothesis labelled with its source file, restored as context and never counted as evidence or closure.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-04:107",
+      "lane": "E2",
+      "outcome": "keep-partial",
+      "reason": "No mission/runtime record keeps Sol independent where review applies; the cited publishGuard test covers repository reviewer-transcript independence, not Sol, and primary integration ownership is not in the same proof.",
+      "auditNote": "Confirmed: there is no Sol-independence record in the mission runtime. The publishGuard reviewer-transcript test is a different mechanism, and primary integration ownership is not in the same proof.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-04:164",
+      "lane": "E2",
+      "outcome": "keep-partial",
+      "reason": "The cited test only checks other test titles (source-text grep); no product entry point preserving device/service/CI/compute policy is driven in one proof.",
+      "auditNote": "Confirmed: device-service-ci-policy-chain.test.js checks other files' it() titles (source-text grep). No product entry point is driven.",
+      "auditAgrees": true
+    }
+  ]
+}

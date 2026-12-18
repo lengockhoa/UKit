@@ -5,6 +5,7 @@ import { cleanRoots, setup, feed, loadGraph, persistGraph } from './_wp3-helpers
 import { buildWorkingMemory, recordMemoryItem } from '../../template_project/.claude/ukit/runtime/mission/working.mjs';
 import { writeCheckpoint, latestCheckpoint } from '../../template_project/.claude/ukit/runtime/mission/checkpoint.mjs';
 import { recall, detail, raw, buildIndex, MAX_TERMS_BYTES } from '../../template_project/.claude/ukit/runtime/mission/recall.mjs';
+import { recordPrompt } from '../../template_project/.claude/ukit/runtime/mission/journal.mjs';
 import { missionDir } from '../../template_project/.claude/ukit/runtime/mission/store.mjs';
 
 afterEach(cleanRoots);
@@ -104,7 +105,14 @@ describe('mission working/checkpoint/recall (WP3)', () => {
     await feed(ctx, 'Instead of the git integration with branches, implement the git integration with tags');
     const hits = await recall('branches', ctx);
     expect(hits.some((h) => h.id === 'R-1' && h.kind === 'requirement')).toBe(true);
-    for (let i = 0; i < 150; i += 1) await feed(ctx, `Implement widget ${i} alpha${i} beta${i} gamma${i} delta${i}`);
+    // Same state as 150 `feed` calls, without reloading + persisting the whole graph per prompt: record each prompt,
+    // apply them all to one in-memory graph, persist once.
+    const g = await loadGraph(ctx);
+    for (let i = 0; i < 150; i += 1) {
+      const r = await recordPrompt({ projectRoot: ctx.projectRoot, missionId: ctx.missionId, sessionKey: ctx.sessionKey, text: `Implement widget ${i} alpha${i} beta${i} gamma${i} delta${i}` });
+      g.applyPrompt(r.prompt);
+    }
+    await persistGraph(g, ctx);
     const idx = await buildIndex(ctx);
     expect(Buffer.byteLength(JSON.stringify(idx))).toBeLessThanOrEqual(MAX_TERMS_BYTES);
     expect(idx.docs['P-1']).toBeTruthy();

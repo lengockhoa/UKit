@@ -13,10 +13,10 @@ afterAll(() => { for (const d of tmps) fs.rmSync(d, { recursive: true, force: tr
 
 const load = (name) => import(pathToFileURL(path.join(HOOKS, name)).href);
 
-describe('protect-files.sh: directory components match case-insensitively', () => {
+describe('protect-files.mjs: directory components match case-insensitively', () => {
   const run = (file) => {
     const dir = mk();
-    const r = spawnSync('bash', [path.join(HOOKS, 'protect-files.sh')], {
+    const r = spawnSync('node', [path.join(ROOT, 'tests', 'helpers', 'hook-cli', 'protect-files.mjs')], {
       input: JSON.stringify({ tool_input: { file_path: file } }),
       env: { ...process.env, CLAUDE_PROJECT_DIR: dir, HOME: dir },
       encoding: 'utf8',
@@ -39,10 +39,10 @@ describe('block-dangerous.mjs: blank runs between words', () => {
   it('allows a harmless double-space command', async () => { expect(await verdict('git  status')).toBe(false); });
 });
 
-describe('auto-allow-bash.sh: minted rule is the real binary', () => {
+describe('auto-allow-bash: minted rule is the real binary', () => {
   const mint = (command) => {
     const dir = mk();
-    spawnSync('bash', [path.join(HOOKS, 'auto-allow-bash.sh')], {
+    spawnSync('node', [path.join(ROOT, 'tests', 'helpers', 'hook-cli', 'auto-allow-bash.mjs')], {
       input: JSON.stringify({ tool_input: { command } }),
       env: { ...process.env, CLAUDE_PROJECT_DIR: dir, HOME: dir },
       encoding: 'utf8',

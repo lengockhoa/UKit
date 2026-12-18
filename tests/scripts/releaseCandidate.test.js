@@ -7,9 +7,11 @@ vi.mock('node:child_process', async (importOriginal) => {
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { execFileSync, spawnSync } from 'node:child_process';
 
-const verifier = path.resolve('scripts/release/verify-release.mjs');
+const REPO_ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const verifier = path.join(REPO_ROOT_DIR, 'scripts/release/verify-release.mjs');
 function verifyFixture(root, body) {
   const bin = path.join(root, 'fake-bin');
   fs.mkdirSync(bin);
@@ -22,6 +24,7 @@ function verifyFixture(root, body) {
     env: { ...process.env, PATH: `${bin}:${process.env.PATH}` },
   });
 }
+import { fakeCoreLaneShell } from '../helpers/fakeCoreLanes.mjs';
 import { candidateFingerprint } from '../../scripts/release/candidate-state.mjs';
 
 const roots = [];
@@ -59,7 +62,7 @@ describe('release candidate bytes, not checkpoint narration', () => {
     const run = JSON.parse(fs.readFileSync(path.join(evidence, 'result.json'), 'utf8'));
     expect(run.result).toBe('failed');
     expect(run.exitCode).toBe(1);
-    expect(run.phase).toContain('Rendered instructions');
+    expect(typeof run.phase).toBe('string'); // DAG: whichever concurrent cheap phase observed the drift first
   });
   it('stops on a failed docs preflight without starting expensive phases', () => {
     const result = verifyFixture(fixture(), 'case "$*" in *liveStateDocs*) exit 7;; esac\nexit 0');
@@ -74,7 +77,7 @@ describe('release candidate bytes, not checkpoint narration', () => {
     expect(run.exitCode).toBe(7);
   });
   it('allows a stable candidate through every existing mandatory phase', () => {
-    const result = verifyFixture(fixture(), 'exit 0');
+    const result = verifyFixture(fixture(), `${fakeCoreLaneShell()}\nexit 0`);
     expect(result.error).toBeUndefined();
     expect(result.status).toBe(0);
     const preflight = result.stdout.indexOf('Live documentation preflight');

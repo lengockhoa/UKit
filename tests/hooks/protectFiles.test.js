@@ -5,12 +5,12 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 
 const PROJECT_ROOT = path.resolve(process.cwd());
-const HOOK = path.join(PROJECT_ROOT, 'template_project', '.claude', 'hooks', 'protect-files.sh');
+const HOOK = path.join(PROJECT_ROOT, 'tests', 'helpers', 'hook-cli', 'protect-files.mjs');
 
 // TASK-223: decisions now exit 0 on the direct host — capture stderr on the
 // success path too (execFileSync only exposes it on a thrown error).
 function runHook(filePath, { env = process.env } = {}) {
-  const result = spawnSync('bash', [HOOK], {
+  const result = spawnSync('node', [HOOK], {
     input: JSON.stringify({ tool_input: { file_path: filePath } }),
     encoding: 'utf8',
     env,
@@ -80,7 +80,7 @@ describe('protect-files.sh — truncated payload salvage (TASK-003)', () => {
   const truncatedInput = (prefix) => `${prefix},"pad":"${PAD}`;
 
   function runRaw(input) {
-    const result = spawnSync('bash', [HOOK], { input, encoding: 'utf8', timeout: 30000 });
+    const result = spawnSync('node', [HOOK], { input, encoding: 'utf8', timeout: 30000 });
     return {
       status: Number(result.status ?? 1),
       stdout: result.stdout ?? '',

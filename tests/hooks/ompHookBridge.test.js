@@ -314,9 +314,9 @@ describe('case 4: ast_edit is gated exactly like edit', () => {
   });
 
   // TASK-013 / SPEC FR-009: eval payloads must run the SAME Bash chain — including
-  // block-dangerous.sh — so the canonical-path allowlist containment applies to
+  // block-dangerous.mjs — so the canonical-path allowlist containment applies to
   // eval too. (TOOL_NAME_MAP: eval -> Bash.)
-  it('an eval tool_call runs the Bash chain and a block-dangerous.sh verdict still asks', async () => {
+  it('an eval tool_call runs the Bash chain and a block-dangerous.mjs verdict still asks', async () => {
     const reason = 'UKit requires your decision before an irreversible command.';
     const stub = {
       'block-dangerous.mjs': {
@@ -500,7 +500,7 @@ describe('case 6: real omp v17.4.2 event and exec contracts', () => {
           payloadArg = args[1];
           return {
             code: 0,
-            stdout: JSON.stringify({ results: [{ scriptName: 'protect-files.sh', code: 0, stdout: '', stderr: '' }] }),
+            stdout: JSON.stringify({ results: [{ scriptName: 'protect-files.mjs', code: 0, stdout: '', stderr: '' }] }),
             stderr: '',
             killed: false,
           };
@@ -1051,11 +1051,7 @@ describe('case 12: a failing compaction-lane script never blocks the session or 
 describe('classification tables', () => {
   it('gate and advisory sets match the TASK-004 classification table exactly, with no overlap', () => {
     const expectedGate = [
-      'protect-files.sh',
-      'stale-spec-guard.sh',
       'handoff-model-guard.sh',
-      'context-hardcap-gate.sh',
-      'block-dangerous.sh',
       'sensitive-data-guard.sh',
       // TASK-005: the two ported gates run as .mjs module steps; .sh names stay
       // registered for the thin-wrapper fallback path.
@@ -1069,9 +1065,7 @@ describe('classification tables', () => {
     ];
     const expectedAdvisory = [
       'skill-router.sh',
-      'auto-allow-bash.sh',
       'auto-allow-bash.mjs',
-      'pre-edit-backup.sh',
       'pre-edit-backup.mjs',
       'vision-router.sh',
       'context-window-guard.sh',
@@ -1093,7 +1087,6 @@ describe('classification tables', () => {
       // WP4: mission capture/todo mirror, advisory.
       'mission-capture.mjs',
       // BUG-C21-16: shipped-but-unregistered dead gate; advisory PreToolUse Bash hook.
-      'verification-guard.sh',
       'verification-guard.mjs',
       // TASK-002 (cycle 45): session_stop → session-episode.sh, advisory.
       'session-episode.sh',
@@ -1176,15 +1169,14 @@ describe('TASK-004 case 5: context injection is still invisible', () => {
 //
 // The reentrant valve that released a second, evidence-less stop non-blockingly is gone.
 // Same three-outcome contract as the CLI: a routed reentrant stop blocks with the
-// missing-evidence reason (bounded by the ledger's MAX_CONTINUATIONS cap), the cap releases
-// loud via sendContext display:true, and only a clean stop with completion evidence stays
-// silent. No new config knob; termination is inherited from the ledger cap.
+// missing-evidence reason and only a clean stop with completion evidence stays
+// silent. No new config knob.
 
 
 // --- case 13: outer transport failures never impersonate a specific gate ----
 //
 // Regression coverage for the "invalid hook-chain output" incident: a killed/malformed/empty
-// aggregate runner result must not be relabeled as protect-files.sh (or any other named script)
+// aggregate runner result must not be relabeled as protect-files.mjs (or any other named script)
 // failing, since that script may never have run. Edit|Write stays fail-closed with an honest
 // "runner failed" reason; Bash and Read|Grep|Glob fail open so diagnosis tools are never bricked.
 
@@ -1209,7 +1201,7 @@ describe('case 13: outer transport failures never impersonate a specific gate', 
     );
     expect(result.block).toBe(true);
     expect(result.reason).toContain('hook runner failed');
-    expect(result.reason).not.toContain('protect-files.sh hook chain');
+    expect(result.reason).not.toContain('protect-files.mjs hook chain');
   });
 
   it('a killed outer exec with UKIT_NODE_PATH unset hints at the likely wrong-runtime cause', async () => {
@@ -1697,9 +1689,9 @@ describe('TASK-018: output overflow taxonomy and chain ceiling', () => {
 
   it('review finding 3: a budget-exhausted late fail-closed Edit guard fails open loudly with the anti-freeze trade-off stated', async () => {
     // The 16s ceiling makes a budget-exhausted skip of a late fail-closed guard
-    // (handoff-model-guard.sh / context-hardcap-gate.sh) realistic. Pinned
+    // (handoff-model-guard.sh / context-hardcap-gate.mjs) realistic. Pinned
     // contract: infrastructure outcomes produce no verdict, and only
-    // block-dangerous.sh stays closed for them — every other guard fails open
+    // block-dangerous.mjs stays closed for them — every other guard fails open
     // WITH a warning that names the guard and the trade-off, never a silent skip.
     const scripts = HOOK_EVENT_MAP.tool_call['Edit|Write'];
     const prefix = scripts.slice(0, scripts.indexOf('handoff-model-guard.mjs'));
@@ -1722,10 +1714,10 @@ describe('TASK-018: output overflow taxonomy and chain ceiling', () => {
     expect(warned).toContain('anti-freeze');
   });
 
-  it('review finding 3: block-dangerous.sh stays closed even when the chain budget was exhausted before it ran', async () => {
+  it('review finding 3: block-dangerous.mjs stays closed even when the chain budget was exhausted before it ran', async () => {
     const scripts = HOOK_EVENT_MAP.tool_call.Bash;
     const stub = {
-      'auto-allow-bash.sh': { code: 0, failureKind: 'ok' },
+      'auto-allow-bash.mjs': { code: 0, failureKind: 'ok' },
       'block-dangerous.mjs': { code: 1, killed: true, failureKind: 'budget-exhausted' },
     };
     const { pi } = makeFakePi(stub);
@@ -1822,7 +1814,8 @@ describe('default export', () => {
   // guard on switches too (context chains stay exact-once on session_start only).
   // `input` added (P0 owner-STOP): observation-only subscription that records the host's own input order so a
   // prompt queued before an owner STOP cannot be mistaken for a post-STOP request. It returns nothing.
-  it('is a function that wires the 10 consumed omp events onto pi.on', () => {
+  // `message_end` added (V5-08): omp 18.20.0 delivers a finished background job only as an async-result custom message.
+  it('is a function that wires the 11 consumed omp events onto pi.on', () => {
     const registered = [];
     const fakePi = {
       on: (eventName) => registered.push(eventName),
@@ -1835,6 +1828,7 @@ describe('default export', () => {
         'before_agent_start',
         'before_subagent_spawn',
         'input',
+        'message_end',
         'session.compacting',
         'session_compact',
         'session_start',
@@ -1891,7 +1885,7 @@ describe('TASK-031: OMP bridge payload transport — O(1) critical path and clas
 
   // A pi whose exec records everything observable about the payload transport at the
   // moment the runner would read it (existence, mode, bytes) and reports a passing
-  // protect-files.sh so the chain resolves usable.
+  // protect-files.mjs so the chain resolves usable.
   function recordingExecPi() {
     const observed = { calls: [], warnings: [] };
     const pi = {
@@ -1911,7 +1905,7 @@ describe('TASK-031: OMP bridge payload transport — O(1) critical path and clas
         });
         return {
           code: 0,
-          stdout: JSON.stringify({ results: [{ scriptName: 'protect-files.sh', code: 0, stdout: '', stderr: '' }] }),
+          stdout: JSON.stringify({ results: [{ scriptName: 'protect-files.mjs', code: 0, stdout: '', stderr: '' }] }),
           stderr: '',
           killed: false,
         };
@@ -2031,7 +2025,7 @@ describe('TASK-031: OMP bridge payload transport — O(1) critical path and clas
         if (payloadArg.startsWith('@')) fs.rmSync(payloadArg.slice(1), { force: true });
         return {
           code: 0,
-          stdout: JSON.stringify({ results: [{ scriptName: 'protect-files.sh', code: 0, stdout: '', stderr: '' }] }),
+          stdout: JSON.stringify({ results: [{ scriptName: 'protect-files.mjs', code: 0, stdout: '', stderr: '' }] }),
           stderr: '',
           killed: false,
         };
@@ -2057,7 +2051,7 @@ describe('TASK-031: OMP bridge payload transport — O(1) critical path and clas
     expect(editResult.block).toBe(true);
     expect(editResult.reason).toContain('payload');
 
-    // Bash chains carry block-dangerous.sh, which never fails open when the command
+    // Bash chains carry block-dangerous.mjs, which never fails open when the command
     // could not actually be verified against its real payload.
     const bashWarnings = [];
     const bashResult = await runToolCall(
@@ -2099,7 +2093,7 @@ describe('TASK-031: OMP bridge payload transport — O(1) critical path and clas
         fs.truncateSync(payloadArg.slice(1), 16);
         return {
           code: 0,
-          stdout: JSON.stringify({ results: [{ scriptName: 'protect-files.sh', code: 0, stdout: '', stderr: '' }] }),
+          stdout: JSON.stringify({ results: [{ scriptName: 'protect-files.mjs', code: 0, stdout: '', stderr: '' }] }),
           stderr: '',
           killed: false,
         };
@@ -2398,18 +2392,18 @@ describe('TASK-002 OMP-4: transient-infra stderr fails open instead of blocking'
   });
 
   it('case 1: a fail-closed guard crashing on EAGAIN warns instead of blocking with raw errno', () => {
-    const verdict = translateExecResult('stale-spec-guard.sh', {
+    const verdict = translateExecResult('stale-spec-guard.mjs', {
       code: 1,
       stdout: '',
       stderr: "Error: EAGAIN: resource temporarily unavailable, open '/x/PLAN.md'",
     });
     expect(verdict.block).toBe(false);
     expect(verdict.warning).toMatch(/could not verify|infrastructure/i);
-    expect(verdict.warning).toContain('stale-spec-guard.sh');
+    expect(verdict.warning).toContain('stale-spec-guard.mjs');
   });
 
   it('case 2: block-dangerous never fails open on transient stderr', () => {
-    for (const scriptName of ['block-dangerous.sh', 'block-dangerous.mjs']) {
+    for (const scriptName of ['block-dangerous.mjs', 'block-dangerous.mjs']) {
       const verdict = translateExecResult(scriptName, {
         code: 1,
         stdout: '',
@@ -2420,7 +2414,7 @@ describe('TASK-002 OMP-4: transient-infra stderr fails open instead of blocking'
   });
 
   it('case 3: a real verdict-like stderr still blocks a fail-closed guard', () => {
-    const verdict = translateExecResult('stale-spec-guard.sh', {
+    const verdict = translateExecResult('stale-spec-guard.mjs', {
       code: 1,
       stdout: '',
       stderr: 'BLOCKED: stale spec — PLAN.md is older than SPEC.md',
@@ -2543,16 +2537,16 @@ describe('TASK-002 (cycle 45): session_stop → session-episode.sh chain', () =>
     expect(episodeExecs).toHaveLength(1);
   });
 
-  it('case 2 (v4): missing completion evidence never blocks — the episode chain still runs and nothing continues', async () => {
+  it('case 2: missing completion evidence on a released-options stop — blocked, no episode', async () => {
     const { pi, execCalls, messages } = makeFakePi();
     const result = await runSessionStop(
       pi,
       { type: 'session_stop', session_id: 'sess-ep2' },
       { ...releasedStopOptions(), ledger: {} },
     );
-    expect(result).toBeUndefined();
-    expect(messages).toEqual([]);
-    expect(execsCarrying(execCalls, 'session-episode.sh')).toHaveLength(1);
+    // v3.9 semantics: the gate blocks the stop (continue:true) and the episode chain does not run on a blocked stop.
+    expect(result?.continue === true || result?.decision === 'block').toBe(true);
+    expect(execsCarrying(execCalls, 'session-episode.sh')).toHaveLength(0);
   });
 
   it('case 4 (edge): a failing episode script is advisory — stop still releases with one warning', async () => {
@@ -2569,7 +2563,9 @@ describe('TASK-002 (cycle 45): session_stop → session-episode.sh chain', () =>
   it('case 5 (regression): session-episode.sh is advisory, never fail-closed', () => {
     expect(ADVISORY_SCRIPTS.has('session-episode.sh')).toBe(true);
     expect(FAIL_CLOSED_SCRIPTS.has('session-episode.sh')).toBe(false);
-    expect(HOOK_EVENT_MAP.session_stop).toEqual(['session-episode.sh']);
+    // V5-06: mission-capture.mjs (advisory) checks the session's last reply against the playbook Reply contract.
+    expect(ADVISORY_SCRIPTS.has('mission-capture.mjs')).toBe(true);
+    expect(HOOK_EVENT_MAP.session_stop).toEqual(['session-episode.sh', 'mission-capture.mjs']);
   });
 });
 
@@ -2649,36 +2645,61 @@ describe('omp auto_compaction_end rescue adapter (WP-R4)', () => {
   });
 });
 
-// ── UKit v4: session_stop is a neutral observer ─────────────────────────────
-// Ending an omp turn never blocks, never requests another turn, never posts a visible or hidden
-// continuation message — for main agents and subagents alike, whatever the route, ledger, RUN.md
-// cursor or reentrancy state says. The only side effect is the advisory session-episode chain.
-describe('UKit v4: omp session_stop never blocks or continues', () => {
+// ── Stop completion gate restored (v3.9 semantics): omp session_stop runs the coordinator ──
+// A main session with unmet handoff/completion obligations is blocked (bounded by the continuation caps);
+// a subagent session (host header parentSession) is never gated; a failing host API never throws.
+describe('omp session_stop completion gate (v3.9 semantics)', () => {
   let root;
-  beforeEach(() => { root = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-omp-v4stop-')); });
+  beforeEach(() => { root = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-omp-stopgate-')); });
   afterEach(() => { fs.rmSync(root, { recursive: true, force: true }); });
 
-  const variants = [
-    ['implement task with write evidence missing', { stop_hook_active: false }],
-    ['reentrant stop (stop_hook_active)', { stop_hook_active: true }],
-    ['subagent session', { subagent: true }],
-  ];
-  it.each(variants)('%s → undefined, no messages', async (_name, opts) => {
+  const seed = () => {
     fs.mkdirSync(path.join(root, 'docs', 'AI_HANDOFF'), { recursive: true });
     fs.writeFileSync(path.join(root, 'docs', 'AI_HANDOFF', 'RUN.md'), 'Phase: P3\nPaused: no\nNext: run TASK-002\n');
     fs.mkdirSync(path.join(root, '.claude', 'ukit'), { recursive: true });
     fs.writeFileSync(path.join(root, '.claude', 'ukit', 'skill-router-state.json'), JSON.stringify({
       routeSummary: { executionMode: 'shared-edit', completionState: { claimAllowed: false, missingEvidence: ['write-evidence', 'release-publication'] } },
     }));
-    const { pi, messages } = makeFakePi();
-    const context = opts.subagent ? { ...makeContext(), parentSession: 'parent-1' } : makeContext();
-    const result = await runSessionStop(pi, { type: 'session_stop', session_id: 's-v4', stop_hook_active: opts.stop_hook_active }, { projectRoot: root, context });
-    expect(result).toBeUndefined();
-    expect(messages).toEqual([]);
+  };
+  it.each([
+    ['implement task with write evidence missing', { stop_hook_active: false }],
+    ['reentrant stop (stop_hook_active) is still gated', { stop_hook_active: true }],
+  ])('%s → block', async (_name, opts) => {
+    seed();
+    const { pi } = makeFakePi();
+    const result = await runSessionStop(pi, { type: 'session_stop', session_id: 's-v39', stop_hook_active: opts.stop_hook_active }, { projectRoot: root, context: makeContext() });
+    expect(result?.decision).toBe('block');
+    expect(typeof result.reason).toBe('string');
   });
 
   it('a throwing host API never turns into a block', async () => {
     const pi = { exec: () => { throw new Error('boom'); }, sendMessage: () => { throw new Error('boom'); }, logger: { warn() {} } };
     await expect(runSessionStop(pi, { type: 'session_stop' }, { projectRoot: root, context: makeContext() })).resolves.toBeUndefined();
+  });
+});
+
+describe('omp session_stop hand-back gate (parity with stop-coordinator)', () => {
+  let root;
+  beforeEach(() => { root = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-omp-handback-')); });
+  afterEach(() => { fs.rmSync(root, { recursive: true, force: true }); });
+  const msg = 'Đã sửa xong. Bạn chạy `yarn build` là được.';
+  const implState = { sessionId: 's-hb', routeSummary: { executionMode: 'shared-edit', executionContract: { taskKind: 'CODE_IMPLEMENTATION' } }, routingContext: { mutationOrder: true } };
+  const run = (event, state) => {
+    const { pi } = makeFakePi();
+    return runSessionStop(pi, { type: 'session_stop', session_id: 's-hb', last_assistant_message: msg, ...event },
+      { projectRoot: root, context: makeContext(), state, ledger: {} });
+  };
+  it('does not hand-back-block a no-route / read-only turn', async () => {
+    expect(await run({}, { sessionId: 's-hb', routeSummary: { executionMode: 'informational' }, routingContext: { executionMode: 'informational' } })).toBeUndefined();
+    expect(await run({}, { sessionId: 's-hb', routeSummary: { executionContract: { taskKind: 'READ_ONLY' } } })).toBeUndefined();
+  });
+  it('blocks once on a routed implementation turn that hands doable steps back, never on a reentrant stop', async () => {
+    const r = await run({}, implState);
+    expect(r?.continue).toBe(true);
+    expect(r.additionalContext).toMatch(/hands steps back/);
+    expect(await run({ session_id: 's-hb2', stop_hook_active: true }, { ...implState, sessionId: 's-hb2' })).toBeUndefined();
+  });
+  it('a message without a hand-back releases an implementation turn', async () => {
+    expect(await run({ last_assistant_message: 'Done: yarn build passes.' }, implState)).toBeUndefined();
   });
 });

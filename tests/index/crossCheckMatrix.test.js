@@ -13,7 +13,7 @@ import {
   CROSS_CHECK_MATRIX,
   resolveCrossCheckDepth,
 } from '../../src/index/crossCheckMatrix.js';
-import { evaluateReviewPolicy } from '../../src/index/reviewPolicy.js';
+import { evaluateReviewPolicy } from '../../template_project/.claude/ukit/index/review-policy.mjs';
 
 const LOW_RISK = { floor: 'none', codes: [] };
 const HIGH_RISK = { floor: 'high-risk', codes: ['auth-surface'] };

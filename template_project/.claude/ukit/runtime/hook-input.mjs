@@ -2,7 +2,9 @@
 // hook-input.mjs — canonical bounded stdin transport for UKit hooks (H01).
 //
 // readHookInput({ maxBytes, overflowPolicy, stdin }) ->
-//   Promise<{ text, truncated, tempPath }>
+//   Promise<{ text, truncated, tempPath, observed }>
+//   observed = { boundary, receivedBytes, deliveredBytes, complete, transformations, hostTransformations: 'not-observable',
+//                completePayloadPath (a temp file holding every received byte, else null) }
 //
 // Policies: 'truncate' | 'temp-file' | 'refuse' (throws HookInputOverflow
 // after draining stdin, so producers never see EPIPE).
@@ -34,8 +36,10 @@ export async function readHookInput({
   let total = 0;
   let truncated = false;
   let overflow = false;
+  let received = 0;
   for await (const chunk of stdin) {
     const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+    received += buf.length;
     if (truncated || overflow) continue;
     if (total + buf.length > maxBytes) {
       if (overflowPolicy === 'refuse') {
@@ -74,7 +78,24 @@ export async function readHookInput({
     tempPath = path.join(dir, 'payload');
     fs.writeFileSync(tempPath, body);
   }
-  return { text: textBody.toString('utf8'), truncated, tempPath };
+  // Observed-boundary report: what this process actually saw on stdin. Transformations applied
+  // by the host BEFORE stdin (paste collapsing, attachment inlining) are not observable here and are
+  // never claimed; only the cut made at this boundary is reported.
+  const transformations = truncated
+    ? [{ boundary: 'hook-stdin', kind: 'byte-truncation', droppedBytes: received - textBody.length }]
+    : [];
+  // hostTransformations is 'not-observable', never []: an empty list would read as "the host changed nothing" when this
+  // process simply cannot see edits made before stdin. completePayloadPath is only a real file that holds every received byte.
+  const observed = {
+    boundary: 'hook-stdin',
+    receivedBytes: received,
+    deliveredBytes: textBody.length,
+    complete: !truncated,
+    transformations,
+    hostTransformations: 'not-observable',
+    completePayloadPath: truncated ? null : tempPath,
+  };
+  return { text: textBody.toString('utf8'), truncated, tempPath, observed };
 }
 
 function parseArgs(argv) {
@@ -112,6 +133,7 @@ async function cli(argv) {
       bytes: Buffer.byteLength(result.text),
       truncated: result.truncated,
       tempPath: result.tempPath,
+      observed: result.observed,
     })}\n`,
   );
   return 0;

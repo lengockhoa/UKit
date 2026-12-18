@@ -1,0 +1,2647 @@
+{
+  "kind": "uve-bench-score",
+  "protocol": "benchmark-protocol-v1",
+  "selectionDigest": "5b99097e38e1f1f4b4c4c7a158b2860e834c07aae10ae68495143c117e68d38a",
+  "verifyFile": "verify-ledger-v1.json",
+  "summary": {
+    "uve": {
+      "cases": 40,
+      "changeLevelDetection": {
+        "k": 29,
+        "n": 29,
+        "rate": 1,
+        "ci95": [
+          0.883,
+          1
+        ]
+      },
+      "falseGreens": 0,
+      "failureLevelRecall": {
+        "k": 42,
+        "n": 42,
+        "rate": 1,
+        "ci95": [
+          0.9162,
+          1
+        ]
+      },
+      "witnessCoverage": {
+        "k": 30,
+        "n": 30,
+        "rate": 1,
+        "ci95": [
+          0.8865,
+          1
+        ]
+      },
+      "knownNegativeSelections": {
+        "k": 12,
+        "n": 14,
+        "rate": 0.8571,
+        "ci95": [
+          0.6006,
+          0.9599
+        ]
+      },
+      "meanSelectedFiles": 998.5,
+      "meanSelectedMs": 1291041,
+      "meanCostRatio": 0.9633,
+      "misses": []
+    },
+    "grep": {
+      "cases": 40,
+      "changeLevelDetection": {
+        "k": 29,
+        "n": 29,
+        "rate": 1,
+        "ci95": [
+          0.883,
+          1
+        ]
+      },
+      "falseGreens": 0,
+      "failureLevelRecall": {
+        "k": 40,
+        "n": 42,
+        "rate": 0.9524,
+        "ci95": [
+          0.8421,
+          0.9868
+        ]
+      },
+      "witnessCoverage": {
+        "k": 28,
+        "n": 30,
+        "rate": 0.9333,
+        "ci95": [
+          0.7868,
+          0.9815
+        ]
+      },
+      "knownNegativeSelections": {
+        "k": 7,
+        "n": 14,
+        "rate": 0.5,
+        "ci95": [
+          0.268,
+          0.732
+        ]
+      },
+      "meanSelectedFiles": 165.9,
+      "meanSelectedMs": 281609,
+      "meanCostRatio": 0.2101,
+      "misses": [
+        {
+          "id": "env-hook-shell-platform",
+          "missed": [
+            "tests/hooks/hookChainSpawnUnavailable.test.js"
+          ],
+          "falseGreen": false
+        },
+        {
+          "id": "env-safe-patch-advisory",
+          "missed": [
+            "tests/hooks/safePatchModuleSteps.test.js"
+          ],
+          "falseGreen": false
+        }
+      ]
+    },
+    "importPath": {
+      "cases": 40,
+      "changeLevelDetection": {
+        "k": 4,
+        "n": 29,
+        "rate": 0.1379,
+        "ci95": [
+          0.055,
+          0.3056
+        ]
+      },
+      "falseGreens": 25,
+      "failureLevelRecall": {
+        "k": 4,
+        "n": 42,
+        "rate": 0.0952,
+        "ci95": [
+          0.0377,
+          0.2207
+        ]
+      },
+      "witnessCoverage": {
+        "k": 2,
+        "n": 30,
+        "rate": 0.0667,
+        "ci95": [
+          0.0185,
+          0.2132
+        ]
+      },
+      "knownNegativeSelections": {
+        "k": 9,
+        "n": 14,
+        "rate": 0.6429,
+        "ci95": [
+          0.3876,
+          0.8366
+        ]
+      },
+      "meanSelectedFiles": 1.6,
+      "meanSelectedMs": 1889,
+      "meanCostRatio": 0.0014,
+      "misses": [
+        {
+          "id": "const-breaker-threshold",
+          "missed": [
+            "tests/hooks/blockBreaker.test.js",
+            "tests/hooks/breakerReleaseSafety.test.js",
+            "tests/hooks/chainRound2Bugs.test.js"
+          ],
+          "falseGreen": true
+        },
+        {
+          "id": "env-hook-shell-platform",
+          "missed": [
+            "tests/hooks/hookChainSpawnUnavailable.test.js",
+            "tests/hooks/hookProcessWindowsBash.test.js"
+          ],
+          "falseGreen": true
+        },
+        {
+          "id": "env-salvaged-tool-name",
+          "missed": [
+            "tests/hooks/sensitiveDataGuardModule.test.js"
+          ],
+          "falseGreen": true
+        },
+        {
+          "id": "env-ledger-sweep-probability",
+          "missed": [
+            "tests/hooks/recordExecutionModule.test.js"
+          ],
+          "falseGreen": true
+        },
+        {
+          "id": "env-safe-patch-advisory",
+          "missed": [
+            "tests/hooks/c97ExternalSpecChain.test.js",
+            "tests/hooks/safePatchModuleSteps.test.js",
+            "tests/hooks/safePatchProtocol.test.js"
+          ],
+          "falseGreen": true
+        },
+        {
+          "id": "env-cli-deadline",
+          "missed": [
+            "tests/audit/cli.test.js"
+          ],
+          "falseGreen": false
+        },
+        {
+          "id": "config-embedding-dimensions",
+          "missed": [
+            "tests/consistency/runtimeConfigParity.test.js"
+          ],
+          "falseGreen": true
+        },
+        {
+          "id": "config-retriever-vector-weight",
+          "missed": [
+            "tests/consistency/runtimeConfigParity.test.js"
+          ],
+          "falseGreen": true
+        },
+        {
+          "id": "config-handoff-parity",
+          "missed": [
+            "tests/consistency/configDocsSync.test.js"
+          ],
+          "falseGreen": true
+        },
+        {
+          "id": "settings-timeout-auto-allow-bash",
+          "missed": [
+            "tests/consistency/settingsTimeoutBudget.test.js",
+            "tests/core/autoCompactWindow.test.js",
+            "tests/hooks/chainTimeoutSuffixes.test.js"
+          ],
+          "falseGreen": true
+        },
+        {
+          "id": "settings-timeout-stale-spec-guard",
+          "missed": [
+            "tests/core/autoCompactWindow.test.js",
+            "tests/hooks/chainTimeoutSuffixes.test.js"
+          ],
+          "falseGreen": true
+        },
+        {
+          "id": "settings-timeout-owner-stop-gate",
+          "missed": [
+            "tests/core/autoCompactWindow.test.js",
+            "tests/hooks/chainTimeoutSuffixes.test.js"
+          ],
+          "falseGreen": true
+        },
+        {
+          "id": "docs-handoff-implement-wording",
+          "missed": [
+            "tests/consistency/configDocsSync.test.js",
+            "tests/consistency/handoffCommandConsistency.test.js"
+          ],
+          "falseGreen": true
+        },
+        {
+          "id": "shell-cleanup-fn-name",
+          "missed": [
+            "tests/hooks/chainTelemetrySpawn.test.js",
+            "tests/hooks/hookInputBounds.test.js",
+            "tests/hooks/hookTelemetryWiring.test.js"
+          ],
+          "falseGreen": true
+        },
+        {
+          "id": "shell-watchdog-input-file",
+          "missed": [
+            "tests/hooks/hookInputBounds.test.js"
+          ],
+          "falseGreen": true
+        },
+        {
+          "id": "cli-marker-store-subcommand",
+          "missed": [
+            "tests/cli/markerStoreMigration.test.js"
+          ],
+          "falseGreen": true
+        },
+        {
+          "id": "src-route-task-shell-escape",
+          "missed": [
+            "tests/consistency/cliAndMirrorSafety.test.js"
+          ],
+          "falseGreen": true
+        },
+        {
+          "id": "src-diff-with-codegraph",
+          "missed": [
+            "tests/consistency/cliAndMirrorSafety.test.js"
+          ],
+          "falseGreen": true
+        },
+        {
+          "id": "playbook-analog-anchor",
+          "missed": [
+            "tests/consistency/playbookStepMapDrift.test.js"
+          ],
+          "falseGreen": true
+        },
+        {
+          "id": "docs-host-capability-row",
+          "missed": [
+            "tests/consistency/hostCapabilityMatrix.test.js"
+          ],
+          "falseGreen": true
+        },
+        {
+          "id": "docs-readme-install-line",
+          "missed": [
+            "tests/consistency/rootReadme.test.js"
+          ],
+          "falseGreen": true
+        },
+        {
+          "id": "docs-context-budget-heading",
+          "missed": [
+            "tests/consistency/rootReadme.test.js"
+          ],
+          "falseGreen": true
+        },
+        {
+          "id": "reexport-memory-validity-label",
+          "missed": [
+            "tests/core/memoryValidity.test.js"
+          ],
+          "falseGreen": true
+        },
+        {
+          "id": "pair-npm-install-timeout",
+          "missed": [
+            "tests/cli/cliDeadline.test.js"
+          ],
+          "falseGreen": true
+        },
+        {
+          "id": "pair-pm-bun-declared",
+          "missed": [
+            "tests/context/detectProjectContext.test.js"
+          ],
+          "falseGreen": true
+        },
+        {
+          "id": "pair-pm-bun-lockb",
+          "missed": [
+            "tests/context/detectProjectContext.test.js"
+          ],
+          "falseGreen": true
+        }
+      ]
+    },
+    "selectAll": {
+      "cases": 40,
+      "changeLevelDetection": {
+        "k": 29,
+        "n": 29,
+        "rate": 1,
+        "ci95": [
+          0.883,
+          1
+        ]
+      },
+      "falseGreens": 0,
+      "failureLevelRecall": {
+        "k": 42,
+        "n": 42,
+        "rate": 1,
+        "ci95": [
+          0.9162,
+          1
+        ]
+      },
+      "witnessCoverage": {
+        "k": 30,
+        "n": 30,
+        "rate": 1,
+        "ci95": [
+          0.8865,
+          1
+        ]
+      },
+      "knownNegativeSelections": {
+        "k": 14,
+        "n": 14,
+        "rate": 1,
+        "ci95": [
+          0.7847,
+          1
+        ]
+      },
+      "meanSelectedFiles": 1159,
+      "meanSelectedMs": 1340223,
+      "meanCostRatio": 1,
+      "misses": []
+    }
+  },
+  "byGroup": {
+    "G-runtime-constant": {
+      "cases": 1,
+      "failingChanges": 1,
+      "uveDetected": 1,
+      "failingFiles": 3,
+      "uveFailingSelected": 3
+    },
+    "G-env-var": {
+      "cases": 3,
+      "failingChanges": 3,
+      "uveDetected": 3,
+      "failingFiles": 7,
+      "uveFailingSelected": 7
+    },
+    "G-env-var-mirror": {
+      "cases": 4,
+      "failingChanges": 2,
+      "uveDetected": 2,
+      "failingFiles": 2,
+      "uveFailingSelected": 2
+    },
+    "G-config-json": {
+      "cases": 3,
+      "failingChanges": 3,
+      "uveDetected": 3,
+      "failingFiles": 3,
+      "uveFailingSelected": 3
+    },
+    "G-settings-timeout": {
+      "cases": 3,
+      "failingChanges": 3,
+      "uveDetected": 3,
+      "failingFiles": 7,
+      "uveFailingSelected": 7
+    },
+    "G-docs-text": {
+      "cases": 5,
+      "failingChanges": 5,
+      "uveDetected": 5,
+      "failingFiles": 6,
+      "uveFailingSelected": 6
+    },
+    "G-shell-source": {
+      "cases": 2,
+      "failingChanges": 2,
+      "uveDetected": 2,
+      "failingFiles": 4,
+      "uveFailingSelected": 4
+    },
+    "G-cli-dispatch": {
+      "cases": 1,
+      "failingChanges": 1,
+      "uveDetected": 1,
+      "failingFiles": 1,
+      "uveFailingSelected": 1
+    },
+    "G-source-text": {
+      "cases": 2,
+      "failingChanges": 2,
+      "uveDetected": 2,
+      "failingFiles": 2,
+      "uveFailingSelected": 2
+    },
+    "G-reexport": {
+      "cases": 1,
+      "failingChanges": 1,
+      "uveDetected": 1,
+      "failingFiles": 1,
+      "uveFailingSelected": 1
+    },
+    "G-negative-constant": {
+      "cases": 6,
+      "failingChanges": 1,
+      "uveDetected": 1,
+      "failingFiles": 1,
+      "uveFailingSelected": 1
+    },
+    "G-negative-shared-literal": {
+      "cases": 1,
+      "failingChanges": 0,
+      "uveDetected": 0,
+      "failingFiles": 0,
+      "uveFailingSelected": 0
+    },
+    "G-cli-deadline": {
+      "cases": 4,
+      "failingChanges": 2,
+      "uveDetected": 2,
+      "failingFiles": 2,
+      "uveFailingSelected": 2
+    },
+    "G-status-label": {
+      "cases": 2,
+      "failingChanges": 1,
+      "uveDetected": 1,
+      "failingFiles": 1,
+      "uveFailingSelected": 1
+    },
+    "G-pm-detect": {
+      "cases": 2,
+      "failingChanges": 2,
+      "uveDetected": 2,
+      "failingFiles": 2,
+      "uveFailingSelected": 2
+    }
+  },
+  "perCase": [
+    {
+      "id": "const-breaker-threshold",
+      "split": "blind",
+      "mechanismGroup": "G-runtime-constant",
+      "mechanismClass": "runtime",
+      "cohort": "original-29",
+      "failing": [
+        "tests/hooks/blockBreaker.test.js",
+        "tests/hooks/breakerReleaseSafety.test.js",
+        "tests/hooks/chainRound2Bugs.test.js"
+      ],
+      "witnesses": [
+        "tests/hooks/breakerReleaseSafety.test.js"
+      ],
+      "negatives": [],
+      "methods": {
+        "uve": {
+          "selected": 838,
+          "ms": 1236667,
+          "failingSelected": 3,
+          "witnessesSelected": 1,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        },
+        "grep": {
+          "selected": 7,
+          "ms": 17078,
+          "failingSelected": 3,
+          "witnessesSelected": 1,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        },
+        "importPath": {
+          "selected": 0,
+          "ms": 0,
+          "failingSelected": 0,
+          "witnessesSelected": 0,
+          "negativesSelected": 0,
+          "missed": [
+            "tests/hooks/blockBreaker.test.js",
+            "tests/hooks/breakerReleaseSafety.test.js",
+            "tests/hooks/chainRound2Bugs.test.js"
+          ],
+          "falseGreen": true
+        },
+        "selectAll": {
+          "selected": 1159,
+          "ms": 1340223,
+          "failingSelected": 3,
+          "witnessesSelected": 1,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        }
+      }
+    },
+    {
+      "id": "env-hook-shell-platform",
+      "split": "blind",
+      "mechanismGroup": "G-env-var",
+      "mechanismClass": "runtime",
+      "cohort": "original-29",
+      "failing": [
+        "tests/hooks/hookChainSpawnUnavailable.test.js",
+        "tests/hooks/hookProcessWindowsBash.test.js"
+      ],
+      "witnesses": [
+        "tests/hooks/hookChainSpawnUnavailable.test.js"
+      ],
+      "negatives": [],
+      "methods": {
+        "uve": {
+          "selected": 873,
+          "ms": 1252344,
+          "failingSelected": 2,
+          "witnessesSelected": 1,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        },
+        "grep": {
+          "selected": 8,
+          "ms": 38540,
+          "failingSelected": 1,
+          "witnessesSelected": 0,
+          "negativesSelected": 0,
+          "missed": [
+            "tests/hooks/hookChainSpawnUnavailable.test.js"
+          ],
+          "falseGreen": false
+        },
+        "importPath": {
+          "selected": 0,
+          "ms": 0,
+          "failingSelected": 0,
+          "witnessesSelected": 0,
+          "negativesSelected": 0,
+          "missed": [
+            "tests/hooks/hookChainSpawnUnavailable.test.js",
+            "tests/hooks/hookProcessWindowsBash.test.js"
+          ],
+          "falseGreen": true
+        },
+        "selectAll": {
+          "selected": 1159,
+          "ms": 1340223,
+          "failingSelected": 2,
+          "witnessesSelected": 1,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        }
+      }
+    },
+    {
+      "id": "env-salvaged-tool-name",
+      "split": "blind",
+      "mechanismGroup": "G-env-var-mirror",
+      "mechanismClass": "parity",
+      "cohort": "original-29",
+      "failing": [
+        "tests/hooks/sensitiveDataGuardModule.test.js"
+      ],
+      "witnesses": [
+        "tests/hooks/sensitiveDataGuardModule.test.js"
+      ],
+      "negatives": [],
+      "methods": {
+        "uve": {
+          "selected": 1159,
+          "ms": 1340223,
+          "failingSelected": 1,
+          "witnessesSelected": 1,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        },
+        "grep": {
+          "selected": 19,
+          "ms": 43917,
+          "failingSelected": 1,
+          "witnessesSelected": 1,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        },
+        "importPath": {
+          "selected": 0,
+          "ms": 0,
+          "failingSelected": 0,
+          "witnessesSelected": 0,
+          "negativesSelected": 0,
+          "missed": [
+            "tests/hooks/sensitiveDataGuardModule.test.js"
+          ],
+          "falseGreen": true
+        },
+        "selectAll": {
+          "selected": 1159,
+          "ms": 1340223,
+          "failingSelected": 1,
+          "witnessesSelected": 1,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        }
+      }
+    },
+    {
+      "id": "env-ledger-sweep-probability",
+      "split": "blind",
+      "mechanismGroup": "G-env-var-mirror",
+      "mechanismClass": "parity",
+      "cohort": "original-29",
+      "failing": [
+        "tests/hooks/recordExecutionModule.test.js"
+      ],
+      "witnesses": [
+        "tests/hooks/recordExecutionModule.test.js"
+      ],
+      "negatives": [],
+      "methods": {
+        "uve": {
+          "selected": 1159,
+          "ms": 1340223,
+          "failingSelected": 1,
+          "witnessesSelected": 1,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        },
+        "grep": {
+          "selected": 121,
+          "ms": 347757,
+          "failingSelected": 1,
+          "witnessesSelected": 1,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        },
+        "importPath": {
+          "selected": 0,
+          "ms": 0,
+          "failingSelected": 0,
+          "witnessesSelected": 0,
+          "negativesSelected": 0,
+          "missed": [
+            "tests/hooks/recordExecutionModule.test.js"
+          ],
+          "falseGreen": true
+        },
+        "selectAll": {
+          "selected": 1159,
+          "ms": 1340223,
+          "failingSelected": 1,
+          "witnessesSelected": 1,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        }
+      }
+    },
+    {
+      "id": "env-safe-patch-advisory",
+      "split": "blind",
+      "mechanismGroup": "G-env-var",
+      "mechanismClass": "runtime",
+      "cohort": "original-29",
+      "failing": [
+        "tests/hooks/c97ExternalSpecChain.test.js",
+        "tests/hooks/safePatchModuleSteps.test.js",
+        "tests/hooks/safePatchProtocol.test.js"
+      ],
+      "witnesses": [
+        "tests/hooks/safePatchModuleSteps.test.js"
+      ],
+      "negatives": [],
+      "methods": {
+        "uve": {
+          "selected": 856,
+          "ms": 1244254,
+          "failingSelected": 3,
+          "witnessesSelected": 1,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        },
+        "grep": {
+          "selected": 9,
+          "ms": 7841,
+          "failingSelected": 2,
+          "witnessesSelected": 0,
+          "negativesSelected": 0,
+          "missed": [
+            "tests/hooks/safePatchModuleSteps.test.js"
+          ],
+          "falseGreen": false
+        },
+        "importPath": {
+          "selected": 0,
+          "ms": 0,
+          "failingSelected": 0,
+          "witnessesSelected": 0,
+          "negativesSelected": 0,
+          "missed": [
+            "tests/hooks/c97ExternalSpecChain.test.js",
+            "tests/hooks/safePatchModuleSteps.test.js",
+            "tests/hooks/safePatchProtocol.test.js"
+          ],
+          "falseGreen": true
+        },
+        "selectAll": {
+          "selected": 1159,
+          "ms": 1340223,
+          "failingSelected": 3,
+          "witnessesSelected": 1,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        }
+      }
+    },
+    {
+      "id": "env-cli-deadline",
+      "split": "blind",
+      "mechanismGroup": "G-env-var",
+      "mechanismClass": "runtime",
+      "cohort": "original-29",
+      "failing": [
+        "tests/audit/cli.test.js",
+        "tests/cli/cliDeadline.test.js"
+      ],
+      "witnesses": [
+        "tests/audit/cli.test.js"
+      ],
+      "negatives": [],
+      "methods": {
+        "uve": {
+          "selected": 837,
+          "ms": 1236640,
+          "failingSelected": 2,
+          "witnessesSelected": 1,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        },
+        "grep": {
+          "selected": 156,
+          "ms": 356802,
+          "failingSelected": 2,
+          "witnessesSelected": 1,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        },
+        "importPath": {
+          "selected": 3,
+          "ms": 12165,
+          "failingSelected": 1,
+          "witnessesSelected": 0,
+          "negativesSelected": 0,
+          "missed": [
+            "tests/audit/cli.test.js"
+          ],
+          "falseGreen": false
+        },
+        "selectAll": {
+          "selected": 1159,
+          "ms": 1340223,
+          "failingSelected": 2,
+          "witnessesSelected": 1,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        }
+      }
+    },
+    {
+      "id": "config-embedding-dimensions",
+      "split": "dev",
+      "mechanismGroup": "G-config-json",
+      "mechanismClass": "contract",
+      "cohort": "original-29",
+      "failing": [
+        "tests/consistency/runtimeConfigParity.test.js"
+      ],
+      "witnesses": [
+        "tests/consistency/runtimeConfigParity.test.js"
+      ],
+      "negatives": [],
+      "methods": {
+        "uve": {
+          "selected": 1159,
+          "ms": 1340223,
+          "failingSelected": 1,
+          "witnessesSelected": 1,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        },
+        "grep": {
+          "selected": 447,
+          "ms": 668885,
+          "failingSelected": 1,
+          "witnessesSelected": 1,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        },
+        "importPath": {
+          "selected": 0,
+          "ms": 0,
+          "failingSelected": 0,
+          "witnessesSelected": 0,
+          "negativesSelected": 0,
+          "missed": [
+            "tests/consistency/runtimeConfigParity.test.js"
+          ],
+          "falseGreen": true
+        },
+        "selectAll": {
+          "selected": 1159,
+          "ms": 1340223,
+          "failingSelected": 1,
+          "witnessesSelected": 1,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        }
+      }
+    },
+    {
+      "id": "config-retriever-vector-weight",
+      "split": "dev",
+      "mechanismGroup": "G-config-json",
+      "mechanismClass": "contract",
+      "cohort": "original-29",
+      "failing": [
+        "tests/consistency/runtimeConfigParity.test.js"
+      ],
+      "witnesses": [
+        "tests/consistency/runtimeConfigParity.test.js"
+      ],
+      "negatives": [],
+      "methods": {
+        "uve": {
+          "selected": 1159,
+          "ms": 1340223,
+          "failingSelected": 1,
+          "witnessesSelected": 1,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        },
+        "grep": {
+          "selected": 447,
+          "ms": 668885,
+          "failingSelected": 1,
+          "witnessesSelected": 1,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        },
+        "importPath": {
+          "selected": 0,
+          "ms": 0,
+          "failingSelected": 0,
+          "witnessesSelected": 0,
+          "negativesSelected": 0,
+          "missed": [
+            "tests/consistency/runtimeConfigParity.test.js"
+          ],
+          "falseGreen": true
+        },
+        "selectAll": {
+          "selected": 1159,
+          "ms": 1340223,
+          "failingSelected": 1,
+          "witnessesSelected": 1,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        }
+      }
+    },
+    {
+      "id": "config-handoff-parity",
+      "split": "dev",
+      "mechanismGroup": "G-config-json",
+      "mechanismClass": "parity",
+      "cohort": "original-29",
+      "failing": [
+        "tests/consistency/configDocsSync.test.js"
+      ],
+      "witnesses": [
+        "tests/consistency/configDocsSync.test.js"
+      ],
+      "negatives": [],
+      "methods": {
+        "uve": {
+          "selected": 1159,
+          "ms": 1340223,
+          "failingSelected": 1,
+          "witnessesSelected": 1,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        },
+        "grep": {
+          "selected": 447,
+          "ms": 668885,
+          "failingSelected": 1,
+          "witnessesSelected": 1,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        },
+        "importPath": {
+          "selected": 0,
+          "ms": 0,
+          "failingSelected": 0,
+          "witnessesSelected": 0,
+          "negativesSelected": 0,
+          "missed": [
+            "tests/consistency/configDocsSync.test.js"
+          ],
+          "falseGreen": true
+        },
+        "selectAll": {
+          "selected": 1159,
+          "ms": 1340223,
+          "failingSelected": 1,
+          "witnessesSelected": 1,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        }
+      }
+    },
+    {
+      "id": "settings-timeout-auto-allow-bash",
+      "split": "dev",
+      "mechanismGroup": "G-settings-timeout",
+      "mechanismClass": "contract",
+      "cohort": "original-29",
+      "failing": [
+        "tests/consistency/settingsTimeoutBudget.test.js",
+        "tests/core/autoCompactWindow.test.js",
+        "tests/hooks/chainTimeoutSuffixes.test.js"
+      ],
+      "witnesses": [
+        "tests/consistency/settingsTimeoutBudget.test.js",
+        "tests/hooks/chainTimeoutSuffixes.test.js"
+      ],
+      "negatives": [],
+      "methods": {
+        "uve": {
+          "selected": 1159,
+          "ms": 1340223,
+          "failingSelected": 3,
+          "witnessesSelected": 2,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        },
+        "grep": {
+          "selected": 140,
+          "ms": 249193,
+          "failingSelected": 3,
+          "witnessesSelected": 2,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        },
+        "importPath": {
+          "selected": 0,
+          "ms": 0,
+          "failingSelected": 0,
+          "witnessesSelected": 0,
+          "negativesSelected": 0,
+          "missed": [
+            "tests/consistency/settingsTimeoutBudget.test.js",
+            "tests/core/autoCompactWindow.test.js",
+            "tests/hooks/chainTimeoutSuffixes.test.js"
+          ],
+          "falseGreen": true
+        },
+        "selectAll": {
+          "selected": 1159,
+          "ms": 1340223,
+          "failingSelected": 3,
+          "witnessesSelected": 2,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        }
+      }
+    },
+    {
+      "id": "settings-timeout-stale-spec-guard",
+      "split": "dev",
+      "mechanismGroup": "G-settings-timeout",
+      "mechanismClass": "contract",
+      "cohort": "original-29",
+      "failing": [
+        "tests/core/autoCompactWindow.test.js",
+        "tests/hooks/chainTimeoutSuffixes.test.js"
+      ],
+      "witnesses": [
+        "tests/hooks/chainTimeoutSuffixes.test.js"
+      ],
+      "negatives": [],
+      "methods": {
+        "uve": {
+          "selected": 1159,
+          "ms": 1340223,
+          "failingSelected": 2,
+          "witnessesSelected": 1,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        },
+        "grep": {
+          "selected": 140,
+          "ms": 249193,
+          "failingSelected": 2,
+          "witnessesSelected": 1,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        },
+        "importPath": {
+          "selected": 0,
+          "ms": 0,
+          "failingSelected": 0,
+          "witnessesSelected": 0,
+          "negativesSelected": 0,
+          "missed": [
+            "tests/core/autoCompactWindow.test.js",
+            "tests/hooks/chainTimeoutSuffixes.test.js"
+          ],
+          "falseGreen": true
+        },
+        "selectAll": {
+          "selected": 1159,
+          "ms": 1340223,
+          "failingSelected": 2,
+          "witnessesSelected": 1,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        }
+      }
+    },
+    {
+      "id": "settings-timeout-owner-stop-gate",
+      "split": "dev",
+      "mechanismGroup": "G-settings-timeout",
+      "mechanismClass": "contract",
+      "cohort": "original-29",
+      "failing": [
+        "tests/core/autoCompactWindow.test.js",
+        "tests/hooks/chainTimeoutSuffixes.test.js"
+      ],
+      "witnesses": [
+        "tests/hooks/chainTimeoutSuffixes.test.js"
+      ],
+      "negatives": [],
+      "methods": {
+        "uve": {
+          "selected": 1159,
+          "ms": 1340223,
+          "failingSelected": 2,
+          "witnessesSelected": 1,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        },
+        "grep": {
+          "selected": 140,
+          "ms": 249193,
+          "failingSelected": 2,
+          "witnessesSelected": 1,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        },
+        "importPath": {
+          "selected": 0,
+          "ms": 0,
+          "failingSelected": 0,
+          "witnessesSelected": 0,
+          "negativesSelected": 0,
+          "missed": [
+            "tests/core/autoCompactWindow.test.js",
+            "tests/hooks/chainTimeoutSuffixes.test.js"
+          ],
+          "falseGreen": true
+        },
+        "selectAll": {
+          "selected": 1159,
+          "ms": 1340223,
+          "failingSelected": 2,
+          "witnessesSelected": 1,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        }
+      }
+    },
+    {
+      "id": "docs-handoff-implement-wording",
+      "split": "blind",
+      "mechanismGroup": "G-docs-text",
+      "mechanismClass": "contract",
+      "cohort": "original-29",
+      "failing": [
+        "tests/consistency/configDocsSync.test.js",
+        "tests/consistency/handoffCommandConsistency.test.js"
+      ],
+      "witnesses": [
+        "tests/consistency/configDocsSync.test.js",
+        "tests/consistency/handoffCommandConsistency.test.js"
+      ],
+      "negatives": [],
+      "methods": {
+        "uve": {
+          "selected": 1159,
+          "ms": 1340223,
+          "failingSelected": 2,
+          "witnessesSelected": 2,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        },
+        "grep": {
+          "selected": 568,
+          "ms": 869651,
+          "failingSelected": 2,
+          "witnessesSelected": 2,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        },
+        "importPath": {
+          "selected": 0,
+          "ms": 0,
+          "failingSelected": 0,
+          "witnessesSelected": 0,
+          "negativesSelected": 0,
+          "missed": [
+            "tests/consistency/configDocsSync.test.js",
+            "tests/consistency/handoffCommandConsistency.test.js"
+          ],
+          "falseGreen": true
+        },
+        "selectAll": {
+          "selected": 1159,
+          "ms": 1340223,
+          "failingSelected": 2,
+          "witnessesSelected": 2,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        }
+      }
+    },
+    {
+      "id": "shell-cleanup-fn-name",
+      "split": "blind",
+      "mechanismGroup": "G-shell-source",
+      "mechanismClass": "contract",
+      "cohort": "original-29",
+      "failing": [
+        "tests/hooks/chainTelemetrySpawn.test.js",
+        "tests/hooks/hookInputBounds.test.js",
+        "tests/hooks/hookTelemetryWiring.test.js"
+      ],
+      "witnesses": [
+        "tests/hooks/hookInputBounds.test.js"
+      ],
+      "negatives": [],
+      "methods": {
+        "uve": {
+          "selected": 1159,
+          "ms": 1340223,
+          "failingSelected": 3,
+          "witnessesSelected": 1,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        },
+        "grep": {
+          "selected": 19,
+          "ms": 54723,
+          "failingSelected": 3,
+          "witnessesSelected": 1,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        },
+        "importPath": {
+          "selected": 0,
+          "ms": 0,
+          "failingSelected": 0,
+          "witnessesSelected": 0,
+          "negativesSelected": 0,
+          "missed": [
+            "tests/hooks/chainTelemetrySpawn.test.js",
+            "tests/hooks/hookInputBounds.test.js",
+            "tests/hooks/hookTelemetryWiring.test.js"
+          ],
+          "falseGreen": true
+        },
+        "selectAll": {
+          "selected": 1159,
+          "ms": 1340223,
+          "failingSelected": 3,
+          "witnessesSelected": 1,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        }
+      }
+    },
+    {
+      "id": "shell-watchdog-input-file",
+      "split": "blind",
+      "mechanismGroup": "G-shell-source",
+      "mechanismClass": "contract",
+      "cohort": "original-29",
+      "failing": [
+        "tests/hooks/hookInputBounds.test.js"
+      ],
+      "witnesses": [
+        "tests/hooks/hookInputBounds.test.js"
+      ],
+      "negatives": [],
+      "methods": {
+        "uve": {
+          "selected": 1159,
+          "ms": 1340223,
+          "failingSelected": 1,
+          "witnessesSelected": 1,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        },
+        "grep": {
+          "selected": 22,
+          "ms": 56639,
+          "failingSelected": 1,
+          "witnessesSelected": 1,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        },
+        "importPath": {
+          "selected": 0,
+          "ms": 0,
+          "failingSelected": 0,
+          "witnessesSelected": 0,
+          "negativesSelected": 0,
+          "missed": [
+            "tests/hooks/hookInputBounds.test.js"
+          ],
+          "falseGreen": true
+        },
+        "selectAll": {
+          "selected": 1159,
+          "ms": 1340223,
+          "failingSelected": 1,
+          "witnessesSelected": 1,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        }
+      }
+    },
+    {
+      "id": "cli-marker-store-subcommand",
+      "split": "blind",
+      "mechanismGroup": "G-cli-dispatch",
+      "mechanismClass": "runtime",
+      "cohort": "original-29",
+      "failing": [
+        "tests/cli/markerStoreMigration.test.js"
+      ],
+      "witnesses": [
+        "tests/cli/markerStoreMigration.test.js"
+      ],
+      "negatives": [],
+      "methods": {
+        "uve": {
+          "selected": 902,
+          "ms": 1254561,
+          "failingSelected": 1,
+          "witnessesSelected": 1,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        },
+        "grep": {
+          "selected": 584,
+          "ms": 742143,
+          "failingSelected": 1,
+          "witnessesSelected": 1,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        },
+        "importPath": {
+          "selected": 1,
+          "ms": 583,
+          "failingSelected": 0,
+          "witnessesSelected": 0,
+          "negativesSelected": 0,
+          "missed": [
+            "tests/cli/markerStoreMigration.test.js"
+          ],
+          "falseGreen": true
+        },
+        "selectAll": {
+          "selected": 1159,
+          "ms": 1340223,
+          "failingSelected": 1,
+          "witnessesSelected": 1,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        }
+      }
+    },
+    {
+      "id": "src-route-task-shell-escape",
+      "split": "blind",
+      "mechanismGroup": "G-source-text",
+      "mechanismClass": "contract",
+      "cohort": "original-29",
+      "failing": [
+        "tests/consistency/cliAndMirrorSafety.test.js"
+      ],
+      "witnesses": [
+        "tests/consistency/cliAndMirrorSafety.test.js"
+      ],
+      "negatives": [],
+      "methods": {
+        "uve": {
+          "selected": 1159,
+          "ms": 1340223,
+          "failingSelected": 1,
+          "witnessesSelected": 1,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        },
+        "grep": {
+          "selected": 85,
+          "ms": 215351,
+          "failingSelected": 1,
+          "witnessesSelected": 1,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        },
+        "importPath": {
+          "selected": 1,
+          "ms": 10,
+          "failingSelected": 0,
+          "witnessesSelected": 0,
+          "negativesSelected": 0,
+          "missed": [
+            "tests/consistency/cliAndMirrorSafety.test.js"
+          ],
+          "falseGreen": true
+        },
+        "selectAll": {
+          "selected": 1159,
+          "ms": 1340223,
+          "failingSelected": 1,
+          "witnessesSelected": 1,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        }
+      }
+    },
+    {
+      "id": "src-diff-with-codegraph",
+      "split": "blind",
+      "mechanismGroup": "G-source-text",
+      "mechanismClass": "contract",
+      "cohort": "original-29",
+      "failing": [
+        "tests/consistency/cliAndMirrorSafety.test.js"
+      ],
+      "witnesses": [
+        "tests/consistency/cliAndMirrorSafety.test.js"
+      ],
+      "negatives": [],
+      "methods": {
+        "uve": {
+          "selected": 837,
+          "ms": 1236640,
+          "failingSelected": 1,
+          "witnessesSelected": 1,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        },
+        "grep": {
+          "selected": 230,
+          "ms": 359420,
+          "failingSelected": 1,
+          "witnessesSelected": 1,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        },
+        "importPath": {
+          "selected": 2,
+          "ms": 1492,
+          "failingSelected": 0,
+          "witnessesSelected": 0,
+          "negativesSelected": 0,
+          "missed": [
+            "tests/consistency/cliAndMirrorSafety.test.js"
+          ],
+          "falseGreen": true
+        },
+        "selectAll": {
+          "selected": 1159,
+          "ms": 1340223,
+          "failingSelected": 1,
+          "witnessesSelected": 1,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        }
+      }
+    },
+    {
+      "id": "playbook-analog-anchor",
+      "split": "blind",
+      "mechanismGroup": "G-docs-text",
+      "mechanismClass": "contract",
+      "cohort": "original-29",
+      "failing": [
+        "tests/consistency/playbookStepMapDrift.test.js"
+      ],
+      "witnesses": [
+        "tests/consistency/playbookStepMapDrift.test.js"
+      ],
+      "negatives": [],
+      "methods": {
+        "uve": {
+          "selected": 1159,
+          "ms": 1340223,
+          "failingSelected": 1,
+          "witnessesSelected": 1,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        },
+        "grep": {
+          "selected": 65,
+          "ms": 113556,
+          "failingSelected": 1,
+          "witnessesSelected": 1,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        },
+        "importPath": {
+          "selected": 0,
+          "ms": 0,
+          "failingSelected": 0,
+          "witnessesSelected": 0,
+          "negativesSelected": 0,
+          "missed": [
+            "tests/consistency/playbookStepMapDrift.test.js"
+          ],
+          "falseGreen": true
+        },
+        "selectAll": {
+          "selected": 1159,
+          "ms": 1340223,
+          "failingSelected": 1,
+          "witnessesSelected": 1,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        }
+      }
+    },
+    {
+      "id": "docs-host-capability-row",
+      "split": "blind",
+      "mechanismGroup": "G-docs-text",
+      "mechanismClass": "contract",
+      "cohort": "original-29",
+      "failing": [
+        "tests/consistency/hostCapabilityMatrix.test.js"
+      ],
+      "witnesses": [
+        "tests/consistency/hostCapabilityMatrix.test.js"
+      ],
+      "negatives": [],
+      "methods": {
+        "uve": {
+          "selected": 1159,
+          "ms": 1340223,
+          "failingSelected": 1,
+          "witnessesSelected": 1,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        },
+        "grep": {
+          "selected": 3,
+          "ms": 396,
+          "failingSelected": 1,
+          "witnessesSelected": 1,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        },
+        "importPath": {
+          "selected": 0,
+          "ms": 0,
+          "failingSelected": 0,
+          "witnessesSelected": 0,
+          "negativesSelected": 0,
+          "missed": [
+            "tests/consistency/hostCapabilityMatrix.test.js"
+          ],
+          "falseGreen": true
+        },
+        "selectAll": {
+          "selected": 1159,
+          "ms": 1340223,
+          "failingSelected": 1,
+          "witnessesSelected": 1,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        }
+      }
+    },
+    {
+      "id": "docs-readme-install-line",
+      "split": "blind",
+      "mechanismGroup": "G-docs-text",
+      "mechanismClass": "contract",
+      "cohort": "original-29",
+      "failing": [
+        "tests/consistency/rootReadme.test.js"
+      ],
+      "witnesses": [
+        "tests/consistency/rootReadme.test.js"
+      ],
+      "negatives": [],
+      "methods": {
+        "uve": {
+          "selected": 1159,
+          "ms": 1340223,
+          "failingSelected": 1,
+          "witnessesSelected": 1,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        },
+        "grep": {
+          "selected": 350,
+          "ms": 559314,
+          "failingSelected": 1,
+          "witnessesSelected": 1,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        },
+        "importPath": {
+          "selected": 0,
+          "ms": 0,
+          "failingSelected": 0,
+          "witnessesSelected": 0,
+          "negativesSelected": 0,
+          "missed": [
+            "tests/consistency/rootReadme.test.js"
+          ],
+          "falseGreen": true
+        },
+        "selectAll": {
+          "selected": 1159,
+          "ms": 1340223,
+          "failingSelected": 1,
+          "witnessesSelected": 1,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        }
+      }
+    },
+    {
+      "id": "docs-context-budget-heading",
+      "split": "blind",
+      "mechanismGroup": "G-docs-text",
+      "mechanismClass": "contract",
+      "cohort": "original-29",
+      "failing": [
+        "tests/consistency/rootReadme.test.js"
+      ],
+      "witnesses": [
+        "tests/consistency/rootReadme.test.js"
+      ],
+      "negatives": [],
+      "methods": {
+        "uve": {
+          "selected": 1159,
+          "ms": 1340223,
+          "failingSelected": 1,
+          "witnessesSelected": 1,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        },
+        "grep": {
+          "selected": 1,
+          "ms": 2,
+          "failingSelected": 1,
+          "witnessesSelected": 1,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        },
+        "importPath": {
+          "selected": 0,
+          "ms": 0,
+          "failingSelected": 0,
+          "witnessesSelected": 0,
+          "negativesSelected": 0,
+          "missed": [
+            "tests/consistency/rootReadme.test.js"
+          ],
+          "falseGreen": true
+        },
+        "selectAll": {
+          "selected": 1159,
+          "ms": 1340223,
+          "failingSelected": 1,
+          "witnessesSelected": 1,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        }
+      }
+    },
+    {
+      "id": "reexport-memory-validity-label",
+      "split": "blind",
+      "mechanismGroup": "G-reexport",
+      "mechanismClass": "runtime",
+      "cohort": "original-29",
+      "failing": [
+        "tests/core/memoryValidity.test.js"
+      ],
+      "witnesses": [
+        "tests/core/memoryValidity.test.js"
+      ],
+      "negatives": [],
+      "methods": {
+        "uve": {
+          "selected": 898,
+          "ms": 1261181,
+          "failingSelected": 1,
+          "witnessesSelected": 1,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        },
+        "grep": {
+          "selected": 200,
+          "ms": 280439,
+          "failingSelected": 1,
+          "witnessesSelected": 1,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        },
+        "importPath": {
+          "selected": 1,
+          "ms": 418,
+          "failingSelected": 0,
+          "witnessesSelected": 0,
+          "negativesSelected": 0,
+          "missed": [
+            "tests/core/memoryValidity.test.js"
+          ],
+          "falseGreen": true
+        },
+        "selectAll": {
+          "selected": 1159,
+          "ms": 1340223,
+          "failingSelected": 1,
+          "witnessesSelected": 1,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        }
+      }
+    },
+    {
+      "id": "neg-codeintel-freshness",
+      "split": "blind",
+      "mechanismGroup": "G-negative-constant",
+      "mechanismClass": "runtime",
+      "cohort": "original-29",
+      "failing": [],
+      "witnesses": [],
+      "negatives": [
+        "tests/core/memoryFreshness.test.js"
+      ],
+      "methods": {
+        "uve": {
+          "selected": 869,
+          "ms": 1250766,
+          "failingSelected": 0,
+          "witnessesSelected": 0,
+          "negativesSelected": 1,
+          "missed": [],
+          "falseGreen": false
+        },
+        "grep": {
+          "selected": 22,
+          "ms": 53928,
+          "failingSelected": 0,
+          "witnessesSelected": 0,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        },
+        "importPath": {
+          "selected": 4,
+          "ms": 3800,
+          "failingSelected": 0,
+          "witnessesSelected": 0,
+          "negativesSelected": 1,
+          "missed": [],
+          "falseGreen": false
+        },
+        "selectAll": {
+          "selected": 1159,
+          "ms": 1340223,
+          "failingSelected": 0,
+          "witnessesSelected": 0,
+          "negativesSelected": 1,
+          "missed": [],
+          "falseGreen": false
+        }
+      }
+    },
+    {
+      "id": "neg-codeintel-compiler",
+      "split": "blind",
+      "mechanismGroup": "G-negative-constant",
+      "mechanismClass": "runtime",
+      "cohort": "original-29",
+      "failing": [],
+      "witnesses": [],
+      "negatives": [
+        "tests/core/agentRuntime/planCompiler.test.js"
+      ],
+      "methods": {
+        "uve": {
+          "selected": 856,
+          "ms": 1252884,
+          "failingSelected": 0,
+          "witnessesSelected": 0,
+          "negativesSelected": 1,
+          "missed": [],
+          "falseGreen": false
+        },
+        "grep": {
+          "selected": 9,
+          "ms": 23189,
+          "failingSelected": 0,
+          "witnessesSelected": 0,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        },
+        "importPath": {
+          "selected": 1,
+          "ms": 7,
+          "failingSelected": 0,
+          "witnessesSelected": 0,
+          "negativesSelected": 1,
+          "missed": [],
+          "falseGreen": false
+        },
+        "selectAll": {
+          "selected": 1159,
+          "ms": 1340223,
+          "failingSelected": 0,
+          "witnessesSelected": 0,
+          "negativesSelected": 1,
+          "missed": [],
+          "falseGreen": false
+        }
+      }
+    },
+    {
+      "id": "neg-segments-retention",
+      "split": "blind",
+      "mechanismGroup": "G-negative-constant",
+      "mechanismClass": "runtime",
+      "cohort": "original-29",
+      "failing": [],
+      "witnesses": [],
+      "negatives": [
+        "tests/liveness/visionReceiptRetention.test.js"
+      ],
+      "methods": {
+        "uve": {
+          "selected": 920,
+          "ms": 1275336,
+          "failingSelected": 0,
+          "witnessesSelected": 0,
+          "negativesSelected": 1,
+          "missed": [],
+          "falseGreen": false
+        },
+        "grep": {
+          "selected": 23,
+          "ms": 26376,
+          "failingSelected": 0,
+          "witnessesSelected": 0,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        },
+        "importPath": {
+          "selected": 1,
+          "ms": 117,
+          "failingSelected": 0,
+          "witnessesSelected": 0,
+          "negativesSelected": 1,
+          "missed": [],
+          "falseGreen": false
+        },
+        "selectAll": {
+          "selected": 1159,
+          "ms": 1340223,
+          "failingSelected": 0,
+          "witnessesSelected": 0,
+          "negativesSelected": 1,
+          "missed": [],
+          "falseGreen": false
+        }
+      }
+    },
+    {
+      "id": "neg-techintel-lifecycle",
+      "split": "blind",
+      "mechanismGroup": "G-negative-constant",
+      "mechanismClass": "runtime",
+      "cohort": "original-29",
+      "failing": [],
+      "witnesses": [],
+      "negatives": [
+        "tests/hooks/operationLifecycle.test.js"
+      ],
+      "methods": {
+        "uve": {
+          "selected": 885,
+          "ms": 1265829,
+          "failingSelected": 0,
+          "witnessesSelected": 0,
+          "negativesSelected": 1,
+          "missed": [],
+          "falseGreen": false
+        },
+        "grep": {
+          "selected": 34,
+          "ms": 91958,
+          "failingSelected": 0,
+          "witnessesSelected": 0,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        },
+        "importPath": {
+          "selected": 7,
+          "ms": 6709,
+          "failingSelected": 0,
+          "witnessesSelected": 0,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        },
+        "selectAll": {
+          "selected": 1159,
+          "ms": 1340223,
+          "failingSelected": 0,
+          "witnessesSelected": 0,
+          "negativesSelected": 1,
+          "missed": [],
+          "falseGreen": false
+        }
+      }
+    },
+    {
+      "id": "neg-codeintel-diagnostics",
+      "split": "blind",
+      "mechanismGroup": "G-negative-constant",
+      "mechanismClass": "runtime",
+      "cohort": "original-29",
+      "failing": [
+        "tests/core/diagnostics.test.js"
+      ],
+      "witnesses": [],
+      "negatives": [
+        "tests/hooks/c97ChainFailureDiagnostics.test.js"
+      ],
+      "methods": {
+        "uve": {
+          "selected": 861,
+          "ms": 1257926,
+          "failingSelected": 1,
+          "witnessesSelected": 0,
+          "negativesSelected": 1,
+          "missed": [],
+          "falseGreen": false
+        },
+        "grep": {
+          "selected": 42,
+          "ms": 81728,
+          "failingSelected": 1,
+          "witnessesSelected": 0,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        },
+        "importPath": {
+          "selected": 6,
+          "ms": 4168,
+          "failingSelected": 1,
+          "witnessesSelected": 0,
+          "negativesSelected": 1,
+          "missed": [],
+          "falseGreen": false
+        },
+        "selectAll": {
+          "selected": 1159,
+          "ms": 1340223,
+          "failingSelected": 1,
+          "witnessesSelected": 0,
+          "negativesSelected": 1,
+          "missed": [],
+          "falseGreen": false
+        }
+      }
+    },
+    {
+      "id": "neg-uve-semantic-decision-key",
+      "split": "blind",
+      "mechanismGroup": "G-negative-shared-literal",
+      "mechanismClass": "runtime",
+      "cohort": "original-29",
+      "failing": [],
+      "witnesses": [],
+      "negatives": [
+        "tests/decision/registry.test.js"
+      ],
+      "methods": {
+        "uve": {
+          "selected": 863,
+          "ms": 1242569,
+          "failingSelected": 0,
+          "witnessesSelected": 0,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        },
+        "grep": {
+          "selected": 3,
+          "ms": 64,
+          "failingSelected": 0,
+          "witnessesSelected": 0,
+          "negativesSelected": 1,
+          "missed": [],
+          "falseGreen": false
+        },
+        "importPath": {
+          "selected": 1,
+          "ms": 5511,
+          "failingSelected": 0,
+          "witnessesSelected": 0,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        },
+        "selectAll": {
+          "selected": 1159,
+          "ms": 1340223,
+          "failingSelected": 0,
+          "witnessesSelected": 0,
+          "negativesSelected": 1,
+          "missed": [],
+          "falseGreen": false
+        }
+      }
+    },
+    {
+      "id": "env-salvaged-tool-name@both-copies",
+      "split": "blind",
+      "mechanismGroup": "G-env-var-mirror",
+      "mechanismClass": "runtime",
+      "cohort": "mirror-variant",
+      "failing": [],
+      "witnesses": [],
+      "negatives": [],
+      "methods": {
+        "uve": {
+          "selected": 1159,
+          "ms": 1340223,
+          "failingSelected": 0,
+          "witnessesSelected": 0,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        },
+        "grep": {
+          "selected": 19,
+          "ms": 43917,
+          "failingSelected": 0,
+          "witnessesSelected": 0,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        },
+        "importPath": {
+          "selected": 0,
+          "ms": 0,
+          "failingSelected": 0,
+          "witnessesSelected": 0,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        },
+        "selectAll": {
+          "selected": 1159,
+          "ms": 1340223,
+          "failingSelected": 0,
+          "witnessesSelected": 0,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        }
+      }
+    },
+    {
+      "id": "env-ledger-sweep-probability@both-copies",
+      "split": "blind",
+      "mechanismGroup": "G-env-var-mirror",
+      "mechanismClass": "runtime",
+      "cohort": "mirror-variant",
+      "failing": [],
+      "witnesses": [],
+      "negatives": [],
+      "methods": {
+        "uve": {
+          "selected": 1159,
+          "ms": 1340223,
+          "failingSelected": 0,
+          "witnessesSelected": 0,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        },
+        "grep": {
+          "selected": 121,
+          "ms": 347757,
+          "failingSelected": 0,
+          "witnessesSelected": 0,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        },
+        "importPath": {
+          "selected": 0,
+          "ms": 0,
+          "failingSelected": 0,
+          "witnessesSelected": 0,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        },
+        "selectAll": {
+          "selected": 1159,
+          "ms": 1340223,
+          "failingSelected": 0,
+          "witnessesSelected": 0,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        }
+      }
+    },
+    {
+      "id": "pair-cli-default-deadline",
+      "split": "blind",
+      "mechanismGroup": "G-cli-deadline",
+      "mechanismClass": "runtime",
+      "cohort": "paired-new",
+      "failing": [
+        "tests/cli/cliDeadline.test.js"
+      ],
+      "witnesses": [
+        "tests/cli/cliDeadline.test.js"
+      ],
+      "negatives": [],
+      "methods": {
+        "uve": {
+          "selected": 837,
+          "ms": 1236640,
+          "failingSelected": 1,
+          "witnessesSelected": 1,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        },
+        "grep": {
+          "selected": 156,
+          "ms": 356802,
+          "failingSelected": 1,
+          "witnessesSelected": 1,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        },
+        "importPath": {
+          "selected": 3,
+          "ms": 12165,
+          "failingSelected": 1,
+          "witnessesSelected": 1,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        },
+        "selectAll": {
+          "selected": 1159,
+          "ms": 1340223,
+          "failingSelected": 1,
+          "witnessesSelected": 1,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        }
+      }
+    },
+    {
+      "id": "pair-cli-update-deadline-neutral",
+      "split": "blind",
+      "mechanismGroup": "G-cli-deadline",
+      "mechanismClass": "runtime",
+      "cohort": "paired-new",
+      "failing": [],
+      "witnesses": [],
+      "negatives": [
+        "tests/cli/cliDeadline.test.js",
+        "tests/rescue/recoveryState.test.js"
+      ],
+      "methods": {
+        "uve": {
+          "selected": 837,
+          "ms": 1236640,
+          "failingSelected": 0,
+          "witnessesSelected": 0,
+          "negativesSelected": 1,
+          "missed": [],
+          "falseGreen": false
+        },
+        "grep": {
+          "selected": 156,
+          "ms": 356802,
+          "failingSelected": 0,
+          "witnessesSelected": 0,
+          "negativesSelected": 1,
+          "missed": [],
+          "falseGreen": false
+        },
+        "importPath": {
+          "selected": 3,
+          "ms": 12165,
+          "failingSelected": 0,
+          "witnessesSelected": 0,
+          "negativesSelected": 1,
+          "missed": [],
+          "falseGreen": false
+        },
+        "selectAll": {
+          "selected": 1159,
+          "ms": 1340223,
+          "failingSelected": 0,
+          "witnessesSelected": 0,
+          "negativesSelected": 2,
+          "missed": [],
+          "falseGreen": false
+        }
+      }
+    },
+    {
+      "id": "pair-npm-install-timeout",
+      "split": "blind",
+      "mechanismGroup": "G-cli-deadline",
+      "mechanismClass": "parity",
+      "cohort": "paired-new",
+      "failing": [
+        "tests/cli/cliDeadline.test.js"
+      ],
+      "witnesses": [
+        "tests/cli/cliDeadline.test.js"
+      ],
+      "negatives": [
+        "tests/core/update.test.js"
+      ],
+      "methods": {
+        "uve": {
+          "selected": 863,
+          "ms": 1248628,
+          "failingSelected": 1,
+          "witnessesSelected": 1,
+          "negativesSelected": 1,
+          "missed": [],
+          "falseGreen": false
+        },
+        "grep": {
+          "selected": 277,
+          "ms": 402124,
+          "failingSelected": 1,
+          "witnessesSelected": 1,
+          "negativesSelected": 1,
+          "missed": [],
+          "falseGreen": false
+        },
+        "importPath": {
+          "selected": 7,
+          "ms": 4359,
+          "failingSelected": 0,
+          "witnessesSelected": 0,
+          "negativesSelected": 1,
+          "missed": [
+            "tests/cli/cliDeadline.test.js"
+          ],
+          "falseGreen": true
+        },
+        "selectAll": {
+          "selected": 1159,
+          "ms": 1340223,
+          "failingSelected": 1,
+          "witnessesSelected": 1,
+          "negativesSelected": 1,
+          "missed": [],
+          "falseGreen": false
+        }
+      }
+    },
+    {
+      "id": "pair-npm-query-timeout",
+      "split": "blind",
+      "mechanismGroup": "G-cli-deadline",
+      "mechanismClass": "runtime",
+      "cohort": "paired-new",
+      "failing": [],
+      "witnesses": [],
+      "negatives": [
+        "tests/core/update.test.js"
+      ],
+      "methods": {
+        "uve": {
+          "selected": 863,
+          "ms": 1248628,
+          "failingSelected": 0,
+          "witnessesSelected": 0,
+          "negativesSelected": 1,
+          "missed": [],
+          "falseGreen": false
+        },
+        "grep": {
+          "selected": 277,
+          "ms": 402124,
+          "failingSelected": 0,
+          "witnessesSelected": 0,
+          "negativesSelected": 1,
+          "missed": [],
+          "falseGreen": false
+        },
+        "importPath": {
+          "selected": 7,
+          "ms": 4359,
+          "failingSelected": 0,
+          "witnessesSelected": 0,
+          "negativesSelected": 1,
+          "missed": [],
+          "falseGreen": false
+        },
+        "selectAll": {
+          "selected": 1159,
+          "ms": 1340223,
+          "failingSelected": 0,
+          "witnessesSelected": 0,
+          "negativesSelected": 1,
+          "missed": [],
+          "falseGreen": false
+        }
+      }
+    },
+    {
+      "id": "pair-status-omp-agent-label",
+      "split": "blind",
+      "mechanismGroup": "G-status-label",
+      "mechanismClass": "runtime",
+      "cohort": "paired-new",
+      "failing": [],
+      "witnesses": [],
+      "negatives": [
+        "tests/cli/statusCommand.test.js",
+        "tests/integration/installPipeline.omp.test.js"
+      ],
+      "methods": {
+        "uve": {
+          "selected": 841,
+          "ms": 1237054,
+          "failingSelected": 0,
+          "witnessesSelected": 0,
+          "negativesSelected": 2,
+          "missed": [],
+          "falseGreen": false
+        },
+        "grep": {
+          "selected": 593,
+          "ms": 1008658,
+          "failingSelected": 0,
+          "witnessesSelected": 0,
+          "negativesSelected": 2,
+          "missed": [],
+          "falseGreen": false
+        },
+        "importPath": {
+          "selected": 4,
+          "ms": 414,
+          "failingSelected": 0,
+          "witnessesSelected": 0,
+          "negativesSelected": 1,
+          "missed": [],
+          "falseGreen": false
+        },
+        "selectAll": {
+          "selected": 1159,
+          "ms": 1340223,
+          "failingSelected": 0,
+          "witnessesSelected": 0,
+          "negativesSelected": 2,
+          "missed": [],
+          "falseGreen": false
+        }
+      }
+    },
+    {
+      "id": "pair-status-omp-check-label",
+      "split": "blind",
+      "mechanismGroup": "G-status-label",
+      "mechanismClass": "runtime",
+      "cohort": "paired-new",
+      "failing": [
+        "tests/cli/statusCommand.test.js"
+      ],
+      "witnesses": [
+        "tests/cli/statusCommand.test.js"
+      ],
+      "negatives": [],
+      "methods": {
+        "uve": {
+          "selected": 841,
+          "ms": 1237054,
+          "failingSelected": 1,
+          "witnessesSelected": 1,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        },
+        "grep": {
+          "selected": 593,
+          "ms": 1008658,
+          "failingSelected": 1,
+          "witnessesSelected": 1,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        },
+        "importPath": {
+          "selected": 4,
+          "ms": 414,
+          "failingSelected": 1,
+          "witnessesSelected": 1,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        },
+        "selectAll": {
+          "selected": 1159,
+          "ms": 1340223,
+          "failingSelected": 1,
+          "witnessesSelected": 1,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        }
+      }
+    },
+    {
+      "id": "pair-pm-bun-declared",
+      "split": "dev",
+      "mechanismGroup": "G-pm-detect",
+      "mechanismClass": "runtime",
+      "cohort": "paired-new",
+      "failing": [
+        "tests/context/detectProjectContext.test.js"
+      ],
+      "witnesses": [
+        "tests/context/detectProjectContext.test.js"
+      ],
+      "negatives": [],
+      "methods": {
+        "uve": {
+          "selected": 908,
+          "ms": 1269785,
+          "failingSelected": 1,
+          "witnessesSelected": 1,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        },
+        "grep": {
+          "selected": 34,
+          "ms": 75249,
+          "failingSelected": 1,
+          "witnessesSelected": 1,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        },
+        "importPath": {
+          "selected": 0,
+          "ms": 0,
+          "failingSelected": 0,
+          "witnessesSelected": 0,
+          "negativesSelected": 0,
+          "missed": [
+            "tests/context/detectProjectContext.test.js"
+          ],
+          "falseGreen": true
+        },
+        "selectAll": {
+          "selected": 1159,
+          "ms": 1340223,
+          "failingSelected": 1,
+          "witnessesSelected": 1,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        }
+      }
+    },
+    {
+      "id": "pair-pm-bun-lockb",
+      "split": "dev",
+      "mechanismGroup": "G-pm-detect",
+      "mechanismClass": "runtime",
+      "cohort": "paired-new",
+      "failing": [
+        "tests/context/detectProjectContext.test.js"
+      ],
+      "witnesses": [
+        "tests/context/detectProjectContext.test.js"
+      ],
+      "negatives": [],
+      "methods": {
+        "uve": {
+          "selected": 908,
+          "ms": 1269785,
+          "failingSelected": 1,
+          "witnessesSelected": 1,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        },
+        "grep": {
+          "selected": 34,
+          "ms": 75249,
+          "failingSelected": 1,
+          "witnessesSelected": 1,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        },
+        "importPath": {
+          "selected": 0,
+          "ms": 0,
+          "failingSelected": 0,
+          "witnessesSelected": 0,
+          "negativesSelected": 0,
+          "missed": [
+            "tests/context/detectProjectContext.test.js"
+          ],
+          "falseGreen": true
+        },
+        "selectAll": {
+          "selected": 1159,
+          "ms": 1340223,
+          "failingSelected": 1,
+          "witnessesSelected": 1,
+          "negativesSelected": 0,
+          "missed": [],
+          "falseGreen": false
+        }
+      }
+    },
+    {
+      "id": "pair-techintel-lifecycle-neutral",
+      "split": "blind",
+      "mechanismGroup": "G-negative-constant",
+      "mechanismClass": "runtime",
+      "cohort": "paired-new",
+      "failing": [],
+      "witnesses": [],
+      "negatives": [
+        "tests/hooks/operationLifecycle.test.js",
+        "tests/techIntel/lifecycle.test.js"
+      ],
+      "methods": {
+        "uve": {
+          "selected": 885,
+          "ms": 1265829,
+          "failingSelected": 0,
+          "witnessesSelected": 0,
+          "negativesSelected": 2,
+          "missed": [],
+          "falseGreen": false
+        },
+        "grep": {
+          "selected": 34,
+          "ms": 91958,
+          "failingSelected": 0,
+          "witnessesSelected": 0,
+          "negativesSelected": 1,
+          "missed": [],
+          "falseGreen": false
+        },
+        "importPath": {
+          "selected": 7,
+          "ms": 6709,
+          "failingSelected": 0,
+          "witnessesSelected": 0,
+          "negativesSelected": 1,
+          "missed": [],
+          "falseGreen": false
+        },
+        "selectAll": {
+          "selected": 1159,
+          "ms": 1340223,
+          "failingSelected": 0,
+          "witnessesSelected": 0,
+          "negativesSelected": 2,
+          "missed": [],
+          "falseGreen": false
+        }
+      }
+    }
+  ],
+  "universe": 1159,
+  "universeMs": 1340223
+}

@@ -7,10 +7,6 @@ import { fileURLToPath } from 'node:url';
 import {
   aggregatePanelVerdicts,
   parseVerdictBlock,
-} from '../../src/core/reviewPanelAggregate.js';
-import {
-  aggregatePanelVerdicts as aggregatePanelVerdictsTwin,
-  parseVerdictBlock as parseVerdictBlockTwin,
 } from '../../template_project/.claude/ukit/index/review-panel-aggregate.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -62,7 +58,6 @@ describe('aggregatePanelVerdicts', () => {
     const shared = res.agreementMap.find((e) => e.finding === SHARED_MINOR);
     expect(shared).toBeTruthy();
     expect([...shared.members].sort()).toEqual(['code', 'smart']);
-    expect(aggregatePanelVerdictsTwin([APPROVED_SMART, APPROVED_CODE])).toEqual(res);
   });
 
   it('returns changes_requested on 1 CRITICAL + 1 APPROVED; critical finding is high-signal', () => {
@@ -71,7 +66,6 @@ describe('aggregatePanelVerdicts', () => {
     const hs = res.highSignal.find((e) => e.finding === CRITICAL_FINDING);
     expect(hs).toBeTruthy();
     expect(hs.members).toEqual(['smart']);
-    expect(aggregatePanelVerdictsTwin([CRITICAL_SMART, APPROVED_LITE])).toEqual(res);
   });
 
   it('counts an unparsable block as absent and names it in unparsed', () => {
@@ -80,7 +74,6 @@ describe('aggregatePanelVerdicts', () => {
     expect(res.unparsed[0]).toContain('verdict[0]');
     // one approval only → not a 2-member consensus
     expect(res.verdict).toBe('approved_minor');
-    expect(aggregatePanelVerdictsTwin([MALFORMED, APPROVED_LITE])).toEqual(res);
   });
 
   it('returns changes_requested when ≥2 members request changes', () => {
@@ -90,20 +83,17 @@ describe('aggregatePanelVerdicts', () => {
     expect(res.verdict).toBe('changes_requested');
     // identical finding reported by 2 members → high signal
     expect(res.highSignal.some((e) => e.members.length >= 2)).toBe(true);
-    expect(aggregatePanelVerdictsTwin([a, b])).toEqual(res);
   });
 
   it('a lone CHANGES-REQUESTED blocks approval (W3-AGG1)', () => {
     const res = aggregatePanelVerdicts([APPROVED_SMART, verdictBlock({ member: 'code', verdict: 'CHANGES-REQUESTED' })]);
     expect(res.verdict).toBe('changes_requested');
-    expect(aggregatePanelVerdictsTwin([APPROVED_SMART, verdictBlock({ member: 'code', verdict: 'CHANGES-REQUESTED' })])).toEqual(res);
   });
 
   it('zero parseable blocks fails closed, never approved_minor (W3-AGG2)', () => {
     const res = aggregatePanelVerdicts([MALFORMED, MALFORMED]);
     expect(res.verdict).toBe('changes_requested');
     expect(res.unparsed.length).toBe(2);
-    expect(aggregatePanelVerdictsTwin([MALFORMED, MALFORMED])).toEqual(res);
   });
 
   it('non-canonical finding formats still classify criticals (W3-AGG3)', () => {
@@ -120,7 +110,6 @@ describe('aggregatePanelVerdicts', () => {
     const res = aggregatePanelVerdicts([loose]);
     expect(res.verdict).toBe('changes_requested');
     expect(res.highSignal.length).toBeGreaterThan(0);
-    expect(aggregatePanelVerdictsTwin([loose])).toEqual(res);
   });
 
   it('fails closed on an empty panel — zero parseable blocks is never a minor approval', () => {
@@ -128,7 +117,6 @@ describe('aggregatePanelVerdicts', () => {
     expect(res.verdict).toBe('changes_requested');
     expect(res.agreementMap).toEqual([]);
     expect(res.unparsed).toEqual([]);
-    expect(aggregatePanelVerdictsTwin([])).toEqual(res);
   });
 });
 
@@ -192,7 +180,6 @@ describe('aggregatePanelVerdicts — VERIFICATION_RERUN NOT_RUN never approves',
     ];
     const res = aggregatePanelVerdicts(blocks);
     expect(res.verdict).toBe('changes_requested');
-    expect(aggregatePanelVerdictsTwin(blocks)).toEqual(res);
   });
 
   it('a single NOT_RUN APPROVED block beside a PASS approval does not reach approved', () => {
@@ -204,7 +191,6 @@ describe('aggregatePanelVerdicts — VERIFICATION_RERUN NOT_RUN never approves',
     expect(res.verdict).not.toBe('approved');
     expect(res.verdict).not.toBe('approved_minor');
     expect(res.verdict).toBe('changes_requested');
-    expect(aggregatePanelVerdictsTwin(blocks)).toEqual(res);
   });
 
   it('read-only review declaring N/A with a placeholder command (no required checks) is not blocked', () => {
@@ -216,7 +202,6 @@ describe('aggregatePanelVerdicts — VERIFICATION_RERUN NOT_RUN never approves',
     ];
     const res = aggregatePanelVerdicts(blocks);
     expect(res.verdict).toBe('approved');
-    expect(aggregatePanelVerdictsTwin(blocks)).toEqual(res);
   });
 
   it('inline status on the heading line is honored (NOT_RUN blocks, PASS does not)', () => {
@@ -231,10 +216,6 @@ describe('aggregatePanelVerdicts — VERIFICATION_RERUN NOT_RUN never approves',
       inline('code', 'PASS — 12 pass / 0 fail'),
     ]);
     expect(ok.verdict).toBe('approved');
-    expect(aggregatePanelVerdictsTwin([
-      inline('smart', 'NOT_RUN — could not execute yarn test in sandbox'),
-      inline('code', 'NOT_RUN — timed out before completion'),
-    ])).toEqual(res);
   });
 
   it('a literal template echo (PASS | FAIL | …) is never counted as PASS evidence', () => {
@@ -246,7 +227,6 @@ describe('aggregatePanelVerdicts — VERIFICATION_RERUN NOT_RUN never approves',
     expect(res.verdict).toBe('approved');
     const oneChanges = aggregatePanelVerdicts([echo('smart'), verifiedBlock({ member: 'code', verdict: 'CHANGES-REQUESTED', result: 'FAIL — 1 fail' })]);
     expect(oneChanges.verdict).toBe('changes_requested');
-    expect(aggregatePanelVerdictsTwin([echo('smart'), echo('code')])).toEqual(res);
   });
 });
 
@@ -261,21 +241,18 @@ describe('aggregatePanelVerdicts — VERIFICATION_RERUN FAIL and contradictions 
     ];
     const res = aggregatePanelVerdicts(blocks);
     expect(res.verdict).toBe('changes_requested');
-    expect(aggregatePanelVerdictsTwin(blocks)).toEqual(res);
   });
 
   it('header PASS with contradictory indented result NOT_RUN still blocks', () => {
     const contradictory = (member) => `## Reviewer Verdict\nPANEL_MEMBER: ${member}\nVERDICT: APPROVED\nVERIFICATION_RERUN: PASS\n  result: NOT_RUN — command never executed in this session\n`;
     const res = aggregatePanelVerdicts([contradictory('smart'), contradictory('code')]);
     expect(res.verdict).toBe('changes_requested');
-    expect(aggregatePanelVerdictsTwin([contradictory('smart'), contradictory('code')])).toEqual(res);
   });
 
   it('header NOT_RUN with contradictory indented result PASS still blocks', () => {
     const contradictory = (member) => `## Reviewer Verdict\nPANEL_MEMBER: ${member}\nVERDICT: APPROVED\nVERIFICATION_RERUN: NOT_RUN — sandbox unavailable\n  result: PASS — 5 pass / 0 fail\n`;
     const res = aggregatePanelVerdicts([contradictory('smart'), contradictory('code')]);
     expect(res.verdict).toBe('changes_requested');
-    expect(aggregatePanelVerdictsTwin([contradictory('smart'), contradictory('code')])).toEqual(res);
   });
 
   it('one FAIL block beside a clean PASS approval prevents panel approval', () => {
@@ -285,14 +262,12 @@ describe('aggregatePanelVerdicts — VERIFICATION_RERUN FAIL and contradictions 
     ];
     const res = aggregatePanelVerdicts(blocks);
     expect(res.verdict).toBe('changes_requested');
-    expect(aggregatePanelVerdictsTwin(blocks)).toEqual(res);
   });
 
   it('agreeing PASS on header and result line still approves (no false block)', () => {
     const agreeing = (member) => `## Reviewer Verdict\nPANEL_MEMBER: ${member}\nVERDICT: APPROVED\nVERIFICATION_RERUN: PASS\n  result: PASS — 12 pass / 0 fail\n`;
     const res = aggregatePanelVerdicts([agreeing('smart'), agreeing('code')]);
     expect(res.verdict).toBe('approved');
-    expect(aggregatePanelVerdictsTwin([agreeing('smart'), agreeing('code')])).toEqual(res);
   });
 });
 
@@ -309,7 +284,6 @@ describe('aggregatePanelVerdicts — N/A beside a declared executable command fa
     ];
     const res = aggregatePanelVerdicts(blocks);
     expect(res.verdict).toBe('changes_requested');
-    expect(aggregatePanelVerdictsTwin(blocks)).toEqual(res);
   });
 
   it('one N/A-with-command block beside a PASS approval still prevents panel approval', () => {
@@ -319,7 +293,6 @@ describe('aggregatePanelVerdicts — N/A beside a declared executable command fa
     ];
     const res = aggregatePanelVerdicts(blocks);
     expect(res.verdict).toBe('changes_requested');
-    expect(aggregatePanelVerdictsTwin(blocks)).toEqual(res);
   });
 
   it('N/A with no command line stays a legitimate no-check review', () => {
@@ -329,14 +302,12 @@ describe('aggregatePanelVerdicts — N/A beside a declared executable command fa
     ];
     const res = aggregatePanelVerdicts(blocks);
     expect(res.verdict).toBe('approved');
-    expect(aggregatePanelVerdictsTwin(blocks)).toEqual(res);
   });
 
   it('N/A inline with an indented executable command child fails closed', () => {
     const block = (member) => `## Reviewer Verdict\nPANEL_MEMBER: ${member}\nVERDICT: APPROVED\nVERIFICATION_RERUN: N/A — read-only\n  command: yarn test\n  result: N/A — never ran\n`;
     const res = aggregatePanelVerdicts([block('smart'), block('code')]);
     expect(res.verdict).toBe('changes_requested');
-    expect(aggregatePanelVerdictsTwin([block('smart'), block('code')])).toEqual(res);
   });
 });
 
@@ -351,14 +322,12 @@ describe('aggregatePanelVerdicts — heading layout and repeated evidence fail c
     const block = (member) => `## Reviewer Verdict\nPANEL_MEMBER: ${member}\nVERDICT: APPROVED\nVERIFICATION_RERUN:\n  result: NOT_RUN — required re-run never executed\nNEXT_STATUS_FOR_INDEX: approved\n`;
     const res = aggregatePanelVerdicts([block('smart'), block('code')]);
     expect(res.verdict).toBe('changes_requested');
-    expect(aggregatePanelVerdictsTwin([block('smart'), block('code')])).toEqual(res);
   });
 
   it('result: FAIL as the heading\'s first child blocks approval', () => {
     const block = (member) => `## Reviewer Verdict\nPANEL_MEMBER: ${member}\nVERDICT: APPROVED\nVERIFICATION_RERUN:\n  result: FAIL — 0 pass / 3 fail\n`;
     const res = aggregatePanelVerdicts([block('smart'), block('code')]);
     expect(res.verdict).toBe('changes_requested');
-    expect(aggregatePanelVerdictsTwin([block('smart'), block('code')])).toEqual(res);
   });
 
   it('result: NOT_RUN as first child is still read when a PASS header precedes it (repeated headers)', () => {
@@ -374,7 +343,6 @@ describe('aggregatePanelVerdicts — heading layout and repeated evidence fail c
     ].join('\n');
     const res = aggregatePanelVerdicts([block('smart'), block('code')]);
     expect(res.verdict).toBe('changes_requested');
-    expect(aggregatePanelVerdictsTwin([block('smart'), block('code')])).toEqual(res);
   });
 
   it('contradictory repeated result lines under one header block (FAIL/NOT_RUN dominate)', () => {
@@ -389,7 +357,6 @@ describe('aggregatePanelVerdicts — heading layout and repeated evidence fail c
     ].join('\n');
     const res = aggregatePanelVerdicts([block('smart'), block('code')]);
     expect(res.verdict).toBe('changes_requested');
-    expect(aggregatePanelVerdictsTwin([block('smart'), block('code')])).toEqual(res);
   });
 
   it('a PASS buried before a NOT_RUN under one header does not approve', () => {
@@ -404,14 +371,12 @@ describe('aggregatePanelVerdicts — heading layout and repeated evidence fail c
     ].join('\n');
     const res = aggregatePanelVerdicts([block('smart'), block('code')]);
     expect(res.verdict).toBe('changes_requested');
-    expect(aggregatePanelVerdictsTwin([block('smart'), block('code')])).toEqual(res);
   });
 
   it('agreeing PASS header + first-child result PASS still approves (no false block)', () => {
     const block = (member) => `## Reviewer Verdict\nPANEL_MEMBER: ${member}\nVERDICT: APPROVED\nVERIFICATION_RERUN: PASS\n  result: PASS — 12 pass / 0 fail\n`;
     const res = aggregatePanelVerdicts([block('smart'), block('code')]);
     expect(res.verdict).toBe('approved');
-    expect(aggregatePanelVerdictsTwin([block('smart'), block('code')])).toEqual(res);
   });
 });
 
@@ -427,7 +392,6 @@ describe('aggregatePanelVerdicts — underscore verdict aliases parse, blocking 
     const parsed = parseVerdictBlock('VERDICT: critical_block\nPANEL_MEMBER: smart\n');
     expect(parsed).not.toBeNull();
     expect(parsed.verdict).toBe('CRITICAL');
-    expect(parseVerdictBlockTwin('VERDICT: critical_block\nPANEL_MEMBER: smart\n').verdict).toBe('CRITICAL');
 
     const blocks = [
       '## Reviewer Verdict\nPANEL_MEMBER: smart\nVERDICT: critical_block\n',
@@ -437,7 +401,6 @@ describe('aggregatePanelVerdicts — underscore verdict aliases parse, blocking 
     const res = aggregatePanelVerdicts(blocks);
     expect(res.verdict).toBe('changes_requested');
     expect(res.unparsed).toEqual([]);
-    expect(aggregatePanelVerdictsTwin(blocks)).toEqual(res);
   });
 
   it('VERDICT: changes_requested is the same blocking vote as CHANGES-REQUESTED', () => {
@@ -451,7 +414,6 @@ describe('aggregatePanelVerdicts — underscore verdict aliases parse, blocking 
     const res = aggregatePanelVerdicts(blocks);
     expect(res.verdict).toBe('changes_requested');
     expect(res.unparsed).toEqual([]);
-    expect(aggregatePanelVerdictsTwin(blocks)).toEqual(res);
   });
 
   it('VERDICT: APPROVED_WITH_MINOR votes as APPROVED-WITH-MINOR (two of them → approved_minor)', () => {
@@ -465,7 +427,6 @@ describe('aggregatePanelVerdicts — underscore verdict aliases parse, blocking 
     const res = aggregatePanelVerdicts(blocks);
     expect(res.verdict).toBe('approved_minor');
     expect(res.unparsed).toEqual([]);
-    expect(aggregatePanelVerdictsTwin(blocks)).toEqual(res);
   });
 
   it('an unknown verdict string still never votes — named in unparsed, never an approval', () => {
@@ -476,7 +437,6 @@ describe('aggregatePanelVerdicts — underscore verdict aliases parse, blocking 
     const res = aggregatePanelVerdicts(blocks);
     expect(res.unparsed.length).toBe(1);
     expect(res.verdict).toBe('approved_minor');
-    expect(aggregatePanelVerdictsTwin(blocks)).toEqual(res);
   });
 });
 

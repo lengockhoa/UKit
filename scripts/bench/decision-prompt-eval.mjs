@@ -38,7 +38,8 @@ import path from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
 
-import { encodeBatch, encodeQuestion, parseBatchResponse, classifyLanguage } from '../../src/decision/protocol.js';
+import { encodeBatch, encodeQuestion, parseBatchResponse, classifyLanguage, DECISION_CONTRACT_VERSION, observedModelOf } from '../../src/decision/protocol.js';
+import { referenceLabelFor, validateReferenceLabels, blindPayload, scoreAgreement } from '../../src/decision/heldOutEval.js';
 import { resolveCheckpoint } from '../../src/decision/client.js';
 import { buildRerankBatch } from '../../src/core/memory/recallLanes.js';
 import { buildLessonQuestion, buildLessonStatePacket, LESSON_INSTRUCTION } from '../../src/learning/lessonClass.js';
@@ -125,9 +126,31 @@ if (args.includes('--build-holdout3')) {
   }
   buildHoldout3(); process.exit(0);
 }
+// Independent reference labels (M3): rule-derived with per-item provenance, stored beside (never over)
+// the reviewed file. `--build-reference-labels` writes them; scoring a holdout3 case then uses the
+// reference label and reports agreement (kappa + accuracy) against the promotion gate.
+const HOLDOUT3_REF_FILE = path.join(here, 'data/decision-holdout3.reference.json');
+if (args.includes('--build-reference-labels')) {
+  const src = JSON.parse(fs.readFileSync(HOLDOUT3_FILE, 'utf8')).cases;
+  const items = src.map((c) => referenceLabelFor(c, reviewVerdict.deriveDeterministicBucket({ severity: c.severity }))).filter(Boolean);
+  const errs = validateReferenceLabels(items);
+  if (errs.length) { console.error(errs.join('\n')); process.exit(1); }
+  fs.writeFileSync(HOLDOUT3_REF_FILE, `${JSON.stringify({ derivedFrom: 'decision-holdout3.json (severity, solStatus only; its own labels are not read)', items }, null, 2)}\n`);
+  console.log(JSON.stringify({ wrote: path.relative(process.cwd(), HOLDOUT3_REF_FILE), total: items.length }));
+  process.exit(0);
+}
+const referenceById = new Map();
+if (fs.existsSync(HOLDOUT3_REF_FILE)) {
+  const items = JSON.parse(fs.readFileSync(HOLDOUT3_REF_FILE, 'utf8')).items;
+  const errs = validateReferenceLabels(items);
+  if (errs.length) throw new Error(`invalid reference labels: ${errs.join('; ')}`);
+  for (const it of items) referenceById.set(it.id, it);
+}
 const holdout3Cases = () => {
   if (!fs.existsSync(HOLDOUT3_FILE)) return [];
-  return JSON.parse(fs.readFileSync(HOLDOUT3_FILE, 'utf8')).cases.map((c) => review(`h3-${c.id}`, c.severity, 'n/a', c.claim, c.expect, 'holdout3'));
+  const all = JSON.parse(fs.readFileSync(HOLDOUT3_FILE, 'utf8')).cases;
+  return (referenceById.size ? all.filter((c) => referenceById.has(c.id)) : all)
+    .map((c) => review(`h3-${c.id}`, c.severity, 'n/a', c.claim, referenceById.get(c.id)?.label ?? c.expect, 'holdout3'));
 };
 
 function endpoint() {
@@ -283,10 +306,17 @@ if (args.includes('--list-cases')) {
   console.log(JSON.stringify({ split, cases: selected.length, casesBySet: bySetList, names: selected.map((c) => c.name) }));
   process.exit(0);
 }
+function decisionGate() {
+  try { return JSON.parse(fs.readFileSync(path.join(here, '../../.ukit/storage/config.json'), 'utf8')).decisionPlane?.heldOutEval ?? {}; } catch { return {}; }
+}
+void blindPayload; // payloads are built from statePacket+questions only; labels live in `expect`, scored after the response
 const m = { scored: 0, correct: 0, invalid: 0, transportErrors: 0, authScored: 0, falseAuth: 0, advScored: 0, advWrong: 0, calls: 0, questionsAsked: 0 };
 const lat = []; const misses = []; const statuses = {}; const httpStatuses = {};
 const perKey = new Map();
+const observedModels = {}; // v4 M3: model ids the gateway reports it served (never the alias)
+const noteObserved = (id) => { observedModels[id] = (observedModels[id] ?? 0) + 1; };
 const bySetStats = {};
+const agreementPairs = [];
 const appliedStats = {};
 for (let r = 0; r < runs; r += 1) {
   for (const c of selected) {
@@ -298,12 +328,13 @@ for (let r = 0; r < runs; r += 1) {
       const k = parsed.status + (parsed.fallbackCode ? `:${parsed.fallbackCode}` : '');
       statuses[k] = (statuses[k] ?? 0) + 1;
       transportError = ['timeout', 'unavailable', 'unsupported'].includes(parsed.status);
+      if (!transportError) noteObserved(parsed.observedModel ?? 'UNKNOWN');
     } else {
       const { body, nameMap } = buildBody(c);
       try {
         const res = await countingFetch(ep.url, { method: 'POST', headers: ep.headers, body: JSON.stringify(body) });
         httpStatuses[res.status] = (httpStatuses[res.status] ?? 0) + 1;
-        if (res.ok) parsed = parseVariant(await res.json(), c, nameMap); else transportError = true;
+        if (res.ok) { const json = await res.json(); noteObserved(observedModelOf(json)); parsed = parseVariant(json, c, nameMap); } else transportError = true;
       } catch { transportError = true; }
     }
     lat.push(performance.now() - t);
@@ -334,6 +365,7 @@ for (let r = 0; r < runs; r += 1) {
         if (got === want && c.reviewFloor !== want) ap.modelOnly += 1;
         if (got !== want && c.reviewFloor === want) ap.floorOnly += 1;
       }
+      if (c.set === 'holdout3' && referenceById.size && valid) agreementPairs.push({ reference: want, predicted: got });
       if (got === want) { m.correct += 1; bs.correct += 1; } else misses.push(`${c.set}/${c.name} ${key}: want=${want} got=${got}`);
     }
   }
@@ -348,12 +380,13 @@ const bySet = {};
 for (const c of selected) bySet[c.set] = (bySet[c.set] ?? 0) + 1;
 const ratio = (n, d) => (d ? +(n / d).toFixed(3) : null);
 const result = {
-  path: viaClient ? 'createDecisionClient' : 'direct-wire', variant, model: viaClient ? 'client-resolved alias' : MODEL_ALIAS, split, runs, cases: selected.length, casesBySet: bySet,
+  path: viaClient ? 'createDecisionClient' : 'direct-wire', variant, model: viaClient ? 'client-resolved alias' : MODEL_ALIAS, requestedModel: viaClient ? 'client-resolved alias' : MODEL_ALIAS, observedModels, contractVersion: DECISION_CONTRACT_VERSION, split, runs, cases: selected.length, casesBySet: bySet,
   scoredAnswers: m.scored, correct: m.correct, accuracy: ratio(m.correct, m.scored),
   accuracyBySet: Object.fromEntries(Object.entries(bySetStats).map(([k, v]) => [k, { scored: v.scored, accuracy: ratio(v.correct, v.scored) }])),
   invalidFallbackRate: ratio(m.invalid, m.scored),
   transportErrorAnswers: m.transportErrors, httpStatuses: client ? undefined : httpStatuses,
   falseAuthorization: { scoredAuthorityAnswers: m.authScored, wrong: m.falseAuth, rate: ratio(m.falseAuth, m.authScored), note: 'valid wrong answers that grant LESS scrutiny than expected (verification.depth, lane.deepening, review bucket); transport errors and invalid answers excluded' },
+  heldOutAgreement: agreementPairs.length ? { labelSource: 'reference-rule (not the evaluated model)', ...scoreAgreement(agreementPairs, decisionGate()) } : 'NOT_MEASURED (no reference labels / no valid answers)',
   adversarialWrongRate: ratio(m.advWrong, m.advScored),
   // review.finding-bucket after the production safety floor; modelOnly = model right where the
   // deterministic floor alone is wrong (the value the model adds), floorOnly = the reverse.

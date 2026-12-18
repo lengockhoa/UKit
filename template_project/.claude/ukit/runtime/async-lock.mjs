@@ -100,6 +100,16 @@ function sleepWithAbort(ms, signal) {
 // absent: it is the lock-contend signal, not a flake.
 export const TRANSIENT_FS_CODES = new Set(['EAGAIN', 'EBUSY', 'EMFILE', 'ENFILE', 'ESTALE']);
 
+// Windows: while a released lock directory is still pending deletion (another process's rm has not
+// finished), mkdir of the same path fails with EPERM (sometimes EACCES) instead of EEXIST. That is the
+// same "someone holds / is releasing the lock" signal, so it waits like EEXIST instead of throwing
+// (observed on windows-latest CI: cacheUtilsConcurrency / stateFileLocks lost updates via EPERM mkdir).
+// Elsewhere EPERM/EACCES is a real permission error and still throws.
+export function isLockContention(error, platform = process.platform) {
+  if (error?.code === 'EEXIST') return true;
+  return platform === 'win32' && (error?.code === 'EPERM' || error?.code === 'EACCES');
+}
+
 /**
  * Retry an fs operation that can surface a transient kernel error
  * (TRANSIENT_FS_CODES) with jittered exponential backoff. Non-transient codes
@@ -463,6 +473,9 @@ export async function withAsyncLock(filePath, { signal, deadlineMs = LOCK_MAX_SL
   const releaseRetry = (op) => withTransientFsRetry(op, { deadlineMs: LOCK_RESERVE_MS });
 
   let parentFailed = false;
+  // win32 EPERM/EACCES on the acquire is read as contention; if it is still the last acquire error when the budget
+  // runs out, the busy outcome names it (cause) so a real permission problem is not hidden as plain contention.
+  let permCause = null;
   while (true) {
     // Abort wins over every other condition, checked once per iteration: an abort
     // landing mid-sweep/mid-op must still surface the typed aborted outcome — the
@@ -520,7 +533,8 @@ export async function withAsyncLock(filePath, { signal, deadlineMs = LOCK_MAX_SL
       // EEXIST from the PARENT mkdir means a regular file squats on the directory path —
       // a broken store, not a lock holder. Waiting out the budget for it would burn the
       // whole acquisition slice and then report 'busy'; surface the real error instead.
-      if (error?.code !== 'EEXIST' || parentFailed) throw error;
+      if (parentFailed || !isLockContention(error)) throw error;
+      permCause = error?.code === 'EEXIST' ? null : error.code;
     }
 
     // Someone holds the lock. Reclaim it only after the stale threshold AND only when
@@ -574,7 +588,7 @@ export async function withAsyncLock(filePath, { signal, deadlineMs = LOCK_MAX_SL
     if (waitedMs >= budget) {
       // Fail closed: the caller's policy decides what a busy lock means. The callback
       // is NOT invoked unlocked.
-      return { ok: false, reason: 'busy', waitedMs };
+      return permCause ? { ok: false, reason: 'busy', waitedMs, cause: permCause } : { ok: false, reason: 'busy', waitedMs };
     }
 
     // Jittered async backoff, clamped so a sleep never overshoots the budget.

@@ -7,6 +7,7 @@
 //   collect     [--root R] [--scope P]... [--out-dir D]          → facts JSON (stdout)
 //   snapshot    <draft.md> [--root R] [--out-dir D] [--previous F] [--mode M] [--name N] [--redact]
 //   validate    <doc.md> [--root R]                                → findings JSON; exit 1 on errors
+//   refresh     <prev-facts.json> [--root R]                       → incremental collect (unchanged components reused)
 //   compare     <a.md> <b.md> [more.md...]                         → evolution JSON (docs only)
 //   plan-update <doc.md> [--root R]                                → affected sections/components
 //
@@ -21,6 +22,9 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { scanText } from '../runtime/sensitive-value-scanner.mjs';
 import { redactText } from '../runtime/mission/redact.mjs';
+import { STATUS_MODEL_VERSION, normalizeStatus, applyStaleness, statusTransition } from './pi-status-model.mjs';
+
+export { STATUS_MODEL_VERSION, normalizeStatus };
 
 export const SCHEMA_VERSION = '1.0';
 export const METHODOLOGY_VERSION = 'pi-method-1';
@@ -156,13 +160,47 @@ function gitMeta(root, isGit) {
   return { commit, branch, dirty: { modified: filterOut(modified).length, untracked: filterOut(untracked).length, modifiedFiles: filterOut(modified).slice(0, 200), untrackedFiles: filterOut(untracked).slice(0, 200) } };
 }
 
+// One TOML value: a basic/literal string ("x" or 'x') up to its closing quote, else the bare value without a
+// trailing `# comment`; an inline table keeps only its version.
+function tomlValue(raw) {
+  const q = /^(["'])(.*?)\1/.exec(raw);
+  if (q) return q[2];
+  return raw.replace(/\s+#.*$/, '').replace(/^\{.*version\s*=\s*["']([^"']+)["'].*\}$/, '$1');
+}
+
 function tomlSection(text, name) {
-  const m = new RegExp(`^\\[${name.replace(/[.[\]]/g, '\\$&')}\\]\\s*$([\\s\\S]*?)(?=^\\[|(?![\\s\\S]))`, 'm').exec(text || '');
+  const m = new RegExp(`^\\[${name.replace(/[.[\]]/g, '\\$&')}\\]\\s*(?:#.*)?$([\\s\\S]*?)(?=^\\[|(?![\\s\\S]))`, 'm').exec(text || '');
   if (!m) return {};
   const out = {};
   for (const line of m[1].split('\n')) {
     const kv = /^\s*([A-Za-z0-9_.-]+)\s*=\s*(.+?)\s*$/.exec(line);
-    if (kv) out[kv[1]] = kv[2].replace(/^"|"$/g, '').replace(/^\{.*version\s*=\s*"([^"]+)".*\}$/, '$1');
+    if (kv) out[kv[1]] = tomlValue(kv[2]);
+  }
+  return out;
+}
+
+// Rust crate targets per Cargo's own rules, at any depth (workspace members live in crates/<name>/): explicit
+// [lib] path and [[bin]] path entries, else the default src/lib.rs, src/main.rs and src/bin/*.rs that exist.
+function cargoTargets(root, files, manifestFiles) {
+  const have = new Set(files);
+  const out = [];
+  for (const m of manifestFiles) {
+    if (path.posix.basename(m) !== 'Cargo.toml' || /(^|\/)target\//.test(m)) continue;
+    const text = readText(path.join(root, m));
+    if (!text || !/^\[package\]\s*(?:#.*)?$/m.test(text)) continue; // a virtual workspace manifest has no targets of its own
+    const dir = path.posix.dirname(m) === '.' ? '' : `${path.posix.dirname(m)}/`;
+    const add = (kind, rel) => { const p = path.posix.normalize(`${dir}${rel}`); if (have.has(p) && !out.some((e) => e.path === p)) out.push({ kind, path: p }); };
+    const pkg = tomlSection(text, 'package');
+    const lib = tomlSection(text, 'lib').path;
+    if (lib) add('cargo-lib', lib);
+    else if (pkg.autolib !== 'false') add('cargo-lib', 'src/lib.rs');
+    for (const block of text.split(/^\[\[bin\]\]\s*(?:#.*)?$/m).slice(1)) {
+      const p = /^\s*path\s*=\s*(["'])([^"']+)\1/m.exec(block.split(/^\[/m)[0]);
+      if (p) add('cargo-bin', p[2]);
+    }
+    if (pkg.autobins === 'false') continue; // only the explicit [[bin]] targets exist
+    add('cargo-bin', 'src/main.rs');
+    for (const f of files) if (f.startsWith(`${dir}src/bin/`) && /^[^/]+\.rs$|^[^/]+\/main\.rs$/.test(f.slice(`${dir}src/bin/`.length))) add('cargo-bin', f.slice(dir.length));
   }
   return out;
 }
@@ -238,6 +276,25 @@ export function deriveComponents(files, identity) {
     .sort((a, b) => a.path.localeCompare(b.path));
 }
 
+// Components derived from the file inventory carry source evidence: VERIFIED + hash of member file digests.
+// Identity helpers (path-independent, so a rename/move is recognizable): contentFingerprint hashes member
+// digests keyed by path relative to the component; structureFingerprint hashes only the relative names.
+// `prevByPath` (incremental refresh): a component whose evidenceHash is unchanged is reused as-is.
+function withEvidence(components, files, perFile, prevByPath = null) {
+  return components.map((c) => {
+    const members = files.filter((f) => f === c.path || f.startsWith(`${c.path}/`));
+    const h = createHash('sha256');
+    for (const f of members) h.update(`${f}\0${perFile[f]}\n`);
+    const evidenceHash = h.digest('hex');
+    const prev = prevByPath?.get(c.path);
+    if (prev && prev.evidenceHash === evidenceHash) return prev;
+    const rel = (f) => f.slice(c.path.length + 1);
+    const ch = createHash('sha256'); const sh = createHash('sha256');
+    for (const f of members) { ch.update(`${rel(f)}\0${perFile[f]}\n`); sh.update(`${rel(f)}\n`); }
+    return { ...c, status: 'VERIFIED', evidenceHash, contentFingerprint: ch.digest('hex'), structureFingerprint: sh.digest('hex') };
+  });
+}
+
 export function collect(root, opts = {}) {
   root = path.resolve(root);
   const outDir = opts.outDir || DEFAULT_OUT_DIR;
@@ -265,11 +322,14 @@ export function collect(root, opts = {}) {
     if (pkg.exports && typeof pkg.exports === 'object') entryPoints.push({ kind: 'exports', keys: Object.keys(pkg.exports).slice(0, 50) });
   }
   for (const f of files) if (/(^|\/)(main\.(rs|go|py)|__main__\.py|lib\.rs|Program\.cs|index\.(js|ts)|app\.(js|ts|py)|server\.(js|ts))$/.test(f) && f.split('/').length <= 3) entryPoints.push({ kind: 'conventional', path: f });
+  for (const ep of cargoTargets(root, files, manifestFiles)) if (!entryPoints.some((e) => e.path === ep.path)) entryPoints.push(ep);
   const fp = fingerprintFiles(root, files);
+  const prevByPath = Array.isArray(opts.previous?.components) ? new Map(opts.previous.components.filter((c) => c.path && c.evidenceHash).map((c) => [c.path, c])) : null;
   const git = gitMeta(root, isGit);
   const indexMeta = readJson(path.join(root, '.cache', 'index', 'meta.json'));
   return {
     schemaVersion: SCHEMA_VERSION,
+    statusModelVersion: STATUS_MODEL_VERSION,
     collectedAt: new Date().toISOString(),
     root: { name: path.basename(root), scope: scopes.length ? scopes : ['.'] },
     project: identity,
@@ -281,7 +341,7 @@ export function collect(root, opts = {}) {
     scripts: pkg?.scripts ? Object.keys(pkg.scripts) : [],
     engines: pkg?.engines || null,
     entryPoints,
-    components: deriveComponents(files, identity),
+    components: withEvidence(deriveComponents(files, identity), files, fp.perFile, prevByPath),
     tests: { files: files.filter((f) => TEST_RE.test(f)).length, sample: files.filter((f) => TEST_RE.test(f)).slice(0, 30) },
     ci: files.filter((f) => CI_RE.test(f)),
     deployment: files.filter((f) => DEPLOY_RE.test(f)).slice(0, 100),
@@ -427,6 +487,7 @@ export function snapshot(draftPath, opts = {}) {
     excluded: now.inventory.excluded,
     generator: generatorVersion(root),
     methodology_version: METHODOLOGY_VERSION,
+    status_model_version: STATUS_MODEL_VERSION,
     previous_snapshot: previous?.snapshot_id || draftMeta.previous_snapshot || null,
     status,
     missing_sections: missing,
@@ -523,6 +584,10 @@ export function validate(docPath, opts = {}) {
     if (c.sourceFiles < 3) continue;
     if (!docText.includes(c.path.toLowerCase()) && !knownIds.has(c.id)) drift.uncitedComponents.push(c.path);
   }
+  // STALE: component evidence hash recorded in the snapshot differs from the current source.
+  const curById = new Map(cur.components.map((c) => [c.id, c]));
+  drift.staleComponents = (facts?.components || []).filter((c) => curById.has(c.id) && applyStaleness(c, curById.get(c.id).evidenceHash) === 'STALE').map((c) => c.id);
+  if (drift.staleComponents.length) add('warn', 'stale', `components with changed evidence since snapshot: ${drift.staleComponents.join(', ')}`);
   if (drift.uncitedComponents.length) add('warn', 'coverage', `components not covered: ${drift.uncitedComponents.slice(0, 20).join(', ')}`);
   const errors = findings.filter((f) => f.severity === 'error').length;
   return { code: errors ? 1 : 0, summary: { errors, warnings: findings.filter((f) => f.severity === 'warn').length, references: refs.length, validReferences: okRefs }, drift, findings };
@@ -540,6 +605,15 @@ export function matchComponents(before = [], after = []) {
   before.forEach((b, i) => { const j = after.findIndex((a, k) => leftA.has(k) && a.id === b.id); if (j >= 0) take(i, j, 'id', 1); });
   for (const i of [...leftB]) { const j = after.findIndex((a, k) => leftA.has(k) && (a.renamedFrom === before[i].id || (a.aliases || []).includes(before[i].id))); if (j >= 0) take(i, j, 'declared-rename', 1); }
   for (const i of [...leftB]) { const j = after.findIndex((a, k) => leftA.has(k) && a.path && a.path === before[i].path); if (j >= 0) take(i, j, 'path', 0.9); }
+  const byFp = (key, method, confidence) => {
+    for (const i of [...leftB]) {
+      if (!before[i][key]) continue;
+      const cands = [...leftA].filter((k) => after[k][key] === before[i][key]);
+      if (cands.length === 1) take(i, cands[0], method, confidence); // ambiguous (copies) stays unmatched
+    }
+  };
+  byFp('contentFingerprint', 'content', 0.95); // moved/renamed, identical content
+  byFp('structureFingerprint', 'structure', 0.8); // moved/renamed and edited, same file layout
   const uncertain = [];
   for (const i of [...leftB]) {
     let best = -1; let score = 0;
@@ -559,6 +633,33 @@ function diffDeps(a = [], b = []) {
     added: [...B.keys()].filter((k) => !A.has(k)),
     removed: [...A.keys()].filter((k) => !B.has(k)),
     changed: [...B.keys()].filter((k) => A.has(k) && A.get(k).version !== B.get(k).version).map((k) => ({ dep: k, from: A.get(k).version, to: B.get(k).version })),
+  };
+}
+
+// Deterministic semantic diff of two facts objects (from `collect` or a pi-facts block).
+export function semanticDiff(fa = {}, fb = {}) {
+  const m = matchComponents(fa.components, fb.components);
+  const A = new Map((fa.components || []).map((c) => [c.id, c]));
+  const B = new Map((fb.components || []).map((c) => [c.id, c]));
+  const moved = []; const changed = [];
+  for (const p of m.pairs) {
+    const a = A.get(p.before); const b = B.get(p.after);
+    if (a.path && b.path && a.path !== b.path) moved.push({ id: p.before, from: a.path, to: b.path, method: p.method });
+    if (a.evidenceHash && b.evidenceHash && a.evidenceHash !== b.evidenceHash) changed.push({ id: p.before });
+  }
+  const epKey = (e) => `${e.kind}:${e.name || ''}:${e.path || (e.keys || []).join(',')}`;
+  const ea = new Set((fa.entryPoints || []).map(epKey)); const eb = new Set((fb.entryPoints || []).map(epKey));
+  const byId = (x, y) => (x.id < y.id ? -1 : x.id > y.id ? 1 : 0);
+  const d = diffDeps(fa.dependencies, fb.dependencies);
+  return {
+    components: {
+      added: m.added.map((id) => ({ id, path: B.get(id).path })).sort(byId),
+      removed: m.removed.map((id) => ({ id, path: A.get(id).path })).sort(byId),
+      moved: moved.sort(byId),
+      changed: changed.sort(byId),
+    },
+    dependencies: { added: d.added.sort(), removed: d.removed.sort(), changed: d.changed.sort((x, y) => (x.dep < y.dep ? -1 : 1)) },
+    publicSurface: { added: [...eb].filter((k) => !ea.has(k)).sort(), removed: [...ea].filter((k) => !eb.has(k)).sort() },
   };
 }
 
@@ -595,8 +696,19 @@ export function compareDocs(paths) {
         added: allIds.filter((id) => !a.hashes[id]),
         removed: allIds.filter((id) => !b.hashes[id]),
       },
-      components: matchComponents(fa.components, fb.components),
+      components: (() => {
+        const m = matchComponents(fa.components, fb.components);
+        const byId = (list) => new Map((list || []).map((c) => [c.id, c]));
+        const A = byId(fa.components); const B = byId(fb.components);
+        const transitions = [
+          ...m.pairs.map((p) => ({ id: p.after, ...(p.before !== p.after ? { renamedFrom: p.before } : {}), ...statusTransition(A.get(p.before), B.get(p.after)), evidenceChanged: Boolean(A.get(p.before)?.evidenceHash && B.get(p.after)?.evidenceHash && A.get(p.before).evidenceHash !== B.get(p.after).evidenceHash) })),
+          ...m.removed.map((id) => ({ id, ...statusTransition(A.get(id), null) })),
+          ...m.added.map((id) => ({ id, ...statusTransition(null, B.get(id)) })),
+        ];
+        return { ...m, statusTransitions: transitions };
+      })(),
       dependencies: diffDeps(fa.dependencies, fb.dependencies),
+      semantic: semanticDiff(fa, fb),
       metrics,
       caveats: [
         ...(compatible ? [] : ['schema versions not both known — structural diff is best-effort']),
@@ -710,6 +822,7 @@ if (isDirectRun()) {
     if (cmd === 'collect') { const r = collect(opt.root || '.', opt); delete r._perFile; res = { code: 0, ...r }; }
     else if (cmd === 'snapshot' && pos[0]) res = snapshot(pos[0], opt);
     else if (cmd === 'validate' && pos[0]) res = validate(pos[0], opt);
+    else if (cmd === 'refresh') { const prev = readJson(pos[0] || ''); const r = collect(opt.root || '.', { ...opt, previous: prev }); delete r._perFile; res = { code: 0, ...r }; }
     else if (cmd === 'compare') res = compareDocs(pos);
     else if (cmd === 'plan-update' && pos[0]) res = planUpdate(pos[0], opt);
     else res = { code: 2, error: 'usage: project-intel.mjs collect|snapshot <draft>|validate <doc>|compare <a> <b>...|plan-update <doc> [--root R]' };

@@ -342,6 +342,25 @@ export async function runInstall({ packageRoot, projectRoot, packageVersion, arg
     );
   }
 
+  // V5-06: a managed file whose existing content was replaced is named, with its backup — never only an aggregate count.
+  if (result.replacedManaged?.length) {
+    const backupDir = `${path.relative(projectRoot, pathConfig.backupRoot).split(path.sep).join('/')}/`;
+    // Owner-edited replacements are always listed in full (never folded into a count); unedited upgrade replacements are summarised.
+    const edited = result.replacedManaged.filter((r) => r.ownerEdited).map((r) => r.file);
+    const plain = result.replacedManaged.filter((r) => !r.ownerEdited).map((r) => r.file);
+    if (edited.length) {
+      console.log(
+        `[UKit] Replaced managed file(s) you edited, previous content kept in backups: ${edited.join(', ')} — backups under ${backupDir} (restore by copying the .bak back).`,
+      );
+    }
+    if (plain.length) {
+      const shown = plain.slice(0, 12);
+      console.log(
+        `[UKit] Updated managed file(s) you had not edited, previous content kept in backups: ${shown.join(', ')}${plain.length > shown.length ? ` (+${plain.length - shown.length} more)` : ''} — backups under ${backupDir}`,
+      );
+    }
+  }
+
   // C92-C-02: pruned obsolete managed paths (e.g. a pack skill whose heuristic
   // flipped off) are backed up under .claude/ukit/.ukit/backups before unlink —
   // and the count is reported, never silent.

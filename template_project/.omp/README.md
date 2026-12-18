@@ -16,7 +16,7 @@ whatever was there before, so local edits are never silently lost — they move,
 | `.omp/RULES.md` | Sticky hard rules that must survive compaction. |
 | `.omp/config.yml` | Model roles, tool approval policy, dangerous-command patterns, memory and compact settings. |
 | `.omp/README.md` | This file. |
-| `.omp/hooks/pre/ukit-bridge.js` | Translates omp events into Claude Code hook payloads and runs the real `.claude/hooks/*.sh` scripts. |
+| `.omp/hooks/pre/ukit-bridge.js` | Translates omp events into Claude Code hook payloads and runs the real `.claude/hooks/*` scripts. |
 | `.omp/agents/bug-debugger.md` | Debugging lane. |
 | `.omp/agents/code-reviewer.md` | Independent review lane. |
 | `.omp/agents/feature-implementer.md` | Implementation lane. |
@@ -67,15 +67,15 @@ One source of truth, two runtimes — fix a hook once and both runtimes get the 
 Two things worth knowing:
 
 **Tool names are mapped explicitly, never guessed.** omp's write surface is `edit`, `write` *and*
-`ast_edit`; all three map to the `Edit` group, or `ast_edit` would slip past `protect-files.sh`.
-`eval` maps to `Bash` so it still hits `block-dangerous.sh`. Anything not in the
+`ast_edit`; all three map to the `Edit` group, or `ast_edit` would slip past `protect-files.mjs`.
+`eval` maps to `Bash` so it still hits `block-dangerous.mjs`. Anything not in the
 table maps to nothing and runs zero scripts — it never falls back to `Bash` or `Edit`.
 
 **Failure direction is per-script, transcribed from each script's own header — not a blanket rule.**
 
-- *Fail closed* (a crash or non-zero exit blocks the action): `protect-files.sh`,
-  `stale-spec-guard.sh`, `handoff-model-guard.sh`, `context-hardcap-gate.sh`,
-  `block-dangerous.sh`, `verification-guard.sh`. These are gates; a broken gate must not open.
+- *Fail closed* (a crash or non-zero exit blocks the action): `protect-files.mjs`,
+  `stale-spec-guard.mjs`, `handoff-model-guard.sh`, `context-hardcap-gate.mjs`,
+  `block-dangerous.mjs`, `verification-guard.mjs`. These are gates; a broken gate must not open.
 - *Fail open* (a crash logs a warning and the action proceeds): the advisory scripts —
   routing, backups, output compression, context reinjection, pressure reset, handoff resume.
   These improve a session; none of them should be able to halt one.

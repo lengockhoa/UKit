@@ -1,0 +1,8 @@
+{
+  "batch": { "context": "shared", "tasks": [ { "agent": "feature-implementer", "name": "Impl", "task": "Implement the parser" }, { "agent": "code-reviewer", "name": "Rev", "assignment": "Review it" } ], "async": true },
+  "batchStringItems": { "tasks": ["Do thing one", "Do thing two"] },
+  "single": { "subagent_type": "general", "description": "Single work", "prompt": "Do the single thing", "run_in_background": true },
+  "unknownObject": { "foo": "bar" },
+  "unknownEmptyTasks": { "tasks": [] },
+  "batchBadItem": { "tasks": [ 42, { "agent": "a", "task": "ok" } ] }
+}

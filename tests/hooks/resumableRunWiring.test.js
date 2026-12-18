@@ -319,7 +319,7 @@ describe('TASK-007: execution-ledger resumable-run journal event', () => {
     // The next acquired lock drains the journal — the event is never lost.
     await releaseLock(ledgerFile);
     const committed = await recordLedgerEvent(
-      { type: 'notified' },
+      { type: 'receipt', receipt: { ts: 9000, kind: 'source', toolName: 'Read', success: true, file: 'src/drain.js' } },
       { projectRoot: workRoot, payload: { session_id: sessionId } },
     );
     expect(committed.committed).toBe(true);
@@ -330,6 +330,6 @@ describe('TASK-007: execution-ledger resumable-run journal event', () => {
       status: 'written',
       updatedAt: 5678,
     });
-    expect(ledger.notified).toBe(true);
+    expect(ledger.receipts.map((r) => r.file)).toContain('src/drain.js');
   });
 });

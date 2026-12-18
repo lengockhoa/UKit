@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { git } from './_fixture.js';
+import { cloneTree } from '../helpers/fastFixture.js';
 import { main } from '../../template_project/.claude/ukit/security/security.mjs';
 
 const AK = `AK${'IAIOSFODNN7EXAMPLE'}`;
@@ -48,13 +49,25 @@ export async function startIntel() {
   return st;
 }
 
-export function makeProject({ registry = REGISTRY, extra = {} } = {}) {
-  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'sec-cli-')));
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'sec-home-'));
+// Golden git repo per fixture key (built once per process with real git), cloned copy-on-write per project.
+// A clone keeps .git, so each project still has its own real repository; paths are not embedded in git objects.
+const goldens = new Map();
+process.on('exit', () => { for (const g of goldens.values()) fs.rmSync(g, { recursive: true, force: true }); });
+function golden(registry, extra) {
+  const key = JSON.stringify([registry, extra]);
+  if (goldens.has(key)) return goldens.get(key);
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'sec-gold-')));
   git(root, 'init', '-q', '-b', 'main'); git(root, 'config', 'user.email', 't@t'); git(root, 'config', 'user.name', 't');
   for (const [p, c] of Object.entries({ ...FIX, ...extra })) { fs.mkdirSync(path.dirname(path.join(root, p)), { recursive: true }); fs.writeFileSync(path.join(root, p), c); }
   if (registry) { fs.mkdirSync(path.join(root, '.ukit/security'), { recursive: true }); fs.writeFileSync(path.join(root, '.ukit/security/protected-core.json'), JSON.stringify(registry)); }
   git(root, 'add', '-A'); git(root, 'commit', '-qm', 'init');
+  goldens.set(key, root);
+  return root;
+}
+
+export function makeProject({ registry = REGISTRY, extra = {} } = {}) {
+  const root = fs.realpathSync(cloneTree(golden(registry, extra), path.join(fs.realpathSync(os.tmpdir()), `sec-cli-${process.pid}-${crypto.randomBytes(6).toString('hex')}`)));
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'sec-home-'));
   return { root, home, cleanup: () => { fs.rmSync(root, { recursive: true, force: true }); fs.rmSync(home, { recursive: true, force: true }); } };
 }
 

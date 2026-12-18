@@ -3,7 +3,7 @@ import fsSync from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { analyzeTextBuffer, analyzeTextFile, publicTextProfile } from '../runtime/text-profile.mjs';
-import { classifySafePatchRisk, isSafePatchAdvisoryOnly, parseJsonInput, pathExists, readRuntimeSafePatchConfig, resolveEditTarget } from '../runtime/safe-patch-core.mjs';
+import { classifySafePatchRisk, isSafePatchAdvisoryOnly, parseJsonInput, pathExists, readRuntimeSafePatchConfig, readBoundWorktree, resolveEditTarget } from '../runtime/safe-patch-core.mjs';
 
 // Hook-context self-deadline (2.4.1 orphan-leak class): the post-edit-verify hook passes
 // UKIT_HOOK_DEADLINE_MS so a wedged read can never orphan this process past the hook
@@ -174,12 +174,39 @@ async function appendPostEditEntry(manifestPath, entry) {
   await fs.appendFile(manifestPath, `${JSON.stringify(entry)}\n`, 'utf8');
 }
 
-export async function verifyPostEdit({ projectRoot = process.cwd(), payload = {} } = {}) {
+// Test selection for the edited file comes from the SAME function verification-plan uses
+// (selectTestsViaUve -> uve.planWithUve): one source of truth, no duplicated logic.
+// Opt-in only (`--json` / API callers): the Claude hook path never prints it, and it must not
+// spend the 3000ms hook deadline (a deadline exit 0 would turn a Safe Patch BLOCK into a skip).
+// Budget: UKIT_POST_EDIT_SELECTION_MS (default 2500ms); on timeout/error it degrades to
+// no selection and says why.
+const SELECTION_BUDGET_MS = 2500;
+export async function selectTestsForEdit(projectRoot, relativePath) {
+  const envBudget = Number.parseInt(process.env.UKIT_POST_EDIT_SELECTION_MS || '', 10);
+  const budget = Number.isFinite(envBudget) && envBudget > 0 ? envBudget : SELECTION_BUDGET_MS;
+  let timer;
+  try {
+    const { selectTestsViaUve } = await import('./verification-plan.mjs');
+    const sel = await Promise.race([
+      selectTestsViaUve({ rootDir: projectRoot, changed: [relativePath], timeoutMs: Math.max(250, budget - 500) }),
+      new Promise((resolve) => { timer = setTimeout(() => resolve({ timeout: true }), budget); }),
+    ]);
+    if (sel.timeout) return { ok: false, tests: [], authority: 'conservative-fallback', reason: `selection-timeout-${budget}ms` };
+    if (!sel.ok) return { ok: false, tests: [], authority: 'conservative-fallback', reason: 'index-unavailable' };
+    return { ok: true, tests: sel.tests, authority: sel.authority };
+  } catch (error) {
+    return { ok: false, tests: [], authority: 'conservative-fallback', reason: `selection-error: ${error?.message || error}` };
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+export async function verifyPostEdit({ projectRoot = process.cwd(), payload = {}, selectTests = false } = {}) {
   const config = await readRuntimeSafePatchConfig(projectRoot);
   if (config.enabled === false || config.backupEnabled === false) return { status: 'disabled' };
   const filePath = getFilePath(payload);
   if (!filePath) return { status: 'skipped', reason: 'no-file' };
-  const resolved = resolveEditTarget(projectRoot, filePath);
+  const resolved = resolveEditTarget(projectRoot, filePath, { allowedWorktree: readBoundWorktree(projectRoot, payload?.cwd, payload?.session_id || payload?.sessionId) });
   if (!(await pathExists(resolved.absolute))) return { status: 'skipped', reason: 'missing-after', file: resolved.relative };
 
   const latest = await findLatestBackup(projectRoot, resolved.key);
@@ -220,9 +247,11 @@ export async function verifyPostEdit({ projectRoot = process.cwd(), payload = {}
     status,
   };
   await appendPostEditEntry(latest.manifestPath, postEntry);
+  const testSelection = selectTests ? await selectTestsForEdit(projectRoot, resolved.relative) : undefined;
 
   return {
     ...postEntry,
+    ...(testSelection ? { testSelection } : {}),
     message: status === 'blocked' || status === 'advisory'
       ? `${status === 'advisory' ? 'ADVISORY' : 'BLOCKED'}: '${resolved.relative}' exceeded Safe Patch delta budget (changedLines=${delta.changedLines}/${config.deltaMaxChangedLines}, hunks=${delta.hunkCount}/${config.deltaMaxHunks}). Review diff or restore from ${latest.entry.rollbackPath}.`
       : `OK: '${resolved.relative}' delta changedLines=${delta.changedLines}, hunks=${delta.hunkCount}.`,
@@ -240,7 +269,7 @@ async function main() {
   const projectRoot = process.env.CLAUDE_PROJECT_DIR || process.cwd();
   const runtimeConfig = await readRuntimeSafePatchConfig(projectRoot);
   const payload = parseJsonInput(await readStdin(), {});
-  const result = await verifyPostEdit({ projectRoot, payload });
+  const result = await verifyPostEdit({ projectRoot, payload, selectTests: json });
   if (json) {
     process.stdout.write(`${JSON.stringify(result)}\n`);
   // status 'ok' is silent: exit 0 with no output (Claude Code hook convention; 798x field noise).

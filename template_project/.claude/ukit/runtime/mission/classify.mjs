@@ -63,6 +63,13 @@ const RE = {
   edit: /\b(?:update|modify|change|edit|refine|improve|adjust|sua|cap nhat|chinh)\b/,
   priority: /\b(?:urgent|asap|critical|highest priority|high priority|top priority|priority|first|uu tien|gap|truoc tien)\b/,
   prohibition: /\b(?:khong duoc|never|must not|mustn't|do not|don't|should not|shouldn't|cannot|can't|no\s+\w+\s+allowed)\b/,
+  // V5-01: advisory wording. A suggestion stays context until the owner adopts it (a later imperative prompt).
+  suggestion: /^(?:(?:you|we|i|one|it|ban)\s+)?(?:(?:could|might|may)\b(?!\s+(?:you|u|we|i)\b)|consider|optionally|alternatively|suggest\w*|for example|for instance|e\.?g\b|can ?nhac|goi y|co the (?:d?uung|dung|can nhac|thu)|phuong an (?:khac|thay the)|vi du)|\b(?:may|might) want to\b|\b(?:could|can) optionally\b|\bone (?:alternative|option|idea)\b|\b(?:alternative|option) (?:is|would be)\b|\b(?:we|i) (?:suggest|recommend)\b|\bnen can nhac\b|\bgoi y\b|\bphuong an (?:khac|thay the)\b/,
+  decision: /^(?:(?:accepted |final )?decision|decided|agreed|(?:we|i) (?:have )?(?:decided|agreed)|it (?:is|was|has been) (?:decided|agreed)|da quyet dinh|quyet dinh|da thong nhat|thong nhat)\b/,
+  example: /^(?:examples?|sample)\s*(?:\d+\s*)?[:—–-]\s*\S/,
+  // Only explicit status labels remove obligations; timing imperatives can describe required runtime behavior.
+  deferred: /^(?:deferred|later|future work|postponed|out of scope for now|not in this release|de sau|hoan lai)\s*[:—–-]\s*\S/,
+  mandatory: /\b(?:must|shall|required?|phai|bat buoc)\b/,
   constraint: /\b(?:must|always|only|should|required?|phai|chi|bat buoc|need to|needs to)\b/,
   test: /\b(?:tests?|testing|coverage|spec|specs|e2e|kiem thu|unit)\b/,
   ui: /\b(?:ui|ux|design|layout|css|style|styling|theme|giao dien|screen|page|component)\b/,
@@ -106,6 +113,12 @@ function kindOf(segment) {
     if (!clauses.some((c) => IMPERATIVE_START.test(c))) return 'question';
   }
   if (isProhibition(segment, f)) return 'prohibition';
+  // V5-01 (085): an illustration ("Example: ...") and explicitly deferred work ("Deferred: ...", "Defer X to v2") are
+  // their own kinds: neither is a current obligation, and deferred work is kept visible with its reason.
+  if (RE.decision.test(f)) return 'decision'; // binding (keeps its task), but recorded as an accepted decision, not a new feature
+  if (RE.example.test(f)) return 'example';
+  if (RE.deferred.test(f)) return 'deferred';
+  if (RE.suggestion.test(f) && !RE.mandatory.test(f)) return 'suggestion';
   if (RE.defect.test(f)) return 'defect';
   if (RE.test.test(f)) return 'test';
   if (RE.ui.test(f)) return 'ui';
@@ -121,7 +134,7 @@ const FORGET_RE = /\b(?:forget|quen)\b/;
 const RESTRICTION_SPLIT = /\s*[,;!]\s*|\s*[.:](?=\s|$)\s*|\s+(?:va|roi|and|then|thi|sau do|but|however|instead|afterwards|after that|nhung|tuy nhien|thay vao do|sau khi|sau day|ma|con|plus)\s+/;
 export function isRestrictionReq(kind, text) {
   try {
-    if (kind === 'question') return true;
+    if (kind === 'question' || kind === 'suggestion' || kind === 'example') return true;
     if (kind !== 'prohibition') return false;
     const f = foldIntent(String(text ?? ''));
     if (FORGET_RE.test(f)) return false;
@@ -137,10 +150,67 @@ export function classifyKind(text) {
   try { return kindOf(String(text ?? '')); } catch { return 'feature'; }
 }
 
+const FILE_WRAPPER_LINE = /^\s*<\/?file(?:\s+name=[^>]*)?>\s*$/i;
+// V5-01 (305): a closed fenced block is inert only when it is an EXAMPLE — a code/shell language tag (```sh, ```js ...)
+// or the nearest non-empty line before it is an example LABEL ("Example:", "E.g.:", "Ví dụ:" — starts with the cue, ends
+// with ":") or a do-not-run instruction that POINTS AT the block ("do not run this:", "đừng chạy lệnh sau:"). Ordinary
+// words ("theo mẫu sau:", "the sample app spec below:") and unrelated clauses ("but do not run migrations in prod:") are
+// not cues. A cue line that is only a label/pointer is dropped with the inert block; a line carrying other text stays.
+// A plain/text fence is a pasted payload (often the master itself): its lines stay requirements, only the markers go.
+const PROSE_FENCE_TAGS = new Set(['', 'text', 'txt', 'plain', 'plaintext', 'md', 'markdown']);
+const EXAMPLE_LABEL = /^\s*(?:[-*>#]+\s*)?(?:examples?|e\.g\.|for (?:example|instance)|ví dụ)(?![\p{L}])[^\n]*:\s*$/iu;
+// A pronoun (this/these/it/them) points at the block only when nothing but punctuation follows it: "Do not run these
+// tests in CI:" / "don't run it yet:" are ordinary constraints, not example pointers.
+const RUN_POINTER = String.raw`(?:(?:do not|don'?t|not to) (?:run|execute)\s+(?:the following|the commands? below|below|(?:this|these|it|them)(?=[^\p{L}\d]*$))|(?:đừng|không được) chạy\s+(?:(?:đoạn lệnh|các lệnh|đoạn|lệnh)\s+)?(?:này|sau|dưới đây))(?![\p{L}])`;
+const DO_NOT_RUN = new RegExp(RUN_POINTER, 'iu');
+const DO_NOT_RUN_ONLY = new RegExp(String.raw`^\s*(?:[-*>#]+\s*)?(?:please\s+|vui lòng\s+)?${RUN_POINTER}[^\p{L}\d]*$`, 'iu');
+const isExampleCue = (line) => EXAMPLE_LABEL.test(line) || DO_NOT_RUN.test(line);
+const isBareCue = (line) => EXAMPLE_LABEL.test(line) || DO_NOT_RUN_ONLY.test(line);
+/** Line indexes that are not requirement content: fence markers, and the whole body of closed example fences. */
+export function fenceSkipLines(lines) {
+  const skip = new Set();
+  for (let i = 0; i < lines.length; i += 1) {
+    const open = /^\s*(```+|~~~+)\s*([^\s`~]*)/.exec(lines[i]);
+    if (!open) continue;
+    const closeRe = new RegExp(`^\\s*${open[1][0] === '`' ? '`' : '~'}{${open[1].length},}\\s*$`);
+    const close = lines.findIndex((l, j) => j > i && closeRe.test(l));
+    if (close < 0) { skip.add(i); continue; } // unclosed fence: drop the marker, never swallow the rest of the master
+    let k = i - 1;
+    while (k >= 0 && !lines[k].trim()) k -= 1;
+    const tag = open[2].toLowerCase();
+    const example = !PROSE_FENCE_TAGS.has(tag) || (k >= 0 && isExampleCue(lines[k]));
+    if (example) {
+      for (let j = i; j <= close; j += 1) skip.add(j);
+      if (k >= 0 && isBareCue(lines[k])) skip.add(k); // "Example:" / "Do not run this:" is not a requirement either
+    }
+    else { skip.add(i); skip.add(close); }
+    i = close;
+  }
+  return skip;
+}
+// V5-01 (082/085): markdown structure is not an obligation. A heading is a section title unless it itself carries an
+// order (imperative verb, prohibition or must-style constraint); a table separator row and the header row above it are
+// layout. Table data rows, nested list items and blockquote notes stay requirements (markers stripped, text verbatim).
+const HEADING = /^\s{0,3}#{1,6}\s+(.*?)\s*#*\s*$/;
+const TABLE_SEP = /^\s*\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)+\|?\s*$/;
+function headingIsOrder(title) {
+  const f = foldIntent(title);
+  const k = kindOf(title);
+  return k === 'prohibition' || k === 'constraint' || IMPERATIVE_START.test(f.replace(/^[\d.)\s]+/, ''));
+}
 function splitSegments(text) {
   const out = [];
-  for (const line of String(text ?? '').split(/\r?\n/)) {
-    const clean = line.replace(/^\s*(?:[-*+•]|\d+[.)])\s+/, '').trim();
+  const lines = String(text ?? '').split(/\r?\n/);
+  const inert = fenceSkipLines(lines);
+  for (const [li, line] of lines.entries()) {
+    if (TABLE_SEP.test(line) && li > 0 && /\|/.test(lines[li - 1])) { inert.add(li); inert.add(li - 1); }
+  }
+  for (const [li, line] of lines.entries()) {
+    if (inert.has(li)) continue;
+    if (FILE_WRAPPER_LINE.test(line)) continue; // omp @file attachment wrapper, not a requirement
+    const h = HEADING.exec(line);
+    if (h && !headingIsOrder(h[1])) continue;
+    const clean = (h ? h[1] : line).replace(/^\s*(?:>\s?)+/, '').replace(/^\s*(?:[-*+•]|\d+[.)])\s+/, '').trim();
     if (!clean) continue;
     for (const s of clean.split(/(?<=[.!?;])\s+/)) {
       const t = s.trim().replace(/[.;]+$/, '').trim();
@@ -150,6 +220,25 @@ function splitSegments(text) {
   return out;
 }
 
+// V5-01 r3: an advisory clause INSIDE a requirement sentence ("Use the cache, ideally with a 5 min TTL") is recorded as
+// a suggestion attached to that requirement; the main clause stays work. Backtick literals are masked so code never triggers.
+const ADVISORY_CLAUSE = /(?:^|[\s,;:(—–-])(?:ideally|optionally|preferably|if possible|if you can|nice to have|nếu được|nếu có thể|tốt nhất là|tốt nhất|nên là|lý tưởng là|không bắt buộc|(?<=[,;:(—–-]\s{0,2})có thể|(?<=[,;:(—–-]\s{0,2})tuỳ chọn)(?![\p{L}])/iu;
+const ADVISORY_AFTER_MUST = /(?:must|shall|required?|phải|bắt buộc)\s+$/iu;
+export function advisoryClause(segment) {
+  try {
+    const raw = String(segment ?? '').normalize('NFC');
+    const masked = raw.replace(/`[^`]*`/g, (m) => ' '.repeat(m.length));
+    const m = ADVISORY_CLAUSE.exec(masked);
+    if (!m) return null;
+    const cueAt = m.index + m[0].search(/[\p{L}]/u);
+    if (cueAt <= 0) return null; // leading cue = whole-sentence suggestion kind
+    if (ADVISORY_AFTER_MUST.test(masked.slice(0, cueAt))) return null; // "must optionally ..." is nonsense, not an advisory
+    const head = masked.slice(0, cueAt).replace(/[\s,;:(—–-]+$/, '');
+    if (head.length < 3) return null;
+    return raw.slice(cueAt).replace(/[)\s]+$/, '').trim() || null;
+  } catch { return null; }
+}
+
 export function extractRequirements(text) {
   try {
     const src = String(text ?? '');
@@ -157,7 +246,10 @@ export function extractRequirements(text) {
       text: seg, kind: kindOf(seg),
       priority: RE.priority.test(foldText(seg)) ? 'high' : 'normal',
       files: cleanFiles(seg.match(FILE_RE)),
-    }));
+    })).map((r) => {
+      const adv = r.kind === 'suggestion' || r.kind === 'question' || r.kind === 'prohibition' ? null : advisoryClause(r.text);
+      return adv ? { ...r, suggestions: [adv] } : r;
+    });
     return {
       requirements,
       constraints: requirements.filter((r) => r.kind === 'constraint').map((r) => r.text),
@@ -173,6 +265,7 @@ export function extractRequirements(text) {
 
 const SUPERSEDE_MIN = 0.4;
 const AMBIGUOUS_MIN = 0.15;
+const MAX_TIE_TARGETS = 5;
 const EXTEND_MIN = 0.25;
 const REFINE_MIN = 0.5;
 
@@ -200,7 +293,8 @@ export function classifyPrompt({ text, requirements = [], origin = 'user' } = {}
       const second = ranked[1];
       const tie = second && best.score - second.score < 0.05;
       if (best.score >= SUPERSEDE_MIN && !tie) return mk('supersedes', [best.id], best.score, 'supersede-cue+overlap');
-      const targets = tie ? ranked.filter((x) => best.score - x.score < 0.05).map((x) => x.id) : [best.id];
+      // Bounded: a long master ties with many live reqs; an unbounded set fans out candidates x targets events.
+      const targets = tie ? ranked.filter((x) => best.score - x.score < 0.05).slice(0, MAX_TIE_TARGETS).map((x) => x.id) : [best.id];
       return mk('ambiguous', targets, best.score, tie ? 'supersede-tie' : 'supersede-sub-threshold');
     }
 

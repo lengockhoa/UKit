@@ -90,6 +90,9 @@ describe('manifests parse and every referenced path resolves', () => {
     const doc = parsedManifests.get('documentation.yaml');
     const problems = [];
     for (const e of doc.entries || []) {
+      // local_only entries are owner-local, gitignored files (e.g. UKIT_PROJECT_DESCRIPTION.md):
+      // present in the owner's checkout, absent from worktrees/CI — not a broken path.
+      if (e.local_only === true) continue;
       for (const key of ['path', 'source_of_truth']) {
         const p = e[key];
         if (p && !exists(p) && !GENERATED_ENTRY_PATHS.has(p)) {

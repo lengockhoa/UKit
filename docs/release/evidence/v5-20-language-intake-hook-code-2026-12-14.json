@@ -1,0 +1,64 @@
+{
+  "kind": "ukit-language-intake-hook-code-spot",
+  "ranAt": "2026-12-14T16:00:41.442Z",
+  "host": {
+    "platform": "darwin-arm64",
+    "node": "v22.22.1"
+  },
+  "purpose": "confirm the installed UserPromptSubmit hook returned code 0 (no error, no deadline) in each cell of v5-20-language-intake-ab-2026-12-14.json; one run per cell, same bench code (measureRun) with the code-0 guard",
+  "deadlineMs": 60000,
+  "rows": [
+    {
+      "version": "4.0.1",
+      "lang": "en",
+      "ingress": {
+        "code": 0,
+        "wallMs": 1009.500917,
+        "stepMs": 981.275417,
+        "injectedBytes": 0,
+        "asksNormalization": false
+      },
+      "storageBytes": 55629,
+      "restoreOk": true
+    },
+    {
+      "version": "4.0.1",
+      "lang": "vi",
+      "ingress": {
+        "code": 0,
+        "wallMs": 991.811667,
+        "stepMs": 971.246917,
+        "injectedBytes": 0,
+        "asksNormalization": false
+      },
+      "storageBytes": 59560,
+      "restoreOk": true
+    },
+    {
+      "version": "5.2.57",
+      "lang": "en",
+      "ingress": {
+        "code": 0,
+        "wallMs": 84.495375,
+        "stepMs": 64.9405,
+        "injectedBytes": 614,
+        "asksNormalization": false
+      },
+      "storageBytes": 47797,
+      "restoreOk": true
+    },
+    {
+      "version": "5.2.57",
+      "lang": "vi",
+      "ingress": {
+        "code": 0,
+        "wallMs": 95.002125,
+        "stepMs": 75.6585,
+        "injectedBytes": 856,
+        "asksNormalization": false
+      },
+      "storageBytes": 51778,
+      "restoreOk": true
+    }
+  ]
+}

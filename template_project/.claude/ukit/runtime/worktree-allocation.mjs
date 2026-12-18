@@ -9,6 +9,7 @@ const exec = promisify(execFile);
 
 // Run-owned owner authorization, not a host permission override. Agent isolation
 // remains forbidden: only the orchestrator's explicit allocation uses this path.
+const DIRTY_CAP = 200;
 export function allocationPolicy(cursor, taskId) {
   if (!/^TASK-\d+$/.test(taskId)) throw new Error('invalid task id');
   if (!/^Worktree-Policy:[ \t]*existing-only[ \t]*$/m.test(cursor)) throw new Error('existing-only policy required');
@@ -34,10 +35,10 @@ async function absent(file) {
 
 export async function allocateTaskWorktree(projectRoot, taskId, { git = null } = {}) {
   const root = await fs.realpath(projectRoot);
-  const runGit = git ?? (async (args) => {
-    const result = await exec('git', ['-C', root, ...args], { timeout: 30_000, maxBuffer: 1024 * 1024 });
-    return result.stdout.trim();
-  });
+  const runGitRaw = async (args) => (await exec('git', ['-C', root, ...args], { timeout: 30_000, maxBuffer: 64 * 1024 * 1024 })).stdout;
+  const runGit = git ?? (async (args) => (await runGitRaw(args)).trim());
+  // NUL-separated listings are split untrimmed: a path that starts/ends with whitespace stays exact.
+  const runGitZ = git ?? runGitRaw;
   const outcome = await withAsyncLock(taskClaimsPath(root), { deadlineMs: 3000 }, async () => {
     const cursor = await fs.readFile(path.join(root, 'docs/AI_HANDOFF/RUN.md'), 'utf8');
     const policy = allocationPolicy(cursor, taskId);
@@ -61,7 +62,16 @@ export async function allocateTaskWorktree(projectRoot, taskId, { git = null } =
     try { await runGit(['show-ref', '--verify', '--quiet', `refs/heads/${policy.branch}`]); branchExists = true; }
     catch (e) { if (e.code !== 1) throw e; }
     if (branchExists) throw new Error('task branch already exists');
-    const intent = { v: 1, ...policy, claim, base, status: 'intent', ts: Date.now() };
+    // V5-04 #122/#124: the writer's base revision and the user-owned dirty paths present in the source checkout are recorded
+    // in the exclusive intent BEFORE the worktree exists, as evidence for a reviewer or later tooling (nothing reads `dirty`
+    // yet). Capped at DIRTY_CAP paths; `dirtyTruncated` says when the list is incomplete.
+    const dirtyAll = [...new Set([
+      ...(await runGitZ(['diff', '--name-only', '-z', 'HEAD'])).split('\0'),
+      ...(await runGitZ(['ls-files', '--others', '--exclude-standard', '-z'])).split('\0'),
+    ].filter(Boolean))].sort();
+    const dirty = dirtyAll.slice(0, DIRTY_CAP);
+    const dirtyTruncated = dirtyAll.length > DIRTY_CAP;
+    const intent = { v: 1, ...policy, claim, base, dirty, ...(dirtyTruncated ? { dirtyTruncated: true } : {}), status: 'intent', ts: Date.now() };
     const handle = await fs.open(intentPath, 'wx');
     try { await handle.writeFile(`${JSON.stringify(intent, null, 2)}\n`); await handle.sync(); }
     finally { await handle.close(); }

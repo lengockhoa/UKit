@@ -1,0 +1,268 @@
+{
+  "schema": 2,
+  "kind": "uve-shadow",
+  "date": "2026-12-10T01:10:36.941Z",
+  "head": "a3b2aa9168d5773cec405d2f1ab876f5ccf15d10",
+  "snapshot": {
+    "head": "a3b2aa9168d5773cec405d2f1ab876f5ccf15d10",
+    "tree": "a8f8cec2c05be8514a7a759cfbb843c1a3081ded",
+    "clean": true
+  },
+  "rulesHash": "3453c8f336cc9448f77f9f164579f3f7741e89525dc2abc29cbffc3a0e42f1af",
+  "platform": "darwin-arm64",
+  "producingVersion": "5.2.28",
+  "suiteDirs": [
+    "tests/core",
+    "tests/index",
+    "tests/cli",
+    "tests/consistency",
+    "tests/mission",
+    "tests/contract"
+  ],
+  "universe": 601,
+  "baselineFailing": [
+    "tests/consistency/c33Guidance.test.js",
+    "tests/consistency/configDocsSync.test.js",
+    "tests/consistency/contextDocsParity.test.js",
+    "tests/consistency/docContracts.test.js",
+    "tests/consistency/docRegistry.test.js",
+    "tests/consistency/g0Verdict.test.js",
+    "tests/consistency/installedInstructionParity.test.js",
+    "tests/consistency/instructionRender.test.js",
+    "tests/consistency/ompContextLayer.test.js",
+    "tests/consistency/ownersInventory.test.js",
+    "tests/consistency/ponytailEvidence.test.js",
+    "tests/consistency/reviewPanelContract.test.js",
+    "tests/consistency/settingsTimeoutBudget.test.js",
+    "tests/consistency/solutionDisciplineDelivery.test.js",
+    "tests/consistency/solutionDisciplineImplementer.test.js",
+    "tests/consistency/solutionDisciplineReviewerRubric.test.js",
+    "tests/consistency/templateParity.test.js",
+    "tests/core/observability/rollout.test.js",
+    "tests/core/reviewPanelAggregate.test.js",
+    "tests/core/runtimeConfig.test.js",
+    "tests/core/runtimeConfigCompactDefault.test.js",
+    "tests/index/indexCoreParity.test.js",
+    "tests/index/indexDiscoveryLiveness.test.js",
+    "tests/index/indexing.test.js",
+    "tests/index/playbookDelivery.test.js",
+    "tests/index/symbolCoverage.test.js",
+    "tests/index/uve/uveCliRun.test.js",
+    "tests/index/uve/uveFullRunFrozenKeys.test.js",
+    "tests/mission/a38ClaimAudit.test.js"
+  ],
+  "accountingEqualAll": true,
+  "mutations": 6,
+  "mutationsDetectedByTests": 4,
+  "failingTestFilesTotal": 10,
+  "falseNegatives": 0,
+  "unconfirmedOutsideTotal": 0,
+  "recall": 1,
+  "meanSelectionRatio": 0.7538,
+  "note": "recall = failing test files inside the UVE selection / all failing test files; a false negative is a failing file outside the selection that fails alone more often under the mutation than on the baseline, 5 interleaved reruns per side (uve-shadow-confirm.mjs); other outside-selection failures are kept as unconfirmedOutside with their rerun evidence. Selection = status required (cached evidence not applied in shadow).",
+  "missRule": "isolation-rerun-v3",
+  "results": [
+    {
+      "id": 1,
+      "category": "function",
+      "kind": "function-edit (inverted condition)",
+      "file": "src/core/npmCommand.js",
+      "authority": "native-impact",
+      "changed": [
+        "docs/memory/topics/src-index.md",
+        "docs/memory/topics/template-project-claude-hooks-a52f57.md",
+        "docs/memory/topics/template-project-claude-ukit-index-1707d4.md",
+        "docs/memory/topics/template-project-claude-ukit-runtime-136120.md",
+        "src/core/npmCommand.js"
+      ],
+      "forcedAll": null,
+      "selected": 396,
+      "universe": 601,
+      "accountingEqual": true,
+      "counts": {
+        "executed": 0,
+        "cached": 0,
+        "unaffected": 205,
+        "required": 396
+      },
+      "selectionRatio": 0.6589,
+      "failingTests": [
+        "tests/consistency/noFullRea.test.js",
+        "tests/consistency/packagedOverlayExclusion.test.js",
+        "tests/consistency/packedImportClosure.test.js",
+        "tests/core/installRound4Bugs.test.js",
+        "tests/core/npmCommand.test.js",
+        "tests/core/update.test.js",
+        "tests/core/updateProvenanceRollback.test.js"
+      ],
+      "detected": true,
+      "outsideSelection": [],
+      "falseNegatives": [],
+      "falseNegativeEvidence": [],
+      "unconfirmedOutside": []
+    },
+    {
+      "id": 2,
+      "category": "function",
+      "kind": "function-edit (missing null check)",
+      "file": "src/core/runtimeConfig.js",
+      "authority": "native-impact",
+      "changed": [
+        "docs/memory/topics/src-index.md",
+        "docs/memory/topics/template-project-claude-hooks-a52f57.md",
+        "docs/memory/topics/template-project-claude-ukit-index-1707d4.md",
+        "docs/memory/topics/template-project-claude-ukit-runtime-136120.md",
+        "src/core/runtimeConfig.js"
+      ],
+      "forcedAll": null,
+      "selected": 479,
+      "universe": 601,
+      "accountingEqual": true,
+      "counts": {
+        "executed": 0,
+        "cached": 0,
+        "unaffected": 122,
+        "required": 479
+      },
+      "selectionRatio": 0.797,
+      "failingTests": [
+        "tests/index/polyglotSymbols.test.js"
+      ],
+      "detected": true,
+      "outsideSelection": [],
+      "falseNegatives": [],
+      "falseNegativeEvidence": [],
+      "unconfirmedOutside": []
+    },
+    {
+      "id": 3,
+      "category": "module",
+      "kind": "module-edit (changed default)",
+      "file": "src/index/sensitivePath.js",
+      "authority": "native-impact",
+      "changed": [
+        "docs/memory/topics/src-index.md",
+        "docs/memory/topics/template-project-claude-hooks-a52f57.md",
+        "docs/memory/topics/template-project-claude-ukit-index-1707d4.md",
+        "docs/memory/topics/template-project-claude-ukit-runtime-136120.md",
+        "src/index/sensitivePath.js"
+      ],
+      "forcedAll": null,
+      "selected": 414,
+      "universe": 601,
+      "accountingEqual": true,
+      "counts": {
+        "executed": 0,
+        "cached": 0,
+        "unaffected": 187,
+        "required": 414
+      },
+      "selectionRatio": 0.6889,
+      "failingTests": [],
+      "detected": false,
+      "outsideSelection": [],
+      "falseNegatives": [],
+      "falseNegativeEvidence": [],
+      "unconfirmedOutside": []
+    },
+    {
+      "id": 4,
+      "category": "module",
+      "kind": "module-edit (wrong arithmetic)",
+      "file": "src/index/importResolution.js",
+      "authority": "native-impact",
+      "changed": [
+        "docs/memory/topics/src-index.md",
+        "docs/memory/topics/template-project-claude-hooks-a52f57.md",
+        "docs/memory/topics/template-project-claude-ukit-index-1707d4.md",
+        "docs/memory/topics/template-project-claude-ukit-runtime-136120.md",
+        "src/index/importResolution.js"
+      ],
+      "forcedAll": null,
+      "selected": 374,
+      "universe": 601,
+      "accountingEqual": true,
+      "counts": {
+        "executed": 0,
+        "cached": 0,
+        "unaffected": 227,
+        "required": 374
+      },
+      "selectionRatio": 0.6223,
+      "failingTests": [],
+      "detected": false,
+      "outsideSelection": [],
+      "falseNegatives": [],
+      "falseNegativeEvidence": [],
+      "unconfirmedOutside": []
+    },
+    {
+      "id": 5,
+      "category": "shared-core",
+      "kind": "shared-core-edit (path predicate)",
+      "file": "src/index/paths.js",
+      "authority": "native-impact",
+      "changed": [
+        "docs/memory/topics/src-index.md",
+        "docs/memory/topics/template-project-claude-hooks-a52f57.md",
+        "docs/memory/topics/template-project-claude-ukit-index-1707d4.md",
+        "docs/memory/topics/template-project-claude-ukit-runtime-136120.md",
+        "src/index/paths.js"
+      ],
+      "forcedAll": null,
+      "selected": 454,
+      "universe": 601,
+      "accountingEqual": true,
+      "counts": {
+        "executed": 0,
+        "cached": 0,
+        "unaffected": 147,
+        "required": 454
+      },
+      "selectionRatio": 0.7554,
+      "failingTests": [
+        "tests/index/round2Bugs.test.js"
+      ],
+      "detected": true,
+      "outsideSelection": [],
+      "falseNegatives": [],
+      "falseNegativeEvidence": [],
+      "unconfirmedOutside": []
+    },
+    {
+      "id": 6,
+      "category": "test-discovery-config",
+      "kind": "test-config-edit (env flag)",
+      "file": "vitest.config.js",
+      "authority": "conservative-fallback",
+      "changed": [
+        "docs/memory/topics/src-index.md",
+        "docs/memory/topics/template-project-claude-hooks-a52f57.md",
+        "docs/memory/topics/template-project-claude-ukit-index-1707d4.md",
+        "docs/memory/topics/template-project-claude-ukit-runtime-136120.md",
+        "vitest.config.js"
+      ],
+      "forcedAll": [
+        "shared-input-changed: vitest.config.js (test runner config)"
+      ],
+      "selected": 601,
+      "universe": 601,
+      "accountingEqual": true,
+      "counts": {
+        "executed": 0,
+        "cached": 0,
+        "unaffected": 0,
+        "required": 601
+      },
+      "selectionRatio": 1,
+      "failingTests": [
+        "tests/index/polyglotSymbols.test.js"
+      ],
+      "detected": true,
+      "outsideSelection": [],
+      "falseNegatives": [],
+      "falseNegativeEvidence": [],
+      "unconfirmedOutside": []
+    }
+  ]
+}

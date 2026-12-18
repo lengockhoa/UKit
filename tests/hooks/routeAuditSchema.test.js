@@ -52,7 +52,9 @@ function runHookAsync(input) {
       [],
       {
         cwd: tmpDir,
-        env: { ...process.env, CLAUDE_PROJECT_DIR: tmpDir },
+        // The hook's 3 s fail-open deadline can fire before the audit append when 16 routers contend on a loaded
+        // release host; these cases assert spill/merge completeness, not the deadline path, so lift it.
+        env: { ...process.env, CLAUDE_PROJECT_DIR: tmpDir, UKIT_HOOK_DEADLINE_MS: '50000' },
         timeout: 60_000,
         killSignal: 'SIGKILL',
       },
@@ -122,6 +124,10 @@ beforeEach(async () => {
   await fs.copyFile(
     ROUTE_CATALOG_TEMPLATE,
     path.join(tmpDir, '.claude', 'ukit', 'index', 'route-catalog.mjs'),
+  );
+  await fs.copyFile(
+    path.join(path.dirname(ROUTE_CATALOG_TEMPLATE), 'lane-signals.mjs'),
+    path.join(tmpDir, '.claude', 'ukit', 'index', 'lane-signals.mjs'),
   );
 });
 

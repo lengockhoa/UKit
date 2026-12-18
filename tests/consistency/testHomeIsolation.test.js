@@ -8,6 +8,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
   TEST_HOME_ENV,
   TEST_HOME_REAL_ENV,
+  TEST_HOME_ROOT_ENV,
   assertIsolatedTestHome,
   buildIsolatedEnv,
   ensureIsolatedTestHome,
@@ -49,6 +50,12 @@ describe('P0 test-home isolation', () => {
     expect(looksIsolated(os.homedir())).toBe(true);
     expect(home).not.toBe(realHome());
     expect(process.env[TEST_HOME_ENV]).toBe(home);
+  });
+
+  it('creates the per-file HOME inside the per-run root that globalSetup removes (no tmpdir leak)', () => {
+    const root = process.env[TEST_HOME_ROOT_ENV];
+    expect(root && looksIsolated(root)).toBe(true);
+    expect(path.dirname(assertIsolatedTestHome())).toBe(root);
   });
 
   it('spawns child processes that inherit the isolated HOME', async () => {

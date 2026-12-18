@@ -27,6 +27,13 @@ export const DECISION_FAMILIES = new Set([
   'runtime',
 ]);
 
+// V5-03/14: 'apply' = the recommendation is safe + reversible and is applied by its owner the
+// same turn the answer is available (high-risk guard + confidence threshold still hold);
+// 'advisory' = shadow/receipt only. Anything touching publish, auth, data loss or destructive
+// operations must stay 'advisory'. `ownerPreference: true` additionally routes near-tied top
+// candidates to a simple choice list instead of an auto-apply (decision-accept.mjs).
+export const APPLY_CLASSES = new Set(['apply', 'advisory']);
+
 export const DECISION_KINDS = new Set(['choice', 'noul', 'score']);
 
 // How a decision's answer interacts with the cache epoch (C16):
@@ -75,6 +82,8 @@ export const DECISION_REGISTRY = Object.freeze([
     fallbackPolicy: 'deterministic-route',
     telemetryClass: 'decision',
     rolloutStage: 'off',
+    applyClass: 'advisory',
+    advisoryReason: "preflight bundle is frozen per cache epoch and host-bound; deterministic policy stays authoritative, answer is shadow/receipt only",
     cacheSensitivity: 'frozen-in-epoch',
     leasePolicy: 'preflight-bundle',
   },
@@ -91,6 +100,8 @@ export const DECISION_REGISTRY = Object.freeze([
     fallbackPolicy: 'decision-table-v2',
     telemetryClass: 'decision',
     rolloutStage: 'off',
+    applyClass: 'advisory',
+    advisoryReason: "preflight bundle is frozen per cache epoch and host-bound; deterministic policy stays authoritative, answer is shadow/receipt only",
     cacheSensitivity: 'frozen-in-epoch',
     leasePolicy: 'preflight-bundle',
   },
@@ -107,6 +118,8 @@ export const DECISION_REGISTRY = Object.freeze([
     fallbackPolicy: 'decision-table-v2',
     telemetryClass: 'decision',
     rolloutStage: 'off',
+    applyClass: 'advisory',
+    advisoryReason: "preflight bundle is frozen per cache epoch and host-bound; deterministic policy stays authoritative, answer is shadow/receipt only",
     cacheSensitivity: 'verified-native-update',
     leasePolicy: 'preflight-bundle',
   },
@@ -123,6 +136,8 @@ export const DECISION_REGISTRY = Object.freeze([
     fallbackPolicy: 'deterministic-floor',
     telemetryClass: 'decision',
     rolloutStage: 'off',
+    applyClass: 'advisory',
+    advisoryReason: "preflight bundle is frozen per cache epoch and host-bound; deterministic policy stays authoritative, answer is shadow/receipt only",
     cacheSensitivity: 'none',
     leasePolicy: 'preflight-bundle',
   },
@@ -139,6 +154,8 @@ export const DECISION_REGISTRY = Object.freeze([
     fallbackPolicy: 'deterministic-route',
     telemetryClass: 'decision',
     rolloutStage: 'off',
+    applyClass: 'advisory',
+    advisoryReason: "preflight bundle is frozen per cache epoch and host-bound; deterministic policy stays authoritative, answer is shadow/receipt only",
     cacheSensitivity: 'none',
     leasePolicy: 'preflight-bundle',
   },
@@ -155,6 +172,8 @@ export const DECISION_REGISTRY = Object.freeze([
     fallbackPolicy: 'deterministic-route',
     telemetryClass: 'decision',
     rolloutStage: 'off',
+    applyClass: 'advisory',
+    advisoryReason: "preflight bundle is frozen per cache epoch and host-bound; deterministic policy stays authoritative, answer is shadow/receipt only",
     cacheSensitivity: 'none',
     leasePolicy: 'preflight-bundle',
   },
@@ -171,6 +190,8 @@ export const DECISION_REGISTRY = Object.freeze([
     fallbackPolicy: 'minimal-lease',
     telemetryClass: 'decision',
     rolloutStage: 'off',
+    applyClass: 'advisory',
+    advisoryReason: "preflight bundle is frozen per cache epoch and host-bound; deterministic policy stays authoritative, answer is shadow/receipt only",
     cacheSensitivity: 'none',
     leasePolicy: 'preflight-bundle',
   },
@@ -186,7 +207,9 @@ export const DECISION_REGISTRY = Object.freeze([
     probabilityPolicy: 'raw-label',
     fallbackPolicy: 'deterministic-route',
     telemetryClass: 'decision',
-    rolloutStage: 'off',
+    rolloutStage: 'default',
+    applyClass: 'apply',
+    ownerPreference: true,
     cacheSensitivity: 'none',
     leasePolicy: 'none',
   },
@@ -206,6 +229,8 @@ export const DECISION_REGISTRY = Object.freeze([
     fallbackPolicy: 'deterministic-route',
     telemetryClass: 'decision',
     rolloutStage: 'off',
+    applyClass: 'advisory',
+    advisoryReason: "no safe runtime toggle maps onto this answer; deterministic risk floor stays authoritative, shadow/receipt only",
     cacheSensitivity: 'none',
     leasePolicy: 'none',
   },
@@ -222,6 +247,8 @@ export const DECISION_REGISTRY = Object.freeze([
     fallbackPolicy: 'deterministic-floor',
     telemetryClass: 'decision',
     rolloutStage: 'off',
+    applyClass: 'advisory',
+    advisoryReason: "no safe runtime toggle maps onto this answer; deterministic risk floor stays authoritative, shadow/receipt only",
     cacheSensitivity: 'none',
     leasePolicy: 'none',
   },
@@ -238,6 +265,8 @@ export const DECISION_REGISTRY = Object.freeze([
     fallbackPolicy: 'deterministic-route',
     telemetryClass: 'decision',
     rolloutStage: 'off',
+    applyClass: 'advisory',
+    advisoryReason: "active capability set is owned by the deterministic resolver; shadow/receipt only",
     cacheSensitivity: 'none',
     leasePolicy: 'none',
   },
@@ -254,6 +283,26 @@ export const DECISION_REGISTRY = Object.freeze([
     fallbackPolicy: 'deterministic-verification-plan',
     telemetryClass: 'decision',
     rolloutStage: 'off',
+    applyClass: 'advisory',
+    advisoryReason: "verification depth must never be lowered by a model answer; required-evidence plan stays deterministic",
+    cacheSensitivity: 'none',
+    leasePolicy: 'none',
+  },
+  {
+    decisionKey: 'uve.add-test.v1',
+    schemaVersion: 1,
+    family: 'verify',
+    owner: 'verificationPlan',
+    kind: 'choice',
+    description: 'Hidden-dependency test to ADD to a UVE verification plan (add or no_change per candidate test).',
+    candidatePolicy: 'plan-universe-tests',
+    hardConstraints: ['add-only', 'closed-test-universe'],
+    probabilityPolicy: 'raw-label',
+    fallbackPolicy: 'deterministic-uve-plan',
+    telemetryClass: 'decision',
+    rolloutStage: 'off',
+    applyClass: 'advisory',
+    advisoryReason: 'a model answer may only add tests to the plan; it can never remove or skip one, so the deterministic UVE plan stays authoritative',
     cacheSensitivity: 'none',
     leasePolicy: 'none',
   },
@@ -270,6 +319,8 @@ export const DECISION_REGISTRY = Object.freeze([
     fallbackPolicy: 'deterministic-continuation',
     telemetryClass: 'decision',
     rolloutStage: 'off',
+    applyClass: 'advisory',
+    advisoryReason: "continuation is owned by the run cursor and source-freshness checks; shadow/receipt only",
     cacheSensitivity: 'none',
     leasePolicy: 'none',
   },
@@ -286,6 +337,8 @@ export const DECISION_REGISTRY = Object.freeze([
     fallbackPolicy: 'deterministic-human-review',
     telemetryClass: 'decision',
     rolloutStage: 'off',
+    applyClass: 'advisory',
+    advisoryReason: "review verdicts stay human/reviewer-owned and are never auto-applied",
     cacheSensitivity: 'none',
     leasePolicy: 'none',
   },
@@ -302,6 +355,8 @@ export const DECISION_REGISTRY = Object.freeze([
     fallbackPolicy: 'deterministic-human-review',
     telemetryClass: 'decision',
     rolloutStage: 'off',
+    applyClass: 'advisory',
+    advisoryReason: "review verdicts stay human/reviewer-owned and are never auto-applied",
     cacheSensitivity: 'none',
     leasePolicy: 'none',
   },
@@ -318,6 +373,8 @@ export const DECISION_REGISTRY = Object.freeze([
     fallbackPolicy: 'deterministic-human-review',
     telemetryClass: 'decision',
     rolloutStage: 'off',
+    applyClass: 'advisory',
+    advisoryReason: "review verdicts stay human/reviewer-owned and are never auto-applied",
     cacheSensitivity: 'none',
     leasePolicy: 'none',
   },
@@ -334,6 +391,8 @@ export const DECISION_REGISTRY = Object.freeze([
     fallbackPolicy: 'deterministic-lane-rules',
     telemetryClass: 'decision',
     rolloutStage: 'off',
+    applyClass: 'advisory',
+    advisoryReason: "sidecar/budget/compact policy keeps deterministic thresholds; no apply consumer, shadow/receipt only",
     cacheSensitivity: 'none',
     leasePolicy: 'none',
   },
@@ -350,6 +409,8 @@ export const DECISION_REGISTRY = Object.freeze([
     fallbackPolicy: 'deterministic-lane-rules',
     telemetryClass: 'decision',
     rolloutStage: 'off',
+    applyClass: 'advisory',
+    advisoryReason: "sidecar/budget/compact policy keeps deterministic thresholds; no apply consumer, shadow/receipt only",
     cacheSensitivity: 'none',
     leasePolicy: 'none',
   },
@@ -366,6 +427,8 @@ export const DECISION_REGISTRY = Object.freeze([
     fallbackPolicy: 'deterministic-route',
     telemetryClass: 'decision',
     rolloutStage: 'off',
+    applyClass: 'advisory',
+    advisoryReason: "sidecar/budget/compact policy keeps deterministic thresholds; no apply consumer, shadow/receipt only",
     cacheSensitivity: 'none',
     leasePolicy: 'none',
   },
@@ -382,6 +445,8 @@ export const DECISION_REGISTRY = Object.freeze([
     fallbackPolicy: 'deterministic-budget',
     telemetryClass: 'decision',
     rolloutStage: 'off',
+    applyClass: 'advisory',
+    advisoryReason: "sidecar/budget/compact policy keeps deterministic thresholds; no apply consumer, shadow/receipt only",
     cacheSensitivity: 'none',
     leasePolicy: 'none',
   },
@@ -398,6 +463,8 @@ export const DECISION_REGISTRY = Object.freeze([
     fallbackPolicy: 'deterministic-threshold',
     telemetryClass: 'decision',
     rolloutStage: 'off',
+    applyClass: 'advisory',
+    advisoryReason: "sidecar/budget/compact policy keeps deterministic thresholds; no apply consumer, shadow/receipt only",
     cacheSensitivity: 'none',
     leasePolicy: 'none',
   },
@@ -414,6 +481,8 @@ export const DECISION_REGISTRY = Object.freeze([
     fallbackPolicy: 'deterministic-threshold',
     telemetryClass: 'decision',
     rolloutStage: 'off',
+    applyClass: 'advisory',
+    advisoryReason: "sidecar/budget/compact policy keeps deterministic thresholds; no apply consumer, shadow/receipt only",
     cacheSensitivity: 'none',
     leasePolicy: 'none',
   },
@@ -430,6 +499,8 @@ export const DECISION_REGISTRY = Object.freeze([
     fallbackPolicy: 'bm25-order',
     telemetryClass: 'decision',
     rolloutStage: 'off',
+    applyClass: 'advisory',
+    advisoryReason: "recall ordering must not change without measured retrieval; shadow/receipt only",
     cacheSensitivity: 'none',
     leasePolicy: 'none',
   },
@@ -446,6 +517,8 @@ export const DECISION_REGISTRY = Object.freeze([
     fallbackPolicy: 'deterministic-rules',
     telemetryClass: 'decision',
     rolloutStage: 'off',
+    applyClass: 'advisory',
+    advisoryReason: "lesson classification may only downgrade via deterministic rules; no promotion consumer",
     cacheSensitivity: 'none',
     leasePolicy: 'none',
   },
@@ -496,6 +569,16 @@ export function validateEntry(entry, index, seen) {
   }
   if (entry.rolloutStage !== undefined && !VALID_ROUTE_STAGES.has(entry.rolloutStage)) {
     errors.push(`${label}: rolloutStage must be one of: ${[...VALID_ROUTE_STAGES].join(', ')}.`);
+  }
+  if (entry.applyClass !== undefined && !APPLY_CLASSES.has(entry.applyClass)) {
+    errors.push(`${label}: applyClass must be one of: ${[...APPLY_CLASSES].join(', ')}.`);
+  }
+  if (entry.applyClass === 'advisory' && (typeof entry.advisoryReason !== 'string' || entry.advisoryReason.length === 0)) {
+    errors.push(`${label}: advisory entry must declare advisoryReason (no apply consumer).`);
+  }
+  if (entry.applyClass === 'apply' && Array.isArray(entry.hardConstraints)
+    && entry.hardConstraints.some((c) => /publish|auth|data-loss|destructive/i.test(c))) {
+    errors.push(`${label}: applyClass 'apply' is not allowed with a publish/auth/data-loss/destructive constraint.`);
   }
   if (entry.hardConstraints !== undefined && !Array.isArray(entry.hardConstraints)) {
     errors.push(`${label}: hardConstraints must be an array.`);

@@ -1,0 +1,1276 @@
+{
+  "kind": "ukit-v5-batch-closures",
+  "batch": 26,
+  "auditedBy": "independent read-only reviewers, 2026-12-16/17",
+  "rule": "An item closes only when its cited test drives the real entry point, asserts every clause of the exact master sentence, and an independent read-only audit ACCEPTs it; otherwise it stays partial with the precise remaining gap.",
+  "stats": {
+    "items": 151,
+    "accepted": 60,
+    "rejected": 4,
+    "keepPartial": 87
+  },
+  "audits": [
+    {
+      "file": "audit-A",
+      "accepted": 11,
+      "rejected": 1,
+      "fixVerdict": "APPROVED"
+    },
+    {
+      "file": "audit-B",
+      "accepted": 8,
+      "rejected": 2,
+      "fixVerdict": "APPROVED"
+    },
+    {
+      "file": "audit-C",
+      "accepted": 5,
+      "rejected": 0,
+      "fixVerdict": "APPROVED"
+    },
+    {
+      "file": "audit-D",
+      "accepted": 11,
+      "rejected": 3,
+      "fixVerdict": "APPROVED"
+    },
+    {
+      "file": "audit-E",
+      "accepted": 5,
+      "rejected": 2,
+      "fixVerdict": "APPROVED"
+    },
+    {
+      "file": "reaudit-F1",
+      "accepted": 10,
+      "rejected": 0,
+      "fixVerdict": "APPROVED"
+    },
+    {
+      "file": "reaudit-F2",
+      "accepted": 7,
+      "rejected": 4,
+      "fixVerdict": "APPROVED"
+    },
+    {
+      "file": "reaudit-F3",
+      "accepted": 3,
+      "rejected": 0,
+      "fixVerdict": "APPROVED"
+    }
+  ],
+  "entries": [
+    {
+      "item": "V5-01:179",
+      "lane": "A",
+      "textSha": "414426d7c27b2332",
+      "ref": "test:tests/trace/b26/a-recovery-fallback.test.js#[V5-01:179] a steering prompt whose material is missing stays pending with an exact re-ingest condition",
+      "basis": "A real hook capture of a steering prompt whose appendix is missing produces the exact materials entry {ref,promptId,reason} and recovery item, keeps the steering requirement active, and ingests the file into the same mission once it appears.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-09:240",
+      "lane": "A",
+      "textSha": "546f230595c1e353",
+      "ref": "test:tests/trace/b26/a-recovery-fallback.test.js#[V5-09:240] final guard with a missing receipt names the exact prerequisite instead of accepting",
+      "basis": "The real mission guard CLI refuses npm publish with the exact 'missing: release-verify' prerequisite and exit 1, records no release, and allows once exactly that evidence is recorded.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-15:057",
+      "lane": "A",
+      "textSha": "bf9ea0f87eb95071",
+      "ref": "test:tests/trace/b26/a-recovery-fallback.test.js#[V5-15:057] a missing --master keeps the binding unchanged and blocks with the exact reason",
+      "basis": "capture --master on a missing file exits 1 with 'cannot read master file: ENOENT' while active.json, journal, events and graph stay byte-identical, and the same command later binds the file with its exact sha256 to the same mission.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-01:148",
+      "lane": "F1",
+      "textSha": "33e3d2ca96cc0310",
+      "ref": "test:tests/trace/b26/f1-stop-recovery.test.js#[V5-01:148] dispatch and compact context name the exact recovery condition of an unreadable graph snapshot and its fallback",
+      "basis": "A torn graph.json is loaded with recovery {condition:'graph-snapshot-unreadable', file, fallback:'rebuilt-from-events', events:N}, and tasks T-1/T-2 are rebuilt. Restore and the dispatch additionalContext both carry the exact RECOVERY line with N. After the next graph write the snapshot parses, and the condition is gone from both. Product fixes: graph.mjs, restore.mjs and hooks.mjs. Fails on b26/int.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-06:057",
+      "lane": "A",
+      "outcome": "keep-partial",
+      "reason": "The route catalog is an in-code constant with no catalog file to corrupt, and route-catalog.mjs/playbook-registry.mjs are not owned by lane A, so no material-failure recovery path exists to prove.",
+      "auditNote": "The stated gap is real: no structured product surface or direct test for this X in the current tree.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-10:240",
+      "lane": "F2",
+      "textSha": "c93dcf4880cf2300",
+      "ref": "test:tests/trace/b26/f2-installed-evaluator-inventory.test.js#[V5-10:240] installed close-check with an unreadable evaluator state reports the exact fallback, never complete",
+      "basis": "In the installed project: an unreadable graph.json recovers to the identical closable result from the event log, a torn trailing event line is ignored with the identical result, losing both graph and event log falls back to not-closable with exactly 'no requirements recorded' (exit 1), and an unreadable active.json falls back to status no-mission (exit 1) — never closable.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-13:057",
+      "lane": "F2",
+      "textSha": "6f8e711b8e48ff6e",
+      "ref": "test:tests/trace/b26/f2-installed-evaluator-inventory.test.js#[V5-13:057] a corrupt install journal falls back to conservative ownership",
+      "basis": "A corrupt install journal is reported as interruptedRun {phase:'unknown', startedAt:null, version:null, plannedWrites:0, prunedPaths:[]} with the exact warning, and only the hash-proven UKit copy is pruned (with a backup) while owner-edited and out-of-scope files stay; the sibling case shows a corrupt install.json stops the update with the exact 'Install metadata is corrupt … UKit will not overwrite it.' error, leaving the inventory bytes, the managed file and no journal.",
+      "outcome": "rejected",
+      "reason": "Same as V5-13:054: corrupt install.journal/install.json fallback is a managed-retirement/updater recovery; no material failure of a caller and ownership inventory (e.g. an unresolvable dynamic registration or missing generated copy while inventorying callers) is exercised; gap not cured."
+    },
+    {
+      "item": "V5-01:054",
+      "lane": "F2",
+      "textSha": "73dee38cfc3e5860",
+      "ref": "test:tests/trace/b26/f2-installed-evaluator-inventory.test.js#[V5-01:054] a second session restores the installed admission state and its next action",
+      "basis": "After one real runInstallPipeline (HOME isolated), the INSTALLED mission-capture hook admits a two-requirement prompt in session s1; session s2 with no shared memory restores the exact mission id/objective line, both 'R-n (P-1) [active]' rows and the exact NEXT line, reads the verbatim prompt back via raw P-1, and its own next prompt joins the same mission (R-3 (P-2)), which s1 then sees.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-01:115",
+      "lane": "A",
+      "textSha": "926c05143d6bd176",
+      "ref": "test:tests/trace/b26/a-continue-evidence.test.js#[V5-01:115] a second session restores the outstanding parts of a partial intake",
+      "basis": "A second session id's real restore shows the exact MISSING MATERIAL line and P-1 requirements, excludes the system-origin worker text, reports not-closable, and its own capture ingests the appendix into the same single mission.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-01:237",
+      "lane": "A",
+      "textSha": "a0270a8d5ab60d9f",
+      "ref": "test:tests/trace/b26/a-continue-evidence.test.js#[V5-01:237] a second session continues closure from the persisted open items without re-verifying closed ones",
+      "basis": "Session S2's close-check reports S1's exact satisfied evidence and the single open item, and S2's verify all records only AC-2 so AC-1 keeps only rev-s1 and the mission becomes closable.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-06:054",
+      "lane": "A",
+      "outcome": "keep-partial",
+      "reason": "The ACTIVE PLAYBOOK line comes from the router's playbook-active.json with no persisted catalog source owner; lane A owns neither route-catalog.mjs nor playbook-registry.mjs.",
+      "auditNote": "The stated gap is real: no structured product surface or direct test for this X in the current tree.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-10:237",
+      "lane": "F2",
+      "textSha": "6efb28bd29f6b28a",
+      "ref": "test:tests/trace/b26/f2-installed-evaluator-inventory.test.js#[V5-10:237] a cold reader in a second session reproduces the installed evaluator verdict and evidence",
+      "basis": "In the installed project, s1 verifies AC-1 (review rev-1); a second session's close-check JSON equals s1's exactly (verdict, 1/2 satisfied, R-2 unverified, R-1 audit with acId/kind/ref), then s2 continues from that state by adding only AC-2 and reaches closable while R-1's audit record is unchanged (not re-verified).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-13:054",
+      "lane": "F2",
+      "textSha": "c0fa3f3f012f035f",
+      "ref": "test:tests/trace/b26/f2-installed-evaluator-inventory.test.js#[V5-13:054] a second update run continues from the persisted ownership inventory",
+      "basis": "An update over the installed project is interrupted at pruneDone (fault seam, env restored); the persisted journal names the interrupted caller (version, startedAt, phase prune) and the ownership step already done (A pruned with its hash) while install.json still lists A and B; the next update run reports exactly that interruption, keeps the owner-recreated A, prunes only B, removes the journal and drops A/B from the ownership inventory.",
+      "outcome": "rejected",
+      "reason": "Wrong workstream: V5-13:041 defines Caller and ownership inventory as the inventory of commands, runtime, hooks, adapters, generated assets and tests (callers mapped to their owning implementation before consolidation; gap: beyond the dead-module audit). The test proves updater prune/journal resume over install.json (that is V5-13:101 Managed retirement and migration: updater, managed provenance). Reading \"caller\" as \"the update run\" inventories no caller of any code; no caller/owner inventory is produced, persisted or continued by a second session."
+    },
+    {
+      "item": "V5-01:177",
+      "lane": "A",
+      "textSha": "8a5b3731cff61216",
+      "ref": "test:tests/trace/b26/a-ready-condition.test.js#[V5-01:177] steering is ready only with owner policy, an admitted source prompt and an applied plan state",
+      "basis": "Steering is shown not ready when policy disables recording, when the source is system origin, or when a prompt is journaled but not applied, and ready (active R line plus pending T) only when all three hold through the real hook.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-01:238",
+      "lane": "A",
+      "textSha": "a655fde2fc369224",
+      "ref": "test:tests/trace/b26/a-ready-condition.test.js#[V5-01:238] closure is ready only when policy, the bound master and verified execution all hold",
+      "basis": "The real close-check names the missing master material, then each unverified requirement, then a standing owner STOP as the sole item, and is closable only when all three inputs hold.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-06:055",
+      "lane": "A",
+      "outcome": "keep-partial",
+      "reason": "Route readiness is derived from an in-code catalog constant and router-written playbook-active.json; there is no persisted source/policy input in lane A's files to toggle and observe.",
+      "auditNote": "The stated gap is real: no structured product surface or direct test for this X in the current tree.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-09:055",
+      "lane": "A",
+      "textSha": "550049ae0ceb63e2",
+      "ref": "test:tests/trace/b26/a-ready-condition.test.js#[V5-09:055] STOP is ready only from an authenticated owner prompt, never from tool output or a worker",
+      "basis": "Worker notifications, system-origin STOP and a question about stopping leave the real git guard allowed with ownerStop null, while an owner STOP refuses the guard, stays standing after 'ok', and is named in close-check.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-09:238",
+      "lane": "A",
+      "textSha": "94196a7f1c1fee1c",
+      "ref": "test:tests/trace/b26/a-ready-condition.test.js#[V5-09:238] final guard is ready only with a candidate, its verification receipt and no owner STOP",
+      "basis": "The real publish guard names each missing input in turn (plan candidate, release-verify and review receipts, review gate), does not carry receipts to a new candidate, allows only when all hold, and refuses under an owner STOP.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-10:238",
+      "lane": "F2",
+      "textSha": "ca23772e02a9660c",
+      "ref": "test:tests/trace/b26/f2-installed-evaluator-inventory.test.js#[V5-10:238] the installed evaluator is ready only when",
+      "basis": "Installed close-check is closable only when execution state (verified AC evidence; missing -> exact 'no verified AC evidence' items), source (the >32 KiB master's side file P-1.txt; removed -> refused source-prompt-incomplete per requirement, restored -> closable) and policy (a standing owner STOP -> 'stopped'; the sibling case sets mission.enabled false in config -> no mission, exit 1) all hold, each observable in the JSON output.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-13:055",
+      "lane": "F2",
+      "textSha": "6e3d4e56a7257dba",
+      "ref": "test:tests/trace/b26/f2-installed-evaluator-inventory.test.js#[V5-13:055] an update is ready to act on a file only when policy, the journal owner and the file hash agree",
+      "basis": "One real update over four recorded inventory entries: out of prune-scope policy -> untouched, recorded-hash mismatch (source) -> keptModified with the exact warning, an earlier run's journal says already pruned (execution state) -> untouched, and only the entry where all three agree is pruned with one backup; prune result equals exactly {removed:1, paths:[ready], keptModified:[edited]}.",
+      "outcome": "rejected",
+      "reason": "Same as V5-13:054: the policy/source/execution ready condition asserted is the prune decision of the updater (managed retirement), not the ready condition of a caller and ownership inventory of commands/runtime/hooks/adapters/generated assets/tests; gap not cured."
+    },
+    {
+      "item": "V5-15:055",
+      "lane": "A",
+      "outcome": "keep-partial",
+      "reason": "There is no persisted master-digest binding as a ready input: a changed master is only recorded as a new prompt, so the master ready condition is not implemented.",
+      "auditNote": "Agree that no ready test exists. Note that capture --master does record the master textSha256 (shown in [V5-15:057]), so a digest input exists; what is missing is a ready condition that consumes it.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-03:075",
+      "lane": "F3",
+      "textSha": "f896ed269b0b89c6",
+      "ref": "test:tests/trace/b26/a-concurrent-processes.test.js#four processes steering one task at once",
+      "basis": "Four real OS processes run the installed mission-capture hook released by a barrier file; asserts one mission, unique claimed prompt ids, gapless seq, each requirement exactly once under its own id, established requirement kept, config (defaults/policy) bytes unchanged; second case shows a policy-disabled repo is honoured by every racer. Scratch mutations (store.mjs conflict guard off; withAsyncLock removed) each failed 5/5 runs, never committed. Remaining soft spot: 'established defaults' = config.json only read/unchanged, no concurrent defaults writer exists in the product.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-06:075",
+      "lane": "A",
+      "outcome": "keep-partial",
+      "reason": "Role and risk signals are derived per dispatch and never persisted as shared state, so there is no concurrent write to observe or resolve.",
+      "auditNote": "The stated gap is real: no structured product surface or direct test for this X in the current tree.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-08:197",
+      "lane": "A",
+      "textSha": "29e78b853d9b80b6",
+      "ref": "test:tests/trace/b26/a-concurrent-access.test.js#[V5-08:197] a second session on the same checkout is refused by the controller lease",
+      "basis": "Two concurrent real controller acquire calls give exactly one 'ok (generation 1)' and one 'refused (controller-held; held by <winner> generation 1)', project and task identity mismatches are refused, and the loser cannot write evidence.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-09:136",
+      "lane": "A",
+      "textSha": "ef9831fb1c99d99f",
+      "ref": "test:tests/trace/b26/a-concurrent-access.test.js#[V5-09:136] two interleaved verification writers both land before close-check evaluates",
+      "basis": "Two concurrent real verify commands both persist their exact evidence and close-check then reports closable with 2/2 satisfied and both refs in its audit.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-11:075",
+      "lane": "A",
+      "outcome": "keep-partial",
+      "reason": "No update lock exists in update.js, updateSafety.js or runInstallPipeline.js, and per the care table none is added, so concurrent update resolution cannot be proven.",
+      "auditNote": "The stated gap is real: no structured product surface or direct test for this X in the current tree.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-15:075",
+      "lane": "A",
+      "outcome": "keep-partial",
+      "reason": "Compatibility and authority assessment are not persisted separately from requirement writes; only the requirement race is provable (covered under V5-03:075).",
+      "auditNote": "The stated gap is real: no structured product surface or direct test for this X in the current tree.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-03:070",
+      "lane": "B",
+      "textSha": "738fa3da76609639",
+      "ref": "test:tests/trace/b26/b-dependencies.test.js#[V5-03:070] publish guard names owner steering, the default gates and the repository channel policy",
+      "basis": "Real `ukit mission guard npm publish` CLI on a temp project: it names each unmet prerequisite in turn (plan candidate, then the established default gates release-verify/review, then the repository policy channel from package.json publishConfig.tag) and allows only once all are resolved; a structured owner STOP record (owner steering) then refuses the same publish.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-04:131",
+      "lane": "B",
+      "outcome": "keep-partial",
+      "reason": "Test [V5-04:131] in tests/trace/b26/b-dependencies.test.js proves path ownership (a shared-tree writer is refused with the owning dispatch and path named, then admitted once the owner ends) and that a writer in its own claimed git worktree is not refused. But the ledger gap asks for project identity and supported relocation checks with a clear failure when they are missing. Relocation is not exercised, so this is kept partial rather than over-claimed.",
+      "auditNote": "Agree. The cited test passes and proves path ownership, but the ledger gap (project identity and relocation checks) is not exercised.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-05:070",
+      "lane": "B",
+      "outcome": "keep-partial",
+      "reason": "The prerequisites for the Claude Code, OMP and configured Codex integrations can only be shown against live engine adapters or host installs. No in-process product surface lists per-engine integration prerequisites before an effect.",
+      "auditNote": "The stated gap is real: no structured product surface or direct test for this X in the current tree.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-05:131",
+      "lane": "B",
+      "outcome": "keep-partial",
+      "reason": "No structured product record was found that lists route and collaboration schema prerequisites at persistence and dispatch. dispatch-record.mjs is keyed only by requestKey and has no schema-version prerequisite check to drive.",
+      "auditNote": "The stated gap is real: no structured product surface or direct test for this X in the current tree.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-07:131",
+      "lane": "B",
+      "outcome": "keep-partial",
+      "reason": "No product surface enumerates the prerequisites of a primary decision, code changes and affected verification before remediation. sol-advisor counter-review is the only related gate, and it does not list dependencies.",
+      "auditNote": "The stated gap is real: no structured product surface or direct test for this X in the current tree.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-08:192",
+      "lane": "B",
+      "textSha": "c70c3a1e603954e7",
+      "ref": "test:tests/trace/b26/b-dependencies.test.js#[V5-08:192] controller acquire refuses an unproven checkout, a foreign project and another task until each is resolved",
+      "basis": "Real `ukit mission controller acquire` CLI against a real git repo. It refuses with identity-mismatch naming project (another repository), task (another mission/owner scope) and worktree (a real `git worktree add` checkout the session never claimed), and no lease is written. After the session base and worktree claim are recorded, the matching task+project+checkout claim acquires generation 1.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-09:070",
+      "lane": "B",
+      "outcome": "keep-partial",
+      "reason": "No single product surface names the prerequisites for scheduler, review and background operations together. The review and background clauses would need a structured review-dependency record that the scheduler does not keep. Not written this batch, to avoid a weak proof.",
+      "auditNote": "The stated gap is real: no structured product surface or direct test for this X in the current tree.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-09:131",
+      "lane": "B",
+      "outcome": "keep-partial",
+      "reason": "closureCheck decides whether a requirement asks to publish from requirement prose. Proving the Playbook or master condition prerequisite through it would rest on text inference at a shared gate, which the proof bar forbids. A structured requirement-kind record is needed.",
+      "auditNote": "The stated gap is real: no structured product surface or direct test for this X in the current tree.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-11:070",
+      "lane": "B",
+      "outcome": "keep-partial",
+      "reason": "The installed-asset and user-state prerequisites live in src/core/update.js and updateSafety.js (Lane E, read-only here). They need a v4 installed fixture with user-modified managed assets, which this lane cannot own.",
+      "auditNote": "The stated gap is real: no structured product surface or direct test for this X in the current tree.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-15:070",
+      "lane": "B",
+      "outcome": "keep-partial",
+      "reason": "src/decision/preflight.js blocks an incompatible model/effort pair. But it has no requirement or authority prerequisite record, so the requirement and authority clauses are unproven. src/decision is Lane E's.",
+      "auditNote": "The stated gap is real: no structured product surface or direct test for this X in the current tree.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-06:218",
+      "lane": "B",
+      "outcome": "keep-partial",
+      "reason": "Capability and policy-interaction validation lives in src/decision/preflight.js (Lane E). There is no structured per-capability policy validation point outside it that this lane can drive end to end.",
+      "auditNote": "The stated gap is real: no structured product surface or direct test for this X in the current tree.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-07:218",
+      "lane": "B",
+      "outcome": "keep-partial",
+      "reason": "No product code was found that validates advisor (Sol/Codex) compatibility, such as reviewer model or CLI version support, before the advisory call runs. Proving it would need a live Codex CLI or a product addition outside lane B's files.",
+      "auditNote": "The stated gap is real: no structured product surface or direct test for this X in the current tree.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-08:157",
+      "lane": "B",
+      "textSha": "058df769740f496c",
+      "ref": "test:tests/trace/b26/b-validation-before-effect.test.js#[V5-08:157] candidate drift and owner STOP are checked at the publish guard, job start and dispatch admission, before the effect",
+      "basis": "Real CLI plus runtime on a temp project. Candidate drift (`plan candidate cand-2`) marks the cand-1 evidence stale, and the publish guard refuses before publishing until fresh evidence exists. A structured owner STOP record makes the guard (git push), `plan job start` and dispatchStart admission refuse before any job starts, while a read-only `git status` is not gated.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-03:077",
+      "lane": "B",
+      "outcome": "keep-partial",
+      "reason": "Owner steering resume and source identity are decided from prompt text (keepsOwnerStop / STOP classification). No structured steering-source identity record exists to reconcile a mismatched source against.",
+      "auditNote": "The stated gap is real: no structured product surface or direct test for this X in the current tree.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-08:168",
+      "lane": "B",
+      "outcome": "keep-partial",
+      "reason": "Explicit resume is inferred from later prompt prose (standingOwnerStop -> keepsOwnerStop). The proof bar forbids deciding STOP/resume by text, and no structured authenticated-resume record with a source identity exists.",
+      "auditNote": "The stated gap is real: no structured product surface or direct test for this X in the current tree.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-14:168",
+      "lane": "B",
+      "textSha": "b645e7441f2b9f14",
+      "ref": "test:tests/trace/b26/b-identity-mismatch.test.js#[V5-14:168] a queued job result from another continuation owner or candidate is held as a mismatch until a matching result arrives",
+      "basis": "Real `ukit mission plan job start/end` CLI. A success result from another owner (source identity) or for another candidate (candidate scope) on a queued job is recorded as failure with both identities (ownerMismatch / candidateMismatch), never as success. Reconciling needs a new attempt (job ids run once; attempt 2), whose matching owner and candidate result is then used as success.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-15:077",
+      "lane": "B",
+      "outcome": "keep-partial",
+      "reason": "The requirement, compatibility and authority assessment lives in src/decision (Lane E). Its bundle carries no source or candidate identity to mismatch, so reconcile-before-use cannot be driven from real state.",
+      "auditNote": "The stated gap is real: no structured product surface or direct test for this X in the current tree.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-06:058",
+      "lane": "B",
+      "outcome": "keep-partial",
+      "reason": "The catalog and source ownership surfaces are route-catalog.mjs and playbook-registry.mjs, which no lane may edit. No regression of their supported inputs and failure semantics was written this batch.",
+      "auditNote": "The stated gap is real: no structured product surface or direct test for this X in the current tree.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-07:088",
+      "lane": "B",
+      "outcome": "keep-partial",
+      "reason": "Review timing and applicability inputs (sol-advisor stages) need the Sol harness with a fake Codex CLI. Not written this batch, so no direct regression asserts that timing and applicability inputs are unchanged.",
+      "auditNote": "The stated gap is real: no structured product surface or direct test for this X in the current tree.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-08:149",
+      "lane": "F3",
+      "textSha": "470559cb2b699150",
+      "ref": "test:tests/trace/b26/b-input-failure-semantics.test.js#[V5-08:149]",
+      "basis": "Owner STOP (classifier text 'stop' and structured ukit_owner_input), bare ack, and explicit resume go through runHook of mission-capture.mjs with host UserPromptSubmit payloads; then plan job/guard/candidate CLI commands show refusal while STOP stands and success after resume; candidate id/version, missing-id failure and drift (stale evidence) are kept.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-13:058",
+      "lane": "B",
+      "outcome": "keep-partial",
+      "reason": "The caller and ownership inventory belongs to the Lean Code dead-module audit and installJournal (Lane E). No runtime surface in lane B's scope exposes that inventory's inputs and failures.",
+      "auditNote": "The stated gap is real: no structured product surface or direct test for this X in the current tree.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-15:058",
+      "lane": "B",
+      "textSha": "81bc3842a4d5274b",
+      "ref": "test:tests/trace/b26/b-input-failure-semantics.test.js#[V5-15:058] mission capture keeps pasted and --master file input bound to the project mission and fails stably on bad input",
+      "basis": "Real `ukit mission capture` CLI in a temp project. Unsupported inputs (no prompt, --master without file, a file outside the project root, an empty file) each fail with their stable message and exit 1 and journal nothing. A pasted prompt and a --master file are journaled for the session in the mission bound to this project's repoRoot, with the master's exact bytes (CRLF) preserved.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-01:090",
+      "lane": "F3",
+      "textSha": "bb268141199c9627",
+      "ref": "test:tests/trace/b26/b-inflight-attribution.test.js#[V5-01:090]",
+      "basis": "Real `ukit mission normalize --reserve/--release/--file` CLI after a Vietnamese prompt captured by the hook: reservation and accepted record carry session, prompt id, producer and the controller generation recorded at reservation (1) even after s2 took over as generation 2; the other controller sees the attribution, cannot release, and reuses the accepted work. Needed small product change (reservation binding + controllerGeneration).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-06:060",
+      "lane": "B",
+      "outcome": "keep-partial",
+      "reason": "Catalog and source ownership work (route-catalog / playbook-registry) records no controller or operation identity. The accept-cache controller fence covers route decisions, not catalog or source ownership, so mapping it would over-claim.",
+      "auditNote": "The stated gap is real: no structured product surface or direct test for this X in the current tree.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-06:212",
+      "lane": "B",
+      "outcome": "keep-partial",
+      "reason": "The preflight capability bundle (src/decision/preflight.js, Lane E) carries no controller generation or operation id, so accepted capability decisions are not attributable to a controller. That needs a product change outside lane B.",
+      "auditNote": "The stated gap is real: no structured product surface or direct test for this X in the current tree.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-07:060",
+      "lane": "B",
+      "outcome": "keep-partial",
+      "reason": "Installed plugin and primary-role work (Sol advisor calls) records a session and call id, but no controller generation. Driving it needs the Sol harness with a fake Codex CLI. Not proven this batch.",
+      "auditNote": "The stated gap is real: no structured product surface or direct test for this X in the current tree.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-11:060",
+      "lane": "B",
+      "outcome": "keep-partial",
+      "reason": "The supported upgrade graph needs a real v4 predecessor install upgraded through `ukit update`. installJournal and update.js are Lane E's, and the journal has no controller or operation attribution to assert.",
+      "auditNote": "The stated gap is real: no structured product surface or direct test for this X in the current tree.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-13:060",
+      "lane": "B",
+      "outcome": "keep-partial",
+      "reason": "The caller and ownership inventory (Lean Code dead-module audit) has no in-flight work record with controller or operation identity. Per-session dispatch inventory is a different surface and would over-claim.",
+      "auditNote": "The stated gap is real: no structured product surface or direct test for this X in the current tree.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-15:060",
+      "lane": "B",
+      "textSha": "711f9274ded96499",
+      "ref": "test:tests/trace/b26/b-inflight-attribution.test.js#[V5-15:060] a dispatch bound to the project master stays attributed to generation 1 and its operation after a takeover",
+      "basis": "Runtime controller.mjs plus goal.mjs on real mission files. A background dispatch started under lease generation 1 from the journaled master prompt keeps its session, toolUseId, goalId, controllerGeneration 1 and master promptId after s2 takes over as generation 2. s2 cannot end it (foreign-dispatch naming owner s1), and the stale generation cannot start new work.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-15:090",
+      "lane": "B",
+      "textSha": "9ba3e5f9eda03c53",
+      "ref": "test:tests/trace/b26/b-inflight-attribution.test.js#[V5-15:090] a narrow decomposition subtask in flight stays owned by its session and tool call",
+      "basis": "A real route-task planAdaptiveDecomposition and emitResumableRun plan is driven through plan-dispatch dispatchSubtask/completeSubtask. The in-flight subtask records {toolUseId, sessionId}. Re-routing reuses the stored plan (unchanged-decomposition) without touching the attempt. Completions from another session or tool call return attempt-mismatch and change nothing, and only the original session and operation completes it.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-15:151",
+      "lane": "B",
+      "textSha": "c5a79d9729bc61a7",
+      "ref": "test:tests/trace/b26/b-inflight-attribution.test.js#[V5-15:151] two sessions reusing one operation id keep separate scoped records",
+      "basis": "Runtime goal.mjs dispatchStart and dispatchEnd. Two sessions reuse tool id call-7 and get separate goal-scoped records. A replayed start adds no record (deterministic). s2's failed end is recorded only for s2's goal, while s1's operation stays running in s1's goalStatus.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-03:189",
+      "lane": "C",
+      "outcome": "keep-partial",
+      "reason": "owner-stop-gate and plan guardCommand decide from STOP/grant/command state only; neither reads nor writes requirement ids, source prompt ids or task scope, so a change to guard enforcement has no requirement/scope reference to retain or assert. Needs a guard record that carries reqId/taskId (plan.mjs/owner-stop-gate.mjs, not lane C).",
+      "auditNote": "The stated gap is real: no structured product surface or direct test for this X in the current tree.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-05:098",
+      "lane": "C",
+      "outcome": "keep-partial",
+      "reason": "The seeded lane registry and managed ownership live in src/core/runtimeConfig.js plus the install merge; lane records carry no requirement or scope references, so changing them cannot be shown to retain any. Needs a structured requirement/scope link on lane records (src/core, not lane C).",
+      "auditNote": "The stated gap is real: no structured product surface or direct test for this X in the current tree.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-05:220",
+      "lane": "C",
+      "outcome": "keep-partial",
+      "reason": "Adapter capabilities and owner permissions (runtimeConfig modelRoles / lane config) carry no requirement id, prompt id or scope field; there is nothing to retain across a change. Product change outside lane C needed.",
+      "auditNote": "The stated gap is real: no structured product surface or direct test for this X in the current tree.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-06:159",
+      "lane": "C",
+      "outcome": "keep-partial",
+      "reason": "route-catalog.mjs / playbook-registry.mjs (rule source, package generation) select by catalog data only and record no requirement id, source prompt id or scope; no lane may edit them per the plan's care table.",
+      "auditNote": "The stated gap is real: no structured product surface or direct test for this X in the current tree.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-06:220",
+      "lane": "C",
+      "outcome": "keep-partial",
+      "reason": "Playbook route re-selection (skill boundaries, execution authority) keeps no requirement/prompt/scope references in its route record; route-catalog and playbook-registry are off limits to every lane.",
+      "auditNote": "The stated gap is real: no structured product surface or direct test for this X in the current tree.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-07:128",
+      "lane": "C",
+      "outcome": "keep-partial",
+      "reason": "sol-advisor finding binding stores only {head, diffSha256, promptRevs, worktree, rev}; no requirement id or task/file scope is persisted on the finding, so a diff change can only be shown to keep prompt revisions, not requirement and scope refs. sol-advisor.mjs is not lane C.",
+      "auditNote": "The stated gap is real: no structured product surface or direct test for this X in the current tree.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-07:159",
+      "lane": "C",
+      "textSha": "53094218e566f7b2",
+      "ref": "test:tests/trace/b26/c-requirement-refs.test.js#[V5-07:159] changing revision and evidence applicability keeps the requirement id",
+      "basis": "Through the codex capture hook and the real `ukit mission verify` CLI in a git temp project, steering moves T-1 to revision 2 (revision-1 proof stops applying, AC goes stale, close-check unverified) and fresh proof on T-1 is recorded for revision 2, while R-1/P-1, R-2/P-2 (parent R-1), T-1 reqIds/paths/revisionLog, AC reqId/taskId and the unchanged revision-1 record all remain and the closure audit cites only the revision-2 result.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-07:189",
+      "lane": "C",
+      "outcome": "keep-partial",
+      "reason": "sol-review --resolve/--dismiss (markFindings) changes finding status by id only; findings carry no requirement id or scope, and an unmatched id still replies 'findings updated'. Retaining requirement/scope refs through the review/release gate needs a finding schema change in sol-advisor.mjs (not lane C).",
+      "auditNote": "The stated gap is real: no structured product surface or direct test for this X in the current tree.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-07:220",
+      "lane": "C",
+      "outcome": "keep-partial",
+      "reason": "Neither src/cli/commands/advisor.js nor sol-review.mjs persists requirement ids or task/file scope on advisor/review records (binding is promptRevs + candidate rev only), so changing either entry cannot be shown to retain them; both modules are outside lane C.",
+      "auditNote": "The stated gap is real: no structured product surface or direct test for this X in the current tree.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-08:189",
+      "lane": "C",
+      "outcome": "keep-partial",
+      "reason": "controller.mjs leases record owner session and generation only; a rebind across checkout/project identity carries no requirement or scope reference to retain. Needs a controller record linking reqId/taskId (not lane C).",
+      "auditNote": "The stated gap is real: no structured product surface or direct test for this X in the current tree.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-09:098",
+      "lane": "C",
+      "outcome": "keep-partial",
+      "reason": "execution-ledger reconcile works on taskInstanceId/sessionKey/operation scope, not mission requirement ids or source prompt ids; there is no requirement reference on ledger entries to retain. Needs a structured link in execution-ledger.mjs (not lane C).",
+      "auditNote": "The stated gap is real: no structured product surface or direct test for this X in the current tree.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-09:159",
+      "lane": "C",
+      "outcome": "keep-partial",
+      "reason": "stop-coordinator reentry/continuation-owner state does not carry mission requirement ids, source prompt ids or task scope, so a change to it cannot be asserted to retain them; stop-coordinator.mjs is not lane C.",
+      "auditNote": "The stated gap is real: no structured product surface or direct test for this X in the current tree.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-09:220",
+      "lane": "C",
+      "outcome": "keep-partial",
+      "reason": "A hook re-capture keeps R/P ids, but the sentence also names notification ownership and diagnostics: no structured diagnostics record exists to assert, and notification ownership is not linked to requirement/scope refs; claiming the row would leave nouns unproven.",
+      "auditNote": "The stated gap is real: no structured product surface or direct test for this X in the current tree.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-10:098",
+      "lane": "C",
+      "outcome": "keep-partial",
+      "reason": "plan reconcile and mutation intents/receipts carry id/action/target/head but no requirement id or source prompt id; only recordDecision keeps reqId/taskId, which is not an operation effect. Needs reqId/taskId on mutation records (plan.mjs, lane B).",
+      "auditNote": "The stated gap is real: no structured product surface or direct test for this X in the current tree.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-10:159",
+      "lane": "C",
+      "outcome": "keep-partial",
+      "reason": "Classification after steering stores requirement kind only; task type, selected Playbook and policy are not recorded on the requirement/task, so retaining refs while changing them cannot be asserted on structured data.",
+      "auditNote": "The stated gap is real: no structured product surface or direct test for this X in the current tree.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-10:189",
+      "lane": "C",
+      "outcome": "keep-partial",
+      "reason": "intendMutation/confirmMutation/recordRelease records carry no requirement id or scope; the publish requirement is tied to them only by closure's PUBLISH_RE prose match, which the proof bar forbids for gate behaviour. Needs reqId on release/mutation records (plan.mjs, lane B).",
+      "auditNote": "The stated gap is real: no structured product surface or direct test for this X in the current tree.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-10:220",
+      "lane": "C",
+      "textSha": "ed68fcd79c428ade",
+      "ref": "test:tests/trace/b26/c-requirement-refs.test.js#[V5-10:220] changing evidence-derived owner report keeps the requirement id",
+      "basis": "The close-check --json audit and `mission restore` output, both built from recorded evidence, change after steering plus new verifies, yet each audit entry keeps its requirement id and source prompt id with the exact AC/kind/ref/taskRevision results, restore lists R-1 (P-1) and R-2 (P-2), and the graph keeps task reqIds/paths, AC bindings and the earlier evidence record.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-11:128",
+      "lane": "C",
+      "outcome": "keep-partial",
+      "reason": "runInstallPipeline and the install journal (src/core/installJournal.js) record phase/planned/pruned paths only; package contents and installed adapters carry no requirement or scope references to retain. Outside lane C.",
+      "auditNote": "The stated gap is real: no structured product surface or direct test for this X in the current tree.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-11:159",
+      "lane": "C",
+      "textSha": "6b174e550e08f35b",
+      "ref": "test:tests/trace/b26/c-requirement-refs.test.js#[V5-11:159] changing applicable native-exit verifier, review, and package provenance keeps the requirement id",
+      "basis": "Through the real verify CLI, a native exit 3 is refused and logged (verify.run failed, exitCode 3, target AC-1) with no evidence, then a passing --run (runBound exitCode 0, file-bound), a review and a package receipt are recorded, each carrying its own reqId, taskId, taskRevision and missionId while R-1/P-1, R-2/P-2 and task scope refs stay intact and the failed run stays logged.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-03:069",
+      "lane": "C",
+      "outcome": "keep-partial",
+      "reason": "journal.mjs records owner prompts with engine/origin/sessionIdHash/textSha256, but 'established defaults' and 'repository policy' produce no evidence record at all, so their distinct provenance cannot be asserted; adding an invented record kind without a producer would be a weak proof.",
+      "auditNote": "The stated gap is real: no structured product surface or direct test for this X in the current tree.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-04:130",
+      "lane": "C",
+      "outcome": "keep-partial",
+      "reason": "worktree-allocation.mjs only allocates under a handoff cursor policy (Worktree-Allow lines + task claims) and its intent record has no host/engine field; execution-ledger results from two worktrees are keyed by session, not by writer path ownership. Needs a writer-provenance field in those modules (not lane C).",
+      "auditNote": "The stated gap is real: no structured product surface or direct test for this X in the current tree.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-05:100",
+      "lane": "C",
+      "outcome": "keep-partial",
+      "reason": "runtimeConfig lane records are configuration, not evidence; no evidence record is produced by the lane registry, so per-adapter source/host provenance of evidence cannot be shown. src/core is outside lane C.",
+      "auditNote": "The stated gap is real: no structured product surface or direct test for this X in the current tree.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-08:191",
+      "lane": "C",
+      "outcome": "keep-partial",
+      "reason": "Graph evidence from `mission verify` keeps candidate {head,dirtySha} and missionId, but no session/owner field (graph.mjs recordEvidence builds the record; --worktree is caller-supplied text), and two checkouts resolve to two separate mission stores; owner-scope provenance needs a recorded producer on graph evidence (graph.mjs, not lane C).",
+      "auditNote": "The stated gap is real: no structured product surface or direct test for this X in the current tree.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-09:100",
+      "lane": "C",
+      "textSha": "fdae94829c92d451",
+      "ref": "test:tests/trace/b26/c-evidence-provenance.test.js#[V5-09:100] evidence from operation ownership and reconciliation keeps distinct source",
+      "basis": "Real execution-ledger receipts from two sessions, one journaled under a contended lock and reconciled by the next write, land in separate per-session ledger files whose proofs keep their own sessionKey, taskInstanceId, scope and native toolUseId, are never merged across owners, and each owner's completion is decided from its own proof (source and artifact provenance; host is not claimed).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-11:069",
+      "lane": "C",
+      "outcome": "keep-partial",
+      "reason": "src/core/installJournal.js stores phase, planned and pruned paths only; there is no per-asset field separating template-sourced managed assets from user state, so distinct source provenance cannot be asserted. Outside lane C.",
+      "auditNote": "The stated gap is real: no structured product surface or direct test for this X in the current tree.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-07:309",
+      "lane": "F2",
+      "textSha": "420b2e2242494060",
+      "ref": "test:tests/trace/b26/f2-sol-disposition-scope.test.js#[V5-07:309] resolve of an unknown or other-session finding id is reported unmatched",
+      "basis": "Result scope of a finding disposition is inspected per id: an unknown id or a finding of another session/task is returned in disposition.unmatched with status 'unmatched' (no 'recorded' claim), the session's real findings stay OPEN byte-for-byte, and the sibling CLI case asserts 'Not recorded (… <id> …)' with exit 3 and the id named next to advice (finding identity is case-selected by session+task, never by a bare id match).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-08:355",
+      "lane": "F1",
+      "textSha": "a81d8a870aafc727",
+      "ref": "test:tests/trace/b26/f1-replay-scope.test.js#[V5-08:355] candidate drift and owner steering: a replayed result is refused with a reason, a check run now on the current candidate and revision is recorded",
+      "basis": "Uses a real git repo, real CLI and real --run execution. Before the fix (graph.mjs recordEvidence), a replay after candidate drift or owner steering was a silent no-op reported as 'verified'. Now the ledger replay is refused with 'replayed-stale-evidence' (exit 1, nothing recorded). A run executed now records fresh proof tied to the new candidate or revision. AC-2 is never credited, and every verify.run event targets AC-1 with its candidate. Fails on b26/int.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-09:332",
+      "lane": "C",
+      "outcome": "keep-partial",
+      "reason": "Development-only applicability is decided by closure.mjs wantsPublish/historicOnly regexes over requirement prose (PUBLISH_RE/NEGATED_RE/HISTORIC_RE); the proof bar forbids gate behaviour decided by prose/regex and there is no structured applicability record. Needs a structured release-applicability field (closure/plan, not lane C).",
+      "auditNote": "The stated gap is real: no structured product surface or direct test for this X in the current tree.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-09:378",
+      "lane": "C",
+      "textSha": "4120c92f5b4c9f5d",
+      "ref": "test:tests/trace/b26/c-case-selection.test.js#[V5-09:378] permission and effect scope is verified only by a result whose real case selection and scope cover it",
+      "basis": "On real plan events, a structured publish@1.0.0 grant on candidate c1 does not cover 2.0.0, channel next or candidate c2 (each refused with explainMissing naming the actual grant/candidate) and is eligible only for the exact version/channel/candidate, while job results with a different executed scope become failures with both scopes, an unscoped success is marked executedScope unknown, and only the exact-scope success has no mismatch.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-10:332",
+      "lane": "F2",
+      "textSha": "03b870a3937dd867",
+      "ref": "test:tests/trace/b26/f2-sol-disposition-scope.test.js#[V5-10:332] dismiss without a note is refused and changes nothing",
+      "basis": "Review disposition is only recorded after its case selection and scope are checked: --dismiss without --note returns status 'usage' with reason dismiss-note-required and leaves every finding unchanged even when combined with --resolve or a question (no reviewer call), the CLI case shows exit 2 with that reason, and unmatched ids are reported not recorded (closure intentionally does not gate on Sol, which is advisory only, so no closure.mjs change is needed).",
+      "outcome": "rejected",
+      "reason": "Gap not cured: the ledger gap is \"no test confirms review disposition after the supported update/resume path\" and the section is [Verify Review disposition] (findings resolved or open on the right candidate, Sol AND required independent review gates). The cited test drives runAdvise/sol-review CLI in a fresh git-init temp dir against the package-source runtime: no ukit update, no session resume, no candidate binding, no required independent review gate. It proves the new dismiss-needs-note/unmatched semantics (valid product behaviour) but not disposition after update/resume. Needs a case that records a disposition after a real update (runInstallPipeline over an installed project) or a resumed session and shows it lands on the right finding/candidate."
+    },
+    {
+      "item": "V5-10:355",
+      "lane": "C",
+      "outcome": "keep-partial",
+      "reason": "Neither `mission verify` nor close-check records or checks the number of selected cases: a test ref is accepted from a ledger run proof or --run exit 0 regardless of zero selected tests; test-batches.mjs and mission.js are not lane C.",
+      "auditNote": "The stated gap is real: no structured product surface or direct test for this X in the current tree.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-15:309",
+      "lane": "F1",
+      "textSha": "66d52b444b871513",
+      "ref": "test:tests/trace/b26/f1-replay-scope.test.js#[V5-15:309] scope expansion handling: a milestone result for unadmitted expanded scope is refused with its reason; after the owner accepts it the same result is credited",
+      "basis": "Uses the real CLI. A milestone result for proposed or declined expansions is refused with 'unadmitted-expansion (<status>)', and an unknown milestone with 'unknown-milestone'. No milestone.update is recorded for refused results. After the owner accepts, the same result is credited for x-cache only. Before the fix (plan.mjs updateMilestone), these results were accepted silently. Fails on b26/int.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-01:053",
+      "lane": "D",
+      "outcome": "keep-partial",
+      "reason": "No honest case yet. The entry is the installed mission-capture hook, so it needs a runInstallPipeline install plus an admission refusal diagnostic that carries the journal producer link. This batch drives captureStep from the template source only, so installed admission is unproven.",
+      "auditNote": "Agree: no test exercises this row on a real entry point in this batch; the stated gap stands.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-01:114",
+      "lane": "D",
+      "outcome": "keep-partial",
+      "reason": "No proof that a persisted intake-trust record exists. Without one, partial-intake diagnostics cannot be linked back to the capture producer.",
+      "auditNote": "Agree: no test exercises this row on a real entry point in this batch; the stated gap stands.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-01:175",
+      "lane": "D",
+      "textSha": "c0003449024f1072",
+      "ref": "test:tests/trace/b26/d-evidence-producer.test.js#[V5-01:175] owner steering evidence names its canonical producer",
+      "basis": "The owner's steering prompt goes through captureStep and produces journal record P-3, which carries session, engine, hashed session id, origin and the text sha. Its diagnostics (T-1 revisedBy, revisionLog promptId and the stale AC-1) all cite P-3. A system-origin notification with the same words produces no revision and is cited nowhere.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-01:236",
+      "lane": "D",
+      "outcome": "keep-partial",
+      "reason": "The closure audit rows cite only acId and ref. The graph evidence record written by `mission verify` (mutateGraph to recordEvidence) names no session or controller generation; only the separate verify.run event carries a sessionKey. So closure evidence does not name its producer.",
+      "auditNote": "Agree: no test exercises this row on a real entry point in this batch; the stated gap stands.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-05:236",
+      "lane": "D",
+      "outcome": "keep-partial",
+      "reason": "Not exercised. The row needs a runInstallPipeline install, then an update, with installJournal producer records and linked diagnostics. No case was written for it in this batch.",
+      "auditNote": "Agree: no test exercises this row on a real entry point in this batch; the stated gap stands.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-06:053",
+      "lane": "D",
+      "outcome": "keep-partial",
+      "reason": "Not exercised. No test shows route-catalog decision rows naming a producer with diagnostics linked to it.",
+      "auditNote": "Agree: no test exercises this row on a real entry point in this batch; the stated gap stands.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-07:053",
+      "lane": "D",
+      "outcome": "keep-partial",
+      "reason": "Not exercised. No test shows sol-advisor records for the installed plugin and primary role naming a producer with diagnostics linked to it.",
+      "auditNote": "Agree: no test exercises this row on a real entry point in this batch; the stated gap stands.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-07:114",
+      "lane": "D",
+      "outcome": "keep-partial",
+      "reason": "Not exercised. No test shows sol-review finding ids with their producer link and the refused or shadow writer.",
+      "auditNote": "Agree: no test exercises this row on a real entry point in this batch; the stated gap stands.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-09:053",
+      "lane": "D",
+      "textSha": "d8b509033be385d3",
+      "ref": "test:tests/trace/b26/d-evidence-producer.test.js#[V5-09:053] authentic STOP entry evidence names its canonical producer",
+      "basis": "An owner STOP through captureStep produces journal record P-3 with ownerStop true, session, engine and hashed session id. readPlan.ownerStop, the nextStep refusal and the restore view all cite P-3, and the refused startJob writes no row. A system-origin STOP is journaled as system and stops nothing.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-09:175",
+      "lane": "D",
+      "outcome": "keep-partial",
+      "reason": "The Codex guard refusal ('release gate unmet; missing: ...') and explainMissing name only the gate kind and candidate. They do not name the producer session or generation of the evidence they evaluated; only the evidence.add row carries `by`. So the diagnostic is not linked to the producer.",
+      "auditNote": "Agree: no test exercises this row on a real entry point in this batch; the stated gap stands.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-09:236",
+      "lane": "D",
+      "outcome": "keep-partial",
+      "reason": "Not exercised. The final guard acceptance in stop-coordinator was not driven, and its Stop decisions were deliberately left unchanged. No producer-linked acceptance record was shown.",
+      "auditNote": "Agree: no test exercises this row on a real entry point in this batch; the stated gap stands.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-10:236",
+      "lane": "D",
+      "outcome": "keep-partial",
+      "reason": "Not exercised. The installed close-check needs a runInstallPipeline install per the care table, and no case was written for it in this batch.",
+      "auditNote": "Agree: no test exercises this row on a real entry point in this batch; the stated gap stands.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-11:053",
+      "lane": "D",
+      "outcome": "keep-partial",
+      "reason": "No existing tests/core update fixture covering a prior-version upgrade graph was established, so per the care table this row stays keep-partial.",
+      "auditNote": "Agree: no test exercises this row on a real entry point in this batch; the stated gap stands.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-11:236",
+      "lane": "D",
+      "outcome": "keep-partial",
+      "reason": "Not exercised. No test shows the operation-evidence summary naming its producer with linked diagnostics.",
+      "auditNote": "Agree: no test exercises this row on a real entry point in this batch; the stated gap stands.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-13:053",
+      "lane": "D",
+      "outcome": "keep-partial",
+      "reason": "Not exercised. No test shows installJournal owner records with a linked diagnostic and a refused non-canonical writer.",
+      "auditNote": "Agree: no test exercises this row on a real entry point in this batch; the stated gap stands.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-01:195",
+      "lane": "D",
+      "textSha": "2ef17c73361800fd",
+      "ref": "test:tests/trace/b26/d-effect-owner.test.js#[V5-01:195] the persistent effect along task restore, original lookup and receipt reconciliation",
+      "basis": "renderRestore names the open op-1 and tells another session that the lease is held by s1 at generation 1. getPrompt returns the stored original by sha. A foreign confirmMutation is refused with controller-held and no event is written. Only s1 settles the receipt (receiptBy s1/1), and the journal stays byte-identical throughout.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-07:073",
+      "lane": "D",
+      "outcome": "keep-partial",
+      "reason": "No live Codex plugin receipt exists (care-table gap), and the sol-review packet writer's ownership and non-owner refusal were not exercised in this batch.",
+      "auditNote": "Agree: no test exercises this row on a real entry point in this batch; the stated gap stands.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-07:134",
+      "lane": "D",
+      "outcome": "keep-partial",
+      "reason": "Not exercised. No test shows sol-advisor findings-file ownership with a refused non-owner write.",
+      "auditNote": "Agree: no test exercises this row on a real entry point in this batch; the stated gap stands.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-08:195",
+      "lane": "D",
+      "textSha": "7d9efd80082375d2",
+      "ref": "test:tests/trace/b26/d-effect-owner.test.js#[V5-08:195] the persistent effect along current checkout, project identity and owner scope",
+      "basis": "acquireController refuses project, task and worktree claims that do not match (identity-mismatch per field) before any lease is written. The proving session becomes the named owner s1/1. Another session's setPlan and addEvidence are refused with controller-held, and the plan and events stay byte-identical.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-09:073",
+      "lane": "D",
+      "textSha": "6d734a24c5b27579",
+      "ref": "test:tests/trace/b26/d-effect-owner.test.js#[V5-09:073] the persistent effect along scheduler, review and background operations",
+      "basis": "The heavy suite slot is owned by suite-1. A second heavy dispatch is denied, and the denial row names owner suite-1 while suite-1's record stays byte-identical. A background code-reviewer dispatch opens plan job dispatch-review-1 owned by its goal. Another session's endJob is refused, and the job record stays byte-identical with no job.end row.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-09:195",
+      "lane": "F1",
+      "textSha": "175a50f3dd05649a",
+      "ref": "test:tests/trace/b26/d-effect-owner.test.js#[V5-09:195] the persistent effect along package candidate, native-exit verification and publication authorization has one named owner and a non-owner write is refused",
+      "basis": "The real mission CLI runs with a controller lease. Native-exit verification: a failing exit (3) records no evidence. The publish guard refuses while gates are unmet. A non-owner (intruder) write of gate evidence or of a publish receipt is refused (controller-held). The state rows and the mutation record stay byte-identical, and the refusal leaves exactly one refused cli.command audit receipt. The owner's evidence and receipt are credited. The F1 change splits state rows from audit receipts: before, the receipt row made the old no-row-written assertion fail. plan.mjs rawPlanCached keeps the fold over a receipt-only tail. The test passes on b26/int as well, so the effect was already correct and only the proof was strengthened.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-10:073",
+      "lane": "D",
+      "textSha": "d72cc6316833c8c0",
+      "ref": "test:tests/trace/b26/d-effect-owner.test.js#[V5-10:073] the persistent effect along trusted job, attempt, owner and executed scope",
+      "basis": "The job opened by lease holder s1/1 names owner worker-a and attempt 1. Another session's endJob is refused and the record stays byte-identical. A success reported by worker-b is recorded as a failure with ownerMismatch. Attempt 2 by worker-a over tests/a is the only success row, with executedScope tests/a.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-11:073",
+      "lane": "D",
+      "outcome": "keep-partial",
+      "reason": "Not exercised. No test shows the update writer (installJournal owner) versus user files, with a refused non-owner write that leaves user state byte-identical.",
+      "auditNote": "Agree: no test exercises this row on a real entry point in this batch; the stated gap stands.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-14:073",
+      "lane": "D",
+      "outcome": "keep-partial",
+      "reason": "The decision-accept writer writeAcceptCachedResult(root, prompt, result, ...) takes no session or lease and records no owner. Any caller can rewrite accept-decisions.json, so there is no named owner or non-owner refusal to prove, and plan-dispatch ownership was not exercised.",
+      "auditNote": "Confirmed: writeAcceptCachedResult(root,prompt,result,...) takes no session/lease; tests call it with no owner.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-15:073",
+      "lane": "D",
+      "outcome": "keep-partial",
+      "reason": "graph.mjs mutateGraph({projectRoot, missionId}, fn) takes no session and checks no controller lease. Requirement, compatibility and authority graph writes are therefore not refused for a non-owner at the graph layer; only the `mission verify` CLI guards its own write.",
+      "auditNote": "Confirmed: mutateGraph({projectRoot,missionId},fn) has no session/lease parameter.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-15:195",
+      "lane": "F1",
+      "textSha": "926c6131f3959784",
+      "ref": "test:tests/trace/b26/d-effect-owner.test.js#[V5-15:195] the persistent effect along applicable obligation scope and actual tests has one named owner and a non-owner write is refused",
+      "basis": "The real CLI runs with --run --files under a controller lease. An intruder verify is refused before the test runs: no verify.run, an unchanged graph and state rows, and exactly one refused cli.command receipt. The owner's run on src/export.js is recorded with runBound {via:'run', exitCode:0} and the AC is verified. As with V5-09:195, the proof was strengthened (state rows vs audit receipts) and the test passes on b26/int as well.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-03:274",
+      "lane": "D",
+      "textSha": "e7d13e636a94827a",
+      "ref": "test:tests/trace/b26/d-unaffected-state.test.js#[V5-03:274] steering, a changed owner default and a changed repository release policy each invalidate only their dependants",
+      "basis": "Steering T-1 stales AC-1 and D1 only, while AC-2 and D2 keep identical digests and R-2 stays satisfied. A new release gate makes only security-scan missing, with the evidence digest unchanged. A changed saved preference re-resolves the tie prompt only, and the accept cache digest is unchanged.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-09:297",
+      "lane": "D",
+      "textSha": "58aaaacc6b1ac36b",
+      "ref": "test:tests/trace/b26/d-unaffected-state.test.js#[V5-09:297] a controller takeover and a candidate change re-open only the unreceipted operation",
+      "basis": "After the s2 takeover (generation 2) and the change to cand-2, reconcile lists only op-pub (HEAD moved, superseded candidate). Settled op-tag keeps an identical digest and refuses replay. The old owner's receipt is refused, and the new owner's receipt names s2/2.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-14:251",
+      "lane": "D",
+      "textSha": "b57ba9789a5522c6",
+      "ref": "test:tests/trace/b26/d-unaffected-state.test.js#[V5-14:251] a changed latest owner choice and a new current recommendation re-resolve only their own prompt",
+      "basis": "On the real applyRouteDecisionAccept and accept cache, a changed owner preference and then a new answer re-resolve p-two only. p-one's cache entry keeps an identical digest and is still applied, p-three keeps the deterministic default, and the cache has exactly 2 keys.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-06:213",
+      "lane": "D",
+      "outcome": "keep-partial",
+      "reason": "runShadowDecisions (src/decision/shadow.js) returns a receipt (stage, batchId, decisionKeys, outcomeClass, fallbackCode, agreement) that is attached only to routeSummary.decisionPlane in src/index/taskRouting.js. It is never persisted and carries no trigger (host, session, hook or background flag), so no persisted trigger or input record exists for independent capabilities and policy interaction.",
+      "auditNote": "Confirmed: src/decision/shadow.js has no persistence call; the receipt is only attached to routeSummary.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-08:152",
+      "lane": "D",
+      "textSha": "fa9a1e101b1ddfa0",
+      "ref": "test:tests/trace/b26/d-trigger-record.test.js#[V5-08:152] steering capture records its trigger, a hashed+redacted input, its return value and the side effects",
+      "basis": "One captureStep of a steering prompt containing a secret is checked against four things. The return line is a single 'Final report to owner' line. The journal record P-2 holds session, engine and session hash, the sha of the original and the redacted text with a redaction count, and no secret appears in any persisted byte. The side effects are one journal line, a prompt event, T-1 at revision 2 and D1 invalidated as task-revised, distinct from candidate drift.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-09:091",
+      "lane": "D",
+      "textSha": "724accdf7fdf5c4a",
+      "ref": "test:tests/trace/b26/d-trigger-record.test.js#[V5-09:091] a late background result after STOP records its trigger, redacted input, cancelled disposition",
+      "basis": "A late forced dispatchEnd after STOP is checked against the persisted rows. The dispatch row records host codex, session, background true and the subagent type. The description is redacted with no raw secret persisted. The return value is {ok:true, duplicate:false}. The side effects are one dispatch.end with observedModel and one job.end recorded as cancelled with reported success, after which no job is open.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-11:152",
+      "lane": "F2",
+      "textSha": "7efdf5e1928b6076",
+      "ref": "test:tests/trace/b26/d-trigger-record.test.js#[V5-11:152] the exact release candidate intent and receipt record their command trigger",
+      "basis": "For the one 'plan intent' CLI call on the exact candidate, the test lists every row it wrote — exactly [mutation.intent, cli.command] appended to events.jsonl (2 lines, meta seq +2) and no other changed or new storage file besides the derived plan fold and the controller heartbeat — and asserts the cli.command row (sessionKey codex, engine cli, command with the redacted secret, status ok, exitCode 0, detail = the printed return line) plus the intent's trigger/normalized input/side effect on the plan fold.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-03:338",
+      "lane": "E",
+      "textSha": "dc05071b1f0e8e43",
+      "ref": "test:tests/trace/b26/e-open-effects.test.js#[V5-03:338] an intake or Playbook effect stays open",
+      "basis": "Intake: a real reserveNormalized claim leaves languageState path 'pending' with the prompt listed and no stored result until putNormalized stores the English normalization; Playbook: a real buildHandbackRecord claiming 'all tests passed' folds to state 'claim-only' / evidenced false and only an attributed write receipt for that agent makes it 'evidenced'.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-09:273",
+      "lane": "E",
+      "textSha": "94882d24e8316ece",
+      "ref": "test:tests/trace/b26/e-open-effects.test.js#[V5-09:273] a missing authentic propagation observation stays visible",
+      "basis": "After a real propagation prompt for owned branches, CLI verify refuses UNKNOWN and 'unavailable: ...' refs (no pass recorded), plan blocker set records the cause + exact prerequisite, and closureCheck / close-check stay not-closable with R-1 unverified while listing the exact 'resume when:' prerequisite, and nextStep is blocked with it.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-03:117",
+      "lane": "E",
+      "textSha": "d9aa73f81efd7196",
+      "ref": "test:tests/trace/b26/e-earlier-data.test.js#[V5-03:117] earlier data for recommendation invocation",
+      "basis": "Stored setting loaded by loadRuntimeConfig from .ukit/storage/config.json (threshold 0.95) is honoured and kept byte-identical; legacy accept-cache entries (null provenance) are applied with UNKNOWN provenance only after today's validation (0.93 refused low-confidence under the stored threshold, removed value refused off-candidate); a corrupt generated cache reads as a miss and the deterministic route stands.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-07:117",
+      "lane": "F2",
+      "textSha": "125b2240bf92b325",
+      "ref": "test:tests/trace/b26/e-earlier-data.test.js#[V5-07:117] earlier data for actual review response and existing finding model",
+      "basis": "The same pre-ledger Sol state and actual reviewer response run under a stored non-default solReview.maxRounds=1 and a no-setting control: earlier data is imported as a legacy finding (counter required, zero calls); the generated reviewer ledger copy is rebuilt from that finding with the owner's counter and states 'ROUND 2 of at most 1 … TARGETED-FINAL' vs 'at most 3 … RESOLUTION'; the stored setting changes the outcome (PRIMARY_DECISION/ĐỒNG Ý vs CHANGES_REQUESTED/PHẢN BIỆN); and the stale legacy plan summary copy is rebuilt from the ledger outcome in both.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-14:178",
+      "lane": "E",
+      "textSha": "a3cf7ae429d0f67b",
+      "ref": "test:tests/trace/b26/e-earlier-data.test.js#[V5-14:178] earlier data for task state, queue, and continuation owner",
+      "basis": "A real plan (milestones, running owned job) is read back unchanged — milestone states, job queue/next step and job owner/session — when the generated plan-fold.json is an older-format snapshot claiming everything done or is corrupt; it is rebuilt from the journal and healed as a current snapshot keeping owner and by.session.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-04:219",
+      "lane": "E",
+      "textSha": "31948f6c24f5a326",
+      "ref": "test:tests/trace/b26/e-reuse-unchanged.test.js#[V5-04:219] an unchanged worker cancel, owner fence, and active state restore",
+      "basis": "renderRestore on unchanged state is deduped with the same hash; a second session's controller acquisition is fenced (controller-held, owner s1 gen 1) and the restore stays reused; cancelling the owned worker job via endJob forces a fresh restore (new hash, no running job, next milestone) and the job reads cancelled with its owner.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-09:097",
+      "lane": "F1",
+      "textSha": "7f66734d17fd871f",
+      "ref": "test:tests/trace/b26/e-reuse-unchanged.test.js#[V5-09:097] an unchanged operation ownership and reconciliation reuses the stored finding and a changed input forces re-evaluation",
+      "basis": "An unchanged ownership/reconciliation input reuses the stored finding, and the test counts receipts to confirm no new proof event. A changed input forces re-evaluation. This test fails on b26/int.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-01:097",
+      "lane": "F1",
+      "outcome": "keep-partial",
+      "reason": "No shipped path re-applies an unchanged prompt record, so the stored requirement mapping is never reused from real input. The only production callers of graph.applyPrompt are captureStep (mission/hooks.mjs:147, 163). They always pass the record recordPrompt just wrote, and recordPrompt claims a fresh promptId on every call (claimPromptId), including when a host re-delivers an identical prompt. A mutateGraph retry does not re-apply onto stored requirements either: appendEvents returns CONFLICT before appending (store.mjs:390), so the reload has none of the failed attempt's requirements. Exact gap: there is no dedupe of an identical re-delivered prompt and no crash-replay of a journaled prompt record. Until one of those exists, 'reuse the stored mapping when the evidence is unchanged' is unproven from a real entry point. The round-1 reuse branch in applyPrompt was unreachable, so it was removed (no dead logic ships).",
+      "auditNote": "The gap is real. recordPrompt claims a fresh promptId on every call. appendEvents returns CONFLICT before appending, so a retry has no prior requirements. No shipped path re-applies an unchanged prompt record. The unreachable reuse branch was removed, and applyPrompt equals base.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-01:158",
+      "lane": "E",
+      "outcome": "keep-partial",
+      "reason": "goal.mjs foldCached reuses the goal fold, but no evidence-keyed reuse of a goal handoff through the normal dispatcher exists to observe (the dispatcher re-derives each time); proving the 'normal dispatcher' noun needs a dispatcher-level cache that is not present.",
+      "auditNote": "Agree: no test exercises this row on a real entry point in this batch; the stated gap stands.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-03:188",
+      "lane": "E",
+      "outcome": "keep-partial",
+      "reason": "No stored finding for V5-14 interaction/guard enforcement is keyed on unchanged evidence; guards re-evaluate per call, so neither reuse nor evidence-change invalidation is observable.",
+      "auditNote": "Agree: no test exercises this row on a real entry point in this batch; the stated gap stands.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-04:158",
+      "lane": "E",
+      "outcome": "keep-partial",
+      "reason": "Coordinated write ownership/dependency checks are recomputed per write; no stored finding reused on unchanged evidence exists for writes/dependencies (only the plan fold, which does not carry write-ownership findings).",
+      "auditNote": "Agree: no test exercises this row on a real entry point in this batch; the stated gap stands.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-05:097",
+      "lane": "E",
+      "outcome": "keep-partial",
+      "reason": "The seeded lane registry is re-read each time; no stored registry/ownership finding with evidence-keyed reuse and invalidation was found to drive.",
+      "auditNote": "Agree: no test exercises this row on a real entry point in this batch; the stated gap stands.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-05:158",
+      "lane": "E",
+      "outcome": "keep-partial",
+      "reason": "Per-assignment workload characterization has no persisted finding that is reused while its inputs are unchanged; a measured characterization store would be needed.",
+      "auditNote": "Agree: no test exercises this row on a real entry point in this batch; the stated gap stands.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-05:219",
+      "lane": "E",
+      "outcome": "keep-partial",
+      "reason": "decision-lease/cache-epoch helpers are pure functions with no stored adapter-capability or owner-permission finding to reuse; reuse on unchanged evidence is not observable on real state.",
+      "auditNote": "Agree: no test exercises this row on a real entry point in this batch; the stated gap stands.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-06:219",
+      "lane": "E",
+      "outcome": "keep-partial",
+      "reason": "Skill-boundary/execution-authority decisions are recomputed per route; route memory stores previous context but not an authority finding keyed on unchanged evidence with invalidation.",
+      "auditNote": "Agree: no test exercises this row on a real entry point in this batch; the stated gap stands.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-08:188",
+      "lane": "E",
+      "outcome": "keep-partial",
+      "reason": "No stored checkout/project-identity/owner-scope finding keyed on HEAD + project id is reused; checks re-run each time, so the reuse half and the 'current checkout' change half cannot be observed as a reuse decision.",
+      "auditNote": "Agree: no test exercises this row on a real entry point in this batch; the stated gap stands.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-09:158",
+      "lane": "F1",
+      "textSha": "27d78e4cfd57ff15",
+      "ref": "test:tests/trace/b26/f1-stop-recovery.test.js#[V5-09:158] Stop-hook reentry reuses the continuation owner decision while the mission evidence is unchanged and re-evaluates it after a milestone changes",
+      "basis": "Uses the generated runtime copy's runStopCoordinator. A reentrant Stop with an unchanged plan and graph replays the identical mission-gate block, and gate.json shows no new evaluation. After M1 is marked done, the reentry is re-evaluated: the reason names 'M1:done M2:pending' and the next step 'Start M2', there is no stale 'Start M1', and there is no loop-breaker release. Fails on b26/int. Round 2 adds tests/trace/b26/f1-loop-progress.test.js (2 cases) to keep the no-progress guarantee: (1) A real watchdog Stop block (task-watchdog, terminalCompletionBlocked) and its duplicate-window replay record the same progress fingerprint, so the alternating chain reaches loopBreak / BLOCKED_AND_STOP. (2) A no-op TodoWrite that rewrites graph.json (new mtimeNs, 0 new events, same lastSeq/lastId) between mission-gate blocks is not progress: the reentrant block trips the loop breaker with the same fingerprint. Both cases fail on round-1 head 78844d7c. Product fixes: stop-coordinator missionCurrency in the dedupe key, keyed on the graph's recorded-event anchor lastSeq:lastId (not file metadata); missionLoopProgress shared by both applyLoopBreak call sites; loop-state progressExtra; and restored task-watchdog describeSplitReason/describePause, without which the watchdog split block threw a ReferenceError.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-09:219",
+      "lane": "E",
+      "outcome": "keep-partial",
+      "reason": "Hook support/notification-ownership diagnostics are generated per run; no persisted diagnostic finding reused on unchanged hook config and invalidated on change exists, and native-host notification needs a live host.",
+      "auditNote": "Agree: no test exercises this row on a real entry point in this batch; the stated gap stands.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-10:097",
+      "lane": "F1",
+      "textSha": "72db4e9c30278b44",
+      "ref": "test:tests/trace/b26/f1-replay-scope.test.js#[V5-10:097] operation effect reconciliation and no false completion: an intent without a receipt keeps the mission not closable with a named reason; the receipt closes it",
+      "basis": "Uses real close-check --json. No false completion: an intent without a receipt makes the mission not-closable, with openIntents and the exact 'open-intent-unreceipted' item. Before the fix (closure.mjs), the mission reported closable while the intent was open. Reuse on unchanged evidence: the stored plan result plan-fold.json holds the intent (tag-1 -> v1.0.0, status 'unknown'). Across the repeated close-check (20 ms apart), its bytes and mtime stay identical and the report is identical. Re-evaluation on changed evidence: after 'plan receipt tag-1 success', plan-fold.json bytes change, its mtime advances, the stored mutation becomes status 'success', and the mission is closable. Fails on b26/int (closable with an open intent). With the base plan.mjs, the fold-reuse assertion (line 148) fails.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-10:188",
+      "lane": "E",
+      "outcome": "keep-partial",
+      "reason": "Artifact verification/publish/installed-consumer findings need a real registry publish and an installed consumer; reusing them on unchanged evidence cannot be proven without a live external service.",
+      "auditNote": "Agree: no test exercises this row on a real entry point in this batch; the stated gap stands.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-10:219",
+      "lane": "E",
+      "outcome": "keep-partial",
+      "reason": "The owner report is re-rendered from evidence each time; no stored report finding with evidence-keyed reuse/invalidation exists to drive.",
+      "auditNote": "Agree: no test exercises this row on a real entry point in this batch; the stated gap stands.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-11:097",
+      "lane": "E",
+      "outcome": "keep-partial",
+      "reason": "Proving idempotent reuse plus changed-input re-evaluation and rollback needs at least three real runInstallPipeline runs (unchanged rerun, changed rerun, fault at a journal checkpoint), which exceeds the one-install-per-file test budget; not attempted with a weaker proof.",
+      "auditNote": "Agree: no test exercises this row on a real entry point in this batch; the stated gap stands.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-11:158",
+      "lane": "E",
+      "outcome": "keep-partial",
+      "reason": "Native-exit verifier/review/package provenance reuse needs a real package artifact and native verifier exit codes from a host run; no stored provenance finding reused on unchanged evidence is drivable in-process.",
+      "auditNote": "Agree: no test exercises this row on a real entry point in this batch; the stated gap stands.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-08:117",
+      "lane": "E",
+      "outcome": "keep-partial",
+      "reason": "closure.mjs (lines ~48 and ~113) treats evidence without taskRevision (the earlier shape) as current and never stale, with no legacy/UNKNOWN owner or scope marker; explicit handling needs a closure.mjs change (not lane E).",
+      "auditNote": "Confirmed: closure.mjs:113 treats evidence with taskRevision undefined as current (no legacy/UNKNOWN marker).",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-08:178",
+      "lane": "F1",
+      "textSha": "eb0fe77b91eba726",
+      "ref": "test:tests/trace/b26/f1-stop-recovery.test.js#[V5-08:178] earlier data, stored settings and generated copies: an origin-less owner STOP stands in restore and closure until an explicit owner resume",
+      "basis": "Earlier data: a journal whose records have no origin field. Stored settings: vibecode/unattended config.json, whose bytes stay unchanged. Generated copy: the installed plan.mjs. The STOP stands in restore and closure (status stopped, item 'standing owner STOP (P-2)'), and a bare 'ok' does not release it. Only the explicit owner work order releases it, in both the template and generated copies. Product fix: plan.mjs standingOwnerStop treats origin==null as an owner prompt. Fails on b26/int.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-09:056",
+      "lane": "F1",
+      "textSha": "be5541d7dd806da7",
+      "ref": "test:tests/trace/b26/f1-stop-recovery.test.js#[V5-09:056] earlier data, stored settings and generated copies: an origin-less owner STOP governs the native hooks and the task runtime until an owner work order",
+      "basis": "Uses the same legacy journal plus a free-run config. On the owner control path, the generated owner-stop-gate PreToolUse hook denies a push, and the Stop coordinator returns WAIT_FOR_APPROVAL with policyOwner 'owner-stop'. In the task runtime, startJob and intendMutation are refused with 'owner-stop'. After the owner's work order through the capture hook, all four allow. Fails on b26/int.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-10:056",
+      "lane": "E",
+      "outcome": "keep-partial",
+      "reason": "publishGuard has no master or accepted-steering inputs; only the canonical-gate clause could be exercised, so earlier master/steering data handling has no product behaviour to prove.",
+      "auditNote": "Agree: no test exercises this row on a real entry point in this batch; the stated gap stands.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-15:056",
+      "lane": "E",
+      "outcome": "keep-partial",
+      "reason": "No admitted-master binding record or digest exists in the runtime, so earlier master/checkout ownership data has nothing that detects or handles it; needs a product decision and new records.",
+      "auditNote": "Agree: no test exercises this row on a real entry point in this batch; the stated gap stands.",
+      "auditAgrees": true
+    }
+  ]
+}

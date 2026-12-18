@@ -27,6 +27,7 @@ test('exclusive allocation intent precedes git boundary and a failed allocation 
     let calls = 0;
     const git = async (args) => {
       if (args[0] === 'rev-parse') return 'a'.repeat(40);
+      if (args[0] === 'diff' || args[0] === 'ls-files') return '';
       if (args[0] === 'show-ref') throw Object.assign(new Error('absent branch'), { code: 1 });
       calls += 1;
       const intent = JSON.parse(await fs.readFile(path.join(root, '.ukit/storage/runs/worktree-allocations/01-TASK-003.json'), 'utf8'));
@@ -55,6 +56,7 @@ test('real git absent-branch probe reaches allocation intent without creating a 
     let allocationBoundary = false;
     const git = async (args) => {
       if (args[0] === 'rev-parse') return 'a'.repeat(40);
+      if (args[0] === 'diff' || args[0] === 'ls-files') return '';
       if (args[0] === 'show-ref') {
         try { return execFileSync('git', ['-C', root, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim(); }
         catch (error) { error.code = error.status; throw error; }
@@ -84,7 +86,7 @@ test('existing paths, symlink parents and delegated claims refuse before git all
         await fs.writeFile(path.join(root, '.ukit/storage/runs/claims.json'), JSON.stringify({ claims: { 'TASK-003': { owner: 'deleg:old', generation: 1, heartbeat: 0, ttlMs: 1 } }, delegations: {} }));
       }
       let allocated = false;
-      const git = async (args) => { if (args[0] === 'worktree') allocated = true; return 'a'.repeat(40); };
+      const git = async (args) => { if (args[0] === 'worktree') allocated = true; return args[0] === 'diff' || args[0] === 'ls-files' ? '' : 'a'.repeat(40); };
       await assert.rejects(allocateTaskWorktree(root, 'TASK-003', { git }));
       assert.equal(allocated, false);
     } finally { await fs.rm(root, { recursive: true, force: true }); }

@@ -1,0 +1,1214 @@
+{
+  "kind": "ukit-language-intake-ab",
+  "ranAt": "2026-12-14T15:54:26.724Z",
+  "host": {
+    "platform": "darwin-arm64",
+    "os": "Darwin 24.2.0",
+    "cpus": 10,
+    "cpuModel": "Apple M4",
+    "memGiB": 24,
+    "node": "v22.22.1"
+  },
+  "baseline": {
+    "version": "4.0.1",
+    "integrity": "sha512-e/igOF5G9Qaxk/77Wkuys+huUl97ouhHTZgfBHX4bzCGEOanDkw3XzagvgJnOL9Wd2fj2XR2T29RLyJIMmYg1g==",
+    "languagePolicy": false
+  },
+  "candidate": {
+    "version": "5.2.57",
+    "integrity": "sha512-7dyn96zLfNL9LfAXyWHy1RqrQvlraeX36+M2xtwlJlqzzGWf3vXHdDzQLgfA3xz7qC2iewhNfHHvIaQVLNZN8w==",
+    "languagePolicy": true
+  },
+  "workload": {
+    "masters": {
+      "en": {
+        "file": "scripts/bench/fixtures/language-intake/master-en.md",
+        "bytes": 2006,
+        "lines": 28
+      },
+      "vi": {
+        "file": "scripts/bench/fixtures/language-intake/master-vi.md",
+        "bytes": 2459,
+        "lines": 28
+      }
+    },
+    "runsPerCell": 9,
+    "order": "interleaved: odd runs baseline->candidate, en->vi; even runs reversed",
+    "project": "fresh copy of a `ukit install --tools=all` project per measurement; isolated HOME/prefix/cache",
+    "paths": [
+      "ingress: installed .claude/hooks/mission-capture.mjs UserPromptSubmit (Claude Code/omp production step)",
+      "codex: ukit mission capture \"<master>\"",
+      "restore: ukit mission restore"
+    ]
+  },
+  "summary": {
+    "4.0.1/en": {
+      "ingressWallMs": {
+        "n": 9,
+        "median": 990.8,
+        "min": 825.8,
+        "max": 1051.8
+      },
+      "ingressStepMs": {
+        "n": 9,
+        "median": 963.9,
+        "min": 800,
+        "max": 1023.9
+      },
+      "ingressInjectedBytes": {
+        "n": 9,
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "codexCaptureMs": {
+        "n": 9,
+        "median": 1059.3,
+        "min": 919.1,
+        "max": 1099.8
+      },
+      "codexCaptureBytes": {
+        "n": 9,
+        "median": 33,
+        "min": 33,
+        "max": 33
+      },
+      "restoreMs": {
+        "n": 9,
+        "median": 161,
+        "min": 144.6,
+        "max": 166.6
+      },
+      "restoreBytes": {
+        "n": 9,
+        "median": 2365,
+        "min": 2365,
+        "max": 2365
+      },
+      "restoreOk": true,
+      "storageBytes": {
+        "n": 9,
+        "median": 55629,
+        "min": 55629,
+        "max": 55629
+      },
+      "normalizationRecords": [
+        0
+      ],
+      "askedNormalization": false
+    },
+    "4.0.1/vi": {
+      "ingressWallMs": {
+        "n": 9,
+        "median": 1007.1,
+        "min": 920.9,
+        "max": 1068.8
+      },
+      "ingressStepMs": {
+        "n": 9,
+        "median": 976.1,
+        "min": 893.1,
+        "max": 1040.6
+      },
+      "ingressInjectedBytes": {
+        "n": 9,
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "codexCaptureMs": {
+        "n": 9,
+        "median": 1079.4,
+        "min": 1024.6,
+        "max": 1112.6
+      },
+      "codexCaptureBytes": {
+        "n": 9,
+        "median": 33,
+        "min": 33,
+        "max": 33
+      },
+      "restoreMs": {
+        "n": 9,
+        "median": 163.3,
+        "min": 144.6,
+        "max": 166.9
+      },
+      "restoreBytes": {
+        "n": 9,
+        "median": 2725,
+        "min": 2725,
+        "max": 2725
+      },
+      "restoreOk": true,
+      "storageBytes": {
+        "n": 9,
+        "median": 59560,
+        "min": 59560,
+        "max": 59560
+      },
+      "normalizationRecords": [
+        0
+      ],
+      "askedNormalization": false
+    },
+    "5.2.57/en": {
+      "ingressWallMs": {
+        "n": 9,
+        "median": 90.2,
+        "min": 85.8,
+        "max": 94.4
+      },
+      "ingressStepMs": {
+        "n": 9,
+        "median": 70.8,
+        "min": 66.8,
+        "max": 75
+      },
+      "ingressInjectedBytes": {
+        "n": 9,
+        "median": 614,
+        "min": 614,
+        "max": 614
+      },
+      "codexCaptureMs": {
+        "n": 9,
+        "median": 172.4,
+        "min": 171.4,
+        "max": 174.8
+      },
+      "codexCaptureBytes": {
+        "n": 9,
+        "median": 648,
+        "min": 648,
+        "max": 648
+      },
+      "restoreMs": {
+        "n": 9,
+        "median": 169.9,
+        "min": 168.3,
+        "max": 179.4
+      },
+      "restoreBytes": {
+        "n": 9,
+        "median": 3039,
+        "min": 3039,
+        "max": 3039
+      },
+      "restoreOk": true,
+      "storageBytes": {
+        "n": 9,
+        "median": 47796,
+        "min": 47796,
+        "max": 47796
+      },
+      "normalizationRecords": [
+        0
+      ],
+      "askedNormalization": false
+    },
+    "5.2.57/vi": {
+      "ingressWallMs": {
+        "n": 9,
+        "median": 89.9,
+        "min": 84.6,
+        "max": 91.6
+      },
+      "ingressStepMs": {
+        "n": 9,
+        "median": 70.7,
+        "min": 64.8,
+        "max": 72.2
+      },
+      "ingressInjectedBytes": {
+        "n": 9,
+        "median": 856,
+        "min": 856,
+        "max": 856
+      },
+      "codexCaptureMs": {
+        "n": 9,
+        "median": 172.7,
+        "min": 171.1,
+        "max": 179
+      },
+      "codexCaptureBytes": {
+        "n": 9,
+        "median": 890,
+        "min": 890,
+        "max": 890
+      },
+      "restoreMs": {
+        "n": 9,
+        "median": 171.8,
+        "min": 170.7,
+        "max": 176.1
+      },
+      "restoreBytes": {
+        "n": 9,
+        "median": 3588,
+        "min": 3588,
+        "max": 3588
+      },
+      "restoreOk": true,
+      "storageBytes": {
+        "n": 9,
+        "median": 51777,
+        "min": 51777,
+        "max": 51777
+      },
+      "normalizationRecords": [
+        0
+      ],
+      "askedNormalization": false,
+      "withNormalization": {
+        "reserveMs": {
+          "n": 9,
+          "median": 117,
+          "min": 114.2,
+          "max": 122.9
+        },
+        "storeMs": {
+          "n": 9,
+          "median": 120.4,
+          "min": 118.8,
+          "max": 135.3
+        },
+        "restoreMs": {
+          "n": 9,
+          "median": 170.6,
+          "min": 167.5,
+          "max": 186.2
+        },
+        "restoreBytes": {
+          "n": 9,
+          "median": 3620,
+          "min": 3620,
+          "max": 3620
+        },
+        "allStored": true,
+        "records": [
+          1
+        ],
+        "duplicateAlwaysReused": true
+      }
+    }
+  },
+  "rows": [
+    {
+      "version": "4.0.1",
+      "lang": "en",
+      "rep": 1,
+      "ingress": {
+        "wallMs": 1051.810125,
+        "stepMs": 1023.854667,
+        "injectedBytes": 0,
+        "asksNormalization": false
+      },
+      "restore": {
+        "ms": 166.573125,
+        "bytes": 2365,
+        "ok": true
+      },
+      "storageBytes": 55629,
+      "normalizationRecords": 0,
+      "codex": {
+        "ms": 919.081,
+        "bytes": 33,
+        "asksNormalization": false
+      }
+    },
+    {
+      "version": "4.0.1",
+      "lang": "vi",
+      "rep": 1,
+      "ingress": {
+        "wallMs": 920.881375,
+        "stepMs": 893.058916,
+        "injectedBytes": 0,
+        "asksNormalization": false
+      },
+      "restore": {
+        "ms": 163.023459,
+        "bytes": 2725,
+        "ok": true
+      },
+      "storageBytes": 59560,
+      "normalizationRecords": 0,
+      "codex": {
+        "ms": 1024.550583,
+        "bytes": 33,
+        "asksNormalization": false
+      }
+    },
+    {
+      "version": "5.2.57",
+      "lang": "en",
+      "rep": 1,
+      "ingress": {
+        "wallMs": 90.197625,
+        "stepMs": 70.82,
+        "injectedBytes": 614,
+        "asksNormalization": false
+      },
+      "restore": {
+        "ms": 174.822458,
+        "bytes": 3039,
+        "ok": true
+      },
+      "storageBytes": 47796,
+      "normalizationRecords": 0,
+      "codex": {
+        "ms": 171.353708,
+        "bytes": 648,
+        "asksNormalization": false
+      }
+    },
+    {
+      "version": "5.2.57",
+      "lang": "vi",
+      "rep": 1,
+      "ingress": {
+        "wallMs": 89.941083,
+        "stepMs": 70.703083,
+        "injectedBytes": 856,
+        "asksNormalization": false
+      },
+      "restore": {
+        "ms": 170.720542,
+        "bytes": 3588,
+        "ok": true
+      },
+      "storageBytes": 51777,
+      "normalizationRecords": 0,
+      "codex": {
+        "ms": 172.746458,
+        "bytes": 890,
+        "asksNormalization": false
+      },
+      "normalized": {
+        "reserveMs": 117.0055,
+        "storeMs": 120.448458,
+        "stored": true,
+        "restoreMs": 177.315917,
+        "restoreBytes": 3620,
+        "records": 1,
+        "duplicateReused": true
+      }
+    },
+    {
+      "version": "5.2.57",
+      "lang": "vi",
+      "rep": 2,
+      "ingress": {
+        "wallMs": 90.728208,
+        "stepMs": 71.67875,
+        "injectedBytes": 856,
+        "asksNormalization": false
+      },
+      "restore": {
+        "ms": 171.607792,
+        "bytes": 3588,
+        "ok": true
+      },
+      "storageBytes": 51777,
+      "normalizationRecords": 0,
+      "codex": {
+        "ms": 179.047541,
+        "bytes": 890,
+        "asksNormalization": false
+      },
+      "normalized": {
+        "reserveMs": 122.854,
+        "storeMs": 121.888542,
+        "stored": true,
+        "restoreMs": 169.605666,
+        "restoreBytes": 3620,
+        "records": 1,
+        "duplicateReused": true
+      }
+    },
+    {
+      "version": "5.2.57",
+      "lang": "en",
+      "rep": 2,
+      "ingress": {
+        "wallMs": 88.50125,
+        "stepMs": 69.195208,
+        "injectedBytes": 614,
+        "asksNormalization": false
+      },
+      "restore": {
+        "ms": 172.499875,
+        "bytes": 3039,
+        "ok": true
+      },
+      "storageBytes": 47796,
+      "normalizationRecords": 0,
+      "codex": {
+        "ms": 174.040166,
+        "bytes": 648,
+        "asksNormalization": false
+      }
+    },
+    {
+      "version": "4.0.1",
+      "lang": "vi",
+      "rep": 2,
+      "ingress": {
+        "wallMs": 1048.152666,
+        "stepMs": 1018.382709,
+        "injectedBytes": 0,
+        "asksNormalization": false
+      },
+      "restore": {
+        "ms": 161.818584,
+        "bytes": 2725,
+        "ok": true
+      },
+      "storageBytes": 59560,
+      "normalizationRecords": 0,
+      "codex": {
+        "ms": 1061.79525,
+        "bytes": 33,
+        "asksNormalization": false
+      }
+    },
+    {
+      "version": "4.0.1",
+      "lang": "en",
+      "rep": 2,
+      "ingress": {
+        "wallMs": 825.77275,
+        "stepMs": 799.951083,
+        "injectedBytes": 0,
+        "asksNormalization": false
+      },
+      "restore": {
+        "ms": 155.309791,
+        "bytes": 2365,
+        "ok": true
+      },
+      "storageBytes": 55629,
+      "normalizationRecords": 0,
+      "codex": {
+        "ms": 1077.441791,
+        "bytes": 33,
+        "asksNormalization": false
+      }
+    },
+    {
+      "version": "4.0.1",
+      "lang": "en",
+      "rep": 3,
+      "ingress": {
+        "wallMs": 990.751542,
+        "stepMs": 968.659041,
+        "injectedBytes": 0,
+        "asksNormalization": false
+      },
+      "restore": {
+        "ms": 148.89775,
+        "bytes": 2365,
+        "ok": true
+      },
+      "storageBytes": 55629,
+      "normalizationRecords": 0,
+      "codex": {
+        "ms": 925.247208,
+        "bytes": 33,
+        "asksNormalization": false
+      }
+    },
+    {
+      "version": "4.0.1",
+      "lang": "vi",
+      "rep": 3,
+      "ingress": {
+        "wallMs": 941.983417,
+        "stepMs": 915.554959,
+        "injectedBytes": 0,
+        "asksNormalization": false
+      },
+      "restore": {
+        "ms": 144.626417,
+        "bytes": 2725,
+        "ok": true
+      },
+      "storageBytes": 59560,
+      "normalizationRecords": 0,
+      "codex": {
+        "ms": 1066.39775,
+        "bytes": 33,
+        "asksNormalization": false
+      }
+    },
+    {
+      "version": "5.2.57",
+      "lang": "en",
+      "rep": 3,
+      "ingress": {
+        "wallMs": 88.522166,
+        "stepMs": 67.53025,
+        "injectedBytes": 614,
+        "asksNormalization": false
+      },
+      "restore": {
+        "ms": 179.37525,
+        "bytes": 3039,
+        "ok": true
+      },
+      "storageBytes": 47796,
+      "normalizationRecords": 0,
+      "codex": {
+        "ms": 174.848083,
+        "bytes": 648,
+        "asksNormalization": false
+      }
+    },
+    {
+      "version": "5.2.57",
+      "lang": "vi",
+      "rep": 3,
+      "ingress": {
+        "wallMs": 84.634208,
+        "stepMs": 64.846625,
+        "injectedBytes": 856,
+        "asksNormalization": false
+      },
+      "restore": {
+        "ms": 173.815541,
+        "bytes": 3588,
+        "ok": true
+      },
+      "storageBytes": 51777,
+      "normalizationRecords": 0,
+      "codex": {
+        "ms": 172.108916,
+        "bytes": 890,
+        "asksNormalization": false
+      },
+      "normalized": {
+        "reserveMs": 119.092917,
+        "storeMs": 123.760959,
+        "stored": true,
+        "restoreMs": 181.867833,
+        "restoreBytes": 3620,
+        "records": 1,
+        "duplicateReused": true
+      }
+    },
+    {
+      "version": "5.2.57",
+      "lang": "vi",
+      "rep": 4,
+      "ingress": {
+        "wallMs": 85.111458,
+        "stepMs": 65.522375,
+        "injectedBytes": 856,
+        "asksNormalization": false
+      },
+      "restore": {
+        "ms": 171.701,
+        "bytes": 3588,
+        "ok": true
+      },
+      "storageBytes": 51777,
+      "normalizationRecords": 0,
+      "codex": {
+        "ms": 174.4635,
+        "bytes": 890,
+        "asksNormalization": false
+      },
+      "normalized": {
+        "reserveMs": 119.218959,
+        "storeMs": 135.347875,
+        "stored": true,
+        "restoreMs": 186.247209,
+        "restoreBytes": 3620,
+        "records": 1,
+        "duplicateReused": true
+      }
+    },
+    {
+      "version": "5.2.57",
+      "lang": "en",
+      "rep": 4,
+      "ingress": {
+        "wallMs": 87.226042,
+        "stepMs": 67.879917,
+        "injectedBytes": 614,
+        "asksNormalization": false
+      },
+      "restore": {
+        "ms": 173.750625,
+        "bytes": 3039,
+        "ok": true
+      },
+      "storageBytes": 47796,
+      "normalizationRecords": 0,
+      "codex": {
+        "ms": 172.2365,
+        "bytes": 648,
+        "asksNormalization": false
+      }
+    },
+    {
+      "version": "4.0.1",
+      "lang": "vi",
+      "rep": 4,
+      "ingress": {
+        "wallMs": 1068.777917,
+        "stepMs": 1040.634834,
+        "injectedBytes": 0,
+        "asksNormalization": false
+      },
+      "restore": {
+        "ms": 165.779458,
+        "bytes": 2725,
+        "ok": true
+      },
+      "storageBytes": 59560,
+      "normalizationRecords": 0,
+      "codex": {
+        "ms": 1078.773959,
+        "bytes": 33,
+        "asksNormalization": false
+      }
+    },
+    {
+      "version": "4.0.1",
+      "lang": "en",
+      "rep": 4,
+      "ingress": {
+        "wallMs": 943.418917,
+        "stepMs": 920.991666,
+        "injectedBytes": 0,
+        "asksNormalization": false
+      },
+      "restore": {
+        "ms": 144.645459,
+        "bytes": 2365,
+        "ok": true
+      },
+      "storageBytes": 55629,
+      "normalizationRecords": 0,
+      "codex": {
+        "ms": 1047.558583,
+        "bytes": 33,
+        "asksNormalization": false
+      }
+    },
+    {
+      "version": "4.0.1",
+      "lang": "en",
+      "rep": 5,
+      "ingress": {
+        "wallMs": 953.658042,
+        "stepMs": 922.871834,
+        "injectedBytes": 0,
+        "asksNormalization": false
+      },
+      "restore": {
+        "ms": 164.212333,
+        "bytes": 2365,
+        "ok": true
+      },
+      "storageBytes": 55629,
+      "normalizationRecords": 0,
+      "codex": {
+        "ms": 1059.282083,
+        "bytes": 33,
+        "asksNormalization": false
+      }
+    },
+    {
+      "version": "4.0.1",
+      "lang": "vi",
+      "rep": 5,
+      "ingress": {
+        "wallMs": 992.607291,
+        "stepMs": 964.501416,
+        "injectedBytes": 0,
+        "asksNormalization": false
+      },
+      "restore": {
+        "ms": 163.915125,
+        "bytes": 2725,
+        "ok": true
+      },
+      "storageBytes": 59560,
+      "normalizationRecords": 0,
+      "codex": {
+        "ms": 1112.587125,
+        "bytes": 33,
+        "asksNormalization": false
+      }
+    },
+    {
+      "version": "5.2.57",
+      "lang": "en",
+      "rep": 5,
+      "ingress": {
+        "wallMs": 90.841417,
+        "stepMs": 71.510416,
+        "injectedBytes": 614,
+        "asksNormalization": false
+      },
+      "restore": {
+        "ms": 168.846917,
+        "bytes": 3039,
+        "ok": true
+      },
+      "storageBytes": 47796,
+      "normalizationRecords": 0,
+      "codex": {
+        "ms": 171.984375,
+        "bytes": 648,
+        "asksNormalization": false
+      }
+    },
+    {
+      "version": "5.2.57",
+      "lang": "vi",
+      "rep": 5,
+      "ingress": {
+        "wallMs": 88.741417,
+        "stepMs": 68.770375,
+        "injectedBytes": 856,
+        "asksNormalization": false
+      },
+      "restore": {
+        "ms": 171.078666,
+        "bytes": 3588,
+        "ok": true
+      },
+      "storageBytes": 51777,
+      "normalizationRecords": 0,
+      "codex": {
+        "ms": 174.082291,
+        "bytes": 890,
+        "asksNormalization": false
+      },
+      "normalized": {
+        "reserveMs": 116.203958,
+        "storeMs": 118.804125,
+        "stored": true,
+        "restoreMs": 169.641292,
+        "restoreBytes": 3620,
+        "records": 1,
+        "duplicateReused": true
+      }
+    },
+    {
+      "version": "5.2.57",
+      "lang": "vi",
+      "rep": 6,
+      "ingress": {
+        "wallMs": 90.956,
+        "stepMs": 71.547833,
+        "injectedBytes": 856,
+        "asksNormalization": false
+      },
+      "restore": {
+        "ms": 176.130458,
+        "bytes": 3588,
+        "ok": true
+      },
+      "storageBytes": 51777,
+      "normalizationRecords": 0,
+      "codex": {
+        "ms": 172.113792,
+        "bytes": 890,
+        "asksNormalization": false
+      },
+      "normalized": {
+        "reserveMs": 115.511625,
+        "storeMs": 119.337916,
+        "stored": true,
+        "restoreMs": 167.458166,
+        "restoreBytes": 3620,
+        "records": 1,
+        "duplicateReused": true
+      }
+    },
+    {
+      "version": "5.2.57",
+      "lang": "en",
+      "rep": 6,
+      "ingress": {
+        "wallMs": 93.436458,
+        "stepMs": 74.079333,
+        "injectedBytes": 614,
+        "asksNormalization": false
+      },
+      "restore": {
+        "ms": 169.891,
+        "bytes": 3039,
+        "ok": true
+      },
+      "storageBytes": 47796,
+      "normalizationRecords": 0,
+      "codex": {
+        "ms": 172.671792,
+        "bytes": 648,
+        "asksNormalization": false
+      }
+    },
+    {
+      "version": "4.0.1",
+      "lang": "vi",
+      "rep": 6,
+      "ingress": {
+        "wallMs": 969.728875,
+        "stepMs": 942.545084,
+        "injectedBytes": 0,
+        "asksNormalization": false
+      },
+      "restore": {
+        "ms": 162.374667,
+        "bytes": 2725,
+        "ok": true
+      },
+      "storageBytes": 59560,
+      "normalizationRecords": 0,
+      "codex": {
+        "ms": 1079.365,
+        "bytes": 33,
+        "asksNormalization": false
+      }
+    },
+    {
+      "version": "4.0.1",
+      "lang": "en",
+      "rep": 6,
+      "ingress": {
+        "wallMs": 994.716083,
+        "stepMs": 964.30375,
+        "injectedBytes": 0,
+        "asksNormalization": false
+      },
+      "restore": {
+        "ms": 160.88025,
+        "bytes": 2365,
+        "ok": true
+      },
+      "storageBytes": 55629,
+      "normalizationRecords": 0,
+      "codex": {
+        "ms": 1099.754916,
+        "bytes": 33,
+        "asksNormalization": false
+      }
+    },
+    {
+      "version": "4.0.1",
+      "lang": "en",
+      "rep": 7,
+      "ingress": {
+        "wallMs": 1010.227792,
+        "stepMs": 980.544833,
+        "injectedBytes": 0,
+        "asksNormalization": false
+      },
+      "restore": {
+        "ms": 162.345334,
+        "bytes": 2365,
+        "ok": true
+      },
+      "storageBytes": 55629,
+      "normalizationRecords": 0,
+      "codex": {
+        "ms": 1067.108041,
+        "bytes": 33,
+        "asksNormalization": false
+      }
+    },
+    {
+      "version": "4.0.1",
+      "lang": "vi",
+      "rep": 7,
+      "ingress": {
+        "wallMs": 1057.25675,
+        "stepMs": 1027.860625,
+        "injectedBytes": 0,
+        "asksNormalization": false
+      },
+      "restore": {
+        "ms": 164.56175,
+        "bytes": 2725,
+        "ok": true
+      },
+      "storageBytes": 59560,
+      "normalizationRecords": 0,
+      "codex": {
+        "ms": 1080.844209,
+        "bytes": 33,
+        "asksNormalization": false
+      }
+    },
+    {
+      "version": "5.2.57",
+      "lang": "en",
+      "rep": 7,
+      "ingress": {
+        "wallMs": 91.450583,
+        "stepMs": 72.117042,
+        "injectedBytes": 614,
+        "asksNormalization": false
+      },
+      "restore": {
+        "ms": 168.250333,
+        "bytes": 3039,
+        "ok": true
+      },
+      "storageBytes": 47796,
+      "normalizationRecords": 0,
+      "codex": {
+        "ms": 173.433541,
+        "bytes": 648,
+        "asksNormalization": false
+      }
+    },
+    {
+      "version": "5.2.57",
+      "lang": "vi",
+      "rep": 7,
+      "ingress": {
+        "wallMs": 90.56775,
+        "stepMs": 71.434125,
+        "injectedBytes": 856,
+        "asksNormalization": false
+      },
+      "restore": {
+        "ms": 175.962458,
+        "bytes": 3588,
+        "ok": true
+      },
+      "storageBytes": 51777,
+      "normalizationRecords": 0,
+      "codex": {
+        "ms": 172.073709,
+        "bytes": 890,
+        "asksNormalization": false
+      },
+      "normalized": {
+        "reserveMs": 114.204667,
+        "storeMs": 120.428417,
+        "stored": true,
+        "restoreMs": 170.585208,
+        "restoreBytes": 3620,
+        "records": 1,
+        "duplicateReused": true
+      }
+    },
+    {
+      "version": "5.2.57",
+      "lang": "vi",
+      "rep": 8,
+      "ingress": {
+        "wallMs": 91.634166,
+        "stepMs": 72.186208,
+        "injectedBytes": 856,
+        "asksNormalization": false
+      },
+      "restore": {
+        "ms": 171.8185,
+        "bytes": 3588,
+        "ok": true
+      },
+      "storageBytes": 51777,
+      "normalizationRecords": 0,
+      "codex": {
+        "ms": 171.102417,
+        "bytes": 890,
+        "asksNormalization": false
+      },
+      "normalized": {
+        "reserveMs": 114.613083,
+        "storeMs": 119.391042,
+        "stored": true,
+        "restoreMs": 174.232625,
+        "restoreBytes": 3620,
+        "records": 1,
+        "duplicateReused": true
+      }
+    },
+    {
+      "version": "5.2.57",
+      "lang": "en",
+      "rep": 8,
+      "ingress": {
+        "wallMs": 94.406709,
+        "stepMs": 74.957459,
+        "injectedBytes": 614,
+        "asksNormalization": false
+      },
+      "restore": {
+        "ms": 168.839458,
+        "bytes": 3039,
+        "ok": true
+      },
+      "storageBytes": 47796,
+      "normalizationRecords": 0,
+      "codex": {
+        "ms": 172.098209,
+        "bytes": 648,
+        "asksNormalization": false
+      }
+    },
+    {
+      "version": "4.0.1",
+      "lang": "vi",
+      "rep": 8,
+      "ingress": {
+        "wallMs": 1008.127417,
+        "stepMs": 978.775916,
+        "injectedBytes": 0,
+        "asksNormalization": false
+      },
+      "restore": {
+        "ms": 163.339458,
+        "bytes": 2725,
+        "ok": true
+      },
+      "storageBytes": 59560,
+      "normalizationRecords": 0,
+      "codex": {
+        "ms": 1095.945542,
+        "bytes": 33,
+        "asksNormalization": false
+      }
+    },
+    {
+      "version": "4.0.1",
+      "lang": "en",
+      "rep": 8,
+      "ingress": {
+        "wallMs": 994.577542,
+        "stepMs": 963.892958,
+        "injectedBytes": 0,
+        "asksNormalization": false
+      },
+      "restore": {
+        "ms": 160.993334,
+        "bytes": 2365,
+        "ok": true
+      },
+      "storageBytes": 55629,
+      "normalizationRecords": 0,
+      "codex": {
+        "ms": 1051.381458,
+        "bytes": 33,
+        "asksNormalization": false
+      }
+    },
+    {
+      "version": "4.0.1",
+      "lang": "en",
+      "rep": 9,
+      "ingress": {
+        "wallMs": 986.034458,
+        "stepMs": 955.993291,
+        "injectedBytes": 0,
+        "asksNormalization": false
+      },
+      "restore": {
+        "ms": 163.530667,
+        "bytes": 2365,
+        "ok": true
+      },
+      "storageBytes": 55629,
+      "normalizationRecords": 0,
+      "codex": {
+        "ms": 1077.859834,
+        "bytes": 33,
+        "asksNormalization": false
+      }
+    },
+    {
+      "version": "4.0.1",
+      "lang": "vi",
+      "rep": 9,
+      "ingress": {
+        "wallMs": 1007.145625,
+        "stepMs": 976.071334,
+        "injectedBytes": 0,
+        "asksNormalization": false
+      },
+      "restore": {
+        "ms": 166.881708,
+        "bytes": 2725,
+        "ok": true
+      },
+      "storageBytes": 59560,
+      "normalizationRecords": 0,
+      "codex": {
+        "ms": 1085.690083,
+        "bytes": 33,
+        "asksNormalization": false
+      }
+    },
+    {
+      "version": "5.2.57",
+      "lang": "en",
+      "rep": 9,
+      "ingress": {
+        "wallMs": 85.845292,
+        "stepMs": 66.777959,
+        "injectedBytes": 614,
+        "asksNormalization": false
+      },
+      "restore": {
+        "ms": 168.924417,
+        "bytes": 3039,
+        "ok": true
+      },
+      "storageBytes": 47796,
+      "normalizationRecords": 0,
+      "codex": {
+        "ms": 172.420125,
+        "bytes": 648,
+        "asksNormalization": false
+      }
+    },
+    {
+      "version": "5.2.57",
+      "lang": "vi",
+      "rep": 9,
+      "ingress": {
+        "wallMs": 88.181208,
+        "stepMs": 69.115708,
+        "injectedBytes": 856,
+        "asksNormalization": false
+      },
+      "restore": {
+        "ms": 172.086,
+        "bytes": 3588,
+        "ok": true
+      },
+      "storageBytes": 51777,
+      "normalizationRecords": 0,
+      "codex": {
+        "ms": 174.03775,
+        "bytes": 890,
+        "asksNormalization": false
+      },
+      "normalized": {
+        "reserveMs": 119.002833,
+        "storeMs": 119.323917,
+        "stored": true,
+        "restoreMs": 169.525667,
+        "restoreBytes": 3620,
+        "records": 1,
+        "duplicateReused": true
+      }
+    }
+  ],
+  "limits": [
+    "single host; numbers are host-dependent",
+    "wall time includes node process start",
+    "context volume is UTF-8 bytes of the text the host injects or prints, not tokenizer tokens",
+    "the with-normalization arm stores a prepared English representation; the time a model takes to write that translation is not measured"
+  ]
+}

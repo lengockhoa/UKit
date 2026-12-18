@@ -1,0 +1,2770 @@
+[
+ {
+  "row": "V5-05",
+  "id": "241",
+  "status": "partial",
+  "text": "Prove Claude Code ownership and persisted model null in real execution at the actual support",
+  "gap": "Needs authentic installed/live observation for \"Prove Claude Code ownership and persisted model null in real execution at the actual support\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "242",
+  "status": "partial",
+  "text": "Start a real task through the installed Director entry and record its launched engine.",
+  "gap": "Needs authentic installed/live observation for \"Start a real task through the installed Director entry and record its launched engine.\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "243",
+  "status": "partial",
+  "text": "Inspect persisted model and the value passed to the host in the same observation.",
+  "gap": "Needs authentic installed/live observation for \"Inspect persisted model and the value passed to the host in the same observation.\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "244",
+  "status": "partial",
+  "text": "Exercise a worker with an explicit supported model and inspect it independently.",
+  "gap": "Needs authentic installed/live observation for \"Exercise a worker with an explicit supported model and inspect it independently.\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "245",
+  "status": "partial",
+  "text": "Verify a parent client using another adapter does not change Director ownership.",
+  "gap": "Needs authentic installed/live observation for \"Verify a parent client using another adapter does not change Director ownership.\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "246",
+  "status": "partial",
+  "text": "Verify an installed update leaves the canonical approved binding effective.",
+  "gap": "Needs authentic installed/live observation for \"Verify an installed update leaves the canonical approved binding effective.\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "247",
+  "status": "partial",
+  "text": "Record host version, route seam, stored values, and actual engine.",
+  "gap": "Needs authentic installed/live observation for \"Record host version, route seam, stored values, and actual engine.\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "248",
+  "status": "partial",
+  "text": "Exercise canonical Director resolver and start path through a supported runtime boundary wit",
+  "gap": "Needs authentic installed/live observation for \"Exercise canonical Director resolver and start path through a supported runtime boundary wit\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "249",
+  "status": "partial",
+  "text": "Use authorized scoped test fixtures for mutation, failure injection, or recovery along canon",
+  "gap": "Needs authentic installed/live observation for \"Use authorized scoped test fixtures for mutation, failure injection, or recovery along canon\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "250",
+  "status": "partial",
+  "text": "Keep a missing authentic observation for director engine and default model visible with an e",
+  "gap": "Needs authentic installed/live observation for \"Keep a missing authentic observation for director engine and default model visible with an e\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "251",
+  "status": "partial",
+  "text": "Check that valid unaffected state remains usable when a material input to canonical Director",
+  "gap": "Needs authentic installed/live observation for \"Check that valid unaffected state remains usable when a material input to canonical Director\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "252",
+  "status": "partial",
+  "text": "When applicable, confirm director engine and default model behaves correctly after the suppo",
+  "gap": "Needs authentic installed/live observation for \"When applicable, confirm director engine and default model behaves correctly after the suppo\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "253",
+  "status": "partial",
+  "text": "Capture actual candidate, host or environment, inputs, and terminal result when they affect",
+  "gap": "Needs authentic installed/live observation for \"Capture actual candidate, host or environment, inputs, and terminal result when they affect\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "254",
+  "status": "partial",
+  "text": "Verify canonical Director resolver and start path uses the actual accepted master revision a",
+  "gap": "Needs authentic installed/live observation for \"Verify canonical Director resolver and start path uses the actual accepted master revision a\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "255",
+  "status": "partial",
+  "text": "Confirm affected dependents are verified before accepting claude Code ownership and persiste",
+  "gap": "Needs authentic installed/live observation for \"Confirm affected dependents are verified before accepting claude Code ownership and persiste\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "256",
+  "status": "partial",
+  "text": "Use a discriminating condition that would fail if director engine and default model were onl",
+  "gap": "Needs authentic installed/live observation for \"Use a discriminating condition that would fail if director engine and default model were onl\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "257",
+  "status": "partial",
+  "text": "Compare the intended and observed operation counts or side effects for director engine and d",
+  "gap": "Needs authentic installed/live observation for \"Compare the intended and observed operation counts or side effects for director engine and d\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "258",
+  "status": "partial",
+  "text": "Verify that logs, plans, or unsupported predictions are not used in place of claude Code own",
+  "gap": "Needs authentic installed/live observation for \"Verify that logs, plans, or unsupported predictions are not used in place of claude Code own\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "259",
+  "status": "partial",
+  "text": "Distinguish supported live observation from controlled replay when reporting claude Code own",
+  "gap": "Needs authentic installed/live observation for \"Distinguish supported live observation from controlled replay when reporting claude Code own\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "260",
+  "status": "partial",
+  "text": "Compare any reported time or resource effect for director engine and default model against a",
+  "gap": "Needs authentic installed/live observation for \"Compare any reported time or resource effect for director engine and default model against a\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "261",
+  "status": "partial",
+  "text": "Prove supported adapter roles without reassignment of Director at the actual support level c",
+  "gap": "Needs authentic installed/live observation for \"Prove supported adapter roles without reassignment of Director at the actual support level c\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "263",
+  "status": "partial",
+  "text": "Exercise OMP and Codex only where the claimed adapter paths are configured and available.",
+  "gap": "Needs authentic installed/live observation for \"Exercise OMP and Codex only where the claimed adapter paths are configured and available.\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "264",
+  "status": "partial",
+  "text": "Verify advisory output remains attached to the implementing Director task.",
+  "gap": "Needs authentic installed/live observation for \"Verify advisory output remains attached to the implementing Director task.\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "266",
+  "status": "partial",
+  "text": "Exercise an explicit unsupported invocation and observe the correct diagnostic.",
+  "gap": "Needs authentic installed/live observation for \"Exercise an explicit unsupported invocation and observe the correct diagnostic.\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "267",
+  "status": "partial",
+  "text": "Mark per-adapter verification level and fallback limits precisely.",
+  "gap": "Needs authentic installed/live observation for \"Mark per-adapter verification level and fallback limits precisely.\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "268",
+  "status": "partial",
+  "text": "Reevaluate supported adapter roles without reassignment of Director if material inputs chang",
+  "gap": "Needs authentic installed/live observation for \"Reevaluate supported adapter roles without reassignment of Director if material inputs chang\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "269",
+  "status": "partial",
+  "text": "Treat an effect claimed for adapter role and provider semantics as open until the actual aut",
+  "gap": "Needs authentic installed/live observation for \"Treat an effect claimed for adapter role and provider semantics as open until the actual aut\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "270",
+  "status": "partial",
+  "text": "Confirm the relevant user-facing result or supported diagnostic of Claude Code, OMP, and con",
+  "gap": "Needs authentic installed/live observation for \"Confirm the relevant user-facing result or supported diagnostic of Claude Code, OMP, and con\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "271",
+  "status": "partial",
+  "text": "Exercise Claude Code, OMP, and configured Codex integration through a supported runtime boun",
+  "gap": "Needs authentic installed/live observation for \"Exercise Claude Code, OMP, and configured Codex integration through a supported runtime boun\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "272",
+  "status": "partial",
+  "text": "Use authorized scoped test fixtures for mutation, failure injection, or recovery along Claud",
+  "gap": "Needs authentic installed/live observation for \"Use authorized scoped test fixtures for mutation, failure injection, or recovery along Claud\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "273",
+  "status": "partial",
+  "text": "Keep a missing authentic observation for adapter role and provider semantics visible with an",
+  "gap": "Needs authentic installed/live observation for \"Keep a missing authentic observation for adapter role and provider semantics visible with an\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "274",
+  "status": "partial",
+  "text": "Check that valid unaffected state remains usable when a material input to Claude Code, OMP,",
+  "gap": "Needs authentic installed/live observation for \"Check that valid unaffected state remains usable when a material input to Claude Code, OMP,\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "275",
+  "status": "partial",
+  "text": "When applicable, confirm adapter role and provider semantics behaves correctly after the sup",
+  "gap": "Needs authentic installed/live observation for \"When applicable, confirm adapter role and provider semantics behaves correctly after the sup\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "276",
+  "status": "partial",
+  "text": "Capture actual candidate, host or environment, inputs, and terminal result when they affect",
+  "gap": "Needs authentic installed/live observation for \"Capture actual candidate, host or environment, inputs, and terminal result when they affect\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "277",
+  "status": "partial",
+  "text": "Verify Claude Code, OMP, and configured Codex integration uses the actual accepted master re",
+  "gap": "Needs authentic installed/live observation for \"Verify Claude Code, OMP, and configured Codex integration uses the actual accepted master re\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "278",
+  "status": "partial",
+  "text": "Confirm affected dependents are verified before accepting supported adapter roles without re",
+  "gap": "Needs authentic installed/live observation for \"Confirm affected dependents are verified before accepting supported adapter roles without re\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "279",
+  "status": "partial",
+  "text": "Use a discriminating condition that would fail if adapter role and provider semantics were o",
+  "gap": "Needs authentic installed/live observation for \"Use a discriminating condition that would fail if adapter role and provider semantics were o\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "280",
+  "status": "partial",
+  "text": "Compare the intended and observed operation counts or side effects for adapter role and prov",
+  "gap": "Needs authentic installed/live observation for \"Compare the intended and observed operation counts or side effects for adapter role and prov\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "283",
+  "status": "partial",
+  "text": "Invoke representative presets and inspect actual supported routing.",
+  "gap": "Needs authentic installed/live observation for \"Invoke representative presets and inspect actual supported routing.\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "286",
+  "status": "partial",
+  "text": "Verify retired managed preset duplication has one active owner.",
+  "gap": "Needs authentic installed/live observation for \"Verify retired managed preset duplication has one active owner.\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "287",
+  "status": "partial",
+  "text": "Record stable keys, eligible providers, and observed migration effects.",
+  "gap": "Needs authentic installed/live observation for \"Record stable keys, eligible providers, and observed migration effects.\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "288",
+  "status": "partial",
+  "text": "Capture actual error, wait, or recovery status if seven seeded presets cannot reach its pass",
+  "gap": "Needs authentic installed/live observation for \"Capture actual error, wait, or recovery status if seven seeded presets cannot reach its pass\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "289",
+  "status": "partial",
+  "text": "Recheck accepted proof for canonical seeded lane registry and managed ownership after a corr",
+  "gap": "Needs authentic installed/live observation for \"Recheck accepted proof for canonical seeded lane registry and managed ownership after a corr\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "290",
+  "status": "partial",
+  "text": "Use the ordinary installed path for seven seeded presets where source-level tests would miss",
+  "gap": "Needs authentic installed/live observation for \"Use the ordinary installed path for seven seeded presets where source-level tests would miss\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "291",
+  "status": "partial",
+  "text": "Reevaluate all seven canonical presets are valid and duplicate-free if material inputs chang",
+  "gap": "Needs authentic installed/live observation for \"Reevaluate all seven canonical presets are valid and duplicate-free if material inputs chang\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "292",
+  "status": "partial",
+  "text": "Treat an effect claimed for seven seeded presets as open until the actual authoritative resu",
+  "gap": "Needs authentic installed/live observation for \"Treat an effect claimed for seven seeded presets as open until the actual authoritative resu\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "293",
+  "status": "partial",
+  "text": "Confirm the relevant user-facing result or supported diagnostic of canonical seeded lane reg",
+  "gap": "Needs authentic installed/live observation for \"Confirm the relevant user-facing result or supported diagnostic of canonical seeded lane reg\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "294",
+  "status": "partial",
+  "text": "Exercise canonical seeded lane registry and managed ownership through a supported runtime bo",
+  "gap": "Needs authentic installed/live observation for \"Exercise canonical seeded lane registry and managed ownership through a supported runtime bo\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "295",
+  "status": "partial",
+  "text": "Use authorized scoped test fixtures for mutation, failure injection, or recovery along canon",
+  "gap": "Needs authentic installed/live observation for \"Use authorized scoped test fixtures for mutation, failure injection, or recovery along canon\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "296",
+  "status": "partial",
+  "text": "Keep a missing authentic observation for seven seeded presets visible with an exact prerequi",
+  "gap": "Needs authentic installed/live observation for \"Keep a missing authentic observation for seven seeded presets visible with an exact prerequi\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "298",
+  "status": "partial",
+  "text": "When applicable, confirm seven seeded presets behaves correctly after the supported update o",
+  "gap": "Needs authentic installed/live observation for \"When applicable, confirm seven seeded presets behaves correctly after the supported update o\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "299",
+  "status": "partial",
+  "text": "Capture actual candidate, host or environment, inputs, and terminal result when they affect",
+  "gap": "Needs authentic installed/live observation for \"Capture actual candidate, host or environment, inputs, and terminal result when they affect\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "300",
+  "status": "partial",
+  "text": "Verify canonical seeded lane registry and managed ownership uses the actual accepted master",
+  "gap": "Needs authentic installed/live observation for \"Verify canonical seeded lane registry and managed ownership uses the actual accepted master\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "301",
+  "status": "partial",
+  "text": "Prove equivalent Default and custom routing after normal ukit update at the actual support l",
+  "gap": "Needs authentic installed/live observation for \"Prove equivalent Default and custom routing after normal ukit update at the actual support l\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "302",
+  "status": "partial",
+  "text": "Seed a supported v4 consumer with Default and a valid custom lane.",
+  "gap": "Needs authentic installed/live observation for \"Seed a supported v4 consumer with Default and a valid custom lane.\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "303",
+  "status": "partial",
+  "text": "Update via normal ukit update and observe resolved routes.",
+  "gap": "Needs authentic installed/live observation for \"Update via normal ukit update and observe resolved routes.\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "304",
+  "status": "partial",
+  "text": "Run update again and verify stable stored settings.",
+  "gap": "Needs authentic installed/live observation for \"Run update again and verify stable stored settings.\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "305",
+  "status": "partial",
+  "text": "Interrupt a safe eligible migration checkpoint and exercise supported recovery.",
+  "gap": "Needs authentic installed/live observation for \"Interrupt a safe eligible migration checkpoint and exercise supported recovery.\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "306",
+  "status": "partial",
+  "text": "Confirm the custom override remains usable on its supported host.",
+  "gap": "Needs authentic installed/live observation for \"Confirm the custom override remains usable on its supported host.\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "307",
+  "status": "partial",
+  "text": "Compare installed runtime behavior before and after, including STOP state when relevant.",
+  "gap": "Needs authentic installed/live observation for \"Compare installed runtime behavior before and after, including STOP state when relevant.\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "308",
+  "status": "partial",
+  "text": "Capture equivalent Default and custom routing after normal ukit update with a direct referen",
+  "gap": "Needs authentic installed/live observation for \"Capture equivalent Default and custom routing after normal ukit update with a direct referen\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "309",
+  "status": "partial",
+  "text": "Inspect real case selection and result scope before calling default and custom lane migratio",
+  "gap": "Needs authentic installed/live observation for \"Inspect real case selection and result scope before calling default and custom lane migratio\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "310",
+  "status": "partial",
+  "text": "Match the behavior of saved project and user lane settings to its baseline where compatibili",
+  "gap": "Needs authentic installed/live observation for \"Match the behavior of saved project and user lane settings to its baseline where compatibili\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "311",
+  "status": "partial",
+  "text": "Capture actual error, wait, or recovery status if default and custom lane migration cannot r",
+  "gap": "Needs authentic installed/live observation for \"Capture actual error, wait, or recovery status if default and custom lane migration cannot r\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "312",
+  "status": "partial",
+  "text": "Recheck accepted proof for saved project and user lane settings after a corrective change in",
+  "gap": "Needs authentic installed/live observation for \"Recheck accepted proof for saved project and user lane settings after a corrective change in\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "313",
+  "status": "partial",
+  "text": "Use the ordinary installed path for default and custom lane migration where source-level tes",
+  "gap": "Needs authentic installed/live observation for \"Use the ordinary installed path for default and custom lane migration where source-level tes\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "314",
+  "status": "partial",
+  "text": "Reevaluate equivalent Default and custom routing after normal ukit update if material inputs",
+  "gap": "Needs authentic installed/live observation for \"Reevaluate equivalent Default and custom routing after normal ukit update if material inputs\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "315",
+  "status": "partial",
+  "text": "Treat an effect claimed for default and custom lane migration as open until the actual autho",
+  "gap": "Needs authentic installed/live observation for \"Treat an effect claimed for default and custom lane migration as open until the actual autho\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "316",
+  "status": "partial",
+  "text": "Confirm the relevant user-facing result or supported diagnostic of saved project and user la",
+  "gap": "Needs authentic installed/live observation for \"Confirm the relevant user-facing result or supported diagnostic of saved project and user la\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "317",
+  "status": "partial",
+  "text": "Exercise saved project and user lane settings through a supported runtime boundary with the",
+  "gap": "Needs authentic installed/live observation for \"Exercise saved project and user lane settings through a supported runtime boundary with the\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "318",
+  "status": "partial",
+  "text": "Use authorized scoped test fixtures for mutation, failure injection, or recovery along saved",
+  "gap": "Needs authentic installed/live observation for \"Use authorized scoped test fixtures for mutation, failure injection, or recovery along saved\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "319",
+  "status": "partial",
+  "text": "Keep a missing authentic observation for default and custom lane migration visible with an e",
+  "gap": "Needs authentic installed/live observation for \"Keep a missing authentic observation for default and custom lane migration visible with an e\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "320",
+  "status": "partial",
+  "text": "Check that valid unaffected state remains usable when a material input to saved project and",
+  "gap": "Needs authentic installed/live observation for \"Check that valid unaffected state remains usable when a material input to saved project and\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "321",
+  "status": "partial",
+  "text": "Prove supported safe diagnosis and no invalid launch at the actual support level claimed by",
+  "gap": "Needs authentic installed/live observation for \"Prove supported safe diagnosis and no invalid launch at the actual support level claimed by\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "323",
+  "status": "partial",
+  "text": "Try an invalid collaboration value in a safe isolated consumer.",
+  "gap": "Needs authentic installed/live observation for \"Try an invalid collaboration value in a safe isolated consumer.\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "326",
+  "status": "partial",
+  "text": "Inspect diagnostic source and specific corrective condition.",
+  "gap": "Needs authentic installed/live observation for \"Inspect diagnostic source and specific corrective condition.\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "327",
+  "status": "partial",
+  "text": "Confirm the current valid owner configuration remains usable.",
+  "gap": "Needs authentic installed/live observation for \"Confirm the current valid owner configuration remains usable.\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "328",
+  "status": "partial",
+  "text": "Record any genuinely inapplicable case for validation and invalid settings with its actual s",
+  "gap": "Needs authentic installed/live observation for \"Record any genuinely inapplicable case for validation and invalid settings with its actual s\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "329",
+  "status": "partial",
+  "text": "Retain command, evidence owner, and exact resulting status for route and collaboration schem",
+  "gap": "Needs authentic installed/live observation for \"Retain command, evidence owner, and exact resulting status for route and collaboration schem\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "330",
+  "status": "partial",
+  "text": "Reconcile receipt, actual result, and requested scope before finalizing validation and inval",
+  "gap": "Needs authentic installed/live observation for \"Reconcile receipt, actual result, and requested scope before finalizing validation and inval\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "331",
+  "status": "partial",
+  "text": "Capture supported safe diagnosis and no invalid launch with a direct reference to the actual",
+  "gap": "Needs authentic installed/live observation for \"Capture supported safe diagnosis and no invalid launch with a direct reference to the actual\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "332",
+  "status": "partial",
+  "text": "Inspect real case selection and result scope before calling validation and invalid settings",
+  "gap": "Needs authentic installed/live observation for \"Inspect real case selection and result scope before calling validation and invalid settings\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "333",
+  "status": "partial",
+  "text": "Match the behavior of route and collaboration schema at persistence and dispatch to its base",
+  "gap": "Needs authentic installed/live observation for \"Match the behavior of route and collaboration schema at persistence and dispatch to its base\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "334",
+  "status": "partial",
+  "text": "Capture actual error, wait, or recovery status if validation and invalid settings cannot rea",
+  "gap": "Needs authentic installed/live observation for \"Capture actual error, wait, or recovery status if validation and invalid settings cannot rea\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "335",
+  "status": "partial",
+  "text": "Recheck accepted proof for route and collaboration schema at persistence and dispatch after",
+  "gap": "Needs authentic installed/live observation for \"Recheck accepted proof for route and collaboration schema at persistence and dispatch after\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "336",
+  "status": "partial",
+  "text": "Use the ordinary installed path for validation and invalid settings where source-level tests",
+  "gap": "Needs authentic installed/live observation for \"Use the ordinary installed path for validation and invalid settings where source-level tests\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "337",
+  "status": "partial",
+  "text": "Reevaluate supported safe diagnosis and no invalid launch if material inputs change before f",
+  "gap": "Needs authentic installed/live observation for \"Reevaluate supported safe diagnosis and no invalid launch if material inputs change before f\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "338",
+  "status": "partial",
+  "text": "Treat an effect claimed for validation and invalid settings as open until the actual authori",
+  "gap": "Needs authentic installed/live observation for \"Treat an effect claimed for validation and invalid settings as open until the actual authori\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "339",
+  "status": "partial",
+  "text": "Confirm the relevant user-facing result or supported diagnostic of route and collaboration s",
+  "gap": "Needs authentic installed/live observation for \"Confirm the relevant user-facing result or supported diagnostic of route and collaboration s\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "340",
+  "status": "partial",
+  "text": "Exercise route and collaboration schema at persistence and dispatch through a supported runt",
+  "gap": "Needs authentic installed/live observation for \"Exercise route and collaboration schema at persistence and dispatch through a supported runt\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "341",
+  "status": "partial",
+  "text": "Prove Haiku or lite, Sonnet or code, Opus or smart classes observed where configured at the",
+  "gap": "Needs authentic installed/live observation for \"Prove Haiku or lite, Sonnet or code, Opus or smart classes observed where configured at the\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "344",
+  "status": "partial",
+  "text": "Compare actual results against their scoped acceptance criteria.",
+  "gap": "Needs authentic installed/live observation for \"Compare actual results against their scoped acceptance criteria.\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "347",
+  "status": "partial",
+  "text": "Record A11 with real launches and task outputs.",
+  "gap": "Needs authentic installed/live observation for \"Record A11 with real launches and task outputs.\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "348",
+  "status": "partial",
+  "text": "Verify actual caller resolution and artifact version before treating haiku or lite, Sonnet o",
+  "gap": "Needs authentic installed/live observation for \"Verify actual caller resolution and artifact version before treating haiku or lite, Sonnet o\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "349",
+  "status": "partial",
+  "text": "Link haiku or lite, Sonnet or code, Opus or smart classes observed where configured to the e",
+  "gap": "Needs authentic installed/live observation for \"Link haiku or lite, Sonnet or code, Opus or smart classes observed where configured to the e\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "350",
+  "status": "partial",
+  "text": "Check the behavior of per-assignment workload characterization for a material input or capab",
+  "gap": "Needs authentic installed/live observation for \"Check the behavior of per-assignment workload characterization for a material input or capab\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "351",
+  "status": "partial",
+  "text": "Record any genuinely inapplicable case for read, implementation, and deep lanes with its act",
+  "gap": "Needs authentic installed/live observation for \"Record any genuinely inapplicable case for read, implementation, and deep lanes with its act\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "352",
+  "status": "partial",
+  "text": "Retain command, evidence owner, and exact resulting status for per-assignment workload chara",
+  "gap": "Needs authentic installed/live observation for \"Retain command, evidence owner, and exact resulting status for per-assignment workload chara\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "353",
+  "status": "partial",
+  "text": "Reconcile receipt, actual result, and requested scope before finalizing read, implementation",
+  "gap": "Needs authentic installed/live observation for \"Reconcile receipt, actual result, and requested scope before finalizing read, implementation\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "354",
+  "status": "partial",
+  "text": "Capture haiku or lite, Sonnet or code, Opus or smart classes observed where configured with",
+  "gap": "Needs authentic installed/live observation for \"Capture haiku or lite, Sonnet or code, Opus or smart classes observed where configured with\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "355",
+  "status": "partial",
+  "text": "Inspect real case selection and result scope before calling read, implementation, and deep l",
+  "gap": "Needs authentic installed/live observation for \"Inspect real case selection and result scope before calling read, implementation, and deep l\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "356",
+  "status": "partial",
+  "text": "Match the behavior of per-assignment workload characterization to its baseline where compati",
+  "gap": "Needs authentic installed/live observation for \"Match the behavior of per-assignment workload characterization to its baseline where compati\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "357",
+  "status": "partial",
+  "text": "Capture actual error, wait, or recovery status if read, implementation, and deep lanes canno",
+  "gap": "Needs authentic installed/live observation for \"Capture actual error, wait, or recovery status if read, implementation, and deep lanes canno\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "358",
+  "status": "partial",
+  "text": "Recheck accepted proof for per-assignment workload characterization after a corrective chang",
+  "gap": "Needs authentic installed/live observation for \"Recheck accepted proof for per-assignment workload characterization after a corrective chang\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "359",
+  "status": "partial",
+  "text": "Use the ordinary installed path for read, implementation, and deep lanes where source-level",
+  "gap": "Needs authentic installed/live observation for \"Use the ordinary installed path for read, implementation, and deep lanes where source-level\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "360",
+  "status": "partial",
+  "text": "Reevaluate haiku or lite, Sonnet or code, Opus or smart classes observed where configured if",
+  "gap": "Needs authentic installed/live observation for \"Reevaluate haiku or lite, Sonnet or code, Opus or smart classes observed where configured if\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "361",
+  "status": "partial",
+  "text": "Prove Medium by default and evidence-backed High where consequential at the actual support l",
+  "gap": "Needs authentic installed/live observation for \"Prove Medium by default and evidence-backed High where consequential at the actual support l\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "366",
+  "status": "partial",
+  "text": "Verify the high-effort output resolves a real uncertainty or finding.",
+  "gap": "Needs authentic installed/live observation for \"Verify the high-effort output resolves a real uncertainty or finding.\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "368",
+  "status": "partial",
+  "text": "Record the expected observation for effort and justified escalation before inspecting its ou",
+  "gap": "Needs authentic installed/live observation for \"Record the expected observation for effort and justified escalation before inspecting its ou\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "369",
+  "status": "partial",
+  "text": "Include preserved relevant behavior in the verification of effort and justified escalation.",
+  "gap": "Needs authentic installed/live observation for \"Include preserved relevant behavior in the verification of effort and justified escalation.\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "370",
+  "status": "partial",
+  "text": "Verify that the chosen implementation of effort and justified escalation respects concrete p",
+  "gap": "Needs authentic installed/live observation for \"Verify that the chosen implementation of effort and justified escalation respects concrete p\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "371",
+  "status": "partial",
+  "text": "Verify actual caller resolution and artifact version before treating medium by default and e",
+  "gap": "Needs authentic installed/live observation for \"Verify actual caller resolution and artifact version before treating medium by default and e\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "372",
+  "status": "partial",
+  "text": "Link medium by default and evidence-backed High where consequential to the exact requirement",
+  "gap": "Needs authentic installed/live observation for \"Link medium by default and evidence-backed High where consequential to the exact requirement\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "373",
+  "status": "partial",
+  "text": "Check the behavior of worker effort resolution and escalation handoff for a material input o",
+  "gap": "Needs authentic installed/live observation for \"Check the behavior of worker effort resolution and escalation handoff for a material input o\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "374",
+  "status": "partial",
+  "text": "Record any genuinely inapplicable case for effort and justified escalation with its actual s",
+  "gap": "Needs authentic installed/live observation for \"Record any genuinely inapplicable case for effort and justified escalation with its actual s\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "375",
+  "status": "partial",
+  "text": "Retain command, evidence owner, and exact resulting status for worker effort resolution and",
+  "gap": "Needs authentic installed/live observation for \"Retain command, evidence owner, and exact resulting status for worker effort resolution and\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "376",
+  "status": "partial",
+  "text": "Reconcile receipt, actual result, and requested scope before finalizing effort and justified",
+  "gap": "Needs authentic installed/live observation for \"Reconcile receipt, actual result, and requested scope before finalizing effort and justified\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "377",
+  "status": "partial",
+  "text": "Capture medium by default and evidence-backed High where consequential with a direct referen",
+  "gap": "Needs authentic installed/live observation for \"Capture medium by default and evidence-backed High where consequential with a direct referen\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "378",
+  "status": "partial",
+  "text": "Inspect real case selection and result scope before calling effort and justified escalation",
+  "gap": "Needs authentic installed/live observation for \"Inspect real case selection and result scope before calling effort and justified escalation\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "379",
+  "status": "partial",
+  "text": "Match the behavior of worker effort resolution and escalation handoff to its baseline where",
+  "gap": "Needs authentic installed/live observation for \"Match the behavior of worker effort resolution and escalation handoff to its baseline where\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "380",
+  "status": "partial",
+  "text": "Capture actual error, wait, or recovery status if effort and justified escalation cannot rea",
+  "gap": "Needs authentic installed/live observation for \"Capture actual error, wait, or recovery status if effort and justified escalation cannot rea\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "381",
+  "status": "partial",
+  "text": "Prove only useful roles run and Director owns integration at the actual support level claime",
+  "gap": "Needs authentic installed/live observation for \"Prove only useful roles run and Director owns integration at the actual support level claime\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "388",
+  "status": "partial",
+  "text": "Distinguish supported live observation from controlled replay when reporting only useful rol",
+  "gap": "Needs authentic installed/live observation for \"Distinguish supported live observation from controlled replay when reporting only useful rol\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "389",
+  "status": "partial",
+  "text": "Compare any reported time or resource effect for flexible team contribution against an equiv",
+  "gap": "Needs authentic installed/live observation for \"Compare any reported time or resource effect for flexible team contribution against an equiv\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "390",
+  "status": "partial",
+  "text": "Make the boundaries of platform, mode, configuration, and policy coverage explicit for only",
+  "gap": "Needs authentic installed/live observation for \"Make the boundaries of platform, mode, configuration, and policy coverage explicit for only\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "391",
+  "status": "partial",
+  "text": "Record the expected observation for flexible team contribution before inspecting its output.",
+  "gap": "Needs authentic installed/live observation for \"Record the expected observation for flexible team contribution before inspecting its output.\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "392",
+  "status": "partial",
+  "text": "Include preserved relevant behavior in the verification of flexible team contribution.",
+  "gap": "Needs authentic installed/live observation for \"Include preserved relevant behavior in the verification of flexible team contribution.\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "393",
+  "status": "partial",
+  "text": "Verify that the chosen implementation of flexible team contribution respects concrete projec",
+  "gap": "Needs authentic installed/live observation for \"Verify that the chosen implementation of flexible team contribution respects concrete projec\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "394",
+  "status": "partial",
+  "text": "Verify actual caller resolution and artifact version before treating only useful roles run a",
+  "gap": "Needs authentic installed/live observation for \"Verify actual caller resolution and artifact version before treating only useful roles run a\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "395",
+  "status": "partial",
+  "text": "Link only useful roles run and Director owns integration to the exact requirement it can est",
+  "gap": "Needs authentic installed/live observation for \"Link only useful roles run and Director owns integration to the exact requirement it can est\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "396",
+  "status": "partial",
+  "text": "Check the behavior of BA, Tester, Implement, and QC dependency flow for a material input or",
+  "gap": "Needs authentic installed/live observation for \"Check the behavior of BA, Tester, Implement, and QC dependency flow for a material input or\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "397",
+  "status": "partial",
+  "text": "Record any genuinely inapplicable case for flexible team contribution with its actual scope",
+  "gap": "Needs authentic installed/live observation for \"Record any genuinely inapplicable case for flexible team contribution with its actual scope\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "398",
+  "status": "partial",
+  "text": "Retain command, evidence owner, and exact resulting status for BA, Tester, Implement, and QC",
+  "gap": "Needs authentic installed/live observation for \"Retain command, evidence owner, and exact resulting status for BA, Tester, Implement, and QC\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "399",
+  "status": "partial",
+  "text": "Reconcile receipt, actual result, and requested scope before finalizing flexible team contri",
+  "gap": "Needs authentic installed/live observation for \"Reconcile receipt, actual result, and requested scope before finalizing flexible team contri\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "400",
+  "status": "partial",
+  "text": "Capture only useful roles run and Director owns integration with a direct reference to the a",
+  "gap": "Needs authentic installed/live observation for \"Capture only useful roles run and Director owns integration with a direct reference to the a\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "401",
+  "status": "partial",
+  "text": "Prove eligible substitute without rerouting Director or changing authority at the actual sup",
+  "gap": "Needs authentic installed/live observation for \"Prove eligible substitute without rerouting Director or changing authority at the actual sup\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "407",
+  "status": "partial",
+  "text": "Inspect real action, authorization, and result after fallback.",
+  "gap": "Needs authentic installed/live observation for \"Inspect real action, authorization, and result after fallback.\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "408",
+  "status": "partial",
+  "text": "Use a discriminating condition that would fail if runtime fallback and constraints were only",
+  "gap": "Needs authentic installed/live observation for \"Use a discriminating condition that would fail if runtime fallback and constraints were only\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "409",
+  "status": "partial",
+  "text": "Compare the intended and observed operation counts or side effects for runtime fallback and",
+  "gap": "Needs authentic installed/live observation for \"Compare the intended and observed operation counts or side effects for runtime fallback and\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "410",
+  "status": "partial",
+  "text": "Verify that logs, plans, or unsupported predictions are not used in place of eligible substi",
+  "gap": "Needs authentic installed/live observation for \"Verify that logs, plans, or unsupported predictions are not used in place of eligible substi\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "411",
+  "status": "partial",
+  "text": "Distinguish supported live observation from controlled replay when reporting eligible substi",
+  "gap": "Needs authentic installed/live observation for \"Distinguish supported live observation from controlled replay when reporting eligible substi\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "412",
+  "status": "partial",
+  "text": "Compare any reported time or resource effect for runtime fallback and constraints against an",
+  "gap": "Needs authentic installed/live observation for \"Compare any reported time or resource effect for runtime fallback and constraints against an\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "413",
+  "status": "partial",
+  "text": "Make the boundaries of platform, mode, configuration, and policy coverage explicit for eligi",
+  "gap": "Needs authentic installed/live observation for \"Make the boundaries of platform, mode, configuration, and policy coverage explicit for eligi\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "414",
+  "status": "partial",
+  "text": "Record the expected observation for runtime fallback and constraints before inspecting its o",
+  "gap": "Needs authentic installed/live observation for \"Record the expected observation for runtime fallback and constraints before inspecting its o\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "415",
+  "status": "partial",
+  "text": "Include preserved relevant behavior in the verification of runtime fallback and constraints.",
+  "gap": "Needs authentic installed/live observation for \"Include preserved relevant behavior in the verification of runtime fallback and constraints.\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "416",
+  "status": "partial",
+  "text": "Verify that the chosen implementation of runtime fallback and constraints respects concrete",
+  "gap": "Needs authentic installed/live observation for \"Verify that the chosen implementation of runtime fallback and constraints respects concrete\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "417",
+  "status": "partial",
+  "text": "Verify actual caller resolution and artifact version before treating eligible substitute wit",
+  "gap": "Needs authentic installed/live observation for \"Verify actual caller resolution and artifact version before treating eligible substitute wit\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "418",
+  "status": "partial",
+  "text": "Link eligible substitute without rerouting Director or changing authority to the exact requi",
+  "gap": "Needs authentic installed/live observation for \"Link eligible substitute without rerouting Director or changing authority to the exact requi\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "419",
+  "status": "partial",
+  "text": "Check the behavior of lane adapter capabilities and owner permissions for a material input o",
+  "gap": "Needs authentic installed/live observation for \"Check the behavior of lane adapter capabilities and owner permissions for a material input o\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "420",
+  "status": "partial",
+  "text": "Record any genuinely inapplicable case for runtime fallback and constraints with its actual",
+  "gap": "Needs authentic installed/live observation for \"Record any genuinely inapplicable case for runtime fallback and constraints with its actual\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "421",
+  "status": "partial",
+  "text": "Prove preserved presets, observed actual routing, and verified integrated outcome at the act",
+  "gap": "Needs authentic installed/live observation for \"Prove preserved presets, observed actual routing, and verified integrated outcome at the act\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "422",
+  "status": "partial",
+  "text": "Run A11 and A12 against the appropriate installed adapters.",
+  "gap": "Needs authentic installed/live observation for \"Run A11 and A12 against the appropriate installed adapters.\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "423",
+  "status": "partial",
+  "text": "Observe A33 configuration preservation for a real predecessor update.",
+  "gap": "Needs authentic installed/live observation for \"Observe A33 configuration preservation for a real predecessor update.\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "424",
+  "status": "partial",
+  "text": "Verify the direct route choice and one existing supported custom setting.",
+  "gap": "Needs authentic installed/live observation for \"Verify the direct route choice and one existing supported custom setting.\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "425",
+  "status": "partial",
+  "text": "Verify an invalid setting safely fails after update.",
+  "gap": "Needs authentic installed/live observation for \"Verify an invalid setting safely fails after update.\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "426",
+  "status": "partial",
+  "text": "Check source and installed managed assets point to the canonical resolver.",
+  "gap": "Needs authentic installed/live observation for \"Check source and installed managed assets point to the canonical resolver.\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "427",
+  "status": "partial",
+  "text": "Record measured wall time and equivalent outcome quality where optimization is claimed.",
+  "gap": "Needs authentic installed/live observation for \"Record measured wall time and equivalent outcome quality where optimization is claimed.\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "428",
+  "status": "partial",
+  "text": "Capture actual candidate, host or environment, inputs, and terminal result when they affect",
+  "gap": "Needs authentic installed/live observation for \"Capture actual candidate, host or environment, inputs, and terminal result when they affect\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "429",
+  "status": "partial",
+  "text": "Verify final source-to-runtime and performance comparison uses the actual accepted master re",
+  "gap": "Needs authentic installed/live observation for \"Verify final source-to-runtime and performance comparison uses the actual accepted master re\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "430",
+  "status": "partial",
+  "text": "Confirm affected dependents are verified before accepting preserved presets, observed actual",
+  "gap": "Needs authentic installed/live observation for \"Confirm affected dependents are verified before accepting preserved presets, observed actual\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "431",
+  "status": "partial",
+  "text": "Use a discriminating condition that would fail if normal installed and upgraded proof were o",
+  "gap": "Needs authentic installed/live observation for \"Use a discriminating condition that would fail if normal installed and upgraded proof were o\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "432",
+  "status": "partial",
+  "text": "Compare the intended and observed operation counts or side effects for normal installed and",
+  "gap": "Needs authentic installed/live observation for \"Compare the intended and observed operation counts or side effects for normal installed and\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "433",
+  "status": "partial",
+  "text": "Verify that logs, plans, or unsupported predictions are not used in place of preserved prese",
+  "gap": "Needs authentic installed/live observation for \"Verify that logs, plans, or unsupported predictions are not used in place of preserved prese\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "434",
+  "status": "partial",
+  "text": "Distinguish supported live observation from controlled replay when reporting preserved prese",
+  "gap": "Needs authentic installed/live observation for \"Distinguish supported live observation from controlled replay when reporting preserved prese\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "435",
+  "status": "partial",
+  "text": "Compare any reported time or resource effect for normal installed and upgraded proof against",
+  "gap": "Needs authentic installed/live observation for \"Compare any reported time or resource effect for normal installed and upgraded proof against\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "436",
+  "status": "partial",
+  "text": "Make the boundaries of platform, mode, configuration, and policy coverage explicit for prese",
+  "gap": "Needs authentic installed/live observation for \"Make the boundaries of platform, mode, configuration, and policy coverage explicit for prese\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "437",
+  "status": "partial",
+  "text": "Record the expected observation for normal installed and upgraded proof before inspecting it",
+  "gap": "Needs authentic installed/live observation for \"Record the expected observation for normal installed and upgraded proof before inspecting it\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "438",
+  "status": "partial",
+  "text": "Include preserved relevant behavior in the verification of normal installed and upgraded pro",
+  "gap": "Needs authentic installed/live observation for \"Include preserved relevant behavior in the verification of normal installed and upgraded pro\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "439",
+  "status": "partial",
+  "text": "Verify that the chosen implementation of normal installed and upgraded proof respects concre",
+  "gap": "Needs authentic installed/live observation for \"Verify that the chosen implementation of normal installed and upgraded proof respects concre\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-05",
+  "id": "440",
+  "status": "partial",
+  "text": "Verify actual caller resolution and artifact version before treating preserved presets, obse",
+  "gap": "Needs authentic installed/live observation for \"Verify actual caller resolution and artifact version before treating preserved presets, obse\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "241",
+  "status": "partial",
+  "text": "Prove provenance and active callers for each affected artifact at the actual support level c",
+  "gap": "Needs authentic installed/live observation for \"Prove provenance and active callers for each affected artifact at the actual support level c\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "244",
+  "status": "partial",
+  "text": "Locate a supported user customization that overlaps a managed entry.",
+  "gap": "Needs authentic installed/live observation for \"Locate a supported user customization that overlaps a managed entry.\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "245",
+  "status": "partial",
+  "text": "Verify installed paths reflect real ownership differences.",
+  "gap": "Needs authentic installed/live observation for \"Verify installed paths reflect real ownership differences.\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "246",
+  "status": "partial",
+  "text": "Check active rules against actual task lifecycle callers.",
+  "gap": "Needs authentic installed/live observation for \"Check active rules against actual task lifecycle callers.\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "247",
+  "status": "partial",
+  "text": "Record a found gap where relevant guidance was reachable only on paper.",
+  "gap": "Needs authentic installed/live observation for \"Record a found gap where relevant guidance was reachable only on paper.\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "248",
+  "status": "partial",
+  "text": "Exercise current managed templates, project guidance, and installed Skills through a support",
+  "gap": "Needs authentic installed/live observation for \"Exercise current managed templates, project guidance, and installed Skills through a support\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "249",
+  "status": "partial",
+  "text": "Use authorized scoped test fixtures for mutation, failure injection, or recovery along curre",
+  "gap": "Needs authentic installed/live observation for \"Use authorized scoped test fixtures for mutation, failure injection, or recovery along curre\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "250",
+  "status": "partial",
+  "text": "Keep a missing authentic observation for catalog and source ownership visible with an exact",
+  "gap": "Needs authentic installed/live observation for \"Keep a missing authentic observation for catalog and source ownership visible with an exact\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "251",
+  "status": "partial",
+  "text": "Check that valid unaffected state remains usable when a material input to current managed te",
+  "gap": "Needs authentic installed/live observation for \"Check that valid unaffected state remains usable when a material input to current managed te\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "252",
+  "status": "partial",
+  "text": "When applicable, confirm catalog and source ownership behaves correctly after the supported",
+  "gap": "Needs authentic installed/live observation for \"When applicable, confirm catalog and source ownership behaves correctly after the supported\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "253",
+  "status": "partial",
+  "text": "Capture actual candidate, host or environment, inputs, and terminal result when they affect",
+  "gap": "Needs authentic installed/live observation for \"Capture actual candidate, host or environment, inputs, and terminal result when they affect\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "254",
+  "status": "partial",
+  "text": "Verify current managed templates, project guidance, and installed Skills uses the actual acc",
+  "gap": "Needs authentic installed/live observation for \"Verify current managed templates, project guidance, and installed Skills uses the actual acc\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "255",
+  "status": "partial",
+  "text": "Confirm affected dependents are verified before accepting provenance and active callers for",
+  "gap": "Needs authentic installed/live observation for \"Confirm affected dependents are verified before accepting provenance and active callers for\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "256",
+  "status": "partial",
+  "text": "Use a discriminating condition that would fail if catalog and source ownership were only par",
+  "gap": "Needs authentic installed/live observation for \"Use a discriminating condition that would fail if catalog and source ownership were only par\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "257",
+  "status": "partial",
+  "text": "Compare the intended and observed operation counts or side effects for catalog and source ow",
+  "gap": "Needs authentic installed/live observation for \"Compare the intended and observed operation counts or side effects for catalog and source ow\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "258",
+  "status": "partial",
+  "text": "Verify that logs, plans, or unsupported predictions are not used in place of provenance and",
+  "gap": "Needs authentic installed/live observation for \"Verify that logs, plans, or unsupported predictions are not used in place of provenance and\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "259",
+  "status": "partial",
+  "text": "Distinguish supported live observation from controlled replay when reporting provenance and",
+  "gap": "Needs authentic installed/live observation for \"Distinguish supported live observation from controlled replay when reporting provenance and\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "260",
+  "status": "partial",
+  "text": "Compare any reported time or resource effect for catalog and source ownership against an equ",
+  "gap": "Needs authentic installed/live observation for \"Compare any reported time or resource effect for catalog and source ownership against an equ\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "261",
+  "status": "partial",
+  "text": "Prove observable correct rule selection by normal routing at the actual support level claime",
+  "gap": "Needs authentic installed/live observation for \"Prove observable correct rule selection by normal routing at the actual support level claime\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "266",
+  "status": "partial",
+  "text": "Change a material condition and observe reevaluation in the same Goal.",
+  "gap": "Needs authentic installed/live observation for \"Change a material condition and observe reevaluation in the same Goal.\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "267",
+  "status": "partial",
+  "text": "Record rule sources and the actual decisions affected.",
+  "gap": "Needs authentic installed/live observation for \"Record rule sources and the actual decisions affected.\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "268",
+  "status": "partial",
+  "text": "Reevaluate observable correct rule selection by normal routing if material inputs change bef",
+  "gap": "Needs authentic installed/live observation for \"Reevaluate observable correct rule selection by normal routing if material inputs change bef\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "269",
+  "status": "partial",
+  "text": "Treat an effect claimed for deterministic activation as open until the actual authoritative",
+  "gap": "Needs authentic installed/live observation for \"Treat an effect claimed for deterministic activation as open until the actual authoritative\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "270",
+  "status": "partial",
+  "text": "Confirm the relevant user-facing result or supported diagnostic of task classification, lang",
+  "gap": "Needs authentic installed/live observation for \"Confirm the relevant user-facing result or supported diagnostic of task classification, lang\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "271",
+  "status": "partial",
+  "text": "Exercise task classification, language, role, and risk signals through a supported runtime b",
+  "gap": "Needs authentic installed/live observation for \"Exercise task classification, language, role, and risk signals through a supported runtime b\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "272",
+  "status": "partial",
+  "text": "Use authorized scoped test fixtures for mutation, failure injection, or recovery along task",
+  "gap": "Needs authentic installed/live observation for \"Use authorized scoped test fixtures for mutation, failure injection, or recovery along task\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "273",
+  "status": "partial",
+  "text": "Keep a missing authentic observation for deterministic activation visible with an exact prer",
+  "gap": "Needs authentic installed/live observation for \"Keep a missing authentic observation for deterministic activation visible with an exact prer\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "274",
+  "status": "partial",
+  "text": "Check that valid unaffected state remains usable when a material input to task classificatio",
+  "gap": "Needs authentic installed/live observation for \"Check that valid unaffected state remains usable when a material input to task classificatio\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "275",
+  "status": "partial",
+  "text": "When applicable, confirm deterministic activation behaves correctly after the supported upda",
+  "gap": "Needs authentic installed/live observation for \"When applicable, confirm deterministic activation behaves correctly after the supported upda\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "276",
+  "status": "partial",
+  "text": "Capture actual candidate, host or environment, inputs, and terminal result when they affect",
+  "gap": "Needs authentic installed/live observation for \"Capture actual candidate, host or environment, inputs, and terminal result when they affect\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "277",
+  "status": "partial",
+  "text": "Verify task classification, language, role, and risk signals uses the actual accepted master",
+  "gap": "Needs authentic installed/live observation for \"Verify task classification, language, role, and risk signals uses the actual accepted master\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "278",
+  "status": "partial",
+  "text": "Confirm affected dependents are verified before accepting observable correct rule selection",
+  "gap": "Needs authentic installed/live observation for \"Confirm affected dependents are verified before accepting observable correct rule selection\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "279",
+  "status": "partial",
+  "text": "Use a discriminating condition that would fail if deterministic activation were only partial",
+  "gap": "Needs authentic installed/live observation for \"Use a discriminating condition that would fail if deterministic activation were only partial\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "280",
+  "status": "partial",
+  "text": "Compare the intended and observed operation counts or side effects for deterministic activat",
+  "gap": "Needs authentic installed/live observation for \"Compare the intended and observed operation counts or side effects for deterministic activat\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "281",
+  "status": "partial",
+  "text": "Prove different effects for required action, optional guidance, and inapplicability at the a",
+  "gap": "Needs authentic installed/live observation for \"Prove different effects for required action, optional guidance, and inapplicability at the a\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "282",
+  "status": "partial",
+  "text": "Run a fixture with a prerequisite, optional technique, and conditional release rule.",
+  "gap": "Needs authentic installed/live observation for \"Run a fixture with a prerequisite, optional technique, and conditional release rule.\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "283",
+  "status": "partial",
+  "text": "Observe an actual check for the prerequisite.",
+  "gap": "Needs authentic installed/live observation for \"Observe an actual check for the prerequisite.\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "284",
+  "status": "partial",
+  "text": "Select a valid alternative to the optional technique.",
+  "gap": "Needs authentic installed/live observation for \"Select a valid alternative to the optional technique.\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "287",
+  "status": "partial",
+  "text": "Document precise reasons for every tested inapplicable condition.",
+  "gap": "Needs authentic installed/live observation for \"Document precise reasons for every tested inapplicable condition.\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "288",
+  "status": "partial",
+  "text": "Capture actual error, wait, or recovery status if mandatory, conditional, and advisory rules",
+  "gap": "Needs authentic installed/live observation for \"Capture actual error, wait, or recovery status if mandatory, conditional, and advisory rules\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "289",
+  "status": "partial",
+  "text": "Recheck accepted proof for requirement evaluator and rule authority after a corrective chang",
+  "gap": "Needs authentic installed/live observation for \"Recheck accepted proof for requirement evaluator and rule authority after a corrective chang\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "290",
+  "status": "partial",
+  "text": "Use the ordinary installed path for mandatory, conditional, and advisory rules where source-",
+  "gap": "Needs authentic installed/live observation for \"Use the ordinary installed path for mandatory, conditional, and advisory rules where source-\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "291",
+  "status": "partial",
+  "text": "Reevaluate different effects for required action, optional guidance, and inapplicability if",
+  "gap": "Needs authentic installed/live observation for \"Reevaluate different effects for required action, optional guidance, and inapplicability if\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "292",
+  "status": "partial",
+  "text": "Treat an effect claimed for mandatory, conditional, and advisory rules as open until the act",
+  "gap": "Needs authentic installed/live observation for \"Treat an effect claimed for mandatory, conditional, and advisory rules as open until the act\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "293",
+  "status": "partial",
+  "text": "Confirm the relevant user-facing result or supported diagnostic of requirement evaluator and",
+  "gap": "Needs authentic installed/live observation for \"Confirm the relevant user-facing result or supported diagnostic of requirement evaluator and\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "294",
+  "status": "partial",
+  "text": "Exercise requirement evaluator and rule authority through a supported runtime boundary with",
+  "gap": "Needs authentic installed/live observation for \"Exercise requirement evaluator and rule authority through a supported runtime boundary with\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "295",
+  "status": "partial",
+  "text": "Use authorized scoped test fixtures for mutation, failure injection, or recovery along requi",
+  "gap": "Needs authentic installed/live observation for \"Use authorized scoped test fixtures for mutation, failure injection, or recovery along requi\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "296",
+  "status": "partial",
+  "text": "Keep a missing authentic observation for mandatory, conditional, and advisory rules visible",
+  "gap": "Needs authentic installed/live observation for \"Keep a missing authentic observation for mandatory, conditional, and advisory rules visible\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "297",
+  "status": "partial",
+  "text": "Check that valid unaffected state remains usable when a material input to requirement evalua",
+  "gap": "Needs authentic installed/live observation for \"Check that valid unaffected state remains usable when a material input to requirement evalua\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "298",
+  "status": "partial",
+  "text": "When applicable, confirm mandatory, conditional, and advisory rules behaves correctly after",
+  "gap": "Needs authentic installed/live observation for \"When applicable, confirm mandatory, conditional, and advisory rules behaves correctly after\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "299",
+  "status": "partial",
+  "text": "Capture actual candidate, host or environment, inputs, and terminal result when they affect",
+  "gap": "Needs authentic installed/live observation for \"Capture actual candidate, host or environment, inputs, and terminal result when they affect\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "300",
+  "status": "partial",
+  "text": "Verify requirement evaluator and rule authority uses the actual accepted master revision and",
+  "gap": "Needs authentic installed/live observation for \"Verify requirement evaluator and rule authority uses the actual accepted master revision and\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "301",
+  "status": "partial",
+  "text": "Prove relevant guidance changes worker behavior without overwhelming context at the actual s",
+  "gap": "Needs authentic installed/live observation for \"Prove relevant guidance changes worker behavior without overwhelming context at the actual s\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "302",
+  "status": "partial",
+  "text": "Observe a narrow worker receive relevant rule context and use it.",
+  "gap": "Needs authentic installed/live observation for \"Observe a narrow worker receive relevant rule context and use it.\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "303",
+  "status": "partial",
+  "text": "Confirm a separate worker does not load unrelated full catalog material.",
+  "gap": "Needs authentic installed/live observation for \"Confirm a separate worker does not load unrelated full catalog material.\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "304",
+  "status": "partial",
+  "text": "Rejoin after compaction and recover valid selected guidance.",
+  "gap": "Needs authentic installed/live observation for \"Rejoin after compaction and recover valid selected guidance.\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "305",
+  "status": "partial",
+  "text": "Change a managed rule and verify stale context is addressed appropriately.",
+  "gap": "Needs authentic installed/live observation for \"Change a managed rule and verify stale context is addressed appropriately.\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "306",
+  "status": "partial",
+  "text": "Inspect actual file and task scopes for retrieved references.",
+  "gap": "Needs authentic installed/live observation for \"Inspect actual file and task scopes for retrieved references.\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "307",
+  "status": "partial",
+  "text": "Measure meaningful context or retrieval overhead where the change affects it.",
+  "gap": "Needs authentic installed/live observation for \"Measure meaningful context or retrieval overhead where the change affects it.\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "308",
+  "status": "partial",
+  "text": "Capture relevant guidance changes worker behavior without overwhelming context with a direct",
+  "gap": "Needs authentic installed/live observation for \"Capture relevant guidance changes worker behavior without overwhelming context with a direct\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "309",
+  "status": "partial",
+  "text": "Inspect real case selection and result scope before calling scoped working guidance verified",
+  "gap": "Needs authentic installed/live observation for \"Inspect real case selection and result scope before calling scoped working guidance verified\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "310",
+  "status": "partial",
+  "text": "Match the behavior of primary and worker Skill handoff to its baseline where compatibility o",
+  "gap": "Needs authentic installed/live observation for \"Match the behavior of primary and worker Skill handoff to its baseline where compatibility o\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "311",
+  "status": "partial",
+  "text": "Capture actual error, wait, or recovery status if scoped working guidance cannot reach its p",
+  "gap": "Needs authentic installed/live observation for \"Capture actual error, wait, or recovery status if scoped working guidance cannot reach its p\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "312",
+  "status": "partial",
+  "text": "Recheck accepted proof for primary and worker Skill handoff after a corrective change instea",
+  "gap": "Needs authentic installed/live observation for \"Recheck accepted proof for primary and worker Skill handoff after a corrective change instea\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "313",
+  "status": "partial",
+  "text": "Use the ordinary installed path for scoped working guidance where source-level tests would m",
+  "gap": "Needs authentic installed/live observation for \"Use the ordinary installed path for scoped working guidance where source-level tests would m\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "314",
+  "status": "partial",
+  "text": "Reevaluate relevant guidance changes worker behavior without overwhelming context if materia",
+  "gap": "Needs authentic installed/live observation for \"Reevaluate relevant guidance changes worker behavior without overwhelming context if materia\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "315",
+  "status": "partial",
+  "text": "Treat an effect claimed for scoped working guidance as open until the actual authoritative r",
+  "gap": "Needs authentic installed/live observation for \"Treat an effect claimed for scoped working guidance as open until the actual authoritative r\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "316",
+  "status": "partial",
+  "text": "Confirm the relevant user-facing result or supported diagnostic of primary and worker Skill",
+  "gap": "Needs authentic installed/live observation for \"Confirm the relevant user-facing result or supported diagnostic of primary and worker Skill\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "317",
+  "status": "partial",
+  "text": "Exercise primary and worker Skill handoff through a supported runtime boundary with the inte",
+  "gap": "Needs authentic installed/live observation for \"Exercise primary and worker Skill handoff through a supported runtime boundary with the inte\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "318",
+  "status": "partial",
+  "text": "Use authorized scoped test fixtures for mutation, failure injection, or recovery along prima",
+  "gap": "Needs authentic installed/live observation for \"Use authorized scoped test fixtures for mutation, failure injection, or recovery along prima\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "319",
+  "status": "partial",
+  "text": "Keep a missing authentic observation for scoped working guidance visible with an exact prere",
+  "gap": "Needs authentic installed/live observation for \"Keep a missing authentic observation for scoped working guidance visible with an exact prere\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "320",
+  "status": "partial",
+  "text": "Check that valid unaffected state remains usable when a material input to primary and worker",
+  "gap": "Needs authentic installed/live observation for \"Check that valid unaffected state remains usable when a material input to primary and worker\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "321",
+  "status": "partial",
+  "text": "Prove rule-to-action-to-proof trace on an installed task at the actual support level claimed",
+  "gap": "Needs authentic installed/live observation for \"Prove rule-to-action-to-proof trace on an installed task at the actual support level claimed\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "322",
+  "status": "partial",
+  "text": "Run a real task that has a known required Playbook check.",
+  "gap": "Needs authentic installed/live observation for \"Run a real task that has a known required Playbook check.\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "324",
+  "status": "partial",
+  "text": "Supply a valid existing result for an equivalent check and verify reuse.",
+  "gap": "Needs authentic installed/live observation for \"Supply a valid existing result for an equivalent check and verify reuse.\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "328",
+  "status": "partial",
+  "text": "Record any genuinely inapplicable case for executable actions and evidence with its actual s",
+  "gap": "Needs authentic installed/live observation for \"Record any genuinely inapplicable case for executable actions and evidence with its actual s\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "329",
+  "status": "partial",
+  "text": "Retain command, evidence owner, and exact resulting status for normal dispatcher and canonic",
+  "gap": "Needs authentic installed/live observation for \"Retain command, evidence owner, and exact resulting status for normal dispatcher and canonic\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "330",
+  "status": "partial",
+  "text": "Reconcile receipt, actual result, and requested scope before finalizing executable actions a",
+  "gap": "Needs authentic installed/live observation for \"Reconcile receipt, actual result, and requested scope before finalizing executable actions a\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "331",
+  "status": "partial",
+  "text": "Capture rule-to-action-to-proof trace on an installed task with a direct reference to the ac",
+  "gap": "Needs authentic installed/live observation for \"Capture rule-to-action-to-proof trace on an installed task with a direct reference to the ac\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "332",
+  "status": "partial",
+  "text": "Inspect real case selection and result scope before calling executable actions and evidence",
+  "gap": "Needs authentic installed/live observation for \"Inspect real case selection and result scope before calling executable actions and evidence\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "333",
+  "status": "partial",
+  "text": "Match the behavior of normal dispatcher and canonical verification calls to its baseline whe",
+  "gap": "Needs authentic installed/live observation for \"Match the behavior of normal dispatcher and canonical verification calls to its baseline whe\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "334",
+  "status": "partial",
+  "text": "Capture actual error, wait, or recovery status if executable actions and evidence cannot rea",
+  "gap": "Needs authentic installed/live observation for \"Capture actual error, wait, or recovery status if executable actions and evidence cannot rea\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "335",
+  "status": "partial",
+  "text": "Recheck accepted proof for normal dispatcher and canonical verification calls after a correc",
+  "gap": "Needs authentic installed/live observation for \"Recheck accepted proof for normal dispatcher and canonical verification calls after a correc\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "336",
+  "status": "partial",
+  "text": "Use the ordinary installed path for executable actions and evidence where source-level tests",
+  "gap": "Needs authentic installed/live observation for \"Use the ordinary installed path for executable actions and evidence where source-level tests\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "337",
+  "status": "partial",
+  "text": "Reevaluate rule-to-action-to-proof trace on an installed task if material inputs change befo",
+  "gap": "Needs authentic installed/live observation for \"Reevaluate rule-to-action-to-proof trace on an installed task if material inputs change befo\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "338",
+  "status": "partial",
+  "text": "Treat an effect claimed for executable actions and evidence as open until the actual authori",
+  "gap": "Needs authentic installed/live observation for \"Treat an effect claimed for executable actions and evidence as open until the actual authori\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "339",
+  "status": "partial",
+  "text": "Confirm the relevant user-facing result or supported diagnostic of normal dispatcher and can",
+  "gap": "Needs authentic installed/live observation for \"Confirm the relevant user-facing result or supported diagnostic of normal dispatcher and can\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "340",
+  "status": "partial",
+  "text": "Exercise normal dispatcher and canonical verification calls through a supported runtime boun",
+  "gap": "Needs authentic installed/live observation for \"Exercise normal dispatcher and canonical verification calls through a supported runtime boun\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "341",
+  "status": "partial",
+  "text": "Prove one managed active owner with preserved legitimate extension points at the actual supp",
+  "gap": "Needs authentic installed/live observation for \"Prove one managed active owner with preserved legitimate extension points at the actual supp\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "342",
+  "status": "partial",
+  "text": "Exercise an installed route that previously read a generated duplicate.",
+  "gap": "Needs authentic installed/live observation for \"Exercise an installed route that previously read a generated duplicate.\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "344",
+  "status": "partial",
+  "text": "Verify a low-frequency supported custom path still works.",
+  "gap": "Needs authentic installed/live observation for \"Verify a low-frequency supported custom path still works.\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "346",
+  "status": "partial",
+  "text": "Compare actual managed artifact inventory before and after.",
+  "gap": "Needs authentic installed/live observation for \"Compare actual managed artifact inventory before and after.\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "347",
+  "status": "partial",
+  "text": "Prove correct behavior on normal install and applicable update.",
+  "gap": "Needs authentic installed/live observation for \"Prove correct behavior on normal install and applicable update.\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "348",
+  "status": "partial",
+  "text": "Verify actual caller resolution and artifact version before treating one managed active owne",
+  "gap": "Needs authentic installed/live observation for \"Verify actual caller resolution and artifact version before treating one managed active owne\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "349",
+  "status": "partial",
+  "text": "Link one managed active owner with preserved legitimate extension points to the exact requir",
+  "gap": "Needs authentic installed/live observation for \"Link one managed active owner with preserved legitimate extension points to the exact requir\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "350",
+  "status": "partial",
+  "text": "Check the behavior of canonical rule source and package generation for a material input or c",
+  "gap": "Needs authentic installed/live observation for \"Check the behavior of canonical rule source and package generation for a material input or c\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "351",
+  "status": "partial",
+  "text": "Record any genuinely inapplicable case for managed deduplication with its actual scope condi",
+  "gap": "Needs authentic installed/live observation for \"Record any genuinely inapplicable case for managed deduplication with its actual scope condi\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "352",
+  "status": "partial",
+  "text": "Retain command, evidence owner, and exact resulting status for canonical rule source and pac",
+  "gap": "Needs authentic installed/live observation for \"Retain command, evidence owner, and exact resulting status for canonical rule source and pac\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "353",
+  "status": "partial",
+  "text": "Reconcile receipt, actual result, and requested scope before finalizing managed deduplicatio",
+  "gap": "Needs authentic installed/live observation for \"Reconcile receipt, actual result, and requested scope before finalizing managed deduplicatio\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "354",
+  "status": "partial",
+  "text": "Capture one managed active owner with preserved legitimate extension points with a direct re",
+  "gap": "Needs authentic installed/live observation for \"Capture one managed active owner with preserved legitimate extension points with a direct re\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "355",
+  "status": "partial",
+  "text": "Inspect real case selection and result scope before calling managed deduplication verified.",
+  "gap": "Needs authentic installed/live observation for \"Inspect real case selection and result scope before calling managed deduplication verified.\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "356",
+  "status": "partial",
+  "text": "Match the behavior of canonical rule source and package generation to its baseline where com",
+  "gap": "Needs authentic installed/live observation for \"Match the behavior of canonical rule source and package generation to its baseline where com\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "357",
+  "status": "partial",
+  "text": "Capture actual error, wait, or recovery status if managed deduplication cannot reach its pas",
+  "gap": "Needs authentic installed/live observation for \"Capture actual error, wait, or recovery status if managed deduplication cannot reach its pas\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "358",
+  "status": "partial",
+  "text": "Recheck accepted proof for canonical rule source and package generation after a corrective c",
+  "gap": "Needs authentic installed/live observation for \"Recheck accepted proof for canonical rule source and package generation after a corrective c\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "359",
+  "status": "partial",
+  "text": "Use the ordinary installed path for managed deduplication where source-level tests would mis",
+  "gap": "Needs authentic installed/live observation for \"Use the ordinary installed path for managed deduplication where source-level tests would mis\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "360",
+  "status": "partial",
+  "text": "Reevaluate one managed active owner with preserved legitimate extension points if material i",
+  "gap": "Needs authentic installed/live observation for \"Reevaluate one managed active owner with preserved legitimate extension points if material i\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "361",
+  "status": "partial",
+  "text": "Prove valid custom Skills and overrides survive upgraded runtime at the actual support level",
+  "gap": "Needs authentic installed/live observation for \"Prove valid custom Skills and overrides survive upgraded runtime at the actual support level\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "362",
+  "status": "partial",
+  "text": "Seed a real supported predecessor with a custom Skill and managed old material.",
+  "gap": "Needs authentic installed/live observation for \"Seed a real supported predecessor with a custom Skill and managed old material.\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "364",
+  "status": "partial",
+  "text": "Verify both the new managed rule and the valid customization are reachable.",
+  "gap": "Needs authentic installed/live observation for \"Verify both the new managed rule and the valid customization are reachable.\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "366",
+  "status": "partial",
+  "text": "Interrupt the supported update path where it materially affects this scope.",
+  "gap": "Needs authentic installed/live observation for \"Interrupt the supported update path where it materially affects this scope.\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "368",
+  "status": "partial",
+  "text": "Record the expected observation for user customization and migration before inspecting its o",
+  "gap": "Needs authentic installed/live observation for \"Record the expected observation for user customization and migration before inspecting its o\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "369",
+  "status": "partial",
+  "text": "Include preserved relevant behavior in the verification of user customization and migration.",
+  "gap": "Needs authentic installed/live observation for \"Include preserved relevant behavior in the verification of user customization and migration.\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "370",
+  "status": "partial",
+  "text": "Verify that the chosen implementation of user customization and migration respects concrete",
+  "gap": "Needs authentic installed/live observation for \"Verify that the chosen implementation of user customization and migration respects concrete\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "371",
+  "status": "partial",
+  "text": "Verify actual caller resolution and artifact version before treating valid custom Skills and",
+  "gap": "Needs authentic installed/live observation for \"Verify actual caller resolution and artifact version before treating valid custom Skills and\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "372",
+  "status": "partial",
+  "text": "Link valid custom Skills and overrides survive upgraded runtime to the exact requirement it",
+  "gap": "Needs authentic installed/live observation for \"Link valid custom Skills and overrides survive upgraded runtime to the exact requirement it\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "373",
+  "status": "partial",
+  "text": "Check the behavior of owner-managed policy and ordinary ukit update for a material input or",
+  "gap": "Needs authentic installed/live observation for \"Check the behavior of owner-managed policy and ordinary ukit update for a material input or\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "374",
+  "status": "partial",
+  "text": "Record any genuinely inapplicable case for user customization and migration with its actual",
+  "gap": "Needs authentic installed/live observation for \"Record any genuinely inapplicable case for user customization and migration with its actual\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "375",
+  "status": "partial",
+  "text": "Retain command, evidence owner, and exact resulting status for owner-managed policy and ordi",
+  "gap": "Needs authentic installed/live observation for \"Retain command, evidence owner, and exact resulting status for owner-managed policy and ordi\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "376",
+  "status": "partial",
+  "text": "Reconcile receipt, actual result, and requested scope before finalizing user customization a",
+  "gap": "Needs authentic installed/live observation for \"Reconcile receipt, actual result, and requested scope before finalizing user customization a\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "377",
+  "status": "partial",
+  "text": "Capture valid custom Skills and overrides survive upgraded runtime with a direct reference t",
+  "gap": "Needs authentic installed/live observation for \"Capture valid custom Skills and overrides survive upgraded runtime with a direct reference t\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "378",
+  "status": "partial",
+  "text": "Inspect real case selection and result scope before calling user customization and migration",
+  "gap": "Needs authentic installed/live observation for \"Inspect real case selection and result scope before calling user customization and migration\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "379",
+  "status": "partial",
+  "text": "Match the behavior of owner-managed policy and ordinary ukit update to its baseline where co",
+  "gap": "Needs authentic installed/live observation for \"Match the behavior of owner-managed policy and ordinary ukit update to its baseline where co\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "380",
+  "status": "partial",
+  "text": "Capture actual error, wait, or recovery status if user customization and migration cannot re",
+  "gap": "Needs authentic installed/live observation for \"Capture actual error, wait, or recovery status if user customization and migration cannot re\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "381",
+  "status": "partial",
+  "text": "Prove real standalone, workspace, and mixed-language checks at the actual support level clai",
+  "gap": "Needs authentic installed/live observation for \"Prove real standalone, workspace, and mixed-language checks at the actual support level clai\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "385",
+  "status": "partial",
+  "text": "Exercise one targeted deterministic source operation where applicable.",
+  "gap": "Needs authentic installed/live observation for \"Exercise one targeted deterministic source operation where applicable.\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "386",
+  "status": "partial",
+  "text": "Verify normal installed Skill execution reaches the correct backend.",
+  "gap": "Needs authentic installed/live observation for \"Verify normal installed Skill execution reaches the correct backend.\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "387",
+  "status": "partial",
+  "text": "Record A26 behavior and integrated result with exact environment.",
+  "gap": "Needs authentic installed/live observation for \"Record A26 behavior and integrated result with exact environment.\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "388",
+  "status": "partial",
+  "text": "Distinguish supported live observation from controlled replay when reporting real standalone",
+  "gap": "Needs authentic installed/live observation for \"Distinguish supported live observation from controlled replay when reporting real standalone\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "389",
+  "status": "partial",
+  "text": "Compare any reported time or resource effect for rust workflows and deterministic tools agai",
+  "gap": "Needs authentic installed/live observation for \"Compare any reported time or resource effect for rust workflows and deterministic tools agai\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "390",
+  "status": "partial",
+  "text": "Make the boundaries of platform, mode, configuration, and policy coverage explicit for real",
+  "gap": "Needs authentic installed/live observation for \"Make the boundaries of platform, mode, configuration, and policy coverage explicit for real\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "391",
+  "status": "partial",
+  "text": "Record the expected observation for rust workflows and deterministic tools before inspecting",
+  "gap": "Needs authentic installed/live observation for \"Record the expected observation for rust workflows and deterministic tools before inspecting\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "392",
+  "status": "partial",
+  "text": "Include preserved relevant behavior in the verification of rust workflows and deterministic",
+  "gap": "Needs authentic installed/live observation for \"Include preserved relevant behavior in the verification of rust workflows and deterministic\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "393",
+  "status": "partial",
+  "text": "Verify that the chosen implementation of rust workflows and deterministic tools respects con",
+  "gap": "Needs authentic installed/live observation for \"Verify that the chosen implementation of rust workflows and deterministic tools respects con\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "394",
+  "status": "partial",
+  "text": "Verify actual caller resolution and artifact version before treating real standalone, worksp",
+  "gap": "Needs authentic installed/live observation for \"Verify actual caller resolution and artifact version before treating real standalone, worksp\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "395",
+  "status": "partial",
+  "text": "Link real standalone, workspace, and mixed-language checks to the exact requirement it can e",
+  "gap": "Needs authentic installed/live observation for \"Link real standalone, workspace, and mixed-language checks to the exact requirement it can e\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "396",
+  "status": "partial",
+  "text": "Check the behavior of language Skill and normal Cargo or source-tool dispatch for a material",
+  "gap": "Needs authentic installed/live observation for \"Check the behavior of language Skill and normal Cargo or source-tool dispatch for a material\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "397",
+  "status": "partial",
+  "text": "Record any genuinely inapplicable case for rust workflows and deterministic tools with its a",
+  "gap": "Needs authentic installed/live observation for \"Record any genuinely inapplicable case for rust workflows and deterministic tools with its a\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "398",
+  "status": "partial",
+  "text": "Retain command, evidence owner, and exact resulting status for language Skill and normal Car",
+  "gap": "Needs authentic installed/live observation for \"Retain command, evidence owner, and exact resulting status for language Skill and normal Car\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "399",
+  "status": "partial",
+  "text": "Reconcile receipt, actual result, and requested scope before finalizing rust workflows and d",
+  "gap": "Needs authentic installed/live observation for \"Reconcile receipt, actual result, and requested scope before finalizing rust workflows and d\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "400",
+  "status": "partial",
+  "text": "Capture real standalone, workspace, and mixed-language checks with a direct reference to the",
+  "gap": "Needs authentic installed/live observation for \"Capture real standalone, workspace, and mixed-language checks with a direct reference to the\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "401",
+  "status": "partial",
+  "text": "Prove selected guidance respects authorized scope and independent commands at the actual sup",
+  "gap": "Needs authentic installed/live observation for \"Prove selected guidance respects authorized scope and independent commands at the actual sup\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "402",
+  "status": "partial",
+  "text": "Exercise a permitted read-only task selected by its own guidance.",
+  "gap": "Needs authentic installed/live observation for \"Exercise a permitted read-only task selected by its own guidance.\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "404",
+  "status": "partial",
+  "text": "Exercise an applicable rule on the real release path in a safe fixture.",
+  "gap": "Needs authentic installed/live observation for \"Exercise an applicable rule on the real release path in a safe fixture.\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "406",
+  "status": "partial",
+  "text": "Preserve separate owner and policy scopes when several rules apply.",
+  "gap": "Needs authentic installed/live observation for \"Preserve separate owner and policy scopes when several rules apply.\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "407",
+  "status": "partial",
+  "text": "Record which authoritative capability supplied the real result.",
+  "gap": "Needs authentic installed/live observation for \"Record which authoritative capability supplied the real result.\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "408",
+  "status": "partial",
+  "text": "Use a discriminating condition that would fail if independent capabilities and policy intera",
+  "gap": "Needs authentic installed/live observation for \"Use a discriminating condition that would fail if independent capabilities and policy intera\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "409",
+  "status": "partial",
+  "text": "Compare the intended and observed operation counts or side effects for independent capabilit",
+  "gap": "Needs authentic installed/live observation for \"Compare the intended and observed operation counts or side effects for independent capabilit\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "410",
+  "status": "partial",
+  "text": "Verify that logs, plans, or unsupported predictions are not used in place of selected guidan",
+  "gap": "Needs authentic installed/live observation for \"Verify that logs, plans, or unsupported predictions are not used in place of selected guidan\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "411",
+  "status": "partial",
+  "text": "Distinguish supported live observation from controlled replay when reporting selected guidan",
+  "gap": "Needs authentic installed/live observation for \"Distinguish supported live observation from controlled replay when reporting selected guidan\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "412",
+  "status": "partial",
+  "text": "Compare any reported time or resource effect for independent capabilities and policy interac",
+  "gap": "Needs authentic installed/live observation for \"Compare any reported time or resource effect for independent capabilities and policy interac\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "413",
+  "status": "partial",
+  "text": "Make the boundaries of platform, mode, configuration, and policy coverage explicit for selec",
+  "gap": "Needs authentic installed/live observation for \"Make the boundaries of platform, mode, configuration, and policy coverage explicit for selec\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "414",
+  "status": "partial",
+  "text": "Record the expected observation for independent capabilities and policy interaction before i",
+  "gap": "Needs authentic installed/live observation for \"Record the expected observation for independent capabilities and policy interaction before i\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "415",
+  "status": "partial",
+  "text": "Include preserved relevant behavior in the verification of independent capabilities and poli",
+  "gap": "Needs authentic installed/live observation for \"Include preserved relevant behavior in the verification of independent capabilities and poli\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "416",
+  "status": "partial",
+  "text": "Verify that the chosen implementation of independent capabilities and policy interaction res",
+  "gap": "Needs authentic installed/live observation for \"Verify that the chosen implementation of independent capabilities and policy interaction res\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "417",
+  "status": "partial",
+  "text": "Verify actual caller resolution and artifact version before treating selected guidance respe",
+  "gap": "Needs authentic installed/live observation for \"Verify actual caller resolution and artifact version before treating selected guidance respe\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "418",
+  "status": "partial",
+  "text": "Link selected guidance respects authorized scope and independent commands to the exact requi",
+  "gap": "Needs authentic installed/live observation for \"Link selected guidance respects authorized scope and independent commands to the exact requi\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "419",
+  "status": "partial",
+  "text": "Check the behavior of applicable Skill boundaries and execution authority for a material inp",
+  "gap": "Needs authentic installed/live observation for \"Check the behavior of applicable Skill boundaries and execution authority for a material inp\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "420",
+  "status": "partial",
+  "text": "Record any genuinely inapplicable case for independent capabilities and policy interaction w",
+  "gap": "Needs authentic installed/live observation for \"Record any genuinely inapplicable case for independent capabilities and policy interaction w\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "421",
+  "status": "partial",
+  "text": "Prove evidence of actual application rather than catalog size or mentions at the actual supp",
+  "gap": "Needs authentic installed/live observation for \"Prove evidence of actual application rather than catalog size or mentions at the actual supp\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "422",
+  "status": "partial",
+  "text": "Trace ordinary dev, Rust, review, and release cases to their actual checks.",
+  "gap": "Needs authentic installed/live observation for \"Trace ordinary dev, Rust, review, and release cases to their actual checks.\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "423",
+  "status": "partial",
+  "text": "Compare old and new selections and operation counts on equivalent scope.",
+  "gap": "Needs authentic installed/live observation for \"Compare old and new selections and operation counts on equivalent scope.\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "425",
+  "status": "partial",
+  "text": "Verify an eligible custom Skill survives the update case.",
+  "gap": "Needs authentic installed/live observation for \"Verify an eligible custom Skill survives the update case.\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "426",
+  "status": "partial",
+  "text": "Reconcile repeated or conflicting relevant guidance without duplicate effects.",
+  "gap": "Needs authentic installed/live observation for \"Reconcile repeated or conflicting relevant guidance without duplicate effects.\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "427",
+  "status": "partial",
+  "text": "Close with candidate-specific A06, A13, A20, A26, and A33 evidence where applicable.",
+  "gap": "Needs authentic installed/live observation for \"Close with candidate-specific A06, A13, A20, A26, and A33 evidence where applicable.\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "429",
+  "status": "partial",
+  "text": "Verify installed consumer verification and diagnostics uses the actual accepted master revis",
+  "gap": "Needs authentic installed/live observation for \"Verify installed consumer verification and diagnostics uses the actual accepted master revis\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "430",
+  "status": "partial",
+  "text": "Confirm affected dependents are verified before accepting evidence of actual application rat",
+  "gap": "Needs authentic installed/live observation for \"Confirm affected dependents are verified before accepting evidence of actual application rat\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "431",
+  "status": "partial",
+  "text": "Use a discriminating condition that would fail if catalog adoption and outcome measurement w",
+  "gap": "Needs authentic installed/live observation for \"Use a discriminating condition that would fail if catalog adoption and outcome measurement w\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "432",
+  "status": "partial",
+  "text": "Compare the intended and observed operation counts or side effects for catalog adoption and",
+  "gap": "Needs authentic installed/live observation for \"Compare the intended and observed operation counts or side effects for catalog adoption and\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "433",
+  "status": "partial",
+  "text": "Verify that logs, plans, or unsupported predictions are not used in place of evidence of act",
+  "gap": "Needs authentic installed/live observation for \"Verify that logs, plans, or unsupported predictions are not used in place of evidence of act\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "434",
+  "status": "partial",
+  "text": "Distinguish supported live observation from controlled replay when reporting evidence of act",
+  "gap": "Needs authentic installed/live observation for \"Distinguish supported live observation from controlled replay when reporting evidence of act\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "435",
+  "status": "partial",
+  "text": "Compare any reported time or resource effect for catalog adoption and outcome measurement ag",
+  "gap": "Needs authentic installed/live observation for \"Compare any reported time or resource effect for catalog adoption and outcome measurement ag\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "436",
+  "status": "partial",
+  "text": "Make the boundaries of platform, mode, configuration, and policy coverage explicit for evide",
+  "gap": "Needs authentic installed/live observation for \"Make the boundaries of platform, mode, configuration, and policy coverage explicit for evide\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "437",
+  "status": "partial",
+  "text": "Record the expected observation for catalog adoption and outcome measurement before inspecti",
+  "gap": "Needs authentic installed/live observation for \"Record the expected observation for catalog adoption and outcome measurement before inspecti\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "438",
+  "status": "partial",
+  "text": "Include preserved relevant behavior in the verification of catalog adoption and outcome meas",
+  "gap": "Needs authentic installed/live observation for \"Include preserved relevant behavior in the verification of catalog adoption and outcome meas\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "439",
+  "status": "partial",
+  "text": "Verify that the chosen implementation of catalog adoption and outcome measurement respects c",
+  "gap": "Needs authentic installed/live observation for \"Verify that the chosen implementation of catalog adoption and outcome measurement respects c\"; only source or fixture tests exist",
+  "evidence": []
+ },
+ {
+  "row": "V5-06",
+  "id": "440",
+  "status": "partial",
+  "text": "Verify actual caller resolution and artifact version before treating evidence of actual appl",
+  "gap": "Needs authentic installed/live observation for \"Verify actual caller resolution and artifact version before treating evidence of actual appl\"; only source or fixture tests exist",
+  "evidence": []
+ }
+]

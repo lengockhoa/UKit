@@ -11,16 +11,38 @@ import { loadV2Records } from './storeV2Loader.js';
 import { POLICY_VERSION, eligible, resolveEffectiveScope } from './policy.js';
 import { loadRuntimeConfig } from '../runtimeConfig.js';
 import { resolveMemoryStage, appendRolloutReceipt, latencyBandForMs } from './memoryFlags.js';
-import { normalize, tokenize } from './recordIndex.js';
 import { buildMemoryHit, rankHitsDetailed } from './memoryHit.js';
 import { loadMarkdownDocs, normalizeMemorySources, renderMarkdownDoc } from './recallEngine.js';
 import { loadTopicDocs, topicsRecallEnabled } from './topicPages.js';
+import { loadBm25Cache } from './bm25Cache.js';
 import { applyRecallLanes } from './recallLanes.js';
 import { resolveRecordFreshness } from './memoryFreshness.js';
 import { getHeadSha } from '../codeintel/freshness.js';
 import { emitRetrievalQuery, emitMemoryRetrieved } from './memoryEmit.js';
 import { withValidity } from '../../../template_project/.claude/ukit/runtime/memory-validity.mjs';
 import { STALE_MARKER } from './recallEngine.js';
+
+// Legacy-lane tokenizer (v1 items); the v2/markdown lane uses recallEngine.js.
+const STOPWORDS = new Set([
+  'the', 'a', 'an', 'and', 'or', 'to', 'for', 'of', 'with', 'in', 'on', 'is', 'are',
+  'this', 'that', 'it', 'as', 'by', 'be', 'use', 'using', 'implement', 'fix', 'task',
+  'cần', 'và', 'là', 'cho', 'một', 'những', 'dùng',
+]);
+
+function normalize(text) {
+  return String(text ?? '')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s./:_-]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function tokenize(text) {
+  return normalize(text)
+    .split(/\s+/)
+    .filter((token) => token && !STOPWORDS.has(token) && token.length > 1);
+}
+
 
 function compactPhraseList(values, { limit = 1, fallback = 'n/a' } = {}) {
   const normalized = [...new Set(
@@ -284,9 +306,12 @@ const REQUESTED_SCOPE_TO_POLICY = { project: 'repo' };
 // so existing test imports keep working.
 export function resetRecordIndexForTests() {}
 
-export async function search(query, scope = 'all', limit = 10, { projectRoot, projectId, projectAliases, index = true, watermarks, homeDir, now } = {}) {
+// `v2Query` = an already-loaded queryV2Records() result for the same
+// projectRoot/projectId/homeDir (getContextInjection passes its own so one
+// recall reads config + store once, not twice).
+export async function search(query, scope = 'all', limit = 10, { projectRoot, projectId, projectAliases, index = true, watermarks, homeDir, now, v2Query, taskId } = {}) {
   const startedAt = Date.now();
-  const { state, records, policy, generation, indexStage, config } = await queryV2Records(projectRoot, { projectId, homeDir });
+  const { state, records, policy, generation, indexStage, config } = v2Query ?? await queryV2Records(projectRoot, { projectId, homeDir });
   const effective = resolveEffectiveScope(
     { projectId: projectId ?? null },
     REQUESTED_SCOPE_TO_POLICY[scope] ?? scope,
@@ -323,6 +348,7 @@ export async function search(query, scope = 'all', limit = 10, { projectRoot, pr
     projectId: effective.projectId,
     projectAliases: projectAliases ?? [],
     includeUser: effective.includeUser,
+    ...(typeof taskId === 'string' && taskId ? { taskId } : {}),
   };
 
   // Markdown source (docs/MEMORY.md bullets by default): read-only documents,
@@ -342,9 +368,14 @@ export async function search(query, scope = 'all', limit = 10, { projectRoot, pr
     // Source validity (3.5.3): anchored items whose file changed/vanished are
     // demoted and labelled. The CLI is the lazy-capture point for never-seen items.
     const anchored = await withValidity(projectRoot, [...records, ...markdownDocs], { capture: true });
+    // Persisted BM25 forward index (bm25Cache.js): same scores as a rebuild.
+    const bm25 = process.env.UKIT_MEMORY_BM25_CACHE === '0' ? null : await loadBm25Cache(projectRoot);
     const ranked = rankHitsDetailed(anchored.slice(0, records.length), {
       query, eligibleCtx, policy, scope, limit, now, extraDocs: anchored.slice(records.length),
+      statsOf: bm25?.statsOf,
     });
+    // V5-17: a forgotten (archived) record is not live — its terms leave the derived index too.
+    await bm25?.flush(new Set(anchored.filter((doc) => doc.status !== 'archived').map((doc) => doc.id)));
     // Optional vector / rerank lanes (3.5.5, off by default, CLI path only; an
     // empty BM25 result stays empty so abstention is untouched).
     const laned = await applyRecallLanes({
@@ -372,9 +403,14 @@ export async function search(query, scope = 'all', limit = 10, { projectRoot, pr
     ))
     .slice(0, limit)
     .map((entry) => buildSearchResult(entry.item, entry.score));
-  const markdownRanked = markdownDocs.length > 0
-    ? rankHitsDetailed([], { query, limit, now, extraDocs: markdownDocs }).hits
-    : [];
+  let markdownRanked = [];
+  if (markdownDocs.length > 0) {
+    const bm25 = process.env.UKIT_MEMORY_BM25_CACHE === '0' ? null : await loadBm25Cache(projectRoot);
+    markdownRanked = rankHitsDetailed([], {
+      query, limit, now, extraDocs: markdownDocs, statsOf: bm25?.statsOf,
+    }).hits;
+    await bm25?.flush(new Set(markdownDocs.map((doc) => doc.id)));
+  }
   const results = [...markdownRanked, ...legacyResults].slice(0, limit);
   emitQuery({ lane: 'legacy', indexed: false, candidateCount: inScope.length, results });
   return results;
@@ -408,7 +444,7 @@ function findRelatedItemIds(targetItem, allItems) {
     .slice(0, 5);
 }
 
-export async function expand(id, { projectRoot, projectId, projectAliases, homeDir } = {}) {
+export async function expand(id, { projectRoot, projectId, projectAliases, homeDir, taskId } = {}) {
   const { state, records, policy } = await queryV2Records(projectRoot, { projectId, homeDir });
   if (!v2AllowsLegacyFallback(state)) {
     const effective = resolveEffectiveScope({ projectId: projectId ?? null }, 'all');
@@ -428,7 +464,14 @@ export async function expand(id, { projectRoot, projectId, projectAliases, homeD
         : legacyKind === 'project'
           ? records.find((record) => record.project_id === legacyId)
           : null);
-    if (!target) {
+    // V5-17 access limits: expand serves superseded history but never crosses a project binding
+    // or another task's scope, and never serves back a forgotten (archived, not superseded) record.
+    const foreignProject = target && effective.projectId != null && target.project_id != null
+      && target.project_id !== effective.projectId && !(projectAliases ?? []).includes(target.project_id);
+    const foreignTask = target && target.scope === 'task' && typeof taskId === 'string' && taskId
+      && typeof target.meta?.taskId === 'string' && target.meta.taskId !== taskId;
+    const forgotten = target && target.status === 'archived' && (!target.superseded_by || target.reason === 'forgotten');
+    if (!target || foreignProject || foreignTask || forgotten) {
       return { id, fullContent: '', relatedItems: [] };
     }
     const [hit] = await attachFreshness([buildMemoryHit(target)], [target], { projectRoot });
@@ -501,7 +544,13 @@ function buildInjectionSnippet(item) {
 function buildRecordSnippet(record) {
   if (record.type === 'markdown') return renderMarkdownDoc(record);
   const text = String(record.text ?? '').trim();
-  return `${record.type}=${text.length > 160 ? `${text.slice(0, 157)}...` : text}`;
+  // V5-17: task-local data is labelled with its task so it never reads as
+  // project policy; unreviewed (non-verified) text keeps its real trust tier.
+  const tier = record.trust_tier && record.trust_tier !== 'verified' ? ` (${record.trust_tier})` : '';
+  const task = record.scope === 'task'
+    ? ` (task${typeof record.meta?.taskId === 'string' ? ` ${record.meta.taskId}` : ''})`
+    : '';
+  return `${record.type}=${text.length > 160 ? `${text.slice(0, 157)}...` : text}${task}${tier}`;
 }
 
 function normalizePressurePhase(phase) {
@@ -635,9 +684,11 @@ export async function getContextInjection(
     inputCompression = true,
     projectAliases = [],
     homeDir,
+    taskId,
   } = {},
 ) {
-  const { state, records, policy } = await queryV2Records(projectRoot, { projectId, homeDir });
+  const v2Query = await queryV2Records(projectRoot, { projectId, homeDir });
+  const { state, records, policy } = v2Query;
   const v2Active = !v2AllowsLegacyFallback(state);
   const items = v2Active ? [] : await listMemoryItems(projectRoot, { homeDir });
   const pressureState = await readCompactPressureState(projectRoot);
@@ -646,8 +697,11 @@ export async function getContextInjection(
     limit,
     pressureState,
   });
-  const rankedItems = await search(currentTask, 'all', Math.max(limit * 3, 8), { projectRoot, projectId, projectAliases, homeDir });
-  const eligibleCtx = { projectId: projectId ?? null, projectAliases, includeUser: recallPlan.includeUserMemory };
+  const rankedItems = await search(currentTask, 'all', Math.max(limit * 3, 8), { projectRoot, projectId, projectAliases, homeDir, v2Query, taskId });
+  const eligibleCtx = {
+    projectId: projectId ?? null, projectAliases, includeUser: recallPlan.includeUserMemory,
+    ...(typeof taskId === 'string' && taskId ? { taskId } : {}),
+  };
   // Markdown-source hits (read-only bullets) are cited data with provenance
   // `path:line`; they are never records and carry no evidence/freshness.
   const markdownRecord = (entry) => ({

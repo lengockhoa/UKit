@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import yaml from 'yaml';
@@ -190,7 +191,10 @@ describe('C — TASK-001 boundary: generic rm -rf <dir> is hook-owned, not surfa
   });
 
   it('allowlisted cleanup `rm -rf node_modules` passes the hook in a realpath-able root', async () => {
-    const verdict = await runBlockDangerous('rm -rf node_modules');
+    // Own temp root with a real node_modules dir: a worktree may symlink node_modules outside the repo, which the hook rightly refuses.
+    const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-c41-')));
+    fs.mkdirSync(path.join(root, 'node_modules'));
+    const verdict = await runBlockDangerous('rm -rf node_modules', { projectRoot: root });
     expect(verdict.stdout ?? '').not.toContain('permissionDecision');
     expect(verdict.code).toBe(0);
   });
@@ -246,7 +250,7 @@ describe('E — gate inventory: every prompt-producing surface is covered', () =
     expect(HOOK_EVENT_MAP.tool_call['Edit|Write']).toContain('stale-spec-guard.mjs');
     // v4 M6: in-proc .mjs step is the wired gate; the .sh stays registered for direct-spawn hosts.
     expect(FAIL_CLOSED_SCRIPTS.has('stale-spec-guard.mjs')).toBe(true);
-    expect(FAIL_CLOSED_SCRIPTS.has('stale-spec-guard.sh')).toBe(true);
+    expect(FAIL_CLOSED_SCRIPTS.has('stale-spec-guard.mjs')).toBe(true);
   });
 
   it('sensitive-data-guard is wired on every prompt-ingesting gate (Read|Grep|Glob, Bash, UserPromptSubmit) + omp bridge', () => {

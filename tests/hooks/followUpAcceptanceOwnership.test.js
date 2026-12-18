@@ -57,7 +57,7 @@ describe('owner follow-up acceptance criteria during a long implementation task'
     expect(second.taskInstanceId).not.toBe(first.taskInstanceId);
     expect(second.routingContext.lastExplicitUserPromptText).toBe(FOLLOW_UP);
 
-    expect(stop('F1')).toEqual({}); // v4: Stop never blocks
+    expect(stop('F1').decision).toBe('block'); // v3.9 gate: new task has no evidence yet
     verify('F1');
     write('F1', 'tests-resolver.js');
     verify('F1');

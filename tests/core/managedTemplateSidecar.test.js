@@ -1,9 +1,10 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
+import { cloneTree } from '../helpers/fastFixture.js';
 
 // docs/AI_HANDOFF/RULES.md and queued/README.md are UKit-managed templates. Unmodified installs
 // refresh on update; owner-edited files are merged by `## ` section in place. No `.ukit-new`
@@ -59,16 +60,32 @@ const anySidecar = () => {
   return found;
 };
 
+// One real install per file; each case gets a copy-on-write clone (same basename, so rendered docs match).
+let goldenParent;
+let goldenSandbox;
+let caseParent;
+beforeAll(() => {
+  goldenParent = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-managed-gold-'));
+  goldenSandbox = path.join(goldenParent, 'proj');
+  fs.mkdirSync(goldenSandbox);
+  sandbox = goldenSandbox;
+  expect(ukit('install').status).toBe(0);
+});
+
+afterAll(() => {
+  fs.rmSync(goldenParent, { recursive: true, force: true });
+});
+
 beforeEach(() => {
-  sandbox = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-managed-merge-'));
+  caseParent = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-managed-merge-'));
+  sandbox = cloneTree(goldenSandbox, path.join(caseParent, 'proj'));
   handoff = path.join(sandbox, 'docs', 'AI_HANDOFF');
   meta = path.join(sandbox, '.claude', 'ukit', '.ukit', 'install.json');
-  expect(ukit('install').status).toBe(0);
   writeOwnerFiles();
 });
 
 afterEach(() => {
-  fs.rmSync(sandbox, { recursive: true, force: true });
+  fs.rmSync(caseParent, { recursive: true, force: true });
 });
 
 describe('managed AI_HANDOFF templates (RULES.md, queued/README.md)', () => {

@@ -251,7 +251,7 @@ describe('emitOutcomeObserved terminal-emitter contract (TASK-005, FR-005)', () 
 
   it('≥3 terminal emits land ≥3 outcome.observed records (count assertion)', async () => {
     const { emitOutcomeObserved, buildOutcomeObservedRecord } = await import(
-      '../../../src/core/observability/emit/sessionBoot.js'
+      '../../../template_project/.claude/ukit/runtime/observability-emit.mjs'
     );
     for (const verdict of ['VERIFIED', 'BLOCKED', 'INTERRUPTED']) {
       const record = buildOutcomeObservedRecord({
@@ -273,7 +273,7 @@ describe('emitOutcomeObserved terminal-emitter contract (TASK-005, FR-005)', () 
 
   it('enforcement derives advisory on codex, enforced otherwise', async () => {
     const { emitOutcomeObserved, buildOutcomeObservedRecord } = await import(
-      '../../../src/core/observability/emit/sessionBoot.js'
+      '../../../template_project/.claude/ukit/runtime/observability-emit.mjs'
     );
     const codexRecord = buildOutcomeObservedRecord({
       outcome: { verdict: 'VERIFIED' },
@@ -297,7 +297,7 @@ describe('emitOutcomeObserved terminal-emitter contract (TASK-005, FR-005)', () 
 
   it('request_key matches the session-boot join key for the same session', async () => {
     const { buildOutcomeObservedRecord, sessionBootRequestKey } = await import(
-      '../../../src/core/observability/emit/sessionBoot.js'
+      '../../../template_project/.claude/ukit/runtime/observability-emit.mjs'
     );
     const record = buildOutcomeObservedRecord({
       outcome: { verdict: 'VERIFIED' },

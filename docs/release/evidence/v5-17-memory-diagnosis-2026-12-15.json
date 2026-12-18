@@ -1,0 +1,220 @@
+{
+  "bench": "memory-diagnosis",
+  "date": "2026-12-15",
+  "platform": "darwin-arm64",
+  "node": "v22.22.1",
+  "ukitVersion": "5.2.59",
+  "query": "payments retry policy",
+  "currentTask": "task-A",
+  "runs": 5,
+  "fixture": {
+    "records": 6,
+    "rootCauses": [
+      "stale record superseded by a newer one",
+      "task-B record outside task-A scope"
+    ]
+  },
+  "humanTimeToDiagnosis": "UNKNOWN",
+  "note": "wallMs/bytes are machine measures of the tool path; human reading time is not measured and not estimated.",
+  "perRun": [
+    {
+      "run": 1,
+      "explain": {
+        "cliInvocations": 1,
+        "bytesRead": 579,
+        "wallMs": 137.6,
+        "allExit0": true,
+        "named": {
+          "superseded": true,
+          "outOfScope": true,
+          "outOfScopeReasonOnly": false
+        }
+      },
+      "preExisting": {
+        "cliInvocations": 4,
+        "bytesRead": 2432,
+        "wallMs": 506.8,
+        "allExit0": true,
+        "manualFileReads": 1,
+        "bytesReadWithRecordsJson": 6374,
+        "wallMsWithRecordsJson": 506.8,
+        "searchReturnedIds": 2,
+        "namedByCliOnly": {
+          "superseded": false,
+          "outOfScope": false,
+          "outOfScopeReasonOnly": false
+        },
+        "named": {
+          "superseded": true,
+          "outOfScope": true,
+          "outOfScopeReasonOnly": false
+        }
+      }
+    },
+    {
+      "run": 2,
+      "explain": {
+        "cliInvocations": 1,
+        "bytesRead": 579,
+        "wallMs": 137.7,
+        "allExit0": true,
+        "named": {
+          "superseded": true,
+          "outOfScope": true,
+          "outOfScopeReasonOnly": false
+        }
+      },
+      "preExisting": {
+        "cliInvocations": 4,
+        "bytesRead": 2432,
+        "wallMs": 486.4,
+        "allExit0": true,
+        "manualFileReads": 1,
+        "bytesReadWithRecordsJson": 6374,
+        "wallMsWithRecordsJson": 486.4,
+        "searchReturnedIds": 2,
+        "namedByCliOnly": {
+          "superseded": false,
+          "outOfScope": false,
+          "outOfScopeReasonOnly": false
+        },
+        "named": {
+          "superseded": true,
+          "outOfScope": true,
+          "outOfScopeReasonOnly": false
+        }
+      }
+    },
+    {
+      "run": 3,
+      "explain": {
+        "cliInvocations": 1,
+        "bytesRead": 579,
+        "wallMs": 131.5,
+        "allExit0": true,
+        "named": {
+          "superseded": true,
+          "outOfScope": true,
+          "outOfScopeReasonOnly": false
+        }
+      },
+      "preExisting": {
+        "cliInvocations": 4,
+        "bytesRead": 2432,
+        "wallMs": 502,
+        "allExit0": true,
+        "manualFileReads": 1,
+        "bytesReadWithRecordsJson": 6374,
+        "wallMsWithRecordsJson": 502,
+        "searchReturnedIds": 2,
+        "namedByCliOnly": {
+          "superseded": false,
+          "outOfScope": false,
+          "outOfScopeReasonOnly": false
+        },
+        "named": {
+          "superseded": true,
+          "outOfScope": true,
+          "outOfScopeReasonOnly": false
+        }
+      }
+    },
+    {
+      "run": 4,
+      "explain": {
+        "cliInvocations": 1,
+        "bytesRead": 579,
+        "wallMs": 137.8,
+        "allExit0": true,
+        "named": {
+          "superseded": true,
+          "outOfScope": true,
+          "outOfScopeReasonOnly": false
+        }
+      },
+      "preExisting": {
+        "cliInvocations": 4,
+        "bytesRead": 2432,
+        "wallMs": 487.4,
+        "allExit0": true,
+        "manualFileReads": 1,
+        "bytesReadWithRecordsJson": 6374,
+        "wallMsWithRecordsJson": 487.4,
+        "searchReturnedIds": 2,
+        "namedByCliOnly": {
+          "superseded": false,
+          "outOfScope": false,
+          "outOfScopeReasonOnly": false
+        },
+        "named": {
+          "superseded": true,
+          "outOfScope": true,
+          "outOfScopeReasonOnly": false
+        }
+      }
+    },
+    {
+      "run": 5,
+      "explain": {
+        "cliInvocations": 1,
+        "bytesRead": 579,
+        "wallMs": 142.2,
+        "allExit0": true,
+        "named": {
+          "superseded": true,
+          "outOfScope": true,
+          "outOfScopeReasonOnly": false
+        }
+      },
+      "preExisting": {
+        "cliInvocations": 4,
+        "bytesRead": 2432,
+        "wallMs": 496,
+        "allExit0": true,
+        "manualFileReads": 1,
+        "bytesReadWithRecordsJson": 6374,
+        "wallMsWithRecordsJson": 496,
+        "searchReturnedIds": 2,
+        "namedByCliOnly": {
+          "superseded": false,
+          "outOfScope": false,
+          "outOfScopeReasonOnly": false
+        },
+        "named": {
+          "superseded": true,
+          "outOfScope": true,
+          "outOfScopeReasonOnly": false
+        }
+      }
+    }
+  ],
+  "medians": {
+    "explain": {
+      "cliInvocations": 1,
+      "bytesRead": 579,
+      "wallMs": 137.7
+    },
+    "preExisting": {
+      "cliInvocations": 4,
+      "bytesRead": 2432,
+      "wallMs": 496,
+      "bytesReadWithRecordsJson": 6374,
+      "wallMsWithRecordsJson": 496
+    }
+  },
+  "rootCauseNamedInAllRuns": {
+    "explain": {
+      "superseded": true,
+      "outOfScope": true,
+      "outOfScopeReasonOnly": false
+    },
+    "preExistingCliOnly": {
+      "superseded": false,
+      "outOfScope": false
+    },
+    "preExistingWithRecordsJson": {
+      "superseded": true,
+      "outOfScope": true
+    }
+  }
+}

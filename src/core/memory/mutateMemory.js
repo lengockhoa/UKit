@@ -287,7 +287,7 @@ export async function mutateMemory(target, envelope = {}, { classifyAdd, guard, 
       if (op === 'update' || op === 'archive' || op === 'forget') {
         const patch = op === 'update'
           ? { ...(payload?.patch ?? payload) }
-          : { status: 'archived' };
+          : op === 'forget' ? { status: 'archived', reason: 'forgotten' } : { status: 'archived' };
         delete patch.id;
         const guarded = op === 'update' ? guardFn(patch) : { ok: true };
         if (guarded && guarded.ok === false) {

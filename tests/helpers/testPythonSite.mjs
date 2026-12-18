@@ -63,7 +63,9 @@ export function venvPython(venvDir, platform = process.platform) {
 
 export function venvDirFor(base, { env = process.env } = {}) {
   if (env.UKIT_TEST_VENV) return path.resolve(env.UKIT_TEST_VENV);
-  return path.join(os.tmpdir(), `ukit-test-venv-${base.abi}-${requirementsDigest().slice(0, 12)}`);
+  // The venv is a persistent cache: resolve it from the real tmpdir, not the per-run tmpdir that vitest
+  // globalSetup redirects to (and deletes after the run).
+  return path.join(env.UKIT_REAL_TMPDIR || os.tmpdir(), `ukit-test-venv-${base.abi}-${requirementsDigest().slice(0, 12)}`);
 }
 
 export function setupHint(venvDir) {

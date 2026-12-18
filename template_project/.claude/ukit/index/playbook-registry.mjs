@@ -63,9 +63,9 @@ function isStandingConditionalDefect(text) {
   const raw = String(text || '');
   return STANDING_CONDITIONAL_RE.test(raw) && !DEFECT_TRIGGER_RE.test(raw.replace(STANDING_CONDITIONAL_RE, ' '));
 }
-const CHECK_VERB_RE = /\b(verify|check|confirm|prove|validate|assert)\b/i;
+const CHECK_VERB_RE = /\b(verify|check|confirm|prove|validate|assert)\b|kiểm tra|rà soát/iu;
 const EXPLAIN_ASK_RE = /\b(how|why|explain|understand)\b/i;
-const INTERMITTENT_RE = /\b(sometimes|intermittent|flaky|occasionally|random|sporadic|hangs?|hang|leak|in 5|one in \d+|about \d+ in \d+)\b/i;
+const INTERMITTENT_RE = /(?:\b(?:sometimes|intermittent|flaky|occasionally|random|sporadic|hangs?|hang|leak|in 5|one in \d+|about \d+ in \d+)\b|(?<![\p{L}\p{N}_])(?:thỉnh thoảng|đôi khi|treo|bị treo|không trả về)(?![\p{L}\p{N}_]))/iu;
 const TEST_HARNESS_RE = /\b(spec|test|tests|assertion)\b/i;
 const CONTRACT_SIGNAL_RE = /\b(oauth|sso|jwt|api|contract|schema|public|persistent|multi[- ]?(?:screen|file|step)|complex[- ]?state|auth\b|password|token|session|payment|billing|checkout|hard[- ]to[- ]reverse|irreversible|reset[- ]all|user[- ]data|destructive|delete all)\b/i;
 const MULTI_SURFACE_RE = /\b(across files|multi(?:ple)? files|multi[- ]?screen|several screens|end[- ]?to[- ]?end|wiring)\b/i;
@@ -73,10 +73,26 @@ const MULTI_SURFACE_RE = /\b(across files|multi(?:ple)? files|multi[- ]?screen|s
 // shipped surface is a feature ask wearing spike vocabulary — the disposable
 // signal does not apply. Confusable pair 5's feature-side veto.
 const WIRE_OR_SHIP_RE = /\b(?:wir(?:e|ed|ing)|integrat\w*|ship|deploy)\b(?:\s+[\w-]{1,20}){0,4}\s+into\b/i;
-const FORENSICS_TRIGGER_RE = /\b(hangs?|leaks?|cpuprofile|heap\s*(?:dump|snapshot|profile)|memory profile|dropped (?:a )?(?:cpu|heap|profile) artifact)\b/i;
+const FORENSICS_TRIGGER_RE = /\b(hangs?|leaks?|leaking|memory (?:keeps )?growing|cpuprofile|heap\s*(?:dump|snapshot|profile)|memory profile|dropped (?:a )?(?:cpu|heap|profile) artifact)\b/i;
+// V5-13 Lean Code orders: dead code, or a consolidate/dedupe verb aimed at code (never files/pages).
+// V5-13 Lean Code: the object of the consolidate/dedupe/merge verb must be code (no preposition in between, so
+// "dedupe the rows in the import function" is data work), or the prompt names dead/unused/duplicated code.
+const LEAN_CODE_TRIGGER_RE = /\bdead[- ]code\b|\b(?:consolidat\w*|de-?duplicat\w*|dedupe|merge)\s+(?:(?!(?:in|of|on|to|from|into|for|at|within|with|across)\b)[\w.$()'-]+\s+){0,4}?(?:helpers?|functions?|modules?|logic|code|implementations?|classes|methods?|copies|twins?|utils?|utilities)\b|\bduplicat(?:e|ed)\s+(?:code|helpers?|functions?|logic|implementations?|modules?)\b|\bunused\s+(?:code|functions?|exports?|imports?|helpers?|methods?|variables?|modules?|classes|files?)\b|\b(?:two|both|duplicate[d]?)\s+copies\s+of\b|(?<![\p{L}\p{N}_])(?:code|mã|hàm|logic)\s+(?:bị\s+)?trùng(?:\s+lặp)?(?![\p{L}\p{N}_])|(?<![\p{L}\p{N}_])code\s+(?:chết|thừa)(?![\p{L}\p{N}_])/iu;
+// The imperative that makes a Lean trigger an order (not "consolidated", "deduplication", "find dead code").
+const LEAN_ORDER_VERB_RE = /\b(?:consolidate|de-?duplicate|dedupe|merge|remove|delete|drop|prune|strip|clean\s+up|get\s+rid\s+of)\b|(?<![\p{L}\p{N}_])(?:xóa|xoá|gộp|loại\s+bỏ|dọn(?:\s+dẹp)?)(?![\p{L}\p{N}_])/iu;
+// A read-only ask about dead/duplicated code ("list it, do not change anything") never takes a mutating playbook.
+const READ_ONLY_ASK_RE = /\b(?:do\s+not|don['’]?t|dont|without)\s+(?:change|chang(?:e|ing)|modify|modifying|edit|editing|touch|touching|delete|deleting|remove|removing)\b|\bread[- ]only\b|(?<![\p{L}\p{N}_])(?:đừng|không\s+được)\s+(?:sửa|xóa|xoá|thay\s+đổi)(?![\p{L}\p{N}_])/iu;
 const REFACTOR_TRIGGER_RE = /\b(extract|rename|restructure|refactor|split|move (?:this|the) (?:function|module|file|class|logic))\b/i;
-const DATA_MOVE_RE = /\b(schema|table|column|database|db|migration|data(?:base)? move|move (?:the |this )?(?:data|rows?|records?|sessions?))\b/i;
+const DATA_MOVE_RE = /\b(schema|tables?|columns?|database|db|migration|data(?:base)? move|move (?:the |this )?(?:data|rows?|records?|sessions?))\b/i;
 const PERFORMANCE_TRIGGER_RE = /\b(slow|perf(?:ormance)?|takes? ~?\d|\d+ ?(?:ms|s|seconds?|minutes?)\b|latency|optimi[sz]e|speed up|baseline)\b/i;
+// G22: an ORDER to make something faster ("giảm thời gian test … apply", "làm test chạy nhanh hơn", "make the build
+// faster") is performance work even before a number is stated — the playbook's step 1 builds the baseline. Speed/time
+// words only: a bare "optimize"/"tối ưu" (token cost, code shape) keeps needing a measurement.
+// G22: an ORDER to speed up something that exists (make X faster / speed up X / reduce X run time). Descriptive
+// "faster" (add a faster export, migrate for faster builds) and config times (token expiry time) stay off (review R1).
+const PERF_IMPROVE_RE = /\bmake\s+(?:[\w-]+\s+){0,4}?faster\b|\bspeed(?:\s+it)?\s+up\b|\breduce\s+(?:the\s+)?(?:[\w-]+\s+){0,2}?(?:(?:run|build|test|load|startup|response|execution|wall)[- ]?time|runtime|duration|latency)\b|(?<![\p{L}\p{N}_])(?:làm\s+(?:\S+\s+){0,5}?nhanh\s+hơn|cho\s+nhanh\s+hơn|tăng\s+tốc|giảm\s+(?:bớt\s+)?thời\s+gian\s+(?:chạy|test|build|kiểm\s+thử|phản\s+hồi|tải)|rút\s+ngắn\s+thời\s+gian\s+(?:chạy|test|build|kiểm\s+thử|phản\s+hồi|tải))(?![\p{L}\p{N}_])/iu;
+// G22 review: a create verb in front of the speed phrase names a feature ("add a speed up button", "thêm tính năng tăng tốc video"), not a speed order.
+const SPEED_FEATURE_RE = /\b(?:add|build|implement|create)\s+(?:(?!to\b|for\b)[\w-]+\s+){0,3}?speed[- ]?up\b|(?<![\p{L}\p{N}_])(?:thêm|tạo|làm)\s+(?:tính\s+năng|nút|chức\s+năng)\s+(?:\S+\s+){0,2}?tăng\s+tốc/iu;
 const DECISION_TRIGGER_RE = /\b(should we|choose between|which is better|design fork|pick between|vs\b|versus\b)\b/i;
 const PROTOTYPE_TRIGGER_RE = /\b(spike|prototype|try (?:a|out|the)|proof[- ]of[- ]concept|poc\b|experiment with)\b/i;
 const MIGRATION_TRIGGER_RE = /\b(migrat\w*|move (?:the |this |all )?[\w-]*\b|new schema|port (?:the|to)|upgrade (?:the )?(?:schema|data))\b/i;
@@ -85,8 +101,57 @@ const SKILL_EVAL_TRIGGER_RE = /\b(make (?:this|it)(?: [\w-]+)* a skill|(?:conver
 // BL-026 review fix: skill-authoring asks carry defect vocabulary when they
 // describe turning a past fix into a reusable skill — guards the bug-fix row.
 const SKILL_ASK_RE = SKILL_EVAL_TRIGGER_RE;
+// Instruction audit: an explicit ask to audit/review/reduce agent-facing guidance.
+// STRONG wording (agent-facing guidance, agent rules, instruction context,
+// context cost) wins when it leads the prompt. File/set objects (AGENTS.md,
+// CLAUDE.md, SKILL.md, playbooks, skills) count only after a reduction verb or
+// when 2+ guidance objects are named, and only when no defect/check/release/
+// performance/forensics signal appears anywhere — "review CLAUDE.md",
+// "review playbook-registry.mjs", "audit CLAUDE.md, the hook crashes" keep
+// their routes. Owns the skill-evaluation row; competing rows yield via
+// `s.instructionAudit`.
+const INSTRUCTION_AUDIT_RE = /(?<![\p{L}\p{N}_])(?:audit|review|reduc(?:e|tion)|prune|trim|slim(?:\s+down)?|inventory|evaluat(?:e|ion)|kiểm toán|rà soát|rút gọn|cắt giảm|đánh giá)(?![\p{L}\p{N}_(])(?!\s*\()[^\n.]{0,100}?(?<![\p{L}\p{N}_])(?:agent[- ]skills|agent[- ](?:rules|guidance|instructions?)|agent[- ]facing\s+(?:guidance|instructions?|docs?|text|prose)|(?:agent|instruction)s?\s+context|context\s+cost|ngữ cảnh hướng dẫn|(?:hướng dẫn|quy tắc|chỉ dẫn)(?:\s+(?:dành\s+)?cho)?\s+(?:agent|tác nhân))(?![\p{L}\p{N}_])(?!\s+(?:loader|dir(?:ectory)?|folder|module|tests?|files?|code|parser|registry|router|cache|index|schema|frontmatter|endpoints?|api|data|page|ui|list|array|bundle|form|component|panel|editor|modal|button|screen|service|table|view|tab)\b)/iu;
+// Reduction verb + a guidance FILE (AGENTS.md/CLAUDE.md/SKILL.md) or an agent-qualified set
+// (agent skills, UKit playbooks, .claude/skills, skills for the agents). Bare skills/playbooks
+// are app-domain words in installed projects and count only via DIRECT_RE (object ends the prompt).
+// "review CLAUDE.md" stays a code review on purpose: only reduction verbs qualify here.
+const INSTRUCTION_AUDIT_OBJECT_RE = /(?<![\p{L}\p{N}_])(?:audit|reduc(?:e|tion)|prune|trim|slim\s+down|kiểm toán|rút gọn|cắt giảm)(?![\p{L}\p{N}_(])(?!\s*\()[^\n.]{0,100}?(?<![\p{L}\p{N}_\-/.])(?:(?:agents\.md|claude\.md|skill\.md)|(?:(?:agent|ukit|claude|codex|omp)[- ](?:skills|playbooks)|\.claude\/(?:skills|playbooks)|(?:skills|playbooks)\s+(?:of|for)\s+(?:the\s+)?(?:agents?|ukit)))(?![\p{L}\p{N}_\-/]|\.[\p{L}\p{N}])(?!\s+(?:loader|dir(?:ectory)?|folder|module|tests?|files?|code|parser|registry|router|cache|index|schema|frontmatter|endpoints?|api|data|page|ui|list|array|bundle)\b)/iu;
+// Any audit verb naming a guidance FILE plus a second guidance object ("rà soát AGENTS.md, CLAUDE.md và các skill").
+const INSTRUCTION_AUDIT_MULTI_RE = /(?<![\p{L}\p{N}_])(?:audit|review|evaluate|kiểm toán|rà soát|đánh giá)(?![\p{L}\p{N}_(])[^\n]{0,100}?(?:(?<![\p{L}\p{N}_\-/.])(?:agents\.md|claude\.md|skill\.md)(?![\p{L}\p{N}_\-/]|\.[\p{L}\p{N}])[^\n]{1,60}?(?<![\p{L}\p{N}_\-/.])(?:(?:agents\.md|claude\.md|skill\.md)|playbooks|skills?|kỹ năng)|(?<![\p{L}\p{N}_\-/.])(?:(?:agents\.md|claude\.md|skill\.md)|playbooks|skills?|kỹ năng)(?![\p{L}\p{N}_\-/]|\.[\p{L}\p{N}])[^\n]{1,60}?(?<![\p{L}\p{N}_\-/.])(?:agents\.md|claude\.md|skill\.md))(?![\p{L}\p{N}_\-/]|\.[\p{L}\p{N}])(?!\s+(?:loader|dir(?:ectory)?|folder|module|tests?|files?|code|parser|registry|router|cache|index|schema|frontmatter|endpoints?|api|data|page|ui|list|array|bundle)\b)/iu;
+// Direct object right after the verb ("Kiểm toán skill", "review the skills", "rà soát bộ kỹ năng").
+const INSTRUCTION_AUDIT_DIRECT_RE = /(?<![\p{L}\p{N}_])(?:audit|review|prune|trim|slim\s+down|kiểm toán|rà soát|rút gọn|cắt giảm|đánh giá)(?:\s+lại)?\s+(?:(?:the|all|our|các|bộ|toàn bộ|những)\s+){0,2}(?:skills?|kỹ năng)\s*(?:[.!?]?\s*$|(?:of|for|của|cho)\s+(?:the\s+)?(?:agents?|tác nhân|ukit)\s*[.!?]?\s*$)/iu;
+const INSTRUCTION_AUDIT_WEAK = [INSTRUCTION_AUDIT_OBJECT_RE, INSTRUCTION_AUDIT_MULTI_RE, INSTRUCTION_AUDIT_DIRECT_RE];
+function instructionAuditMentioned(text) {
+  return INSTRUCTION_AUDIT_RE.test(text) || INSTRUCTION_AUDIT_WEAK.some((re) => re.test(text));
+}
+// competingIdx: positions of defect/check/release/performance/forensics signals (-1 = absent).
+// Security/vulnerability audits and questions about a guidance file are not guidance-cost audits.
+const INSTRUCTION_AUDIT_EXCLUDE_RE = /\b(?:security|vulnerab\w*|secrets?|cve|whitespace|typos?|formatting|indentation)\b|bảo mật|lỗ hổng/iu;
+function instructionAuditLead(text, competingIdx, { questionAsk = false } = {}) {
+  if (INSTRUCTION_AUDIT_EXCLUDE_RE.test(text)) return false;
+  const strong = INSTRUCTION_AUDIT_RE.exec(text);
+  // The audit verb itself may also be a check verb ("rà soát"): a competing signal at an audit
+  // match's own verb position is that verb, not a separate ask.
+  const verbAt = new Set([strong, ...INSTRUCTION_AUDIT_WEAK.map((re) => re.exec(text))].filter(Boolean).map((m) => m.index));
+  // An entry may list every position of its signal; the first one that is not an audit verb counts.
+  competingIdx = competingIdx.map((j) => [].concat(j).find((k) => k !== -1 && !verbAt.has(k)) ?? -1);
+  if (strong) {
+    // A strong ask leads only over competing asks in LATER sentences ("…audit the agent-facing
+    // guidance. Do not fix…"); a competing ask in the same sentence ("review agent guidance and
+    // then publish") or earlier keeps its own route.
+    const rest = text.slice(strong.index + strong[0].length);
+    const stop = rest.replace(/\b(?:e\.g|i\.e|etc|vs|cf|approx)\./gi, (m) => m.replace(/\./g, '_')).search(/[.!?](?=\s|$)|\n/);
+    const sentenceEnd = stop === -1 ? text.length : strong.index + strong[0].length + stop;
+    if (competingIdx.every((j) => j === -1 || j >= sentenceEnd)) return true;
+  }
+  return !questionAsk && competingIdx.every((j) => j === -1) && INSTRUCTION_AUDIT_WEAK.some((re) => re.test(text));
+}
 const AUTONOMOUS_TRIGGER_RE = /\b(finish (?:this|the) backlog|bounded (?:long )?goal|finish the (?:task|list|queue))\b/i;
 const RELEASE_TRIGGER_RE = /\b(publish|ship it|release|bump (?:the )?version|deploy|cut a release|tag (?:the )?release)\b/i;
+// A negated mention ("do not release anything", "without publishing", "no deploy needed", "không publish") is a
+// boundary on the work, not a ship order: it must not claim the release row nor make the route ambiguous.
+const NEGATED_RELEASE_RE = /(?:\b(?:do\s+not|don['’]?t|dont|never|without|avoid|no|not)\s+(?:[\w-]+\s+){0,2}?|(?<![\p{L}\p{N}_])(?:không|khong|đừng|dung|chưa|chua)\s+(?:[\p{L}-]+\s+){0,2}?)(?:publish\w*|release[sd]?|deploy\w*|ship\s+it|cut\s+a\s+release|bump\s+(?:the\s+)?version)\b/giu;
+const stripNegatedRelease = (text) => String(text ?? '').replace(NEGATED_RELEASE_RE, ' ');
 const HANDOFF_CYCLE_TRIGGER_RE = /\b(handoff|multi[- ]?task cycle|task pipeline|execute the plan|worktree)\b/i;
 
 // --- Routing-orchestration signals (reference/clone/SQL/reuse/run-all) -------
@@ -100,6 +165,19 @@ const REFERENCE_TARGET_RE = /(?:\b(?:like|same\s+as|similar\s+to|based\s+on|mode
 // trang này", "copy the login screen"). A bare "clone the repo" (git) and a
 // bare "copy" without a surface noun stay unmatched.
 const CLONE_INTENT_RE = /(?:\b(?:clone|duplicate|copy)\s+(?:the\s+|this\s+|that\s+|our\s+|my\s+)?(?:existing\s+)?[\w-]{0,32}\s?(?:page|screen|module|component|feature|view|flow|form)\b)|(?<![A-Za-z0-9_])(?:nhân\s+bản|nhan\s+ban|sao\s+chép|sao\s+chep)(?![A-Za-z0-9_])/i;
+// Exact-copy / parity ask (owner 2026-12-11: "y chang QAS", "giống hệt", "identical", QAS->PRD):
+// the target must equal the source with nothing missed, so the route asks for a full source
+// inventory up front. Counts as a clone ask; a plain "làm giống trang X" stays a reference ask.
+const PARITY_INTENT_RE = /(?<![A-Za-z0-9_])(?:y\s+(?:chang|hệt|het|như\s+đúc)|giống\s+(?:hệt|y\s+(?:chang|hệt))|giong\s+(?:het|y\s+chang))(?![A-Za-z0-9_])|\b(?:identical|exact)\s+(?:copy|replica|clone|mirror)\s+of\b|\breplicate\s+(?:the\s+|this\s+|our\s+)?(?:[\w-]{1,32}\s)?(?:schema|database|db|tables?|env(?:ironment)?|setup|page|screen|module|feature|component)\b|\b(?:schema|data|env(?:ironment)?)\s+parity\b|\b(?:schema|database|db|tables?|env(?:ironment)?|data|module|page|screen)\b[^\n]{0,30}\bin\s+parity\s+with\b|\b(?:qas|uat|stag(?:e|ing)|sit)\s*(?:->|→|sang|to|qua)\s*(?:prd|prod(?:uction)?)\b|\b(?:migrate|deploy|sync|promote|copy|clone|đồng\s+bộ|dong\s+bo|chuyển|chuyen)\b[^\n]{0,40}\b(?:dev|test)\s*(?:->|→|sang|to|qua)\s*(?:prd|prod(?:uction)?)\b|\b(?:prd|prod(?:uction)?)\b[^\n]{0,40}(?:giống|giong|same\s+as)\s+(?:bên\s+|ben\s+)?(?:qas|uat|stag(?:e|ing))\b/i;
+
+// A question about an env move ("why does the UAT to PRD job fail?") is not a copy ask unless it
+// also carries a change verb; statements keep the plain regex result.
+const PARITY_QUESTION_RE = /\?\s*$|^\s*(?:why|what|how|when|where|which|who|is|are|does|do|did|can|could|tại\s+sao|vì\s+sao|sao|có\s+phải)(?![\p{L}\p{N}_])/iu;
+const PARITY_CHANGE_VERB_RE = /(?<![\p{L}\p{N}_])(?:create|make|copy|clone|build|migrate|deploy|sync|generate|add|port|replicate|tạo|làm|chuyển|đồng\s+bộ|dong\s+bo|nhân\s+bản|sao\s+chép)(?![\p{L}\p{N}_])/iu;
+function hasParityIntent(text) {
+  if (!PARITY_INTENT_RE.test(text)) return false;
+  return !PARITY_QUESTION_RE.test(text) || PARITY_CHANGE_VERB_RE.test(text);
+}
 // SQL-work ask: the prompt lives in the database layer (a .sql file, a view,
 // column, table, stored function). Vietnamese table words break \b, hence the
 // lookarounds.
@@ -153,11 +231,12 @@ export function deriveRouteOrchestrationSignals({ promptText = '', commandText =
     .filter(Boolean)
     .join('\n');
   if (!signalText) {
-    return { referenceTarget: false, cloneIntent: false, sqlIntent: false, sqlSchemaChange: false, reuseFirst: false, runAll: false };
+    return { referenceTarget: false, cloneIntent: false, parityIntent: false, sqlIntent: false, sqlSchemaChange: false, reuseFirst: false, runAll: false };
   }
   return {
     referenceTarget: REFERENCE_TARGET_RE.test(signalText),
-    cloneIntent: CLONE_INTENT_RE.test(signalText),
+    cloneIntent: CLONE_INTENT_RE.test(signalText) || hasParityIntent(signalText),
+    parityIntent: hasParityIntent(signalText),
     sqlIntent: hasSqlIntent(signalText),
     sqlSchemaChange: hasSqlIntent(signalText) && SQL_SCHEMA_RE.test(signalText),
     reuseFirst: REUSE_FIRST_RE.test(signalText),
@@ -196,7 +275,9 @@ export const PLAYBOOK_ROUTING_TABLE = Object.freeze([
     // contract signals) escalates to feature-implementation. Reference-driven,
     // clone, reuse-first and SQL-schema asks take the same escape: they name a
     // source of truth or a data contract the small path must not gloss over.
-    discriminator: (s) => !s.escalated && !s.contractSignal && !s.multiSurface && !s.sqlSchemaChange && !s.referenceTarget && !s.cloneIntent && !s.reuseFirst && !s.delegationOrdered && s.changeVerbOrCreate,
+    discriminator: (s) => !s.instructionAudit && !s.escalated && !s.contractSignal && !s.multiSurface && !s.sqlSchemaChange && !s.referenceTarget && !s.cloneIntent && !s.reuseFirst && !s.delegationOrdered && !s.perfImproveOrder && s.changeVerbOrCreate
+      // "update the parser to fix the crash": a defect with no create verb is a bug-fix order, not a small feature.
+      && !(s.defectIdx !== -1 && s.createIdx === -1),
     fastPath: 'small-feature',
   },
   {
@@ -207,6 +288,7 @@ export const PLAYBOOK_ROUTING_TABLE = Object.freeze([
       /implement|add|create|build|integrat|ship|deliver|wir(?:e|ed|ing)/i,
       REFERENCE_TARGET_RE,
       CLONE_INTENT_RE,
+      PARITY_INTENT_RE,
       REUSE_FIRST_RE,
     ],
     // confusable pairs 1/5/8: articulated contract OR ≥1 escalation trigger OR
@@ -215,10 +297,10 @@ export const PLAYBOOK_ROUTING_TABLE = Object.freeze([
     // claim when no defect verb leads the ask ("fix login like signup" stays
     // bug-fix); an escalation raised by SQL schema work yields to the
     // migration row instead of capturing the build lane.
-    discriminator: (s) => (
+    discriminator: (s) => !s.instructionAudit && (
       (s.contractSignal || s.multiSurface || (s.escalated && !s.sqlSchemaChange) || s.wiredShipAsk)
       || ((s.referenceTarget || s.cloneIntent || s.reuseFirst || s.delegationOrdered) && s.defectIdx === -1)
-    ) && !s.disposable && !s.releaseAsk,
+    ) && !s.disposable && !s.releaseAsk && !(s.defectIdx !== -1 && s.createIdx === -1),
   },
   {
     workGroup: 'bug-fix',
@@ -232,44 +314,49 @@ export const PLAYBOOK_ROUTING_TABLE = Object.freeze([
     fastPath: 'bug-fix',
     // T-026 review fix: a skill-ask that happens to mention a fix ("make this
     // repeated fix flow a skill") is skill-authoring, not a defect order.
-    discriminator: (s) => !s.explanationAsk && !s.questionAsk && !s.forensicsSignal && !s.checkFirst && !s.skillAsk && !s.standingPolicy,
+    discriminator: (s) => !s.explanationAsk && !s.questionAsk && !s.forensicsSignal && !s.checkFirst && !s.skillAsk && !s.instructionAudit && !s.standingPolicy,
   },
   {
     workGroup: 'investigation',
     playbookId: 'investigation',
     lanes: ['find-cause', 'map-impact'],
-    triggers: [/how does|how do|why does|why do|why is|why are|explain|what happens|investigate|understand how|validate the assumption|tại sao|như thế nào|thế nào/i],
+    triggers: [/how does|how do|why does|why do|why is|why are|explain|what happens|investigate|understand how|validate the assumption|find out why|figure out (?:why|what)|where (?:does|do)\b|which (?:callers|modules|files)|who (?:calls|uses)|tại sao|như thế nào|thế nào/i],
     // confusable pair 4: explanation asked, no change requested.
-    discriminator: (s) => !s.changeRequested,
+    discriminator: (s) => !s.instructionAudit && !s.changeRequested && !s.forensicsSignal && !(s.measurable && PERFORMANCE_TRIGGER_RE.test(s.signalText)) && !s.perfImproveOrder,
   },
   {
     workGroup: 'runtime-forensics',
     playbookId: 'runtime-forensics',
     lanes: ['find-cause'],
-    triggers: [/\bhangs?\b|\bleaks?\b|sometimes|intermittent|flaky|occasionally|about \d+ in \d+|\bin 5\b|cpuprofile|\bheap\b|dropped.*artifact/i],
+    triggers: [/\bhangs?\b|\bleaks?\b|\bleaking\b|memory (?:keeps )?growing|sometimes|thỉnh thoảng|đôi khi|(?<![\p{L}\p{N}_])treo(?![\p{L}\p{N}_])|intermittent|flaky|occasionally|about \d+ in \d+|\bin 5\b|cpuprofile|\bheap\b|dropped.*artifact/iu],
     // confusable pair 3: no deterministic repro — a named test-harness
     // failure IS a repro and stays bug-fix.
-    discriminator: (s) => !s.testHarness,
+    discriminator: (s) => !s.instructionAudit && !s.testHarness && !s.questionAsk,
   },
   {
     workGroup: 'refactor',
     playbookId: 'refactor',
     lanes: ['shared-edit', 'map-impact'],
-    triggers: [/extract|rename|restructure|refactor|split|migrate all callers/i],
-    // confusable pair 7: behavior must not change — no data/contract move.
-    discriminator: (s) => !s.dataMove,
+    // V5-13 Lean Code: consolidating duplicated code or deleting dead code is a structure-only change.
+    triggers: [/extract|rename|restructure|refactor|split|migrate all callers/i, LEAN_CODE_TRIGGER_RE],
+    // confusable pair 7: behavior must not change — no data/contract move. A Lean-only hit claims the row
+    // only as a Lean order (no defect/create/question/perf/read-only ask) so it never collides with the
+    // bug-fix, small-feature, investigation or performance rows.
+    discriminator: (s) => !s.instructionAudit && !s.dataMove
+      && (/extract|rename|restructure|refactor|split|migrate all callers/i.test(s.signalText) || s.leanCodeOrder),
   },
   {
     workGroup: 'performance',
     playbookId: 'performance',
     lanes: ['local-build', 'find-cause'],
-    triggers: [/slow|perf|takes? ~?\d|latency|optimi[sz]e|speed up|\d+ ?(?:ms|s|seconds?|minutes?)\b|baseline/i],
+    triggers: [/slow|perf|takes? ~?\d|latency|optimi[sz]e|speed up|\d+ ?(?:ms|s|seconds?|minutes?)\b|baseline/i, PERF_IMPROVE_RE],
     // confusable pair: measured baseline exists or is step 1 — a live/
     // intermittent symptom is runtime-forensics, not performance. BL-022:
     // unmeasured slowness (trigger hit, !measurable, no other row claim)
     // emits the investigation playbookId in resolvePlaybookId below — this
     // row still refuses it here so measurable stays the split column.
-    discriminator: (s) => s.measurable && !s.forensicsSignal,
+    // G22: a speed-improvement order with no defect verb claims the row unmeasured too (baseline is step 1).
+    discriminator: (s) => !s.instructionAudit && (s.measurable || s.perfImproveOrder) && !s.forensicsSignal,
   },
   {
     workGroup: 'architecture-decision',
@@ -278,7 +365,7 @@ export const PLAYBOOK_ROUTING_TABLE = Object.freeze([
     triggers: [/should we|choose between|which is better|design fork|pick between|versus|\bvs\b/i],
     // a decision must be recorded, not prototyped — and an explanation ask
     // ("how does X pick") is investigation, not a fork.
-    discriminator: (s) => !s.explanationAsk && !s.disposable,
+    discriminator: (s) => !s.instructionAudit && !s.explanationAsk && !s.disposable,
   },
   {
     workGroup: 'prototype',
@@ -287,7 +374,7 @@ export const PLAYBOOK_ROUTING_TABLE = Object.freeze([
     triggers: [/spike|prototype|try (?:a|out|the)|proof[- ]of[- ]concept|\bpoc\b|experiment/i],
     // confusable pair 5: a disposable artifact settles the fork — a spike ask
     // that demands wiring/shipping is a feature ask, not disposable.
-    discriminator: (s) => s.disposable,
+    discriminator: (s) => !s.instructionAudit && s.disposable,
   },
   {
     workGroup: 'migration',
@@ -305,7 +392,7 @@ export const PLAYBOOK_ROUTING_TABLE = Object.freeze([
     // A SQL ask that touches shape (column/table/schema vocabulary) is the same
     // class even without an explicit move verb — unless a defect verb leads the
     // ask ("fix the users table" stays bug-fix).
-    discriminator: (s) => s.dataMove || (s.sqlIntent && s.sqlSchemaChange && s.defectIdx === -1),
+    discriminator: (s) => !s.instructionAudit && (s.dataMove || (s.sqlIntent && s.sqlSchemaChange && s.defectIdx === -1)),
   },
   {
     workGroup: 'verification',
@@ -315,15 +402,16 @@ export const PLAYBOOK_ROUTING_TABLE = Object.freeze([
     // the ask IS a check — a check verb leads, or no defect verb exists at all.
     // A build/create verb that leads the ask makes the check its closing step ("implement X … then run the
     // tests and confirm"), not the ask itself — the build row owns it instead of tying into ambiguity.
-    discriminator: (s) => (s.checkFirst || s.defectIdx === -1) && !s.buildLeadsCheck,
+    discriminator: (s) => !s.instructionAudit && (s.checkFirst || s.defectIdx === -1) && !s.buildLeadsCheck,
   },
   {
     workGroup: 'skill-evaluation',
     playbookId: 'skill-evaluation',
     lanes: ['local-build', 'review-release'],
-    triggers: [/make (?:this|it)(?: [\w-]+)* a skill|(?:convert|turn|extract)[\w -]*skill|did (?:this|the|a) [\w -]*(?:help|improve)|skill[- ]evaluation|(?:new|the) [\w-]*skill (?:improve|help)|score (?:the|a) skill/i],
+    triggers: [/make (?:this|it)(?: [\w-]+)* a skill|(?:convert|turn|extract)[\w -]*skill|did (?:this|the|a) [\w -]*(?:help|improve)|skill[- ]evaluation|(?:new|the) [\w-]*skill (?:improve|help)|score (?:the|a) skill/i, INSTRUCTION_AUDIT_RE, ...INSTRUCTION_AUDIT_WEAK],
     // confusable pair 6: measuring a behavior change, not checking an artifact.
-    discriminator: () => true,
+    // A guidance audit mentioned after a leading fix/check/release ask is a step of that ask.
+    discriminator: (s) => s.skillAsk || s.instructionAudit || !s.instructionAuditMention,
   },
   {
     workGroup: 'session-pickup',
@@ -332,7 +420,8 @@ export const PLAYBOOK_ROUTING_TABLE = Object.freeze([
     triggers: [/làm tiếp|resume|continue|pick (?:it|this) back up/i],
     // confusable pair 2: a prior resumable record must exist — never
     // fabricate continuity on a fresh goal.
-    discriminator: (s) => s.hasResumableRecord,
+    // An instruction audit that says "continue" incidentally stays skill-evaluation.
+    discriminator: (s) => s.hasResumableRecord && !s.instructionAudit,
   },
   {
     workGroup: 'autonomous-run',
@@ -350,7 +439,7 @@ export const PLAYBOOK_ROUTING_TABLE = Object.freeze([
     triggers: [/publish|ship it|release|bump (?:the )?version|cut a release|tag (?:the )?release|deploy/i],
     // confusable pair 8: the ask IS the ship chain — "add changelog entry"
     // stays small-feature.
-    discriminator: (s) => s.releaseAsk,
+    discriminator: (s) => !s.instructionAudit && s.releaseAsk && !s.questionAsk && !s.checkGatesRelease,
   },
   {
     // ARCH row 16: multi-task cycle / gated change → per-task playbook inside
@@ -414,6 +503,54 @@ function stripAdverbialThem(text) {
     });
 }
 
+// Lane-implied playbook when no table row claimed the prompt: the lane definition
+// (not the wording) names the work class — a local defect fix is bug-fix, a local
+// build is small-feature, a shared-surface change is feature-implementation, an
+// impact map of a data/platform change is migration, a root-cause hunt on a
+// defect symptom is bug-fix. Questions never take a fallback.
+const IMPACT_MIGRATION_RE = /\b(?:upgrade|migrat\w*|drop|convert|switch|move)\b|nâng|chuyển|(?:đổi|doi)\s+(?:format|định dạng|schema)/iu;
+const FAULT_SYMPTOM_RE = /\b(?:error|exception|throws?|crash\w*|fail\w*|timeouts?|broken)\b|lỗi|báo lỗi/iu;
+// Symptom wording of a misbehaving feature ("returns 500", "never responds", "doesn't save",
+// "wrong total", "không lưu được", "hiển thị sai"); also vetoes the standing-policy early return.
+const SYMPTOM_RE = /\b(?:returns?\s+(?:null|undefined|nothing|empty|[45]\d\d)\b|(?:never|not|n't|fails?\s+to)\s+(?:responds?|save[sd]?|work(?:s|ing)?|load(?:s|ed|ing)?|show(?:s|n)?|updates?)|doesn't\s+\w+|does\s+not\s+\w+|wrong|incorrect|empty|null|undefined|blank\s+(?:page|screen)|white\s+(?:page|screen)|produces?\s+(?:an?\s+)?(?:empty|blank|wrong))\b|(?<![\p{L}\p{N}_])(?:sai|trắng trang|không\s+(?:lưu|hoạt động|chạy|hiển thị|load|phản hồi|hiện)|hiển thị sai)(?![\p{L}\p{N}_])/iu;
+// Expected-behavior language ("should", "instead", "when/if", "before/after", "only", Vietnamese
+// nên/khi/bị/chặn/lại) marks a spec for existing behavior; a bare vague or delivery ask lacks it.
+const EXPECTED_BEHAVIOR_RE = /\b(?:should|must|instead|when|if|before|after|only|restrict|empty|null|undefined)\b|(?<![\p{L}\p{N}_])(?:nên|khi|chưa|bị|chặn|lại|trước khi|sau khi|chỉ)(?![\p{L}\p{N}_])/iu;
+// Local-fix defect signal from expected-behavior wording: drops the policy/preference words
+// (instead, only, when, if, after) that also appear in plain change orders.
+const LOCAL_FIX_BEHAVIOR_RE = /\b(?:should|must|before|restrict|empty|null|undefined)\b|(?<![\p{L}\p{N}_])(?:nên|khi|chưa|bị|chặn|lại|trước khi|sau khi)(?![\p{L}\p{N}_])/iu;
+function laneFallbackRow(s) {
+  // Only a concrete order qualifies: a fallback never fires on a question, a
+  // standing policy, a bare resume, or a prompt with no change/create verb.
+  if (s.questionAsk || s.explanationAsk || s.standingPolicy) return null;
+  // Standing-policy wording ("always/never/from now on …") is a rule, not a defect or task.
+  if (/\b(?:always|never|from now on|going forward)\b|luôn luôn|không bao giờ/iu.test(s.signalText)
+    && !FAULT_SYMPTOM_RE.test(s.signalText) && !SYMPTOM_RE.test(s.signalText)) return null;
+  // The local-fix lane is itself the order to change existing behavior ("make X do Y", "chặn lại").
+  if (s.executionMode !== 'local-fix' && !s.changeVerbOrCreate) return null;
+  const byGroup = (g) => PLAYBOOK_ROUTING_TABLE.find((row) => row.workGroup === g) ?? null;
+  switch (s.executionMode) {
+    case 'local-fix': return s.defectIdx !== -1 || FAULT_SYMPTOM_RE.test(s.signalText) || SYMPTOM_RE.test(s.signalText) || LOCAL_FIX_BEHAVIOR_RE.test(s.signalText) ? byGroup('bug-fix') : null;
+    case 'local-build': return s.createIdx !== -1 ? byGroup('small-feature') : null;
+    case 'shared-edit': return (s.changeRequested || s.createIdx !== -1) && !/\bmove\b/i.test(s.signalText) ? byGroup('feature-implementation') : null;
+    case 'map-impact': return byGroup(IMPACT_MIGRATION_RE.test(s.signalText) ? 'migration' : 'investigation');
+    case 'find-cause': return FAULT_SYMPTOM_RE.test(s.signalText) ? byGroup('bug-fix') : null;
+    default: return null;
+  }
+}
+
+// V5-13: a Lean trigger is a structure-only order only when a Lean imperative leads (before any explain ask),
+// the prompt is not a question, and no defect, create, performance or read-only ask competes.
+function leanCodeOrder(signalText, verbScanText, s) {
+  if (!LEAN_CODE_TRIGGER_RE.test(signalText)) return false;
+  if (s.defectIdx !== -1 || s.createIdx !== -1 || s.explanationAsk || s.consultLead) return false;
+  if (FAULT_SYMPTOM_RE.test(signalText) || PERFORMANCE_TRIGGER_RE.test(signalText) || PERF_IMPROVE_RE.test(signalText)) return false;
+  if (READ_ONLY_ASK_RE.test(signalText) || /\?\s*$/.test(signalText)) return false;
+  const verbIdx = verbScanText.search(LEAN_ORDER_VERB_RE);
+  if (verbIdx === -1 || (s.explainIdx !== -1 && s.explainIdx < verbIdx)) return false;
+  return !s.questionAsk || verbIdx === verbScanText.search(/\S/);
+}
+
 async function buildRouteSignals({
   signalText,
   rawPromptText = '',
@@ -464,7 +601,7 @@ async function buildRouteSignals({
     || /(?:chưa|chua|đúng không|dung khong|không|khong)\s{0,16}[?.!]?\s{0,16}$/.test(signalText);
   const questionAsk = questionShaped && !changeRequested;
   const referenceTarget = REFERENCE_TARGET_RE.test(signalText);
-  const cloneIntent = CLONE_INTENT_RE.test(signalText);
+  const cloneIntent = CLONE_INTENT_RE.test(signalText) || hasParityIntent(signalText);
   const sqlIntent = hasSqlIntent(signalText);
   const reuseFirst = REUSE_FIRST_RE.test(signalText);
   return {
@@ -494,16 +631,27 @@ async function buildRouteSignals({
     disposable: (PROTOTYPE_TRIGGER_RE.test(signalText) || /\b(spike|disposable|throwaway)\b/i.test(signalText))
       && !WIRE_OR_SHIP_RE.test(signalText),
     wiredShipAsk: WIRE_OR_SHIP_RE.test(signalText),
-    releaseAsk: RELEASE_TRIGGER_RE.test(signalText),
+    releaseAsk: RELEASE_TRIGGER_RE.test(stripNegatedRelease(signalText)),
+    checkGatesRelease: checkFirst && /(?:trước khi|truoc khi|before)\s+(?:[\w-]+\s+){0,2}(?:release|publish|ship|deploy|phát hành)/i.test(signalText),
     forensicsSignal: FORENSICS_TRIGGER_RE.test(signalText)
       || (INTERMITTENT_RE.test(signalText) && !TEST_HARNESS_RE.test(signalText)),
     testHarness: TEST_HARNESS_RE.test(signalText),
     measurable: /\d/.test(signalText) || MEASURABLE_RE.test(signalText),
+    perfImproveOrder: PERF_IMPROVE_RE.test(signalText) && !SPEED_FEATURE_RE.test(signalText) && defectIdx === -1 && !questionAsk && !explanationAsk,
     dataMove: DATA_MOVE_RE.test(signalText),
+    leanCodeOrder: leanCodeOrder(signalText, verbScanText, { defectIdx, createIdx, explainIdx, consultLead, questionAsk, changeRequested, explanationAsk }),
     hasResumableRecord: await hasResumableRecord(projectRoot),
     // BL-026 review fix: ask to convert/author a skill — beats defect verbs in
     // the same sentence ("make this repeated fix flow a skill").
     skillAsk: SKILL_ASK_RE.test(signalText),
+    instructionAuditMention: instructionAuditMentioned(signalText),
+    // Competing asks: any of these anywhere blocks a weak match; a strong match must come first.
+    instructionAudit: instructionAuditLead(signalText, [defectIdx,
+    [...signalText.matchAll(new RegExp(CHECK_VERB_RE.source, 'giu'))].map((m) => m.index), changeIdx, createIdx,
+      stripNegatedRelease(signalText).search(RELEASE_TRIGGER_RE), signalText.search(PERFORMANCE_TRIGGER_RE),
+      signalText.search(FORENSICS_TRIGGER_RE), signalText.search(REFACTOR_TRIGGER_RE),
+      signalText.search(DATA_MOVE_RE), signalText.search(/\bmemory usage\b/i),
+      signalText.search(/\b(?:resume|left off|pick up where)\b|làm tiếp/i)], { questionAsk }),
     // A standing owner policy about bugs in general names no defect: it must not mint the bug-fix floor.
     standingPolicy: isStandingPolicyPrompt(rawPromptText || signalText) || isStandingConditionalDefect(rawPromptText || signalText),
   };
@@ -668,8 +816,13 @@ export async function readPlaybookBody(filePath, { maxChars = PLAYBOOK_BODY_MAX_
   if (body === '') return null;
   if (body.length <= maxChars) return body;
   // Cut on a code-point boundary (never split a surrogate pair).
-  const cut = Array.from(body.slice(0, maxChars + 1)).slice(0, -1).join('').slice(0, maxChars);
-  return `${cut.trimEnd()}\n[…truncated — full text: ${filePath}]`;
+  // V5-06: the Reply contract is what the turn's reply is checked against, so it survives the cut.
+  const replyAt = body.search(/^Reply:/m);
+  const reply = replyAt >= 0 ? body.slice(replyAt).split(/\n[ \t]*\n|\nAsk the human\b/)[0].trim() : '';
+  const tail = reply && replyAt > maxChars - reply.length - 1 && reply.length < maxChars / 2 ? `\n${reply}` : '';
+  const room = maxChars - tail.length;
+  const cut = Array.from(body.slice(0, room + 1)).slice(0, -1).join('').slice(0, room);
+  return `${cut.trimEnd()}\n[…truncated — full text: ${filePath}]${tail}`;
 }
 
 function findRegistryRecord(records, playbookId) {
@@ -728,6 +881,10 @@ export async function resolvePlaybookId({
       ...(Array.isArray(escalationTriggers) ? escalationTriggers : []),
       ...deriveEscalationTriggers(floor),
     ])];
+    // A trivial lane (typo/label/constant) never carries a playbook ceremony.
+    if (lane === 'tiny-fix' && mergedTriggers.length === 0) {
+      return { playbookId: null, workGroup: null, lane, path: 'direct', fastPath: 'none', reason: 'trivial-lane' };
+    }
     const signals = await buildRouteSignals({
       signalText,
       rawPromptText: String(promptText || ''),
@@ -757,7 +914,8 @@ export async function resolvePlaybookId({
       && matchFirst(signalText, PERFORMANCE_ROW.triggers) !== -1
       && !signals.measurable
       && !signals.forensicsSignal;
-    if (matched.length === 0 && !unmeasuredSlowness) {
+    const laneFallback = matched.length === 0 && !unmeasuredSlowness ? laneFallbackRow(signals) : null;
+    if (matched.length === 0 && !unmeasuredSlowness && !laneFallback) {
       // BL-010: a real prompt that no row claims is still a direct-in-session
       // route (ARCH §Routing Decision Table Path column) — path: 'direct',
       // fastPath: 'none' rather than null so route state records it honestly.
@@ -774,7 +932,7 @@ export async function resolvePlaybookId({
         candidates: matched.map((row) => row.workGroup),
       };
     }
-    const row = unmeasuredSlowness ? INVESTIGATION_ROW : matched[0];
+    const row = unmeasuredSlowness ? INVESTIGATION_ROW : (laneFallback ?? matched[0]);
     const resolvedLane = row.lanes.includes(executionMode)
       ? executionMode
       : (row.lanes[0] ?? lane);

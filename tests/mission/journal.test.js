@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { recordPrompt, getPrompt, listPrompts, PROMPT_TEXT_CAP } from '../../template_project/.claude/ukit/runtime/mission/journal.mjs';
+import { recordPrompt, getPrompt, listPrompts, readPromptText, PROMPT_TEXT_CAP } from '../../template_project/.claude/ukit/runtime/mission/journal.mjs';
 import { redactText } from '../../template_project/.claude/ukit/runtime/mission/redact.mjs';
 import { ensureMission, missionRoot, appendJsonlSync, missionDir } from '../../template_project/.claude/ukit/runtime/mission/store.mjs';
 
@@ -52,6 +52,30 @@ describe('mission journal', () => {
     expect(r.prompt.truncated).toBe(true);
     expect(Buffer.byteLength(r.prompt.text)).toBeLessThanOrEqual(PROMPT_TEXT_CAP);
     expect(r.prompt.textSha256).toBe(crypto.createHash('sha256').update(text).digest('hex'));
+  });
+
+  it('keeps a long master intact beside the journal, including its tail requirement', async () => {
+    const root = tmp();
+    const body = '## Section\nUse the existing entry point. '.repeat(3000);
+    const text = `# Master\n${body}\nV5-TAIL: the final report is in Vietnamese.`;
+    const r = await recordPrompt({ projectRoot: root, text });
+    expect(r.prompt.truncated).toBe(true);
+    expect(r.prompt.text.includes('V5-TAIL')).toBe(false);
+    expect(r.prompt.fullRef).toBe(`prompts/${r.prompt.promptId}.txt`);
+    const full = readPromptText(root, r.missionId, r.prompt.promptId);
+    expect(full.complete).toBe(true);
+    expect(full.text).toBe(text);
+    expect(readPromptText(root, r.missionId, { text: 'short', truncated: false })).toEqual({ text: 'short', complete: true });
+  });
+
+  it('falls back to the inline prefix when the full text was altered', async () => {
+    const root = tmp();
+    const text = 'b'.repeat(PROMPT_TEXT_CAP + 10);
+    const r = await recordPrompt({ projectRoot: root, text });
+    fs.appendFileSync(path.join(missionDir(root, r.missionId), r.prompt.fullRef), 'tampered');
+    const got = readPromptText(root, r.missionId, r.prompt.promptId);
+    expect(got.complete).toBe(false);
+    expect(got.text).toBe(r.prompt.text);
   });
 
   it('never writes secrets to disk', async () => {

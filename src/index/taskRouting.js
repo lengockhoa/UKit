@@ -1,4 +1,50 @@
-import { classifyTaskSemantics, applyTaskSemantics } from '../core/executionContracts.js';
+import { foldLaneText, hasMechanicalEditCue, hasUnknownCauseCue, hasFailureSymptomCue, hasImpactAnalysisCue, hasReleaseOrderCue } from '../../template_project/.claude/ukit/index/lane-signals.mjs';
+// Pure duplicates collapsed in v4: the shipped route-task.mjs is the single source for these helpers.
+import {
+  ambiguousVerbOrder,
+  applyRoleAdviceConsult,
+  applySafeUpwardBias,
+  buildContinuationState,
+  buildContinuousExecutionPolicy,
+  buildExecutionModeCandidates,
+  classifyAdvisorRequest,
+  countDelegationContextBreadth,
+  delegationRiskFloorSignals,
+  deriveContextDocs,
+  deriveContextMode,
+  deriveDelegationRecommendation,
+  deriveExecutionScores,
+  deriveSkillPriorityBoost,
+  deriveTypedDelegationAdvice,
+  formatModelRolesBlock,
+  getSignalTexts,
+  hasConcreteTaskSignal,
+  hasDocsSpecificTaskSignal,
+  hasExplicitStatusUpdateSignal,
+  hasHandoffClearSignal,
+  hasHandoffSignal,
+  hasOpenEndedStatusSignal,
+  hasStatusUpdateSignal,
+  hasTaskQueueNextSignal,
+  isCodeIndexedTarget,
+  isDocsTarget,
+  isStandaloneNonIndexedTarget,
+  isStatusFileTarget,
+  isTasksFileTarget,
+  isTestLikeFile,
+  maskTonedNonVerbs,
+  mentionsTargetDoc,
+  pathExists,
+  readAutoRouteFlag,
+  shouldEmitPrincipleIndex,
+  shouldKeepRouteEntryForIntent,
+  shouldUseIndexedContext,
+  softenAmbiguousVerbs,
+  softenEnglishNouns,
+  stripShellQuotes,
+  summarizeCompactList,
+  unique,
+} from '../../template_project/.claude/ukit/index/route-task.mjs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
@@ -9,11 +55,13 @@ import { deriveVerificationPlan } from './verificationPlan.js';
 import { isSharedImpactFile } from './impactCatalog.js';
 import {
   CONTRACT_RISK_PROFILES,
-  EXECUTION_CONTRACTS,
   EXECUTION_MODE_ORDER,
+  buildExecutionContract,
 } from '../core/executionContracts.js';
 import { resolveModelRoles, readMergedRuntimeConfig, resolveConfigStage, resolveSubagentOrchestratorStage } from '../core/runtimeConfig.js';
 import { runShadowDecisions } from '../decision/shadow.js';
+import { decideAcceptance, resolveAcceptPolicy } from '../decision/accept.js';
+import { logAcceptOutcome } from '../../template_project/.claude/ukit/index/decision-accept-route.mjs';
 import { resolvePlaybook } from '../core/userPlaybooks.js';
 import { resolvePlaybookRoute, loadRegistry } from './playbookRegistry.js';
 import { extractHistorySignalsAsync } from './sessionHistoryExtractor.js';
@@ -48,6 +96,8 @@ import {
   compactResolvedRoute,
   deriveRouteFields,
   resolveDecisionPlaneStage,
+  buildExecutionPlan,
+  ROUTE_SHADOW_QUESTIONS,
 } from './routeResolver.js';
 
 // TASK-004 (BL-006): the derivation primitives this file used to carry inline
@@ -99,39 +149,58 @@ If the user says "new task", re-route — do not treat the message as the next s
    "might help" is a hypothesis, not a fix; it does not ship.
 4. Verify on the same surface: the original repro now passes. "Inconclusive" or
    wrong-surface is not a pass. A unit test shows branch behavior, not bug absence.
-5. Keep the rejected hypotheses — one line each, why ruled out. When rejections on
+5. Work the lead list until it is empty: name the root cause as a searchable
+   pattern; search callers, sibling paths and the shared helper/contract in one
+   parallel read-only batch — each match is a lead. Same cause → fix it
+   (one edit at a time), add leads the fix exposes; never ask "sửa luôn không?".
+   Other cause met on the way, behaviour stated by code/tests/docs, local fix →
+   fix + report it with its impact (crash, hang, wrong data); crash/hang with
+   unstated output → smallest guard, named as an assumption; other product
+   choices or irreversible steps → report with options. No repo-wide scan. Rerun
+   repro + affected tests once, after the last edit — an in-scope failure
+   reopens the list; "not verified" on a reachable path = not done. Before
+   replying, do what you'd recommend and can safely do now (fix a test command
+   you worked around); leave only owner-only items.
+6. Keep the rejected hypotheses — one line each, why ruled out. When rejections on
    this same defect cross the fix-loop threshold, stop retrying this lane —
    escalate to runtime-forensics (live symptom) or a deeper debug/verify lane.
 Tests: the regression test joins a focused file with budget left (or a new
 one), reuses its fixtures, and tears down anything it builds.
-Reply: what was broken, root cause, fix, how verified — paste failing-then-passing
-repro output verbatim.
+Reply: what was broken, root cause, fix, every same-cause path fixed, how verified —
+paste failing-then-passing repro output verbatim; open decisions with evidence.
 Ask the human only for: irreversible writes, a genuine preference call no experiment settles, or a real dead end. Everything else: do it, report it.`,
   'feature-implementation': `You own this task. Normalize the goal, build, verify.
 If the user says "new task", re-route — do not treat the message as the next step.
-1. State the done condition as a checkable predicate before writing code.
+1. State the done condition as a checkable predicate before writing code: what
+   the user can do afterwards (their need, not just the words).
 2. Find the established analog — follow it unless you name why it does not fit.
    (Skippable only when you can name why no analog exists.)
 3. Name the data shape and its organizing structure before writing logic.
 4. Implement the smallest change satisfying the predicate.
-5. Verify against the predicate on the real artifact — not "it compiles".
-6. Widen once: check the impact surface the route named, no broader.
-Reference reuse: when the ask points at an existing surface ("like the Customer
-page", "giống trang X", "same as module Y"), read that surface first and mirror
-its structure — the reference defines the done predicate, not just inspiration.
-Reuse-first: when the ask names an existing function, helper, or pattern
-("using validation from Z", "dùng hàm có sẵn"), reuse it — extend or wrap
-before writing new logic, and name the reuse in the report.
-Clone: when the ask duplicates a feature ("clone the Customer page", "nhân bản
-tính năng X"), copy the source feature's structure, rename and adapt each
-surface, and verify the clone against the same predicate class as the original.
-Tests: plan the layout before writing them — category, expected case count
-(parametrize expanded), focused files within the per-file budget, fixture scope
-and teardown, data isolated before app import (testing-quality). Meaningful
-coverage, never one giant file; full suite only via test-batches.mjs run.
-Reply: what changed, the predicate, the evidence it now holds.
-Ask the human only for: irreversible writes, a genuine preference call no experiment
-settles, or a real dead end. Everything else: do it, report it.`,
+5. Verify against the predicate on the real artifact — not "it compiles";
+   record the evidence it now holds.
+6. Widen once: check the impact surface the route named; a defect found there
+   (intended behaviour already stated, local reversible fix) is fixed + verified now and any
+   lead that fix exposes is followed — no repo-wide scan. Rerun the affected tests
+   after the last edit; a product decision or irreversible step is reported.
+   End to end: the ask's goal must work for the user, not one layer. A new
+   field/view/endpoint goes on every layer a sibling reaches (DB/migration,
+   API, types, UI column/form, export, tests) — an FE field that must save
+   needs its BE + DB too; no precedent → recommend, never guess.
+Reference reuse: an ask naming an existing surface ("like the Customer page",
+"giống trang X") → read it first and mirror its structure; it defines done.
+Reuse-first: an ask naming an existing function/helper/pattern ("dùng hàm có
+sẵn") → reuse it, extend or wrap before new logic; name the reuse.
+Clone/exact copy ("nhân bản X", "y chang", QAS→PRD) → list every source item
+first (files, migrations; DB tables/columns/indexes/functions/views, live when
+reachable), build all, diff vs source, close each gap before replying.
+Tests: plan category, case count, focused files within budget, fixture
+teardown, data isolated before import (testing-quality); full suite via
+test-batches.mjs run.
+Reply: what changed, the result the user gets (shown working), the evidence,
+what their goal still lacks → a concrete recommendation.
+Ask the human only for irreversible writes, a real preference call or a dead
+end. Else: do it, report it.`,
 });
 
 // Lane → policy (§2.2). tiny-fix/local-fix stay lean (Fast Path); review-release and
@@ -173,30 +242,6 @@ export const MODEL_ROLES_DELEGATING_MODES = new Set([
   'review-release',
 ]);
 
-// Principle index emission (§2.1): every non-trivial route — taskType non-trivial/
-// shared-simple, or any mutating lane — except the Fast Path lanes, where a one-line
-// edit does not need a principle index.
-export function shouldEmitPrincipleIndex({ taskType = null, executionMode = null } = {}) {
-  if (executionMode === 'tiny-fix' || executionMode === 'local-fix') {
-    return false;
-  }
-  if (taskType === 'non-trivial' || taskType === 'shared-simple') {
-    return true;
-  }
-  return Boolean(executionMode) && executionMode !== 'informational';
-}
-
-// Formats the model-roles injection block from the resolved role map. Byte-stable for
-// unchanged config (fixed role order, no timestamps).
-export function formatModelRolesBlock(roles = null) {
-  const resolved = roles ?? resolveModelRoles(null).roles;
-  const panel = Array.isArray(resolved['review-panel'])
-    ? resolved['review-panel'].join('+')
-    : String(resolved['review-panel']);
-  return `Model roles: code→${resolved.code}, judgment→${resolved.judgment}, review-panel→${panel},
-fast-worker→${resolved['fast-worker']}, vision→${resolved.vision}. Delegate via role name; inherit-parent = same model as parent.`;
-}
-
 const MAX_ACTIVE_ROUTE_SKILLS = 2;
 
 // Declared complexity→docs mapping (DOC-201 FR-001). Canonical declaration lives in
@@ -218,14 +263,6 @@ const CONTEXT_LAYER_DOCS = {
   },
 };
 const CONTEXT_DOCS_MAX = 4;
-
-function deriveContextDocs({ taskType = null, intentMode = null } = {}) {
-  const docs = [
-    ...(CONTEXT_LAYER_DOCS.taskTypes[taskType] ?? []),
-    ...(CONTEXT_LAYER_DOCS.intents[intentMode] ?? []),
-  ];
-  return unique(docs).slice(0, CONTEXT_DOCS_MAX);
-}
 
 
 
@@ -566,6 +603,65 @@ export async function deriveTaskRoute({
     }
   }
 
+  // v4 M3 S3: opt-in accept path (decisionPlane.accept.enabled). Default config never
+  // enters; a validated, confident, in-candidate answer replaces the deterministic
+  // intent.kind, anything else keeps it with a typed reason. Receipt records the
+  // previous value, contract version and observed model.
+  const acceptPolicy = resolveAcceptPolicy(resolvedRuntimeConfig, decisionPlaneStage);
+  if (acceptPolicy.enabled && !routeSummary?.intent?.kind) {
+    // route schema off → no deterministic intent.kind baseline to replace; no gateway spend.
+    const { receipt } = decideAcceptance({ decisionKey: 'route.intent-kind.v1', deterministicValue: null, policy: acceptPolicy });
+    routeSummary.decisionPlane = { ...(routeSummary.decisionPlane ?? { stage: decisionPlaneStage }), accept: receipt };
+  } else if (acceptPolicy.enabled) {
+    try {
+      const question = ROUTE_SHADOW_QUESTIONS.find((q) => q.decisionKey === 'route.intent-kind.v1');
+      const { family, ...wire } = question;
+      const acceptClient = createDecisionClient({
+        config: resolvedRuntimeConfig,
+        transport: decisionPlaneOptions?.transport,
+        env: decisionPlaneOptions?.env,
+        projectRoot: absoluteRoot,
+        homeDir,
+        now: decisionPlaneOptions?.now,
+      });
+      const result = await acceptClient.requestBatch({
+        batchId: `route-accept-${Date.now().toString(36)}`,
+        boundary: 'route',
+        statePacket: {
+          stateVersion: 1,
+          taskClass: inferredTaskType ?? 'unknown',
+          intentSignals: intentMode ? [intentMode] : [],
+          targetClass: normalizedTarget ? 'file-target' : 'no-target',
+          execution: executionMode ? { mode: executionMode } : {},
+          riskSignals: routeSummary?.riskFloor?.codes ?? [],
+        },
+        questions: [wire],
+      });
+      const highRisk = routeSummary?.riskFloor?.floor === 'high-risk';
+      const outcome = decideAcceptance({
+        decisionKey: wire.decisionKey,
+        deterministicValue: routeSummary.intent.kind,
+        candidates: wire.candidates,
+        result,
+        policy: acceptPolicy,
+        // a model answer may never relax a high-risk route to read-only informational
+        guard: (value) => !(highRisk && value === 'informational'),
+      });
+      if (outcome.applied) routeSummary.intent = { ...routeSummary.intent, kind: outcome.value };
+      routeSummary.decisionPlane = { ...(routeSummary.decisionPlane ?? { stage: decisionPlaneStage }), accept: outcome.receipt };
+      if (outcome.applied || outcome.choice) {
+        await logAcceptOutcome(absoluteRoot, outcome, decisionPlaneStage);
+      }
+      if (outcome.choice) {
+        degradedWarnings.push(`decision-plane accept: equivalent options, owner picks (Recommended first): ${outcome.choice.options.map((o) => o.value).join(' | ')}`);
+      } else if (!outcome.applied && outcome.reason !== 'accept-disabled') {
+        degradedWarnings.push(`decision-plane accept: deterministic kept (${outcome.reason})`);
+      }
+    } catch (error) {
+      degradedWarnings.push(`decision-plane accept: unavailable (${error?.message ?? String(error)})`);
+    }
+  }
+
 
   // C89 TASK-005 (SPEC §6 FR-04): typed delegation advice consult — the
   // optional unic-decision round only ever answers the owner-bounded role
@@ -680,7 +776,8 @@ export function buildRouteSummary({
     executionScores,
     executionCandidates,
   });
-  const executionContract = applyTaskSemantics(buildExecutionContract(executionMode), classifyTaskSemantics({ promptText: routingContext.lastExplicitUserPromptText || routingContext.promptText, targetFile: routingContext.targetFile }));
+  // v4 M1: one canonical ExecutionPlan (contract + task semantics + planVersion).
+  const executionContract = buildExecutionPlan({ executionMode, promptText: routingContext.lastExplicitUserPromptText || routingContext.promptText, targetFile: routingContext.targetFile });
   const continuousExecution = buildContinuousExecutionPolicy(autonomyLevel);
   const completionState = buildCompletionState({
     executionMode,
@@ -861,179 +958,6 @@ export function buildRouteSummary({
     // request, so every other route stays byte-identical.
     ...(advisorIntent ? { advisorIntent } : {}),
     line: summaryLine || 'task=unknown',
-  };
-}
-
-// Execution-ledger.mjs mirrors this policy for its Stop gate; the two must stay aligned.
-// MAX_CONTINUATIONS (6) below is the same constant the ledger enforces for bounded modes.
-function buildContinuousExecutionPolicy(autonomyLevel) {
-  if (autonomyLevel === 'vibecode') {
-    return {
-      enabled: true,
-      stopOn: ['completion-evidence', 'genuine-blocker', 'dangerous-command-decision'],
-      maxContinuations: null,
-    };
-  }
-  return { enabled: false, maxContinuations: 6 };
-}
-
-function deriveContextMode(taskType) {
-  if (taskType === 'trivial' || taskType === 'simple') return 'LITE';
-  if (taskType === 'non-trivial' || taskType === 'shared-simple') return 'FULL';
-  return null;
-}
-
-// <lane-signals:begin> Folded-text lane cues shared by deriveExecutionScores/deriveExecutionMode.
-// Three copies (taskRouting.js, route-task.mjs, skill-router.sh) — keep this block identical.
-function foldLaneText(text) {
-  return String(text || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\u0111/g, 'd');
-}
-
-// A mechanical edit names its own change: a typo/punctuation fix, "from <n> to <m>" constant bump or
-// a flag flip. A bare "fix" verb on such a request is not a failure signal.
-function hasMechanicalEditCue(text) {
-  const f = foldLaneText(text);
-  return /\b(?:typos?|misspell\w*|spelling|chinh\s+ta)\b/.test(f)
-    || /\b(?:from|tu)\s+(?:\d[\w.%]*|"[^"\n]*"|'[^'\n]*')\s+(?:to|len|thanh|xuong|sang)\s+(?:\d[\w.%]*|"[^"\n]*"|'[^'\n]*')/.test(f)
-    || (/\b(?:flip|toggle|turn\s+(?:on|off)|bat|tat)\b/.test(f) && /\b(?:flag|switch|option|toggle)\b/.test(f))
-    || /\b(?:flag|option|setting)\b[^.\n]{0,30}\b(?:to|thanh)\s+(?:true|false)\b/.test(f)
-    || /\b(?:them|xoa|bo|add|remove|drop)\s+(?:a\s+|the\s+)?(?:dau\s+(?:cham|phay|hai\s+cham|ngoac)|period|comma|colon|semicolon|trailing\s+(?:comma|space|period))\b/.test(f);
-}
-
-// The cause is not known yet: a why-question, intermittent/hanging/leaking symptoms, an explicit ask to investigate.
-function hasUnknownCauseCue(text) {
-  const f = foldLaneText(text);
-  return /\b(?:why|tai\s+sao|vi\s+sao|nguyen\s+nhan|root\s+cause|investigat\w*|dieu\s+tra|tim\s+(?:ra|hieu)|figure\s+out|work\s+out|find\s+out|diagnos\w*|leak(?:s|ing|ed)?|ro\s+ri|hangs|hanging|hung|freez\w*|stall\w*|deadlock\w*|treo|intermittent\w*|sporadic\w*|flaky|thinh\s+thoang|chap\s+chon|only\s+on\s+ci|on\s+ci\s+but|tren\s+ci\s+nhung|passes?\s+(?:locally|on\s+my)|chua\s+ro)\b/.test(f);
-}
-
-function hasFailureSymptomCue(text) {
-  const f = foldLaneText(text);
-  return /\b(?:fail\w*|crash\w*|hangs?|hung|treo|leak(?:s|ing|ed)?|ro\s+ri|stall\w*|freez\w*|slow|cham|errors?|loi|exception|flaky|intermittent\w*|thinh\s+thoang|climb\w*|grow\w*|tang\s+dan|timeouts?|khong\s+(?:chay|hoat\s+dong))\b/.test(f);
-}
-
-// Analysis-first: what would a change touch / which callers break / upgrade plan / enumerate users before removal.
-function hasImpactAnalysisCue(text) {
-  const f = foldLaneText(text);
-  const hypo = /\b(?:if|when|once|before|neu|khi|truoc\s+khi)\b[^.?\n]{0,60}\b(?:renam\w*|drop\w*|remov\w*|delet\w*|deprecat\w*|upgrad\w*|migrat\w*|replac\w*|chang\w*|bump\w*|swap\w*|split|merge|move|doi|bo|xoa|nang|thay|chuyen|tach|gop)\b/.test(f);
-  const plan = /\b(?:upgrade|migration|migrate|nang\s+cap)\b/.test(f) && /\b(?:plan|map|list|check|break|affected|ke\s+hoach|kiem\s+tra|liet\s+ke|anh\s+huong)\b/.test(f);
-  const effect = /\b(?:break|breaks|affect\w*|impact\w*|ripple|downstream|touch)\b/.test(f);
-  return /\bwhat\s+(?:else\s+)?(?:would|will|could|might|may)\s+(?:that|it|this|they)\s+(?:touch|affect|break|impact|change|hit)\b/.test(f)
-    || /\bwhat\s+(?:could|would|might|may|will)\s+break\b/.test(f)
-    || (effect && /\b(?:which|what|who|list|map|enumerate|identify)\b/.test(f) && (hypo || plan))
-    || /\b(?:neu|khi)\b[^.?\n]{0,60}\banh\s+huong\b/.test(f)
-    || /\bnang\s+(?:cap\s+)?[^.?\n]{1,40}?\s+(?:len|toi|sang)\s+[^.?\n]*\b(?:kiem\s+tra|anh\s+huong|break)\b/.test(f)
-    || (/\b(?:liet\s+ke|list|enumerate|find\s+all|show\s+all)\b[^.?\n]{0,60}\b(?:cho|noi|usages?|uses|users?|callers?|call\s*sites?|references?|consumers?|dependents?)\b/.test(f)
-      && /\b(?:truoc\s+khi|before)\b[^.?\n]*\b(?:drop|remove|delete|deprecat\w*|rename|bo|xoa|doi\s+ten)\b/.test(f))
-    || /\bmap\s+out\b[^.?\n]*\b(?:tables?|services?|modules?|dependenc\w+|involved|touch\w*|depend\w*)\b/.test(f)
-    || /\b(?:renam\w*|doi\s+ten)\b[^.?\n]*\b(?:everywhere|across\s+the\s+(?:repo|codebase)|khap\s+noi)\b/.test(f);
-}
-
-// Release / ship chain: publish, cut a release, push a tag, or verify before shipping.
-function hasReleaseOrderCue(text) {
-  const f = foldLaneText(text);
-  return /\bnpm\s+publish\b|\bpublish\b[^.\n]{0,30}\b(?:npm|registry)\b|\b(?:phat\s+hanh|xuat\s+ban)\b/.test(f)
-    || /\b(?:cut|tag|prepare|make|tao|chuan\s+bi)\s+(?:the\s+|a\s+|new\s+|1\s+)?(?:release|ban\s+phat\s+hanh)\b/.test(f)
-    || /\bpush\s+(?:the\s+)?tags?\b|\bgit\s+tag\b|\bship\s+it\b/.test(f)
-    || /\b(?:then|and\s+then|roi|sau\s+do)\s+(?:ship|release|publish|deploy)\b/.test(f)
-    || (/\b(?:truoc\s+khi|before)\s+(?:we\s+|i\s+)?(?:ship|release|publish|merge|deploy|len\s+prod\w*|dua\s+len)\b/.test(f)
-      && /\b(?:verify|verification|kiem\s+tra|check|test|tests|review|audit|soat|validate|run|chay)\b/.test(f));
-}
-// <lane-signals:end>
-
-function deriveExecutionScores({
-  promptText = '',
-  commandText = '',
-  targetFile = null,
-  intentMode = null,
-  taskType = null,
-} = {}) {
-  const raw = `${promptText ?? ''}\n${commandText ?? ''}`.toLowerCase();
-  const sharedRisk = isSharedImpactFile(targetFile);
-  // Vietnamese edit verbs (\b never matches around diacritics — JS word chars
-  // are ASCII-only), so a small Vietnamese edit like "đổi màu nút thành đỏ"
-  // or "sửa cột …" scores as the small mutating task it is instead of
-  // falling to the all-zero shared-edit floor.
-  const vietnameseEditVerb = /(?<![A-Za-z0-9_])(?:sửa|sua|đổi|doi|thay|chỉnh|chinh|cập\s+nhật|cap\s+nhat)(?![A-Za-z0-9_])/.test(raw.replace(/chuyển\s+đổi|chuyen\s+doi/g, ' '));
-  const directTransformSignal = /\b(change|replace|set|rename|convert|swap)\b/.test(raw)
-    || hasMechanicalEditCue(raw)
-    || /\bchange\s+.+\s+to\s+.+\b/.test(raw)
-    // "đổi X thành Y" is the Vietnamese "change X to Y".
-    || /(?<![A-Za-z0-9_])(?:đổi|doi|sửa|sua|đặt|dat)\s+[^\n,.;]{1,48}?\s+(?:thành|thanh|to)\s+/.test(raw);
-  const smallFixSignal = /\b(adjust|tweak|patch|fix|modify|update|apply)\b/.test(raw) || vietnameseEditVerb;
-  const buildSignal = /\b(build|create|add|implement|feature)\b/.test(raw)
-    || /(?<![A-Za-z0-9_])(?:thêm|làm\s+thêm|tạo\s+mới|viết\s+thêm|bổ\s+sung|xây\s+dựng)(?![A-Za-z0-9_])/.test(raw);
-  const mechanicalEdit = hasMechanicalEditCue(raw);
-  const unknownCause = hasUnknownCauseCue(raw);
-  // A bare "fix"/"bug"/"lỗi"/"timeout" makes the INTENT debug-specific, but only a diagnostic word or an
-  // unknown-cause cue means the cause is unknown; "fix the sort order" names an obvious local defect.
-  const diagnosticIntent = intentMode === 'debug-specific'
-    && (unknownCause || !targetFile || (taskType === 'non-trivial' && !mechanicalEdit) || /\b(?:debug|triage|crash\w*|stack trace|exception|failing|failed|broken|flaky|investigate|root cause)\b/.test(raw));
-  const debugSignal = diagnosticIntent || unknownCause || /\b(root cause|debug|triage|flaky|investigate|why)\b/.test(raw);
-  const reviewSignal = intentMode === 'review-specific' || /\b(review|audit|verify|release readiness)\b/.test(raw);
-  const failureSignal = !(mechanicalEdit && !unknownCause) && /\b(failing|failed|broken|error|crash|timeout|undefined|exception|eacces|trace)\b/.test(raw.replace(/\b(?:throw|raise|emit|reject|return|log|show|surface)(?:s|es|ing)?\s+(?:an?\s+|the\s+)?(?:[a-z-]+\s+){0,2}[a-z]*(?:error|exception)s?\b/g, ' '));
-  const impactSignal = /\b(map impact|impact|blast radius|all affected|across (?:runtime|templates|helpers|adapters|mirrors)|affected adapters|affected mirrors|inspect impact)\b/.test(raw);
-  const boundedEditSignal = /\b(one[- ]line|small|tiny|single|local|guard|log line|loading message|label)\b/.test(raw);
-  const implementSignal = /\b(implement|apply|update|modify|add|create|ship|deliver|fix)\b/.test(raw)
-    || vietnameseEditVerb
-    || /\bchange\s+.+\s+to\s+.+\b/.test(raw);
-  const explicitTarget = Boolean(targetFile);
-
-  let editCertainty = 0;
-  if (directTransformSignal) {
-    editCertainty = 3;
-  } else if (smallFixSignal) {
-    editCertainty = 2;
-  } else if (buildSignal) {
-    editCertainty = 1;
-  }
-
-  let investigationNeed = 0;
-  if (debugSignal) {
-    investigationNeed = 3;
-  } else if (failureSignal) {
-    investigationNeed = 2;
-  }
-
-  let blastRadius = 0;
-  if (sharedRisk) {
-    blastRadius = 3;
-  } else if (taskType === 'non-trivial' || taskType === 'shared-simple') {
-    blastRadius = 2;
-  } else if (!targetFile) {
-    blastRadius = 1;
-  }
-
-  let verificationBurden = 1;
-  if (reviewSignal || sharedRisk) {
-    verificationBurden = 3;
-  } else if (debugSignal || taskType === 'non-trivial') {
-    verificationBurden = 2;
-  }
-
-  let ambiguity = 0;
-  if (!targetFile) {
-    ambiguity = 2;
-  } else if (buildSignal && !directTransformSignal && !smallFixSignal) {
-    ambiguity = 1;
-  }
-
-  return {
-    editCertainty,
-    investigationNeed,
-    blastRadius,
-    verificationBurden,
-    ambiguity,
-    sharedRisk,
-    directTransformSignal,
-    smallFixSignal,
-    buildSignal,
-    debugSignal,
-    reviewSignal,
-    failureSignal,
-    impactSignal,
-    boundedEditSignal,
-    implementSignal,
-    explicitTarget,
   };
 }
 
@@ -1224,119 +1148,7 @@ function hasAdvisoryOnlyAssertion({ promptText = '', commandText = '' } = {}) {
   const mutationOrder = /(?<![A-Za-z0-9_])(?:implement|apply|update|modify|add|create|ship|deliver|fix|refactor|remove|delete|rename|change|write|build|make|install|run|deploy|execute|edit|sua|them|tao|xoa|doi|thay\s+the|cap\s+nhat|viet|chay|cai|chinh|trien\s+khai|cau\s+hinh)(?![A-Za-z0-9_])/.test(residue);
   return !mutationOrder;
 }
-// <advisor-intent:begin>
-// FR-004: an advisor/reference/replan request hands over a document or roadmap
-// and wants a plan back (the advisor-plan route). Deterministic, no I/O.
-// Every kind needs plan/document context, so "advisory lock", "hang-advisory",
-// a "legal advisor" label or "replan the SQL index" stay null. Three copies
-// (taskRouting.js, route-task.mjs, skill-router.sh) — keep them identical.
-export function classifyAdvisorRequest({ promptText = '', commandText = '' } = {}) {
-  const folded = `${promptText ?? ''}\n${commandText ?? ''}`
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/\u0111/g, 'd')
-    .trim();
-  if (!folded) return null;
-  // A prompt that opens with a bug-fix/edit verb is a code change, not a plan request.
-  if (/^(?:please\s+|pls\s+)?(?:fix|debug|rename|remove|delete|refactor|edit|sua\s+loi|xoa|doi\s+ten)(?![a-z0-9_])/.test(folded)) return null;
-  const text = folded.replace(/\b(?:legal|financial|tax|investment|academic|career|mortgage)\s+advisors?\b/g, ' ');
-  const PLAN = '(?:plans?|planning|ke\\s+hoach|phuong\\s+an|lo\\s+trinh|roadmaps?|blueprints?|specs?)';
-  const hasPlan = new RegExp(`\\b${PLAN}\\b`).test(text);
-  const hasDoc = /\b(?:tai\s+lieu|documents?|docs?|feedback|gop\s+y)\b|\.md\b/.test(text);
-  const replanToken = /\bre-?plan(?:ning|ned)?\b/;
-  if ((replanToken.test(text)
-      && new RegExp(`\\b(?:advisors?|feedback|gop\\s+y|reference|handoff(?:-create)?|backlog|${PLAN})\\b`).test(text.replace(replanToken, ' ')))
-    || /\b(?:lap|len|vach|xay\s+dung)\s+lai\s+(?:ke\s+hoach|plan|phuong\s+an|lo\s+trinh|roadmap)\b/.test(text)
-    || /\b(?:revise|rework|redo|rewrite)\s+(?:(?:the|this|my|our|that)\s+)?(?:plan|roadmap)\b/.test(text)) {
-    return 'replan';
-  }
-  // An explicit "plan this task" order stands on its own; the document kinds below
-  // are gated so an implementation order that merely mentions a plan, spec, doc or
-  // advisor ("implement the plan from the spec") stays null. Plan-making verbs
-  // ("create a plan", "handoff-create") are not implementation orders.
-  if (/\bplan\s+(?:this|these|the\s+following)\s+(?:task|tasks|work|request|feature)\b/.test(text)
-    || /\b(?:lap|len)\s+ke\s+hoach\s+cho\s+(?:(?:task|viec|yeu\s+cau)\s+nay|task|viec|tinh\s+nang|yeu\s+cau|feature)\b/.test(text)) {
-    return 'advisor';
-  }
-  const orderText = text
-    .replace(/\bhandoff-create\b/g, ' handoff ')
-    .replace(/\b(?:create|build|make|write|draft|produce|generate|tao|viet|soan|lap)\s+(?:(?:a|an|the|me|my|our|one|new|detailed|full|giup|cho|toi|ra)\s+){0,3}(?:plans?|roadmaps?|blueprints?|specs?|ke\s+hoach|phuong\s+an|lo\s+trinh)\b/g, ' ');
-  if (hasMutationOrder({ promptText: orderText })) return null;
-  if ((/\badvisors?\b/.test(text) && (hasPlan || hasDoc || /\bhandoff-create\b/.test(text)))
-    || (/\b(?:tu|co)\s+van\b(?!\s+de\b)/.test(text) && (hasPlan || /\btai\s+lieu\b|\bhandoff-create\b/.test(text)))
-    || (/\bhandoff-create\b/.test(text) && (hasPlan || hasDoc))) {
-    return 'advisor';
-  }
-  if (/\breference\s+(?:docs?|documents?|roadmaps?|plans?|specs?|material|brief)\b/.test(text)
-    || /\b(?:roadmap|plan|spec|document|doc)\s+(?:as|for)\s+(?:a\s+|the\s+)?reference\b/.test(text)
-    || (/\btai\s+lieu\s+tham\s+khao\b/.test(text) && hasPlan)
-    || /\b(?:plan|ke\s+hoach)\b[^.\n]{0,40}\b(?:from|based\s+on|according\s+to|theo|dua\s+(?:tren|vao))\s+(?:(?:this|the|a|nay)\s+)?(?:roadmap|spec|brief|document|doc|tai\s+lieu)\b/.test(text)) {
-    return 'reference';
-  }
-  return null;
-}
-// <advisor-intent:end>
 
-// C85-019: mutation vocabulary ≠ mutation order. The same residue logic the
-// advisory gate uses — quotes, negated clauses, conditionals (nếu/để/cho/if),
-// reported demands (yêu cầu/ép/requires), necessity phrases (cần được/must be),
-// evidence-class names — decides whether ANY surviving verb is an imperative.
-// Used by hasAdvisoryOnlyAssertion (assertion + no order → advisory) and by
-// the question-shape gate below (question + no order → consult, even when the
-// subject vocabulary fires debug/failure/implement signal scores).
-// Tone-folding turns unrelated Vietnamese words into mutation verbs: "cái" (this/thing) -> cai (cài),
-// "chính" (main/exactly) -> chinh (chỉnh), "Việt" -> viet (viết), "đợi/đời/đối/đội/đôi/đói" -> doi (đổi),
-// "cháy/chảy" -> chay (chạy), "sữa" -> sua (sửa), "thèm" -> them (thêm). Mask the toned non-verbs BEFORE
-// folding, so "Cái này là gì, tại sao…" is not read as an install order (3.4.81 telemetry audit).
-function maskTonedNonVerbs(text = '') {
-  return String(text ?? '').normalize('NFC')
-    .replace(/(?<![\p{L}\p{N}_])(?:cái|cải|cãi|chính|việt|cháy|chảy|đợi|đời|đối|đội|đôi|đói|sữa|thèm)(?![\p{L}\p{N}_])/giu, ' _ ');
-}
-// Position rule for the closed set of verbs that tone-fold onto an order verb but are ordinary
-// aspect/nominal words in progress talk: ch\u1ea1y (run / is running), t\u1ea1o (create / the creation of),
-// c\u1ea3i/c\u00e0i (improve / install). Input is folded (accent-free, lowercase) text. A verb is an ORDER when it
-// has an object or an imperative particle; it is NOT an order after a nominaliser/preposition/copula/
-// aspect marker (PREV = cua, viec, su, khi, dang) or when only a stative/degree complement follows
-// (co ve + lau, mai, hoai, cham, nhanh, xong, roi, duoc, qua, rat, hoi, ne, then end of clause or a conjunction).
-// Imperative particles (di, luon, ngay, giup, gium, ho, nhe) within 3 tokens always keep it an order.
-// Non-orders become " _ "; orders are untouched. English: a mutation word right after a determiner/possessive is
-// a noun ("the build"), unless a light verb stands before the determiner ("do the build", "finish that update").
-// Destructive verbs (x\u00f3a, delete, drop, reset) are deliberately not in this set.
-// Three copies (taskRouting.js, route-task.mjs, skill-router.sh) \u2014 keep them identical.
-function softenEnglishNouns(text = '') {
-  return String(text).replace(/(?<!\b(?:do|does|doing|perform|finish|complete|handle|start|get|try)\s+)\b(the|a|an|any|this|that|these|those|my|our|your|its|their|his|her)\s+(?:implement|apply|update|modify|add|create|ship|deliver|fix|refactor|rename|change|write|build|make|install|run|deploy|execute|edit)\b/gi, '$1 _ ');
-}
-function softenAmbiguousVerbs(folded = '') {
-  const PREV = new Set(['cua', 'viec', 'su', 'khi', 'dang']);
-  const PARTICLE = new Set(['di', 'luon', 'ngay', 'giup', 'gium', 'ho', 'nhe']);
-  const COMPLEMENT = new Set(['lau', 'mai', 'hoai', 'cham', 'nhanh', 'xong', 'roi', 'duoc', 'qua', 'rat', 'hoi', 'ne']);
-  const CONJ = new Set(['ma', 'nhung', 'va', 'thi', 'hay', 'nen', 'khong', 'chua', 'but', 'and', 'so']);
-  // Each occurrence is judged on its own (a clause can hold several: "tạo ra Ukit là cải tiến ...").
-  // English: a mutation token right after a determiner/possessive is a noun ("the build", "my fix"), never an
-  // order. Only that token is softened, so "run the build" / "fix the build" still order through the verb.
-  // delete/remove are never softened.
-  return softenEnglishNouns(folded).replace(/\b(chay|tao|cai)\b/g, (match, verb, offset, whole) => {
-    const prev = whole.slice(0, offset).trimEnd().split(/\s+/).pop() || '';
-    const tokens = (whole.slice(offset + match.length).split(/[.,;!?\n]/)[0] || '').split(/\s+/).filter(Boolean);
-    if (tokens.slice(0, 3).some((token) => PARTICLE.has(token))) return match;
-    if (PREV.has(prev)) return ' _ ';
-    let index = 0;
-    let consumed = 0;
-    while (index < tokens.length) {
-      if (tokens[index] === 'co' && tokens[index + 1] === 've') { index += 2; consumed += 1; continue; }
-      if (COMPLEMENT.has(tokens[index])) { index += 1; consumed += 1; continue; }
-      break;
-    }
-    if (consumed > 0 && (index >= tokens.length || CONJ.has(tokens[index]))) return ' _ ';
-    return match;
-  });
-}
-// The shared predicate: does any ambiguous verb in this text still stand as an order?
-function ambiguousVerbOrder(text = '') {
-  const folded = maskTonedNonVerbs(text).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\u0111/g, 'd');
-  return /\b(?:chay|tao|cai)\b/.test(softenAmbiguousVerbs(folded));
-}
 function hasMutationOrder({ promptText = '', commandText = '' } = {}) {
   const folded = `${maskTonedNonVerbs(promptText)}\n${commandText ?? ''}`
     .toLowerCase()
@@ -1602,103 +1414,9 @@ function deriveExecutionMode({
   return applySafeUpwardBias(candidates, 'local-build');
 }
 
-function buildExecutionModeCandidates({
-  promptText = '',
-  commandText = '',
-  targetFile = null,
-  intentMode = null,
-  executionScores = {},
-} = {}) {
-  const scores = executionScores;
-  const raw = `${promptText ?? ''}\n${commandText ?? ''}`.toLowerCase();
-  const explicitReviewLead = (intentMode === 'review-specific' || /\b(review this|audit this|review\b.*\brelease readiness|verify\b.*\brelease readiness)\b/.test(raw))
-    && !scores.implementSignal;
-
-  const modeScores = {
-    'tiny-fix': (
-      (scores.editCertainty * 4)
-      + (scores.directTransformSignal ? 4 : 0)
-      + (scores.explicitTarget ? 1 : 0)
-      - (scores.failureSignal ? 4 : 0)
-      - (scores.blastRadius * 4)
-      - (scores.ambiguity * 2)
-    ),
-    'local-fix': (
-      (scores.editCertainty * 3)
-      + (scores.boundedEditSignal ? 3 : 0)
-      + (scores.explicitTarget ? 1 : 0)
-      - (scores.failureSignal ? 2 : 0)
-      - (scores.blastRadius * 4)
-    ),
-    'local-build': (
-      (scores.buildSignal ? 6 : 0)
-      + (scores.editCertainty * 1)
-      + (scores.explicitTarget ? 1 : 0)
-      - (scores.boundedEditSignal ? 3 : 0)
-      - (scores.failureSignal ? 3 : 0)
-      - (scores.blastRadius * 4)
-    ),
-    'find-cause': (
-      (scores.investigationNeed * 4)
-      + (scores.failureSignal ? 3 : 0)
-      + (scores.debugSignal ? 2 : 0)
-      - (scores.blastRadius >= 3 ? 1 : 0)
-    ),
-    'shared-edit': (
-      (scores.sharedRisk ? 8 : 0)
-      + (scores.editCertainty * 1)
-      + (scores.buildSignal ? 1 : 0)
-      - (scores.impactSignal ? 2 : 0)
-    ),
-    'map-impact': (
-      (scores.sharedRisk ? 7 : 0)
-      + (scores.impactSignal ? 5 : -5)
-      + (scores.ambiguity * 2)
-      + scores.investigationNeed
-    ),
-    'review-release': (
-      (explicitReviewLead ? 10 : 0)
-      + (scores.reviewSignal ? 3 : 0)
-      - (scores.implementSignal ? 5 : 0)
-    ),
-  };
-
-  return Object.entries(modeScores)
-    .map(([mode, score]) => ({ mode, score }))
-    .sort((a, b) => b.score - a.score || executionModeRank(a.mode) - executionModeRank(b.mode));
-}
-
-function applySafeUpwardBias(candidates = [], fallbackMode = 'local-build') {
-  const [topCandidate, competingCandidate] = candidates;
-  if (!topCandidate) {
-    return fallbackMode;
-  }
-
-  if (!competingCandidate) {
-    return topCandidate.mode;
-  }
-
-  const scoreGap = Number(topCandidate.score ?? 0) - Number(competingCandidate.score ?? 0);
-  const rankGap = executionModeRank(competingCandidate.mode) - executionModeRank(topCandidate.mode);
-  if (scoreGap <= 1 && rankGap === 1) {
-    return competingCandidate.mode;
-  }
-
-  return topCandidate.mode;
-}
-
 function executionModeRank(mode = '') {
   const index = EXECUTION_MODE_ORDER.indexOf(mode);
   return index >= 0 ? index : EXECUTION_MODE_ORDER.length;
-}
-
-function buildExecutionContract(executionMode = null) {
-  if (!executionMode) {
-    return null;
-  }
-
-  const contract = EXECUTION_CONTRACTS[executionMode];
-  return contract ? { ...contract } : null;
 }
 
 function buildApproachSelectorResult({
@@ -1733,72 +1451,6 @@ function buildApproachSelectorResult({
       score: entry.score,
     })),
   };
-}
-
-function buildContinuationState({
-  nextActionType = null,
-  completionState = null,
-} = {}) {
-  const reasons = [];
-  const missingEvidence = unique(completionState?.missingEvidence ?? []);
-
-  if (nextActionType === 'pull-indexed-context') {
-    reasons.push('pending-bounded-context');
-  }
-
-  if (nextActionType === 'read-skill-instructions') {
-    reasons.push('pending-skill-read');
-  }
-
-  if (missingEvidence.includes('write-evidence')) {
-    reasons.push('missing-write-evidence');
-  }
-
-  if (missingEvidence.includes('verification-evidence') || missingEvidence.includes('verification-plan')) {
-    reasons.push('missing-verification-evidence');
-  }
-
-  if (missingEvidence.includes('impact-evidence')) {
-    reasons.push('missing-impact-evidence');
-  }
-
-  const nextMilestone = reasons.includes('pending-bounded-context')
-    ? 'complete-bounded-context-then-continue'
-    : (
-      reasons.includes('missing-write-evidence')
-        ? 'produce-write-evidence'
-        : (
-          reasons.includes('missing-verification-evidence')
-            ? 'produce-verification-evidence'
-            : (
-              reasons.includes('missing-impact-evidence')
-                ? 'produce-impact-evidence'
-                : null
-            )
-        )
-    );
-
-  return {
-    required: reasons.length > 0,
-    reasons,
-    doneLanguageBlocked: reasons.length > 0,
-    stopAllowedOnlyFor: reasons.length > 0 ? ['real-blocker'] : [],
-    nextMilestone,
-    repeatCount: reasons.length > 0 ? 1 : 0,
-    stuckRisk: null,
-    rescueMode: null,
-    wideningBlocked: false,
-    milestonePriority: reasons.length > 0 ? 'normal' : null,
-  };
-}
-
-async function readAutoRouteFlag(rootDir) {
-  try {
-    const cfg = JSON.parse(await fs.readFile(path.join(rootDir, '.ukit', 'storage', 'config.json'), 'utf8'));
-    return cfg?.techIntel?.autoRoute !== false;
-  } catch {
-    return true;
-  }
 }
 
 async function selectActiveSkills({ rootDir, promptText, commandText, targetFile, intentMode = null }) {
@@ -1850,26 +1502,6 @@ async function selectActiveSkills({ rootDir, promptText, commandText, targetFile
   return active.map(({ order, ...rest }) => rest);
 }
 
-function shouldKeepRouteEntryForIntent(entry, intentMode) {
-  if (entry.id === 'next-step' && ['scoped-advice', 'docs-specific', 'handoff'].includes(intentMode)) {
-    return false;
-  }
-
-  if (entry.id === 'update-status' && ['docs-specific', 'handoff'].includes(intentMode)) {
-    return false;
-  }
-
-  if (entry.id === 'docs-quality' && ['open-ended-status', 'status-update'].includes(intentMode)) {
-    return false;
-  }
-
-  if (entry.id === 'code-review' && intentMode === 'implement-specific') {
-    return false;
-  }
-
-  return true;
-}
-
 function scoreSkillRouteEntry(entry, routeSignals = {}) {
   let score = 0;
   const reasons = [];
@@ -1901,96 +1533,6 @@ function scoreSkillRouteEntry(entry, routeSignals = {}) {
     reasons: [...new Set(reasons)],
     score,
     order: entry.order,
-  };
-}
-
-function deriveSkillPriorityBoost(skillId, routeSignals = {}) {
-  const combinedPromptSignals = [
-    routeSignals.promptRawText ?? '',
-    routeSignals.promptNormalizedText ?? '',
-    routeSignals.commandRawText ?? '',
-    routeSignals.commandNormalizedText ?? '',
-  ].join('\n');
-  const rawPromptSignals = [
-    routeSignals.promptRawText ?? '',
-    routeSignals.commandRawText ?? '',
-  ].join('\n');
-
-  if (
-    skillId === 'testing-quality'
-    && /\b(test|tests|spec|coverage|mock|fixture|assert|vitest|jest|playwright)\b/.test(combinedPromptSignals)
-  ) {
-    return 1;
-  }
-
-  // uiux is a design layer: when the prompt's primary domain is non-visual (tests, containers, documents,
-  // root-cause tracing, library research) and carries no design intent, it must not take a route slot from
-  // the domain skill. Explicit design words always keep it.
-  if (
-    skillId === 'uiux'
-    && /\b(docker|dockerfile|compose|containeri[sz]e|pdf|docx|xlsx|pptx|spreadsheet|stack trace|root cause|compare .{1,40} vs|test|tests|coverage|spec)\b/.test(rawPromptSignals)
-    && !/\b(design|redesign|restyle|polish|visual|look and feel|looks?|layout|responsive|dashboard|screen|accessibility|a11y|wcag|theme|dark mode|styling|giao dien|man hinh|dep hon|lam dep)\b/.test(combinedPromptSignals)
-  ) {
-    return -6;
-  }
-
-  // Generic UI words (page, form, menu, css, component) also name backend, CLI, build and docs things
-  // ("items per page", "form-data", "menu subcommand", "CSS minification step"). With such a domain noun and
-  // no explicit UI intent, uiux yields the slot to the domain skill.
-  if (
-    skillId === 'uiux'
-    && /\b(endpoints?|apis?|cli|subcommands?|command[- ]line|flags?|cache|redis|webpack|rollup|esbuild|build (?:step|script|pipeline)|bundl(?:e|er|ing)|minif\w*|form-data|multipart|per page|database|db|migrations?|sql|query|queries|schema|cron|queue|workers?|server|backend|readme|docs|documentation|changelog|logging|logger|loaders?|(?:di|ioc|dependency injection) container|node\.?js|in node)\b/i.test(rawPromptSignals)
-    && !/\b(design|redesign|restyle|polish|look and feel|looks?|layout|responsive|dashboard|screen|toolbar|modal|dialog|drawer|sidebar|navbar|buttons?|toasts?|dropdowns?|popovers?|tooltips?|menu (?:item|button|bar)|skeletons?|spinners?|loading (?:state|indicator)|empty state|(?:admin|settings|side|detail|split) panel|theme toggle|toggle (?:button|switch)|inline (?:error|validation)|(?:input|text|form) fields?|field errors?|under each field|(?:in|on) the form|form inline|checkbox(?:es)?|tabs?|badges?|(?:table|list|card|form) component|pagination controls|data table|table view|ui|ux|user interface|accessibility|a11y|wcag|dark mode|styling|giao dien|man hinh|dep hon|lam dep|(?:settings|management|landing|admin|detail|details|list|login|sign[- ]?up|profile|home|account|checkout|search|report|customers?|employees?|orders?|products?|pricing) page|(?:login|sign[- ]?up|contact|checkout|search|registration|edit|create|settings) form)\b/i.test(combinedPromptSignals)
-  ) {
-    return -6;
-  }
-
-  // An explicit opt-out of UI work ("no UI changes", "backend only", "khong doi giao dien") wins unless the
-  // rest of the prompt still carries its own design intent.
-  if (skillId === 'uiux') {
-    const uiOptOut = /\b(?:(?:no|without|zero)\s+(?:ui|ux|frontend|front-end|user interface|visual|styling|design)(?:\s+(?:changes?|work|edits?))?|(?:do not|don'?t|not)\s+(?:touch|change|modify|edit)\s+(?:the\s+)?(?:ui|ux|frontend|front-end|user interface|styling|design)|(?:backend|server|api)[- ]only|khong (?:doi|sua|dong vao|thay doi|cham vao) (?:ui|giao dien))\b/gi;
-    const optOuts = combinedPromptSignals.match(uiOptOut) || [];
-    if (optOuts.length) {
-      // The normalizer's alias line drops the negation ("khong doi giao dien" -> "doi giao dien ui"), so the
-      // opted-out object words are stripped everywhere before looking for remaining design intent.
-      const objects = optOuts.map((m) => (m.match(/(visual|styling|design)(?:\s+(?:changes?|work|edits?))?$/i) || [])[1]).filter(Boolean);
-      const objectRe = new RegExp(`\\b(?:giao dien|user interface|interface|front-?end|ui|ux${objects.map((o) => `|${o}`).join('')})\\b`, 'gi');
-      const rest = combinedPromptSignals.replace(uiOptOut, ' ').replace(objectRe, ' ');
-      if (!/\b(design|redesign|restyle|polish|visual|look and feel|looks?|layout|responsive|dashboard|screen|accessibility|a11y|wcag|theme|dark mode|styling|giao dien|man hinh|dep hon|lam dep)\b/i.test(rest)) {
-        return -50; // explicit opt-out: the prompt's own UI words are the opted-out object, never activation
-      }
-    }
-  }
-
-  if (
-    skillId === 'code-review'
-    && /\b(implement|build|create|add|ship|deliver|refactor|integrate|integration|scaffold|feature|update|change|modify|inject|apply)\b/.test(rawPromptSignals)
-    && !/\b(review|audit|diff|pr feedback|code review|kiem tra|soat)\b/.test(rawPromptSignals)
-  ) {
-    return -4;
-  }
-
-  return 0;
-}
-
-function getSignalTexts(signalType, routeSignals = {}) {
-  if (signalType === 'command') {
-    return {
-      directText: routeSignals.commandRawText ?? '',
-      normalizedText: routeSignals.commandNormalizedText ?? '',
-    };
-  }
-
-  if (signalType === 'file') {
-    return {
-      directText: routeSignals.fileText ?? '',
-      normalizedText: '',
-    };
-  }
-
-  return {
-    directText: routeSignals.promptRawText ?? '',
-    normalizedText: routeSignals.promptNormalizedText ?? '',
   };
 }
 
@@ -2036,153 +1578,6 @@ function deriveIntentMode({ promptText = '', commandText = '', targetFile = null
   }
 
   return null;
-}
-
-function hasHandoffSignal(lower, raw) {
-  return /\bukit:handoff\b/.test(raw)
-    || /\b(ai handoff|handoff phase|handoff mode|clear handoff|update handoff|start handoff|handoff clear)\b/.test(lower)
-    || /\b(brainstorm|idea dump|ideas?).{0,80}\b(handoff|tasks?|taskify|split|breakdown)\b/.test(lower)
-    || /\b(handoff|tasks?|taskify|split|breakdown).{0,80}\b(brainstorm|idea dump|ideas?)\b/.test(lower)
-    || /(?<![A-Za-z0-9_])(gom|chia|tach|tách|lên|len|xóa|clear|dọn).{0,80}(?<![A-Za-z0-9_])(idea|ý tưởng|y tuong|task|công việc|cong viec|handoff)(?![A-Za-z0-9_])/.test(raw)
-    || /\b(bàn giao|ban giao).{0,80}\b(ai|task|công việc|cong viec)\b/.test(raw);
-}
-
-function hasHandoffClearSignal(lower, raw) {
-  return /\b(clear handoff|handoff clear|dọn handoff|xóa handoff|reset handoff|compact handoff)\b/.test(lower)
-    || (/\bukit:handoff\b/.test(raw) && /\b(clear|dọn|xóa|reset|compact)\b/.test(lower));
-}
-
-function hasStatusUpdateSignal(lower, raw) {
-  return /\b(update|refresh|write|sync|record|capture|summarize|summarise).{0,64}\b(status\.md|project status|current state|next candidates|session state)\b/.test(lower)
-    || /\b(status\.md|project status).{0,64}\b(update|refresh|write|sync|record|capture|summarize|summarise)\b/.test(lower)
-    || /\b(wrap up|handoff|end this session|ending this session|session summary|before final)\b/.test(lower)
-    || /\b(cap nhat|ghi lai|tong ket|chot session|ban giao).{0,64}\b(status|trang thai|viec tiep theo)\b/.test(lower)
-    || /\b(cập nhật|ghi lại|tổng kết|chốt session|bàn giao).{0,64}\b(status|trạng thái|việc tiếp theo)\b/.test(raw);
-}
-
-function hasOpenEndedStatusSignal(lower, raw) {
-  return /\b(what next|what is next|what's next|next step|next steps|project status|current status|where are we|continue|continue from last session|roadmap|status\.md|task queue|tasks\.md|next queued task|pick next task|work from tasks)\b/.test(lower)
-    || /\b(lam gi tiep|buoc tiep theo|tiep theo lam gi|lam tiep|dang o dau|trang thai project|tinh trang project|task tiep theo|viec tiep theo trong tasks)\b/.test(lower)
-    || /(?<![A-Za-z0-9_])(làm gì tiếp|bước tiếp theo|tiếp theo làm gì|làm tiếp|đang ở đâu|trạng thái project|tình trạng project|task tiếp theo|việc tiếp theo trong tasks)(?![A-Za-z0-9_])/.test(raw);
-}
-
-function hasTaskQueueNextSignal(lower, raw) {
-  return /\b(task queue|tasks\.md|next queued task|pick next task|work from tasks|next task from tasks|ready for ai)\b/.test(lower)
-    || /\b(task tiếp theo|việc tiếp theo trong tasks|làm task trong tasks|lấy task tiếp theo)\b/.test(raw);
-}
-
-function hasConcreteTaskSignal(lower, raw, targetFile, { taskQueueNext = false } = {}) {
-  if (targetFile && !isStatusFileTarget(targetFile) && !(taskQueueNext && isTasksFileTarget(targetFile))) {
-    return true;
-  }
-
-  return /\b(bug|debug|error|crash|broken|failing|stack trace|triage|fix|implement|build|create|add|ship|deliver|refactor|integrate|integration|scaffold|feature|update|change|modify|inject|apply|review|audit|diff|pr feedback|code review|auth|login|api|endpoint|test|spec)\b/.test(lower)
-    || /(?<![A-Za-z0-9_])(sửa|đổi|thay|chỉnh|fix|lỗi|bug|debug|implement|cài|thêm|review|kiểm tra|soát|đăng nhập)(?![A-Za-z0-9_])/.test(raw);
-}
-
-function hasDocsSpecificTaskSignal(lower, raw, targetFile, { taskQueueNext = false } = {}) {
-  if (!targetFile || !isDocsTarget(targetFile)) {
-    return /\b(clean tasks|cleanup tasks|prune tasks|dedupe tasks|clear completed tasks|dọn tasks|dọn task)\b/.test(lower)
-      || /\b(dọn tasks|dọn task|dọn danh sách task|xóa task đã xong)\b/.test(raw);
-  }
-
-  if (taskQueueNext && isTasksFileTarget(targetFile) && !/\b(clean|cleanup|prune|dedupe|edit|template|wording|format|structure)\b/.test(lower)) {
-    return false;
-  }
-
-  const targetName = path.posix.basename(String(targetFile || '').replaceAll('\\', '/')).toLowerCase();
-  const explicitStatusUpdate = hasExplicitStatusUpdateSignal(lower, raw);
-
-  if (!isStatusFileTarget(targetFile)) {
-    if (explicitStatusUpdate && !mentionsTargetDoc(lower, targetName)) {
-      return false;
-    }
-
-    return mentionsTargetDoc(lower, targetName)
-      || /\b(edit|write|improve|document|docs?|readme|changelog|worklog|memory|code map|template|wording|copy|grammar|format|structure|heading|section|handoff notes?)\b/.test(lower)
-      || /(?<![A-Za-z0-9_])(câu chữ|chỉnh|sửa chữ|ngữ pháp|định dạng|cấu trúc|tài liệu|ghi chú bàn giao)(?![A-Za-z0-9_])/.test(raw);
-  }
-
-  return /\b(template|wording|edit|copy|grammar|format|structure|heading|section|docs?)\b/.test(lower)
-    || /(?<![A-Za-z0-9_])(mẫu|câu chữ|chỉnh|sửa chữ|ngữ pháp|định dạng|cấu trúc|tài liệu)(?![A-Za-z0-9_])/.test(raw);
-}
-
-function hasExplicitStatusUpdateSignal(lower, raw) {
-  return /\b(update|refresh|write|sync|record|capture|summarize|summarise).{0,64}\b(status\.md|project status|current state|next candidates|session state)\b/.test(lower)
-    || /\b(status\.md|project status).{0,64}\b(update|refresh|write|sync|record|capture|summarize|summarise)\b/.test(lower)
-    || /\b(cap nhat|ghi lai|tong ket|chot session|ban giao).{0,64}\b(status|trang thai|viec tiep theo)\b/.test(lower)
-    || /\b(cập nhật|ghi lại|tổng kết|chốt session|bàn giao).{0,64}\b(status|trạng thái|việc tiếp theo)\b/.test(raw);
-}
-
-function mentionsTargetDoc(lower, targetName) {
-  if (!targetName) {
-    return false;
-  }
-
-  const escaped = targetName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const withoutExt = escaped.replace(/\\\.md$/i, '');
-  return new RegExp(`\\b(?:${escaped}|${withoutExt})\\b`, 'i').test(lower);
-}
-
-function isStatusFileTarget(targetFile) {
-  return /(?:^|\/)docs\/STATUS\.md$|(?:^|\/)STATUS\.md$/i.test(String(targetFile || ''));
-}
-
-function isTasksFileTarget(targetFile) {
-  return /(?:^|\/)docs\/TASKS\.md$|(?:^|\/)TASKS\.md$/i.test(String(targetFile || ''));
-}
-
-function isDocsTarget(targetFile) {
-  const normalized = String(targetFile || '').replaceAll('\\', '/');
-  return /(?:^|\/)docs\/.+\.md$|(?:^|\/)(?:README|CHANGELOG|AGENTS|CLAUDE|STATUS)\.md$/i.test(normalized);
-}
-
-function shouldUseIndexedContext({ activeSkills = [], targetFile = null } = {}) {
-  if (activeSkills.length === 0) {
-    return Boolean(targetFile);
-  }
-
-  const primarySkill = activeSkills[0] ?? null;
-  const primaryIsStandalone = primarySkill?.contextMode === 'standalone';
-  if (!primaryIsStandalone) {
-    return true;
-  }
-
-  if (isStandaloneNonIndexedTarget(primarySkill, targetFile)) {
-    return false;
-  }
-
-  if (activeSkills.some((skill) => skill?.contextMode !== 'standalone')) {
-    return true;
-  }
-
-  return isCodeIndexedTarget(targetFile);
-}
-
-function isStandaloneNonIndexedTarget(primarySkill, targetFile) {
-  if (typeof targetFile !== 'string' || !targetFile.trim()) {
-    return false;
-  }
-
-  const normalized = targetFile.replaceAll('\\', '/');
-  if (primarySkill?.id === 'docker-packaging') {
-    return /(?:^|\/)(?:Dockerfile|docker-compose(?:\.ya?ml)?|compose\.ya?ml|\.dockerignore)$/i.test(normalized);
-  }
-
-  return false;
-}
-
-function isCodeIndexedTarget(filePath) {
-  if (typeof filePath !== 'string' || !filePath.trim()) {
-    return false;
-  }
-
-  const normalized = filePath.replaceAll('\\', '/');
-  if (/\.(?:[cm]?js|jsx|tsx?|vue|py|rb|go|rs|java|kt|swift|php|cs|c|cc|cpp|cxx|h|hpp|m|mm|scala|sh|bash|zsh|sql|psql|css|scss|sass|less|html|xml|json|ya?ml|toml)$/i.test(normalized)) {
-    return true;
-  }
-
-  return /(?:^|\/)(?:src|test|tests|app|lib|components|pages|screens|layouts|composables|api|routes?|controllers?|services?|db|database|migrations?|prisma|SQL)\//i.test(normalized);
 }
 
 function buildContextRecommendation({
@@ -2293,99 +1688,6 @@ function deriveNextAction({
   };
 }
 
-function deriveDelegationRecommendation({
-  activeSkills = [],
-  routingContext = {},
-  contextRecommendation = null,
-  verificationRecommendation = null,
-  autonomyLevel = 'balanced',
-} = {}) {
-  const skillIds = activeSkills.map((item) => item.id);
-  const lower = `${routingContext.promptText ?? ''}\n${routingContext.commandText ?? ''}`.toLowerCase();
-  const preview = contextRecommendation?.preview ?? {};
-  const contextBreadth = countDelegationContextBreadth(preview);
-  const hasExplicitTarget = Boolean(routingContext.targetFile);
-  const localizedIndexedLane = hasExplicitTarget && contextBreadth > 0 && contextBreadth <= 3;
-  const hasRelatedTests = (preview.relatedTests ?? []).length > 0;
-  const when = contextRecommendation?.command ? 'after-context' : 'now';
-
-  const smallTaskMaintenanceSignal = /\b(?:ukit|docs\/tasks\.md|tasks\.md|task queue|queued tasks?|compact(?:ion)?|summari[sz](?:e|ation)|doc(?:ument)? summary|cleanup|clean up|dọn rác|dọn dẹp|auto[- ]?triage|queue maintenance|small decision|ra quyết định)\b/.test(lower)
-    && /\b(?:task|queue|compact(?:ion)?|summari[sz](?:e|ation)|doc(?:ument)?s?|cleanup|clean up|dọn rác|dọn dẹp|classif(?:y|ication)|triage|maintenance|small decision|ra quyết định)\b/.test(lower);
-  if (smallTaskMaintenanceSignal) {
-    return {
-      hint: 'ukit-small-task-maintainer',
-      when,
-      reason: 'Low-risk UKit maintenance decisions should use the configured small-task model without blocking the main AI flow.',
-    };
-  }
-
-  if (routingContext.taskType === 'trivial') {
-    return null;
-  }
-
-  if (autonomyLevel === 'conservative') {
-    if (
-      skillIds.includes('executing-plans')
-      || /\b(execute this plan|follow this plan|implementation plan|rollout plan|controlled batches?|review checkpoints?|batch execution|execute in batches)\b/.test(lower)
-    ) {
-      return {
-        hint: 'subagent-driven-development',
-        when,
-        reason: 'Explicit plan/batch execution is separable enough for deliberate subagent passes.',
-      };
-    }
-
-    return null;
-  }
-
-  if (
-    skillIds.includes('executing-plans')
-    || /\b(execute this plan|follow this plan|implementation plan|rollout plan|controlled batches?|review checkpoints?|batch execution|execute in batches)\b/.test(lower)
-  ) {
-    return {
-      hint: 'subagent-driven-development',
-      when,
-      reason: 'Explicit plan/batch execution is separable enough for deliberate subagent passes.',
-    };
-  }
-
-  const noisyDebugLane = skillIds.includes('debugging-toolkit') && (
-    Boolean(String(routingContext.commandText ?? '').trim())
-    || /\b(debug|error|crash|stack(?: trace)?|failing|flake|flaky|timeout|triage|root cause)\b/.test(lower)
-    || verificationRecommendation?.executionPolicy?.policyMode === 'confirm-then-broad'
-  );
-  const debugDelegationThreshold = autonomyLevel === 'free-run' ? 3 : 4;
-  if (noisyDebugLane && (!localizedIndexedLane || !hasRelatedTests || contextBreadth >= debugDelegationThreshold)) {
-    return {
-      hint: 'bug-debugger',
-      when,
-      reason: 'A noisy reproduce/trace/fix loop benefits from isolated debugging context.',
-    };
-  }
-
-  const hasImplementationSkill = skillIds.some((id) => DELEGATABLE_IMPLEMENTATION_SKILL_IDS.has(id));
-  const clearImplementationSignal = /\b(implement|build|create|add|ship|deliver|refactor|integrat(?:e|ion)|scaffold|feature)\b/.test(lower);
-  const multiLaneSignal = /\b(multiple|several|parallel|independent|across files|across modules|batch)\b/.test(lower);
-  const featureDelegationTaskType = autonomyLevel === 'free-run'
-    ? (routingContext.taskType === 'non-trivial' || routingContext.taskType === 'simple')
-    : routingContext.taskType === 'non-trivial';
-  const featureDelegationBreadth = autonomyLevel === 'free-run' ? 3 : 4;
-  if (
-    hasImplementationSkill
-    && clearImplementationSignal
-    && featureDelegationTaskType
-    && (autonomyLevel === 'free-run' || !localizedIndexedLane || !hasExplicitTarget || contextBreadth >= featureDelegationBreadth || multiLaneSignal)
-  ) {
-    return {
-      hint: 'feature-implementer',
-      when,
-      reason: 'A broader implementation lane can be delegated without dragging all details through the main context.',
-    };
-  }
-
-  return null;
-}
-
 // --- C89 TASK-005 (SPEC §6 FR-04, §11): typed delegation advice (shadow) ------
 // Wraps the single route owner (deriveDelegationRecommendation above) — never
 // a second router, never a spawn path. Gated on
@@ -2411,228 +1713,6 @@ const DELEGATION_HINT_ROLES = Object.freeze({
   'bug-debugger': { role: 'reasoner', contextMode: 'isolated', reasonCode: 'noisy-debug-loop' },
   'feature-implementer': { role: 'reasoner', contextMode: 'curated', reasonCode: 'broad-implementation-lane' },
 });
-
-/**
- * Typed delegation advice (SPEC §6 FR-04). Reads the deterministic
- * `deriveDelegationRecommendation` verdict and annotates it as the typed
- * shadow receipt {delegate, role, contextMode, confidence, reasonCodes,
- * policyVersion, enforcement} — plus the audit fields hint/stage.
- *
- * `enforcement` is 'advisory' on every shipped host: this lane never spawns
- * and C89-006 owns the host-capability check that could one day mark a lane
- * 'enforced'. Trivial work resolves local by the deterministic fast path —
- * the same `null` the owner returns, typed.
- *
- * @returns {object|null} null when the roleAdvice stage is off/malformed.
- */
-export function deriveTypedDelegationAdvice({
-  activeSkills = [],
-  routingContext = {},
-  contextRecommendation = null,
-  verificationRecommendation = null,
-  autonomyLevel = 'balanced',
-  riskFloor = null,
-  config = null,
-} = {}) {
-  const stage = resolveSubagentOrchestratorStage(config, 'roleAdvice');
-  if (stage === 'off') {
-    return null;
-  }
-
-  const recommendation = deriveDelegationRecommendation({
-    activeSkills,
-    routingContext,
-    contextRecommendation,
-    verificationRecommendation,
-    autonomyLevel,
-  });
-
-  const hint = recommendation?.hint ?? null;
-  const reasonCodes = [];
-  if (routingContext.taskType === 'trivial') {
-    reasonCodes.push('trivial-fast-path');
-  } else if (hint && DELEGATION_HINT_ROLES[hint]) {
-    reasonCodes.push(DELEGATION_HINT_ROLES[hint].reasonCode);
-  } else if (recommendation) {
-    reasonCodes.push('owner-recommendation');
-  } else {
-    reasonCodes.push('no-delegation-signal');
-  }
-  if (riskFloor?.floor === 'high-risk') {
-    reasonCodes.push('risk-floor-high-risk');
-  }
-
-  const delegate = hint !== null;
-  let role = null;
-  let contextMode = null;
-  if (delegate) {
-    if (routingContext.executionMode === 'review-release') {
-      // SPEC §6: reviewer lanes default isolated — the reviewer receives the
-      // task requirements/diff/tests/evidence, not implementer narrative.
-      role = 'reviewer';
-      contextMode = 'isolated';
-      reasonCodes.push('review-release-lane');
-    } else {
-      const mapped = DELEGATION_HINT_ROLES[hint] ?? { role: 'reasoner', contextMode: 'curated' };
-      role = mapped.role;
-      contextMode = mapped.contextMode;
-    }
-  }
-
-  const confidence = routingContext.taskType === 'trivial'
-    ? 0.95
-    : delegate ? 0.9 : 0.6;
-
-  return {
-    delegate,
-    role,
-    contextMode,
-    confidence,
-    reasonCodes,
-    policyVersion: DELEGATION_ADVICE_POLICY_VERSION,
-    enforcement: 'advisory',
-    stage,
-    hint,
-  };
-}
-
-function delegationRiskFloorSignals(routeSummary) {
-  const codes = routeSummary?.riskFloor?.codes;
-  return Array.isArray(codes) ? codes : [];
-}
-
-/**
- * Optional bounded consult + recorded override for the typed advice (SPEC §6).
- * The unic-decision question is one owner-bounded choice over the role
- * shortlist — enum-only, redacted, never tools/spawn. Any auth rejection,
- * timeout, invalid or off-shortlist answer lands on `advice.model` as a typed
- * outcome; the deterministic fields are never rewritten and no receipt write
- * is silent (appendReceipt seam fires whenever a consult ran).
- *
- * The main-agent override is recorded verbatim (role + reason) when the role
- * is in the enum — stored for the later accepting lane; it never mutates the
- * deterministic advice. The hard risk floor is deterministic state on the
- * advice itself, so conflicting model noise can never flip a local route.
- *
- * Returns true when the route was annotated (a consult ran or an override was
- * recorded); false when no advice exists or the consult never ran.
- */
-export async function applyRoleAdviceConsult({
-  routeSummary = null,
-  config = null,
-  ask = null,
-  appendReceipt = null,
-  override = null,
-  now = () => Date.now(),
-} = {}) {
-  const advice = routeSummary?.delegationAdvice;
-  if (!advice || typeof advice !== 'object') {
-    return false;
-  }
-
-  if (override && typeof override === 'object'
-    && DELEGATION_ADVICE_ROLES.includes(override.role)
-    && typeof override.reason === 'string' && override.reason.trim()) {
-    advice.override = { role: override.role, reason: override.reason.trim() };
-  }
-
-  const emit = (receipt) => {
-    if (typeof appendReceipt !== 'function') return;
-    try {
-      const pending = appendReceipt(receipt);
-      if (pending?.catch) pending.catch(() => {});
-    } catch {
-      // Receipt loss is advisory — the typed advice stands regardless.
-    }
-  };
-
-  // Local routes never consult — there is no role to suggest and the
-  // deterministic fast path needs no shadow annotation.
-  if (advice.delegate !== true || typeof advice.role !== 'string') {
-    return true;
-  }
-
-  // An explicit ask seam is the consult consent; the ambient path only builds
-  // a client when the decision plane itself is enabled, so a role-advice-only
-  // config never triggers endpoint work.
-  const explicitAsk = typeof ask === 'function';
-  if (!explicitAsk && resolveDecisionPlaneStage(config) === 'off') {
-    return true;
-  }
-
-  // Owner-bounded shortlist: the model may only answer inside the
-  // deterministic candidate set — a singleton when the owner has one role.
-  const candidates = [advice.role];
-  const batch = {
-    batchId: `role-advice-${now().toString(36)}`,
-    boundary: 'role-advice',
-    deadlineMs: Math.max(
-      500,
-      Number.isFinite(config?.decisionPlane?.timeoutMs) ? config.decisionPlane.timeoutMs : 2000,
-    ),
-    statePacket: {
-      stateVersion: 1,
-      taskClass: routeSummary?.routingContext?.taskType ?? 'unknown',
-      execution: routeSummary?.executionMode ? { mode: routeSummary.executionMode } : {},
-      riskSignals: delegationRiskFloorSignals(routeSummary),
-    },
-    questions: [
-      {
-        decisionKey: DELEGATION_ADVICE_DECISION_KEY,
-        kind: 'choice',
-        instruction: 'Pick the delegation role from the owner-bounded shortlist.',
-        candidates,
-      },
-    ],
-  };
-
-  let result = null;
-  try {
-    result = await ask({ batch });
-  } catch {
-    result = null;
-  }
-  if (!result) {
-    result = { status: 'unavailable', fallbackCode: 'ask-failed', answers: [] };
-  }
-
-  // Fold the typed outcome: only a valid in-shortlist answer becomes a
-  // suggestion; everything else keeps suggestedRole null with a fallback code.
-  const answers = Array.isArray(result.answers) ? result.answers : [];
-  let suggestedRole = null;
-  for (const answer of answers) {
-    if (answer?.decisionKey !== DELEGATION_ADVICE_DECISION_KEY) continue;
-    if (answer?.validationStatus !== 'valid') continue;
-    const value = typeof answer?.value === 'string' ? answer.value.trim() : null;
-    if (value && candidates.includes(value)) {
-      suggestedRole = value;
-    }
-  }
-  const outcomeClass = typeof result.status === 'string' ? result.status : 'unavailable';
-  advice.model = {
-    status: outcomeClass,
-    suggestedRole,
-    agreement: suggestedRole === null
-      ? 'unknown'
-      : suggestedRole === advice.role ? 'agree' : 'disagree',
-    fallbackCode: result.fallbackCode
-      ?? (suggestedRole === null && outcomeClass === 'accepted' ? 'off-shortlist' : null),
-  };
-
-  emit({
-    kind: outcomeClass === 'unavailable' ? 'fallback' : 'shadow',
-    boundary: 'role-advice',
-    stage: advice.stage,
-    outcomeClass,
-    checkpoint: `role-advice batch=${batch.batchId}`,
-    latencyClass: result.latencyClass ?? 'unknown',
-    decisionKeys: [DELEGATION_ADVICE_DECISION_KEY],
-    agreement: advice.model.agreement,
-    fallbackCode: advice.model.fallbackCode,
-    now: now(),
-  });
-  return true;
-}
 
 function deriveContextIntent({ promptText, commandText, targetFile, selectedIds }) {
   if (promptText.trim()) {
@@ -2718,28 +1798,6 @@ function buildHelperCommand({
   return parts.join(' ');
 }
 
-function isTestLikeFile(filePath) {
-  return /\.(test|spec)\.[a-z0-9]+$/i.test(filePath)
-    || /(^|\/)(?:__tests__|tests?|specs?)\//i.test(filePath);
-}
-
-function summarizeCompactList(values, limit = 2) {
-  const normalized = unique(values);
-  return {
-    items: normalized.slice(0, limit),
-    total: normalized.length,
-  };
-}
-
-function countDelegationContextBreadth(preview = {}) {
-  return unique([
-    ...(preview.primaryTargets ?? []),
-    ...(preview.analogFiles ?? []),
-    ...(preview.sharedAbstractions ?? []),
-    ...(preview.relatedTests ?? []),
-  ]).length;
-}
-
 function formatCompactSegment(label, summary) {
   const items = summary?.items ?? [];
   if (items.length === 0) {
@@ -2775,10 +1833,6 @@ function compactHelperHint(command) {
   }
 
   return parts.join(' ');
-}
-
-function stripShellQuotes(value) {
-  return String(value ?? '').replace(/^['"]|['"]$/g, '');
 }
 
 function normalizeRelativeFile(rootDir, rawFilePath) {
@@ -2855,19 +1909,6 @@ async function findUnreadableIndexArtifact(rootDir) {
   }
   indexProbeCache.set(cacheKey, unreadable);
   return unreadable;
-}
-
-async function pathExists(filePath) {
-  try {
-    await fs.access(filePath);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-function unique(values) {
-  return [...new Set(values.filter(Boolean))];
 }
 
 const HANDOFF_BUDGET_MAX_LINES = 200;
@@ -2981,3 +2022,5 @@ const DELEGATABLE_IMPLEMENTATION_SKILL_IDS = new Set([
   'postgres',
   'sql-optimization-patterns',
 ]);
+
+export { applyRoleAdviceConsult, classifyAdvisorRequest, deriveTypedDelegationAdvice, formatModelRolesBlock, shouldEmitPrincipleIndex };

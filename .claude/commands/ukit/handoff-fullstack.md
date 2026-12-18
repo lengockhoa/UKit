@@ -412,7 +412,7 @@ gone, contradicting reports):
 
 The run must keep itself alive without the human watching.
 
-- **No Stop gate (UKit v4):** Stop never refuses or re-prompts. The executor itself carries the
+- **Stop gate (v3.9 semantics, finite):** the completion gate may re-prompt a premature stop (capped, released on owner STOP / real blocker). The executor itself carries the
   run forward: after each completed step it updates `RUN.md` and runs the next eligible step.
   When RUN.md carries `ExitPredicate:`, only write `Phase: done` once the predicate evaluates true.
   An idle host keeps the cursor open; the SessionStart compact/resume hook or an explicit

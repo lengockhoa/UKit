@@ -55,10 +55,9 @@ async function predicateFixture(command = 'yarn test', ...statuses) {
     try {
       const snapshot = JSON.stringify(state);
       const key = evidencePromptKey(state);
-      // Continuation budget is bound to the ORIGINAL prompt identity: a projected prompt must not reset it.
-      const spent = { ...ledger, promptKey: key, continuationCount: 6, notified: true, continuationRequestKey: 'older-router-key' };
-      const result = evaluateCompletion({ state: { ...state, requestKey: 'rekeyed-by-router' }, ledger: spent, cwd: repo.root });
-      expect(result.capped).toBe(true);
+      // The verdict is keyed to the ORIGINAL prompt identity: a router re-key and the projected prompt must not change it.
+      const result = evaluateCompletion({ state: { ...state, requestKey: 'rekeyed-by-router' }, ledger: { ...ledger, promptKey: key }, cwd: repo.root });
+      expect(result.complete).not.toBe(true);
       expect(result.missingEvidence).toContain('release-publication');
       expect(JSON.stringify(state)).toBe(snapshot);
       expect(state.routingContext.lastExplicitUserPromptText).toBe(explicitPredicatePrompt);
@@ -159,6 +158,7 @@ describe('conditional release native receipt lifecycle', () => {
       fs.writeFileSync(path.join(root, '.claude/skills/debugging-toolkit/SKILL.md'), '# debugging');
       fs.mkdirSync(path.join(root, '.claude/ukit/index'), { recursive: true });
       fs.copyFileSync(catalog, path.join(root, '.claude/ukit/index/route-catalog.mjs'));
+      fs.copyFileSync(path.join(path.dirname(catalog), 'lane-signals.mjs'), path.join(root, '.claude/ukit/index/lane-signals.mjs'));
       fs.cpSync(path.resolve('template_project/.claude/ukit/runtime'), path.join(root, '.claude/ukit/runtime'), { recursive: true });
       const r = spawnSync(hook, [], { cwd: root, env: { ...process.env, CLAUDE_PROJECT_DIR: root }, input: JSON.stringify({ session_id: 'conditional', prompt }), encoding: 'utf8' });
       expect(r.status).toBe(0);
@@ -187,6 +187,7 @@ describe('conditional release native receipt lifecycle', () => {
     try {
       fs.mkdirSync(path.join(root, '.claude/ukit/index'), { recursive: true });
       fs.copyFileSync(catalog, path.join(root, '.claude/ukit/index/route-catalog.mjs'));
+      fs.copyFileSync(path.join(path.dirname(catalog), 'lane-signals.mjs'), path.join(root, '.claude/ukit/index/lane-signals.mjs'));
       fs.cpSync(path.resolve('template_project/.claude/ukit/runtime'), path.join(root, '.claude/ukit/runtime'), { recursive: true });
       const conditionalPrompt = 'Verify the release pipeline end to end. If the full verifier passes, publish to npm.';
       const routed = spawnSync(hook, [], { cwd: root, env: { ...process.env, CLAUDE_PROJECT_DIR: root },
@@ -209,6 +210,7 @@ describe('conditional release native receipt lifecycle', () => {
     try {
       fs.mkdirSync(path.join(root, '.claude/ukit/index'), { recursive: true });
       fs.copyFileSync(catalog, path.join(root, '.claude/ukit/index/route-catalog.mjs'));
+      fs.copyFileSync(path.join(path.dirname(catalog), 'lane-signals.mjs'), path.join(root, '.claude/ukit/index/lane-signals.mjs'));
       fs.cpSync(path.resolve('template_project/.claude/ukit/runtime'), path.join(root, '.claude/ukit/runtime'), { recursive: true });
       const route = (text) => {
         const result = spawnSync(hook, [], { cwd: root, env: { ...process.env, CLAUDE_PROJECT_DIR: root },

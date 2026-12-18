@@ -1,11 +1,12 @@
 // End-to-end: the REAL ci-check.mjs CLI against a real local git repo + bare origin and a fake `gh`
 // on PATH. Nothing here touches the network or GitHub. Skipped on Windows (fake gh is a shebang script).
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, afterAll } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { cloneTree } from '../helpers/fastFixture.js';
 import { workflowReferencedPaths } from '../../template_project/.claude/ukit/index/ci-check.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -32,7 +33,23 @@ process.exit(1);
 const git = (cwd, ...args) => spawnSync('git', args, { cwd, encoding: 'utf8' });
 let tmp; let proj; let fakeDir; let env;
 
+// Golden tree for the default workflow: built once with real git (init, commit, push to the bare origin), then cloned
+// copy-on-write per case; only the origin URL (an absolute path inside .git/config) is re-pointed.
+let goldenTmp = null;
 function setup(workflowText = REAL_WF) {
+  if (workflowText === REAL_WF) {
+    if (!goldenTmp) { const keep = { tmp, proj, fakeDir, env }; goldenTmp = buildTree(workflowText); ({ tmp, proj, fakeDir, env } = keep); }
+    tmp = fs.realpathSync(cloneTree(goldenTmp, path.join(fs.realpathSync(os.tmpdir()), `ci-cli-${process.pid}-${Math.random().toString(36).slice(2)}`)));
+    proj = path.join(tmp, 'proj'); fakeDir = path.join(tmp, 'fake');
+    const origin = path.join(tmp, 'origin.git');
+    git(proj, 'remote', 'set-url', 'origin', origin);
+    env = { ...process.env, PATH: `${path.join(tmp, 'bin')}${path.delimiter}${process.env.PATH}`, GH_FAKE_DIR: fakeDir, HOME: tmp, USERPROFILE: tmp };
+    return JSON.parse(fs.readFileSync(path.join(fakeDir, 'scenario.json'), 'utf8')).sha;
+  }
+  buildTree(workflowText);
+  return JSON.parse(fs.readFileSync(path.join(fakeDir, 'scenario.json'), 'utf8')).sha;
+}
+function buildTree(workflowText) {
   tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ci-cli-')));
   const origin = path.join(tmp, 'origin.git');
   proj = path.join(tmp, 'proj');
@@ -52,8 +69,9 @@ function setup(workflowText = REAL_WF) {
   fs.mkdirSync(path.join(proj, '.ukit/storage'), { recursive: true });
   fs.writeFileSync(path.join(proj, '.ukit/storage/config.json'), JSON.stringify({ ciCheck: { discoverDelayMs: 1, discoverAttempts: 2 } }));
   env = { ...process.env, PATH: `${path.join(tmp, 'bin')}${path.delimiter}${process.env.PATH}`, GH_FAKE_DIR: fakeDir, HOME: tmp, USERPROFILE: tmp };
-  return sha;
+  return tmp;
 }
+afterAll(() => { if (goldenTmp) fs.rmSync(goldenTmp, { recursive: true, force: true }); });
 const scenario = (patch) => fs.writeFileSync(path.join(fakeDir, 'scenario.json'), JSON.stringify({ ...JSON.parse(fs.readFileSync(path.join(fakeDir, 'scenario.json'), 'utf8')), ...patch }));
 const ghCalls = () => (fs.existsSync(path.join(fakeDir, 'calls.log')) ? fs.readFileSync(path.join(fakeDir, 'calls.log'), 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
 const dispatchCount = () => ghCalls().filter((c) => c[0] === 'workflow' && c[1] === 'run').length;

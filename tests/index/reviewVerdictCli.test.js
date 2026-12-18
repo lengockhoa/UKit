@@ -20,7 +20,6 @@ const CLI_PATH = path.join(
   'template_project', '.claude', 'ukit', 'index', 'review-verdict.mjs',
 );
 const loadCliModule = () => import('../../template_project/.claude/ukit/index/review-verdict.mjs');
-const loadSrcModule = () => import('../../src/decision/reviewVerdict.js');
 
 const FINDINGS = [
   { id: 'F1', severity: 'critical', file: 'src/a.js', line: 12, claim: 'Null deref on empty list' },
@@ -248,38 +247,6 @@ describe('review-verdict.mjs — malformed input never throws', () => {
   });
 });
 
-describe('producer parity — mirror vs src/decision/reviewVerdict.js', () => {
-  it('same batch/questions on shared findings', async () => {
-    const cli = await loadCliModule();
-    const src = await loadSrcModule();
-    for (const mode of ['solo', 'panel']) {
-      const a = cli.buildReviewVerdictBatch({ findings: FINDINGS, mode });
-      const b = src.buildReviewVerdictBatch({ findings: FINDINGS, mode });
-      expect(a.batch).toEqual(b.batch);
-      expect(a.findings).toEqual(b.findings);
-    }
-    expect(cli.deriveDeterministicVerdict(FINDINGS))
-      .toBe(src.deriveDeterministicVerdict(FINDINGS));
-    expect(cli.deriveDeterministicBucket({ severity: 'minor' }))
-      .toBe(src.deriveDeterministicBucket({ severity: 'minor' }));
-  });
-
-  it('same fold on a shared parsed response', async () => {
-    const cli = await loadCliModule();
-    const src = await loadSrcModule();
-    const { questions, findings } = src.buildReviewVerdictBatch({ findings: FINDINGS });
-    const parsed = {
-      status: 'partial',
-      answers: [
-        { decisionKey: 'review.verdict.v1', kind: 'choice', value: 'APPROVED', validationStatus: 'valid' },
-        { decisionKey: 'review.finding-bucket.v1#F1', kind: 'choice', value: 'Act on', validationStatus: 'valid' },
-      ],
-    };
-    void questions;
-    expect(cli.parseVerdictAnswer(parsed, { findings }))
-      .toEqual(src.parseVerdictAnswer(parsed, { findings }));
-  });
-});
 describe('review-verdict.mjs main-gate — symlinked invocation', () => {
   // Installed mirrors reach the CLI through a symlinked directory
   // (.codex/ukit -> ../.claude/ukit): argv[1] carries the symlink path while
@@ -323,8 +290,7 @@ describe('review-verdict.mjs — fail-closed beyond display bounds', () => {
 
   it('verdict/verdictStatus stay paired: a trailing invalid verdict answer resets the valid one', async () => {
     const cli = await loadCliModule();
-    const src = await loadSrcModule();
-    for (const mod of [cli, src]) {
+    for (const mod of [cli]) {
       const folded = mod.parseVerdictAnswer(
         {
           status: 'partial',

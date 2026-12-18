@@ -1,7 +1,9 @@
 // Mission prompt journal, Level A (WP1). Contract, for other workers:
 //   recordPrompt({projectRoot, sessionKey, text, origin='user'|'system', engine, ownerStop, missionId?, ts?})
 //       -> Promise<{ok, prompt, missionId, eventOk}>   never throws
-//     1. redactText BEFORE anything is persisted; text capped at 32 KiB (truncated=true);
+//     1. redactText BEFORE anything is persisted; inline text capped at 32 KiB (truncated=true). A longer prompt's
+//        full redacted text is kept beside the journal (<mid>/prompts/<promptId>.txt, fullRef + fullSha256) so a
+//        long master survives intact; readPromptText returns it (verified by hash), else the inline text.
 //        textSha256 is the sha256 of the ORIGINAL text (pre-redaction, pre-cap) so duplicates are detectable
 //        without storing secrets.
 //     2. lock-free fsync append to <mid>/journal*.jsonl (promptId claimed with O_EXCL) -- the prompt is on
@@ -11,7 +13,10 @@
 //     System prompts (origin:'system') are journaled but callers must not classify them.
 //   getPrompt(projectRoot, missionId, promptId) -> record | null
 //   listPrompts(projectRoot, missionId, {from, to, origin}={}) -> record[] sorted by numeric prompt order
+//   readPromptText(projectRoot, missionId, recordOrId) -> {text, complete}  full redacted text when available
+import { detectLanguage } from './language.mjs';
 import crypto from 'node:crypto';
+import fs from 'node:fs';
 import path from 'node:path';
 import { redactText } from './redact.mjs';
 import {
@@ -32,11 +37,28 @@ export async function recordPrompt(input = {}) {
     const buf = Buffer.from(redacted, 'utf8');
     const truncated = buf.length > PROMPT_TEXT_CAP;
     let text = truncated ? buf.subarray(0, PROMPT_TEXT_CAP).toString('utf8').replace(/�+$/, '') : redacted;
-    const promptId = claimPromptId(projectRoot, mid);
+    // V5-01 (345): a crash between the side-file write and the journal append leaves an orphan prompts/P-n.txt (no
+    // journal record). A retry of the same text adopts that promptId instead of writing a duplicate P-(n+1).
+    const orphan = truncated ? findOrphanSource(projectRoot, mid, buf) : null;
+    const promptId = orphan || claimPromptId(projectRoot, mid);
+    let full = null;
+    if (truncated) {
+      // Full redacted text, written before the journal record so a record never points at a missing file.
+      const rel = path.join('prompts', `${promptId}.txt`);
+      try {
+        const file = path.join(missionDir(projectRoot, mid), rel);
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        const tmp = `${file}.${process.pid}.tmp`;
+        const fd = fs.openSync(tmp, 'w', 0o600);
+        try { fs.writeSync(fd, buf); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+        fs.renameSync(tmp, file);
+        full = { fullRef: rel.split(path.sep).join('/'), fullSha256: crypto.createHash('sha256').update(buf).digest('hex'), fullBytes: buf.length };
+      } catch { full = null; }
+    }
     const prompt = {
       v: 1, promptId, missionId: mid, seq: num(promptId), ts: input.ts || Date.now(), sessionKey, engine,
       ...(typeof input.sessionId === 'string' && input.sessionId ? { sessionIdHash: crypto.createHash('sha256').update(input.sessionId).digest('hex') } : {}),
-      text, textSha256: crypto.createHash('sha256').update(original).digest('hex'), truncated, redactions,
+      lang: detectLanguage(original).lang, text, textSha256: crypto.createHash('sha256').update(original).digest('hex'), truncated, ...(full || {}), redactions,
       origin: origin === 'system' ? 'system' : 'user', ownerStop: Boolean(ownerStop),
     };
     const base = path.join(missionDir(projectRoot, mid), 'journal');
@@ -48,6 +70,20 @@ export async function recordPrompt(input = {}) {
     });
     return { ok: true, prompt, missionId: mid, eventOk: Boolean(ev.ok) };
   } catch (e) { return { ok: false, reason: 'error', error: String(e?.message || e) }; }
+}
+
+function findOrphanSource(projectRoot, mid, buf) {
+  try {
+    const dir = path.join(missionDir(projectRoot, mid), 'prompts');
+    const want = crypto.createHash('sha256').update(buf).digest('hex');
+    const journaled = new Set(all(projectRoot, mid).map((p) => p.promptId));
+    for (const f of fs.readdirSync(dir)) {
+      const m = /^(P-\d+)\.txt$/.exec(f);
+      if (!m || journaled.has(m[1])) continue;
+      if (crypto.createHash('sha256').update(fs.readFileSync(path.join(dir, f))).digest('hex') === want) return m[1];
+    }
+  } catch { /* no prompts dir yet */ }
+  return null;
 }
 
 function all(projectRoot, mid) {
@@ -66,4 +102,23 @@ export function listPrompts(projectRoot, missionId, { from, to, origin } = {}) {
     return all(projectRoot, missionId).filter((p) => (from == null || num(p.promptId) >= num(from))
       && (to == null || num(p.promptId) <= num(to)) && (!origin || p.origin === origin));
   } catch { return []; }
+}
+
+// Full redacted prompt text: the side file when the record has one and its hash matches, otherwise the inline
+// (possibly truncated) text. complete=false means only a prefix survives (pre-5.0 records or a lost side file).
+export function readPromptText(projectRoot, missionId, recordOrId) {
+  try {
+    const p = typeof recordOrId === 'string' ? getPrompt(projectRoot, missionId, recordOrId) : recordOrId;
+    if (!p) return { text: null, complete: false };
+    // V5-01 (265): a record belongs to ONE mission; a foreign record (or its digest) never reads this mission's files.
+    if (p.missionId && p.missionId !== missionId) return { text: null, complete: false };
+    if (!p.truncated) return { text: p.text, complete: true };
+    if (p.fullRef && /^prompts\/P-\d+\.txt$/.test(p.fullRef)) {
+      // A lost side file falls back to the inline prefix (also when looked up by id), never to text:null.
+      let buf = null;
+      try { buf = fs.readFileSync(path.join(missionDir(projectRoot, missionId), p.fullRef)); } catch { /* lost side file */ }
+      if (buf && crypto.createHash('sha256').update(buf).digest('hex') === p.fullSha256) return { text: buf.toString('utf8'), complete: true };
+    }
+    return { text: p.text, complete: false };
+  } catch { return { text: typeof recordOrId === 'object' ? recordOrId?.text ?? null : null, complete: false }; }
 }

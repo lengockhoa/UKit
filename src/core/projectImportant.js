@@ -374,7 +374,8 @@ export async function inspectProjectImportantWiring(projectRoot, options = {}) {
   try {
     const st = await lstat(hookPath);
     hookInstalled = st.isFile();
-    hookExecutable = hookInstalled && (st.mode & 0o111) !== 0;
+    // Windows has no POSIX exec bit (Node reports 0o666/0o444); hosts launch hooks via bash.
+    hookExecutable = hookInstalled && (process.platform === 'win32' || (st.mode & 0o111) !== 0);
   } catch {
     // absent
   }

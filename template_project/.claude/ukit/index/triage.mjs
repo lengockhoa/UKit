@@ -29,10 +29,13 @@ if (!signature) {
     indexGeneratedAtMs,
     signature,
   });
-  const cached = await readRecentCacheEntry(cachePath, requestKey, {
+  const hit = await readRecentCacheEntry(cachePath, requestKey, {
     maxEntries: DEFAULT_RECENT_CACHE_MAX_ENTRIES,
     touch: true,
   });
+  // A cargo recommendation also depends on Cargo.lock / rust-toolchain / manifests, which are outside this key:
+  // never reuse a cached cargo command — recompute it (and overwrite the entry) so it follows those inputs.
+  const cached = /^cargo\b/.test(String(hit?.result?.recommendedTestCommand ?? '')) ? null : hit;
   const result = cached?.result
     ?? await triageBug({ rootDir, signature });
 

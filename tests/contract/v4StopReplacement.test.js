@@ -1,5 +1,5 @@
 // UKit v4 Stop replacement — focused contract tests (owner decision 2026-12-06).
-// 1. Ending a turn is allowed: no Stop-family registration; legacy entry points are neutral (exit 0, empty stdout).
+// 1. The Stop completion gate is registered again (v3.9 semantics; owner decision: restore it in full).
 // 2. Owner STOP is enforced at pre-tool and by the executor, not by Stop.
 // 3. Autonomous progress: step A completing makes step B the executor's next action (no Stop refusal involved).
 // 4. Concrete dangerous mutations are refused at the operation boundary with action + category + rule ID only.
@@ -15,72 +15,52 @@ import { cleanRoots, setup, feed } from '../mission/_wp3-helpers.js';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const T = (p) => path.join(ROOT, 'template_project', p);
-const STOP_FAMILY = ['Stop', 'SubagentStop', 'TaskCompleted', 'TeammateIdle'];
 const tmpDirs = [];
 const tmp = () => { const d = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-v4c-'))); tmpDirs.push(d); return d; };
 afterEach(() => { cleanRoots(); while (tmpDirs.length) fs.rmSync(tmpDirs.pop(), { recursive: true, force: true }); });
 
-describe('1. Stop never blocks and never requests another turn', () => {
-  it('template settings register no Stop-family hook and nothing references the retired gate', () => {
+describe('1. Stop completion gate is registered (v3.9 semantics restored)', () => {
+  it('template settings register the Stop gate through the hook chain runner', () => {
     const settings = JSON.parse(fs.readFileSync(T('.claude/settings.json'), 'utf8'));
-    for (const e of STOP_FAMILY) expect(settings.hooks[e], e).toBeUndefined();
-    expect(JSON.stringify(settings.hooks)).not.toMatch(/completion-gate|stop-coordinator/);
+    expect(JSON.stringify(settings.hooks.Stop)).toMatch(/completion-gate\.sh/);
+    for (const e of ['SubagentStop', 'TaskCompleted', 'TeammateIdle']) expect(settings.hooks[e], e).toBeUndefined();
   });
 
-  it('retired Stop machinery is gone from the package payload', () => {
-    for (const f of ['.claude/ukit/runtime/stop-coordinator.mjs', '.claude/ukit/runtime/loop-state.mjs', '.claude/ukit/runtime/usage-capture.mjs', '.claude/ukit/uiux/stop-reminder.mjs']) {
-      expect(fs.existsSync(T(f)), f).toBe(false);
+  it('the Stop machinery ships in the package payload', () => {
+    for (const f of ['.claude/ukit/runtime/stop-coordinator.mjs', '.claude/ukit/runtime/stop-handback.mjs', '.claude/ukit/runtime/loop-state.mjs', '.claude/ukit/runtime/usage-capture.mjs', '.claude/ukit/uiux/stop-reminder.mjs']) {
+      expect(fs.existsSync(T(f)), f).toBe(true);
     }
   });
 
-  it.each(['completion-gate.sh', 'task-watchdog.sh'])('legacy %s registration settles neutrally for every Stop-family event', (hook) => {
+  it('completion-gate.sh is a thin delegate to the coordinator, not a neutral shim', () => {
+    const body = fs.readFileSync(T('.claude/hooks/completion-gate.sh'), 'utf8');
+    expect(body).toMatch(/stop-coordinator\.mjs/);
+  });
+
+  it('a read-only turn on an empty project releases (exit 0, no block)', () => {
     const project = tmp();
-    for (const event of STOP_FAMILY) {
-      for (const active of [false, true]) {
-        const r = spawnSync('bash', [T(`.claude/hooks/${hook}`)], {
-          input: JSON.stringify({ hook_event_name: event, session_id: 's', stop_hook_active: active, transcript_path: '/nonexistent' }),
-          env: { ...process.env, CLAUDE_PROJECT_DIR: project }, encoding: 'utf8', timeout: 15000,
-        });
-        expect(r.status, `${hook}/${event}`).toBe(0);
-        expect(r.stdout, `${hook}/${event}`).toBe('');
-        expect(r.stderr).not.toMatch(/block|continue/i);
-      }
-    }
+    const r = spawnSync('bash', [T('.claude/hooks/completion-gate.sh')], {
+      input: JSON.stringify({ hook_event_name: 'Stop', session_id: 's', stop_hook_active: false, transcript_path: '/nonexistent' }),
+      env: { ...process.env, CLAUDE_PROJECT_DIR: project }, encoding: 'utf8', timeout: 30000,
+    });
+    expect(r.status).toBe(0);
+    expect(r.stdout).not.toMatch(/"decision"\s*:\s*"block"/);
   });
 
-  it('the shim imports nothing and spawns nothing (static contract)', () => {
-    const body = fs.readFileSync(T('.claude/hooks/completion-gate.sh'), 'utf8').split('\n').filter((l) => !l.startsWith('#') && l.trim());
-    expect(body).toEqual(['exit 0']);
-  });
-
-  it('OMP session_stop observer returns undefined and queues no message (main and subagent)', async () => {
+  it('OMP session_stop releases a clean session without queuing a message', async () => {
     const { runSessionStop } = await import(T('.omp/hooks/pre/ukit-bridge.js'));
     const project = tmp();
-    for (const subagent of [false, true]) {
-      const sent = [];
-      const pi = { exec: async () => ({ code: 0, stdout: '', stderr: '' }), sendMessage: (m) => sent.push(m), sendUserMessage: (m) => sent.push(m), logger: { warn() {}, info() {} } };
-      const ctx = { cwd: project, sessionManager: { getSessionId: () => 'S', getSessionFile: () => path.join(project, 'S.jsonl') }, ...(subagent ? { parentSessionId: 'P' } : {}) };
-      expect(await runSessionStop(pi, { type: 'session_stop', session_id: 'S' }, { projectRoot: project, context: ctx })).toBeUndefined();
-      expect(sent).toEqual([]);
-    }
+    const sent = [];
+    const pi = { exec: async () => ({ code: 0, stdout: '', stderr: '' }), sendMessage: (m) => sent.push(m), sendUserMessage: (m) => sent.push(m), logger: { warn() {}, info() {} } };
+    const ctx = { cwd: project, sessionManager: { getSessionId: () => 'S', getSessionFile: () => path.join(project, 'S.jsonl') } };
+    expect(await runSessionStop(pi, { type: 'session_stop', session_id: 'S' }, { projectRoot: project, context: ctx })).toBeUndefined();
+    expect(sent).toEqual([]);
   });
 
-  it('OMP observer failure is swallowed (no throw becomes a block)', async () => {
+  it('OMP observer failure is swallowed (no throw escapes session_stop)', async () => {
     const { runSessionStop } = await import(T('.omp/hooks/pre/ukit-bridge.js'));
-    const pi = { exec: async () => { throw new Error('boom'); }, sendMessage() { throw new Error('must not send'); }, logger: { warn() {} } };
+    const pi = { exec: async () => { throw new Error('boom'); }, sendMessage() {}, logger: { warn() {} } };
     await expect(runSessionStop(pi, null, { projectRoot: '/nonexistent/ukit', context: null })).resolves.toBeUndefined();
-  });
-
-  it('measured: zero Stop-triggered model turns across a simulated 25-turn session', () => {
-    const settings = JSON.parse(fs.readFileSync(T('.claude/settings.json'), 'utf8'));
-    let continuations = 0;
-    for (let turn = 0; turn < 25; turn += 1) {
-      for (const e of STOP_FAMILY) for (const group of settings.hooks[e] || []) for (const h of group.hooks || []) {
-        const r = spawnSync('sh', ['-c', h.command], { input: '{}', encoding: 'utf8' });
-        if (r.status === 2 || /"decision"\s*:\s*"block"|"continue"|additionalContext/.test(r.stdout)) continuations += 1;
-      }
-    }
-    expect(continuations).toBe(0);
   });
 });
 

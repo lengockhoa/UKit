@@ -50,7 +50,7 @@ const MAX_POLICY_VERSION_CHARS = 128;
 // Process-wide latches: a recorder boot is a process, so "once per boot" is
 // module-level — the same granularity resolveStage operates at. The REPORT
 // latch is separate from the SEEN latch (TASK-C91-015, W3-OB2): consumers
-// like sessionBoot.js create a fresh recorder per emit, so a per-recorder
+// like observability-emit.mjs create a fresh recorder per emit, so a per-recorder
 // `config_invalid_reported` flag re-reported the aggregate every time.
 let samplingConfigInvalidSeen = false;
 let samplingConfigInvalidReportedFlag = false;

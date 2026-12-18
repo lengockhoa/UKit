@@ -13,6 +13,7 @@ function route(prompt, i) {
   fs.writeFileSync(path.join(tmp, '.claude/skills/postgres/SKILL.md'), '---\nname: postgres\n---\n');
   fs.mkdirSync(path.join(tmp, '.claude/ukit/index'), { recursive: true });
   fs.copyFileSync(path.join(ROOT, 'template_project/.claude/ukit/index/route-catalog.mjs'), path.join(tmp, '.claude/ukit/index/route-catalog.mjs'));
+  fs.copyFileSync(path.join(ROOT, 'template_project/.claude/ukit/index/lane-signals.mjs'), path.join(tmp, '.claude/ukit/index/lane-signals.mjs'));
   try {
     execFileSync(HOOK, [], { cwd: tmp, env: { ...process.env, CLAUDE_PROJECT_DIR: tmp }, input: JSON.stringify({ session_id: `s${i}`, prompt }), encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] });
   } catch { /* hook degrades to exit 0 */ }

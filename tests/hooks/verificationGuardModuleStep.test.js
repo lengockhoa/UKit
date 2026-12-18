@@ -34,15 +34,12 @@ describe('verification-guard in-proc module step', () => {
     ['broad test command gets the targeted-first advisory', 'fresh', mk('yarn test'), true],
     ['targeted command passes', 'fresh', mk('yarn vitest run tests/other.test.js'), false],
     ['stale state passes', 'stale', mk('yarn test'), false],
-  ])('%s — identical to the .sh wrapper', (_name, freshness, input, expectAdvice) => {
-    const outs = ['verification-guard.sh', 'verification-guard.mjs'].map((step) => {
-      fs.rmSync(PROGRESS, { force: true });
-      setState(freshness === 'fresh' ? Date.now() : Date.now() - 3 * 3600 * 1000);
-      return run(step, input);
-    });
-    expect(outs[1].status).toBe(outs[0].status);
-    expect(outs[1].stdout).toBe(outs[0].stdout);
-    expect(/ADVISORY: Run targeted verification first/.test(outs[1].stdout)).toBe(expectAdvice);
+  ])('%s', (_name, freshness, input, expectAdvice) => {
+    fs.rmSync(PROGRESS, { force: true });
+    setState(freshness === 'fresh' ? Date.now() : Date.now() - 3 * 3600 * 1000);
+    const out = run('verification-guard.mjs', input);
+    expect(out.status).toBe(0);
+    expect(/ADVISORY: Run targeted verification first/.test(out.stdout)).toBe(expectAdvice);
   });
 
   it('runHook returns the advisory and never writes fd 1', async () => {

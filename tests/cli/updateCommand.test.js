@@ -11,7 +11,16 @@ vi.mock('../../src/core/update.js', () => ({
 
 import { updateUkit, runInstallAfterUpdate, runAdvisorRefreshAfterUpdate, readInstalledGlobalVersion } from '../../src/core/update.js';
 
-const base = { packageVersion: '1.6.2' };
+// runUpdate defaults cwd to process.cwd() (this repo, which has .claude/ukit), so the real preflight +
+// createUpdateSnapshot would write update-snapshots into the checkout on every no-flag case. Stub the
+// safety layer; updateSafety.test.js covers the real snapshot behaviour against temp projects.
+const safety = {
+  preflightUpdate: vi.fn(async () => ({ ok: true, problems: [] })),
+  createUpdateSnapshot: vi.fn(async () => ({ dir: '/nonexistent/update-snapshot' })),
+  restoreUpdateSnapshot: vi.fn(async () => ({ ok: true, restored: 0, failures: [], mismatches: [] })),
+  refreshAdvisor: (...args) => runAdvisorRefreshAfterUpdate(...args),
+};
+const base = { packageVersion: '1.6.2', safety };
 
 beforeEach(() => {
   vi.clearAllMocks();

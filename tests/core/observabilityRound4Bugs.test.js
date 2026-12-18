@@ -6,7 +6,6 @@ import path from 'node:path';
 import { redactString, containsForbiddenContent } from '../../src/core/observability/privacy/redaction.js';
 import { promote } from '../../src/core/agentRuntime/promotion.js';
 import { verifyManifest, buildManifest } from '../../src/core/observability/support/manifest.js';
-import { evaluateCompletionEvidence } from '../../src/core/agentRuntime/completionGate.js';
 import { maybeRefreshSupport, lastProjectionStampPath } from '../../src/core/observability/support/schedule.js';
 import { detectAnomalies } from '../../src/core/observability/analytics/anomalies.js';
 
@@ -58,14 +57,6 @@ describe('verifyManifest: inherited property names are not listed entries', () =
     expect(res.ok).toBe(false);
     expect(res.reason).toBe('unlisted_entries');
     expect(res.details.unlisted.sort()).toEqual(['constructor', 'toString']);
-  });
-});
-
-describe('completionGate: null requirement entries', () => {
-  it('does not throw and reports the unknown requirement as missing', () => {
-    const r = evaluateCompletionEvidence({ requirements: [null], checks: [{ requirementId: 'x', status: 'passed' }] });
-    expect(r.verdict).toBe('MORE_EVIDENCE');
-    expect(r.missing).toEqual(['unknown']);
   });
 });
 

@@ -30,7 +30,7 @@ function stageHookTree(hookName, { extraRuntime = {} } = {}) {
   fs.mkdirSync(hooksDir, { recursive: true });
   fs.mkdirSync(runtimeDir, { recursive: true });
   fs.copyFileSync(path.join(TEMPLATE_HOOKS, hookName), path.join(hooksDir, hookName));
-  for (const helper of ['hook-input.sh', 'hook-telemetry.sh', 'async-lock.mjs']) {
+  for (const helper of ['hook-input.sh', 'hook-telemetry.sh', 'async-lock.mjs', 'skill-router-core.mjs']) {
     const src = path.join(TEMPLATE_RUNTIME, helper);
     if (fs.existsSync(src)) fs.copyFileSync(src, path.join(runtimeDir, helper));
   }
@@ -58,6 +58,8 @@ function runHook(hookPath, { env = {}, stdin = '', deadlineMs = 20000 } = {}) {
       clearTimeout(killer);
       resolve({ status: code, timedOut: false, stdout, stderr });
     });
+    // A hook may exit on its fast path before reading stdin; that EPIPE is not a hook failure.
+    child.stdin.on('error', (e) => { if (e.code !== 'EPIPE') throw e; });
     if (stdin) child.stdin.write(stdin);
     child.stdin.end();
   });
@@ -71,36 +73,6 @@ function stdoutJson(stdout) {
   }
   return null;
 }
-
-describe('BUG-C23-05: hardcap internal-error catch announces the fail-open degrade', () => {
-  it('throwing compact-threshold runtime -> exit 0 + stdout systemMessage', async () => {
-    const { dir, hookPath } = stageHookTree('context-hardcap-gate.sh', {
-      extraRuntime: {
-        // The .sh is a staging wrapper; the gate logic lives in the shared core module.
-        'context-hardcap-core.mjs': fs.readFileSync(path.join(TEMPLATE_RUNTIME, 'context-hardcap-core.mjs'), 'utf8'),
-        // Importable module whose evaluation path throws inside the gate's try block.
-        'compact-threshold.mjs': [
-          'export function buildCompactPressureState() { throw new Error("c23-05 injected internal error"); }',
-          'export function syncCompactPressureStateWithTranscript(s) { return { state: s }; }',
-          'export function writeCompactPressureState(_p, s) { return s; }',
-          'export function buildCompactThresholds() { return { hardCapTokens: 500000 }; }',
-        ].join('\n'),
-      },
-    });
-    const projectRoot = path.join(dir, 'proj');
-    fs.mkdirSync(projectRoot, { recursive: true });
-    const result = await runHook(hookPath, {
-      env: { CLAUDE_PROJECT_DIR: projectRoot },
-      stdin: '{"tool_name":"Edit","tool_input":{"file_path":"/tmp/x.js"},"session_id":"s1"}',
-    });
-    expect(result.timedOut).toBe(false);
-    expect(result.status).toBe(0);
-    const json = stdoutJson(result.stdout);
-    expect(json, `stdout was: ${result.stdout}`).not.toBeNull();
-    expect(typeof json.systemMessage).toBe('string');
-    expect(json.systemMessage).toContain('internal error');
-  });
-});
 
 describe('BUG-C23-07: advisory-hook error paths announce instead of silent exit', () => {
   it('vision-router: failing extractor -> stdout systemMessage + exit 0', async () => {
@@ -138,6 +110,8 @@ describe('BUG-C23-07: advisory-hook error paths announce instead of silent exit'
       path.join(TEMPLATE_INDEX, 'route-catalog.mjs'),
       path.join(indexDir, 'route-catalog.mjs'),
     );
+    fs.copyFileSync(path.join(TEMPLATE_INDEX, 'lane-signals.mjs'), path.join(indexDir, 'lane-signals.mjs'));
+    fs.copyFileSync(path.join(TEMPLATE_INDEX, 'publication-intent.mjs'), path.join(indexDir, 'publication-intent.mjs'));
     fs.mkdirSync(path.join(projectRoot, '.claude', 'skills', 'code-review'), { recursive: true });
     fs.writeFileSync(
       path.join(projectRoot, '.claude', 'skills', 'code-review', 'SKILL.md'),
@@ -243,6 +217,8 @@ describe('BUG-C23-15: route-audit lock saturation stages entries, never drops th
       }, null, 2)}\n`,
     );
     fs.copyFileSync(ROUTE_CATALOG, path.join(ukitDir, 'index', 'route-catalog.mjs'));
+    fs.copyFileSync(path.join(path.dirname(ROUTE_CATALOG), 'lane-signals.mjs'), path.join(ukitDir, 'index', 'lane-signals.mjs'));
+    fs.copyFileSync(path.join(path.dirname(ROUTE_CATALOG), 'publication-intent.mjs'), path.join(ukitDir, 'index', 'publication-intent.mjs'));
     fs.mkdirSync(path.join(projectRoot, '.claude', 'skills', 'code-review'), { recursive: true });
     fs.writeFileSync(
       path.join(projectRoot, '.claude', 'skills', 'code-review', 'SKILL.md'),

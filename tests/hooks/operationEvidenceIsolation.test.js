@@ -140,28 +140,6 @@ describe('task-scoped operational proof', () => {
     await record(receipt('state'));
     expect((await gate()).complete).toBe(true);
   });
-  it('does not overlay a previous task continuation sidecar on the active task', async () => {
-    await record({ kind: 'source', success: true, file: 'other.js', ts: Date.now() }, state('task-b'));
-    const sidecar = path.join(root, '.ukit/storage/cache/exec-ledger/operation-isolation.json.continuations.json');
-    fs.writeFileSync(sidecar, JSON.stringify({ taskInstanceId: 'task-a', continuationCount: 99, notified: true, lastContinuationAt: Date.now() + 1000 }));
-    const ledger = await readExecutionLedger(root, payload);
-    expect(ledger.continuationCount).not.toBe(99);
-    expect(ledger.notified).not.toBe(true);
-  });
-  it('contended continuation starts a fresh budget for a new task', async () => {
-    await record({ kind: 'source', success: true, file: 'other.js', ts: Date.now() }, state('task-a'));
-    const target = path.join(root, '.ukit/storage/cache/exec-ledger/operation-isolation.json');
-    const oldLedger = JSON.parse(fs.readFileSync(target, 'utf8'));
-    fs.writeFileSync(target, JSON.stringify({ ...oldLedger, continuationCount: 99, notified: true }));
-    fs.mkdirSync(`${target}.lock`);
-    fs.writeFileSync(`${target}.lock/owner`, JSON.stringify({ pid: 1, token: 'fixture', ts: Date.now() }));
-    fs.mkdirSync(`${target}.journal`);
-    await recordLedgerEvent({ type: 'continuation' }, { projectRoot: root, payload, routeState: state('task-b'), deadlineMs: 50 });
-    const sidecar = JSON.parse(fs.readFileSync(`${target}.continuations.json`, 'utf8'));
-    expect(sidecar.taskInstanceId).toBe('task-b');
-    expect(sidecar.continuationCount).toBe(1);
-    expect(sidecar.notified).toBe(false);
-  });
   it('rejects an old-task journal before applying its evidence', async () => {
     await record({ kind: 'source', success: true, file: 'other.js', ts: Date.now() }, state('task-b'));
     const journal = path.join(root, '.ukit/storage/cache/exec-ledger/operation-isolation.json.journal');

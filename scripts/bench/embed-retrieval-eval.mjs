@@ -47,7 +47,7 @@ const CASES = [
   // holdout — never used to tune anything
   q('createDecisionClient', 'src/decision/client.js', 'exact', 'en', 'holdout'),
   q('how does memory recall rerank notes with the decision model', 'src/core/memory/recallLanes.js', 'feature', 'en', 'holdout'),
-  q('review findings get triaged into act on, consider or dismissed', ['src/decision/reviewVerdict.js', 'template_project/.claude/ukit/index/review-verdict.mjs'], 'feature', 'en', 'holdout'),
+  q('review findings get triaged into act on, consider or dismissed', ['template_project/.claude/ukit/index/review-verdict.mjs'], 'feature', 'en', 'holdout'),
   q('fix loop lặp lại nhiều lần thì escalate lên lane khác ở đâu', 'src/index/fixLoopEscalation.js', 'feature', 'mixed', 'holdout'),
   q('which package manager does the project use, detect yarn or npm', 'src/core/packageManager.js', 'reuse', 'en', 'holdout'),
   q('đặc tả giao thức decision batch nằm ở đâu', 'docs/pstack/UNIC_DECISION_SPEC.md', 'docs', 'vi', 'holdout'),

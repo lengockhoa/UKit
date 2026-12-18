@@ -1,0 +1,46 @@
+# Rust crate gate for the native backend (native/Cargo.toml workspace).
+# MANUAL ONLY: workflow_dispatch is the sole trigger. Read-only token, no secrets.
+# `cargo test` is blocking. fmt/clippy run non-blocking until verified clean on a toolchain
+# runner (cargo was unavailable when this was added); promote them by removing continue-on-error.
+name: native-rust-ci
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-rust-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  cargo:
+    name: cargo (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    defaults:
+      run:
+        shell: bash
+        working-directory: native
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Toolchain
+        run: |
+          rustup toolchain install stable --profile minimal -c rustfmt -c clippy
+          rustup default stable
+          cargo --version
+      - name: cargo fmt --check
+        continue-on-error: true
+        run: cargo fmt --all -- --check
+      - name: cargo clippy -D warnings
+        continue-on-error: true
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: cargo test
+        run: cargo test --workspace

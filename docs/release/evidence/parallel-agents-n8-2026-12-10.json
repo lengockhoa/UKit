@@ -1,0 +1,77 @@
+{
+  "note": "V5-12 n=1/4/8 machine-contention bench (yarn test:release-core per agent) on one 10-CPU macOS host, 2026-12-10, candidate 5.2.28 pre-fix. Every n=1/n=4 agent exited 1 on one candidate test bug (Journey K stub npm lacked the new post-publish dist-tag/integrity answers; fixed before release), so those runs are timing-valid but not green. n=8: all 8 agents hit the 30-min level deadline (SIGKILL, class timeout) with load average ~39 on 10 CPUs: 8 concurrent full suites do not fit this host inside 30 min.",
+  "cpuCount": 10,
+  "recommended": 4,
+  "measurementConditions": {
+    "loadAvgStart": [
+      2.6083984375,
+      2.26318359375,
+      3.322265625
+    ],
+    "loadAvgEnd": [
+      32.310546875,
+      35.369140625,
+      38.95263671875
+    ],
+    "startedAt": "2026-12-09T20:59:25.902Z",
+    "finishedAt": "2026-12-09T22:07:01.359Z",
+    "cpuCount": 10
+  },
+  "levels": [
+    {
+      "n": 1,
+      "wallClockMs": 777435,
+      "slowdownFactor": 1,
+      "perRunCost": 777435,
+      "failures": 1,
+      "failureClasses": {
+        "non-zero-exit": 1
+      },
+      "timedOut": false,
+      "concurrencyHighWaterMark": 1,
+      "agentDurationsMs": [
+        777433
+      ]
+    },
+    {
+      "n": 4,
+      "wallClockMs": 1478024,
+      "slowdownFactor": 1.9,
+      "perRunCost": 369506,
+      "failures": 4,
+      "failureClasses": {
+        "non-zero-exit": 4
+      },
+      "timedOut": false,
+      "concurrencyHighWaterMark": 4,
+      "agentDurationsMs": [
+        1395314,
+        1398073,
+        1478022,
+        1414779
+      ]
+    },
+    {
+      "n": 8,
+      "wallClockMs": 1799993,
+      "slowdownFactor": 2.32,
+      "perRunCost": 224999,
+      "failures": 8,
+      "failureClasses": {
+        "timeout": 8
+      },
+      "timedOut": true,
+      "concurrencyHighWaterMark": 8,
+      "agentDurationsMs": [
+        1799945,
+        1799950,
+        1799950,
+        1799950,
+        1799950,
+        1799949,
+        1799950,
+        1799949
+      ]
+    }
+  ]
+}

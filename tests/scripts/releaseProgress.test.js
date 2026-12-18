@@ -4,6 +4,9 @@ import os from 'node:os';
 import path from 'node:path';
 import ReleaseProgress from '../../scripts/release/progress-reporter.mjs';
 import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const REPO_ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
 it('records discovered but uncollected files as unfinished', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-progress-discovery-'));
@@ -19,12 +22,12 @@ it('records discovered but uncollected files as unfinished', () => {
 it('keeps separate start/teardown records for consecutive files on one worker', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-progress-worker-'));
   try {
-    const setup = path.resolve('tests/setup/isolated-home.mjs');
-    const reporter = path.resolve('scripts/release/progress-reporter.mjs');
+    const setup = path.join(REPO_ROOT_DIR, 'tests/setup/isolated-home.mjs');
+    const reporter = path.join(REPO_ROOT_DIR, 'scripts/release/progress-reporter.mjs');
     fs.writeFileSync(path.join(dir, 'vitest.config.mjs'), `export default { test: { include: ['*.test.js'], maxWorkers: 1, minWorkers: 1, setupFiles: [${JSON.stringify(setup)}], reporters: [${JSON.stringify(reporter)}] } };`);
-    for (const name of ['first', 'second']) fs.writeFileSync(path.join(dir, `${name}.test.js`), `import { it, expect } from ${JSON.stringify(path.resolve('node_modules/vitest/dist/index.js'))}; it('tiny', () => expect(1).toBe(1));`);
+    for (const name of ['first', 'second']) fs.writeFileSync(path.join(dir, `${name}.test.js`), `import { it, expect } from ${JSON.stringify(path.join(REPO_ROOT_DIR, 'node_modules/vitest/dist/index.js'))}; it('tiny', () => expect(1).toBe(1));`);
     const output = path.join(dir, 'progress.json');
-    const result = spawnSync(process.execPath, [path.resolve('node_modules/vitest/vitest.mjs'), 'run', '--root', dir, '--config', path.join(dir, 'vitest.config.mjs')], {
+    const result = spawnSync(process.execPath, [path.join(REPO_ROOT_DIR, 'node_modules/vitest/vitest.mjs'), 'run', '--root', dir, '--config', path.join(dir, 'vitest.config.mjs')], {
       env: { ...process.env, UKIT_VERIFY_PROGRESS_FILE: output }, encoding: 'utf8', timeout: 15000,
     });
     expect(result.status, result.stdout + result.stderr).toBe(0);

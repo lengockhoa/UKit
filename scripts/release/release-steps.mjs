@@ -7,9 +7,27 @@ import os from 'node:os';
 // Ships with verify-release.mjs so installed --post-publish checks can load.
 export const npmCacheDir = path.join(os.tmpdir(), 'ukit-npm-cache');
 
-export const CORE_BATCHES = 4;
+// 5 (was 4): with the adaptive heavy cap at 3 lanes, handoff (~195 s) + 4 x ~200 s batches left a second
+// ~200 s wave on two lanes while the third idled (5.1.6: 469 s). Five ~165 s batches pack 3 lanes evenly
+// (list-scheduling model: 426 -> 366 s at 3 lanes, 620 -> 538 s at 2). Same file set, every file runs once.
+export const CORE_BATCHES = 5;
 
 export const releaseSteps = [
+  {
+    // TRC: design-time test audit over every test file added/changed this release cycle
+    // (since the newest tag) — budgets, fixture teardown, real paths. New-file errors fail the gate.
+    label: 'Test design audit (files changed since last tag)',
+    command: 'yarn',
+    args: ['test:audit-cycle'],
+    env: process.env,
+  },
+  {
+    // Repo-wide cheap gate: src/ modules with no importer anywhere (--strict exits 1 on orphans).
+    label: 'Dead-code check (no orphan src modules)',
+    command: 'yarn',
+    args: ['dead-code:strict'],
+    env: process.env,
+  },
   {
     label: 'Rendered instructions up to date (fix: yarn docs:render)',
     command: 'yarn',
@@ -20,6 +38,13 @@ export const releaseSteps = [
     label: 'Live documentation preflight (headers, budgets, current status)',
     command: 'yarn',
     args: ['vitest', 'run', 'tests/consistency/liveStateDocs.test.js', 'tests/consistency/advisorStatusDocs.test.js'],
+    env: process.env,
+  },
+  {
+    // Deterministic template skill audit: frontmatter, unique names, non-empty trigger descriptions, referenced files exist.
+    label: 'Skill audit (template skills: frontmatter, names, triggers, references)',
+    command: 'yarn',
+    args: ['skill:audit:template'],
     env: process.env,
   },
   {
@@ -48,8 +73,8 @@ export const releaseSteps = [
     env: process.env,
   },
   ...Array.from({ length: CORE_BATCHES }, (_, i) => ({
-    // Same file set as `yarn test:release-core`, split so no single step nears the per-step deadline.
-    label: `Core test suite (batch ${i + 1}/${CORE_BATCHES})`,
+    // Same file set as `yarn test:release-core`; the lanes share one chunk queue (run-core-batch.mjs) and each stays under the per-step deadline.
+    label: `Core test suite (lane ${i + 1}/${CORE_BATCHES})`,
     command: 'yarn',
     args: ['test:release-core-batch', String(i + 1), String(CORE_BATCHES)],
     env: process.env,

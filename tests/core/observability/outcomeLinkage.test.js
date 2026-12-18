@@ -6,10 +6,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 // A3 (C100 O8) — outcome.observed carries agent/model/provider linkage. Fields are nullable and
 // additive: an unsupplied value is null (UNKNOWN), never 0 and never inferred from a model name.
-// Both the package-source builder and the installed mirror must agree.
+// The shipped mirror is the only implementation.
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
-const SRC = await import(pathToFileURL(path.join(ROOT, 'src/core/observability/emit/sessionBoot.js')).href);
 const MIRROR = await import(pathToFileURL(path.join(ROOT, 'template_project/.claude/ukit/runtime/observability-emit.mjs')).href);
 
 const LINKAGE_KEYS = ['agentId', 'parentAgentId', 'agentType', 'model', 'provider'];
@@ -17,7 +16,7 @@ let tmpDir;
 beforeEach(() => { tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'a3-linkage-')); });
 afterEach(() => { fs.rmSync(tmpDir, { recursive: true, force: true }); });
 
-describe.each([['src', SRC], ['mirror', MIRROR]])('outcome linkage (%s builder)', (_name, mod) => {
+describe.each([['mirror', MIRROR]])('outcome linkage (%s builder)', (_name, mod) => {
   it('defaults every linkage field to null when nothing is supplied', () => {
     const { payload } = mod.buildOutcomeObservedRecord({ outcome: { verdict: 'VERIFIED' }, projectRoot: tmpDir, payload: { session_id: 's1' } });
     for (const key of LINKAGE_KEYS) expect(payload[key]).toBeNull();
@@ -53,14 +52,5 @@ describe.each([['src', SRC], ['mirror', MIRROR]])('outcome linkage (%s builder)'
     const { payload } = mod.buildOutcomeObservedRecord({ outcome: { verdict: 'BLOCKED', source: 't' }, projectRoot: tmpDir, payload: { session_id: 's1' } });
     expect(payload).toMatchObject({ verdict: 'BLOCKED', source: 't', enforcement: 'enforced' });
     expect(payload.outcomeId).toMatch(/^oc-/);
-  });
-});
-
-describe('outcome linkage parity', () => {
-  it('src and mirror produce the same linkage values for the same input', () => {
-    const input = { outcome: { verdict: 'VERIFIED', provider: 'gw' }, projectRoot: tmpDir, payload: { session_id: 's1', agent_id: 'a', model: 'm' } };
-    const a = SRC.buildOutcomeObservedRecord(input).payload;
-    const b = MIRROR.buildOutcomeObservedRecord(input).payload;
-    for (const key of LINKAGE_KEYS) expect(b[key]).toBe(a[key]);
   });
 });

@@ -47,9 +47,8 @@ import { requestBatch, parseBatchResponse } from './unic-decision.mjs';
 import { appendDecisionReceipt } from '../runtime/execution-ledger.mjs';
 
 // ---------------------------------------------------------------------------
-// Review-verdict logic — literal port of src/decision/reviewVerdict.js.
-// Parity is locked by tests/index/reviewVerdictCli.test.js; edit both or
-// neither.
+// Review-verdict logic — this file is the single implementation (the former
+// src/decision/reviewVerdict.js twin was removed as tests-only).
 // ---------------------------------------------------------------------------
 
 const VERDICT_CANDIDATES = Object.freeze([
@@ -96,7 +95,11 @@ function collapseWhitespace(text) {
 }
 
 function truncate(text, max) {
-  return text.length > max ? `${text.slice(0, max - 1)}…` : text;
+  if (text.length <= max) return text;
+  let end = max - 1;
+  // Do not split a surrogate pair at the cut.
+  if (/[\ud800-\udbff]/.test(text[end - 1] ?? '') && /[\udc00-\udfff]/.test(text[end] ?? '')) end -= 1;
+  return `${text.slice(0, end)}…`;
 }
 
 function normalizeSeverity(raw) {

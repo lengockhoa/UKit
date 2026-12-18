@@ -104,7 +104,6 @@ function isNonEmptyString(value) {
 
 // --- FR-003 (BL-005): shared semantic names + record builder --------------
 //
-// The parity-locked pair src/core/observability/emit/sessionBoot.js ↔
 // template_project/.claude/ukit/runtime/observability-emit.mjs emits the
 // same record shape the recorder's startSpan() produces (recorder.js) —
 // these names are the single canonical vocabulary for both emit paths.

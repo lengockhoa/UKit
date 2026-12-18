@@ -1,0 +1,152 @@
+{
+  "id": "v5-04-live-8way-2026-12-09",
+  "requirementRange": "V5-04 301-320",
+  "date": "2026-12-09",
+  "host": {
+    "engine": "Claude Code",
+    "launchPath": "Agent tool -> PreToolUse hook mission-capture.mjs -> dispatchStep -> dispatchStart (UKit cap MAX_SUBAGENTS=8)",
+    "subagentType": "Explore",
+    "model": "haiku",
+    "effectiveCap": 8,
+    "configCap": "orchestration.maxConcurrentSubagents unset (default 8)",
+    "rootTask": "one goal (G-ac3080cd1e) on one mission journal"
+  },
+  "measurement": "node scripts/bench/v5-04-dispatch-overlap.mjs --mission <mission dir> --since <run start>: pairs dispatch/dispatch.end by toolUseId from the mission journal",
+  "run1": {
+    "result": "FAIL — peak 7: the 8th real agent was denied over-cap",
+    "rootCause": "a finished agent (earlier session work) had its dispatch.end spooled to pending.jsonl on a mission-lock timeout; drainSpool had no caller, so the finished dispatch kept its slot until STALE_RUNNING_MS (6 h)",
+    "fix": "dispatchStart drains the spool before counting slots (goal.mjs) + regression test tests/mission/dispatchCap.test.js \"a spooled dispatch.end frees its slot before the next start counts\" (fails without the fix)",
+    "dispatches": 9,
+    "completed": 7,
+    "overCapDenied": 2,
+    "peakConcurrent": 7,
+    "peakHeldMs": 3340,
+    "intervalsMs": [
+      {
+        "lane": "V5-04 live lane 1",
+        "startMs": 0,
+        "endMs": 34653,
+        "status": "completed"
+      },
+      {
+        "lane": "V5-04 live lane 2",
+        "startMs": 1571,
+        "endMs": 11684,
+        "status": "completed"
+      },
+      {
+        "lane": "V5-04 live lane 3",
+        "startMs": 2964,
+        "endMs": 12504,
+        "status": "completed"
+      },
+      {
+        "lane": "V5-04 live lane 4",
+        "startMs": 4447,
+        "endMs": 21532,
+        "status": "completed"
+      },
+      {
+        "lane": "V5-04 live lane 5",
+        "startMs": 5656,
+        "endMs": 22334,
+        "status": "completed"
+      },
+      {
+        "lane": "V5-04 live lane 6",
+        "startMs": 6914,
+        "endMs": 23958,
+        "status": "completed"
+      },
+      {
+        "lane": "V5-04 live lane 7",
+        "startMs": 8344,
+        "endMs": 23140,
+        "status": "completed"
+      },
+      {
+        "lane": "V5-04 live lane 8",
+        "startMs": 9713,
+        "endMs": 9713,
+        "status": "over-cap"
+      },
+      {
+        "lane": "V5-04 live lane 9 over-cap",
+        "startMs": 10886,
+        "endMs": 10886,
+        "status": "over-cap"
+      }
+    ]
+  },
+  "run2": {
+    "result": "PASS — 8 real subagents active at once on one root task; the 9th was denied over-cap with the cap message; every useful result returned (directory entry counts)",
+    "dispatches": 9,
+    "completed": 8,
+    "overCapDenied": 1,
+    "peakConcurrent": 8,
+    "peakHeldMs": 1636,
+    "intervalsMs": [
+      {
+        "lane": "V5-04 run2 lane 1",
+        "startMs": 0,
+        "endMs": 10598,
+        "status": "completed"
+      },
+      {
+        "lane": "V5-04 run2 lane 2",
+        "startMs": 1214,
+        "endMs": 11451,
+        "status": "completed"
+      },
+      {
+        "lane": "V5-04 run2 lane 3",
+        "startMs": 2537,
+        "endMs": 20264,
+        "status": "completed"
+      },
+      {
+        "lane": "V5-04 run2 lane 4",
+        "startMs": 3817,
+        "endMs": 19464,
+        "status": "completed"
+      },
+      {
+        "lane": "V5-04 run2 lane 5",
+        "startMs": 5130,
+        "endMs": 21060,
+        "status": "completed"
+      },
+      {
+        "lane": "V5-04 run2 lane 6",
+        "startMs": 6385,
+        "endMs": 22654,
+        "status": "completed"
+      },
+      {
+        "lane": "V5-04 run2 lane 7",
+        "startMs": 7630,
+        "endMs": 21853,
+        "status": "completed"
+      },
+      {
+        "lane": "V5-04 run2 lane 8",
+        "startMs": 8962,
+        "endMs": 23454,
+        "status": "completed"
+      },
+      {
+        "lane": "V5-04 run2 lane 9 over-cap",
+        "startMs": 9803,
+        "endMs": 9803,
+        "status": "over-cap"
+      }
+    ]
+  },
+  "notExercised": [
+    "queueing: UKit denies the 9th (fail-closed) instead of queueing it; automatic launch after a slot frees is not implemented — the caller must re-dispatch (310-312)",
+    "nested launch from inside a subagent (Explore agents have no Agent tool) (313-314)",
+    "connectivity interruption / takeover reconciliation on a live host (315-316)",
+    "Codex and omp live 8-way (Codex multi_agent not intercepted by hooks; omp batch shape inferred)",
+    "assignments were lightweight read-only lookups (6-30 s); heavy coding workers under 8-way overlap were not run"
+  ]
+}

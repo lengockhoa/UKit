@@ -10,7 +10,7 @@ import { spawn as nodeSpawn, execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { scanText } from './sensitive-value-scanner.mjs';
 import { URL_CRED_RE, redactBearer } from './mission/redact.mjs';
-import { userGoalSection, projectRules, runAdvise, renderAdvice, cancelAdvisor, semanticTokens, jaccard, STAGES } from './sol-advisor.mjs';
+import { userGoalSection, projectRules, runAdvise, renderAdvice, cancelAdvisor, semanticTokens, jaccard, STAGES, readAdvisorState, advisorSummary, sensitivePath } from './sol-advisor.mjs';
 
 const SCHEMA = 'ukit-sol-review/1';
 const HINT = 'Trong lúc đó task vẫn chạy tiếp theo default của UKit.';
@@ -640,6 +640,21 @@ export function isReviewerUnavailable(reason) {
   const r = String(reason || '');
   return r === 'timeout' || r === 'spawn-error' || (/^exit-/.test(r) && UNAVAILABLE_RE.test(r));
 }
+// Same distinct codes as sol-advisor's unavailableCode: timeout|quota|auth|no-cli|error.
+export function reviewerUnavailableCode(reason) {
+  const r = String(reason || '');
+  if (r === 'timeout') return 'timeout';
+  if (r === 'spawn-error') return 'no-cli';
+  if (/quota|rate.?limit|\b429\b|insufficient_quota|too many requests/i.test(r)) return 'quota';
+  if (/unauthori[sz]ed|\bauth|not logged in|login/i.test(r)) return 'auth';
+  return 'error';
+}
+// Exact recovery condition per rejected-result kind (V5-07): what the primary does next so a fresh result can land.
+const REJECT_RECOVERY = Object.freeze({
+  stale: 'candidate changed while the review ran (diff or plan differs from the one reviewed): rerun the same phase on the current candidate; this result was discarded and changed nothing',
+  late: 'a newer review job superseded this one: use the newer job result; this result was discarded',
+  cancelled: 'the task was cancelled or the owner said STOP: no rerun until the owner restarts review',
+});
 const UNAVAILABLE_NOTE = 'Sol unavailable — not an approval and not a block: continue the allowed work with your own verification and tell the owner Sol did not review.';
 
 // Informational only (advisor model, 3.7.8): Sol's verdict never grants or withholds permission to edit source.
@@ -729,14 +744,6 @@ function untracked(cwd) {
 }
 
 // ---------- bundle ----------
-function sensitivePath(rel) {
-  const p = rel.split(path.sep).join('/');
-  const b = path.posix.basename(p);
-  if (/^\.env/i.test(b) && b !== '.env.example') return true;
-  if (/\.(pem|key|p12)$/i.test(b) || /^credentials/i.test(b)) return true;
-  if ((/^id_(rsa|dsa|ecdsa|ed25519)/i.test(b) && !/\.pub$/i.test(b)) || /\.pfx$/i.test(b) || /^\.(npmrc|netrc|pgpass|git-credentials)$/i.test(b)) return true;
-  return p.startsWith('.ukit/storage/') || p.startsWith('.claude/ukit/');
-}
 
 // The name-status listing (sensitive filter) and the patch are taken at different times; if the
 // listing changed in between, the patch may include files the filter never saw -> omit it.
@@ -1054,7 +1061,25 @@ function spawnCodex(args, spawnImpl, env) {
 }
 
 // ---------- runReview ----------
-export async function runReview({ projectRoot, sessionId, phase, planText, fingerprint, counter = null, question = '', evidenceText = '', spawn = nodeSpawn, now = () => Date.now() }) {
+export async function runReview(opts) {
+  // V5-19: fail-open span (sol:plan / sol:final) around the whole review call; never changes the result or throws.
+  let span = null;
+  try {
+    const { startSpan } = await import('./hook-span.mjs');
+    const ph = ['plan', 'final'].includes(opts?.phase) ? opts.phase : 'review';
+    span = await startSpan(opts.projectRoot, opts.sessionId, `sol:${ph}`, { event: 'sol' });
+  } catch { /* telemetry only */ }
+  let status = 'error';
+  try {
+    const res = await runReviewInner(opts);
+    status = res?.status || 'ok';
+    return res;
+  } finally {
+    try { await span?.end(status); } catch { /* telemetry only */ }
+  }
+}
+
+async function runReviewInner({ projectRoot, sessionId, phase, planText, fingerprint, counter = null, question = '', evidenceText = '', spawn = nodeSpawn, now = () => Date.now() }) {
   const cfg = readSolReviewConfig(projectRoot);
   let s0 = readSolState(projectRoot, sessionId);
   let taskId = s0?.activeTaskId;
@@ -1149,7 +1174,7 @@ export async function runReview({ projectRoot, sessionId, phase, planText, finge
       }
     }
     if ((ph.failStreak || 0) >= 3 && ph.failKey === key) { early = ph.failUnavailable
-      ? { status: 'unavailable', reason: 'reviewer-unavailable: 3 consecutive failures', note: UNAVAILABLE_NOTE }
+      ? { status: 'unavailable', unavailableReason: reviewerUnavailableCode(t[phase]?.reviewerUnavailable?.reason), reason: 'reviewer-unavailable: 3 consecutive failures', note: UNAVAILABLE_NOTE }
       : { status: 'failed', reason: 'reviewer-unavailable: 3 consecutive failures — report it to the owner as a blocker; retry only after a change' }; return NOWRITE; }
     const { n: fresh } = applyCounters(ph, counters);
     const ids = ph.findings.length ? pendingCounters(ph) : [];
@@ -1173,10 +1198,10 @@ export async function runReview({ projectRoot, sessionId, phase, planText, finge
   if (early) return early;
   const setJob = (patch) => mutate(projectRoot, sessionId, (s) => {
     const j = s.tasks[taskId]?.jobs.find((x) => x.id === jobId);
-    if (j) Object.assign(j, patch);
+    if (j) { Object.assign(j, patch); if (patch.status && patch.status !== 'running' && !j.endedAt) j.endedAt = new Date().toISOString(); }
   });
 
-  const failRound = (patch) => { setJob(patch); mutate(projectRoot, sessionId, (s) => { const ph = s.tasks[taskId] && ensureLedger(s.tasks[taskId], phase); if (ph) { ph.failStreak = (ph.failStreak || 0) + 1; ph.failKey = key; ph.failUnavailable = isReviewerUnavailable(patch.reason); if (ph.failUnavailable) { const tk = s.tasks[taskId]; if (tk[phase]) tk[phase].reviewerUnavailable = { at: new Date().toISOString(), reason: String(patch.reason).slice(0, 200) }; } } }); return isReviewerUnavailable(patch.reason) ? { status: 'unavailable', reason: patch.reason, note: UNAVAILABLE_NOTE } : { status: patch.status, reason: patch.reason }; };
+  const failRound = (patch) => { setJob(patch); mutate(projectRoot, sessionId, (s) => { const ph = s.tasks[taskId] && ensureLedger(s.tasks[taskId], phase); if (ph) { ph.failStreak = (ph.failStreak || 0) + 1; ph.failKey = key; ph.failUnavailable = isReviewerUnavailable(patch.reason); if (ph.failUnavailable) { const tk = s.tasks[taskId]; if (tk[phase]) tk[phase].reviewerUnavailable = { at: new Date().toISOString(), reason: String(patch.reason).slice(0, 200) }; } } }); return isReviewerUnavailable(patch.reason) ? { status: 'unavailable', unavailableReason: reviewerUnavailableCode(patch.reason), reason: patch.reason, note: UNAVAILABLE_NOTE } : { status: patch.status, reason: patch.reason }; };
   let bundleDir = null;
   try {
     bundleDir = buildBundle({ projectRoot, phase, planText, approvedPlan, goalText, evidenceText });
@@ -1233,7 +1258,7 @@ export async function runReview({ projectRoot, sessionId, phase, planText, finge
     else if (!latest || latest.id !== jobId) reject = 'late';
     else if (phase === 'plan' && ct.plan?.hash !== planHash) reject = 'stale';
     else if (phase === 'final' && ((await currentFingerprint(projectRoot)) !== startFp || (ct.plan?.hash || null) !== planHash)) reject = 'stale';
-    if (reject) { setJob({ status: 'rejected', reason: reject }); return { status: 'rejected', reason: reject }; }
+    if (reject) { setJob({ status: 'rejected', reason: reject }); return { status: 'rejected', reason: reject, recovery: REJECT_RECOVERY[reject] }; }
 
     let verdict = null;
     try { verdict = JSON.parse(fs.readFileSync(outFile, 'utf8')); } catch { /* malformed */ }
@@ -1243,7 +1268,7 @@ export async function runReview({ projectRoot, sessionId, phase, planText, finge
     let result;
     mutate(projectRoot, sessionId, (s) => {
       const t = s.tasks[taskId];
-      const j = t.jobs.find((x) => x.id === jobId); if (j) j.status = 'done';
+      const j = t.jobs.find((x) => x.id === jobId); if (j) { j.status = 'done'; j.endedAt = new Date().toISOString(); }
       const ph = ensureLedger(t, phase);
       const material = ph.lastKey !== key;
       const candidateChanged = ph.lastCandidate !== candidate;
@@ -1343,6 +1368,16 @@ function sessionMismatch(o) {
   return host && o.session && o.session !== host ? { status: 'usage', reason: `session-mismatch: --session ${o.session} is not this session (${host})` } : null;
 }
 
+// V5-02: a finished Sol call is goal work. Best effort: only for a host-verified session with an existing goal.
+async function noteGoalWork(root, sid, work) {
+  try {
+    if (!sid || sid === 'default') return;
+    const { recordGoalWork } = await import(pathToFileURL(path.join(path.dirname(fileURLToPath(import.meta.url)), 'mission', 'goal.mjs')).href);
+    await recordGoalWork({ projectRoot: root, sessionKey: sid, work });
+  } catch { /* goal bookkeeping never affects a Sol result */ }
+}
+const countBy = (list, key) => { const c = { total: 0 }; for (const x of list || []) { c.total += 1; const k = String(x?.[key] || ''); if (k) c[k] = (c[k] || 0) + 1; } return c; };
+
 async function advise(o, root, out) {
   const mm = sessionMismatch(o);
   if (mm) return out(mm, 2);
@@ -1358,11 +1393,82 @@ async function advise(o, root, out) {
   const r = await runAdvise({ projectRoot: root, sessionId: sid, stage: o.stage || 'implementation', question: o.question || '',
     files: o.file.filter(Boolean), evidenceText, planText, resolve: ids(o.resolve), dismiss: ids(o.dismiss), note: o.note || '', verified, engine: ident?.engine || null });
   const code = r.status === 'done' || r.status === 'recorded' ? 0 : r.status === 'usage' ? 2 : r.status === 'cancelled' ? 4 : 3;
+  if (verified && ['done', 'failed', 'unavailable', 'cancelled'].includes(r.status)) await noteGoalWork(root, sid, { kind: 'sol', stage: o.stage || 'implementation', outcome: r.status === 'done' ? (r.assessment || 'done') : r.status, counts: countBy(r.items, 'kind'), ref: r.callId ? `advise:${r.callId}` : '' });
   if (r.status === 'usage') return out({ ...r, usage: ADVISE_USAGE }, 2);
   if (o.json) return out(r, code);
-  process.stdout.write(`${r.status === 'recorded' ? `Recorded (${r.reason}).` : renderAdvice(r)}\n`);
+  process.stdout.write(`${r.status === 'recorded' ? `Recorded (${r.reason}).` : r.status === 'unmatched' ? `Not recorded (${r.reason}).` : renderAdvice(r)}\n`);
   process.exitCode = code;
   return undefined;
+}
+
+// Elapsed-time measurement from persisted state only (never invented): a value is null when its timestamps were not
+// recorded (e.g. jobs written before endedAt existed). Pure; `now` only closes still-running intervals when given.
+const tms = (x) => { const n = Date.parse(x || ''); return Number.isFinite(n) ? n : null; };
+const span = (a, b) => { const x = tms(a); const y = tms(b); return x !== null && y !== null && y >= x ? y - x : null; };
+const sumKnown = (list) => (list.some((v) => v !== null) ? list.reduce((a, v) => a + (v || 0), 0) : null);
+export function computeSolTiming(s, { now = null } = {}) {
+  const rounds = []; const remediation = [];
+  const tasks = Object.values(s?.tasks || {}).filter(Boolean);
+  for (const t of tasks) for (const j of t.jobs || []) {
+    const end = j.endedAt || (j.status === 'running' && now ? new Date(now).toISOString() : null);
+    rounds.push({ id: j.id, source: 'review-job', phase: j.phase, status: j.status, startedAt: j.startedAt || null, endedAt: j.endedAt || null, ms: span(j.startedAt, end) });
+  }
+  for (const l of Object.values(s?.advisor || {})) {
+    for (const c of l?.calls || []) rounds.push({ id: c.id, source: 'advisor-call', phase: c.stage || 'advise', status: c.status, startedAt: c.at || null, endedAt: null, ms: Number.isFinite(c.ms) ? c.ms : null });
+    for (const f of l?.findings || []) {
+      const closed = f.status === 'resolved' || f.status === 'dismissed';
+      remediation.push({ id: f.id, status: f.status, openedAt: f.firstSeen || null, closedAt: closed ? f.at || null : null, ms: closed ? span(f.firstSeen, f.at) : null });
+    }
+  }
+  // A missing observation stays visible with the exact prerequisite (never a 0 or a pass).
+  const missing = [
+    ...rounds.filter((r) => r.ms === null).map((r) => ({ kind: 'round', id: r.id, need: r.source === 'review-job' ? 'job endedAt (the round must finish) or a still-running job with now' : 'recorded call ms (the call must finish)' })),
+    ...remediation.filter((r) => r.closedAt && r.ms === null).map((r) => ({ kind: 'remediation', id: r.id, need: 'finding firstSeen timestamp' })),
+    ...remediation.filter((r) => !r.closedAt).map((r) => ({ kind: 'remediation', id: r.id, need: 'primary --resolve/--dismiss of the open finding' })),
+  ];
+  const reviewMs = sumKnown(rounds.map((r) => r.ms));
+  const remediationMs = sumKnown(remediation.map((r) => r.ms));
+  return { rounds, remediation, missing, reviewMs, remediationMs, totalMs: reviewMs === null && remediationMs === null ? null : (reviewMs || 0) + (remediationMs || 0),
+    unknown: { rounds: rounds.filter((r) => r.ms === null).length, remediation: remediation.filter((r) => r.closedAt && r.ms === null).length, openFindings: remediation.filter((r) => !r.closedAt).length } };
+}
+
+// Per-adapter status (V5-07): which Sol parts the calling host can execute or observe, with the reason for the rest.
+// Plan/final review needs the Claude Code hook gate and route state; the advisor is a plain CLI and runs on every engine.
+export function adapterCapabilities(env = process.env) {
+  let engine = hostIdentity(env)?.engine || null;
+  // Two or more host session ids with no UKIT_HARNESS is ambiguous: never fall back to an inherited CLAUDECODE.
+  const ids = [env.CLAUDE_CODE_SESSION_ID || env.CLAUDE_SESSION_ID, env.OMP_SESSION_ID, env.CODEX_SESSION_ID].filter(Boolean).length;
+  const ambiguous = !engine && !env.UKIT_HARNESS && ids > 1;
+  if (!engine && !ambiguous) { const h = String(env.UKIT_HARNESS || '').toLowerCase(); engine = h === 'claude-code' ? 'claude' : ['omp', 'codex'].includes(h) ? h : env.CLAUDECODE === '1' ? 'claude' : null; }
+  const claude = engine === 'claude';
+  // An unidentified host is never assumed to be Claude Code: plan/final review is reported as undetermined, not supported.
+  const no = engine ? 'needs the Claude Code hook gate (UserPromptExpansion/router task binding) which this host does not provide'
+    : 'cannot determine the host (no UKIT_HARNESS or host session id); plan/final review needs the Claude Code hook gate';
+  return {
+    engine,
+    ...(engine ? {} : { determined: false }),
+    advisor: { supported: true },
+    planFinalReview: claude ? { supported: true } : { supported: false, reason: no },
+    taskBinding: claude ? { observable: true } : { observable: false, reason: engine ? 'route-state task id is written only by the Claude Code router hook' : 'cannot determine the host; route-state task id is written only by the Claude Code router hook' },
+    timing: { observable: true, scope: claude ? 'review jobs and advisor calls' : engine ? 'advisor calls only (no plan/final jobs run on this host)' : 'advisor calls only (host undetermined)' },
+  };
+}
+
+// Concise "what is the reviewer doing / what next" answer, derived only from persisted state. Fail-open.
+export function reviewerStatus(s) {
+  try {
+    const t = s?.tasks?.[s?.activeTaskId];
+    if (!t || t.cancelled) return { state: 'idle', nextAction: 'No active reviewed task: nothing to do until a plan review is requested.' };
+    const job = (t.jobs || []).find((j) => j.status === 'running');
+    if (job) return { state: 'running', nextAction: `Wait for job ${job.id} (${job.phase}) running since ${job.startedAt || 'unknown'}.` };
+    const open = ['plan', 'final'].flatMap((ph) => (t.review?.[ph]?.findings || []).filter((f) => OPEN_S.includes(f.status)).map((f) => f.id));
+    const un = ['plan', 'final'].map((ph) => t[ph]?.reviewerUnavailable).find(Boolean);
+    const last = (t.jobs || [])[(t.jobs || []).length - 1];
+    if (un && last && last.status !== 'done' && !t.final?.verdict) return { state: 'unavailable', nextAction: `Reviewer unavailable (${reviewerUnavailableCode(un.reason)}): continue with your own verification.` };
+    if (open.length) return { state: 'findings-open', nextAction: `Resolve or dismiss ${open.length} open finding${open.length > 1 ? 's' : ''} (${open.slice(0, 5).join(', ')}) with --resolve/--dismiss.` };
+    if (t.final?.verdict) return { state: 'done', nextAction: `Final review verdict ${t.final.verdict}: no further reviewer action.` };
+    return { state: 'idle', nextAction: t.plan?.verdict ? 'Plan reviewed: implement, then request the final review.' : 'Request a plan review.' };
+  } catch { return { state: 'idle', nextAction: 'Reviewer status unavailable: continue with your own verification.' }; }
 }
 
 async function main(argv) {
@@ -1379,7 +1485,10 @@ async function main(argv) {
   if (!['plan', 'final', 'status', 'cancel', 'preflight'].includes(cmd) || !sid) return out({ status: 'usage', usage: `sol-review.mjs <plan|final|status|cancel|preflight> --session <id> [--root d] [--plan-file f] [--fingerprint fp] [--counter-file f] [--evidence-file f] [--question q]  |  ${ADVISE_USAGE}` }, 2);
   if (cmd === 'status') {
     const s = readSolState(root, sid);
-    return out({ status: 'status', mode: 'advisor', gate: 'none', active: s?.activeTaskId || null, tasks: s ? Object.fromEntries(Object.entries(s.tasks).map(([k, t]) => [k, { goals: taskGoals(t).map((g) => g.text), plan: t.plan && { version: t.plan.version, verdict: t.plan.verdict }, final: t.final && { verdict: t.final.verdict }, cancelled: t.cancelled, jobs: t.jobs.map((j) => ({ id: j.id, phase: j.phase, status: j.status, reason: j.reason })), openFindings: ['plan', 'final'].flatMap((ph) => (t.review?.[ph]?.findings || []).filter((f) => OPEN_S.includes(f.status)).map((f) => ({ phase: ph, id: f.id, severity: f.severity, status: f.status, raisedOn: f.raisedOn || null, issue: clipT(f.issue, 200) }))) }])) : {} }, 0);
+    // The advisor ledger lives in its own engine-scoped file: fold it in so status shows advisor findings and their time.
+    const advSt = readAdvisorState(root, sid, hostIdentity(process.env)?.engine || 'claude');
+    const advisor = advisorSummary(advSt);
+    return out({ status: 'status', mode: 'advisor', gate: 'none', active: s?.activeTaskId || null, reviewer: reviewerStatus(s), adapter: adapterCapabilities(process.env), advisor, timing: computeSolTiming({ ...(s || {}), advisor: advSt?.advisor || {} }, { now: Date.now() }), tasks: s ? Object.fromEntries(Object.entries(s.tasks).map(([k, t]) => [k, { goals: taskGoals(t).map((g) => g.text), plan: t.plan && { version: t.plan.version, verdict: t.plan.verdict }, final: t.final && { verdict: t.final.verdict }, cancelled: t.cancelled, jobs: t.jobs.map((j) => ({ id: j.id, phase: j.phase, status: j.status, reason: j.reason })), openFindings: ['plan', 'final'].flatMap((ph) => (t.review?.[ph]?.findings || []).filter((f) => OPEN_S.includes(f.status)).map((f) => ({ phase: ph, id: f.id, severity: f.severity, status: f.status, raisedOn: f.raisedOn || null, issue: clipT(f.issue, 200) }))) }])) : {} }, 0);
   }
   if (cmd === 'cancel') return out({ status: 'cancelled', ...cancelSession(root, sid, 'cli-cancel') }, 4);
   if (cmd === 'preflight') {
@@ -1399,6 +1508,7 @@ async function main(argv) {
     try { evidenceText = fs.readFileSync(path.resolve(o['evidence-file']), 'utf8').replace(/^\uFEFF/, ''); } catch { return out({ status: 'usage', usage: '--evidence-file must be a readable file (test/command output)' }, 2); }
   }
   const r = await runReview({ projectRoot: root, sessionId: sid, phase: cmd, planText, fingerprint: o.fingerprint || null, counter, question: typeof o.question === 'string' ? o.question : '', evidenceText });
+  if (['done', 'failed', 'unavailable', 'cancelled'].includes(r.status)) await noteGoalWork(root, sid, { kind: 'sol', stage: cmd, outcome: r.status === 'done' ? (r.outcome || r.verdict || 'done') : r.status, counts: countBy(r.findings, 'severity') });
   out(r, r.status === 'done' ? 0 : r.status === 'cancelled' ? 4 : r.status === 'usage' ? 2 : 3);
 }
 

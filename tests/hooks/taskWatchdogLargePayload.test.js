@@ -31,7 +31,7 @@ describe('task-watchdog: large complete payloads stage without a false truncatio
     const r = run(payload, root);
     expect(r.status).toBe(0);
     expect(r.stdout).not.toContain('stdin staging');
-    expect(r.stdout).toBe('');
+    expect(r.stdout).toContain('coordinator-saw-complete'); // v3.9: shim forwards to the coordinator
   });
 
   it('200 KiB PostToolUse payload (event name after big output) emits no truncation notice', () => {

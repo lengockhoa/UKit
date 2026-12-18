@@ -1,0 +1,2646 @@
+{
+  "kind": "ukit-v5-17-memory-installed",
+  "scenarioFamily": "S33 memory",
+  "version": "5.2.63",
+  "recordedAt": "2026-12-16T06:18:15.091Z",
+  "node": "v22.22.1",
+  "platform": "Darwin arm64",
+  "candidate": {
+    "packed": "npm pack of the working tree",
+    "integrity": "sha512-f0mWlcg/6r2oh29rxlki522HMR8YR+EczBQ1QUYpwWcgaB452s9VC4Mocu+LL/5Gf81fH1GR6dB/2Vfv/jyOFA==",
+    "installedInto": "isolated npm prefix + isolated HOME"
+  },
+  "layout": {
+    "isolatedHome": "$W/home",
+    "realHomeTouched": false,
+    "projects": [
+      "p-id-clone",
+      "p-id-copy",
+      "p-main"
+    ],
+    "realHomeUkitUntouched": true
+  },
+  "ledger": {
+    "row": "V5-17",
+    "openRequirements": 287
+  },
+  "checks": [
+    {
+      "id": "S33.candidate-resolved",
+      "ok": true,
+      "mode": "cli",
+      "why": "the installed ukit binary resolves inside the isolated prefix and reports the candidate version",
+      "observed": {
+        "installedVersion": "5.2.63",
+        "repoVersion": "5.2.63",
+        "ukitResolvesInsideIsolatedPrefix": true,
+        "cliVersionOutput": "ukit 5.2.63",
+        "tarballIntegrity": "sha512-f0mWlcg/6r2oh29rxlki522HMR8YR+EczBQ1QUYpwWcgaB452s9VC4Mocu+LL/5Gf81fH1GR6dB/2Vfv/jyOFA=="
+      }
+    },
+    {
+      "id": "S33.source-package-installed-same",
+      "ok": true,
+      "mode": "cli",
+      "why": "edited repo source, the packed package and the installed project copy of the router are byte-identical",
+      "observed": [
+        {
+          "file": "src/cli/commands/memory.js",
+          "repoEqualsPackage": true,
+          "installedProjectCopyEqualsPackage": "n/a (CLI-side file, runs from the package)"
+        },
+        {
+          "file": "src/core/memory/policy.js",
+          "repoEqualsPackage": true,
+          "installedProjectCopyEqualsPackage": "n/a (CLI-side file, runs from the package)"
+        },
+        {
+          "file": "src/core/memory/store.js",
+          "repoEqualsPackage": true,
+          "installedProjectCopyEqualsPackage": "n/a (CLI-side file, runs from the package)"
+        },
+        {
+          "file": "template_project/.claude/ukit/runtime/skill-router-core.mjs",
+          "repoEqualsPackage": true,
+          "installedProjectCopyEqualsPackage": true
+        }
+      ]
+    },
+    {
+      "id": "S33.hook-entry-points-resolve",
+      "ok": true,
+      "mode": "replay",
+      "why": "every registered hook command runs the installed hook-chain-runner under $CLAUDE_PROJECT_DIR/.claude/ukit",
+      "observed": {
+        "hookCommands": 24,
+        "viaInstalledChainRunner": 24
+      }
+    },
+    {
+      "id": "S33.learn-preview-writes-nothing",
+      "ok": true,
+      "mode": "cli",
+      "why": "a dry-run learn reports exactly 1 eligible pattern and writes no record",
+      "observed": {
+        "exit": 0,
+        "output": "[UKit] memory learn (dry-run) — 0 pattern(s) scanned, 1 eligible.\n  [proposed] reedit:src/billing.js — src/billing.js needed 3 fix commits in the last 90 days ( ...[+131]",
+        "recordsBefore": 0,
+        "recordsAfter": 0
+      }
+    },
+    {
+      "id": "S33.learn-apply",
+      "ok": true,
+      "mode": "cli",
+      "why": "apply writes exactly one candidate derived_fact in task scope, evidenced by a real fix commit sha and the touched file, with an expiry",
+      "observed": {
+        "newRecords": 1,
+        "type": "derived_fact",
+        "scope": "task",
+        "createdBy": "propose",
+        "trustTier": "candidate",
+        "evidence": [
+          "command:commit:<sha40>",
+          "file:src/billing.js"
+        ],
+        "evidenceShaIsOneOfTheFixCommits": true,
+        "hasExpiry": true
+      }
+    },
+    {
+      "id": "S33.learn-idempotent",
+      "ok": true,
+      "mode": "cli",
+      "why": "a second apply reports duplicate and creates no further record",
+      "observed": {
+        "output": "  [duplicate] reedit:src/billing.js — src/billing.js needed 3 fix commits in the last 90 days (latest 056afa6); re-read its tests and mirrors before editing.\n[U ...[+74]",
+        "recordsAfterSecondApply": 1,
+        "expected": 1
+      }
+    },
+    {
+      "id": "S33.pending-not-recalled",
+      "ok": true,
+      "mode": "cli",
+      "why": "the unreviewed candidate is excluded from recall with the exact exclusion reason",
+      "observed": {
+        "exit": 0,
+        "output": "[UKit] recall diagnosis: 0 hit(s), project=prj_b740ed03d4e71762, store=ok\nexcluded: forgotten/archived=0 superseded=0 byReason={\"non-authority-trust-tier\":1}\n   excluded mem_bac114a52c03 reason=non-authority-trust-tier\n"
+      }
+    },
+    {
+      "id": "S33.promote-scope",
+      "ok": true,
+      "mode": "cli",
+      "why": "promote moves a task-scope candidate to a repo-scope verified project_rule (revision +1, expiry cleared) and a second promote is a no-op",
+      "observed": {
+        "before": {
+          "type": "derived_fact",
+          "scope": "task",
+          "revision": 1,
+          "trustTier": "candidate"
+        },
+        "after": {
+          "type": "project_rule",
+          "scope": "repo",
+          "revision": 2,
+          "validUntil": null,
+          "trustTier": "verified",
+          "legacyStatus": "approved",
+          "provenanceHasPromotedFrom": true
+        },
+        "secondPromote": "[UKit] mem_bac114a52c03 is already a project_rule — nothing to do.\n",
+        "firstPromote": "[UKit] Promoted mem_bac114a52c03 → project_rule.\n"
+      }
+    },
+    {
+      "id": "S33.recall-match",
+      "ok": true,
+      "mode": "cli",
+      "why": "the learned decision is recalled for its matching task and not for an unrelated one; a second rule is recalled only for its own query (no cross-leak)",
+      "observed": {
+        "matchedQuery": "## Previous Context\n- project_rule=src/billing.js needed 3 fix commits in the last 90 days (latest 056afa6); re-read its tests and mirrors before editing. [stale]\n",
+        "unrelatedQuery": "[UKit] No relevant memory context found.\n",
+        "controlRuleRecallContainsLearned": false,
+        "learnedRecallContainsControl": false,
+        "controlRuleId": "mem_6ef6622c110d"
+      }
+    },
+    {
+      "id": "S33.hook-injection",
+      "ok": true,
+      "mode": "replay",
+      "why": "the installed UserPromptSubmit chain injects exactly the learned record for the matching prompt and nothing for an unrelated prompt",
+      "observed": {
+        "matchedSessionSelectedIds": [
+          "record:mem_bac114a52c03"
+        ],
+        "unrelatedSessionSelectedIds": [],
+        "expectedId": "record:mem_bac114a52c03",
+        "previousContextLine": "[project_rule] src/billing.js needed 3 fix commits in the last 90 days (latest 056afa6); re-read its tests and mirrors before editing."
+      }
+    },
+    {
+      "id": "S33.promote-md-block",
+      "ok": true,
+      "mode": "cli",
+      "why": "`memory promote` renders only the active rule into the ukit-learned block, keeps the owner line and is idempotent; a pending candidate is not rendered",
+      "observed": {
+        "dryRun": "[UKit] memory promote (dry-run) — rendered block:\n<!-- ukit-learned:start -->\n## ukit-learned\n- [project_rule] src/billi ...[+331]",
+        "applied": "[UKit] promoted: 2 records → docs/MEMORY.md\n",
+        "blockHasPromotedRule": true,
+        "blockHasPendingCandidate": false,
+        "ownerLinePreserved": true,
+        "secondRunIdentical": true,
+        "pendingId": "pc_556f0c5be2d0"
+      }
+    },
+    {
+      "id": "S33.episode-identity",
+      "ok": true,
+      "mode": "replay",
+      "why": "a session produces exactly one episode carrying its session id, task instance id, written file and prompt; a duplicate SessionEnd adds none; another session adds a separate one",
+      "observed": {
+        "episodesBefore": 0,
+        "afterFirstSession": 1,
+        "afterDuplicateSessionEnd": 1,
+        "afterSecondSession": 2,
+        "e1": {
+          "scope": "session",
+          "createdBy": "episode-hook",
+          "sessionId": "ep-1",
+          "taskInstanceIdEqualsRouteState": true,
+          "evidenceLocators": [
+            "src/billing.js",
+            "ep-1.json"
+          ],
+          "text": "Task: Refactor invoice totals rounding for the ledger export. Wrote: src/billing.js. Verify: not-run. Unfinished: edits written but not verified"
+        },
+        "e2SessionId": "ep-2"
+      }
+    },
+    {
+      "id": "S33.episode-unknown-session",
+      "ok": true,
+      "mode": "cli",
+      "why": "asking for an episode of a session that never existed records nothing",
+      "observed": {
+        "output": "[UKit] episode: nothing to record\n",
+        "episodesAfter": 2
+      }
+    },
+    {
+      "id": "S33.export-roundtrip",
+      "ok": true,
+      "mode": "cli",
+      "why": "export rule and session counts equal the v2 store counts exactly, move by exactly +1 after one added rule / one added episode, and `ukit status` session count agrees",
+      "observed": {
+        "projectId": "<project-id>",
+        "storeRules": 2,
+        "storeEpisodes": 2,
+        "exportCounts": {
+          "conventions": 2,
+          "activeRules": 0,
+          "sessions": 2
+        },
+        "afterAddingOneRule": {
+          "conventions": 3,
+          "activeRules": 0,
+          "sessions": 2
+        },
+        "afterAddingOneEpisode": {
+          "conventions": 3,
+          "activeRules": 0,
+          "sessions": 3
+        },
+        "statusSessionsBefore": 2,
+        "statusSessionsAfter": 3
+      }
+    },
+    {
+      "id": "S33.forget-exact-scope",
+      "ok": true,
+      "mode": "cli",
+      "why": "forget archives exactly the named record: it leaves recall, search, export and hook injection while a control record stays in all of them; an unknown id fails",
+      "observed": {
+        "beforeForget": {
+          "recall": true,
+          "search": true,
+          "export": true,
+          "hookInjected": true
+        },
+        "forgetOutput": "[UKit] Forgot mem_dc45bad3cf6e.\n",
+        "unknownIdExit": 1,
+        "unknownIdOutput": "[UKit] Memory item not found: mem_000000000000\n",
+        "afterForget": {
+          "recallNoContext": false,
+          "searchHasId": false,
+          "exportHasText": false,
+          "hookInjected": false
+        },
+        "forgottenStatus": "archived",
+        "controlStatus": "active",
+        "controlStillRecalled": true,
+        "controlHookInjected": true,
+        "recordCountUnchanged": true
+      }
+    },
+    {
+      "id": "S33.purge-removes-and-tombstones",
+      "ok": true,
+      "mode": "cli",
+      "why": "purge removes the record from the store, leaves a tombstone (counted by `memory doctor`), and recall no longer returns it",
+      "observed": {
+        "output": "[UKit] Purged mem_485d2b273695 (tombstone recorded).\n",
+        "recordGone": true,
+        "doctorTombstones": 1
+      }
+    },
+    {
+      "id": "S33.stale-excluded",
+      "ok": true,
+      "mode": "cli",
+      "why": "a record marked stale is recalled before and is absent from plain recall and hook injection after (a nearby different rule may still be returned)",
+      "observed": {
+        "recalledBefore": true,
+        "staleOutput": "[UKit] Marked mem_60aa4f2e005e as stale.\n",
+        "afterRecall": "## Previous Context\n- project_rule=Pin docker base image digests in every Dockerfile\n",
+        "explainOutput": "[UKit] recall diagnosis: 1 hit(s), project=prj_b740ed03d4e71762, store=ok\n#1 mem_a846a5375c60 type=project_rule scope=repo project=alias\n   status=active supersededBy=none freshness=unknown validity=n ...[+335]",
+        "hookInjectedAfter": [
+          "record:mem_a846a5375c60"
+        ],
+        "storedStatus": "stale"
+      }
+    },
+    {
+      "id": "S33.disabled-lane",
+      "ok": true,
+      "mode": "replay",
+      "why": "with memory.enabled=false recall reports the lane disabled and the hook injects nothing; re-enabling restores both for the same query",
+      "observed": {
+        "disabledRecall": {
+          "exit": 1,
+          "output": "[UKit] Memory recall is disabled in .ukit/storage/config.json.\n"
+        },
+        "disabledHookSelectedIds": [],
+        "reenabledRecallHit": true,
+        "reenabledHookSelectedIds": [
+          "record:mem_bac114a52c03"
+        ]
+      }
+    },
+    {
+      "id": "S33.disabled-v2-lane",
+      "ok": true,
+      "mode": "cli",
+      "why": "with memoryV2.enabled=false the episode writer is reported skipped and writes nothing",
+      "observed": {
+        "dryRun": "[UKit] episode: skipped (memoryV2 disabled)\n",
+        "apply": "[UKit] episode: skipped (memoryV2 disabled)\n",
+        "episodesUnchanged": true
+      }
+    },
+    {
+      "id": "S33.status-unknown-not-zero",
+      "ok": true,
+      "mode": "cli",
+      "why": "a quantity no host can report (provider cache) is printed as unknown, while an observable zero-capable quantity (local p-cache) is printed as numbers",
+      "observed": {
+        "providerCache": "unknown (host telemetry unavailable)",
+        "localPCache": "6 entries / 4 hits",
+        "memoryItems": "1 project / 3 session / 0 user"
+      }
+    },
+    {
+      "id": "S33.supersession-latest-wins",
+      "ok": true,
+      "mode": "cli",
+      "why": "with a supersedes tag only the newer decision is recalled; without the tag both are returned (so the tag, not the query, hides the old one)",
+      "observed": {
+        "withSupersedes": "## Previous Context\n- [docs/MEMORY.md: 62] Use Redis streams for the invoicing queue storage, replacing the old choice\n",
+        "withoutSupersedesTag": "## Previous Context\n- [docs/MEMORY.md: 61] Use Postgres for the invoicing queue storage\n- [docs/MEMORY.md: 62] Use Redis streams for the invoicing queue storage, replacing the old choice\n"
+      }
+    },
+    {
+      "id": "S33.index-owners",
+      "ok": true,
+      "mode": "cli",
+      "why": "the index file holds one entry per stored record or markdown line, and every record entry id is an id of the primary records.json",
+      "observed": {
+        "primaryStore": "memory/v2/records.json",
+        "derivedIndex": "memory/bm25-index.json",
+        "indexEntries": 22,
+        "recordEntries": 7,
+        "markdownEntries": 15,
+        "everyNonMarkdownIndexEntryIsAStoredRecord": true
+      }
+    },
+    {
+      "id": "S33.warm-cold-lookup",
+      "ok": true,
+      "mode": "cli",
+      "why": "recall with the derived index deleted rebuilds it and returns byte-identical context to the warm lookup; both timings are recorded (single machine, no performance claim)",
+      "observed": {
+        "coldIndexRebuilt": true,
+        "sameOutputWarmAndCold": true,
+        "contextLines": 1,
+        "coldMs": 135,
+        "warmMs": 133,
+        "peakRssBytesCold": 88686592,
+        "peakRssBytesWarm": 88522752
+      }
+    },
+    {
+      "id": "S33.index-refresh-scope",
+      "ok": true,
+      "mode": "cli",
+      "why": "making one record eligible adds exactly that record's index entry and forgetting it removes exactly that entry; every other entry hash is identical and a pending proposal touches nothing (refresh scope = 1; latency recorded)",
+      "observed": {
+        "unrelatedCommandTouchedIndex": false,
+        "afterApprove": {
+          "addedIds": 1,
+          "removed": 0,
+          "changed": 0,
+          "entriesBefore": 21,
+          "entriesAfter": 22,
+          "unchangedEntries": 21,
+          "latencyMs": 284
+        },
+        "afterForget": {
+          "addedIds": 0,
+          "removedIsTheSameRecord": true,
+          "changed": 0,
+          "entriesAfter": 21,
+          "unchangedEntries": 21,
+          "latencyMs": 267
+        }
+      }
+    },
+    {
+      "id": "S33.secret-rejected-on-write",
+      "ok": true,
+      "mode": "replay",
+      "why": "a planted vendor key is rejected by `memory propose` (nothing stored) and blocked by the prompt guard (exit 2)",
+      "observed": {
+        "proposeExit": 1,
+        "proposeOutput": "[UKit] rejected: secret-detected (OpenAI/Anthropic-style API key)\n",
+        "recordCountDelta": 1,
+        "keyInStore": false,
+        "promptGuardExitCodes": [
+          2
+        ]
+      }
+    },
+    {
+      "id": "S33.no-secret-in-logs",
+      "ok": true,
+      "mode": "replay",
+      "why": "planted vendor key appears in no file at all; a key=value password appears in no log, journal, memory store, docs, export/list/status output (the mission journal holds the redacted form), and an owner-private line kept in docs/MEMORY.md appears in no log; logs are non-empty. The two session caches that hold the raw prompt are excluded from this claim and reported separately",
+      "observed": {
+        "filesScanned": 193,
+        "logFiles": 66,
+        "logBytes": 314116,
+        "secretLeakHitsOutsideRawPromptCaches": [],
+        "vendorKeyAnywhere": 0,
+        "ownerMarkerInLogs": [],
+        "ownerMarkerPresentInOwnerDoc": true,
+        "passwordTurnHookExitCodes": [
+          0
+        ],
+        "plantReachedSystemRedactedForm": true
+      }
+    },
+    {
+      "id": "S33.raw-prompt-caches-keep-password",
+      "ok": false,
+      "mode": "finding",
+      "why": "FINDING: the session route-state cache stores the last user prompt text verbatim, including a key=value password that the mission journal redacts; it is a working cache, not a log, and is not changed here",
+      "observed": {
+        "rawPromptCacheFilesHoldingPlantedPassword": [
+          "cache/compact-pressure.json",
+          "cache/route-state/<session>.json"
+        ]
+      }
+    },
+    {
+      "id": "S33.home-path-redaction",
+      "ok": false,
+      "mode": "finding",
+      "why": "FINDING: a planted user home path is stored and exported verbatim by memory propose/export; the product makes no redaction claim for paths, only for secrets",
+      "observed": {
+        "proposeOutput": "[UKit] Proposed pc_a40b8d83c23e (pending) for project p-main.\n[UKit] Review with `ukit memory list - ...[+44]",
+        "storedVerbatim": true,
+        "exportedVerbatim": true
+      }
+    },
+    {
+      "id": "S33.identity-copy-separate",
+      "ok": true,
+      "mode": "cli",
+      "why": "a byte copy carries the same identity stamp and the same store file, yet recall in the copy returns nothing from the original project",
+      "observed": {
+        "originalRecalls": true,
+        "copySharesStamp": true,
+        "copyRecall": "[UKit] No relevant memory context found.\n",
+        "copyStillListsRecordsInStore": true
+      }
+    },
+    {
+      "id": "S33.identity-clone-separate",
+      "ok": true,
+      "mode": "cli",
+      "why": "a git clone installed separately gets its own identity and recalls nothing from the original project",
+      "observed": {
+        "installExit": 0,
+        "cloneHasOwnStamp": true,
+        "cloneRecall": "[UKit] No relevant memory context found.\n"
+      }
+    },
+    {
+      "id": "S33.identity-move-recovers",
+      "ok": true,
+      "mode": "cli",
+      "why": "after the project directory is moved to a new parent (same name), recall at the new path still returns the project's own rule; the old path is gone",
+      "observed": {
+        "stampUnchangedAfterMove": true,
+        "movedRecall": "## Previous Context\n- project_rule=Rotate the staging database snapshots every sunday night\n",
+        "oldPathExists": false,
+        "oldPathRecallExit": -1,
+        "newRootRegisteredForSameProject": false
+      }
+    },
+    {
+      "id": "S33.identity-rename-move",
+      "ok": false,
+      "mode": "finding",
+      "why": "FINDING: a project moved AND renamed (no package.json name) is not recognised as the same project, so its memory is not recalled (fail-closed identity; the supported relocation keeps the directory or package name)",
+      "observed": {
+        "recallAfterMoveAndRename": "[UKit] No relevant memory context found.\n"
+      }
+    }
+  ],
+  "items": [
+    {
+      "item": "V5-17:001",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "c350d8915beb6068"
+    },
+    {
+      "item": "V5-17:002",
+      "verdict": "not-proved",
+      "why": "\"every consequential item\" is a universal claim; S33 checks a bounded set of record kinds, not every consequential item",
+      "checks": [],
+      "textSha": "0067b865d40b1578"
+    },
+    {
+      "item": "V5-17:003",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "db6c08bd3f6e46f8"
+    },
+    {
+      "item": "V5-17:004",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "3313017acfb94ad5"
+    },
+    {
+      "item": "V5-17:005",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "c33d0e323bad9b3e"
+    },
+    {
+      "item": "V5-17:006",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "890ab5635f32d512"
+    },
+    {
+      "item": "V5-17:007",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "aa2ae486d0c58842"
+    },
+    {
+      "item": "V5-17:009",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "43c9451ec8ab09ca"
+    },
+    {
+      "item": "V5-17:011",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "2ad18a73b09a8fb6"
+    },
+    {
+      "item": "V5-17:012",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "1beee886ac1a0c48"
+    },
+    {
+      "item": "V5-17:014",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "ecec70455268c264"
+    },
+    {
+      "item": "V5-17:015",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "f21196c31e911ad6"
+    },
+    {
+      "item": "V5-17:016",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "4b5e82fcf3866930"
+    },
+    {
+      "item": "V5-17:017",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "b86517e6a5950f53"
+    },
+    {
+      "item": "V5-17:018",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "26d4556fc32a3986"
+    },
+    {
+      "item": "V5-17:019",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "066ef74c67b01356"
+    },
+    {
+      "item": "V5-17:020",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "f6167ed6ec5596fc"
+    },
+    {
+      "item": "V5-17:022",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "9733f6006099eb13"
+    },
+    {
+      "item": "V5-17:023",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "0fbc9f6c7195f31f"
+    },
+    {
+      "item": "V5-17:024",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "ac4d9362c694f9f0"
+    },
+    {
+      "item": "V5-17:025",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "b198ff39da9ef6a6"
+    },
+    {
+      "item": "V5-17:026",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "ec60e23bc10f46e6"
+    },
+    {
+      "item": "V5-17:027",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "6ae8f996b8cd2fcb"
+    },
+    {
+      "item": "V5-17:028",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "4af977faf3a4dc8d"
+    },
+    {
+      "item": "V5-17:029",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "23719e0a8250ad7d"
+    },
+    {
+      "item": "V5-17:030",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "bca766c709743f1d"
+    },
+    {
+      "item": "V5-17:031",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "cf8cedf4d23c5fd9"
+    },
+    {
+      "item": "V5-17:032",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "e4f5cdbcba959038"
+    },
+    {
+      "item": "V5-17:033",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "3d07f8a2b303b654"
+    },
+    {
+      "item": "V5-17:034",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "8a33d9ed64867170"
+    },
+    {
+      "item": "V5-17:035",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "ac555530df205e35"
+    },
+    {
+      "item": "V5-17:036",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "1717594c7b354bf1"
+    },
+    {
+      "item": "V5-17:037",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "d3d7b8100609a745"
+    },
+    {
+      "item": "V5-17:038",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "489de2f047c2a336"
+    },
+    {
+      "item": "V5-17:039",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "f650a3001bb3af72"
+    },
+    {
+      "item": "V5-17:040",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "3de537380bd39a7d"
+    },
+    {
+      "item": "V5-17:041",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "c82f01a11298c5e8"
+    },
+    {
+      "item": "V5-17:046",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "3ed578c112911427"
+    },
+    {
+      "item": "V5-17:048",
+      "verdict": "proved",
+      "why": "the write path (installed `ukit memory learn --apply` -> v2 records.json), the read/retrieval path (installed `ukit memory recall`) and the caller that injects memory into a turn (installed UserPromptSubmit hook chain -> route-state previousContext) were followed from the installed entry points",
+      "checks": [
+        "S33.learn-apply",
+        "S33.recall-match",
+        "S33.hook-injection"
+      ],
+      "textSha": "78e09e4aeabcf68c",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-17:049",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "100baf280c9bc4b8"
+    },
+    {
+      "item": "V5-17:051",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "18454ace862b703b"
+    },
+    {
+      "item": "V5-17:052",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "5d3662a0b7ff5267"
+    },
+    {
+      "item": "V5-17:053",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "6f2844971de2f5d4"
+    },
+    {
+      "item": "V5-17:054",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "ee08231880d242b4"
+    },
+    {
+      "item": "V5-17:055",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "cc805fa499d6d62e"
+    },
+    {
+      "item": "V5-17:057",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "a66f9c0d50ecc7ed"
+    },
+    {
+      "item": "V5-17:058",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "d89d2cfb3ec181ab"
+    },
+    {
+      "item": "V5-17:059",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "2e1bc8bcc275f908"
+    },
+    {
+      "item": "V5-17:060",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "e456028658a52262"
+    },
+    {
+      "item": "V5-17:061",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "d3e85098c5fc3e5b"
+    },
+    {
+      "item": "V5-17:066",
+      "verdict": "proved",
+      "why": "a byte copy (same stamp) and a fresh clone (new stamp) were both denied the original project's memory in recall",
+      "checks": [
+        "S33.identity-copy-separate",
+        "S33.identity-clone-separate"
+      ],
+      "textSha": "63c3435ccb8eb3ff",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "The copy (p-id-copy) and the clone (p-id-clone) both have a different directory name from the original, so they are kept apart by the alias mismatch alone. The product's real copy-vs-owner rule (projectIdentity.js: same alias + matching stamp + original root still on disk => denied) is never tested: there is no copy with the same name in another parent while the original exists. 'According to actual owner and project scope' is only covered for the easy case."
+      }
+    },
+    {
+      "item": "V5-17:068",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "019534cdf986e4c5"
+    },
+    {
+      "item": "V5-17:069",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "167e457ccc76795b"
+    },
+    {
+      "item": "V5-17:070",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "ec65151dfe11dc0d"
+    },
+    {
+      "item": "V5-17:071",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "d05e76293ae85983"
+    },
+    {
+      "item": "V5-17:078",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "64472edf45c2e6e0"
+    },
+    {
+      "item": "V5-17:079",
+      "verdict": "proved",
+      "why": "project identity (prj_ stamp + registry) was followed through the installed CLI for a real move, a byte copy and a git clone",
+      "checks": [
+        "S33.identity-copy-separate",
+        "S33.identity-clone-separate",
+        "S33.identity-move-recovers"
+      ],
+      "textSha": "eb4591bff4369053",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-17:081",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "0f24eb1bd6dd307b"
+    },
+    {
+      "item": "V5-17:083",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "034bbac7ea91458e"
+    },
+    {
+      "item": "V5-17:084",
+      "verdict": "not-proved",
+      "why": "no surface labels superseded guidance as history; supersession only hides it from recall",
+      "checks": [],
+      "textSha": "879c4c320eabc864"
+    },
+    {
+      "item": "V5-17:089",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "d2b78055402ac513"
+    },
+    {
+      "item": "V5-17:090",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "fca2eda11e858704"
+    },
+    {
+      "item": "V5-17:093",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "b38dfb8645324c43"
+    },
+    {
+      "item": "V5-17:094",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "ccb76ff48ccc757c"
+    },
+    {
+      "item": "V5-17:096",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "ab7249ab224b4824"
+    },
+    {
+      "item": "V5-17:097",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "60182f02724ea57b"
+    },
+    {
+      "item": "V5-17:098",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "e387c36298adb462"
+    },
+    {
+      "item": "V5-17:099",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "9856575a981704fd"
+    },
+    {
+      "item": "V5-17:100",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "121e5cac064b4706"
+    },
+    {
+      "item": "V5-17:101",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "795dd8ab7910ebb5"
+    },
+    {
+      "item": "V5-17:108",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "21b815dcb84eff4d"
+    },
+    {
+      "item": "V5-17:109",
+      "verdict": "proved",
+      "why": "query and compact context construction was followed from the installed `ukit memory recall` and from the installed hook-chain-runner to the injected previousContext that selects the exact record id",
+      "checks": [
+        "S33.recall-match",
+        "S33.hook-injection",
+        "S33.hook-entry-points-resolve"
+      ],
+      "textSha": "d06e54bdee2d8e89",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "The context the CLI recall builds for a freshly learned and promoted rule carries a wrong ' [stale]' tag (recall-match observed output: 'project_rule=src/billing.js needed 3 fix commits ... [stale]'). The hook line for the same record has no tag. Cause: learn stores the command evidence locator as 'commit:<sha40>', while memoryFreshness.checkWatermarkEvidence compares it to getHeadSha(), which returns a bare sha, so the record is always stale. The mapped checks use loose includes() and accept this wrong output, so they do not verify the context construction they claim to follow."
+      }
+    },
+    {
+      "item": "V5-17:110",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "3c9ad8ccda77c4c0"
+    },
+    {
+      "item": "V5-17:111",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "50d4d50249a3bc90"
+    },
+    {
+      "item": "V5-17:112",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "b61d46a249f083de"
+    },
+    {
+      "item": "V5-17:113",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "bd8fae98319d1bbe"
+    },
+    {
+      "item": "V5-17:115",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "8fd3ae386c71beb2"
+    },
+    {
+      "item": "V5-17:116",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "2cf1c2a741aa92e4"
+    },
+    {
+      "item": "V5-17:117",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "6eac7f983d79ab23"
+    },
+    {
+      "item": "V5-17:118",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "9f85a0533d8069d3"
+    },
+    {
+      "item": "V5-17:120",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "3705e1f78c134884"
+    },
+    {
+      "item": "V5-17:121",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "db83fbfb7e4a6645"
+    },
+    {
+      "item": "V5-17:123",
+      "verdict": "proved",
+      "why": "forgetting one record id removed exactly that record from recall, search, export and hook injection while a control record stayed everywhere; an unknown id errors",
+      "checks": [
+        "S33.forget-exact-scope"
+      ],
+      "textSha": "539fbe10c75f615d",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Only the deletion scope was tested: forgetting one id archives just that record, a control record stays, and an unknown id errors. Record ownership is not tested at all: nobody tries to forget a record owned by another project, user scope or session, and nothing checks that ownership is resolved before deletion. Partial."
+      }
+    },
+    {
+      "item": "V5-17:128",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "c49ad9b2b4ab0d8d"
+    },
+    {
+      "item": "V5-17:129",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "8bedb317c32c8cbc"
+    },
+    {
+      "item": "V5-17:130",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "d7707b468647ee35"
+    },
+    {
+      "item": "V5-17:141",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "0c7ccf5925d7d0c3"
+    },
+    {
+      "item": "V5-17:142",
+      "verdict": "not-proved",
+      "why": "latency and peak RSS were measured at one corpus size only; the item asks for representative sizes and index-construction/invalidation profiling",
+      "checks": [],
+      "textSha": "635d75f2715c7e30"
+    },
+    {
+      "item": "V5-17:146",
+      "verdict": "not-proved",
+      "why": "latency and peak RSS were measured at one corpus size only; the item asks for representative sizes and index-construction/invalidation profiling",
+      "checks": [],
+      "textSha": "831e57f8ada24dc1"
+    },
+    {
+      "item": "V5-17:150",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "122904d781eed413"
+    },
+    {
+      "item": "V5-17:151",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "360769586c5a2ba7"
+    },
+    {
+      "item": "V5-17:152",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "d3f2fd81bf098fd0"
+    },
+    {
+      "item": "V5-17:153",
+      "verdict": "not-proved",
+      "why": "no baseline candidate was compared, so lower measured overhead is not shown",
+      "checks": [],
+      "textSha": "3e13af4f09894d80"
+    },
+    {
+      "item": "V5-17:154",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "ba7ee9eda513d06c"
+    },
+    {
+      "item": "V5-17:155",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "4201fc9c68093f74"
+    },
+    {
+      "item": "V5-17:156",
+      "verdict": "not-proved",
+      "why": "no installed-adapter capability gap was observed for this surface; status reports unknown only for host telemetry",
+      "checks": [],
+      "textSha": "cad9783093fac0ac"
+    },
+    {
+      "item": "V5-17:157",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "e8132c8c2758a5e3"
+    },
+    {
+      "item": "V5-17:158",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "a8faeb56cb9452d2"
+    },
+    {
+      "item": "V5-17:159",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "ce894de4c1acc797"
+    },
+    {
+      "item": "V5-17:160",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "b0196af9c9ed6f48"
+    },
+    {
+      "item": "V5-17:161",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "26b6a4f273bec31d"
+    },
+    {
+      "item": "V5-17:167",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "9c365c71d5fdbb2a"
+    },
+    {
+      "item": "V5-17:169",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "5612cd06cda6f85a"
+    },
+    {
+      "item": "V5-17:170",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "e3c86dbd510ca8ed"
+    },
+    {
+      "item": "V5-17:171",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "47cb8faef115d051"
+    },
+    {
+      "item": "V5-17:173",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "6aec6b3aee6215ac"
+    },
+    {
+      "item": "V5-17:174",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "dceb8a518593956a"
+    },
+    {
+      "item": "V5-17:175",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "ed1207400577bb66"
+    },
+    {
+      "item": "V5-17:176",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "21cb903f17a327fd"
+    },
+    {
+      "item": "V5-17:177",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "282b5fac0faa48c1"
+    },
+    {
+      "item": "V5-17:178",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "fd43902c7e79d9dd"
+    },
+    {
+      "item": "V5-17:181",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "445acccbdecff8ef"
+    },
+    {
+      "item": "V5-17:187",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "826eaabbe82e1ae1"
+    },
+    {
+      "item": "V5-17:188",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "f9eb122c96e1e9ea"
+    },
+    {
+      "item": "V5-17:189",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "2b49f65275704d0f"
+    },
+    {
+      "item": "V5-17:190",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "0fd34d1a7d6e35eb"
+    },
+    {
+      "item": "V5-17:191",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "781c0ec638a4f58e"
+    },
+    {
+      "item": "V5-17:193",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "536678c1ba686e88"
+    },
+    {
+      "item": "V5-17:194",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "8e82d0592a2098a9"
+    },
+    {
+      "item": "V5-17:195",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "fbc7c2bb642330b7"
+    },
+    {
+      "item": "V5-17:197",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "9aae16be742cfa79"
+    },
+    {
+      "item": "V5-17:200",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "9d359aa42eaa65aa"
+    },
+    {
+      "item": "V5-17:203",
+      "verdict": "proved",
+      "why": "a planted vendor key and a planted password never reached any ordinary log (*.jsonl / *.log) or store under the project .ukit, docs and HOME/.ukit, nor did an owner-private note kept only in docs/MEMORY.md; logs were non-empty",
+      "checks": [
+        "S33.no-secret-in-logs"
+      ],
+      "textSha": "15aab40d37a094c0",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-17:208",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "b93424d845965893"
+    },
+    {
+      "item": "V5-17:211",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "b72c32691e4cbbf4"
+    },
+    {
+      "item": "V5-17:212",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "ae65057fd2a6dd67"
+    },
+    {
+      "item": "V5-17:215",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "a4842f34c1c9489f"
+    },
+    {
+      "item": "V5-17:216",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "dad4c86eee9bcf8d"
+    },
+    {
+      "item": "V5-17:217",
+      "verdict": "not-proved",
+      "why": "no installed-adapter capability gap was observed for this surface; status reports unknown only for host telemetry",
+      "checks": [],
+      "textSha": "142b2d376694a948"
+    },
+    {
+      "item": "V5-17:219",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "850aae41667fa6d2"
+    },
+    {
+      "item": "V5-17:220",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "2a6211ced0cdfbea"
+    },
+    {
+      "item": "V5-17:221",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "0a7e1575f6667920"
+    },
+    {
+      "item": "V5-17:223",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "00ddf677899b9b5c"
+    },
+    {
+      "item": "V5-17:225",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "e4847e3f701f55e4"
+    },
+    {
+      "item": "V5-17:226",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "1f32392c9c4e347d"
+    },
+    {
+      "item": "V5-17:227",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "56b47e67ad87042d"
+    },
+    {
+      "item": "V5-17:228",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "0f7a6dac1b55ac13"
+    },
+    {
+      "item": "V5-17:229",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "331aae134c541155"
+    },
+    {
+      "item": "V5-17:230",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "4141967e17ce1b84"
+    },
+    {
+      "item": "V5-17:231",
+      "verdict": "not-proved",
+      "why": "\"every consequential item\" is a universal claim; S33 checks a bounded set of record kinds, not every consequential item",
+      "checks": [],
+      "textSha": "937480499c7497c9"
+    },
+    {
+      "item": "V5-17:232",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "368bfe4cd5bcd77a"
+    },
+    {
+      "item": "V5-17:233",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "d956e0c1d6f11c73"
+    },
+    {
+      "item": "V5-17:234",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "0673fef0b4f48b0c"
+    },
+    {
+      "item": "V5-17:235",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "90bc0a207d72acb8"
+    },
+    {
+      "item": "V5-17:236",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "489f70c88f5ca70c"
+    },
+    {
+      "item": "V5-17:237",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "7d2bf8e4a770e23c"
+    },
+    {
+      "item": "V5-17:238",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "52fdeb302f534392"
+    },
+    {
+      "item": "V5-17:239",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "32c67f2a4027c2ab"
+    },
+    {
+      "item": "V5-17:240",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "53108463ae9da061"
+    },
+    {
+      "item": "V5-17:241",
+      "verdict": "not-proved",
+      "why": "\"every consequential item\" is a universal claim; S33 checks a bounded set of record kinds, not every consequential item",
+      "checks": [],
+      "textSha": "c2605f91527eb674"
+    },
+    {
+      "item": "V5-17:247",
+      "verdict": "proved",
+      "why": "the primary store (memory/v2/records.json) and the derived index (memory/bm25-index.json) were read from disk and tied to each other id-by-id",
+      "checks": [
+        "S33.index-owners"
+      ],
+      "textSha": "24eadb236db954ec",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "This is a record/report instruction ('Record actual primary and index owners'). S33.index-owners only names two file paths and shows that index ids are record ids, which holds by construction because the index is built from the records. It does not identify the owning components or callers. This is adjacent proof, not the owners the sentence asks for."
+      }
+    },
+    {
+      "item": "V5-17:249",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "4701969fc836f1ee"
+    },
+    {
+      "item": "V5-17:250",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "4f9c42ad058c26e8"
+    },
+    {
+      "item": "V5-17:252",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "2e2d1a98e610eb5f"
+    },
+    {
+      "item": "V5-17:253",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "13514c7634cb78e7"
+    },
+    {
+      "item": "V5-17:254",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "bc9c81001e109a72"
+    },
+    {
+      "item": "V5-17:255",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "227dde92944bd9a7"
+    },
+    {
+      "item": "V5-17:256",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "82b6995d3f6db7e4"
+    },
+    {
+      "item": "V5-17:257",
+      "verdict": "proved",
+      "why": "a repeated `learn --apply` creates no second record and a repeated SessionEnd creates no second episode, while a different session creates exactly one more",
+      "checks": [
+        "S33.learn-idempotent",
+        "S33.episode-identity"
+      ],
+      "textSha": "27bfa3db5a5c8f21",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-17:258",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "4e26c7cf3f1a745c"
+    },
+    {
+      "item": "V5-17:259",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "002580cd84a6517e"
+    },
+    {
+      "item": "V5-17:260",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "4fe21c6e515d2d8d"
+    },
+    {
+      "item": "V5-17:261",
+      "verdict": "proved",
+      "why": "the moved project still recalls its own rule; the copy and the clone recall nothing from it",
+      "checks": [
+        "S33.identity-move-recovers",
+        "S33.identity-copy-separate",
+        "S33.identity-clone-separate"
+      ],
+      "textSha": "e84220db94d92377",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Move recovery was exercised for real. But the 'distinct copy stays separate' half was only shown for differently named copies and clones (alias miss), not at the support level the product claims: same-name copy with the original root present, which must be denied. Also, newRootRegisteredForSameProject=false and oldPathRecallExit=-1 (spawn ENOENT, because the cwd was removed) were accepted without examination."
+      }
+    },
+    {
+      "item": "V5-17:267",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "c2e7022b3abcc401"
+    },
+    {
+      "item": "V5-17:268",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "d56efdee6d9495cf"
+    },
+    {
+      "item": "V5-17:269",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "ea89cc4174dc3b03"
+    },
+    {
+      "item": "V5-17:277",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "64ff2ff492112a85"
+    },
+    {
+      "item": "V5-17:278",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "4e632590f70d7f9a"
+    },
+    {
+      "item": "V5-17:281",
+      "verdict": "proved",
+      "why": "with [id]/[supersedes] bullets only the latest decision is recalled; removing the supersedes tag brings both back (counterfactual)",
+      "checks": [
+        "S33.supersession-latest-wins"
+      ],
+      "textSha": "77216cb2a3f954e9",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Precedence was only shown for docs/MEMORY.md [id]/[supersedes] tags through the CLI recall. The canonical v2 decision store has its own supersedes/superseded_by fields (records.js, writeGate isLive), and that path is not exercised. The hook-injected lookup is not checked. 'Valid' (expiry) and 'active' are not combined into the precedence check. The counterfactual shows that without the tag the latest decision does not win, so 'latest' only holds where the tag is used."
+      }
+    },
+    {
+      "item": "V5-17:289",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "d4abc5580ec8462d"
+    },
+    {
+      "item": "V5-17:292",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "c98b51a3baa5adff"
+    },
+    {
+      "item": "V5-17:293",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "1d352821585d6778"
+    },
+    {
+      "item": "V5-17:294",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "56dc0282047735ef"
+    },
+    {
+      "item": "V5-17:295",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "74f204b5683b5cb6"
+    },
+    {
+      "item": "V5-17:297",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "9fcd70a7f1f7da8d"
+    },
+    {
+      "item": "V5-17:299",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "3904576cf0844418"
+    },
+    {
+      "item": "V5-17:300",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "089f0ecd5d2abc7a"
+    },
+    {
+      "item": "V5-17:301",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "954a19583cf4ddae"
+    },
+    {
+      "item": "V5-17:304",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "6e2e448e688a6030"
+    },
+    {
+      "item": "V5-17:306",
+      "verdict": "proved",
+      "why": "the same query was run with the derived index removed (cold, rebuilt) and with it present (warm); both return the same record ids, and wall time is recorded for each",
+      "checks": [
+        "S33.warm-cold-lookup"
+      ],
+      "textSha": "25974f082d9e77fb",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "The run does not show that the warm lookup actually reused the persisted index: bm25Cache exposes stats() reused/built, and neither that nor the file mtime is observed. Timings were 135 ms vs 133 ms on a 22-entry corpus with 1 context line, so there is no visible warm/cold difference. Equal output is guaranteed by design (rankDocs recomputes IDF). The 'comparison' is two equivalent runs at a size where it is not meaningful."
+      }
+    },
+    {
+      "item": "V5-17:308",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "3cba41521d9b35c4"
+    },
+    {
+      "item": "V5-17:310",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "7b79c5ecacb4e4ad"
+    },
+    {
+      "item": "V5-17:312",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "537b77dd4802dc06"
+    },
+    {
+      "item": "V5-17:314",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "d16e9847329fc97e"
+    },
+    {
+      "item": "V5-17:315",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "e09b2affadcaf645"
+    },
+    {
+      "item": "V5-17:318",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "effb027367a4a494"
+    },
+    {
+      "item": "V5-17:319",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "f21f13329aefb93a"
+    },
+    {
+      "item": "V5-17:328",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "bbbe87ccb15ab72f"
+    },
+    {
+      "item": "V5-17:329",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "e39e61f93d959766"
+    },
+    {
+      "item": "V5-17:332",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "c49f4c24e8a46483"
+    },
+    {
+      "item": "V5-17:333",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "a8b99b6279c31a11"
+    },
+    {
+      "item": "V5-17:338",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "375532c507ecf078"
+    },
+    {
+      "item": "V5-17:341",
+      "verdict": "not-proved",
+      "why": "no baseline candidate was compared, so lower measured overhead is not shown",
+      "checks": [],
+      "textSha": "992644969a8ae990"
+    },
+    {
+      "item": "V5-17:344",
+      "verdict": "proved",
+      "why": "after one record was changed through the CLI only that record's index entry hash changed; every other entry was byte-identical; latency recorded",
+      "checks": [
+        "S33.index-refresh-scope"
+      ],
+      "textSha": "0f4f3336b9451a90",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "The refresh scope is measured by diffing content hashes of index entries. A full rebuild gives identical hashes for unchanged entries, so this check cannot tell incremental refresh from full re-tokenisation and cannot fail on a non-incremental implementation. The real signal (bm25Cache stats().built/reused) is not observed. 'Change one record' was done as add (approve) then remove (forget), never as an edit of an existing record (changed=0 both times). The latency is the wall time of a whole CLI process plus a recall process on one machine, not the refresh itself."
+      }
+    },
+    {
+      "item": "V5-17:345",
+      "verdict": "not-proved",
+      "why": "peak memory is measured for one warm and one cold recall only; the item also names cache effects across representative sizes that were not exercised",
+      "checks": [],
+      "textSha": "12e918759c1c785b"
+    },
+    {
+      "item": "V5-17:347",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "3f01d0b37abb3b4b"
+    },
+    {
+      "item": "V5-17:348",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "5e4ac8f99650b4fe"
+    },
+    {
+      "item": "V5-17:349",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "e51da45905646e74"
+    },
+    {
+      "item": "V5-17:351",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "5e1b036ad361f6a3"
+    },
+    {
+      "item": "V5-17:352",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "e76168ebdd11d8ba"
+    },
+    {
+      "item": "V5-17:353",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "9b2b037b018620b5"
+    },
+    {
+      "item": "V5-17:354",
+      "verdict": "not-proved",
+      "why": "no baseline candidate was compared, so lower measured overhead is not shown",
+      "checks": [],
+      "textSha": "f4d73bfbb8754507"
+    },
+    {
+      "item": "V5-17:355",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "dc496e1d895acef2"
+    },
+    {
+      "item": "V5-17:356",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "0e1a5fd9ae7648e1"
+    },
+    {
+      "item": "V5-17:360",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "36cbd371eb039110"
+    },
+    {
+      "item": "V5-17:361",
+      "verdict": "not-proved",
+      "why": "compaction/reconnect recovery was not exercised by S33",
+      "checks": [],
+      "textSha": "1485a6ae8b7c83db"
+    },
+    {
+      "item": "V5-17:362",
+      "verdict": "not-proved",
+      "why": "compaction/reconnect recovery was not exercised by S33",
+      "checks": [],
+      "textSha": "e5dba833e572286c"
+    },
+    {
+      "item": "V5-17:367",
+      "verdict": "not-proved",
+      "why": "compaction/reconnect recovery was not exercised by S33",
+      "checks": [],
+      "textSha": "16b5d1e5446d9970"
+    },
+    {
+      "item": "V5-17:368",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "33be132a87536069"
+    },
+    {
+      "item": "V5-17:370",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "0e43290b6beab9bf"
+    },
+    {
+      "item": "V5-17:371",
+      "verdict": "not-proved",
+      "why": "compaction/reconnect recovery was not exercised by S33",
+      "checks": [],
+      "textSha": "1469154d721143fc"
+    },
+    {
+      "item": "V5-17:372",
+      "verdict": "not-proved",
+      "why": "compaction/reconnect recovery was not exercised by S33",
+      "checks": [],
+      "textSha": "fb2901ce68e5e4b2"
+    },
+    {
+      "item": "V5-17:374",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "4773dba2d0bcb838"
+    },
+    {
+      "item": "V5-17:375",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "d44c55382dc537cf"
+    },
+    {
+      "item": "V5-17:376",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "ce0c75911770dbff"
+    },
+    {
+      "item": "V5-17:377",
+      "verdict": "not-proved",
+      "why": "compaction/reconnect recovery was not exercised by S33",
+      "checks": [],
+      "textSha": "117e8c90447b7cdd"
+    },
+    {
+      "item": "V5-17:378",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "f46021345c0a9897"
+    },
+    {
+      "item": "V5-17:379",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "87a58188195b4897"
+    },
+    {
+      "item": "V5-17:381",
+      "verdict": "not-proved",
+      "why": "normal `ukit update` (A33) was not run by S33",
+      "checks": [],
+      "textSha": "f29bde38a70c9db3"
+    },
+    {
+      "item": "V5-17:384",
+      "verdict": "not-proved",
+      "why": "normal `ukit update` (A33) was not run by S33",
+      "checks": [],
+      "textSha": "bc531b20dc5b04c0"
+    },
+    {
+      "item": "V5-17:387",
+      "verdict": "not-proved",
+      "why": "normal `ukit update` (A33) was not run by S33",
+      "checks": [],
+      "textSha": "6638e2543db6cbdc"
+    },
+    {
+      "item": "V5-17:388",
+      "verdict": "not-proved",
+      "why": "normal `ukit update` (A33) was not run by S33",
+      "checks": [],
+      "textSha": "4633d2d472d14d17"
+    },
+    {
+      "item": "V5-17:389",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "67e61e34ef2b479c"
+    },
+    {
+      "item": "V5-17:390",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "93bb10178ba05000"
+    },
+    {
+      "item": "V5-17:391",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "c0588d38b612e8df"
+    },
+    {
+      "item": "V5-17:393",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "f75345df3e20fd61"
+    },
+    {
+      "item": "V5-17:394",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "aa2f65bb036465c5"
+    },
+    {
+      "item": "V5-17:395",
+      "verdict": "not-proved",
+      "why": "normal `ukit update` (A33) was not run by S33",
+      "checks": [],
+      "textSha": "8910a892b6515bd6"
+    },
+    {
+      "item": "V5-17:397",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "ff20d80e11d7833f"
+    },
+    {
+      "item": "V5-17:398",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "05c6d30c06a571f2"
+    },
+    {
+      "item": "V5-17:399",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "400e186f80901471"
+    },
+    {
+      "item": "V5-17:411",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "dad77ef562b10098"
+    },
+    {
+      "item": "V5-17:412",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "9bcb5c1c48f34c94"
+    },
+    {
+      "item": "V5-17:413",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "c01ad575dae8cd34"
+    },
+    {
+      "item": "V5-17:414",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "8efdd4cc26760d85"
+    },
+    {
+      "item": "V5-17:416",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "3ca4a2a7a99699a5"
+    },
+    {
+      "item": "V5-17:417",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "479d92cdcf91b919"
+    },
+    {
+      "item": "V5-17:418",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "86948545b6c777a1"
+    },
+    {
+      "item": "V5-17:420",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "489fcd367ce554b7"
+    },
+    {
+      "item": "V5-17:421",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "78b4c9fd3fd2332b"
+    },
+    {
+      "item": "V5-17:425",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "de6ba7f3975e7561"
+    },
+    {
+      "item": "V5-17:426",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "7c105963496027ea"
+    },
+    {
+      "item": "V5-17:427",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "20097a360f22c9d0"
+    },
+    {
+      "item": "V5-17:428",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "2421006698b57b46"
+    },
+    {
+      "item": "V5-17:429",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "90fe543e00a21d5b"
+    },
+    {
+      "item": "V5-17:430",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "37c3eb146afefed9"
+    },
+    {
+      "item": "V5-17:431",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "26d57db73308aad0"
+    },
+    {
+      "item": "V5-17:432",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "ec8d4069a78d6f83"
+    },
+    {
+      "item": "V5-17:433",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "a680f6e7dc3b1507"
+    },
+    {
+      "item": "V5-17:434",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "b078e4a1bab8a8df"
+    },
+    {
+      "item": "V5-17:435",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "86e0233fbb65ba23"
+    },
+    {
+      "item": "V5-17:436",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "115b0c2509f4ed18"
+    },
+    {
+      "item": "V5-17:437",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "f7817a3d38f0ee22"
+    },
+    {
+      "item": "V5-17:439",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "75b03df69d739485"
+    },
+    {
+      "item": "V5-17:440",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "4b98f3976e191ee6"
+    },
+    {
+      "item": "V5-17:442",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "8548d682557316ba"
+    },
+    {
+      "item": "V5-17:443",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "498d652e37c3a78f"
+    },
+    {
+      "item": "V5-17:446",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "2b03b8519debdff2"
+    },
+    {
+      "item": "V5-17:447",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "aa7982d69c789cc7"
+    },
+    {
+      "item": "V5-17:449",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "251aef17c2e86c0c"
+    },
+    {
+      "item": "V5-17:451",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "8c78aece4a78a766"
+    },
+    {
+      "item": "V5-17:453",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "2042ca7b3e3bcd35"
+    },
+    {
+      "item": "V5-17:454",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "900b14d56913af7b"
+    },
+    {
+      "item": "V5-17:455",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "147dce165277b359"
+    },
+    {
+      "item": "V5-17:456",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "bc7265907c2c44ed"
+    },
+    {
+      "item": "V5-17:457",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "f65892a28eb51a3a"
+    },
+    {
+      "item": "V5-17:458",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "82b9f2ed94459324"
+    },
+    {
+      "item": "V5-17:460",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "3bd76d7ec4e31dcd"
+    },
+    {
+      "item": "V5-17:461",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "f8605e2fb4f6ed1a"
+    },
+    {
+      "item": "V5-17:481",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "572953b9ddf62ccd"
+    },
+    {
+      "item": "V5-17:482",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "20c3c874b88c3c43"
+    },
+    {
+      "item": "V5-17:483",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "23baf0220298b57d"
+    },
+    {
+      "item": "V5-17:484",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "30c06368c25fba29"
+    },
+    {
+      "item": "V5-17:485",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "806c0a4ec2738d88"
+    },
+    {
+      "item": "V5-17:486",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "93a70301c2102016"
+    },
+    {
+      "item": "V5-17:487",
+      "verdict": "not-proved",
+      "why": "\"every consequential item\" is a universal claim; S33 checks a bounded set of record kinds, not every consequential item",
+      "checks": [],
+      "textSha": "88f78a348fb24dbd"
+    },
+    {
+      "item": "V5-17:488",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "4407d7fd5f0a896e"
+    },
+    {
+      "item": "V5-17:489",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "15511d96fc1d0d90"
+    },
+    {
+      "item": "V5-17:490",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "8e63f46fb36a5155"
+    },
+    {
+      "item": "V5-17:491",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "7922c63b74e8d170"
+    },
+    {
+      "item": "V5-17:492",
+      "verdict": "not-proved",
+      "why": "no baseline candidate was compared, so lower measured overhead is not shown",
+      "checks": [],
+      "textSha": "40955deaa54cbb79"
+    },
+    {
+      "item": "V5-17:493",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "3b439db1c16111f5"
+    },
+    {
+      "item": "V5-17:494",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "176209907f52d32d"
+    },
+    {
+      "item": "V5-17:495",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "fc402dd25a6efc52"
+    },
+    {
+      "item": "V5-17:497",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "b700dd260704c180"
+    },
+    {
+      "item": "V5-17:498",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "50c93dbe703774a0"
+    },
+    {
+      "item": "V5-17:499",
+      "verdict": "not-proved",
+      "why": "no S33 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a generic acceptance wording, or needs a live host, update path or benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "260f2489cd3e8c56"
+    }
+  ],
+  "totals": {
+    "proved": 12,
+    "notProved": 275
+  },
+  "measurements": {
+    "coldRecall": {
+      "ms": 135,
+      "peakRssBytes": 88686592
+    },
+    "warmRecall": {
+      "ms": 133,
+      "peakRssBytes": 88522752
+    },
+    "oneRecordChange": {
+      "approveAndRefreshMs": 284,
+      "forgetAndRefreshMs": 267,
+      "entries": 22
+    }
+  },
+  "limits": [
+    "Every observation is \"replay\" (hook payload piped to the installed hook command) or \"cli\" (installed CLI): no live host turn, no model, so host-enforced injection behaviour is not observed; hook-path injection is read from the route-state previousContext the installed router writes.",
+    "Peak RSS comes from /usr/bin/time -l (macOS byte units) for one cold and one warm recall on a small corpus; no representative-size sweep and no baseline candidate comparison was run, so no performance claim is made.",
+    "FINDING: `memory propose` stores a planted user home path verbatim and `memory export` prints it verbatim; secrets are rejected, paths are not redacted (no product claim exists for paths).",
+    "FINDING: `memory --user add` records (v2 user scope) are not counted by `ukit status`, not exported and not recalled; only legacy user.json preferences/rules are counted.",
+    "FINDING: `memory search` still returns results when memory.enabled=false (only `recall` and hook injection honour the toggle).",
+    "Fixed in this cycle: `memory v2 promote` of an unreviewed candidate left trust_tier candidate / legacyStatus pending, so the promoted rule was never recalled (policy: non-authority-trust-tier); promote now upgrades trust like `memory approve`.",
+    "Compaction recovery, normal `ukit update` (A33) and a baseline-vs-candidate overhead comparison were not exercised."
+  ],
+  "audit": {
+    "by": "independent read-only reviewer, 2026-12-16",
+    "head": "387b32cd6c97ab8b686453c55c0d537030352b2a",
+    "rule": "only items with verdict proved AND audit.verdict accepted close a ledger item",
+    "accepted": 4,
+    "rejected": 8
+  }
+}

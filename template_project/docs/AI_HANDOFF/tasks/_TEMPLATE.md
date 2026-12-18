@@ -28,7 +28,7 @@ Mọi AI (planner / executor / reviewer) đọc và ghi vào file NÀY. Không t
 <!--
 Milestone landing (mandatory): append a Progress entry every `handoff.milestoneIntervalMin`
 (default 5) wall-clock minutes AND at each RED → GREEN → verify milestone. Format is fixed so
-`src/core/taskProgressGuard.js` can audit it:
+the handoff progress guard can audit it:
 
   - <ISO-8601 local timestamp, e.g. 2026-09-12T10:30+07:00> · milestone: <name> · last-green: <what passed, e.g. tests/core/x.test.js 6/6> · files: <comma-separated paths> · drift: none|<one line why>
 

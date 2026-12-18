@@ -18,6 +18,8 @@ try { ({ adviseOnBlock, recordAllowedSuccess } = await import('./block-breaker.m
 // append API (hook-telemetry.mjs) — including safeName for session files.
 import { capPromptInjection, DEFAULT_MAX_PROMPT_INJECTION_CHARS } from './prompt-injection-cap.mjs';
 import { appendTelemetryRow, recordHookTiming, TELEMETRY_VERSION } from './hook-telemetry.mjs';
+// V5-19: trace/span identity per hook step (cheap: mission pointer read, no recorder).
+import { createHookTrace } from './hook-span.mjs';
 // TASK-018 review fix round 1: the chain budget is resolved by ONE shared module
 // so the runner's inner deadline and the bridge's outer pi.exec timeout can never
 // disagree. Kept as a per-run resolution (not module constants) so an operator's
@@ -143,6 +145,11 @@ function chainFailureKind(processResult) {
 // unparseable text — is returned untouched, so the block/allow policy and context replay are
 // unchanged. Merge rules: systemMessage values join with "\n"; `continue:false` and
 // `decision:"block"` (with its reason) are sticky; any other key: the later step wins.
+// Events whose context-only hookSpecificOutput (additionalContext, no decision) is advisory: it merges with the
+// other steps' output and never owns the verdict. UserPromptSubmit joined in v5 — mission-capture's per-prompt
+// context would otherwise swallow the skill router's plain-text route lines.
+const CONTEXT_EVENTS = new Set(['PostToolUse', 'UserPromptSubmit']);
+
 function splitTopLevelJsonObjects(text) {
   const docs = [];
   let i = 0;
@@ -200,7 +207,7 @@ function coalesceJsonStdout(text) {
     // Bracketed log prefixes such as "[ukit-safe-patch] OK" stay plain text.
     if (plain.some((l) => /^[{}[\]],?$/.test(l) || l.startsWith('{') || /^"[^"]*"\s*(:|,?$)/.test(l))) return text;
     const verdictFree = (d) => !('decision' in d) && d.continue !== false && !('stopReason' in d)
-      && (!d.hookSpecificOutput || (d.hookSpecificOutput.hookEventName === 'PostToolUse'
+      && (!d.hookSpecificOutput || (CONTEXT_EVENTS.has(d.hookSpecificOutput.hookEventName)
         && !('permissionDecision' in d.hookSpecificOutput) && !('decision' in d.hookSpecificOutput)));
     if (!plain.length || !docs.some((d) => d.hookSpecificOutput) || !docs.every(verdictFree)) return text;
   }
@@ -268,7 +275,7 @@ function isPostToolUseContextOnly(stdout) {
   const docs = typeof stdout === 'string' ? splitTopLevelJsonObjects(stdout) : null;
   return Boolean(docs) && docs.length > 0 && docs.every((d) => {
     const h = d?.hookSpecificOutput;
-    return h && typeof h === 'object' && h.hookEventName === 'PostToolUse'
+    return h && typeof h === 'object' && CONTEXT_EVENTS.has(h.hookEventName)
       && !('permissionDecision' in h) && !('decision' in h)
       && !('decision' in d) && d.continue !== false && !('stopReason' in d);
   });
@@ -462,6 +469,8 @@ async function run(payloadText, scriptArgs, { chainMarker = true, decisionShortC
     ceilingMs,
   );
   const deadline = startedAt + totalBudgetMs;
+  let trace = null;
+  try { trace = createHookTrace(projectRoot, payload?.session_id); } catch { /* advisory */ }
   const results = [];
   let budgetExhausted = false;
   let decisionEmitted = false;
@@ -484,6 +493,7 @@ async function run(payloadText, scriptArgs, { chainMarker = true, decisionShortC
     }
 
     const childStartedAt = Date.now();
+    const span = trace ? trace.step() : undefined;
     const stepEnv = {
       ...process.env,
       CLAUDE_PROJECT_DIR: projectRoot,
@@ -560,6 +570,7 @@ async function run(payloadText, scriptArgs, { chainMarker = true, decisionShortC
         hook: scriptName,
         elapsedMs: stepElapsedMs,
         outcome: 'spawn-unavailable',
+        span,
       });
       continue;
     }
@@ -608,6 +619,7 @@ async function run(payloadText, scriptArgs, { chainMarker = true, decisionShortC
       hook: scriptName,
       elapsedMs: Date.now() - childStartedAt,
       outcome: failureKind,
+      span,
     });
 
     // B1 (TASK-001, SPEC §FR-001): under `--emit-verdict` a child that emits a
@@ -663,6 +675,7 @@ async function run(payloadText, scriptArgs, { chainMarker = true, decisionShortC
     hookEvent: payload?.hook_event_name || null,
     toolName: payload?.tool_name || null,
     toolUseId: payload?.tool_use_id || null,
+    ...(trace ? trace.chain : {}),
     elapsedMs,
     // O3 (SPEC §FR-009): the row's wall time split into the stdin stage — the
     // bounded read this process waits on while the producer writes — and the

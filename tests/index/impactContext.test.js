@@ -4,7 +4,7 @@ import path from 'node:path';
 import { describe, expect, test } from 'vitest';
 
 import { buildCodeIndex } from '../../src/index/buildIndex.js';
-import { formatImpactConfidenceSummary, resolveImpactContext } from '../../src/index/impactContext.js';
+import { formatImpactConfidenceSummary, resolveImpactContext } from '../../template_project/.claude/ukit/index/lib/index-core.mjs';
 import { INDEX_ARTIFACTS } from '../../src/index/paths.js';
 
 describe('resolveImpactContext', () => {

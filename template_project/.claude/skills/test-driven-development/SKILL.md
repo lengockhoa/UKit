@@ -7,6 +7,8 @@ description: Use when implementing any feature or bugfix, before writing impleme
 
 ## Overview
 
+This skill is the TDD **procedure** (red, green, refactor). The test quality and speed policy (sizes, budgets, hard rules, doubles) lives in `testing-quality`; follow it for every test you write.
+
 Write the test first. Watch it fail. Write minimal code to pass.
 
 **Core principle:** If you didn't watch the test fail, you don't know if it tests the right thing.

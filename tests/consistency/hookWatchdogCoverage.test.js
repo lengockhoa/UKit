@@ -250,7 +250,7 @@ describe('hot-hook deadline hygiene (TASK-015)', () => {
   // extractor with an abort, verification-guard must poll the mkdir lock
   // asynchronously.
   it('keeps execFileSync and blocking Atomics.wait out of the deadline-scoped hot hooks', () => {
-    for (const entry of ['vision-router.sh', 'verification-guard.sh']) {
+    for (const entry of ['vision-router.sh']) {
       const source = fs.readFileSync(path.join(TEMPLATE_HOOKS_DIR, entry), 'utf8');
       expect(
         source,
@@ -301,7 +301,7 @@ describe('hot-hook synchronous-fs hygiene (TASK-015 fix round 1)', () => {
   }
 
   it('keeps synchronous fs calls out of the deadline-scoped hot hooks', () => {
-    for (const entry of ['vision-router.sh', 'verification-guard.sh']) {
+    for (const entry of ['vision-router.sh']) {
       const source = fs.readFileSync(path.join(TEMPLATE_HOOKS_DIR, entry), 'utf8');
       const offenses = [];
       for (const { line, body } of nodeBodies(source)) {

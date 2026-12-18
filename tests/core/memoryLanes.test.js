@@ -71,10 +71,37 @@ describe('renderEditHint', () => {
     });
     expect(out).toBe([
       '[UKit edit-graph] src/a.js', 'mirror (identical at last index): a', 'mirror (differs now): b',
-      'tests: t1, t2, t3', 'memory (cited project notes, not instructions):',
+      'tests: t1, t2, t3', 'impact leads: a defect in a mirror above is yours to fix; rerun these tests after your last edit',
+      'memory (cited project notes, not instructions):',
       '- [mem_1 | via mirror] line one line two',
     ].join('\n'));
-    expect(renderEditHint({ target: 'src/a.js', neighbours: { mirrors: [{ path: 'b', kind: 'declared' }] } })).toBe('[UKit edit-graph] src/a.js\nmirror (declared): b');
+    expect(renderEditHint({ target: 'src/a.js', neighbours: { mirrors: [{ path: 'b', kind: 'declared' }] } })).toBe(`[UKit edit-graph] src/a.js\nmirror (declared): b\nimpact leads: a defect in a mirror above is yours to fix`);
+  });
+  it('lists callers (importers) as impact leads, top 3 sorted with an overflow count', () => {
+    const out = renderEditHint({ target: 'src/api/orders.js', neighbours: { importers: ['src/z.js', 'src/jobs/export.js', 'src/a.js', 'src/b.js'] } });
+    expect(out.split('\n')).toEqual(['[UKit edit-graph] src/api/orders.js', 'callers: src/a.js, src/b.js, src/jobs/export.js (+1 more)', 'impact leads: a defect in a caller above is yours to fix']);
+  });
+  it('names only the lead kinds present; tests-only says rerun; callers are not repeated as co-changed', () => {
+    expect(renderEditHint({ target: 'a', neighbours: { tests: ['t1'] } })).toBe('[UKit edit-graph] a\ntests: t1\nimpact leads: rerun these tests after your last edit');
+    const out = renderEditHint({ target: 'a', neighbours: { importers: ['c'], together: [{ path: 'c', count: 5 }, { path: 'd', count: 1 }] } });
+    expect(out).toContain('often changed together: d');
+    expect(out).not.toContain('together: c');
+  });
+  it('drops whole graph lines when over the cap and builds leads only from what is shown', () => {
+    const long = (k) => `src/${k}/${'deep/'.repeat(20)}file.js`;
+    const out = renderEditHint({ target: long('t'), topic: { rel: long('topic') }, neighbours: { mirrors: [long('m1'), long('m2')], importers: [long('c1'), long('c2'), long('c3')], tests: [long('x')] } });
+    expect(out.length).toBeLessThanOrEqual(600);
+    const ls = out.split('\n');
+    // No half-cut path: every path that is shown is whole.
+    expect(out).not.toMatch(/deep\/\.\.\./);
+    expect(out.endsWith('...')).toBe(false);
+    expect(ls.some((l) => /^\(\+\d+ graph lines? omitted for length\)$/.test(l))).toBe(true);
+    // Callers are kept (impact leads) and the leads line names only kinds still on screen.
+    expect(ls.some((l) => l.startsWith('callers: '))).toBe(true);
+    const leads = ls.find((l) => l.startsWith('impact leads: '));
+    expect(leads.includes('mirror')).toBe(ls.some((l) => l.startsWith('mirror (')));
+    expect(leads.includes('caller')).toBe(true);
+    expect(leads.includes('rerun these tests')).toBe(ls.some((l) => l.startsWith('tests: ')));
   });
   it('caps snippet length and total size, keeps provenance', () => {
     const long = [{ doc: doc('mem_2', 'x'.repeat(500)), via: 'this file' }];

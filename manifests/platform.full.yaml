@@ -87,7 +87,11 @@ items:
     targetPath: .ukit/storage/cache
     requires:
       - runtime-config
-    mergeStrategy: overwrite_with_backup
+    # Live hook-written state (compact pressure, output/prompt history): seed once, never reset by an update.
+    # ownedSeed: still tracked in install.json (so uninstall removes the regenerable cache and update does
+    # not report it stale); runtime-memory is user data and deliberately stays untracked.
+    mergeStrategy: skip
+    ownedSeed: true
     variables: []
     enabledByDefault: true
     packs:
@@ -112,7 +116,7 @@ items:
     requires:
       - docs-project
       - docs-memory
-    mergeStrategy: overwrite_with_backup
+    mergeStrategy: managed_template
     variables:
       - project.name
       - project.root
@@ -136,7 +140,7 @@ items:
     requires:
       - docs-project
       - docs-memory
-    mergeStrategy: overwrite_with_backup
+    mergeStrategy: managed_template
     # Same set as root-claude-md: AGENTS.md is the same body with a different H1, so it
     # interpolates the same variables. Kept in sync by
     # tests/consistency/contextDocsParity.test.js.
@@ -852,6 +856,18 @@ items:
     packs:
       - core
 
+  - id: rust-skill
+    type: skill
+    sourceTemplate: .claude/skills/rust/SKILL.md
+    targetPath: .claude/skills/rust/SKILL.md
+    requires:
+      - core-skill-delivery
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: sql-optimization-patterns-skill
     type: skill
     sourceTemplate: .claude/skills/sql-optimization-patterns/SKILL.md
@@ -1112,7 +1128,7 @@ items:
     targetPath: .claude/agents/handoff-planner.md
     requires:
       - docs-ai-handoff
-    mergeStrategy: overwrite_with_backup
+    mergeStrategy: managed_template
     variables: []
     enabledByDefault: true
     packs:
@@ -1123,7 +1139,7 @@ items:
     sourceTemplate: .claude/agents/feature-implementer.md
     targetPath: .claude/agents/feature-implementer.md
     requires: []
-    mergeStrategy: overwrite_with_backup
+    mergeStrategy: managed_template
     variables:
       - ukit.version
     enabledByDefault: true
@@ -1135,7 +1151,7 @@ items:
     sourceTemplate: .claude/agents/bug-debugger.md
     targetPath: .claude/agents/bug-debugger.md
     requires: []
-    mergeStrategy: overwrite_with_backup
+    mergeStrategy: managed_template
     variables:
       - ukit.version
     enabledByDefault: true
@@ -1150,7 +1166,7 @@ items:
     sourceTemplate: .claude/agents/code-reviewer.md
     targetPath: .claude/agents/code-reviewer.md
     requires: []
-    mergeStrategy: overwrite_with_backup
+    mergeStrategy: managed_template
     variables: []
     enabledByDefault: true
     packs:
@@ -1162,7 +1178,7 @@ items:
     targetPath: .claude/agents/ukit-small-task-maintainer.md
     requires:
       - runtime-config
-    mergeStrategy: overwrite_with_backup
+    mergeStrategy: managed_template
     variables:
       - ukit.version
     enabledByDefault: true
@@ -1174,7 +1190,7 @@ items:
     sourceTemplate: .claude/agents/ukit-vision-analyst.md
     targetPath: .claude/agents/ukit-vision-analyst.md
     requires: []
-    mergeStrategy: overwrite_with_backup
+    mergeStrategy: managed_template
     variables: []
     enabledByDefault: true
     packs:
@@ -1185,7 +1201,7 @@ items:
     sourceTemplate: .claude/agents/ukit-deep-reasoner.md
     targetPath: .claude/agents/ukit-deep-reasoner.md
     requires: []
-    mergeStrategy: overwrite_with_backup
+    mergeStrategy: managed_template
     variables: []
     enabledByDefault: true
     packs:
@@ -1302,6 +1318,21 @@ items:
     packs:
       - core
 
+  # Bare `/sol-review` alias (Claude Code only resolves project commands under their own namespace: commands/ukit/x.md is
+  # /ukit:x). Same sourceTemplate as command-sol-review = one canonical body; the UserPromptExpansion gate accepts both names.
+  - id: command-sol-review-alias
+    type: command
+    sourceTemplate: .claude/commands/ukit/sol-review.md
+    targetPath: .claude/commands/sol-review.md
+    requires:
+      - ukit-runtime-scripts
+      - hook-sol-review-gate-module
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: command-handoff-fullstack
     type: command
     sourceTemplate: .claude/commands/ukit/handoff-fullstack.md
@@ -1331,15 +1362,12 @@ items:
     sourceTemplate: .claude/settings.json
     targetPath: .claude/settings.json
     requires:
-      - hook-protect-files
-      - hook-stale-spec-guard
-      - hook-pre-edit-backup
       - hook-protect-files-module
       - hook-stale-spec-guard-module
       - hook-pre-edit-backup-module
       - hook-post-edit-verify
-      - hook-auto-allow-bash
-      - hook-block-dangerous
+      - hook-auto-allow-bash-module
+      - hook-block-dangerous-module
       - hook-handoff-model-guard
       - hook-delegation-gate-module
       - hook-owner-stop-gate-module
@@ -1363,41 +1391,6 @@ items:
     targetPath: .claude/settings.local.json
     requires: []
     mergeStrategy: skip
-    variables: []
-    enabledByDefault: true
-    packs:
-      - core
-
-  - id: hook-protect-files
-    type: hook
-    sourceTemplate: .claude/hooks/protect-files.sh
-    targetPath: .claude/hooks/protect-files.sh
-    requires: []
-    mergeStrategy: overwrite_with_backup
-    variables: []
-    enabledByDefault: true
-    packs:
-      - core
-
-  - id: hook-stale-spec-guard
-    type: hook
-    sourceTemplate: .claude/hooks/stale-spec-guard.sh
-    targetPath: .claude/hooks/stale-spec-guard.sh
-    requires:
-      - ukit-index-stale-spec-check-script
-    mergeStrategy: overwrite_with_backup
-    variables: []
-    enabledByDefault: true
-    packs:
-      - core
-
-  - id: hook-pre-edit-backup
-    type: hook
-    sourceTemplate: .claude/hooks/pre-edit-backup.sh
-    targetPath: .claude/hooks/pre-edit-backup.sh
-    requires:
-      - ukit-index-pre-edit-backup-script
-    mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
     packs:
@@ -1502,28 +1495,6 @@ items:
     packs:
       - core
 
-  - id: hook-auto-allow-bash
-    type: hook
-    sourceTemplate: .claude/hooks/auto-allow-bash.sh
-    targetPath: .claude/hooks/auto-allow-bash.sh
-    requires: []
-    mergeStrategy: overwrite_with_backup
-    variables: []
-    enabledByDefault: true
-    packs:
-      - core
-
-  - id: hook-verification-guard
-    type: hook
-    sourceTemplate: .claude/hooks/verification-guard.sh
-    targetPath: .claude/hooks/verification-guard.sh
-    requires: []
-    mergeStrategy: overwrite_with_backup
-    variables: []
-    enabledByDefault: true
-    packs:
-      - core
-
   - id: hook-auto-allow-bash-module
     type: hook
     sourceTemplate: .claude/hooks/auto-allow-bash.mjs
@@ -1572,19 +1543,6 @@ items:
     packs:
       - core
 
-  - id: hook-block-dangerous
-    type: hook
-    sourceTemplate: .claude/hooks/block-dangerous.sh
-    targetPath: .claude/hooks/block-dangerous.sh
-    requires: []
-    mergeStrategy: overwrite_with_backup
-    variables: []
-    enabledByDefault: true
-    packs:
-      - core
-
-  # TASK-003 (C40): fail-closed module the thin .sh wrapper delegates to and
-  # the chain runner loads in-proc.
   - id: hook-block-dangerous-module
     type: hook
     sourceTemplate: .claude/hooks/block-dangerous.mjs
@@ -1714,6 +1672,7 @@ items:
     sourceTemplate: .claude/hooks/skill-router.sh
     targetPath: .claude/hooks/skill-router.sh
     requires:
+      - ukit-index-lane-signals-script
       - ukit-index-route-catalog-script
       - ukit-runtime-scripts
       - ukit-index-route-resolver-script
@@ -1732,18 +1691,6 @@ items:
     requires:
       - ukit-index-extract-image-script
       - ukit-index-unic-gateway-script
-    mergeStrategy: overwrite_with_backup
-    variables: []
-    enabledByDefault: true
-    packs:
-      - core
-
-  - id: hook-context-hardcap-gate
-    type: hook
-    sourceTemplate: .claude/hooks/context-hardcap-gate.sh
-    targetPath: .claude/hooks/context-hardcap-gate.sh
-    requires:
-      - ukit-runtime-scripts
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
@@ -2038,6 +1985,19 @@ items:
     targetPath: .claude/ukit/index/test-batches.mjs
     requires:
       - ukit-test-batches-adapters-script
+      - ukit-uve-script
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  # Portable read-only test-speed audit (testing-quality skill, references/improve-suite.md).
+  - id: ukit-test-speed-audit-script
+    type: config
+    sourceTemplate: .claude/ukit/index/test-speed-audit.mjs
+    targetPath: .claude/ukit/index/test-speed-audit.mjs
+    requires: []
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
@@ -2048,6 +2008,17 @@ items:
     type: config
     sourceTemplate: .claude/ukit/index/test-batches-adapters.mjs
     targetPath: .claude/ukit/index/test-batches-adapters.mjs
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: ukit-uve-script
+    type: config
+    sourceTemplate: .claude/ukit/index/uve.mjs
+    targetPath: .claude/ukit/index/uve.mjs
     requires: []
     mergeStrategy: overwrite_with_backup
     variables: []
@@ -2163,6 +2134,18 @@ items:
     requires:
       - ukit-index-semantic-lane-lib
       - ukit-index-native-lib
+      - ukit-index-polyglot-imports-lib
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: ukit-index-polyglot-imports-lib
+    type: config
+    sourceTemplate: .claude/ukit/index/lib/polyglot-imports.mjs
+    targetPath: .claude/ukit/index/lib/polyglot-imports.mjs
+    requires: []
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
@@ -2173,6 +2156,105 @@ items:
     type: config
     sourceTemplate: .claude/ukit/index/lib/native.mjs
     targetPath: .claude/ukit/index/lib/native.mjs
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: ukit-index-uve-preflight
+    type: config
+    sourceTemplate: .claude/ukit/index/uve-preflight.mjs
+    targetPath: .claude/ukit/index/uve-preflight.mjs
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: ukit-index-uve-coverage
+    type: config
+    sourceTemplate: .claude/ukit/index/uve-coverage.mjs
+    targetPath: .claude/ukit/index/uve-coverage.mjs
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: ukit-index-uve-rank
+    type: config
+    sourceTemplate: .claude/ukit/index/uve-rank.mjs
+    targetPath: .claude/ukit/index/uve-rank.mjs
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: ukit-index-uve-semantic
+    type: config
+    sourceTemplate: .claude/ukit/index/uve-semantic.mjs
+    targetPath: .claude/ukit/index/uve-semantic.mjs
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: ukit-index-uve-resources
+    type: config
+    sourceTemplate: .claude/ukit/index/uve-resources.mjs
+    targetPath: .claude/ukit/index/uve-resources.mjs
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: ukit-index-uve-slots
+    type: config
+    sourceTemplate: .claude/ukit/index/uve-slots.mjs
+    targetPath: .claude/ukit/index/uve-slots.mjs
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: ukit-index-uve-worker-hygiene
+    type: config
+    sourceTemplate: .claude/ukit/index/uve-worker-hygiene.mjs
+    targetPath: .claude/ukit/index/uve-worker-hygiene.mjs
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: ukit-index-uve-worker-protocol
+    type: config
+    sourceTemplate: .claude/ukit/index/uve-worker-protocol.mjs
+    targetPath: .claude/ukit/index/uve-worker-protocol.mjs
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: ukit-index-impact-lib
+    type: config
+    sourceTemplate: .claude/ukit/index/lib/impact.mjs
+    targetPath: .claude/ukit/index/lib/impact.mjs
     requires: []
     mergeStrategy: overwrite_with_backup
     variables: []
@@ -2265,6 +2347,18 @@ items:
     packs:
       - core
 
+  - id: ukit-index-verification-plan-script
+    type: config
+    sourceTemplate: .claude/ukit/index/verification-plan.mjs
+    targetPath: .claude/ukit/index/verification-plan.mjs
+    requires:
+      - ukit-index-core-lib
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: ukit-index-verify-context-script
     type: config
     sourceTemplate: .claude/ukit/index/verify-context.mjs
@@ -2272,6 +2366,7 @@ items:
     requires:
       - ukit-index-core-lib
       - ukit-index-cache-utils-script
+      - ukit-index-verification-plan-script
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
@@ -2308,12 +2403,33 @@ items:
     packs:
       - core
 
+  - id: ukit-index-execution-contracts-script
+    type: config
+    sourceTemplate: .claude/ukit/index/execution-contracts.mjs
+    targetPath: .claude/ukit/index/execution-contracts.mjs
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: ukit-index-lane-signals-script
+    type: config
+    sourceTemplate: .claude/ukit/index/lane-signals.mjs
+    targetPath: .claude/ukit/index/lane-signals.mjs
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: ukit-index-route-resolver-script
     type: config
     sourceTemplate: .claude/ukit/index/route-resolver.mjs
     targetPath: .claude/ukit/index/route-resolver.mjs
     requires:
       - ukit-index-publication-intent-script
+      - ukit-index-execution-contracts-script
       - ukit-index-core-lib
       - ukit-index-cache-utils-script
       - ukit-index-route-catalog-script
@@ -2432,6 +2548,30 @@ items:
     packs:
       - core
 
+  - id: ukit-index-decision-accept-script
+    type: config
+    sourceTemplate: .claude/ukit/index/decision-accept.mjs
+    targetPath: .claude/ukit/index/decision-accept.mjs
+    requires:
+      - ukit-runtime-scripts
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: ukit-index-decision-accept-route-script
+    type: config
+    sourceTemplate: .claude/ukit/index/decision-accept-route.mjs
+    targetPath: .claude/ukit/index/decision-accept-route.mjs
+    requires:
+      - ukit-runtime-scripts
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: ukit-index-unic-decision-script
     type: config
     sourceTemplate: .claude/ukit/index/unic-decision.mjs
@@ -2478,11 +2618,36 @@ items:
     packs:
       - core
 
+  - id: ukit-index-skill-tombstones-lib
+    type: config
+    sourceTemplate: .claude/ukit/index/lib/skill-tombstones.mjs
+    targetPath: .claude/ukit/index/lib/skill-tombstones.mjs
+    requires:
+      - ukit-index-skill-tombstones-json
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: ukit-index-skill-tombstones-json
+    type: config
+    sourceTemplate: .claude/ukit/index/lib/skill-tombstones.json
+    targetPath: .claude/ukit/index/lib/skill-tombstones.json
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: ukit-index-route-task-script
     type: config
     sourceTemplate: .claude/ukit/index/route-task.mjs
     targetPath: .claude/ukit/index/route-task.mjs
     requires:
+      - ukit-index-verification-plan-script
+      - ukit-index-lane-signals-script
       - ukit-index-core-lib
       - ukit-index-cache-utils-script
       - ukit-index-route-catalog-script
@@ -2495,6 +2660,7 @@ items:
       - ukit-index-fix-loop-escalation-script
       - ukit-index-tier-selection-script
       - ukit-index-tier-lane-script
+      - ukit-index-skill-tombstones-lib
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
@@ -2561,6 +2727,18 @@ items:
     type: config
     sourceTemplate: .claude/ukit/index/project-intel.mjs
     targetPath: .claude/ukit/index/project-intel.mjs
+    requires:
+      - ukit-runtime-scripts
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: ukit-index-pi-status-model-script
+    type: config
+    sourceTemplate: .claude/ukit/index/pi-status-model.mjs
+    targetPath: .claude/ukit/index/pi-status-model.mjs
     requires:
       - ukit-runtime-scripts
     mergeStrategy: overwrite_with_backup
@@ -2742,7 +2920,7 @@ items:
     sourceTemplate: .omp/agents/bug-debugger.md
     targetPath: .omp/agents/bug-debugger.md
     requires: []
-    mergeStrategy: overwrite_with_backup
+    mergeStrategy: managed_template
     variables: []
     enabledByDefault: true
     packs:
@@ -2753,7 +2931,7 @@ items:
     sourceTemplate: .omp/agents/code-reviewer.md
     targetPath: .omp/agents/code-reviewer.md
     requires: []
-    mergeStrategy: overwrite_with_backup
+    mergeStrategy: managed_template
     variables: []
     enabledByDefault: true
     packs:
@@ -2764,7 +2942,7 @@ items:
     sourceTemplate: .omp/agents/feature-implementer.md
     targetPath: .omp/agents/feature-implementer.md
     requires: []
-    mergeStrategy: overwrite_with_backup
+    mergeStrategy: managed_template
     variables: []
     enabledByDefault: true
     packs:
@@ -2775,7 +2953,7 @@ items:
     sourceTemplate: .omp/agents/handoff-planner.md
     targetPath: .omp/agents/handoff-planner.md
     requires: []
-    mergeStrategy: overwrite_with_backup
+    mergeStrategy: managed_template
     variables: []
     enabledByDefault: true
     packs:
@@ -2786,7 +2964,7 @@ items:
     sourceTemplate: .omp/agents/ukit-small-task-maintainer.md
     targetPath: .omp/agents/ukit-small-task-maintainer.md
     requires: []
-    mergeStrategy: overwrite_with_backup
+    mergeStrategy: managed_template
     variables: []
     enabledByDefault: true
     packs:
@@ -2797,7 +2975,7 @@ items:
     sourceTemplate: .omp/agents/ukit-vision-analyst.md
     targetPath: .omp/agents/ukit-vision-analyst.md
     requires: []
-    mergeStrategy: overwrite_with_backup
+    mergeStrategy: managed_template
     variables: []
     enabledByDefault: true
     packs:
@@ -2808,7 +2986,7 @@ items:
     sourceTemplate: .omp/agents/ukit-deep-reasoner.md
     targetPath: .omp/agents/ukit-deep-reasoner.md
     requires: []
-    mergeStrategy: overwrite_with_backup
+    mergeStrategy: managed_template
     variables: []
     enabledByDefault: true
     packs:

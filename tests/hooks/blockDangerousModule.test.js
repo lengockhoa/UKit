@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -9,7 +9,7 @@ import { pathToFileURL } from 'node:url';
 // .sh thin wrapper is the contract — every corpus entry must produce identical
 // code/stdout/stderr through both paths (SPEC §FR-006, §8).
 const PROJECT_ROOT = path.resolve(process.cwd());
-const HOOK_SH = path.join(PROJECT_ROOT, 'template_project', '.claude', 'hooks', 'block-dangerous.sh');
+const HOOK_SH = path.join(PROJECT_ROOT, 'tests', 'helpers', 'hook-cli', 'block-dangerous.mjs');
 const HOOK_MJS = path.join(PROJECT_ROOT, 'template_project', '.claude', 'hooks', 'block-dangerous.mjs');
 
 
@@ -45,7 +45,7 @@ async function runModule(command, { env = {}, projectRoot = PROJECT_ROOT, payloa
 
 function runShell(command, { env = process.env, cwd } = {}) {
   const input = JSON.stringify({ tool_name: 'Bash', tool_input: { command } });
-  const result = spawnSync('bash', [HOOK_SH], { input, encoding: 'utf8', env, cwd, timeout: 30000 });
+  const result = spawnSync('node', [HOOK_SH], { input, encoding: 'utf8', env, cwd, timeout: 30000 });
   return {
     code: Number(result.status ?? 1),
     stdout: result.stdout ?? '',
@@ -105,8 +105,20 @@ describe('block-dangerous.mjs — module verdicts (direct host, no chain marker)
     });
   });
 
+  // Fixture project with real allowlisted dirs: a symlinked node_modules (git
+  // worktrees) is correctly denied by the containment gate, so the repo
+  // checkout is not a deterministic projectRoot for the allow corpus.
+  let safeProject;
+  beforeAll(() => {
+    safeProject = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-bd-safe-'));
+    for (const dir of ['dist', 'build', 'node_modules']) fs.mkdirSync(path.join(safeProject, dir));
+  });
+  afterAll(() => {
+    if (safeProject) fs.rmSync(safeProject, { recursive: true, force: true });
+  });
+
   it.each(SAFE_CORPUS)('allows: %s', (command) => {
-    return runModule(command).then((v) => {
+    return runModule(command, { projectRoot: safeProject }).then((v) => {
       expect(v.code).toBe(0);
       expect(v.stdout).toBe('');
       expect(v.stderr).toBe('');

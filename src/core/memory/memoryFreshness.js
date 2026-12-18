@@ -124,11 +124,24 @@ async function checkFileEvidence(projectRoot, entry) {
 // watermarks (e.g. command → head sha) compare against entry.locator;
 // numeric watermarks (e.g. ledger → generation/epoch) compare against
 // entry.observed_at, falling back to record.revision.
+// The writer stores commit evidence as `commit:<sha>` (writeGate accepts that or a bare 7-40 hex sha) while the
+// command watermark is the bare HEAD sha, so compare the sha itself: prefix stripped, case folded, abbreviated ok.
+export function sameWatermark(wm, locator) {
+  if (wm === locator) return true;
+  const sha = (v) => {
+    const m = /^(?:commit:)?([0-9a-f]{7,40})$/i.exec(String(v ?? '').trim());
+    return m ? m[1].toLowerCase() : null;
+  };
+  const a = sha(wm); const b = sha(locator);
+  if (!a || !b) return false;
+  return a.length >= b.length ? a.startsWith(b) : b.startsWith(a);
+}
+
 function checkWatermarkEvidence(entry, record, watermarks) {
   const wm = watermarks != null ? watermarks[entry.kind] : undefined;
   if (wm == null) return { state: UNKNOWN, detail: 'watermark-missing' };
   if (typeof wm === 'string') {
-    return wm === entry.locator
+    return sameWatermark(wm, entry.locator)
       ? { state: FRESH, detail: 'watermark-match' }
       : { state: STALE, detail: 'watermark-stale' };
   }

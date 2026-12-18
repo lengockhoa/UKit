@@ -12,7 +12,7 @@ import { execFile, execFileSync } from 'node:child_process';
 // These cases pin the fail-closed contract: busy lock, acquire error, and a
 // missing runtime module must all leave both files byte-identical with exit 0.
 const PROJECT_ROOT = path.resolve(process.cwd());
-const AUTO_ALLOW_HOOK = path.join(PROJECT_ROOT, 'template_project', '.claude', 'hooks', 'auto-allow-bash.sh');
+const AUTO_ALLOW_HOOK = path.join(PROJECT_ROOT, 'tests', 'helpers', 'hook-cli', 'auto-allow-bash.mjs');
 const AUTO_PRUNE_HOOK = path.join(PROJECT_ROOT, 'template_project', '.claude', 'hooks', 'auto-prune-bash.sh');
 const FAIL_MKDIR_PRELOAD = path.join(
   PROJECT_ROOT,

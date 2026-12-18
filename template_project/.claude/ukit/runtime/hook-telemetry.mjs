@@ -74,6 +74,16 @@ function normalizeElapsedMs(value) {
 // spent waiting on stdin staging and the part it spent executing. It is OPTIONAL
 // — omitted entirely when unmeasurable — so a v1 reader's key set is unchanged
 // for a row that has no stage data, and `TELEMETRY_VERSION` stays 1.
+const SPAN_KEYS = ['traceId', 'spanId', 'parentSpanId', 'goalId', 'missionId'];
+function spanFields(entry) {
+  const out = {};
+  for (const k of SPAN_KEYS) {
+    const v = shortString(entry[k], 96);
+    if (v) out[k] = v;
+  }
+  return out;
+}
+
 export function buildTimingRow(entry = {}) {
   const stageMs = normalizeElapsedMs(entry.stageMs);
   return {
@@ -86,6 +96,8 @@ export function buildTimingRow(entry = {}) {
     elapsedMs: normalizeElapsedMs(entry.elapsedMs),
     outcome: shortString(entry.outcome, 32) || 'ok',
     ...(stageMs === null ? {} : { stageMs }),
+    // V5-19: optional trace identity (additive; absent for untraced callers).
+    ...spanFields(entry),
   };
 }
 
@@ -361,8 +373,9 @@ export function recordHookTiming({
   ts,
   projectRoot,
   maxBytes,
+  span,
 } = {}) {
-  const row = buildTimingRow({ ts, event, tool, toolUseId, hook, elapsedMs, outcome, stageMs });
+  const row = buildTimingRow({ ts, event, tool, toolUseId, hook, elapsedMs, outcome, stageMs, ...(span || {}) });
   const root = projectRoot || process.env.CLAUDE_PROJECT_DIR || process.cwd();
   return appendTelemetryRow(root, sessionId, row, { maxBytes });
 }
@@ -499,7 +512,7 @@ function resolveStageMs(startRef, elapsedMs) {
   return Math.min(raw, normalizeElapsedMs(elapsedMs) ?? raw);
 }
 
-function finishMain() {
+async function finishMain() {
   try {
     // process.uptime() covers this spawn itself so the row measures the hook,
     // not the telemetry process startup.
@@ -513,9 +526,21 @@ function finishMain() {
     const rc = Number.parseInt(process.env.UKIT_TEL_RC ?? '', 10);
     // The wrapper resolves PROJECT_ROOT before arming; fall back to the hook
     // env's CLAUDE_PROJECT_DIR, then cwd (same resolution as the wrappers).
+    const projectRoot = process.env.PROJECT_ROOT || process.env.CLAUDE_PROJECT_DIR || undefined;
+    const sessionId = process.env.UKIT_TEL_SESSION_ID || envelope.session_id;
+    // V5-19: direct (non-chain) hooks join the same session+goal trace as chained
+    // ones. No chain span exists here, so the step carries no parentSpanId.
+    // Lazy import: hook-telemetry.mjs must stay loadable alone (partial trees, recordHookTiming importers).
+    let span;
+    try {
+      const { createHookTrace } = await import('./hook-span.mjs');
+      const { parentSpanId: _p, ...own } = createHookTrace(projectRoot || process.cwd(), sessionId).step();
+      span = own;
+    } catch { /* advisory — row stays untraced */ }
     recordHookTiming({
-      projectRoot: process.env.PROJECT_ROOT || process.env.CLAUDE_PROJECT_DIR || undefined,
-      sessionId: process.env.UKIT_TEL_SESSION_ID || envelope.session_id,
+      projectRoot,
+      sessionId,
+      span,
       event: process.env.UKIT_TEL_EVENT || envelope.hook_event_name,
       tool: envelope.tool_name,
       toolUseId: envelope.tool_use_id,
@@ -533,5 +558,5 @@ function finishMain() {
 }
 
 if (invokedAsMain()) {
-  if (process.argv[2] === '--finish') finishMain();
+  if (process.argv[2] === '--finish') await finishMain();
 }

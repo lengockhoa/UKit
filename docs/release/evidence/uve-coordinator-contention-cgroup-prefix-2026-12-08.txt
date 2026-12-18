@@ -1,0 +1,45 @@
+YARN=0
+CGROUP_MAX=2621440000
+READMEM {"availableMb":1816,"source":"cgroup-v2","pressure":"normal"} MAXSLOTS 1
+      ]
+    },
+    {
+      "n": 4,
+      "coordinated": true,
+      "makespanMs": {
+        "median": 600061,
+        "min": 600035,
+        "max": 600073
+      },
+      "p50Ms": {
+        "median": 600061,
+        "min": 600035,
+        "max": 600072
+      },
+      "p95Ms": {
+        "median": 600061,
+        "min": 600035,
+        "max": 600073
+      },
+      "minAvailMb": {
+        "median": 2345,
+        "min": 2341,
+        "max": 2347
+      },
+      "peakRssSumMb": {
+        "median": 240,
+        "min": 231,
+        "max": 244
+      },
+      "failures": 12,
+      "timeouts": 0,
+      "worstPressure": [
+        "normal",
+        "normal",
+        "normal"
+      ]
+    }
+  ]
+}
+0
+EXIT=1

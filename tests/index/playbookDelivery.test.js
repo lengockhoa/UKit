@@ -58,12 +58,20 @@ describe('question clauses do not mint build playbooks', async () => {
   });
 
   it('long unbroken prompt resolves fast (no quadratic scan)', async () => {
-    const t0 = Date.now();
-    await resolve('fix lỗi ' + 'x'.repeat(100000));
-    await resolve('fix không' + ' '.repeat(100000) + 'x');
-    await resolve('a' + ' '.repeat(100000) + 'b');
-    const ms = Date.now() - t0;
-    expect(ms).toBeLessThan(300);
+    // Warm-up (playbook file reads, regex compile), then the best of 3 trials. A quadratic scan of 100k chars is ~1e10
+    // steps (minutes) on every trial; linear resolution is ~20 ms idle but was observed at 319/636/786 ms while four
+    // release-gate lanes ran in parallel. 2000 ms still separates the two by orders of magnitude without flaking.
+    const LIMIT_MS = 2000;
+    await resolve('warm up');
+    let ms = Infinity;
+    for (let trial = 0; trial < 3 && ms >= LIMIT_MS; trial += 1) {
+      const t0 = performance.now();
+      await resolve('fix lỗi ' + 'x'.repeat(100000));
+      await resolve('fix không' + ' '.repeat(100000) + 'x');
+      await resolve('a' + ' '.repeat(100000) + 'b');
+      ms = Math.min(ms, performance.now() - t0);
+    }
+    expect(ms).toBeLessThan(LIMIT_MS);
   });
 
   it.each([

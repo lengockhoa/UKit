@@ -1,0 +1,193 @@
+{
+  "schema": "ukit.v5-03.lifecycle-metrics.v1",
+  "measuredAt": "2026-12-09T09:52:10.321Z",
+  "node": "v22.22.1",
+  "source": {
+    "missionSegments": 505,
+    "journalMB": 2016,
+    "events": 8207855,
+    "prompts": {
+      "user": 430,
+      "system": 1595
+    },
+    "releases": 12,
+    "mutationIntents": 23,
+    "mutationReceipts": 24,
+    "transcripts": 188
+  },
+  "eventKinds": {
+    "prompt": 2025,
+    "ws.add": 108,
+    "req.add": 11777,
+    "task.add": 11182,
+    "ac.add": 11181,
+    "edge.add": 2739919,
+    "req.update": 5428999,
+    "task.update": 123,
+    "plan.set": 1,
+    "release.record": 12,
+    "evidence.add": 119,
+    "decision.record": 12,
+    "planblocker.set": 4,
+    "next.set": 24,
+    "job.start": 568,
+    "job.end": 464,
+    "candidate.set": 10,
+    "mutation.intent": 23,
+    "mutation.receipt": 24,
+    "milestone.update": 3,
+    "plan.suspend": 3,
+    "planblocker.clear": 2,
+    "goal.activate": 2,
+    "dispatch": 242,
+    "dispatch.end": 239,
+    "goal.job": 342,
+    "goal.job.end": 228,
+    "dispatch.async": 195,
+    "playbook.injected": 16,
+    "goal.work": 8
+  },
+  "m444": {
+    "definition": "admitted = dispatch/job start event; verified result = its completed end event (mission journal). Comparable classes are reported separately, never pooled.",
+    "dispatchForeground": {
+      "n": 41,
+      "p50s": 75.7,
+      "p90s": 962.2,
+      "maxs": 3545.9,
+      "totalH": 4.89
+    },
+    "dispatchBackground": {
+      "n": 194,
+      "p50s": 252.4,
+      "p90s": 868.6,
+      "maxs": 8626.9,
+      "totalH": 22.51
+    },
+    "reviewDispatch": {
+      "n": 56,
+      "p50s": 228.2,
+      "p90s": 639.6,
+      "maxs": 2850.2,
+      "totalH": 4.9
+    },
+    "releaseVerifyJobs": {
+      "n": 13,
+      "p50s": 897.9,
+      "p90s": 1256.7,
+      "maxs": 2210.9,
+      "totalH": 3.12
+    },
+    "bashBackgroundJobs": {
+      "n": 227,
+      "p50s": 430,
+      "p90s": 898.2,
+      "maxs": 4077.6,
+      "totalH": 32.84
+    },
+    "dispatchByStatus": {
+      "completed": 235,
+      "killed": 3,
+      "open": 4
+    }
+  },
+  "m445": {
+    "definition": "model call = a decision-plane receipt whose stage is not deterministic; action-changing = an *-applied receipt whose answer came from the model (agree=model). Shadow rows never change action by construction.",
+    "rows": 2222,
+    "byDecision": {
+      "review-review-policy": 765,
+      "route-shadow": 1346,
+      "completion-gate-gate-release": 111
+    },
+    "modelAnswered": 509,
+    "modelCalls": 1457,
+    "actionChanging": 0,
+    "shadowAgree": 292,
+    "shadowDisagree": 217,
+    "unavailable": 24,
+    "deterministicOnly": 765,
+    "appliedRows": 0
+  },
+  "m446": {
+    "definition": "owner preference question = AskUserQuestion tool call; permission request = host permission denial surfaced as a tool error; hook block = UKit/host hook refusal (no owner interaction).",
+    "ownerPreferenceQuestions": 26,
+    "answered": 25,
+    "permissionDenials": 8,
+    "ownerRejectedToolCalls": 13,
+    "hookBlocks": 329,
+    "permissionPromptsApproved": "UNKNOWN (host does not journal approved prompts)"
+  },
+  "m449": {
+    "definition": "replay = loadGraph (snapshot + event fold + reclassify) on the real mission, read-only. tailPath = snapshot carries the anchor id -> only events after the snapshot seq are read; fullReadPath = snapshot without an anchor id (pre-5.2.19 snapshots) -> whole journal read. invalidation = task.update invalidated / ac.update stale events emitted over the mission lifetime.",
+    "tailPath": {
+      "wallMs": 2381,
+      "rssDeltaMB": 509,
+      "anchored": true,
+      "sameLastSeq": true,
+      "sameReqCount": true
+    },
+    "fullReadPath": {
+      "wallMs": 14138,
+      "rssDeltaMB": 3800
+    },
+    "reqs": 11742,
+    "tasks": 11142,
+    "edges": 2630440,
+    "taskStatusEvents": {
+      "cancelled": 123
+    },
+    "acStatusEvents": {}
+  },
+  "m456": {
+    "definition": "provider = tool_result/hook return → next assistant message (model latency incl. queue at the provider); tool-test/other = tool_use → tool_result for Bash test-like vs other commands; review/agent = Agent tool calls; owner = AskUserQuestion; permission waits are folded into tool time (host does not separate them) → UNKNOWN; queue = background job start→end from the mission journal.",
+    "provider": {
+      "n": 56774,
+      "p50s": 5.1,
+      "p90s": 15.8,
+      "maxs": 877.8,
+      "totalH": 151.03
+    },
+    "toolTest": {
+      "n": 9362,
+      "p50s": 2.4,
+      "p90s": 46.4,
+      "maxs": 4683.5,
+      "totalH": 64.42
+    },
+    "toolOther": {
+      "n": 47155,
+      "p50s": 0.5,
+      "p90s": 1.8,
+      "maxs": 4682.2,
+      "totalH": 100.78
+    },
+    "reviewAgent": {
+      "n": 651,
+      "p50s": 0.2,
+      "p90s": 0.6,
+      "maxs": 57.5,
+      "totalH": 0.09
+    },
+    "otherAgent": {
+      "n": 1697,
+      "p50s": 0.3,
+      "p90s": 0.6,
+      "maxs": 27.9,
+      "totalH": 0.35
+    },
+    "owner": {
+      "n": 25,
+      "p50s": 296.2,
+      "p90s": 19775.4,
+      "maxs": 361153.9,
+      "totalH": 124.64
+    },
+    "permission": "UNKNOWN",
+    "queueBackgroundJobs": {
+      "n": 462,
+      "p50s": 359.5,
+      "p90s": 925.5,
+      "maxs": 8626.5,
+      "totalH": 61.92
+    }
+  }
+}

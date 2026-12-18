@@ -81,6 +81,19 @@ export function resolveModelRoles(config = null) {
   return { roles: resolved, warnings };
 }
 
+// Director = primary decision/integration owner. Engine is one of the supported host
+// adapters (claude-code default; codex and omp stay legitimate); model null = host default.
+export const DIRECTOR_ENGINES = new Set(['claude-code', 'codex', 'omp']);
+export const DEFAULT_DIRECTOR = Object.freeze({ engine: 'claude-code', model: null });
+
+export function resolveDirector(config = null) {
+  const raw = config?.orchestration?.director;
+  const engine = isPlainObject(raw) && DIRECTOR_ENGINES.has(raw.engine) ? raw.engine : DEFAULT_DIRECTOR.engine;
+  const model = isPlainObject(raw) && DIRECTOR_ENGINES.has(raw.engine)
+    && typeof raw.model === 'string' && raw.model.trim() !== '' ? raw.model : null;
+  return { engine, model };
+}
+
 const BLOCKED_MERGE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
 function isPlainObject(value) {
@@ -175,6 +188,62 @@ function pushBooleanError(errors, value, label) {
 function pushPositiveNumberError(errors, value, label) {
   if (typeof value !== 'number' || Number.isNaN(value) || value <= 0) {
     errors.push(`${label} must be a positive number.`);
+  }
+}
+
+// V5-05 runtime fallback (mission/route-fallback.mjs): orchestration.routeFallback = { unavailable: {<tier>: <reason>|false},
+// prohibited: [<tier|model id|omp role>], substitute: {<tier>: <tier>} }. Route classes must be known worker tiers, reasons one of
+// the distinct unavailable reasons, and every prohibited entry must reference a configured tier, model id or omp role, so a
+// typo can never silently leave a route the owner meant to forbid eligible.
+export const ROUTE_UNAVAILABLE_REASONS = new Set(['capacity', 'quota', 'missing-model', 'permission-denied', 'unavailable']);
+function validateRouteFallback(errors, orchestration) {
+  const rf = orchestration.routeFallback;
+  if (rf === undefined) return;
+  if (!isPlainObject(rf)) { errors.push('orchestration.routeFallback must be an object.'); return; }
+  const tiersCfg = isPlainObject(orchestration.modelTiers) ? orchestration.modelTiers : {};
+  const order = Array.isArray(orchestration.escalation?.tierOrder) && orchestration.escalation.tierOrder.length
+    ? orchestration.escalation.tierOrder : ['lite', 'code', 'smart'];
+  const tiers = new Set(order.filter((t) => typeof t === 'string'));
+  const refs = new Set(tiers);
+  for (const t of tiers) {
+    const m = isPlainObject(tiersCfg[t]) ? tiersCfg[t] : {};
+    for (const k of ['claudeModel', 'genericModel', 'ompRole']) if (typeof m[k] === 'string' && m[k]) refs.add(m[k]);
+  }
+  const tierList = [...tiers].join('/');
+  if (rf.unavailable !== undefined) {
+    if (!isPlainObject(rf.unavailable)) errors.push('orchestration.routeFallback.unavailable must be an object of tier -> reason.');
+    else for (const [tier, reason] of Object.entries(rf.unavailable)) {
+      if (!tiers.has(tier)) errors.push(`orchestration.routeFallback.unavailable.${tier} is not a worker tier (${tierList}).`);
+      else if (reason !== false && !ROUTE_UNAVAILABLE_REASONS.has(reason)) errors.push(`orchestration.routeFallback.unavailable.${tier} must be false or one of: ${[...ROUTE_UNAVAILABLE_REASONS].join(', ')}.`);
+    }
+  }
+  if (rf.prohibited !== undefined) {
+    if (!Array.isArray(rf.prohibited)) errors.push('orchestration.routeFallback.prohibited must be an array of tier names, model ids or omp roles.');
+    else for (const p of rf.prohibited) {
+      if (typeof p !== 'string' || !refs.has(p)) errors.push(`orchestration.routeFallback.prohibited entry ${JSON.stringify(p)} does not reference a configured tier, model id or omp role.`);
+    }
+  }
+  if (rf.substitute !== undefined) {
+    if (!isPlainObject(rf.substitute)) errors.push('orchestration.routeFallback.substitute must be an object of tier -> tier.');
+    else for (const [from, to] of Object.entries(rf.substitute)) {
+      if (!tiers.has(from) || !tiers.has(to) || from === to) errors.push(`orchestration.routeFallback.substitute.${from} must map a worker tier to a different worker tier (${tierList}).`);
+    }
+  }
+}
+
+// Worker lane bindings (V5-05): a lite/code/smart entry that is not an object, or a lane model that is not a non-empty
+// string, would silently drop that lane from model classification and dispatch, so it is rejected before any dispatch.
+// The same model on several tiers stays valid (a project with one available model pins every lane to it).
+function validateModelTiers(errors, modelTiers) {
+  if (modelTiers === undefined) return;
+  if (!isPlainObject(modelTiers)) { errors.push('orchestration.modelTiers must be an object.'); return; }
+  for (const tier of ['lite', 'code', 'smart']) {
+    const entry = modelTiers[tier];
+    if (entry === undefined) continue;
+    if (!isPlainObject(entry)) { errors.push(`orchestration.modelTiers.${tier} must be an object with claudeModel, genericModel and ompRole.`); continue; }
+    for (const key of ['claudeModel', 'genericModel', 'ompRole']) {
+      if (entry[key] !== undefined && (typeof entry[key] !== 'string' || entry[key].trim() === '')) errors.push(`orchestration.modelTiers.${tier}.${key} must be a non-empty string.`);
+    }
   }
 }
 
@@ -444,7 +513,18 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
       // Per-family stage overrides (preflight, route, capability, verify,
       // resume, learn, …) — absence = 'off'; names are declared by the
       // decision registry, not here.
+      // V5-03/14 Auto Decision: apply the safe+reversible recommendation (route.intent-kind.v1)
+      // when confident; near-tied owner-preference options become a simple choice list.
+      // `enabled:false` restores shadow-only; `inline` fills the cache in the route helper so the
+      // answer applies the same turn; the prompt hook asks inline too, bounded by its deadline and
+      // `hookInlineMs` (default 1500) — only when `hookInline:true`: V5-03 #460 measured the hook's
+      // inline ask as slower overall (gateway rarely fits the 3 s hook deadline), so the default
+      // hook path is cache-only (the next prompt applies the cached answer).
+      accept: { enabled: true, confidenceThreshold: 0.8, equivalenceMargin: 0.05, inline: true, hookInline: false },
       families: {},
+      // M3 held-out canary promotion gate (src/decision/heldOutEval.js): agreement of the model with the
+      // independent rule-based reference labels. Never relaxed by the evaluated model.
+      heldOutEval: { minKappa: 0.6, minAccuracy: 0.85, minItems: 50 },
     },
     // SPEC-model-roles: role→tier map injected into delegating-lane route output.
     // Values are tier names or 'inherit-parent' — never raw provider model IDs.
@@ -457,8 +537,9 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
     },
     orchestration: {
       enabled: true,
-      orchestratorModel: 'claude-sonnet-5',
+      orchestratorModel: 'claude-opus-5',
       permissionMode: 'unattended',
+      director: { ...DEFAULT_DIRECTOR },
       // FR-003: eval-subprocess gate for rendered omp approval (tools.approval.eval).
       // Fail-closed: only an explicit user `true` renders `eval: allow`; absent,
       // false, or an unreadable config all render `deny`. Migration never sets it.
@@ -490,6 +571,10 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
         laneDeepening: true,
         tierOrder: ['lite', 'code', 'smart'],
         cap: 'smart',
+        // v4 M2 S3: escalation is a bounded lease (attempt units + wall-clock expiry).
+        // Defaults mirror fix-loop-escalation.mjs DEFAULT_LEASE_ATTEMPTS / _TTL_MS.
+        leaseAttempts: 3,
+        leaseTtlMs: 30 * 60 * 1000,
       },
     },
     codeIntel: {
@@ -976,6 +1061,25 @@ export function validateRuntimeConfig(config) {
           }
         }
       }
+      if (decisionPlane.accept !== undefined) {
+        const accept = decisionPlane.accept;
+        if (!isPlainObject(accept)) {
+          errors.push('decisionPlane.accept must be an object.');
+        } else {
+          if (accept.enabled !== undefined) pushBooleanError(errors, accept.enabled, 'decisionPlane.accept.enabled');
+          if (accept.inline !== undefined) pushBooleanError(errors, accept.inline, 'decisionPlane.accept.inline');
+          if (accept.hookInline !== undefined) pushBooleanError(errors, accept.hookInline, 'decisionPlane.accept.hookInline');
+          if (accept.hookInlineMs !== undefined) pushPositiveNumberError(errors, accept.hookInlineMs, 'decisionPlane.accept.hookInlineMs');
+          if (accept.preferences !== undefined && (!isPlainObject(accept.preferences) || Object.values(accept.preferences).some((v) => typeof v !== 'string' || !v))) {
+            errors.push('decisionPlane.accept.preferences must be an object of decision key -> non-empty value.');
+          }
+          for (const k of ['confidenceThreshold', 'equivalenceMargin']) {
+            if (accept[k] !== undefined && !(Number.isFinite(accept[k]) && accept[k] >= 0 && accept[k] <= 1)) {
+              errors.push(`decisionPlane.accept.${k} must be a number between 0 and 1.`);
+            }
+          }
+        }
+      }
       if (decisionPlane.families !== undefined) {
         if (!isPlainObject(decisionPlane.families)) {
           errors.push('decisionPlane.families must be an object.');
@@ -1057,6 +1161,12 @@ export function validateRuntimeConfig(config) {
   // so a bad role value can never block the whole config.
   if (config.modelRoles !== undefined && !isPlainObject(config.modelRoles)) {
     errors.push('modelRoles must be an object.');
+  } else if (isPlainObject(config.modelRoles)) {
+    for (const [role, value] of Object.entries(config.modelRoles)) {
+      if (Object.hasOwn(DEFAULT_MODEL_ROLES, role) && !isValidModelRoleValue(value)) {
+        errors.push(`modelRoles.${role} must be a tier name (${[...MODEL_ROLE_TIERS].join('/')}), 'inherit-parent', or a non-empty array of those.`);
+      }
+    }
   }
 
   if (!isPlainObject(config.orchestration)) {
@@ -1070,11 +1180,56 @@ export function validateRuntimeConfig(config) {
       && !VALID_PERMISSION_MODES.has(config.orchestration.permissionMode)) {
       errors.push(`orchestration.permissionMode must be one of: ${[...VALID_PERMISSION_MODES].join(', ')}.`);
     }
+    if (config.orchestration.routeCooldownMs !== undefined) {
+      pushPositiveNumberError(errors, config.orchestration.routeCooldownMs, 'orchestration.routeCooldownMs');
+    }
+    validateRouteFallback(errors, config.orchestration);
+    validateModelTiers(errors, config.orchestration.modelTiers);
+    const director = config.orchestration.director;
+    if (director !== undefined) {
+      if (!isPlainObject(director)) {
+        errors.push('orchestration.director must be an object.');
+      } else {
+        if (!DIRECTOR_ENGINES.has(director.engine)) {
+          errors.push(`orchestration.director.engine must be one of: ${[...DIRECTOR_ENGINES].join(', ')}.`);
+        }
+        if (director.model !== null && director.model !== undefined
+          && (typeof director.model !== 'string' || director.model.trim() === '')) {
+          errors.push('orchestration.director.model must be null (host default) or a non-empty string.');
+        }
+      }
+    }
+    const maxSub = config.orchestration.maxConcurrentSubagents;
+    if (maxSub !== undefined && !(Number.isInteger(maxSub) && maxSub >= 1 && maxSub <= 8)) {
+      errors.push('orchestration.maxConcurrentSubagents must be an integer between 1 and 8.');
+    }
+    const hostLimits = config.orchestration.hostSubagentLimits;
+    if (hostLimits !== undefined) {
+      if (!hostLimits || typeof hostLimits !== 'object' || Array.isArray(hostLimits)) errors.push('orchestration.hostSubagentLimits must be an object.');
+      else for (const [k, v] of Object.entries(hostLimits)) {
+        if (!['claude', 'codex', 'omp'].includes(k)) errors.push(`orchestration.hostSubagentLimits.${k} is not a supported host (claude, codex, omp).`);
+        else if (v !== null && !(Number.isInteger(v) && v >= 1 && v <= 8)) errors.push(`orchestration.hostSubagentLimits.${k} must be null or an integer between 1 and 8.`);
+      }
+    }
+    const heavyCap = config.orchestration.heavyJobCap;
+    if (heavyCap !== undefined && !(Number.isInteger(heavyCap) && heavyCap >= 1 && heavyCap <= 8)) {
+      errors.push('orchestration.heavyJobCap must be an integer between 1 and 8.');
+    }
     if (config.orchestration.allowUnsafeEval !== undefined) {
       pushBooleanError(errors, config.orchestration.allowUnsafeEval, 'orchestration.allowUnsafeEval');
     }
     if (!isPlainObject(config.orchestration.contracts)) {
       errors.push('orchestration.contracts must be an object.');
+    }
+    const escalationLease = config.orchestration.escalation;
+    if (isPlainObject(escalationLease)) {
+      if (escalationLease.leaseAttempts !== undefined
+        && !(Number.isInteger(escalationLease.leaseAttempts) && escalationLease.leaseAttempts > 0)) {
+        errors.push('orchestration.escalation.leaseAttempts must be a positive integer.');
+      }
+      if (escalationLease.leaseTtlMs !== undefined) {
+        pushPositiveNumberError(errors, escalationLease.leaseTtlMs, 'orchestration.escalation.leaseTtlMs');
+      }
     }
   }
 

@@ -5,12 +5,16 @@ import { createReadStream } from 'node:fs';
 import { execFile, spawnSync } from 'node:child_process';
 import { withFileLock } from '../../runtime/token-utils.mjs';
 import { withAsyncLock } from '../../runtime/async-lock.mjs';
+import { extractPolyglotImports, resolvePolyglotImports } from './polyglot-imports.mjs';
 import { embedConfig, looksLikeQuestion, semanticCandidates, fuseSemantic, semanticCacheSignature } from './semantic-lane.mjs';
 // native.mjs is optional like edit-graph.mjs: a partial install without it must
 // keep the JS discovery path instead of losing the whole index core.
 let runNativeOp = () => ({ ok: false, reason: 'not-installed' });
+let nativeHashFiles = async () => null;
+let nativeGrepFiles = async () => null;
+let nativeStripFiles = async () => null;
 try {
-  ({ runNativeOp } = await import('./native.mjs'));
+  ({ runNativeOp, nativeHashFiles, nativeGrepFiles, nativeStripFiles } = await import('./native.mjs'));
 } catch {
   // keep the JS fallback
 }
@@ -157,7 +161,8 @@ const DISCOVERED_EXTENSIONS = new Set([...TRACKED_EXTENSIONS, ...STYLE_EXTENSION
 // function-expression consts, class 'method' rows and TS interface/enum/type ('type') rows.
 // v12: file records and the source fingerprint carry a content sha256, so an
 // edit that keeps size and mtime is no longer served from a stale index.
-export const INDEX_SCHEMA_VERSION = 12;
+// v14: class 'method' rows carry parent (owning class) so same-named methods of two classes in one file are both indexed.
+export const INDEX_SCHEMA_VERSION = 14;
 // Files above this size are fingerprinted by size+mtime only (sha256 null) —
 // the same cap the native backend applies, so both backends agree.
 export const MAX_CONTENT_HASH_BYTES = 8 * 1024 * 1024;
@@ -480,12 +485,15 @@ async function buildCodeIndexInner({ rootDir = process.cwd(), changedFiles = nul
 
   const codeFiles = fileRecords.filter((f) => CODE_EXTENSIONS.has(f.ext));
   const symbols = [];
-  const imports = [];
+  let imports = [];
   const calls = [];
   const reusableCodeFiles = [];
   let filesToParse = [];
   let reusedCodeFileCount = 0;
   let canReuseParsedArtifacts = false;
+  // V5-18:267: record the basis each reuse decision actually used (digest vs
+  // mtime for over-cap files), not an assumed one.
+  const reusedFileBases = new Set();
 
   for (const file of codeFiles) {
     const previousMeta = previousCodeMetaByPath.get(file.filePath);
@@ -493,6 +501,7 @@ async function buildCodeIndexInner({ rootDir = process.cwd(), changedFiles = nul
 
     if (isUnchanged) {
       reusableCodeFiles.push(file.filePath);
+      reusedFileBases.add(reuseBasisFor(file));
       continue;
     }
 
@@ -527,12 +536,16 @@ async function buildCodeIndexInner({ rootDir = process.cwd(), changedFiles = nul
       filesToParse = codeFiles.map((file) => file.filePath);
     }
   }
-  const canReuseAllParsedArtifacts = canReuseParsedArtifacts && filesToParse.length === 0 && reusableCodeFiles.length === codeFiles.length;
+  // V5-18: a deleted/renamed-away code file leaves no entry in codeFiles but its rows are still in the previous
+  // artifacts; the artifacts may be kept verbatim only when the code file set is also unchanged (no removals).
+  const canReuseAllParsedArtifacts = canReuseParsedArtifacts && filesToParse.length === 0 && reusableCodeFiles.length === codeFiles.length
+    && previousCodeMetaByPath.size === codeFiles.length;
 
   // Parse through the same fixed pool as discovery stats: reads stay bounded
   // by INDEX_PARSE_BATCH_SIZE and the caller's signal is re-checked before
   // every new file, so an abort stops the phase with queued files unread.
   // Results come back in filesToParse order, matching the previous batch loop.
+  const nativeStrips = await prepareNativeStrips(absoluteRoot, filesToParse);
   const parsedFiles = await mapLimit(filesToParse, INDEX_PARSE_BATCH_SIZE, async (filePath) => {
     try {
       const absolutePath = path.join(absoluteRoot, filePath);
@@ -542,8 +555,9 @@ async function buildCodeIndexInner({ rootDir = process.cwd(), changedFiles = nul
         filePath,
         symbols: extractSymbols(filePath, scriptContent),
         imports: [
-          ...extractImports(filePath, scriptContent),
+          ...extractImports(filePath, scriptContent, nativeStrips.get(filePath) ?? null),
           ...extractSupplementalImports(filePath, content),
+          ...extractPolyglotImports(filePath, content),
         ],
         calls: extractFunctionCalls(filePath, scriptContent),
       };
@@ -598,6 +612,7 @@ async function buildCodeIndexInner({ rootDir = process.cwd(), changedFiles = nul
   const archetypes = canReuseArchetypes
     ? previousArchetypesArtifact.items
     : classifyArchetypes(fileRecords, symbols);
+  imports = resolvePolyglotImports(imports, new Set(codeFiles.map((f) => f.filePath)), { rootDir: absoluteRoot });
   const needsAliasContext = importsNeedAliasContext(imports);
   const canReuseGraphArtifactsCandidate = canReusePrevious
     && filesToParse.length === 0
@@ -731,6 +746,9 @@ async function buildCodeIndexInner({ rootDir = process.cwd(), changedFiles = nul
     analogCount: analogs.length,
     parsedCodeFileCount: filesToParse.length,
     reusedCodeFileCount,
+    // V5-18:267 why reuse was safe: the actual basis per reused file (digest,
+    // mtime for digest-less over-cap files), omitted when nothing was reused.
+    reuseBasis: reusedCodeFileCount > 0 ? [...reusedFileBases].sort().join('+') : undefined,
     reusedTestsMap: canReuseTestsMap,
     reusedHotspots: canReuseHotspots,
     reusedRelations: canReuseRelations,
@@ -880,6 +898,7 @@ async function resolveChangedHintUpdates(rootDir, changedPaths, previousRecordsB
   const removals = new Set();
   const styleUpserts = new Set();
   const styleRemovals = new Set();
+  const pendingHash = [];
 
   let rootRealPath = null;
   try {
@@ -946,13 +965,23 @@ async function resolveChangedHintUpdates(rootDir, changedPaths, previousRecordsB
         ext,
         mtimeMs: Math.floor(stat.mtimeMs),
         size: stat.size,
-        sha256: await hashFileContent(absolutePath, stat.size),
+        sha256: null, // filled by the batch hash below
       });
+      pendingHash.push(relativePath);
     } else if (STYLE_EXTENSIONS.has(ext)) {
       styleUpserts.add(relativePath);
     }
     // Any other extension is never discovered, so a full rebuild would ignore
     // it too — the hint is a safe no-op.
+  }
+
+  // One native batch when available; any miss falls to the JS reference.
+  const nativeHashes = await nativeHashFiles(rootDir, pendingHash, { maxBytes: MAX_CONTENT_HASH_BYTES });
+  for (const relativePath of pendingHash) {
+    const record = upserts.get(relativePath);
+    record.sha256 = nativeHashes?.has(relativePath)
+      ? nativeHashes.get(relativePath)
+      : await hashFileContent(path.join(rootDir, relativePath), record.size);
   }
 
   return { upserts, removals, styleUpserts, styleRemovals };
@@ -1084,14 +1113,18 @@ async function tryIncrementalIndexUpdate({ absoluteRoot, indexDir, changedPaths,
       styleListChanged = true;
     }
   }
-  const styleEntries = (await mapLimit([...styleSet].sort((a, b) => a.localeCompare(b)), INDEX_IO_CONCURRENCY, async (stylePath) => {
+  const sortedStylePaths = [...styleSet].sort((a, b) => a.localeCompare(b));
+  const nativeStyleHashes = await nativeHashFiles(absoluteRoot, sortedStylePaths, { maxBytes: MAX_CONTENT_HASH_BYTES });
+  const styleEntries = (await mapLimit(sortedStylePaths, INDEX_IO_CONCURRENCY, async (stylePath) => {
     try {
       const stat = await fs.stat(path.join(absoluteRoot, stylePath));
       return {
         absolutePath: path.join(absoluteRoot, stylePath),
         mtimeMs: Math.floor(stat.mtimeMs),
         size: stat.size,
-        sha256: await hashFileContent(path.join(absoluteRoot, stylePath), stat.size),
+        sha256: nativeStyleHashes?.has(stylePath)
+          ? nativeStyleHashes.get(stylePath)
+          : await hashFileContent(path.join(absoluteRoot, stylePath), stat.size),
       };
     } catch (error) {
       if (error?.code === 'ENOENT') {
@@ -1121,9 +1154,12 @@ async function tryIncrementalIndexUpdate({ absoluteRoot, indexDir, changedPaths,
   );
   const parsedArtifactsChanged = parsedFiles.length > 0 || codeIdentitiesChanged;
   const symbols = [];
-  const imports = [];
+  let imports = [];
   const calls = [];
   let reusedCodeFileCount = 0;
+  // V5-18:267: the actual basis per reused file — a hinted file was re-checked
+  // (digest, or mtime when digest-less); an unhinted file was carried verbatim.
+  const reusedFileBases = new Set();
 
   // Full-path ordering: reused files first (sorted), then newly parsed files
   // (sorted), so a merged artifact carries the same item order a rebuild
@@ -1132,6 +1168,9 @@ async function tryIncrementalIndexUpdate({ absoluteRoot, indexDir, changedPaths,
     if (parsedSet.has(file.filePath)) {
       continue;
     }
+    reusedFileBases.add(hintUpdates.upserts.has(file.filePath)
+      ? reuseBasisFor(file)
+      : 'outside-hint-set');
     symbols.push(...(previousSymbolsByPath.get(file.filePath) ?? []));
     imports.push(...(previousImportsByPath.get(file.filePath) ?? []));
     calls.push(...(previousCallsByPath.get(file.filePath) ?? []));
@@ -1139,6 +1178,7 @@ async function tryIncrementalIndexUpdate({ absoluteRoot, indexDir, changedPaths,
   }
 
   if (parsedFiles.length > 0) {
+    const nativeStrips = await prepareNativeStrips(absoluteRoot, parsedFiles);
     const parsed = await mapLimit(parsedFiles, INDEX_PARSE_BATCH_SIZE, async (filePath) => {
       try {
         const absolutePath = path.join(absoluteRoot, filePath);
@@ -1148,8 +1188,9 @@ async function tryIncrementalIndexUpdate({ absoluteRoot, indexDir, changedPaths,
           filePath,
           symbols: extractSymbols(filePath, scriptContent),
           imports: [
-            ...extractImports(filePath, scriptContent),
+            ...extractImports(filePath, scriptContent, nativeStrips.get(filePath) ?? null),
             ...extractSupplementalImports(filePath, content),
+            ...extractPolyglotImports(filePath, content),
           ],
           calls: extractFunctionCalls(filePath, scriptContent),
         };
@@ -1196,6 +1237,7 @@ async function tryIncrementalIndexUpdate({ absoluteRoot, indexDir, changedPaths,
     && archetypesArtifact.items.every((item) => currentCodePaths.has(item?.filePath));
   const archetypeItems = canReuseArchetypes ? archetypesArtifact.items : archetypes;
 
+  imports = resolvePolyglotImports(imports, new Set(codeFiles.map((f) => f.filePath)), { rootDir: absoluteRoot });
   const needsAliasContext = importsNeedAliasContext(imports);
   const importAliasState = needsAliasContext
     ? await loadImportAliasContextState({ rootDir: absoluteRoot })
@@ -1326,6 +1368,8 @@ async function tryIncrementalIndexUpdate({ absoluteRoot, indexDir, changedPaths,
     analogCount: analogs?.length ?? 0,
     parsedCodeFileCount: parsedFiles.length,
     reusedCodeFileCount,
+    // V5-18:267 why reuse was safe: the actual basis per reused file (hinted digest/mtime check, or carried verbatim).
+    reuseBasis: reusedCodeFileCount > 0 ? [...reusedFileBases].sort().join('+') : undefined,
     reusedTestsMap: canReuseTestsMap,
     reusedHotspots: canReuseHotspots,
     reusedRelations: canReuseRelations,
@@ -1493,7 +1537,7 @@ export async function queryCodeIndex({ rootDir = process.cwd(), query, limit = 5
         const reason = `content_match:${row.filePath}${row.line ? `:${row.line}` : ''}`;
         if (existing) {
           existing.score += CONTENT_LANE_BONUS;
-          existing.reasons = dedupe([...(existing.reasons ?? []), reason]);
+          existing.reasons = [...new Set([...(existing.reasons ?? []), reason])];
         } else {
           directScores.set(row.filePath, {
             filePath: row.filePath,
@@ -2353,6 +2397,18 @@ function normalizeRelations(relations) {
 
 // ── Bug Triage ──
 
+// V5-16: the cargo command comes from verification-plan.mjs, loaded lazily so index-core stays loadable on its own
+// (hooks and staged/partial index mirrors that do not ship verification-plan.mjs). Missing module or a non-Rust file
+// -> null, and triage keeps its package-manager command.
+let cargoCommandForPromise = null;
+async function rustTestCommandFor(rootDir, file) {
+  if (typeof file !== 'string' || !/\.rs$/i.test(file)) return null;
+  cargoCommandForPromise ??= import('../verification-plan.mjs').then((m) => m.cargoTestCommandFor, () => null);
+  const fn = await cargoCommandForPromise;
+  if (typeof fn !== 'function') return null;
+  try { return await fn(rootDir, file); } catch { return null; }
+}
+
 export async function triageBug({ rootDir = process.cwd(), signature } = {}) {
   if (!signature || !signature.trim()) {
     throw new Error('Bug signature is required. Usage: node .claude/ukit/index/triage.mjs "<error signature>"');
@@ -2397,12 +2453,14 @@ export async function triageBug({ rootDir = process.cwd(), signature } = {}) {
     suspectFiles: prioritized.map((x) => x.filePath),
     analogFiles: analogFiles.map((a) => a.filePath),
     reasons: top?.reasons ?? [],
-    recommendedTestCommand: await buildTestCommand(
-      rootDir,
-      directRecommendedTestFile
-        ?? inferredRecommendedTests[0]?.filePath
-        ?? '<target-test-file>',
-    ),
+    // V5-16: a Rust test file (or, with none, a Rust top suspect) gets its crate's cargo command.
+    recommendedTestCommand: await rustTestCommandFor(rootDir, directRecommendedTestFile ?? inferredRecommendedTests[0]?.filePath ?? top?.filePath)
+      ?? await buildTestCommand(
+        rootDir,
+        directRecommendedTestFile
+          ?? inferredRecommendedTests[0]?.filePath
+          ?? '<target-test-file>',
+      ),
     suggestedLoop: [
       'Reproduce exactly once with the failing command',
       'Open only top 1-3 suspect files from index output',
@@ -2508,7 +2566,7 @@ const ARCHETYPE_RULES = [
   { pattern: /(?:^|\/)(?:models?|schemas?)\//, archetype: 'schema' },
 ];
 
-function classifyArchetypes(fileRecords, symbols) {
+export function classifyArchetypes(fileRecords, symbols) {
   const symbolNamesByPath = groupBy(symbols, (s) => s?.filePath);
 
   return fileRecords
@@ -3176,6 +3234,8 @@ function polyRsImplName(line) {
   return /^[ \t]*([A-Za-z_]\w*)/.exec(target)?.[1] ?? null;
 }
 const POLY_RS_MOD_RE = new RegExp(`^[ \\t]*${POLY_RS_PUB}mod\\s+([A-Za-z_]\\w*)`);
+const POLY_RS_CONST_RE = new RegExp(`^[ \\t]*${POLY_RS_PUB}(?:const|static)\\s+(?:mut\\s+)?([A-Za-z_]\\w*)\\s*:`);
+const POLY_RS_MACRO_RE = /^[ \t]*macro_rules!\s*([A-Za-z_]\w*)/;
 
 // Same-length copy with comments (and, per mode, string bodies) blanked, so offsets/lines stay valid.
 // mode 0 = comments only, 1 = + "strings", 2 = + "strings" and 'chars'.
@@ -3201,7 +3261,21 @@ function maskCLike(content, mode) {
       end = end < 0 ? n : end + 2;
       blank(i, end);
       i = end;
-    } else if ((mode >= 1 && c === '"') || (mode >= 2 && c === "'")) {
+    } else if (mode === 'rs' && c === 'r' && (d === '"' || d === '#') && !/[\w]/.test(content[i - 1] ?? '')) {
+      // Rust raw string r"..." / r#"..."#: no escapes, ends at the quote followed by the same number of #.
+      let k = i + 1;
+      while (content[k] === '#') k += 1;
+      if (content[k] !== '"') { i += 1; continue; }
+      const close = `"${'#'.repeat(k - i - 1)}`;
+      let end = content.indexOf(close, k + 1);
+      end = end < 0 ? n : end + close.length;
+      blank(k + 1, Math.max(k + 1, end - close.length));
+      i = end;
+    } else if (mode === 'rs' && c === "'") {
+      // Rust char literal ('{', '\n', '\u{7f}') is masked; a lifetime ('a, 'static) is not a literal.
+      const m = /^'(?:\\(?:u\{[0-9a-fA-F]{1,6}\}|x[0-9a-fA-F]{2}|.)|[^'\\\n])'/.exec(content.slice(i, i + 12));
+      if (m) { blank(i + 1, i + m[0].length - 1); i += m[0].length; } else { i += 1; }
+    } else if (((mode === 'rs' || mode >= 1) && c === '"') || (mode >= 2 && c === "'")) {
       let k = i + 1;
       while (k < n && content[k] !== c && content[k] !== '\n') {
         if (content[k] === '\\') k += 1;
@@ -3280,7 +3354,7 @@ function extractGoSymbols(content) {
 // (class, trait, impl, mod ...) owns the lines exactly one brace level below its declaration.
 function extractBraceLanguageSymbols(filePath, content) {
   const ext = filePath.slice(filePath.lastIndexOf('.') + 1).toLowerCase();
-  const text = maskCLike(content, ext === 'rs' ? 1 : 2);
+  const text = maskCLike(content, ext === 'rs' ? 'rs' : 2);
   const rows = [];
   const stack = [];
   let depth = 0;
@@ -3326,6 +3400,8 @@ function extractBraceLanguageSymbols(filePath, content) {
       const impl = fn || trait ? null : polyRsImplName(line);
       const mod = fn || trait || impl ? null : POLY_RS_MOD_RE.exec(line);
       const typeMatch = fn || trait || impl || mod ? null : POLY_RS_TYPE_RE.exec(line);
+      const constMatch = fn || trait || impl || mod || typeMatch ? null : POLY_RS_CONST_RE.exec(line);
+      const macro = fn || trait || impl || mod || typeMatch || constMatch ? null : POLY_RS_MACRO_RE.exec(line);
       const atModuleLevel = top ? top.kind === 'mod' && atMember : depth === 0;
       if (fn) {
         const container = top && (top.kind === 'impl' || top.kind === 'trait');
@@ -3343,6 +3419,10 @@ function extractBraceLanguageSymbols(filePath, content) {
         pushContainer('mod', mod[1]);
       } else if (typeMatch && atModuleLevel) {
         rows.push({ name: typeMatch[2], type: 'type', index });
+      } else if (constMatch && atModuleLevel) {
+        rows.push({ name: constMatch[1], type: 'const', index });
+      } else if (macro && atModuleLevel) {
+        rows.push({ name: macro[1], type: 'macro', index });
       }
     }
 
@@ -3490,7 +3570,7 @@ export function extractSymbols(filePath, content) {
       addMatches(/^[ \t]*(?:export\s+)?(?:declare\s+)?type\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*(?:<[^=\n]*>)?\s*=/gm, 'type');
     }
     // Class methods: indented `name(args) {` lines inside a balanced class body.
-    for (const classMatch of content.matchAll(/(?:^|[^\w$.])class\s+[A-Za-z_$][A-Za-z0-9_$]*(?:\s+extends\s+[\w$.]+(?:\([^)]*\))?)?\s*\{/g)) {
+    for (const classMatch of content.matchAll(/(?:^|[^\w$.])class\s+([A-Za-z_$][A-Za-z0-9_$]*)(?:\s+extends\s+[\w$.]+(?:\([^)]*\))?)?\s*\{/g)) {
       const bodyStart = classMatch.index + classMatch[0].length;
       const classBody = sliceBalancedBlock(content, bodyStart);
       if (!classBody) {
@@ -3500,7 +3580,8 @@ export function extractSymbols(filePath, content) {
         if (CLASS_METHOD_SKIP.has(methodMatch[1])) {
           continue;
         }
-        addSymbol(methodMatch[1], 'method', bodyStart + methodMatch.index + methodMatch[0].indexOf(methodMatch[1]));
+        // parent = owning class: same-named methods of different classes in one file stay distinct rows.
+        addSymbol(methodMatch[1], 'method', bodyStart + methodMatch.index + methodMatch[0].indexOf(methodMatch[1]), { parent: classMatch[1] });
       }
     }
 
@@ -3665,11 +3746,102 @@ function escapeRegExp(value) {
   return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-function extractImports(filePath, content) {
+export function stripCommentsStringAware(content) {
+  let result = '';
+  let state = 'normal';
+  let escaped = false;
+  let templateExpressionDepth = 0;
+  let regexCharClass = false;
+
+  for (let index = 0; index < content.length; index += 1) {
+    const char = content[index];
+    const next = content[index + 1];
+
+    if (state === 'line-comment') {
+      if (char === '\n') {
+        result += char;
+        state = 'normal';
+      }
+      continue;
+    }
+
+    if (state === 'block-comment') {
+      if (char === '*' && next === '/') {
+        index += 1;
+        state = 'normal';
+      }
+      continue;
+    }
+
+    result += char;
+
+    if (state === 'single' || state === 'double' || state === 'template' || state === 'regex') {
+      if (escaped) {
+        escaped = false;
+        continue;
+      }
+      if (char === '\\') {
+        escaped = true;
+        continue;
+      }
+      if (state === 'single' && char === "'") state = 'normal';
+      if (state === 'double' && char === '"') state = 'normal';
+      if (state === 'template') {
+        if (char === '`' && templateExpressionDepth === 0) state = 'normal';
+        else if (char === '{' && content[index - 1] === '$') templateExpressionDepth += 1;
+        else if (char === '}' && templateExpressionDepth > 0) templateExpressionDepth -= 1;
+      }
+      if (state === 'regex') {
+        if (char === '[') regexCharClass = true;
+        else if (char === ']') regexCharClass = false;
+        else if (char === '/' && !regexCharClass) state = 'normal';
+      }
+      continue;
+    }
+
+    if (char === '/' && next === '/') {
+      result = result.slice(0, -1);
+      state = 'line-comment';
+      index += 1;
+      continue;
+    }
+    if (char === '/' && next === '*') {
+      result = result.slice(0, -1);
+      state = 'block-comment';
+      index += 1;
+      continue;
+    }
+    if (char === "'") state = 'single';
+    else if (char === '"') state = 'double';
+    else if (char === '`') state = 'template';
+    else if (char === '/' && isRegexLiteralStart(result.slice(0, -1))) {
+      state = 'regex';
+      regexCharClass = false;
+    }
+  }
+
+  return result;
+}
+
+function isRegexLiteralStart(prefix) {
+  const trimmed = prefix.trimEnd();
+  return !trimmed || /(?:[=(:,!&|?{};\[\n]|\b(?:return|throw|case|delete|typeof|void|new|in|of|yield|await)\s*)$/.test(trimmed);
+}
+
+
+// Plain-script files are parsed from their raw content, so one native batch can
+// read + comment-strip them for the import extractor. .vue/.svelte are masked by
+// extractScriptContent first (different input) and stay on the JS path, as does
+// any file native does not answer for.
+const NATIVE_STRIP_MAX_BYTES = 8 * 1024 * 1024;
+async function prepareNativeStrips(absoluteRoot, filePaths) {
+  const plain = filePaths.filter((filePath) => !/\.(?:vue|svelte)$/.test(filePath));
+  return (await nativeStripFiles(absoluteRoot, plain, { maxBytes: NATIVE_STRIP_MAX_BYTES })) ?? new Map();
+}
+
+function extractImports(filePath, content, preStripped = null) {
   const out = [];
-  const stripped = content
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .replace(/\/\/.*$/gm, '');
+  const stripped = preStripped ?? stripCommentsStringAware(content);
   for (const match of stripped.matchAll(/(?:^|[;\n])\s*import\s*(?:[^'";]+?\s*from\s*)?['"]([^'"]+)['"]/g)) {
     out.push({ from: filePath, to: match[1], kind: 'import' });
   }
@@ -3703,22 +3875,29 @@ function extractSupplementalImports(filePath, content) {
 
 function extractFunctionBlocks(content) {
   const blocks = [];
-  const seenStarts = new Set();
 
-  for (const match of content.matchAll(/export\s+(?:async\s+)?function\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*\([^)]*\)\s*\{/g)) {
-    blocks.push({ symbol: match[1], exported: true, bodyStart: match.index + match[0].length });
-    seenStarts.add(match.index);
+  for (const match of content.matchAll(/export\s+(async\s+)?function\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*\([^)]*\)\s*\{/g)) {
+    blocks.push({ symbol: match[2], exported: true, bodyStart: match.index + match[0].length });
   }
 
-  for (const match of content.matchAll(/(?:^|[^\w$])(?:async\s+)?function\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*\([^)]*\)\s*\{/g)) {
-    if (seenStarts.has(match.index + (match[1] ? 0 : 0))) {
+  for (const match of content.matchAll(/function\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*\([^)]*\)\s*\{/g)) {
+    const prefix = content.slice(Math.max(0, match.index - 16), match.index);
+    if (/export\s+$/.test(prefix)) {
       continue;
     }
     blocks.push({ symbol: match[1], exported: false, bodyStart: match.index + match[0].length });
   }
 
-  for (const match of content.matchAll(/(?:export\s+)?(?:const|let|var)\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*=\s*(?:async\s*)?(?:\([^)]*\)|[A-Za-z_$][A-Za-z0-9_$]*)\s*=>\s*\{/g)) {
-    blocks.push({ symbol: match[1], exported: /^export\s+/.test(match[0]), bodyStart: match.index + match[0].length });
+  for (const match of content.matchAll(/export\s+const\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*=\s*(?:async\s*)?(?:\([^)]*\)|[A-Za-z_$][A-Za-z0-9_$]*)\s*=>\s*\{/g)) {
+    blocks.push({ symbol: match[1], exported: true, bodyStart: match.index + match[0].length });
+  }
+
+  for (const match of content.matchAll(/const\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*=\s*(?:async\s*)?(?:\([^)]*\)|[A-Za-z_$][A-Za-z0-9_$]*)\s*=>\s*\{/g)) {
+    const prefix = content.slice(Math.max(0, match.index - 16), match.index);
+    if (/export\s+$/.test(prefix)) {
+      continue;
+    }
+    blocks.push({ symbol: match[1], exported: false, bodyStart: match.index + match[0].length });
   }
 
   return blocks
@@ -3728,18 +3907,71 @@ function extractFunctionBlocks(content) {
 
 function sliceBalancedBlock(content, startIndex) {
   let depth = 1;
+  let state = 'normal';
+  let escaped = false;
+  let templateExpressionDepth = 0;
+
   for (let index = startIndex; index < content.length; index += 1) {
     const char = content[index];
-    if (char === '{') {
-      depth += 1;
+    const next = content[index + 1];
+
+    if (state === 'line-comment') {
+      if (char === '\n') state = 'normal';
+      continue;
     }
-    if (char === '}') {
-      depth -= 1;
+    if (state === 'block-comment') {
+      if (char === '*' && next === '/') {
+        index += 1;
+        state = 'normal';
+      }
+      continue;
     }
-    if (depth === 0) {
-      return content.slice(startIndex, index);
+    if (state === 'single' || state === 'double' || state === 'template') {
+      if (escaped) {
+        escaped = false;
+        continue;
+      }
+      if (char === '\\') {
+        escaped = true;
+        continue;
+      }
+      if (state === 'single' && char === "'") state = 'normal';
+      else if (state === 'double' && char === '"') state = 'normal';
+      else if (state === 'template') {
+        if (char === '`' && templateExpressionDepth === 0) state = 'normal';
+        else if (char === '{' && content[index - 1] === '$') templateExpressionDepth += 1;
+        else if (char === '}' && templateExpressionDepth > 0) templateExpressionDepth -= 1;
+      }
+      continue;
     }
+
+    if (char === '/' && next === '/') {
+      state = 'line-comment';
+      index += 1;
+      continue;
+    }
+    if (char === '/' && next === '*') {
+      state = 'block-comment';
+      index += 1;
+      continue;
+    }
+    if (char === "'") {
+      state = 'single';
+      continue;
+    }
+    if (char === '"') {
+      state = 'double';
+      continue;
+    }
+    if (char === '`') {
+      state = 'template';
+      continue;
+    }
+    if (char === '{') depth += 1;
+    if (char === '}') depth -= 1;
+    if (depth === 0) return content.slice(startIndex, index);
   }
+
   return '';
 }
 
@@ -4080,6 +4312,7 @@ const LOCAL_SYMBOL_FACTOR = 0.85; // unexported symbols (local function/class, m
 const SYMBOL_DECAY = 0.35; // k-th best symbol of a file adds score * SYMBOL_DECAY^k
 const SYMBOL_REASON_LIMIT = 3;
 const MIN_SUBSTRING_TOKEN_LENGTH = 3;
+const BOOST_ANCHOR_MIN_RATIO = 0.5; // only direct matches scoring >= this share of the best direct score propagate importer boosts
 const BOOST_LIFT_RATIO = 0.2; // import/hotspot/archetype boosts may add at most this share of a direct score (+1)
 const CONTENT_LANE_CONFIDENT_SCORE = 30; // a best direct score at/above this (exact symbol or path hit) skips the content lane
 const CONTENT_LANE_MIN_TOKENS = 3; // shorter queries are names, not messages
@@ -4091,6 +4324,7 @@ const CONTENT_LANE_MAX_FILES = 1500; // files read per query, in priority order 
 const CONTENT_LANE_MAX_BYTES = 24 * 1024 * 1024; // characters read per query (primary bound)
 const CONTENT_LANE_MAX_FILE_BYTES = 512 * 1024; // larger files are generated/data, never scanned
 const CONTENT_LANE_BATCH = 24;
+const CONTENT_LANE_NATIVE_CHUNK = 240; // files per native probe request (ten batches)
 const CONTENT_LANE_SAFETY_MS = 5000; // safety cap only: hitting it reports 'time-budget', normal runs never do
 const BOOST_ONLY_RATIO = 0.3; // files with no direct match stay below this share of the best direct score
 
@@ -4158,6 +4392,19 @@ function scorePathQuery(pathQuery, filePath) {
   return null;
 }
 
+const stemTokenCache = new Map();
+function basenameStemTokens(filePath) {
+  let tokens = stemTokenCache.get(filePath);
+  if (!tokens) {
+    tokens = buildTextSearchDescriptor(
+      filePath.slice(filePath.lastIndexOf('/') + 1).replace(/\.[a-z0-9]+$/i, ''),
+    ).tokens;
+    if (stemTokenCache.size > 20000) stemTokenCache.clear();
+    stemTokenCache.set(filePath, tokens);
+  }
+  return tokens;
+}
+
 function scoreDirectFileMatch({ queryDescriptor, rawQuery = '', filePath, searchDescriptor, tokenWeights = null }) {
   let score = 0;
   const reasons = [];
@@ -4185,6 +4432,15 @@ function scoreDirectFileMatch({ queryDescriptor, rawQuery = '', filePath, search
       score += weightOf(token);
       reasons.push(`path_contains:${token}`);
     }
+  }
+
+  // Full basename coverage: every token of the file's own name stem is in the
+  // query (sensitivePath.js <- "sensitive ... path"). Needs >= 2 stem tokens so a
+  // single common word cannot trigger it.
+  const stemTokens = queryDescriptor.tokens.size >= 2 ? basenameStemTokens(filePath) : null;
+  if (stemTokens && stemTokens.size >= 2 && [...stemTokens].every((token) => queryDescriptor.tokens.has(token))) {
+    score += 1;
+    reasons.push('basename_covered');
   }
 
   const symbolHits = [];
@@ -4740,6 +4996,15 @@ function areFileRecordSnapshotsEqual(previousRecords, nextRecords) {
 // bytes decide (a touch or checkout that keeps content keeps the parse; an
 // edit that keeps size+mtime is re-parsed). Files over MAX_CONTENT_HASH_BYTES
 // carry no hash and fall back to size+mtime.
+// V5-18:267 — name the basis a reuse decision actually used, matching
+// isSameFileContent: the digest decides when this record carries one; only
+// digest-less (over-cap) files fall back to size+mtime.
+function reuseBasisFor(next) {
+  return typeof next?.sha256 === 'string' && next.sha256
+    ? 'file-digest-unchanged'
+    : 'file-mtime-unchanged-no-digest';
+}
+
 function isSameFileContent(previous, next) {
   if (!previous || !next) return false;
   if (Number(previous.size ?? -1) !== Number(next.size ?? -1)) return false;
@@ -4833,13 +5098,44 @@ async function scanContentLane({ absoluteRoot, ordered, tokens, limit }) {
   let scanned = 0;
   let bytes = 0;
   const deadline = Date.now() + CONTENT_LANE_SAFETY_MS;
+  // Optional native probe (one request per NATIVE_CHUNK files, fetched lazily). The loop below
+  // is the single reference: native only supplies a file's `{size, line}` where it is
+  // authoritative; every other file, and any native failure, takes the JS read.
+  const nativeProbes = new Map();
+  let nativeFetched = 0;
+  let nativeUsable = true;
+  const ensureNativeProbes = async (end) => {
+    while (nativeUsable && nativeFetched < Math.min(end, ordered.length)) {
+      const chunk = ordered.slice(nativeFetched, nativeFetched + CONTENT_LANE_NATIVE_CHUNK);
+      const probes = await nativeGrepFiles(absoluteRoot, chunk.map((row) => row.filePath), tokens, {
+        maxBytes: CONTENT_LANE_MAX_FILE_BYTES,
+        timeoutMs: Math.max(1, deadline - Date.now()),
+      });
+      if (!probes) {
+        nativeUsable = false;
+        return;
+      }
+      probes.forEach((probe, offset) => {
+        if (probe) nativeProbes.set(nativeFetched + offset, probe);
+      });
+      nativeFetched += chunk.length;
+    }
+  };
   for (let start = 0; start < ordered.length && hits.length < limit; start += CONTENT_LANE_BATCH) {
     if (scanned >= CONTENT_LANE_MAX_FILES) { truncated.add('max-files'); break; }
     if (bytes >= CONTENT_LANE_MAX_BYTES) { truncated.add('max-bytes'); break; }
     if (Date.now() > deadline) { truncated.add('time-budget'); break; }
     const batch = ordered.slice(start, start + Math.min(CONTENT_LANE_BATCH, CONTENT_LANE_MAX_FILES - scanned));
+    await ensureNativeProbes(start + batch.length);
     // Size comes from the index entry, else a stat; an oversized file is skipped before any read.
-    const texts = await Promise.all(batch.map(async (row) => {
+    const texts = await Promise.all(batch.map(async (row, offset) => {
+      if (row.size !== null && row.size > CONTENT_LANE_MAX_FILE_BYTES) {
+        return { text: '', size: 0 };
+      }
+      const probe = nativeProbes.get(start + offset);
+      if (probe) {
+        return { probe, size: probe.size };
+      }
       try {
         const absolute = path.join(absoluteRoot, row.filePath);
         const size = row.size ?? (await fs.stat(absolute)).size;
@@ -4852,20 +5148,25 @@ async function scanContentLane({ absoluteRoot, ordered, tokens, limit }) {
         return { text: '', size: 0 };
       }
     }));
-    for (const [index, { text, size }] of texts.entries()) {
+    for (const [index, { text, probe, size }] of texts.entries()) {
       scanned += 1;
       bytes += size;
-      if (text.length === 0 || size > CONTENT_LANE_MAX_FILE_BYTES) {
-        continue;
+      let line = 0;
+      if (probe) {
+        line = size > 0 && size <= CONTENT_LANE_MAX_FILE_BYTES ? (probe.lines[0] ?? 0) : 0;
+      } else {
+        if (text.length === 0 || size > CONTENT_LANE_MAX_FILE_BYTES) {
+          continue;
+        }
+        const lower = text.toLowerCase();
+        if (!tokens.every((token) => lower.includes(token))) {
+          continue;
+        }
+        const lineIndex = lower.split('\n').findIndex((candidate) => tokens.every((token) => candidate.includes(token)));
+        line = lineIndex >= 0 ? lineIndex + 1 : 0;
       }
-      const lower = text.toLowerCase();
-      if (!tokens.every((token) => lower.includes(token))) {
-        continue;
-      }
-      const lines = lower.split('\n');
-      const lineIndex = lines.findIndex((line) => tokens.every((token) => line.includes(token)));
-      if (lineIndex >= 0) {
-        hits.push({ filePath: batch[index].filePath, line: lineIndex + 1 });
+      if (line > 0) {
+        hits.push({ filePath: batch[index].filePath, line });
         if (hits.length >= limit) {
           break;
         }
@@ -5154,6 +5455,14 @@ function applyImportGraphBoosts({
 }) {
   const scores = cloneScoreMap(directScores);
 
+  // Only strong direct matches propagate importer boosts: a weak incidental hit
+  // (one common token in a sibling script) must not lend every file that imports
+  // it a boost that outranks the real owner of the concept.
+  let maxDirect = 0;
+  for (const entry of directScores.values()) maxDirect = Math.max(maxDirect, entry.score);
+  const anchorFloor = BOOST_ANCHOR_MIN_RATIO * maxDirect;
+  const anchors = new Map([...directScores].filter(([, entry]) => entry.score >= anchorFloor));
+
   for (const [sourceFilePath] of directScores) {
     for (const targetFilePath of resolvedImportsBySource.get(sourceFilePath) ?? []) {
       const target = ensureScoreEntry(scores, targetFilePath, testsMapBySource);
@@ -5162,7 +5471,7 @@ function applyImportGraphBoosts({
     }
   }
 
-  for (const [matchedFilePath] of directScores) {
+  for (const [matchedFilePath] of anchors) {
     propagateImporterMatches({
       startFilePath: matchedFilePath,
       scores,
@@ -5724,10 +6033,21 @@ export async function discoverProjectFiles(rootDir, { signal = null, deadlineMs 
   const nativeFiles = await discoverWithNativeBackend(rootDir, budget);
   if (nativeFiles) return nativeFiles;
   const files = (await collectGitTrackedFiles(rootDir, budget)) ?? (await collectFiles([rootDir], budget));
-  return mapLimit(files, INDEX_IO_CONCURRENCY, async (entry) => ({
-    ...entry,
-    sha256: await hashFileContent(entry.absolutePath, entry.size, budget),
-  }), budget.signal, 'hash');
+  // Hash in one native batch when the backend reports `hash`; any file it does
+  // not answer authoritatively (or any failure) uses the streamed JS reference.
+  const relOf = (entry) => path.relative(rootDir, entry.absolutePath).split(path.sep).join('/');
+  const nativeHashes = await nativeHashFiles(path.resolve(rootDir), files.map(relOf), {
+    maxBytes: MAX_CONTENT_HASH_BYTES,
+    timeoutMs: Math.max(1, Math.ceil(remainingDiscoveryMs(budget))),
+    signal: budget.signal,
+  });
+  return mapLimit(files, INDEX_IO_CONCURRENCY, async (entry) => {
+    const rel = relOf(entry);
+    return {
+      ...entry,
+      sha256: nativeHashes?.has(rel) ? nativeHashes.get(rel) : await hashFileContent(entry.absolutePath, entry.size, budget),
+    };
+  }, budget.signal, 'hash');
 }
 
 async function discoverWithNativeBackend(rootDir, budget) {
@@ -5916,16 +6236,13 @@ async function collectGitTrackedFiles(rootDir, discovery = null) {
   const budget = discovery ?? createDiscoveryBudget({});
   assertDiscoveryAlive(budget, 'git');
   // `-z` also disables git path quoting, which would mangle non-ASCII filenames.
-  const tracked = runGit(rootDir, ['ls-files', '-z'], remainingDiscoveryMs(budget));
-  if (tracked === null) return null;
-  // Both enumerations draw from the same budget: a first call that hung pays
-  // the whole ceiling, and the second call (and the fallback walk after it)
-  // only ever gets the remaining time.
-  assertDiscoveryAlive(budget, 'git');
-  const untracked = runGit(rootDir, ['ls-files', '-z', '--others', '--exclude-standard'], remainingDiscoveryMs(budget)) ?? '';
+  // One git process for tracked + untracked (union, same set as two calls) — a
+  // spawn costs more than the listing itself.
+  const listed = runGit(rootDir, ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], remainingDiscoveryMs(budget));
+  if (listed === null) return null;
 
   const relativePaths = new Set();
-  for (const entry of `${tracked}${untracked}`.split('\0')) {
+  for (const entry of listed.split('\0')) {
     if (entry) relativePaths.add(entry);
   }
   if (relativePaths.size === 0) return null;
@@ -6167,10 +6484,10 @@ const IMPACT_MIRROR_PAIRS = [
 
 const IMPACT_RISK_TEST_RECOMMENDATIONS = {
   'shared-index-runtime': ['tests/index/indexing.test.js', 'tests/index/taskRouting.test.js'],
-  'shared-install-runtime': ['tests/integration/installPipeline.test.js'],
-  'installed-hook-runtime': ['tests/hooks/skillRouterHook.test.js', 'tests/integration/installPipeline.test.js'],
-  'published-template-surface': ['tests/integration/packageArtifact.test.js', 'tests/integration/installPipeline.test.js'],
-  'install-manifest': ['tests/integration/packageArtifact.test.js', 'tests/integration/installPipeline.test.js'],
+  'shared-install-runtime': ['tests/integration/installPipeline.main1.test.js'],
+  'installed-hook-runtime': ['tests/hooks/skillRouterHook.p5.b.test.js', 'tests/integration/installPipeline.main1.test.js'],
+  'published-template-surface': ['tests/integration/packageArtifact.test.js', 'tests/integration/packageArtifactProject.test.js', 'tests/integration/installPipeline.main1.test.js'],
+  'install-manifest': ['tests/integration/packageArtifact.test.js', 'tests/integration/packageArtifactProject.test.js', 'tests/integration/installPipeline.main1.test.js'],
 };
 
 const DEFAULT_IMPACT_LIMITS = {
@@ -6649,7 +6966,12 @@ export async function ensureIndexFresh({
 
   if (result === undefined) {
     // Lock wait expired — serve the previous generation rather than build
-    // unlocked. The drop is journaled by withFileLock.
+    // unlocked. The drop is journaled by withFileLock. V5-18:292: the refresh
+    // stays open (a live builder holds the lock), so say so on stderr instead of
+    // letting the prior generation pass as current (stdout/JSON stay clean).
+    if (logPrefix) {
+      console.warn(`[ukit:${logPrefix}] WARNING: index refresh still pending (build lock held) — serving stale prior generation${lastRefreshMs !== null ? ` (last=${new Date(lastRefreshMs).toISOString()})` : ''}`);
+    }
     return lastRefreshMs;
   }
   if (result.refreshed && logPrefix) {

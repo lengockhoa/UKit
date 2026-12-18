@@ -128,6 +128,10 @@ beforeEach(async () => {
     ROUTE_CATALOG_TEMPLATE,
     path.join(tmpDir, '.claude', 'ukit', 'index', 'route-catalog.mjs'),
   );
+  await fs.copyFile(
+    path.join(path.dirname(ROUTE_CATALOG_TEMPLATE), 'lane-signals.mjs'),
+    path.join(tmpDir, '.claude', 'ukit', 'index', 'lane-signals.mjs'),
+  );
   // The hook loads the extractor lazily from the project's installed index —
   // seed it from the template so the tmp project exercises the real module.
   await fs.copyFile(

@@ -1,15 +1,18 @@
+// @test-size medium (spawns the real verify-release.mjs with fake yarn/npm/ps binaries)
 import { describe, it, expect, afterEach } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
+const REPO_ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 // TASK-067 — BUG-C22-20: verify-release.mjs spawned children with no timeout —
 // a wedged npm child (network partition / hung credential helper) hung the
 // verifier forever. Both spawn sites now carry timeout + killSignal SIGKILL.
 
-const SCRIPT = path.resolve('scripts/release/verify-release.mjs');
+const SCRIPT = path.join(REPO_ROOT_DIR, 'scripts/release/verify-release.mjs');
 
 const tmpDirs = [];
 function fakeBin(name, body) {
@@ -33,8 +36,10 @@ describe('BUG-C22-20 verify-release.mjs child timeouts', () => {
     fs.chmodSync(path.join(dir, 'ps'), 0o755);
     expect(spawnSync('git', ['init', '-q', dir]).status).toBe(0);
     fs.writeFileSync(path.join(dir, '.gitignore'), 'snapshot-started\nnative-finished\n');
+    // 1500 ms deadline: under release-suite load a 100 ms deadline can fire before the fake yarn reaches its wait loop, so it is
+    // SIGKILLed before the snapshot instead of exiting 0 during it (the race this test is about). The product path is unchanged.
     const result = spawnSync(process.execPath, [SCRIPT], {
-      cwd: dir, env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, UKIT_VERIFY_STEP_TIMEOUT_MS: '100' },
+      cwd: dir, env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, UKIT_VERIFY_STEP_TIMEOUT_MS: '1500' },
       encoding: 'utf8', timeout: 10000,
     });
     expect(result.error).toBeUndefined();
@@ -51,6 +56,7 @@ describe('BUG-C22-20 verify-release.mjs child timeouts', () => {
     const binDir = fakeBin('yarn', '#!/bin/sh\nsleep 120\n');
     const started = Date.now();
     const result = spawnSync(process.execPath, [SCRIPT], {
+      cwd: REPO_ROOT_DIR,
       env: {
         ...process.env,
         PATH: `${binDir}:${process.env.PATH}`,
@@ -79,6 +85,7 @@ describe('BUG-C22-20 verify-release.mjs child timeouts', () => {
     const binDir = fakeBin('npm', '#!/bin/sh\nsleep 120\n');
     const started = Date.now();
     const result = spawnSync(process.execPath, [SCRIPT, '--post-publish'], {
+      cwd: REPO_ROOT_DIR,
       env: {
         ...process.env,
         PATH: `${binDir}:${process.env.PATH}`,
@@ -118,7 +125,8 @@ describe('verify-release.mjs single-instance guard', () => {
       cwd, env: { ...env, PATH: `${binDir}:${process.env.PATH}` }, encoding: 'utf8', timeout: 20_000,
     });
     expect(stale.status).toBe(1); // reached the (failing) first step instead of exit 3
-    expect(`${stale.stdout}${stale.stderr}`).toMatch(/FAILED at step: Rendered instructions/);
+    // The DAG starts several independent phases at once; whichever fails first is reported.
+    expect(`${stale.stdout}${stale.stderr}`).toMatch(/FAILED at step: /);
     expect(fs.existsSync(lock)).toBe(false); // released on exit
   });
 });

@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 
-// TASK-003 (FR-003, BL-005) — the canonical twin of
+// TASK-003 (FR-003, BL-005) — the tests of
 // template_project/.claude/ukit/runtime/observability-emit.mjs. A normal
 // session boot writes one `execution.started` record into
 // .ukit/storage/observability/segments/active.jsonl without
@@ -13,7 +13,7 @@ import {
   emitSessionBoot,
   emitOutcomeObserved,
   sessionBootRequestKey,
-} from '../../../src/core/observability/emit/sessionBoot.js';
+} from '../../../template_project/.claude/ukit/runtime/observability-emit.mjs';
 import { segmentsRoot } from '../../../src/core/observability/emit/lifecycle.js';
 import { validateSemanticRecord } from '../../../src/core/observability/schema/validate.js';
 

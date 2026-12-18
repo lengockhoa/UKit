@@ -11,8 +11,7 @@ import os from 'node:os';
 //    verification minutes, letting verification-heavy tasks slip the budget.
 
 import { checkStaleSpec } from '../../template_project/.claude/ukit/index/stale-spec-check.mjs';
-import { estimateVerificationMinutes } from '../../src/core/taskBudgetValidator.js';
-import { estimateVerificationMinutes as estimateVerificationMinutesTwin } from '../../template_project/.claude/ukit/index/task-budget-validator.mjs';
+import { estimateVerificationMinutes } from '../../template_project/.claude/ukit/index/task-budget-validator.mjs';
 
 let tmpDir;
 
@@ -95,20 +94,16 @@ describe('stale-spec-check honors replace_all (W3-04)', () => {
 });
 
 describe('task-budget-validator whole-suite estimate (W3-05)', () => {
-  it('case 4 (boundary): bare `yarn test` estimates > 0 minutes in source and twin', () => {
+  it('case 4 (boundary): bare `yarn test` estimates > 0 minutes ', () => {
     const source = estimateVerificationMinutes(['yarn test']);
-    const twin = estimateVerificationMinutesTwin(['yarn test']);
     expect(source).toBeGreaterThan(0);
-    expect(twin).toBe(source);
   });
 
   it('yarn vitest run with no file args also estimates the whole suite', () => {
     expect(estimateVerificationMinutes(['yarn vitest run'])).toBeGreaterThan(0);
-    expect(estimateVerificationMinutesTwin(['yarn vitest run'])).toBeGreaterThan(0);
   });
 
   it('per-file pricing is unchanged for explicit file lists', () => {
     expect(estimateVerificationMinutes(['yarn test a.test.js b.test.js'])).toBe(1);
-    expect(estimateVerificationMinutesTwin(['yarn test a.test.js b.test.js'])).toBe(1);
   });
 });

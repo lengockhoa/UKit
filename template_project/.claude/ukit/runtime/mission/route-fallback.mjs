@@ -1,0 +1,149 @@
+// V5-05 runtime fallback: pure decision for the WORKER route of one dispatch. The Director (main session) is never rerouted and
+// authority is never changed; a substitute is chosen per dispatch (stateless), so restored capacity returns to the preferred route
+// at the next dispatch while in-flight dispatches keep the provenance recorded on their own `dispatch` event.
+// Config (all optional): orchestration.routeFallback = { unavailable: { <tier>: <reason> }, prohibited: [<tier|model id|omp role>],
+// substitute: { <tier>: <owner-preferred substitute tier> } }. An owner-preferred substitute is used only while it is itself
+// eligible (not prohibited/unavailable now); otherwise the nearest-tier order applies. The stored preference is never rewritten.
+const DEFAULT_ORDER = ['lite', 'code', 'smart'];
+export const UNAVAILABLE_REASONS = ['capacity', 'quota', 'missing-model', 'permission-denied'];
+const reasonOf = (v) => (UNAVAILABLE_REASONS.includes(v) ? v : 'unavailable');
+
+// Observed availability (journal events route.unavailable {tier, reason, until} / route.available {tier}); see observedUnavailable.
+export const DEFAULT_ROUTE_COOLDOWN_MS = 15 * 60 * 1000;
+export function routeCooldownMs(config) {
+  const v = config?.orchestration?.routeCooldownMs;
+  return typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : DEFAULT_ROUTE_COOLDOWN_MS;
+}
+// Conservative classifier for a FAILED dispatch's result text -> 'quota' | 'capacity' | null.
+export function classifyCapacityFailure(text) {
+  const t = String(text ?? '').slice(0, 4000);
+  if (!t) return null;
+  if (/\b(quota|usage limit|insufficient[_ ]quota|credit balance)\b/i.test(t)) return 'quota';
+  if (/\b429\b|\b529\b|rate[ _-]?limit|overloaded|over capacity|at capacity|too many requests/i.test(t)) return 'capacity';
+  return null;
+}
+// Non-capacity route failure -> missing-model | permission-denied | null (local OS errors never).
+export function classifyRouteFailure(text) {
+  const t = String(text ?? '').slice(0, 4000);
+  if (!t || /\b(EACCES|EPERM)\b|publickey/i.test(t)) return null;
+  // API error shapes only
+  if (/model_not_found|\bmodel not found\b|\b(unknown|invalid) model\b|\bmodel\s+['"`]?[\w.:/-]*[\d-][\w.:/-]*['"`]?\s+(?:was\s+)?(?:not found|does not exist)/i.test(t)) return 'missing-model';
+  if (/"(?:code|status)"\s*:\s*"?403|\b403\W{0,3}Forbidden\b|\bAPI error\W{0,3}(?:status\W{0,3})?403\b|permission_denied|permission denied for (?:this|the) (?:model|tier|deployment|api)|not (?:allowed|permitted) to (?:use|access) (?:this|the) (?:model|tier|deployment)/i.test(t)) return 'permission-denied';
+  return null;
+}
+// Fold journal events (seq order) into {<tier>: {reason, until}} holding only unexpired entries; a later route.available clears.
+export function observedUnavailable(events, now = Date.now()) {
+  const m = {};
+  for (const e of events || []) {
+    const d = e?.data || {};
+    if (!d.tier) continue;
+    if (e.kind === 'route.unavailable' && Number.isFinite(d.until)) m[d.tier] = { reason: reasonOf(d.reason), until: d.until };
+    else if (e.kind === 'route.available') delete m[d.tier];
+  }
+  for (const k of Object.keys(m)) if (m[k].until <= now) delete m[k];
+  return m;
+}
+
+function tierNames(config, tier) {
+  const t = config?.orchestration?.modelTiers?.[tier] || {};
+  return [tier, t.claudeModel, t.genericModel, t.ompRole].filter((x) => typeof x === 'string' && x);
+}
+
+// Why `tier` cannot take the work, or null when eligible. Owner prohibition is checked first and is never overridable.
+export function routeIneligibility(config, tier, observed = null) {
+  const rf = config?.orchestration?.routeFallback || {};
+  const prohibited = Array.isArray(rf.prohibited) ? rf.prohibited.map(String) : [];
+  if (tierNames(config, tier).some((n) => prohibited.includes(n))) return 'prohibited';
+  const u = rf.unavailable;
+  if (u && typeof u === 'object' && !Array.isArray(u) && Object.prototype.hasOwnProperty.call(u, tier) && u[tier] !== false) return reasonOf(u[tier]);
+  if (observed && Object.prototype.hasOwnProperty.call(observed, tier)) return reasonOf(observed[tier]?.reason);
+  return null;
+}
+
+// Candidates in preference order: tiers above the preferred (nearest first, quality is kept), then below (nearest first).
+function candidates(order, preferred) {
+  const i = order.indexOf(preferred);
+  if (i < 0) return [];
+  return [...order.slice(i + 1), ...order.slice(0, i).reverse()];
+}
+
+// resolveWorkerRoute({config, tier, role?}) ->
+//   {ok:true, tier, preferred, substituted:false}
+//   {ok:true, tier, preferred, substituted:true, fallback:{from, to, reason, skipped:[{tier,reason}]}}
+//   {ok:false, blocked:true, preferred, reason, skipped:[...]}   (no eligible route: explicit, never a silent pick)
+export function resolveWorkerRoute({ config = null, tier, role = 'worker', observed = null } = {}) {
+  if (role === 'director') return { ok: true, tier: tier ?? null, preferred: tier ?? null, substituted: false, directorRerouted: false };
+  if (!tier) return { ok: true, tier: null, preferred: null, substituted: false };
+  const order = Array.isArray(config?.orchestration?.escalation?.tierOrder) && config.orchestration.escalation.tierOrder.length ? config.orchestration.escalation.tierOrder : DEFAULT_ORDER;
+  const why = routeIneligibility(config, tier, observed);
+  if (!why) return { ok: true, tier, preferred: tier, substituted: false };
+  const skipped = [{ tier, reason: why }];
+  const pref = config?.orchestration?.routeFallback?.substitute;
+  const want = pref && typeof pref === 'object' && !Array.isArray(pref) && Object.prototype.hasOwnProperty.call(pref, tier) ? pref[tier] : null;
+  let list = candidates(order, tier);
+  if (typeof want === 'string' && list.includes(want)) list = [want, ...list.filter((x) => x !== want)];
+  for (const c of list) {
+    const w = routeIneligibility(config, c, observed);
+    if (!w) return { ok: true, tier: c, preferred: tier, substituted: true, fallback: { from: tier, to: c, reason: why, skipped } };
+    skipped.push({ tier: c, reason: w });
+  }
+  return { ok: false, blocked: true, preferred: tier, reason: why, skipped };
+}
+
+// V5-05 #459: the exact condition under which a blocked worker route becomes eligible again. Observed limits name the
+// earliest cooldown expiry (or a success on that tier); configured ones need an owner config change; prohibited never lifts.
+export function nextRouteCondition({ config = null, blocked = null, observed = null } = {}) {
+  const u = config?.orchestration?.routeFallback?.unavailable;
+  const cfgSet = u && typeof u === 'object' && !Array.isArray(u) ? u : {};
+  const cfgTiers = []; const obs = [];
+  for (const s of blocked?.skipped || []) {
+    if (s.reason === 'prohibited') continue;
+    if (Object.prototype.hasOwnProperty.call(cfgSet, s.tier) && cfgSet[s.tier] !== false) cfgTiers.push(s.tier);
+    else if (Number.isFinite(observed?.[s.tier]?.until)) obs.push({ tier: s.tier, until: observed[s.tier].until });
+  }
+  obs.sort((a, b) => a.until - b.until);
+  const parts = [];
+  if (obs.length) parts.push(`${obs[0].tier} tier recovers at ${new Date(obs[0].until).toISOString()} (observed cooldown) or after a successful dispatch on it`);
+  if (cfgTiers.length) parts.push(`the owner clears orchestration.routeFallback.unavailable for ${cfgTiers.join('/')}`);
+  if (!parts.length) parts.push('the owner changes orchestration.routeFallback.prohibited (every tier is prohibited)');
+  return { retryAt: obs.length ? obs[0].until : null, configTiers: cfgTiers, text: `Next safe condition: ${parts.join('; or ')}.` };
+}
+
+// V5-05 #222/#021: provenance of the Director a dispatch ran under. Byte-logic twin of src/core/runtimeConfig.js resolveDirector
+// (parity-tested in tests/audit/w44TwinParity.test.js). Recorded on the dispatch event only; the Director is never rerouted.
+const DIRECTOR_ENGINES = new Set(['claude-code', 'codex', 'omp']);
+const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+export function resolveDirectorBinding(config = null) {
+  const raw = config?.orchestration?.director;
+  const engine = isObj(raw) && DIRECTOR_ENGINES.has(raw.engine) ? raw.engine : 'claude-code';
+  const model = isObj(raw) && DIRECTOR_ENGINES.has(raw.engine)
+    && typeof raw.model === 'string' && raw.model.trim() !== '' ? raw.model : null;
+  return { engine, model };
+}
+
+// V5-05 #002/#065/#265: how an escalated / fallback tier reaches the host call. Pure decision; the caller emits the verdict.
+//   {applied:'applied-host-input', model:<alias>}  Claude Code only: hookSpecificOutput.updatedInput.model
+//   {applied:'advisory', why}                      Codex (no hooks), omp (bridge cannot rewrite input), or a guard held it back
+//   {applied:'advisory', why:'model-below-lane'}   no tier change, but the caller's model is a lower tier than the lane: the
+//                                                  mismatch is recorded explicitly (the caller's model is never overridden here)
+//   null                                           no tier change to apply and no mismatch
+// Guards: never downgrade, never override an explicit caller model, only when the change is real (final tier outranks both the
+// pre-change tier and the tier the caller's model already is), and `allow` (required by Claude Code for updatedInput to take effect)
+// is granted only where it cannot skip a prompt the user would otherwise see: known non-plan permission mode and no
+// Agent/Task permissions.ask or permissions.deny rule in any settings layer incl. managed policy (permissionRule). Anything else stays advisory.
+const TIER_ALIAS = { lite: 'haiku', code: 'sonnet', smart: 'opus' };
+const RANK = { lite: 1, code: 2, smart: 3 };
+const SAFE_MODES = new Set(['default', 'acceptEdits', 'bypassPermissions', 'dontAsk', 'auto']);
+export function planModelApplication({ engine = 'claude', tier = null, fromTier = null, requestedTier = null, explicitModel = '', permissionMode = '', permissionRule = null, askCovered = false, batch = false } = {}) {
+  if (!tier) return null;
+  if (!fromTier || tier === fromTier) return requestedTier && RANK[requestedTier] < RANK[tier] ? { applied: 'advisory', why: 'model-below-lane' } : null;
+  if (engine !== 'claude') return { applied: 'advisory', why: engine === 'omp' ? 'omp-bridge-cannot-rewrite-input' : 'codex-no-hooks' };
+  if (!(RANK[tier] > RANK[fromTier])) return { applied: 'advisory', why: 'would-downgrade' };
+  if (explicitModel) return { applied: 'advisory', why: 'explicit-model' };
+  if (requestedTier && RANK[requestedTier] >= RANK[tier]) return { applied: 'advisory', why: 'already-at-tier' };
+  if (batch || !TIER_ALIAS[tier]) return { applied: 'advisory', why: 'unsupported-shape' };
+  if (!SAFE_MODES.has(permissionMode)) return { applied: 'advisory', why: 'permission-mode-unknown-or-plan' };
+  if (permissionRule === 'deny') return { applied: 'advisory', why: 'deny-rule-would-be-skipped' };
+  if (askCovered || permissionRule === 'ask') return { applied: 'advisory', why: 'ask-rule-would-be-skipped' };
+  return { applied: 'applied-host-input', model: TIER_ALIAS[tier] };
+}

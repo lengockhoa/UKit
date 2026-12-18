@@ -9,7 +9,6 @@ const FINDINGS = [
   { id: 'F2', severity: 'minor', file: 'src/b.js', line: 2, claim: 'nit' },
 ];
 const mod = () => import('../../template_project/.claude/ukit/index/review-verdict.mjs');
-const srcMod = () => import('../../src/decision/reviewVerdict.js');
 const cfg = (stage) => ({ decisionPlane: { enabled: true, stage: 'off', families: { review: { stage } } } });
 const answers = (verdict) => ({
   status: 'accepted', checkpoint: 'cp1', latencyClass: 'fast',
@@ -80,20 +79,5 @@ describe('review-verdict receipts', () => {
       requestBatchImpl: async () => answers('CRITICAL'), appendDecisionImpl: async () => { throw new Error('boom'); } });
     expect(thrown).toEqual(base);
     expect(rejected).toEqual(base);
-  });
-
-  it('receipt fields match between mjs and src twin', async () => {
-    const cli = await mod();
-    const src = await srcMod();
-    for (const [stage, verdict] of [['default', 'CRITICAL'], ['default', 'APPROVED'], ['shadow', 'CRITICAL']]) {
-      const built = cli.buildReviewVerdictBatch({ findings: FINDINGS });
-      const result = { ...answers(verdict), httpStatus: 200 };
-      const emitted = cli.foldBatchResult
-        ? cli.foldBatchResult(result, built, 'solo', stage)
-        : null;
-      const a = cli.buildReviewVerdictReceipt({ emitted: emitted ?? { stage, verdictSource: 'model', outcomeClass: 'accepted' }, batchResult: result, built });
-      const b = src.buildReviewVerdictReceipt({ emitted: emitted ?? { stage, verdictSource: 'model', outcomeClass: 'accepted' }, batchResult: result, built });
-      expect(a).toEqual(b);
-    }
   });
 });

@@ -184,7 +184,7 @@ describe('case 2 (happy): playbook file contract', () => {
 });
 
 describe('case 3 (happy): machinery contract — existing checkpoint machinery, ONE Stop authority', () => {
-  it('names resumable-run + milestone Progress-entry checkpoints and stop-coordinator.mjs as the single Stop authority', async () => {
+  it('names resumable-run + milestone Progress-entry checkpoints and no retired Stop authority', async () => {
     const raw = await fs.readFile(AUTONOMOUS_RUN_PLAYBOOK, 'utf8');
     const flat = raw.replace(/\s+/g, ' ');
 
@@ -192,8 +192,9 @@ describe('case 3 (happy): machinery contract — existing checkpoint machinery, 
     expect(flat).toContain('resumable-run.mjs suspend');
     expect(flat).toContain('resumable-run.mjs read');
     expect(flat).toMatch(/last-green:\s/);
-    expect(flat).toContain('stop-coordinator.mjs');
-    expect(flat).toMatch(/single Stop authority|ONE Stop/i);
+    // stop-coordinator.mjs was retired in v4 (pruned by runInstallPipeline);
+    // the playbook must not point agents at a runtime file that no longer ships.
+    expect(flat).not.toContain('stop-coordinator.mjs');
 
     // The playbook must not instruct a second stop/finish gate — match only
     // imperative constructions (create/register/... a stop hook|gate|...),

@@ -330,17 +330,36 @@ function buildProjectRootVariants(projectRoot) {
   ].filter(Boolean))];
 }
 
+// Compiled once per projectRoot: this runs once per output line, and rebuilding the
+// variants + two RegExps per line dominated large-output compression (~40% of time).
+const rootShortenerCache = new Map();
+function getRootShorteners(projectRoot) {
+  const key = String(projectRoot ?? '');
+  let entry = rootShortenerCache.get(key);
+  if (!entry) {
+    entry = buildProjectRootVariants(projectRoot).map((variant) => {
+      const escaped = escapeRegExp(variant);
+      return {
+        variant,
+        withSep: new RegExp(`(?<![\\w./\\\\-])${escaped}(?:[\\\\/])`, 'g'),
+        bare: new RegExp(`(?<![\\w./\\\\-])${escaped}(?=$|[\\s)'":])`, 'g'),
+      };
+    });
+    if (rootShortenerCache.size > 16) rootShortenerCache.clear();
+    rootShortenerCache.set(key, entry);
+  }
+  return entry;
+}
+
 function shortenProjectRootSegments(value, projectRoot) {
   let next = String(value ?? '');
   if (!next.trim()) {
     return next;
   }
 
-  for (const variant of buildProjectRootVariants(projectRoot)) {
-    const escaped = escapeRegExp(variant);
-    next = next
-      .replace(new RegExp(`(?<![\\w./\\\\-])${escaped}(?:[\\\\/])`, 'g'), '')
-      .replace(new RegExp(`(?<![\\w./\\\\-])${escaped}(?=$|[\\s)'":])`, 'g'), '.');
+  for (const { variant, withSep, bare } of getRootShorteners(projectRoot)) {
+    if (!next.includes(variant)) continue;
+    next = next.replace(withSep, '').replace(bare, '.');
   }
 
   return next;
@@ -628,40 +647,39 @@ async function persistRawOutput(projectRoot, {
   };
 }
 
+// Per-profile pattern lists are concatenated once: these predicates run once per
+// output line, and spreading two arrays per call dominated large-output time.
+const classifierPatternCache = new WeakMap();
+const NO_PROFILE = {};
+function classifierPatterns(profile, kind, generic, profileKey) {
+  const owner = profile ?? NO_PROFILE;
+  let byKind = classifierPatternCache.get(owner);
+  if (!byKind) { byKind = {}; classifierPatternCache.set(owner, byKind); }
+  return byKind[kind] ?? (byKind[kind] = [...generic, ...(profile?.[profileKey] ?? [])]);
+}
+
 function isProgressNoise(line, profile = null) {
   const normalized = String(line ?? '').trim();
   if (!normalized) return true;
-  return matchesAnyPattern(normalized, [
-    ...GENERIC_NOISE_PATTERNS,
-    ...(profile?.noisePatterns ?? []),
-  ]);
+  return matchesAnyPattern(normalized, classifierPatterns(profile, 'noise', GENERIC_NOISE_PATTERNS, 'noisePatterns'));
 }
 
 function isImportantLine(line, profile = null) {
   const normalized = String(line ?? '').trim();
   if (!normalized) return false;
-  return matchesAnyPattern(normalized, [
-    ...GENERIC_IMPORTANT_PATTERNS,
-    ...(profile?.importantPatterns ?? []),
-  ]);
+  return matchesAnyPattern(normalized, classifierPatterns(profile, 'important', GENERIC_IMPORTANT_PATTERNS, 'importantPatterns'));
 }
 
 function isAnchorLine(line, profile = null) {
   const normalized = String(line ?? '').trim();
   if (!normalized) return false;
-  return matchesAnyPattern(normalized, [
-    ...GENERIC_ANCHOR_PATTERNS,
-    ...(profile?.anchorPatterns ?? []),
-  ]);
+  return matchesAnyPattern(normalized, classifierPatterns(profile, 'anchor', GENERIC_ANCHOR_PATTERNS, 'anchorPatterns'));
 }
 
 function isTailSummaryLine(line, profile = null) {
   const normalized = String(line ?? '').trim();
   if (!normalized) return false;
-  return matchesAnyPattern(normalized, [
-    ...GENERIC_TAIL_PATTERNS,
-    ...(profile?.tailPatterns ?? []),
-  ]);
+  return matchesAnyPattern(normalized, classifierPatterns(profile, 'tail', GENERIC_TAIL_PATTERNS, 'tailPatterns'));
 }
 
 function buildCompactedSummaryLines(lines, { maxTokens = DEFAULT_MAX_OUTPUT_TOKENS, maxLines = DEFAULT_MAX_OUTPUT_LINES, forceFirstCount = 1 } = {}) {
@@ -1147,14 +1165,17 @@ function selectCandidateLines(lines, profile = null) {
     }
   }
 
-  for (const line of [...lines].reverse()) {
-    const trimmed = String(line ?? '').trim();
-    const normalized = normalizeLineForDedupe(trimmed);
-    if (!normalized || seen.has(normalized) || isProgressNoise(trimmed, profile)) continue;
-
+  for (let index = lines.length - 1; index >= 0; index -= 1) {
+    const trimmed = String(lines[index] ?? '').trim();
+    // Cheap tail test first (it implies a non-empty line); the dedupe/noise checks
+    // below only decide the outcome for lines that are tail candidates, and a
+    // non-candidate line never changes `tail`, `seen` or the 4-line stop.
     if (isTailSummaryLine(trimmed, profile)) {
-      tail.unshift(trimmed);
-      seen.add(normalized);
+      const normalized = normalizeLineForDedupe(trimmed);
+      if (normalized && !seen.has(normalized) && !isProgressNoise(trimmed, profile)) {
+        tail.unshift(trimmed);
+        seen.add(normalized);
+      }
     }
     if (tail.length >= 4) break;
   }

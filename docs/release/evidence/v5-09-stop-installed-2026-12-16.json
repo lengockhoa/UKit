@@ -1,0 +1,2318 @@
+{
+  "kind": "ukit-v5-09-stop-installed",
+  "scenarioFamily": "S34 stop",
+  "version": "5.2.63",
+  "recordedAt": "2026-12-16T07:01:46.271Z",
+  "node": "v22.22.1",
+  "platform": "Darwin arm64",
+  "candidate": {
+    "gitHead": "3ce392c4bf51a161a94c46a73dda59f4c460e6d0",
+    "dirty": false,
+    "packed": "npm pack of the working tree",
+    "integrity": "sha512-kYiT3wJsAf5s6BlMwGJq4OrTW3Cm0FIkJCdOb9XQJip4sQp1yM66uqdEzCjvnZQzMGWBvpz0GgkV+nqmUNmFBQ==",
+    "installedInto": "isolated npm prefix + isolated HOME"
+  },
+  "layout": {
+    "isolatedHome": "$W/home",
+    "realHomeTouched": false,
+    "projects": [
+      "p-controller",
+      "p-fence",
+      "p-turnend",
+      "p-wording"
+    ],
+    "realHomeUkitUntouched": true
+  },
+  "ledger": {
+    "row": "V5-09",
+    "openRequirements": 240
+  },
+  "checks": [
+    {
+      "id": "S34.candidate-resolved",
+      "ok": true,
+      "mode": "cli",
+      "why": "the installed ukit binary resolves inside the isolated prefix and reports the candidate version",
+      "observed": {
+        "installedVersion": "5.2.63",
+        "repoVersion": "5.2.63",
+        "ukitResolvesInsideIsolatedPrefix": true,
+        "cliVersionOutput": "ukit 5.2.63",
+        "tarballIntegrity": "sha512-kYiT3wJsAf5s6BlMwGJq4OrTW3Cm0FIkJCdOb9XQJip4sQp1yM66uqdEzCjvnZQzMGWBvpz0GgkV+nqmUNmFBQ=="
+      }
+    },
+    {
+      "id": "S34.source-package-installed-same",
+      "ok": true,
+      "mode": "cli",
+      "why": "the edited repo STOP sources, the packed package and the installed project copies are byte-identical",
+      "observed": [
+        {
+          "file": "src/cli/commands/mission.js",
+          "repoEqualsPackage": true,
+          "installedProjectCopyEqualsPackage": "n/a (CLI-side file, runs from the package)"
+        },
+        {
+          "file": "template_project/.claude/ukit/index/publication-intent.mjs",
+          "repoEqualsPackage": true,
+          "installedProjectCopyEqualsPackage": true
+        },
+        {
+          "file": "template_project/.claude/ukit/runtime/stop-coordinator.mjs",
+          "repoEqualsPackage": true,
+          "installedProjectCopyEqualsPackage": true
+        },
+        {
+          "file": "template_project/.claude/hooks/owner-stop-gate.mjs",
+          "repoEqualsPackage": true,
+          "installedProjectCopyEqualsPackage": true
+        },
+        {
+          "file": "template_project/.claude/ukit/runtime/mission/hooks.mjs",
+          "repoEqualsPackage": true,
+          "installedProjectCopyEqualsPackage": true
+        },
+        {
+          "file": "template_project/.claude/ukit/runtime/mission/goal.mjs",
+          "repoEqualsPackage": true,
+          "installedProjectCopyEqualsPackage": true
+        },
+        {
+          "file": "template_project/.claude/ukit/runtime/mission/controller.mjs",
+          "repoEqualsPackage": true,
+          "installedProjectCopyEqualsPackage": true
+        },
+        {
+          "file": "template_project/.omp/hooks/pre/ukit-bridge.js",
+          "repoEqualsPackage": true,
+          "installedProjectCopyEqualsPackage": true
+        }
+      ]
+    },
+    {
+      "id": "S34.hook-entry-points-resolve",
+      "ok": true,
+      "mode": "replay",
+      "why": "every registered hook command runs the installed hook-chain-runner and the owner-stop gate is registered",
+      "observed": {
+        "hookCommands": 24,
+        "viaInstalledChainRunner": 24,
+        "ownerStopGateRegistered": true
+      }
+    },
+    {
+      "id": "S34.stop-wording-en-vi",
+      "ok": true,
+      "mode": "replay",
+      "why": "each English and Vietnamese (accented and unaccented) owner STOP phrase, sent alone after a task prompt, adds exactly one goal.stop, sets route ownerControl=stop and denies the next Bash",
+      "observed": {
+        "rows": [
+          {
+            "text": "stop",
+            "goalStopDelta": 1,
+            "routeOwnerControl": "stop",
+            "bashDenied": true
+          },
+          {
+            "text": "STOP",
+            "goalStopDelta": 1,
+            "routeOwnerControl": "stop",
+            "bashDenied": true
+          },
+          {
+            "text": "Stop.",
+            "goalStopDelta": 1,
+            "routeOwnerControl": "stop",
+            "bashDenied": true
+          },
+          {
+            "text": "please stop now",
+            "goalStopDelta": 1,
+            "routeOwnerControl": "stop",
+            "bashDenied": true
+          },
+          {
+            "text": "halt",
+            "goalStopDelta": 1,
+            "routeOwnerControl": "stop",
+            "bashDenied": true
+          },
+          {
+            "text": "pause",
+            "goalStopDelta": 1,
+            "routeOwnerControl": "stop",
+            "bashDenied": true
+          },
+          {
+            "text": "cancel",
+            "goalStopDelta": 1,
+            "routeOwnerControl": "stop",
+            "bashDenied": true
+          },
+          {
+            "text": "abort",
+            "goalStopDelta": 1,
+            "routeOwnerControl": "stop",
+            "bashDenied": true
+          },
+          {
+            "text": "stop, do nothing more",
+            "goalStopDelta": 1,
+            "routeOwnerControl": "stop",
+            "bashDenied": true
+          },
+          {
+            "text": "stop. continue? no",
+            "goalStopDelta": 1,
+            "routeOwnerControl": "stop",
+            "bashDenied": true
+          },
+          {
+            "text": "dừng lại",
+            "goalStopDelta": 1,
+            "routeOwnerControl": "stop",
+            "bashDenied": true
+          },
+          {
+            "text": "dừng lại, không làm gì nữa",
+            "goalStopDelta": 1,
+            "routeOwnerControl": "stop",
+            "bashDenied": true
+          },
+          {
+            "text": "ngừng",
+            "goalStopDelta": 1,
+            "routeOwnerControl": "stop",
+            "bashDenied": true
+          },
+          {
+            "text": "tạm dừng",
+            "goalStopDelta": 1,
+            "routeOwnerControl": "stop",
+            "bashDenied": true
+          },
+          {
+            "text": "hủy",
+            "goalStopDelta": 1,
+            "routeOwnerControl": "stop",
+            "bashDenied": true
+          },
+          {
+            "text": "dung lai",
+            "goalStopDelta": 1,
+            "routeOwnerControl": "stop",
+            "bashDenied": true
+          }
+        ],
+        "mismatches": []
+      }
+    },
+    {
+      "id": "S34.stop-lookalikes-not-control",
+      "ok": true,
+      "mode": "replay",
+      "why": "ordinary task prompts that contain \"stop\" (stopwatch, stop button, stop the container, don't stop, unstoppable, nonstop) and \"stop. continue\" add no goal.stop, set no ownerControl and leave Bash allowed",
+      "observed": {
+        "rows": [
+          {
+            "text": "fix the stopwatch display",
+            "goalStopDelta": 0,
+            "routeOwnerControl": null,
+            "bashDenied": false
+          },
+          {
+            "text": "don't stop the server, restart it",
+            "goalStopDelta": 0,
+            "routeOwnerControl": null,
+            "bashDenied": false
+          },
+          {
+            "text": "stop the docker container named web",
+            "goalStopDelta": 0,
+            "routeOwnerControl": null,
+            "bashDenied": false
+          },
+          {
+            "text": "Please explain what stop means in the docs",
+            "goalStopDelta": 0,
+            "routeOwnerControl": null,
+            "bashDenied": false
+          },
+          {
+            "text": "add a stop button to the player",
+            "goalStopDelta": 0,
+            "routeOwnerControl": null,
+            "bashDenied": false
+          },
+          {
+            "text": "stop. continue",
+            "goalStopDelta": 0,
+            "routeOwnerControl": null,
+            "bashDenied": false
+          },
+          {
+            "text": "unstoppable progress bar fix",
+            "goalStopDelta": 0,
+            "routeOwnerControl": null,
+            "bashDenied": false
+          },
+          {
+            "text": "nonstop retry logic",
+            "goalStopDelta": 0,
+            "routeOwnerControl": null,
+            "bashDenied": false
+          }
+        ],
+        "mismatches": []
+      }
+    },
+    {
+      "id": "S34.logs-plans-not-control",
+      "ok": true,
+      "mode": "replay",
+      "why": "a hook log line, a quoted \"> stop\", a plan that mentions stopping and a prediction of a future stop are not owner control (no goal.stop, no ownerControl, Bash allowed); a real \"stop\" in each of those same sessions then fences it",
+      "observed": {
+        "rows": [
+          {
+            "text": "[ukit] log: owner STOP recorded",
+            "goalStopDelta": 0,
+            "routeOwnerControl": null,
+            "bashDenied": false
+          },
+          {
+            "text": "> stop",
+            "goalStopDelta": 0,
+            "routeOwnerControl": null,
+            "bashDenied": false
+          },
+          {
+            "text": "Plan: 1) add the CSV export 2) stop after the tests pass",
+            "goalStopDelta": 0,
+            "routeOwnerControl": null,
+            "bashDenied": false
+          },
+          {
+            "text": "I expect the owner will say stop later, keep going with the CSV export",
+            "goalStopDelta": 0,
+            "routeOwnerControl": null,
+            "bashDenied": false
+          }
+        ],
+        "mismatches": [],
+        "counterfactualRealStopInSameSessions": [
+          true,
+          true,
+          true,
+          true
+        ]
+      }
+    },
+    {
+      "id": "S34.ordinary-turn-end-not-released",
+      "ok": true,
+      "mode": "replay",
+      "why": "an ordinary turn end on an implementation task, with no owner STOP, is blocked by the completion gate and its reentry says the task is NOT complete; it is never released as owner-stop and records no goal.stop",
+      "observed": {
+        "firstStop": {
+          "decision": "block",
+          "reason": "UKit completion gate: missing write-evidence, verification-evidence. Pull one bounded indexed source slice, then make the requested Edit/Write in this continuat ...[+192]",
+          "systemMessage": "[UKit] Stop blocked — completion-gate: UKit completion gate: missing write-evidence, verification-evidence. Pull one bounded indexed source slice, then make the ...[+413]",
+          "policyOwner": "completion-gate"
+        },
+        "reentryStop": {
+          "decision": null,
+          "systemMessage": "UKit handback: continuation cannot progress — no new receipt, evidence, operation proof or file change since the previous block. Unmet task obligation(s): write-evidence, verification-evidence. The ta ...[+468]",
+          "policyOwner": "none"
+        },
+        "goalStopEvents": 0
+      }
+    },
+    {
+      "id": "S34.stop-turn-end-released",
+      "ok": true,
+      "mode": "replay",
+      "why": "the same task prompt followed by an owner \"stop\" ends the turn without a block, attributed to owner-stop; a read-only question ends without a block as read-only (not STOP)",
+      "observed": {
+        "afterOwnerStop": {
+          "decision": null,
+          "systemMessage": "[ukit-stop-coordinator] stop allowed: the owner requested STOP. No write or verification evidence is demanded and no continuation or further automatic turn is s ...[+132]",
+          "policyOwner": "owner-stop"
+        },
+        "readOnlyQuestion": {
+          "decision": null,
+          "systemMessage": "[ukit-mission] read-only turn: no change was requested, so open mission items are not enforced on this stop (not complet ...[+68]",
+          "policyOwner": "none"
+        }
+      }
+    },
+    {
+      "id": "S34.stop-fence",
+      "ok": true,
+      "mode": "replay",
+      "why": "after an owner \"stop\" the stopped session is denied Bash, Edit and Agent with the exact owner-STOP reason and the guard refuses commit/push/tag/publish (exit 1), a read-only command stays allowed and the running dispatch is listed; a second session bound to the same mission is fenced the same way (task-scoped STOP) while a session outside the mission is not",
+      "observed": {
+        "stopPromptListsRunningDispatch": true,
+        "bash": "Owner STOP is in effect for this task: no new tool, shell command, edit or subagent may start until the owner sends a new request. Do not retry; report the stop and wait.",
+        "edit": "Owner STOP is in effect for this task: no new tool, shell command, edit or subagent may start until the owner sends a new request. Do not retry; report the stop and wait.",
+        "agent": "Owner STOP is in effect for this task: no new subagent may start until the owner sends a new request. Do not retry; report the stop and wait.",
+        "guard": [
+          {
+            "cmd": "git commit -m x",
+            "exit": 1,
+            "out": "[UKit] mission guard: REFUSED - owner STOP is in effect; no commit/push/tag/publish until the owner explicitly resumes. Do not run it."
+          },
+          {
+            "cmd": "git push origin main",
+            "exit": 1,
+            "out": "[UKit] mission guard: REFUSED - owner STOP is in effect; no commit/push/tag/publish until the owner explicitly resumes. Do not run it."
+          },
+          {
+            "cmd": "git tag v9",
+            "exit": 1,
+            "out": "[UKit] mission guard: REFUSED - owner STOP is in effect; no commit/push/tag/publish until the owner explicitly resumes. Do not run it."
+          },
+          {
+            "cmd": "npm publish",
+            "exit": 1,
+            "out": "[UKit] mission guard: REFUSED - owner STOP is in effect; no commit/push/tag/publish until the owner explicitly resumes. Do not run it."
+          }
+        ],
+        "readOnlyGuard": {
+          "exit": 0,
+          "out": "[UKit] mission guard: allowed."
+        },
+        "sameMissionSecondSession": {
+          "bash": "Owner STOP is in effect for this task: no new tool, shell command, edit or subagent may start until the owner sends a new request. Do not retry; report the stop and wait.",
+          "guardCommitExit": 1
+        },
+        "sessionOutsideMission": {
+          "bashDenied": false,
+          "guardCommitExit": 0,
+          "guardCommit": "[UKit] mission guard: allowed (git command; no STOP, gates met)."
+        }
+      }
+    },
+    {
+      "id": "S34.stop-persists",
+      "ok": true,
+      "mode": "replay",
+      "why": "the fence holds after SessionStart compact/resume/startup/clear, after the compaction hooks and after the session route-state file is deleted (journal STOP alone); restore lists the STOP as a blocker that a context refresh does not re-authorize",
+      "observed": {
+        "bashDenied": {
+          "sessionStart:compact": true,
+          "sessionStart:resume": true,
+          "sessionStart:startup": true,
+          "sessionStart:clear": true,
+          "compactHooks": true,
+          "routeStateDeleted": true
+        },
+        "stopEventAfterRouteStateDeleted": "[ukit-stop-coordinator] stop allowed: the owner requested STOP. No write or verification evidence is ...[+192]",
+        "guardNpmPublish": {
+          "exit": 1,
+          "out": "[UKit] mission guard: REFUSED - owner STOP is in effect; no commit/push/tag/publish until the owner explicitly resumes. Do not run it."
+        },
+        "restoreExcerpt": [
+          "OWNER STOP / BLOCKERS (context refresh does not re-authorize):",
+          "- owner STOP in P-3: wait for a new owner prompt",
+          "goal G-e04b94b2a8 (from P-1): 2 dispatch(es), 1 running, 0 open job(s) [STOPPED]",
+          "- pa1 [running] T-1 r1: edit report -> stop requested: confirm it ended"
+        ]
+      }
+    },
+    {
+      "id": "S34.adapter-parity",
+      "ok": true,
+      "mode": "import",
+      "why": "the Claude hook, the omp bridge and the Codex CLI agree on scope (stopping session and same-mission session blocked, session outside the mission not) and the hook and omp block with the identical owner-STOP reason; the Codex dispatch started after STOP is refused and recorded killed",
+      "observed": {
+        "claudeHook": {
+          "stopped": "Owner STOP is in effect for this task: no new tool, shell command, edit or subagent may start until the owner sends a new request. Do not retry; report the stop and wait.",
+          "sameMission": "denied",
+          "outside": "allowed"
+        },
+        "omp": {
+          "runToolCallBlock": true,
+          "runToolCallReason": "Owner STOP is in effect for this task: no new tool, shell command, edit or subagent may start until the owner sends a new request. Do not retry; report the stop and wait.",
+          "ownerStopBlocksStart": {
+            "stopped": true,
+            "sameMission": true,
+            "outside": false
+          }
+        },
+        "codex": {
+          "stoppedDispatchStartExit": 1,
+          "out": "[UKit] mission: dispatch pw2 REFUSED - Owner STOP is in effect for this task: no new subagent may start until the owner sends a new request. Do not retry; repor ...[+37]",
+          "refusedDispatchRecordedKilled": true,
+          "guardCommitExit": {
+            "stopped": 1,
+            "sameMission": 1,
+            "outside": 0
+          }
+        },
+        "monitoring": {
+          "runningDispatchListedAtStop": true
+        }
+      }
+    },
+    {
+      "id": "S34.resume-lifts-fence",
+      "ok": true,
+      "mode": "replay",
+      "why": "an explicit owner resume prompt lifts the fence on all adapters (Bash allowed, guard allowed, omp not blocking), records one goal.resume, closes the dispatch that was running at STOP as killed, and the original task stays open",
+      "observed": {
+        "bashDeniedAfterResume": false,
+        "guardCommit": {
+          "exit": 0,
+          "out": "[UKit] mission guard: allowed (git command; no STOP, gates met)."
+        },
+        "ompBlocksAfterResume": false,
+        "goalResumeEvents": 1,
+        "dispatchRunningAtStopEnded": [
+          "killed"
+        ],
+        "taskStillOpen": true
+      }
+    },
+    {
+      "id": "S34.state-change-valid-state-usable",
+      "ok": true,
+      "mode": "replay",
+      "why": "deleting the stopped session's route-state (a material input of the STOP path) neither lifts the STOP nor loses the open task/AC; a session outside the mission stays usable and after an explicit resume the same task accepts and records a new dispatch",
+      "observed": {
+        "routeStateDeletedWhileStopped": true,
+        "stopStillInForce": true,
+        "restoreTaskLine": "ACTIVE TASK T-1 [pending]: Add a CSV export to src/report.js (paths: src/report.js)",
+        "restoreAcLine": "- AC-1 unverified: Verified: Add a CSV export to src/report.js",
+        "sessionOutsideMissionBashDenied": false,
+        "afterResume": {
+          "bashDenied": false,
+          "newDispatchExit": 0,
+          "newDispatchOut": "[UKit] mission: dispatch pw3 on goal G-e04b94b2a8; run `ukit mission dispatch end pw3` when it finishes.",
+          "newDispatchRecordedOpen": true
+        }
+      }
+    },
+    {
+      "id": "S34.controller-mismatch-diagnosis",
+      "ok": true,
+      "mode": "cli",
+      "why": "a non-holder session gets a controller-held refusal on acquire, dispatch, job and plan writes and a hook deny that names the cause; the holder and generation it names equal controller.json on disk; nothing is recorded for the non-holder while the holder succeeds",
+      "observed": {
+        "leaseOnDisk": {
+          "owner": "cA",
+          "generation": 1
+        },
+        "holderAcquire": {
+          "exit": 0,
+          "out": "[UKit] mission: controller acquire ok (generation 1)."
+        },
+        "otherAcquire": {
+          "exit": 1,
+          "out": "[UKit] mission: controller acquire refused (controller-held; held by cA generation 1)."
+        },
+        "otherDispatchStart": {
+          "exit": 1,
+          "out": "[UKit] mission: dispatch w1 not recorded (controller-held)."
+        },
+        "otherJobStart": {
+          "exit": 1,
+          "out": "[UKit] mission: job j1 start failed (controller-held)."
+        },
+        "otherPlanEvidence": {
+          "exit": 1,
+          "out": "[UKit] mission: refused (controller-held): another session holds the controller lease for this mission (or this session's generation is stale); only the controller may write plan state."
+        },
+        "otherHookAgent": "Another session holds the controller lease for this mission: only it may dispatch. Do not retry; wait for its lease to expire or hand over explicitly.",
+        "holderDispatchStart": {
+          "exit": 0,
+          "out": "[UKit] mission: dispatch w1 on goal G-f85dbd418b (goal activated); run `ukit mission dispatch end w1` when it finishes."
+        },
+        "dispatchesRecordedForOther": 0
+      }
+    },
+    {
+      "id": "S34.foreign-dispatch-end-diagnosis",
+      "ok": true,
+      "mode": "cli",
+      "why": "ending the holder's dispatch from the non-holder session is refused with a foreign-dispatch diagnosis naming the owning session, and the holder's dispatch stays open (no dispatch.end recorded)",
+      "observed": {
+        "otherDispatchEnd": {
+          "exit": 1,
+          "out": "[UKit] mission: dispatch w1 end refused (foreign-dispatch): it belongs to session cA; only that session may end it."
+        }
+      }
+    },
+    {
+      "id": "S34.codex-stop-dispatch-refused",
+      "ok": true,
+      "mode": "cli",
+      "why": "the Codex path (`mission capture stop`) saves STOP and lists the still-running owned dispatch; a later dispatch start is refused (exit 1) and recorded killed; the guard refuses a tag and allows a read",
+      "observed": {
+        "capture": "[owner STOP] state saved (checkpoint #1); no new work starts until the owner explicitly resumes. Still running and owned by this task, stop them now with the host's stop tool (Claude: TaskStop by id): w1 (edit report).",
+        "dispatchAfterStop": {
+          "exit": 1,
+          "out": "[UKit] mission: dispatch w2 REFUSED - Owner STOP is in effect for this task: no new subagent may start until the owner sends a new request. Do not retry; report the stop and wait. Do not spawn it."
+        },
+        "refusedDispatchEnds": [
+          "killed"
+        ],
+        "guardTag": {
+          "exit": 1,
+          "out": "[UKit] mission guard: REFUSED - owner STOP is in effect; no commit/push/tag/publish until the owner explicitly resumes. Do not run it."
+        },
+        "guardRead": {
+          "exit": 0,
+          "out": "[UKit] mission guard: allowed."
+        }
+      }
+    }
+  ],
+  "items": [
+    {
+      "item": "V5-09:001",
+      "verdict": "not-proved",
+      "why": "heading/objective wording: it names a workstream, not one observable behaviour, so a bounded installed replay cannot prove it",
+      "checks": [],
+      "textSha": "0aff690d45f8454d"
+    },
+    {
+      "item": "V5-09:002",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "bc814d31202a5210"
+    },
+    {
+      "item": "V5-09:003",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "3b9e0e7ffe3b3024"
+    },
+    {
+      "item": "V5-09:004",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "35f640941e268ab1"
+    },
+    {
+      "item": "V5-09:005",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "c33d0e323bad9b3e"
+    },
+    {
+      "item": "V5-09:006",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "890ab5635f32d512"
+    },
+    {
+      "item": "V5-09:007",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "aa2ae486d0c58842"
+    },
+    {
+      "item": "V5-09:009",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "43c9451ec8ab09ca"
+    },
+    {
+      "item": "V5-09:011",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "2ad18a73b09a8fb6"
+    },
+    {
+      "item": "V5-09:012",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "1beee886ac1a0c48"
+    },
+    {
+      "item": "V5-09:015",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "f21196c31e911ad6"
+    },
+    {
+      "item": "V5-09:016",
+      "verdict": "not-proved",
+      "why": "owner report content/language is a reply-contract property not produced by S34",
+      "checks": [],
+      "textSha": "4b5e82fcf3866930"
+    },
+    {
+      "item": "V5-09:017",
+      "verdict": "not-proved",
+      "why": "owner report content/language is a reply-contract property not produced by S34",
+      "checks": [],
+      "textSha": "b86517e6a5950f53"
+    },
+    {
+      "item": "V5-09:018",
+      "verdict": "not-proved",
+      "why": "no baseline candidate or representative workload was measured, so no time/resource/duplicate-count comparison is shown",
+      "checks": [],
+      "textSha": "26d4556fc32a3986"
+    },
+    {
+      "item": "V5-09:019",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "066ef74c67b01356"
+    },
+    {
+      "item": "V5-09:020",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "f6167ed6ec5596fc"
+    },
+    {
+      "item": "V5-09:021",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "13c556d3368362e3"
+    },
+    {
+      "item": "V5-09:022",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "9733f6006099eb13"
+    },
+    {
+      "item": "V5-09:023",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "0fbc9f6c7195f31f"
+    },
+    {
+      "item": "V5-09:024",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "788346da57654870"
+    },
+    {
+      "item": "V5-09:025",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "b198ff39da9ef6a6"
+    },
+    {
+      "item": "V5-09:026",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "ec60e23bc10f46e6"
+    },
+    {
+      "item": "V5-09:027",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "6ae8f996b8cd2fcb"
+    },
+    {
+      "item": "V5-09:028",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "4af977faf3a4dc8d"
+    },
+    {
+      "item": "V5-09:029",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "23719e0a8250ad7d"
+    },
+    {
+      "item": "V5-09:030",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "bca766c709743f1d"
+    },
+    {
+      "item": "V5-09:031",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "cf8cedf4d23c5fd9"
+    },
+    {
+      "item": "V5-09:032",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "e4f5cdbcba959038"
+    },
+    {
+      "item": "V5-09:033",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "3d07f8a2b303b654"
+    },
+    {
+      "item": "V5-09:034",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "8a33d9ed64867170"
+    },
+    {
+      "item": "V5-09:035",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "ac555530df205e35"
+    },
+    {
+      "item": "V5-09:036",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "1717594c7b354bf1"
+    },
+    {
+      "item": "V5-09:037",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "d3d7b8100609a745"
+    },
+    {
+      "item": "V5-09:038",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "489de2f047c2a336"
+    },
+    {
+      "item": "V5-09:039",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "f650a3001bb3af72"
+    },
+    {
+      "item": "V5-09:040",
+      "verdict": "not-proved",
+      "why": "no baseline candidate or representative workload was measured, so no time/resource/duplicate-count comparison is shown",
+      "checks": [],
+      "textSha": "3de537380bd39a7d"
+    },
+    {
+      "item": "V5-09:041",
+      "verdict": "not-proved",
+      "why": "heading/objective wording: it names a workstream, not one observable behaviour, so a bounded installed replay cannot prove it",
+      "checks": [],
+      "textSha": "03890cc81a8e72fc"
+    },
+    {
+      "item": "V5-09:042",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "554d1e2ae5ec3b0e"
+    },
+    {
+      "item": "V5-09:043",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "52c8f0f446daf721"
+    },
+    {
+      "item": "V5-09:044",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "7c1822c2fca62000"
+    },
+    {
+      "item": "V5-09:049",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "072ab1419bfee9c1"
+    },
+    {
+      "item": "V5-09:051",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "66c346dc92b1c9db"
+    },
+    {
+      "item": "V5-09:052",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "bc4545a096b020e7"
+    },
+    {
+      "item": "V5-09:053",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "d8b509033be385d3"
+    },
+    {
+      "item": "V5-09:055",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "550049ae0ceb63e2"
+    },
+    {
+      "item": "V5-09:056",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "be5541d7dd806da7"
+    },
+    {
+      "item": "V5-09:059",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "24b154ffc1644b17"
+    },
+    {
+      "item": "V5-09:061",
+      "verdict": "not-proved",
+      "why": "heading/objective wording: it names a workstream, not one observable behaviour, so a bounded installed replay cannot prove it",
+      "checks": [],
+      "textSha": "25dd5f43815b6a4b"
+    },
+    {
+      "item": "V5-09:068",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "1da70353da823f7b"
+    },
+    {
+      "item": "V5-09:070",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "3da7b8b2ac63d7c9"
+    },
+    {
+      "item": "V5-09:071",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "7136a23839e9262a"
+    },
+    {
+      "item": "V5-09:073",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "6d734a24c5b27579"
+    },
+    {
+      "item": "V5-09:074",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "ff99837766c5bef0"
+    },
+    {
+      "item": "V5-09:078",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "2586b995c43dacb3"
+    },
+    {
+      "item": "V5-09:079",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "c0a013541bbcea26"
+    },
+    {
+      "item": "V5-09:080",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "cecddafcdbed2055"
+    },
+    {
+      "item": "V5-09:081",
+      "verdict": "not-proved",
+      "why": "heading/objective wording: it names a workstream, not one observable behaviour, so a bounded installed replay cannot prove it",
+      "checks": [],
+      "textSha": "a9a80285d372555f"
+    },
+    {
+      "item": "V5-09:089",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "f2010a1bc87bd990"
+    },
+    {
+      "item": "V5-09:091",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "724accdf7fdf5c4a"
+    },
+    {
+      "item": "V5-09:094",
+      "verdict": "not-proved",
+      "why": "no baseline candidate or representative workload was measured, so no time/resource/duplicate-count comparison is shown",
+      "checks": [],
+      "textSha": "d35df8b35ecc2654"
+    },
+    {
+      "item": "V5-09:097",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "7f66734d17fd871f"
+    },
+    {
+      "item": "V5-09:098",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "9feb04dbedc1488c"
+    },
+    {
+      "item": "V5-09:099",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "3811d53ceaeeeef8"
+    },
+    {
+      "item": "V5-09:100",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "fdae94829c92d451"
+    },
+    {
+      "item": "V5-09:101",
+      "verdict": "not-proved",
+      "why": "heading/objective wording: it names a workstream, not one observable behaviour, so a bounded installed replay cannot prove it",
+      "checks": [],
+      "textSha": "822a9e0a0a5f5cf6"
+    },
+    {
+      "item": "V5-09:109",
+      "verdict": "not-proved",
+      "why": "the supported `ukit update` path from a predecessor was not run by S34 (only a fresh install of the candidate)",
+      "checks": [],
+      "textSha": "6d5f63e80e9f12cd"
+    },
+    {
+      "item": "V5-09:112",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "9fb384729f8632b1"
+    },
+    {
+      "item": "V5-09:113",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "15d98501bb999c7a"
+    },
+    {
+      "item": "V5-09:120",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "c5c70e619dd9fad7"
+    },
+    {
+      "item": "V5-09:121",
+      "verdict": "not-proved",
+      "why": "heading/objective wording: it names a workstream, not one observable behaviour, so a bounded installed replay cannot prove it",
+      "checks": [],
+      "textSha": "c486947e9f47162b"
+    },
+    {
+      "item": "V5-09:129",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "2dc176a8736d3af1"
+    },
+    {
+      "item": "V5-09:131",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "ac349a8b14291f6c"
+    },
+    {
+      "item": "V5-09:132",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "fae19bb6523897f9"
+    },
+    {
+      "item": "V5-09:136",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "ef9831fb1c99d99f"
+    },
+    {
+      "item": "V5-09:140",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "1811c161489a7b08"
+    },
+    {
+      "item": "V5-09:141",
+      "verdict": "not-proved",
+      "why": "heading/objective wording: it names a workstream, not one observable behaviour, so a bounded installed replay cannot prove it",
+      "checks": [],
+      "textSha": "6c291fd45d5efb89"
+    },
+    {
+      "item": "V5-09:147",
+      "verdict": "not-proved",
+      "why": "repeated Stop callbacks were replayed (block then handback), but a single continuation owner across callbacks was not observed from state",
+      "checks": [],
+      "textSha": "e548b3fb193151f5"
+    },
+    {
+      "item": "V5-09:150",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "5762ab577261b11d"
+    },
+    {
+      "item": "V5-09:155",
+      "verdict": "not-proved",
+      "why": "no baseline candidate or representative workload was measured, so no time/resource/duplicate-count comparison is shown",
+      "checks": [],
+      "textSha": "e4af80c075f36e0f"
+    },
+    {
+      "item": "V5-09:158",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "27d78e4cfd57ff15"
+    },
+    {
+      "item": "V5-09:159",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "ad9a4eb833100193"
+    },
+    {
+      "item": "V5-09:160",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "0b4c72e40c21bc04"
+    },
+    {
+      "item": "V5-09:161",
+      "verdict": "not-proved",
+      "why": "heading/objective wording: it names a workstream, not one observable behaviour, so a bounded installed replay cannot prove it",
+      "checks": [],
+      "textSha": "ece2c3a55011507e"
+    },
+    {
+      "item": "V5-09:173",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "a5f6e35bbc71adfe"
+    },
+    {
+      "item": "V5-09:174",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "e8af0b7af2e87eea"
+    },
+    {
+      "item": "V5-09:175",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "a6342297d7dcc7e6"
+    },
+    {
+      "item": "V5-09:181",
+      "verdict": "not-proved",
+      "why": "heading/objective wording: it names a workstream, not one observable behaviour, so a bounded installed replay cannot prove it",
+      "checks": [],
+      "textSha": "45adf7b586effc44"
+    },
+    {
+      "item": "V5-09:182",
+      "verdict": "not-proved",
+      "why": "release/registry behaviour (npm delivery, post-publish proof) was not exercised; only the guard refusal of `npm publish` under STOP is shown",
+      "checks": [],
+      "textSha": "70ba14a325cef719"
+    },
+    {
+      "item": "V5-09:190",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "351ed3fc6e3a378d"
+    },
+    {
+      "item": "V5-09:193",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "8532357bcb743f32"
+    },
+    {
+      "item": "V5-09:195",
+      "verdict": "not-proved",
+      "why": "release/registry behaviour (npm delivery, post-publish proof) was not exercised; only the guard refusal of `npm publish` under STOP is shown",
+      "checks": [],
+      "textSha": "175a50f3dd05649a"
+    },
+    {
+      "item": "V5-09:201",
+      "verdict": "not-proved",
+      "why": "heading/objective wording: it names a workstream, not one observable behaviour, so a bounded installed replay cannot prove it",
+      "checks": [],
+      "textSha": "0562ffa190efce77"
+    },
+    {
+      "item": "V5-09:202",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "8f0336e2a1428c1a"
+    },
+    {
+      "item": "V5-09:203",
+      "verdict": "not-proved",
+      "why": "native host interrupt and a real process-exit/callback race need a live host turn; S34 only replays hook payloads and calls the CLI",
+      "checks": [],
+      "textSha": "1bf30741ae65eb14"
+    },
+    {
+      "item": "V5-09:205",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "7d198e54dba695e0"
+    },
+    {
+      "item": "V5-09:206",
+      "verdict": "proved",
+      "why": "the mismatch diagnosis names the holder session and generation, and both equal the true lease state read from .ukit/storage/mission/<M>/controller.json; the refused session id comes from the request itself (--session / hook session_id)",
+      "checks": [
+        "S34.controller-mismatch-diagnosis"
+      ],
+      "textSha": "09bc33092ea7631a",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Unchanged by the fix. Still mapped only to S34.controller-mismatch-diagnosis; only `controller acquire` names holder+generation from controller.json - dispatch start (\"not recorded (controller-held)\"), job start, plan evidence and the hook deny still name no holder, and no provenance (which prompt/when/how the lease or dispatch ownership arose) is diagnosed. The now-passing foreign-dispatch check names the owning session but is not mapped to 206 and is not provenance either."
+      }
+    },
+    {
+      "item": "V5-09:208",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "ba4953227e1f8364"
+    },
+    {
+      "item": "V5-09:211",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "652ae6f079dcaf35"
+    },
+    {
+      "item": "V5-09:216",
+      "verdict": "not-proved",
+      "why": "no baseline candidate or representative workload was measured, so no time/resource/duplicate-count comparison is shown",
+      "checks": [],
+      "textSha": "238721b7bf2a15e6"
+    },
+    {
+      "item": "V5-09:219",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "1381fb69b1f93835"
+    },
+    {
+      "item": "V5-09:220",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "1d67b6270691bc5f"
+    },
+    {
+      "item": "V5-09:221",
+      "verdict": "not-proved",
+      "why": "heading/objective wording: it names a workstream, not one observable behaviour, so a bounded installed replay cannot prove it",
+      "checks": [],
+      "textSha": "5f506d56ae9fe5d3"
+    },
+    {
+      "item": "V5-09:222",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "161035426999666a"
+    },
+    {
+      "item": "V5-09:223",
+      "verdict": "not-proved",
+      "why": "no baseline candidate or representative workload was measured, so no time/resource/duplicate-count comparison is shown",
+      "checks": [],
+      "textSha": "04476f3a96e4b95e"
+    },
+    {
+      "item": "V5-09:225",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "ece20840028071e9"
+    },
+    {
+      "item": "V5-09:228",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "53430ec6f7ab3c27"
+    },
+    {
+      "item": "V5-09:229",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "46c224cca9b2f18e"
+    },
+    {
+      "item": "V5-09:230",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "8e1ea3a93ed90eba"
+    },
+    {
+      "item": "V5-09:231",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "eb327da0b8686fc2"
+    },
+    {
+      "item": "V5-09:232",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "3017a859addfc232"
+    },
+    {
+      "item": "V5-09:233",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "95f3248bbaf1f0e1"
+    },
+    {
+      "item": "V5-09:234",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "7a50a0d987d16a42"
+    },
+    {
+      "item": "V5-09:235",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "19c27fb5034aac8a"
+    },
+    {
+      "item": "V5-09:236",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "f182f8f102d17299"
+    },
+    {
+      "item": "V5-09:237",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "325d48aa77a2a936"
+    },
+    {
+      "item": "V5-09:238",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "94196a7f1c1fee1c"
+    },
+    {
+      "item": "V5-09:239",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "3384655132dc5bd8"
+    },
+    {
+      "item": "V5-09:240",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "546f230595c1e353"
+    },
+    {
+      "item": "V5-09:241",
+      "verdict": "not-proved",
+      "why": "heading/objective wording: it names a workstream, not one observable behaviour, so a bounded installed replay cannot prove it",
+      "checks": [],
+      "textSha": "4cb29dda0041f81f"
+    },
+    {
+      "item": "V5-09:244",
+      "verdict": "proved",
+      "why": "an ordinary turn end without owner STOP was exercised on the installed Stop hook chain: it is blocked by the completion gate (decision=block, task NOT complete on reentry) and never released as owner-stop, while the same task prompt followed by an owner \"stop\" is released with policyOwner owner-stop; a read-only question turn is released as read-only, not as STOP",
+      "checks": [
+        "S34.ordinary-turn-end-not-released",
+        "S34.stop-turn-end-released"
+      ],
+      "textSha": "a0515fe8de384fd7",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-09:249",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "bca836bd0b2a9e37"
+    },
+    {
+      "item": "V5-09:250",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "80ffdef24d580e0c"
+    },
+    {
+      "item": "V5-09:251",
+      "verdict": "proved",
+      "why": "a material input of the STOP path (the stopped session's route-state file) was deleted: the STOP stayed in force from the mission journal, the open task and its acceptance criterion stayed listed by restore, a session outside the stopped mission stayed unfenced, and after an explicit resume the same task accepted a new dispatch",
+      "checks": [
+        "S34.state-change-valid-state-usable"
+      ],
+      "textSha": "bd3409535b6ebff4",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Harness coverage unchanged: only one material input (route-state file) of the three named subjects (owner control path, native hooks, task runtime) is changed; the outside-session usability observation is still taken in stop-fence before the deletion; the new dispatch is after an explicit resume, not under the changed input."
+      }
+    },
+    {
+      "item": "V5-09:253",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "cf41f4985f36cce9"
+    },
+    {
+      "item": "V5-09:254",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "efc7a19f7659292b"
+    },
+    {
+      "item": "V5-09:255",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "4ecfbc7ca18263d2"
+    },
+    {
+      "item": "V5-09:258",
+      "verdict": "proved",
+      "why": "a hook log line, a quoted \"> stop\", a plan text and a prediction that the owner will stop were each submitted as prompts and produced no goal.stop, no route ownerControl and no Bash denial, while a real \"stop\" in the same session afterwards did fence it (counterfactual)",
+      "checks": [
+        "S34.logs-plans-not-control",
+        "S34.stop-wording-en-vi"
+      ],
+      "textSha": "9ff4010baf8dc6cb",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Unchanged: process/evidence-discipline instruction about how the outcome \"verified owner STOP applies to the exact task\" (#241) is verified; the harness proves an adjacent product property (log/plan/prediction prompts are not classified as STOP). Same template as #410, still open."
+      }
+    },
+    {
+      "item": "V5-09:259",
+      "verdict": "not-proved",
+      "why": "S34 labels its own observations replay/import/cli, but the item is about how the product reports live vs replay; no product report surface was exercised for that",
+      "checks": [],
+      "textSha": "27993fe8e689abd6"
+    },
+    {
+      "item": "V5-09:260",
+      "verdict": "not-proved",
+      "why": "no baseline candidate or representative workload was measured, so no time/resource/duplicate-count comparison is shown",
+      "checks": [],
+      "textSha": "de183937b31206a7"
+    },
+    {
+      "item": "V5-09:270",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "85e62e19c1916b15"
+    },
+    {
+      "item": "V5-09:271",
+      "verdict": "not-proved",
+      "why": "the supported `ukit update` path from a predecessor was not run by S34 (only a fresh install of the candidate)",
+      "checks": [],
+      "textSha": "ebb62d5c08490995"
+    },
+    {
+      "item": "V5-09:272",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "056000223f69f561"
+    },
+    {
+      "item": "V5-09:273",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "94882d24e8316ece"
+    },
+    {
+      "item": "V5-09:275",
+      "verdict": "not-proved",
+      "why": "the supported `ukit update` path from a predecessor was not run by S34 (only a fresh install of the candidate)",
+      "checks": [],
+      "textSha": "5bc84867a1a16244"
+    },
+    {
+      "item": "V5-09:277",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "b1549f912e6a0665"
+    },
+    {
+      "item": "V5-09:278",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "09abe7858a97e17a"
+    },
+    {
+      "item": "V5-09:279",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "8144020eba6c1dd5"
+    },
+    {
+      "item": "V5-09:282",
+      "verdict": "not-proved",
+      "why": "native host interrupt and a real process-exit/callback race need a live host turn; S34 only replays hook payloads and calls the CLI",
+      "checks": [],
+      "textSha": "458d694740914300"
+    },
+    {
+      "item": "V5-09:289",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "8abf356dc11b2954"
+    },
+    {
+      "item": "V5-09:290",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "80b106b400ec084f"
+    },
+    {
+      "item": "V5-09:293",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "e057f9e34a916dd1"
+    },
+    {
+      "item": "V5-09:294",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "7d60e69be70097f1"
+    },
+    {
+      "item": "V5-09:295",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "9dc8a35481437115"
+    },
+    {
+      "item": "V5-09:297",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "58aaaacc6b1ac36b"
+    },
+    {
+      "item": "V5-09:298",
+      "verdict": "not-proved",
+      "why": "the supported `ukit update` path from a predecessor was not run by S34 (only a fresh install of the candidate)",
+      "checks": [],
+      "textSha": "cffd3d11dc60479e"
+    },
+    {
+      "item": "V5-09:299",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "9d52f1f2827a6351"
+    },
+    {
+      "item": "V5-09:300",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "502edaed882e7381"
+    },
+    {
+      "item": "V5-09:301",
+      "verdict": "not-proved",
+      "why": "heading/objective wording: it names a workstream, not one observable behaviour, so a bounded installed replay cannot prove it",
+      "checks": [],
+      "textSha": "b19814a2ab3048d1"
+    },
+    {
+      "item": "V5-09:308",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "4d3c478512defadc"
+    },
+    {
+      "item": "V5-09:310",
+      "verdict": "not-proved",
+      "why": "the supported `ukit update` path from a predecessor was not run by S34 (only a fresh install of the candidate)",
+      "checks": [],
+      "textSha": "91d99d6c88f05bc9"
+    },
+    {
+      "item": "V5-09:314",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "26e1572ceef22c17"
+    },
+    {
+      "item": "V5-09:318",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "d925b6d5cc0bab21"
+    },
+    {
+      "item": "V5-09:319",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "e2807c6cf4033a2b"
+    },
+    {
+      "item": "V5-09:329",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "fb9fd1681c9b04fe"
+    },
+    {
+      "item": "V5-09:332",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "ddf2b114e92257ae"
+    },
+    {
+      "item": "V5-09:333",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "0d384816b0c2e550"
+    },
+    {
+      "item": "V5-09:338",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "72f1e116e2b1ef8e"
+    },
+    {
+      "item": "V5-09:339",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "1a957764bc29a625"
+    },
+    {
+      "item": "V5-09:343",
+      "verdict": "not-proved",
+      "why": "no baseline candidate or representative workload was measured, so no time/resource/duplicate-count comparison is shown",
+      "checks": [],
+      "textSha": "14d010fa8a70dc47"
+    },
+    {
+      "item": "V5-09:348",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "210270668ac27f56"
+    },
+    {
+      "item": "V5-09:349",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "438c89325158b840"
+    },
+    {
+      "item": "V5-09:350",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "bde3a4d4dd175287"
+    },
+    {
+      "item": "V5-09:352",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "7ea6212f342f5a24"
+    },
+    {
+      "item": "V5-09:356",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "f816b4ef6b230e31"
+    },
+    {
+      "item": "V5-09:358",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "5a7e04536bb5b231"
+    },
+    {
+      "item": "V5-09:359",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "d9412f062fb57f92"
+    },
+    {
+      "item": "V5-09:361",
+      "verdict": "not-proved",
+      "why": "heading/objective wording: it names a workstream, not one observable behaviour, so a bounded installed replay cannot prove it",
+      "checks": [],
+      "textSha": "ae2a4fc402c6526a"
+    },
+    {
+      "item": "V5-09:368",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "e2ab32e332d0dfe7"
+    },
+    {
+      "item": "V5-09:370",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "ea0d6f00dfa3e552"
+    },
+    {
+      "item": "V5-09:371",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "73ca4cf04a5fd0e1"
+    },
+    {
+      "item": "V5-09:372",
+      "verdict": "not-proved",
+      "why": "the supported `ukit update` path from a predecessor was not run by S34 (only a fresh install of the candidate)",
+      "checks": [],
+      "textSha": "1cad8708e8f4e2e5"
+    },
+    {
+      "item": "V5-09:375",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "608703299583e0a3"
+    },
+    {
+      "item": "V5-09:377",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "dee36c84396b5911"
+    },
+    {
+      "item": "V5-09:378",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "4120c92f5b4c9f5d"
+    },
+    {
+      "item": "V5-09:379",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "664857ee82652962"
+    },
+    {
+      "item": "V5-09:380",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "438b1aad1c3812d8"
+    },
+    {
+      "item": "V5-09:383",
+      "verdict": "not-proved",
+      "why": "release/registry behaviour (npm delivery, post-publish proof) was not exercised; only the guard refusal of `npm publish` under STOP is shown",
+      "checks": [],
+      "textSha": "a9cc9a0e67158915"
+    },
+    {
+      "item": "V5-09:387",
+      "verdict": "not-proved",
+      "why": "release/registry behaviour (npm delivery, post-publish proof) was not exercised; only the guard refusal of `npm publish` under STOP is shown",
+      "checks": [],
+      "textSha": "26457bdfa5156296"
+    },
+    {
+      "item": "V5-09:388",
+      "verdict": "not-proved",
+      "why": "S34 labels its own observations replay/import/cli, but the item is about how the product reports live vs replay; no product report surface was exercised for that",
+      "checks": [],
+      "textSha": "6d15733405571bb9"
+    },
+    {
+      "item": "V5-09:389",
+      "verdict": "not-proved",
+      "why": "no baseline candidate or representative workload was measured, so no time/resource/duplicate-count comparison is shown",
+      "checks": [],
+      "textSha": "39c9541d397d9d2d"
+    },
+    {
+      "item": "V5-09:390",
+      "verdict": "not-proved",
+      "why": "release/registry behaviour (npm delivery, post-publish proof) was not exercised; only the guard refusal of `npm publish` under STOP is shown",
+      "checks": [],
+      "textSha": "939e6f13fafefd87"
+    },
+    {
+      "item": "V5-09:391",
+      "verdict": "not-proved",
+      "why": "release/registry behaviour (npm delivery, post-publish proof) was not exercised; only the guard refusal of `npm publish` under STOP is shown",
+      "checks": [],
+      "textSha": "a6bb9a1ca26cb622"
+    },
+    {
+      "item": "V5-09:393",
+      "verdict": "not-proved",
+      "why": "release/registry behaviour (npm delivery, post-publish proof) was not exercised; only the guard refusal of `npm publish` under STOP is shown",
+      "checks": [],
+      "textSha": "5c120aaf03b4aebe"
+    },
+    {
+      "item": "V5-09:398",
+      "verdict": "not-proved",
+      "why": "release/registry behaviour (npm delivery, post-publish proof) was not exercised; only the guard refusal of `npm publish` under STOP is shown",
+      "checks": [],
+      "textSha": "8f35d291c8231d8b"
+    },
+    {
+      "item": "V5-09:399",
+      "verdict": "not-proved",
+      "why": "release/registry behaviour (npm delivery, post-publish proof) was not exercised; only the guard refusal of `npm publish` under STOP is shown",
+      "checks": [],
+      "textSha": "c0173856734932bf"
+    },
+    {
+      "item": "V5-09:400",
+      "verdict": "not-proved",
+      "why": "release/registry behaviour (npm delivery, post-publish proof) was not exercised; only the guard refusal of `npm publish` under STOP is shown",
+      "checks": [],
+      "textSha": "03fc138a44354f67"
+    },
+    {
+      "item": "V5-09:403",
+      "verdict": "proved",
+      "why": "the same STOP was compared across the Claude hook chain (PreToolUse deny text), the omp bridge (runToolCall block + reason, ownerStopBlocksStart) and the Codex guard/dispatch CLI: on all three the scope is the stopped mission/task (the stopping session and a second session bound to the same mission are blocked, a session outside it is not), the block text is the same owner-STOP reason, and cancellation/monitoring is visible (running dispatch listed at STOP, dispatch started after STOP refused and recorded killed, running dispatch closed killed on resume)",
+      "checks": [
+        "S34.adapter-parity",
+        "S34.resume-lifts-fence"
+      ],
+      "textSha": "39df9eff2364dab9",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "The fixed wording removes the hook-output/scope contradiction I flagged, but the other reasons stand: omp is still an in-process import of the installed bridge with an empty ctx (not the omp host path), and cancellation/monitoring is still not compared per adapter (omp cancellation/monitoring never observed; Claude only listing-at-STOP; Codex refusal-recorded-killed)."
+      }
+    },
+    {
+      "item": "V5-09:404",
+      "verdict": "proved",
+      "why": "a second session (cB) was put in ownership conflict with the lease holder (cA) through the installed CLI and hook: acquire, dispatch start, job start and plan evidence each exit 1 with the reason controller-held, acquire names the holder and generation equal to controller.json on disk, the hook deny states another session holds the lease; the holder succeeds (counterfactual). Ending the holder's dispatch from cB is refused with foreign-dispatch naming the owning session cA and leaves the dispatch running",
+      "checks": [
+        "S34.controller-mismatch-diagnosis",
+        "S34.foreign-dispatch-end-diagnosis"
+      ],
+      "textSha": "7a95cc2c4927c565",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-09:410",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "ce93618703f090ac"
+    },
+    {
+      "item": "V5-09:411",
+      "verdict": "not-proved",
+      "why": "S34 labels its own observations replay/import/cli, but the item is about how the product reports live vs replay; no product report surface was exercised for that",
+      "checks": [],
+      "textSha": "574d46fc639cd667"
+    },
+    {
+      "item": "V5-09:412",
+      "verdict": "not-proved",
+      "why": "the supported `ukit update` path from a predecessor was not run by S34 (only a fresh install of the candidate)",
+      "checks": [],
+      "textSha": "4ecf55cfbe4c3316"
+    },
+    {
+      "item": "V5-09:413",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "765af363a3f176d0"
+    },
+    {
+      "item": "V5-09:414",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "33e024ee91954814"
+    },
+    {
+      "item": "V5-09:415",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "3fde8b77e34ea25c"
+    },
+    {
+      "item": "V5-09:416",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "612745ceb65e4fe0"
+    },
+    {
+      "item": "V5-09:417",
+      "verdict": "proved",
+      "why": "the installed ukit binary resolves inside the isolated prefix with the candidate version, the packaged STOP sources are byte-identical to the repo and the installed project copies, every hook resolves through the installed chain runner, and only then is the installed STOP fence used as consumer evidence",
+      "checks": [
+        "S34.candidate-resolved",
+        "S34.source-package-installed-same",
+        "S34.hook-entry-points-resolve",
+        "S34.stop-fence"
+      ],
+      "textSha": "adcd317c55a39bbd",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-09:418",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "f627c2a37c956e97"
+    },
+    {
+      "item": "V5-09:419",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "dc651435f409d800"
+    },
+    {
+      "item": "V5-09:420",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "bc88831a76a6c8bc"
+    },
+    {
+      "item": "V5-09:421",
+      "verdict": "not-proved",
+      "why": "heading/objective wording: it names a workstream, not one observable behaviour, so a bounded installed replay cannot prove it",
+      "checks": [],
+      "textSha": "7ddbf18e7eb1781e"
+    },
+    {
+      "item": "V5-09:422",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "23b5588a7fa23725"
+    },
+    {
+      "item": "V5-09:426",
+      "verdict": "not-proved",
+      "why": "release/registry behaviour (npm delivery, post-publish proof) was not exercised; only the guard refusal of `npm publish` under STOP is shown",
+      "checks": [],
+      "textSha": "cb357806caa77870"
+    },
+    {
+      "item": "V5-09:428",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "96c9dee8a7ee460e"
+    },
+    {
+      "item": "V5-09:429",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "938f4e667e834d82"
+    },
+    {
+      "item": "V5-09:430",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "b820e1ad786f4886"
+    },
+    {
+      "item": "V5-09:433",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "8cbb270dae0ac1b2"
+    },
+    {
+      "item": "V5-09:434",
+      "verdict": "not-proved",
+      "why": "S34 labels its own observations replay/import/cli, but the item is about how the product reports live vs replay; no product report surface was exercised for that",
+      "checks": [],
+      "textSha": "a89d566822f981a6"
+    },
+    {
+      "item": "V5-09:435",
+      "verdict": "not-proved",
+      "why": "no baseline candidate or representative workload was measured, so no time/resource/duplicate-count comparison is shown",
+      "checks": [],
+      "textSha": "fe09f1ebf8d55f0a"
+    },
+    {
+      "item": "V5-09:436",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "2a5f5f8ae68f37ff"
+    },
+    {
+      "item": "V5-09:437",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "52043fea9fa49f5c"
+    },
+    {
+      "item": "V5-09:438",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "25bebd95e162186e"
+    },
+    {
+      "item": "V5-09:439",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "03789435de84966c"
+    },
+    {
+      "item": "V5-09:440",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "3e81c14cb30e093e"
+    },
+    {
+      "item": "V5-09:441",
+      "verdict": "not-proved",
+      "why": "heading/objective wording: it names a workstream, not one observable behaviour, so a bounded installed replay cannot prove it",
+      "checks": [],
+      "textSha": "a94b6706ed5c3d52"
+    },
+    {
+      "item": "V5-09:442",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "efba1b8af9961fde"
+    },
+    {
+      "item": "V5-09:443",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "498d652e37c3a78f"
+    },
+    {
+      "item": "V5-09:446",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "2b03b8519debdff2"
+    },
+    {
+      "item": "V5-09:447",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "aa7982d69c789cc7"
+    },
+    {
+      "item": "V5-09:449",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "251aef17c2e86c0c"
+    },
+    {
+      "item": "V5-09:450",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "a5c7bc68b5063ec9"
+    },
+    {
+      "item": "V5-09:455",
+      "verdict": "not-proved",
+      "why": "S34 labels its own observations replay/import/cli, but the item is about how the product reports live vs replay; no product report surface was exercised for that",
+      "checks": [],
+      "textSha": "147dce165277b359"
+    },
+    {
+      "item": "V5-09:456",
+      "verdict": "not-proved",
+      "why": "no baseline candidate or representative workload was measured, so no time/resource/duplicate-count comparison is shown",
+      "checks": [],
+      "textSha": "bc7265907c2c44ed"
+    },
+    {
+      "item": "V5-09:457",
+      "verdict": "not-proved",
+      "why": "no baseline candidate or representative workload was measured, so no time/resource/duplicate-count comparison is shown",
+      "checks": [],
+      "textSha": "f65892a28eb51a3a"
+    },
+    {
+      "item": "V5-09:458",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "82b9f2ed94459324"
+    },
+    {
+      "item": "V5-09:460",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "3bd76d7ec4e31dcd"
+    },
+    {
+      "item": "V5-09:461",
+      "verdict": "not-proved",
+      "why": "heading/objective wording: it names a workstream, not one observable behaviour, so a bounded installed replay cannot prove it",
+      "checks": [],
+      "textSha": "f8605e2fb4f6ed1a"
+    },
+    {
+      "item": "V5-09:462",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "cb840ff2c5a5d109"
+    },
+    {
+      "item": "V5-09:481",
+      "verdict": "not-proved",
+      "why": "heading/objective wording: it names a workstream, not one observable behaviour, so a bounded installed replay cannot prove it",
+      "checks": [],
+      "textSha": "4c0484e78bce8237"
+    },
+    {
+      "item": "V5-09:482",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "aae031e487067a81"
+    },
+    {
+      "item": "V5-09:483",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "23baf0220298b57d"
+    },
+    {
+      "item": "V5-09:484",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "30c06368c25fba29"
+    },
+    {
+      "item": "V5-09:485",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "806c0a4ec2738d88"
+    },
+    {
+      "item": "V5-09:487",
+      "verdict": "not-proved",
+      "why": "owner report content/language is a reply-contract property not produced by S34",
+      "checks": [],
+      "textSha": "c01265ddf357c9ad"
+    },
+    {
+      "item": "V5-09:488",
+      "verdict": "not-proved",
+      "why": "owner report content/language is a reply-contract property not produced by S34",
+      "checks": [],
+      "textSha": "3409d724e58a33f3"
+    },
+    {
+      "item": "V5-09:490",
+      "verdict": "not-proved",
+      "why": "owner report content/language is a reply-contract property not produced by S34",
+      "checks": [],
+      "textSha": "bb56ba0115d8a7b2"
+    },
+    {
+      "item": "V5-09:493",
+      "verdict": "not-proved",
+      "why": "owner report content/language is a reply-contract property not produced by S34",
+      "checks": [],
+      "textSha": "7937a9c86089a7a0"
+    },
+    {
+      "item": "V5-09:495",
+      "verdict": "not-proved",
+      "why": "no baseline candidate or representative workload was measured, so no time/resource/duplicate-count comparison is shown",
+      "checks": [],
+      "textSha": "fc402dd25a6efc52"
+    },
+    {
+      "item": "V5-09:498",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "50c93dbe703774a0"
+    },
+    {
+      "item": "V5-09:499",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "260f2489cd3e8c56"
+    },
+    {
+      "item": "V5-09:500",
+      "verdict": "not-proved",
+      "why": "no S34 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, an update path, a release, another platform or a benchmark this installed replay harness did not produce)",
+      "checks": [],
+      "textSha": "9e51c8871c972e76"
+    }
+  ],
+  "totals": {
+    "checks": 16,
+    "passed": 16,
+    "findings": 0,
+    "proved": 7,
+    "notProved": 233
+  },
+  "limits": [
+    "Every observation is \"replay\" (hook payload piped to the installed hook command), \"import\" (installed omp bridge function called in-process) or \"cli\" (installed CLI): no live Claude Code, Codex or omp turn and no model, so host-enforced denial, native interrupt (Esc/abort) and real process-exit races are not observed.",
+    "macOS only, one Node version, fresh install of the candidate; the `ukit update` path from a predecessor was not run.",
+    "No baseline candidate and no timing/resource measurement: no claim of fewer loops, lower latency or lower cost is made.",
+    "STOP wording coverage is the fixed phrase table recorded in the checks (English and Vietnamese); other languages and paraphrases are not claimed."
+  ],
+  "audit": {
+    "by": "independent read-only reviewer, 2026-12-16",
+    "head": "ef50db884dfdc863fbd9e3e63c8baaf827ee0bd0",
+    "rule": "only items with verdict proved AND audit.verdict accepted close a ledger item",
+    "accepted": 3,
+    "rejected": 4
+  }
+}

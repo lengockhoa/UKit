@@ -3,7 +3,7 @@
 // TM §2 measured exactly ONE outcome.observed record across 3,934 records /
 // 199 boots: no terminal work path emitted it. The emitters wired this task —
 // record-execution.mjs completion receipts, execution-ledger.mjs finalizers
-// (resumable-run + --evaluate-stop), stop-coordinator.mjs evaluator verdicts —
+// (resumable-run), stop-coordinator.mjs evaluator verdicts —
 // must land ≥3 records for a normal session, each carrying the ARCH
 // OutcomeRecord fields plus `enforcement` (enforced|advisory) and the
 // TASK-003 session-boot `request_key` join id.

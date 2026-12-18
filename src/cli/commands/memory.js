@@ -33,6 +33,13 @@ import { detectProjectContext } from '../../context/detectProjectContext.js';
 import { backfillEpisodes, episodeText, readRouteState, resolveLedger, writeEpisode } from '../../core/memory/episodes.js';
 import { archiveLegacyEpisodes, purgeArchivedEpisode, restoreArchivedEpisodes } from '../../core/memory/episodeArchive.js';
 import { loadMarkdownDocs, normalizeMemorySources } from '../../core/memory/recallEngine.js';
+import { scrubTopicNotes } from '../../core/memory/topicPages.js';
+
+// A scrub that cannot rewrite a page must not pass silently: the forgotten text would survive there.
+async function scrubAndWarn(projectRoot, ids) {
+  const res = await scrubTopicNotes(projectRoot, [...new Set(ids)]).catch((error) => ({ failed: [`(${error?.message || error})`] }));
+  if (res?.failed?.length) console.warn(`[UKit] WARNING: could not scrub forgotten notes from topic page(s): ${res.failed.join(', ')} — remove them by hand.`);
+}
 import { captureAnchors } from '../../../template_project/.claude/ukit/runtime/memory-validity.mjs';
 import fs from 'node:fs/promises';
 import os from 'node:os';
@@ -226,6 +233,15 @@ async function runMemoryV2(projectRoot, homeDir, args) {
     if (record.type !== 'derived_fact' && record.type !== 'episode') {
       throw new Error(`Cannot promote ${record.type} records (only derived_fact or episode).`);
     }
+    const isUnreviewedCandidate = record.trust_tier === 'candidate' || record.meta?.legacyStatus === 'pending';
+    // Promotion counts as approval only for the candidates `memory approve` accepts (pattern / learning
+    // candidates). Anything else unreviewed — e.g. tech-intel claims mined from untrusted artifacts — must not
+    // become a verified rule through this path.
+    const isLearningCandidate = record.provenance === 'learning-candidate';
+    const approvable = String(record.provenance ?? '').includes('pattern-candidate') || isLearningCandidate;
+    if (isUnreviewedCandidate && !approvable) {
+      throw new Error(`Cannot promote unreviewed ${record.provenance ?? 'unknown'} record ${id}: only pattern or learning candidates can be approved; review it through its own workflow.`);
+    }
     // Explicit approval only — no auto-promotion (SPEC §11,
     // memoryV2.promotion.episodeToRuleRequiresApproval). The write goes
     // through mutateMemory with expectedRevision so a concurrent writer
@@ -244,6 +260,12 @@ async function runMemoryV2(projectRoot, homeDir, args) {
             // FR-018: episodes carry a ~90d valid_until — a promoted rule must
             // not inherit it or it silently expires from recall.
             valid_until: null,
+            // Explicit promotion IS the approval: an unreviewed candidate
+            // (trust_tier 'candidate' / legacyStatus 'pending') would otherwise
+            // become a project_rule that recall still excludes.
+            ...(isUnreviewedCandidate
+              ? { trust_tier: 'verified', confidence: 0.9, meta: { ...record.meta, legacyStatus: 'approved', ...(isLearningCandidate ? { status: 'approved' } : {}) } }
+              : {}),
           },
         },
         expectedRevision: record.revision,
@@ -961,7 +983,8 @@ export async function runMemory({ projectRoot, homeDir = os.homedir(), argv = []
   }
 
   if (subcommand === 'search') {
-    const query = rest.join(' ').trim();
+    const taskFlag = extractFlag(rest, '--task');
+    const query = taskFlag.rest.join(' ').trim();
     if (!query) {
       throw new Error('Missing query. Usage: ukit memory search <query>');
     }
@@ -975,6 +998,7 @@ export async function runMemory({ projectRoot, homeDir = os.homedir(), argv = []
       projectId: projectContext.project.id ?? null,
       projectAliases: projectContext.project.aliases ?? [],
       homeDir,
+      taskId: taskFlag.value ?? undefined,
     });
     if (results.length === 0) {
       console.log('[UKit] No memory matches found.');
@@ -998,7 +1022,9 @@ export async function runMemory({ projectRoot, homeDir = os.homedir(), argv = []
   }
 
   if (subcommand === 'expand') {
-    const id = rest.join(' ').trim();
+    // V5-17: `--task <id>` keeps another task's task-scope record unreadable.
+    const taskFlag = extractFlag(rest, '--task');
+    const id = taskFlag.rest.join(' ').trim();
     if (!id) {
       throw new Error('Missing memory id. Usage: ukit memory expand <id>');
     }
@@ -1009,6 +1035,7 @@ export async function runMemory({ projectRoot, homeDir = os.homedir(), argv = []
       projectId: projectContext.project.id ?? null,
       projectAliases: projectContext.project.aliases ?? [],
       homeDir,
+      ...(taskFlag.value ? { taskId: taskFlag.value } : {}),
     });
     // FR-007: the hit block carries citation/freshness/reasons — provenance
     // surface only, never record meta. Legacy lane has no hit; its
@@ -1023,7 +1050,12 @@ export async function runMemory({ projectRoot, homeDir = os.homedir(), argv = []
   }
 
   if (subcommand === 'recall') {
-    const query = rest.join(' ').trim();
+    const explain = rest.includes('--explain');
+    const asJson = rest.includes('--json');
+    // V5-17: `--task <id>` restricts task-scope records to that task.
+    const taskFlag = extractFlag(rest, '--task');
+    const taskId = taskFlag.value ?? undefined;
+    const query = taskFlag.rest.filter((arg) => arg !== '--explain' && arg !== '--json').join(' ').trim();
     if (!query) {
       throw new Error('Missing task/query. Usage: ukit memory recall <task>');
     }
@@ -1039,6 +1071,17 @@ export async function runMemory({ projectRoot, homeDir = os.homedir(), argv = []
     }
 
     const projectContext = await detectProjectContext(projectRoot, { homeDir });
+    if (explain) {
+      const { diagnoseRecall, formatRecallDiagnosis } = await import('../../core/memory/recallDiagnose.js');
+      const diag = await diagnoseRecall(query, {
+        projectRoot, homeDir,
+        projectId: projectContext.project.id ?? null,
+        projectAliases: projectContext.project.aliases ?? [],
+        taskId,
+      });
+      console.log(asJson ? JSON.stringify(diag, null, 2) : formatRecallDiagnosis(diag));
+      return;
+    }
     const injection = await getContextInjection(query, projectContext.project.id ?? null, {
       projectAliases: projectContext.project.aliases ?? [],
       projectRoot,
@@ -1046,6 +1089,7 @@ export async function runMemory({ projectRoot, homeDir = os.homedir(), argv = []
       promptCache: Boolean(runtimeConfig.tokenPipeline?.promptCache),
       inputCompression: Boolean(runtimeConfig.tokenPipeline?.inputCompression),
       homeDir,
+      taskId,
     });
 
     if (!injection) {
@@ -1090,6 +1134,9 @@ export async function runMemory({ projectRoot, homeDir = os.homedir(), argv = []
     if (!result.removed) {
       throw new Error(`Memory item not found: ${memoryId}`);
     }
+    // V5-17: forget archives the record(s); their cited notes in topic pages go with them. Legacy spellings
+    // (`project:<id>`, `session:<id>`, `user`) resolve to v2 record ids, which are what pages cite.
+    await scrubAndWarn(projectRoot, [memoryId, ...(result.ids || [])]);
 
     console.log(`[UKit] Forgot ${memoryId}.`);
     return;
@@ -1119,6 +1166,8 @@ export async function runMemory({ projectRoot, homeDir = os.homedir(), argv = []
     });
     if (handled.status !== 'ok') return;
     await deletePromptCacheEntries(projectRoot, { selectedIds: [memoryId] });
+    // V5-17: a purged record's text must not survive as a cited note in docs/memory/topics.
+    await scrubAndWarn(projectRoot, [memoryId]);
     console.log(`[UKit] Purged ${memoryId} (tombstone recorded).`);
     return;
   }
@@ -1147,7 +1196,7 @@ export function printMemoryHelp() {
   console.log('  list --pending     List pending pattern candidates awaiting approval');
   console.log('  search <query>     Search memory summaries and content (prints freshness tag + citation)');
   console.log('  expand <id>        Print the MemoryHit block (citation/freshness/reasons) + related ids');
-  console.log('  recall <task>      Print a compact previous-context block for the current task');
+  console.log('  recall <task>      Print a compact previous-context block for the current task (--explain [--json]: why each hit ranked)');
   console.log('  forget <id>        Archive one memory item by id');
   console.log('  purge <id>         Remove a v2 record + tombstone it, and sweep prompt-cache entries');
   console.log('  export             Print all memory as JSON');

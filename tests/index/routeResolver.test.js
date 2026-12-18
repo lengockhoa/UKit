@@ -114,7 +114,10 @@ async function seedAllCatalogSkills() {
 async function seedHookProject() {
   await writeFixtureFile('package.json', JSON.stringify({ name: 'fixture', version: '0.0.0' }));
   await copyMirrorFile('.claude/ukit/index/route-catalog.mjs');
+  await copyMirrorFile('.claude/ukit/index/lane-signals.mjs');
   await copyMirrorFile('.claude/ukit/index/route-resolver.mjs');
+  // M1: the execution-contract table is a static sibling import of the resolver.
+  await copyMirrorFile('.claude/ukit/index/execution-contracts.mjs');
   // Re-exported semantics are part of the resolver's static dependency closure.
   await copyMirrorFile('.claude/ukit/index/publication-intent.mjs');
   // BL-013: route-resolver.mjs statically imports the history extractor —
@@ -123,6 +126,12 @@ async function seedHookProject() {
   await copyMirrorFile('.claude/ukit/index/tier-selection.mjs');
   await copyMirrorFile('.claude/ukit/index/lib/index-core.mjs');
   await copyMirrorFile('.claude/ukit/index/lib/semantic-lane.mjs');
+  // route-resolver.mjs statically imports lib/native.mjs (ExecutionPlan native capability).
+  await copyMirrorFile('.claude/ukit/index/lib/native.mjs');
+  // native.mjs statically imports ./impact.mjs (computeImpact).
+  await copyMirrorFile('.claude/ukit/index/lib/impact.mjs');
+  // index-core.mjs statically imports ./polyglot-imports.mjs (5.1.2 polyglot import graph).
+  await copyMirrorFile('.claude/ukit/index/lib/polyglot-imports.mjs');
   // index-core.mjs → runtime/token-utils.mjs → async-lock chain: without the
   // runtime dir the resolver import fails and fields degrade to null.
   const runtimeDir = path.join(PROJECT_ROOT, 'template_project', '.claude', 'ukit', 'runtime');

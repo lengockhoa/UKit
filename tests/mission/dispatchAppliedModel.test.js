@@ -1,0 +1,130 @@
+// WP-A (C1/C3): a dispatch records the Director binding it ran under, and an escalated/fallback worker tier is applied to the
+// Claude Code Agent call through hookSpecificOutput.updatedInput.model only when that is safe; other engines stay advisory.
+// Every case uses a temp project; HOME points at an empty temp dir so no real user settings are read.
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { setup, cleanRoots } from './_wp3-helpers.js';
+import { dispatchStep } from '../../template_project/.claude/ukit/runtime/mission/hooks.mjs';
+import { readEvents } from '../../template_project/.claude/ukit/runtime/mission/store.mjs';
+import { planModelApplication } from '../../template_project/.claude/ukit/runtime/mission/route-fallback.mjs';
+
+let home; let oldHome;
+beforeEach(() => { oldHome = process.env.HOME; home = fs.mkdtempSync(path.join(os.tmpdir(), 'wpa-home-')); process.env.HOME = home; });
+afterEach(() => {
+  if (oldHome === undefined) delete process.env.HOME; else process.env.HOME = oldHome;
+  fs.rmSync(home, { recursive: true, force: true }); cleanRoots();
+});
+
+const FALLBACK = { orchestration: { director: { engine: 'omp', model: 'dir-model' }, routeFallback: { unavailable: { code: 'quota' } } } };
+const payload = (c, id, extra = {}, input = {}) => ({ hook_event_name: 'PreToolUse', tool_name: 'Agent', tool_use_id: id, session_id: c.sessionKey, permission_mode: 'default', tool_input: { description: 'fix', prompt: 'Fix the crash in `parseRow` in src/parser.js', ...input }, ...extra });
+const dispatchOf = (c, id) => readEvents(c.projectRoot, c.missionId).find((e) => e.kind === 'dispatch' && e.data.toolUseId === id).data;
+
+describe('dispatch event provenance (C1)', () => {
+  it('records the Director binding from the config, and the host default when none is configured', async () => {
+    const c = await setup();
+    await dispatchStep({ projectRoot: c.projectRoot, config: FALLBACK, payload: payload(c, 'd1') });
+    expect(dispatchOf(c, 'd1').director).toEqual({ engine: 'omp', model: 'dir-model' });
+    await dispatchStep({ projectRoot: c.projectRoot, config: {}, payload: payload(c, 'd2') });
+    expect(dispatchOf(c, 'd2').director).toEqual({ engine: 'claude-code', model: null });
+  });
+});
+
+describe('planModelApplication (C3 decision)', () => {
+  const base = { engine: 'claude', tier: 'smart', fromTier: 'code', permissionMode: 'default' };
+  it.each([
+    ['upgrade on Claude Code', {}, { applied: 'applied-host-input', model: 'opus' }],
+    ['no tier change', { tier: 'code' }, null],
+    ['downgrade', { tier: 'lite', fromTier: 'code' }, { applied: 'advisory', why: 'would-downgrade' }],
+    ['explicit caller model', { explicitModel: 'sonnet' }, { applied: 'advisory', why: 'explicit-model' }],
+    ['caller model already at tier', { requestedTier: 'smart' }, { applied: 'advisory', why: 'already-at-tier' }],
+    ['plan mode', { permissionMode: 'plan' }, { applied: 'advisory', why: 'permission-mode-unknown-or-plan' }],
+    ['unknown mode', { permissionMode: '' }, { applied: 'advisory', why: 'permission-mode-unknown-or-plan' }],
+    ['ask rule', { askCovered: true }, { applied: 'advisory', why: 'ask-rule-would-be-skipped' }],
+    ['omp', { engine: 'omp' }, { applied: 'advisory', why: 'omp-bridge-cannot-rewrite-input' }],
+    ['codex', { engine: 'codex' }, { applied: 'advisory', why: 'codex-no-hooks' }],
+    ['batch', { batch: true }, { applied: 'advisory', why: 'unsupported-shape' }],
+    ['caller model below lane, no tier change', { fromTier: null, requestedTier: 'lite' }, { applied: 'advisory', why: 'model-below-lane' }],
+    ['caller model at lane, no tier change', { fromTier: null, requestedTier: 'smart' }, null],
+  ])('%s', (_n, over, want) => { expect(planModelApplication({ ...base, ...over })).toEqual(want); });
+});
+
+describe('dispatch applies a fallback tier to the Claude Agent call (C3)', () => {
+  it('returns allow + updatedInput.model and records applied-host-input', async () => {
+    const c = await setup();
+    const r = await dispatchStep({ projectRoot: c.projectRoot, config: FALLBACK, payload: payload(c, 'a1') });
+    expect(r.verdict).toMatchObject({ permissionDecision: 'allow', updatedInput: { model: 'opus', description: 'fix' } });
+    expect(dispatchOf(c, 'a1').modelApplied).toMatchObject({ applied: 'applied-host-input', model: 'opus', effort: 'not-applicable-on-agent-tool' });
+  });
+
+  it('keeps an ask rule for Agent: no updatedInput, recorded advisory', async () => {
+    const c = await setup();
+    fs.mkdirSync(path.join(c.projectRoot, '.claude'), { recursive: true });
+    fs.writeFileSync(path.join(c.projectRoot, '.claude/settings.json'), JSON.stringify({ permissions: { ask: ['Agent'] } }));
+    const r = await dispatchStep({ projectRoot: c.projectRoot, config: FALLBACK, payload: payload(c, 'a2') });
+    expect(r.verdict?.updatedInput).toBeUndefined();
+    expect(dispatchOf(c, 'a2').modelApplied).toMatchObject({ applied: 'advisory', why: 'ask-rule-would-be-skipped' });
+  });
+
+  it('keeps a deny rule for Agent in project or user settings: no allow, no updatedInput, recorded advisory', async () => {
+    const c = await setup();
+    fs.mkdirSync(path.join(c.projectRoot, '.claude'), { recursive: true });
+    fs.writeFileSync(path.join(c.projectRoot, '.claude/settings.local.json'), JSON.stringify({ permissions: { deny: ['Agent(general-purpose)'] } }));
+    const r = await dispatchStep({ projectRoot: c.projectRoot, config: FALLBACK, payload: payload(c, 'a5'), managedSettings: [] });
+    expect(r.verdict?.permissionDecision).toBeUndefined();
+    expect(r.verdict?.updatedInput).toBeUndefined();
+    expect(dispatchOf(c, 'a5').modelApplied).toMatchObject({ applied: 'advisory', why: 'deny-rule-would-be-skipped' });
+    const d = await setup();
+    fs.mkdirSync(path.join(home, '.claude'), { recursive: true });
+    fs.writeFileSync(path.join(home, '.claude/settings.json'), JSON.stringify({ permissions: { ask: ['Task'], deny: ['Task'] } }));
+    await dispatchStep({ projectRoot: d.projectRoot, config: FALLBACK, payload: payload(d, 'a6'), managedSettings: [] });
+    expect(dispatchOf(d, 'a6').modelApplied).toMatchObject({ applied: 'advisory', why: 'deny-rule-would-be-skipped' });
+  });
+
+  it('honours managed policy: an Agent rule there, or an unreadable managed file, keeps the dispatch advisory', async () => {
+    const c = await setup();
+    const managed = path.join(home, 'managed-settings.json');
+    fs.writeFileSync(managed, JSON.stringify({ permissions: { ask: ['Agent'] } }));
+    await dispatchStep({ projectRoot: c.projectRoot, config: FALLBACK, payload: payload(c, 'm1'), managedSettings: [managed] });
+    expect(dispatchOf(c, 'm1').modelApplied).toMatchObject({ applied: 'advisory', why: 'ask-rule-would-be-skipped' });
+    fs.writeFileSync(managed, '{ not json');
+    const r = await dispatchStep({ projectRoot: c.projectRoot, config: FALLBACK, payload: payload(c, 'm2'), managedSettings: [managed] });
+    expect(r.verdict?.updatedInput).toBeUndefined();
+    expect(dispatchOf(c, 'm2').modelApplied).toMatchObject({ applied: 'advisory', why: 'deny-rule-would-be-skipped' });
+    fs.writeFileSync(managed, JSON.stringify({ permissions: { allow: ['Bash(ls)'] } }));
+    const e = await setup();
+    const ok = await dispatchStep({ projectRoot: e.projectRoot, config: FALLBACK, payload: payload(e, 'm3'), managedSettings: [managed] });
+    expect(ok.verdict).toMatchObject({ permissionDecision: 'allow', updatedInput: { model: 'opus' } });
+  });
+
+  it('never overrides an explicit caller model', async () => {
+    const c = await setup();
+    const r = await dispatchStep({ projectRoot: c.projectRoot, config: FALLBACK, payload: payload(c, 'a3', {}, { model: 'sonnet' }) });
+    expect(r.verdict?.updatedInput).toBeUndefined();
+    expect(dispatchOf(c, 'a3').modelApplied).toMatchObject({ applied: 'advisory', why: 'explicit-model' });
+  });
+
+  it('omp stays advisory and never emits updatedInput', async () => {
+    const c = await setup();
+    const r = await dispatchStep({ projectRoot: c.projectRoot, config: FALLBACK, payload: payload(c, 'a4', { ukit_harness: 'omp' }) });
+    expect(r.verdict?.updatedInput).toBeUndefined();
+    expect(dispatchOf(c, 'a4').modelApplied).toMatchObject({ applied: 'advisory', why: 'omp-bridge-cannot-rewrite-input' });
+  });
+
+  it('a dispatch with no tier change records no modelApplied and returns no updatedInput', async () => {
+    const c = await setup();
+    const r = await dispatchStep({ projectRoot: c.projectRoot, config: {}, payload: payload(c, 'a5') });
+    expect(r.verdict?.updatedInput).toBeUndefined();
+    expect(dispatchOf(c, 'a5').modelApplied).toBeUndefined();
+  });
+
+  it('records an explicit advisory when the caller model is below the lane tier without a tier change', async () => {
+    const c = await setup();
+    const r = await dispatchStep({ projectRoot: c.projectRoot, config: {}, payload: payload(c, 'a6', {}, { model: 'haiku', prompt: 'Decide the architecture for the module boundaries; ambiguous trade-offs; compare options.' }) });
+    expect(r.verdict?.updatedInput).toBeUndefined();
+    const d = dispatchOf(c, 'a6');
+    expect(d).toMatchObject({ tier: 'smart', requestedTier: 'lite' });
+    expect(d.modelApplied).toMatchObject({ applied: 'advisory', why: 'model-below-lane' });
+  });
+});

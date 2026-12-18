@@ -35,6 +35,7 @@ import {
   renderUsageReadiness,
 } from '../../core/observability/analytics/usageReadiness.js';
 import { renderStoreDigest } from '../../core/observability/analytics/storeDigest.js';
+import { buildTimeline, renderTimeline } from '../../core/observability/support/timeline.js';
 import { renderTraceDigest } from '../../core/observability/analytics/digest.js';
 import {
   projectSupport,
@@ -48,8 +49,8 @@ import { isValidOperationId } from '../../core/agentRuntime/eventStore.js';
 import { runEvaluation } from '../../core/observability/evaluation/runner.js';
 
 const HELP_FLAGS = new Set(['--help', '-h', 'help']);
-const SUBCOMMANDS = new Set(['collect', 'status', 'usage', 'digest', 'export-support', 'export-run', 'import', 'evaluate']);
-const JSON_SUBCOMMANDS = new Set(['status', 'usage', 'digest', 'evaluate']);
+const SUBCOMMANDS = new Set(['collect', 'status', 'usage', 'digest', 'export-support', 'export-run', 'import', 'evaluate', 'timeline']);
+const JSON_SUBCOMMANDS = new Set(['status', 'usage', 'digest', 'evaluate', 'timeline']);
 
 // The automatic support refresh's canary gate lives in schedule.js via
 // resolveSeamStages (projector seam minimum) — the CLI does not pre-gate.
@@ -68,6 +69,7 @@ function printUsage() {
   console.log('  status           Show stage, segments, counters, support lag, crashes');
   console.log('  usage            Read-only usage readiness report over the segment store');
   console.log('  digest           Rebuild the trace index; print anomalies + digest markdown');
+  console.log('  timeline         One task\'s hook timeline by trace [--session S] [--trace T] [--goal G] [--limit N]');
   console.log('  export-support   Write the sanitized UKit Support bundle now');
   console.log('  export-run <op>  Write a sanitized per-run support bundle (V-06)');
   console.log('  import <path>    Validate a received support bundle (zip or directory)');
@@ -518,6 +520,13 @@ async function evaluateCommand({ projectRoot, config, json }) {
   if (result.status === 'degraded') process.exitCode = 2;
 }
 
+// --- timeline (V5-19) ----------------------------------------------------------
+
+function timelineCommand({ projectRoot, json, opts }) {
+  const result = buildTimeline({ projectRoot, ...opts });
+  console.log(json ? JSON.stringify(result, null, 2) : renderTimeline(result));
+}
+
 // --- dispatch ----------------------------------------------------------------
 
 export async function runTelemetry({ projectRoot, packageRoot, argv = [], homeDir = os.homedir() }) {
@@ -546,8 +555,21 @@ export async function runTelemetry({ projectRoot, packageRoot, argv = [], homeDi
     printUsage();
     return;
   }
-  const positional = rest.filter((a) => !a.startsWith('-'));
-  const flags = rest.filter((a) => a.startsWith('-'));
+  // timeline takes `--session|--trace|--goal|--limit <value>` pairs.
+  const tlOpts = {};
+  let restArgs = rest;
+  if (sub === 'timeline') {
+    restArgs = [];
+    for (let i = 0; i < rest.length; i += 1) {
+      const m = /^--(session|trace|goal|limit)$/.exec(rest[i]);
+      if (m && rest[i + 1] !== undefined) {
+        tlOpts[m[1]] = m[1] === 'limit' ? Number.parseInt(rest[i + 1], 10) || 5 : rest[i + 1];
+        i += 1;
+      } else restArgs.push(rest[i]);
+    }
+  }
+  const positional = restArgs.filter((a) => !a.startsWith('-'));
+  const flags = restArgs.filter((a) => a.startsWith('-'));
   const allowed = JSON_SUBCOMMANDS.has(sub) ? new Set(['--json']) : new Set();
   const unknownFlags = flags.filter((f) => !allowed.has(f));
   const maxPositional = (sub === 'import' || sub === 'export-run') ? 1 : 0;
@@ -569,6 +591,8 @@ export async function runTelemetry({ projectRoot, packageRoot, argv = [], homeDi
 
   // Read-only scan — config is not needed and must not be created (FR-07).
   if (sub === 'usage') return usageCommand({ projectRoot, json });
+
+  if (sub === 'timeline') return timelineCommand({ projectRoot, json, opts: tlOpts });
 
   const config = await loadConfig(projectRoot, homeDir);
 

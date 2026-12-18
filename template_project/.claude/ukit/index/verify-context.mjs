@@ -8,6 +8,7 @@ import {
   readRecentCacheEntry,
   writeRecentCacheEntry,
 } from './cache-utils.mjs';
+import { deriveVerificationPlan, nestedCargoFingerprintEntries } from './verification-plan.mjs';
 
 const {
   resolveContext,
@@ -35,7 +36,7 @@ if (!intent && !targetFile) {
     rootDir,
     logPrefix: 'verify',
   });
-  const projectVerification = await readProjectVerificationFingerprint(rootDir);
+  const projectVerification = await readProjectVerificationFingerprint(rootDir, targetFile);
   const cachePath = path.join(rootDir, '.claude', 'ukit', 'verify-context-cache.json');
   const requestKey = buildRequestKey({
     indexGeneratedAtMs,
@@ -118,169 +119,7 @@ async function ensureFreshIndex({ rootDir, logPrefix }) {
     : getIndexArtifactGeneratedAt({ rootDir });
 }
 
-async function deriveVerificationPlan({
-  rootDir = process.cwd(),
-  intent = '',
-  targetFile = null,
-  taskType = null,
-  contextResult = null,
-  fingerprintEntries = [],
-  pkg = null,
-  autonomyLevel = 'balanced',
-} = {}) {
-  const absoluteRoot = path.resolve(rootDir);
-  const context = expandHelperContext(contextResult ?? await resolveContext({
-    rootDir: absoluteRoot,
-    intent,
-    targetFile,
-    taskType,
-  }));
-
-  const resolvedPkg = pkg ?? await readPackageJson(absoluteRoot);
-  const scripts = resolvedPkg?.scripts && typeof resolvedPkg.scripts === 'object' ? resolvedPkg.scripts : {};
-  const packageManager = detectPackageManager({ fingerprintEntries, pkg: resolvedPkg });
-  const primaryTargets = unique([
-    ...(context?.primaryTargets ?? []),
-    ...(targetFile ? [targetFile] : []),
-  ]);
-  const relatedTests = unique([
-    ...(context?.relatedTests ?? []),
-    ...(targetFile && /\.(test|spec)\./.test(targetFile) ? [targetFile] : []),
-  ]);
-  const commands = [];
-  const fallbackCommands = [];
-  const reasons = [];
-  const notes = [];
-  const docsOnly = primaryTargets.length > 0
-    && primaryTargets.every((filePath) => filePath.startsWith('docs/'));
-  const risky = context?.taskType === 'non-trivial';
-
-  let mode = 'minimal';
-
-  if (docsOnly) {
-    mode = 'docs-only';
-    reasons.push('docsOnly');
-    if (scripts.lint) {
-      fallbackCommands.push(buildScriptCommand(packageManager, 'lint'));
-    }
-    notes.push('Docs-focused change: prefer docs syntax/format verification if available; broad test runs are not the default.');
-  } else {
-    if (relatedTests.length > 0) {
-      mode = 'targeted-tests-first';
-      reasons.push('relatedTests');
-      if (scripts.test) {
-        for (const testFile of relatedTests.slice(0, 2)) {
-          commands.push(buildScriptCommand(packageManager, 'test', [testFile]));
-        }
-      } else {
-        notes.push(`Run related tests first: ${relatedTests.slice(0, 2).join(', ')}`);
-      }
-    }
-
-    if (risky) {
-      reasons.push('riskySkillOrTask');
-      if (scripts.test) {
-        fallbackCommands.push(buildScriptCommand(packageManager, 'test'));
-      }
-    }
-
-    if (scripts.lint) {
-      fallbackCommands.push(buildScriptCommand(packageManager, 'lint'));
-    }
-    if (scripts.typecheck) {
-      fallbackCommands.push(buildScriptCommand(packageManager, 'typecheck'));
-    }
-
-    if (commands.length === 0 && scripts.test && risky) {
-      mode = 'broader-verification';
-      reasons.push('highRiskFallback');
-      commands.push(buildScriptCommand(packageManager, 'test'));
-    }
-
-    // Non-empty floor (RULES.md test-selection §3): when nothing targeted and
-    // no fallback resolved, the plan must still route the broadest test
-    // script the project declares — an empty selection is never permitted.
-    if (commands.length === 0 && fallbackCommands.length === 0) {
-      const floorScript = scripts['test:release-core'] ? 'test:release-core' : (scripts.test ? 'test' : null);
-      if (floorScript) {
-        reasons.push('nonEmptyFloor');
-        fallbackCommands.push(buildScriptCommand(packageManager, floorScript));
-      }
-    }
-  }
-
-  if (commands.length === 0 && fallbackCommands.length === 0) {
-    notes.push('Match verification effort to scope; no project test/lint/typecheck scripts were detected.');
-  }
-
-  const summarizedContext = {
-    primaryTargets: context?.primaryTargets ?? [],
-    analogFiles: context?.analogFiles ?? [],
-    sharedAbstractions: context?.sharedAbstractions ?? [],
-    relatedTests: context?.relatedTests ?? [],
-    styleFiles: context?.styleFiles ?? [],
-  };
-  const primaryCommandList = unique(commands);
-  const fallbackCommandList = unique(fallbackCommands.filter((command) => !primaryCommandList.includes(command)));
-  const reasonList = unique(reasons);
-
-  return {
-    taskType: context?.taskType ?? taskType ?? 'simple',
-    packageManager,
-    mode,
-    commands: primaryCommandList,
-    fallbackCommands: fallbackCommandList,
-    reasons: reasonList,
-    notes: unique(notes),
-    executionPolicy: deriveExecutionPolicy({
-      taskType: context?.taskType ?? taskType ?? 'simple',
-      mode,
-      commands: primaryCommandList,
-      fallbackCommands: fallbackCommandList,
-      reasons: reasonList,
-      context: summarizedContext,
-      autonomyLevel,
-    }),
-  };
-}
-
-async function readPackageJson(rootDir) {
-  try {
-    const raw = await fs.readFile(path.join(rootDir, 'package.json'), 'utf8');
-    return JSON.parse(raw);
-  } catch {
-    return null;
-  }
-}
-
-function detectPackageManager({ fingerprintEntries = [], pkg = null } = {}) {
-  const declaredPackageManager = getDeclaredPackageManager(pkg);
-  if (declaredPackageManager) return declaredPackageManager;
-
-  const existingFiles = new Set(
-    fingerprintEntries
-      .filter((entry) => entry && entry.mtimeMs !== null)
-      .map((entry) => entry.filePath),
-  );
-
-  const checks = [
-    ['pnpm-lock.yaml', 'pnpm'],
-    ['yarn.lock', 'yarn'],
-    ['bun.lockb', 'bun'],
-    ['bun.lock', 'bun'],
-    ['package-lock.json', 'npm'],
-  ];
-
-  for (const [lockFile, pm] of checks) {
-    if (existingFiles.has(lockFile)) {
-      return pm;
-    }
-  }
-
-  return 'npm';
-}
-
-async function readProjectVerificationFingerprint(rootDir) {
+async function readProjectVerificationFingerprint(rootDir, targetFile = null) {
   const entries = [];
   let pkg = null;
 
@@ -313,6 +152,9 @@ async function readProjectVerificationFingerprint(rootDir) {
         'bun.lockb',
         'bun.lock',
       ];
+  // V5-16: Cargo policy files change the derived cargo commands (--locked,
+  // cargo +<channel>), so they key the cached plan too.
+  trackedFiles.push('Cargo.toml', 'Cargo.lock', 'rust-toolchain', 'rust-toolchain.toml');
 
   for (const relativePath of trackedFiles) {
     const absolutePath = path.join(rootDir, relativePath);
@@ -330,6 +172,10 @@ async function readProjectVerificationFingerprint(rootDir) {
         mtimeMs: null,
       });
     }
+  }
+  // V5-16: nested crate manifests/locks/toolchains shape the cargo plan too (only walked for Rust work).
+  if (entries.some((e) => e.filePath === 'Cargo.toml' && e.mtimeMs !== null) || /\.rs$/i.test(String(targetFile ?? ''))) {
+    entries.push(...await nestedCargoFingerprintEntries(rootDir));
   }
 
   return {
@@ -611,77 +457,6 @@ function compactVerificationDisplayNote(note) {
   }
 
   return normalized;
-}
-
-function buildScriptCommand(packageManager, scriptName, args = []) {
-  const filteredArgs = args.filter(Boolean);
-  if (packageManager === 'npm') {
-    if (scriptName === 'test') {
-      return ['npm', 'test', filteredArgs.length > 0 ? '--' : '', ...filteredArgs]
-        .filter(Boolean)
-        .join(' ');
-    }
-    return ['npm', 'run', scriptName, filteredArgs.length > 0 ? '--' : '', ...filteredArgs]
-      .filter(Boolean)
-      .join(' ');
-  }
-  return [packageManager, scriptName, ...filteredArgs].join(' ');
-}
-
-function deriveExecutionPolicy({
-  taskType = 'simple',
-  mode = 'minimal',
-  commands = [],
-  fallbackCommands = [],
-  reasons = [],
-  context = {},
-  autonomyLevel = 'balanced',
-} = {}) {
-  const relatedTests = context.relatedTests ?? [];
-  const sharedAbstractions = context.sharedAbstractions ?? [];
-  const docsOnly = mode === 'docs-only' || reasons.includes('docsOnly');
-  const risky = taskType === 'non-trivial'
-    || reasons.includes('riskySkillOrTask')
-    || reasons.includes('highRiskFallback');
-  const hasPrimaryCommands = commands.length > 0;
-  const hasTargetedPrimaryCommands = mode === 'targeted-tests-first' && hasPrimaryCommands;
-  const sharedScope = sharedAbstractions.length > 0;
-  const noRelatedTests = relatedTests.length === 0;
-  const broadOnlyPrimary = hasPrimaryCommands && !hasTargetedPrimaryCommands && noRelatedTests;
-  const isConservative = autonomyLevel === 'conservative';
-  const isFreeRun = autonomyLevel === 'free-run';
-  const requiresHumanConfirmationForBroadOrRisky = !isFreeRun && risky && broadOnlyPrimary;
-  const shouldAutoRunPrimaryCommands = hasPrimaryCommands && !docsOnly && !requiresHumanConfirmationForBroadOrRisky;
-  const shouldEscalateToFallbacks = !docsOnly && fallbackCommands.length > 0 && (risky || sharedScope);
-  const shouldAutoRunFallbacks = shouldEscalateToFallbacks && !requiresHumanConfirmationForBroadOrRisky && !isConservative;
-
-  let policyMode = 'recommend-only';
-  if (docsOnly) {
-    policyMode = 'docs-light';
-  } else if (hasTargetedPrimaryCommands && shouldEscalateToFallbacks) {
-    policyMode = 'auto-run-targeted-then-fallback';
-  } else if (hasTargetedPrimaryCommands) {
-    policyMode = 'auto-run-targeted';
-  } else if (requiresHumanConfirmationForBroadOrRisky) {
-    policyMode = 'confirm-then-broad';
-  } else if (shouldAutoRunPrimaryCommands) {
-    policyMode = 'auto-run-primary';
-  }
-
-  return {
-    policyMode,
-    shouldAutoRunPrimaryCommands,
-    shouldAutoRunTargetedVerification: hasTargetedPrimaryCommands && shouldAutoRunPrimaryCommands,
-    shouldEscalateToFallbacks,
-    shouldAutoRunFallbacks,
-    requiresHumanConfirmationForBroadOrRisky,
-    preferredOrder: [...commands, ...fallbackCommands],
-    reasons: unique([
-      ...reasons,
-      sharedScope ? 'sharedScope' : null,
-      noRelatedTests ? 'noRelatedTests' : null,
-    ]),
-  };
 }
 
 function getRootDir(argv) {

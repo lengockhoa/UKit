@@ -98,3 +98,27 @@ describe('parentSessionIdOf', () => {
     expect(parentSessionIdOf({})).toBeUndefined();
   });
 });
+
+describe('indeterminate read (fail closed only when a STOP could exist)', () => {
+  const hang = () => new Promise(() => {});
+  const boom = async () => { throw new Error('read failed'); };
+  const callWith = (stopProbe, session_id) =>
+    runHook({ projectRoot: root, deadlineMs: 600, stopProbe, env: { UKIT_HOOK_CHAIN_RUNNER: '1' }, payload: { tool_name: 'Bash', session_id } });
+  it('slow read + STOP file present => deny', async () => {
+    expect((await callWith(hang, 'P')).code).toBe(2);
+  });
+  it('erroring read + STOP file present => deny', async () => {
+    expect((await callWith(boom, 'P')).code).toBe(2);
+  });
+  it('slow or erroring read + no state file (ENOENT) => allow', async () => {
+    expect((await callWith(hang, 'NOSTATE')).code).toBe(0);
+    expect((await callWith(boom, 'NOSTATE')).code).toBe(0);
+  });
+  it('slow read + non-STOP state file => allow (normal session not wedged)', async () => {
+    expect((await callWith(hang, 'OTHER')).code).toBe(0);
+  });
+  it('erroring read + state file exists but unparsable => deny', async () => {
+    fs.writeFileSync(path.join(root, '.ukit/storage/cache/route-state/BAD.json'), '{not json');
+    expect((await callWith(boom, 'BAD')).code).toBe(2);
+  });
+});

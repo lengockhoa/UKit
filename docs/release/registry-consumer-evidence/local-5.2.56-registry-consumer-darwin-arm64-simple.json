@@ -1,0 +1,104 @@
+{
+  "kind": "ukit-registry-consumer",
+  "ranAt": "2026-12-14T14:47:21.145Z",
+  "ok": true,
+  "checks": [
+    {
+      "name": "registry has a published version older than latest",
+      "ok": true,
+      "detail": "5.2.55 -> 5.2.56"
+    },
+    {
+      "name": "npm install -g @ngockhoale/ukit@5.2.55 from the public registry",
+      "ok": true,
+      "detail": "5.2.55"
+    },
+    {
+      "name": "ukit --version reports the installed version",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "git init succeeds (install needs a repo)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "ukit install --tools=all succeeds",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "project install.json records the installed version",
+      "ok": true,
+      "detail": "5.2.55"
+    },
+    {
+      "name": "ukit doctor clean before update",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "runtime config.json exists after install",
+      "ok": true,
+      "detail": "$TMPDIR/ukit-regcons-WjyoR5/project/.ukit/storage/config.json"
+    },
+    {
+      "name": "old CLI 5.2.55 reads the user setting",
+      "ok": true,
+      "detail": "owner-custom-model-regcons"
+    },
+    {
+      "name": "ukit update exits 0",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "global package is registry latest after update",
+      "ok": true,
+      "detail": "5.2.56"
+    },
+    {
+      "name": "project install.json is registry latest after update",
+      "ok": true,
+      "detail": "5.2.56"
+    },
+    {
+      "name": "owner section in CLAUDE.md kept in place",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "upgraded CLI starts and reads the original user setting",
+      "ok": true,
+      "detail": "owner-custom-model-regcons"
+    },
+    {
+      "name": "ukit doctor clean after update",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "second ukit update exits 0",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "second update changes no managed project file",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "real HOME untouched",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "platform": "darwin-arm64",
+  "os": "Darwin 24.2.0",
+  "node": "v22.22.1",
+  "layout": "simple",
+  "projectDir": "$TMPDIR/ukit-regcons-WjyoR5/project",
+  "from": "5.2.55",
+  "latest": "5.2.56"
+}

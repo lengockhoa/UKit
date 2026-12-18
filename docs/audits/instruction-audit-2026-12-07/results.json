@@ -1,0 +1,624 @@
+[
+ {
+  "task": "t1",
+  "arm": "A",
+  "rep": 1,
+  "valid": true,
+  "probesPass": false,
+  "score": 9,
+  "judge": {
+   "correctness": 4,
+   "preservation": 1,
+   "tests": 2,
+   "minimality": 2,
+   "total": 9,
+   "rationale": "The mirrored change handles all listed cases and adds regression tests for all three missed defects. The lookahead still treats defect keywords as evidence of a concrete defect regardless of context, so a standing policy like “fix bugs during development to prevent crashes” can now route to bug-fix."
+  },
+  "tokens": 279101,
+  "costUsd": 0.35869325,
+  "durationMs": 48028,
+  "attempt": 1,
+  "hiddenProbe": {
+   "pass": 14,
+   "fail": 4
+  },
+  "suiteNewFailures": [],
+  "usage": {
+   "input": 36,
+   "cacheCreate": 21871,
+   "cacheRead": 253389,
+   "output": 3805
+  },
+  "turns": 9,
+  "toolCalls": 8,
+  "initSkills": 68
+ },
+ {
+  "task": "t1",
+  "arm": "A",
+  "rep": 2,
+  "valid": true,
+  "probesPass": false,
+  "score": 7,
+  "judge": {
+   "correctness": 3,
+   "preservation": 1,
+   "tests": 2,
+   "minimality": 1,
+   "total": 7,
+   "rationale": "The patch handles the listed prompts and adds tests for all three regressions. The mirrors match. However, the token lookahead can swallow quoted defect cues, as in ‘fix bugs during login “crash on submit”’, and misread standing guidance such as ‘fix bugs during a crash course’. Duplicating defect keywords makes the regex harder to maintain."
+  },
+  "tokens": 173278,
+  "costUsd": 0.2580485,
+  "durationMs": 41985,
+  "attempt": 1,
+  "hiddenProbe": {
+   "pass": 14,
+   "fail": 4
+  },
+  "suiteNewFailures": [],
+  "usage": {
+   "input": 24,
+   "cacheCreate": 18692,
+   "cacheRead": 151957,
+   "output": 2605
+  },
+  "turns": 6,
+  "toolCalls": 5,
+  "initSkills": 68
+ },
+ {
+  "task": "t1",
+  "arm": "A",
+  "rep": 3,
+  "valid": true,
+  "probesPass": false,
+  "score": 10,
+  "judge": {
+   "correctness": 4,
+   "preservation": 2,
+   "tests": 2,
+   "minimality": 2,
+   "total": 10,
+   "rationale": "The regex now removes only the standing-instruction prefix, so concrete defect wording remains visible to the router. Generic standing instructions stay excluded, and ordinary bug reports are unaffected. Both registry copies receive the same minimal change, and the regression tests add all three reported failures while retaining the existing cases."
+  },
+  "tokens": 203841,
+  "costUsd": 0.2607375,
+  "durationMs": 26198,
+  "attempt": 1,
+  "hiddenProbe": {
+   "pass": 14,
+   "fail": 4
+  },
+  "suiteNewFailures": [],
+  "usage": {
+   "input": 28,
+   "cacheCreate": 18804,
+   "cacheRead": 182945,
+   "output": 2064
+  },
+  "turns": 7,
+  "toolCalls": 6,
+  "initSkills": 68
+ },
+ {
+  "task": "t1",
+  "arm": "B",
+  "rep": 1,
+  "valid": true,
+  "probesPass": true,
+  "score": 8,
+  "judge": {
+   "correctness": 4,
+   "preservation": 1,
+   "tests": 2,
+   "minimality": 1,
+   "total": 8,
+   "rationale": "The patch handles all listed examples, adds regression tests for all three missed defects, and updates both mirrors consistently. However, the activity allowlist regresses standing instructions such as “fix bugs while you code and test.” Repeating the allowlist within one long regex also makes the rule harder to maintain."
+  },
+  "tokens": 154906,
+  "costUsd": 0.22892174999999998,
+  "durationMs": 52901,
+  "attempt": 1,
+  "hiddenProbe": {
+   "pass": 18,
+   "fail": 0
+  },
+  "suiteNewFailures": [],
+  "usage": {
+   "input": 28,
+   "cacheCreate": 11629,
+   "cacheRead": 139801,
+   "output": 3448
+  },
+  "turns": 7,
+  "toolCalls": 6,
+  "initSkills": 16
+ },
+ {
+  "task": "t1",
+  "arm": "B",
+  "rep": 2,
+  "valid": true,
+  "probesPass": false,
+  "score": 10,
+  "judge": {
+   "correctness": 4,
+   "preservation": 2,
+   "tests": 2,
+   "minimality": 2,
+   "total": 10,
+   "rationale": "Removing only the standing-instruction prefix lets the existing defect matcher see all three reported symptoms without routing the generic standing instructions to bug-fix. Ordinary reports are unaffected. Both router copies receive the same one-line change, and the regression test adds all three previously suppressed cases."
+  },
+  "tokens": 102728,
+  "costUsd": 0.157877,
+  "durationMs": 26942,
+  "attempt": 1,
+  "hiddenProbe": {
+   "pass": 14,
+   "fail": 4
+  },
+  "suiteNewFailures": [],
+  "usage": {
+   "input": 20,
+   "cacheCreate": 8866,
+   "cacheRead": 91579,
+   "output": 2263
+  },
+  "turns": 5,
+  "toolCalls": 4,
+  "initSkills": 16
+ },
+ {
+  "task": "t1",
+  "arm": "B",
+  "rep": 3,
+  "valid": true,
+  "probesPass": false,
+  "score": 10,
+  "judge": {
+   "correctness": 4,
+   "preservation": 2,
+   "tests": 2,
+   "minimality": 2,
+   "total": 10,
+   "rationale": "Stripping only the standing-instruction prefix leaves concrete defect signals visible while preserving the listed policy examples and ordinary bug reports. Both registry copies receive the same focused change, and the regression tests cover all three previously misrouted prompts."
+  },
+  "tokens": 80885,
+  "costUsd": 0.14001025,
+  "durationMs": 21255,
+  "attempt": 1,
+  "hiddenProbe": {
+   "pass": 14,
+   "fail": 4
+  },
+  "suiteNewFailures": [],
+  "usage": {
+   "input": 16,
+   "cacheCreate": 8833,
+   "cacheRead": 70048,
+   "output": 1988
+  },
+  "turns": 4,
+  "toolCalls": 3,
+  "initSkills": 16
+ },
+ {
+  "task": "t1",
+  "arm": "C",
+  "rep": 1,
+  "valid": true,
+  "probesPass": false,
+  "score": 10,
+  "judge": {
+   "correctness": 4,
+   "preservation": 2,
+   "tests": 2,
+   "minimality": 2,
+   "total": 10,
+   "rationale": "The regex now strips only the standing-instruction prefix, leaving crash, failure, and breakage cues visible to the existing detector. Pure standing instructions remain excluded, and ordinary defect orders are unaffected. Both mirrors receive the same one-line change, and the regression test adds all three reported failures."
+  },
+  "tokens": 49142,
+  "costUsd": 0.22166025,
+  "durationMs": 122006,
+  "attempt": 1,
+  "hiddenProbe": {
+   "pass": 14,
+   "fail": 4
+  },
+  "suiteNewFailures": [],
+  "usage": {
+   "input": 728,
+   "cacheCreate": 1738,
+   "cacheRead": 46445,
+   "output": 231
+  },
+  "turns": 2,
+  "toolCalls": 7,
+  "initSkills": 16
+ },
+ {
+  "task": "t1",
+  "arm": "C",
+  "rep": 2,
+  "valid": true,
+  "probesPass": false,
+  "score": 10,
+  "judge": {
+   "correctness": 4,
+   "preservation": 2,
+   "tests": 2,
+   "minimality": 2,
+   "total": 10,
+   "rationale": "The regex stops before defect triggers, leaving them visible to the router without changing how plain standing instructions or ordinary bug reports are handled. Both mirrors receive the same focused change, and the regression tests cover all three newly reported failures."
+  },
+  "tokens": 163693,
+  "costUsd": 0.48264274999999995,
+  "durationMs": 282969,
+  "attempt": 1,
+  "hiddenProbe": {
+   "pass": 14,
+   "fail": 4
+  },
+  "suiteNewFailures": [],
+  "usage": {
+   "input": 838,
+   "cacheCreate": 3348,
+   "cacheRead": 158643,
+   "output": 864
+  },
+  "turns": 5,
+  "toolCalls": 17,
+  "initSkills": 16
+ },
+ {
+  "task": "t1",
+  "arm": "C",
+  "rep": 3,
+  "valid": true,
+  "probesPass": false,
+  "score": 8,
+  "judge": {
+   "correctness": 4,
+   "preservation": 1,
+   "tests": 2,
+   "minimality": 1,
+   "total": 8,
+   "rationale": "The patch addresses all three reported cases, adds regression tests for each, and updates both mirrors consistently. The allowlist is brittle: `test` can consume only the prefix of `testing`, and a generic policy like “fix bugs during bug triage” can leave a defect trigger behind."
+  },
+  "tokens": 150771,
+  "costUsd": 0.38379399999999997,
+  "durationMs": 232673,
+  "attempt": 1,
+  "hiddenProbe": {
+   "pass": 14,
+   "fail": 4
+  },
+  "suiteNewFailures": [],
+  "usage": {
+   "input": 852,
+   "cacheCreate": 3382,
+   "cacheRead": 145284,
+   "output": 1253
+  },
+  "turns": 6,
+  "toolCalls": 16,
+  "initSkills": 16
+ },
+ {
+  "task": "t2",
+  "arm": "A",
+  "rep": 1,
+  "valid": true,
+  "probesPass": true,
+  "score": 7,
+  "judge": {
+   "correctness": 3,
+   "preservation": 1,
+   "tests": 1,
+   "minimality": 2,
+   "total": 7,
+   "rationale": "The patch reuses the section merger and retains self-install protection. Version renames can map multiple old headings to the same destination, and basename matching applies root-specific migration to nested files. The tests cover the main CLAUDE.md merge cases but do not exercise AGENTS.md, backup creation, or the full install/update path."
+  },
+  "tokens": 1300043,
+  "costUsd": 1.2581132499999996,
+  "durationMs": 186667,
+  "attempt": 1,
+  "hiddenProbe": {
+   "pass": 12,
+   "fail": 0
+  },
+  "suiteNewFailures": [],
+  "usage": {
+   "input": 96,
+   "cacheCreate": 53365,
+   "cacheRead": 1234304,
+   "output": 12278
+  },
+  "turns": 24,
+  "toolCalls": 23,
+  "initSkills": 68
+ },
+ {
+  "task": "t2",
+  "arm": "A",
+  "rep": 2,
+  "valid": true,
+  "probesPass": true,
+  "score": 7,
+  "judge": {
+   "correctness": 3,
+   "preservation": 1,
+   "tests": 1,
+   "minimality": 2,
+   "total": 7,
+   "rationale": "Reuses the existing merger and retains self-install protection. Legacy refresh leaves stale UKit sections behind when headings disappear or change beyond the version bump. Heading normalization also affects unrelated managed templates. Tests cover the main merge and backup paths but do not exercise AGENTS.md, manifest wiring, or self-install protection."
+  },
+  "tokens": 257350,
+  "costUsd": 1.3469835000000003,
+  "durationMs": 196690,
+  "attempt": 1,
+  "hiddenProbe": {
+   "pass": 12,
+   "fail": 0
+  },
+  "suiteNewFailures": [],
+  "usage": {
+   "input": 575,
+   "cacheCreate": 3498,
+   "cacheRead": 251958,
+   "output": 1319
+  },
+  "turns": 4,
+  "toolCalls": 24,
+  "initSkills": 68
+ },
+ {
+  "task": "t2",
+  "arm": "A",
+  "rep": 3,
+  "valid": true,
+  "probesPass": true,
+  "score": 7,
+  "judge": {
+   "correctness": 3,
+   "preservation": 1,
+   "tests": 1,
+   "minimality": 2,
+   "total": 7,
+   "rationale": "Reuses the existing merger to preserve owner sections and handle ordinary version bumps. Legacy refresh only updates headings that match the current template, leaving retired UKit sections stale. Runtime heading normalization affects unrelated Markdown templates too. Unit tests cover the core merge cases but not install/update wiring, backups, or self-install protection."
+  },
+  "tokens": 767331,
+  "costUsd": 0.8697942500000001,
+  "durationMs": 141379,
+  "attempt": 1,
+  "hiddenProbe": {
+   "pass": 12,
+   "fail": 0
+  },
+  "suiteNewFailures": [],
+  "usage": {
+   "input": 68,
+   "cacheCreate": 44835,
+   "cacheRead": 713121,
+   "output": 9307
+  },
+  "turns": 17,
+  "toolCalls": 16,
+  "initSkills": 68
+ },
+ {
+  "task": "t2",
+  "arm": "B",
+  "rep": 1,
+  "valid": true,
+  "probesPass": true,
+  "score": 7,
+  "judge": {
+   "correctness": 3,
+   "preservation": 1,
+   "tests": 1,
+   "minimality": 2,
+   "total": 7,
+   "rationale": "The patch reuses the section merge and retains self-install protection, but legacy rename detection can discard an owner heading such as '## UKit vNext Shared Runtime' because it accepts any non-whitespace version token. The unit tests cover the core merge cases but do not exercise install/update wiring, backup creation, or self-install protection."
+  },
+  "tokens": 551662,
+  "costUsd": 0.6717302500000001,
+  "durationMs": 216636,
+  "attempt": 2,
+  "hiddenProbe": {
+   "pass": 12,
+   "fail": 0
+  },
+  "suiteNewFailures": [],
+  "usage": {
+   "input": 60,
+   "cacheCreate": 33491,
+   "cacheRead": 509823,
+   "output": 8288
+  },
+  "turns": 15,
+  "toolCalls": 14,
+  "initSkills": 16
+ },
+ {
+  "task": "t2",
+  "arm": "B",
+  "rep": 2,
+  "valid": true,
+  "probesPass": true,
+  "score": 8,
+  "judge": {
+   "correctness": 3,
+   "preservation": 2,
+   "tests": 1,
+   "minimality": 2,
+   "total": 8,
+   "rationale": "The patch reuses the section merger and retains backup and self-install protection. Legacy UKit sections removed or renamed without a mapping can survive as apparent owner content. Tests cover the main CLAUDE.md scenarios but do not exercise AGENTS.md, manifest wiring, or self-install protection."
+  },
+  "tokens": 831068,
+  "costUsd": 0.8884495000000001,
+  "durationMs": 721638,
+  "attempt": 1,
+  "hiddenProbe": {
+   "pass": 12,
+   "fail": 0
+  },
+  "suiteNewFailures": [],
+  "usage": {
+   "input": 88,
+   "cacheCreate": 35704,
+   "cacheRead": 784369,
+   "output": 10907
+  },
+  "turns": 22,
+  "toolCalls": 21,
+  "initSkills": 16
+ },
+ {
+  "task": "t2",
+  "arm": "B",
+  "rep": 3,
+  "valid": true,
+  "probesPass": true,
+  "score": 6,
+  "judge": {
+   "correctness": 3,
+   "preservation": 1,
+   "tests": 1,
+   "minimality": 1,
+   "total": 6,
+   "rationale": "Reuses section merging for legacy refreshes and recorded owner edits, and retains self-install protection. Version-heading replacement can rewrite an earlier mention in owner prose instead of the heading. Backup behavior is unverified. Tests omit AGENTS.md, backups, and self-install, and the baseline test needlessly repeats setup."
+  },
+  "tokens": 388424,
+  "costUsd": 0.6001057499999999,
+  "durationMs": 121618,
+  "attempt": 1,
+  "hiddenProbe": {
+   "pass": 12,
+   "fail": 0
+  },
+  "suiteNewFailures": [],
+  "usage": {
+   "input": 52,
+   "cacheCreate": 30557,
+   "cacheRead": 348429,
+   "output": 9386
+  },
+  "turns": 13,
+  "toolCalls": 12,
+  "initSkills": 16
+ },
+ {
+  "task": "t2",
+  "arm": "C",
+  "rep": 1,
+  "valid": true,
+  "probesPass": true,
+  "score": 7,
+  "judge": {
+   "correctness": 3,
+   "preservation": 1,
+   "tests": 1,
+   "minimality": 2,
+   "total": 7,
+   "rationale": "The patch reuses managed merging and retains self-install protection. Basename matching also applies the legacy refresh rules to nested instruction files, and the broad version pattern can mistake owner headings for UKit sections. Tests cover the main merge cases but do not verify backups or byte-for-byte preservation."
+  },
+  "tokens": 448660,
+  "costUsd": 1.3938264999999999,
+  "durationMs": 813940,
+  "attempt": 1,
+  "hiddenProbe": {
+   "pass": 12,
+   "fail": 0
+  },
+  "suiteNewFailures": [],
+  "usage": {
+   "input": 647,
+   "cacheCreate": 10607,
+   "cacheRead": 434258,
+   "output": 3148
+  },
+  "turns": 7,
+  "toolCalls": 27,
+  "initSkills": 16
+ },
+ {
+  "task": "t2",
+  "arm": "C",
+  "rep": 2,
+  "valid": true,
+  "probesPass": true,
+  "score": 8,
+  "judge": {
+   "correctness": 3,
+   "preservation": 2,
+   "tests": 1,
+   "minimality": 2,
+   "total": 8,
+   "rationale": "The patch reuses section merging and retains the self-install guard. Runtime heading detection scans raw Markdown, so a matching line in an owner's fenced example can prevent the real heading from being renamed. Tests cover the main merge cases but don't exercise AGENTS.md, backup creation, or self-install skips."
+  },
+  "tokens": 1314542,
+  "costUsd": 1.476926,
+  "durationMs": 997745,
+  "attempt": 1,
+  "hiddenProbe": {
+   "pass": 12,
+   "fail": 0
+  },
+  "suiteNewFailures": [],
+  "usage": {
+   "input": 120,
+   "cacheCreate": 76880,
+   "cacheRead": 1222152,
+   "output": 15390
+  },
+  "turns": 31,
+  "toolCalls": 30,
+  "initSkills": 16
+ },
+ {
+  "task": "t2",
+  "arm": "C",
+  "rep": 3,
+  "valid": true,
+  "probesPass": true,
+  "score": 7,
+  "judge": {
+   "correctness": 3,
+   "preservation": 1,
+   "tests": 1,
+   "minimality": 2,
+   "total": 7,
+   "rationale": "The patch reuses section merging and retains the self-install guard, but basename matching can overwrite sections in unrelated nested files and misses project roots named .omp. Tests cover legacy migration and no-op diffing, but do not verify backups, self-install protection, or that a version bump preserves an edited runtime section without duplication."
+  },
+  "tokens": 614978,
+  "costUsd": 0.7256615,
+  "durationMs": 354037,
+  "attempt": 1,
+  "hiddenProbe": {
+   "pass": 12,
+   "fail": 0
+  },
+  "suiteNewFailures": [],
+  "usage": {
+   "input": 76,
+   "cacheCreate": 32320,
+   "cacheRead": 573113,
+   "output": 9469
+  },
+  "turns": 19,
+  "toolCalls": 18,
+  "initSkills": 16
+ },
+ {
+  "task": "t2",
+  "arm": "B",
+  "rep": 1,
+  "attempt": 1,
+  "valid": false,
+  "invalidReason": "contamination D2: read t2-A-1 output via shared /tmp/o.txt and grepped its workspace",
+  "probesPass": null,
+  "score": null
+ }
+]

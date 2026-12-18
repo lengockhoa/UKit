@@ -1,0 +1,343 @@
+# Goal 22 hook audit: 3.9.2 / 4.0.0 / 5.2.28 / candidate 5.2.29
+
+Read-only research. No repo files were edited.
+- Downloads: `/tmp/g22-pk-{3.9.2,4.0.0,5.2.28}/package`.
+- Probes ran on temp copies only: `/tmp/g22-probe`, `/tmp/g22-chain*`, `/tmp/g22-stop-*`, `/tmp/g22-gap`.
+- Probe scripts: `/tmp/g22-scripts/`.
+
+## 0. Versions and dist-tags
+
+- `npm view @ngockhoale/ukit dist-tags` returns `{"next":"4.0.0","latest":"5.2.28"}`.
+- The candidate is `/Volumes/KHOA_EXTENAL/ukit-release-tmp/int-5227`: package.json 5.2.29, HEAD 4b1b06c6 (release commit 1c41704c), not published.
+- Candidate vs 5.2.28 template: `diff -rq` finds only 6 files that differ:
+  - `playbook-registry.mjs`, `uve.mjs`, `verification-plan.mjs`
+  - `async-lock.mjs`, `omp-task-dispatch-guard.mjs`, `skill-router-core.mjs`
+- None of these is a guard, a STOP owner, or a restore owner. Hook registrations are byte-identical. Every 5.2.28 cell below therefore equals the candidate unless it says otherwise.
+
+## 1. Hook registrations
+
+### 3.9.2 (`template_project/.claude/settings.json`)
+
+Every entry runs through `hook-chain-runner.mjs --emit-verdict`.
+
+| Event | Chain |
+|---|---|
+| PreToolUse `.*` | owner-stop-gate.mjs |
+| PreToolUse Read\|Grep\|Glob | sensitive-data-guard.mjs |
+| PreToolUse Edit\|Write | sol-review-gate > security-batch-guard > protect-files.sh > stale-spec-guard.sh > pre-edit-backup.sh > skill-router.sh > delegation-gate > handoff-model-guard.sh > context-hardcap-gate.sh |
+| PreToolUse MultiEdit\|NotebookEdit\|Agent\|Task | sol-review-gate > security-batch-guard > delegation-gate > handoff-model-guard.sh (no protect-files) |
+| PreToolUse Bash | auto-allow-bash.sh > block-dangerous.mjs > sensitive-data-guard > delegation-gate > handoff-model-guard.sh > context-hardcap-gate.sh > verification-guard.sh (no protect-files) |
+| PreToolUse Skill | skill-router |
+| PostToolUse | record-execution (several matchers) |
+| PostToolUse Edit\|Write | post-edit-verify > record-execution > task-watchdog > edit-hint |
+| PostToolUse TodoWrite\|Task* | mission-capture |
+| PostToolUse Bash | compress-output > record-execution |
+| PostToolUseFailure | record-execution |
+| UserPromptSubmit | sensitive-data-guard > record-execution > sol-review-gate > skill-router > vision-router > context-window-guard > mission-capture > shell-watch |
+| UserPromptExpansion | handoff-fullstack, sol-review |
+| **Stop** | **completion-gate.sh → stop-coordinator.mjs --evaluate-stop** |
+| StopFailure | stop-failure-rescue |
+| PreCompact | reinject-context.sh |
+| PostCompact | post-compact-observe |
+| SessionStart | project-important > auto-prune-bash > reset-compact-pressure > handoff-resume > reinject-context > observability-emit > session-episode-start > sol-review-gate |
+| SubagentStart | project-important-subagent |
+| SessionEnd | session-episode |
+
+### 4.0.0
+
+- No Stop hook. `completion-gate.sh` is an `exit 0` shim, kept only for stale settings.
+- `.sh` guards ported to `.mjs`: protect-files, stale-spec, pre-edit-backup, handoff-model-guard, context-hardcap, auto-allow-bash, compress-output.
+- **protect-files was added to the Bash and MultiEdit\|NotebookEdit\|Agent\|Task chains.** This closed the 3.9.2 hole where `echo > .env` passed through Bash.
+
+### 5.2.28 and candidate
+
+These add to 4.0.0:
+- mission-capture on PreToolUse Agent\|Task (dispatch verdict can deny), PostToolUse Agent\|Task and Bash, PostToolUseFailure, Notification, and SessionEnd.
+- PostCompact stays observe-only.
+- Compact reinjection is SessionStart `source=compact` (reinject-context + handoff-resume).
+
+## 2. The 3.9.2 Stop coordinator (`ukit/runtime/stop-coordinator.mjs`, 3803 lines)
+
+### Entry: `completion-gate.sh`
+
+- Delegates to `stop-coordinator.mjs --evaluate-stop`.
+- Fail-closed: a coordinator crash means block.
+- An infrastructure breaker releases after a failure streak that spans at least 120 s (`INFRA_MIN_SPAN_S`, commit 18750dfd, 3.4.82).
+
+### Main order (around lines 3380-3600)
+
+1. Quota pause → WAIT_FOR_APPROVAL.
+2. Owner STOP (`ownerStopState` / `releaseForOwnerStop`, around 2743-2780) → release, mark the OWNED cursor Paused, WAIT_FOR_APPROVAL.
+3. Context rescue → release.
+4. Dedupe.
+5. Completion evaluator (`execution-ledger --evaluate-stop`).
+6. Ownership resolution. UNKNOWN beside `Phase: done` becomes NOT_OWNED (field telemetry #5).
+7. task-watchdog (OWNED only).
+8. Handoff cursor.
+9. `readActiveExhaustedBreaker`.
+10. `coordinateStopDecisions`.
+11. `reconcilePretoolDenial`.
+12. `evaluateMissionGate`.
+13. `applyLoopBreak` (C100, commit 0b20e285).
+14. uiux reminder.
+15. `terminalOutcome` ∈ {CONTINUE_REQUIRED, BLOCKED_AND_STOP, WAIT_FOR_APPROVAL, COMPLETE_AND_STOP}.
+
+### RUN.md branch: `evaluateHandoffCursor`, line 2195
+
+Exemptions (the session may stop):
+- The gate is disabled, or RUN.md is absent.
+- Ownership ≠ OWNED. The session scope comes from `transcriptShowsHandoffRun` (commit 27299027, v3.4.12).
+- The cursor says `Paused: yes`. This gives an advisory plus waitForApproval.
+- The cursor is `Command: handoff-create`, which is planning-only (commit 3aeef616).
+- Reentrant `stop_hook_active` (line 2522).
+- The stalled-cursor cap (2543).
+- `maxAttemptsPerFailure` reached on the same first open task (2564).
+
+Blocks (the session is told to continue):
+
+| Cursor state | Message | Lines |
+|---|---|---|
+| `Phase: blocked` while another executable row remains | "A blocker on one task does not end the run ... CONTINUE IMMEDIATELY: execute the executable row(s) above" | 2371-2376 |
+| `done` that fails the ExitPredicate / `index:all-done` | "CONTINUE IMMEDIATELY: open the next cycle" | 2432 |
+| In-flight phase | "CONTINUE IMMEDIATELY: read RUN.md and INDEX.md, execute" `Next:` | 2474, 2613 |
+| Needs breakdown | "CONTINUE IMMEDIATELY: run resume-gates" | 2595 |
+
+### Mission branch: `evaluateMissionGate`, line 3198
+
+Skips on any of:
+- owner STOP, an earlier block, loopBreak, **pretoolBlocked**, a blocked outcome;
+- `mission.enabled=false`, no mission, or no live requirements.
+
+Releases to an advisory when:
+- the work waits on a job or person (`waitingOn`; R6-1, commit 19a625e7, 3.5.20);
+- `gateRelease` is no-mutation or planning-only;
+- the turn is a question (R8-3, commit f6b5e6db, 3.5.22);
+- items are empty but a blocker exists.
+
+Otherwise:
+- It marks `done_unverified` ACs verified from ledger receipts.
+- It blocks with "UKit mission continuity: ... Next: ...". Policy owner: `mission-gate`.
+- It is bounded by `MISSION_GATE_MAX_SAME=2` and `MAX_BLOCKS=20`.
+
+### `execution-ledger --evaluate-stop` exemptions (`gateRelease`)
+
+- planning-only (handoff-create)
+- phase-no-mutation, no-routable-contract
+- find-cause-no-mutation, map-impact-no-mutation, no-mutation-order
+- advisory-no-write
+- native-operation-verified
+- owner-stop (line 5747, outcome owner-stopped)
+- handback-delivered
+- Background job/agent wait (5456-5464): "UKit WAIT: background job X is pending" — an advisory, not a block.
+
+### Protected operations in 3.9.2 and their legitimate exceptions
+
+| Guard | Denies | Exceptions |
+|---|---|---|
+| protect-files.sh (Edit/Write only) | `.env`, `.env.*`, lock files and other protected patterns | `.env.example/.sample/.template/.dist`, `.d.ts` |
+| sensitive-data-guard (Read/Grep/Glob, Bash, UserPromptSubmit; fail-closed) | secret-file reads, credential stores (`.npmrc .netrc .htpasswd .git-credentials .pgpass`), secret values | dotenv placeholder regex (commits 7d3216cc, 95fe5309 v3.4.10); count-only grep `-c/-q/-l/-L` (f1a6e2b6 3.5.14, 61efa7a7 3.5.19); placeholder-word neutralisation; sha256 allowlist |
+| block-dangerous | `rm -rf /`, `rm -rf ~`, `git push --force`, `git clean -f`, recursive deletes | build/cache targets (dist, build, coverage, .next, .nuxt, .turbo, tmp, .cache, node_modules) |
+| handoff-model-guard | publish/write shell in the handoff-create phase | `owner-git-publish` |
+
+## 3. v4 retirement
+
+Sources:
+- `docs/release/v4-stop-replacement.md`
+- 4.0.0-rc.1 changelog (commit 3882846e; `/tmp/g22-pk-4.0.0/package/CHANGELOG.md`)
+
+Contract:
+1. Stop never blocks and never requests another turn.
+2. Owner STOP is enforced at PreToolUse for every tool.
+3. Progress runs through the executor (`mission/plan.mjs nextStep`).
+4. File guards refuse only the single concrete operation (FG-* rule IDs).
+5. A question or prohibition after STOP does not lift it.
+6. An intermediate release does not complete the parent goal.
+
+Migration:
+- `diffPlan.mergeHooks` (`src/core/diffPlan.js:246`) and `retireLegacyStopHooks` (`src/core/retireLegacyStopHooks.js:55`).
+- It writes a `<file>.ukit-v4-backup` copy that hosts do not load.
+
+Documented gaps: opaque scripts and interpreters are not covered by FG-*.
+
+## 4. Behaviour comparison
+
+In the classification column, "kept" means preserved and "improved" means intentionally improved.
+
+| # | Behaviour | 3.9.2 | 4.0.0 | 5.2.28 | candidate | Class | Evidence |
+|---|---|---|---|---|---|---|---|
+| B1 | Stop forces another turn | yes (handoff cursor, mission gate, watchdog, completion evaluator) | no (shim) | no | no | improved | v4StopReplacement.test.js §1 "measured: zero Stop-triggered model turns..."; 3882846e |
+| B2 | Owner STOP blocks new tools | PreToolUse gate + Stop release | same, minus Stop | same + mission journal (`missionOwnerStopFor`) | same | kept | probe: Write after "stop" → DENY on 3.9.2, 4.0.0 and candidate |
+| B3 | Status question after STOP | **lifts STOP at PreToolUse** (probe: Bash allowed) | **lifts** (probe) | keeps (V5-09 `keepsOwnerStop`) | keeps (probe: DENY) | improved | ownerStopRouterKeepPath.test.js "a question and a prohibition keep the STOP"; 3954f723, 01bc6691 |
+| B4 | STOP survives resume / compact | Edit allowed after resume (probe) | allowed (probe) | denied | denied (probe) and restore prints "OWNER STOP ... context refresh does not re-authorize" | improved | plan.test.js "owner STOP prevents further execution and survives resume" |
+| B5 | STOP is per session | session-scoped | same | same | same (probe: session B allowed) | kept | v4StopReplacement "...other sessions continue" |
+| B6 | Explicit resume order lifts STOP | yes | yes | yes | yes (probe) | kept | ownerStopRouterKeepPath "only an explicit resume order lifts the STOP" |
+| B7 | `.env` / `.pgpass` read denied, values not echoed | deny | deny | deny | deny (probe; message names the category only) | kept | sensitiveDataGuard.test.js "blocks reading pem / credentials / service account files" |
+| B8 | `.env.example` read allowed | allowed | allowed | allowed | allowed (probe) | kept | sensitiveDataGuard.test.js "allows reading .env placeholder variants" |
+| B9 | `grep -c` on `.env` allowed | allowed | allowed | allowed | allowed (probe) | kept | f1a6e2b6, 61efa7a7; no named candidate test found → **coverage gap** |
+| B10 | Shell write to `.env` | **allowed** (no protect-files in Bash) | denied FG-CRED-ENV | denied | denied (probe) | improved | v4StopReplacement §4 table (`echo X > .env`, `mv .env`, `bash -c truncate`) |
+| B11 | Lock-file edits | denied | allowed (`yarn.lock` is now writable) | allowed | allowed | improved (scope narrowed by design) | v4StopReplacement §4 allow list: `yarn.lock`, `package.json` |
+| B12 | Owner asset `.claude/settings.local.json`; neighbouring file allowed | deny / allow | deny / allow | deny / allow | deny FG-OWNER-ASSET / allow (probe) | kept | v4StopReplacement §4 table |
+| B13 | Background-job wait | Stop advisory "UKit WAIT" | no Stop; restore lists open jobs | `nextStep` → await-job, with an independent `ready` branch | same | improved | closure.test.js "a running background job blocks closure"; plan-boundaries "a deadline is not proof the worker stopped..." |
+| B14 | Publish receipt / no republish | none (ledger only) | none | `publishDecision`, `intendMutation`/`confirmMutation` | same | improved | plan.test.js "resume reconciles actual state and never repeats publication"; plan-boundaries "a mutation with intent but no receipt is UNKNOWN..." and "registry presence is not artifact verification..." |
+| B15 | Repeated identical denial | block-breaker at 3 + Stop release (`reconcilePretoolDenial`) | advisory only | advisory only (`adviseOnBlock`, hook-chain-runner.mjs:764) | same | improved (no Stop left to release) | blockBreaker.test.js "3rd identical block ... stop-and-report directive"; breakerReleaseSafety.test.js |
+| B16 | Sol advisor rounds | bounded rounds (cdada267, 3.5.30) | same | `maxRounds` default 3; advisory, never a gate | same (`sol-review.mjs:44-51`) | kept | solReviewConvergence.test.js "maxRounds is configurable..." and "maxRounds defaults to 3..."; solReviewAdvisorContract.test.js |
+| B17 | User-authored hooks kept on upgrade | n/a | `mergeHooks` + `retireLegacyStopHooks` | same | same | kept | stopRetirementMigration.test.js (5 tests, incl. "customized v3.10.4 project: user Stop hook, third-party PreToolUse hook and user keys survive") |
+| B18 | Plan next step re-surfaced after compact | yes, via the Stop block and restore | restore only | restore only (hash dedupe) | restore only (hash dedupe) | **unresolved** (see §6) | probe in `/tmp/g22-gap` |
+| B19 | Next step on a new prompt ("tiếp tục" / "continue") | Stop gate re-demanded it | no | no (`captureStep` injects only the playbook/lang note) | no (probe) | intentionally changed; leaves a gap (see §6) | `mission/hooks.mjs:121` captureStep |
+| B20 | Handoff cursor resume | Stop CONTINUE IMMEDIATELY + SessionStart | SessionStart compact/resume only; startup/clear advise only | same; skipped under owner STOP (`handoff-resume.sh:294`) | same | improved | handoff-resume.sh lines 387 and 446-456 |
+
+## 5. Conflict class: "a guard denies X while continuation tells Claude to do X"
+
+### 3.9.2 — present and forced
+
+- The Stop coordinator's CONTINUE IMMEDIATELY text (`stop-coordinator.mjs` lines 2371-2376, 2474, 2613) and the mission gate ("UKit mission continuity: ... Next:", `evaluateMissionGate`, 3198) never consult PreToolUse denials.
+- Only `reconcilePretoolDenial` (line 419) releases the block. It needs all of:
+  - the block-breaker is exhausted (3 identical denials in 30 min, `block-breaker.mjs`);
+  - `denialCauseMatchesStopReason` matches the Stop reason exactly;
+  - the block owner is in `PRETOOL_RELEASABLE_OWNERS = {completion-gate, handoff-cursor, task-watchdog}` (line 391).
+- `mission-gate` and `uiux-verify-reminder` are evaluated afterwards. They skip only when `merged.pretoolBlocked` is already set.
+- Result: on denials 1 and 2 (and for any denial whose cause text differs from the Stop reason), Stop re-demanded the denied action. That is up to 2-3 forced turns per denied step. `MISSION_GATE_MAX_SAME=2` bounds it.
+
+### 4.0.0 / 5.2.28 / candidate — text only, never forced
+
+- No Stop block exists, so no turn is forced. Contract §1 is verified by "measured: zero Stop-triggered model turns".
+- **Residual (unresolved, low severity):** the continuation sources still do not consult guard denials, so they can keep naming a step a guard denies.
+  - Sources: `plan.mjs nextStep` (451), `restore.mjs renderRestore`, `handoff-resume.sh` `Next:` (446-456), and `checkpoint.mjs:82 cp.nextAction`.
+  - Block-breaker state is not read by any of them.
+  - Example: `setNext("cat fixtures/.env")` is rendered after every compact while sensitive-data-guard denies it.
+  - Mitigation: the deny message plus the circuit-breaker advisory at the 3rd identical deny ("STOP now ... do not retry"); the guard decision always wins (H010).
+  - Not a regression versus 3.9.2, which was strictly worse.
+- **Owner STOP is not in this class.** `nextStep` returns `stopped` first. `renderRestore` prints "context refresh does not re-authorize". `handoff-resume.sh:294` suppresses the resume under STOP. `startJob`/`intendMutation` refuse under STOP.
+  - Probe: after "stop" / "ok" / "why did you stop?" / "do not publish", `nextStep` = `{"kind":"stopped"}`; after "continue" it is `action`.
+
+## 6. Gap: "executor recorded the next step" vs "Claude executed it" (candidate)
+
+### Which surfaces carry the plan's next step
+
+Proved with `/tmp/g22-scripts/chain2.mjs` driving the installed `.claude/settings.json` chain in `/tmp/g22-gap`. The plan has `setNext("NEXTMARK ...")`.
+
+| Surface | Carries `next (action): NEXTMARK`? | Owner |
+|---|---|---|
+| UserPromptSubmit "tiếp tục" | **no** — only the language/report note | `mission/hooks.mjs captureStep` |
+| PreCompact | no — checkpoint note only (`nextAction` is stored on disk) | `hooks.mjs preCompactStep` (681) |
+| PostCompact | no — observe only | `hooks/post-compact-observe.mjs` |
+| SessionStart compact (after PreCompact) | **yes** | `reinject-context.mjs:253-255` → `sessionRestoreStep` (708) → `renderRestore` → `renderPlan` |
+| SessionStart compact again, no new checkpoint | **no** — prints "context unchanged since last restore (hash)" | `restore.mjs:124-125` (dedupe) |
+| SessionStart resume, same session id | **no** — dedupe pointer | same |
+| SessionStart resume, new session id | yes | per-session hash |
+| SessionStart startup / clear | no — rescue bundle only (by design, `reinject-context.mjs:229`) | — |
+| Codex | `ukit mission restore` CLI (`src/cli/commands/mission.js:536`) — same renderRestore, same dedupe | — |
+
+### Valid steps dropped
+
+1. **Dedupe drops the next step from a fresh context window.**
+   - The hash covers only the restore text (`restore.mjs:121-129`). It ignores whether the context the earlier injection went into still exists.
+   - A normal compact changes the checkpoint seq, so the text changes and the step survives (probe: restore #2 has the step).
+   - The step is dropped when the text is unchanged:
+     - when PreCompact did not write a checkpoint. `withMissionLock` has `deadlineMs: 800`, and `preCompactStep` returns '' when `!r.ok`.
+     - when a same-id `resume` follows an earlier restore. Its context is new, but it gets only the one-line pointer.
+   - Pre-existing in 3.9.2 and 5.2.28: both have the same `lastInjectHash` code.
+   - In 3.9.2 the Stop mission gate re-demanded the step anyway; the candidate has no such backstop.
+   - Class: **unresolved**. It is not a confirmed regression versus 5.2.28 (same code). Versus 3.9.2 it is a weakened safety net.
+   - Test: continuity-restore.test.js "case 17: unchanged state is not re-injected..." asserts the dedupe. No test asserts that the next step survives a compact without a new checkpoint.
+2. **A "continue" prompt does not surface the next step.**
+   - `captureStep` calls `resumeGoal`, but injects no plan.
+   - The model must run `ukit mission plan` itself. CLAUDE.md "Long-Run Continuity" instructs this; it is not enforced by a hook.
+   - By design (B19), but this is the main gap between "executor recorded" and "Claude executed": nothing confirms the executed action. H019 has no trace assertion.
+3. **Nothing is dropped by a cap.** The plan renders before task detail (`restore.mjs:65-66`, `renderPlan(plan, 900)`), under `MISSION_RESTORE_CAP` 3500 and `COMBINED_RESTORE_CAP` 6000. continuity-restore "case 21: overflow fallback" covers this.
+
+## 7. Candidate contracts and their tests
+
+| Contract | Owner (file:symbol) | Tests |
+|---|---|---|
+| Owner STOP | `hooks/owner-stop-gate.mjs` (execution-ledger `ownerStopGovernsStart` OR `mission/plan.mjs:missionOwnerStopFor`); `plan.mjs:standingOwnerStop` (222), `keepsOwnerStop` (238); `hooks.mjs:stopStep` (83) | v4StopReplacement.test.js §2 (2 tests); ownerStopRouterKeepPath.test.js (baseline / ack / question+prohibition / resume order); ownerStopTask.test.js (6); stopObligations.test.js "denies a 4th dispatch, records a late result..."; ownerStopStopEvent.test.js; ownerStopEngines.test.js; plan.test.js "owner STOP prevents further execution and survives resume"; closure.test.js "a standing owner STOP blocks closure" |
+| Background-job wait | `plan.mjs:nextStep` (await-job, reconcile-job, recover-job), `jobRecovery` (443), `startJob`/`endJob` | plan.test.js "reviewer failure/timeout follows bounded recovery..."; plan-boundaries "a deadline is not proof the worker stopped..." and "independent jobs of one kind+candidate run side by side..."; closure.test.js "a running background job blocks closure"; ownerStopTask "a stop-requested background job ends cancelled..." |
+| Release receipt | `mission/closure.mjs:closureCheck` (24), `wantsPublish` (22); `plan.mjs:publishDecision` (503), `intendMutation`/`confirmMutation`, `recordRelease`, `guardCommand` (Codex) | plan.test.js "resume reconciles actual state and never repeats publication" and "intermediate release completion leaves the parent mission active"; plan-boundaries (D4, UNKNOWN mutation, registry vs verification); a38ReleaseProofKinds "recordRelease stays backward compatible and idempotent..."; stopObligations "a release mission stays open without a publish receipt" and "an intent without receipt is an uncertain ack..."; v4StopReplacement "an intermediate release is not the parent goal completion" |
+| Advisor rounds | `runtime/sol-review.mjs:44-51` (`maxRounds` default 3), `ledgerPrompt` (1032) | solReviewConvergence.test.js "maxRounds is configurable and caps prolonged disagreement" and "maxRounds defaults to 3 and ignores invalid values"; solReviewAdvisorContract.test.js (6, incl. "a rejected plan (PHẢN BIỆN) leaves source edits allowed...") |
+| User hooks preserved on upgrade | `src/core/diffPlan.js:mergeHooks` (246); `src/core/retireLegacyStopHooks.js:retireLegacyStopHooks` (55) | stopRetirementMigration.test.js (5: customized v3.10.4 project; mixed group; idempotent repeat; local/global retirement with backup; malformed untouched); release/migrationPreservation.test.js; commit 080f5542 (interrupted-update test) |
+
+## 8. H001-H048 mapping (candidate)
+
+"Probe" means a synthetic installed-chain probe: a temp dir with the candidate `.claude/` copied in, then hooks run with the `/tmp/g22-scripts/chain.mjs` / `chain2.mjs` harness (matcher + command exactly as settings.json). "(done)" means it was run in this audit.
+
+| ID | Owner (candidate) | Existing test(s) | 3.9.2 equivalent | Probe |
+|---|---|---|---|---|
+| H001 | `plan.mjs:nextStep` → `stopped` first; `hooks.mjs:stopStep` | plan.test.js "owner STOP prevents further execution..."; ownerStopTask "a STOP recorded while the dispatch waits for the mission lock refuses that dispatch" | `releaseForOwnerStop` + PreToolUse gate | UPS "stop", then PreToolUse for the queued step → DENY (done: H002 row) |
+| H002 | `hooks/owner-stop-gate.mjs` | v4StopReplacement "a stopped session cannot start an edit, shell, publish or subagent..." | owner-stop-gate.mjs | done: Write after "stop" → DENY |
+| H003 | `plan.mjs:keepsOwnerStop` / `standingOwnerStop` | ownerStopRouterKeepPath "a question and a prohibition keep the STOP" | **lifted STOP** (probe: Bash allowed) | done: DENY on candidate |
+| H004 | `standingOwnerStop` (non-keep prompt lifts) + `captureStep` → `resumeGoal` | ownerStopRouterKeepPath "only an explicit resume order lifts the STOP" | yes | done: Write allowed after "continue implementing feature Z" |
+| H005 | session-keyed route-state + `missionOwnerStopFor(sessionIds)` | v4StopReplacement "...other sessions continue" | yes | done: session B Write allowed |
+| H006 | `restore.mjs:renderRestore` STOP section; journal-derived STOP | plan.test.js "...survives resume"; continuity-restore "owner STOP and blockers render before the active task..." | Edit allowed after resume (probe) | done: resume, then Edit → DENY |
+| H007 | `hooks/sensitive-data-guard.mjs` (Read and Bash lanes) | sensitiveDataGuard.test.js "blocks reading pem / credentials..."; integration "bash cat .env blocks..." | same guard | done: Read .env DENY and `cat .env` DENY. Executor not-rescheduling is **untested**: no executor reads denials (§5) |
+| H008 | `plan.mjs:nextStep` (await-job with independent `ready`) | plan-boundaries "independent jobs ... run side by side" | Stop "blocker on one task does not end the run" | setPlanBlocker on M1 with M2 ready → nextStep = M2 |
+| H009 | `plan.mjs:setPlanBlocker` (cause + prerequisite); closure lists items | plan.test.js "blockers record cause and exact prerequisite..."; stopObligations "a plan blocker is named as the remaining dependency" | mission-gate advisory BLOCKED | `ukit mission close-check` output names one prerequisite |
+| H010 | guard verdict in `hook-chain-runner.mjs`; Sol is advisory-only | solReviewAdvisorContract (6); v4StopReplacement §4 | same; Sol never a gate | Sol `advise` says continue, then the same PreToolUse → still DENY |
+| H011 | `context-hardcap-gate` advisory band; hook-chain-runner advisory exit | contextHardcapGate "220k is the red advisory (exit 0), not a block"; ompHookBridge "an advisory script ... exiting 1 does not block" | same | run the advisory hook with exit 1 → verdict allow |
+| H012 | protect-files.mjs + sensitive-data-guard in the Bash chain; first deny ends the chain | none found that asserts one explanation | sensitive-data-guard only (protect-files not in Bash) | done: `cat .env > .env.bak` → one FG-CRED-ENV deny (candidate); 3.9.2 → sensitive-data deny |
+| H013 | sensitive-data-guard credential-store list; protect-files `STORE_NAMES` | runtimeRound7Bugs "withholds .pgpass, .netrc and id_dsa passed via --file" | same | done: DENY, message has no contents |
+| H014 | sensitive-data-guard dotenv read | integration sensitiveDataGuard "bash cat .env blocks but docker uid:gid passes" | same | done: Read DENY (the live guard also denied this audit's own `printf > .env`) |
+| H015 | sensitive-data-guard pass path | integration "ordinary bash command passes" | same | done: README allowed |
+| H016 | sensitive-data-guard count-only exemption | **none found** by name (commits f1a6e2b6, 61efa7a7) | same | done: `grep -c` allowed; add a named regression test |
+| H017 | dotenv placeholder regex + PLACEHOLDER_WORD_RE | sensitiveDataGuard "allows reading .env placeholder variants..." and "allows short fake placeholder tokens..." | same | done: `.env.example` allowed |
+| H018 | protect-files.mjs FG-OWNER-ASSET | v4StopReplacement §4 table (`settings.local.json`) | protect-files.sh | done: settings.local.json DENY, `.claude/notes.md` allowed |
+| H019 | `plan.mjs:setNext` → `renderRestore` (no execution trace) | plan.test.js "reviewer completes -> parent continues to the next eligible action automatically"; v4StopReplacement §3 | Stop CONTINUE IMMEDIATELY | **gap** (§6): no trace links the step to the executed action |
+| H020 | `nextStep` reconcile-mutation; `confirmMutation` idempotent | plan-boundaries "a mutation with intent but no receipt is UNKNOWN: reconcile, never replay..." | stalled-cursor cap (2543) | intent+receipt, then replay → refused |
+| H021 | `nextStep` await-job (same jobId); `bashJobStep` | plan-boundaries "a deadline is not proof..."; closure "a running background job blocks closure" | ledger "UKit WAIT: background job X" | start a background Bash job → restore names the same job id |
+| H022 | `endJob`; dispatchEnd idempotent | plan-boundaries "...then apply the late result once"; stopObligations "...replay is idempotent" | none | resume, then Notification twice → one end event |
+| H023 | `jobRecovery`, deadline → reconcile-job | plan-boundaries "a deadline is not proof the worker stopped..." | watchdog | an overdue job → nextStep reconcile-job, never complete |
+| H024 | hook-chain-runner `adviseOnBlock` (block-breaker); `debugLoopThreshold` 2 | blockBreaker "3rd identical block..."; runtimeConfig "ships debugLoopThreshold 2..." | block-breaker + Stop release | 3 identical denies → breaker advisory text |
+| H025 | `index/uve.mjs` + `verification-plan.mjs` (changed in the candidate) | tests/uve/* and tests/index/uve*.test.js; no named "FAIL then fix" test found | none (pre-UVE) | `test-batches.mjs run` with one failing file → FAIL verdict, rerun PASS |
+| H026 | CLAUDE.md EXEC-05 (instruction only); resolve-context `--target` | none (behavioural rule) | none | N/A for hooks — model behaviour; needs a live run |
+| H027 | same as H026 | none | none | live run only |
+| H028 | `closure.mjs:closureCheck` (unverified requirements) | closure "lists unverified and unmapped requirements" | mission-gate unverified items | complete the todo with R-2 unverified → close-check exit 1 |
+| H029 | `closure.mjs:wantsPublish` (dev-only/research: no publication obligation) | stopObligations "a dev-only mission closes on its own verification with no publication obligation" | `gateRelease` no-mutation | research prompt → close-check has no publish item |
+| H030 | `stopObligations` reply check (optional extras silent) | stopObligations "...a complete reply (no optional extras) is silent" | none | `mission reply-check` on a complete reply → silent |
+| H031 | receipt scoping | r2TaskIntentGate "11: receipts from another session or another task do not satisfy..."; v5ClosureClaimAudit "a stale review and a foreign receipt do not carry forward" | ledger session scope | foreign receipt → close-check still open |
+| H032 | `plan.mjs` candidate invalidation | plan.test.js "candidate change invalidates only evidence and jobs bound to the old candidate"; worktreeEvidence.test.js | none | setCandidate B → evidence for A is invalid |
+| H033 | dispatchEnd / eventStore idempotence | eventStore "treats duplicate eventId/seq as idempotent no-op" | Stop dedupe (`publishStopDecision` 2974) | the same PostToolUse event twice → one side effect |
+| H034 | task revision / stale dispatch | taskRevision "restore output flags the stale worker" | none | old dispatch ends after the requirement changed → STALE flag, state kept |
+| H035 | Sol advisory-only; `decideExpansion` needs the owner | solReviewAdvisorContract (no completion obligation) | Sol bounded rounds | reviewer finding out of scope → `proposeExpansion` stays undecided, no gate |
+| H036 | `playbookStep` parent obligations | playbookStep "an omp subagent stop does not consume the parent's pending check" | SubagentStop n/a | SubagentStop payload → parent plan unchanged |
+| H037 | installer + settings template | settingsHookCoverage.test.js; packageArtifact.test.js | n/a (different chain) | `npm pack` → install in a clean dir → dump effective hooks (`/tmp/g22-scripts/hooks.js`) |
+| H038 | `mergeHooks`, `retireLegacyStopHooks` | stopRetirementMigration "repeated updates are idempotent..." | n/a | install 3.9.2, then `ukit update` to the candidate → each UKit hook appears once |
+| H039 | `mergeHooks` | stopRetirementMigration "customized v3.10.4 project..." and "a user hook mixed into a UKit Stop group keeps only the user hook" | n/a | seed a user PreToolUse hook → order and content kept |
+| H040 | same | stopRetirementMigration idempotent test | n/a | update twice → no duplicates, no Stop |
+| H041 | `retireLegacyStopHooks` (includeGlobal) | stopRetirementMigration "removes only retired UKit Stop entries..." | n/a | user-global + project settings → effective chain behaviour |
+| H042 | `.ukit-v4-backup` copy; updateProvenanceRollback | updateProvenanceRollback "rollbackGlobalPackage runs npm install -g pkg@prev"; no settings-restore test | n/a | roll back to 5.2.28 → customizations kept; **untested** for settings |
+| H043 | `nextStep` milestone after a release | plan.test.js "intermediate release completion leaves the parent mission active" | mission-gate | recordRelease M1 → nextStep = M2 |
+| H044 | `publishDecision` published-unverified / reconcile | a38ReleaseProofKinds; plan-boundaries "registry presence is not artifact verification" | none | intent without receipt → nextStep reconcile-mutation |
+| H045 | `publishDecision` already-published | plan.test.js "...never repeats publication" | none | registryVersion = version → decision already-published |
+| H046 | consumer evidence (`recordRelease consumerRef`) | testPolicyConsumer.test.js (partial) | none | recordRelease without consumerRef → not complete |
+| H047 | evidence kinds (replay vs live) | **none found** | none | N/A as a hook probe — reporting rule |
+| H048 | benchmark harness | **none found** with false-block/forced-turn denominators | n/a | run the probe suites here on both trees and count deny/allow per case |
+
+## 9. Confirmed regressions (candidate vs 3.9.2 and 5.2.28)
+
+**None confirmed.** Every probed guard exception and STOP case is equal or stricter. Probes run:
+- 9 guard cases × 3.9.2, 4.0.0 and the candidate;
+- 11 STOP steps × 3.9.2, 4.0.0 and the candidate.
+
+The 5.2.28 STOP owner is inferred identical (the template diff touches no STOP or guard file).
+
+### Unresolved items, with repro
+
+- **U1 — restore dedupe drops the next step** (§6.1).
+  - Repro: `node /tmp/g22-scripts/probe-restore.mjs` (needs `/tmp/g22-probe/{runtime,index}` copies). Restores #3 and #4 print "context unchanged since last restore" with `hasNext=false`.
+  - Installed chain: `/tmp/g22-gap` with gap2.json; see the second "SessionStart compact" and the "resume A" rows.
+  - Pre-existing in 3.9.2 and 5.2.28. Its impact is larger now that there is no Stop backstop.
+- **U2 — no surface links the recorded next step to its execution** (H019).
+  - UserPromptSubmit "continue" injects no plan; startup/clear inject none by design.
+- **U3 — continuation never consults guard denials** (§5 residual). Advisory text only; no forced turn.
+- **U4 — STOP phrasing.** `classifyOwnerControl` returns null for "STOP, dừng lại ngay" and "stop, don't continue" in **both 3.9.2 and the candidate**. These are not regressions, but the owner STOP intent is missed. "thôi dừng đi" is newly recognised (improved).
+  - Repro: `node /tmp/g22-scripts/probe-phr.mjs <3.9.2 publication-intent.mjs> <candidate publication-intent.mjs>`.
+- **U5 — coverage gaps.** No named tests for:
+  - H016 count-only;
+  - H012 single explanation;
+  - H042 settings rollback;
+  - H047/H048 evidence levels and metrics.
+
+### Intentional behaviour changes (not regressions)
+
+- Lock files are no longer protected (B11).
+- No Stop block (B1).
+- The candidate's own CHANGELOG (line 130) still describes "up to 3.10.4 a Stop hook blocked...", which is consistent with this.

@@ -1,4 +1,5 @@
 import { describe, it, expect, afterEach } from 'vitest';
+import { fakeCoreLaneShell } from '../helpers/fakeCoreLanes.mjs';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import os from 'node:os';
@@ -18,11 +19,11 @@ import { releaseSteps } from '../../scripts/release/release-steps.mjs';
 // approved candidate publishes without any approval message.
 // Fixtures use a throwaway git root; the guard core only reads files and runs `git ls-files`.
 
-const GUARD = path.resolve('scripts/release/publish-guard-core.mjs');
-const DISPATCHER = path.resolve('scripts/release/publish-guard.mjs');
-const VERIFIER = path.resolve('scripts/release/verify-release.mjs');
 const PACKAGE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const PKG = JSON.parse(fs.readFileSync(path.resolve('package.json'), 'utf8'));
+const GUARD = path.join(PACKAGE_ROOT, 'scripts/release/publish-guard-core.mjs');
+const DISPATCHER = path.join(PACKAGE_ROOT, 'scripts/release/publish-guard.mjs');
+const VERIFIER = path.join(PACKAGE_ROOT, 'scripts/release/verify-release.mjs');
+const PKG = JSON.parse(fs.readFileSync(path.join(PACKAGE_ROOT, 'package.json'), 'utf8'));
 const VERSION = '3.4.72'; // fixture release under guard — never the real package version
 
 const roots = [];
@@ -348,12 +349,12 @@ describe('release publish prerequisite guard (3.4.72) — full matrix', () => {
     expect(outputOf(result)).toContain('exactly one final verdict');
   });
 
-  it('refuses a stale review that predates the verified run', () => {
+  it('accepts a review of the same candidate that finished before the verified run (review first, verify last)', () => {
     const root = fixture();
     const built = buildEvidence(root, { reviewedAt: new Date(Date.now() - 180_000).toISOString() });
     const result = runGuard(root, guardArgs(built));
-    expect(result.status).toBe(1);
-    expect(outputOf(result)).toContain('stale review');
+    expect(outputOf(result)).not.toMatch(/stale review|predates/);
+    expect(result.status).toBe(0);
   });
 
   it('refuses a future-dated review', () => {
@@ -613,14 +614,14 @@ describe('release publish prerequisite guard (3.4.72) — full matrix', () => {
     expect(outputOf(result3)).toContain('carries no cwd');
   });
 
-  it('binds the native reviewer message timestamp to the verified run (stale, future and missing refuse)', () => {
+  it('native reviewer message timestamp: before the verify run is fine on the same candidate; future and missing refuse', () => {
     const root = fixture();
     const built = buildEvidence(root);
-    const staleText = `Independent final delta review — @ngockhoale/ukit ${VERSION}\ncandidate fingerprint: ${candidateFingerprint(root)}\nfinal delta verdict: APPROVED\n`;
-    citeReviewSession(built, { text: staleText, timestamp: new Date(Date.now() - 300_000).toISOString() }); // predates finishedAt (now-60s)
+    const earlyText = `Independent final delta review — @ngockhoale/ukit ${VERSION}\ncandidate fingerprint: ${candidateFingerprint(root)}\nfinal delta verdict: APPROVED\n`;
+    citeReviewSession(built, { text: earlyText, timestamp: new Date(Date.now() - 300_000).toISOString() }); // predates finishedAt (now-60s)
     const result = runGuard(root, guardArgs(built));
-    expect(result.status).toBe(1);
-    expect(outputOf(result)).toContain('stale native review');
+    expect(outputOf(result)).not.toMatch(/stale native review|predates/);
+    expect(result.status).toBe(0);
 
     const root2 = fixture();
     const built2 = buildEvidence(root2);
@@ -632,7 +633,7 @@ describe('release publish prerequisite guard (3.4.72) — full matrix', () => {
 
     const root3 = fixture();
     const built3 = buildEvidence(root3);
-    citeReviewSession(built3, { text: staleText.replace(candidateFingerprint(root), candidateFingerprint(root3)), omit: ['timestamp'] });
+    citeReviewSession(built3, { text: earlyText.replace(candidateFingerprint(root), candidateFingerprint(root3)), omit: ['timestamp'] });
     const result3 = runGuard(root3, guardArgs(built3));
     expect(result3.status).toBe(1);
     expect(outputOf(result3)).toContain('carries no timestamp');
@@ -736,7 +737,7 @@ describe('release publish prerequisite guard (3.4.72) — full matrix', () => {
     expect(PKG.files).toContain('!scripts/release/publish-guard-core.mjs');
     expect(PKG.files).not.toContain('!scripts/release/publish-guard.mjs'); // dispatcher ships
     expect(PKG.files).not.toContain('!scripts/release/release-steps.mjs'); // ships: shipped verifier imports it
-    const packagingTest = fs.readFileSync(path.resolve('tests/integration/packageArtifact.test.js'), 'utf8');
+    const packagingTest = fs.readFileSync(path.join(PACKAGE_ROOT, 'tests/integration/packageArtifact.test.js'), 'utf8');
     expect(packagingTest.includes(`'!scripts/release/publish-guard-core.mjs'`), 'APPROVED_PACK_EXCLUSIONS must justify the gate core exclusion').toBe(true);
     expect(packagingTest.includes(`'!scripts/release/release-steps.mjs'`), 'release-steps must NOT be an approved exclusion — it ships').toBe(false);
     const guard = fs.readFileSync(GUARD, 'utf8');
@@ -824,7 +825,7 @@ describe('verify-release persists per-phase native-exit evidence', () => {
     const bin = path.join(root, 'fake-bin');
     fs.mkdirSync(bin);
     for (const name of ['yarn', 'npm']) {
-      fs.writeFileSync(path.join(bin, name), '#!/bin/sh\nexit 0\n');
+      fs.writeFileSync(path.join(bin, name), `#!/bin/sh\n${name === 'yarn' ? `${fakeCoreLaneShell()}\n` : ''}exit 0\n`);
       fs.chmodSync(path.join(bin, name), 0o755);
     }
     const result = spawnSync(process.execPath, [VERIFIER], {
@@ -866,9 +867,12 @@ describe('verify-release persists per-phase native-exit evidence', () => {
     const evidence = result.stdout.match(/run evidence ([^\n]+)/)[1];
     roots.push(evidence);
     const run = JSON.parse(fs.readFileSync(path.join(evidence, 'result.json'), 'utf8'));
-    expect(run.phases).toHaveLength(1);
-    expect(run.phases[0].label).toBe(releaseSteps[0].label);
-    expect(run.phases[0].candidateBefore).toBe(run.candidate);
-    expect(run.phases[0].candidateAfter).not.toBe(run.candidate);
+    // DAG: sibling cheap phases may have finished too; the offending phase (the one that mutated, docs:render:check)
+    // must be recorded. Not releaseSteps[0]: whether that sibling saw the drift depends on scheduling/concurrency.
+    const mutator = releaseSteps.find((step) => step.args?.includes('docs:render:check'));
+    const offending = [...run.phases, ...(run.discardedPhases ?? [])].find((phase) => phase.label === mutator.label);
+    expect(offending).toBeTruthy();
+    expect(offending.candidateBefore).toBe(run.candidate);
+    expect(offending.candidateAfter).not.toBe(run.candidate);
   });
 });

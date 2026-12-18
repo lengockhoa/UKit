@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { reconcileStaleContract, evaluateCompletion } from '../../template_project/.claude/ukit/runtime/execution-ledger.mjs';
 
 const HOOK = path.resolve('template_project/.claude/hooks/skill-router.sh');
 const RUNTIME = path.resolve('template_project/.claude/ukit/runtime');
@@ -119,12 +120,13 @@ describe('stale classified contract is re-derived on continuation', () => {
     expect(back.routeSummary.executionContract.completionEvidence).toEqual(first.routeSummary.executionContract.completionEvidence);
   });
 
-  it('read-only/Bash-only task: the Stop gate reconciles a stale contract itself (router never re-runs without Edit/Write)', () => {
+  it('read-only/Bash-only task: stale contract is reconciled in-process (router never re-runs without Edit/Write)', async () => {
     route({ session_id: 'S1', prompt: READ_ONLY });
     tamper((s) => { s.routeSummary.executionContract.taskKind = 'MIXED'; s.routeSummary.executionContract.completionEvidence = ['write-evidence', 'operation-verification']; });
-    const stop = (id) => JSON.parse(String(spawnSync('node', [path.join(root, '.claude/ukit/runtime/execution-ledger.mjs'), '--evaluate-stop'], { cwd: root, env: { ...process.env, CLAUDE_PROJECT_DIR: root }, input: JSON.stringify({ session_id: id }), encoding: 'utf8' }).stdout || '{}').trim().split('\n')[0] || '{}');
-    const verdict = stop('S1');
-    expect(String(verdict.reason || '')).not.toMatch(/operation-verification/);
+    const state = shared();
+    const reconciled = await reconcileStaleContract(root, state);
+    const verdict = evaluateCompletion({ state: reconciled, ledger: {} });
+    expect(verdict.missingEvidence).not.toContain('operation-verification');
   });
 
 });

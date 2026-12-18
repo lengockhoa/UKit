@@ -27,7 +27,6 @@ import {
   probeHostAdapter,
   listHostAdapters,
 } from '../../../src/core/agentRuntime/adapters.js';
-import { buildHostCapabilityMap } from '../../../src/core/agentRuntime/runtimeSupport.js';
 import { createSupervisor } from '../../../src/core/agentRuntime/supervisor.js';
 import {
   deriveOperationState,
@@ -83,7 +82,7 @@ function laneSpec(lane, operationId, command) {
 
 describe('V-02 host adapter capability map', () => {
   it('every lane reports a completionApi and an honest status — never faked supported', () => {
-    const map = buildHostCapabilityMap();
+    const map = listHostAdapters();
     expect(Object.keys(map).sort()).toEqual([...HOST_NAMES].sort());
     for (const name of HOST_NAMES) {
       const entry = map[name];

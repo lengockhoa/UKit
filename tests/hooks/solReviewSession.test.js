@@ -6,9 +6,9 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { pathToFileURL } from 'node:url';
+import { pathToFileURL, fileURLToPath } from 'node:url';
 
-const ROOT = path.resolve('.');
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const RT = path.join(ROOT, 'template_project/.claude/ukit/runtime');
 const imp = (p) => import(pathToFileURL(path.join(RT, p)).href);
 const sol = await imp('sol-review.mjs');
@@ -336,4 +336,14 @@ describe('fix 6: gate blocks sol-review expansion without a session id', () => {
     expect(r.code).toBe(2); expect(r.stderr).toContain('không xác định được session');
     expect(fs.existsSync(path.join(tmp, '.ukit/storage/sol-review/default.json'))).toBe(false);
   });
+});
+
+describe('reviewer status diagnostics (V5-07 226)', () => {
+  const st = (t) => sol.reviewerStatus({ activeTaskId: 'T', tasks: { T: { jobs: [], review: {}, ...t } } });
+  it('idle without an active task', () => expect(sol.reviewerStatus(null).state).toBe('idle'));
+  it('running job', () => { const r = st({ jobs: [{ id: 'J1', phase: 'plan', status: 'running', startedAt: 'X' }] }); expect(r.state).toBe('running'); expect(r.nextAction).toMatch(/J1/); });
+  it('unavailable reviewer', () => { const r = st({ jobs: [{ id: 'J1', phase: 'plan', status: 'failed' }], plan: { reviewerUnavailable: { reason: 'quota exceeded' } } }); expect(r.state).toBe('unavailable'); expect(r.nextAction).toMatch(/own verification/); });
+  it('open findings', () => { const r = st({ review: { plan: { findings: [{ id: 'F-1', status: 'OPEN' }, { id: 'F-2', status: 'DISPUTED' }] } } }); expect(r.state).toBe('findings-open'); expect(r.nextAction).toMatch(/2 open findings \(F-1, F-2\)/); });
+  it('done after final verdict', () => expect(st({ final: { verdict: 'ĐẠT' } }).state).toBe('done'));
+  it('status CLI prints reviewer', () => { routeSidecar(SID, 'pending'); const o = JSON.parse(cli(['status', '--session', SID], NOHOST).stdout); expect(o.reviewer.state).toBe('idle'); });
 });

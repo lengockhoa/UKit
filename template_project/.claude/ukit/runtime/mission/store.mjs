@@ -8,6 +8,7 @@
 //   readActive(projectRoot) -> object
 //   appendJsonlSync(base, obj, {maxBytes}) -> bool          append+fsync, rotates base.jsonl -> base.NNNN.jsonl at 4 MiB
 //   readJsonl(base) -> object[]                             all segments in order; torn/corrupt lines skipped
+//   rechunkOversizedSegments(base,{maxBytes}) / maintainMissionLocked(root,mid) / needsRechunk(base)  split pre-cap huge segments
 //   repairTornTail(base) -> bool                            truncates a partial last line of the live segment
 //   claimPromptId(projectRoot, mid) -> "P-n"                lock-free, unique (O_EXCL claim files)
 //   withMissionLock(projectRoot, mid, fn, {deadlineMs=600}) -> {ok, value} | {ok:false, reason}
@@ -16,6 +17,7 @@
 //        goes to pending.jsonl (cap 500, oldest dropped) and {ok:false, spooled:true} is returned.
 //   drainSpool(projectRoot, mid) -> number of events applied (call under no lock; takes it itself)
 //   readEvents(projectRoot, mid, sinceSeq=0) -> events with seq > sinceSeq, sorted by seq, de-duplicated by id
+//   readEventsTail(projectRoot, mid, sinceSeq) -> {events, anchorSeq, anchorId}   cheap tail read for incremental folds
 //   readSnapshot(projectRoot, mid) / writeSnapshot(projectRoot, mid, obj) -> graph.json (atomic tmp+rename)
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -65,9 +67,15 @@ export function ensureMission({ projectRoot, sessionKey } = {}) {
     if (!active.activeMissionId) {
       active.activeMissionId = `M-${Date.now().toString(36)}${crypto.randomBytes(2).toString('hex')}`;
       created = true;
+      // V5-08 #198: the mission records the project root it was created in, so restore in a copied/relocated tree (or a
+      // store reused by another project) reports "repository root differs" before any write. Older stores have none: no check.
+      try { active.repoRoot = fs.realpathSync(projectRoot); } catch { active.repoRoot = path.resolve(String(projectRoot)); }
     }
-    const mid = active.activeMissionId;
     const key = reservedSafe(sessionKey || 'default');
+    // V5-08: a session already bound to a mission keeps it, so its prompts (an owner STOP above all) are journaled in the
+    // same mission the session map and the STOP gate read; only an unbound session joins the active mission.
+    const own = active.sessions[key]?.missionId;
+    const mid = own && fs.existsSync(missionDir(projectRoot, own)) ? own : active.activeMissionId;
     if (!active.sessions[key] || active.sessions[key].missionId !== mid) {
       active.sessions[key] = { ...(active.sessions[key] || {}), missionId: mid, lastSeq: active.sessions[key]?.lastSeq || 0 };
       created = created || false;
@@ -100,15 +108,126 @@ function rotate(base) {
   }
 }
 
-export function appendJsonlSync(base, obj, { maxBytes = SEGMENT_MAX_BYTES } = {}) {
+export function appendJsonlSync(base, obj, { maxBytes = SEGMENT_MAX_BYTES, raw = false } = {}) {
   try {
     fs.mkdirSync(path.dirname(base), { recursive: true });
     const live = `${base}.jsonl`;
     try { if (fs.statSync(live).size >= maxBytes) rotate(base); } catch { /* absent */ }
     const fd = fs.openSync(live, 'a');
-    try { fs.writeSync(fd, `${JSON.stringify(obj)}\n`); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+    try { fs.writeSync(fd, `${raw ? obj : JSON.stringify(obj)}\n`); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
     return true;
   } catch { return false; }
+}
+
+// ---- Re-chunking of oversized EXISTING segments (written before the 4 MiB cap existed) ----
+// Numbering: segments are base.NNNN.jsonl sorted by name and `rotate` takes index = count, so the set must stay
+// contiguous. Splitting segment i into k chunks therefore shifts every later rotated segment up by k-1 (renames only).
+// Crash safety: (1) chunks are streamed to `base.rechunk-N.tmp` and fsynced (invisible to readers: not *.NNNN.jsonl);
+// (2) an intent marker `base.rechunk.json` listing every rename {from,to} is written atomically; (3) the renames run in
+// DESCENDING target order (a target is never an unmoved source), each idempotent (missing `from` = already done);
+// (4) marker removed. Any later call finishes a leftover marker (roll-forward) or drops orphan tmps (no marker =
+// nothing was swapped; originals untouched). Callers hold the mission lock that serialises mission writers; a segment
+// whose size/mtime changed between split and swap aborts the run before the marker is written.
+const segName = (base, i) => `${base}.${String(i).padStart(4, '0')}.jsonl`;
+const markerFile = (base) => `${base}.rechunk.json`;
+const tmpNames = (base) => { try { return fs.readdirSync(path.dirname(base)).filter((n) => n.startsWith(`${path.basename(base)}.rechunk-`) && n.endsWith('.tmp')).map((n) => path.join(path.dirname(base), n)); } catch { return []; } };
+
+function fsyncDir(dir) { try { const fd = fs.openSync(dir, 'r'); try { fs.fsyncSync(fd); } finally { fs.closeSync(fd); } } catch { /* best effort (Windows) */ } }
+
+function writeMarker(base, ops) {
+  const mf = markerFile(base); const tmp = `${mf}.tmp`;
+  const fd = fs.openSync(tmp, 'w');
+  try { fs.writeSync(fd, JSON.stringify({ v: 1, ops })); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+  fs.renameSync(tmp, mf);
+}
+
+function finishSwap(base) {
+  const mf = markerFile(base);
+  let m; try { m = JSON.parse(fs.readFileSync(mf, 'utf8')); } catch { return false; }
+  // Ops run in descending target order, so done ops form a prefix. The marker is rewritten (atomic) with the remaining
+  // ops after EACH rename: re-running a done op could otherwise move a later op's freshly written target again.
+  const ops = m.ops || [];
+  for (let i = 0; i < ops.length; i += 1) {
+    const from = path.join(path.dirname(base), ops[i].from); const to = path.join(path.dirname(base), ops[i].to);
+    if (from !== to && fs.existsSync(from)) fs.renameSync(from, to);
+    if (i + 1 < ops.length) writeMarker(base, ops.slice(i + 1));
+  }
+  fsyncDir(path.dirname(base));
+  fs.unlinkSync(mf);
+  return true;
+}
+
+// Stat-only: is there anything to do for this base (leftover marker/tmps, or a segment above the cap)?
+export function needsRechunk(base, { maxBytes = SEGMENT_MAX_BYTES } = {}) {
+  try {
+    if (fs.existsSync(markerFile(base)) || tmpNames(base).length) return true;
+    return segmentFiles(base).some((f) => fs.statSync(f).size > maxBytes);
+  } catch { return false; }
+}
+
+// Splits one file into chunk files (line boundaries, byte-exact, a line larger than maxBytes stays alone).
+function splitToTmp(file, base, maxBytes, counter) {
+  const chunks = []; const fd = fs.openSync(file, 'r');
+  let out = null; let outSize = 0; let carry = Buffer.alloc(0);
+  const open = () => { const name = `${base}.rechunk-${counter.n++}.tmp`; out = { name, fd: fs.openSync(name, 'w') }; outSize = 0; chunks.push(name); };
+  const close = () => { if (out) { fs.fsyncSync(out.fd); fs.closeSync(out.fd); out = null; } };
+  const put = (buf) => { if (out && outSize > 0 && outSize + buf.length > maxBytes) close(); if (!out) open(); fs.writeSync(out.fd, buf); outSize += buf.length; };
+  try {
+    const block = Buffer.alloc(1024 * 1024); let n;
+    while ((n = fs.readSync(fd, block, 0, block.length, null)) > 0) {
+      let buf = carry.length ? Buffer.concat([carry, block.subarray(0, n)]) : Buffer.from(block.subarray(0, n));
+      let start = 0; let nl;
+      while ((nl = buf.indexOf(0x0a, start)) >= 0) { put(buf.subarray(start, nl + 1)); start = nl + 1; }
+      carry = buf.subarray(start);
+    }
+    if (carry.length) put(carry); // torn tail without newline, kept as-is
+  } finally { fs.closeSync(fd); close(); }
+  return chunks;
+}
+
+export function rechunkOversizedSegments(base, { maxBytes = SEGMENT_MAX_BYTES } = {}) {
+  const res = { changed: false, split: 0, recovered: false };
+  try {
+    if (fs.existsSync(markerFile(base))) { finishSwap(base); res.recovered = true; res.changed = true; }
+    else for (const t of tmpNames(base)) { try { fs.unlinkSync(t); res.recovered = true; } catch { /* ignore */ } }
+    if (!Number.isFinite(maxBytes) || maxBytes < 1) return res;
+    const live = `${base}.jsonl`;
+    try { if (fs.statSync(live).size > maxBytes) { rotate(base); res.changed = true; } } catch { /* no live */ }
+    const dir = path.dirname(base);
+    const segs = segmentFiles(base).filter((f) => f !== live);
+    const stats = segs.map((f) => fs.statSync(f));
+    if (!stats.some((st) => st.size > maxBytes)) return res;
+    const counter = { n: 0 }; const plan = []; // plan[i] = old name or array of tmp chunk names
+    let total = 0;
+    for (let i = 0; i < segs.length; i += 1) {
+      if (stats[i].size > maxBytes) { const ch = splitToTmp(segs[i], base, maxBytes, counter); plan.push(ch); total += ch.length; res.split += 1; } else { plan.push(segs[i]); total += 1; }
+    }
+    if (total > 9999) { for (const t of tmpNames(base)) fs.unlinkSync(t); res.split = 0; return res; }
+    fsyncDir(dir);
+    // Changed underneath us (an unlocked writer appended to a rotated file): abandon, originals untouched.
+    for (let i = 0; i < segs.length; i += 1) { const st = fs.statSync(segs[i]); if (st.size !== stats[i].size || st.mtimeMs !== stats[i].mtimeMs) { for (const t of tmpNames(base)) fs.unlinkSync(t); res.split = 0; return res; } }
+    const ops = []; let k = 0;
+    for (const item of plan) for (const from of (Array.isArray(item) ? item : [item])) { ops.push({ from: path.basename(from), to: path.basename(segName(base, k)) }); k += 1; }
+    ops.reverse(); // descending target order
+    writeMarker(base, ops); fsyncDir(dir);
+    finishSwap(base);
+    res.changed = true;
+  } catch { /* fail safe: a leftover marker/tmps is resolved by the next call */ }
+  return res;
+}
+
+const MAINT_BASES = ['events', 'journal', 'graph-archive'];
+// Sync, caller holds the mission lock. Stat-only when nothing is oversized.
+export function maintainMissionLocked(projectRoot, mid, opts = {}) {
+  const out = [];
+  try {
+    const dir = missionDir(projectRoot, mid);
+    for (const b of MAINT_BASES) {
+      const base = path.join(dir, b);
+      if (needsRechunk(base, opts)) { const r = rechunkOversizedSegments(base, opts); if (r.changed || r.split) out.push({ base: b, ...r }); }
+    }
+  } catch { /* fail safe */ }
+  return out;
 }
 
 export function readJsonl(base) {
@@ -135,11 +254,31 @@ export function repairTornTail(base) {
   } catch { return false; }
 }
 
+// Highest P-n recorded in the journal. Prompt ids grow with journal order, so only the newest non-empty segment is
+// read (bounded by SEGMENT_MAX_BYTES); used once, when the claims directory holds no marker.
+function lastJournalPromptNum(projectRoot, mid) {
+  const files = segmentFiles(path.join(missionDir(projectRoot, mid), 'journal'));
+  for (let i = files.length - 1; i >= 0; i -= 1) {
+    let raw = '';
+    try { raw = fs.readFileSync(files[i], 'utf8'); } catch { continue; }
+    let max = 0;
+    for (const line of raw.split('\n')) {
+      if (!line.trim()) continue;
+      try { const p = JSON.parse(line); max = Math.max(max, Number(String(p?.promptId ?? '').replace(/\D/g, '')) || 0); } catch { /* torn line */ }
+    }
+    if (max > 0) return max;
+  }
+  return 0;
+}
+
 export function claimPromptId(projectRoot, mid) {
   const dir = path.join(missionDir(projectRoot, mid), 'claims');
   fs.mkdirSync(dir, { recursive: true });
   let n = 0;
   try { for (const f of fs.readdirSync(dir)) n = Math.max(n, Number(f.replace(/\D/g, '')) || 0); } catch { /* */ }
+  // V5-11 #102: mission state carried over without its claim markers (a predecessor store copied or restored
+  // without the empty claims/ files) must not restart at P-1 and reuse an id the journal already holds.
+  if (n === 0) n = lastJournalPromptNum(projectRoot, mid);
   for (let i = 0; i < 10000; i += 1) {
     n += 1;
     try { fs.closeSync(fs.openSync(path.join(dir, String(n)), 'wx')); return `P-${n}`; } catch (e) { if (e.code !== 'EEXIST') throw e; }
@@ -172,6 +311,8 @@ function applyEventLocked(projectRoot, mid, input) {
     v: 1, seq, id, ts: Date.now(), hostTs: input.hostTs ?? null, missionId: mid,
     sessionKey: input.sessionKey ?? null, engine: input.engine ?? null,
     kind: input.kind, ref: input.ref ?? {}, data: input.data ?? {},
+    // A drained spool entry keeps the time it was spooled (ts is the time it reached the journal).
+    ...(Number.isFinite(input.spooledAt) ? { spooledAt: input.spooledAt } : {}),
   };
   if (!appendJsonlSync(path.join(dir, 'events'), event)) return { ok: false, reason: 'write' };
   meta.seq = seq;
@@ -180,14 +321,44 @@ function applyEventLocked(projectRoot, mid, input) {
   return { ok: true, duplicate: false, event };
 }
 
+// Several events in ONE already-held lock: a single append+fsync and a single meta write (applyEventLocked pays both
+// per event). Same ids/dedupe/seq semantics; returns one {ok, duplicate, event} per input, in order.
+export function appendEventsLocked(projectRoot, mid, inputs) {
+  const dir = missionDir(projectRoot, mid);
+  const metaFile = path.join(dir, 'meta.json');
+  const meta = readJson(metaFile, { seq: 0, ring: [] });
+  repairTornTail(path.join(dir, 'events'));
+  const ring = new Set(meta.ring); const lines = []; const results = [];
+  for (const input of inputs) {
+    const id = eventId(input.kind, input.dedupeKey ?? JSON.stringify(input.data ?? null));
+    if (ring.has(id)) { results.push({ ok: true, duplicate: true, event: null }); continue; }
+    ring.add(id); meta.ring.push(id); meta.seq += 1;
+    const event = {
+      v: 1, seq: meta.seq, id, ts: Date.now(), hostTs: input.hostTs ?? null, missionId: mid,
+      sessionKey: input.sessionKey ?? null, engine: input.engine ?? null,
+      kind: input.kind, ref: input.ref ?? {}, data: input.data ?? {},
+    };
+    lines.push(JSON.stringify(event)); results.push({ ok: true, duplicate: false, event });
+  }
+  if (!lines.length) return results;
+  if (!appendJsonlSync(path.join(dir, 'events'), lines.join('\n'), { raw: true })) return inputs.map(() => ({ ok: false, reason: 'write' }));
+  meta.ring = meta.ring.slice(-DEDUPE_RING);
+  writeJsonAtomic(metaFile, meta);
+  return results;
+}
+
 function spool(projectRoot, mid, input) {
   const file = path.join(missionDir(projectRoot, mid), 'pending.jsonl');
   try {
     const lines = fs.existsSync(file) ? fs.readFileSync(file, 'utf8').split('\n').filter(Boolean) : [];
-    lines.push(JSON.stringify(input));
+    lines.push(JSON.stringify({ ...input, spooledAt: Date.now() }));
     const kept = lines.slice(-SPOOL_CAP);
     fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, `${kept.join('\n')}\n`);
+    // Write-then-rename: a drain renaming pending.jsonl never claims a truncated or half-written file. If the drain
+    // claimed the old file between our read and this rename, the re-written lines are replayed and deduped by id.
+    const tmpFile = `${file}.${process.pid}.${Date.now()}.tmp`;
+    fs.writeFileSync(tmpFile, `${kept.join('\n')}\n`);
+    fs.renameSync(tmpFile, file);
     return true;
   } catch { return false; }
 }
@@ -202,17 +373,93 @@ export async function appendEvent(projectRoot, mid, input, { locked = false, dea
   } catch { return { ok: false, reason: 'error' }; }
 }
 
-export async function drainSpool(projectRoot, mid) {
+// Batched appendEvent: one lock, one meta write, one fsync for many events (a long master yields thousands of
+// graph events; per-event lock+fsync took ~10 ms each and blew the hook deadline). Same ids/dedupe/seq semantics.
+const CONFLICT = Symbol('graph-conflict');
+export async function appendEvents(projectRoot, mid, inputs, { deadlineMs = 600, expectGraphSeq, conflictKinds } = {}) {
+  const list = (inputs || []).filter((i) => i && i.kind);
+  if (!list.length) return { ok: true, events: [], spooled: 0 };
   try {
-    const file = path.join(missionDir(projectRoot, mid), 'pending.jsonl');
-    if (!fs.existsSync(file)) return 0;
     const r = await withMissionLock(projectRoot, mid, () => {
-      const items = fs.readFileSync(file, 'utf8').split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
+      const dir = missionDir(projectRoot, mid);
+      const metaFile = path.join(dir, 'meta.json');
+      const meta = readJson(metaFile, { seq: 0, ring: [] });
+      const base = path.join(dir, 'events');
+      repairTornTail(base);
+      // Optimistic concurrency: refuse the batch when a conflicting-kind event landed after the caller's snapshot.
+      if (Number.isFinite(expectGraphSeq) && conflictKinds && meta.seq > expectGraphSeq
+        && readEventsTail(projectRoot, mid, expectGraphSeq).events.some((e) => conflictKinds.has(e.kind))) return CONFLICT;
+      const ring = new Set(meta.ring); const events = []; const lines = [];
+      for (const input of list) {
+        const id = eventId(input.kind, input.dedupeKey ?? JSON.stringify(input.data ?? null));
+        if (ring.has(id)) continue;
+        ring.add(id); meta.ring.push(id); meta.seq += 1;
+        const event = {
+          v: 1, seq: meta.seq, id, ts: Date.now(), hostTs: input.hostTs ?? null, missionId: mid,
+          sessionKey: input.sessionKey ?? null, engine: input.engine ?? null,
+          kind: input.kind, ref: input.ref ?? {}, data: input.data ?? {},
+        };
+        events.push(event); lines.push(JSON.stringify(event));
+      }
+      if (lines.length) {
+        fs.mkdirSync(dir, { recursive: true });
+        const live = `${base}.jsonl`;
+        // Honour the segment cap inside a batch too: one fan-out batch once produced 400 MB segments, which made
+        // every reader slow and risked the V8 string limit. Chunks rotate as they fill; seq order is preserved.
+        let size = 0;
+        try { size = fs.statSync(live).size; } catch { /* absent */ }
+        for (let i = 0; i < lines.length;) {
+          if (size >= SEGMENT_MAX_BYTES) { rotate(base); size = 0; }
+          const chunk = [];
+          let bytes = 0;
+          while (i < lines.length && (chunk.length === 0 || size + bytes + Buffer.byteLength(lines[i]) + 1 <= SEGMENT_MAX_BYTES)) { bytes += Buffer.byteLength(lines[i]) + 1; chunk.push(lines[i]); i += 1; }
+          const fd = fs.openSync(live, 'a');
+          try { fs.writeSync(fd, `${chunk.join('\n')}\n`); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+          size += bytes;
+        }
+        meta.ring = meta.ring.slice(-DEDUPE_RING);
+        writeJsonAtomic(metaFile, meta);
+      }
+      return events;
+    }, { deadlineMs });
+    if (r.ok && r.value === CONFLICT) return { ok: false, conflict: true, events: [], spooled: 0 };
+    if (r.ok) return { ok: true, events: r.value, spooled: 0 };
+    let spooled = 0; for (const input of list) if (spool(projectRoot, mid, input)) spooled += 1;
+    return { ok: false, events: [], spooled, reason: r.reason };
+  } catch { return { ok: false, events: [], spooled: 0, reason: 'error' }; }
+}
+
+// spool() writes without the lock, so the drain claims pending.jsonl by renaming it under the lock (an atomic move):
+// an entry spooled after the rename starts a fresh pending.jsonl instead of being deleted unread. A claimed file left
+// by a crashed drain is applied on the next drain (the dedupe ring drops repeats).
+const CLAIMED_SPOOL = /^pending\.draining-\d+-\d+\.jsonl$/;
+const STALE_SPOOL_TMP = /^pending\.jsonl\.\d+\.\d+\.tmp$/;
+export async function drainSpool(projectRoot, mid, { deadlineMs = 600 } = {}) {
+  try {
+    const dir = missionDir(projectRoot, mid);
+    const file = path.join(dir, 'pending.jsonl');
+    const leftover = () => fs.readdirSync(dir).filter((n) => CLAIMED_SPOOL.test(n));
+    if (!fs.existsSync(file) && !leftover().length) return 0;
+    const r = await withMissionLock(projectRoot, mid, () => {
+      if (fs.existsSync(file)) fs.renameSync(file, path.join(dir, `pending.draining-${Date.now()}-${process.pid}.jsonl`));
       let n = 0;
-      for (const it of items) if (applyEventLocked(projectRoot, mid, it).ok) n += 1;
-      fs.unlinkSync(file);
+      for (const name of leftover().sort()) {
+        const p = path.join(dir, name);
+        for (const l of fs.readFileSync(p, 'utf8').split('\n')) {
+          if (!l) continue;
+          let it = null; try { it = JSON.parse(l); } catch { /* torn line */ }
+          if (it && applyEventLocked(projectRoot, mid, it).ok) n += 1;
+        }
+        fs.unlinkSync(p);
+      }
+      // A spool that crashed between write and rename leaves pending.jsonl.<pid>.<ms>.tmp behind; a live writer
+      // renames within milliseconds, so only temp files older than a minute are removed.
+      for (const name of fs.readdirSync(dir).filter((x) => STALE_SPOOL_TMP.test(x))) {
+        const p = path.join(dir, name);
+        try { if (Date.now() - fs.statSync(p).mtimeMs > 60_000) fs.unlinkSync(p); } catch { /* raced */ }
+      }
       return n;
-    });
+    }, { deadlineMs });
     return r.ok ? r.value : 0;
   } catch { return 0; }
 }
@@ -223,6 +470,103 @@ export function readEvents(projectRoot, mid, sinceSeq = 0) {
     return readJsonl(path.join(missionDir(projectRoot, mid), 'events'))
       .filter((e) => e && Number.isFinite(e.seq) && e.seq > sinceSeq && !seen.has(e.id) && seen.add(e.id))
       .sort((a, b) => a.seq - b.seq);
+  } catch { return []; }
+}
+
+// Cheap incremental read for cached folds: parses segments newest-first and each segment from its end, stopping at the
+// first event with seq <= sinceSeq. Returns {events (seq > sinceSeq, ascending, de-duplicated by id), anchorSeq, anchorId}
+// where anchor* describe the newest event with seq <= sinceSeq that was seen (null when none: start of the log reached).
+// A caller holding a snapshot at sinceSeq verifies anchorSeq === sinceSeq && anchorId === snapshot id, else rebuilds.
+export function readEventsTail(projectRoot, mid, sinceSeq = 0) {
+  const out = { events: [], anchorSeq: null, anchorId: null };
+  try {
+    const seen = new Set();
+    const files = segmentFiles(path.join(missionDir(projectRoot, mid), 'events')).reverse();
+    for (const f of files) {
+      let raw = '';
+      try { raw = fs.readFileSync(f, 'utf8'); } catch { continue; }
+      const lines = raw.split('\n');
+      let stop = false;
+      for (let i = lines.length - 1; i >= 0; i -= 1) {
+        if (!lines[i].trim()) continue;
+        let e; try { e = JSON.parse(lines[i]); } catch { continue; }
+        if (!e || !Number.isFinite(e.seq)) continue;
+        if (e.seq <= sinceSeq) { out.anchorSeq = e.seq; out.anchorId = e.id ?? null; stop = true; break; }
+        if (!seen.has(e.id)) { seen.add(e.id); out.events.push(e); }
+      }
+      if (stop) break;
+    }
+    out.events.sort((a, b) => a.seq - b.seq);
+  } catch { /* fail safe */ }
+  return out;
+}
+
+// Lines of a segment containing any needle, found on the raw buffer: only matching lines are decoded, so memory
+// tracks the matches (not the segment) and an oversized legacy segment never hits the V8 string-length limit.
+function matchingLines(file, needles) {
+  let buf;
+  try { buf = fs.readFileSync(file); } catch { return []; }
+  const starts = new Map();
+  for (const n of needles) {
+    const nb = Buffer.from(n);
+    for (let at = buf.indexOf(nb); at >= 0; at = buf.indexOf(nb, at + nb.length)) {
+      const start = at === 0 ? 0 : buf.lastIndexOf(0x0a, at - 1) + 1;
+      if (starts.has(start)) continue;
+      let end = buf.indexOf(0x0a, at);
+      if (end < 0) end = buf.length;
+      starts.set(start, end);
+      at = end - nb.length;
+    }
+  }
+  return [...starts.entries()].sort((a, b) => a[0] - b[0]).map(([a, b]) => buf.toString('utf8', a, b));
+}
+
+// Bounded keyed lookup: events whose data[field] matches `value` (exact, or prefix when `prefix`), newest segment first.
+// Only lines containing the JSON-quoted key are parsed. With `open` set, the scan stops after the segment holding
+// the opening event; without `open` (or in prefix mode, where one prefix can open many keys) every segment is read. A multi-GB journal no longer OOMs the notification/PostToolUse path —
+// that crash left dispatch.end unwritten and leaked the subagent slot.
+export function readKeyedEvents(projectRoot, mid, value, { field = 'toolUseId', kinds = null, open = null, prefix = false } = {}) {
+  const out = [];
+  try {
+    const key = String(value ?? '');
+    if (!key) return out;
+    const needle = prefix ? JSON.stringify(key).slice(0, -1) : JSON.stringify(key);
+    const match = (v) => typeof v === 'string' && (prefix ? v.startsWith(key) : v === key);
+    const seen = new Set();
+    const files = segmentFiles(path.join(missionDir(projectRoot, mid), 'events')).reverse();
+    for (const f of files) {
+      let opened = false;
+      for (const line of matchingLines(f, [needle])) {
+        let e; try { e = JSON.parse(line); } catch { continue; }
+        if (!e || !Number.isFinite(e.seq) || !match(e.data?.[field]) || seen.has(e.id)) continue;
+        if (kinds && !kinds.test(e.kind)) continue;
+        seen.add(e.id); out.push(e);
+        if (open && e.kind === open) opened = true;
+      }
+      if (opened) break;
+    }
+    out.sort((a, b) => a.seq - b.seq);
+  } catch { /* fail safe */ }
+  return out;
+}
+
+// Kind-filtered read: same result as readEvents(...).filter(kind in kinds), but only lines carrying one of the
+// serialized `"kind":"<k>"` markers are parsed and segments are read one at a time, so memory scales with the
+// matching events, not with the whole (possibly multi-GB) journal.
+export function readEventsOfKinds(projectRoot, mid, kinds = [], sinceSeq = 0) {
+  try {
+    const want = new Set(kinds);
+    if (!want.size) return [];
+    const needles = [...want].map((k) => `"kind":${JSON.stringify(k)}`);
+    const seen = new Set(); const out = [];
+    for (const f of segmentFiles(path.join(missionDir(projectRoot, mid), 'events'))) {
+      for (const line of matchingLines(f, needles)) {
+        let e; try { e = JSON.parse(line); } catch { continue; }
+        if (!e || !Number.isFinite(e.seq) || e.seq <= sinceSeq || !want.has(e.kind) || seen.has(e.id)) continue;
+        seen.add(e.id); out.push(e);
+      }
+    }
+    return out.sort((a, b) => a.seq - b.seq);
   } catch { return []; }
 }
 

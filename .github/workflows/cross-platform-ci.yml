@@ -23,7 +23,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest, ubuntu-latest]
+        os: [windows-latest, macos-latest, ubuntu-latest, windows-11-arm, ubuntu-24.04-arm]
         node: ['22']
         python: ['3.12']
     defaults:
@@ -112,6 +112,11 @@ jobs:
             tests/hooks/hookProcessWindowsBash.test.js \
             tests/hooks/sensitiveDataGuard.test.js \
             tests/hooks/blockDangerous.test.js \
+            tests/native \
+            tests/index/uve/uveNativeReal.test.js \
+            tests/native/w59WinPersistence.test.js \
+            tests/index/uve/w59WinCoordinator.test.js \
+            tests/scripts/w59WinAdapters.test.js \
             -t '^(?!.*keeps the dev mirror byte-identical)' \
             --reporter=default --reporter=json --outputFile.json="$RUNNER_TEMP/native-report.json"
 
@@ -132,6 +137,12 @@ jobs:
         run: |
           npm pack --dry-run --json --cache "$RUNNER_TEMP/npm-cache" > "$RUNNER_TEMP/pack.json"
           node -e "const p=JSON.parse(require('fs').readFileSync(process.argv[1],'utf8'))[0];console.log(p.name+'@'+p.version, p.entryCount+' files', p.size+' bytes')" "$RUNNER_TEMP/pack.json"
+
+      # v3 -> v4 migration on every OS: real published 3.x installed into an isolated HOME/prefix,
+      # then the OLD v3 `ukit update` entrypoint upgrades to this checkout's packed candidate
+      # (served by an in-process local registry). Registry reads only; no secrets.
+      - name: Real v3 -> candidate upgrade via old updater
+        run: node scripts/e2e/real-v3-upgrade.mjs
 
       # Runs on failure too, but only if the baseline snapshot was created.
       - name: Verify User Layer unchanged

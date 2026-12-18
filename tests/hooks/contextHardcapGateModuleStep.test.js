@@ -1,5 +1,5 @@
 // v4 M6 consolidated JS path: context-hardcap-gate.mjs runs in-proc inside hook-chain-runner and must
-// produce the same status+stdout as the context-hardcap-gate.sh wrapper (fail-closed gate; 9 cases, unit).
+// produce the same status+stdout (the .sh wrapper is retired) (fail-closed gate; 9 cases, unit).
 import { describe, it, expect, afterAll } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -20,8 +20,7 @@ const env = { ...process.env, CLAUDE_PROJECT_DIR: PROJ, UKIT_HOOK_TELEMETRY: '0'
 const run = (step, input) => spawnSync('node', [RUNNER, '--emit-verdict', '-', `${PROJ}/.claude/hooks/${step}:8`], { input, env, encoding: 'utf8' });
 const mk = (tool, extra = {}) => JSON.stringify({ session_id: 's', tool_name: tool, tool_input: { command: 'ls', ...extra } });
 const setTokens = (n) => fs.writeFileSync(PRESSURE, JSON.stringify({ estimatedTotalTokens: n }));
-const STEPS = ['context-hardcap-gate.sh', 'context-hardcap-gate.mjs'];
-const both = (tokens, input) => STEPS.map((s) => { setTokens(tokens); fs.rmSync(path.join(PROJ, '.ukit/storage/cache/hardcap-grace.s.json'), { force: true }); return run(s, input); });
+const once = (tokens, input) => { setTokens(tokens); fs.rmSync(path.join(PROJ, '.ukit/storage/cache/hardcap-grace.s.json'), { force: true }); return run('context-hardcap-gate.mjs', input); };
 
 describe('context-hardcap-gate in-proc module step', () => {
   it.each([
@@ -32,11 +31,8 @@ describe('context-hardcap-gate in-proc module step', () => {
     ['persist-to-disk write is exempt at the cap', 300_000, mk('Write', { file_path: 'docs/STATUS.md' }), 0],
     ['ungated tool passes at the cap', 300_000, mk('Read', { file_path: 'x' }), 0],
     ['malformed payload passes', 300_000, '{not json', 0],
-  ])('%s — identical to the .sh wrapper', (_n, tokens, input, status) => {
-    const [sh, mjs] = both(tokens, input);
-    expect(mjs.status).toBe(sh.status);
-    expect(mjs.stdout).toBe(sh.stdout);
-    expect(sh.status).toBe(status);
+  ])('%s', (_n, tokens, input, status) => {
+    expect(once(tokens, input).status).toBe(status);
   });
 
   it('runHook never writes fd 1 and returns the deny', async () => {
@@ -51,14 +47,12 @@ describe('context-hardcap-gate in-proc module step', () => {
     expect(writes).toEqual([]);
   });
 
-  it('missing core module: mjs outcome equals the .sh outcome (announced, never silent) via the runner', () => {
+  it('missing core module: announced, never silent via the runner', () => {
     const core = path.join(PROJ, '.claude/ukit/runtime/context-hardcap-core.mjs');
     const saved = fs.readFileSync(core);
     fs.rmSync(core);
     try {
-      const [sh, mjs] = both(300_000, mk('Bash'));
-      expect(mjs.status).toBe(sh.status);
-      expect(mjs.stdout).toBe(sh.stdout);
+      const mjs = once(300_000, mk('Bash'));
       expect(mjs.stdout).toMatch(/hard-cap gate: evaluation crashed/);
     } finally { fs.writeFileSync(core, saved); }
   });

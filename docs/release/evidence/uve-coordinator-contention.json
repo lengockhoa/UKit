@@ -1,0 +1,676 @@
+{
+  "generatedAt": "2026-12-07T19:46:29.911Z",
+  "machine": {
+    "cpu": "Apple M4",
+    "cores": 10,
+    "memGB": 24,
+    "os": "Darwin 24.2.0",
+    "node": "v22.22.1",
+    "platform": "darwin/arm64",
+    "effectiveSlotCap": 2
+  },
+  "params": {
+    "reps": 3,
+    "ns": [
+      2,
+      3,
+      4
+    ],
+    "casesPerProject": 6000,
+    "workload": "vitest run (default workers, forks pool) over scripts/bench/uve-scale.mjs synthetic project",
+    "cap": "default maxSlots()"
+  },
+  "cells": [
+    {
+      "n": 2,
+      "coordinated": false,
+      "makespanMs": {
+        "median": 18625,
+        "min": 17715,
+        "max": 18833
+      },
+      "p50Ms": {
+        "median": 18600,
+        "min": 17714,
+        "max": 18775
+      },
+      "p95Ms": {
+        "median": 18625,
+        "min": 17715,
+        "max": 18833
+      },
+      "minAvailMb": {
+        "median": 10187,
+        "min": 9112,
+        "max": 10224
+      },
+      "peakRssSumMb": {
+        "median": 1931,
+        "min": 1931,
+        "max": 1944
+      },
+      "failures": 0,
+      "timeouts": 0,
+      "worstPressure": [
+        "normal",
+        "normal",
+        "normal"
+      ]
+    },
+    {
+      "n": 2,
+      "coordinated": true,
+      "makespanMs": {
+        "median": 20197,
+        "min": 17311,
+        "max": 22213
+      },
+      "p50Ms": {
+        "median": 11468,
+        "min": 9780,
+        "max": 17139
+      },
+      "p95Ms": {
+        "median": 20197,
+        "min": 17311,
+        "max": 22213
+      },
+      "minAvailMb": {
+        "median": 9530,
+        "min": 8103,
+        "max": 10217
+      },
+      "peakRssSumMb": {
+        "median": 1024,
+        "min": 1018,
+        "max": 1974
+      },
+      "failures": 0,
+      "timeouts": 0,
+      "worstPressure": [
+        "normal",
+        "normal",
+        "normal"
+      ]
+    },
+    {
+      "n": 3,
+      "coordinated": false,
+      "makespanMs": {
+        "median": 26667,
+        "min": 26116,
+        "max": 29441
+      },
+      "p50Ms": {
+        "median": 26597,
+        "min": 26051,
+        "max": 29405
+      },
+      "p95Ms": {
+        "median": 26667,
+        "min": 26116,
+        "max": 29441
+      },
+      "minAvailMb": {
+        "median": 9892,
+        "min": 8427,
+        "max": 10018
+      },
+      "peakRssSumMb": {
+        "median": 2869,
+        "min": 2851,
+        "max": 2894
+      },
+      "failures": 0,
+      "timeouts": 0,
+      "worstPressure": [
+        "normal",
+        "normal",
+        "normal"
+      ]
+    },
+    {
+      "n": 3,
+      "coordinated": true,
+      "makespanMs": {
+        "median": 26691,
+        "min": 26446,
+        "max": 30381
+      },
+      "p50Ms": {
+        "median": 17993,
+        "min": 17846,
+        "max": 19532
+      },
+      "p95Ms": {
+        "median": 26691,
+        "min": 26446,
+        "max": 30381
+      },
+      "minAvailMb": {
+        "median": 10118,
+        "min": 9598,
+        "max": 10305
+      },
+      "peakRssSumMb": {
+        "median": 1986,
+        "min": 1088,
+        "max": 2005
+      },
+      "failures": 0,
+      "timeouts": 0,
+      "worstPressure": [
+        "normal",
+        "normal",
+        "normal"
+      ]
+    },
+    {
+      "n": 4,
+      "coordinated": false,
+      "makespanMs": {
+        "median": 35758,
+        "min": 35333,
+        "max": 36932
+      },
+      "p50Ms": {
+        "median": 35633,
+        "min": 35281,
+        "max": 36790
+      },
+      "p95Ms": {
+        "median": 35758,
+        "min": 35333,
+        "max": 36931
+      },
+      "minAvailMb": {
+        "median": 9422,
+        "min": 8189,
+        "max": 9721
+      },
+      "peakRssSumMb": {
+        "median": 3825,
+        "min": 3779,
+        "max": 3835
+      },
+      "failures": 0,
+      "timeouts": 0,
+      "worstPressure": [
+        "normal",
+        "normal",
+        "normal"
+      ]
+    },
+    {
+      "n": 4,
+      "coordinated": true,
+      "makespanMs": {
+        "median": 35807,
+        "min": 35661,
+        "max": 48947
+      },
+      "p50Ms": {
+        "median": 18254,
+        "min": 18203,
+        "max": 25543
+      },
+      "p95Ms": {
+        "median": 35807,
+        "min": 35661,
+        "max": 48947
+      },
+      "minAvailMb": {
+        "median": 9912,
+        "min": 8102,
+        "max": 10280
+      },
+      "peakRssSumMb": {
+        "median": 2031,
+        "min": 1168,
+        "max": 2034
+      },
+      "failures": 0,
+      "timeouts": 0,
+      "worstPressure": [
+        "normal",
+        "normal",
+        "normal"
+      ]
+    }
+  ],
+  "runs": [
+    {
+      "n": 2,
+      "coordinated": false,
+      "makespanMs": 18625,
+      "perProjectMs": [
+        18625,
+        18600
+      ],
+      "p50Ms": 18600,
+      "p95Ms": 18625,
+      "minAvailMb": 9112,
+      "startAvailMb": 10526,
+      "worstPressure": "normal",
+      "peakRssSumMb": 1931,
+      "failures": 0,
+      "timeouts": 0,
+      "queuedMs": [
+        0,
+        0
+      ],
+      "rep": 0
+    },
+    {
+      "n": 2,
+      "coordinated": true,
+      "makespanMs": 20197,
+      "perProjectMs": [
+        9780,
+        20197
+      ],
+      "p50Ms": 9780,
+      "p95Ms": 20197,
+      "minAvailMb": 9530,
+      "startAvailMb": 10231,
+      "worstPressure": "normal",
+      "peakRssSumMb": 1024,
+      "failures": 0,
+      "timeouts": 0,
+      "queuedMs": [
+        12,
+        9859
+      ],
+      "rep": 0
+    },
+    {
+      "n": 3,
+      "coordinated": false,
+      "makespanMs": 29441,
+      "perProjectMs": [
+        29207,
+        29441,
+        29405
+      ],
+      "p50Ms": 29405,
+      "p95Ms": 29441,
+      "minAvailMb": 8427,
+      "startAvailMb": 10216,
+      "worstPressure": "normal",
+      "peakRssSumMb": 2851,
+      "failures": 0,
+      "timeouts": 0,
+      "queuedMs": [
+        0,
+        0,
+        0
+      ],
+      "rep": 0
+    },
+    {
+      "n": 3,
+      "coordinated": true,
+      "makespanMs": 30381,
+      "perProjectMs": [
+        19532,
+        30381,
+        10207
+      ],
+      "p50Ms": 19532,
+      "p95Ms": 30381,
+      "minAvailMb": 9598,
+      "startAvailMb": 10307,
+      "worstPressure": "normal",
+      "peakRssSumMb": 1088,
+      "failures": 0,
+      "timeouts": 0,
+      "queuedMs": [
+        10277,
+        19621,
+        19
+      ],
+      "rep": 0
+    },
+    {
+      "n": 4,
+      "coordinated": false,
+      "makespanMs": 36932,
+      "perProjectMs": [
+        36716,
+        36931,
+        36790,
+        36852
+      ],
+      "p50Ms": 36790,
+      "p95Ms": 36931,
+      "minAvailMb": 8189,
+      "startAvailMb": 10340,
+      "worstPressure": "normal",
+      "peakRssSumMb": 3825,
+      "failures": 0,
+      "timeouts": 0,
+      "queuedMs": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "rep": 0
+    },
+    {
+      "n": 4,
+      "coordinated": true,
+      "makespanMs": 48947,
+      "perProjectMs": [
+        48947,
+        25543,
+        13074,
+        38013
+      ],
+      "p50Ms": 25543,
+      "p95Ms": 48947,
+      "minAvailMb": 8102,
+      "startAvailMb": 9765,
+      "worstPressure": "normal",
+      "peakRssSumMb": 1168,
+      "failures": 0,
+      "timeouts": 0,
+      "queuedMs": [
+        38024,
+        13155,
+        54,
+        25549
+      ],
+      "rep": 0
+    },
+    {
+      "n": 2,
+      "coordinated": true,
+      "makespanMs": 22213,
+      "perProjectMs": [
+        11468,
+        22213
+      ],
+      "p50Ms": 11468,
+      "p95Ms": 22213,
+      "minAvailMb": 8103,
+      "startAvailMb": 8474,
+      "worstPressure": "normal",
+      "peakRssSumMb": 1018,
+      "failures": 0,
+      "timeouts": 0,
+      "queuedMs": [
+        20,
+        11458
+      ],
+      "rep": 1
+    },
+    {
+      "n": 2,
+      "coordinated": false,
+      "makespanMs": 18833,
+      "perProjectMs": [
+        18833,
+        18775
+      ],
+      "p50Ms": 18775,
+      "p95Ms": 18833,
+      "minAvailMb": 10187,
+      "startAvailMb": 10956,
+      "worstPressure": "normal",
+      "peakRssSumMb": 1944,
+      "failures": 0,
+      "timeouts": 0,
+      "queuedMs": [
+        0,
+        0
+      ],
+      "rep": 1
+    },
+    {
+      "n": 3,
+      "coordinated": true,
+      "makespanMs": 26691,
+      "perProjectMs": [
+        26691,
+        17993,
+        17734
+      ],
+      "p50Ms": 17993,
+      "p95Ms": 26691,
+      "minAvailMb": 10305,
+      "startAvailMb": 11074,
+      "worstPressure": "normal",
+      "peakRssSumMb": 1986,
+      "failures": 0,
+      "timeouts": 0,
+      "queuedMs": [
+        17826,
+        133,
+        24
+      ],
+      "rep": 1
+    },
+    {
+      "n": 3,
+      "coordinated": false,
+      "makespanMs": 26116,
+      "perProjectMs": [
+        26051,
+        26116,
+        26048
+      ],
+      "p50Ms": 26051,
+      "p95Ms": 26116,
+      "minAvailMb": 10018,
+      "startAvailMb": 11031,
+      "worstPressure": "normal",
+      "peakRssSumMb": 2869,
+      "failures": 0,
+      "timeouts": 0,
+      "queuedMs": [
+        0,
+        0,
+        0
+      ],
+      "rep": 1
+    },
+    {
+      "n": 4,
+      "coordinated": true,
+      "makespanMs": 35661,
+      "perProjectMs": [
+        18174,
+        18203,
+        35661,
+        35567
+      ],
+      "p50Ms": 18203,
+      "p95Ms": 35661,
+      "minAvailMb": 10280,
+      "startAvailMb": 11058,
+      "worstPressure": "normal",
+      "peakRssSumMb": 2034,
+      "failures": 0,
+      "timeouts": 0,
+      "queuedMs": [
+        24,
+        147,
+        18362,
+        18251
+      ],
+      "rep": 1
+    },
+    {
+      "n": 4,
+      "coordinated": false,
+      "makespanMs": 35333,
+      "perProjectMs": [
+        35281,
+        35333,
+        35061,
+        35291
+      ],
+      "p50Ms": 35281,
+      "p95Ms": 35333,
+      "minAvailMb": 9721,
+      "startAvailMb": 11082,
+      "worstPressure": "normal",
+      "peakRssSumMb": 3779,
+      "failures": 0,
+      "timeouts": 0,
+      "queuedMs": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "rep": 1
+    },
+    {
+      "n": 2,
+      "coordinated": false,
+      "makespanMs": 17715,
+      "perProjectMs": [
+        17714,
+        17715
+      ],
+      "p50Ms": 17714,
+      "p95Ms": 17715,
+      "minAvailMb": 10224,
+      "startAvailMb": 11121,
+      "worstPressure": "normal",
+      "peakRssSumMb": 1931,
+      "failures": 0,
+      "timeouts": 0,
+      "queuedMs": [
+        0,
+        0
+      ],
+      "rep": 2
+    },
+    {
+      "n": 2,
+      "coordinated": true,
+      "makespanMs": 17311,
+      "perProjectMs": [
+        17139,
+        17311
+      ],
+      "p50Ms": 17139,
+      "p95Ms": 17311,
+      "minAvailMb": 10217,
+      "startAvailMb": 11081,
+      "worstPressure": "normal",
+      "peakRssSumMb": 1974,
+      "failures": 0,
+      "timeouts": 0,
+      "queuedMs": [
+        19,
+        127
+      ],
+      "rep": 2
+    },
+    {
+      "n": 3,
+      "coordinated": false,
+      "makespanMs": 26667,
+      "perProjectMs": [
+        26447,
+        26667,
+        26597
+      ],
+      "p50Ms": 26597,
+      "p95Ms": 26667,
+      "minAvailMb": 9892,
+      "startAvailMb": 11024,
+      "worstPressure": "normal",
+      "peakRssSumMb": 2894,
+      "failures": 0,
+      "timeouts": 0,
+      "queuedMs": [
+        0,
+        0,
+        0
+      ],
+      "rep": 2
+    },
+    {
+      "n": 3,
+      "coordinated": true,
+      "makespanMs": 26446,
+      "perProjectMs": [
+        17533,
+        26446,
+        17846
+      ],
+      "p50Ms": 17846,
+      "p95Ms": 26446,
+      "minAvailMb": 10118,
+      "startAvailMb": 11042,
+      "worstPressure": "normal",
+      "peakRssSumMb": 2005,
+      "failures": 0,
+      "timeouts": 0,
+      "queuedMs": [
+        25,
+        17596,
+        135
+      ],
+      "rep": 2
+    },
+    {
+      "n": 4,
+      "coordinated": false,
+      "makespanMs": 35758,
+      "perProjectMs": [
+        35735,
+        35758,
+        35633,
+        35489
+      ],
+      "p50Ms": 35633,
+      "p95Ms": 35758,
+      "minAvailMb": 9422,
+      "startAvailMb": 11056,
+      "worstPressure": "normal",
+      "peakRssSumMb": 3835,
+      "failures": 0,
+      "timeouts": 0,
+      "queuedMs": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "rep": 2
+    },
+    {
+      "n": 4,
+      "coordinated": true,
+      "makespanMs": 35807,
+      "perProjectMs": [
+        35627,
+        18254,
+        35807,
+        17924
+      ],
+      "p50Ms": 18254,
+      "p95Ms": 35807,
+      "minAvailMb": 9912,
+      "startAvailMb": 10947,
+      "worstPressure": "normal",
+      "peakRssSumMb": 2031,
+      "failures": 0,
+      "timeouts": 0,
+      "queuedMs": [
+        17924,
+        148,
+        18311,
+        27
+      ],
+      "rep": 2
+    }
+  ],
+  "limits": "macOS arm64 only, shared dev machine, wall-clock of a few reps; Linux cgroup / Windows unverified."
+}

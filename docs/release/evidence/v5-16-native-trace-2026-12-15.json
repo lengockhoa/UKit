@@ -1,0 +1,832 @@
+{
+  "recordedAt": "2026-12-15T00:32:43.312Z",
+  "requirement": [
+    "V5-16 #500",
+    "V5-16 #407",
+    "V5-16 #002",
+    "V5-16 #018",
+    "V5-16 #327"
+  ],
+  "platform": {
+    "os": "darwin",
+    "arch": "arm64",
+    "prebuildKey": "darwin-arm64",
+    "nativeBinary": "prebuilds/darwin-arm64/ukit-native",
+    "other_targets": "UNKNOWN"
+  },
+  "node": "v22.22.1",
+  "cargo": "cargo 1.100.1 (3acc79c0c 2026-11-05)",
+  "ukitVersion": "5.2.59",
+  "fixtures": {
+    "standalone": {
+      "root": "$TMPDIR/ukit-rust-trace-uZkUTo/standalone",
+      "shape": [
+        "Cargo.toml",
+        "src/lib.rs",
+        "src/parser.rs",
+        "src/main.rs",
+        "tests/api.rs"
+      ],
+      "cargo": {
+        "cargoBuildExit": 0,
+        "cargoTestExit": 0,
+        "cargoTestsPassed": 3,
+        "cargoLockPresent": true
+      },
+      "entryPoints": {
+        "verificationPlan": {
+          "src/parser.rs": {
+            "commands": [
+              "cargo test -p solo --locked parser"
+            ],
+            "fallbackCommands": [],
+            "omittedDependents": [],
+            "expected": "cargo test -p solo --locked parser",
+            "matchesExpected": true
+          },
+          "tests/api.rs": {
+            "commands": [
+              "cargo test -p solo --locked --test api"
+            ],
+            "fallbackCommands": [],
+            "omittedDependents": [],
+            "expected": "cargo test -p solo --locked --test api",
+            "matchesExpected": true
+          }
+        },
+        "projectIntel": [
+          {
+            "kind": "conventional",
+            "path": "src/lib.rs"
+          },
+          {
+            "kind": "conventional",
+            "path": "src/main.rs"
+          }
+        ],
+        "projectIntelLanguages": {
+          "Rust": 4
+        },
+        "projectIntelManifests": [
+          "Cargo.toml"
+        ]
+      },
+      "indexBuild": {
+        "exitJs": 0,
+        "exitNative": 0,
+        "symbols": 4,
+        "imports": 1
+      }
+    },
+    "workspace": {
+      "root": "$TMPDIR/ukit-rust-trace-uZkUTo/workspace",
+      "shape": [
+        "Cargo.toml",
+        "crates/core-lib/Cargo.toml",
+        "crates/core-lib/src/lib.rs",
+        "crates/core-lib/src/parser.rs",
+        "crates/cli-app/Cargo.toml",
+        "crates/cli-app/src/main.rs",
+        "crates/cli-app/src/args.rs"
+      ],
+      "cargo": {
+        "cargoBuildExit": 0,
+        "cargoTestExit": 0,
+        "cargoTestsPassed": 1,
+        "cargoLockPresent": true
+      },
+      "entryPoints": {
+        "verificationPlan": {
+          "crates/core-lib/src/parser.rs": {
+            "commands": [
+              "cargo test -p core-lib --locked parser",
+              "cargo test -p cli-app --locked"
+            ],
+            "fallbackCommands": [],
+            "omittedDependents": [],
+            "expected": "cargo test -p core-lib --locked parser",
+            "matchesExpected": true
+          },
+          "crates/cli-app/src/args.rs": {
+            "commands": [
+              "cargo test -p cli-app --locked args"
+            ],
+            "fallbackCommands": [],
+            "omittedDependents": [],
+            "expected": "cargo test -p cli-app --locked args",
+            "matchesExpected": true
+          }
+        },
+        "projectIntel": [
+          {
+            "kind": "cargo-bin",
+            "path": "crates/cli-app/src/main.rs"
+          },
+          {
+            "kind": "cargo-lib",
+            "path": "crates/core-lib/src/lib.rs"
+          }
+        ],
+        "projectIntelLanguages": {
+          "Rust": 4
+        },
+        "projectIntelManifests": [
+          "Cargo.toml",
+          "crates/cli-app/Cargo.toml",
+          "crates/core-lib/Cargo.toml"
+        ]
+      },
+      "indexBuild": {
+        "exitJs": 0,
+        "exitNative": 0,
+        "symbols": 3,
+        "imports": 1
+      }
+    },
+    "mixed": {
+      "root": "$TMPDIR/ukit-rust-trace-uZkUTo/mixed",
+      "shape": [
+        "package.json",
+        "src/index.js",
+        "native/Cargo.toml",
+        "native/src/lib.rs",
+        "native/src/hash.rs"
+      ],
+      "cargo": {
+        "cargoBuildExit": 0,
+        "cargoTestExit": 0,
+        "cargoTestsPassed": 1,
+        "cargoLockPresent": true
+      },
+      "entryPoints": {
+        "verificationPlan": {
+          "native/src/hash.rs": {
+            "commands": [
+              "cargo test -p fastcore --manifest-path native/Cargo.toml --locked hash"
+            ],
+            "fallbackCommands": [
+              "npm test"
+            ],
+            "omittedDependents": [],
+            "expected": "cargo test -p fastcore --manifest-path native/Cargo.toml --locked hash",
+            "matchesExpected": true
+          }
+        },
+        "projectIntel": [
+          {
+            "kind": "main",
+            "path": "src/index.js"
+          },
+          {
+            "kind": "conventional",
+            "path": "native/src/lib.rs"
+          },
+          {
+            "kind": "conventional",
+            "path": "src/index.js"
+          }
+        ],
+        "projectIntelLanguages": {
+          "Rust": 2,
+          "JavaScript": 1
+        },
+        "projectIntelManifests": [
+          "native/Cargo.toml",
+          "package.json"
+        ]
+      },
+      "indexBuild": {
+        "exitJs": 0,
+        "exitNative": 0,
+        "symbols": 1,
+        "imports": 1
+      }
+    }
+  },
+  "bench": {
+    "runs": 7,
+    "warmup": "first run of each op is discarded (OS file cache warm); cold-cache runs are UNKNOWN (not measured)",
+    "roots": {
+      "repo": {
+        "ops": {
+          "discover": {
+            "files": 4057,
+            "jsMedianMs": 160,
+            "nativeMedianMs": 88.2,
+            "speedup": 1.81,
+            "mismatches": 0
+          },
+          "hash": {
+            "files": 4311,
+            "jsMedianMs": 89,
+            "nativeMedianMs": 65.6,
+            "speedup": 1.36,
+            "mismatches": 0
+          },
+          "grep": {
+            "files": 2714,
+            "jsMedianMs": 96.6,
+            "nativeMedianMs": 55.4,
+            "speedup": 1.74,
+            "mismatches": 0
+          },
+          "strip": {
+            "files": 2627,
+            "jsMedianMs": 1274.5,
+            "nativeMedianMs": 134.2,
+            "speedup": 9.5,
+            "mismatches": 0
+          }
+        },
+        "e2e": {
+          "phases": {
+            "build-index": {
+              "jsMedianMs": 328,
+              "nativeMedianMs": 225,
+              "speedup": 1.46
+            },
+            "query:error-string": {
+              "jsMedianMs": 363,
+              "nativeMedianMs": 278,
+              "speedup": 1.31
+            },
+            "query:symbol-name": {
+              "jsMedianMs": 322,
+              "nativeMedianMs": 250,
+              "speedup": 1.29
+            },
+            "query:path": {
+              "jsMedianMs": 328,
+              "nativeMedianMs": 253,
+              "speedup": 1.3
+            }
+          },
+          "mismatches": 0,
+          "runsPerPhase": 5,
+          "attemptMismatches": [
+            0
+          ]
+        }
+      },
+      "workspaceFixture": {
+        "ops": {
+          "discover": {
+            "files": 4,
+            "jsMedianMs": 6.3,
+            "nativeMedianMs": 14.6,
+            "speedup": 0.43,
+            "mismatches": 0
+          },
+          "hash": {
+            "files": 9,
+            "jsMedianMs": 0.3,
+            "nativeMedianMs": 1.6,
+            "speedup": 0.19,
+            "mismatches": 0
+          },
+          "grep": {
+            "files": 4,
+            "jsMedianMs": 0.2,
+            "nativeMedianMs": 1.5,
+            "speedup": 0.13,
+            "mismatches": 0
+          },
+          "strip": {
+            "files": 0,
+            "jsMedianMs": 0,
+            "nativeMedianMs": 0,
+            "speedup": null,
+            "mismatches": 0
+          }
+        }
+      },
+      "mixedFixture": {
+        "ops": {
+          "discover": {
+            "files": 4,
+            "jsMedianMs": 6.3,
+            "nativeMedianMs": 14.7,
+            "speedup": 0.43,
+            "mismatches": 0
+          },
+          "hash": {
+            "files": 7,
+            "jsMedianMs": 0.2,
+            "nativeMedianMs": 1.5,
+            "speedup": 0.13,
+            "mismatches": 0
+          },
+          "grep": {
+            "files": 3,
+            "jsMedianMs": 0.1,
+            "nativeMedianMs": 1.5,
+            "speedup": 0.07,
+            "mismatches": 0
+          },
+          "strip": {
+            "files": 1,
+            "jsMedianMs": 0.1,
+            "nativeMedianMs": 1.4,
+            "speedup": 0.07,
+            "mismatches": 0
+          }
+        },
+        "e2e": {
+          "phases": {
+            "build-index": {
+              "jsMedianMs": 54,
+              "nativeMedianMs": 62,
+              "speedup": 0.87
+            },
+            "query:error-string": {
+              "jsMedianMs": 48,
+              "nativeMedianMs": 60,
+              "speedup": 0.8
+            },
+            "query:symbol-name": {
+              "jsMedianMs": 49,
+              "nativeMedianMs": 57,
+              "speedup": 0.86
+            },
+            "query:path": {
+              "jsMedianMs": 49,
+              "nativeMedianMs": 57,
+              "speedup": 0.86
+            }
+          },
+          "mismatches": 0,
+          "runsPerPhase": 7,
+          "attemptMismatches": [
+            0
+          ]
+        }
+      }
+    }
+  },
+  "coldBuildWallMs": {
+    "runs": 3,
+    "jsMedianMs": 3660,
+    "nativeMedianMs": 2684,
+    "speedup": 1.36
+  },
+  "profile": {
+    "jsReferenceCold": {
+      "root": "repo-jsReference-cold",
+      "env": [
+        "UKIT_NATIVE"
+      ],
+      "totalSampledMs": 3672.3,
+      "categoryShare": {
+        "runtime-idle-gc": 0.072,
+        "js-cpu": 0.808,
+        "fs-io": 0.021,
+        "native-op-js-path": 0.1
+      },
+      "topFrames": [
+        {
+          "frame": "RegExp: (?:[=(:,!&|?{};\\[\\n]|\\b(?:return|throw|case|delete|typeof|void|new|in|of|yield|await)\\s*)$ :0",
+          "selfMs": 637.6,
+          "category": "js-cpu"
+        },
+        {
+          "frame": "scoreTestMatch template_project/.claude/ukit/index/lib/index-core.mjs:5933",
+          "selfMs": 359.2,
+          "category": "js-cpu"
+        },
+        {
+          "frame": "stripCommentsStringAware template_project/.claude/ukit/index/lib/index-core.mjs:3718",
+          "selfMs": 334.7,
+          "category": "native-op-js-path"
+        },
+        {
+          "frame": "(garbage collector) :0",
+          "selfMs": 145.4,
+          "category": "runtime-idle-gc"
+        },
+        {
+          "frame": "tokenCounts template_project/.claude/ukit/index/edit-graph.mjs:43",
+          "selfMs": 118.8,
+          "category": "js-cpu"
+        },
+        {
+          "frame": "normalizeTestStem template_project/.claude/ukit/index/lib/index-core.mjs:5959",
+          "selfMs": 102.5,
+          "category": "js-cpu"
+        },
+        {
+          "frame": "basename node:path:1487",
+          "selfMs": 99.4,
+          "category": "js-cpu"
+        },
+        {
+          "frame": "(idle) :0",
+          "selfMs": 91.3,
+          "category": "runtime-idle-gc"
+        },
+        {
+          "frame": "extname node:path:1566",
+          "selfMs": 83.1,
+          "category": "js-cpu"
+        },
+        {
+          "frame": "mentionCountsFor template_project/.claude/ukit/index/edit-graph.mjs:50",
+          "selfMs": 78,
+          "category": "js-cpu"
+        },
+        {
+          "frame": "RegExp: (?:const|let|var)\\s+([A-Za-z_$][A-Za-z0-9_$]*)\\s*=\\s*(?:async\\s+)?[A-Za-z_$][A-Za-z0-9_$]*\\s*=> :0",
+          "selfMs": 52.8,
+          "category": "js-cpu"
+        },
+        {
+          "frame": "RegExp: ^[ \\t]*(?:export\\s+)?(?:const|let|var)\\s+([A-Za-z_$][A-Za-z0-9_$]*)\\s*=\\s*(?:async\\s+)?function\\b :0",
+          "selfMs": 51.3,
+          "category": "js-cpu"
+        }
+      ],
+      "topBusyFrame": {
+        "frame": "RegExp: (?:[=(:,!&|?{};\\[\\n]|\\b(?:return|throw|case|delete|typeof|void|new|in|of|yield|await)\\s*)$ :0",
+        "selfMs": 637.6,
+        "category": "js-cpu"
+      },
+      "nativeOpInclusiveMs": {
+        "discover": 31.2,
+        "strip": 972.3,
+        "function toString() { [native code] }": 25.5
+      }
+    },
+    "jsReferenceWarm": {
+      "root": "repo-jsReference-warm",
+      "env": [
+        "UKIT_NATIVE"
+      ],
+      "totalSampledMs": 318.9,
+      "categoryShare": {
+        "runtime-idle-gc": 0.238,
+        "js-cpu": 0.521,
+        "fs-io": 0.163,
+        "native-op-js-path": 0.079
+      },
+      "topFrames": [
+        {
+          "frame": "(garbage collector) :0",
+          "selfMs": 35.6,
+          "category": "runtime-idle-gc"
+        },
+        {
+          "frame": "(idle) :0",
+          "selfMs": 24.2,
+          "category": "runtime-idle-gc"
+        },
+        {
+          "frame": "readArtifactIfExists template_project/.claude/ukit/index/lib/index-core.mjs:4261",
+          "selfMs": 20.4,
+          "category": "js-cpu"
+        },
+        {
+          "frame": "spawnSync node:internal/child_process:1105",
+          "selfMs": 20.3,
+          "category": "fs-io"
+        },
+        {
+          "frame": "update node:internal/crypto/hash:132",
+          "selfMs": 18.9,
+          "category": "native-op-js-path"
+        },
+        {
+          "frame": "normalizeString node:path:93",
+          "selfMs": 16.7,
+          "category": "js-cpu"
+        },
+        {
+          "frame": "(program) :0",
+          "selfMs": 16,
+          "category": "runtime-idle-gc"
+        },
+        {
+          "frame": "read :0",
+          "selfMs": 15.1,
+          "category": "fs-io"
+        },
+        {
+          "frame": "relative node:path:1371",
+          "selfMs": 11.5,
+          "category": "js-cpu"
+        },
+        {
+          "frame": "processTicksAndRejections node:internal/process/task_queues:71",
+          "selfMs": 7.6,
+          "category": "js-cpu"
+        },
+        {
+          "frame": "compileSourceTextModule node:internal/modules/esm/utils:344",
+          "selfMs": 6,
+          "category": "js-cpu"
+        },
+        {
+          "frame": "buildCodeIndexInner template_project/.claude/ukit/index/lib/index-core.mjs:406",
+          "selfMs": 6,
+          "category": "js-cpu"
+        }
+      ],
+      "topBusyFrame": {
+        "frame": "readArtifactIfExists template_project/.claude/ukit/index/lib/index-core.mjs:4261",
+        "selfMs": 20.4,
+        "category": "js-cpu"
+      },
+      "nativeOpInclusiveMs": {
+        "discover": 31.4
+      }
+    },
+    "nativeEnabledCold": {
+      "root": "repo-nativeEnabled-cold",
+      "env": [
+        "UKIT_NATIVE",
+        "UKIT_NATIVE_BIN"
+      ],
+      "totalSampledMs": 2672.1,
+      "categoryShare": {
+        "runtime-idle-gc": 0.137,
+        "js-cpu": 0.855,
+        "native-op-js-path": 0.003,
+        "fs-io": 0.005
+      },
+      "topFrames": [
+        {
+          "frame": "scoreTestMatch template_project/.claude/ukit/index/lib/index-core.mjs:5933",
+          "selfMs": 349.7,
+          "category": "js-cpu"
+        },
+        {
+          "frame": "(idle) :0",
+          "selfMs": 259.1,
+          "category": "runtime-idle-gc"
+        },
+        {
+          "frame": "tokenCounts template_project/.claude/ukit/index/edit-graph.mjs:43",
+          "selfMs": 133.7,
+          "category": "js-cpu"
+        },
+        {
+          "frame": "basename node:path:1487",
+          "selfMs": 112.8,
+          "category": "js-cpu"
+        },
+        {
+          "frame": "normalizeTestStem template_project/.claude/ukit/index/lib/index-core.mjs:5959",
+          "selfMs": 87.4,
+          "category": "js-cpu"
+        },
+        {
+          "frame": "mentionCountsFor template_project/.claude/ukit/index/edit-graph.mjs:50",
+          "selfMs": 78.4,
+          "category": "js-cpu"
+        },
+        {
+          "frame": "(garbage collector) :0",
+          "selfMs": 76.5,
+          "category": "runtime-idle-gc"
+        },
+        {
+          "frame": "RegExp: (?:const|let|var)\\s+([A-Za-z_$][A-Za-z0-9_$]*)\\s*=\\s*(?:async\\s*)?\\( :0",
+          "selfMs": 64,
+          "category": "js-cpu"
+        },
+        {
+          "frame": "RegExp: (?:\\b|\\.)([A-Za-z_$][A-Za-z0-9_$]*)\\s*\\( :0",
+          "selfMs": 63,
+          "category": "js-cpu"
+        },
+        {
+          "frame": "(anonymous) template_project/.claude/ukit/index/lib/index-core.mjs:4056",
+          "selfMs": 61,
+          "category": "js-cpu"
+        },
+        {
+          "frame": "extname node:path:1566",
+          "selfMs": 57,
+          "category": "js-cpu"
+        },
+        {
+          "frame": "RegExp: ^[ \\t]*(?:export\\s+)?(?:const|let|var)\\s+([A-Za-z_$][A-Za-z0-9_$]*)\\s*=\\s*(?:async\\s+)?function\\b :0",
+          "selfMs": 56.5,
+          "category": "js-cpu"
+        }
+      ],
+      "topBusyFrame": {
+        "frame": "scoreTestMatch template_project/.claude/ukit/index/lib/index-core.mjs:5933",
+        "selfMs": 349.7,
+        "category": "js-cpu"
+      },
+      "nativeOpInclusiveMs": {
+        "discover": 1.5,
+        "function toString() { [native code] }": 25.6,
+        "strip": 6
+      }
+    },
+    "nativeEnabledWarm": {
+      "root": "repo-nativeEnabled-warm",
+      "env": [
+        "UKIT_NATIVE",
+        "UKIT_NATIVE_BIN"
+      ],
+      "totalSampledMs": 214,
+      "categoryShare": {
+        "runtime-idle-gc": 0.558,
+        "js-cpu": 0.414,
+        "native-op-js-path": 0.021,
+        "fs-io": 0.007
+      },
+      "topFrames": [
+        {
+          "frame": "(idle) :0",
+          "selfMs": 101.4,
+          "category": "runtime-idle-gc"
+        },
+        {
+          "frame": "readArtifactIfExists template_project/.claude/ukit/index/lib/index-core.mjs:4261",
+          "selfMs": 16.5,
+          "category": "js-cpu"
+        },
+        {
+          "frame": "(garbage collector) :0",
+          "selfMs": 12.7,
+          "category": "runtime-idle-gc"
+        },
+        {
+          "frame": "normalizeString node:path:93",
+          "selfMs": 10.5,
+          "category": "js-cpu"
+        },
+        {
+          "frame": "buildCodeIndexInner template_project/.claude/ukit/index/lib/index-core.mjs:406",
+          "selfMs": 8.3,
+          "category": "js-cpu"
+        },
+        {
+          "frame": "(anonymous) template_project/.claude/ukit/index/lib/index-core.mjs:6303",
+          "selfMs": 6,
+          "category": "js-cpu"
+        },
+        {
+          "frame": "write node:string_decoder:94",
+          "selfMs": 5.5,
+          "category": "js-cpu"
+        },
+        {
+          "frame": "(program) :0",
+          "selfMs": 5.3,
+          "category": "runtime-idle-gc"
+        },
+        {
+          "frame": "groupBy template_project/.claude/ukit/index/lib/index-core.mjs:4526",
+          "selfMs": 4.7,
+          "category": "js-cpu"
+        },
+        {
+          "frame": "join node:path:1347",
+          "selfMs": 4,
+          "category": "js-cpu"
+        },
+        {
+          "frame": "relative node:path:1371",
+          "selfMs": 3.5,
+          "category": "js-cpu"
+        },
+        {
+          "frame": "compileSourceTextModule node:internal/modules/esm/utils:344",
+          "selfMs": 3,
+          "category": "js-cpu"
+        }
+      ],
+      "topBusyFrame": {
+        "frame": "readArtifactIfExists template_project/.claude/ukit/index/lib/index-core.mjs:4261",
+        "selfMs": 16.5,
+        "category": "js-cpu"
+      },
+      "nativeOpInclusiveMs": {
+        "discover": 1.5
+      }
+    }
+  },
+  "decision": {
+    "decidedAt": "2026-12-15T00:32:43.312Z",
+    "profiledAt": "2026-12-15T00:32:43.312Z",
+    "jsReferenceHotSpot": {
+      "nativeOp": "strip",
+      "inclusiveMs": 972.3,
+      "shareOfSampled": 0.265,
+      "isExistingNativeOp": true
+    },
+    "residualHotSpotWithNative": {
+      "frame": "scoreTestMatch template_project/.claude/ukit/index/lib/index-core.mjs:5933",
+      "selfMs": 349.7,
+      "category": "js-cpu",
+      "shareOfSampled": 0.131
+    },
+    "ops": {
+      "discover": {
+        "decision": "keep-native",
+        "jsMedianMs": 160,
+        "nativeMedianMs": 88.2,
+        "speedup": 1.81,
+        "mismatches": 0
+      },
+      "hash": {
+        "decision": "keep-native",
+        "jsMedianMs": 89,
+        "nativeMedianMs": 65.6,
+        "speedup": 1.36,
+        "mismatches": 0
+      },
+      "grep": {
+        "decision": "keep-native",
+        "jsMedianMs": 96.6,
+        "nativeMedianMs": 55.4,
+        "speedup": 1.74,
+        "mismatches": 0
+      },
+      "strip": {
+        "decision": "keep-native",
+        "jsMedianMs": 1274.5,
+        "nativeMedianMs": 134.2,
+        "speedup": 9.5,
+        "mismatches": 0
+      }
+    },
+    "newNativeReplacement": "none",
+    "slowerThanJs": [
+      {
+        "root": "workspaceFixture",
+        "op": "discover",
+        "speedup": 0.43
+      },
+      {
+        "root": "workspaceFixture",
+        "op": "hash",
+        "speedup": 0.19
+      },
+      {
+        "root": "workspaceFixture",
+        "op": "grep",
+        "speedup": 0.13
+      },
+      {
+        "root": "workspaceFixture",
+        "op": "strip",
+        "speedup": null
+      },
+      {
+        "root": "mixedFixture",
+        "op": "discover",
+        "speedup": 0.43
+      },
+      {
+        "root": "mixedFixture",
+        "op": "hash",
+        "speedup": 0.13
+      },
+      {
+        "root": "mixedFixture",
+        "op": "grep",
+        "speedup": 0.07
+      },
+      {
+        "root": "mixedFixture",
+        "op": "strip",
+        "speedup": 0.07
+      },
+      {
+        "root": "mixedFixture",
+        "op": "e2e:build-index",
+        "speedup": 0.87
+      },
+      {
+        "root": "mixedFixture",
+        "op": "e2e:query:error-string",
+        "speedup": 0.8
+      },
+      {
+        "root": "mixedFixture",
+        "op": "e2e:query:symbol-name",
+        "speedup": 0.86
+      },
+      {
+        "root": "mixedFixture",
+        "op": "e2e:query:path",
+        "speedup": 0.86
+      }
+    ],
+    "smallInputCrossover": "UNKNOWN",
+    "rationale": "The cold-build JS profile puts its largest single cost inside the existing 'strip' op (972.3 ms inclusive of 3672.3 ms sampled), which is already native and measured above; no new native op is selected. With native enabled the top remaining frame is scoreTestMatch (userland JS, 349.7 ms self), not file I/O; whether a native port of it would pay off is UNKNOWN (not tried), so it stays JS."
+  },
+  "findings": [],
+  "fixturesRegeneratedAt": "2026-12-15T00:35:03.850Z",
+  "resolvedFindings": [
+    {
+      "fixture": "workspace",
+      "finding": "project-intel reports no Rust entry point although the crate has src/main.rs or src/lib.rs (conventional entry points are matched only up to 3 path segments; Cargo [lib]/[[bin]] targets are not parsed)",
+      "resolution": "fixed in project-intel.mjs cargoTargets (Cargo [lib]/[[bin]] paths and default src/lib.rs, src/main.rs, src/bin/*.rs at any depth); fixtures re-traced with --skip-bench, bench numbers unchanged (project-intel is not on the benched index path); test tests/index/projectIntel.test.js#Rust workspace: member crate targets are entry points at any depth"
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "requirement": "UVE 461 (fresh UKit npm installation activates the native verification engine automatically), 462 (project with no verification cache initializes safely)",
+  "date": "2026-12-09",
+  "package": "@ngockhoale/ukit@5.2.15 from the npm registry (npx -y @ngockhoale/ukit@5.2.15 install --tools=all)",
+  "host": "darwin-arm64, Node 22.22.1",
+  "project": "new git repo, 2 vitest files (tests/a.test.js -> src/a.js, tests/b.test.js -> src/b.js), node_modules gitignored",
+  "installedNative": { "path": ".claude/ukit/native/ukit-native", "platform": "darwin-arm64", "version": "5.2.15", "sha256": "64b6221b033dec02d4596ab2d9b4754dacc3b8da0f82d0a9b30d18d5d6d2151c", "source": "ukit-prebuilds" },
+  "steps": [
+    { "step": "refresh-index, edit src/a.js, plan --changed (no cache, cold)", "authority": "conservative-fallback", "native": { "backend": "native", "protocol": 2, "uncertain": true, "reasons": ["cold-state"] }, "files": { "tests/a.test.js": "required", "tests/b.test.js": "required" } },
+    { "step": "run --changed", "verdict": "PASS", "uveImpactCheckpoint": { "committed": true } },
+    { "step": "commit, edit src/a.js again, plan --changed (warm)", "authority": "native-impact", "native": { "backend": "native", "protocol": 2, "uncertain": false }, "files": { "tests/a.test.js": "required", "tests/b.test.js": "unaffected" } }
+  ],
+  "observation": "No configuration step: the install places the platform prebuild and every plan uses it (backend native). A cache-less project starts conservative (all required) and only proves tests unaffected after its first passing run commits an impact checkpoint. A non-ignored symlinked node_modules made the native op report unreadable-path:node_modules and fall back to conservative (safe direction).",
+  "notCovered": "Only darwin-arm64 executed here; other platforms rely on the uve-shadow CI evidence."
+}

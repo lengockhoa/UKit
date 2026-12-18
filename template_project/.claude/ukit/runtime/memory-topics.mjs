@@ -386,7 +386,16 @@ export async function buildTopicPage({ root, dir, notes = [], existingText = '',
   lines.push('');
   lines.push('## Evidence');
   lines.push(bullet(`built from: .cache/index/edit-graph.json, .cache/index/symbols.json, ${fp.count} file(s) under \`${d}\``));
-  if (named.length) lines.push(bullet(`notes: ${named.slice(0, SHOW_NOTES).map((n) => n.ref).join(', ')}`));
+  if (named.length) {
+    // Whole refs only: a ref cut by the line cap could never be matched (or scrubbed) again.
+    let refs = '';
+    for (const n of named.slice(0, SHOW_NOTES)) {
+      const next = refs ? `${refs}, ${n.ref}` : n.ref;
+      if (`- notes: ${next}`.length > TOPIC_LINE_MAX) break;
+      refs = next;
+    }
+    if (refs) lines.push(`- notes: ${refs}`);
+  }
   lines.push('');
   lines.push('## Agent notes (fill in; kept across rebuilds)');
   lines.push(AGENT_START);
@@ -437,6 +446,52 @@ export async function writeTopicPage(root, dir, notes = []) {
   }
   if (legacy) await fsp.unlink(path.resolve(root, legacy.rel)).catch(() => {});
   return built;
+}
+
+// scrubTopicNotes(root, ids) -> { scrubbed: [rel], failed: [rel] } (V5-17): a forgotten/purged record must not
+// survive as a cited note in a committed topic page. Removes `[record:<id>]` bullets from "Notes naming this
+// module" and from the Evidence notes list of every page; the rebuild carry-over then has nothing to copy forward.
+export async function scrubTopicNotes(root, ids = []) {
+  const refs = new Set((Array.isArray(ids) ? ids : [ids]).map((id) => `record:${flat(id)}`).filter((r) => r !== 'record:'));
+  const scrubbed = [];
+  const failed = [];
+  if (refs.size === 0) return { scrubbed, failed };
+  for (const rel of await listTopicRels(root)) {
+    try {
+      const abs = path.resolve(root, rel);
+      const text = await readRegular(abs);
+      if (text == null || ![...refs].some((r) => text.includes(`[${r}]`))) continue;
+      const lines = text.split('\n');
+      const out = [];
+      let section = '';
+      for (const l of lines) {
+        if (/^## /.test(l)) section = l.slice(3).trim();
+        const m = /^- \[([^\]]+)\] /.exec(l);
+        if (section === 'Notes naming this module' && m && refs.has(m[1])) continue;
+        if (section === 'Evidence' && l.startsWith('- notes: ')) {
+          const kept = l.slice('- notes: '.length).split(', ').filter((r) => !refs.has(r));
+          if (kept.length) out.push(`- notes: ${kept.join(', ')}`);
+          continue;
+        }
+        out.push(l);
+      }
+      const at = out.findIndex((l) => l.trim() === '## Notes naming this module');
+      if (at >= 0 && !/^- /.test(out[at + 1] ?? '')) out.splice(at + 1, 0, '- No memory note names a path in this module.');
+      if (!(await topicsDirOk(root))) throw new Error(`Refusing to write: ${TOPIC_DIR} does not resolve inside the project`);
+      const tmp = path.join(path.dirname(abs), `.scrub.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`);
+      try {
+        await fsp.writeFile(tmp, out.join('\n'), { encoding: 'utf8', flag: 'wx' });
+        await fsp.rename(tmp, abs);
+      } catch (error) {
+        await fsp.unlink(tmp).catch(() => {});
+        throw error;
+      }
+      scrubbed.push(rel);
+    } catch {
+      failed.push(rel);
+    }
+  }
+  return { scrubbed, failed };
 }
 
 // refreshTopics(root) -> { rebuilt: [rel], failed: [rel] }: rebuild only pages that

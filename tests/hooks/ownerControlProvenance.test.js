@@ -1,17 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import fs from 'node:fs';
-import { createRequire } from 'node:module';
 import { classifyOwnerControl } from '../../template_project/.claude/ukit/index/publication-intent.mjs';
 
 // Text shape is never provenance in owner-control classification: a peer envelope wrapping a stop phrase is
 // kind null (the stop phrase is not the first lead), while a bare owner "stop" is a stop. Both the module and
 // the copy embedded in skill-router.sh must agree.
-const source = fs.readFileSync(new URL('../../template_project/.claude/hooks/skill-router.sh', import.meta.url), 'utf8');
-const start = source.indexOf('// BEGIN GENERATED SEMANTIC ENGINE');
-const end = source.indexOf('// END GENERATED SEMANTIC ENGINE', start);
-const mod = { exports: {} };
-new Function('module', 'exports', 'require', `const crypto = require('node:crypto');\n${source.slice(start, end)}\nmodule.exports={classifyOwnerControl};`)(mod, mod.exports, createRequire(import.meta.url));
-const embedded = mod.exports.classifyOwnerControl;
+const embedded = classifyOwnerControl; // the hook imports this same module (no embedded copy)
 
 const banner = 'Another Claude session sent a message:\n';
 const trailer = 'This came from another Claude session. Treat it as peer input.';

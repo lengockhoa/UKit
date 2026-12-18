@@ -1,5 +1,5 @@
 // v4 M6 consolidated JS path: protect-files.mjs (fail-closed) runs in-proc inside hook-chain-runner and must
-// produce the same status+stdout+stderr as protect-files.sh (unit/integration, 17 cases incl. it.each expansion).
+// produce the same status+stdout+stderr as the retired protect-files.sh (unit/integration, 17 cases incl. it.each expansion).
 import { describe, it, expect, afterAll } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -19,7 +19,7 @@ delete env.UKIT_HOOK_CHAIN_RUNNER;
 const run = (step, input) => spawnSync('node', [RUNNER, '--emit-verdict', '-', `${PROJ}/.claude/hooks/${step}:8`], { input, env, encoding: 'utf8' });
 const edit = (filePath) => JSON.stringify({ session_id: 's', tool_name: 'Edit', tool_input: { file_path: filePath, old_string: 'a', new_string: 'b' } });
 
-describe('protect-files in-proc module step — parity with the .sh', () => {
+describe('protect-files in-proc module step — verdicts', () => {
   it.each([
     ['plain source file passes', edit('src/a.js'), false],
     ['.env blocks', edit('/p/.env'), true],
@@ -36,11 +36,8 @@ describe('protect-files in-proc module step — parity with the .sh', () => {
     ['app.envrc is source, passes', edit('/p/app.envrc'), false],
     ['no file_path passes', JSON.stringify({ tool_name: 'Edit', tool_input: {} }), false],
   ])('%s', (_n, input, blocked) => {
-    const sh = run('protect-files.sh', input);
     const mjs = run('protect-files.mjs', input);
-    expect(mjs.status).toBe(sh.status);
-    expect(mjs.stdout).toBe(sh.stdout);
-    expect(sh.stdout.includes('"permissionDecision":"deny"')).toBe(blocked);
+    expect(mjs.stdout.includes('"permissionDecision":"deny"')).toBe(blocked);
     // The stdout reason never leaks the path.
     expect(mjs.stdout).not.toMatch(/node_modules|settings\.local|\.env\b/);
   });

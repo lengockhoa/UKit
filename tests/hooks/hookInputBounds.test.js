@@ -23,6 +23,30 @@ const DEFAULT_CAP = 2 * MIB;
 const SPAWN_TIMEOUT_MS = 15_000;
 const SPAWN_KILL_SIGNAL = 'SIGKILL';
 
+// Async spawn with the spawnSync result shape, so timer-bound and 32 MiB cases can run concurrently.
+function spawnAsync(cmd, args, { input, encoding, timeout, killSignal = 'SIGKILL', env, cwd } = {}) {
+  return new Promise((resolve) => {
+    const child = spawn(cmd, args, { env, cwd, stdio: ['pipe', 'pipe', 'pipe'] });
+    const out = []; const err = [];
+    let timedOut = false;
+    const timer = timeout ? setTimeout(() => { timedOut = true; child.kill(killSignal); }, timeout) : null;
+    child.stdout.on('data', (d) => out.push(d));
+    child.stderr.on('data', (d) => err.push(d));
+    child.stdin.on('error', () => {});
+    child.on('error', (error) => { clearTimeout(timer); resolve({ status: null, stdout: '', stderr: '', error }); });
+    child.on('close', (code) => {
+      clearTimeout(timer);
+      resolve({
+        status: timedOut ? null : code,
+        stdout: Buffer.concat(out).toString('utf8'),
+        stderr: Buffer.concat(err).toString('utf8'),
+        error: timedOut ? Object.assign(new Error('spawn ETIMEDOUT'), { code: 'ETIMEDOUT' }) : undefined,
+      });
+    });
+    child.stdin.end(input ?? '');
+  });
+}
+
 function isTimeoutClass(result) {
   return result?.error?.code === 'ETIMEDOUT';
 }
@@ -144,7 +168,7 @@ describe('hook-input.sh — shell staging helper contract', () => {
   });
 });
 
-describe('hook wrappers — no unbounded stdin materialization', () => {
+describe.concurrent('hook wrappers — no unbounded stdin materialization', () => {
   const wrappers = fs.readdirSync(TEMPLATE_HOOKS).filter((f) => f.endsWith('.sh'));
 
   it('no latency-sensitive wrapper reads stdin with INPUT=$(cat)', () => {
@@ -161,10 +185,10 @@ describe('hook wrappers — no unbounded stdin materialization', () => {
     expect(source).toMatch(/INPUT_FILE="\$UKIT_INPUT_FILE"/);
   });
 
-  it('32 MiB payload through task-watchdog completes fast and fails open', () => {
+  it('32 MiB payload through task-watchdog completes fast and fails open', async () => {
     const big = Buffer.alloc(32 * MIB, 0x67).toString('utf8');
     const started = Date.now();
-    const result = spawnSync('bash', [TASK_WATCHDOG], {
+    const result = await spawnAsync('bash', [TASK_WATCHDOG], {
       input: big,
       encoding: 'utf8',
       timeout: SPAWN_TIMEOUT_MS,
@@ -176,20 +200,20 @@ describe('hook wrappers — no unbounded stdin materialization', () => {
     expect(elapsed).toBeLessThan(15000);
   });
 
-  it('oversized payload is refused by the security guard — fail-closed, no echo', () => {
+  it('oversized payload is refused by the security guard — fail-closed, no echo', async () => {
     const payload = JSON.stringify({
       hook_event_name: 'UserPromptSubmit',
       prompt: Buffer.alloc(4 * MIB, 0x61).toString('utf8'),
     });
     const runGuardOnce = () =>
-      spawnSync('bash', [SENSITIVE_GUARD], {
+      spawnAsync('bash', [SENSITIVE_GUARD], {
         input: payload,
         encoding: 'utf8',
         timeout: SPAWN_TIMEOUT_MS,
         killSignal: SPAWN_KILL_SIGNAL,
         env: { ...process.env, UKIT_HOOK_DEADLINE_MS: '3000' },
       });
-    let result = runGuardOnce();
+    let result = await runGuardOnce();
     // Torn-read flake class (TASK-034 / TASK-014 note): under USB-volume I/O contention
     // the guard spawn can be starved past the spawn timeout. One bounded retry, reason
     // logged; a second timeout is a hard failure with a diagnostic instead of a hang.
@@ -198,7 +222,7 @@ describe('hook wrappers — no unbounded stdin materialization', () => {
         `[hookInputBounds] oversize guard spawn starved past ${SPAWN_TIMEOUT_MS}ms `
           + '(ETIMEDOUT, killed by SIGKILL); retrying once under I/O contention',
       );
-      result = runGuardOnce();
+      result = await runGuardOnce();
     }
     expect(isTimeoutClass(result)).toBe(false);
     expect(result.status).toBe(2);
@@ -206,8 +230,8 @@ describe('hook wrappers — no unbounded stdin materialization', () => {
     expect(result.stderr).not.toContain('aaaaaa');
   });
 
-  it('malformed stdin through an advisory hook fails open', () => {
-    const result = spawnSync('bash', [TASK_WATCHDOG], {
+  it('malformed stdin through an advisory hook fails open', async () => {
+    const result = await spawnAsync('bash', [TASK_WATCHDOG], {
       input: 'not-json{{{',
       encoding: 'utf8',
       timeout: SPAWN_TIMEOUT_MS,
@@ -224,10 +248,10 @@ describe('hook wrappers — no unbounded stdin materialization', () => {
     expect(source).toMatch(/ukit_stage_hook_input/);
   });
 
-  it('32 MiB payload through project-important.sh completes fast and fails open', () => {
+  it('32 MiB payload through project-important.sh completes fast and fails open', async () => {
     const big = Buffer.alloc(32 * MIB, 0x67).toString('utf8');
     const started = Date.now();
-    const result = spawnSync('bash', [PROJECT_IMPORTANT_HOOK], {
+    const result = await spawnAsync('bash', [PROJECT_IMPORTANT_HOOK], {
       input: big,
       encoding: 'utf8',
       timeout: SPAWN_TIMEOUT_MS,
@@ -241,8 +265,8 @@ describe('hook wrappers — no unbounded stdin materialization', () => {
     expect(result.stdout).not.toContain('gggggg');
   });
 
-  it('malformed stdin through project-important.sh fails open with a deterministic line', () => {
-    const result = spawnSync('bash', [PROJECT_IMPORTANT_HOOK], {
+  it('malformed stdin through project-important.sh fails open with a deterministic line', async () => {
+    const result = await spawnAsync('bash', [PROJECT_IMPORTANT_HOOK], {
       input: 'not-json{{{',
       encoding: 'utf8',
       timeout: SPAWN_TIMEOUT_MS,
@@ -264,7 +288,7 @@ describe('hook wrappers — no unbounded stdin materialization', () => {
 // killed at UKIT_HOOK_STAGE_MS, so `wait` always returns while the fd stays open
 // for the producer (no EPIPE).
 // ---------------------------------------------------------------------------
-describe('hook-input.sh — staging is bounded even when the producer holds stdin open (R4.5)', () => {
+describe.concurrent('hook-input.sh — staging is bounded even when the producer holds stdin open (R4.5)', () => {
   const STAGE_TEST_MS = 1500;
 
   // Producer harness: opens the pipe, writes a valid prefix, then keeps the pipe
@@ -292,8 +316,8 @@ describe('hook-input.sh — staging is bounded even when the producer holds stdi
     '});',
   ].join('\n');
 
-  function runWithHeldStdin(script, prefix, holdMs, env = {}) {
-    const result = spawnSync('node', ['-e', HELD_STDIN_PRODUCER, script, prefix, String(holdMs)], {
+  async function runWithHeldStdin(script, prefix, holdMs, env = {}) {
+    const result = await spawnAsync('node', ['-e', HELD_STDIN_PRODUCER, script, prefix, String(holdMs)], {
       encoding: 'utf8',
       // Headroom over the producer's own hold: the producer is *supposed* to stall.
       timeout: holdMs + SPAWN_TIMEOUT_MS,
@@ -319,7 +343,7 @@ describe('hook-input.sh — staging is bounded even when the producer holds stdi
     return file;
   }
 
-  it('ukit_stage_hook_input returns past the staging bound with a never-closing producer', () => {
+  it('ukit_stage_hook_input returns past the staging bound with a never-closing producer', async () => {
     const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-stage-held-'));
     const script = writeStageScript(
       fixture,
@@ -332,7 +356,7 @@ describe('hook-input.sh — staging is bounded even when the producer holds stdi
         'ukit_cleanup_hook_input',
       ].join('\n'),
     );
-    const result = runWithHeldStdin(script, 'x'.repeat(64), 25_000);
+    const result = await runWithHeldStdin(script, 'x'.repeat(64), 25_000);
     // Bounded: the helper must return on its own timer, not on producer EOF.
     // This is the liveness guarantee the reviewer's finding asked for — the read
     // is cut at the bound and the helper returns 0 (truncate posture), instead of
@@ -346,7 +370,7 @@ describe('hook-input.sh — staging is bounded even when the producer holds stdi
     fs.rmSync(fixture, { recursive: true, force: true });
   });
 
-  it('an incomplete read is never reported as a complete payload', () => {
+  it('an incomplete read is never reported as a complete payload', async () => {
     const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-stage-flag-'));
     const script = writeStageScript(
       fixture,
@@ -357,15 +381,15 @@ describe('hook-input.sh — staging is bounded even when the producer holds stdi
       ].join('\n'),
     );
     // Producer holds the pipe open: the staged view cannot be proven complete.
-    const stalled = runWithHeldStdin(script, 'x'.repeat(64), 25_000);
+    const stalled = await runWithHeldStdin(script, 'x'.repeat(64), 25_000);
     expect(stalled.stdout.trim()).toBe('stalled=1 truncated=1');
     // Producer closes normally: the payload IS complete and must not be flagged.
-    const complete = runWithHeldStdin(script, 'z'.repeat(64), 30);
+    const complete = await runWithHeldStdin(script, 'z'.repeat(64), 30);
     expect(complete.stdout.trim()).toBe('stalled=0 truncated=0');
     fs.rmSync(fixture, { recursive: true, force: true });
   });
 
-  it('a burst payload ending in EOF is still staged in full (no premature kill)', () => {
+  it('a burst payload ending in EOF is still staged in full (no premature kill)', async () => {
     const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-stage-burst-'));
     const script = writeStageScript(
       fixture,
@@ -376,15 +400,15 @@ describe('hook-input.sh — staging is bounded even when the producer holds stdi
         'ukit_cleanup_hook_input',
       ].join('\n'),
     );
-    const result = runWithHeldStdin(script, 'y'.repeat(1000), 80);
+    const result = await runWithHeldStdin(script, 'y'.repeat(1000), 80);
     expect(result.stdout).toContain('bytes=128');
     expect(result.stdout).toContain('truncated=1');
     fs.rmSync(fixture, { recursive: true, force: true });
   });
 
-  it('sensitive-data-guard fails CLOSED and promptly with a never-closing producer', () => {
+  it('sensitive-data-guard fails CLOSED and promptly with a never-closing producer', async () => {
     const payload = JSON.stringify({ hook_event_name: 'UserPromptSubmit', prompt: 'ordinary text' });
-    const result = runWithHeldStdin(SENSITIVE_GUARD, payload, 25_000, { UKIT_HOOK_DEADLINE_MS: '3000' });
+    const result = await runWithHeldStdin(SENSITIVE_GUARD, payload, 25_000, { UKIT_HOOK_DEADLINE_MS: '3000' });
     // Bounded well inside the hook chain budget — this is the liveness defect.
     expect(result.elapsed).toBeLessThan(4 * STAGE_TEST_MS);
     // Fail-closed refusal, ANNOUNCED (BUG-C21-01/02 §8 contract): a silent
@@ -400,20 +424,20 @@ describe('hook-input.sh — staging is bounded even when the producer holds stdi
     expect(result.stderr).toContain('BLOCKED');
   });
 
-  it('sensitive-data-guard fails CLOSED when the stalled prefix is unrecoverable', () => {
+  it('sensitive-data-guard fails CLOSED when the stalled prefix is unrecoverable', async () => {
     // Held-open producer whose prefix cuts inside the scanned field: nothing is
     // provably complete, so the guard refuses fail-closed (exit 2 + §8
     // systemMessage, never `ask` — bypassPermissions auto-approves ask).
-    const result = runWithHeldStdin(SENSITIVE_GUARD, '{"hook_event_name":"UserPromptSubmit","prompt":"ordinary te', 25_000, { UKIT_HOOK_DEADLINE_MS: '3000' });
+    const result = await runWithHeldStdin(SENSITIVE_GUARD, '{"hook_event_name":"UserPromptSubmit","prompt":"ordinary te', 25_000, { UKIT_HOOK_DEADLINE_MS: '3000' });
     expect(result.elapsed).toBeLessThan(4 * STAGE_TEST_MS);
     expect(result.status).toBe(2);
     expect(result.stdout).toContain('"systemMessage"');
     expect(result.stderr).toContain('BLOCKED');
   });
 
-  it('project-important.sh returns within the staging bound with a never-closing producer (TASK-041)', () => {
+  it('project-important.sh returns within the staging bound with a never-closing producer (TASK-041)', async () => {
     const payload = JSON.stringify({ hook_event_name: 'SessionStart', source: 'startup' });
-    const result = runWithHeldStdin(PROJECT_IMPORTANT_HOOK, payload, 25_000, {
+    const result = await runWithHeldStdin(PROJECT_IMPORTANT_HOOK, payload, 25_000, {
       UKIT_HOOK_DEADLINE_MS: '3000',
       CLAUDE_PROJECT_DIR: ROOT,
     });

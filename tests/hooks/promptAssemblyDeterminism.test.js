@@ -128,6 +128,10 @@ beforeEach(async () => {
     ROUTE_CATALOG_TEMPLATE,
     path.join(tmpDir, '.claude', 'ukit', 'index', 'route-catalog.mjs'),
   );
+  await fs.copyFile(
+    path.join(path.dirname(ROUTE_CATALOG_TEMPLATE), 'lane-signals.mjs'),
+    path.join(tmpDir, '.claude', 'ukit', 'index', 'lane-signals.mjs'),
+  );
 });
 
 afterEach(async () => {
@@ -151,6 +155,10 @@ describe('hook prompt-assembly determinism (CTX-01/CTX-04)', () => {
         await fs.copyFile(
           ROUTE_CATALOG_TEMPLATE,
           path.join(tmpDir, '.claude', 'ukit', 'index', 'route-catalog.mjs'),
+        );
+        await fs.copyFile(
+          path.join(path.dirname(ROUTE_CATALOG_TEMPLATE), 'lane-signals.mjs'),
+          path.join(tmpDir, '.claude', 'ukit', 'index', 'lane-signals.mjs'),
         );
         await createSkill('delivery');
         await seedTiedMemory(timestamps);

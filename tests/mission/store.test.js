@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
-  ensureMission, appendJsonlSync, readJsonl, appendEvent, readEvents, missionDir, withMissionLock, SPOOL_CAP,
+  ensureMission, appendJsonlSync, readJsonl, appendEvent, readEvents, missionDir, withMissionLock, SPOOL_CAP, drainSpool,
 } from '../../template_project/.claude/ukit/runtime/mission/store.mjs';
 
 const roots = [];
@@ -53,7 +53,8 @@ describe('mission store', () => {
     const r2 = await appendEvent(root, missionId, { kind: 'k', dedupeKey: 'same' });
     expect(r1.duplicate).toBe(false);
     expect(r2.duplicate).toBe(true);
-    const all = await Promise.all([1, 2, 3, 4, 5].map((n) => appendEvent(root, missionId, { kind: 'k', dedupeKey: `n${n}` })));
+    const all = await Promise.all([1, 2, 3, 4, 5].map((n) => appendEvent(root, missionId, { kind: 'k', dedupeKey: `n${n}` }, { deadlineMs: 10_000 })));
+    // Generous deadline: under host contention the 600 ms default can expire and fail open (spooled); this test checks ordering, not the deadline.
     expect(all.every((r) => r.ok)).toBe(true);
     expect(readEvents(root, missionId).map((e) => e.seq)).toEqual([1, 2, 3, 4, 5, 6]);
   });
@@ -76,4 +77,41 @@ describe('mission store', () => {
     expect(lines.length).toBe(SPOOL_CAP);
     expect(JSON.parse(lines[0]).dedupeKey).toBe('s20');
   }, 30000);
+  it('drain keeps the spooled time, claims the file atomically and applies a leftover claim', async () => {
+    const root = tmp();
+    const { missionId } = ensureMission({ projectRoot: root });
+    const dir = missionDir(root, missionId);
+    let release;
+    const held = new Promise((r) => { release = r; });
+    const holder = withMissionLock(root, missionId, () => held);
+    await new Promise((r) => setTimeout(r, 50));
+    const before = Date.now();
+    expect((await appendEvent(root, missionId, { kind: 'k', dedupeKey: 'late' }, { deadlineMs: 0 })).spooled).toBe(true);
+    release();
+    await holder;
+    // a claim left by a crashed drain is still applied
+    fs.writeFileSync(path.join(dir, 'pending.draining-1-1.jsonl'), `${JSON.stringify({ kind: 'k', dedupeKey: 'orphan' })}\n`);
+    expect(await drainSpool(root, missionId)).toBe(2);
+    const ev = readEvents(root, missionId).filter((e) => e.kind === 'k');
+    expect(ev).toHaveLength(2);
+    const late = ev.find((e) => e.spooledAt != null);
+    expect(late.spooledAt).toBeGreaterThanOrEqual(before);
+    expect(late.spooledAt).toBeLessThanOrEqual(late.ts);
+    expect(fs.readdirSync(dir).filter((n) => n.startsWith('pending'))).toEqual([]);
+    expect(await drainSpool(root, missionId)).toBe(0);
+  }, 30000);
+  it('drain removes a stale spool temp file but keeps a fresh one', async () => {
+    const root = tmp();
+    const { missionId } = ensureMission({ projectRoot: root });
+    const dir = missionDir(root, missionId);
+    const stale = path.join(dir, 'pending.jsonl.1.1.tmp');
+    const fresh = path.join(dir, 'pending.jsonl.2.2.tmp');
+    fs.writeFileSync(stale, 'x\n'); fs.writeFileSync(fresh, 'y\n');
+    const old = (Date.now() - 120_000) / 1000;
+    fs.utimesSync(stale, old, old);
+    fs.writeFileSync(path.join(dir, 'pending.jsonl'), `${JSON.stringify({ kind: 'k', dedupeKey: 'a' })}\n`);
+    expect(await drainSpool(root, missionId)).toBe(1);
+    expect(fs.existsSync(stale)).toBe(false);
+    expect(fs.existsSync(fresh)).toBe(true);
+  });
 });

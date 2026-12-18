@@ -17,7 +17,7 @@
 //      and unresolved checks therefore run on the native reviewer words, never a separate
 //      markdown narrative), the cited message must live in a separate reviewer agent's own
 //      transcript (subagent layout — a main-session message is refused, so the session that did
-//      the work cannot approve itself), the native message timestamp must postdate the verified run, the
+//      the work cannot approve itself), the native message carries a non-future timestamp (it may precede or follow the verify run — both are bound to the candidate fingerprint), the
 //      reviewer.model must differ from reviewer.executorModel, and an observed
 //      model in the native message metadata must match reviewer.model (when the host exposes no
 //      model, reviewer.identityFallback + a fallbackReason must be disclosed),
@@ -35,7 +35,7 @@
 // unsupported-provenance reason until verified native-store adapters exist for them.
 // The verifier-run evidence (result.json phased native exits) remains locally forgeable for the
 // same reason; it is enforced for structure, official step binding and native exit discipline.
-// Stale reviews (predating the verified run), future-dated reviews and any fingerprint drift
+// Reviews of other bytes (fingerprint mismatch), future-dated reviews and any fingerprint drift
 // refuse. Evidence never feeds back into candidate identity: this gate writes only under
 // .ukit/storage/ (excluded by candidate-state.mjs) and never re-implements the fingerprint.
 import { createHash } from 'node:crypto';
@@ -228,7 +228,9 @@ export async function main() {
   }
   const reviewedAt = Date.parse(receipt.reviewedAt);
   if (!Number.isFinite(reviewedAt)) fail('receipt.reviewedAt is missing or not an ISO timestamp.');
-  if (reviewedAt < finishedAt) fail(`stale review: reviewedAt ${receipt.reviewedAt} predates the verified run's finishedAt (${run.finishedAt}) — re-review the current candidate.`);
+  // Order is free: review first, then release:verify as the last test before publish. Both are bound to the exact
+  // candidate fingerprint (checked above and in the transcript below), so an older review of different bytes can
+  // never pass; a review of the same bytes stays valid whether it finished before or after the verify run.
   if (reviewedAt > now + FUTURE_SKEW_MS) fail(`receipt.reviewedAt ${receipt.reviewedAt} is future-dated.`);
   const evidence = receipt.evidence ?? {};
   const transcriptRaw = typeof evidence.transcript === 'string' ? evidence.transcript : '';
@@ -289,20 +291,29 @@ export async function main() {
   }
   const nativeReviewedAt = Date.parse(inspectedReview.timestamp ?? '');
   if (!Number.isFinite(nativeReviewedAt)) fail('native reviewer message carries no timestamp — review recency cannot be bound.');
-  if (nativeReviewedAt < finishedAt) fail(`stale native review: reviewer message timestamp (${inspectedReview.timestamp}) predates the verified run's finishedAt (${run.finishedAt}) — re-review the current candidate.`);
   if (nativeReviewedAt > now + FUTURE_SKEW_MS) fail(`native reviewer message timestamp ${inspectedReview.timestamp} is future-dated.`);
 
   // All prerequisites hold. Decision record lives under .ukit/storage/ (fingerprint-excluded, no circularity).
   const dryRun = args.dryRun === true || /^(?:1|true)$/i.test(String(process.env.npm_config_dry_run ?? ''));
+  // The decision authorizes ONE effect: this package, this version, this dist-tag channel, these bytes. Git HEAD and
+  // the tags pointing at it are recorded as source provenance (null when not a git checkout — never invented).
+  const git = (gitArgs) => { try { return execFileSync('git', ['-C', rootDir, ...gitArgs], { encoding: 'utf8', timeout: 10_000, stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return null; } };
+  const gitHead = git(['rev-parse', 'HEAD']);
   const decision = {
     schema: 'ukit-release-publish-decision/1',
+    package: pkg.name ?? null,
     version, candidate, dryRun,
+    channel: String(process.env.npm_config_tag || 'latest'),
+    effect: dryRun ? 'npm publish --dry-run' : 'npm publish',
+    source: { gitHead, tags: gitHead ? (git(['tag', '--points-at', 'HEAD']) ?? '').split('\n').filter(Boolean) : [] },
     verified: {
       result: run.result, exitCode: run.exitCode, candidate: run.candidate, finishedAt: run.finishedAt,
       phases: run.phases.length, resultSha256: sha256File(verifyResult),
     },
     review: {
       verdict, reviewedAt: new Date(reviewedAt).toISOString(), reviewer, fallback,
+      // The accepted disposition of every required finding (text + resolution, both bound in the native review text).
+      requiredFindings: requiredFindings.map((f) => ({ text: f.text, resolved: true, resolution: f.resolution })),
       transcript, transcriptSha256: transcriptSha, receiptSha256: sha256File(reviewReceipt),
       nativeReviewMessage: {
         host: reviewSession.host, transcript: inspectedReview.realpath, messageUuid: reviewSession.messageUuid,

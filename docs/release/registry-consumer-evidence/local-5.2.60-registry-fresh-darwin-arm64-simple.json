@@ -1,0 +1,90 @@
+{
+  "kind": "ukit-registry-consumer",
+  "ranAt": "2026-12-15T02:30:53.075Z",
+  "ok": true,
+  "mode": "fresh",
+  "checks": [
+    {
+      "name": "registry resolves the requested version",
+      "ok": true,
+      "detail": "5.2.60 -> 5.2.60"
+    },
+    {
+      "name": "npm install -g @ngockhoale/ukit@5.2.60 into a clean prefix",
+      "ok": true,
+      "detail": "5.2.60"
+    },
+    {
+      "name": "ukit --version reports the published version",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "git init succeeds (install needs a repo)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "ukit install --tools=all succeeds",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "project install.json records the published version",
+      "ok": true,
+      "detail": "5.2.60"
+    },
+    {
+      "name": "ukit doctor clean on the fresh install",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "installed project has CLAUDE.md",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "installed project has AGENTS.md",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "installed project has .claude/settings.json",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "installed project has .claude/ukit/index/build-index.mjs",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "installed project has .ukit/storage/config.json",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "installed native binary is byte-identical to the published prebuild",
+      "ok": true,
+      "detail": "darwin-arm64 64b6221b033dec02d4596ab2d9b4754dacc3b8da0f82d0a9b30d18d5d6d2151c"
+    },
+    {
+      "name": "installed index helper runs (build-index)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "real HOME untouched",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "platform": "darwin-arm64",
+  "os": "Darwin 24.2.0",
+  "node": "v22.22.1",
+  "layout": "simple",
+  "projectDir": "$TMPDIR/ukit-regfresh-pJnxfr/project",
+  "version": "5.2.60",
+  "integrity": "sha512-6PfSI3O/89RJbdzyiUD/GO5ktpYVv8H/VKQP2Go8xuO/xQ1m1j4uIfCEd4/2CqnRCK7yIqnWp2luEp3y2FDcYg=="
+}

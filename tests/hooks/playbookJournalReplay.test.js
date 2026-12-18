@@ -32,11 +32,16 @@ const seed = (task) => {
   fs.writeFileSync(path.join(root, '.claude', 'ukit', 'skill-router-state.json'), JSON.stringify(routeState(task)));
 };
 const ledgerFile = () => path.join(root, '.ukit/storage/cache/exec-ledger', `${SESSION}.json`);
+// While the lock is held by a live foreign owner every receipt waits out its whole lock budget before it journals.
+// A short budget gives the same journaled outcome without the ~1.2 s default wait per call.
+let held = false;
+const HELD_BUDGET_MS = 150;
 const hold = () => {
+  held = true;
   fs.mkdirSync(`${ledgerFile()}.lock`, { recursive: true });
   fs.writeFileSync(path.join(`${ledgerFile()}.lock`, 'owner'), `${JSON.stringify({ pid: 1, token: 't', ts: Date.now() })}\n`);
 };
-const release = () => fs.rmSync(`${ledgerFile()}.lock`, { recursive: true, force: true });
+const release = () => { held = false; fs.rmSync(`${ledgerFile()}.lock`, { recursive: true, force: true }); };
 const write = (rel) => { fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true }); fs.writeFileSync(path.join(root, rel), `// ${Math.random()}\n`); };
 const record = (toolName, toolInput, { agentId, output = { output: 'ok' }, toolUseId } = {}) => recordExecutionReceipt({
   projectRoot: root, harness: 'claude-code',
@@ -44,6 +49,7 @@ const record = (toolName, toolInput, { agentId, output = { output: 'ok' }, toolU
     hook_event_name: 'PostToolUse', tool_name: toolName, session_id: SESSION, tool_use_id: toolUseId || `tu-${++useId}`,
     tool_input: toolInput, tool_response: output, ...(agentId ? { agent_id: agentId, agent_type: 'feature-implementer' } : {}),
   },
+  ...(held ? { deadlineMs: HELD_BUDGET_MS } : {}),
 });
 const call = (task = TASK) => ({ subagent_type: 'feature-implementer', description: 'impl', prompt: `[ukit-task ${task}] implement` });
 const reply = (agentId) => ({ agentId, content: [{ type: 'text', text: 'done, tests pass' }] });
@@ -58,6 +64,7 @@ const accept = async () => evaluateFeatureAcceptance({ state: routeState(), ledg
 const settle = () => record('Read', { file_path: 'src/analog.js' }); // any lock-holding call drains the journal
 
 beforeEach(() => {
+  held = false;
   root = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'ukit-r5j-'));
   execFileSync('git', ['init', '-q'], { cwd: root });
   execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '--allow-empty', '-qm', 'init'], { cwd: root });

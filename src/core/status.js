@@ -1,7 +1,8 @@
 import path from 'node:path';
+import fs from 'node:fs/promises';
 import { pathExists, readJsonIfExists } from './fileOps.js';
 import { buildRuntimePaths } from './runtimePaths.js';
-import { loadRuntimeConfig } from './runtimeConfig.js';
+import { loadRuntimeConfig, inspectRuntimeConfig, resolveDirector } from './runtimeConfig.js';
 import { summarizeOutputHistory } from './output/index.js';
 import { buildPromptCacheStats } from './token/index.js';
 import { countMemoryItems } from './memory/store.js';
@@ -9,6 +10,62 @@ import { buildCompactPressureState } from './compact/threshold.js';
 import { detectProjectContext } from '../context/detectProjectContext.js';
 import { inspectProjectImportant, inspectProjectImportantWiring } from './projectImportant.js';
 import { opencodeSteerMessage } from './opencodeSteer.js';
+
+// V5-05 #21: the Director as persisted (raw engine + raw model field, exactly as saved in config.json), the binding the
+// resolver actually uses, and the effective worker lane models — three separate observations, so a saved value the
+// resolver drops (unsupported engine, empty model) is visible instead of silently looking like the default.
+export function buildDirectorTrace(rawConfig, config) {
+  const raw = rawConfig?.orchestration && Object.hasOwn(rawConfig.orchestration, 'director') ? rawConfig.orchestration.director : undefined;
+  const persisted = raw === undefined ? null : {
+    engine: raw && typeof raw === 'object' && !Array.isArray(raw) && Object.hasOwn(raw, 'engine') ? raw.engine : undefined,
+    model: raw && typeof raw === 'object' && !Array.isArray(raw) && Object.hasOwn(raw, 'model') ? raw.model : undefined,
+  };
+  const resolved = resolveDirector(config);
+  const tiers = config?.orchestration?.modelTiers || {};
+  const workers = {};
+  for (const t of ['lite', 'code', 'smart']) {
+    const m = tiers[t] || {};
+    workers[t] = { claudeModel: m.claudeModel ?? null, genericModel: m.genericModel ?? null, ompRole: m.ompRole ?? null };
+  }
+  const dropped = persisted !== null && (persisted.engine !== resolved.engine || (persisted.model ?? null) !== resolved.model);
+  return { persisted, resolved, dropped, workers };
+}
+
+// C2: effective host model behind a null director.model, read like Claude Code does for the project: settings.local.json over
+// settings.json `model`. Returns {value, source} or null when neither file names one (the host's own default then applies).
+export async function resolveHostModel(projectRoot) {
+  for (const name of ['settings.local.json', 'settings.json']) {
+    const j = await readJsonIfExists(path.join(projectRoot, '.claude', name)).catch(() => null);
+    if (j && typeof j.model === 'string' && j.model.trim() !== '') return { value: j.model.trim(), source: name };
+  }
+  return null;
+}
+
+// V5-05 #489: the seven canonical presets (Claude Code agent files). Valid = present, frontmatter `name` equals the file
+// stem and a model is declared; duplicate = the same frontmatter name declared by more than one file.
+export const CANONICAL_PRESETS = Object.freeze(['bug-debugger', 'code-reviewer', 'feature-implementer', 'handoff-planner', 'ukit-deep-reasoner', 'ukit-small-task-maintainer', 'ukit-vision-analyst']);
+export async function inspectPresets(projectRoot) {
+  const dir = path.join(projectRoot, '.claude', 'agents');
+  let all = [];
+  try { all = (await fs.readdir(dir)).filter((f) => f.endsWith('.md')).sort(); } catch { /* no agents dir */ }
+  const files = all.filter((f) => CANONICAL_PRESETS.includes(f.slice(0, -3)));
+  const declared = new Map();
+  const invalid = [];
+  // Every agent file is scanned for its declared name, so a custom file that re-declares a canonical preset name is a
+  // duplicate; only the canonical files count toward valid/invalid.
+  for (const f of all) {
+    const stem = f.slice(0, -3);
+    const canonical = CANONICAL_PRESETS.includes(stem);
+    const fm = (await fs.readFile(path.join(dir, f), 'utf8').catch(() => '')).split('---')[1] ?? '';
+    const name = /^name:\s*[\"']?([^\s\"']+)[\"']?\s*$/m.exec(fm)?.[1] ?? null;
+    const hasModel = /^model:\s*\S+/m.test(fm);
+    if (canonical || CANONICAL_PRESETS.includes(name)) declared.set(name ?? `<${stem}>`, (declared.get(name ?? `<${stem}>`) ?? 0) + 1);
+    if (canonical && (name !== stem || !hasModel)) invalid.push(stem);
+  }
+  const duplicates = [...declared].filter(([, n]) => n > 1).map(([k]) => k);
+  const present = CANONICAL_PRESETS.filter((p) => files.includes(`${p}.md`) && !invalid.includes(p));
+  return { expected: CANONICAL_PRESETS.length, valid: present.length, missing: CANONICAL_PRESETS.filter((p) => !files.includes(`${p}.md`)), invalid, duplicates };
+}
 
 function formatPrimaryAgent(agentKey) {
   if (agentKey === 'claude-code') return 'Claude Code';
@@ -144,6 +201,8 @@ export async function buildStatusReport(projectRoot) {
   // reports an existing identity but never creates/modifies the registry.
   const projectContext = await detectProjectContext(projectRoot);
   const config = await loadRuntimeConfig(projectRoot);
+  const inspected = await inspectRuntimeConfig(projectRoot).catch(() => null);
+  const rawConfigForTrace = inspected?.rawConfig ?? null;
   const compactHistory = normalizeCompactEntries(await readStatusJson(runtimePaths.compactHistoryPath));
   const compactSummary = buildCompactSummary(compactHistory);
   const compactPressure = await buildCompactPressureState(
@@ -207,6 +266,12 @@ export async function buildStatusReport(projectRoot) {
       (entry) => `${entry.profile} ${entry.entryCount} / ${entry.savingsLabel}`,
     ),
     defaultModel: config.router.defaultModel,
+    hostModel: await resolveHostModel(projectRoot),
+    director: resolveDirector(config),
+    directorTrace: buildDirectorTrace(rawConfigForTrace, config),
+    presets: await inspectPresets(projectRoot),
+    routeFallback: config?.orchestration?.routeFallback ?? null,
+    configErrors: inspected?.errors ?? [],
     projectImportant,
   };
 }
@@ -256,6 +321,32 @@ export function formatStatusReport(report) {
     `${padLabel('Cache lanes')} ${report.cacheLanes}`,
     `${padLabel('Output comp.')} ${report.outputCompression}`,
     `${padLabel('Output lanes')} ${report.outputLanes}`,
-    `${padLabel('Model')} ${report.defaultModel}`,
+    `${padLabel('Router model')} ${report.defaultModel} (router setting; not the Director model)`,
+    ...(report.director ? [`${padLabel('Director')} ${report.director.engine} / model ${report.director.model ?? `host default${report.hostModel ? ` (${report.hostModel.source}: ${report.hostModel.value})` : ''}`}`] : []),
+    ...(report.directorTrace?.dropped ? [`${padLabel('Dir. saved')} engine ${JSON.stringify(report.directorTrace.persisted.engine ?? null)} / model ${JSON.stringify(report.directorTrace.persisted.model ?? null)} (not usable; resolved value above applies)`] : []),
+    ...(report.directorTrace ? [`${padLabel('Worker lanes')} ${['lite', 'code', 'smart'].map((t) => `${t} ${report.directorTrace.workers[t].claudeModel ?? '?'}|${report.directorTrace.workers[t].genericModel ?? '?'}|${report.directorTrace.workers[t].ompRole ?? '?'}`).join(' / ')}`] : []),
   ];
+}
+
+// V5-05 #227: Vietnamese report of the actual hosts, presets, active Director binding, fallback and safe diagnosis.
+// Everything comes from the same report object `ukit status` builds (installed files + validated runtime config).
+export function formatStatusReportVi(report) {
+  const d = report.director;
+  const pr = report.presets;
+  const rf = report.routeFallback;
+  const lines = [
+    `UKit v${report.version} — Báo cáo định tuyến`,
+    `Host đang dùng: ${report.adapters.join(', ')}`,
+    `Director đang gắn: ${d.engine} / model ${d.model ?? `mặc định của host${report.hostModel ? ` (${report.hostModel.source}: ${report.hostModel.value})` : ''}`}`,
+  ];
+  if (report.directorTrace?.dropped) lines.push(`Chẩn đoán Director: giá trị đã lưu (engine ${JSON.stringify(report.directorTrace.persisted.engine ?? null)}) không dùng được; đang áp dụng giá trị mặc định ở trên, không khởi chạy với giá trị sai.`);
+  if (pr) {
+    const bad = [...pr.missing.map((m) => `thiếu ${m}`), ...pr.invalid.map((m) => `sai định dạng ${m}`), ...pr.duplicates.map((m) => `trùng ${m}`)];
+    lines.push(`Preset: ${pr.valid}/${pr.expected} hợp lệ${bad.length ? `; ${bad.join(', ')}` : ', không trùng lặp'}`);
+  }
+  const unavailable = rf?.unavailable ? Object.entries(rf.unavailable).filter(([, v]) => v !== false).map(([t, v]) => `${t}=${v}`) : [];
+  const prohibited = Array.isArray(rf?.prohibited) ? rf.prohibited : [];
+  lines.push(`Dự phòng: ${unavailable.length || prohibited.length ? `${unavailable.length ? `không khả dụng ${unavailable.join(', ')}` : ''}${unavailable.length && prohibited.length ? '; ' : ''}${prohibited.length ? `cấm ${prohibited.join(', ')}` : ''}` : 'không cấu hình (dùng tuyến ưu tiên)'}`);
+  if (report.configErrors?.length) lines.push(`Chẩn đoán cấu hình: ${report.configErrors.length} lỗi; ${report.configErrors[0]}`);
+  return lines;
 }

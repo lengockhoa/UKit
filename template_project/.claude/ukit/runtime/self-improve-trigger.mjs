@@ -171,7 +171,9 @@ function runVersion(file, platform) {
     let child;
     const spec = spawnSpec(file, platform);
     try {
-      child = spawn(spec.cmd, ['--version'], { stdio: ['ignore', 'pipe', 'ignore'], timeout: 2000, killSignal: 'SIGKILL', ...(spec.shell ? { shell: true } : {}) });
+      // 5s, not 2s: a loaded host can take >2s just to start the CLI, and a timed-out probe reads
+      // as "version unknown", which would wrongly accept an older CLI.
+      child = spawn(spec.cmd, ['--version'], { stdio: ['ignore', 'pipe', 'ignore'], timeout: 5000, killSignal: 'SIGKILL', ...(spec.shell ? { shell: true } : {}) });
     } catch { resolve(null); return; }
     child.stdout.on('data', (d) => { out += d; });
     child.on('error', () => resolve(null));

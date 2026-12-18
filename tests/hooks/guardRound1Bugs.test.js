@@ -1,9 +1,16 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, afterAll } from 'vitest';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { runHook } from '../../template_project/.claude/hooks/block-dangerous.mjs';
 
 const G = 'gi' + 't';
 const R = 'r' + 'm';
-const root = process.cwd();
+// Fixture project with real allowlisted dirs: the containment gate correctly
+// denies a symlinked node_modules (git worktrees), so cwd is not deterministic.
+const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-guard-r1-'));
+for (const dir of ['build', 'dist', 'node_modules']) fs.mkdirSync(path.join(root, dir));
+afterAll(() => fs.rmSync(root, { recursive: true, force: true }));
 const run = (command) => runHook({ payload: { tool_input: { command } }, env: { CLAUDE_PROJECT_DIR: root } });
 const blocked = async (c) => { const r = await run(c); return r.code !== 0 || r.stdout.includes('permissionDecision'); };
 

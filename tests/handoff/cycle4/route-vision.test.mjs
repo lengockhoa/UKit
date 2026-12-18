@@ -312,8 +312,8 @@ check('all 7 contract modelTiers unchanged', () => {
       assert.ok(['lite', 'code', 'smart'].includes(match[1]), `modelTier must be valid, got ${match[1]}`);
     }
   }
-  // Source of truth moved to src/core/executionContracts.js (MODEL_TIER_BY_CONTRACT).
-  const src = fs.readFileSync(path.join(worktreeRoot, 'src', 'core', 'executionContracts.js'), 'utf8');
+  // Source of truth: shipped execution-contracts.mjs (src/core/executionContracts.js re-exports it).
+  const src = fs.readFileSync(path.join(worktreeRoot, 'template_project', '.claude', 'ukit', 'index', 'execution-contracts.mjs'), 'utf8');
   const expectedTiers = {
     'tiny-fix': 'lite', 'local-fix': 'code', 'local-build': 'code', 'find-cause': 'code',
     'shared-edit': 'code', 'map-impact': 'code', 'review-release': 'smart',

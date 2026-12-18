@@ -464,8 +464,8 @@ test('omp bridge: delegation tools (task, vibe_spawn, hub start) route to the cl
   for (const [tool, input] of [['task', {}], ['vibe_spawn', {}], ['hub', { op: 'start' }], ['agent', {}]]) {
     assert.equal(bridge.mapToolName(tool, input), 'Task', tool);
   }
-  assert.deepEqual(bridge.HOOK_EVENT_MAP.tool_call['MultiEdit|NotebookEdit|Agent|Task'], ['sol-review-gate.mjs', 'security-batch-guard.mjs', 'protect-files.mjs', 'delegation-gate.mjs', 'handoff-model-guard.mjs']);
-  assert.deepEqual(bridge.HOOK_EVENT_MAP.tool_result['MultiEdit|NotebookEdit|Agent|Task'], ['record-execution.mjs']);
+  assert.deepEqual(bridge.HOOK_EVENT_MAP.tool_call['MultiEdit|NotebookEdit|Agent|Task'], ['sol-review-gate.mjs', 'security-batch-guard.mjs', 'protect-files.mjs', 'delegation-gate.mjs', 'handoff-model-guard.mjs', 'mission-capture.mjs']);
+  assert.deepEqual(bridge.HOOK_EVENT_MAP.tool_result['MultiEdit|NotebookEdit|Agent|Task'], ['record-execution.mjs', 'mission-capture.mjs']);
 });
 
 // ── main-agent ownership: the direct (non-delegated) execution path ─────────────────────────

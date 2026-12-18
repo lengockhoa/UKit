@@ -1,0 +1,1509 @@
+{
+  "kind": "ukit-v5-batch-closures",
+  "batch": 21,
+  "auditedBy": "independent read-only reviewers, 2026-12-16",
+  "rule": "An open item closes only when its new behaviour test passes and an independent read-only audit ACCEPTs that the test proves the sentence; rejected or unaudited items close nothing.",
+  "stats": {
+    "mapped": 143,
+    "accepted": 107,
+    "rejected": 36
+  },
+  "audits": [
+    {
+      "file": "audit-l123",
+      "heads": {
+        "l1": "6b6dcc8e432e03649938bf56afbb7e4a92bd344b",
+        "l2": "7fed71788b523f3ed6b039c0b83dfbeb51405ea6",
+        "l3": "21bc107d532dbf5e651d712b4c7efedb68ab6160"
+      },
+      "accepted": 51,
+      "rejected": 25
+    },
+    {
+      "file": "audit-l4",
+      "heads": null,
+      "accepted": 17,
+      "rejected": 2
+    },
+    {
+      "file": "audit-l5",
+      "heads": null,
+      "accepted": 19,
+      "rejected": 5
+    },
+    {
+      "file": "audit-l6",
+      "heads": null,
+      "accepted": 20,
+      "rejected": 4
+    }
+  ],
+  "entries": [
+    {
+      "item": "V5-01:062",
+      "lane": 1,
+      "textSha": "ab0225e69671ddf1",
+      "ref": "test:tests/trace/b21/v5-01-intake-binding.test.js#[V5-01:062] the journaled original carries the sha of the exact original, its owner session, its origin and its mission, the mission records the real project root, the requirement points at that prompt, and later prompts never rewrite it",
+      "basis": "Real-runtime test in v5-01-intake-binding.test.js asserts the sentence's behaviour (positive and negative cases) and fails if it breaks.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-01:162",
+      "lane": 1,
+      "textSha": "5fe0b864d67d8946",
+      "ref": "test:tests/trace/b21/v5-01-intake-binding.test.js#[V5-01:162] owner steering on the user prompt path changes the task, while the same steering text arriving as a system-origin prompt or a task notification changes nothing",
+      "basis": "Real-runtime test in v5-01-intake-binding.test.js asserts the sentence's behaviour (positive and negative cases) and fails if it breaks.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-01:124",
+      "lane": 1,
+      "textSha": "0f132e2081ad55b0",
+      "ref": "test:tests/trace/b21/v5-01-intake-binding.test.js#[V5-01:124] a dispatch before the English view exists is told none is stored; the CLI stores it keyed by the original sha and mission; the next dependent dispatch is pointed at exactly that record, and a second store is refused",
+      "basis": "Real-runtime test in v5-01-intake-binding.test.js asserts the sentence's behaviour (positive and negative cases) and fails if it breaks.",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "lane1 v5-01-intake-binding.test.js:81 shows a dependent dispatch (a1) admitted before any English view exists; the hook only tells it to read the original (hooks.mjs:440). So the \"stored before dependent work\" ordering is not proved. The record also carries no owner-task/session binding, only missionId and sourceSha. The \"successful\" (a failed view is not stored) part is never exercised."
+      }
+    },
+    {
+      "item": "V5-01:263",
+      "lane": 1,
+      "textSha": "c5c84984cf451df3",
+      "ref": "test:tests/trace/b21/v5-01-intake-binding.test.js#[V5-01:263] the same owner text admitted by two owner tasks is journaled and extracted separately in each, and one task’s English view or STOP never carries over to the other",
+      "basis": "Real-runtime test in v5-01-intake-binding.test.js asserts the sentence's behaviour (positive and negative cases) and fails if it breaks.",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "The two owner tasks live in two separate mkRoot() project roots (v5-01-intake-binding.test.js:100), so separate journals, English views and STOP are guaranteed by the filesystem, not by product scoping. The test cannot fail if cross-task scoping broke. It needs two owner sessions in one project store."
+      }
+    },
+    {
+      "item": "V5-04:136",
+      "lane": 1,
+      "textSha": "9f5f4ddc6e23865c",
+      "ref": "test:tests/trace/b21/v5-04-concurrent-ownership.test.js#[V5-04:136][V5-04:142] racing write dispatches that all declare the shared config file admit exactly one owner, the rest are refused naming that owner, disjoint files run in parallel, and the next writer is admitted only after the owner ends",
+      "basis": "Real-runtime test in v5-04-concurrent-ownership.test.js asserts the sentence's behaviour (positive and negative cases) and fails if it breaks.",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "The sentence covers concurrent access to \"isolated writer and path ownership\". The test only races same-tree path ownership (dispatchStart files). No isolated-writer (worktree allocation/landing) concurrency is exercised."
+      }
+    },
+    {
+      "item": "V5-04:142",
+      "lane": 1,
+      "textSha": "f8e010fab493974a",
+      "ref": "test:tests/trace/b21/v5-04-concurrent-ownership.test.js#[V5-04:136][V5-04:142] racing write dispatches that all declare the shared config file admit exactly one owner, the rest are refused naming that owner, disjoint files run in parallel, and the next writer is admitted only after the owner ends",
+      "basis": "Real-runtime test in v5-04-concurrent-ownership.test.js asserts the sentence's behaviour (positive and negative cases) and fails if it breaks.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-02:197",
+      "lane": 1,
+      "textSha": "0af92f0936c24158",
+      "ref": "test:tests/trace/b21/v5-04-concurrent-ownership.test.js#[V5-02:197] an owner STOP, a host cancellation of a running worker and two sessions taking over the expired controller lease race to one consistent state: one stop, one end for the worker, one new controller, and the fence survives the transfer",
+      "basis": "Real-runtime test in v5-04-concurrent-ownership.test.js asserts the sentence's behaviour (positive and negative cases) and fails if it breaks.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-09:015",
+      "lane": 1,
+      "textSha": "f21196c31e911ad6",
+      "ref": "test:tests/trace/b21/v5-09-host-limits.test.js#[V5-09:015][V5-01:015] a lower omp host limit (2) binds omp dispatches below the task-wide cap while Claude Code is held at the task-wide cap of 8, and every admitted dispatch names one Director integration owner",
+      "basis": "Real-runtime test in v5-09-host-limits.test.js asserts the sentence's behaviour (positive and negative cases) and fails if it breaks.",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "The cap and the lower host limit are proved, but the cited test proves \"one primary integration owner\" only by checking that every dispatch carries the same director field. That field is resolveDirectorBinding(cfg), a static config echo (hooks.mjs:552), and it is even claude-code for omp dispatches, so it cannot fail. The controller-lease proof is in a different, uncited test."
+      }
+    },
+    {
+      "item": "V5-01:015",
+      "lane": 1,
+      "textSha": "f21196c31e911ad6",
+      "ref": "test:tests/trace/b21/v5-09-host-limits.test.js#[V5-09:015][V5-01:015] a lower omp host limit (2) binds omp dispatches below the task-wide cap while Claude Code is held at the task-wide cap of 8, and every admitted dispatch names one Director integration owner",
+      "basis": "Real-runtime test in v5-09-host-limits.test.js asserts the sentence's behaviour (positive and negative cases) and fails if it breaks.",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Same test as V5-09:015: \"one primary integration owner\" is asserted only via a constant config-derived director field (resolveDirectorBinding), which cannot fail. The controller-lease test is not the cited ref."
+      }
+    },
+    {
+      "item": "V5-09:017",
+      "lane": 1,
+      "textSha": "b86517e6a5950f53",
+      "ref": "test:tests/trace/b21/v5-09-owner-delivery.test.js#[V5-09:017][V5-01:017][V5-02:017] an English and a Vietnamese owner prompt both get the Vietnamese final-report instruction, and only a Vietnamese final report passes the owner-report check",
+      "basis": "Real-runtime test in v5-09-owner-delivery.test.js asserts the sentence's behaviour (positive and negative cases) and fails if it breaks.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-01:017",
+      "lane": 1,
+      "textSha": "b86517e6a5950f53",
+      "ref": "test:tests/trace/b21/v5-09-owner-delivery.test.js#[V5-09:017][V5-01:017][V5-02:017] an English and a Vietnamese owner prompt both get the Vietnamese final-report instruction, and only a Vietnamese final report passes the owner-report check",
+      "basis": "Real-runtime test in v5-09-owner-delivery.test.js asserts the sentence's behaviour (positive and negative cases) and fails if it breaks.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-02:017",
+      "lane": 1,
+      "textSha": "b86517e6a5950f53",
+      "ref": "test:tests/trace/b21/v5-09-owner-delivery.test.js#[V5-09:017][V5-01:017][V5-02:017] an English and a Vietnamese owner prompt both get the Vietnamese final-report instruction, and only a Vietnamese final report passes the owner-report check",
+      "basis": "Real-runtime test in v5-09-owner-delivery.test.js asserts the sentence's behaviour (positive and negative cases) and fails if it breaks.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-09:012",
+      "lane": 1,
+      "textSha": "1beee886ac1a0c48",
+      "ref": "test:tests/trace/b21/v5-09-owner-delivery.test.js#[V5-09:012] the Stop gate blocks a final message that hands doable work back to the owner but releases asks for missing credentials, authorization of an irreversible write, or a product preference",
+      "basis": "Real-runtime test in v5-09-owner-delivery.test.js asserts the sentence's behaviour (positive and negative cases) and fails if it breaks.",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Only \"please run X\" handbacks are shown blocked. The \"only\" part (a non-essential owner question such as \"Do you want me to proceed?\" / \"Should I also add tests?\" is refused) is never exercised, so asking only for essential info/authorization/preference is not proved."
+      }
+    },
+    {
+      "item": "V5-02:186",
+      "lane": 1,
+      "textSha": "383f2da6d442f6a0",
+      "ref": "test:tests/trace/b21/v5-09-stop-controller.test.js#[V5-02:186] a resume is refused while another session holds the controller lease or with a superseded generation, a foreign session cannot reopen the goal, and the authorized holder reopens it",
+      "basis": "Real-runtime test in v5-09-stop-controller.test.js asserts the sentence's behaviour (positive and negative cases) and fails if it breaks.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-02:075",
+      "lane": 1,
+      "textSha": "23002ce72f79eddc",
+      "ref": "test:tests/trace/b21/v5-09-stop-controller.test.js#[V5-02:075] racing sessions get exactly one controller lease, racing starts bind exactly one goal, and racing reservations never exceed the cap",
+      "basis": "Real-runtime test in v5-09-stop-controller.test.js asserts the sentence's behaviour (positive and negative cases) and fails if it breaks.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-04:451",
+      "lane": 1,
+      "textSha": "8c78aece4a78a766",
+      "ref": "test:tests/trace/b21/v5-09-stop-controller.test.js#[V5-04:451] STOP-like system or notification text does not stop the task, the owner STOP does, and an explicit resume restores eligibility on the same goal",
+      "basis": "Real-runtime test in v5-09-stop-controller.test.js asserts the sentence's behaviour (positive and negative cases) and fails if it breaks.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-09:044",
+      "lane": 1,
+      "textSha": "7c1822c2fca62000",
+      "ref": "test:tests/trace/b21/v5-09-stop-controller.test.js#[V5-09:044] a foreign or stale controller cannot start, end, close or resume this task’s scheduling state; the authenticated holder can",
+      "basis": "Real-runtime test in v5-09-stop-controller.test.js asserts the sentence's behaviour (positive and negative cases) and fails if it breaks.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-09:500",
+      "lane": 1,
+      "textSha": "9e51c8871c972e76",
+      "ref": "test:tests/trace/b21/v5-09-stop-controller.test.js#[V5-09:500] one owner STOP reaches the scheduler, the running workers, the live background job and the commit/publish guards, and a STOP racing new starts never leaves an unstopped worker",
+      "basis": "Real-runtime test in v5-09-stop-controller.test.js asserts the sentence's behaviour (positive and negative cases) and fails if it breaks.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-09:487",
+      "lane": 1,
+      "textSha": "c01265ddf357c9ad",
+      "ref": "test:tests/trace/b21/v5-09-stop-fence.test.js#[V5-09:487] STOP stops this task’s goal, names and fences exactly its own running workers with a checkpoint, and leaves another owner task running and admitting work",
+      "basis": "Real-runtime test in v5-09-stop-fence.test.js asserts the sentence's behaviour (positive and negative cases) and fails if it breaks.",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "The \"exact task\" discrimination is shown only against a task in a separate mkRoot() project root (setup() creates a new root per call), so b1 not being named or stopped is trivially true. Another owner task in the same project/mission store is never present."
+      }
+    },
+    {
+      "item": "V5-09:488",
+      "lane": 1,
+      "textSha": "3409d724e58a33f3",
+      "ref": "test:tests/trace/b21/v5-09-stop-fence.test.js#[V5-09:488] after STOP a top-level Agent, a nested Agent launched by a running worker, every assignment of an omp Task batch and a new background shell job are all refused, and none holds a slot",
+      "basis": "Real-runtime test in v5-09-stop-fence.test.js asserts the sentence's behaviour (positive and negative cases) and fails if it breaks.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-09:490",
+      "lane": 1,
+      "textSha": "bb56ba0115d8a7b2",
+      "ref": "test:tests/trace/b21/v5-09-stop-fence.test.js#[V5-09:490] acknowledgements, questions, prohibitions, system-origin \"continue\" and task notifications keep the fence; only an explicit owner resume re-admits work",
+      "basis": "Real-runtime test in v5-09-stop-fence.test.js asserts the sentence's behaviour (positive and negative cases) and fails if it breaks.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-04:124",
+      "lane": 1,
+      "textSha": "4716387d85f1dc00",
+      "ref": "test:tests/trace/b21/v5-09-stop-fence.test.js#[V5-04:124] the dispatch hook records which declared write targets carry uncommitted user edits (modified or untracked, absolute or relative path), never a clean target or a path outside the project",
+      "basis": "Real-runtime test in v5-09-stop-fence.test.js asserts the sentence's behaviour (positive and negative cases) and fails if it breaks.",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Only the user-owned-dirty part is shown, and only recorded. \"Verify source paths\" is not asserted: an out-of-project path (../outside.js, absolute outside) is silently admitted and ignored rather than flagged or refused, and no nonexistent or invalid source path is checked. The dispatch is admitted either way (denied=false)."
+      }
+    },
+    {
+      "item": "V5-08:153",
+      "lane": 2,
+      "textSha": "8ff8c4ecd972b847",
+      "ref": "test:tests/trace/b21/v5-08-drift-evidence.test.js#[V5-08:153] [V5-08:349] [V5-08:320] a material file change reopens exactly the requirement whose proof covers it; unaffected proof stays usable",
+      "basis": "closureCheck reopens only the requirement whose bound file changed; the other requirement and its evidence stay satisfied.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-08:349",
+      "lane": 2,
+      "textSha": "0a5493402b25a5ee",
+      "ref": "test:tests/trace/b21/v5-08-drift-evidence.test.js#[V5-08:153] [V5-08:349] [V5-08:320] a material file change reopens exactly the requirement whose proof covers it; unaffected proof stays usable",
+      "basis": "The stale entry links exactly the affected requirement id and file, while the unaffected requirement remains satisfied.",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "The stale entry links the requirement id and file, but the second clause, \"retain any genuine remaining dependency\", is never exercised. No requirement with a remaining dependency is set up or asserted."
+      }
+    },
+    {
+      "item": "V5-08:320",
+      "lane": 2,
+      "textSha": "b1b84327d48448bf",
+      "ref": "test:tests/trace/b21/v5-08-drift-evidence.test.js#[V5-08:153] [V5-08:349] [V5-08:320] a material file change reopens exactly the requirement whose proof covers it; unaffected proof stays usable",
+      "basis": "After a material file change the unaffected requirement evidence is still not stale (evidenceStale null) and still counts toward closure.",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "The sentence is about a material input to \"evidence owner and scope checks\". The test changes file content (freshness hashing) and involves no owner/scope check input (foreign owner, receipt scope), so it proves file-freshness isolation, not the stated topic."
+      }
+    },
+    {
+      "item": "V5-08:312",
+      "lane": 2,
+      "textSha": "e7ba13db16b85a84",
+      "ref": "test:tests/trace/b21/v5-08-drift-evidence.test.js#[V5-08:312] [V5-08:360] after a corrective change the affected proof must be re-run on the current content; the old result is not reused",
+      "basis": "After a corrective change, replaying the old ref stays stale; only a rerun hashed on current content restores closure.",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "The topic is \"evidence owner and scope checks\". The test re-records evidence after a file change (freshness), with no owner/scope-check proof being rechecked after a corrective change."
+      }
+    },
+    {
+      "item": "V5-08:360",
+      "lane": 2,
+      "textSha": "fb67cdd7016ecbe9",
+      "ref": "test:tests/trace/b21/v5-08-drift-evidence.test.js#[V5-08:312] [V5-08:360] after a corrective change the affected proof must be re-run on the current content; the old result is not reused",
+      "basis": "A second change before final integration is re-evaluated and reopens only the affected requirement.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-08:158",
+      "lane": 2,
+      "textSha": "4636f659eb95f6de",
+      "ref": "test:tests/trace/b21/v5-08-drift-evidence.test.js#[V5-08:158] findings from unchanged evidence are reused across fresh checks without a rerun",
+      "basis": "Repeated closure checks reuse unchanged evidence without rerun, and the same evidence is not reused after its file changes.",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Reuse is shown only across unchanged source. The \"prompt revision reconciliation\" half (findings reused across an unrelated prompt revision / not reused across a material one) is never exercised. Also, closureCheck never reruns anything, so the \"without a rerun\" assertion (evidence length 1) is trivially true."
+      }
+    },
+    {
+      "item": "V5-10:228",
+      "lane": 2,
+      "textSha": "ad4bfbab2c014d46",
+      "ref": "test:tests/trace/b21/v5-08-drift-evidence.test.js#[V5-10:228] a candidate (file) change, a requirement change and an environment change each invalidate a satisfied master",
+      "basis": "A file change, a new requirement, a foreign environment and a release candidate change each invalidate a previously satisfied closure/publish decision; the same environment does not.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-08:154",
+      "lane": 2,
+      "textSha": "25a9f125d31862cc",
+      "ref": "test:tests/trace/b21/v5-08-drift-evidence.test.js#[V5-08:154] a decision names its task, requirement and candidate and becomes stale when the candidate changes",
+      "basis": "recordDecision binds taskId, reqId and candidate and readPlan marks it stale once the candidate changes.",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Task and requirement are caller-supplied strings (T-1/R-1 do not exist in the graph) and are only echoed back. Staleness is shown only for a candidate change. No requirement/task change (owner steering) is shown to invalidate the decision, so validity depending on those inputs is unproved."
+      }
+    },
+    {
+      "item": "V5-08:159",
+      "lane": 2,
+      "textSha": "a22bb59ca68c46e5",
+      "ref": "test:tests/trace/b21/v5-08-drift-evidence.test.js#[V5-08:159] revising a decision keeps its requirement, task and scope references and records what it revised",
+      "basis": "Revising a decision keeps taskId, reqId and scope and records revisedFrom.",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "The only change exercised is a decision-text revision. No source change or prompt revision (\"current source and prompt revision reconciliation\") occurs while the references are retained."
+      }
+    },
+    {
+      "item": "V5-08:148",
+      "lane": 2,
+      "textSha": "c1705f7eb14d8f37",
+      "ref": "test:tests/trace/b21/v5-08-drift-evidence.test.js#[V5-08:148] a detected candidate drift yields the exact recovery action; no drift yields none",
+      "basis": "reconcile returns the exact candidate-changed mismatch and recovery action, and nothing when the candidate matches.",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Only the candidate-drift half of \"candidate drift and owner steering\" is exercised (reconcile on candidate mismatch). No owner-steering material failure and its recovery or fallback condition is shown."
+      }
+    },
+    {
+      "item": "V5-08:357",
+      "lane": 2,
+      "textSha": "ebedad87cbfb8f49",
+      "ref": "test:tests/trace/b21/v5-08-drift-evidence.test.js#[V5-08:357] [V5-08:358] a drifted release names the superseded candidate per missing gate; only proof re-run on the new candidate restores eligibility",
+      "basis": "explainMissing names the superseded candidate for each missing gate when drift blocks a release.",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Only a candidate drift blocking release is shown (explainMissing). A case where owner steering cannot reach its passing outcome, with its error/wait/recovery status captured, is never exercised."
+      }
+    },
+    {
+      "item": "V5-08:358",
+      "lane": 2,
+      "textSha": "f7e87c80005a026f",
+      "ref": "test:tests/trace/b21/v5-08-drift-evidence.test.js#[V5-08:357] [V5-08:358] a drifted release names the superseded candidate per missing gate; only proof re-run on the new candidate restores eligibility",
+      "basis": "Evidence bound to the old candidate does not restore eligibility; only proof re-added on the current candidate does.",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "The corrective change exercised is only a candidate switch. The \"prompt revision\" half (recheck after a corrective requirement/prompt revision) is never exercised. addEvidence with a new ref is also accepted without any actual re-run."
+      }
+    },
+    {
+      "item": "V5-08:151",
+      "lane": 2,
+      "textSha": "d0b85057f248d089",
+      "ref": "test:tests/trace/b21/v5-08-drift-evidence.test.js#[V5-08:151] in-flight work keeps its original controller and generation after another session takes over",
+      "basis": "After a controller takeover, jobs and evidence keep the original session and generation while new work records the new controller.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-08:288",
+      "lane": 2,
+      "textSha": "c708337d2648fd93",
+      "ref": "test:tests/trace/b21/v5-08-drift-evidence.test.js#[V5-08:288] replay/crash windows that cannot pass report the exact wait or recovery status, never success",
+      "basis": "Unknown receipts error, an unreceipted intent forces reconcile-mutation, a passed deadline reports timeout with host id, and a conflicting late success is kept as a conflict without being applied.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-10:014",
+      "lane": 2,
+      "textSha": "ecec70455268c264",
+      "ref": "test:tests/trace/b21/v5-10-plan-jobs.test.js#[V5-10:014] parallel work proceeds only where dependencies, write scopes and resource budgets allow it",
+      "basis": "Real nextStep/dispatchStart/fileConflict allow overlap only for dependency-free milestones, disjoint files and within the heavy-job budget, with denials as counterfactuals.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-10:015",
+      "lane": 2,
+      "textSha": "f21196c31e911ad6",
+      "ref": "test:tests/trace/b21/v5-10-plan-jobs.test.js#[V5-10:015] [V5-08:015] one controller owner; the worker cap is enforced and a lower host limit wins over the task cap",
+      "basis": "Concurrent acquireController grants one owner, the non-owner dispatch is refused, resolveEffectiveCap picks the lower host limit and dispatchStart enforces the cap.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-08:015",
+      "lane": 2,
+      "textSha": "f21196c31e911ad6",
+      "ref": "test:tests/trace/b21/v5-10-plan-jobs.test.js#[V5-10:015] [V5-08:015] one controller owner; the worker cap is enforced and a lower host limit wins over the task cap",
+      "basis": "Concurrent acquireController grants one owner, the non-owner dispatch is refused, resolveEffectiveCap picks the lower host limit and dispatchStart enforces the cap.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-10:035",
+      "lane": 2,
+      "textSha": "ac555530df205e35",
+      "ref": "test:tests/trace/b21/v5-10-plan-jobs.test.js#[V5-10:035] [V5-08:035] external-effect intents need the active controller and no owner STOP, and record who made them",
+      "basis": "intendMutation/startJob refuse non-controller sessions, stale generations and a standing owner STOP, and the holder intent records session and generation.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-08:035",
+      "lane": 2,
+      "textSha": "ac555530df205e35",
+      "ref": "test:tests/trace/b21/v5-10-plan-jobs.test.js#[V5-10:035] [V5-08:035] external-effect intents need the active controller and no owner STOP, and record who made them",
+      "basis": "intendMutation/startJob refuse non-controller sessions, stale generations and a standing owner STOP, and the holder intent records session and generation.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-10:069",
+      "lane": 2,
+      "textSha": "2ccb2316a5fb079e",
+      "ref": "test:tests/trace/b21/v5-10-plan-jobs.test.js#[V5-10:069] jobs keep distinct host id, attempt and producing session/controller generation",
+      "basis": "startJob keeps distinct hostId, attempt, owner, candidate, scope and producing session/generation per job, with no fabricated producer when no session is given.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-10:070",
+      "lane": 2,
+      "textSha": "613fa452bd9a408f",
+      "ref": "test:tests/trace/b21/v5-10-plan-jobs.test.js#[V5-10:070] a job start names the prerequisite blocking it: owner STOP, a running twin, an unreconciled timeout",
+      "basis": "startJob returns the precise blocking prerequisite (already-running, unreconciled-timeout, owner-stop) and does not block an unrelated key.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-10:075",
+      "lane": 2,
+      "textSha": "8bc2e1e28da2e32b",
+      "ref": "test:tests/trace/b21/v5-10-plan-jobs.test.js#[V5-10:075] racing starts of one job id are resolved by the store dedupe: exactly one job.start",
+      "basis": "Six racing startJob calls for one jobId yield exactly one job.start via the store dedupe; the rest get duplicate-job-id.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-10:077",
+      "lane": 2,
+      "textSha": "00672c96485d7873",
+      "ref": "test:tests/trace/b21/v5-10-plan-jobs.test.js#[V5-10:077] [V5-10:376] [V5-08:353] a result from another candidate or another executed scope is recorded as failure with both ids and must be recovered",
+      "basis": "endJob records a success from another candidate or another executed scope as a failure carrying both ids, nextStep demands recovery, and a matching result stays success.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-10:376",
+      "lane": 2,
+      "textSha": "31ccd44e614cc85d",
+      "ref": "test:tests/trace/b21/v5-10-plan-jobs.test.js#[V5-10:077] [V5-10:376] [V5-08:353] a result from another candidate or another executed scope is recorded as failure with both ids and must be recovered",
+      "basis": "endJob reconciles the receipt against the requested candidate and scope before finalizing (a mismatch is a failure with both values; a match is a success).",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "The topic is \"final native-exit verification\" (execution-ledger exitProof native-exit). The test only reconciles a generic plan release-verify job via endJob and never touches the native-exit verification path."
+      }
+    },
+    {
+      "item": "V5-08:353",
+      "lane": 2,
+      "textSha": "0d404054183eea40",
+      "ref": "test:tests/trace/b21/v5-10-plan-jobs.test.js#[V5-10:077] [V5-10:376] [V5-08:353] a result from another candidate or another executed scope is recorded as failure with both ids and must be recovered",
+      "basis": "endJob reconciles the receipt against the requested candidate and scope before finalizing (a mismatch is a failure with both values; a match is a success).",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Receipt/scope reconciliation is shown for generic plan jobs with a candidate mismatch. Nothing about finalizing owner steering (receipt vs requested scope for a steering-driven change) is exercised, so only half the topic is covered."
+      }
+    },
+    {
+      "item": "V5-10:078",
+      "lane": 2,
+      "textSha": "266747376957f485",
+      "ref": "test:tests/trace/b21/v5-10-plan-jobs.test.js#[V5-10:078] the next caller receives the verified result, the recovery strategy, or the exact outstanding prerequisite",
+      "basis": "nextStep hands off reconcile-job with host id, the recover-job strategy, the next milestone after success, or the blocker with its exact prerequisite.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-10:079",
+      "lane": 2,
+      "textSha": "047bd24f9132564e",
+      "ref": "test:tests/trace/b21/v5-10-plan-jobs.test.js#[V5-10:079] the installed CLI entry `ukit mission plan job start/end` reaches the plan store that owns the job",
+      "basis": "runMission plan job start/end (the installed CLI entry) writes job state that readPlan folds from the mission store.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-10:265",
+      "lane": 2,
+      "textSha": "28c9e91f87280998",
+      "ref": "test:tests/trace/b21/v5-10-plan-jobs.test.js#[V5-10:265] a wrong-owner receipt with a successful outcome is refused and does not complete the job",
+      "basis": "A successful endJob from a session that is not the lease holder is refused with controllerHeld and leaves the job running; the holder receipt applies.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-10:017",
+      "lane": 2,
+      "textSha": "b86517e6a5950f53",
+      "ref": "test:tests/trace/b21/v5-10-stop-report.test.js#[V5-10:017] [V5-08:017] the final-report instruction asks for Vietnamese whether the owner wrote in English or Vietnamese",
+      "basis": "languageInstruction carries the Vietnamese final-report instruction for both English and Vietnamese input, and checkOwnerReport rejects an English report and accepts a Vietnamese one.",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "v5-10-stop-report.test.js:34-35 passes delivery:'vi' into languageInstruction and checkOwnerReport itself, so \"Vietnamese for either input language\" is decided by the test fixture, not the product. The real derivation of delivery=vi from an English prompt is never exercised (lane 1 does that via the capture hook)."
+      }
+    },
+    {
+      "item": "V5-08:017",
+      "lane": 2,
+      "textSha": "b86517e6a5950f53",
+      "ref": "test:tests/trace/b21/v5-10-stop-report.test.js#[V5-10:017] [V5-08:017] the final-report instruction asks for Vietnamese whether the owner wrote in English or Vietnamese",
+      "basis": "languageInstruction carries the Vietnamese final-report instruction for both English and Vietnamese input, and checkOwnerReport rejects an English report and accepts a Vietnamese one.",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Same test as V5-10:017: delivery 'vi' is hard-coded by the test, so the product decision to deliver Vietnamese for an English intake is not exercised."
+      }
+    },
+    {
+      "item": "V5-10:207",
+      "lane": 2,
+      "textSha": "6bd138a6ef0d4195",
+      "ref": "test:tests/trace/b21/v5-10-stop-report.test.js#[V5-10:207] a Vietnamese final report keeps exact command and artifact identifiers; altered identifiers are flagged",
+      "basis": "checkOwnerReport accepts a Vietnamese report with exact command/artifact literals and flags altered literals and an English report.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-08:165",
+      "lane": 2,
+      "textSha": "72ab4ceb3eae3939",
+      "ref": "test:tests/trace/b21/v5-10-stop-report.test.js#[V5-08:165] only an explicit owner work order in the stopped task resumes it; acknowledgements and questions do not, and other tasks are unaffected",
+      "basis": "Through the capture hook, STOP survives acks, questions and prohibitions, is not lifted by another mission, does not stop that mission, and is lifted by an explicit work order in the stopped task.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-08:373",
+      "lane": 2,
+      "textSha": "e4b2f115213a080a",
+      "ref": "test:tests/trace/b21/v5-10-stop-report.test.js#[V5-08:373] STOP holds across input variations (English, Vietnamese, punctuation/case) and blocks new jobs while it stands",
+      "basis": "Several STOP spellings in English and Vietnamese record ownerStop, stop nextStep and refuse jobs, acks keep the STOP, and a stop-button feature prompt is not a STOP.",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Only STOP input variations are exercised. The \"explicit resume\" half of the sentence has no variation and no resume at all in the cited test."
+      }
+    },
+    {
+      "item": "V5-10:443",
+      "lane": 2,
+      "textSha": "498d652e37c3a78f",
+      "ref": "test:tests/trace/b21/v5-10-stop-report.test.js#[V5-10:443] the exact original prompt and the latest owner steering are both reachable after a restore",
+      "basis": "The journal keeps the exact original and steering prompts, and restore renders the original objective verbatim plus the latest (including superseding) steering requirement.",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "The cited test has a single steering prompt, so \"latest valid owner steering\" cannot be distinguished from any steering. No invalid (system-origin) steering is excluded, and restore output is checked only by 60/50-char prefixes, not the exact original. The superseding case is in a different, uncited test."
+      }
+    },
+    {
+      "item": "V5-10:402",
+      "lane": 2,
+      "textSha": "a912f7e2d6dd3c2b",
+      "ref": "test:tests/trace/b21/v5-10-stop-report.test.js#[V5-10:402] with one verified item, one unavailable check and one unmet deliverable only the verified one counts",
+      "basis": "With one verified AC, one unavailable-ref check (rejected as unavailable-evidence) and one unmet AC, closure counts 1/3 and lists exactly the two open requirements.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-08:199",
+      "lane": 2,
+      "textSha": "1717155934621247",
+      "ref": "test:tests/trace/b21/v5-10-stop-report.test.js#[V5-08:199] [V5-08:396] a restore in another checkout, on another branch or under a foreign controller says RECONCILE BEFORE MUTATING; a matching one does not",
+      "basis": "renderRestore emits RECONCILE BEFORE MUTATING for a copied project root, a different git repo root and a foreign controller lease, and no mismatch for the matching checkout.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-08:396",
+      "lane": 2,
+      "textSha": "a378775eefa44171",
+      "ref": "test:tests/trace/b21/v5-10-stop-report.test.js#[V5-08:199] [V5-08:396] a restore in another checkout, on another branch or under a foreign controller says RECONCILE BEFORE MUTATING; a matching one does not",
+      "basis": "The same restore identity check is exercised across project-root, repo-root and controller variations against a matching baseline.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-12:015",
+      "lane": 3,
+      "textSha": "f21196c31e911ad6",
+      "ref": "test:tests/trace/b21/v5-12-dispatch-scheduler.test.js#[V5-12:015] [V5-07:015] one controller session owns dispatch; the custom task cap is enforced; a lower host limit wins over the task cap; a higher host limit never raises it",
+      "basis": "Real dispatch hook: a second session is refused by the controller lease, the custom task cap 4 denies the 5th dispatch, a codex host limit 2 lowers it and an omp limit 7 never raises it; roleflow names one Director owning integration.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-07:015",
+      "lane": 3,
+      "textSha": "f21196c31e911ad6",
+      "ref": "test:tests/trace/b21/v5-12-dispatch-scheduler.test.js#[V5-12:015] [V5-07:015] one controller session owns dispatch; the custom task cap is enforced; a lower host limit wins over the task cap; a higher host limit never raises it",
+      "basis": "Same dispatch-hook test: one controller session owns dispatch, the task cap is enforced and a lower host limit wins.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-12:089",
+      "lane": 3,
+      "textSha": "9b2ba295d2a17cd7",
+      "ref": "test:tests/trace/b21/v5-12-dispatch-scheduler.test.js#[V5-12:089] a custom task cap and same-file write ownership are both enforced by the dispatch scheduler while disjoint work still overlaps",
+      "basis": "Dispatch hook enforces a custom cap 3 and same-file write ownership together while disjoint files still overlap, and frees the file after the owner ends.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-07:014",
+      "lane": 3,
+      "textSha": "ecec70455268c264",
+      "ref": "test:tests/trace/b21/v5-12-dispatch-scheduler.test.js#[V5-07:014] independent roles overlap but dependent ones are ordered; disjoint write scopes overlap, shared ones and a second heavy job are serialized",
+      "basis": "Roleflow orders dependent roles (TDD Tester before Implement) while the dispatch hook overlaps disjoint write scopes and serializes a shared file and a second heavy job.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-07:011",
+      "lane": 3,
+      "textSha": "2ad18a73b09a8fb6",
+      "ref": "test:tests/trace/b21/v5-07-routine-decisions.test.js#[V5-07:011] an eligible clear recommendation is applied to the routine route detail with a receipt and no owner question; an unavailable, low-confidence, off-candidate or guard-blocked answer keeps the established default",
+      "basis": "applyRouteDecisionAccept applies an eligible recommendation with a receipt and keeps the deterministic default for unavailable/low-confidence/off-candidate/guard-blocked answers; only reversible accept keys may be apply-class.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-07:120",
+      "lane": 3,
+      "textSha": "360b3d9b900acf60",
+      "ref": "test:tests/trace/b21/v5-07-sol-advisor-settings.test.js#[V5-07:120] custom solReview settings shape the real call and the finding response; ownership keeps an unverified caller from changing findings",
+      "basis": "runAdvise with custom reviewerModel/effort/maxNotes passes them to the real call and trims findings to the custom budget; an unverified caller cannot resolve findings.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-07:150",
+      "lane": 3,
+      "textSha": "5f723dfd5d216a1f",
+      "ref": "test:tests/trace/b21/v5-07-sol-advisor-settings.test.js#[V5-07:150] a changed custom setting is part of the revision applicability (the same question under a new config is a fresh call, never the old answer) and a caller without the owning session id never receives the cached answer of that session",
+      "basis": "A changed solReview setting invalidates the cached answer, and a caller without the owning session id never gets that cached answer.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-07:279",
+      "lane": 3,
+      "textSha": "78e6a7d2ed91012e",
+      "ref": "test:tests/trace/b21/v5-07-sol-advisor-settings.test.js#[V5-07:279] the packet is bound to the exact candidate: a new commit or a dirty edit changes the bound rev and forces a fresh call carrying the new diff",
+      "basis": "The packet rev is bound to HEAD plus dirty-diff hash: a dirty edit or new commit changes the rev and forces a fresh call (failed before the requestHash HEAD fix).",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-07:388",
+      "lane": 3,
+      "textSha": "6b49fe713e75a795",
+      "ref": "test:tests/trace/b21/v5-07-sol-advisor-settings.test.js#[V5-07:388] reporting distinguishes a live model answer from a cached replay, and neither one is reported as approval or a gate",
+      "basis": "renderAdvice marks a cached replay distinctly from a live answer and both state advisory-only, not the review/completion gate.",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "The \"replay\" in the test is the anti-loop cache. The \"live\" answer itself comes from a controlled fake codex stub and is rendered exactly like a real model answer, so supported live observation vs controlled replay is not distinguished. \"Cannot grant effects or replace accepted evidence\" is only a rendered disclaimer string."
+      }
+    },
+    {
+      "item": "V5-07:387",
+      "lane": 3,
+      "textSha": "8b99edd6ebbd0052",
+      "ref": "test:tests/trace/b21/v5-07-sol-advisor-settings.test.js#[V5-07:387] owner STOP refuses new advisor work with no model call; an unavailable reviewer is reported as not approval and tells the agent to continue the independent work",
+      "basis": "Owner STOP refuses advisor work with no model call, while an unavailable reviewer is reported as not approval with continue-the-independent-work guidance.",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "No eligible independent work is demonstrated proceeding. The test shows STOP refusing advisor work and asserts a guidance string (\"continue the independent work\") on unavailability, but no independent step is admitted or run where owner authority permits it."
+      }
+    },
+    {
+      "item": "V5-07:449",
+      "lane": 3,
+      "textSha": "251aef17c2e86c0c",
+      "ref": "test:tests/trace/b21/v5-07-sol-advisor-settings.test.js#[V5-07:449] affected advice is re-run (fresh model call, never the cached answer) after a source change, after material owner steering and after integration into a new commit; an unchanged state replays",
+      "basis": "The same advisor question makes a fresh model call after a source edit, an owner steering prompt and a new commit, and replays only on unchanged state.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-07:098",
+      "lane": 3,
+      "textSha": "5095a9ed82f2e3e0",
+      "ref": "test:tests/trace/b21/v5-07-decision-refs-guard.test.js#[V5-07:098] changing an existing policy decision (API and the Codex `mission plan decision` CLI) keeps its requirement, task and scope references; only an explicitly given new reference replaces one",
+      "basis": "Revising a decision via the Codex CLI and the API keeps taskId/reqId/scope unless a new one is given, and another decision id inherits none.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-07:157",
+      "lane": 3,
+      "textSha": "2e8d3e63795b96ec",
+      "ref": "test:tests/trace/b21/v5-07-decision-refs-guard.test.js#[V5-07:157] stale-candidate validation happens at the publish guard right before the effect, names the targeted follow-up, and does not block unrelated effects",
+      "basis": "Stale-candidate proof is refused exactly at the publish guard (API and CLI) with the missing kinds and rerun action, while unrelated git effects stay allowed.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-11:062",
+      "lane": 3,
+      "textSha": "4bfd97fa6b22f134",
+      "ref": "test:tests/trace/b21/v5-11-update-ownership.test.js#[V5-11:062] [V5-11:066] managed files are classified by recorded provenance: only an unmodified recorded file is pruned; a modified one, an unhashed one and an unrecorded look-managed path are retained",
+      "basis": "runInstallPipeline prunes only the hash-matching recorded file and keeps modified and unhashed recorded files as keptModified.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-11:066",
+      "lane": 3,
+      "textSha": "6e1451580a4714a4",
+      "ref": "test:tests/trace/b21/v5-11-update-ownership.test.js#[V5-11:062] [V5-11:066] managed files are classified by recorded provenance: only an unmodified recorded file is pruned; a modified one, an unhashed one and an unrecorded look-managed path are retained",
+      "basis": "The same update run retains an unrecorded look-managed skill path and the unhashed ambiguous one.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-11:064",
+      "lane": 3,
+      "textSha": "1211a098f6d7502c",
+      "ref": "test:tests/trace/b21/v5-11-update-ownership.test.js#[V5-11:064] [V5-11:286] task, release authorization, the active job and owner STOP survive an update still attributed to their original controller session",
+      "basis": "After a real update run the plan objective, release grant, owner STOP and settings.local.json credential binding are unchanged.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-11:286",
+      "lane": 3,
+      "textSha": "067cb34d8fa857d2",
+      "ref": "test:tests/trace/b21/v5-11-update-ownership.test.js#[V5-11:064] [V5-11:286] task, release authorization, the active job and owner STOP survive an update still attributed to their original controller session",
+      "basis": "After the update the active job stays attributed to session s1 generation 1 and the controller fence still refuses s2.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-06:363",
+      "lane": 4,
+      "textSha": "d75dc4344f52086f",
+      "ref": "test:tests/trace/b21/v506-update-customization.test.js#[V5-06:363] normal update over a consumer seeded with a custom Skill and old managed rule material keeps the custom Skill byte-identical and refreshes the old managed material to the packaged source",
+      "basis": "Real ukit install pipeline over a seeded consumer keeps the custom Skill byte-identical and refreshes stale managed material to the packaged source.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-06:367",
+      "lane": 4,
+      "textSha": "fde019048e83479c",
+      "ref": "test:tests/trace/b21/v506-update-customization.test.js#[V5-06:367] no user override is silently replaced: owner CLAUDE.md section, custom Skill, local settings and permission mode survive, and the one edited managed Skill that is refreshed is reported and its owner bytes kept in a backup",
+      "basis": "Real update keeps owner CLAUDE.md section, custom Skill, local settings and permission mode, and reports plus backs up the one refreshed owner-edited managed Skill.",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "The test documents a user override being replaced, not protected. The owner-edited managed Skill .claude/skills/code-review/SKILL.md is overwritten with template bytes. The only signal is an internal result row action:'update' plus a backup file. The CLI shows the owner only an aggregate count (src/cli/commands/install.js:340 'Summary: create=..., update=N'), with nothing naming the overridden file or saying owner content was replaced. The cited test asserts this silent replacement as passing, so it would not fail if the behavior the sentence forbids happened."
+      }
+    },
+    {
+      "item": "V5-06:164",
+      "lane": 4,
+      "textSha": "fb385bc7998d0515",
+      "ref": "test:tests/trace/b21/v506-update-customization.test.js#[V5-06:164] project-local settings stay intact when managed catalogs update: settings.local.json is skipped byte-identical, custom runtime toggle kept while the managed version advances",
+      "basis": "settings.local.json is skipped byte-identical and a custom runtime toggle is kept while the managed version advances.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-06:059",
+      "lane": 4,
+      "textSha": "46b26eabce923906",
+      "ref": "test:tests/trace/b21/v506-update-customization.test.js#[V5-06:059] legitimate custom settings and ownership protections stay effective along managed templates, project guidance and installed Skills: owner-owned seed files are skipped untouched and custom settings survive",
+      "basis": "Owner-owned seed files are skipped untouched and custom settings survive alongside refreshed managed templates and Skills.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-06:150",
+      "lane": 4,
+      "textSha": "30f4df33b4811f60",
+      "ref": "test:tests/trace/b21/v506-update-customization.test.js#[V5-06:150] along canonical rule source and package generation, a stale previously-generated managed section is regenerated from the packaged template while owner sections and an owner-edited managed section are kept",
+      "basis": "A stale generated managed section is regenerated from the packaged template while owner and owner-edited sections are kept.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-06:168",
+      "lane": 4,
+      "textSha": "a0aef5ab29ca610b",
+      "ref": "test:tests/trace/b21/v506-update-flow.test.js#[V5-06:168] a mismatched source identity of the upgraded package (wrong package name) is reconciled before use: the project refresh is not run and the problem is named; a matching identity proceeds",
+      "basis": "runUpdate with the real verifyInstalledPackage refuses a wrong package identity before the project refresh and proceeds on a matching one.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-06:169",
+      "lane": 4,
+      "textSha": "6ac3436a80caa876",
+      "ref": "test:tests/trace/b21/v506-update-flow.test.js#[V5-06:169] update hands a verified result to the next caller (project install in this root, then \"Update complete\") or, when the refresh cannot run, names the precise outstanding prerequisite without claiming a refresh",
+      "basis": "runUpdate hands off to the project install and reports completion, or names the missing upgraded CLI without claiming a refresh.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-06:170",
+      "lane": 4,
+      "textSha": "bd3d1f36e03b5267",
+      "ref": "test:tests/trace/b21/v506-update-flow.test.js#[V5-06:170] the update path is followed from the package entry point to the operation owner: bin/ukit → runCli(\"update\") → runUpdate → runInstallAfterUpdate → a fresh child of the upgraded global bin/ukit running `install` in the project",
+      "basis": "The update path is traced bin/ukit → runCli → runUpdate → runInstallAfterUpdate → spawn of the upgraded global bin running install in the project.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-06:172",
+      "lane": 4,
+      "textSha": "02e76fd2a852d702",
+      "ref": "test:tests/trace/b21/v506-update-flow.test.js#[V5-06:172] when input changes between decision (diff) and execution (apply) — an owner file appears after the plan chose \"create\" for a seed-once target — the owner bytes win and no write is recorded; an overwrite target is still written",
+      "basis": "An owner file appearing between diffInstallPlan and applyDiffResults wins (wx create) while an overwrite target is still written.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-06:226",
+      "lane": 4,
+      "textSha": "3ca11f7191a922f5",
+      "ref": "test:tests/trace/b21/v506-update-flow.test.js#[V5-06:226] the final installed package is verified against the registry (integrity match → ok and the update completes; tampered tarball → mismatch, update aborted, no refresh; registry unreachable → unverifiable, warned, never reported as verified)",
+      "basis": "The final installed package is integrity-checked against registry metadata and runUpdate aborts on mismatch, warns when unverifiable, completes on match.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-03:017",
+      "lane": 4,
+      "textSha": "b86517e6a5950f53",
+      "ref": "test:tests/trace/b21/v503-language-delivery.test.js# input: capture injects the Vietnamese final-report instruction and the final owner report is accepted only in Vietnamese with its sections",
+      "basis": "Capture injects the Vietnamese final-report instruction and mission reply-check --owner-report accepts only the Vietnamese report with its sections.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-05:017",
+      "lane": 4,
+      "textSha": "b86517e6a5950f53",
+      "ref": "test:tests/trace/b21/v503-language-delivery.test.js# input: capture injects the Vietnamese final-report instruction and the final owner report is accepted only in Vietnamese with its sections",
+      "basis": "Capture injects the Vietnamese final-report instruction and mission reply-check --owner-report accepts only the Vietnamese report with its sections.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-03:015",
+      "lane": 4,
+      "textSha": "f21196c31e911ad6",
+      "ref": "test:tests/trace/b21/v503-worker-cap.test.js#[V5-03:015][V5-05:015] the Director is the single integration owner (lease holder dispatches, another session is refused; QC only on the integrated candidate), the task-wide cap of 8 denies the ninth worker, and a lower host limit (codex 3) is the effective cap while a higher one (omp 12) is ignored",
+      "basis": "Role flow plus controller lease give one Director integration owner, the dispatch hook denies the ninth worker, and a lower codex host limit becomes the cap while a higher one is ignored.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-05:015",
+      "lane": 4,
+      "textSha": "f21196c31e911ad6",
+      "ref": "test:tests/trace/b21/v503-worker-cap.test.js#[V5-03:015][V5-05:015] the Director is the single integration owner (lease holder dispatches, another session is refused; QC only on the integrated candidate), the task-wide cap of 8 denies the ninth worker, and a lower host limit (codex 3) is the effective cap while a higher one (omp 12) is ignored",
+      "basis": "Role flow plus controller lease give one Director integration owner, the dispatch hook denies the ninth worker, and a lower codex host limit becomes the cap while a higher one is ignored.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-05:166",
+      "lane": 4,
+      "textSha": "04595683578fe52f",
+      "ref": "test:tests/trace/b21/v505-effort-boundary.test.js# permission mode) a cross-module assignment raises effort to high while owner (session, goal, director), write scope (files), tier and the permission outcome stay identical to the medium-effort assignment",
+      "basis": "Through the real dispatch hook a cross-module assignment gets high effort while session, goal, director, files, tier and permission output stay identical.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-06:065",
+      "lane": 4,
+      "textSha": "ac1ac223a94cf0fa",
+      "ref": "test:tests/trace/b21/v506-playbook-steering.test.js#[V5-06:065] owner steering that changes the task kind re-selects the Playbook on the same mission (bug-fix → small-feature, recorded and restored), while a repeat of the original ask keeps the existing selection without a new record",
+      "basis": "Real router + playbookStep re-select small-feature after steering on the same mission, record and restore it, and do not re-record on a repeat ask.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-06:085",
+      "lane": 4,
+      "textSha": "0369e22e2566f2a5",
+      "ref": "test:tests/trace/b21/v506-owner-defaults.test.js#[V5-06:085] an eligible saved owner default (one of the genuinely tied options, guard passes) is reused — applied to the route without asking, even over the model",
+      "basis": "applyRouteDecisionAccept applies an eligible saved preference on a genuine tie and refuses an untied or high-risk-guarded one, offering the owner the choice.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-03:443",
+      "lane": 4,
+      "textSha": "498d652e37c3a78f",
+      "ref": "test:tests/trace/b21/v503-requirement-steering.test.js#[V5-03:443] after owner steering the restored evidence still carries the exact original requirement (objective + raw prompt) and the latest steering, and a newer steering becomes reachable in turn",
+      "basis": "After steering, the restore block keeps the exact original as objective (raw P-1 recoverable) and lists the latest steering requirement, also after a further steering.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-03:014",
+      "lane": 4,
+      "textSha": "ecec70455268c264",
+      "ref": "test:tests/trace/b21/v503-parallel-scopes.test.js#[V5-03:014] workers with disjoint write scopes within the budget run in parallel, while one whose write scope overlaps a running worker is serialized and admitted once that worker ends",
+      "basis": "The dispatch hook runs disjoint-scope workers concurrently, serializes an overlapping write scope with file-conflict, and admits it after the owner ends.",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Only part of the sentence is proven. The test itself decides to dispatch the two disjoint workers; the product only does not deny them, so nothing shows the product using or choosing parallel assignments (the gap named in the ledger). The 'dependency' in the test is just a write-scope file conflict. Task dependencies and resource budgets as conditions for overlap are not exercised."
+      }
+    },
+    {
+      "item": "V5-15:015",
+      "lane": 5,
+      "textSha": "f21196c31e911ad6",
+      "ref": "test:tests/trace/b21/v5-15-orchestration-limits.test.js#[V5-15:015][V5-14:015] only the controller session dispatches; the task cap and a lower host limit both bound real admission",
+      "basis": "Real dispatchStep admission denies the worker beyond the task cap and beyond a lower Codex host limit, and a non-controller session is fenced from dispatch.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-14:015",
+      "lane": 5,
+      "textSha": "f21196c31e911ad6",
+      "ref": "test:tests/trace/b21/v5-15-orchestration-limits.test.js#[V5-15:015][V5-14:015] only the controller session dispatches; the task cap and a lower host limit both bound real admission",
+      "basis": "Real dispatchStep admission denies the worker beyond the task cap and beyond a lower Codex host limit, and a non-controller session is fenced from dispatch.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-15:016",
+      "lane": 5,
+      "textSha": "4b5e82fcf3866930",
+      "ref": "test:tests/trace/b21/v5-15-orchestration-limits.test.js#[V5-15:016][V5-14:016] a Vietnamese owner prompt yields English implementation/planning instructions and English briefs for implementer, reviewer and verifier workers",
+      "basis": "captureStep on a Vietnamese prompt injects the English working-language instruction and Vietnamese worker briefs get the English-brief advisory while an English brief gets none.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-14:016",
+      "lane": 5,
+      "textSha": "4b5e82fcf3866930",
+      "ref": "test:tests/trace/b21/v5-15-orchestration-limits.test.js#[V5-15:016][V5-14:016] a Vietnamese owner prompt yields English implementation/planning instructions and English briefs for implementer, reviewer and verifier workers",
+      "basis": "captureStep on a Vietnamese prompt injects the English working-language instruction and Vietnamese worker briefs get the English-brief advisory while an English brief gets none.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-14:227",
+      "lane": 5,
+      "textSha": "659628a0ff520513",
+      "ref": "test:tests/trace/b21/v5-15-orchestration-limits.test.js#[V5-14:227] the owner report check demands Vietnamese with usefulness, verification and outstanding-choice sections, and rejects an unbacked delivery claim",
+      "basis": "checkOwnerReport accepts a Vietnamese report with all three sections and rejects English, a missing outstanding-choices section and an unverified release claim.",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Partial. checkOwnerReport is asserted to demand Vietnamese and the 'Cần làm thêm' (outstanding choices) section, and to reject an unbacked npm claim. Nothing asserts that 'Đã làm'/'Đã kiểm chứng' (verified usefulness) are required, so dropping them from SECTIONS_VI keeps the test green. A missing delivery status is never flagged either: only false release claims are rejected."
+      }
+    },
+    {
+      "item": "V5-15:443",
+      "lane": 5,
+      "textSha": "498d652e37c3a78f",
+      "ref": "test:tests/trace/b21/v5-15-evidence-continuity.test.js#[V5-15:443][V5-14:443] restore names the original objective and the latest steering, and both prompts are recoverable byte-exact",
+      "basis": "After base + two steering prompts the restore text names objective P-1 and the latest steering requirement, and mission raw returns both prompts byte-exact.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-14:443",
+      "lane": 5,
+      "textSha": "498d652e37c3a78f",
+      "ref": "test:tests/trace/b21/v5-15-evidence-continuity.test.js#[V5-15:443][V5-14:443] restore names the original objective and the latest steering, and both prompts are recoverable byte-exact",
+      "basis": "After base + two steering prompts the restore text names objective P-1 and the latest steering requirement, and mission raw returns both prompts byte-exact.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-15:449",
+      "lane": 5,
+      "textSha": "251aef17c2e86c0c",
+      "ref": "test:tests/trace/b21/v5-15-evidence-continuity.test.js#[V5-15:449] proof goes stale on an integrated commit, on a changed proved file and on material steering; only a fresh run closes again",
+      "basis": "closureCheck turns not-closable on an integration commit, on an edit to the proved file and on material steering, and closable again only after fresh evidence.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-14:042",
+      "lane": 5,
+      "textSha": "a3d301c308fad0ec",
+      "ref": "test:tests/trace/b21/v5-14-owner-choice.test.js#[V5-14:042] only the owner answer resolves the choice, and a later owner choice replaces the earlier one for the current step",
+      "basis": "The gate ignores a system-origin reply, resolves the owner reply, and a later owner answer on a new proposal is the recorded and injected selection.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-14:084",
+      "lane": 5,
+      "textSha": "5670da8b548ea012",
+      "ref": "test:tests/trace/b21/v5-14-owner-choice.test.js#[V5-14:084] owner preference is asked only while a concrete difference remains, and the choice records that difference",
+      "basis": "A real tie records gap and scores in the choice and receipt, and once the alternative is excluded no owner question is produced.",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Tests a different thing. The 'difference' recorded is the 0.02 model-score gap of an equivalent-options tie (reason equivalent-options), not a concrete meaningful difference between the options. This is the same objection as the earlier audit gap ('asks owner on an equivalent tie, not on a concrete meaningful difference'), and the new test does not address it."
+      }
+    },
+    {
+      "item": "V5-14:092",
+      "lane": 5,
+      "textSha": "9558bd394049d301",
+      "ref": "test:tests/trace/b21/v5-14-owner-choice.test.js#[V5-14:092][V5-14:281] the same tie applies a saved interchangeable default silently but asks the owner when no default exists; a clear leader never asks",
+      "basis": "decideAcceptance applies a saved default silently on a tie, asks with a simple-choice when no default exists, and never asks for a clear leader.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-14:281",
+      "lane": 5,
+      "textSha": "978bf7cb188d9a47",
+      "ref": "test:tests/trace/b21/v5-14-owner-choice.test.js#[V5-14:092][V5-14:281] the same tie applies a saved interchangeable default silently but asks the owner when no default exists; a clear leader never asks",
+      "basis": "decideAcceptance applies a saved default silently on a tie, asks with a simple-choice when no default exists, and never asks for a clear leader.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-14:105",
+      "lane": 5,
+      "textSha": "8231ad7f2aaa4846",
+      "ref": "test:tests/trace/b21/v5-14-owner-choice.test.js#[V5-14:105] the routine choice asks for a number or name, demands no command or exact phrase, and accepts a bare number or label",
+      "basis": "The rendered proposal asks for a number or name with no command or exact phrase, and a bare number or a label reply resolves it.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-14:162",
+      "lane": 5,
+      "textSha": "be321ded9fd26115",
+      "ref": "test:tests/trace/b21/v5-14-owner-choice.test.js#[V5-14:162] a missing owner answer parks only the milestone it gates; independent work stays ready, and an unscoped wait would block all",
+      "basis": "A milestone-scoped owner blocker parks only that milestone so nextStep offers the other, while an unscoped one yields blocked.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-14:186",
+      "lane": 5,
+      "textSha": "fa72a2c57786cdbe",
+      "ref": "test:tests/trace/b21/v5-14-owner-choice.test.js#[V5-14:186] an unrelated owner prompt leaves the choice pending, while an owner STOP cancels it and stops the plan",
+      "basis": "An unrelated owner prompt leaves the proposal pending, an owner STOP cancels it, and the mission hook STOP makes nextStep stopped.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-14:243",
+      "lane": 5,
+      "textSha": "4eac6570e56007b4",
+      "ref": "test:tests/trace/b21/v5-14-owner-choice.test.js#[V5-14:242][V5-14:243][V5-14:406] with the provider recommending \"review\", the owner",
+      "basis": "The owner choice changes the dispatched route intent and is receipted in decisions.tsv, while without it the route stays deterministic.",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Execution is not observed. The test only checks that applyRouteDecisionAccept mutates rs.intent.kind on an in-memory routeSummary that the test builds, plus a decisions.tsv row; no routed action is shown starting. The 'explicit owner choice' is also a saved config preference (decisionPlane.accept.preferences) put in by the test, which is the same mechanism 092 calls the interchangeable default, not an owner reply to this choice."
+      }
+    },
+    {
+      "item": "V5-14:406",
+      "lane": 5,
+      "textSha": "d71682b783223a5f",
+      "ref": "test:tests/trace/b21/v5-14-owner-choice.test.js#[V5-14:242][V5-14:243][V5-14:406] with the provider recommending \"review\", the owner",
+      "basis": "The owner-selected value is what the dispatcher writes into the route intent (receipted), not the provider advice.",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "The 'response selected by the owner' is a test-seeded config preference, not an owner response; the owner-reply path (prompt gate) is in a different it() that this ref does not cite. 'Actually executed' is only an in-memory intent.kind mutation plus a tsv receipt. Nothing is executed."
+      }
+    },
+    {
+      "item": "V5-14:263",
+      "lane": 5,
+      "textSha": "08a7680cff4f3d10",
+      "ref": "test:tests/trace/b21/v5-14-owner-choice.test.js#[V5-14:263] a clear recommendation changes the dispatched route with no owner question and no owner input",
+      "basis": "A clear recommendation changes the dispatched route with no choice and no pending proposal, while a tie leaves the deterministic route.",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Same objection as the earlier audit downgrade ('Intent kind changes; planned action actually starting is not observed'). The test still only checks rs.intent.kind on a test-built in-memory object and the absence of a pending choice. The planned action starting is not observed."
+      }
+    },
+    {
+      "item": "V5-14:301",
+      "lane": 5,
+      "textSha": "ba8a9d9e5c7c4946",
+      "ref": "test:tests/trace/b21/v5-14-owner-choice.test.js#[V5-14:301] one plain reply settles the choice: it is recorded, nothing stays pending, and a repeat reply is not treated as a second answer",
+      "basis": "One reply resolves and records the selection, leaves nothing pending, and a repeat reply changes nothing.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-15:361",
+      "lane": 5,
+      "textSha": "deafd092d3ccf4aa",
+      "ref": "test:tests/trace/b21/v5-15-wait-progress.test.js#[V5-15:361] while the owner grant for M2 is open the next step is the independent M1, an ungated wait blocks everything, and the grant resolving frees M2",
+      "basis": "With an approval wait gating M2 nextStep is await-job with M1 ready, an ungated wait removes ready, and resolving the grant ends the wait.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-16:044",
+      "lane": 5,
+      "textSha": "d8d8f130d3337a0f",
+      "ref": "test:tests/trace/b21/v5-16-cargo-ownership.test.js#[V5-16:044] crates that use the edited library only on some targets or only behind a feature are verified as dependents; a registry dependency is not",
+      "basis": "deriveCargoCommands names crates depending on the edited library through cfg() target tables, a target triple or an optional feature dependency, and excludes a registry dependency (fail-first fix).",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-17:046",
+      "lane": 5,
+      "textSha": "3ed578c112911427",
+      "ref": "test:tests/trace/b21/v5-17-memory-authority.test.js#[V5-17:046] owner decision, verified fact, tentative observation and obsolete guidance each come back with a different, correct standing",
+      "basis": "Recall/injection/diagnosis return a project_rule as governing rule, a verified derived_fact as governing fact, a legacy-unverified note as unendorsed and labelled, and exclude observation-tier and superseded guidance with reasons.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-17:084",
+      "lane": 5,
+      "textSha": "879c4c320eabc864",
+      "ref": "test:tests/trace/b21/v5-17-memory-authority.test.js#[V5-17:084] the superseded guidance is retained and readable as archived history while only the replacement is current; an unrelated record is untouched",
+      "basis": "A superseded record leaves current recall and injection but stays stored archived with superseded_by and expandable as history, while an unrelated record stays active.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-14:242",
+      "lane": 5,
+      "textSha": "b30d7151edb02d49",
+      "ref": "test:tests/trace/b21/v5-14-owner-choice.test.js#[V5-14:242][V5-14:243][V5-14:406] with the provider recommending \"review\", the owner",
+      "basis": "With the provider recommending review, the owner-chosen investigation is the value applyRouteDecisionAccept applies to the route intent, while without the owner choice the route is unchanged.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-20:142",
+      "lane": 6,
+      "textSha": "67dad8498a2c45d3",
+      "ref": "test:tests/trace/b21/v5-20-owner-steering.test.js#[V5-20:142] steering is accepted only from an owner (user-origin) prompt: the identical text arriving as a system prompt revises nothing, the owner prompt revises the task",
+      "basis": "Identical steering text as a system prompt revises nothing; only the owner prompt revises the task.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-20:143",
+      "lane": 6,
+      "textSha": "382885471603a3b6",
+      "ref": "test:tests/trace/b21/v5-20-owner-steering.test.js#[V5-20:143] [V5-20:159] the steering keeps its exact Vietnamese bytes, its source span and its links to the predecessor revision and parent requirement",
+      "basis": "Steering keeps exact bytes (sha), source span and links to predecessor revision and parent requirement.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-20:159",
+      "lane": 6,
+      "textSha": "ae1521d8a29ecd2f",
+      "ref": "test:tests/trace/b21/v5-20-owner-steering.test.js#[V5-20:143] [V5-20:159] the steering keeps its exact Vietnamese bytes, its source span and its links to the predecessor revision and parent requirement",
+      "basis": "Requirement R-3 keeps promptId, parent R-1 and span; revisionLog keeps reqIds while the task changes revision.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-20:146",
+      "lane": 6,
+      "textSha": "bdca801d09aea082",
+      "ref": "test:tests/trace/b21/v5-20-owner-steering.test.js#[V5-20:146] the steering applies to the current revision of the affected task only: a new worker launches at r2 with the steering excerpt, the old one is flagged stale, the unaffected task is untouched",
+      "basis": "Only the affected task moves to r2; new worker gets r2 excerpts, old worker flagged stale, other task untouched.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-20:147",
+      "lane": 6,
+      "textSha": "a632dd86551205f2",
+      "ref": "test:tests/trace/b21/v5-20-owner-steering.test.js#[V5-20:147] [V5-20:158] unchanged evidence of the unaffected task stays verified and the root goal identity stays the same after the steering",
+      "basis": "Unaffected task evidence stays byte-identical and verified after steering.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-20:158",
+      "lane": 6,
+      "textSha": "b93bde29a32fa75e",
+      "ref": "test:tests/trace/b21/v5-20-owner-steering.test.js#[V5-20:147] [V5-20:158] unchanged evidence of the unaffected task stays verified and the root goal identity stays the same after the steering",
+      "basis": "Root goal id/prompt stays the same and only one goal.activate event exists after steering.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-20:151",
+      "lane": 6,
+      "textSha": "cf1ca331eb43462c",
+      "ref": "test:tests/trace/b21/v5-20-owner-steering.test.js#[V5-20:151] in-flight workers keep their original goal, operation id and launch revision after the steering (not re-attributed to the steering)",
+      "basis": "In-flight dispatches keep goal, operation id, task revision and status after steering.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-20:152",
+      "lane": 6,
+      "textSha": "b1985c1b76b864a6",
+      "ref": "test:tests/trace/b21/v5-20-owner-steering.test.js#[V5-20:152] the steering records its trigger (prompt id + digest), its input representation (language, origin, engine), the hook return value and the side effects (revise event, new requirement and task)",
+      "basis": "Journal and events record trigger id+digest, lang/origin/engine, hook return text and revise/requirement/task side effects.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-20:154",
+      "lane": 6,
+      "textSha": "a07d60d33c61df04",
+      "ref": "test:tests/trace/b21/v5-20-owner-steering.test.js#[V5-20:154] proof for the steered work is bound to task, revision, requirement and candidate: r1 proof goes stale, new proof carries r2 and the candidate, and a changed candidate invalidates it",
+      "basis": "r1 proof goes stale; new proof carries task, r2, mission and candidate; a changed candidate is reported stale.",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Partial on the requirement binding. The test proves binding to the task (taskId), the revision (taskRevision 2) and the candidate (evidenceStale reports candidate-changed). For the requirement it only asserts that AC-1.reqId stays R-1, which is the original requirement, not the steering requirement R-3. The evidence record (graph.mjs:278) holds no reqId, and nothing ties the new proof to R-3. Breaking a requirement binding would not fail this test."
+      }
+    },
+    {
+      "item": "V5-20:356",
+      "lane": 6,
+      "textSha": "1410dc46862ebb5a",
+      "ref": "test:tests/trace/b21/v5-20-owner-steering.test.js#[V5-20:356] Vietnamese steering behaves exactly like the English steering baseline (same revisions, log shape, new requirement/task ids and stale worker)",
+      "basis": "Vietnamese steering yields the same revision/log/requirement/stale-worker shape as the English baseline.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-20:153",
+      "lane": 6,
+      "textSha": "091d036a97049fe6",
+      "ref": "test:tests/trace/b21/v5-20-owner-steering.test.js#[V5-20:153] [V5-20:341] the new steering content is normalized exactly once while the master",
+      "basis": "Steering normalization is produced once and reused; produce count stays 1.",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "Partial. The sentence requires the new content to be handled once while the original is reused as observable proof 'on the candidate it affects'. The cited test proves produce-once and reuse of the master's English record, but no candidate (head/dirtySha) appears anywhere in the normalization path or in its assertions. The test also writes the master record itself with putNormalized, so the 'original reused' record comes from the test. The sibling V5-20:341 has no candidate clause and is accepted."
+      }
+    },
+    {
+      "item": "V5-20:341",
+      "lane": 6,
+      "textSha": "154391b4c8da053b",
+      "ref": "test:tests/trace/b21/v5-20-owner-steering.test.js#[V5-20:153] [V5-20:341] the new steering content is normalized exactly once while the master",
+      "basis": "Master stored English record bytes are reused unchanged while the new steering is normalized once.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-20:357",
+      "lane": 6,
+      "textSha": "06df88ce363065eb",
+      "ref": "test:tests/trace/b21/v5-20-owner-steering.test.js#[V5-20:357] a steering that cannot reach an accepted normalization reports the exact error, the wait owner, and recovers after the stale horizon",
+      "basis": "Provider error propagates exactly, a foreign reservation reports pending with owner, stale takeover recovers.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-20:148",
+      "lane": 6,
+      "textSha": "67504eaca1177130",
+      "ref": "test:tests/trace/b21/v5-20-owner-steering.test.js#[V5-20:148] the fallback when steering normalization fails is exact: the prompt stays \"required\" and the restore line tells the agent to read the original",
+      "basis": "Failed normalization leaves the prompt required and the restore line says read the original.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-20:150",
+      "lane": 6,
+      "textSha": "62177f24eed7f9d5",
+      "ref": "test:tests/trace/b21/v5-20-owner-steering.test.js#[V5-20:150] a custom delivery setting bound at mission start survives a later config change and steering, and a worker cannot release another owner",
+      "basis": "Bound delivery survives config change and steering; a foreign owner prefix cannot release a reservation.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-20:247",
+      "lane": 6,
+      "textSha": "5f33e8895fb085cd",
+      "ref": "test:tests/trace/b21/v5-20-owner-steering.test.js#[V5-20:247] each owner prompt records the entry point it arrived through (claude / codex / omp hook) and the correct language decision",
+      "basis": "Each prompt records claude/codex/omp engine and language; an unknown harness is never treated as codex/omp.",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "The test supplies the key value. 'Record actual owner entry point' depends on each entry point stamping ukit_harness: the omp bridge (template_project/.omp/hooks/pre/ukit-bridge.js:420) and the Codex 'ukit mission capture' CLI (src/cli/commands/mission.js:375). The test passes ukit_harness 'codex'/'omp' straight into captureStep, so it only proves the mapping in hooks.mjs:133. Removing the stamp from the Codex CLI or the omp bridge would record 'claude' and the test would still pass. The language decision and the unknown-to-claude fallback are proven."
+      }
+    },
+    {
+      "item": "V5-18:144",
+      "lane": 6,
+      "textSha": "c96cc8431fbcb3bb",
+      "ref": "test:tests/trace/b21/v5-18-writer-ownership.test.js#[V5-18:144] [V5-18:199] two writer processes holding the same snapshot: exactly one wins, the other is rejected as a stale snapshot and its edit never lands",
+      "basis": "Concurrent safe-patch CLI writers: same-snapshot loser rejected as stale; lock reconciles disjoint edits and refuses overlap.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-18:199",
+      "lane": 6,
+      "textSha": "3e30112dbd180434",
+      "ref": "test:tests/trace/b21/v5-18-writer-ownership.test.js#[V5-18:144] [V5-18:199] two writer processes holding the same snapshot: exactly one wins, the other is rejected as a stale snapshot and its edit never lands",
+      "basis": "A mismatched expectSha snapshot is refused before writing and the loser edit never lands.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-18:197",
+      "lane": 6,
+      "textSha": "417022cf42adf17c",
+      "ref": "test:tests/trace/b21/v5-18-writer-ownership.test.js#[V5-18:197] the existing per-file writer scope refuses a nested patch on the same file in the same process without writing",
+      "basis": "The per-file writer lock refuses a nested same-file patch without writing.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-18:182",
+      "lane": 6,
+      "textSha": "80c1ad0df950d6d6",
+      "ref": "test:tests/trace/b21/v5-18-writer-ownership.test.js#[V5-18:182] file permission is preserved: an executable keeps its mode after a patch, a read-only file is refused and its bytes stay unchanged",
+      "basis": "Patch preserves file mode, read-only file refused unchanged, and the owner-stop gate denies an Edit after a captured STOP only for that session.",
+      "audit": {
+        "verdict": "rejected",
+        "reason": "The cited test ('file permission is preserved: ...') proves only half of the sentence 'Preserve actual permission and owner STOP before any effectful edit': mode kept, read-only file refused with bytes unchanged. Owner STOP is proven only in a different test that carries the same tag ('an owner STOP captured by the prompt hook denies the next Edit...'), which the ref does not cite. The basis claims STOP for a test that does not contain it."
+      }
+    },
+    {
+      "item": "V5-19:084",
+      "lane": 6,
+      "textSha": "b197ef9b868385c1",
+      "ref": "test:tests/trace/b21/v5-19-waits-stop-trace.test.js#[V5-19:084] waits on a provider, worktree ownership, a resource or verification are each recorded under their own reason (not folded into \"other\"), and an unknown reason still falls back to \"other\"",
+      "basis": "Provider/worktree/resource/verification waits keep their own reason via API and CLI; unknown stays other; open wait stays UNKNOWN.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-19:182",
+      "lane": 6,
+      "textSha": "b8751655501a7390",
+      "ref": "test:tests/trace/b21/v5-19-waits-stop-trace.test.js#[V5-19:182] an authentic owner STOP is recorded on the owner prompt and fences only the stopping mission session; a system prompt with the same word records no STOP",
+      "basis": "Owner STOP recorded on the user prompt only (not system), fences the bound session only, and a new task lifts it.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-13:120",
+      "lane": 6,
+      "textSha": "11579c8a88337dc5",
+      "ref": "test:tests/trace/b21/v5-13-retirement-provenance.test.js#[V5-13:120] only the retired UKit Stop registration is removed: a user hook in the same group, the current completion gate, the live PostToolUse watchdog and unrelated custom keys are kept",
+      "basis": "Retirement removes only retired UKit Stop hooks; user hooks, custom keys, malformed and symlinked settings are protected.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-13:107",
+      "lane": 6,
+      "textSha": "10f53f9ffcda892b",
+      "ref": "test:tests/trace/b21/v5-13-retirement-provenance.test.js#[V5-13:107] each removal is reported with its specific reason, the superseding owner, the scope it was removed from and the backup location",
+      "basis": "Retirement report names reason, superseding owner (completion-gate.sh), each removal scope and backup path.",
+      "audit": {
+        "verdict": "accepted"
+      }
+    }
+  ]
+}

@@ -28,6 +28,13 @@ import {
   eligible as memoryRecordEligible,
   resolveProjectIdentityMirror,
 } from './memory-policy.mjs';
+// Optional: a runtime-only tree (no index/) keeps working on the stored evidence list.
+let planRequiredEvidence = null;
+try {
+  ({ planRequiredEvidence } = await import('../index/execution-contracts.mjs'));
+} catch {
+  planRequiredEvidence = null;
+}
 import { resolveRecordFreshness } from './memory-freshness.mjs';
 import { resolveMemoryStage } from './memory-flags.mjs';
 import { recallForHook, renderMarkdownDoc } from './memory-recall.mjs';
@@ -134,6 +141,15 @@ async function buildResumableRunLines(projectRoot, state, config) {
     return [];
   }
 }
+// v4 M1: derive from the plan when stamped; pre-M1 states fall back to the stored list.
+function stateMissingEvidence(state) {
+  const summary = state?.routeSummary;
+  if ([1, 2].includes(summary?.executionContract?.planVersion) && typeof planRequiredEvidence === 'function') {
+    return unique(planRequiredEvidence(summary.executionContract, summary));
+  }
+  return unique(summary?.completionState?.missingEvidence ?? []);
+}
+
 export const HOST_CONTEXT_CAP = 10000;
 export const PRECOMPACT_OUTPUT_CAP = 4000;
 export const RESCUE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
@@ -821,7 +837,7 @@ function buildApproachSelectorLines(state = {}) {
       lines.push('- Current approach: ' + approachSegments.join(' | '));
     }
 
-    const missingEvidence = unique(state?.routeSummary?.completionState?.missingEvidence ?? []);
+    const missingEvidence = stateMissingEvidence(state);
     if (missingEvidence.length > 0) {
       const completionRule = approachSelector.completionRule
         || state?.routeSummary?.executionContract?.completionRule
@@ -882,7 +898,7 @@ function deriveContinuationState(state = {}) {
   }
 
   const nextActionType = deriveNextActionType(state);
-  const missingEvidence = unique(state?.routeSummary?.completionState?.missingEvidence ?? []);
+  const missingEvidence = stateMissingEvidence(state);
   const reasons = [];
 
   if (nextActionType === 'pull-indexed-context') {
@@ -1166,19 +1182,19 @@ function recordLegacyKey(item) {
 // unlisted canary project) suppresses v2 record items entirely — identical
 // verdict to src/core/memory/memoryFlags.js via memory-flags.mjs.
 // Accepts either a runtimePaths object or a projectRoot string (tests).
-export async function listMemoryV2RecordItems(runtimePathsOrRoot, { config, projectId } = {}) {
+export async function listMemoryV2RecordItems(runtimePathsOrRoot, { config, projectId, migratedFallback = false } = {}) {
   const memoryRoot = typeof runtimePathsOrRoot === 'string'
     ? path.join(runtimePathsOrRoot, '.ukit', 'storage', 'memory')
     : runtimePathsOrRoot.memoryRoot;
-  if (resolveMemoryStage(config, 'eligibility', { projectId }) === 'off') {
-    return [];
-  }
+  const off = resolveMemoryStage(config, 'eligibility', { projectId }) === 'off';
+  if (off && !migratedFallback) return [];
   const doc = await readJson(path.join(memoryRoot, 'v2', 'records.json'), null);
-  const records = Array.isArray(doc?.records) ? doc.records : [];
+  const records = typeof doc?.schemaVersion === 'number' && doc.schemaVersion <= 2 && Array.isArray(doc.records) ? doc.records : [];
   const now = Date.now();
 
   return records
     .filter((record) => record && typeof record === 'object')
+    .filter((record) => !off || (record.created_by === 'migration' && typeof record.provenance === 'string' && record.provenance.startsWith('legacy:')))
     .filter((record) => record.status === 'active')
     .filter((record) => record.valid_until == null || record.valid_until > now)
     .map((record) => ({
@@ -1197,9 +1213,14 @@ export async function listMemoryV2RecordItems(runtimePathsOrRoot, { config, proj
 async function listMemoryItems(projectRoot, { config, projectId } = {}) {
   const runtimePaths = buildRuntimePaths(projectRoot);
   const userMemory = (await readJson(runtimePaths.userMemoryPath, null)) ?? { preferences: {}, rules: [] };
-  const projectMemories = await readDirectoryJsonItems(runtimePaths.projectsDir);
-  const sessionMemories = await readDirectoryJsonItems(runtimePaths.sessionsDir);
-  const recordMemories = await listMemoryV2RecordItems(runtimePaths, { config, projectId });
+  // Once a v2 store exists it is authoritative, including archived records and
+  // tombstones. Never revive its legacy source files after forget or corruption.
+  let legacy = false;
+  try { await fs.access(path.join(runtimePaths.memoryRoot, 'v2', 'records.json')); }
+  catch (error) { legacy = error?.code === 'ENOENT'; }
+  const projectMemories = legacy ? await readDirectoryJsonItems(runtimePaths.projectsDir) : [];
+  const sessionMemories = legacy ? await readDirectoryJsonItems(runtimePaths.sessionsDir) : [];
+  const recordMemories = await listMemoryV2RecordItems(runtimePaths, { config, projectId, migratedFallback: !legacy });
   return [
     {
       id: 'user:user',
@@ -1271,14 +1292,6 @@ function compactPhraseList(values, { limit = 1, fallback = 'n/a' } = {}) {
     : shown.join('; ');
 }
 
-function readSharedPreviousContextLine(state) {
-  const line = typeof state?.previousContext?.line === 'string'
-    ? state.previousContext.line.trim()
-    : '';
-
-  return line || null;
-}
-
 async function buildPreviousContextLines(projectRoot, state, config) {
   if (!config?.memory?.enabled || !config?.memory?.progressiveRetrieval) {
     return [];
@@ -1292,11 +1305,6 @@ async function buildPreviousContextLines(projectRoot, state, config) {
   ).trim();
   if (!taskQuery) {
     return [];
-  }
-
-  const sharedPreviousContextLine = readSharedPreviousContextLine(state);
-  if (sharedPreviousContextLine) {
-    return [`- Previous context: ${sharedPreviousContextLine}`];
   }
 
   const binding = await resolveProjectBinding(projectRoot);

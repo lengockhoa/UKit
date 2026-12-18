@@ -42,7 +42,7 @@ export function buildBuckets(g, items, prompts) {
   const verifiedAc = (id) => id && g.state.acs[id]?.status === 'verified' && (g.state.acs[id].evidence || []).length > 0;
   const hypotheses = [];
   for (const h of items.hypotheses) {
-    if (verifiedAc(h.acId)) { const ev = g.state.acs[h.acId].evidence.slice(-1)[0]; facts.push({ text: h.text, src: `${ev.kind}:${ev.ref}` }); } else hypotheses.push({ id: h.id, text: h.text });
+    if (verifiedAc(h.acId)) { const ev = g.state.acs[h.acId].evidence.slice(-1)[0]; facts.push({ text: h.text, src: `${ev.kind}:${ev.ref}` }); } else hypotheses.push({ id: h.id, text: h.text, ...(h.source ? { source: h.source } : {}) });
   }
   const live = Object.values(g.state.reqs).filter((r) => (r.status === 'active' || r.status === 'conflict') && r.kind !== 'question');
   const pending = Object.values(g.state.tasks).filter((t) => !['verified', 'cancelled'].includes(t.status))

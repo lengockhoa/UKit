@@ -33,6 +33,7 @@ import {
   resolveDecisionPlaneStage,
 } from './route-resolver.mjs';
 import { resolveCrossCheckDepth } from './cross-check-matrix.mjs';
+import { createLease, consumeLease, isLeaseActive, invalidateLease } from '../runtime/decision-lease.mjs';
 
 // Deepening vocabulary = the contract lane ladder (EXECUTION_MODE_ORDER); the
 // non-contract 'informational' lane is never an escalation destination.
@@ -82,6 +83,41 @@ export const FIX_LOOP_ESCALATION_QUESTIONS = Object.freeze([
 ]);
 
 const DEFAULT_FIX_LOOP_DEBUG_THRESHOLD = 2;
+const DEFAULT_LEASE_ATTEMPTS = 3;
+const DEFAULT_LEASE_TTL_MS = 30 * 60 * 1000;
+
+// v4 M2 S3: an escalation is a LEASE, not a sticky state. Grant = decision-lease.mjs
+// createLease (attempt units) + a wall-clock expiry. Each preserved emission consumes a unit;
+// expiry, exhaustion or invalidation returns the route to its base lane/tier. A record without
+// an active lease is never preserved (no lease => no sticky escalation).
+export function grantEscalationLease({ config = null, now = Date.now(), baseLane = null, toLane = null } = {}) {
+  const raw = config?.orchestration?.escalation;
+  const attempts = Number.isInteger(raw?.leaseAttempts) && raw.leaseAttempts > 0
+    ? raw.leaseAttempts : DEFAULT_LEASE_ATTEMPTS;
+  const ttlMs = Number.isFinite(raw?.leaseTtlMs) && raw.leaseTtlMs > 0
+    ? Math.floor(raw.leaseTtlMs) : DEFAULT_LEASE_TTL_MS;
+  return {
+    ...createLease(attempts, 'generation'),
+    grantedAt: now,
+    expiresAt: now + ttlMs,
+    baseLane,
+    toLane,
+  };
+}
+
+export function isEscalationLeaseActive(lease, now = Date.now()) {
+  return isLeaseActive(lease) && Number.isFinite(lease.expiresAt) && lease.expiresAt > now;
+}
+
+// Active lease -> consumed copy; otherwise null (caller reverts to the base tier/lane).
+export function consumeEscalationLease(lease, now = Date.now()) {
+  return isEscalationLeaseActive(lease, now) ? consumeLease(lease) : null;
+}
+
+export function expireEscalationLease(lease, code = 'phase-boundary') {
+  return lease && typeof lease === 'object' && Array.isArray(lease.invalidationCodes)
+    ? invalidateLease(lease, code) : null;
+}
 
 // Live-symptom vocabulary — a non-deterministic repro (hang/leak/intermittent)
 // is the runtime-forensics hand-off, while a named test-harness failure IS a
@@ -283,7 +319,10 @@ export async function applyFixLoopEscalation({
 
   // ── not due: preserve a same-fingerprint escalation, else stay clean ──
   if (stage === 'off' || !settings.enabled || !settings.laneDeepening || !thresholdMet) {
-    if (sameLoop) {
+    const nowMs = typeof now === 'function' ? now() : Date.now();
+    const nextLease = sameLoop ? consumeEscalationLease(previousRouteSummary.escalationLease, nowMs) : null;
+    if (sameLoop && nextLease) {
+      routeSummary.escalationLease = nextLease;
       routeSummary.escalatedLane = priorLane;
       routeSummary.escalateReason = previousRouteSummary.escalateReason ?? null;
       routeSummary.escalatedRouteFingerprint = priorLoopFingerprint;
@@ -298,6 +337,7 @@ export async function applyFixLoopEscalation({
     delete routeSummary.escalateReason;
     delete routeSummary.escalatedVerificationDepth;
     delete routeSummary.escalatedRouteFingerprint;
+    delete routeSummary.escalationLease;
     return { action: 'clear', routeSummary };
   }
 
@@ -425,6 +465,12 @@ export async function applyFixLoopEscalation({
   // emission's same-loop join (exhaustion/blocked-terminal/preserve) only
   // binds a record whose stamped fingerprint still matches.
   routeSummary.escalatedRouteFingerprint = routeFingerprint;
+  routeSummary.escalationLease = grantEscalationLease({
+    config,
+    now: typeof now === 'function' ? now() : Date.now(),
+    baseLane: currentLane,
+    toLane: lane,
+  });
 
   // Live-symptom hand-off: the escalation destination row is runtime-forensics.
   // While the file is absent the registry degrade applies — playbookLoad:

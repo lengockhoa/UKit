@@ -28,7 +28,6 @@
     {"id": "bv05", "lang": "vi", "query": "từ chối lưu ghi nhớ mới khi quá dài, thiếu bằng chứng hoặc gần trùng bản đã có", "expect": ["src/core/memory/writeGate.js"]},
     {"id": "bv06", "lang": "vi", "query": "dọn các dự án đã bị xoá khỏi danh sách dự án của người dùng", "expect": ["src/core/memory/registryPrune.js"]},
     {"id": "bv07", "lang": "vi", "query": "phát hiện bất thường như chạy quá lâu hay thử lại dồn dập", "expect": ["src/core/observability/analytics/anomalies.js"]},
-    {"id": "bv08", "lang": "vi", "query": "phân loại nguyên nhân bị treo dựa trên bằng chứng", "expect": ["src/diagnostics/classifyHang.js"]},
     {"id": "bv09", "lang": "vi", "query": "tìm các file kiểm thử liên quan đến file vừa sửa", "expect": ["src/index/relatedTests.js"]},
     {"id": "bv10", "lang": "vi", "query": "đổi đường dẫn module viết tắt kiểu @/ thành file thật dựa trên cấu hình trình biên dịch", "expect": ["src/index/importResolution.js"]},
     {"id": "bv11", "lang": "vi", "query": "các tham số tự tinh chỉnh được lưu ở đâu để cài lại không bị mất", "expect": ["src/learning/tunedOverlay.js"]},

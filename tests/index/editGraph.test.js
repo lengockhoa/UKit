@@ -9,7 +9,7 @@ import {
   parseCoChangeLog, rankTestsForSource, writeEditGraph,
 } from '../../template_project/.claude/ukit/index/edit-graph.mjs';
 import { buildCodeIndex } from '../../src/index/buildIndex.js';
-import { resolveImpactContext } from '../../src/index/impactContext.js';
+import { resolveImpactContext } from '../../template_project/.claude/ukit/index/lib/index-core.mjs';
 
 const BODY = 'x'.repeat(300);
 let dir;
@@ -192,6 +192,7 @@ describe('index integration', () => {
     await fs.cp(path.join(tpl, 'runtime'), path.join(root, 'runtime'), { recursive: true });
     await fs.copyFile(path.join(tpl, 'index', 'lib', 'index-core.mjs'), path.join(root, 'index', 'lib', 'index-core.mjs'));
     await fs.copyFile(path.join(tpl, 'index', 'lib', 'semantic-lane.mjs'), path.join(root, 'index', 'lib', 'semantic-lane.mjs'));
+    await fs.copyFile(path.join(tpl, 'index', 'lib', 'polyglot-imports.mjs'), path.join(root, 'index', 'lib', 'polyglot-imports.mjs'));
     const proj = path.join(dir, 'proj');
     await fs.mkdir(path.join(proj, 'src'), { recursive: true });
     await fs.writeFile(path.join(proj, 'src', 'a.js'), 'export const a = 1;\n');
@@ -201,12 +202,16 @@ describe('index integration', () => {
     await expect(fs.stat(path.join(proj, '.cache', 'index', 'edit-graph.json'))).rejects.toThrow();
   });
 
-  test('artifact on this repo stays under 400 KB', async () => {
+  // Budget is per indexed file (a fixed total broke on plain repo growth: 400 KB -> 450 KB -> over again at 1.8k files).
+  test('artifact on this repo stays under ~260 B per indexed file', async () => {
     const root = path.resolve(import.meta.dirname, '..', '..');
     const { default: fsSync } = await import('node:fs');
     const target = path.join(root, '.cache', 'index', 'edit-graph.json');
     if (!fsSync.existsSync(target)) return;
-    expect((await fs.stat(target)).size).toBeLessThan(400 * 1024);
+    const size = (await fs.stat(target)).size;
+    const files = Object.keys(JSON.parse(fsSync.readFileSync(target, 'utf8')).files || {}).length;
+    expect(files).toBeGreaterThan(0);
+    expect(size / files).toBeLessThan(260);
   });
 });
 

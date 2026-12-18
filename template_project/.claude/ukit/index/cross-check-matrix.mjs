@@ -12,7 +12,7 @@
 //     → none | runnable | review-round | escalate
 //
 // and the result feeds the review policy's `escalationDepth` input slot
-// (src/index/reviewPolicy.js), which maps depth → action floor.
+// (review-policy.mjs), which maps depth → action floor.
 //
 // Contract (SPEC §8):
 //   resolveCrossCheckDepth({riskFloor?, rigor?, implementerReliability?,

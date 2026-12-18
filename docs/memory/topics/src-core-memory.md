@@ -1,17 +1,16 @@
 # Topic: src/core/memory
-<!-- ukit-topic dir=src/core/memory fingerprint=dc5d5a9442d10813e3322911c0c915712b436b14 files=32 -->
+<!-- ukit-topic dir=src/core/memory fingerprint=b4d7587170218cbdc8f233c6ecc65de7f3b855a8 files=33 -->
 
-Generated skeleton for `src/core/memory` (32 files, built 2026-12-05). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build src/core/memory`. If the module changed since the build the page is stale: verify before relying on it.
+Generated skeleton for `src/core/memory` (33 files, built 2026-12-17). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build src/core/memory`. If the module changed since the build the page is stale: verify before relying on it.
 
 ## What it is for
-- `src/core/memory/recallEngine.js`: Memory recall engine (release 3.5.1) - the ONE ranking implementation used by the CLI (src/core/memory/retrieval.js, memoryHit.js) and, through the byte-identical shipped mirror template_...
 - `src/core/memory/topicPages.js`: Topic pages (3.5.5, decision D3'): per-module "mental model" pages under docs/memory/topics/<slug>.md. A page is a DETERMINISTIC skeleton built from the index (symbols), the edit graph (m...
 - `src/core/memory/episodes.js`: episodes.js — session episode records from exec-ledgers (SPEC §7b). One episode per exec-ledger file, keyed (and deduped) by the ledger file name. Shared by `ukit memory episode` (single ...
 - `src/core/memory/userMemory.js`: User-scope memory store — SPEC FR-008. Canonical user-level memory API at ~/.ukit/storage/memory/v2/records.json, shared across projects. Same v2 record document as the project store but
 - `src/core/memory/storeV2.js`: Memory v2 store — SPEC §3. Single atomic JSON document at <memoryRoot>/v2/records.json ({ schemaVersion: 2, records: [...] }); writes via fileOps.writeJson (tmp+rename). Read ops call ens...
+- `src/core/memory/recordStore.js`: Record-document store core — SPEC §3 / FR-007. Path-agnostic read/write of the v2 records document ({ schemaVersion: 2, generation: int, tombstones: [...], records: [...] })
 
 ## Key files
-- `src/core/memory/recallEngine.js` exports collapseTwins, demoteByValidity, docTokens, dropSuperseded, expandMemorySources, fuseRanked; imported by 5+ file(s)
 - `src/core/memory/topicPages.js` exports agentSection, buildTopicPage, checkTopics, findTopicFor, fingerprintDir, listModuleFiles; imported by 5+ file(s)
 - `src/core/memory/episodes.js` exports backfillEpisodes, buildEpisode, episodeText, normalizeCommand, readRouteState, recordedEpisodeKeys; imported by 5+ file(s)
 - `src/core/memory/userMemory.js` exports addUserRecord, getUserRecord, loadMergedRecords, loadUserRecords, loadUserRecordsDetailed, queryUserRecords; imported by 5+ file(s)
@@ -22,26 +21,26 @@ Generated skeleton for `src/core/memory` (32 files, built 2026-12-05). Facts bel
 - `src/core/memory/episodeArchive.js` exports archiveLegacyEpisodes, isLegacyEpisodeStub, purgeArchivedEpisode, restoreArchivedEpisodes; imported by 5+ file(s)
 - `src/core/memory/memoryFlags.js` exports appendRolloutReceipt, isMemoryPlaneLive, latencyBandForMs, resolveMemoryStage; imported by 5+ file(s)
 - `src/core/memory/retrieval.js` exports expand, getContextInjection, resetRecordIndexForTests, search; imported by 5+ file(s)
+- `src/core/memory/bm25Cache.js` exports bm25IndexPath, docHash, loadBm25Cache; imported by 5+ file(s)
+- `src/core/memory/memoryFreshness.js` exports fileFingerprint, resolveRecordFreshness, sameWatermark; imported by 5+ file(s)
 - `src/core/memory/storeBackup.js` exports createBackup, diagnoseStore, restoreBackup; imported by 5+ file(s)
-- `src/core/memory/memoryFreshness.js` exports fileFingerprint, resolveRecordFreshness; imported by 5+ file(s)
 - `src/core/memory/migrate.js` exports needsMigration, runMigration; imported by 5+ file(s)
-- ... 18 more file(s) under `src/core/memory`.
+- ... 19 more file(s) under `src/core/memory`.
 
 ## Entry points (imported from outside the module)
-- `src/core/memory/recallEngine.js` used by `src/cli/commands/memory.js`
-- `src/core/memory/topicPages.js` used by `tests/core/memoryRound9Bugs.test.js`, `tests/core/topicCommand.test.js`
+- `src/core/memory/topicPages.js` used by `src/cli/commands/memory.js`, `tests/core/memoryRound9Bugs.test.js`
 - `src/core/memory/episodes.js` used by `src/cli/commands/memory.js`, `src/learning/selfImprove.js`, `tests/core/coreRound7Bugs.test.js`
 - `src/core/memory/userMemory.js` used by `src/cli/commands/doctor.js`, `src/cli/commands/memory.js`, `tests/audit/memory.test.js` (+2)
 - `src/core/memory/store.js` used by `src/cli/commands/memory.js`, `src/core/status.js`, `src/learning/patternProposals.js` (+1)
-- `src/core/memory/storeV2.js` used by `src/cli/commands/memory.js`
+- `src/core/memory/storeV2.js` used by `scripts/bench/memory-diagnosis.mjs`, `src/cli/commands/memory.js`
 - `src/core/memory/recordStore.js` used by `scripts/bench/memory-ablation.mjs`
 - `src/core/memory/records.js` used by `src/core/codeintel/analogy.js`
+- `src/core/memory/episodeArchive.js` used by `src/cli/commands/install.js`, `src/cli/commands/memory.js`, `tests/core/episodeArchive.test.js` (+1)
 
 ## Mirrors and tests
 - mirror: `src/core/memory/memoryCheck.js` -> `template_project/.claude/ukit/runtime/memory-check.mjs`
-- mirror: `src/core/memory/recallEngine.js` -> `template_project/.claude/ukit/runtime/memory-recall.mjs`
 - mirror: `src/core/memory/topicPages.js` -> `template_project/.claude/ukit/runtime/memory-topics.mjs`
-- tests (65): `tests/audit/memory.test.js`, `tests/bench/memoryCanary.test.js`, `tests/bench/memoryCorpus.test.js`, `tests/cli/cliTelemetryFlush.test.js`, `tests/cli/doctorCommand.test.js`, `tests/cli/memoryCommand.test.js`, `tests/cli/memoryConfirm.test.js`, `tests/cli/memoryScopeBinding.test.js`, ...
+- tests (82): `tests/audit/memory.test.js`, `tests/bench/memoryCanary.test.js`, `tests/bench/memoryCorpus.test.js`, `tests/cli/cliTelemetryFlush.test.js`, `tests/cli/doctorCommand.test.js`, `tests/cli/memoryCommand.test.js`, `tests/cli/memoryConfirm.test.js`, `tests/cli/memoryWriteGuard.test.js`, ...
 
 ## Notes naming this module
 - [docs/MEMORY.md:17] [2026-11-15] Module pages and index vocabulary 3.5.5: src/core/memory/topicPages.js has a byte-identical mirror template_project/.claude/ukit/runtime/memory-topics.mjs; natural-language index changes are judged on the sealed sc...
@@ -53,7 +52,7 @@ Generated skeleton for `src/core/memory` (32 files, built 2026-12-05). Facts bel
 - [docs/memory/memory-system.md:8] [2026-11-15] Index ranking and note validity 3.5.3: the scoring functions in src/index/queryIndex.js and template_project/.claude/ukit/index/lib/index-core.mjs must stay equivalent and are judged only on scripts/bench/index-gol...
 
 ## Evidence
-- built from: .cache/index/edit-graph.json, .cache/index/symbols.json, 32 file(s) under `src/core/memory`
+- built from: .cache/index/edit-graph.json, .cache/index/symbols.json, 33 file(s) under `src/core/memory`
 - notes: docs/MEMORY.md:17, docs/MEMORY.md:18, docs/MEMORY.md:22, docs/memory/memory-system.md:10, docs/memory/memory-system.md:5, docs/memory/memory-system.md:6, docs/memory/memory-system.md:8
 
 ## Agent notes (fill in; kept across rebuilds)

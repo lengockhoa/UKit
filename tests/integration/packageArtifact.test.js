@@ -1,338 +1,51 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, afterAll } from 'vitest';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
-import { npmExecAsync, npmPath } from '../helpers/npmExec.mjs';
-import { fileURLToPath } from 'node:url';
-
-const execFileAsync = promisify(execFile);
-const PACKAGE_ROOT = path.resolve(
-  path.dirname(fileURLToPath(import.meta.url)),
-  '../..',
-);
+import zlib from 'node:zlib';
+import {
+  PACKAGE_ROOT,
+  cleanupShared,
+  effectivelyExcludedPaths,
+  execFileAsync,
+  getPackedFiles,
+  negatedPaths,
+  orderedPackPatternsFor,
+  preparePackedArtifact,
+  reinclusionPatternsFor,
+  walkFiles,
+} from '../helpers/packageArtifactFixture.mjs';
 
 let tmpDir;
-let packedPackageRoot;
+
+afterAll(cleanupShared);
 
 beforeEach(async () => {
   tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-package-artifact-'));
-  packedPackageRoot = null;
 });
 
 afterEach(async () => {
   await fs.rm(tmpDir, { recursive: true, force: true });
-  packedPackageRoot = null;
 });
 
-async function walkFiles(rootDir) {
-  const stat = await fs.stat(rootDir);
-  if (stat.isFile()) {
-    return [rootDir];
-  }
-
-  const entries = await fs.readdir(rootDir, { withFileTypes: true });
-  const files = [];
-
-  for (const entry of entries) {
-    const fullPath = path.join(rootDir, entry.name);
-    if (entry.isDirectory()) {
-      files.push(...(await walkFiles(fullPath)));
-    } else if (entry.isFile() && entry.name !== '.DS_Store') {
-      files.push(fullPath);
-    }
-  }
-
-  return files;
-}
-
-// npm `files` negation matching: `**` spans whole path segments (including zero
-// segments), `*` stays within one segment, everything else is literal.
-function packGlobToRegExp(glob) {
-  const segments = glob.split('/');
-  let out = '';
-  segments.forEach((segment, index) => {
-    if (segment === '**') {
-      out += index === segments.length - 1 ? '(?:[^/]+/)*[^/]*' : '(?:[^/]+/)*';
-      return;
-    }
-    out += segment.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[^/]*');
-    if (index < segments.length - 1) out += '/';
-  });
-  return new RegExp(`^${out}$`);
-}
-
-function negatedPaths(relativePaths, negationPatterns) {
-  const matchers = negationPatterns.map((pattern) => packGlobToRegExp(pattern));
-  return relativePaths.filter((filePath) => matchers.some((re) => re.test(filePath)));
-}
-
-// npm `files` negation matching, with LAST-MATCH-WINS ordering applied on top
-// as this repo's pack contract. Empirically (npm 10.9.4 packlist, verified
-// against pack output 2026-10-19): a positive entry re-includes its files even
-// when declared BEFORE the negation, but this contract pins the canonical
-// exclusion-first/reinclusion-after order so the declaration stays unambiguous
-// and a future strict-order packlist cannot silently swallow the runtime file.
-// `**` spans whole path segments (including zero segments), `*` stays within
-// one segment, everything else is literal (packGlobToRegExp below).
-function orderedPackPatternsFor(files) {
-  return (files || []).map((entry) => ({
-    pattern: entry.startsWith('!') ? entry.slice(1) : entry,
-    negated: entry.startsWith('!'),
-  }));
-}
-
-function lastMatchingPackPattern(relativePath, orderedPatterns) {
-  let last = null;
-  for (const entry of orderedPatterns) {
-    if (packGlobToRegExp(entry.pattern).test(relativePath)) {
-      last = entry;
-    }
-  }
-  return last;
-}
-
-// A packed path violates the exclusion contract only when its LAST matching
-// pattern is still a negation; a positive entry after the negation is an
-// intentional reinclusion, governed by APPROVED_PACK_REINCLUSIONS instead.
-function effectivelyExcludedPaths(relativePaths, orderedPatterns) {
-  return relativePaths.filter(
-    (filePath) => lastMatchingPackPattern(filePath, orderedPatterns)?.negated === true,
-  );
-}
-
-// Positive entries that override an earlier negation. Each one is a deliberate
-// runtime re-include and must be individually allowlisted (governance), so a
-// hostile reinclusion cannot ride in behind an approved blanket exclusion.
-function reinclusionPatternsFor(files) {
-  const orderedPatterns = orderedPackPatternsFor(files);
-  const reinclusions = [];
-  orderedPatterns.forEach((entry, index) => {
-    if (entry.negated) return;
-    const overridesNegation = orderedPatterns
-      .slice(0, index)
-      .some((earlier) => earlier.negated && packGlobToRegExp(earlier.pattern).test(entry.pattern));
-    if (overridesNegation) reinclusions.push(entry.pattern);
-  });
-  return reinclusions;
-}
-
-async function getPackedFiles({ dryRun = true, packDestination = null, cwd = PACKAGE_ROOT }) {
-  const cacheDir = path.join(tmpDir, 'npm-cache');
-  await fs.mkdir(cacheDir, { recursive: true });
-
-  const args = ['pack'];
-  if (dryRun) {
-    args.push('--dry-run');
-  }
-  if (packDestination) {
-    args.push('--pack-destination', npmPath(packDestination));
-  }
-  args.push('--json');
-
-  const { stdout } = await npmExecAsync(args, {
-    cwd,
-    env: {
-      ...process.env,
-      npm_config_cache: cacheDir,
-    },
-  });
-
-  return JSON.parse(stdout);
-}
-
-async function preparePackedArtifact() {
-  if (packedPackageRoot) {
-    return packedPackageRoot;
-  }
-
-  const packDestination = path.join(tmpDir, 'pack');
-  await fs.mkdir(packDestination, { recursive: true });
-
-  const [packMeta] = await getPackedFiles({ dryRun: false, packDestination });
-  const tarballPath = path.join(packDestination, packMeta.filename);
-  const consumerDir = path.join(tmpDir, 'package-consumer');
-  await fs.mkdir(consumerDir);
-  await fs.writeFile(path.join(consumerDir, 'package.json'), JSON.stringify({ private: true }));
-  // Install the tarball with only its declared production graph, never checkout dependencies.
-  await npmExecAsync([
-    'install', '--prefix', npmPath(consumerDir), '--omit=dev', '--ignore-scripts',
-    '--no-audit', '--no-fund', '--prefer-offline', npmPath(tarballPath),
-  ], {
-    cwd: tmpDir,
-    env: { ...process.env, NODE_PATH: '', NODE_OPTIONS: '' },
-    timeout: 45_000,
-    maxBuffer: 4 * 1024 * 1024,
-  });
-  packedPackageRoot = path.join(consumerDir, 'node_modules', '@ngockhoale', 'ukit');
-
-  return packedPackageRoot;
-}
-
-async function installPackedCli({ projectDir, args = [] }) {
-  const artifactRoot = await preparePackedArtifact();
-  await execFileAsync('node', [path.join(artifactRoot, 'bin', 'ukit'), ...args], {
-    cwd: projectDir,
-  });
-  return artifactRoot;
-}
-
-// skill-router.sh emits a fire-and-forget `route-task.mjs --decision-shadow`
-// child per route (detached + unref + ignored stdio) whenever the resolved
-// decision-plane stage is not 'off'. That child is unreachable from the test
-// process, so it can still be running against the tmp project while afterEach
-// rm's it and later assertions re-read state — nondeterministic. The tests
-// here verify packaging/install contracts, not the shadow (covered by
-// tests/decision/* and the memoryE2e decisionPlane lanes), so they disable the
-// plane with its documented global emergency switch. resolveDecisionPlaneStage
-// then returns 'off' and fireRouteDecisionShadow returns BEFORE any spawn:
-// zero detached children by construction — deterministic completion, no
-// bounded-poll/retry cleanup needed. Merge over whatever install wrote so the
-// rest of the installed config stays byte-for-byte the shipped default.
-async function disableDecisionPlane(projectDir) {
-  const configPath = path.join(projectDir, '.ukit', 'storage', 'config.json');
-  let config = {};
-  try {
-    config = JSON.parse(await fs.readFile(configPath, 'utf8'));
-    if (!config || typeof config !== 'object' || Array.isArray(config)) config = {};
-  } catch {
-    config = {};
-  }
-  config.decisionPlane = { ...(config.decisionPlane ?? {}), enabled: false };
-  await fs.mkdir(path.dirname(configPath), { recursive: true });
-  await fs.writeFile(configPath, JSON.stringify(config, null, 2));
-}
-
-describe('release artifact smoke', { timeout: 60_000 }, () => {
-  it('resolves packed CLI dependencies without repository node_modules', async () => {
-    const artifactRoot = await preparePackedArtifact();
-    const { stdout } = await execFileAsync(process.execPath, ['--input-type=module', '-e', `
-      import { createRequire } from 'node:module';
-      import fs from 'node:fs';
-      const require = createRequire(process.argv[1]);
-      // .native = same resolver as fs.promises.realpath below (win32: expands 8.3 names like RUNNER~1).
-      console.log(JSON.stringify(fs.realpathSync.native(require.resolve('yaml'))));
-    `, path.join(artifactRoot, 'package.json')], {
-      cwd: tmpDir,
-      env: { ...process.env, NODE_PATH: '', NODE_OPTIONS: '' },
-    });
-    const resolved = JSON.parse(stdout);
-    expect(resolved.startsWith(`${await fs.realpath(tmpDir)}${path.sep}`), resolved).toBe(true);
-    expect(resolved.startsWith(`${await fs.realpath(PACKAGE_ROOT)}${path.sep}`), resolved).toBe(false);
-  });
-
-  it('ships and installs the handoff planning gates and frozen-scope helpers', async () => {
-    const projectDir = path.join(tmpDir, 'handoff-consumer');
-    await fs.mkdir(projectDir);
-    const artifactRoot = await installPackedCli({ projectDir, args: ['install', '--tools=none'] });
-    const helpers = [
-      'index/source-snapshot.mjs',
-      'index/ready-gate.mjs',
-      'index/amend-guard.mjs',
-      'index/plan-count.mjs',
-      'runtime/handoff-task-scope.mjs',
-      'index/land-worktree.mjs',
-      'runtime/task-record-reconciliation.mjs',
-      'index/allocate-task-worktree.mjs',
-      'runtime/worktree-allocation.mjs',
-      'runtime/async-lock.mjs',
-      'runtime/resumable-run.mjs',
-    ];
-    for (const helper of helpers) {
-      const shipped = await fs.readFile(path.join(artifactRoot, 'template_project', '.claude', 'ukit', helper));
-      const installed = await fs.readFile(path.join(projectDir, '.claude', 'ukit', helper));
-      expect(installed.equals(shipped), helper).toBe(true);
-    }
-    const { stdout: landingUsage } = await execFileAsync('node', [
-      path.join(projectDir, '.claude', 'ukit', 'index', 'land-worktree.mjs'), '--help',
-    ], { cwd: projectDir });
-    expect(landingUsage).toContain('--reconcile-metadata');
-    const gateRoot = path.join(projectDir, 'gate-probe');
-    await fs.mkdir(gateRoot);
-    await fs.writeFile(path.join(gateRoot, 'INDEX.md'), '# Empty planning probe\n');
-    const { stdout } = await execFileAsync('node', [
-      path.join(projectDir, '.claude', 'ukit', 'index', 'ready-gate.mjs'), gateRoot,
-    ], { cwd: projectDir });
-    expect(stdout).toContain('READY_GATE: ok');
-  });
-
-  it('preserves Vietnamese repair orders through packed install and project refresh', async () => {
-    const projectDir = path.join(tmpDir, 'vietnamese-consumer');
-    await fs.mkdir(projectDir);
-    const artifactRoot = await installPackedCli({ projectDir, args: ['install', '--tools=none'] });
-    const resolverPath = path.join(projectDir, '.claude', 'ukit', 'index', 'route-resolver.mjs');
-    const probe = `
-      import { pathToFileURL } from 'node:url';
-      const { classifyTaskSemantics } = await import(pathToFileURL(process.argv[1]));
-      console.log(JSON.stringify(process.argv.slice(2).map(promptText => classifyTaskSemantics({ promptText }).taskKind)));
-    `;
-    const prompts = [
-      'Sửa đúng nguồn gây lỗi nếu xác định được; kiểm tra payload cuối cùng.',
-      'Chỉ điều tra. Vui lòng đừng sửa code.',
-      'Chỉ điều tra. Xin đừng sửa code.',
-      'Kiểm tra log. Không sửa code.',
-    ];
-    const assertClassification = async () => {
-      for (const modulePath of [resolverPath, path.join(artifactRoot, 'src', 'core', 'executionContracts.js')]) {
-        const { stdout } = await execFileAsync('node', ['--input-type=module', '-e', probe, modulePath, ...prompts], { cwd: projectDir });
-        expect(JSON.parse(stdout), modulePath).toEqual(['CODE_IMPLEMENTATION', 'READ_ONLY', 'READ_ONLY', 'READ_ONLY']);
-      }
-    };
-    await assertClassification();
-    // Refresh uses the install path shared by ukit update; no global npm mutation here.
-    const ownerPath = path.join(projectDir, 'owner-notes.txt');
-    const ownerBytes = Buffer.from('Owner data must survive refresh.\r\n', 'utf8');
-    await fs.writeFile(ownerPath, ownerBytes);
-    const installedResolver = await fs.readFile(resolverPath, 'utf8');
-    expect(installedResolver).toContain('export');
-    await fs.writeFile(resolverPath, '// stale managed runtime before refresh\n');
-    await installPackedCli({ projectDir, args: ['install', '--tools=none'] });
-    await assertClassification();
-    expect(await fs.readFile(ownerPath)).toEqual(ownerBytes);
-    for (const relativePath of ['ukit/index/route-resolver.mjs', 'hooks/skill-router.sh']) {
-      const shipped = await fs.readFile(path.join(artifactRoot, 'template_project', '.claude', relativePath));
-      expect(await fs.readFile(path.join(projectDir, '.claude', relativePath)), relativePath).toEqual(shipped);
-    }
-  });
-
-  it('preserves exact Round4 contracts through packed install, neutral legacy Stop shim and refresh', async () => {
-    const projectDir = path.join(tmpDir, 'semantic-consumer');
-    await fs.mkdir(projectDir);
-    await fs.writeFile(path.join(projectDir, 'package.json'), JSON.stringify({ name: 'semantic-consumer' }));
-    await installPackedCli({ projectDir, args: ['install', '--tools=none'] });
-    await disableDecisionPlane(projectDir);
-    const cases = [
-      ['round4-final-acceptance-review-owner.txt', 'READ_ONLY'],
-      ['round4-current-task-implementation-owner.txt', 'CODE_IMPLEMENTATION'],
-    ];
-    const replay = async () => {
-      for (const [fixture, kind] of cases) {
-        const prompt = await fs.readFile(path.join(PACKAGE_ROOT, 'tests/fixtures/p1', fixture), 'utf8');
-        const session_id = fixture;
-        const options = { cwd: projectDir, env: { ...process.env, CLAUDE_PROJECT_DIR: projectDir }, maxBuffer: 4 * 1024 * 1024 };
-        // execFile rejects a nonzero native exit; semantic Stop decisions are checked separately.
-        const invoke = `import {spawnSync} from 'node:child_process'; const r=spawnSync('bash',[process.argv[1]],{input:process.argv[2],encoding:'utf8',env:process.env}); if(r.error) throw r.error; process.stdout.write(r.stdout); process.stderr.write(r.stderr); process.exit(r.status??1);`;
-        await execFileAsync(process.execPath, ['--input-type=module', '-e', invoke, '.claude/hooks/skill-router.sh', JSON.stringify({ session_id, prompt })], options);
-        const state = JSON.parse(await fs.readFile(path.join(projectDir, '.claude/ukit/skill-router-state.json'), 'utf8'));
-        expect(state.routeSummary.executionContract.taskKind).toBe(kind);
-        expect(state.semanticIdentity.promptFingerprint).toBeTruthy();
-        const { stdout, stderr: stopStderr } = await execFileAsync(process.execPath, ['--input-type=module', '-e', invoke, '.claude/hooks/completion-gate.sh', JSON.stringify({ session_id, hook_event_name: 'Stop', stop_hook_active: false })], options);
-        const stopDiag = `Stop stdout=${stdout.slice(0, 600)} stderr=${String(stopStderr).slice(0, 600)}`;
-        // UKit v4: the packed legacy completion-gate.sh is a neutral shim — empty stdout/stderr for every
-        // task kind, never a block or a continuation request, even with write evidence missing.
-        expect(stdout, stopDiag).toBe('');
-        expect(String(stopStderr), stopDiag).toBe('');
-      }
-    };
-    await replay();
-    await installPackedCli({ projectDir, args: ['install', '--tools=none'] });
-    await disableDecisionPlane(projectDir);
-    await replay();
-  });
-
+describe('release artifact smoke', { timeout: process.platform === 'win32' ? 180_000 : 60_000 }, () => {
   it('keeps the packed artifact lean enough for fast one-command installs while preserving the built-in canvas font lane', async () => {
     const [packMeta] = await getPackedFiles({ dryRun: true });
+    // v4 native prebuilds (prebuilds/<target>/ukit-native[.exe]) are a separate binary payload with
+    // their own budget below; the JS/runtime ceilings exclude them so neither budget silently absorbs
+    // the other. Packed credit = gzip size of each binary (what it adds to the tarball).
+    const prebuildEntries = (packMeta.files || []).filter((e) => /^prebuilds\/[^/]+\/ukit-native(\.exe)?$/.test(e.path));
+    expect(prebuildEntries.length).toBeLessThanOrEqual(8);
+    let prebuildPacked = 0;
+    let prebuildUnpacked = 0;
+    for (const e of prebuildEntries) {
+      const bytes = await fs.readFile(path.join(PACKAGE_ROOT, e.path));
+      expect(bytes.length, e.path).toBeLessThan(4_000_000);
+      prebuildUnpacked += Number(e.size ?? bytes.length);
+      prebuildPacked += zlib.gzipSync(bytes).length;
+    }
+    packMeta.size = Number(packMeta.size ?? 0) - prebuildPacked;
+    packMeta.unpackedSize = Number(packMeta.unpackedSize ?? 0) - prebuildUnpacked;
     // Keep the release artifact tight while allowing a modest budget for runtime/router
     // + approach-selector/continuation-rescue helper surfaces + compact route audit/execute-first guidance
     // + 1.5.0 safe-patch advisory-mode hook surfaces.
@@ -630,7 +343,9 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     // 2026-10-30 owner authorization (one-time): route publication protocol + handoff provenance authority.
     //   Packed ceiling 3,470,000 -> 3,500,000; measured 3,476,336 (HEAD 3,464,577, +11,759), 746 files vs 745
     //   (new shipped handoff-provenance.mjs). No further increase authorized; no safety code removed to fit.
-    expect(Number(packMeta.size ?? 0)).toBeLessThan(3_500_000);
+    // 2026-12-11 v3.9 Stop completion gate restored (owner decision): stop-coordinator + ledger evaluator
+    //   (~+100 KB packed). Ceiling 3,500,000 -> 3,700,000; measured 3,600,805. No safety code removed to fit.
+    expect(Number(packMeta.size ?? 0)).toBeLessThan(3_700_000);
     // + C19 wave 3: liveness hardening runtime grew the package again — transcript-tail.mjs,
     //   hook-process.mjs, async-lock.mjs, and the route-task hot-cache API. Unpacked hit
     //   6,083,374 (3,374 over the 6,080,000 set at wave 1). Raise only the unpacked ceiling
@@ -783,7 +498,37 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   3.10.x CHANGELOG entries; measured 11,829,968 before the 3.10.2 entry. Raised once -> 11,845,000.
     // 2026-12-05 v4 M6 Edit|Write in-proc port: new shipped hooks/stale-spec-guard.mjs + pre-edit-backup.mjs
     //   (~4.4 KB) + runHook exports in the index scripts; measured 11,848,078. Raised once -> 11,860,000.
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(11_860_000);
+    // 2026-12-09 5.2.22: ceiling kept at 11,860,000 (not raised); CHANGELOG 3.5.9-3.5.20 moved to
+    //   docs/archive/ to make room for the EXEC-05 rules/playbooks.
+    // 2026-12-10 5.2.36 V5 gap-closing waves 3-4: ~34 KB of new shipped runtime (verification-plan Cargo
+    //   dependents, pending-confirmation options, mission plan scope/conflict/reported, sol-advisor revs,
+    //   memory trust/scope diagnosis). CHANGELOG 5.2.26-5.2.35 moved to docs/archive/ first (-17 KB);
+    //   remaining older sections are pinned by release-doc tests. Measured 11,876,653 before the 5.2.36
+    //   entry grew. Raised once 11,860,000 -> 11,905,000; packed ceiling unchanged.
+    // 2026-12-11 5.2.38 wave 7: ~7 KB of new shipped runtime (staged-release packaged/published/usable summary,
+    //   unique prebuild install temp, closure/restore missing-master-material notes, worker English view).
+    //   Measured 11,912,150 with the 5.2.38 entry. Raised once 11,905,000 -> 11,925,000; packed ceiling unchanged.
+    // 2026-12-11 5.2.39 wave 8: ~21 KB of new shipped runtime (slot identity/host limits, decision binding,
+    //   route retryAt + Director trace, owner-report checks, language producer, journal prefix fallback).
+    //   Measured 11,933,482 before the 5.2.39 entry. Raised once 11,925,000 -> 11,955,000; packed ceiling unchanged.
+    // 2026-12-11 5.2.40 wave 9: ~14 KB of new shipped runtime (predecessor goals, bench reuse rule, attempt-keyed
+    //   receipts, mission raw, fidelity warnings, publish channel guard, migrated-store recall in hook/router).
+    //   Measured 11,947,255 before the 5.2.40 entry. Raised once 11,955,000 -> 11,975,000; packed ceiling unchanged.
+    // 2026-12-11 5.2.42 wave 11: ~2 KB of new shipped runtime (goal support level + lifecycle limits,
+    //   schedule dispatch task binding, fail-closed update path). CI measured 11,975,574 with the 5.2.42 entry.
+    //   Raised once 11,975,000 -> 11,985,000; packed ceiling unchanged.
+    //   2026-12-11: Stop completion gate restored (owner decision) -> unpacked ceiling 11,985,000 -> 12,500,000 (measured 12,367,112).
+    // 2026-12-16 5.2.64 batch 20: ~20 KB of new shipped runtime (seed-once runtime cache, safe-patch cross-process
+    //   lock, memory promote trust, cargo plan quoting/targets, rust .rs routing, Sol secret-path superset); the
+    //   dev-only scripts/e2e/v5-*-installed.mjs evidence harnesses are excluded from the package.
+    //   Measured 12,502,405. Raised once 12,500,000 -> 12,530,000; packed ceiling unchanged.
+    // 2026-12-16 5.2.67 batch 23: ~10 KB of new shipped runtime (UVE keyed HMAC integrity + env-value key, reuse-declaration
+    //   enforcement, decision revision validity, realpath path checks, live/replay advisor labels, owner-edit listing).
+    //   Measured 12,530,685. Raised once 12,530,000 -> 12,560,000; packed ceiling unchanged.
+    // 2026-12-18 5.2.74 batch 30: receipt hardening in the shipped mission runtime (closure-audit receipt binding:
+    //   origin existence checks + candidate-scoped run resolution) and the injectable-platform worktree branch.
+    //   Measured 12,567,680. Raised once 12,560,000 -> 12,600,000; packed ceiling unchanged.
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(12_600_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)
@@ -820,6 +565,11 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     // filename-scoped pattern excludes generated state without removing its
     // neighbouring runtime files.
     '!template_project/**/skill-router-state.json',
+    // 5.2.3: CPython bytecode generated when the Python gate tests import shipped skill scripts
+    // (CI runs them before test:artifact). Always generated, never authored; the .py sources still
+    // ship (tests/integration/packPycacheExclusion.test.js).
+    '!**/__pycache__/**',
+    '!**/*.pyc',
     // MB-1 (user-approved): C100 dev-only audit extractors, not runtime
     '!scripts/audit/c100/attribution-gap.mjs',
     '!scripts/audit/c100/implementer-attribution.mjs',
@@ -837,6 +587,10 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     // module imports and which is re-included by the ordered entry after this negation
     // (see APPROVED_PACK_REINCLUSIONS).
     '!scripts/bench/**',
+    // UVE maintainer-only benchmarks/probes (bench-impact imports tests/ helpers; salsa-probe is a Rust probe)
+    '!scripts/uve/**',
+    '!scripts/native/bench-*.mjs',
+    '!scripts/native/salsa-probe/**',
     // Round4 size recovery: repo-only maintainer tooling (generator for the embedded router engine,
     // release progress reporter, dev benchmarks/stall capture). No shipped src/bin/runtime import;
     // referenced only by repo tests, package.json dev scripts and docs.
@@ -854,6 +608,19 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     '!scripts/bug/triage.mjs',
     '!scripts/skill/audit-skill.mjs',
     '!scripts/release/progress-reporter.mjs',
+    // maintainer-only real v3->v4 migration harness (spawns npm against the live registry)
+    '!scripts/release/migration-e2e.mjs',
+    // maintainer-only registry consumer e2e (npm CLI against the public registry, isolated HOME; registry-consumer.yml)
+    '!scripts/e2e/registry-consumer.mjs',
+    // maintainer-only installed-project observation harness (V5-05/V5-06; registry install, isolated HOME, optional host turns)
+    '!scripts/e2e/v5-director-playbook-live.mjs',
+    '!scripts/e2e/v5-director-playbook-itemmap.json',
+    // maintainer-only installed-project evidence harnesses (V5 S23-S36 records; isolated HOME, loopback registry)
+    '!scripts/e2e/v5-*-installed.mjs',
+    // maintainer-only predecessor->candidate migration check (V5-11; loopback registry, isolated HOME)
+    '!scripts/release/migration-check.mjs',
+    '!scripts/release/audit-template-skills.mjs',
+    '!scripts/install/generate-v3-provenance.mjs',
     // 3.4.72 release gate: only the small prepublishOnly dispatcher ships. The full gate core
     // is repo-only maintainer tooling — npm publish happens from the development checkout, and
     // in an installed copy the shipped dispatcher fails closed with a clear refusal.
@@ -865,10 +632,22 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     // is a benchmark harness run from tests, and codex-capability-probe is cited only by docs/manifest notes as the way the
     // c84 evidence was produced (consumers read the manifest, never run the probe).
     '!scripts/dev/worktree-preflight.mjs',
+    '!scripts/dev/dead-code-check.mjs',
+    '!scripts/audit/dead-modules.mjs',
+    // twin-trace: repo-only audit tool (imports dead-modules, itself excluded); no shipped src/bin/runtime import.
+    '!scripts/audit/twin-trace.mjs',
     // Live Codex acceptance runner for the UKit Advisor; imports tests/helpers, never shipped.
     '!scripts/dev/advisor-live-eval.mjs',
     '!scripts/measure-decision-gateway.mjs',
     '!scripts/probe/codex-capability-probe.mjs',
+    // 5.2.14 size recovery (ceilings unchanged): repo-only maintainer tooling — V5 trace generator and
+    // field-telemetry/replay + test-speed inventory audits; imported only by each other and repo tests.
+    '!scripts/release/trace-master.mjs',
+    // 5.2.61: repo-only triage of the trace ledger (imports trace-master); never shipped.
+    '!scripts/release/trace-classify.mjs',
+    '!scripts/audit/field-telemetry.mjs',
+    '!scripts/audit/field-replay.mjs',
+    '!scripts/audit/test-speed-inventory.mjs',
     // 3.5.3: the repo-only Release Policy overlay (rendered into this checkout's own CLAUDE.md/AGENTS.md).
     // It must never reach installed projects; the renderer skips the overlay when the file is absent.
     '!template_project/instructions/overlays/repo.md',
@@ -879,35 +658,16 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     // (themselves excluded above) or tests; no shipped src/bin/template module imports them.
     // instructionRenderer: scripts/docs/render-instructions.mjs; ompStallSnapshot: scripts/dev/capture-omp-stall.mjs;
     // auditSkill: scripts/skill/audit-skill.mjs; perturbation: scripts/bench/data-foundation.mjs;
-    // classifyHang and experimentPlan: tests only (liveness / observability suites).
     '!src/render/instructionRenderer.js',
     '!src/diagnostics/ompStallSnapshot.js',
-    '!src/diagnostics/classifyHang.js',
     '!src/skill/auditSkill.js',
     '!src/core/observability/evaluation/perturbation.js',
-    '!src/core/observability/evaluation/experimentPlan.js',
     // 3.5.4: no importer in the packed graph (bin, src/cli, template_project, packed scripts);
     // reachable only from tests and repo-only scripts/bench. Flag-wired modules (decisionRuntime.*,
     // experiments.*, learning.overlays/candidates) have a config key but no loader in the package.
-    '!src/core/agentRuntime/context.js',
-    '!src/core/agentRuntime/runtimeSupport.js',
-    '!src/core/agentRuntime/completionGate.js',
-    '!src/core/agentRuntime/qualityComparison.js',
     '!src/core/observability/evaluation/scorecard.js',
     '!src/core/observability/evaluation/replay.js',
-    '!src/core/observability/emit/sessionBoot.js',
-    '!src/core/observability/schema/compatibility.js',
-    '!src/core/observability/support/renderer.js',
-    '!src/core/reviewPanelAggregate.js',
-    '!src/core/taskBudgetValidator.js',
-    '!src/core/taskProgressGuard.js',
-    '!src/core/handoffDocValidator.js',
-    '!src/core/codeintel/manifest.js',
-    '!src/index/reviewPolicy.js',
-    '!src/index/impactContext.js',
-    '!src/index/contextPack.js',
     '!src/index/sensitivePath.js',
-    '!src/decision/reviewVerdict.js',
   ]);
 
   // Ordered reinclusions: positive package.json entries declared AFTER a matching
@@ -1295,7 +1055,7 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     const executableFiles = [
       'bin/ukit',
       'template_project/.claude/hooks/skill-router.sh',
-      'template_project/.claude/hooks/verification-guard.sh',
+      'template_project/.claude/hooks/task-watchdog.sh',
     ];
     for (const filePath of executableFiles) {
       const mode = modeByPath.get(filePath);
@@ -1305,133 +1065,6 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
         expect(mode & 0o001, `${filePath} should be executable in the published tarball`).toBe(0o001);
       }
     }
-  });
-
-  it('can install a project from the packed artifact and run the shipped index/router helpers', async () => {
-    const projectDir = path.join(tmpDir, 'project');
-    await fs.mkdir(path.join(projectDir, 'src', 'components'), { recursive: true });
-    await fs.writeFile(
-      path.join(projectDir, 'package.json'),
-      JSON.stringify({
-        name: 'release-smoke-app',
-        packageManager: 'yarn@1.22.22',
-        dependencies: { react: '^18.2.0' },
-        scripts: { test: 'vitest' },
-      }, null, 2),
-      'utf8',
-    );
-    await fs.writeFile(
-      path.join(projectDir, 'src', 'components', 'App.jsx'),
-      'export function App() { return <div>Hello</div>; }\n',
-      'utf8',
-    );
-
-    await installPackedCli({ projectDir, args: ['install', '--tools=codex'] });
-
-    await expect(fs.access(path.join(projectDir, 'CLAUDE.md'))).resolves.toBeUndefined();
-    await expect(fs.access(path.join(projectDir, 'AGENTS.md'))).resolves.toBeUndefined();
-    await expect(fs.access(path.join(projectDir, '.codex', 'settings.local.json'))).resolves.toBeUndefined();
-    await expect(fs.access(path.join(projectDir, '.claude', 'settings.local.json'))).resolves.toBeUndefined();
-    await expect(fs.access(path.join(projectDir, 'opencode.json'))).rejects.toThrow();
-    await expect(fs.access(path.join(projectDir, '.claude', 'ukit', 'index', 'build-index.mjs'))).resolves.toBeUndefined();
-    await expect(fs.access(path.join(projectDir, '.ukit', 'storage', 'config.json'))).resolves.toBeUndefined();
-    await expect(fs.access(path.join(projectDir, '.ukit', 'storage', 'cache', 'prompt-cache.json'))).resolves.toBeUndefined();
-
-    await execFileAsync('node', ['.claude/ukit/index/build-index.mjs'], {
-      cwd: projectDir,
-    });
-    const { stdout } = await execFileAsync(
-      'node',
-      [
-        '.codex/ukit/index/route-task.mjs',
-        'Package this app into Docker with docker compose',
-        '--target',
-        'src/components/App.jsx',
-        '--adapter',
-        'codex',
-      ],
-      { cwd: projectDir },
-    );
-
-    expect(stdout).toContain('docker-packaging');
-  });
-
-  it('supports the default packed install path with codex adapter intact', async () => {
-    const projectDir = path.join(tmpDir, 'default-install-project');
-    await fs.mkdir(path.join(projectDir, 'src', 'lib'), { recursive: true });
-    await fs.writeFile(
-      path.join(projectDir, 'package.json'),
-      JSON.stringify({
-        name: 'default-install-project',
-        packageManager: 'yarn@1.22.22',
-        dependencies: { react: '^18.2.0' },
-      }, null, 2),
-      'utf8',
-    );
-    await fs.writeFile(
-      path.join(projectDir, 'src', 'lib', 'feature.js'),
-      'export const feature = true;\n',
-      'utf8',
-    );
-
-    await installPackedCli({ projectDir, args: ['install'] });
-
-    await expect(fs.access(path.join(projectDir, '.codex', 'settings.json'))).resolves.toBeUndefined();
-    await expect(fs.access(path.join(projectDir, '.claude', 'settings.local.json'))).resolves.toBeUndefined();
-    await expect(fs.access(path.join(projectDir, '.claude', 'skills', 'research', 'REFERENCE.md'))).resolves.toBeUndefined();
-    await expect(fs.access(path.join(projectDir, '.claude', 'skills', 'pptx', 'html2pptx.md'))).resolves.toBeUndefined();
-    await expect(fs.access(path.join(projectDir, '.claude', 'skills', '_shared', 'ooxml', 'scripts', 'validate.py'))).resolves.toBeUndefined();
-    await expect(fs.access(path.join(projectDir, '.claude', 'skills', 'pdf', 'scripts', 'fill_fillable_fields.py'))).resolves.toBeUndefined();
-    await expect(fs.access(path.join(projectDir, '.claude', 'skills', 'canvas-design', 'canvas-fonts', 'Outfit-Regular.ttf'))).resolves.toBeUndefined();
-
-    const pptxOoxmlStat = await fs.lstat(path.join(projectDir, '.claude', 'skills', 'pptx', 'ooxml'));
-    expect(pptxOoxmlStat.isSymbolicLink()).toBe(true);
-  });
-
-  it('installs and routes the hidden DuraOne lane from the packed artifact on nested monorepo layouts', async () => {
-    const projectDir = path.join(tmpDir, 'duraone-packed-project');
-    await fs.mkdir(path.join(projectDir, 'apps', 'web', 'FE_DuraOne', 'src', 'composables'), {
-      recursive: true,
-    });
-    await fs.writeFile(
-      path.join(projectDir, 'package.json'),
-      JSON.stringify({
-        name: 'duraone-packed-project',
-        packageManager: 'yarn@1.22.22',
-        dependencies: {
-          nuxt: '^3.0.0',
-          pg: '^8.0.0',
-        },
-      }, null, 2),
-      'utf8',
-    );
-    await fs.writeFile(
-      path.join(projectDir, 'apps', 'web', 'FE_DuraOne', 'src', 'composables', 'useAgreement.js'),
-      'export function useAgreement() { return true; }\n',
-      'utf8',
-    );
-
-    await installPackedCli({ projectDir, args: ['install'] });
-
-    await expect(
-      fs.access(path.join(projectDir, '.claude', 'skills', 'duraone', 'SKILL.md')),
-    ).resolves.toBeUndefined();
-
-    await execFileAsync('node', ['.claude/ukit/index/build-index.mjs'], { cwd: projectDir });
-    const { stdout } = await execFileAsync(
-      'node',
-      [
-        '.codex/ukit/index/route-task.mjs',
-        'Làm theo kiểu của thằng duraone cho agreement composable này',
-        '--target',
-        'apps/web/FE_DuraOne/src/composables/useAgreement.js',
-        '--adapter',
-        'codex',
-      ],
-      { cwd: projectDir },
-    );
-
-    expect(stdout).toContain('duraone');
   });
 
   // case 10: template_project/.omp/** is force-added into git, so it is easy for it to be
@@ -1457,111 +1090,6 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     if (process.platform !== 'win32') { // no POSIX exec bit on Windows (see above)
       expect(modeByPath.get('template_project/.claude/hooks/project-important.sh') & 0o001).toBe(0o001);
     }
-  });
-
-  it('seeds PROJECT_IMPORTANT.md and wires the project-important hook from a packed install', async () => {
-    const projectDir = path.join(tmpDir, 'pi-packed-project');
-    await fs.mkdir(path.join(projectDir, 'src'), { recursive: true });
-    await fs.writeFile(
-      path.join(projectDir, 'package.json'),
-      JSON.stringify({ name: 'pi-packed-project', packageManager: 'yarn@1.22.22' }, null, 2),
-      'utf8',
-    );
-
-    const artifactRoot = await installPackedCli({ projectDir, args: ['install'] });
-
-    // Seed created with exact template bytes.
-    const expected = await fs.readFile(path.join(artifactRoot, 'template_project', 'PROJECT_IMPORTANT.md'));
-    const seeded = await fs.readFile(path.join(projectDir, 'PROJECT_IMPORTANT.md'));
-    expect(seeded.equals(expected)).toBe(true);
-
-    // Runtime hook installed + executable, plus the runtime modules it resolves.
-    const hookPath = path.join(projectDir, '.claude', 'hooks', 'project-important.sh');
-    const hookStat = await fs.stat(hookPath);
-    expect(hookStat.isFile()).toBe(true);
-    if (process.platform !== 'win32') expect(hookStat.mode & 0o111).not.toBe(0); // no exec bit on Windows
-    await expect(
-      fs.access(path.join(projectDir, '.claude', 'ukit', 'runtime', 'project-important.mjs')),
-    ).resolves.toBeUndefined();
-    await expect(
-      fs.access(path.join(projectDir, '.claude', 'ukit', 'runtime', 'sensitive-value-scanner.mjs')),
-    ).resolves.toBeUndefined();
-
-    // Settings wiring: SessionStart carries the hook command.
-    const settings = JSON.parse(
-      await fs.readFile(path.join(projectDir, '.claude', 'settings.json'), 'utf8'),
-    );
-    const sessionStartCommands = (settings.hooks?.SessionStart ?? [])
-      .flatMap((entry) => entry.hooks || [])
-      .map((hook) => hook.command || '');
-    expect(sessionStartCommands.some((command) => command.includes('project-important.sh'))).toBe(true);
-    // Spec: project-important.sh must run FIRST in SessionStart so the owner
-    // instruction reaches the context before any other hook output.
-    expect(sessionStartCommands[0]).toContain('project-important.sh');
-  });
-
-  it('keeps owner edits to PROJECT_IMPORTANT.md byte-identical across a packed reinstall', async () => {
-    const projectDir = path.join(tmpDir, 'pi-reinstall-project');
-    await fs.mkdir(path.join(projectDir, 'src'), { recursive: true });
-    await fs.writeFile(
-      path.join(projectDir, 'package.json'),
-      JSON.stringify({ name: 'pi-reinstall-project', packageManager: 'yarn@1.22.22' }, null, 2),
-      'utf8',
-    );
-
-    await installPackedCli({ projectDir, args: ['install'] });
-
-    const ownerBytes = Buffer.from('# Owner rules — do not overwrite.\ncustom line\n', 'utf8');
-    await fs.writeFile(path.join(projectDir, 'PROJECT_IMPORTANT.md'), ownerBytes);
-
-    await installPackedCli({ projectDir, args: ['install'] });
-
-    const after = await fs.readFile(path.join(projectDir, 'PROJECT_IMPORTANT.md'));
-    expect(after.equals(ownerBytes)).toBe(true);
-  });
-
-  it('ships the omp bridge mapping for project-important.sh in a packed omp install', async () => {
-    const projectDir = path.join(tmpDir, 'pi-omp-packed-project');
-    await fs.mkdir(path.join(projectDir, 'src'), { recursive: true });
-    await fs.writeFile(
-      path.join(projectDir, 'package.json'),
-      JSON.stringify({ name: 'pi-omp-packed-project', packageManager: 'yarn@1.22.22' }, null, 2),
-      'utf8',
-    );
-
-    await installPackedCli({ projectDir, args: ['install', '--tools=omp'] });
-
-    const bridge = await fs.readFile(
-      path.join(projectDir, '.omp', 'hooks', 'pre', 'ukit-bridge.js'),
-      'utf8',
-    );
-    expect(bridge).toContain('project-important.sh');
-    expect(bridge).toMatch(/session_start[^\n]*project-important\.sh/);
-  });
-
-  it('installs the omp adapter from the packed artifact', async () => {
-    const projectDir = path.join(tmpDir, 'omp-packed-project');
-    await fs.mkdir(path.join(projectDir, 'src'), { recursive: true });
-    await fs.writeFile(
-      path.join(projectDir, 'package.json'),
-      JSON.stringify({
-        name: 'omp-packed-project',
-        packageManager: 'yarn@1.22.22',
-      }, null, 2),
-      'utf8',
-    );
-    await fs.writeFile(path.join(projectDir, 'src', 'feature.js'), 'export const x = 1;\n', 'utf8');
-
-    await installPackedCli({ projectDir, args: ['install', '--tools=omp'] });
-
-    await expect(fs.access(path.join(projectDir, '.omp', 'config.yml'))).resolves.toBeUndefined();
-    await expect(
-      fs.access(path.join(projectDir, '.omp', 'agents', 'code-reviewer.md')),
-    ).resolves.toBeUndefined();
-    await expect(
-      fs.access(path.join(projectDir, '.omp', 'hooks', 'pre', 'ukit-bridge.js')),
-    ).resolves.toBeUndefined();
-    await expect(fs.access(path.join(projectDir, '.antigravity'))).rejects.toThrow();
   });
 
   // TASK-004 / SPEC §12 — the OpenCode lane is removed; the release tarball must

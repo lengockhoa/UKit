@@ -1,0 +1,1500 @@
+{
+  "kind": "ukit-v5-batch-closures",
+  "batch": 27,
+  "auditedBy": "independent read-only reviewers, 2026-12-17",
+  "rule": "An item closes only when its cited test drives the real entry point, asserts every clause of the exact master sentence, and an independent read-only audit ACCEPTs it; otherwise it stays partial with the precise remaining gap.",
+  "stats": {
+    "items": 183,
+    "accepted": 101,
+    "rejected": 20,
+    "keepPartial": 62
+  },
+  "audits": [
+    {
+      "file": "audit-A",
+      "accepted": 27,
+      "rejected": 8,
+      "fixVerdict": "APPROVED"
+    },
+    {
+      "file": "audit-B",
+      "accepted": 20,
+      "rejected": 2,
+      "fixVerdict": "APPROVED"
+    },
+    {
+      "file": "audit-C",
+      "accepted": 25,
+      "rejected": 12,
+      "fixVerdict": "APPROVED"
+    },
+    {
+      "file": "audit-D",
+      "accepted": 17,
+      "rejected": 2,
+      "fixVerdict": "APPROVED"
+    },
+    {
+      "file": "audit-E",
+      "accepted": 3,
+      "rejected": 9,
+      "fixVerdict": "APPROVED"
+    },
+    {
+      "file": "audit-G",
+      "accepted": 0,
+      "rejected": 1,
+      "fixVerdict": "APPROVED"
+    },
+    {
+      "file": "reaudit-R1",
+      "accepted": 7,
+      "rejected": 0,
+      "fixVerdict": "APPROVED"
+    },
+    {
+      "file": "reaudit-R2",
+      "accepted": 2,
+      "rejected": 0,
+      "fixVerdict": "APPROVED"
+    }
+  ],
+  "entries": [
+    {
+      "item": "V5-18:248",
+      "lane": "A",
+      "textSha": "8d65ce196ca57e27",
+      "ref": "test:tests/trace/b27/a-installed-entry.test.js#[V5-18:248]",
+      "basis": "Real CLI processes on temp git fixtures assert each clause of the requirement in the test titled with the item id.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:249",
+      "lane": "A",
+      "textSha": "d32820d8f38be092",
+      "ref": "test:tests/trace/b27/a-installed-entry.test.js#[V5-18:249]",
+      "basis": "Real CLI processes on temp git fixtures assert each clause of the requirement in the test titled with the item id.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:250",
+      "lane": "A",
+      "textSha": "bc53e98531e7bdd1",
+      "ref": "test:tests/trace/b27/a-staleness-fallback.test.js#[V5-18:250]",
+      "basis": "Real CLI processes on temp git fixtures assert each clause of the requirement in the test titled with the item id.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:251",
+      "lane": "A",
+      "textSha": "26ed0a377e5ba227",
+      "ref": "test:tests/trace/b27/a-installed-entry.test.js#[V5-18:251]",
+      "basis": "Real CLI processes on temp git fixtures assert each clause of the requirement in the test titled with the item id.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:252",
+      "lane": "A",
+      "textSha": "a7f6006b23c5ec98",
+      "ref": "test:tests/trace/b27/a-staleness-fallback.test.js#[V5-18:252]",
+      "basis": "Real CLI processes on temp git fixtures assert each clause of the requirement in the test titled with the item id.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:254",
+      "lane": "A",
+      "textSha": "c79cb087c59ed62b",
+      "ref": "test:tests/trace/b27/a-identity-concurrency.test.js#[V5-18:254]",
+      "basis": "Index digests and paths compared with git HEAD content on a clean checkout; the index has no explicit revision field, so identity is proven through content.",
+      "outcome": "rejected",
+      "reason": "a-identity-concurrency verifies the fixture repo content against the fixture git HEAD, not that the source CLI / managed Skill / parser tools under test are the accepted master revision; the managed Skill is not exercised and on a clean checkout HEAD and working tree are indistinguishable. Needs a tree-byte identity check of the tools under test against the accepted revision (as 408 does for installed bytes)."
+    },
+    {
+      "item": "V5-18:256",
+      "lane": "A",
+      "textSha": "248cda9722751c8d",
+      "ref": "test:tests/trace/b27/a-incremental-refresh.test.js#[V5-18:256]",
+      "basis": "Real CLI processes on temp git fixtures assert each clause of the requirement in the test titled with the item id.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:257",
+      "lane": "A",
+      "textSha": "c624454e00713d59",
+      "ref": "test:tests/trace/b27/a-incremental-refresh.test.js#[V5-18:257]",
+      "basis": "Real CLI processes on temp git fixtures assert each clause of the requirement in the test titled with the item id.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:267",
+      "lane": "R1",
+      "textSha": "2a9e66d328bdb05a",
+      "ref": "test:tests/trace/b27/a-incremental-refresh.test.js#[V5-18:267] a digest-less over-cap file is reused by size+mtime",
+      "basis": "Product now reports the actual basis: full path names file-digest-unchanged per digest record and file-mtime-unchanged-no-digest for a digest-less over-cap file (proved: an 8MB+ file record has sha256 null and is reused while a small file is re-parsed); incremental path names outside-hint-set vs file-digest-unchanged; a rejected merge still names its rejection reason.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:268",
+      "lane": "A",
+      "textSha": "1129ec7b6cc31185",
+      "ref": "test:tests/trace/b27/a-staleness-fallback.test.js#[V5-18:268]",
+      "basis": "Real CLI processes on temp git fixtures assert each clause of the requirement in the test titled with the item id.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:270",
+      "lane": "A",
+      "textSha": "8803a347fbe902aa",
+      "ref": "test:tests/trace/b27/a-staleness-fallback.test.js#[V5-18:270]",
+      "basis": "Real CLI processes on temp git fixtures assert each clause of the requirement in the test titled with the item id.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:271",
+      "lane": "R1",
+      "textSha": "af5fdcccae8f0751",
+      "ref": "test:tests/trace/b27/a-staleness-fallback.test.js#[V5-18:271]",
+      "basis": "--root from an unrelated cwd: clean digests equal git HEAD blob digests; a dirty edit refreshed from that cwd moves only that file digest (equal to working bytes, not HEAD) and the source fingerprint.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:272",
+      "lane": "A",
+      "textSha": "7221193c0d648b08",
+      "ref": "test:tests/trace/b27/a-staleness-fallback.test.js#[V5-18:272]",
+      "basis": "Real CLI processes on temp git fixtures assert each clause of the requirement in the test titled with the item id.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:273",
+      "lane": "A",
+      "textSha": "596cf8ea13c6a443",
+      "ref": "test:tests/trace/b27/a-staleness-fallback.test.js#[V5-18:273]",
+      "basis": "Real CLI processes on temp git fixtures assert each clause of the requirement in the test titled with the item id.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:274",
+      "lane": "A",
+      "textSha": "f8f084b111ef32cc",
+      "ref": "test:tests/trace/b27/a-incremental-refresh.test.js#[V5-18:274]",
+      "basis": "Real CLI processes on temp git fixtures assert each clause of the requirement in the test titled with the item id.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:275",
+      "lane": "A",
+      "textSha": "0a77d65f2f146977",
+      "ref": "test:tests/trace/b27/a-identity-concurrency.test.js#[V5-18:275]",
+      "basis": "Real CLI processes on temp git fixtures assert each clause of the requirement in the test titled with the item id.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:277",
+      "lane": "A",
+      "textSha": "9de63bce13135146",
+      "ref": "test:tests/trace/b27/a-identity-concurrency.test.js#[V5-18:277]",
+      "basis": "Dirty/untracked/deleted inputs compared against HEAD via git; revision identity proven through content digests only.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:279",
+      "lane": "A",
+      "textSha": "efdeeaf5a9ff58c9",
+      "ref": "test:tests/trace/b27/a-identity-concurrency.test.js#[V5-18:279]",
+      "basis": "Real CLI processes on temp git fixtures assert each clause of the requirement in the test titled with the item id.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:280",
+      "lane": "A",
+      "textSha": "82f791dc54bde8f2",
+      "ref": "test:tests/trace/b27/a-identity-concurrency.test.js#[V5-18:280]",
+      "basis": "Real CLI processes on temp git fixtures assert each clause of the requirement in the test titled with the item id.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:288",
+      "lane": "A",
+      "textSha": "55b7ce76973bf6a9",
+      "ref": "test:tests/trace/b27/a-staleness-fallback.test.js#[V5-18:288]",
+      "basis": "Real CLI processes on temp git fixtures assert each clause of the requirement in the test titled with the item id.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:289",
+      "lane": "A",
+      "textSha": "afed2f6295bd6ed5",
+      "ref": "test:tests/trace/b27/a-staleness-fallback.test.js#[V5-18:289]",
+      "basis": "Real CLI processes on temp git fixtures assert each clause of the requirement in the test titled with the item id.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:290",
+      "lane": "A",
+      "textSha": "6cc0b0b61eb413b3",
+      "ref": "test:tests/trace/b27/a-installed-entry.test.js#[V5-18:290]",
+      "basis": "Real CLI processes on temp git fixtures assert each clause of the requirement in the test titled with the item id.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:291",
+      "lane": "A",
+      "textSha": "2318c0b721c17715",
+      "ref": "test:tests/trace/b27/a-incremental-refresh.test.js#[V5-18:291]",
+      "basis": "Real CLI processes on temp git fixtures assert each clause of the requirement in the test titled with the item id.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:292",
+      "lane": "R1",
+      "textSha": "2e08da1e6137dd49",
+      "ref": "test:tests/trace/b27/a-identity-concurrency.test.js#[V5-18:292]",
+      "basis": "With a live builder holding the lock the query prints a visible stderr WARNING that the refresh is pending and the stale prior generation (last=generation) is served; no claimed refresh, artifacts unchanged, lock not stolen.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:293",
+      "lane": "A",
+      "textSha": "a9e3066526438066",
+      "ref": "test:tests/trace/b27/a-incremental-refresh.test.js#[V5-18:293]",
+      "basis": "Real CLI processes on temp git fixtures assert each clause of the requirement in the test titled with the item id.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:294",
+      "lane": "A",
+      "textSha": "0f2c7ede9da040f6",
+      "ref": "test:tests/trace/b27/a-incremental-refresh.test.js#[V5-18:294]",
+      "basis": "Real CLI processes on temp git fixtures assert each clause of the requirement in the test titled with the item id.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:295",
+      "lane": "A",
+      "textSha": "64b1c62f8701096e",
+      "ref": "test:tests/trace/b27/a-staleness-fallback.test.js#[V5-18:295]",
+      "basis": "Real CLI processes on temp git fixtures assert each clause of the requirement in the test titled with the item id.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:296",
+      "lane": "A",
+      "textSha": "b042aa6bbba3708d",
+      "ref": "test:tests/trace/b27/a-staleness-fallback.test.js#[V5-18:296]",
+      "basis": "Real CLI processes on temp git fixtures assert each clause of the requirement in the test titled with the item id.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:297",
+      "lane": "A",
+      "textSha": "7cbbddfe5f3fd437",
+      "ref": "test:tests/trace/b27/a-incremental-refresh.test.js#[V5-18:297]",
+      "basis": "Real CLI processes on temp git fixtures assert each clause of the requirement in the test titled with the item id.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:298",
+      "lane": "A",
+      "textSha": "d3dbe5d6905c6fc5",
+      "ref": "test:tests/trace/b27/a-incremental-refresh.test.js#[V5-18:298]",
+      "basis": "Real CLI processes on temp git fixtures assert each clause of the requirement in the test titled with the item id.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:300",
+      "lane": "R1",
+      "textSha": "1a86337e845fa79a",
+      "ref": "test:tests/trace/b27/a-identity-concurrency.test.js#[V5-18:300] after a delete is committed the index matches the accepted HEAD revision",
+      "basis": "Rename case: the hinted refresh re-points the imports edge to ./alphaMoved.js with no old alpha.js relation target. Independent delete case: after git rm + commit the record set and every digest equal the accepted HEAD revision, the deleted file's symbols/calls/relations are gone and live import edges survive.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:405",
+      "lane": "A",
+      "textSha": "72bc0e4974c261c7",
+      "ref": "test:tests/trace/b27/a-installed-update.test.js#[V5-18:405]",
+      "basis": "Real CLI processes on temp git fixtures assert each clause of the requirement in the test titled with the item id.",
+      "outcome": "rejected",
+      "reason": "the 'predecessor' is the current template stamped 9.8.0, and the fixture index repos live outside ctx.proj so the update cannot affect them; the older-schema rebuild is ordinary staleness behaviour unrelated to the update. Needs a real previous template (e.g. git-archived last tag as templatesRoot)."
+    },
+    {
+      "item": "V5-18:408",
+      "lane": "A",
+      "textSha": "275f8563a02277c0",
+      "ref": "test:tests/trace/b27/a-installed-entry.test.js#[V5-18:408]",
+      "basis": "Real CLI processes on temp git fixtures assert each clause of the requirement in the test titled with the item id.",
+      "outcome": "rejected",
+      "reason": "covers installed behaviour only, not updated behaviour; a stale-on-update implementation would pass."
+    },
+    {
+      "item": "V5-18:415",
+      "lane": "A",
+      "textSha": "ec7c5b5e0373293f",
+      "ref": "test:tests/trace/b27/a-installed-update.test.js#[V5-18:415]",
+      "basis": "Real CLI processes on temp git fixtures assert each clause of the requirement in the test titled with the item id.",
+      "outcome": "rejected",
+      "reason": "same fake predecessor as 405; the 'byte-identical artifacts after update' check is non-discriminating because the update never touches the fixture repos."
+    },
+    {
+      "item": "V5-18:419",
+      "lane": "A",
+      "outcome": "keep-partial",
+      "reason": "The independent audit recorded no verdict for this proof, so it is not closed; it needs a fresh audit."
+    },
+    {
+      "item": "V5-18:076",
+      "lane": "A",
+      "textSha": "77a9253d8541b0c2",
+      "ref": "test:tests/trace/b27/a-incremental-refresh.test.js#[V5-18:076]",
+      "basis": "Real CLI processes on temp git fixtures assert each clause of the requirement in the test titled with the item id.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:099",
+      "lane": "R1",
+      "textSha": "2242852b5111961c",
+      "ref": "test:tests/trace/b27/r1-index-owner.test.js#[V5-18:099]",
+      "basis": "Hints are validated scoped evidence (unhinted edit not claimed, unsafe hints rejected with fallback to full discovery); a live foreign lock owner blocks a second writer from changing canonical state, and the indexer writes and releases the lock once free.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:331",
+      "lane": "B",
+      "textSha": "b49a51e7235a17a8",
+      "ref": "test:tests/trace/b27/b-safe-patch-receipt.test.js#[V5-18:331]",
+      "basis": "CLI patch with correct --expect-sha gives receipt (file, anchor, before sha) whose after-sha equals disk; stale sha and out-of-root path are refused with bytes/outside file unchanged (authorized current target).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:330",
+      "lane": "B",
+      "textSha": "f40a44edc4e1b6db",
+      "ref": "test:tests/trace/b27/b-safe-patch-receipt.test.js#[V5-18:330]",
+      "basis": "Receipt file/before/after sha are compared with the nested requested path, original digest and on-disk bytes; disk equals original with only the requested replacement; sibling file unchanged (scope).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:333",
+      "lane": "B",
+      "textSha": "700b97b87531af18",
+      "ref": "test:tests/trace/b27/b-safe-patch-receipt.test.js#[V5-18:333]",
+      "basis": "Baseline = original bytes: CRLF+BOM+no final newline file equals expected buffer built independently, receipt profile before==after, LF file stays LF/no BOM, dollar sequences literal.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:335",
+      "lane": "B",
+      "textSha": "f8f0ef922b4f3f1f",
+      "ref": "test:tests/trace/b27/b-safe-patch-receipt.test.js#[V5-18:335]",
+      "basis": "After outside edit the first receipt sha is refused (bytes unchanged) and only the re-read digest is accepted for a new patch run.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:337",
+      "lane": "B",
+      "textSha": "a08a1ca099549f24",
+      "ref": "test:tests/trace/b27/b-safe-patch-receipt.test.js#[V5-18:337]",
+      "basis": "Write injected between preparation and commit (and symlink swap on POSIX) is refused by the last-moment re-hash/escape check and the newer bytes / link target survive.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:338",
+      "lane": "B",
+      "textSha": "e3da0a4bf2918bde",
+      "ref": "test:tests/trace/b27/b-safe-patch-receipt.test.js#[V5-18:338]",
+      "basis": "Ambiguous anchor, missing anchor and digest mismatch each exit 1 with no patched output and unchanged digest; patched status only appears with the real successful write and disk change.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:334",
+      "lane": "B",
+      "textSha": "763dd694c91feabf",
+      "ref": "test:tests/trace/b27/b-safe-patch-refusal.test.js#[V5-18:334]",
+      "basis": "Absent anchor: exact stderr line, exit 1, empty stdout, bytes and directory listing unchanged.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:339",
+      "lane": "B",
+      "textSha": "4bd3fe70cb9c8be0",
+      "ref": "test:tests/trace/b27/b-safe-patch-refusal.test.js#[V5-18:339]",
+      "basis": "Exact success line on CRLF+BOM file (newline=CRLF bom=yes) and exact stderr for path escape, ambiguous anchor, occurrence 2, stale digest, with bytes unchanged.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:328",
+      "lane": "R1",
+      "textSha": "13174b70130770b6",
+      "ref": "test:tests/trace/b27/b-safe-patch-refusal.test.js#[V5-18:328]",
+      "basis": "safe-patch --json on Latin-1 and binary targets prints {status:inapplicable, reason:not-strict-utf8-text, scope}, exit code 1 and stderr unchanged, bytes untouched; a non-inapplicable refusal prints no classification.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:332",
+      "lane": "B",
+      "textSha": "0da96dc3f16c12cb",
+      "ref": "test:tests/trace/b27/b-safe-patch-refusal.test.js#[V5-18:332]",
+      "basis": "Repeated old text refused with occurrence 2 message and bytes unchanged; widened unique case edits only the selected block.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:317",
+      "lane": "R1",
+      "textSha": "4b6008dc1b759674",
+      "ref": "test:tests/trace/b27/b-symbol-grammar.test.js#[V5-18:317]",
+      "basis": "Real query-index CLI: each grammar returns exact file:line, and the duplicate name run lists every owning file:line (live-bytes line numbers) with needs-confirmation.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:316",
+      "lane": "B",
+      "textSha": "962f956d8e432ea0",
+      "ref": "test:tests/trace/b27/b-symbol-grammar.test.js#[V5-18:316]",
+      "basis": "Duplicate name run in three owning scopes: all listed with file:line, parent, source: index and 3 needs-confirmation markers.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:310",
+      "lane": "B",
+      "textSha": "31d1adc665fc3a8d",
+      "ref": "test:tests/trace/b27/b-symbol-precision.test.js#[V5-18:310]",
+      "basis": "query-index outline entries for LF and CRLF+BOM files are compared with the real source lines (the baseline).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:309",
+      "lane": "B",
+      "textSha": "3bb9d4a2b9bf6c83",
+      "ref": "test:tests/trace/b27/b-symbol-precision.test.js#[V5-18:309]",
+      "basis": "Symbol mode returns the exact name first, prefix neighbour below 100 and unrelated symbol absent; case-different query labelled normalized score 90.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:311",
+      "lane": "B",
+      "textSha": "b2f8a7335b903e3b",
+      "ref": "test:tests/trace/b27/b-symbol-precision.test.js#[V5-18:311]",
+      "basis": "refresh-index CLI completes (exit 0, files: 4) with a malformed and a non-UTF-8 source present; both are kept as files with no guessed symbols and the other files resolve exactly.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:320",
+      "lane": "B",
+      "textSha": "945f86e5e64d02a5",
+      "ref": "test:tests/trace/b27/b-symbol-refresh.test.js#[V5-18:320]",
+      "basis": "Edit of one duplicate-symbol file moves its row to the new live line while other owners rows and the stored symbols.json record of d.cs are identical.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:312",
+      "lane": "B",
+      "textSha": "3fd1e005ffbeab0b",
+      "ref": "test:tests/trace/b27/b-symbol-refresh.test.js#[V5-18:312]",
+      "basis": "After rename the old symbol is absent from output and symbols.json and the new one resolves; also same-size rename with restored mtime.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:318",
+      "lane": "B",
+      "textSha": "89e0825248c78036",
+      "ref": "test:tests/trace/b27/b-symbol-fallback-exact.test.js#[V5-18:318]",
+      "basis": "Unsupported .zig is not indexed and reports no matches; injected index failure fixture gives labelled fallback-search with exact line; repair returns source: index.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:308",
+      "lane": "B",
+      "textSha": "aad9a4d6d709a5d2",
+      "ref": "test:tests/trace/b27/b-symbol-fallback-exact.test.js#[V5-18:308]",
+      "basis": "With no parser grammar for .sh the index yields no match; anchor-search CLI and the fallback query return the exact live line 3 (reason=fallback-search).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:314",
+      "lane": "B",
+      "textSha": "58f8cb5265ba822a",
+      "ref": "test:tests/trace/b27/b-symbol-fallback-status.test.js#[V5-18:314]",
+      "basis": "Fallback row line moves 2 to 4 after the file is edited between two real queries.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:319",
+      "lane": "B",
+      "textSha": "3de25252cc012d20",
+      "ref": "test:tests/trace/b27/b-symbol-fallback-status.test.js#[V5-18:319]",
+      "basis": "Index unavailable: labelled fallback origin for an existing symbol; absent symbol prints exactly 0 matches with no top-candidates pass line.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:315",
+      "lane": "B",
+      "textSha": "bdc11dc485910e98",
+      "ref": "test:tests/trace/b27/b-symbol-fallback-status.test.js#[V5-18:315]",
+      "basis": "Failed build never prints source: index or the [ukit:index:symbol] header and creates no artifact; only after repair does source: index and symbols.json appear.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:329",
+      "lane": "B",
+      "outcome": "keep-partial",
+      "reason": "safe-patch writes no task record and no evidence owner: the --json receipt has file/anchor/sha/status but no command, owner or persisted record, so the sentence (retain command, evidence owner and status in the existing task record) has no behaviour to prove.",
+      "auditNote": "no task record/owner exists to bind; keep partial.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-18:129",
+      "lane": "B",
+      "outcome": "keep-partial",
+      "reason": "safe-patch has no owner/role model: there is no canonical-state owner versus other roles contributing scoped evidence (expectSha is a caller guard, not role evidence); needs a product decision.",
+      "auditNote": "no role model exists in product; keep partial.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-18:120",
+      "lane": "B",
+      "outcome": "keep-partial",
+      "reason": "no custom-settings or ownership-protection mechanism exists in the parser/symbol path (index-core has no user setting that alters grammar or duplicate-symbol selection); the safe-patch text-profile analogy does not cover this sentence.",
+      "auditNote": "agree keep-partial.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-18:313",
+      "lane": "B",
+      "outcome": "keep-partial",
+      "reason": "needs the ordinary installed path (a real ukit install of the package into a project) to compare installed and source symbol results; a per-file install exceeds this lane budget and lane A owns the installed harness.",
+      "auditNote": "agree, but cheaply closable: lane A's installed harness (a-installed-entry, runInstallPipeline) could drive the installed query-index for this.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-18:354",
+      "lane": "C",
+      "textSha": "d77deb355a889d67",
+      "ref": "test:tests/trace/b27/c-safe-patch-lock.test.js#[V5-18:354]",
+      "basis": "real CLI/process entry point, every clause asserted on persisted bytes/output",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:353",
+      "lane": "C",
+      "textSha": "854ac05a9117938a",
+      "ref": "test:tests/trace/b27/c-safe-patch-lock.test.js#[V5-18:353]",
+      "basis": "real CLI/process entry point, every clause asserted on persisted bytes/output",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:357",
+      "lane": "C",
+      "textSha": "b31897cba0379002",
+      "ref": "test:tests/trace/b27/c-safe-patch-hold.test.js#[V5-18:357]",
+      "basis": "real CLI/process entry point, every clause asserted on persisted bytes/output",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:350",
+      "lane": "C",
+      "textSha": "0121edb002cd9e78",
+      "ref": "test:tests/trace/b27/c-safe-patch-lock.test.js#[V5-18:350]",
+      "basis": "real CLI/process entry point, every clause asserted on persisted bytes/output",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:358",
+      "lane": "C",
+      "textSha": "cafc4adfdfc7f551",
+      "ref": "test:tests/trace/b27/c-safe-patch-lock.test.js#[V5-18:358]",
+      "basis": "real CLI/process entry point, every clause asserted on persisted bytes/output",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:355",
+      "lane": "C",
+      "textSha": "d4c9c53ce9c063f0",
+      "ref": "test:tests/trace/b27/c-safe-patch-lock.test.js#[V5-18:355]",
+      "basis": "real CLI/process entry point, every clause asserted on persisted bytes/output",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:356",
+      "lane": "C",
+      "textSha": "3805239ca58f497f",
+      "ref": "test:tests/trace/b27/c-safe-patch-lock.test.js#[V5-18:356]",
+      "basis": "real CLI/process entry point, every clause asserted on persisted bytes/output",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:360",
+      "lane": "C",
+      "textSha": "be01b1440bea3af6",
+      "ref": "test:tests/trace/b27/c-safe-patch-lock.test.js#[V5-18:360]",
+      "basis": "real CLI/process entry point, every clause asserted on persisted bytes/output",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:352",
+      "lane": "C",
+      "outcome": "keep-partial",
+      "reason": "the safe-patch receipt carries no command or evidence owner, so a round-trip of the requested command through the receipt cannot be asserted; file/anchor/sha256 only (covered by V5-18:381/391)",
+      "auditNote": "receipt (safe-patch.mjs:129-136) has no command/evidence-owner field",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-18:348",
+      "lane": "C",
+      "textSha": "c72657a8260a2204",
+      "ref": "test:tests/trace/b27/c-installed-update.test.js#[V5-18:348]",
+      "basis": "real CLI/process entry point, every clause asserted on persisted bytes/output",
+      "outcome": "rejected",
+      "reason": "artifact-version clause not asserted (no check of install.json version or installed bytes vs packaged build); caller resolution supplied by the test via spec.module rather than resolved as an installed caller would"
+    },
+    {
+      "item": "V5-18:359",
+      "lane": "C",
+      "textSha": "16a4282b24f70c2f",
+      "ref": "test:tests/trace/b27/c-installed-update.test.js#[V5-18:359]",
+      "basis": "real CLI/process entry point, every clause asserted on persisted bytes/output",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:160",
+      "lane": "C",
+      "textSha": "5b8ed4851cf0b278",
+      "ref": "test:tests/trace/b27/c-safe-patch-hold.test.js#[V5-18:160]",
+      "basis": "real CLI/process entry point, every clause asserted on persisted bytes/output",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:150",
+      "lane": "C",
+      "textSha": "c31dc5df4cbd685d",
+      "ref": "test:tests/trace/b27/c-safe-patch-hold.test.js#[V5-18:150]",
+      "basis": "real CLI/process entry point, every clause asserted on persisted bytes/output",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:381",
+      "lane": "C",
+      "textSha": "23e694734855919a",
+      "ref": "test:tests/trace/b27/c-safe-patch-partial.test.js#[V5-18:381]",
+      "basis": "real CLI/process entry point, every clause asserted on persisted bytes/output",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:400",
+      "lane": "C",
+      "textSha": "b609f22f28290fd9",
+      "ref": "test:tests/trace/b27/c-safe-patch-partial.test.js#[V5-18:400]",
+      "basis": "real CLI/process entry point, every clause asserted on persisted bytes/output",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:399",
+      "lane": "C",
+      "textSha": "3a0932f9a4228234",
+      "ref": "test:tests/trace/b27/c-safe-patch-partial.test.js#[V5-18:399]",
+      "basis": "real CLI/process entry point, every clause asserted on persisted bytes/output",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:396",
+      "lane": "C",
+      "textSha": "a18f4a93a1120fc9",
+      "ref": "test:tests/trace/b27/c-safe-patch-partial.test.js#[V5-18:396]",
+      "basis": "real CLI/process entry point, every clause asserted on persisted bytes/output",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:387",
+      "lane": "C",
+      "textSha": "c48377773cdc0ccc",
+      "ref": "test:tests/trace/b27/c-safe-patch-partial.test.js#[V5-18:387]",
+      "basis": "real CLI/process entry point, every clause asserted on persisted bytes/output",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:392",
+      "lane": "C",
+      "textSha": "6ba28574ebc7ccf5",
+      "ref": "test:tests/trace/b27/c-safe-patch-partial.test.js#[V5-18:392]",
+      "basis": "real CLI/process entry point, every clause asserted on persisted bytes/output",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:391",
+      "lane": "C",
+      "textSha": "e6cc50e6150af2a5",
+      "ref": "test:tests/trace/b27/c-safe-patch-partial.test.js#[V5-18:391]",
+      "basis": "real CLI/process entry point, every clause asserted on persisted bytes/output",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:397",
+      "lane": "C",
+      "textSha": "20c7cd7e80f6b374",
+      "ref": "test:tests/trace/b27/c-safe-patch-partial.test.js#[V5-18:397]",
+      "basis": "real CLI/process entry point, every clause asserted on persisted bytes/output",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:398",
+      "lane": "C",
+      "outcome": "keep-partial",
+      "reason": "same gap as 352: receipt has no command/evidence-owner field to compare against the request",
+      "auditNote": "same as V5-18:352",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-18:089",
+      "lane": "R2",
+      "outcome": "keep-partial",
+      "reason": "R2's incremental refresh case (edit/rename/delete/dependency with custom settings kept) was rejected by the audit in CHANGES-REQUIRED; the test was removed rather than claim proof. File-delete + dependency-invalidation coverage for custom settings/ownership remains unproven.",
+      "auditNote": "Ownership protections across edit lifecycle unproved.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-18:190",
+      "lane": "C",
+      "textSha": "ec781e72bd06dc50",
+      "ref": "test:tests/trace/b27/c-safe-patch-hold.test.js#[V5-18:190]",
+      "basis": "real CLI/process entry point, every clause asserted on persisted bytes/output",
+      "outcome": "accepted"
+    },
+    {
+      "item": "UVE:767",
+      "lane": "C",
+      "textSha": "5fc91b2d0bbc26cb",
+      "ref": "test:tests/trace/b27/c-uve-plan.test.js#[UVE:767]",
+      "basis": "real CLI/process entry point, every clause asserted on persisted bytes/output",
+      "outcome": "accepted"
+    },
+    {
+      "item": "UVE:748",
+      "lane": "R2",
+      "outcome": "keep-partial",
+      "reason": "R2's first-inventory gating test was rejected by the audit and removed; the cited lane C case still proves only the empty-inventory INCOMPLETE path, not that evidence-based exclusion is withheld until a trustworthy initial inventory exists.",
+      "auditNote": "Complete trustworthy initial inventory unproved.",
+      "auditAgrees": true
+    },
+    {
+      "item": "UVE:744",
+      "lane": "C",
+      "textSha": "478e27ad0e23b359",
+      "ref": "test:tests/trace/b27/c-uve-plan.test.js#[UVE:744]",
+      "basis": "real CLI/process entry point, every clause asserted on persisted bytes/output",
+      "outcome": "rejected",
+      "reason": "installed version asserted only for vitest 2.1.9; pytest appears only as a name in the several-frameworks error with no version; jest/cargo not exercised; vitest-only gap remains"
+    },
+    {
+      "item": "UVE:745",
+      "lane": "C",
+      "textSha": "572629564e3fadce",
+      "ref": "test:tests/trace/b27/c-uve-plan.test.js#[UVE:745]",
+      "basis": "real CLI/process entry point, every clause asserted on persisted bytes/output",
+      "outcome": "rejected",
+      "reason": "only shows the no-framework error names --framework; no variation of package manager, Python environment, Rust workspace or test configuration as sentence and gap require"
+    },
+    {
+      "item": "UVE:447",
+      "lane": "C",
+      "textSha": "2b4c52030f1e4273",
+      "ref": "test:tests/trace/b27/c-uve-run.test.js#[UVE:447]",
+      "basis": "real CLI/process entry point, every clause asserted on persisted bytes/output",
+      "outcome": "accepted"
+    },
+    {
+      "item": "UVE:747",
+      "lane": "C",
+      "textSha": "ee0e9b32f0294da6",
+      "ref": "test:tests/trace/b27/c-uve-plan.test.js#[UVE:747]",
+      "basis": "real CLI/process entry point, every clause asserted on persisted bytes/output",
+      "outcome": "accepted"
+    },
+    {
+      "item": "UVE:478",
+      "lane": "R2",
+      "outcome": "keep-partial",
+      "reason": "R2's --explain stdout test was rejected by the audit together with the reverted lane and removed; the concise user-facing progress/failure reporting clause stays unproven (per-file status/file/reason lines exist in renderPlan at uve.mjs:927 but no accepted test drives them).",
+      "auditNote": "Progress and failure reporting unproved.",
+      "auditAgrees": true
+    },
+    {
+      "item": "UVE:156",
+      "lane": "R2",
+      "outcome": "keep-partial",
+      "reason": "The declaredRuntimeFiles product change was rejected by the audit as unsafe: static parsing of setupFiles/globalSetup keys misses computed/imported setup files, require.resolve and dynamic plugin/init dependencies and could wrongly skip affected tests. Change and its test reverted; a declared vitest setup/plugin change affecting tests remains undetected beyond plain config-file changes.",
+      "auditNote": "Plugin and initialization runtime dependency coverage unresolved.",
+      "auditAgrees": true
+    },
+    {
+      "item": "UVE:475",
+      "lane": "C",
+      "outcome": "keep-partial",
+      "reason": "planStillCurrent is internal; no CLI path changes the input between plan and run in a controllable way short of mutating mid-run, which is not deterministic without a product hook",
+      "auditNote": "no two-session candidate mutation test; planStillCurrent only internal (test-batches.mjs:1481)",
+      "auditAgrees": true
+    },
+    {
+      "item": "UVE:445",
+      "lane": "C",
+      "textSha": "9ab147d5d7e79253",
+      "ref": "test:tests/trace/b26/f2-installed-evaluator-inventory.test.js#[V5-13:054]",
+      "basis": "existing b26 F2 test drives a real interrupted update (fault at pruneDone) and asserts describeInterruption phase/version/plannedWrites/prunedPaths plus the resume warning and journal removal; mapped as existing coverage, not re-proved",
+      "outcome": "accepted"
+    },
+    {
+      "item": "UVE:446",
+      "lane": "C",
+      "outcome": "keep-partial",
+      "reason": "schema/env mismatch of evidenceKey is covered only inside readEvidence unit tests; the \"before completing an update\" clause has no observable update-time hook here (schema half is proved in UVE:447)",
+      "auditNote": "schema mismatch rejected in readEvidence (uve.mjs:292) but no update-time compatibility validation observable",
+      "auditAgrees": true
+    },
+    {
+      "item": "UVE:442",
+      "lane": "C",
+      "outcome": "keep-partial",
+      "reason": "managedTemplateMerge/updateSafety line not confirmed; existing b21/b24/b25 update tests not re-verified clause by clause in this lane",
+      "auditNote": "not re-proved in this lane",
+      "auditAgrees": true
+    },
+    {
+      "item": "UVE:443",
+      "lane": "C",
+      "outcome": "keep-partial",
+      "reason": "same as UVE:442: user-file-in-managed-dir survival not re-proved in this lane",
+      "auditNote": "not re-proved in this lane",
+      "auditAgrees": true
+    },
+    {
+      "item": "UVE:444",
+      "lane": "C",
+      "textSha": "bbdfbf29f336f295",
+      "ref": "test:tests/trace/b27/c-installed-update.test.js#[UVE:444]",
+      "basis": "real CLI/process entry point, every clause asserted on persisted bytes/output",
+      "outcome": "rejected",
+      "reason": "install.journal.json schemaVersion 1 is install metadata, not persistent verification metadata (.ukit/storage/uve); no versioned/idempotent UVE metadata migration driven; gap untouched"
+    },
+    {
+      "item": "UVE:441",
+      "lane": "C",
+      "outcome": "keep-partial",
+      "reason": "no ukit update UVE-state migration entry exists to drive; nothing to assert beyond the install pipeline already covered by UVE:444",
+      "auditNote": "no UVE-state migration step in ukit update to drive",
+      "auditAgrees": true
+    },
+    {
+      "item": "UVE:448",
+      "lane": "C",
+      "textSha": "e34414cfc18b0094",
+      "ref": "test:tests/trace/b27/c-installed-update.test.js#[UVE:448]",
+      "basis": "real CLI/process entry point, every clause asserted on persisted bytes/output",
+      "outcome": "rejected",
+      "reason": "fresh install + test-batches plan only; no migration window (old->new update), no run/yarn test, no release command"
+    },
+    {
+      "item": "V5-10:320",
+      "lane": "C",
+      "outcome": "keep-partial",
+      "reason": "\"others stay unaffected\" is not provable: the native index is unavailable here, so the unrelated file is conservatively required (jsHint unaffected proved in c-uve-run.test.js#[V5-10:320] but the status is required)",
+      "auditNote": "jsHint unaffected but status required (native unavailable); remains-usable not proved",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-10:271",
+      "lane": "R2",
+      "outcome": "keep-partial",
+      "reason": "R2 cure (receipt attempt/head fields in uve.mjs + provenance test) was rejected by the independent audit as an unsupported product change and has been reverted; the ledger stays partial — job/attempt/owner provenance beyond the existing runId/projectId/resultCount receipt is not asserted on real stored evidence.",
+      "auditNote": "Receipt provenance input invalidation unproved.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-10:272",
+      "lane": "R2",
+      "outcome": "keep-partial",
+      "reason": "R2 cure rejected by audit and reverted (receipt attempt/head additions + test); receipt provenance across the failure/recovery path remains unproven — ledger gap unchanged.",
+      "auditNote": "Receipt provenance update/resume unproved.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-10:277",
+      "lane": "R2",
+      "outcome": "keep-partial",
+      "reason": "R2 cure rejected by audit and reverted (receipt head binding + executed-scope test); intended-vs-observed operation-count comparison for receipt provenance remains unproven — ledger gap unchanged.",
+      "auditNote": "Accepted-master binding and operation counts unproved.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-15:340",
+      "lane": "C",
+      "textSha": "54ff2a422bc44d43",
+      "ref": "test:tests/trace/b27/c-uve-plan.test.js#[V5-15:340]",
+      "basis": "real CLI/process entry point, every clause asserted on persisted bytes/output",
+      "outcome": "rejected",
+      "reason": "only compares --framework override with auto-detect; devices and manual CI not exercised; gap (measured before/after run at equivalent workload) not cured"
+    },
+    {
+      "item": "V5-15:243",
+      "lane": "C",
+      "textSha": "33046e7f0c726c7b",
+      "ref": "test:tests/trace/b27/c-uve-plan.test.js#[V5-15:243]",
+      "basis": "real CLI/process entry point, every clause asserted on persisted bytes/output",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-14:248",
+      "lane": "D",
+      "textSha": "1d6a5f52b955b8b7",
+      "ref": "test:tests/trace/b27/d-route-accept.test.js#[D-248]",
+      "basis": "Real route accept adapter + cache + decisions.tsv: saved owner preference beats the tie default and the recommendation, latest preference replaces earlier, invalid/high-risk-forbidden choice not applied, clear recommendation needs none.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-14:249",
+      "lane": "D",
+      "textSha": "3b3b87518f4049ea",
+      "ref": "test:tests/trace/b27/d-route-accept.test.js#[D-249]",
+      "basis": "Injected invalid/off-candidate/uncalibrated/low-confidence/no-answer/timeout results fall back to the default with registered reasons; a later valid answer recovers.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-14:294",
+      "lane": "D",
+      "textSha": "166f1d9f3c5c563e",
+      "ref": "test:tests/trace/b27/d-route-accept.test.js#[D-294]",
+      "basis": "Receipt eligibility.source (saved-preference vs model), previousValue per default and the decisions.tsv rows name the winner and replaced default.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-14:271",
+      "lane": "D",
+      "textSha": "98446c18b390ca08",
+      "ref": "test:tests/trace/b27/d-runtime-decider.test.js#[D-271]",
+      "basis": "Real client + createRuntimeDecider + createVmEngine dispatcher: plane disabled / stage off make zero transport calls and keep the deterministic action; stage on reaches the transport once.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-14:272",
+      "lane": "D",
+      "textSha": "d4a6c21c163257dd",
+      "ref": "test:tests/trace/b27/d-runtime-decider.test.js#[D-272]",
+      "basis": "Transport timeout yields conservative fallback without invented confidence in the adapter and parks the dispatcher run in recovery_required without completing the node.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-03:270",
+      "lane": "D",
+      "textSha": "0ed7c79d02c72303",
+      "ref": "test:tests/trace/b27/d-route-accept.test.js#[V5-03:270]",
+      "basis": "Owner steering, established default and repository policy (threshold, high-risk guard, accept off) outcomes readable on the route summary and in decisions.tsv.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-03:271",
+      "lane": "D",
+      "textSha": "a298cd06d306e57d",
+      "ref": "test:tests/trace/b27/d-route-accept.test.js#[V5-03:271]",
+      "basis": "Same test drives the route accept boundary with steering vs default vs repository policy against a real cache and log.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-03:293",
+      "lane": "D",
+      "textSha": "1b001556a4c43658",
+      "ref": "test:tests/trace/b27/d-route-accept.test.js#[D-293]",
+      "basis": "Only the really tied options are offered and listed in the diagnostic row; off-candidate result rejected.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-03:316",
+      "lane": "D",
+      "textSha": "4765094ca030184e",
+      "ref": "test:tests/trace/b27/d-route-accept.test.js#[D-316]",
+      "basis": "Recommendation invocation (gateway spawned only when stage enabled) and validation of the result (off-candidate rejected) shown in the same test pair.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-07:318",
+      "lane": "D",
+      "textSha": "c633700fcec791b7",
+      "ref": "test:tests/trace/b27/d-sol-advisor.test.js#[V5-07:318]",
+      "basis": "runAdvise real ledger: reworded finding keeps one id, different gets its own, malformed and quota replies change no finding, recovery on next valid answer.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-07:293",
+      "lane": "D",
+      "textSha": "5e69011148df3c3f",
+      "ref": "test:tests/trace/b27/d-sol-policy.test.js#[V5-07:293]",
+      "basis": "runAdvise policy results seen by the caller: 3-failure pause with exact retryAt, call-budget message, dismissal without note refused as usage.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-07:270",
+      "lane": "R2",
+      "textSha": "35cda7d890d80587",
+      "ref": "test:tests/trace/b27/d-sol-advisor.test.js#[V5-07:270 R2]",
+      "basis": "runAdvise returns `withheld` (filesContext.skipped + diff withheld from the real context build) and renderAdvice prints it as a user-facing line `Withheld from the reviewer packet (...)`; the test drives the real ledger+packet builder with an in-process Codex fake: withheld files are listed by name only (never their content), the in-scope file's content still reaches the packet, and an all-in-scope call prints no withheld line. Independently accepted by audit.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-07:272",
+      "lane": "D",
+      "textSha": "94960d9b1810d9a6",
+      "ref": "test:tests/trace/b27/d-sol-advisor.test.js#[V5-07:272]",
+      "basis": "Mutating an in-scope file between calls changes the packet and forces a fresh call (no cache hit).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-07:340",
+      "lane": "D",
+      "textSha": "4f119fba91936eea",
+      "ref": "test:tests/trace/b27/d-sol-advisor.test.js#[V5-07:340]",
+      "basis": "Stage review recorded; identical input replays cached with no model call; after a candidate change only the re-raised finding reopens (candidate-changed) and the unaffected resolved one stays resolved.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-14:317",
+      "lane": "D",
+      "textSha": "b4e2568754f2113f",
+      "ref": "test:tests/trace/b27/d-host-choice.test.js#[D-317]",
+      "basis": "Real sol-review-gate UserPromptSubmit hook + pending-confirmation file: yes/no and option proposals resolve only from the owner's plain reply; out-of-range, ambiguous and system-origin replies leave it pending.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:293",
+      "lane": "R2",
+      "textSha": "1d352821585d6778",
+      "ref": "test:tests/trace/b27/d-memory-supersession.test.js#[V5-17:293 R2]",
+      "basis": "Real `ukit memory recall --explain` (JSON and human text): the current hit names the note it supersedes (hits[].supersedes, printed as `supersedes=<id>`) and its source ref (hits[].source.kind/ref, printed as `source=<kind>:<ref>`), and the superseded entry names the replacement creator (`replacedByCreator`, printed as `replacedBy=tester`); removing source/supersedes/creator from the diagnostic fails these assertions. Independently accepted by audit.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:297",
+      "lane": "D",
+      "textSha": "9fcd70a7f1f7da8d",
+      "ref": "test:tests/trace/b27/d-memory-supersession.test.js#[V5-17:297]",
+      "basis": "A second supersession archives only the named note; the unrelated note stays active and recallable via library and CLI.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-04:317",
+      "lane": "D",
+      "textSha": "e562f06f87c4a5b9",
+      "ref": "test:tests/trace/b27/d-director-routing.test.js#[V5-04:317]",
+      "basis": "Real mission-capture PreToolUse hook: read-only, high-risk and ordinary assignments get different lane/tier/effort with reasons; every packet stays bound to the task/revision and bounded (10 anchors, 200 proof).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-15:317",
+      "lane": "D",
+      "textSha": "a5c4455f04c89b0c",
+      "ref": "test:tests/trace/b27/d-adjacent-ideas.test.js#[V5-15:317]",
+      "basis": "Real mission plan CLI: proposed adjacent ideas are optional backlog (shown, do not hold scope open), result for unaccepted idea refused, owner acceptance gives authority, a decline is final.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-07:249",
+      "lane": "D",
+      "outcome": "keep-partial",
+      "reason": "Only the sol-review command half is provable here (failure injection is covered by the V5-07:318/293 tests); plugin routing and Director dispatch to the Codex plugin need a live host with the plugin installed, which no in-process or temp-project fixture can supply honestly.",
+      "auditNote": "Plugin routing and Director dispatch to the Codex plugin need a live host. The sol-review command half alone does not cover the sentence.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-08:318",
+      "lane": "D",
+      "outcome": "keep-partial",
+      "reason": "The sentence is about evidence owner and scope checks on receipts; Sol findings are not receipts. Foreign/stale mission evidence receipts live in mission/evidence.mjs and graph.mjs, which lane D must not touch or prove here; the b26 F2 test already covers foreign finding ids (V5-07:309).",
+      "auditNote": "The sentence is about evidence-owner and scope checks on receipts (mission evidence/graph), not Sol findings. The gap is real.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-16:350",
+      "lane": "D",
+      "outcome": "keep-partial",
+      "reason": "Native caller capability variation is covered by tests/native/w141NativeCaller, but managed retirement of a superseded native caller on update needs a real prebuilt binary lifecycle (install, update, retire) with a host binary; no honest fixture within this lane.",
+      "auditNote": "Managed retirement of a superseded native caller needs a real prebuilt-binary install/update/retire lifecycle. No honest in-process fixture.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-09:294",
+      "lane": "E",
+      "textSha": "7d60e69be70097f1",
+      "ref": "test:tests/trace/b27/e-jobs.test.js#[e-09-294]",
+      "basis": "Killing the real child pid then `job reconcile` settles the job failed in goal fold and plan job.",
+      "outcome": "rejected",
+      "reason": "Same late-result block. Dead-pid reconcile -> settled failed is liveness reconciliation, not ownership/reconciliation of a late result under owner STOP. The recorded gap (dependents verified before accepting the late-result claim) is untouched."
+    },
+    {
+      "item": "V5-09:293",
+      "lane": "E",
+      "textSha": "e057f9e34a916dd1",
+      "ref": "test:tests/trace/b27/e-jobs.test.js#[e-09-293]",
+      "basis": "`job status` lines carry state and liveness (alive/unknown/ended) for real pids.",
+      "outcome": "rejected",
+      "reason": "ids 281-300 are \"[Verify Late results and observed effects]\" (late evidence stays history while the task is stopped). job status liveness lines are a job-liveness diagnostic with no stopped task and no late result. The recorded gap (late results use the accepted master revision/artifact scope) is not addressed. Lane E itself keeps V5-09:254/277/300 partial because that concept is missing."
+    },
+    {
+      "item": "V5-09:295",
+      "lane": "E",
+      "textSha": "9dc8a35481437115",
+      "ref": "test:tests/trace/b27/e-jobs.test.js#[e-09-295]",
+      "basis": "A real killed pid is reconciled alone while live, unverified and unrelated jobs stay running with one journaled end.",
+      "outcome": "rejected",
+      "reason": "Same late-result block. The injected stale pid is reconciled alone, but no STOP and no late result are involved. The recorded gap (discriminating test for the whole late-result path across engines) is not cured."
+    },
+    {
+      "item": "V5-09:271",
+      "lane": "E",
+      "textSha": "ebb62d5c08490995",
+      "ref": "test:tests/trace/b27/e-jobs.test.js#[e-09-271]",
+      "basis": "Background review dispatch and job are journaled start/end through the CLI and schedule-report reads them back.",
+      "outcome": "rejected",
+      "reason": "Same block (STOP-fence propagation). The test journals a background review dispatch and a job start/end with no owner STOP, so the intended policy is not exercised. The recorded gap (propagation after the supported update/resume path) is untouched. To close it: drive the same CLI path with an owner STOP fence and assert that background review/job ops are fenced/cancelled."
+    },
+    {
+      "item": "V5-09:270",
+      "lane": "E",
+      "textSha": "85e62e19c1916b15",
+      "ref": "test:tests/trace/b27/e-jobs.test.js#[e-09-271]",
+      "basis": "The same journey checks the user-facing schedule-report and job end diagnostics.",
+      "outcome": "rejected",
+      "reason": "V5-09 is \"Enforce owner STOP and real authorization boundaries\". ids 261-280 are the \"[Verify Propagation to owned branches]\" block (STOP fence), and every done peer cites a STOP test (r182 w94InstalledStopB, r183 w102StopFence). e-09-271 checks schedule-report and job lines with no owner STOP in the fixture. The diagnostic of scheduler/review/background operations under the stop fence (what was cancelled or fenced) is never shown. The recorded gap is not cured either."
+    },
+    {
+      "item": "V5-09:272",
+      "lane": "E",
+      "textSha": "056000223f69f561",
+      "ref": "test:tests/trace/b27/e-jobs.test.js#[e-09-272]",
+      "basis": "Kill outcome is cancelled, unknown end status refused, late completed cannot override.",
+      "outcome": "rejected",
+      "reason": "Same block. Killed->cancelled, unknown-status refusal and late completed-after-kill are failure injections on job bookkeeping, but no owner STOP is involved. The recorded gap (capture candidate/host/inputs/terminal result for propagation) is not cured."
+    },
+    {
+      "item": "V5-14:340",
+      "lane": "E",
+      "textSha": "4ec91168ece628cc",
+      "ref": "test:tests/trace/b27/e-guards-control.test.js#[e-14-340]",
+      "basis": "guard refuses commit/push/publish under owner STOP, allows git after resume, and still refuses publish on unmet release gate.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-14:384",
+      "lane": "E",
+      "textSha": "4f9dd42d0ecb82d1",
+      "ref": "test:tests/trace/b27/e-guards-control.test.js#[e-14-384]",
+      "basis": "A second session is refused at admission, decision and execution while the controller lease holder passes all three.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-14:373",
+      "lane": "E",
+      "textSha": "4e467f38f375e2c3",
+      "ref": "test:tests/trace/b27/e-guards-control.test.js#[e-14-373]",
+      "basis": "--result fail vs ok produce different trace and last-step; invalid/missing input refused.",
+      "outcome": "rejected",
+      "reason": "373 sits in \"[Verify Permission wait and independent progress]\" (361-380): task state, queue and continuation owner under a grant wait. The test varies --result fail/ok and asserts only that the echoed label differs in plan trace/show. No task state, queue or continuation owner behaviour changes or is asserted. A product that ignored the result for every decision but still recorded it would pass."
+    },
+    {
+      "item": "V5-09:254",
+      "lane": "E",
+      "outcome": "keep-partial",
+      "reason": "No \"accepted master revision\" concept exists in the mission/owner-control runtime to assert against; asserting git HEAD would redefine the term. Needs an owner definition of accepted revision binding.",
+      "auditNote": "No accepted-master-revision binding to assert. Note: the ledger gaps for V5-09 ids 270-300 look shifted relative to their sentences, so re-triage them.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-09:277",
+      "lane": "E",
+      "outcome": "keep-partial",
+      "reason": "Same gap as V5-09:254 for scheduler/review/background operations: no accepted-revision binding is recorded on dispatch/job events to verify.",
+      "auditNote": "Same gap as V5-09:254.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-09:300",
+      "lane": "E",
+      "outcome": "keep-partial",
+      "reason": "Same gap as V5-09:254 for operation ownership/reconciliation: job events carry no revision/artifact scope to compare.",
+      "auditNote": "Same gap as V5-09:254.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-09:350",
+      "lane": "E",
+      "outcome": "keep-partial",
+      "reason": "The stop_hook_active valve lives in the handoff-cursor evaluator of stop-coordinator.mjs and needs a RUN.md ownership fixture; file is frozen for this lane (batch-26 F1 editing it), so no honest driver without touching it.",
+      "auditNote": "The stop_hook_active valve needs a RUN.md ownership fixture in a file frozen for this lane.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-20:335",
+      "lane": "E",
+      "outcome": "keep-partial",
+      "reason": "Sentence is about Goal/Playbook/worker/tools/Sol propagation after a corrective change; Sol and Playbook need a live host, not drivable through the CLI. Existing w93/w162 cover only normalization reuse.",
+      "auditNote": "Propagation to Playbook/Sol needs a live host.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-20:312",
+      "lane": "E",
+      "outcome": "keep-partial",
+      "reason": "Recheck-after-correction of normalization proof: graph foreign/stale evidence rejection is unreachable via CLI (no reqId) and graph.mjs/evidence.mjs are frozen for this lane; direct graph calls would not be a real entry point.",
+      "auditNote": "graph foreign/stale rejection is not reachable through the CLI, and the files are frozen for this lane.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-20:353",
+      "lane": "E",
+      "outcome": "keep-partial",
+      "reason": "Reconcile receipt/result/scope for Vietnamese steering needs a normalization provider result driven by the live host; only the w162 harness fixture exists and it supplies the outcome it would claim.",
+      "auditNote": "Only harness-supplied normalization results exist.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-20:330",
+      "lane": "E",
+      "outcome": "keep-partial",
+      "reason": "Propagation-across-roles reconciliation needs Goal, worker packet, Sol input and tool records from a live host; not provable through the shared CLI alone.",
+      "auditNote": "Needs Goal/worker/Sol/tool records from a live host.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-20:340",
+      "lane": "E",
+      "outcome": "keep-partial",
+      "reason": "Requires a supported runtime boundary spanning Playbook, worker and Sol review, which need a live engine session; remaining gap is an authentic host observation.",
+      "auditNote": "Needs a live engine session.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-15:271",
+      "lane": "E",
+      "outcome": "keep-partial",
+      "reason": "Assessment of requirement/compatibility/authority has no distinct CLI entry beyond capture/close-check; no test written that would assert every clause honestly.",
+      "auditNote": "No distinct assessment entry point.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-15:270",
+      "lane": "E",
+      "outcome": "keep-partial",
+      "reason": "No distinct user-facing assessment diagnostic identified beyond status/close-check; unproven clause: compatibility and authority assessment output.",
+      "auditNote": "No distinct assessment diagnostic.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-15:272",
+      "lane": "E",
+      "outcome": "keep-partial",
+      "reason": "Failure-injection fixtures for assessment are not available; b26 f1-replay-scope covers only the replay/expansion subset.",
+      "auditNote": "No assessment failure-injection fixture.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-15:294",
+      "lane": "E",
+      "outcome": "keep-partial",
+      "reason": "close-check names unverified requirements (observed) but defects/entry points/canonical owner clauses are not mission-runtime concepts; a test would only prove the AC listing.",
+      "auditNote": "Defects/entry points/canonical owner are not mission-runtime concepts.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-15:249",
+      "lane": "E",
+      "textSha": "ba5ab8b1d8395db0",
+      "ref": "test:tests/trace/b27/e-worktree-ownership.test.js#[e-15-249]",
+      "basis": "Failure injection on real worktrees: foreign-session, not-listed-by-git, no-session-base refused; legitimate claim intact; removal unbinds.",
+      "outcome": "rejected",
+      "reason": "Same as V5-15:248. The failure injection (foreign session, not-listed-by-git, no-session-base, removal) covers worktree-claim ownership only. Nothing injects or recovers along the admitted master (requirement/appendix scope) or project binding."
+    },
+    {
+      "item": "V5-15:248",
+      "lane": "E",
+      "textSha": "4b8ab89adeeea7b9",
+      "ref": "test:tests/trace/b27/e-worktree-ownership.test.js#[e-15-248]",
+      "basis": "Real git worktree: claim binds it, status reports the session base it descends from, verify --worktree records origin on evidence, cleanup keeps it.",
+      "outcome": "rejected",
+      "reason": "248 sits in \"[Verify Project and master binding]\" (241-250). Here master means the master requirements/appendix scope (244: \"master appendix condition stays inside implementation scope\") and authorized checkout means an authorized UKit checkout vs a separate project (242). The test substitutes the git base commit at the first prompt for \"admitted master\", which redefines the term. Lane E refused that same substitution for V5-09:254. The admitted-master clause is unasserted."
+    },
+    {
+      "item": "V5-15:318",
+      "lane": "E",
+      "textSha": "015927cc07bb1905",
+      "ref": "test:tests/trace/b27/e-expansion-backlog.test.js#[e-15-318]",
+      "basis": "Optional expansion stays outside scope/progress, non-controller propose/decide refused, acceptance admits once, accepted cannot be declined.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-10:340",
+      "lane": "E",
+      "outcome": "keep-partial",
+      "reason": "Sol and independent review gates require a live Codex/host review; reply-check alone does not exercise them.",
+      "auditNote": "Sol/independent review gates need a live review.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-10:345",
+      "lane": "E",
+      "outcome": "keep-partial",
+      "reason": "A Playbook-selected check reaching the execution path is agent behavior in a live host, not drivable via the CLI.",
+      "auditNote": "A Playbook-selected check reaching execution is live agent behaviour.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-15:297",
+      "lane": "E",
+      "outcome": "keep-partial",
+      "reason": "Installed-harness unaffected-state check ranked last; requires installed workspace fixture not built in this lane.",
+      "auditNote": "Needs an installed-workspace harness.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-18:409",
+      "lane": "G",
+      "textSha": "8c37ba272261d217",
+      "ref": "test:tests/trace/b27/g-hook-counts.test.js#[V5-18:409]",
+      "basis": "Compares intended per-event hook-operation counts from the packaged template against observed counts in the consumer's installed settings.json after a real install, then again after a real update over a user-added hook: exact per-event equality after install, and after update the only delta is the user hook appearing once with zero duplicated (matcher,command) pairs — duplication would fail the set-size and delta assertions.",
+      "outcome": "rejected",
+      "reason": "Hook-registration counts do not demonstrate operation counts or side effects of the installed source-query and precise-edit entry behavior in the master sentence."
+    },
+    {
+      "item": "V5-18:241",
+      "lane": "G",
+      "outcome": "keep-partial",
+      "reason": "'Actual user path reaches the correct source owner' needs a live installed-consumer or measured run; lane G is a reserve lane and no honest discriminating proof of the full user path to the source owner is producible from tests alone — the sentence's support level (live consumer evidence) is by definition outside an automated test artifact."
+    },
+    {
+      "item": "V5-18:253",
+      "lane": "G",
+      "outcome": "keep-partial",
+      "reason": "Requires capturing actual candidate/host/environment/inputs/terminal result from a live installed-consumer run; no such measured artifact exists and fabricating one would be a fake proof — needs a real recorded consumer run."
+    },
+    {
+      "item": "V5-18:255",
+      "lane": "G",
+      "outcome": "keep-partial",
+      "reason": "Dependent-verification-before-acceptance on the integrated result needs a live measured run on the integrated installed state; no test can honestly establish the integrated-result acceptance chain the sentence demands."
+    },
+    {
+      "item": "V5-18:258",
+      "lane": "G",
+      "outcome": "keep-partial",
+      "reason": "Proving logs/plans/predictions are NOT used in place of the real user-path observation requires the real observation to exist first; it is a live-consumer/measured artifact that no automated test or stored record provides."
+    },
+    {
+      "item": "V5-18:259",
+      "lane": "G",
+      "outcome": "keep-partial",
+      "reason": "Distinguishing supported live observation from controlled replay requires an actual supported live observation of the user path; only replay-style tests exist, so the distinction cannot be reported honestly."
+    },
+    {
+      "item": "V5-18:410",
+      "lane": "G",
+      "outcome": "keep-partial",
+      "reason": "'Logs/plans/predictions not used in place of real UI/CLI usage of canonical inspector and edit logic' needs the real UI/CLI usage as the baseline evidence; the sentence's proof standard is a live-consumer observation no stored artifact records."
+    },
+    {
+      "item": "V5-18:414",
+      "lane": "G",
+      "outcome": "keep-partial",
+      "reason": "'Record the expected observation before inspecting output' is a process-discipline requirement over a live installed/updated entry run; the pre-registered expectation does not exist as a stored artifact and cannot be produced retroactively by a test."
+    },
+    {
+      "item": "V5-18:416",
+      "lane": "G",
+      "outcome": "keep-partial",
+      "reason": "Respecting concrete project/owner/operation limits for installed-and-updated entry behaviour needs a measured run against real concrete limits; the concrete limit values come from a live environment, not reproducible test state."
+    },
+    {
+      "item": "V5-18:417",
+      "lane": "G",
+      "outcome": "keep-partial",
+      "reason": "Caller resolution plus artifact version as installed-consumer evidence requires a measured live consumer run whose caller chain and artifact version are recorded; no stored artifact captures this pair for this behaviour."
+    },
+    {
+      "item": "V5-18:418",
+      "lane": "G",
+      "outcome": "keep-partial",
+      "reason": "Linking the behaviour to the exact requirement it establishes and retaining any genuine remaining dependency is a trace/acceptance decision over live evidence; the link and retained dependency are not recorded anywhere a test can honestly create."
+    },
+    {
+      "item": "V5-18:420",
+      "lane": "G",
+      "outcome": "keep-partial",
+      "reason": "Recording a genuinely inapplicable case with its actual scope condition is an owner/analysis judgment over live scope; inventing an inapplicable case in a test would be manufacturing the evidence the sentence forbids."
+    },
+    {
+      "item": "V5-18:427",
+      "lane": "G",
+      "outcome": "keep-partial",
+      "reason": "'Close only when normal caller and exact scope are verified' gates closure on a verified normal-caller run of the installed consumer; that verified run does not exist as a stored artifact."
+    },
+    {
+      "item": "V5-18:428",
+      "lane": "G",
+      "outcome": "keep-partial",
+      "reason": "Capturing actual candidate/host/environment/inputs/terminal result for snapshot behaviour and before-after performance requires a measured live run; no honest test can supply host/environment measurement the product does not record."
+    },
+    {
+      "item": "V5-18:429",
+      "lane": "G",
+      "outcome": "keep-partial",
+      "reason": "Verified lookup/edit-scope/metrics against the actual accepted master revision needs an accepted-master-revision identity proof over live consumer state (the batch audit rejected redefining this term); the accepted revision binding is not established by any stored artifact here."
+    },
+    {
+      "item": "V5-18:431",
+      "lane": "G",
+      "outcome": "keep-partial",
+      "reason": "A discriminating condition for 'final fidelity and speed report' must fail under partial implementation of the real report; the report's discriminating observable is a measured before/after artifact no test honestly produces."
+    },
+    {
+      "item": "V5-18:432",
+      "lane": "G",
+      "outcome": "keep-partial",
+      "reason": "Intended-vs-observed operation counts for the fidelity/speed report where duplication is meaningful requires observed counts from a live measured report run; none exists, and a hand-built count would be the test supplying its own evidence."
+    },
+    {
+      "item": "V5-18:437",
+      "lane": "G",
+      "outcome": "keep-partial",
+      "reason": "Pre-registered expected observation for the fidelity/speed report is process discipline over a live measured run; the record does not exist and cannot be created retroactively without faking it."
+    },
+    {
+      "item": "V5-18:438",
+      "lane": "G",
+      "outcome": "keep-partial",
+      "reason": "Including preserved relevant behaviour in fidelity/speed-report verification needs the live measured report to exist first; the preserved-behaviour inclusion is unverifiable without that run."
+    },
+    {
+      "item": "UVE:449",
+      "lane": "G",
+      "outcome": "keep-partial",
+      "reason": "Migrating callers toward the canonical UVE implementation needs a lean pass over UVE modules plus a tested 5.0.x→current upgrade (migration window); a migration-window upgrade run is outside what an automated test in this lane can honestly drive end to end, and batch audit rejected install-journal-based substitutes."
+    },
+    {
+      "item": "UVE:450",
+      "lane": "G",
+      "outcome": "keep-partial",
+      "reason": "Identifying obsolete verification scripts superseded by working UVE functionality is a lean human/AI review pass over the UVE module set; it produces a curation decision, not a behaviour a test can prove."
+    },
+    {
+      "item": "UVE:451",
+      "lane": "G",
+      "outcome": "keep-partial",
+      "reason": "Identifying redundant snapshot-creation and environment-copying paths requires the lean curation pass over UVE modules that the ledger gap names; no redundancy inventory exists and a test cannot mint one honestly."
+    },
+    {
+      "item": "UVE:455",
+      "lane": "G",
+      "outcome": "keep-partial",
+      "reason": "Preserving meaningful test cases while cleaning obsolete harness code is a curation action on the real harness set; the cleanup has not happened, so there is nothing to verify preservation against."
+    },
+    {
+      "item": "UVE:457",
+      "lane": "G",
+      "outcome": "keep-partial",
+      "reason": "Preferring concise reusable interfaces over duplicated procedural scripts is a design preference enforced by the lean pass/curation; without the pass there is no concrete duplication decision for a test to exercise."
+    }
+  ]
+}

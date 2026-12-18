@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import {
   buildTopicPage, checkTopics, findTopicFor, fingerprintDir, listTopics, loadTopicDocs,
-  readTopicPage, topicRel, topicsRecallEnabled, writeTopicPage,
+  readTopicPage, refreshTopics, scrubTopicNotes, topicRel, topicsRecallEnabled, writeTopicPage,
 } from '../../src/core/memory/topicPages.js';
 import { rankDocs, loadMarkdownDocs } from '../../src/core/memory/recallEngine.js';
 import { renderEditHint } from '../../template_project/.claude/ukit/runtime/memory-lanes.mjs';
@@ -67,6 +67,42 @@ describe('topic pages', () => {
     await fs.rm(path.join(root, 'src/billing/tax.js'));
     await fs.rmdir(path.join(root, 'src/billing'));
     expect(await readTopicPage(root, rel)).toMatchObject({ stale: true, missing: true });
+  });
+
+  it('V5-17: a forgotten record is scrubbed from the page and never carried forward by a rebuild', async () => {
+    const notes = [
+      { ref: 'record:mem_gone', text: 'src/billing/invoice.js uses the walrus secret rounding' },
+      { ref: 'record:mem_keep', text: 'src/billing/tax.js rounds half-even' },
+    ];
+    await writeTopicPage(root, 'src/billing', notes);
+    const rel = topicRel('src/billing');
+    expect(await fs.readFile(path.join(root, rel), 'utf8')).toContain('[record:mem_gone]');
+    const res = await scrubTopicNotes(root, ['mem_gone']);
+    expect(res).toEqual({ scrubbed: [rel], failed: [] });
+    let text = await fs.readFile(path.join(root, rel), 'utf8');
+    expect(text).not.toContain('walrus');
+    expect(text).not.toContain('mem_gone');
+    expect(text).toContain('[record:mem_keep]');
+    // index-refresh rebuild (no note source) carries only the surviving note
+    await put('src/billing/new.js', 'export const x = 1;\n');
+    await refreshTopics(root);
+    text = await fs.readFile(path.join(root, rel), 'utf8');
+    expect(text).not.toContain('walrus');
+    expect(text).toContain('[record:mem_keep]');
+    // scrubbing the last note leaves the placeholder; a second scrub is a no-op
+    await scrubTopicNotes(root, ['mem_keep']);
+    text = await fs.readFile(path.join(root, rel), 'utf8');
+    expect(text).toContain('- No memory note names a path in this module.');
+    expect(text).not.toMatch(/- notes: /);
+    expect((await scrubTopicNotes(root, ['mem_keep'])).scrubbed).toEqual([]);
+  });
+
+  it('5.0.3: the evidence notes line never ends in a cut ref (whole refs only under the line cap)', async () => {
+    const notes = Array.from({ length: 12 }, (_, i) => ({ ref: `record:mem_${String(i).padStart(2, '0')}_${'x'.repeat(40)}`, text: `src/billing/tax.js note ${i}` }));
+    const { text } = await buildTopicPage({ root, dir: 'src/billing', notes, now: 0 });
+    const line = text.split('\n').find((l) => l.startsWith('- notes: '));
+    expect(line.length).toBeLessThanOrEqual(400);
+    for (const ref of line.slice('- notes: '.length).split(', ')) expect(notes.map((n) => n.ref)).toContain(ref);
   });
 
   it('keeps the agent notes across a rebuild', async () => {

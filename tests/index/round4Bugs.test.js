@@ -43,8 +43,8 @@ describe('ci-check budgetGuard matrix accounting', () => {
     expect(g.ok).toBe(false);
   });
   test('a matrix.os dimension not used by runs-on still multiplies jobs', () => {
-    const g = budgetGuard(wf('ubuntu-latest', '      matrix:\n        os: [a, b, c, d, e]'), DEFAULTS);
-    expect(g.estimate.jobs).toBe(5);
+    const g = budgetGuard(wf('ubuntu-latest', '      matrix:\n        os: [a, b, c, d, e, f]'), DEFAULTS);
+    expect(g.estimate.jobs).toBe(6); // > maxJobs (5)
     expect(g.ok).toBe(false);
   });
 });

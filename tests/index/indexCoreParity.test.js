@@ -449,7 +449,7 @@ describe('index-core mirror parity: discovery snapshot reuse', () => {
       // The edit graph's co-change mining (HEAD + one bounded log) is not discovery; every other call still counts.
       const gitCalls = (raw.trim() === '' ? [] : raw.trim().split('\n'))
         .filter((c) => c !== 'rev-parse HEAD' && !c.includes('log --no-renames --name-only --format=@@%H'));
-      expect(gitCalls).toEqual(['ls-files -z', 'ls-files -z --others --exclude-standard']);
+      expect(gitCalls).toEqual(['ls-files -z --cached --others --exclude-standard']);
     } finally {
       if (previousPath === undefined) {
         delete process.env.PATH;

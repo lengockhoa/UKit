@@ -47,7 +47,10 @@ function parseSections(lfText) {
   lines.forEach((line, i) => {
     const text = i < lines.length - 1 ? `${line}\n` : line;
     if (!fenceAt[i] && /^## /.test(line)) {
-      const base = line.trimEnd();
+      // The root instruction files carry the release in one heading ("## UKit v4.0.0 Shared
+      // Runtime"): key it version-free so a release bump refreshes the section instead of
+      // orphaning the old heading as an owner section and appending a duplicate.
+      const base = line.trimEnd().replace(/^## UKit v\d[\w.+-]* Shared Runtime$/, '## UKit v<version> Shared Runtime');
       const n = (seen.get(base) ?? 0) + 1;
       seen.set(base, n);
       // suspect: heading-shaped line after an unclosed fence opener — possibly inside the
@@ -102,7 +105,7 @@ const ACK = (heading) => `@renamed ${heading}`;
 const HELD = (heading) => `@held ${heading}`;
 const validRecord = (r) => (r && typeof r === 'object' && !Array.isArray(r) && Object.values(r).every((v) => typeof v === 'string') && Object.keys(r).length > 0 ? r : null);
 
-export function mergeManagedTemplate({ existing, template, recorded: rawRecorded = null, markdown = true, renames = [] }) {
+export function mergeManagedTemplate({ existing, template, recorded: rawRecorded = null, markdown = true, renames = [], refreshUnbaselined = false }) {
   sectioned = markdown;
   const recorded = validRecord(rawRecorded);
   const trusted = recorded?.[FORMAT_KEY] === FORMAT; // written by this merge: key presence means "offered"
@@ -148,7 +151,10 @@ export function mergeManagedTemplate({ existing, template, recorded: rawRecorded
       const th = sections[e.key];
       if (eh === th) {
         parts.push({ key: e.key, raw: e.raw });
-      } else if (typeof base === 'string' && eh === base) {
+      } else if ((typeof base === 'string' && eh === base) || (refreshUnbaselined && !recorded && e.key !== '')) {
+        // refreshUnbaselined (root CLAUDE.md/AGENTS.md coming from v3, which recorded no section
+        // hashes): no baseline exists, so a UKit-keyed section is refreshed from the template;
+        // the caller guarantees a backup of the replaced file. Owner-only sections stay verbatim.
         parts.push({ key: e.key, raw: t.raw.trimEnd() + trailingWs(e.raw) });
       } else {
         // Owner-changed (or no baseline): keep. Notice only when the template moved since the record.

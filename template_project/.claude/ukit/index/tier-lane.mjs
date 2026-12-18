@@ -10,10 +10,10 @@ import path from 'node:path';
 // or model identity. Vision never appears here — it is a capability lane, not a cost tier.
 //
 // `mainTier` is the tier the MAIN session actually runs on (resolveMainTier; null = unknown).
-//  - main is not smart (UKit's default: Tier 2 main) or unknown: `code` is the silent default lane;
+//  - main is not smart (owner pinned Sonnet/Haiku) or unknown: `code` is the silent default lane;
 //    tiny-fix (lite, `disallow`) stays inline; a smart lane asks a read-only Tier 3 agent for the
 //    verdict/direction and the main session implements it (Tier 3 → Tier 2 de-escalation).
-//  - main is smart (owner pinned Opus): the smart lane is silent. A code lane is
+//  - main is smart (UKit's default: Opus Tier 3 orchestrator): the smart lane is silent. A code lane is
 //    dispatched to its Tier 2 worker only where delegationPolicy admits it; `disallow` lanes
 //    (tiny-fix/local-fix) stay inline because the hand-off costs more than the work, and
 //    `disallow-by-default` (local-build) delegates only for multi-file / long edit loops.
@@ -128,7 +128,8 @@ const MODEL_TIER_ALIASES = [
 
 /** Maps a model alias/id/role to lite|code|smart (config modelTiers first, then name families). */
 export function classifyModelTier(model, config = null) {
-  const value = typeof model === 'string' ? model.trim().toLowerCase().replace(/\[[^\]]*\]$/, '').replace(/:(off|minimal|low|medium|high|xhigh|max|auto)$/, '') : '';
+  const value = typeof model === 'string' ? model.trim().toLowerCase().replace(/\[[^\]]*\]$/, '').replace(/:(off|minimal|low|medium|high|xhigh|max|auto)$/, '').replace(/^@(?=[a-z])/, '') : '';
+  // omp agent frontmatter names its role as `@slow`/`@default`/`@smol`; the configured ompRole omits the `@`.
   if (!value) {
     return null;
   }

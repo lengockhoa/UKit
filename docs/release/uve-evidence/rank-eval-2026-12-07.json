@@ -1,0 +1,266 @@
+{
+  "date": "2026-12-07",
+  "measured": true,
+  "commitsScanned": 300,
+  "fixCommits": 74,
+  "evaluatedCommits": 36,
+  "proxy": "relevant = tests existing at parent, modified in the fix commit, transitively importing a changed non-test source file (not real CI failures). Durations = blob size proxy (no timing history in git). CIRCULARITY CAVEAT: the label is derived from the same import relation dependency-distance ranks by, so dependency scores near-perfect by construction; it shows the ranker works, not real-world failure prediction. Import graph = static relative imports regex; string-path references not captured.",
+  "summary": {
+    "existing": {
+      "meanFirstRelevantPercentile": 0.6596762926472155,
+      "medianFirstRelevantPercentile": 0.8640955004591369,
+      "meanAPFD": 0.34080969869204997,
+      "meanRankMs": 0.0019016388884362339
+    },
+    "random": {
+      "meanFirstRelevantPercentile": 0.40523259801068734,
+      "medianFirstRelevantPercentile": 0.4617509363295881,
+      "meanAPFD": 0.5952533933285786,
+      "meanRankMs": 0.0571759791666712
+    },
+    "shortest": {
+      "meanFirstRelevantPercentile": 0.3826786156066653,
+      "medianFirstRelevantPercentile": 0.3901734104046243,
+      "meanAPFD": 0.6178073757326008,
+      "meanRankMs": 1.7735162500003854
+    },
+    "dependency": {
+      "meanFirstRelevantPercentile": 0.014462265310574818,
+      "medianFirstRelevantPercentile": 0.0046816479400749065,
+      "meanAPFD": 0.986023726028691,
+      "meanRankMs": 1.3968310555553924
+    },
+    "history": {
+      "meanFirstRelevantPercentile": 0.23717311083933051,
+      "medianFirstRelevantPercentile": 0.104989604989605,
+      "meanAPFD": 0.7633128804999354,
+      "meanRankMs": 1.4215914444446551
+    },
+    "combined": {
+      "meanFirstRelevantPercentile": 0.0155701336582915,
+      "medianFirstRelevantPercentile": 0.0029154518950437317,
+      "meanAPFD": 0.9849158576809742,
+      "meanRankMs": 1.620388861111476
+    }
+  },
+  "combinedBetterThanDependency": false,
+  "recommendation": "combined is NOT meaningfully better than dependency-distance; keep deterministic simplest (dependency distance, size tie-break).",
+  "rows": [
+    {
+      "sha": "4ea6cdcfe9",
+      "tests": 880,
+      "relevant": 1,
+      "priorFailureFiles": 0
+    },
+    {
+      "sha": "899e7ae708",
+      "tests": 905,
+      "relevant": 8,
+      "priorFailureFiles": 1
+    },
+    {
+      "sha": "91d9c1eed7",
+      "tests": 928,
+      "relevant": 1,
+      "priorFailureFiles": 9
+    },
+    {
+      "sha": "301d550ee6",
+      "tests": 962,
+      "relevant": 1,
+      "priorFailureFiles": 10
+    },
+    {
+      "sha": "e469c12d6a",
+      "tests": 1007,
+      "relevant": 1,
+      "priorFailureFiles": 11
+    },
+    {
+      "sha": "c5226e294c",
+      "tests": 1028,
+      "relevant": 1,
+      "priorFailureFiles": 12
+    },
+    {
+      "sha": "448694b8f1",
+      "tests": 1028,
+      "relevant": 1,
+      "priorFailureFiles": 13
+    },
+    {
+      "sha": "a69ba05e16",
+      "tests": 1028,
+      "relevant": 1,
+      "priorFailureFiles": 13
+    },
+    {
+      "sha": "f6ad4fc973",
+      "tests": 1028,
+      "relevant": 1,
+      "priorFailureFiles": 14
+    },
+    {
+      "sha": "eb52be38a1",
+      "tests": 1028,
+      "relevant": 1,
+      "priorFailureFiles": 14
+    },
+    {
+      "sha": "19c3810a74",
+      "tests": 1028,
+      "relevant": 1,
+      "priorFailureFiles": 14
+    },
+    {
+      "sha": "3556dd9d17",
+      "tests": 1028,
+      "relevant": 5,
+      "priorFailureFiles": 14
+    },
+    {
+      "sha": "51762b8637",
+      "tests": 1028,
+      "relevant": 1,
+      "priorFailureFiles": 17
+    },
+    {
+      "sha": "8dbd6da573",
+      "tests": 1029,
+      "relevant": 2,
+      "priorFailureFiles": 17
+    },
+    {
+      "sha": "bbe0c25f04",
+      "tests": 1029,
+      "relevant": 18,
+      "priorFailureFiles": 18
+    },
+    {
+      "sha": "3659122f70",
+      "tests": 1030,
+      "relevant": 22,
+      "priorFailureFiles": 35
+    },
+    {
+      "sha": "73e134ddba",
+      "tests": 1032,
+      "relevant": 1,
+      "priorFailureFiles": 39
+    },
+    {
+      "sha": "63b32a421a",
+      "tests": 1035,
+      "relevant": 1,
+      "priorFailureFiles": 40
+    },
+    {
+      "sha": "2d40072db8",
+      "tests": 1014,
+      "relevant": 25,
+      "priorFailureFiles": 40
+    },
+    {
+      "sha": "5712a93392",
+      "tests": 1028,
+      "relevant": 2,
+      "priorFailureFiles": 64
+    },
+    {
+      "sha": "8e05b8c866",
+      "tests": 1032,
+      "relevant": 3,
+      "priorFailureFiles": 66
+    },
+    {
+      "sha": "6253d7a577",
+      "tests": 1038,
+      "relevant": 1,
+      "priorFailureFiles": 69
+    },
+    {
+      "sha": "5497bae2a5",
+      "tests": 1040,
+      "relevant": 11,
+      "priorFailureFiles": 70
+    },
+    {
+      "sha": "91bc159370",
+      "tests": 1041,
+      "relevant": 1,
+      "priorFailureFiles": 78
+    },
+    {
+      "sha": "371224511d",
+      "tests": 1041,
+      "relevant": 1,
+      "priorFailureFiles": 79
+    },
+    {
+      "sha": "527cae0c32",
+      "tests": 1041,
+      "relevant": 1,
+      "priorFailureFiles": 80
+    },
+    {
+      "sha": "9520910978",
+      "tests": 1068,
+      "relevant": 1,
+      "priorFailureFiles": 80
+    },
+    {
+      "sha": "3e90c9dddf",
+      "tests": 1073,
+      "relevant": 1,
+      "priorFailureFiles": 81
+    },
+    {
+      "sha": "1d5c68d6a6",
+      "tests": 1074,
+      "relevant": 1,
+      "priorFailureFiles": 82
+    },
+    {
+      "sha": "222062d189",
+      "tests": 1074,
+      "relevant": 1,
+      "priorFailureFiles": 83
+    },
+    {
+      "sha": "17c9c9da10",
+      "tests": 1074,
+      "relevant": 1,
+      "priorFailureFiles": 83
+    },
+    {
+      "sha": "ff021b7901",
+      "tests": 1074,
+      "relevant": 1,
+      "priorFailureFiles": 83
+    },
+    {
+      "sha": "d53451bee2",
+      "tests": 1085,
+      "relevant": 8,
+      "priorFailureFiles": 84
+    },
+    {
+      "sha": "08262fa6c2",
+      "tests": 1086,
+      "relevant": 1,
+      "priorFailureFiles": 92
+    },
+    {
+      "sha": "af0b0bb5db",
+      "tests": 1087,
+      "relevant": 2,
+      "priorFailureFiles": 93
+    },
+    {
+      "sha": "5aa21ca9d4",
+      "tests": 1089,
+      "relevant": 1,
+      "priorFailureFiles": 94
+    }
+  ]
+}

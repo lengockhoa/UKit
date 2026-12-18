@@ -75,6 +75,226 @@
     { "id": "an03", "query": "how does userPaths.js resolve the storage root" },
     { "id": "an04", "query": "what does mutateMemory.js return when a write conflicts" }
   ],
+  "staleNote": "V5-17 stale set. Each case replays steps (add/warm/forget/update, supersedes by ref) in a temp project + temp HOME via the real store APIs, then recalls query through search(). expectTop: that record must rank first; expectAbsent: those records must not be returned. Reported separately; headline numbers never include it.",
+  "staleCases": [
+    {
+      "id": "s01",
+      "kind": "superseded",
+      "query": "avatar upload size limit megabytes",
+      "steps": [
+        {
+          "op": "add",
+          "ref": "a",
+          "text": "upload size limit is ten megabytes for avatars"
+        },
+        {
+          "op": "warm"
+        },
+        {
+          "op": "add",
+          "ref": "b",
+          "text": "upload size limit is fifty megabytes for avatars",
+          "supersedes": [
+            "a"
+          ]
+        }
+      ],
+      "expectTop": "b",
+      "expectAbsent": [
+        "a"
+      ]
+    },
+    {
+      "id": "s02",
+      "kind": "superseded",
+      "query": "ledger primary database region",
+      "steps": [
+        {
+          "op": "add",
+          "ref": "a",
+          "text": "primary database region is frankfurt for the ledger"
+        },
+        {
+          "op": "warm"
+        },
+        {
+          "op": "add",
+          "ref": "b",
+          "text": "primary database region is singapore for the ledger",
+          "supersedes": [
+            "a"
+          ]
+        }
+      ],
+      "expectTop": "b",
+      "expectAbsent": [
+        "a"
+      ]
+    },
+    {
+      "id": "s03",
+      "kind": "superseded-chain",
+      "query": "kiosk session token lifetime",
+      "steps": [
+        {
+          "op": "add",
+          "ref": "a",
+          "text": "session token lifetime is one hour for kiosks"
+        },
+        {
+          "op": "warm"
+        },
+        {
+          "op": "add",
+          "ref": "b",
+          "text": "session token lifetime is four hours for kiosks",
+          "supersedes": [
+            "a"
+          ]
+        },
+        {
+          "op": "add",
+          "ref": "c",
+          "text": "session token lifetime is eight hours for kiosks",
+          "supersedes": [
+            "b"
+          ]
+        }
+      ],
+      "expectTop": "c",
+      "expectAbsent": [
+        "a",
+        "b"
+      ]
+    },
+    {
+      "id": "s04",
+      "kind": "forgotten",
+      "query": "otter payload digest webhook signing",
+      "steps": [
+        {
+          "op": "add",
+          "ref": "keep",
+          "text": "webhook signing uses the heron secret rotation"
+        },
+        {
+          "op": "add",
+          "ref": "gone",
+          "text": "webhook signing also logs the otter payload digest"
+        },
+        {
+          "op": "warm"
+        },
+        {
+          "op": "forget",
+          "ref": "gone"
+        }
+      ],
+      "expectAbsent": [
+        "gone"
+      ]
+    },
+    {
+      "id": "s05",
+      "kind": "forgotten",
+      "query": "heron secret rotation webhook signing",
+      "steps": [
+        {
+          "op": "add",
+          "ref": "keep",
+          "text": "webhook signing uses the heron secret rotation"
+        },
+        {
+          "op": "add",
+          "ref": "gone",
+          "text": "webhook signing also logs the otter payload digest"
+        },
+        {
+          "op": "warm"
+        },
+        {
+          "op": "forget",
+          "ref": "gone"
+        }
+      ],
+      "expectTop": "keep",
+      "expectAbsent": [
+        "gone"
+      ]
+    },
+    {
+      "id": "s06",
+      "kind": "relearned",
+      "query": "lynx sprint feature flag cleanup",
+      "steps": [
+        {
+          "op": "add",
+          "ref": "a",
+          "text": "feature flag cleanup happens in the lynx sprint"
+        },
+        {
+          "op": "warm"
+        },
+        {
+          "op": "forget",
+          "ref": "a"
+        },
+        {
+          "op": "add",
+          "ref": "b",
+          "text": "feature flag cleanup happens in the lynx sprint, owned by platform"
+        }
+      ],
+      "expectTop": "b",
+      "expectAbsent": [
+        "a"
+      ]
+    },
+    {
+      "id": "s07",
+      "kind": "edited",
+      "query": "ocelot directory build cache",
+      "steps": [
+        {
+          "op": "add",
+          "ref": "a",
+          "text": "build cache lives in the badger directory"
+        },
+        {
+          "op": "warm"
+        },
+        {
+          "op": "update",
+          "ref": "a",
+          "text": "build cache lives in the ocelot directory"
+        }
+      ],
+      "expectTop": "a"
+    },
+    {
+      "id": "s08",
+      "kind": "edited",
+      "query": "badger",
+      "steps": [
+        {
+          "op": "add",
+          "ref": "a",
+          "text": "build cache lives in the badger directory"
+        },
+        {
+          "op": "warm"
+        },
+        {
+          "op": "update",
+          "ref": "a",
+          "text": "build cache lives in the ocelot directory"
+        }
+      ],
+      "expectAbsent": [
+        "a"
+      ]
+    }
+  ],
   "topicNote": "3.5.5 module-orientation set: 'where do I change Y / how does module X work'. A question is answered when one of the first 3 rendered recall lines names expectFile (a key file of the module). Reported separately; the headline numbers never include it. Run with UKIT_MEMORY_TOPICS=0 and =1 to see what topic pages change.",
   "topicQuestions": [
     { "id": "t01", "query": "where do I change how compaction thresholds are derived", "expectFile": "src/core/compact/threshold.js" },

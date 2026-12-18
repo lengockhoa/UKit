@@ -1,0 +1,190 @@
+{
+  "schema": "ukit.native-parity/1",
+  "platform": "darwin-arm64",
+  "node": "v22.22.1",
+  "fixture": "tests/fixtures/native-parity",
+  "operation": "discover (enumerate+stat+sha256)",
+  "runs": 5,
+  "js": {
+    "status": "measured",
+    "classification": {
+      "exactCorrect": 9,
+      "missing": 0,
+      "stale": 0,
+      "misplaced": 0
+    },
+    "details": {
+      "exactCorrect": 9,
+      "missing": [],
+      "stale": [],
+      "misplaced": [],
+      "counts": {
+        "exactCorrect": 9,
+        "missing": 0,
+        "stale": 0,
+        "misplaced": 0
+      }
+    },
+    "discoverMs": {
+      "medianMs": 7.42,
+      "minMs": 7.08,
+      "samples": 5
+    },
+    "coldIndexMs": {
+      "medianMs": 24.47,
+      "minMs": 23.85,
+      "samples": 3
+    },
+    "incrementalUpdateMs": {
+      "medianMs": 17.37,
+      "minMs": 16.39,
+      "samples": 5
+    },
+    "queryLatencyMs": {
+      "medianMs": 0.58,
+      "minMs": 0.19,
+      "samples": 5
+    },
+    "indexError": null,
+    "peakRssKb": {
+      "inProcessMaxRSS": 63152,
+      "childProcess": 51904,
+      "emptyNodeBaseline": 37072,
+      "source": "/usr/bin/time -l",
+      "note": "child = fresh node doing discovery only; baseline = node -e 0"
+    },
+    "childWallMs": 39.3,
+    "childReportedCount": 9
+  },
+  "native": {
+    "status": "measured",
+    "platformKey": "darwin-arm64",
+    "prebuildManifestSha256Match": true,
+    "source": "walk",
+    "classification": {
+      "exactCorrect": 9,
+      "missing": 0,
+      "stale": 0,
+      "misplaced": 0
+    },
+    "details": {
+      "exactCorrect": 9,
+      "missing": [],
+      "stale": [],
+      "misplaced": [],
+      "counts": {
+        "exactCorrect": 9,
+        "missing": 0,
+        "stale": 0,
+        "misplaced": 0
+      }
+    },
+    "coldMs": {
+      "medianMs": 9.43,
+      "minMs": 8.48,
+      "samples": 5
+    },
+    "jsColdMs": {
+      "medianMs": 7.42,
+      "minMs": 7.08,
+      "samples": 5
+    },
+    "innerDiscoverMs": {
+      "medianMs": 6.9,
+      "minMs": 6,
+      "samples": 5
+    },
+    "boundaryOverheadMs": 2.53,
+    "startupHandshakeMs": {
+      "medianMs": 2.35,
+      "minMs": 2.25,
+      "samples": 5
+    },
+    "emptyNodeSpawnMs": {
+      "medianMs": 16.97,
+      "minMs": 16.72,
+      "samples": 5
+    },
+    "incrementalRescanMs": {
+      "medianMs": 9.72,
+      "minMs": 8.75,
+      "samples": 5
+    },
+    "coldIndexMs": "N/A (no index op)",
+    "queryLatencyMs": "N/A (no query op)",
+    "peakRssKb": {
+      "value": 3264,
+      "source": "/usr/bin/time -l"
+    }
+  },
+  "malformedRequest": {
+    "native": {
+      "badJson": "bad-request",
+      "unknownOp": "unknown-op",
+      "missingRoot": "root-unavailable"
+    },
+    "js": {
+      "missingRoot": "empty-result"
+    }
+  },
+  "malformedFiles": {
+    "labeled": [
+      "src/malformed-syntax.js",
+      "src/invalid-utf8.js",
+      "src/empty.py",
+      "data/truncated.json"
+    ],
+    "jsHandledExactly": [
+      "src/malformed-syntax.js",
+      "src/invalid-utf8.js",
+      "src/empty.py",
+      "data/truncated.json"
+    ],
+    "nativeHandledExactly": [
+      "src/malformed-syntax.js",
+      "src/invalid-utf8.js",
+      "src/empty.py",
+      "data/truncated.json"
+    ],
+    "unsupportedSkippedByJs": [
+      "vendor/skipped.js",
+      "data/blob.xyz",
+      "data/blob.bin"
+    ],
+    "unsupportedSkippedByNative": [
+      "vendor/skipped.js",
+      "data/blob.xyz",
+      "data/blob.bin"
+    ]
+  },
+  "parity": {
+    "identical": true
+  },
+  "scaleRun": {
+    "root": "template_project",
+    "jsDiscoverMs": {
+      "medianMs": 32.11,
+      "minMs": 29.49,
+      "samples": 5
+    },
+    "fileCount": 521,
+    "nativeDiscoverMs": {
+      "medianMs": 31.17,
+      "minMs": 29.8,
+      "samples": 5
+    },
+    "nativePeakRssKb": 4896,
+    "jsChildPeakRssKb": 72848
+  },
+  "decision": {
+    "decision": "keep-js",
+    "reason": "parity holds but no material (>=2x) win on the fixture scale"
+  },
+  "caveats": [
+    "Native binary exposes discover/hash/grep/strip/impact only: no outline/symbol/query op, so cold-index/incremental/query numbers exist for JS only.",
+    "Fixture is ~12 files: timings are dominated by process startup; they say nothing about large-repo scaling (see scaleRun when present).",
+    "JS candidate = discoverProjectFiles with UKIT_NATIVE=off; the JS reference has no AST/grammar transform to compare spans against.",
+    "Malformed files are discovered+hashed (not parsed) by both candidates: discovery has no parse step, so syntax errors surface only in the JS index parse, which this harness does not compare against native. A missing root is NOT at parity: native returns error root-unavailable, JS returns an empty list.",
+    "Peak RSS from /usr/bin/time on a fresh child (darwin: bytes->KB); in-process maxRSS includes the harness and index build."
+  ]
+}

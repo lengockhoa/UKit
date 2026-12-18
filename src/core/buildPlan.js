@@ -96,7 +96,7 @@ async function downgradeSelfInstallDocOverwrites(planEntries, { templatesRoot, p
   }
 
   for (const entry of planEntries) {
-    if (entry.type === 'link' || entry.mergeStrategy !== 'overwrite_with_backup') {
+    if (entry.type === 'link' || (entry.mergeStrategy !== 'overwrite_with_backup' && entry.mergeStrategy !== 'managed_template')) {
       continue;
     }
     if (isSelfInstallProtectedTarget(entry.targetPath, projectRoot)) {
@@ -276,6 +276,7 @@ export async function buildInstallPlan({
       sourcePath,
       targetPath,
       mergeStrategy: fileItems[i].mergeStrategy ?? item.mergeStrategy,
+      ...(item.ownedSeed === true ? { ownedSeed: true } : {}),
       renderedContent,
       requires: item.requires ?? [],
       mode: fileItems[i].sourceMode,

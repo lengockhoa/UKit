@@ -125,6 +125,19 @@ describe('resolveRecordFreshness', () => {
       .toEqual({ state: 'unknown', detail: 'watermark-missing' });
   });
 
+  it('7b. commit:<sha> evidence written by learn is fresh at that HEAD and stale after HEAD moves', async () => {
+    const head = 'a1b2c3d4e5f60718293a4b5c6d7e8f9012345678';
+    const rec = record({ evidence: [{ kind: 'command', locator: `commit:${head}` }] });
+    expect(await resolveRecordFreshness(rec, { projectRoot: tmp, watermarks: { command: head } }))
+      .toEqual({ state: 'fresh', detail: 'watermark-match' });
+    const short = record({ evidence: [{ kind: 'command', locator: `commit:${head.slice(0, 7).toUpperCase()}` }] });
+    expect((await resolveRecordFreshness(short, { projectRoot: tmp, watermarks: { command: head } })).state).toBe('fresh');
+    expect(await resolveRecordFreshness(rec, { projectRoot: tmp, watermarks: { command: 'ffffffffffffffffffffffffffffffffffffffff' } }))
+      .toEqual({ state: 'stale', detail: 'watermark-stale' });
+    const tooShort = record({ evidence: [{ kind: 'command', locator: 'commit:a1b2' }] });
+    expect((await resolveRecordFreshness(tooShort, { projectRoot: tmp, watermarks: { command: head } })).state).toBe('stale');
+  });
+
   it('8. aggregate: unknown wins over fresh; stale wins over all', async () => {
     const abs = await writeTmp('f.js', 'a');
     const fp = await fileFingerprint(abs);

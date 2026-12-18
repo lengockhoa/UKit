@@ -71,6 +71,9 @@ export function adaptHookTelemetryEvent(event, ctx) {
     ? ctx
     : createAdapterContext({ writerId: 'adapter-hook-telemetry' });
 
+  const traceId = asString(event.traceId);
+  const spanId = asString(event.spanId);
+  const parentSpanId = asString(event.parentSpanId);
   const payload = {
     operation: hookEvent,
     name: hook,
@@ -79,10 +82,16 @@ export function adaptHookTelemetryEvent(event, ctx) {
     duration_ms: durationMs,
     resource: { value: null, source: 'UNKNOWN' },
     telemetry_complete: durationMs !== null,
+    ...(parentSpanId ? { parent_span: parentSpanId } : {}),
+    ...(asString(event.goalId) ? { goal_id: asString(event.goalId) } : {}),
   };
   if (stageMs !== null) payload.queue_ms = stageMs;
 
+  // V5-19: correlation ids stamped by the chain runner make hook records
+  // traceable instead of `untraced`. Opaque bounded ids only (no session id).
   return emitRecord(context, {
+    ...(traceId ? { trace_id: traceId } : {}),
+    ...(spanId ? { span_id: spanId } : {}),
     semantic_name: FAILED_OUTCOMES.has(outcome.toLowerCase()) ? 'tool.failed' : 'tool.completed',
     wall_time_utc: asIsoTime(event.ts),
     payload,

@@ -483,7 +483,7 @@ describe('engine conformance contract (M05.2 rescope, FR-001/FR-002)', () => {
     // TASK-005's emit module: a codex-engine outcome record resolves to the
     // same `advisory` marker the contract names.
     const { buildOutcomeObservedRecord } = await import(
-      '../../src/core/observability/emit/sessionBoot.js'
+      '../../template_project/.claude/ukit/runtime/observability-emit.mjs'
     );
     const record = buildOutcomeObservedRecord({
       outcome: { verdict: 'VERIFIED' },

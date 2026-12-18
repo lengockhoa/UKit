@@ -48,6 +48,8 @@ Check in this order:
 
 ## Test Diffs (when the change adds or edits tests)
 
+Apply the checklist in `testing-quality` `references/review-checklist.md` (network, global mutation, silent retry, weakened assertions, per-test spawn/install, sleeps, budgets) in addition to the items below.
+
 Run `node .claude/ukit/index/test-batches.mjs audit --changed` first. It statically enforces case budgets and fixture teardown on new test files. Then verify by reading:
 
 - **Fixture builds an app/server/client/DB/browser without teardown** → **P1**. Flag `return app` fixtures, `yield` with nothing after it, missing `afterAll`/`afterEach` close, and uncancelled background tasks. These leak per test and caused multi-GB suites in the field.

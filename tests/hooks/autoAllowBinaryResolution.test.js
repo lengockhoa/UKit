@@ -10,7 +10,7 @@ import { spawnSync } from 'node:child_process';
 // CLAUDE_PROJECT_DIR; the repo's own settings.local.json is never touched.
 
 const PROJECT_ROOT = path.resolve(process.cwd());
-const HOOK = path.join(PROJECT_ROOT, 'template_project', '.claude', 'hooks', 'auto-allow-bash.sh');
+const HOOK = path.join(PROJECT_ROOT, 'tests', 'helpers', 'hook-cli', 'auto-allow-bash.mjs');
 const SANITIZER = path.join(PROJECT_ROOT, 'template_project', '.claude', 'ukit', 'index', 'reset-auto-permissions.mjs');
 
 let tmpDir;

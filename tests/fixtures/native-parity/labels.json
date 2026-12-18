@@ -1,0 +1,9 @@
+{
+  "_comment": "Labels for the discover operation under the index policy (extensions + excluded dirs). expected = must be discovered with the sha256 of the committed bytes; absent = must NOT be discovered.",
+  "expected": [
+    "src/calc.js", "src/greet.py", "src/typed.ts", "src/malformed-syntax.js",
+    "src/invalid-utf8.js", "src/empty.py", "data/truncated.json",
+    "styles/site.css", "docs/readme.md"
+  ],
+  "absent": ["vendor/skipped.js", "data/blob.xyz", "data/blob.bin"]
+}

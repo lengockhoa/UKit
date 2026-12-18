@@ -14,11 +14,13 @@ const MIRROR_PATH = new URL('../../template_project/.claude/ukit/runtime/memory-
 const doc = (id, text, extra = {}) => ({ id, type: 'derived_fact', provenance: 'manual', text, created_at: 1, ...extra });
 
 describe('memory recall engine parity + behaviour', () => {
-  it('mirror is byte-identical and imports only node: builtins', async () => {
+  it('src is a pure re-export of the node:-builtin-only mirror', async () => {
     const [a, b] = await Promise.all([fs.readFile(SRC_PATH, 'utf8'), fs.readFile(MIRROR_PATH, 'utf8')]);
-    expect(b).toBe(a);
-    const imports = [...a.matchAll(/^import .* from '([^']+)'/gm)].map((m) => m[1]);
+    const code = a.split('\n').filter((l) => l.trim() && !l.trim().startsWith('//'));
+    expect(code).toEqual(["export * from '../../../template_project/.claude/ukit/runtime/memory-recall.mjs';"]);
+    const imports = [...b.matchAll(/^import .* from '([^']+)'/gm)].map((m) => m[1]);
     expect(imports.every((spec) => spec.startsWith('node:'))).toBe(true);
+    expect(Object.keys(src).sort()).toEqual(Object.keys(mirror).sort());
     expect(src.RECALL_ENGINE_VERSION).toBe(mirror.RECALL_ENGINE_VERSION);
   });
 

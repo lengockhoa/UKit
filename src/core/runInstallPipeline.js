@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import { loadManifest } from '../manifest/loadManifest.js';
 import { detectStack } from '../stack/detectStack.js';
 import { detectProjectContext } from '../context/detectProjectContext.js';
@@ -10,7 +11,8 @@ import { buildInstallPlan } from './buildPlan.js';
 import { diffInstallPlan, SETTINGS_DEFAULTS_MIGRATION_ID } from './diffPlan.js';
 import { applyDiffResults, pruneOldBackups } from './applyPlan.js';
 import { summarizeDiff, toDiffRows } from './report.js';
-import { writeInstallMetadata, writeCliLocator, readInstallMetadata } from './metadata.js';
+import { writeInstallMetadata, writeCliLocator, readInstallMetadata, backfillInstallMetadata } from './metadata.js';
+import { InstallJournal, readJournal, describeInterruption } from './installJournal.js';
 import { cleanupLegacyPaths, migrateLegacyRuntimeRoot } from './migrateLegacy.js';
 import { ensureGitignore } from './ensureGitignore.js';
 import { repairBrokenHooks } from './repairBrokenHooks.js';
@@ -22,7 +24,13 @@ import { loadRuntimeConfig } from './runtimeConfig.js';
 import { installCodexPlugin } from './codexPlugin.js';
 import { buildUserPaths } from './userPaths.js';
 import { installCodexAdvisor } from './codexAdvisor.js';
+import { refreshUserPlaybooks } from './userPlaybookRefresh.js';
 import { installNativePrebuild } from '../native/prebuilds.js';
+
+const OVERWRITE_STRATEGIES = new Set(['overwrite_with_backup', 'merge_env_overwrite_with_backup']);
+import { matchesPublishedV3Hash } from './v3Provenance.js';
+import { retiredSkillForPath } from './skillTombstones.js';
+const sha256Hex = (buf) => createHash('sha256').update(buf).digest('hex');
 
 const AUTO_PRUNE_OBSOLETE_PREFIXES = [
   '.claude/skills/',
@@ -35,13 +43,15 @@ const AUTO_PRUNE_OBSOLETE_PREFIXES = [
 const AUTO_PRUNE_OBSOLETE_PATHS = new Set([
   '.claude/ukit/.env.example',
   '.claude/commands/ukit/handoff-abort.md',
-  // UKit v4 retired the completion-blocking Stop subsystem. These runtime files were only
-  // reachable from the Stop chain; an update prunes them (backed up first) so a stale copy
-  // can never be re-wired. Only files UKit itself recorded in install.json are touched.
-  '.claude/ukit/runtime/stop-coordinator.mjs',
-  '.claude/ukit/runtime/loop-state.mjs',
-  '.claude/ukit/runtime/usage-capture.mjs',
-  '.claude/ukit/uiux/stop-reminder.mjs',
+  // v4 retired the .sh wrappers of hooks that now run only as .mjs chain steps (Claude
+  // settings and the omp bridge). Hash-gated prune: a locally edited copy is kept.
+  '.claude/hooks/protect-files.sh',
+  '.claude/hooks/pre-edit-backup.sh',
+  '.claude/hooks/stale-spec-guard.sh',
+  '.claude/hooks/verification-guard.sh',
+  '.claude/hooks/auto-allow-bash.sh',
+  '.claude/hooks/context-hardcap-gate.sh',
+  '.claude/hooks/block-dangerous.sh',
 ]);
 
 function normalizeRelativePath(relativePath) {
@@ -68,7 +78,7 @@ function buildManagedRelativePathSet(plan, projectRoot) {
 function buildTrackedManagedRelativePathSet(plan, projectRoot) {
   return new Set(
     (plan?.entries || [])
-      .filter((entry) => entry?.mergeStrategy !== 'skip')
+      .filter((entry) => entry?.mergeStrategy !== 'skip' || entry?.ownedSeed === true)
       .map((entry) => normalizeRelativePath(path.relative(projectRoot, entry.targetPath)))
       .filter(Boolean),
   );
@@ -204,8 +214,9 @@ export async function pruneObsoleteManagedPaths({
   managedRelativePaths,
   managedLinkRelativePaths = [],
   backupRoot,
+  journal = null,
 }) {
-  const prune = { removed: 0, paths: [] };
+  const prune = { removed: 0, paths: [], keptModified: [] };
   if (installMetaData?.tool !== 'ukit') {
     return prune;
   }
@@ -227,9 +238,25 @@ export async function pruneObsoleteManagedPaths({
   );
   const activeLinkPaths = [...activeLinkPathSet];
 
+  const tombstonedPaths = new Set(
+    (Array.isArray(installMetaData?.tombstones) ? installMetaData.tombstones : [])
+      .map((t) => normalizeRelativePath(t?.p))
+      .filter(Boolean),
+  );
+
   for (const entry of previousFiles) {
     const relativePath = normalizeRelativePath(typeof entry === 'string' ? entry : entry?.p);
     if (!relativePath || activePathSet.has(relativePath) || !shouldAutoPruneObsoletePath(relativePath)) {
+      continue;
+    }
+    // The scope check above is a prefix match: a non-canonical entry (`.claude/skills/../../src/x`)
+    // would pass it and resolve outside the retirement scope. Only canonical paths are prunable.
+    if (path.posix.normalize(relativePath) !== relativePath || relativePath.split('/').includes('..')) {
+      continue;
+    }
+    // M5-S3/S4: a retired (tombstoned) path or one an interrupted run already deleted is never
+    // deleted again — whatever sits there now was recreated by the owner.
+    if (tombstonedPaths.has(relativePath) || journal?.alreadyPruned?.has(relativePath)) {
       continue;
     }
     if (activeLinkPaths.some((linkPath) => relativePath.startsWith(`${linkPath}/`))) {
@@ -264,6 +291,35 @@ export async function pruneObsoleteManagedPaths({
       continue;
     }
 
+    // M5-S2: delete only content UKit itself wrote. Hash differs or none recorded => keep + report.
+    if (!stat.isSymbolicLink()) {
+      const recordedHash = typeof entry === 'object' ? entry?.h : undefined;
+      let unmodified = false;
+      if (stat.isFile()) {
+        try {
+          const currentHash = sha256Hex(await fs.readFile(absolutePath));
+          // v3 recorded no hash: fall back to the shipped table of published v3 content hashes (exact path + bytes).
+          unmodified = typeof recordedHash === 'string'
+            ? currentHash === recordedHash
+            : matchesPublishedV3Hash(relativePath, currentHash);
+        } catch { unmodified = false; }
+      }
+      if (!unmodified) {
+        prune.keptModified.push(relativePath);
+        const retired = retiredSkillForPath(relativePath);
+        if (retired) {
+          const msg = `kept: owner-modified retired skill ${retired.name}${retired.replacement ? `, replaced by ${retired.replacement}` : ''}`;
+          (prune.keptRetired ??= []).push(msg);
+          console.warn(`[UKit] Note: ${msg} (${relativePath}). Delete it manually if intended.`);
+          continue;
+        }
+        console.warn(
+          `[UKit] Note: kept obsolete path ${relativePath} — ${typeof recordedHash === 'string' ? 'it was modified since UKit wrote it' : 'no recorded content hash to prove it is unmodified'}. Delete it manually if intended.`,
+        );
+        continue;
+      }
+    }
+
     // C92-C-02: this is the only deletion lane for .claude/skills/** — every
     // write lane for the same files goes through overwrite_with_backup, so a
     // prune must produce the same restore point before unlinking. When no
@@ -290,8 +346,10 @@ export async function pruneObsoleteManagedPaths({
       }
     }
 
+    await journal?.pruneIntent(relativePath, typeof entry === 'object' ? entry?.h : null);
     const removed = await removeFileOrLinkOnly(absolutePath);
     if (removed) {
+      await journal?.pruneDone(relativePath);
       prune.removed += 1;
       prune.paths.push(relativePath);
       await cleanupEmptyParents(absolutePath, projectRoot);
@@ -323,7 +381,7 @@ async function runUserLayerPass({
   packageVersion,
   dryRun,
 }) {
-  const userLayer = { seeded: 0, kept: 0, skipped: 0, error: null, userRoot: null };
+  const userLayer = { seeded: 0, kept: 0, skipped: 0, refreshed: [], overrides: [], error: null, userRoot: null };
   let userRows = [];
   try {
     // buildUserPaths lives inside the try so a bad homeDir can never fail the
@@ -358,11 +416,30 @@ async function runUserLayerPass({
       userLayer.seeded = userSummary.create - (skippedByAction?.create ?? 0);
       userLayer.kept = userSummary.skip + userSummary.unchanged;
       userLayer.skipped = (skippedByAction?.create ?? 0) + (skippedByAction?.update ?? 0);
-      // UKit-managed marker (not user data): records that the pass ran.
+      // Refresh unedited seeded playbooks (a stale seed would mask newer shipped
+      // defaults); owner-edited ones are kept and reported.
+      let priorMeta = null;
+      try {
+        priorMeta = JSON.parse(await fs.readFile(userPaths.installMetaPath, 'utf8'));
+      } catch {
+        priorMeta = null; // absent/corrupt marker == v3 seed: byte-equality rule applies
+      }
+      const playbooks = await refreshUserPlaybooks({
+        diff: userDiff,
+        userRoot: userPaths.userRoot,
+        recordedFiles: priorMeta?.files,
+      });
+      userLayer.refreshed = playbooks.refreshed;
+      userLayer.overrides = playbooks.overrides;
+      if (playbooks.overrides.length > 0) {
+        console.log(`[UKit] Kept your edited user playbooks (not refreshed): ${playbooks.overrides.join(', ')}`);
+      }
+      // UKit-managed marker (not user data): records that the pass ran + seeded-file hashes.
       await writeJson(userPaths.installMetaPath, {
         tool: 'ukit',
         version: packageVersion,
         seededAt: new Date().toISOString(),
+        files: playbooks.files,
       });
     } else {
       userLayer.seeded = userSummary.create;
@@ -403,7 +480,7 @@ export async function runInstallPipeline({
   // FR-015 (W2-C2): a corrupt install.json is fatal and typed — treating it as
   // "not installed" would re-scaffold over a real UKit project and lose the
   // tracked-file manifest the uninstall path depends on.
-  const installMetaData = await readInstallMetadata(pathConfig.installMetaPath);
+  const installMetaData = backfillInstallMetadata(await readInstallMetadata(pathConfig.installMetaPath));
   const isReinstall = Boolean(installMetaData?.tool === 'ukit');
 
   // SPEC FR-004/§security — a leftover opencode.json is a user file: detect and
@@ -498,11 +575,37 @@ export async function runInstallPipeline({
   const diffResults = await diffInstallPlan(plan, { ompOwnership, settingsMigration, recordedManagedHashes, recordedManagedSections });
   const plannedSummary = summarizeDiff(diffResults);
 
+  let journal = null;
+  let interruptedRun = null;
+  let resumedPlanned = new Set();
   if (!dryRun) {
-    const { writes, skippedUpdates, skippedByAction } = await applyDiffResults(diffResults, {
+    // M5-S4: a journal left by a previous run means it was interrupted. Report it; the install
+    // below is idempotent and prune never re-deletes a path the journal proved already gone.
+    const leftover = await readJournal(pathConfig.installMetaPath);
+    resumedPlanned = new Set(Array.isArray(leftover?.planned) ? leftover.planned : []);
+    interruptedRun = describeInterruption(leftover);
+    if (interruptedRun) {
+      console.warn(`[UKit] Note: a previous install/update was interrupted (phase: ${interruptedRun.phase}). Resuming safely — owner files are never re-deleted.`);
+    }
+    journal = new InstallJournal(pathConfig.installMetaPath, leftover);
+    await journal.begin({
+      version: packageVersion,
+      planned: [...new Set([
+        ...resumedPlanned, // survives repeated interruptions
+        ...diffResults
+          .filter((e) => ['create', 'update'].includes(e.action))
+          .map((e) => path.relative(pathConfig.projectRoot, e.targetPath).split(path.sep).join('/')),
+      ])],
+    });
+    await journal.phase('apply');
+  }
+
+  if (!dryRun) {
+    const { writes, skippedUpdates, skippedByAction, replaced } = await applyDiffResults(diffResults, {
       backupRoot: pathConfig.backupRoot,
       projectRoot: pathConfig.projectRoot,
       recordedSidecarHashes,
+      recordedManagedHashes,
       packageVersion,
     });
 
@@ -513,7 +616,7 @@ export async function runInstallPipeline({
       projectRoot: pathConfig.projectRoot,
     });
     if (nativePrebuild.status === 'skipped') {
-      console.log(`[UKit] native backend: skipped (${nativePrebuild.reason}${nativePrebuild.key ? `, ${nativePrebuild.key}` : ''}); JavaScript fallback in use.`);
+      console.log(`[UKit] native backend: skipped (${nativePrebuild.reason}${nativePrebuild.key ? `, ${nativePrebuild.key}` : ''}${nativePrebuild.detail ? `: ${nativePrebuild.detail}` : ''}); JavaScript fallback in use.`);
     } else {
       for (const file of nativePrebuild.files) {
         trackedManagedRelativePaths.add(normalizeRelativePath(path.relative(pathConfig.projectRoot, file)));
@@ -556,7 +659,7 @@ export async function runInstallPipeline({
         } catch { /* unparseable template: no provenance record */ }
       }
       if (entry.settingsDefaultsMigrated?.length) {
-        console.log(`[UKit] .claude/settings.json: migrated previous UKit default(s) ${entry.settingsDefaultsMigrated.join(' + ')}: model "opus" was the previous UKit default and is now "sonnet" (Tier 2 main session; Tier 3 is reached via pinned agents), effortLevel "medium"; previous file backed up. To pin your own choice, set it in .claude/settings.local.json (UKit never edits it).`);
+        console.log(`[UKit] .claude/settings.json: migrated previous UKit default(s) ${entry.settingsDefaultsMigrated.join(' + ')}: the main session now defaults to model "opus" (Tier 3 orchestrator; coding work is handed to Tier 2 workers automatically), effortLevel "medium"; previous file backed up. To pin your own choice, set it in .claude/settings.local.json (UKit never edits it).`);
       }
     }
 
@@ -604,7 +707,7 @@ export async function runInstallPipeline({
     // install) clears it for them. Backups are written next to each settings file.
     const hookRepair = await repairBrokenHooks({ projectRoot: pathConfig.projectRoot });
 
-    // UKit v4: drop retired UKit Stop registrations (completion-gate.sh / task-watchdog.sh) from the
+    // Drop duplicate UKit task-watchdog.sh Stop registrations (the coordinator owns the one Stop gate) from the
     // scopes the template merge does not own (settings.local.json, user-global settings.json).
     // Provenance-matched by path; user and third-party hooks are kept. Best effort — never fatal.
     let stopRetirement = { removals: [], files: [] };
@@ -626,7 +729,9 @@ export async function runInstallPipeline({
     // .claude/skills/** — it must carry the same backup discipline as
     // overwrite_with_backup, and its result is surfaced to the caller so the
     // install summary reports it instead of silently swallowing unlinks.
+    await journal.phase('prune');
     const pruneResult = await pruneObsoleteManagedPaths({
+      journal,
       installMetaData,
       projectRoot: pathConfig.projectRoot,
       managedRelativePaths,
@@ -645,6 +750,18 @@ export async function runInstallPipeline({
         .filter((e) => e.managedHash && ['create', 'update', 'unchanged'].includes(e.action))
         .map((e) => [path.relative(pathConfig.projectRoot, e.targetPath).split(path.sep).join('/'), e.managedHash]),
     );
+    // M5-S1: overwrite-strategy files carry no template hash; record the sha256 of the bytes
+    // actually on disk after apply so a later prune/uninstall can prove the file is unmodified.
+    const writtenTargets = new Set(writes.map((w) => w.targetPath));
+    for (const e of diffResults) {
+      if (e.type === 'link' || !OVERWRITE_STRATEGIES.has(e.mergeStrategy) || e.managedHash) continue;
+      if (!['create', 'update', 'unchanged'].includes(e.action)) continue;
+      if (e.action !== 'unchanged' && !writtenTargets.has(e.targetPath)) continue;
+      try {
+        const bytes = await fs.readFile(e.targetPath);
+        managedHashes[path.relative(pathConfig.projectRoot, e.targetPath).split(path.sep).join('/')] = sha256Hex(bytes);
+      } catch { /* unreadable: leave unrecorded (prune keeps it) */ }
+    }
     // Per-section template hashes for managed templates (recorded after apply succeeded;
     // a conflict/skipped entry has none).
     const managedSections = Object.fromEntries(
@@ -652,6 +769,19 @@ export async function runInstallPipeline({
         .filter((e) => e.managedSections && ['create', 'update', 'unchanged'].includes(e.action))
         .map((e) => [path.relative(pathConfig.projectRoot, e.targetPath).split(path.sep).join('/'), e.managedSections]),
     );
+    // Resume after an interrupted run: files it already wrote are 'unchanged' now, so they are
+    // absent from `writes` and install.json (never recorded) would leave them untracked. Adopt the
+    // journal-planned paths that are now in place so prune/uninstall can see them.
+    const recordedWrites = [...writes];
+    if (resumedPlanned.size > 0) {
+      const have = new Set(writes.map((w) => w.targetPath));
+      for (const e of diffResults) {
+        const rel = path.relative(pathConfig.projectRoot, e.targetPath).split(path.sep).join('/');
+        if (e.action === 'unchanged' && resumedPlanned.has(rel) && !have.has(e.targetPath)) {
+          recordedWrites.push({ targetPath: e.targetPath, type: e.type });
+        }
+      }
+    }
     await writeInstallMetadata({
       installMetaPath: pathConfig.installMetaPath,
       managedHashes,
@@ -661,7 +791,7 @@ export async function runInstallPipeline({
       stackContext,
       providerContext,
       summary,
-      writes,
+      writes: recordedWrites,
       projectRoot: pathConfig.projectRoot,
       managedRelativePaths: [...trackedManagedRelativePaths],
       retainedManagedRelativePaths,
@@ -670,10 +800,23 @@ export async function runInstallPipeline({
       settingsShippedDefaults,
     });
 
+    await journal.complete();
+
     // 3.3.0: hooks spawn the CLI (episodes, self-improve) from a GUI-launched
     // host whose PATH often lacks nvm/volta shims — `ukit` on PATH silently
     // failed. Record the absolute node + bin path of THIS install instead.
     await writeCliLocator({ projectRoot: pathConfig.projectRoot, packageRoot: pathConfig.packageRoot, packageVersion });
+
+    // Persistent verification metadata (.ukit/storage/uve) migration: a supported update migrates
+    // legacy state in place — versioned and idempotent (a newer/unknown schema is never rewritten).
+    // Best effort: a failed state migration never fails the install.
+    try {
+      const uve = await import(new URL('../../template_project/.claude/ukit/index/uve.mjs', import.meta.url).href);
+      const migration = uve.migrateUveState?.(pathConfig.projectRoot);
+      if (migration?.migrated) console.log(`[UKit] Migrated persistent verification metadata (schema ${migration.from} -> ${migration.to}).`);
+    } catch (error) {
+      console.warn(`[UKit] Warning: verification metadata migration skipped — ${String(error?.message ?? error).slice(0, 120)}`);
+    }
 
     // Advisory: auto-install the official OpenAI Codex plugin for Claude Code (local scope).
     // Never fails the install; independent of Codex CLI presence and the codex adapter.
@@ -712,6 +855,8 @@ export async function runInstallPipeline({
       codexPlugin,
       userLayer,
       prune: pruneResult,
+      replacedManaged: replaced ?? [],
+      interruptedRun,
     };
   }
 

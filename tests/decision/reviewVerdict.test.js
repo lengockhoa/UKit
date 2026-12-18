@@ -1,20 +1,18 @@
 // S2 / UNIC_DECISION_MIGRATION: review-verdict producer —
-// src/decision/reviewVerdict.js builds the bounded review.* batch (verdict +
+// template_project/.claude/ukit/index/review-verdict.mjs builds the bounded review.* batch (verdict +
 // per-finding buckets) from whitelisted finding fields only, folds answers
 // back, and carries the deterministic severity fallback that stays
 // authoritative while decisionPlane.families.review.stage is 'off'.
 import { describe, it, expect } from 'vitest';
 import { parseBatchResponse } from '../../src/decision/protocol.js';
 import {
-  VERDICT_CANDIDATES,
-  BUCKET_CANDIDATES,
   MAX_FINDINGS,
   MAX_CLAIM_LENGTH,
   buildReviewVerdictBatch,
   parseVerdictAnswer,
   deriveDeterministicVerdict,
   deriveDeterministicBucket,
-} from '../../src/decision/reviewVerdict.js';
+} from '../../template_project/.claude/ukit/index/review-verdict.mjs';
 
 const FINDINGS = [
   { id: 'F1', severity: 'critical', file: 'src/a.js', line: 12, claim: 'Null deref on empty list' },
@@ -48,7 +46,7 @@ describe('buildReviewVerdictBatch', () => {
     expect(questions).toHaveLength(1 + FINDINGS.length);
     expect(questions[0].decisionKey).toBe('review.verdict.v1');
     expect(questions[0].kind).toBe('choice');
-    expect(questions[0].candidates).toEqual([...VERDICT_CANDIDATES]);
+    expect(questions[0].candidates).toEqual(['APPROVED', 'APPROVED-WITH-MINOR', 'CHANGES-REQUESTED', 'CRITICAL']);
     const bucketKeys = questions.slice(1).map((q) => q.decisionKey);
     expect(bucketKeys).toEqual([
       'review.finding-bucket.v1#F1',
@@ -101,6 +99,18 @@ describe('buildReviewVerdictBatch', () => {
     });
     expect(findings[0].claim.length).toBe(MAX_CLAIM_LENGTH);
     expect(findings[0].claim.endsWith('…')).toBe(true);
+  });
+
+  it('never leaves a lone surrogate when the cut lands inside an emoji pair', () => {
+    for (let pad = MAX_CLAIM_LENGTH - 4; pad <= MAX_CLAIM_LENGTH; pad += 1) {
+      const { findings } = buildReviewVerdictBatch({
+        findings: [{ id: 'F1', severity: 'minor', file: 'a.js', line: 1, claim: 'x'.repeat(pad) + '😀'.repeat(40) }],
+      });
+      const body = findings[0].claim.slice(0, -1);
+      expect(findings[0].claim.endsWith('…')).toBe(true);
+      expect(/[\ud800-\udbff]$/.test(body)).toBe(false);
+      expect(/^[\udc00-\udfff]/.test(body)).toBe(false);
+    }
   });
 
   it('is byte-deterministic — same findings produce the same batchId and packet', () => {

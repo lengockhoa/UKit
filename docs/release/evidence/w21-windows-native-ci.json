@@ -1,0 +1,51 @@
+{
+  "batch": 12,
+  "wave": "w21",
+  "recordedAt": "2026-12-14",
+  "run": {
+    "id": 49291246555,
+    "url": "https://github.com/lengockhoa/UKit/actions/runs/49291246555",
+    "workflow": ".github/workflows/cross-platform-ci.yml (workflow_dispatch, owner /ukit:ci-check)",
+    "headSha": "81cdce9c0cb8ea461957ce9d5f802771872cea6e",
+    "conclusion": "success"
+  },
+  "jobs": [
+    { "id": 151658969772, "runner": "windows-latest", "node": "C:\\hostedtoolcache\\windows\\node\\22.23.5\\x64", "expectedTarget": "win32-x64", "nativeSuite": { "total": 501, "passed": 450, "skipped": 51 }, "artifactSuite": { "total": 44, "passed": 44 } },
+    { "id": 151658969008, "runner": "windows-11-arm", "node": "C:\\hostedtoolcache\\windows\\node\\22.23.5\\arm64", "expectedTarget": "win32-arm64", "nativeSuite": { "total": 501, "passed": 450, "skipped": 51 }, "artifactSuite": { "total": 44, "passed": 44 } },
+    { "id": 151658969609, "runner": "ubuntu-latest", "node": "/opt/hostedtoolcache/node/22.23.5/x64", "expectedTarget": "linux-x64-gnu", "nativeSuite": { "total": 501, "passed": 496, "skipped": 5 }, "artifactSuite": { "total": 44, "passed": 44 } },
+    { "id": 151658969429, "runner": "ubuntu-24.04-arm", "node": "/opt/hostedtoolcache/node/22.23.5/arm64", "expectedTarget": "linux-arm64-gnu", "nativeSuite": { "total": 501, "passed": 496, "skipped": 5 }, "artifactSuite": { "total": 44, "passed": 44 } },
+    { "id": 151658969799, "runner": "macos-latest", "node": "/Users/runner/hostedtoolcache/node/22.23.5/arm64", "expectedTarget": "darwin-arm64", "nativeSuite": { "total": 501, "passed": 499, "skipped": 2 }, "artifactSuite": { "total": 44, "passed": 44 } }
+  ],
+  "packedConsumer": {
+    "test": "tests/integration/packageArtifactProject.test.js#can install a project from the packed artifact and run the shipped index/router helpers",
+    "method": "npm pack of the candidate, npm install --prefix --omit=dev --ignore-scripts into a fresh temp directory, ukit install into a fresh project",
+    "asserts": [
+      "installed .claude/ukit/native/manifest.json target equals prebuildKeyFor() of the running Node (process.platform/process.arch)",
+      "installed manifest sha256, size and version equal the packed prebuilds/manifest.json entry",
+      "sha256 of the installed binary equals the manifest",
+      "the consumer's own .claude/ukit/index/lib/native.mjs, loaded in a child node, resolves source 'installed' at that binary",
+      "the installed binary answers the handshake with the 'impact' capability"
+    ]
+  },
+  "windowsHookLauncher": {
+    "commit": "9ab04c261f4b1c809f689b5148e0b2589a074c03",
+    "tests": [
+      "tests/hooks/hookProcessWindowsBash.test.js#runs the full guard through Bash for a Windows transcript",
+      "tests/hooks/hookProcessWindowsBash.test.js#uses the configured Windows launcher and fails closed when it cannot start"
+    ],
+    "result": "17/17 tests in the file passed on windows-latest and windows-11-arm"
+  },
+  "limits": [
+    "Node 22.23.5 only; Node 24.19.0 (reported in the owner's Windows 11 bug report) is not executed.",
+    "Locally packed tarball, not a download from the npm registry.",
+    "Untested matrix cells: darwin-x64, linux-x64-musl, linux-arm64-musl.",
+    "Skipped tests are not counted as passes (51 per Windows job, 5 per Linux job, 2 on macOS).",
+    "Windows process groups, PID reuse and lock semantics are not fully covered (UVE #074 stays partial)."
+  ],
+  "previousRun": {
+    "id": 49276522499,
+    "headSha": "9ab04c261f4b1c809f689b5148e0b2589a074c03",
+    "conclusion": "failure",
+    "cause": "test-only: Vite could not load file URL C:/Users/RUNNER%7E1/... (Windows 8.3 short temp path); fixed in 81cdce9c by probing in a child node"
+  }
+}

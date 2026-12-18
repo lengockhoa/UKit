@@ -20,7 +20,8 @@ If the user says "new task", re-route — do not treat the message as the next s
    deliverable. A fork whose settlement mechanism is a disposable artifact is a
    `prototype` ask — the spike produces the evidence; this playbook produces the
    decision. The decided path hands off to feature-implementation or migration
-   as a new routed task; it is not executed here.
+   as a new routed task; it is not executed here — name that recommended
+   follow-on lane.
 Reply: the decision, each alternative and why it won or lost, the falsifiable
 rationale in plain terms, and the recommended follow-on lane.
 Ask the human only for: a genuine preference call no evidence settles, a

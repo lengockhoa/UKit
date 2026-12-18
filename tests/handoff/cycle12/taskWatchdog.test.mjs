@@ -243,10 +243,13 @@ async function main() {
     assert.equal(fs.existsSync(TEMPLATE_CONFIG), true, `missing ${TEMPLATE_CONFIG}`);
   });
 
-  await check('preflight — settings.json wires the watchdog: PostToolUse Edit|Write direct, no Stop-family registration (v4)', () => {
+  await check('preflight — settings.json wires the watchdog: PostToolUse Edit|Write direct; Stop carries only the restored v3.9 completion gate', () => {
     const settings = JSON.parse(fs.readFileSync(TEMPLATE_SETTINGS, 'utf8'));
-    // UKit v4: no Stop-family hooks are registered; the watchdog is PostToolUse-only.
-    assert.equal(settings?.hooks?.Stop, undefined, 'Stop must not be registered in v4');
+    // 5.2.44 restores the v3.9 Stop completion gate; the watchdog itself stays PostToolUse-only.
+    const stopRefs = (settings?.hooks?.Stop ?? []).flatMap((g) => g?.hooks ?? []).map((h) => String(h?.command || ''));
+    assert.ok(stopRefs.some((cmd) => cmd.includes('completion-gate.sh')), `Stop must run completion-gate.sh; got ${JSON.stringify(stopRefs)}`);
+    assert.equal(stopRefs.some((cmd) => cmd.includes('task-watchdog')), false, 'task-watchdog must not be registered on Stop');
+    for (const ev of ['SubagentStop', 'TaskCompleted', 'TeammateIdle']) assert.equal(settings?.hooks?.[ev], undefined, `${ev} must not be registered`);
     const postGroups = settings?.hooks?.PostToolUse ?? [];
     const editGroup = postGroups.find((g) => g?.matcher === 'Edit|Write');
     const editRefs = (editGroup?.hooks ?? []).map((h) => String(h?.command || ''));

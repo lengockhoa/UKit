@@ -3,7 +3,7 @@
 // stay fast; the full CLI/write-burst run is a Verification Command in the
 // task file, not a test.
 import { describe, it, expect, beforeAll, vi } from 'vitest';
-import { spawnSync } from 'node:child_process';
+import { spawnSync, execFile } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -32,6 +32,14 @@ function runBench(args, { timeoutMs = 300_000 } = {}) {
   });
 }
 
+function runBenchAsync(args, { timeoutMs = 300_000 } = {}) {
+  return new Promise((resolve) => {
+    const c = execFile(process.execPath, [RUNNER, ...args], { cwd: REPO_ROOT, encoding: 'utf8', timeout: timeoutMs }, (err, stdout, stderr) => resolve({ status: err ? (typeof err.code === 'number' ? err.code : 1) : 0, stdout, stderr }));
+    c.stdin?.on('error', () => {});
+    c.stdin?.end();
+  });
+}
+
 /** Recursive relative-path + mtime snapshot for isolation assertions. */
 function snapshotTree(root, exclude = () => false) {
   const entries = new Map();
@@ -49,19 +57,24 @@ function snapshotTree(root, exclude = () => false) {
 }
 
 /**
- * Repo-state snapshot for case 2, excluding host instrumentation lanes that
- * change independently of the bench: storage/cache/ (tee logs, exec-ledger,
- * hook-latency, prompt-cache) and storage/backups/ (safe-patch artifacts of
- * concurrent edit sessions). The bench contract — never write repo memory
- * state — is still enforced over memory/, learning/, config.json, and every
- * other path the runner could plausibly touch.
+ * Repo-state snapshot for case 2. The bench contract is "never write the repo's memory state", so the
+ * snapshot covers exactly the memory-store lanes the runner's surfaces (`ukit memory search|add`,
+ * route-task, reinject-context) would write if they resolved the repo instead of the temp fixture:
+ * storage/memory/, storage/learning/ and storage/config.json.
+ * An allowlist, not a denylist: every other lane of the repo's .ukit/ (test-batches state, run
+ * receipts, rescue events, decisions.tsv, mission journal, caches, …) is written concurrently by the
+ * live agent session, other sessions and the suite runner itself, so a denylist kept missing one
+ * and flaked case 2 under load (5.2.22 release:verify run 2).
  */
+const GUARDED_LANES = [path.join('storage', 'memory'), path.join('storage', 'learning')];
+const GUARDED_FILES = [path.join('storage', 'config.json')];
 function snapshotRepoState(repoUkit) {
-  return snapshotTree(repoUkit, (rel) =>
-    ['cache', 'backups'].some((name) => {
-      const lane = path.join('storage', name);
-      return rel === lane || rel.startsWith(`${lane}${path.sep}`);
-    }));
+  return snapshotTree(repoUkit, (rel) => {
+    if (GUARDED_FILES.includes(rel)) return false;
+    // keep walking the parents of a guarded lane, and everything inside it
+    return !GUARDED_LANES.some((lane) => rel === lane || rel.startsWith(`${lane}${path.sep}`)
+      || lane.startsWith(`${rel}${path.sep}`));
+  });
 }
 
 describe('repo isolation snapshot', () => {
@@ -102,17 +115,33 @@ describe('memory-bench runner', () => {
   let reportRaw;
   let manifest;
 
-  beforeAll(() => {
+  let iso; let isoOut; let isoBefore; let isoAfter; let ukitExisted; let existedAfter;
+  let sab; let sabOut; let md; let mdOut;
+  const repoUkit = path.join(REPO_ROOT, '.ukit');
+
+  beforeAll(async () => {
     corpusRoot = makeCorpus();
     manifest = JSON.parse(fs.readFileSync(path.join(corpusRoot, 'manifest.json'), 'utf8'));
     const out = path.join(tmpDir('ukit-bench-out-'), 'report.json');
-    const result = runBench([
-      '--fixture-root', corpusRoot,
-      '--variants', 'lexical',
-      '--runs', '3',
-      '--surfaces', 'inproc',
-      '--out', out,
+    // The independent runs for cases 2, 4 and 6 overlap with the main run (each has its own out dir); the repo
+    // snapshot for the isolation case straddles all of them.
+    ukitExisted = fs.existsSync(repoUkit);
+    isoBefore = ukitExisted ? snapshotRepoState(repoUkit) : null;
+    isoOut = path.join(tmpDir('ukit-bench-iso-'), 'report.json');
+    const sabotage = path.join(tmpDir('ukit-bench-sabotage-'), 'bad-variant.mjs');
+    fs.writeFileSync(sabotage, 'export function createVariant() { throw new Error("sabotaged"); }\n');
+    sabOut = path.join(tmpDir('ukit-bench-inc-'), 'report.json');
+    mdOut = path.join(tmpDir('ukit-bench-md-'), 'report.json');
+    const common = ['--fixture-root', corpusRoot, '--surfaces', 'inproc'];
+    const [result, isoRun, sabRun, mdRun] = await Promise.all([
+      runBenchAsync([...common, '--variants', 'lexical', '--runs', '3', '--out', out]),
+      runBenchAsync([...common, '--variants', 'lexical', '--runs', '1', '--out', isoOut]),
+      runBenchAsync([...common, '--variants', 'sabotage', '--variant-module', sabotage, '--runs', '1', '--out', sabOut]),
+      runBenchAsync([...common, '--variants', 'lexical', '--runs', '1', '--out', mdOut]),
     ]);
+    iso = isoRun; sab = sabRun; md = mdRun;
+    existedAfter = fs.existsSync(repoUkit);
+    isoAfter = ukitExisted ? snapshotRepoState(repoUkit) : null;
     expect(result.status).toBe(0);
     expect(fs.existsSync(out)).toBe(true);
     reportRaw = fs.readFileSync(out, 'utf8');
@@ -145,26 +174,15 @@ describe('memory-bench runner', () => {
   it('case 2 (isolation): repo .ukit/ and real HOME untouched', () => {
     // Marker inside the repo root: the runner must not create/modify repo
     // state. .ukit/ may not exist in a worktree — assert it stays absent.
-    const repoUkit = path.join(REPO_ROOT, '.ukit');
-    const ukitExisted = fs.existsSync(repoUkit);
-    const before = ukitExisted ? snapshotRepoState(repoUkit) : null;
-    const out = path.join(tmpDir('ukit-bench-iso-'), 'report.json');
-    const result = runBench([
-      '--fixture-root', corpusRoot,
-      '--variants', 'lexical',
-      '--runs', '1',
-      '--surfaces', 'inproc',
-      '--out', out,
-    ]);
-    expect(result.status).toBe(0);
-    expect(fs.existsSync(repoUkit)).toBe(ukitExisted);
-    if (before) {
-      const after = snapshotRepoState(repoUkit);
-      expect([...after.keys()].sort()).toEqual([...before.keys()].sort());
-      for (const [rel, mtime] of before) expect(after.get(rel)).toBe(mtime);
+    expect(iso.status).toBe(0);
+    expect(existedAfter).toBe(ukitExisted);
+    if (isoBefore) {
+      expect([...isoAfter.keys()].sort()).toEqual([...isoBefore.keys()].sort());
+      const changed = [...isoBefore].filter(([rel, mtime]) => isoAfter.get(rel) !== mtime).map(([rel]) => rel);
+      expect(changed).toEqual([]);
     }
     // Report must not reference the real user store (~/.ukit) or the repo's.
-    const raw = fs.readFileSync(out, 'utf8');
+    const raw = fs.readFileSync(isoOut, 'utf8');
     expect(raw.includes(path.join(os.homedir(), '.ukit'))).toBe(false);
     expect(raw.includes(repoUkit)).toBe(false);
   });
@@ -176,19 +194,8 @@ describe('memory-bench runner', () => {
   });
 
   it('case 4 (incomplete): sabotaged variant module → complete:false + error verdict, exit 0', () => {
-    const sabotage = path.join(tmpDir('ukit-bench-sabotage-'), 'bad-variant.mjs');
-    fs.writeFileSync(sabotage, 'export function createVariant() { throw new Error("sabotaged"); }\n');
-    const out = path.join(tmpDir('ukit-bench-inc-'), 'report.json');
-    const result = runBench([
-      '--fixture-root', corpusRoot,
-      '--variants', 'sabotage',
-      '--variant-module', sabotage,
-      '--runs', '1',
-      '--surfaces', 'inproc',
-      '--out', out,
-    ]);
-    expect(result.status).toBe(0);
-    const partial = JSON.parse(fs.readFileSync(out, 'utf8'));
+    expect(sab.status).toBe(0);
+    const partial = JSON.parse(fs.readFileSync(sabOut, 'utf8'));
     expect(partial.complete).toBe(false);
     expect(partial.variants.sabotage.verdict).toBe('error');
     expect(partial.verdicts.some((v) => v.verdict === 'error')).toBe(true);
@@ -206,18 +213,10 @@ describe('memory-bench runner', () => {
   });
 
   it('case 6 (schema): report.md sibling emitted with env + per-variant table', () => {
-    const out = path.join(tmpDir('ukit-bench-md-'), 'report.json');
-    const result = runBench([
-      '--fixture-root', corpusRoot,
-      '--variants', 'lexical',
-      '--runs', '1',
-      '--surfaces', 'inproc',
-      '--out', out,
-    ]);
-    expect(result.status).toBe(0);
-    const md = fs.readFileSync(out.replace(/\.json$/i, '') + '.md', 'utf8');
-    expect(md).toMatch(/env|node|os/i);
-    expect(md).toContain('lexical');
-    expect(md).toMatch(/\|.*variant|precision/i);
+    expect(md.status).toBe(0);
+    const mdText = fs.readFileSync(mdOut.replace(/\.json$/i, '') + '.md', 'utf8');
+    expect(mdText).toMatch(/env|node|os/i);
+    expect(mdText).toContain('lexical');
+    expect(mdText).toMatch(/\|.*variant|precision/i);
   });
 });

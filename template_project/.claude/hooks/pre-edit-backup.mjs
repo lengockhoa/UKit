@@ -20,7 +20,9 @@ export async function runHook(ctx = {}) {
   try {
     // Deadline = silent exit 0, exactly like the CLI self-deadline the .sh relies on.
     const late = new Promise((resolve) => { timer = setTimeout(() => resolve({ code: 0, stdout: '', stderr: '' }), deadlineMs); timer.unref?.(); });
-    return await Promise.race([mod.runBackupHook({ projectRoot, payloadText }), late]);
+    const out = await Promise.race([mod.runBackupHook({ projectRoot, payloadText }), late]);
+    // V5-15: a bound-worktree scope refusal is a real deny in the chain (exit 2); the direct CLI keeps exit 1.
+    return out?.deny ? { code: 2, stdout: out.stdout, stderr: out.stderr.replace(/^.*\n?/, `BLOCKED: ${out.stderr.replace(/^.*?ERROR: /, '').trim()}\n`) } : out;
   } catch (error) {
     return { code: 1, stdout: '', stderr: `[ukit-safe-patch] backup ERROR: ${error?.message || error}\n` };
   } finally {

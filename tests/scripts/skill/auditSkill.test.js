@@ -7,8 +7,8 @@ import { fileURLToPath } from 'node:url';
 
 import { initSkillAudit, recordAuditEntry, statusSkillAudit } from '../../../src/skill/auditSkill.js';
 
-const REPO_ROOT = path.resolve(process.cwd());
 const SRC_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+const REPO_ROOT = SRC_ROOT;
 
 let tmpDir;
 

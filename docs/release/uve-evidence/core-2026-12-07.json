@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "kind": "uve-core-timing",
+  "date": "2026-12-07",
+  "repo": "ukit (1037 test files discovered by vitest list)",
+  "change": "1-line edit to src/index/sensitivePath.js, index refreshed incrementally",
+  "planChangedWallSeconds": [0.61, 0.55, 0.66],
+  "planChangedResult": { "discovered": 1037, "required": 435, "unaffected": 602, "cached": 0 },
+  "fullPlanWallSeconds": 57.01,
+  "fullPlanNote": "`test-batches plan` (no --changed) = vitest collection of case ids only; no tests executed. Full-run wall time was not measured here.",
+  "shadowBaselineSeconds": { "files": 377, "dirs": ["tests/core", "tests/index", "tests/cli"], "seconds": [294, 254] }
+}

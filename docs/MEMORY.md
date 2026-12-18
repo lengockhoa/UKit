@@ -31,7 +31,7 @@ Capped core (150 lines / 12 KB, enforced by `ukit memory check`): one line per i
 - [2026-09-18] Mandate injection is once per context epoch; deterministic bytes, no cache-hit claims. Detail: `docs/memory/runtime-hooks.md`.
 - [2026-09-09] Waiting-on-user stops are loud (first line `ĐANG CHỜ BẠN`) and self-resuming. Detail: `docs/memory/workflow-docs.md`.
 - [2026-09-08] Sensitive-data gate is fail-closed, default-ON (`security.sensitiveDataGate`, `sensitive-data-guard.sh`). Detail: `docs/memory/install-security.md`.
-- [2026-09-08] Execution contracts have one canonical source `src/core/executionContracts.js`; `route-task.mjs` keeps a locked copy. Detail: `docs/memory/models-routing.md`.
+- [2026-09-08] Execution contracts have one canonical source `src/core/executionContracts.js`; since 2026-12-06 the shipped `execution-contracts.mjs` is the hand-written source; `src/core/executionContracts.js` re-exports it and skill-router.sh embeds it as a generated block (`scripts/install/generate-semantic-engine.mjs --check`). Detail: `docs/memory/models-routing.md`.
 - [2026-09-08] Contract tiers surface as a `tierLane` hand-off in route state; `compactRouteSummary` is a whitelist. Detail: `docs/memory/models-routing.md`.
 - [2026-09-07] Exactly three cost/reasoning layers: `unic-lite`, `unic-code`, `unic-smart`; `unic-vision` is orthogonal. Detail: `docs/memory/models-routing.md`.
 - [2026-09-07] `unic-vision` routing is task-aware, non-blocking, low-noise (`ukit-vision-analyst`). Detail: `docs/memory/models-routing.md`.
@@ -60,6 +60,7 @@ Capped core (150 lines / 12 KB, enforced by `ukit memory check`): one line per i
 ## Active Constraints
 
 - [2026-11-16] Owner rule, NO BUG: a bug found is fixed at once, at its cause — never re-run until green, never change a test only so it passes. A failing or flaky test is a finding: capture the assertion, prove what the test measures, then fix product or measurement. UKit supports the owner's other products.
+- [2026-12-06] Owner rule, JOB HYGIENE: as soon as a background agent/shell result is ingested, stop it (TaskStop); after every compaction reconcile ListAgents + host tasks and stop finished ones. Never leave completed agents "waiting on shell" — the owner reads that as active work and waits.
 - Bugfix: run index triage first; escalate only after 2 failed 15-min loops or flaky/race signals.
 - Subagent: stay direct for trivial/simple/1-3 file work; delegate for noisy lanes, bounded loops, or 3+ independent lanes.
 - Delegation-hint: advisory memory on top of index-first steps; delegation must not outrank source-code index.

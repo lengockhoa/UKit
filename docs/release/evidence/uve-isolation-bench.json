@@ -1,0 +1,104 @@
+{
+  "generatedAt": "2026-12-07T05:38:49.871Z",
+  "node": "v22.22.1",
+  "platform": "darwin-arm64",
+  "cpus": 10,
+  "vitest": "2.1.9",
+  "files": [
+    "tests/index/sensitivePath.test.js",
+    "tests/index/playbookStandingConditional.test.js",
+    "tests/index/embedLockNoLink.test.js",
+    "tests/index/impactCatalog.test.js",
+    "tests/index/handoffHelperEntrypoints.test.js",
+    "tests/index/laneDevCorpus.test.js",
+    "tests/index/queryVocabularyExpansion.test.js",
+    "tests/index/playbookRouteReview.test.js",
+    "tests/index/taskInstanceRouting.test.js",
+    "tests/index/round8Bugs.test.js",
+    "tests/index/polyglotRust.test.js",
+    "tests/index/featureSpecRouting.test.js",
+    "tests/index/round3Bugs.test.js",
+    "tests/index/c91IndexCliDrift.test.js",
+    "tests/index/projectIntelligenceRouting.test.js",
+    "tests/index/projectIntelExport.test.js",
+    "tests/index/taskKindCompletion.test.js",
+    "tests/index/round5Bugs.test.js",
+    "tests/index/c91VerifyContext.test.js",
+    "tests/index/semanticLaneGateway.test.js"
+  ],
+  "notes": [],
+  "coldFirstProcessMs": 434,
+  "warmupAllFilesMs": 10465,
+  "modes": {
+    "freshProcessPerFile": {
+      "ms": 21379,
+      "processes": 20,
+      "tests": 267,
+      "failing": 0
+    },
+    "oneProcessPerBatch": {
+      "ms": 10800,
+      "processes": 1,
+      "tests": 267,
+      "failing": 0,
+      "code": 0
+    },
+    "persistentReuse": {
+      "ms": 8472,
+      "processes": 1,
+      "flags": "--pool=forks --poolOptions.forks.singleFork --poolOptions.forks.isolate=false --no-file-parallelism",
+      "tests": 267,
+      "failing": 0,
+      "code": 0
+    },
+    "persistentReuseReversed": {
+      "ms": 7302,
+      "tests": 267,
+      "failing": 0,
+      "code": 0
+    },
+    "oneProcessPerBatchReversed": {
+      "ms": 11101,
+      "tests": 267,
+      "failing": 0,
+      "code": 0
+    }
+  },
+  "orderDependence": {
+    "reuseVsFresh": [],
+    "reuseForwardVsReversed": [],
+    "batchVsFresh": [],
+    "batchForwardVsReversed": []
+  },
+  "batchSizing": {
+    "smallBatchFiles": 4,
+    "smallBatches": 5,
+    "smallBatchesTotalMsFirstPass": 11387,
+    "smallBatchesTotalMsSecondPass": 11643,
+    "largeBatchMsFirst": 10800,
+    "largeBatchMsSecond": 11099,
+    "invalidation": {
+      "changedFile": "tests/index/polyglotRust.test.js",
+      "rerunSmallBatchFiles": 4,
+      "rerunSmallBatchMs": 3446,
+      "rerunLargeBatchFiles": 20,
+      "rerunLargeBatchMs": 10139,
+      "extraMsForLarge": 6693
+    },
+    "note": "cold = first pass after the 1-file transform warm-up; vitest/vite transform cache makes later passes warm. Invalidation = re-running the cached batch that contains the changed file."
+  },
+  "decision": {
+    "persistentReuse": true,
+    "bestBatchMs": 10139,
+    "bestReuseMs": 7302,
+    "speedupVsBatch": 1.39,
+    "batchMsObservations": [
+      10800,
+      11101,
+      11099,
+      10139
+    ],
+    "reason": "faster and order-independent in this sample",
+    "policy": "persistent reuse only if measurably faster AND no order dependence; manifest reuseSafe must also be true"
+  }
+}

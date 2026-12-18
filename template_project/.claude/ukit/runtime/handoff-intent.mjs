@@ -1,8 +1,8 @@
 // handoff-intent.mjs — durable intent separation for the handoff pipeline.
 //
 // Why this exists: a single session can carry more than one handoff command over
-// its life. The SessionStart resume hook (handoff-resume.sh) and the run cursor
-// readers must react to the session's CURRENT intent, not to any
+// its life. The Stop gate (stop-coordinator.mjs) and the SessionStart resume hook
+// (handoff-resume.sh) must react to the session's CURRENT intent, not to any
 // historical one. A session that ran `/ukit:handoff-fullstack` earlier and is now
 // planning with `/ukit:handoff-create` must NOT be bounced into implementing a
 // stale RUN.md — while a session actively driving a fullstack run must still be
@@ -509,7 +509,7 @@ export async function transcriptHandoffIntent(transcriptPath, {
 /**
  * Back-compat boolean view of the same scan: did this transcript ever show the
  * session driving (or being handed) a handoff-fullstack run? Returns true, false,
- * or null (unknown) exactly as the original (pre-v4) helper did.
+ * or null (unknown) exactly as the original stop-coordinator helper did.
  */
 export async function transcriptShowsHandoffRun(transcriptPath, opts = {}) {
   const { intent, known } = await transcriptHandoffIntent(transcriptPath, opts);
@@ -625,23 +625,6 @@ const RUN_ALL_VETO_RE = new RegExp(
   'iu',
 );
 const SINGLE_TASK_REF_RE = /\b(?:task|việc|viec)[\s_-]*#?\d+\b|\bTASK-\d+\b/i;
-
-/**
- * Shared phase lookup for BOTH Stop paths (Claude `execution-ledger --evaluate-stop` and the
- * omp bridge's in-process `runSessionStop`). Returns the current intent only when the scan
- * is conclusive and it is one of create/review/neutral — the phases that change what the
- * completion gate may demand. fullstack/implement, unknown and unreadable all return null,
- * which keeps the normal (strict) gate: a lost read never relaxes enforcement.
- */
-export async function resolveStopPhase(transcriptPath, opts = {}) {
-  try {
-    const { intent, known } = await transcriptHandoffIntent(transcriptPath, opts);
-    if (!known) return null;
-    return intent === 'create' || intent === 'review' || intent === 'neutral' ? intent : null;
-  } catch {
-    return null;
-  }
-}
 
 // Subagent inheritance. A delegated omp session is its own transcript (own session id, no command
 // tag) whose first record is `{type:"session", parentSession:<parent transcript path>}`; the

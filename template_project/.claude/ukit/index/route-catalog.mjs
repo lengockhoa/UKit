@@ -1,3 +1,6 @@
+import { promises as fs, readFileSync } from 'node:fs';
+import path from 'node:path';
+
 export const ROUTE_CATALOG = [
   {
     id: 'duraone',
@@ -77,6 +80,19 @@ export const ROUTE_CATALOG = [
       { type: 'command', regex: /\b(psql|prisma|drizzle|knex|sequelize|typeorm)\b/i, score: 4 },
       { type: 'file', regex: /\.(?:sql|psql)$/i, score: 5 },
       { type: 'file', regex: /(?:^|\/)(?:SQL\/|sql\/|database\/|db\/|migrations?\/|prisma\/schema\.prisma$)/i, score: 4 },
+    ],
+  },
+  {
+    id: 'rust',
+    path: '.claude/skills/rust/SKILL.md',
+    order: 4.6,
+    signals: [
+      // A `.rs` file token only: not a host label (`api.shop.rs`, `www.b92.rs`), not a URL path segment, not the bare
+      // docs.rs host; a dotted stem or a following `/` is host/URL context, not a Rust source file. A path prefix
+      // (`./`, `../`, `~/`, `/`, `C:/`) or a directory makes it a file, so `src/parser.test.rs` routes; `://` never does.
+      { type: 'prompt', regex: /\b(rust|rustc|rustup|rustfmt|cargo|clippy|crates\.io|(?:rust|cargo)\s+crates?|crates?\s+(?:feature|dependenc(?:y|ies)|version)|cargo\.toml|cargo\.lock|rust-toolchain)|((?<![\w.:/~\\-])(?:(?:(?:[A-Za-z]:|\.{1,2}|~)?\/)?(?:[\w.-]+\/)+[\w-]+(?:\.[\w-]+)*|(?!docs\.rs(?![\w/-]|\.[\w/]))[\w-]+)\.rs(?![\w/-]|\.[\w/]))/i, score: 5 },
+      { type: 'command', regex: /\b(cargo|rustc|rustup|rustfmt|clippy-driver)\b/i, score: 4 },
+      { type: 'file', regex: /\.rs$|(?:^|\/)(?:Cargo\.(?:toml|lock)|rust-toolchain(?:\.toml)?)$/i, score: 5 },
     ],
   },
   {
@@ -321,3 +337,101 @@ export const ROUTE_CATALOG = [
     ],
   },
 ];
+
+// ---- Custom (user-authored) skills ----
+// Retired skill ids (fail-open: the table only exists beside the installed router).
+function retiredSkillIds() {
+  try {
+    const parsed = JSON.parse(readFileSync(new URL('./lib/skill-tombstones.json', import.meta.url), 'utf8'));
+    return parsed && parsed.skills && typeof parsed.skills === 'object' ? parsed.skills : {};
+  } catch {
+    return {};
+  }
+}
+
+export const MAX_CUSTOM_SKILLS = 32;
+const MAX_HEAD_BYTES = 8192;
+const MAX_TRIGGERS = 16;
+const SKILL_ID_RE = /^[a-z0-9][a-z0-9._-]{0,63}$/i;
+
+const escapeRe = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+function unquote(value) {
+  return String(value).trim().replace(/^(['"])(.*)\1$/, '$2').trim();
+}
+
+// Returns the explicit trigger phrases from a SKILL.md head, or [] (no frontmatter / no triggers key).
+export function parseSkillTriggers(text) {
+  const match = /^﻿?---\r?\n([\s\S]*?)\r?\n---/.exec(String(text ?? ''));
+  if (!match) return [];
+  const lines = match[1].split(/\r?\n/);
+  const idx = lines.findIndex((line) => /^triggers\s*:/.test(line));
+  if (idx < 0) return [];
+  const raw = [];
+  const inline = lines[idx].replace(/^triggers\s*:/, '').trim();
+  if (inline.startsWith('[')) {
+    raw.push(...inline.replace(/^\[|\]$/g, '').split(','));
+  } else if (inline === '') {
+    for (const line of lines.slice(idx + 1)) {
+      const item = /^\s+-\s+(.*)$/.exec(line);
+      if (!item) break;
+      raw.push(item[1]);
+    }
+  }
+  return [...new Set(raw.map(unquote).filter((t) => t.length >= 2 && t.length <= 60))].slice(0, MAX_TRIGGERS);
+}
+
+// Custom skill ids = skill dirs not in the managed catalog and not retired. Sorted, capped.
+export async function listCustomSkillIds(projectRoot, catalogIds = []) {
+  let dirents;
+  try {
+    dirents = await fs.readdir(path.join(projectRoot, '.claude', 'skills'), { withFileTypes: true });
+  } catch {
+    return [];
+  }
+  const managed = new Set(catalogIds);
+  const retired = retiredSkillIds();
+  return dirents
+    .filter((d) => (d.isDirectory() || d.isSymbolicLink()) && SKILL_ID_RE.test(d.name)
+      && !managed.has(d.name) && !Object.hasOwn(retired, d.name))
+    .map((d) => d.name)
+    .sort()
+    .slice(0, MAX_CUSTOM_SKILLS);
+}
+
+// Route entries (same shape as ROUTE_CATALOG) for custom skills that declare triggers.
+export async function loadCustomSkillEntries(projectRoot, catalogIds = []) {
+  const ids = await listCustomSkillIds(projectRoot, catalogIds);
+  const entries = [];
+  for (const id of ids) {
+    const rel = `.claude/skills/${id}/SKILL.md`;
+    let head;
+    try {
+      const handle = await fs.open(path.join(projectRoot, rel), 'r');
+      try {
+        const buf = Buffer.alloc(MAX_HEAD_BYTES);
+        const { bytesRead } = await handle.read(buf, 0, MAX_HEAD_BYTES, 0);
+        head = buf.subarray(0, bytesRead).toString('utf8');
+      } finally {
+        await handle.close();
+      }
+    } catch {
+      continue;
+    }
+    const triggers = parseSkillTriggers(head);
+    if (triggers.length === 0) continue;
+    // Declared triggers route; the bare directory id joins them only when it is a compound name (a-b / a_b):
+    // a short single-word id like `api` would fire on any prose that mentions the word.
+    const phrases = [...new Set([...(/[-_]/.test(id) ? [id] : []), ...triggers])]
+      .map((t) => escapeRe(t.toLowerCase()).replace(/\s+/g, '\\s+'));
+    entries.push({
+      id,
+      path: rel,
+      order: 100 + entries.length,
+      contextMode: 'indexed',
+      custom: true,
+      signals: [{ type: 'prompt', regex: new RegExp(`(?<![\\w-])(?:${phrases.join('|')})(?![\\w-])`, 'i'), score: 6 }],
+    });
+  }
+  return entries;
+}

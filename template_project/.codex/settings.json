@@ -265,7 +265,7 @@
       "enabled": true,
       "configPath": ".ukit/storage/config.json",
       "modelField": "orchestration.orchestratorModel",
-      "defaultModel": "claude-sonnet-5",
+      "defaultModel": "claude-opus-5",
       "internalOnly": true,
       "qualityFirst": true,
       "safeUpwardBias": true,

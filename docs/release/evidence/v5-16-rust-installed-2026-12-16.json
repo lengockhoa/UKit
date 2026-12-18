@@ -1,0 +1,3584 @@
+{
+  "kind": "ukit-v5-16-rust-installed",
+  "scenarioFamily": "S35 rust",
+  "version": "5.2.63",
+  "recordedAt": "2026-12-16T07:51:07.088Z",
+  "node": "v22.22.1",
+  "platform": "Darwin arm64",
+  "toolchain": {
+    "cargo": "cargo 1.100.1 (3acc79c0c 2026-11-05)",
+    "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)"
+  },
+  "candidate": {
+    "gitHead": "ed289c15a8eba249b79df8899d263c6d16ae1a23",
+    "headTree": "7120991554df6a0a548a06df54e67583f64179c1",
+    "packedTree": "7120991554df6a0a548a06df54e67583f64179c1",
+    "packedTreeEqualsHead": true,
+    "dirty": false,
+    "worktreeHeadAtRecord": "ed289c15a8eba249b79df8899d263c6d16ae1a23",
+    "packedTreeScope": "git archive <pinned commit>: tracked files of that commit only; untracked files and uncommitted worktree changes are excluded from the package",
+    "worktreeTrackedChangesNotPacked": 6,
+    "worktreeUntrackedNotPacked": 0,
+    "packed": "npm pack of the tree extracted by `git archive <pinned commit>`",
+    "integrity": "sha512-l1BA/PbpDI7cVUqHYEd/tHCzxQgbQUTFu8sPHfNcCN+Sm39IeMfNPj+NGdOzt/cqYioXsAOSptjHebPXI6ctTw==",
+    "installedInto": "isolated npm prefix + isolated HOME"
+  },
+  "layout": {
+    "isolatedHome": "$W/home",
+    "realHome": "not read or written for ~/.ukit or ~/.claude: HOME, the npm prefix/cache and CARGO_HOME point inside $W (rustup toolchains are read via RUSTUP_HOME)",
+    "projects": [
+      "p-bin",
+      "p-crate",
+      "p-inputs",
+      "p-js",
+      "p-mixed",
+      "p-workspace"
+    ]
+  },
+  "ledger": {
+    "row": "V5-16",
+    "openRequirements": 307
+  },
+  "checks": [
+    {
+      "id": "S35.candidate-resolved",
+      "ok": true,
+      "mode": "cli",
+      "why": "the installed ukit binary resolves inside the isolated prefix and reports the version of the pinned candidate commit",
+      "observed": {
+        "installedVersion": "5.2.63",
+        "headVersion": "5.2.63",
+        "ukitResolvesInsideIsolatedPrefix": true,
+        "cliVersionOutput": "ukit 5.2.63"
+      }
+    },
+    {
+      "id": "S35.source-package-installed-same",
+      "ok": true,
+      "mode": "cli",
+      "why": "the Rust-path sources at the pinned candidate commit, the packed package and the installed project copies are byte-identical",
+      "observed": [
+        {
+          "file": "src/bug/triageBug.js",
+          "headEqualsPackage": true,
+          "installedProjectCopyEqualsPackage": "n/a (CLI-side file, runs from the package)"
+        },
+        {
+          "file": "src/index/routeCatalog.js",
+          "headEqualsPackage": true,
+          "installedProjectCopyEqualsPackage": "n/a (CLI-side file, runs from the package)"
+        },
+        {
+          "file": "src/index/verificationPlan.js",
+          "headEqualsPackage": true,
+          "installedProjectCopyEqualsPackage": "n/a (CLI-side file, runs from the package)"
+        },
+        {
+          "file": "template_project/.claude/ukit/index/verification-plan.mjs",
+          "headEqualsPackage": true,
+          "installedProjectCopyEqualsPackage": true
+        },
+        {
+          "file": "template_project/.claude/ukit/index/lib/index-core.mjs",
+          "headEqualsPackage": true,
+          "installedProjectCopyEqualsPackage": true
+        },
+        {
+          "file": "template_project/.claude/ukit/index/route-catalog.mjs",
+          "headEqualsPackage": true,
+          "installedProjectCopyEqualsPackage": true
+        },
+        {
+          "file": "template_project/.claude/ukit/index/route-task.mjs",
+          "headEqualsPackage": true,
+          "installedProjectCopyEqualsPackage": true
+        },
+        {
+          "file": "template_project/.claude/ukit/index/triage.mjs",
+          "headEqualsPackage": true,
+          "installedProjectCopyEqualsPackage": true
+        },
+        {
+          "file": "template_project/.claude/ukit/index/query-index.mjs",
+          "headEqualsPackage": true,
+          "installedProjectCopyEqualsPackage": true
+        },
+        {
+          "file": "template_project/.claude/ukit/index/verify-context.mjs",
+          "headEqualsPackage": true,
+          "installedProjectCopyEqualsPackage": true
+        },
+        {
+          "file": "template_project/.claude/ukit/index/test-batches.mjs",
+          "headEqualsPackage": true,
+          "installedProjectCopyEqualsPackage": true
+        },
+        {
+          "file": "template_project/.claude/ukit/index/test-batches-adapters.mjs",
+          "headEqualsPackage": true,
+          "installedProjectCopyEqualsPackage": true
+        },
+        {
+          "file": "template_project/.claude/ukit/index/project-intel.mjs",
+          "headEqualsPackage": true,
+          "installedProjectCopyEqualsPackage": true
+        },
+        {
+          "file": "template_project/.claude/skills/rust/SKILL.md",
+          "headEqualsPackage": true,
+          "installedProjectCopyEqualsPackage": true
+        }
+      ]
+    },
+    {
+      "id": "S35.fixes-in-candidate",
+      "ok": true,
+      "mode": "cli",
+      "why": "all S35 product fix commits are ancestors of the pinned candidate commit",
+      "observed": [
+        {
+          "commit": "3ce392c4",
+          "ancestorOfCandidate": true
+        },
+        {
+          "commit": "45808163",
+          "ancestorOfCandidate": true
+        },
+        {
+          "commit": "54536b6f",
+          "ancestorOfCandidate": true
+        },
+        {
+          "commit": "012d88a3",
+          "ancestorOfCandidate": true
+        },
+        {
+          "commit": "2b66b1f1",
+          "ancestorOfCandidate": true
+        },
+        {
+          "commit": "8bdfec86",
+          "ancestorOfCandidate": true
+        },
+        {
+          "commit": "5e6cef0b",
+          "ancestorOfCandidate": true
+        }
+      ]
+    },
+    {
+      "id": "S35.stack-detect",
+      "ok": true,
+      "mode": "cli",
+      "why": "installed project-intel detects the standalone crate (name/source from Cargo.toml, 3 .rs files), all 4 workspace manifests and 5 .rs files, the mixed project as Rust (2 .rs) + JavaScript with native/Cargo.toml, and no Rust in the JS control",
+      "observed": {
+        "crate": {
+          "exit": 0,
+          "project": {
+            "name": "ledger-core",
+            "source": "Cargo.toml",
+            "workspaces": []
+          },
+          "languages": {
+            "Rust": 3
+          },
+          "manifests": [
+            "Cargo.toml"
+          ]
+        },
+        "workspace": {
+          "exit": 0,
+          "project": {
+            "name": "p-workspace",
+            "source": "directory",
+            "workspaces": []
+          },
+          "languages": {
+            "Rust": 5
+          },
+          "manifests": [
+            "Cargo.toml",
+            "crates/app/Cargo.toml",
+            "crates/core/Cargo.toml",
+            "crates/util/Cargo.toml"
+          ]
+        },
+        "mixed": {
+          "exit": 0,
+          "project": {
+            "name": "mixed-web",
+            "source": "package.json",
+            "workspaces": []
+          },
+          "languages": {
+            "Rust": 2,
+            "JavaScript": 1
+          },
+          "manifests": [
+            "native/Cargo.toml",
+            "package.json"
+          ]
+        },
+        "js": {
+          "exit": 0,
+          "project": {
+            "name": "web",
+            "source": "package.json",
+            "workspaces": []
+          },
+          "languages": {
+            "JavaScript": 3
+          },
+          "manifests": [
+            "package.json"
+          ]
+        }
+      }
+    },
+    {
+      "id": "S35.rust-skill-route",
+      "ok": true,
+      "mode": "replay",
+      "why": "a prompt naming a .rs file selects the installed rust skill first on the route-task CLI (Claude and Codex adapters) and on the replayed Claude UserPromptSubmit hook (crate and workspace); with --target the next step is the crate's cargo command; the Codex skills dir is a symlink resolving to the same rust SKILL.md; the same prompt naming a .js file in the JS control selects no rust skill, nor do JS-control prompts naming a .rs host (api.shop.rs), a .rs URL (https://www.b92.rs/page) or docs.rs",
+      "observed": {
+        "claudeCli": {
+          "exit": 0,
+          "skills": [
+            "rust",
+            "debugging-toolkit"
+          ],
+          "next": "cargo test -p ledger-core --locked parser"
+        },
+        "codexCli": {
+          "exit": 0,
+          "skills": [
+            "rust",
+            "debugging-toolkit"
+          ],
+          "next": "execute-current-milestone"
+        },
+        "claudeHook": [
+          "rust",
+          "debugging-toolkit"
+        ],
+        "withTarget": {
+          "exit": 0,
+          "skills": [
+            "rust",
+            "debugging-toolkit"
+          ],
+          "next": "cargo test -p ledger-core --locked parser"
+        },
+        "workspaceHook": [
+          "rust"
+        ],
+        "controlCli": {
+          "exit": 0,
+          "skills": [
+            "debugging-toolkit"
+          ],
+          "next": null
+        },
+        "controlCodex": {
+          "exit": 0,
+          "skills": [
+            "debugging-toolkit"
+          ],
+          "next": "execute-current-milestone"
+        },
+        "controlHook": [
+          "debugging-toolkit"
+        ],
+        "controlRsHostCli": {
+          "exit": 0,
+          "skills": [
+            "debugging-toolkit"
+          ],
+          "next": null
+        },
+        "controlRsUrlHook": [
+          "uiux",
+          "debugging-toolkit"
+        ],
+        "controlDocsRsCodex": {
+          "exit": 0,
+          "skills": [
+            "docs-quality"
+          ],
+          "next": null
+        },
+        "codexSkill": {
+          "isSymlink": true,
+          "resolvesToClaudeSkill": true,
+          "skillName": "rust"
+        }
+      }
+    },
+    {
+      "id": "S35.index-rust-symbols",
+      "ok": true,
+      "mode": "cli",
+      "why": "the installed index of the standalone crate contains the trait (Summarize), its declared method, the struct, the inherent impl methods new/total_balance with parent Ledger, the trait impl method summary with parent Ledger, the free fn inside the inline module fmt, and both parser.rs functions (plain and feature-gated) at their exact lines",
+      "observed": {
+        "srcLibRs": [
+          [
+            "Summarize",
+            "type",
+            null,
+            "src/lib.rs",
+            3
+          ],
+          [
+            "summary",
+            "method",
+            "Summarize",
+            "src/lib.rs",
+            4
+          ],
+          [
+            "Ledger",
+            "type",
+            null,
+            "src/lib.rs",
+            7
+          ],
+          [
+            "new",
+            "method",
+            "Ledger",
+            "src/lib.rs",
+            12
+          ],
+          [
+            "total_balance",
+            "method",
+            "Ledger",
+            "src/lib.rs",
+            13
+          ],
+          [
+            "summary",
+            "method",
+            "Ledger",
+            "src/lib.rs",
+            17
+          ],
+          [
+            "pad_amount",
+            "function",
+            null,
+            "src/lib.rs",
+            21
+          ],
+          [
+            "total_is_sum",
+            "local-function",
+            null,
+            "src/lib.rs",
+            28
+          ]
+        ],
+        "srcParserRs": [
+          [
+            "parse_amount",
+            "function",
+            null,
+            "src/parser.rs",
+            1
+          ],
+          [
+            "parse_fast",
+            "function",
+            null,
+            "src/parser.rs",
+            4
+          ],
+          [
+            "parses_plain",
+            "local-function",
+            null,
+            "src/parser.rs",
+            10
+          ],
+          [
+            "parses_fast",
+            "local-function",
+            null,
+            "src/parser.rs",
+            13
+          ]
+        ],
+        "missingExpected": []
+      }
+    },
+    {
+      "id": "S35.index-mod-symbols",
+      "ok": false,
+      "mode": "finding",
+      "why": "finding: Rust `mod` declarations are not indexed as symbols (open gap, not fixed in S35)",
+      "observed": {
+        "moduleSymbols": [],
+        "note": "`pub mod parser;` and `pub mod fmt { .. }` are not emitted as symbols; module files are still indexed as files and their items are"
+      }
+    },
+    {
+      "id": "S35.query-index-rust",
+      "ok": true,
+      "mode": "cli",
+      "why": "the installed query-index ranks the defining file first with an exact-symbol reason for an impl method, a trait and a feature-gated fn",
+      "observed": [
+        {
+          "term": "total_balance",
+          "exit": 0,
+          "top": "src/lib.rs",
+          "reasons": "symbol_exact:total_balance, symbol_token:total_is_sum:total"
+        },
+        {
+          "term": "Summarize",
+          "exit": 0,
+          "top": "src/lib.rs",
+          "reasons": "symbol_exact:Summarize"
+        },
+        {
+          "term": "parse_fast",
+          "exit": 0,
+          "top": "src/parser.rs",
+          "reasons": "path_contains:parse, symbol_exact:parse_fast, symbol_contains:parses_fast, symbol_token:parses_fast:fast, symbol_token:parse_amount:parse"
+        }
+      ]
+    },
+    {
+      "id": "S35.plan-crate",
+      "ok": true,
+      "mode": "import",
+      "why": "installed plan, standalone crate: a src module gets `-p ledger-core --locked parser` plus one `--features fast` run (the module has #[cfg(feature = \"fast\")] and the feature is declared), the integration test gets `--test roundtrip`, the crate root gets the whole package; the verify-context CLI shows the same commands",
+      "observed": {
+        "src/parser.rs": {
+          "commands": [
+            "cargo test -p ledger-core --locked parser",
+            "cargo test -p ledger-core --locked --test roundtrip",
+            "cargo test --features fast -p ledger-core --locked parser"
+          ],
+          "fallback": [],
+          "cliCommandsLine": "cargo test -p ledger-core --locked parser, cargo test -p ledger-core --locked --test roundtrip, +1 more"
+        },
+        "tests/roundtrip.rs": {
+          "commands": [
+            "cargo test -p ledger-core --locked --test roundtrip"
+          ],
+          "fallback": [],
+          "cliCommandsLine": "cargo test -p ledger-core --locked --test roundtrip"
+        },
+        "src/lib.rs": {
+          "commands": [
+            "cargo test -p ledger-core --locked",
+            "cargo test -p ledger-core --locked --test roundtrip"
+          ],
+          "fallback": [],
+          "cliCommandsLine": "cargo test -p ledger-core --locked, cargo test -p ledger-core --locked --test roundtrip"
+        }
+      }
+    },
+    {
+      "id": "S35.plan-workspace",
+      "ok": true,
+      "mode": "import",
+      "why": "installed plan, workspace: a core-lib module change selects core-lib (plain + feature) and its path dependent app, not util; an integration test file selects only its --test; a util change selects only util",
+      "observed": {
+        "crates/core/src/parser.rs": {
+          "commands": [
+            "cargo test -p core-lib --locked parser",
+            "cargo test --features fast -p core-lib --locked parser",
+            "cargo test -p app --locked"
+          ],
+          "fallback": [],
+          "cliCommandsLine": "cargo test -p core-lib --locked parser, cargo test --features fast -p core-lib --locked parser, +1 more"
+        },
+        "crates/core/tests/api.rs": {
+          "commands": [
+            "cargo test -p core-lib --locked --test api"
+          ],
+          "fallback": [],
+          "cliCommandsLine": "cargo test -p core-lib --locked --test api"
+        },
+        "crates/util/src/lib.rs": {
+          "commands": [
+            "cargo test -p util --locked"
+          ],
+          "fallback": [],
+          "cliCommandsLine": "cargo test -p util --locked"
+        }
+      }
+    },
+    {
+      "id": "S35.plan-mixed",
+      "ok": true,
+      "mode": "import",
+      "why": "installed plan, JS project with a nested crate (no root Cargo.toml): the Rust module is addressed through --manifest-path native/Cargo.toml with its own lockfile; the JS file gets no cargo command, only the package-manager fallback `npm test`",
+      "observed": {
+        "native/src/hash.rs": {
+          "commands": [
+            "cargo test -p fastcore --manifest-path native/Cargo.toml --locked hash"
+          ],
+          "fallback": [
+            "npm test"
+          ],
+          "cliCommandsLine": "cargo test -p fastcore --manifest-path native/Cargo.toml --locked hash"
+        },
+        "src/app.js": {
+          "commands": [],
+          "fallback": [
+            "npm test"
+          ],
+          "cliCommandsLine": "none"
+        }
+      }
+    },
+    {
+      "id": "S35.js-control",
+      "ok": true,
+      "mode": "import",
+      "why": "the JS control project gets no cargo command: no targeted command and only the package-manager fallback `npm test` (no Rust ownership is invented)",
+      "observed": {
+        "src/report.js": {
+          "commands": [],
+          "fallback": [
+            "npm test"
+          ],
+          "cliCommandsLine": "none"
+        }
+      }
+    },
+    {
+      "id": "S35.cargo-crate-targeted",
+      "ok": true,
+      "mode": "cargo",
+      "why": "real cargo runs the exact planned commands in the installed crate: the plain filter runs only parses_plain, the feature command also runs parses_fast, the integration command runs only roundtrip_summary; the whole-crate run (scale reference) runs more tests",
+      "observed": {
+        "plain": {
+          "command": "cargo test -p ledger-core --locked parser",
+          "exit": 0,
+          "testsRan": [
+            "parser::tests::parses_plain"
+          ],
+          "compiled": [
+            "ledger-core"
+          ],
+          "elapsedMs": 840
+        },
+        "feature": {
+          "command": "cargo test --features fast -p ledger-core --locked parser",
+          "exit": 0,
+          "testsRan": [
+            "parser::tests::parses_fast",
+            "parser::tests::parses_plain"
+          ],
+          "compiled": [
+            "ledger-core"
+          ],
+          "elapsedMs": 803
+        },
+        "integration": {
+          "command": "cargo test -p ledger-core --locked --test roundtrip",
+          "exit": 0,
+          "testsRan": [
+            "roundtrip_summary"
+          ],
+          "compiled": [],
+          "elapsedMs": 37
+        },
+        "warmRerun": {
+          "command": "cargo test -p ledger-core --locked parser",
+          "exit": 0,
+          "testsRan": [
+            "parser::tests::parses_plain"
+          ],
+          "compiled": [],
+          "elapsedMs": 22
+        },
+        "wholeCrateForScale": {
+          "command": "cargo test --locked",
+          "exit": 0,
+          "testsRan": [
+            "parser::tests::parses_plain",
+            "roundtrip_summary",
+            "tests::total_is_sum"
+          ],
+          "compiled": [],
+          "elapsedMs": 42
+        }
+      }
+    },
+    {
+      "id": "S35.cargo-workspace-scope",
+      "ok": true,
+      "mode": "cargo",
+      "why": "real cargo in the installed workspace: the core-lib plan runs core-lib's parser tests (plain, then with the feature) and the dependent app's test against core-lib; none of those commands compiles util, while util's own planned command does",
+      "observed": {
+        "corePlanRuns": [
+          {
+            "command": "cargo test -p core-lib --locked parser",
+            "exit": 0,
+            "testsRan": [
+              "parser::tests::parses_plain"
+            ],
+            "compiled": [
+              "core-lib"
+            ],
+            "elapsedMs": 795
+          },
+          {
+            "command": "cargo test --features fast -p core-lib --locked parser",
+            "exit": 0,
+            "testsRan": [
+              "parser::tests::parses_fast",
+              "parser::tests::parses_plain"
+            ],
+            "compiled": [
+              "core-lib"
+            ],
+            "elapsedMs": 779
+          },
+          {
+            "command": "cargo test -p app --locked",
+            "exit": 0,
+            "testsRan": [
+              "tests::run_uses_core"
+            ],
+            "compiled": [
+              "app"
+            ],
+            "elapsedMs": 494
+          }
+        ],
+        "utilCounterfactual": {
+          "command": "cargo test -p util --locked",
+          "exit": 0,
+          "testsRan": [
+            "tests::clamps"
+          ],
+          "compiled": [
+            "util"
+          ],
+          "elapsedMs": 466
+        }
+      }
+    },
+    {
+      "id": "S35.cargo-mixed",
+      "ok": true,
+      "mode": "cargo",
+      "why": "real cargo, run from the JS project root, executes the planned --manifest-path command for the nested crate and runs its test",
+      "observed": {
+        "command": "cargo test -p fastcore --manifest-path native/Cargo.toml --locked hash",
+        "exit": 0,
+        "testsRan": [
+          "hash::tests::hash_is_stable"
+        ],
+        "compiled": [
+          "fastcore"
+        ],
+        "elapsedMs": 464
+      }
+    },
+    {
+      "id": "S35.counterfactual-broken-test",
+      "ok": true,
+      "mode": "cargo",
+      "why": "a deliberately wrong assertion makes the planned targeted command exit 101 naming the failing test and the installed test-batches runner return FAIL; restoring it gives exit 0 and PASS",
+      "observed": {
+        "brokenTargeted": {
+          "exit": 101,
+          "failedLine": "test parser::tests::parses_plain ... FAILED"
+        },
+        "testBatchesWhileBroken": {
+          "exit": 1,
+          "framework": "cargo",
+          "verdict": "FAIL",
+          "exitCode": 1,
+          "counts": {
+            "passed": 2,
+            "failed": 1,
+            "error": 0,
+            "skipped": 0,
+            "xfailed": 0,
+            "xpassed": 0
+          },
+          "files": [
+            "src/lib.rs",
+            "tests/roundtrip.rs"
+          ],
+          "failedIds": [
+            "src/lib.rs::parser::tests::parses_plain"
+          ]
+        },
+        "restoredTargeted": {
+          "exit": 0,
+          "testsRan": [
+            "parser::tests::parses_plain"
+          ]
+        },
+        "testBatchesRestored": {
+          "exit": 0,
+          "framework": "cargo",
+          "verdict": "PASS",
+          "exitCode": 0,
+          "counts": {
+            "passed": 3,
+            "failed": 0,
+            "error": 0,
+            "skipped": 0,
+            "xfailed": 0,
+            "xpassed": 0
+          },
+          "files": [
+            "src/lib.rs",
+            "tests/roundtrip.rs"
+          ],
+          "failedIds": []
+        }
+      }
+    },
+    {
+      "id": "S35.triage-real-cargo-error",
+      "ok": true,
+      "mode": "cargo",
+      "why": "a real `cargo check` type error (E0308 in parser.rs) fed to the installed runtime triage and to `ukit index triage` puts parser.rs first and recommends the owning crate's planned cargo command (crate and workspace member); the JS control keeps npm test",
+      "observed": {
+        "crate": {
+          "cargoCheck": {
+            "exit": 101,
+            "code": "E0308",
+            "location": "src/parser.rs",
+            "firstLine": "error[E0308]: mismatched types"
+          },
+          "runtimeSuspects": "src/parser.rs, src/lib.rs",
+          "runtimeTest": "cargo test -p ledger-core --locked parser",
+          "cliTest": "cargo test -p ledger-core --locked parser",
+          "cliExit": 0
+        },
+        "workspace": {
+          "cargoCheck": {
+            "exit": 101,
+            "code": "E0308",
+            "location": "crates/core/src/parser.rs"
+          },
+          "runtimeSuspects": "crates/core/src/parser.rs, crates/core/src/lib.rs, crates/app/src/lib.rs",
+          "runtimeTest": "cargo test -p core-lib --locked parser",
+          "cliTest": "cargo test -p core-lib --locked parser",
+          "cliExit": 0
+        },
+        "jsControl": {
+          "runtimeSuspects": "src/report.js, src/parser.js, docs/CODE_MAP.md",
+          "runtimeTest": "npm test -- tests/parser.test.js",
+          "cliTest": "npm test -- tests/parser.test.js",
+          "cliExit": 0
+        }
+      }
+    },
+    {
+      "id": "S35.cargo-bin-target",
+      "ok": true,
+      "mode": "cargo",
+      "why": "an edit to a src/bin target plans `--bin tool` (in-process and verify-context CLI) and real cargo runs the bin's own test; the pre-fix name-filter command `cargo test -p bc --locked tool` exits 0 while running no test at all (the false green the fix removes)",
+      "observed": {
+        "plan": {
+          "src/bin/tool.rs": {
+            "commands": [
+              "cargo test -p bc --locked --bin tool"
+            ],
+            "fallback": [],
+            "cliCommandsLine": "cargo test -p bc --locked --bin tool"
+          }
+        },
+        "planned": {
+          "command": "cargo test -p bc --locked --bin tool",
+          "exit": 0,
+          "testsRan": [
+            "tests::doubles_two"
+          ],
+          "filteredOut": 0
+        },
+        "preFixFilterCounterfactual": {
+          "command": "cargo test -p bc --locked tool",
+          "exit": 0,
+          "testsRan": [],
+          "filteredOut": 0
+        }
+      }
+    },
+    {
+      "id": "S35.test-runner-detect",
+      "ok": true,
+      "mode": "cli",
+      "why": "the installed test-batches runner detects cargo in the crate and the workspace (planning exactly their test-bearing files incl. integration tests) and does not claim cargo in the JS control (no vitest installed there, so it reports INCOMPLETE, exit 2); a real batched run of the workspace is PASS with zero failures",
+      "observed": {
+        "plan": {
+          "crate": {
+            "exit": 0,
+            "framework": "cargo",
+            "verdict": "PLANNED",
+            "error": null,
+            "files": [
+              "src/lib.rs",
+              "tests/roundtrip.rs"
+            ]
+          },
+          "workspace": {
+            "exit": 0,
+            "framework": "cargo",
+            "verdict": "PLANNED",
+            "error": null,
+            "files": [
+              "crates/app/src/lib.rs",
+              "crates/core/src/lib.rs",
+              "crates/core/tests/api.rs",
+              "crates/util/src/lib.rs"
+            ]
+          },
+          "js": {
+            "exit": 2,
+            "framework": null,
+            "verdict": "INCOMPLETE",
+            "error": "no supported test framework detected (pytest, vitest, jest, cargo); pass --framework or see the adapter contract in .cla ...[+47]",
+            "files": []
+          }
+        },
+        "workspaceRun": {
+          "exit": 0,
+          "framework": "cargo",
+          "verdict": "PASS",
+          "exitCode": 0,
+          "counts": {
+            "passed": 4,
+            "failed": 0,
+            "error": 0,
+            "skipped": 0,
+            "xfailed": 0,
+            "xpassed": 0
+          },
+          "files": [
+            "crates/app/src/lib.rs",
+            "crates/core/src/lib.rs",
+            "crates/core/tests/api.rs",
+            "crates/util/src/lib.rs"
+          ],
+          "failedIds": []
+        }
+      }
+    },
+    {
+      "id": "S35.inputs-reevaluated",
+      "ok": true,
+      "mode": "import",
+      "why": "each material input change (root Cargo.lock added, crate rust-toolchain.toml added, util gains a path dependency on core-lib, feature `fast` removed from the manifest) changes the installed plan to the stated new command list in the same long-lived module instance and in a fresh CLI process; no step reuses the previous plan",
+      "observed": {
+        "rows": [
+          {
+            "label": "base",
+            "inProcessPlan": [
+              "cargo test -p core-lib parser",
+              "cargo test --features fast -p core-lib parser",
+              "cargo test -p app"
+            ],
+            "cargoCommands": [
+              "cargo test -p core-lib parser",
+              "cargo test --features fast -p core-lib parser",
+              "cargo test -p app"
+            ],
+            "cliCommandsLine": "cargo test -p core-lib parser, cargo test --features fast -p core-lib parser, +1 more",
+            "triageTest": "cargo test -p core-lib parser",
+            "routeFirstSkill": "rust",
+            "routeNext": "cargo test -p core-lib parser",
+            "runnerFramework": "cargo"
+          },
+          {
+            "label": "lock",
+            "inProcessPlan": [
+              "cargo test -p core-lib --locked parser",
+              "cargo test --features fast -p core-lib --locked parser",
+              "cargo test -p app --locked"
+            ],
+            "cargoCommands": [
+              "cargo test -p core-lib --locked parser",
+              "cargo test --features fast -p core-lib --locked parser",
+              "cargo test -p app --locked"
+            ],
+            "cliCommandsLine": "cargo test -p core-lib --locked parser, cargo test --features fast -p core-lib --locked parser, +1 more",
+            "triageTest": "cargo test -p core-lib --locked parser",
+            "routeFirstSkill": "rust",
+            "routeNext": "cargo test -p core-lib --locked parser",
+            "runnerFramework": "cargo"
+          },
+          {
+            "label": "toolchain",
+            "inProcessPlan": [
+              "cargo +stable test -p core-lib --locked parser",
+              "cargo +stable test --features fast -p core-lib --locked parser",
+              "cargo test -p app --locked"
+            ],
+            "cargoCommands": [
+              "cargo +stable test -p core-lib --locked parser",
+              "cargo +stable test --features fast -p core-lib --locked parser",
+              "cargo test -p app --locked"
+            ],
+            "cliCommandsLine": "cargo +stable test -p core-lib --locked parser, cargo +stable test --features fast -p core-lib --locked parser, +1 more",
+            "triageTest": "cargo +stable test -p core-lib --locked parser",
+            "routeFirstSkill": "rust",
+            "routeNext": "cargo +stable test -p core-lib --locked parser",
+            "runnerFramework": "cargo"
+          },
+          {
+            "label": "newDependent",
+            "inProcessPlan": [
+              "cargo +stable test -p core-lib --locked parser",
+              "cargo +stable test --features fast -p core-lib --locked parser",
+              "cargo test -p app --locked",
+              "cargo test -p util --locked"
+            ],
+            "cargoCommands": [
+              "cargo +stable test -p core-lib --locked parser",
+              "cargo +stable test --features fast -p core-lib --locked parser",
+              "cargo test -p app --locked",
+              "cargo test -p util --locked"
+            ],
+            "cliCommandsLine": "cargo +stable test -p core-lib --locked parser, cargo +stable test --features fast -p core-lib --locked parser, +2 more",
+            "triageTest": "cargo +stable test -p core-lib --locked parser",
+            "routeFirstSkill": "rust",
+            "routeNext": "cargo +stable test -p core-lib --locked parser",
+            "runnerFramework": "cargo"
+          },
+          {
+            "label": "featureRemoved",
+            "inProcessPlan": [
+              "cargo +stable test -p core-lib --locked parser",
+              "cargo test -p app --locked",
+              "cargo test -p util --locked"
+            ],
+            "cargoCommands": [
+              "cargo +stable test -p core-lib --locked parser",
+              "cargo test -p app --locked",
+              "cargo test -p util --locked"
+            ],
+            "cliCommandsLine": "cargo +stable test -p core-lib --locked parser, cargo test -p app --locked, +1 more",
+            "triageTest": "cargo +stable test -p core-lib --locked parser",
+            "routeFirstSkill": "rust",
+            "routeNext": "cargo +stable test -p core-lib --locked parser",
+            "runnerFramework": "cargo"
+          }
+        ],
+        "mismatches": [],
+        "distinctPlans": 5
+      }
+    },
+    {
+      "id": "S35.inputs-actionable",
+      "ok": true,
+      "mode": "cargo",
+      "why": "after each input change real cargo executes every command of the re-evaluated list from the workspace root with exit 0 and exactly the expected tests (the lockfile is a real cargo lockfile, regenerated when a manifest dependency changes); the installed triage recommends the new first command for a real-shaped cargo error in parser.rs, route-task --target (a fresh routing session per input state) keeps the rust skill with the new first command as next step, and test-batches still detects cargo",
+      "observed": {
+        "lockfileGeneratedBy": "cargo generate-lockfile --offline",
+        "lockExits": [
+          0,
+          0
+        ],
+        "perInput": [
+          {
+            "label": "base",
+            "allRunsPass": true,
+            "triageFollows": true,
+            "routeFollows": true,
+            "runnerCargo": true
+          },
+          {
+            "label": "lock",
+            "allRunsPass": true,
+            "triageFollows": true,
+            "routeFollows": true,
+            "runnerCargo": true
+          },
+          {
+            "label": "toolchain",
+            "allRunsPass": true,
+            "triageFollows": true,
+            "routeFollows": true,
+            "runnerCargo": true
+          },
+          {
+            "label": "newDependent",
+            "allRunsPass": true,
+            "triageFollows": true,
+            "routeFollows": true,
+            "runnerCargo": true
+          },
+          {
+            "label": "featureRemoved",
+            "allRunsPass": true,
+            "triageFollows": true,
+            "routeFollows": true,
+            "runnerCargo": true
+          }
+        ],
+        "runs": [
+          {
+            "label": "base",
+            "runs": [
+              {
+                "command": "cargo test -p core-lib parser",
+                "exit": 0,
+                "testsRan": [
+                  "parser::tests::parses_plain"
+                ],
+                "expectedRan": [
+                  "parser::tests::parses_plain"
+                ]
+              },
+              {
+                "command": "cargo test --features fast -p core-lib parser",
+                "exit": 0,
+                "testsRan": [
+                  "parser::tests::parses_fast",
+                  "parser::tests::parses_plain"
+                ],
+                "expectedRan": [
+                  "parser::tests::parses_fast",
+                  "parser::tests::parses_plain"
+                ]
+              },
+              {
+                "command": "cargo test -p app",
+                "exit": 0,
+                "testsRan": [
+                  "tests::run_uses_core"
+                ],
+                "expectedRan": [
+                  "tests::run_uses_core"
+                ]
+              }
+            ]
+          },
+          {
+            "label": "lock",
+            "runs": [
+              {
+                "command": "cargo test -p core-lib --locked parser",
+                "exit": 0,
+                "testsRan": [
+                  "parser::tests::parses_plain"
+                ],
+                "expectedRan": [
+                  "parser::tests::parses_plain"
+                ]
+              },
+              {
+                "command": "cargo test --features fast -p core-lib --locked parser",
+                "exit": 0,
+                "testsRan": [
+                  "parser::tests::parses_fast",
+                  "parser::tests::parses_plain"
+                ],
+                "expectedRan": [
+                  "parser::tests::parses_fast",
+                  "parser::tests::parses_plain"
+                ]
+              },
+              {
+                "command": "cargo test -p app --locked",
+                "exit": 0,
+                "testsRan": [
+                  "tests::run_uses_core"
+                ],
+                "expectedRan": [
+                  "tests::run_uses_core"
+                ]
+              }
+            ]
+          },
+          {
+            "label": "toolchain",
+            "runs": [
+              {
+                "command": "cargo +stable test -p core-lib --locked parser",
+                "exit": 0,
+                "testsRan": [
+                  "parser::tests::parses_plain"
+                ],
+                "expectedRan": [
+                  "parser::tests::parses_plain"
+                ]
+              },
+              {
+                "command": "cargo +stable test --features fast -p core-lib --locked parser",
+                "exit": 0,
+                "testsRan": [
+                  "parser::tests::parses_fast",
+                  "parser::tests::parses_plain"
+                ],
+                "expectedRan": [
+                  "parser::tests::parses_fast",
+                  "parser::tests::parses_plain"
+                ]
+              },
+              {
+                "command": "cargo test -p app --locked",
+                "exit": 0,
+                "testsRan": [
+                  "tests::run_uses_core"
+                ],
+                "expectedRan": [
+                  "tests::run_uses_core"
+                ]
+              }
+            ]
+          },
+          {
+            "label": "newDependent",
+            "runs": [
+              {
+                "command": "cargo +stable test -p core-lib --locked parser",
+                "exit": 0,
+                "testsRan": [
+                  "parser::tests::parses_plain"
+                ],
+                "expectedRan": [
+                  "parser::tests::parses_plain"
+                ]
+              },
+              {
+                "command": "cargo +stable test --features fast -p core-lib --locked parser",
+                "exit": 0,
+                "testsRan": [
+                  "parser::tests::parses_fast",
+                  "parser::tests::parses_plain"
+                ],
+                "expectedRan": [
+                  "parser::tests::parses_fast",
+                  "parser::tests::parses_plain"
+                ]
+              },
+              {
+                "command": "cargo test -p app --locked",
+                "exit": 0,
+                "testsRan": [
+                  "tests::run_uses_core"
+                ],
+                "expectedRan": [
+                  "tests::run_uses_core"
+                ]
+              },
+              {
+                "command": "cargo test -p util --locked",
+                "exit": 0,
+                "testsRan": [
+                  "tests::clamps"
+                ],
+                "expectedRan": [
+                  "tests::clamps"
+                ]
+              }
+            ]
+          },
+          {
+            "label": "featureRemoved",
+            "runs": [
+              {
+                "command": "cargo +stable test -p core-lib --locked parser",
+                "exit": 0,
+                "testsRan": [
+                  "parser::tests::parses_plain"
+                ],
+                "expectedRan": [
+                  "parser::tests::parses_plain"
+                ]
+              },
+              {
+                "command": "cargo test -p app --locked",
+                "exit": 0,
+                "testsRan": [
+                  "tests::run_uses_core"
+                ],
+                "expectedRan": [
+                  "tests::run_uses_core"
+                ]
+              },
+              {
+                "command": "cargo test -p util --locked",
+                "exit": 0,
+                "testsRan": [
+                  "tests::clamps"
+                ],
+                "expectedRan": [
+                  "tests::clamps"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "timings": [
+    {
+      "project": "p-crate",
+      "command": "cargo test -p ledger-core --locked parser",
+      "exit": 0,
+      "elapsedMs": 840
+    },
+    {
+      "project": "p-crate",
+      "command": "cargo test --features fast -p ledger-core --locked parser",
+      "exit": 0,
+      "elapsedMs": 803
+    },
+    {
+      "project": "p-crate",
+      "command": "cargo test -p ledger-core --locked --test roundtrip",
+      "exit": 0,
+      "elapsedMs": 37
+    },
+    {
+      "project": "p-crate",
+      "command": "cargo test -p ledger-core --locked parser",
+      "exit": 0,
+      "elapsedMs": 22
+    },
+    {
+      "project": "p-crate",
+      "command": "cargo test --locked",
+      "exit": 0,
+      "elapsedMs": 42
+    },
+    {
+      "project": "p-workspace",
+      "command": "cargo test -p core-lib --locked parser",
+      "exit": 0,
+      "elapsedMs": 795
+    },
+    {
+      "project": "p-workspace",
+      "command": "cargo test --features fast -p core-lib --locked parser",
+      "exit": 0,
+      "elapsedMs": 779
+    },
+    {
+      "project": "p-workspace",
+      "command": "cargo test -p app --locked",
+      "exit": 0,
+      "elapsedMs": 494
+    },
+    {
+      "project": "p-workspace",
+      "command": "cargo test -p util --locked",
+      "exit": 0,
+      "elapsedMs": 466
+    },
+    {
+      "project": "p-mixed",
+      "command": "cargo test -p fastcore --manifest-path native/Cargo.toml --locked hash",
+      "exit": 0,
+      "elapsedMs": 464
+    },
+    {
+      "project": "p-crate",
+      "command": "cargo test -p ledger-core --locked parser",
+      "exit": 101,
+      "elapsedMs": 475
+    },
+    {
+      "project": "p-crate",
+      "command": "cargo test -p ledger-core --locked parser",
+      "exit": 0,
+      "elapsedMs": 366
+    },
+    {
+      "project": "p-bin",
+      "command": "cargo test -p bc --locked --bin tool",
+      "exit": 0,
+      "elapsedMs": 490
+    },
+    {
+      "project": "p-bin",
+      "command": "cargo test -p bc --locked tool",
+      "exit": 0,
+      "elapsedMs": 425
+    },
+    {
+      "project": "p-inputs",
+      "command": "cargo test -p core-lib parser",
+      "exit": 0,
+      "elapsedMs": 839
+    },
+    {
+      "project": "p-inputs",
+      "command": "cargo test --features fast -p core-lib parser",
+      "exit": 0,
+      "elapsedMs": 763
+    },
+    {
+      "project": "p-inputs",
+      "command": "cargo test -p app",
+      "exit": 0,
+      "elapsedMs": 494
+    },
+    {
+      "project": "p-inputs",
+      "command": "cargo test -p core-lib --locked parser",
+      "exit": 0,
+      "elapsedMs": 18
+    },
+    {
+      "project": "p-inputs",
+      "command": "cargo test --features fast -p core-lib --locked parser",
+      "exit": 0,
+      "elapsedMs": 17
+    },
+    {
+      "project": "p-inputs",
+      "command": "cargo test -p app --locked",
+      "exit": 0,
+      "elapsedMs": 41
+    },
+    {
+      "project": "p-inputs",
+      "command": "cargo +stable test -p core-lib --locked parser",
+      "exit": 0,
+      "elapsedMs": 18
+    },
+    {
+      "project": "p-inputs",
+      "command": "cargo +stable test --features fast -p core-lib --locked parser",
+      "exit": 0,
+      "elapsedMs": 16
+    },
+    {
+      "project": "p-inputs",
+      "command": "cargo test -p app --locked",
+      "exit": 0,
+      "elapsedMs": 42
+    },
+    {
+      "project": "p-inputs",
+      "command": "cargo +stable test -p core-lib --locked parser",
+      "exit": 0,
+      "elapsedMs": 17
+    },
+    {
+      "project": "p-inputs",
+      "command": "cargo +stable test --features fast -p core-lib --locked parser",
+      "exit": 0,
+      "elapsedMs": 17
+    },
+    {
+      "project": "p-inputs",
+      "command": "cargo test -p app --locked",
+      "exit": 0,
+      "elapsedMs": 41
+    },
+    {
+      "project": "p-inputs",
+      "command": "cargo test -p util --locked",
+      "exit": 0,
+      "elapsedMs": 469
+    },
+    {
+      "project": "p-inputs",
+      "command": "cargo +stable test -p core-lib --locked parser",
+      "exit": 0,
+      "elapsedMs": 371
+    },
+    {
+      "project": "p-inputs",
+      "command": "cargo test -p app --locked",
+      "exit": 0,
+      "elapsedMs": 266
+    },
+    {
+      "project": "p-inputs",
+      "command": "cargo test -p util --locked",
+      "exit": 0,
+      "elapsedMs": 238
+    }
+  ],
+  "items": [
+    {
+      "item": "V5-16:001",
+      "verdict": "not-proved",
+      "why": "workstream-level objective (establish the current implementation of a whole area, prove an area at the claimed support level, run the combined end-to-end journey, decide delivery scope): S35 covers only the Cargo-workflow slice of it, so the objective as a whole is not established",
+      "checks": [],
+      "textSha": "ad6c615f4afe159c"
+    },
+    {
+      "item": "V5-16:002",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "552d4c94a682c043"
+    },
+    {
+      "item": "V5-16:003",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "ebed3bc0a31c1499"
+    },
+    {
+      "item": "V5-16:004",
+      "verdict": "not-proved",
+      "why": "acceptance case A26 (and the other A-references) is not defined anywhere in the repository; S35 records commands, output, scope and timing but cannot claim they satisfy an undefined acceptance case",
+      "checks": [],
+      "textSha": "87fc945c50f91896"
+    },
+    {
+      "item": "V5-16:005",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "c33d0e323bad9b3e"
+    },
+    {
+      "item": "V5-16:006",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "890ab5635f32d512"
+    },
+    {
+      "item": "V5-16:007",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "aa2ae486d0c58842"
+    },
+    {
+      "item": "V5-16:009",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "43c9451ec8ab09ca"
+    },
+    {
+      "item": "V5-16:011",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "2ad18a73b09a8fb6"
+    },
+    {
+      "item": "V5-16:012",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "1beee886ac1a0c48"
+    },
+    {
+      "item": "V5-16:014",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "ecec70455268c264"
+    },
+    {
+      "item": "V5-16:015",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "f21196c31e911ad6"
+    },
+    {
+      "item": "V5-16:016",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "4b5e82fcf3866930"
+    },
+    {
+      "item": "V5-16:017",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "b86517e6a5950f53"
+    },
+    {
+      "item": "V5-16:018",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "26d4556fc32a3986"
+    },
+    {
+      "item": "V5-16:019",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "066ef74c67b01356"
+    },
+    {
+      "item": "V5-16:020",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "f6167ed6ec5596fc"
+    },
+    {
+      "item": "V5-16:021",
+      "verdict": "not-proved",
+      "why": "no profiling of a bottleneck and no baseline-vs-candidate measurement of a native or runner change was performed",
+      "checks": [],
+      "textSha": "a6423b96a94d10eb"
+    },
+    {
+      "item": "V5-16:022",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "9733f6006099eb13"
+    },
+    {
+      "item": "V5-16:023",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "0fbc9f6c7195f31f"
+    },
+    {
+      "item": "V5-16:024",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "22ef1e01c9df0f7e"
+    },
+    {
+      "item": "V5-16:025",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "b198ff39da9ef6a6"
+    },
+    {
+      "item": "V5-16:026",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "ec60e23bc10f46e6"
+    },
+    {
+      "item": "V5-16:027",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "6ae8f996b8cd2fcb"
+    },
+    {
+      "item": "V5-16:028",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "4af977faf3a4dc8d"
+    },
+    {
+      "item": "V5-16:029",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "23719e0a8250ad7d"
+    },
+    {
+      "item": "V5-16:030",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "bca766c709743f1d"
+    },
+    {
+      "item": "V5-16:031",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "cf8cedf4d23c5fd9"
+    },
+    {
+      "item": "V5-16:032",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "e4f5cdbcba959038"
+    },
+    {
+      "item": "V5-16:033",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "3d07f8a2b303b654"
+    },
+    {
+      "item": "V5-16:034",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "8a33d9ed64867170"
+    },
+    {
+      "item": "V5-16:035",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "ac555530df205e35"
+    },
+    {
+      "item": "V5-16:036",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "1717594c7b354bf1"
+    },
+    {
+      "item": "V5-16:037",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "d3d7b8100609a745"
+    },
+    {
+      "item": "V5-16:038",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "489de2f047c2a336"
+    },
+    {
+      "item": "V5-16:039",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "f650a3001bb3af72"
+    },
+    {
+      "item": "V5-16:041",
+      "verdict": "not-proved",
+      "why": "workstream-level objective (establish the current implementation of a whole area, prove an area at the claimed support level, run the combined end-to-end journey, decide delivery scope): S35 covers only the Cargo-workflow slice of it, so the objective as a whole is not established",
+      "checks": [],
+      "textSha": "7eabea88a6a92e16"
+    },
+    {
+      "item": "V5-16:044",
+      "verdict": "not-proved",
+      "why": "feature-dependent ownership is observed (S35.plan-crate, S35.cargo-crate-targeted: a #[cfg(feature = \"fast\")] module gets exactly one --features fast run that runs the gated test), but target-specific ownership (#[cfg(target_os/target_arch ..)] code, [target.*] dependency tables) was not exercised, so the sentence is only half covered",
+      "checks": [],
+      "textSha": "d8d8f130d3337a0f"
+    },
+    {
+      "item": "V5-16:051",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "0248c90224edac34"
+    },
+    {
+      "item": "V5-16:059",
+      "verdict": "not-proved",
+      "why": "custom settings, profiles, concurrency, handoff and provenance policies of the verification path were not varied by S35",
+      "checks": [],
+      "textSha": "0ed060f77bef2e21"
+    },
+    {
+      "item": "V5-16:061",
+      "verdict": "not-proved",
+      "why": "workstream-level objective (establish the current implementation of a whole area, prove an area at the claimed support level, run the combined end-to-end journey, decide delivery scope): S35 covers only the Cargo-workflow slice of it, so the objective as a whole is not established",
+      "checks": [],
+      "textSha": "1881513d027dea00"
+    },
+    {
+      "item": "V5-16:068",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "19974ec5f9fc50ee"
+    },
+    {
+      "item": "V5-16:069",
+      "verdict": "not-proved",
+      "why": "custom settings, profiles, concurrency, handoff and provenance policies of the verification path were not varied by S35",
+      "checks": [],
+      "textSha": "ac186d9e030e911a"
+    },
+    {
+      "item": "V5-16:071",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "a5f6f8862bbbd906"
+    },
+    {
+      "item": "V5-16:073",
+      "verdict": "not-proved",
+      "why": "custom settings, profiles, concurrency, handoff and provenance policies of the verification path were not varied by S35",
+      "checks": [],
+      "textSha": "8fca0302c2637799"
+    },
+    {
+      "item": "V5-16:074",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "23a4faed2cd9e281"
+    },
+    {
+      "item": "V5-16:075",
+      "verdict": "not-proved",
+      "why": "custom settings, profiles, concurrency, handoff and provenance policies of the verification path were not varied by S35",
+      "checks": [],
+      "textSha": "94e6b69858d863a2"
+    },
+    {
+      "item": "V5-16:076",
+      "verdict": "not-proved",
+      "why": "S35 measured targeted cargo feedback (exact commands, tests run, elapsed time cold/warm) but no baseline or stated latency target exists, so \"quick\" and the applicable integrated coverage level are not established",
+      "checks": [],
+      "textSha": "e46d6bf4bb43dea2"
+    },
+    {
+      "item": "V5-16:077",
+      "verdict": "not-proved",
+      "why": "custom settings, profiles, concurrency, handoff and provenance policies of the verification path were not varied by S35",
+      "checks": [],
+      "textSha": "c767b870f3b96524"
+    },
+    {
+      "item": "V5-16:078",
+      "verdict": "not-proved",
+      "why": "custom settings, profiles, concurrency, handoff and provenance policies of the verification path were not varied by S35",
+      "checks": [],
+      "textSha": "ef422898d78d0fb4"
+    },
+    {
+      "item": "V5-16:081",
+      "verdict": "not-proved",
+      "why": "workstream-level objective (establish the current implementation of a whole area, prove an area at the claimed support level, run the combined end-to-end journey, decide delivery scope): S35 covers only the Cargo-workflow slice of it, so the objective as a whole is not established",
+      "checks": [],
+      "textSha": "136d142e8bb19720"
+    },
+    {
+      "item": "V5-16:082",
+      "verdict": "not-proved",
+      "why": "managed Skill/Playbook ownership and lifecycle were not exercised beyond routing the installed rust skill",
+      "checks": [],
+      "textSha": "7407e7c464433d7b"
+    },
+    {
+      "item": "V5-16:089",
+      "verdict": "not-proved",
+      "why": "custom settings, profiles, concurrency, handoff and provenance policies of the verification path were not varied by S35",
+      "checks": [],
+      "textSha": "d36b33e10186baad"
+    },
+    {
+      "item": "V5-16:090",
+      "verdict": "not-proved",
+      "why": "managed Skill/Playbook ownership and lifecycle were not exercised beyond routing the installed rust skill",
+      "checks": [],
+      "textSha": "db1dedf7f1f5f86a"
+    },
+    {
+      "item": "V5-16:091",
+      "verdict": "not-proved",
+      "why": "managed Skill/Playbook ownership and lifecycle were not exercised beyond routing the installed rust skill",
+      "checks": [],
+      "textSha": "122236d0027f31a1"
+    },
+    {
+      "item": "V5-16:093",
+      "verdict": "not-proved",
+      "why": "managed Skill/Playbook ownership and lifecycle were not exercised beyond routing the installed rust skill",
+      "checks": [],
+      "textSha": "0cf09ad21ad1a675"
+    },
+    {
+      "item": "V5-16:094",
+      "verdict": "not-proved",
+      "why": "no profiling of a bottleneck and no baseline-vs-candidate measurement of a native or runner change was performed",
+      "checks": [],
+      "textSha": "31eda6128c9cdead"
+    },
+    {
+      "item": "V5-16:095",
+      "verdict": "not-proved",
+      "why": "managed Skill/Playbook ownership and lifecycle were not exercised beyond routing the installed rust skill",
+      "checks": [],
+      "textSha": "ba7f4f4229875aa0"
+    },
+    {
+      "item": "V5-16:096",
+      "verdict": "not-proved",
+      "why": "managed Skill/Playbook ownership and lifecycle were not exercised beyond routing the installed rust skill",
+      "checks": [],
+      "textSha": "ae634f2bf1510721"
+    },
+    {
+      "item": "V5-16:097",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "2fb7aa5765094caa"
+    },
+    {
+      "item": "V5-16:098",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "ebee88e960f03558"
+    },
+    {
+      "item": "V5-16:099",
+      "verdict": "not-proved",
+      "why": "managed Skill/Playbook ownership and lifecycle were not exercised beyond routing the installed rust skill",
+      "checks": [],
+      "textSha": "145d248210cd0aba"
+    },
+    {
+      "item": "V5-16:100",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "9f582af210dbe8b2"
+    },
+    {
+      "item": "V5-16:101",
+      "verdict": "not-proved",
+      "why": "workstream-level objective (establish the current implementation of a whole area, prove an area at the claimed support level, run the combined end-to-end journey, decide delivery scope): S35 covers only the Cargo-workflow slice of it, so the objective as a whole is not established",
+      "checks": [],
+      "textSha": "51239d6b6012bad1"
+    },
+    {
+      "item": "V5-16:103",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "327fd75a082065fa"
+    },
+    {
+      "item": "V5-16:104",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "613b90cd465fc9dd"
+    },
+    {
+      "item": "V5-16:105",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "6d22614917f5c356"
+    },
+    {
+      "item": "V5-16:107",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "ee27567e950f180a"
+    },
+    {
+      "item": "V5-16:112",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "1a7f92400f07d937"
+    },
+    {
+      "item": "V5-16:113",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "08112b8936b96bd3"
+    },
+    {
+      "item": "V5-16:114",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "12364350ab44cf80"
+    },
+    {
+      "item": "V5-16:115",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "232e84191fd34270"
+    },
+    {
+      "item": "V5-16:116",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "7ae362ae32c3e4ac"
+    },
+    {
+      "item": "V5-16:117",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "2ff8dd808b7cbdea"
+    },
+    {
+      "item": "V5-16:120",
+      "verdict": "not-proved",
+      "why": "custom settings, profiles, concurrency, handoff and provenance policies of the verification path were not varied by S35",
+      "checks": [],
+      "textSha": "25c76403d99f4c53"
+    },
+    {
+      "item": "V5-16:121",
+      "verdict": "not-proved",
+      "why": "workstream-level objective (establish the current implementation of a whole area, prove an area at the claimed support level, run the combined end-to-end journey, decide delivery scope): S35 covers only the Cargo-workflow slice of it, so the objective as a whole is not established",
+      "checks": [],
+      "textSha": "ce355a0e276b1f2f"
+    },
+    {
+      "item": "V5-16:122",
+      "verdict": "not-proved",
+      "why": "native/prebuilt topology, npm platform matrix and missing-target diagnosis were not exercised: S35 covers Cargo workflow support in installed projects only, on macOS",
+      "checks": [],
+      "textSha": "afda4f1d74aa814b"
+    },
+    {
+      "item": "V5-16:128",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "6e60d1f3025cd552"
+    },
+    {
+      "item": "V5-16:129",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "3c393d2e368a8682"
+    },
+    {
+      "item": "V5-16:130",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "294e0e90dcd5ed6f"
+    },
+    {
+      "item": "V5-16:131",
+      "verdict": "not-proved",
+      "why": "native/prebuilt topology, npm platform matrix and missing-target diagnosis were not exercised: S35 covers Cargo workflow support in installed projects only, on macOS",
+      "checks": [],
+      "textSha": "0773dca654d5b778"
+    },
+    {
+      "item": "V5-16:132",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "cacfcba650360ac7"
+    },
+    {
+      "item": "V5-16:134",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "7e71012f4c61b9af"
+    },
+    {
+      "item": "V5-16:136",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "d73c5347d18fb130"
+    },
+    {
+      "item": "V5-16:137",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "07db0765454e9fbd"
+    },
+    {
+      "item": "V5-16:139",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "80febeff61b39b94"
+    },
+    {
+      "item": "V5-16:141",
+      "verdict": "not-proved",
+      "why": "workstream-level objective (establish the current implementation of a whole area, prove an area at the claimed support level, run the combined end-to-end journey, decide delivery scope): S35 covers only the Cargo-workflow slice of it, so the objective as a whole is not established",
+      "checks": [],
+      "textSha": "9e1900aad971189d"
+    },
+    {
+      "item": "V5-16:149",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "87862864a723af50"
+    },
+    {
+      "item": "V5-16:150",
+      "verdict": "not-proved",
+      "why": "custom settings, profiles, concurrency, handoff and provenance policies of the verification path were not varied by S35",
+      "checks": [],
+      "textSha": "11c5c44072f4f7f0"
+    },
+    {
+      "item": "V5-16:151",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "01844cadefa81909"
+    },
+    {
+      "item": "V5-16:152",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "80de0f75b72d8d06"
+    },
+    {
+      "item": "V5-16:153",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "16b64fc8295b60fd"
+    },
+    {
+      "item": "V5-16:154",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "4bd51e164cbb378f"
+    },
+    {
+      "item": "V5-16:155",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "402b4e86a3b25be2"
+    },
+    {
+      "item": "V5-16:156",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "2485bb3c02f2ac12"
+    },
+    {
+      "item": "V5-16:157",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "a78c9e0eaa9ad873"
+    },
+    {
+      "item": "V5-16:158",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "67b84a0daa296f94"
+    },
+    {
+      "item": "V5-16:159",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "f27f4183d241ebef"
+    },
+    {
+      "item": "V5-16:160",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "77285db6bd623c0f"
+    },
+    {
+      "item": "V5-16:161",
+      "verdict": "not-proved",
+      "why": "workstream-level objective (establish the current implementation of a whole area, prove an area at the claimed support level, run the combined end-to-end journey, decide delivery scope): S35 covers only the Cargo-workflow slice of it, so the objective as a whole is not established",
+      "checks": [],
+      "textSha": "c88f44687aac4220"
+    },
+    {
+      "item": "V5-16:163",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "1e56261c2135324b"
+    },
+    {
+      "item": "V5-16:164",
+      "verdict": "not-proved",
+      "why": "native/prebuilt topology, npm platform matrix and missing-target diagnosis were not exercised: S35 covers Cargo workflow support in installed projects only, on macOS",
+      "checks": [],
+      "textSha": "e17a67f650816deb"
+    },
+    {
+      "item": "V5-16:166",
+      "verdict": "not-proved",
+      "why": "only a fresh install of the candidate on one adapter set was run; the update path, omp skill loading and the accepted master revision were not exercised",
+      "checks": [],
+      "textSha": "b4880fae82a916f1"
+    },
+    {
+      "item": "V5-16:168",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "29923c5d9f932c05"
+    },
+    {
+      "item": "V5-16:169",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "1fbcfde26ac476d4"
+    },
+    {
+      "item": "V5-16:170",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "34c298cac4c2507e"
+    },
+    {
+      "item": "V5-16:171",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "c76b4f631459fe01"
+    },
+    {
+      "item": "V5-16:172",
+      "verdict": "not-proved",
+      "why": "native/prebuilt topology, npm platform matrix and missing-target diagnosis were not exercised: S35 covers Cargo workflow support in installed projects only, on macOS",
+      "checks": [],
+      "textSha": "135b6c6299684e9f"
+    },
+    {
+      "item": "V5-16:173",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "80832540e78ae4a3"
+    },
+    {
+      "item": "V5-16:174",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "7af27bc3aa7e678f"
+    },
+    {
+      "item": "V5-16:175",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "522865fcc736c62c"
+    },
+    {
+      "item": "V5-16:176",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "980851eb0ccb38f3"
+    },
+    {
+      "item": "V5-16:177",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "1729757d7a5655df"
+    },
+    {
+      "item": "V5-16:178",
+      "verdict": "not-proved",
+      "why": "native/prebuilt topology, npm platform matrix and missing-target diagnosis were not exercised: S35 covers Cargo workflow support in installed projects only, on macOS",
+      "checks": [],
+      "textSha": "52fc82997cd23a1b"
+    },
+    {
+      "item": "V5-16:181",
+      "verdict": "not-proved",
+      "why": "workstream-level objective (establish the current implementation of a whole area, prove an area at the claimed support level, run the combined end-to-end journey, decide delivery scope): S35 covers only the Cargo-workflow slice of it, so the objective as a whole is not established",
+      "checks": [],
+      "textSha": "5e64b382e066360c"
+    },
+    {
+      "item": "V5-16:188",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "8f1aff9673485577"
+    },
+    {
+      "item": "V5-16:189",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "e90d94a0c0ac084a"
+    },
+    {
+      "item": "V5-16:190",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "c4be9db700b57667"
+    },
+    {
+      "item": "V5-16:191",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "9a811da694685e06"
+    },
+    {
+      "item": "V5-16:192",
+      "verdict": "not-proved",
+      "why": "native/prebuilt topology, npm platform matrix and missing-target diagnosis were not exercised: S35 covers Cargo workflow support in installed projects only, on macOS",
+      "checks": [],
+      "textSha": "6ad6c55c4f8eccf9"
+    },
+    {
+      "item": "V5-16:193",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "71a1543e85fd47a8"
+    },
+    {
+      "item": "V5-16:195",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "2bb4ab1634b68ca7"
+    },
+    {
+      "item": "V5-16:196",
+      "verdict": "not-proved",
+      "why": "native/prebuilt topology, npm platform matrix and missing-target diagnosis were not exercised: S35 covers Cargo workflow support in installed projects only, on macOS",
+      "checks": [],
+      "textSha": "255c51e2953d489c"
+    },
+    {
+      "item": "V5-16:197",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "f74513f8ad182d4f"
+    },
+    {
+      "item": "V5-16:199",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "0b5c3de6c85366aa"
+    },
+    {
+      "item": "V5-16:200",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "5243daffc3451915"
+    },
+    {
+      "item": "V5-16:201",
+      "verdict": "not-proved",
+      "why": "workstream-level objective (establish the current implementation of a whole area, prove an area at the claimed support level, run the combined end-to-end journey, decide delivery scope): S35 covers only the Cargo-workflow slice of it, so the objective as a whole is not established",
+      "checks": [],
+      "textSha": "293c40bdf4b1ae5f"
+    },
+    {
+      "item": "V5-16:202",
+      "verdict": "not-proved",
+      "why": "no profiling of a bottleneck and no baseline-vs-candidate measurement of a native or runner change was performed",
+      "checks": [],
+      "textSha": "ba9d7f6a8767160e"
+    },
+    {
+      "item": "V5-16:203",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "1c8fe336b86ec59d"
+    },
+    {
+      "item": "V5-16:204",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "3448b6aaa8ac9874"
+    },
+    {
+      "item": "V5-16:205",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "b8d50af780cba290"
+    },
+    {
+      "item": "V5-16:208",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "9fa9c523df3094d1"
+    },
+    {
+      "item": "V5-16:209",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "a580ab5ccc53fab3"
+    },
+    {
+      "item": "V5-16:211",
+      "verdict": "not-proved",
+      "why": "custom settings, profiles, concurrency, handoff and provenance policies of the verification path were not varied by S35",
+      "checks": [],
+      "textSha": "6761476bd46891b5"
+    },
+    {
+      "item": "V5-16:212",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "604ecf0a48e3ea3b"
+    },
+    {
+      "item": "V5-16:213",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "0916b83707a0ebf5"
+    },
+    {
+      "item": "V5-16:214",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "7a59b5308e7d1912"
+    },
+    {
+      "item": "V5-16:215",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "2e461ac0e235bdc2"
+    },
+    {
+      "item": "V5-16:216",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "499c7c952d559bab"
+    },
+    {
+      "item": "V5-16:217",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "0d2f32aa875f881c"
+    },
+    {
+      "item": "V5-16:218",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "d0024be279bf9cf5"
+    },
+    {
+      "item": "V5-16:219",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "3ce8004fef69c4a3"
+    },
+    {
+      "item": "V5-16:220",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "7934de283344a95c"
+    },
+    {
+      "item": "V5-16:221",
+      "verdict": "not-proved",
+      "why": "workstream-level objective (establish the current implementation of a whole area, prove an area at the claimed support level, run the combined end-to-end journey, decide delivery scope): S35 covers only the Cargo-workflow slice of it, so the objective as a whole is not established",
+      "checks": [],
+      "textSha": "72802964ebbbaf84"
+    },
+    {
+      "item": "V5-16:223",
+      "verdict": "not-proved",
+      "why": "only a fresh install of the candidate on one adapter set was run; the update path, omp skill loading and the accepted master revision were not exercised",
+      "checks": [],
+      "textSha": "e5a08d0a31d8f0fe"
+    },
+    {
+      "item": "V5-16:224",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "7d01b1b6031395dd"
+    },
+    {
+      "item": "V5-16:225",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "580a44b40296fb84"
+    },
+    {
+      "item": "V5-16:227",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "43519b72806ab16b"
+    },
+    {
+      "item": "V5-16:228",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "9eb679b34a001db6"
+    },
+    {
+      "item": "V5-16:229",
+      "verdict": "not-proved",
+      "why": "only a fresh install of the candidate on one adapter set was run; the update path, omp skill loading and the accepted master revision were not exercised",
+      "checks": [],
+      "textSha": "504048e8ca311bb5"
+    },
+    {
+      "item": "V5-16:230",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "2d922cecba992cae"
+    },
+    {
+      "item": "V5-16:231",
+      "verdict": "not-proved",
+      "why": "S35 drives the installed entry points (ukit CLI, project helpers, hook commands) and pins the Rust-path sources byte-identical from the pinned candidate commit to package to project, but it did not trace each Cargo operation call chain from the entry point to its owning caller",
+      "checks": [],
+      "textSha": "6fb22a7e306ad5f9"
+    },
+    {
+      "item": "V5-16:232",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "a29590757cd4bbcd"
+    },
+    {
+      "item": "V5-16:234",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "56c8375f18a626e8"
+    },
+    {
+      "item": "V5-16:235",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "6713bbc6e303d17f"
+    },
+    {
+      "item": "V5-16:236",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "56c96cbb28cb5363"
+    },
+    {
+      "item": "V5-16:237",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "5798fb6833cc5de9"
+    },
+    {
+      "item": "V5-16:238",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "2b0a89440a10a24a"
+    },
+    {
+      "item": "V5-16:241",
+      "verdict": "not-proved",
+      "why": "standalone crate, 3-member workspace, JS project with a nested crate and a src/bin target (S35.cargo-bin-target) are proved with real cargo, but the support level the workstream claims is wider: excluded/vendored crates, a root-package workspace, a mixed repo with a root Cargo.toml plus package.json and a workspace-inherited path dependency are not in any S35 fixture, so ownership at the claimed level is not established (independent audit 2026-12-16)",
+      "checks": [],
+      "textSha": "3d1a9ca56b42bb7b"
+    },
+    {
+      "item": "V5-16:253",
+      "verdict": "not-proved",
+      "why": "S35 labels its own observations cli/replay/import/cargo, but the item is about how the product captures or reports live vs replayed evidence; no product report surface was exercised for that",
+      "checks": [],
+      "textSha": "5b7778a1ec5460cd"
+    },
+    {
+      "item": "V5-16:255",
+      "verdict": "not-proved",
+      "why": "the plan selects the direct path dependent app for a core-lib edit and real cargo runs app's test, but no change to core-lib was in place when it ran, no counterfactual shows a broken dependent being caught, and the installed planner selects direct dependents only (one level): transitive dependents (core <- app <- cli) are neither supported nor exercised (independent audit 2026-12-16)",
+      "checks": [],
+      "textSha": "2ab9b0e290dada6d"
+    },
+    {
+      "item": "V5-16:258",
+      "verdict": "not-proved",
+      "why": "S35 labels its own observations cli/replay/import/cargo, but the item is about how the product captures or reports live vs replayed evidence; no product report surface was exercised for that",
+      "checks": [],
+      "textSha": "61cf9e907a6b0ac2"
+    },
+    {
+      "item": "V5-16:259",
+      "verdict": "not-proved",
+      "why": "S35 labels its own observations cli/replay/import/cargo, but the item is about how the product captures or reports live vs replayed evidence; no product report surface was exercised for that",
+      "checks": [],
+      "textSha": "d9f7557c26f71aed"
+    },
+    {
+      "item": "V5-16:261",
+      "verdict": "not-proved",
+      "why": "S35 measured targeted cargo feedback (exact commands, tests run, elapsed time cold/warm) but no baseline or stated latency target exists, so \"quick\" and the applicable integrated coverage level are not established",
+      "checks": [],
+      "textSha": "a8b03a220b81fddf"
+    },
+    {
+      "item": "V5-16:267",
+      "verdict": "not-proved",
+      "why": "acceptance case A26 (and the other A-references) is not defined anywhere in the repository; S35 records commands, output, scope and timing but cannot claim they satisfy an undefined acceptance case",
+      "checks": [],
+      "textSha": "b4ca71d8f4024477"
+    },
+    {
+      "item": "V5-16:269",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "c974b3a6f6a2590e"
+    },
+    {
+      "item": "V5-16:276",
+      "verdict": "not-proved",
+      "why": "S35 measured targeted cargo feedback (exact commands, tests run, elapsed time cold/warm) but no baseline or stated latency target exists, so \"quick\" and the applicable integrated coverage level are not established",
+      "checks": [],
+      "textSha": "37eb7ac0c12688e0"
+    },
+    {
+      "item": "V5-16:277",
+      "verdict": "not-proved",
+      "why": "only a fresh install of the candidate on one adapter set was run; the update path, omp skill loading and the accepted master revision were not exercised",
+      "checks": [],
+      "textSha": "318d5a6804c2cf89"
+    },
+    {
+      "item": "V5-16:289",
+      "verdict": "not-proved",
+      "why": "process/evidence instruction: the record is re-run on a candidate that contains every corrective change, but no product mechanism that invalidates an earlier accepted verification after an edit (instead of reusing it) was exercised, and Rust language guidance is observed only as skill selection, not guidance content (independent audit 2026-12-16)",
+      "checks": [],
+      "textSha": "148059c0b6ab2c53"
+    },
+    {
+      "item": "V5-16:291",
+      "verdict": "proved",
+      "why": "material inputs of the installed Rust path were changed one at a time in one workspace (a real `cargo generate-lockfile` Cargo.lock added, a crate rust-toolchain.toml added, an unrelated member gaining a path dependency with the lockfile regenerated, the gated feature removed from the manifest): the long-lived in-process plan module and a fresh verify-context CLI returned the new exact command list after each change; after each change real cargo executed every command of the new list with exit 0 and the expected libtest names, the installed triage CLI (its result cache no longer reuses a cargo recommendation) recommended the new first command, route-task --target (each input state routed as a fresh session) kept the rust skill with the new first command as next step, and the installed test-batches runner still detected cargo",
+      "checks": [
+        "S35.inputs-reevaluated",
+        "S35.inputs-actionable"
+      ],
+      "textSha": "9a44fb7601cba625",
+      "audit": {
+        "verdict": "accepted"
+      }
+    },
+    {
+      "item": "V5-16:292",
+      "verdict": "not-proved",
+      "why": "S35 labels its own observations cli/replay/import/cargo, but the item is about how the product captures or reports live vs replayed evidence; no product report surface was exercised for that",
+      "checks": [],
+      "textSha": "b02a717603cee0f4"
+    },
+    {
+      "item": "V5-16:296",
+      "verdict": "not-proved",
+      "why": "S35 labels its own observations cli/replay/import/cargo, but the item is about how the product captures or reports live vs replayed evidence; no product report surface was exercised for that",
+      "checks": [],
+      "textSha": "41fc34ca714f5ff4"
+    },
+    {
+      "item": "V5-16:299",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "713d90bcdf8e777b"
+    },
+    {
+      "item": "V5-16:300",
+      "verdict": "not-proved",
+      "why": "only a fresh install of the candidate on one adapter set was run; the update path, omp skill loading and the accepted master revision were not exercised",
+      "checks": [],
+      "textSha": "eedf0ef6e011c7a8"
+    },
+    {
+      "item": "V5-16:301",
+      "verdict": "not-proved",
+      "why": "workstream-level objective (establish the current implementation of a whole area, prove an area at the claimed support level, run the combined end-to-end journey, decide delivery scope): S35 covers only the Cargo-workflow slice of it, so the objective as a whole is not established",
+      "checks": [],
+      "textSha": "d417ad5b3ac145ff"
+    },
+    {
+      "item": "V5-16:302",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "0e9c00e788544a56"
+    },
+    {
+      "item": "V5-16:303",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "a2ff6841367a3272"
+    },
+    {
+      "item": "V5-16:304",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "dcc14f72d9b693f3"
+    },
+    {
+      "item": "V5-16:305",
+      "verdict": "not-proved",
+      "why": "no profiling of a bottleneck and no baseline-vs-candidate measurement of a native or runner change was performed",
+      "checks": [],
+      "textSha": "8e0abfc91f75c101"
+    },
+    {
+      "item": "V5-16:306",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "f815e86aa2f1c8b8"
+    },
+    {
+      "item": "V5-16:307",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "168e12a169dba666"
+    },
+    {
+      "item": "V5-16:308",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "c563da3b432be0f9"
+    },
+    {
+      "item": "V5-16:309",
+      "verdict": "not-proved",
+      "why": "no profiling of a bottleneck and no baseline-vs-candidate measurement of a native or runner change was performed",
+      "checks": [],
+      "textSha": "719c29696fd0bc50"
+    },
+    {
+      "item": "V5-16:310",
+      "verdict": "not-proved",
+      "why": "no profiling of a bottleneck and no baseline-vs-candidate measurement of a native or runner change was performed",
+      "checks": [],
+      "textSha": "7c0686475e3dcf7c"
+    },
+    {
+      "item": "V5-16:313",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "d88b249c6d501182"
+    },
+    {
+      "item": "V5-16:314",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "dbef0122edd4fd50"
+    },
+    {
+      "item": "V5-16:315",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "3621875bdfb01760"
+    },
+    {
+      "item": "V5-16:319",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "16c4ff2861212483"
+    },
+    {
+      "item": "V5-16:321",
+      "verdict": "not-proved",
+      "why": "workstream-level objective (establish the current implementation of a whole area, prove an area at the claimed support level, run the combined end-to-end journey, decide delivery scope): S35 covers only the Cargo-workflow slice of it, so the objective as a whole is not established",
+      "checks": [],
+      "textSha": "de38a0c630529f43"
+    },
+    {
+      "item": "V5-16:322",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "13ee94ecac3a425c"
+    },
+    {
+      "item": "V5-16:324",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "9685fc6360e23a7b"
+    },
+    {
+      "item": "V5-16:325",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "a6f74586ea830797"
+    },
+    {
+      "item": "V5-16:328",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "daf07e5d5ac09790"
+    },
+    {
+      "item": "V5-16:329",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "43be6d07a9bea8f7"
+    },
+    {
+      "item": "V5-16:330",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "9c7e3909b6d5fb17"
+    },
+    {
+      "item": "V5-16:331",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "76c55e44519349b3"
+    },
+    {
+      "item": "V5-16:332",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "945a52e885e66f00"
+    },
+    {
+      "item": "V5-16:333",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "26aa81282051a0c9"
+    },
+    {
+      "item": "V5-16:337",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "96f2580ef76861f8"
+    },
+    {
+      "item": "V5-16:338",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "e9db47e9cb1ca8fb"
+    },
+    {
+      "item": "V5-16:341",
+      "verdict": "not-proved",
+      "why": "workstream-level objective (establish the current implementation of a whole area, prove an area at the claimed support level, run the combined end-to-end journey, decide delivery scope): S35 covers only the Cargo-workflow slice of it, so the objective as a whole is not established",
+      "checks": [],
+      "textSha": "0f07a6c63b3563e1"
+    },
+    {
+      "item": "V5-16:342",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "aeae3e6500c25031"
+    },
+    {
+      "item": "V5-16:346",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "b0bd7150dabe1a0d"
+    },
+    {
+      "item": "V5-16:347",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "24d5903b410a1cc4"
+    },
+    {
+      "item": "V5-16:348",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "84ecef62cd76b426"
+    },
+    {
+      "item": "V5-16:349",
+      "verdict": "not-proved",
+      "why": "native/prebuilt topology, npm platform matrix and missing-target diagnosis were not exercised: S35 covers Cargo workflow support in installed projects only, on macOS",
+      "checks": [],
+      "textSha": "dc61a5b6c9e6ba87"
+    },
+    {
+      "item": "V5-16:350",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "f56fa4ba70e1829c"
+    },
+    {
+      "item": "V5-16:351",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "e31c617752f31038"
+    },
+    {
+      "item": "V5-16:352",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "37ddfc948c7c544b"
+    },
+    {
+      "item": "V5-16:353",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "75da1369f14ebae4"
+    },
+    {
+      "item": "V5-16:354",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "12f9a2b3e2c622a4"
+    },
+    {
+      "item": "V5-16:355",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "19a8e3a7b6cee81e"
+    },
+    {
+      "item": "V5-16:356",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "ab564b565240edb1"
+    },
+    {
+      "item": "V5-16:357",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "a72b640348439173"
+    },
+    {
+      "item": "V5-16:358",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "304b54ff1350eb0a"
+    },
+    {
+      "item": "V5-16:359",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "aa0b97d6c87d9aaa"
+    },
+    {
+      "item": "V5-16:360",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "bf5a20023dd8d836"
+    },
+    {
+      "item": "V5-16:361",
+      "verdict": "not-proved",
+      "why": "workstream-level objective (establish the current implementation of a whole area, prove an area at the claimed support level, run the combined end-to-end journey, decide delivery scope): S35 covers only the Cargo-workflow slice of it, so the objective as a whole is not established",
+      "checks": [],
+      "textSha": "7e05b8782093e670"
+    },
+    {
+      "item": "V5-16:362",
+      "verdict": "not-proved",
+      "why": "native/prebuilt topology, npm platform matrix and missing-target diagnosis were not exercised: S35 covers Cargo workflow support in installed projects only, on macOS",
+      "checks": [],
+      "textSha": "6a14f7e604948993"
+    },
+    {
+      "item": "V5-16:368",
+      "verdict": "not-proved",
+      "why": "native/prebuilt topology, npm platform matrix and missing-target diagnosis were not exercised: S35 covers Cargo workflow support in installed projects only, on macOS",
+      "checks": [],
+      "textSha": "0b1a3eef5e6292eb"
+    },
+    {
+      "item": "V5-16:369",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "c8e227b68c4af8bd"
+    },
+    {
+      "item": "V5-16:370",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "61ee26fdedd7c0db"
+    },
+    {
+      "item": "V5-16:372",
+      "verdict": "not-proved",
+      "why": "native/prebuilt topology, npm platform matrix and missing-target diagnosis were not exercised: S35 covers Cargo workflow support in installed projects only, on macOS",
+      "checks": [],
+      "textSha": "13f75acb79761700"
+    },
+    {
+      "item": "V5-16:373",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "ae2a59f28705a634"
+    },
+    {
+      "item": "V5-16:374",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "d9d210af04dab7c5"
+    },
+    {
+      "item": "V5-16:375",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "27ff5af7471c6322"
+    },
+    {
+      "item": "V5-16:376",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "cfdd30c60db6689f"
+    },
+    {
+      "item": "V5-16:377",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "1ebf0419006092cd"
+    },
+    {
+      "item": "V5-16:378",
+      "verdict": "not-proved",
+      "why": "native/prebuilt topology, npm platform matrix and missing-target diagnosis were not exercised: S35 covers Cargo workflow support in installed projects only, on macOS",
+      "checks": [],
+      "textSha": "57fc433d71645403"
+    },
+    {
+      "item": "V5-16:379",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "f1b932e969b7971c"
+    },
+    {
+      "item": "V5-16:387",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "cf16ae978a5f2dc9"
+    },
+    {
+      "item": "V5-16:388",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "622417280b96d0e2"
+    },
+    {
+      "item": "V5-16:389",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "0a73fb48bea304cf"
+    },
+    {
+      "item": "V5-16:391",
+      "verdict": "not-proved",
+      "why": "native/prebuilt topology, npm platform matrix and missing-target diagnosis were not exercised: S35 covers Cargo workflow support in installed projects only, on macOS",
+      "checks": [],
+      "textSha": "61be038800e8435d"
+    },
+    {
+      "item": "V5-16:393",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "0dd4d98383bf88fb"
+    },
+    {
+      "item": "V5-16:395",
+      "verdict": "not-proved",
+      "why": "native/prebuilt topology, npm platform matrix and missing-target diagnosis were not exercised: S35 covers Cargo workflow support in installed projects only, on macOS",
+      "checks": [],
+      "textSha": "24eb0cd8fac9cc20"
+    },
+    {
+      "item": "V5-16:397",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "45cc584a552e9611"
+    },
+    {
+      "item": "V5-16:398",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "5eadf95022557421"
+    },
+    {
+      "item": "V5-16:399",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "1e3771b5c19a8536"
+    },
+    {
+      "item": "V5-16:401",
+      "verdict": "not-proved",
+      "why": "workstream-level objective (establish the current implementation of a whole area, prove an area at the claimed support level, run the combined end-to-end journey, decide delivery scope): S35 covers only the Cargo-workflow slice of it, so the objective as a whole is not established",
+      "checks": [],
+      "textSha": "56b67d0f18277572"
+    },
+    {
+      "item": "V5-16:402",
+      "verdict": "not-proved",
+      "why": "no profiling of a bottleneck and no baseline-vs-candidate measurement of a native or runner change was performed",
+      "checks": [],
+      "textSha": "4232ffb9a05e6b78"
+    },
+    {
+      "item": "V5-16:405",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "47558ba8fad35c92"
+    },
+    {
+      "item": "V5-16:406",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "0d8e6423a0d5ed32"
+    },
+    {
+      "item": "V5-16:409",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "6f7f29a882ce9d3a"
+    },
+    {
+      "item": "V5-16:410",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "bcf7f166d4132ca6"
+    },
+    {
+      "item": "V5-16:411",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "8930d32ac701d102"
+    },
+    {
+      "item": "V5-16:412",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "e2f79fd25ab5cadb"
+    },
+    {
+      "item": "V5-16:413",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "4c3ff13d301a8ecd"
+    },
+    {
+      "item": "V5-16:414",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "226130f71a284cab"
+    },
+    {
+      "item": "V5-16:415",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "e2039b77e3ff6d2c"
+    },
+    {
+      "item": "V5-16:416",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "c7cdddba644236aa"
+    },
+    {
+      "item": "V5-16:417",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "c77a07511d7244bb"
+    },
+    {
+      "item": "V5-16:418",
+      "verdict": "not-proved",
+      "why": "no profiling of a bottleneck and no baseline-vs-candidate measurement of a native or runner change was performed",
+      "checks": [],
+      "textSha": "2f53c2a7f9e981ae"
+    },
+    {
+      "item": "V5-16:419",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "57ac40a51a978b9a"
+    },
+    {
+      "item": "V5-16:420",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "0f64a623e2d20084"
+    },
+    {
+      "item": "V5-16:421",
+      "verdict": "not-proved",
+      "why": "workstream-level objective (establish the current implementation of a whole area, prove an area at the claimed support level, run the combined end-to-end journey, decide delivery scope): S35 covers only the Cargo-workflow slice of it, so the objective as a whole is not established",
+      "checks": [],
+      "textSha": "6aa501b66329e419"
+    },
+    {
+      "item": "V5-16:423",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "2ab7fdd68cc11965"
+    },
+    {
+      "item": "V5-16:425",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "21c16b62c7157c9e"
+    },
+    {
+      "item": "V5-16:426",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "d8d758fc3150c33e"
+    },
+    {
+      "item": "V5-16:427",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "924d00ecda3117db"
+    },
+    {
+      "item": "V5-16:428",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "7caecb0218563edb"
+    },
+    {
+      "item": "V5-16:429",
+      "verdict": "not-proved",
+      "why": "only a fresh install of the candidate on one adapter set was run; the update path, omp skill loading and the accepted master revision were not exercised",
+      "checks": [],
+      "textSha": "f236255c3e101999"
+    },
+    {
+      "item": "V5-16:430",
+      "verdict": "not-proved",
+      "why": "native/prebuilt topology, npm platform matrix and missing-target diagnosis were not exercised: S35 covers Cargo workflow support in installed projects only, on macOS",
+      "checks": [],
+      "textSha": "341c2d14f555dde4"
+    },
+    {
+      "item": "V5-16:433",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "0cd2567a7c5aabe2"
+    },
+    {
+      "item": "V5-16:434",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "8143e598ffef14e6"
+    },
+    {
+      "item": "V5-16:435",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "14f246e2cc67ffa7"
+    },
+    {
+      "item": "V5-16:436",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "5f2b7f31ccc6de5a"
+    },
+    {
+      "item": "V5-16:437",
+      "verdict": "not-proved",
+      "why": "native/prebuilt topology, npm platform matrix and missing-target diagnosis were not exercised: S35 covers Cargo workflow support in installed projects only, on macOS",
+      "checks": [],
+      "textSha": "827399466858ce59"
+    },
+    {
+      "item": "V5-16:438",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "d34a1f7fd00a64e8"
+    },
+    {
+      "item": "V5-16:439",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "8a152faeb1aa2f26"
+    },
+    {
+      "item": "V5-16:441",
+      "verdict": "not-proved",
+      "why": "workstream-level objective (establish the current implementation of a whole area, prove an area at the claimed support level, run the combined end-to-end journey, decide delivery scope): S35 covers only the Cargo-workflow slice of it, so the objective as a whole is not established",
+      "checks": [],
+      "textSha": "012f5ddc2d1c1982"
+    },
+    {
+      "item": "V5-16:442",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "1bd505cc4fed3e14"
+    },
+    {
+      "item": "V5-16:443",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "498d652e37c3a78f"
+    },
+    {
+      "item": "V5-16:446",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "2b03b8519debdff2"
+    },
+    {
+      "item": "V5-16:447",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "aa7982d69c789cc7"
+    },
+    {
+      "item": "V5-16:448",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "42fce1c9db2a70d5"
+    },
+    {
+      "item": "V5-16:449",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "251aef17c2e86c0c"
+    },
+    {
+      "item": "V5-16:450",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "a5c7bc68b5063ec9"
+    },
+    {
+      "item": "V5-16:451",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "8c78aece4a78a766"
+    },
+    {
+      "item": "V5-16:452",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "e04aff6265cbe02d"
+    },
+    {
+      "item": "V5-16:453",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "2042ca7b3e3bcd35"
+    },
+    {
+      "item": "V5-16:454",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "900b14d56913af7b"
+    },
+    {
+      "item": "V5-16:455",
+      "verdict": "not-proved",
+      "why": "S35 labels its own observations cli/replay/import/cargo, but the item is about how the product captures or reports live vs replayed evidence; no product report surface was exercised for that",
+      "checks": [],
+      "textSha": "147dce165277b359"
+    },
+    {
+      "item": "V5-16:456",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "bc7265907c2c44ed"
+    },
+    {
+      "item": "V5-16:457",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "f65892a28eb51a3a"
+    },
+    {
+      "item": "V5-16:458",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "82b9f2ed94459324"
+    },
+    {
+      "item": "V5-16:459",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "e4548f630406e32c"
+    },
+    {
+      "item": "V5-16:460",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "3bd76d7ec4e31dcd"
+    },
+    {
+      "item": "V5-16:461",
+      "verdict": "not-proved",
+      "why": "workstream-level objective (establish the current implementation of a whole area, prove an area at the claimed support level, run the combined end-to-end journey, decide delivery scope): S35 covers only the Cargo-workflow slice of it, so the objective as a whole is not established",
+      "checks": [],
+      "textSha": "f8605e2fb4f6ed1a"
+    },
+    {
+      "item": "V5-16:462",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "cb840ff2c5a5d109"
+    },
+    {
+      "item": "V5-16:469",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "6acfeef28e331b88"
+    },
+    {
+      "item": "V5-16:470",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "14ea518f70e14d8a"
+    },
+    {
+      "item": "V5-16:471",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "6e45e89d3994dcb9"
+    },
+    {
+      "item": "V5-16:481",
+      "verdict": "not-proved",
+      "why": "workstream-level objective (establish the current implementation of a whole area, prove an area at the claimed support level, run the combined end-to-end journey, decide delivery scope): S35 covers only the Cargo-workflow slice of it, so the objective as a whole is not established",
+      "checks": [],
+      "textSha": "bcdd0d6dd49788e5"
+    },
+    {
+      "item": "V5-16:482",
+      "verdict": "not-proved",
+      "why": "acceptance case A26 (and the other A-references) is not defined anywhere in the repository; S35 records commands, output, scope and timing but cannot claim they satisfy an undefined acceptance case",
+      "checks": [],
+      "textSha": "b3cdac9e27ea35d5"
+    },
+    {
+      "item": "V5-16:483",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "23baf0220298b57d"
+    },
+    {
+      "item": "V5-16:485",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "806c0a4ec2738d88"
+    },
+    {
+      "item": "V5-16:487",
+      "verdict": "not-proved",
+      "why": "S35 labels its own observations cli/replay/import/cargo, but the item is about how the product captures or reports live vs replayed evidence; no product report surface was exercised for that",
+      "checks": [],
+      "textSha": "f790bbccbbe1ad2a"
+    },
+    {
+      "item": "V5-16:488",
+      "verdict": "not-proved",
+      "why": "S35 measured targeted cargo feedback (exact commands, tests run, elapsed time cold/warm) but no baseline or stated latency target exists, so \"quick\" and the applicable integrated coverage level are not established",
+      "checks": [],
+      "textSha": "bc057858159c8b74"
+    },
+    {
+      "item": "V5-16:490",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "deadf73aca11b066"
+    },
+    {
+      "item": "V5-16:491",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "f27a79663d564e0c"
+    },
+    {
+      "item": "V5-16:492",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "c2014568966259dc"
+    },
+    {
+      "item": "V5-16:493",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "c83987c8eafc456b"
+    },
+    {
+      "item": "V5-16:494",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "176209907f52d32d"
+    },
+    {
+      "item": "V5-16:495",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "fc402dd25a6efc52"
+    },
+    {
+      "item": "V5-16:498",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "50c93dbe703774a0"
+    },
+    {
+      "item": "V5-16:499",
+      "verdict": "not-proved",
+      "why": "no S35 check covers the specific subject of this item (it is a process/conduct/reporting instruction, a heading, a generic acceptance wording, or needs a live host turn, a native/prebuilt artifact, an update path, a release, another platform or a benchmark this installed harness did not produce)",
+      "checks": [],
+      "textSha": "260f2489cd3e8c56"
+    }
+  ],
+  "totals": {
+    "checks": 21,
+    "passed": 20,
+    "findings": 1,
+    "proved": 1,
+    "notProved": 306
+  },
+  "limits": [
+    "Observations are \"cli\" (installed CLI/helper process), \"replay\" (hook payload piped to the installed hook command), \"import\" (installed project module called in-process) or \"cargo\" (real cargo process): no live Claude Code, Codex or omp model turn.",
+    "omp was not exercised: its skill loading from .claude/skills (claude provider) is not observed; Codex is covered by the route-task --adapter codex CLI and the .codex/skills symlink only.",
+    "macOS only, one Node version, one Rust toolchain; cargo ran offline with an isolated CARGO_HOME but read the machine's rustup toolchain (RUSTUP_HOME); fixtures have no crates.io dependencies.",
+    "Fresh install of the candidate only; the `ukit update` path from a predecessor was not run.",
+    "Timings (elapsedMs per cargo command, cold then warm) are recorded but there is no baseline or latency target, so no \"quick\"/\"faster\" claim is made; no profiling or native/prebuilt artifact was exercised.",
+    "Fixtures carry a `/target` .gitignore as `cargo new` creates; `ukit install` itself does not add /target to .gitignore, and without it the index/project-intel would include target/ files (observed during preparation, not fixed).",
+    "Rust `mod` declarations are not indexed as symbols (finding check S35.index-mod-symbols); module files and their items are.",
+    "The rust prompt signal for a named `.rs` file is a file-token rule (no host label, URL segment or bare docs.rs); it is not gated on Rust evidence in the project, so a prompt naming e.g. `src/x.rs` in a non-Rust project still adds the rust skill.",
+    "Dependents are selected one level deep (direct path dependents); transitive dependents and a broken-dependent counterfactual were not exercised."
+  ],
+  "audit": {
+    "by": "independent read-only reviewer, 2026-12-16",
+    "head": "5643d9ed458d57789fd13c0d2a9b75b4a3a1fd53",
+    "rule": "only items with verdict proved AND audit.verdict accepted close a ledger item",
+    "accepted": 1,
+    "rejected": 0
+  }
+}

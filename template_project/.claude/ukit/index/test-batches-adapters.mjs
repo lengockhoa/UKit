@@ -155,6 +155,160 @@ const pytest = {
   },
 };
 
+// ------------------------------------------------------------------ cargo (Rust)
+
+const CARGO_SKIP_DIRS = new Set(['target', '.git', 'node_modules', '.cache', '.ukit', '.claude']);
+const RUST_TEST_ATTR = /#\[\s*(?:[\w:]+::)?test\b/;
+
+// `name = "x"` under [package]; null for a virtual workspace manifest.
+export function parseCargoPackageName(toml) {
+  const m = /^\[package\][^[]*?^\s*name\s*=\s*"([^"]+)"/ms.exec(String(toml));
+  return m ? m[1] : null;
+}
+
+// Result lines of libtest. A `Running <kind> <path> (...)` header (also `Doc-tests <crate>`) names the target the
+// following `test <name> ... <status>` rows belong to; `test result: ok. N passed; M failed; ...` closes it.
+export function parseCargoTestOutput(stdout) {
+  const results = [];
+  const summaries = [];
+  const fileErrors = [];
+  let file = null;
+  const map = { ok: 'passed', FAILED: 'failed', ignored: 'skipped' };
+  for (const raw of String(stdout).split(/\r?\n/)) {
+    const line = raw.trim();
+    const run = /^Running\s+(?:unittests\s+)?(\S+\.rs)\b/.exec(line);
+    if (run) { file = toPosix(run[1]); continue; }
+    const doc = /^Doc-tests\s+(\S+)/.exec(line);
+    if (doc) { file = `doctest:${doc[1]}`; continue; }
+    // Doc-test names carry spaces (`src/lib.rs - add (line 3)`): match up to the ` ... <status>` separator.
+    const t = /^test\s+(.+?)\s+\.\.\.\s+(ok|FAILED|ignored)\b/.exec(line);
+    if (t && file) { results.push({ id: `${file}::${t[1]}`, file, outcome: map[t[2]] }); continue; }
+    const r = /^test result:\s+(ok|FAILED)\.\s+(\d+)\s+passed;\s+(\d+)\s+failed;\s+(\d+)\s+ignored/.exec(line);
+    if (r) { summaries.push({ file, ok: r[1] === 'ok', passed: Number(r[2]), failed: Number(r[3]), ignored: Number(r[4]) }); continue; }
+    const ce = /^error(?:\[E\d+\])?:\s+(.*)/.exec(line);
+    if (ce && /could not compile|test failed/.test(ce[1])) fileErrors.push({ file: file ?? '', message: ce[1] });
+  }
+  // A summary reporting failures with no matching `FAILED` row (output truncated, panic in harness) must not read as green.
+  for (const sm of summaries) {
+    const seen = results.filter((x) => x.file === sm.file && x.outcome === 'failed').length;
+    for (let i = seen; i < sm.failed; i += 1) results.push({ id: `${sm.file}::<unnamed failure ${i + 1}>`, file: sm.file, outcome: 'failed' });
+  }
+  return { results, summaries, fileErrors };
+}
+
+function walkCrates(root) {
+  const crates = [];
+  const walk = (dir, depth) => {
+    let entries; try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
+    if (entries.some((e) => e.isFile() && e.name === 'Cargo.toml')) {
+      const name = parseCargoPackageName(readText(path.join(dir, 'Cargo.toml')) ?? '');
+      if (name) crates.push({ dir, name });
+    }
+    if (depth >= 6) return;
+    for (const e of entries) if (e.isDirectory() && !CARGO_SKIP_DIRS.has(e.name) && !e.name.startsWith('.')) walk(path.join(dir, e.name), depth + 1);
+  };
+  walk(root, 0);
+  return crates;
+}
+
+function rustFilesUnder(dir) {
+  const out = [];
+  const walk = (d) => {
+    let entries; try { entries = fs.readdirSync(d, { withFileTypes: true }); } catch { return; }
+    for (const e of entries) {
+      const full = path.join(d, e.name);
+      if (e.isDirectory()) { if (!CARGO_SKIP_DIRS.has(e.name)) walk(full); } else if (e.name.endsWith('.rs')) out.push(full);
+    }
+  };
+  walk(dir);
+  return out;
+}
+
+// Test targets of one crate: tests/<name>.rs or tests/<name>/main.rs holding a #[test]; plus the unit-test entry
+// (src/lib.rs, else src/main.rs) when any src file holds a #[test].
+export function discoverCargoTargets(root, crate) {
+  const targets = [];
+  const testsDir = path.join(crate.dir, 'tests');
+  let entries = []; try { entries = fs.readdirSync(testsDir, { withFileTypes: true }); } catch { /* no tests/ */ }
+  for (const e of entries) {
+    const file = e.isFile() && e.name.endsWith('.rs') ? path.join(testsDir, e.name) : e.isDirectory() ? path.join(testsDir, e.name, 'main.rs') : null;
+    if (!file || !RUST_TEST_ATTR.test(readText(file) ?? '')) continue;
+    targets.push({ file: rel(root, file), crate: crate.name, kind: 'test', name: e.isFile() ? e.name.slice(0, -3) : e.name });
+  }
+  if (rustFilesUnder(path.join(crate.dir, 'src')).some((f) => RUST_TEST_ATTR.test(readText(f) ?? ''))) {
+    const lib = path.join(crate.dir, 'src', 'lib.rs');
+    const kind = fs.existsSync(lib) ? 'lib' : 'bin';
+    targets.push({ file: rel(root, kind === 'lib' ? lib : path.join(crate.dir, 'src', 'main.rs')), crate: crate.name, kind, name: crate.name });
+  }
+  return targets;
+}
+
+const cargoTargets = (ctx, files) => {
+  const wanted = new Set(files);
+  return walkCrates(ctx.root).flatMap((c) => discoverCargoTargets(ctx.root, c)).filter((t) => wanted.has(t.file));
+};
+
+// Cargo has no report file: this wrapper runs it, tees stdout into the report path and maps the libtest
+// failure exit (101) onto 1 so test failures stay "complete" while build errors / signals do not.
+const CARGO_WRAPPER = `const { spawnSync } = require('child_process');
+const fs = require('fs');
+const [report, ...argv] = process.argv.slice(1);
+const r = spawnSync('cargo', argv, { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] });
+const err = r.stderr || '';
+process.stderr.write(err);
+// Cargo prints each target header ("Running <path>", "Doc-tests <crate>") on stderr and libtest prints that
+// target's "running N tests" block on stdout, in the same order: re-attach the k-th header to the k-th block so
+// every result row keeps its target. Stderr error lines (compile/toolchain) are kept for the diagnosis.
+const headers = err.split(/\\r?\\n/).map((l) => l.trim()).filter((l) => /^(Running|Doc-tests)\\s/.test(l));
+const errors = err.split(/\\r?\\n/).map((l) => l.trim()).filter((l) => /^error(\\[E\\d+\\])?:/.test(l));
+let k = 0;
+const merged = (r.stdout || '').split('\\n').map((l) => (/^running \\d+ tests?$/.test(l.trim()) && k < headers.length ? headers[k++] + '\\n' + l : l)).join('\\n');
+fs.writeFileSync(report, merged + (errors.length ? '\\n' + errors.join('\\n') + '\\n' : '') + (r.error ? '\\nerror: ' + r.error.message + '\\n' : ''));
+process.stdout.write(r.stdout || '');
+process.exit(r.error ? 127 : r.status === 101 ? 1 : (r.status ?? 2));
+`;
+
+const cargo = {
+  name: 'cargo',
+  discover(ctx) {
+    // A version probe is cheap: bound it so a stuck rustup shim (toolchain lock/download) cannot stall discovery.
+    const ver = run('cargo', ['--version'], { cwd: ctx.root, timeoutMs: 30 * 1000 });
+    const version = (`${ver.stdout}`.match(/cargo\s+([\d.]+)/) ?? [])[1] ?? null;
+    const crates = walkCrates(ctx.root);
+    if (!crates.length) return { ok: false, version, error: 'no Cargo package found (Cargo.toml with a [package] name)' };
+    const files = [...new Set(crates.flatMap((c) => discoverCargoTargets(ctx.root, c).map((t) => t.file)))].sort();
+    // Case ids are not listable without compiling: file-level batching (tests: null).
+    return { ok: true, version, files, tests: null };
+  },
+  batchCommand(ctx, files, report) {
+    const targets = cargoTargets(ctx, files);
+    const args = ['test', '--no-fail-fast'];
+    for (const c of [...new Set(targets.map((t) => t.crate))]) args.push('-p', c);
+    for (const t of targets) {
+      if (t.kind === 'test') args.push('--test', t.name);
+      else if (t.kind === 'lib' && !args.includes('--lib')) args.push('--lib');
+      else if (t.kind === 'bin' && !args.includes('--bins')) args.push('--bins');
+    }
+    args.push(...ctx.extra);
+    return { cmd: process.execPath, args: ['-e', CARGO_WRAPPER, report, ...args], env: {} };
+  },
+  parseReport(ctx, files, report) {
+    const text = readText(report);
+    if (text == null) return { ok: false, results: [], fileErrors: [], error: 'no result file written (cargo died before finishing?)' };
+    // V5-16 L287: an unavailable cargo/rustup toolchain is reported as such, never as a run with zero failures.
+    const missing = /error: spawn(?:Sync)? cargo (ENOENT|EACCES)/.exec(text);
+    const rustup = /error: (?:no override and no default toolchain|rustup could not choose a version of cargo|toolchain '[^']+' is not installed)[^\n]*/.exec(text);
+    if (missing || rustup) {
+      return { ok: false, results: [], fileErrors: [], error: missing ? `cargo toolchain unavailable (${missing[1]}): install Rust via rustup and make cargo reachable on PATH` : `cargo toolchain unavailable: ${rustup[0].replace(/^error:\s*/, '')}; run rustup default stable or install the pinned toolchain` };
+    }
+    const parsed = parseCargoTestOutput(text);
+    if (!parsed.results.length && !parsed.summaries.length && parsed.fileErrors.length) {
+      return { ok: false, results: [], fileErrors: parsed.fileErrors, error: `cargo test did not run any test: ${parsed.fileErrors[0].message}` };
+    }
+    return { ok: true, results: parsed.results, fileErrors: parsed.fileErrors };
+  },
+};
+
 // ------------------------------------------------------------------ vitest / jest (shared JSON report shape)
 
 // Explains the common "framework not installed locally" failure instead of a bare npx error.
@@ -162,9 +316,16 @@ function missingHint(ctx, name) {
   return fs.existsSync(path.join(ctx.root, 'node_modules', name)) ? '' : ` — ${name} is not installed locally (no node_modules/${name}); install project dependencies first`;
 }
 
-function nodeBin(ctx, name, entry) {
+// win32: Node >= 18.20.2/20.12.2 refuses to spawn a .cmd/.bat without a shell (EINVAL, CVE-2024-27980), so `npx.cmd`
+// can never start there. Run npm's own npx-cli.js (shipped next to node.exe on Windows) with this node instead.
+export function nodeBin(ctx, name, entry, { platform = process.platform, execPath = process.execPath, exists = fs.existsSync } = {}) {
   const local = path.join(ctx.root, 'node_modules', name, entry);
-  return fs.existsSync(local) ? { cmd: process.execPath, pre: [local] } : { cmd: process.platform === 'win32' ? 'npx.cmd' : 'npx', pre: ['--no-install', name] };
+  if (exists(local)) return { cmd: execPath, pre: [local] };
+  if (platform === 'win32') {
+    const npxCli = path.join(path.dirname(execPath), 'node_modules', 'npm', 'bin', 'npx-cli.js');
+    if (exists(npxCli)) return { cmd: execPath, pre: [npxCli, '--no-install', name] };
+  }
+  return { cmd: platform === 'win32' ? 'npx.cmd' : 'npx', pre: ['--no-install', name] };
 }
 
 // Jest-compatible JSON (vitest --reporter=json mirrors it): testResults[].name = file, assertionResults[].
@@ -183,7 +344,13 @@ export function parseJestLikeReport(root, files, json) {
     const asserts = suite.assertionResults ?? [];
     for (const a of asserts) {
       const id = `${file} > ${[...(a.ancestorTitles ?? []), a.title].join(' > ')}`;
-      results.push({ id, file, outcome: map[a.status] ?? 'error' });
+      // A passed test that needed a retry: vitest keeps the earlier failures in failureMessages; jest-circus clears them
+      // and reports invocations > 1 (plus retryReasons with logErrorsBeforeRetry). The failed attempt(s) are kept apart
+      // from the final outcome, never merged into a clean pass (requirements 351-353).
+      const failedAttempts = a.status === 'passed'
+        ? Math.max(Array.isArray(a.failureMessages) ? a.failureMessages.length : 0, Number.isInteger(a.invocations) ? a.invocations - 1 : 0, Array.isArray(a.retryReasons) ? a.retryReasons.length : 0)
+        : 0;
+      results.push({ id, file, outcome: map[a.status] ?? 'error', ...(failedAttempts > 0 ? { flaky: { attempts: failedAttempts + 1, initial: 'failed' } } : {}) });
     }
     if (suite.status === 'failed' && suite.message && !asserts.some((a) => a.status === 'failed')) {
       fileErrors.push({ file, message: tail(suite.message, 600) });
@@ -205,6 +372,7 @@ const vitest = {
     try { fileList = JSON.parse(fs.readFileSync(filesOut, 'utf8')); } catch { /* handled below */ }
     if (!Array.isArray(fileList)) return { ok: false, version, error: `vitest list --filesOnly failed (exit ${fr.code})${missingHint(ctx, 'vitest')}:\n${tail(fr.stdout + fr.stderr)}` };
     const files = [...new Set(fileList.map((r) => rel(ctx.root, r.file)))].sort();
+    if (ctx.filesOnly) return { ok: true, version, files, tests: null }; // UVE plan: the file universe is enough
     // Case ids: `vitest list` collects (imports) files; skipped/todo cases are not listed — they are reported, not lost.
     const listOut = path.join(ctx.tmpDir, 'vitest-list.json');
     run(bin.cmd, [...bin.pre, 'list', `--json=${listOut}`, ...ctx.extra], { cwd: ctx.root });
@@ -215,8 +383,11 @@ const vitest = {
   },
   batchCommand(ctx, files, report) {
     const bin = nodeBin(ctx, 'vitest', 'vitest.mjs');
-    return { cmd: bin.cmd, args: [...bin.pre, 'run', ...files, '--reporter=json', `--outputFile=${report}`, ...(workersOf(ctx) > 1 ? [`--maxWorkers=${workersOf(ctx)}`, '--minWorkers=1'] : ['--no-file-parallelism']), '--passWithNoTests', ...ctx.extra], env: {} };
+    return { cmd: bin.cmd, args: [...bin.pre, 'run', ...files, '--reporter=json', `--outputFile=${report}`, ...(workersOf(ctx) > 1 ? [`--maxWorkers=${workersOf(ctx)}`, '--minWorkers=1'] : ['--no-file-parallelism']), '--passWithNoTests', ...(ctx.reuse ? this.reuseArgs : []), ...ctx.extra], env: {} };
   },
+  // Persistent worker: ONE forked worker runs every file of the batch with module/global state shared (no isolate).
+  // Only used for batches the planner marked `reuse`; the runner verifies hygiene and falls back to a fresh process.
+  reuseArgs: ['--pool=forks', '--poolOptions.forks.singleFork', '--poolOptions.forks.isolate=false'],
   parseReport(ctx, files, report) {
     const text = readText(report);
     if (text == null) return { ok: false, results: [], fileErrors: [], error: 'no JSON report written' };
@@ -265,4 +436,65 @@ if (out) {
 }
 `;
 
-export const ADAPTERS = Object.freeze({ pytest, vitest, jest });
+export const ADAPTERS = Object.freeze({ pytest, vitest, jest, cargo });
+
+// ------------------------------------------------------------------ capability manifests (UVE worker protocol v1)
+//
+// Declarative per-adapter facts the planner/worker protocol may rely on. Unknown or false = the conservative
+// answer: `reuseSafe` false means "run in a fresh process" (a process may only be reused for several actions
+// when the adapter explicitly proves test state cannot leak between them). Frozen; read via adapterManifest().
+const manifest = (m) => Object.freeze({ protocol: 1, implemented: true, ...m, discovery: Object.freeze(m.discovery), execution: Object.freeze(m.execution), isolation: Object.freeze(m.isolation), instrumentation: Object.freeze(m.instrumentation), control: Object.freeze(m.control) });
+const NO_CONTROL = { cancel: 'process-tree-kill', timeout: 'process-tree-kill', progress: false, structuredResult: false };
+
+export const ADAPTER_MANIFESTS = Object.freeze({
+  vitest: manifest({
+    discovery: { granularity: 'case', cost: 'imports-files' },
+    execution: { granularity: 'file', selectsIds: false },
+    isolation: { default: 'process-per-batch', fileIsolation: 'worker-per-file', reuseSafe: false, reason: 'module/global state may leak when pools or isolate are relaxed' },
+    instrumentation: { coverage: 'v8/istanbul (opt-in via ctx.extra)', dependencyGraph: false },
+    control: { cancel: 'process-tree-kill', timeout: 'process-tree-kill', progress: false, structuredResult: 'json-report' },
+  }),
+  jest: manifest({
+    discovery: { granularity: 'file', cost: 'static' },
+    execution: { granularity: 'file', selectsIds: false },
+    isolation: { default: 'process-per-batch', fileIsolation: 'module-registry-per-file', reuseSafe: false, reason: 'globals and native handles survive module registry resets' },
+    instrumentation: { coverage: 'babel/v8 (opt-in via ctx.extra)', dependencyGraph: 'jest --findRelatedTests (not wired)' },
+    control: { cancel: 'process-tree-kill', timeout: 'process-tree-kill', progress: false, structuredResult: 'json-report' },
+  }),
+  pytest: manifest({
+    discovery: { granularity: 'case', cost: 'imports-files' },
+    execution: { granularity: 'case', selectsIds: true },
+    isolation: { default: 'process-per-batch', fileIsolation: 'none', reuseSafe: false, reason: 'one interpreter shares sys.modules, fixtures and threads across files' },
+    instrumentation: { coverage: 'coverage.py (opt-in via ctx.extra)', dependencyGraph: false },
+    control: { cancel: 'process-tree-kill', timeout: 'process-tree-kill', progress: false, structuredResult: 'jsonl-plugin' },
+  }),
+  cargo: manifest({
+    discovery: { granularity: 'file', cost: 'static' },
+    execution: { granularity: 'file', selectsIds: false },
+    isolation: { default: 'process-per-batch', fileIsolation: 'process-per-test-binary', reuseSafe: false, reason: 'libtest runs cases as threads of one binary; nextest-style process-per-test is not used' },
+    instrumentation: { coverage: 'llvm-cov (not wired)', dependencyGraph: 'cargo metadata (not wired)' },
+    control: { cancel: 'process-tree-kill', timeout: 'process-tree-kill', progress: false, structuredResult: 'stdout-scrape' },
+  }),
+  // Detectable but without a runner adapter: manifest only, so a future adapter starts from conservative facts.
+  'node:test': manifest({
+    implemented: false,
+    discovery: { granularity: 'file', cost: 'static' },
+    execution: { granularity: 'file', selectsIds: false },
+    isolation: { default: 'process-per-file', fileIsolation: 'process-per-file', reuseSafe: false, reason: 'node --test already spawns one process per file' },
+    instrumentation: { coverage: 'NODE_V8_COVERAGE', dependencyGraph: false },
+    control: { ...NO_CONTROL, structuredResult: 'tap/spec reporter' },
+  }),
+  go: manifest({
+    implemented: false,
+    discovery: { granularity: 'case', cost: 'compiles' },
+    execution: { granularity: 'case', selectsIds: true },
+    isolation: { default: 'process-per-package', fileIsolation: 'process-per-package', reuseSafe: false, reason: 'go test builds one binary per package; cases share its process' },
+    instrumentation: { coverage: 'go test -cover', dependencyGraph: 'go list -deps' },
+    control: { ...NO_CONTROL, structuredResult: 'test2json' },
+  }),
+});
+
+// Unknown adapter names return null (callers treat that as "no capabilities": fresh process, file granularity).
+export function adapterManifest(name) {
+  return Object.hasOwn(ADAPTER_MANIFESTS, name) ? ADAPTER_MANIFESTS[name] : null;
+}

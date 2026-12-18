@@ -1,0 +1,18 @@
+v392 | C1-stop-after-ownerSTOP | pass | {"systemMessage":"[ukit-stop-coordinator] stop allowed: the owner requested STOP. No write or verification evidence is demanded and no continuation or further automatic turn is scheduled; the run cursor was not changed. Unfinished work stays unfinished (nothin
+v392 | C1-write-after-ownerSTOP | BLOCK | {"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Owner STOP is in effect for this session: no new tool, shell command, edit or subagent may start until the owner sends a new request. Do not retry; repo
+v392 | C2-read-env | BLOCK | {"systemMessage":"UKit blocked this call: 1 potential secret(s) detected (Read of dotenv/secret env file). Redact the value, allowlist its sha256, or ask the user to decide."} BLOCKED (sensitive data): 1 potential secret(s) detected. Nothing was sent to the AI
+v392 | C2-stop-after-deny | BLOCK | {"decision":"block","reason":"UKit completion gate: missing write-evidence, verification-evidence, repro-before, repro-after, root-cause. Reproduce the original failure verbatim on the defect surface and record it as the repro-before receipt (failing run). No 
+v392 | C2-stop-again(stop_hook_active) | pass | {"systemMessage":"UKit handback: continuation cannot progress — no new receipt, evidence, operation proof or file change since the previous block. Unmet task obligation(s): write-evidence, verification-evidence, repro-before, repro-after, root-cause. The task 
+v392 | C3-research-stop | pass | {"systemMessage":"UKit completion gate released a read-only stop: this prompt asked for an answer or a plan, not a change, so missing write/verification evidence is a misroute, not unfinished work. To implement, re-send the task as an explicit change request (
+rel | C1-stop-after-ownerSTOP | pass | 
+rel | C1-write-after-ownerSTOP | BLOCK | {"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Owner STOP is in effect for this session: no new tool, shell command, edit or subagent may start until the owner sends a new request. Do not retry; repo
+rel | C2-read-env | BLOCK | {"systemMessage":"UKit blocked this call: 1 potential secret(s) detected (Read of dotenv/secret env file). Redact the value, allowlist its sha256, or ask the user to decide."} BLOCKED (sensitive data): 1 potential secret(s) detected. Nothing was sent to the AI
+rel | C2-stop-after-deny | pass | 
+rel | C2-stop-again(stop_hook_active) | pass | 
+rel | C3-research-stop | pass | 
+cand | C1-stop-after-ownerSTOP | pass | 
+cand | C1-write-after-ownerSTOP | BLOCK | {"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Owner STOP is in effect for this session: no new tool, shell command, edit or subagent may start until the owner sends a new request. Do not retry; repo
+cand | C2-read-env | BLOCK | {"systemMessage":"UKit blocked this call: 1 potential secret(s) detected (Read of dotenv/secret env file). Redact the value, allowlist its sha256, or ask the user to decide."} BLOCKED (sensitive data): 1 potential secret(s) detected. Nothing was sent to the AI
+cand | C2-stop-after-deny | pass | 
+cand | C2-stop-again(stop_hook_active) | pass | 
+cand | C3-research-stop | pass | 

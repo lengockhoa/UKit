@@ -83,7 +83,11 @@ describe('.mjs twin parity with src/', () => {
       'permission-usage.json',
       'permission-audit.log',
     ]);
+    // Installer-generated: the host's prebuilt native binary + its manifest are copied from the
+    // package `prebuilds/` (src/native/prebuilds.js installNativePrebuild), never from the template.
+    const isInstallerGenerated = (rel) => /^native\/(manifest\.json|ukit-native(\.exe)?)$/.test(rel.split(path.sep).join('/'));
     const isRuntimeState = (rel) =>
+      isInstallerGenerated(rel) ||
       runtimeStateFiles.has(rel) ||
       rel.endsWith('-cache.json') ||
       rel.includes('.lock/') ||
@@ -180,6 +184,8 @@ describe('.mjs twin output equivalence with src/ (test-plan case 1)', () => {
         delete summary.expectedSourceProvenance;
         if (summary.executionContract && typeof summary.executionContract === 'object') {
           delete summary.executionContract.modelTier;
+          // plan v2: the wrapper stamps the resolved skills + playbook into plan.routing (stampPlanRouting).
+          if (summary.executionContract.routing) { delete summary.executionContract.routing.playbook; delete summary.executionContract.routing.skills; }
         }
         if (summary.continuationState && typeof summary.continuationState === 'object') {
           for (const key of ['repeatCount', 'stuckRisk', 'rescueMode', 'wideningBlocked', 'milestonePriority']) {

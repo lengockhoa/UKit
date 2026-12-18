@@ -361,7 +361,8 @@ async function forgetMemoryItemV2(projectRoot, memoryId, runtimePaths, { homeDir
   const archiveAll = async (records) => {
     let archived = 0;
     for (const record of records) {
-      if (record.status !== 'archived') {
+      // A superseded (already archived) record is still marked forgotten so expand stops serving it.
+      if (record.status !== 'archived' || record.reason !== 'forgotten') {
         const res = await mutateMemory(
           { kind: 'project', projectRoot, homeDir },
           { op: 'forget', payload: { id: record.id } },
@@ -371,6 +372,8 @@ async function forgetMemoryItemV2(projectRoot, memoryId, runtimePaths, { homeDir
     }
     return archived;
   };
+  // Record ids the forget covered (already-archived included), so callers can scrub their cited notes.
+  const idsOf = (records) => records.map((r) => r.id).filter(Boolean);
 
   if (memoryId === 'user:user' || memoryId === 'user') {
     const userRecords = await v2.queryRecords(projectRoot, { scope: 'user', homeDir });
@@ -378,10 +381,18 @@ async function forgetMemoryItemV2(projectRoot, memoryId, runtimePaths, { homeDir
     await writeJson(runtimePaths.userMemoryPath, defaultUserMemory());
     // The reset above always removes user memory — `removed` reports that the
     // forget happened, not how many v2 records were archived.
-    return { removed: true, type: 'user', path: runtimePaths.userMemoryPath };
+    return { removed: true, type: 'user', path: runtimePaths.userMemoryPath, ids: idsOf(userRecords) };
   }
 
   const id = String(memoryId);
+  const records = await v2.loadRecords(projectRoot, { homeDir });
+  // V5-17: a plain v2 record id (`mem_...`, what `memory list/recall` print) is
+  // forgotten directly; the `type:id` forms below are the legacy spellings.
+  const direct = records.find((r) => r.id === id);
+  if (direct) {
+    const archived = await archiveAll([direct]);
+    return { removed: archived > 0 || direct.status === 'archived', type: 'record', path: null, ids: [direct.id] };
+  }
   const separatorIndex = id.indexOf(':');
   if (separatorIndex <= 0 || separatorIndex === id.length - 1) {
     return { removed: false, type: null, path: null };
@@ -392,7 +403,6 @@ async function forgetMemoryItemV2(projectRoot, memoryId, runtimePaths, { homeDir
     return { removed: false, type, path: null };
   }
 
-  const records = await v2.loadRecords(projectRoot, { homeDir });
   const matched = type === 'session'
     ? records.filter((r) => r.type === 'episode' && (r.meta?.legacyId === rawId || r.id === rawId))
     : type === 'project'
@@ -417,7 +427,7 @@ async function forgetMemoryItemV2(projectRoot, memoryId, runtimePaths, { homeDir
     }
   }
 
-  return { removed: archived > 0 || legacyRemoved, type: baseDir ? type : null, path: null };
+  return { removed: archived > 0 || legacyRemoved, type: baseDir ? type : null, path: null, ids: idsOf(matched) };
 }
 
 export async function forgetMemoryItem(projectRoot, memoryId, { homeDir } = {}) {

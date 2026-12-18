@@ -15,6 +15,11 @@
     "staleMinutes": 20,
     "autoKillSelfMatchingLoops": true
   },
+  "updateCheck": {
+    "enabled": true,
+    "intervalHours": 24,
+    "remindHours": 12
+  },
   "security": {
     "sensitiveDataGate": true,
     "allowlistPath": ".ukit/storage/security/allowlist.json"
@@ -116,6 +121,11 @@
     "byRole": {},
     "byModel": {}
   },
+  "uve": {
+    "semantic": {
+      "enabled": false
+    }
+  },
   "decisionPlane": {
     "enabled": true,
     "stage": "default",
@@ -160,7 +170,19 @@
       "timeoutMs": 8000,
       "rejectCooldownMs": 600000
     },
-    "families": {}
+    "accept": {
+      "enabled": true,
+      "confidenceThreshold": 0.8,
+      "equivalenceMargin": 0.05,
+      "inline": true,
+      "hookInline": false
+    },
+    "families": {},
+    "heldOutEval": {
+      "minKappa": 0.6,
+      "minAccuracy": 0.85,
+      "minItems": 50
+    }
   },
   "modelRoles": {
     "code": "code",
@@ -175,7 +197,12 @@
   },
   "orchestration": {
     "enabled": true,
-    "orchestratorModel": "claude-sonnet-5",
+    "orchestratorModel": "claude-opus-5",
+    "maxConcurrentSubagents": 8,
+    "director": {
+      "engine": "claude-code",
+      "model": null
+    },
     "permissionMode": "unattended",
     "allowUnsafeEval": false,
     "contracts": {
@@ -260,7 +287,9 @@
         "code",
         "smart"
       ],
-      "cap": "smart"
+      "cap": "smart",
+      "leaseAttempts": 3,
+      "leaseTtlMs": 1800000
     }
   },
   "codeIntel": {
@@ -406,6 +435,10 @@
     "selfImprove": {
       "enabled": true
     }
+  },
+  "language": {
+    "operating": "en",
+    "delivery": "vi"
   },
   "continuity": {
     "resumableRun": {
@@ -694,6 +727,11 @@
       "affectVerification": "N\u1ebfu true, autonomy.level \u1ea3nh h\u01b0\u1edfng h\u00e0nh vi verification plan.",
       "affectDelegation": "N\u1ebfu true, autonomy.level \u1ea3nh h\u01b0\u1edfng ng\u01b0\u1ee1ng delegation."
     },
+    "updateCheck": {
+      "enabled": "Nhac khi UKit trong du an cu hon ban tren npm (hien ca version npm). Chi doc cache; tra npm toi da 1 lan moi intervalHours trong tien trinh nen, offline thi im lang. Khong tu update.",
+      "intervalHours": "So gio giua 2 lan tra npm (mac dinh 24).",
+      "remindHours": "Khi khong co session id: so gio truoc khi nhac lai (mac dinh 12)."
+    },
     "shellWatch": {
       "enabled": "Moi prompt UKit kiem tra shell treo/task nen bi ket va tra ve chi thi ACTION cho agent.",
       "staleMinutes": "So phut khong hoat dong truoc khi shell/task bi coi la treo (mac dinh 20).",
@@ -765,9 +803,16 @@
       "enabled": "B\u1eadt task routing n\u1ed9i b\u1ed9.",
       "defaultModel": "Model hint c\u00e2n b\u1eb1ng cho c\u00f4ng vi\u1ec7c b\u00ecnh th\u01b0\u1eddng. Adapter/provider c\u00f3 th\u1ec3 map kh\u00e1c."
     },
+    "language": {
+      "operating": "Language for UKit-generated execution activity (default en). English input is used directly; a Vietnamese master gets one cached English normalization.",
+      "delivery": "Language of the final progress and outcome report to the owner (default vi), whatever the input language."
+    },
     "orchestration": {
       "enabled": "B\u1eadt ladder \u0111i\u1ec1u ph\u1ed1i n\u1ed9i b\u1ed9 c\u1ee7a UKit. Ladder n\u00e0y thay c\u00e1ch ngh\u0129 LITE/FULL c\u1ee9ng nh\u1eafc b\u1eb1ng c\u00e1c t\u1ea7ng tiny-fix \u2192 review-release an to\u00e0n h\u01a1n.",
-      "orchestratorModel": "Model fallback cho phi\u00ean ch\u00ednh (Tier 2, m\u1eb7c \u0111\u1ecbnh claude-sonnet-5). C\u00f4ng vi\u1ec7c c\u1ea7n suy lu\u1eadn m\u1ea1nh (Tier 3) \u0111i qua c\u00e1c agent \u0111\u01b0\u1ee3c ghim model (code-reviewer, handoff-planner, ukit-deep-reasoner), kh\u00f4ng ch\u1ea1y tr\u00ean phi\u00ean ch\u00ednh.",
+      "director": "Primary decision and integration owner. engine: claude-code (default), codex or omp; model: null uses the host default model, or a non-empty model name. Invalid values are rejected by config validation and the runtime falls back to the defaults.",
+      "maxConcurrentSubagents": "Maximum subagents running at once for one main task (default 8, clamped to 1..8). A dispatch beyond the cap is denied with a short reason (Claude Code and omp); handoff.maxParallelAgents is only a default batch size and never exceeds this cap.",
+      "hostSubagentLimits": "Optional lower concurrent-subagent limit per host adapter ({claude|codex|omp}: 1..8 or null). A host limit below maxConcurrentSubagents is enforced for dispatches launched from that host and recorded on the slot record as capBound host:<engine>.",
+      "orchestratorModel": "Model fallback cho phi\u00ean ch\u00ednh (Tier 3, m\u1eb7c \u0111\u1ecbnh claude-opus-5). Phi\u00ean ch\u00ednh \u0111i\u1ec1u ph\u1ed1i v\u00e0 suy lu\u1eadn; vi\u1ec7c code th\u01b0\u1eddng \u0111\u01b0\u1ee3c t\u1ef1 \u0111\u1ed9ng giao cho worker Tier 2 (unic-code) khi c\u1ea7n. Mu\u1ed1n \u0111\u1ed5i, ghim model trong .claude/settings.local.json.",
       "permissionMode": "Ch\u1ebf \u0111\u1ed9 quy\u1ec1n c\u1ee7a orchestration. Ba gi\u00e1 tr\u1ecb d\u00e0nh ri\u00eang: interactive, safe-auto, unattended. Chu k\u1ef3 n\u00e0y ch\u1ec9 tri\u1ec3n khai unattended.",
       "allowUnsafeEval": "M\u1eb7c \u0111\u1ecbnh false. Ch\u1ec9 khi user t\u1ef1 b\u1eadt true, .omp/config.yml m\u1edbi render tools.approval.eval: allow; m\u1ecdi tr\u01b0\u1eddng h\u1ee3p kh\u00e1c render deny (fail-closed, kh\u00f4ng bao gi\u1edd prompt). Residual risk: eval ch\u1ea1y payload subprocess (os.remove, shutil.rmtree) m\u00e0 bash.patterns text deny kh\u00f4ng ch\u1eb7n \u0111\u01b0\u1ee3c \u2014 ch\u1ec9 d\u1ef1a v\u00e0o bridge eval->Bash c\u1ee7a TASK-004.",
       "contracts": "B\u1ed9 contract cho 7 t\u1ea7ng \u0111i\u1ec1u ph\u1ed1i: tiny-fix, local-fix, local-build, find-cause, shared-edit, map-impact, review-release. Khi m\u01a1 h\u1ed3, UKit n\u00ean l\u1ec7ch l\u00ean t\u1ea7ng an to\u00e0n h\u01a1n d\u00f9 t\u1ed1n token h\u01a1n."
@@ -822,7 +867,7 @@
     "handoff": {
       "enabled": "B\u1eadt Quality Gate cho handoff: plan c\u00f3 Test Plan, executor test-first, reviewer model kh\u00e1c. T\u1eaft = quay v\u1ec1 flow c\u0169 (d\u1ec5 l\u1ecdt l\u1ed7i v\u1eb7t).",
       "crossTool": "true ngh\u0129a l\u00e0 handoff truy\u1ec1n qua file (PLAN/INDEX/tasks) ch\u1ee9 kh\u00f4ng qua in-process subagent \u2014 cho ph\u00e9p plan \u1edf m\u1ed9t tool, execute \u1edf tool kh\u00e1c, review \u1edf tool th\u1ee9 ba kh\u00e1c model.",
-      "maxParallelAgents": "S\u1ed1 agent ch\u1ea1y song song T\u1ed0I \u0110A trong m\u1ed9t wave (m\u1eb7c \u0111\u1ecbnh 2 \u0111\u1ec3 gi\u1eef session ch\u00ednh nh\u1eb9 v\u00e0 h\u1ea1n ch\u1ebf r\u1ee7i ro compact/worktree r\u00e1c; n\u1ebfu m\u00e1y kh\u1ecfe v\u00e0 task \u0111\u1ed9c l\u1eadp nhi\u1ec1u th\u00ec c\u00f3 th\u1ec3 n\u00e2ng d\u1ea7n 3-5, t\u1ed1i \u0111a ~10-15). M\u1ed9t wave c\u00f3 nhi\u1ec1u task h\u01a1n s\u1ed1 n\u00e0y s\u1ebd \u0111\u01b0\u1ee3c chia th\u00e0nh nhi\u1ec1u batch ch\u1ea1y l\u1ea7n l\u01b0\u1ee3t \u2014 \u00e1p d\u1ee5ng cho c\u1ea3 Phase 3 Implement v\u00e0 Phase 4 Review. L\u00fd do gi\u1edbi h\u1ea1n v\u1eabn c\u00f2n: m\u1ed7i agent n\u1ec1n c\u00f3 context window ri\u00eang, v\u00e0 report c\u1ee7a agent khi xong s\u1ebd \u0111\u01b0\u1ee3c inject ng\u01b0\u1ee3c v\u00e0o session ch\u00ednh \u2014 ch\u1ea1y qu\u00e1 nhi\u1ec1u c\u00f9ng l\u00fac (vd 20+) v\u1eabn c\u00f3 th\u1ec3 l\u00e0m session ch\u00ednh v\u01b0\u1ee3t context window v\u00e0 b\u1ecf l\u1ea1i worktree r\u00e1c. H\u1ea1 xu\u1ed1ng 1-2 n\u1ebfu task n\u1eb7ng (verification output d\u00e0i) ho\u1eb7c th\u1ea5y compact b\u1ecb trigger li\u00ean t\u1ee5c.",
+      "maxParallelAgents": "S\u1ed1 agent ch\u1ea1y song song T\u1ed0I \u0110A trong m\u1ed9t wave (m\u1eb7c \u0111\u1ecbnh 2 \u0111\u1ec3 gi\u1eef session ch\u00ednh nh\u1eb9 v\u00e0 h\u1ea1n ch\u1ebf r\u1ee7i ro compact/worktree r\u00e1c; n\u1ebfu m\u00e1y kh\u1ecfe v\u00e0 task \u0111\u1ed9c l\u1eadp nhi\u1ec1u th\u00ec c\u00f3 th\u1ec3 n\u00e2ng d\u1ea7n 3-5, t\u1ed1i \u0111a 8 \u2014 tr\u1ea7n orchestration.maxConcurrentSubagents). M\u1ed9t wave c\u00f3 nhi\u1ec1u task h\u01a1n s\u1ed1 n\u00e0y s\u1ebd \u0111\u01b0\u1ee3c chia th\u00e0nh nhi\u1ec1u batch ch\u1ea1y l\u1ea7n l\u01b0\u1ee3t \u2014 \u00e1p d\u1ee5ng cho c\u1ea3 Phase 3 Implement v\u00e0 Phase 4 Review. L\u00fd do gi\u1edbi h\u1ea1n v\u1eabn c\u00f2n: m\u1ed7i agent n\u1ec1n c\u00f3 context window ri\u00eang, v\u00e0 report c\u1ee7a agent khi xong s\u1ebd \u0111\u01b0\u1ee3c inject ng\u01b0\u1ee3c v\u00e0o session ch\u00ednh \u2014 ch\u1ea1y qu\u00e1 nhi\u1ec1u c\u00f9ng l\u00fac (vd 20+) v\u1eabn c\u00f3 th\u1ec3 l\u00e0m session ch\u00ednh v\u01b0\u1ee3t context window v\u00e0 b\u1ecf l\u1ea1i worktree r\u00e1c. H\u1ea1 xu\u1ed1ng 1-2 n\u1ebfu task n\u1eb7ng (verification output d\u00e0i) ho\u1eb7c th\u1ea5y compact b\u1ecb trigger li\u00ean t\u1ee5c.",
       "plan": {
         "requireTestPlan": "B\u1eaft bu\u1ed9c PLAN.md \u00a74 ph\u1ea3i c\u00f3 Test Plan tr\u01b0\u1edbc khi task chuy\u1ec3n ready.",
         "minTestsHappyPath": "T\u1ed1i thi\u1ec3u test cho happy path.",

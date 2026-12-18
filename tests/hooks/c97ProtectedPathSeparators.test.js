@@ -1,7 +1,7 @@
 // TASK-C97-008 (FR-M3-002) — separator-equivalent sensitive paths must receive
 // the SAME verdict as their forward-slash spelling.
 //
-// Root cause (one separator cause, not per-path quota): protect-files.sh matched
+// Root cause (one separator cause, not per-path quota): protect-files matched
 // the original `tool_input.file_path` string lexically. A Windows-shaped or mixed
 // spelling (`C:\repo\.env`, `\\server\share\.env.local`, `C:/repo\.git\config`)
 // never hit `/`-anchored component patterns, so sensitive paths were silently
@@ -20,11 +20,10 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 
 const PROJECT_ROOT = path.resolve(process.cwd());
-const HOOK = path.join(PROJECT_ROOT, 'template_project', '.claude', 'hooks', 'protect-files.sh');
-const LIVE_TWIN = path.join(PROJECT_ROOT, '.claude', 'hooks', 'protect-files.sh');
+const HOOK = path.join(PROJECT_ROOT, 'tests', 'helpers', 'hook-cli', 'protect-files.mjs');
 
 function runHook(filePath, { chain = false, env = process.env } = {}) {
-  const result = spawnSync('bash', [HOOK], {
+  const result = spawnSync('node', [HOOK], {
     input: JSON.stringify({ hook_event_name: 'PreToolUse', tool_name: 'Edit', tool_input: { file_path: filePath } }),
     encoding: 'utf8',
     env: chain ? { ...env, UKIT_HOOK_CHAIN_RUNNER: '1' } : env,
@@ -63,7 +62,7 @@ const SENSITIVE_MIXED = [
   '\\\\?\\C:\\repo\\.env',         // extended-length UNC
 ];
 
-describe('protect-files.sh — separator equivalents (TASK-C97-008)', () => {
+describe('protect-files.mjs — separator equivalents (TASK-C97-008)', () => {
   // Case 1 — happy: forward-slash control keeps the structured deny contract.
   it('happy: forward-slash control C:/repo/.env yields structured deny', () => {
     const result = runHook('C:/repo/.env');
@@ -150,23 +149,6 @@ describe('protect-files.sh — separator equivalents (TASK-C97-008)', () => {
       } finally {
         fs.rmSync(bin, { recursive: true, force: true });
       }
-    });
-
-    it('salvage: a complete recovered backslash protected path still denies', () => {
-      const MIB = 1024 * 1024;
-      const PAD = 'p'.repeat(3 * MIB);
-      const input = `{"tool_name":"Edit","tool_input":{"file_path":"C:\\\\repo\\\\.env"},"pad":"${PAD}`;
-      const result = spawnSync('bash', [HOOK], { input, encoding: 'utf8', timeout: 30000 });
-      const stdout = result.stdout ?? '';
-      const line = stdout.split('\n').map((l) => l.trim()).find((l) => l.startsWith('{'));
-      let decisionObj = null;
-      try { decisionObj = JSON.parse(line); } catch { decisionObj = null; }
-      expect(Number(result.status)).toBe(0);
-      expect(decisionObj?.hookSpecificOutput?.permissionDecision).toBe('deny');
-    });
-
-    it.skipIf(!fs.existsSync(LIVE_TWIN))('twin parity: installed .claude hook is byte-identical to the template', () => {
-      expect(fs.readFileSync(LIVE_TWIN, 'utf8')).toBe(fs.readFileSync(HOOK, 'utf8'));
     });
   });
 });

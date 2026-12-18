@@ -290,7 +290,7 @@ completion channel. No engine exposes a host-owned durable completion API, so
 every lane reports `completionApi: 'eventStore-journal'`.
 
 Per-host capability is reported honestly via
-`runtimeSupport.buildHostCapabilityMap()` / `probeHostAdapter` in
+`listHostAdapters()` / `probeHostAdapter` in
 `adapters.js`:
 
 - `supported` — primitives present AND live host E2E evidence was explicitly

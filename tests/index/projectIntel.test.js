@@ -50,6 +50,48 @@ describe('collect', () => {
     expect(f.vcs).toMatchObject({ type: 'git', dirty: { modified: 0, untracked: 0 } });
   });
 
+  it('Rust workspace: member crate targets are entry points at any depth, from Cargo rules', () => {
+    w('Cargo.toml', '[workspace]\nmembers = ["crates/*"]\n');
+    w('crates/core-lib/Cargo.toml', '[package]\nname = "core-lib"\n');
+    w('crates/core-lib/src/lib.rs', 'pub fn a() {}\n');
+    w('crates/cli-app/Cargo.toml', '[package]\nname = "cli-app"\n\n[[bin]]\nname = "tool"\npath = "tools/tool.rs"\n');
+    w('crates/cli-app/src/main.rs', 'fn main() {}\n');
+    w('crates/cli-app/src/bin/extra.rs', 'fn main() {}\n');
+    w('crates/cli-app/src/args.rs', 'pub fn p() {}\n');
+    w('crates/cli-app/tools/tool.rs', 'fn main() {}\n');
+    w('target/debug/build/x/Cargo.toml', '[package]\nname = "x"\n');
+    const eps = collect(root).entryPoints.filter((e) => e.kind.startsWith('cargo'));
+    expect(eps).toEqual(expect.arrayContaining([
+      { kind: 'cargo-lib', path: 'crates/core-lib/src/lib.rs' },
+      { kind: 'cargo-bin', path: 'crates/cli-app/src/main.rs' },
+      { kind: 'cargo-bin', path: 'crates/cli-app/src/bin/extra.rs' },
+      { kind: 'cargo-bin', path: 'crates/cli-app/tools/tool.rs' },
+    ]));
+    expect(eps.map((e) => e.path)).not.toContain('crates/cli-app/src/args.rs');
+    expect(eps).toHaveLength(4); // virtual workspace root and target/ manifests add nothing
+  });
+
+  it('Cargo targets: literal-string paths, trailing comments, autobins/autolib = false', () => {
+    w('ws/a/Cargo.toml', "[package] # crate a\nname = 'a'\nautobins = false # explicit only\n\n[lib] # c\npath = 'core/a.rs' # the lib\n\n[[bin]] # b\nname = 'x'\npath = 'cli/x.rs'\n[dependencies]\nserde = \"1.0\" # pinned\n");
+    w('ws/a/core/a.rs', 'pub fn a() {}\n');
+    w('ws/a/src/lib.rs', 'pub fn unused() {}\n');
+    w('ws/a/cli/x.rs', 'fn main() {}\n');
+    w('ws/a/src/main.rs', 'fn main() {}\n'); // not a target: autobins = false
+    w('ws/b/Cargo.toml', '[package]\nname = "b"\nautolib = false\n');
+    w('ws/b/src/lib.rs', 'pub fn b() {}\n'); // not a target: autolib = false
+    w('ws/b/src/main.rs', 'fn main() {}\n');
+    const f = collect(root); // under ws/ (4+ levels) only the Cargo rules decide, not the shallow conventional rule
+    const eps = f.entryPoints.filter((e) => e.kind.startsWith('cargo'));
+    expect(eps).toEqual([
+      { kind: 'cargo-lib', path: 'ws/a/core/a.rs' },
+      { kind: 'cargo-bin', path: 'ws/a/cli/x.rs' },
+      { kind: 'cargo-bin', path: 'ws/b/src/main.rs' },
+    ]);
+    const all = f.entryPoints.map((e) => e.path);
+    for (const p of ['ws/a/src/lib.rs', 'ws/a/src/main.rs', 'ws/b/src/lib.rs']) expect(all).not.toContain(p);
+    expect(f.dependencies.find((d) => d.name === 'serde')).toMatchObject({ ecosystem: 'cargo', version: '1.0' });
+  });
+
   it('Python, Rust and non-git directories', () => {
     w('pyproject.toml', '[project]\nname = "pyx"\nversion = "0.3.0"\ndependencies = ["requests>=2", "click"]\n');
     w('pyx/__main__.py', 'print(1)\n');

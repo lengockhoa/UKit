@@ -745,7 +745,7 @@ function claimActive(claim, now) {
 // Cycle identity (stale-claim across cycles hardening): task ids restart per
 // cycle, so a bare task id names BOTH the archived cycle's task and the live
 // cycle's task. A run pins its cycle with the additive `Cycle:` field in
-// RUN.md (the same cycle identity handoff-queue.mjs reads); claims
+// RUN.md (the same identity stop-coordinator's parseRunCycle defines); claims
 // stamped with it let acquire/renew tell a PREVIOUS cycle's ghost from the
 // CURRENT cycle's live worker. Normalized `cycle-NN`; anything unparseable →
 // null (no stamp → the legacy, cycle-blind behavior).
@@ -1312,7 +1312,7 @@ export async function countActiveTaskClaims(projectRoot, { now = Date.now() } = 
 // INDEX.md owns the task lifecycle; a task file's own `- Status:` header is executor-written
 // and goes stale (`ready`) once the task is archived. `archiveCycleSnapshot` persists the
 // current INDEX rows beside the archived task files (`ARCHIVE/cycle-NN/INDEX.md`),
-// which is what cycle-finalization readers check. Idempotent,
+// which is what the Stop predicate (stop-coordinator `evalFinalizedCycles`) reads. Idempotent,
 // crash-safe (run it BEFORE the INDEX reset; a retry after a partial archive just re-derives),
 // and fail-closed: a non-terminal live row is recorded as-is, never promoted.
 
@@ -1505,7 +1505,7 @@ async function main() {
   if (command === 'queue-status') {
     // Read-only queued/ lifecycle inventory (eligible / excluded / invalid) — the same classifier
     // the Stop gate uses. Lazy import: the coordinator is only needed for this command.
-    const { classifyQueuedBlueprints, parseScopeQueue } = await import(new URL('./handoff-queue.mjs', import.meta.url).href);
+    const { classifyQueuedBlueprints, parseScopeQueue } = await import(new URL('./stop-coordinator.mjs', import.meta.url).href);
     const qflags = parseCliFlags([taskId, ...rest].filter((v) => v !== undefined));
     const scope = typeof qflags.scope === 'string' ? parseScopeQueue(qflags.scope) : null;
     const result = await classifyQueuedBlueprints(projectRoot, { scope });

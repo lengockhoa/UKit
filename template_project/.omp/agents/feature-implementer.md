@@ -131,7 +131,7 @@ mode only; daily flow does not get a Progress section.
 - **Cadence.** Every `handoff.milestoneIntervalMin` (default 5) wall-clock minutes OR at
   every RED → GREEN → verify milestone (whichever comes first), append a Progress entry to
   the task file and make a milestone commit on YOUR worktree branch.
-- **Entry format (fixed — `src/core/taskProgressGuard.js` parses it).**
+- **Entry format (fixed — `.claude/ukit/runtime/task-watchdog.mjs` parses it).**
 
   `- <ISO-8601 local timestamp> · milestone: <name> · last-green: <what passed> · files: <comma-separated paths> · drift: none|<one line why>`
 

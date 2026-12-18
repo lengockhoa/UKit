@@ -103,3 +103,12 @@ Owner decision 2026-12-06. This note covers the contract, how projects migrate, 
   - UKit installs no Codex hooks and no Stop policy (`.codex/` holds only settings and a README);
   - continuity uses `ukit mission capture`/`restore`.
 - **Rust:** the Stop policy is not ported to Rust.
+
+## Removed continuation-budget machinery
+
+With the legacy Stop gate retired, the dead budget code in `execution-ledger.mjs` was removed. `evaluateCompletion` / `evaluateCompletionContract` stay as the live evidence verdict (PreCompact resume intent, SessionStart resume).
+
+- Removed counters/fields: `continuationCount`, `noProgressCount`, `lastProgressDigest`, `continuationRequestKey`, `notified`, `lastBlockState`, `handback`, `stopProgressFingerprint`, `lastContinuationAt`; constants `MAX_CONTINUATIONS`, `VIBECODE_NO_PROGRESS_CAP`, `MAX_WAIT_RELEASES`.
+- Removed ledger event types: `continuation`, `notified`, `stop-progress`, `handback`, `wait-released` (kept: `receipt`, `resumable-run`). The `.continuations.json` sidecar is gone; `readExecutionLedger` reads the ledger directly.
+- Removed helpers: `phaseRelease`, `resolveStopPhase`, `playbookStopAdvisory`, the Sol `continue===true` reminder arm, the `task-watchdog.sh` Stop branch, and `describeSplitReason` / `describePause` / `pickLastGreen`.
+- `--evaluate-stop` remains a no-op legacy shim.

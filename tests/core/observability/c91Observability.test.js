@@ -4,7 +4,7 @@
 //           _state.json (the append gate sees disabled) and writeState
 //           publishes via tmp + rename.
 //   W3-OB2  recorder.js's CONFIG_INVALID report latches per PROCESS, not
-//           per recorder instance (sessionBoot creates one per emit).
+//           per recorder instance (observability-emit.mjs creates one per emit).
 //   W3-OB1  sanitizeObserved drops denied payload fields case-insensitively.
 //   W2-B4   validateSupportBundle bounds both file-mode reads and buffer
 //           inputs at IMPORT_LIMITS.MAX_TOTAL_BYTES.

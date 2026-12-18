@@ -368,7 +368,10 @@ describe('direct hook telemetry — sensitive-data-guard.sh', () => {
       .map((line) => JSON.parse(line));
     expect(rows).toHaveLength(1);
     expect(rows[0].outcome).toBe('exit-code');
-    expect(Object.keys(rows[0]).sort()).toEqual([...CORE_KEYS].sort());
+    // V5-19: direct hooks also carry opaque trace ids (goalId/missionId only when a mission is active)
+    const TRACE_KEYS = ['traceId', 'spanId', 'goalId', 'missionId'];
+    expect(Object.keys(rows[0]).filter((k) => !TRACE_KEYS.includes(k)).sort()).toEqual([...CORE_KEYS].sort());
+    expect(rows[0].traceId).toMatch(/^[A-Za-z0-9_-]+$/);
   });
 
   it('edge: unwritable telemetry target leaves hook behavior and status unchanged', () => {

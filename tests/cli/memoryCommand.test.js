@@ -1065,6 +1065,67 @@ describe('memory v2 promote', () => {
   });
 });
 
+describe('memory v2 promote of an unreviewed candidate', () => {
+  it('upgrades trust so the promoted rule is not left unrecallable', async () => {
+    const configPath = path.join(tmpDir, '.ukit', 'storage', 'config.json');
+    const config = JSON.parse(await fs.readFile(configPath, 'utf8'));
+    config.memoryV2 = { enabled: true, autoMigrate: false };
+    await fs.writeFile(configPath, JSON.stringify(config, null, 2));
+    const v2Dir = path.join(tmpDir, '.ukit', 'storage', 'memory', 'v2');
+    await fs.mkdir(v2Dir, { recursive: true });
+    await fs.writeFile(path.join(v2Dir, 'records.json'), JSON.stringify({
+      schemaVersion: 2,
+      records: [{
+        id: 'mem_aabbccddee02', type: 'derived_fact', scope: 'task',
+        text: 'Re-read billing tests before editing', provenance: 'pattern-candidate',
+        source_fingerprint: 'cand-fp-1', confidence: 0.4, created_by: 'propose',
+        created_at: Date.now(), valid_until: Date.now() + 86400000, status: 'active',
+        trust_tier: 'candidate', project_id: 'demo-project', meta: { legacyStatus: 'pending' },
+      }],
+    }, null, 2));
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    try {
+      await runMemory({ projectRoot: tmpDir, homeDir, argv: ['v2', 'promote', 'mem_aabbccddee02'] });
+    } finally {
+      logSpy.mockRestore();
+    }
+    const after = await getRecord(tmpDir, 'mem_aabbccddee02');
+    expect(after.type).toBe('project_rule');
+    expect(after.trust_tier).toBe('verified');
+    expect(after.meta.legacyStatus).toBe('approved');
+    expect(after.valid_until).toBeNull();
+    expect(after.confidence).toBe(0.9);
+  });
+
+  it('refuses to promote an unreviewed tech-intel candidate into a verified rule', async () => {
+    const configPath = path.join(tmpDir, '.ukit', 'storage', 'config.json');
+    const config = JSON.parse(await fs.readFile(configPath, 'utf8'));
+    config.memoryV2 = { enabled: true, autoMigrate: false };
+    await fs.writeFile(configPath, JSON.stringify(config, null, 2));
+    const v2Dir = path.join(tmpDir, '.ukit', 'storage', 'memory', 'v2');
+    await fs.mkdir(v2Dir, { recursive: true });
+    await fs.writeFile(path.join(v2Dir, 'records.json'), JSON.stringify({
+      schemaVersion: 2,
+      records: [{
+        id: 'mem_aabbccddee03', type: 'derived_fact', scope: 'task',
+        text: 'Built bundle claims the API key is optional', provenance: 'tech-intel:ev-1',
+        source_fingerprint: 'ti-fp-1', confidence: 0.4, created_by: 'tech-intel',
+        created_at: Date.now(), valid_until: Date.now() + 86400000, status: 'active',
+        trust_tier: 'candidate', project_id: 'demo-project', meta: {},
+      }],
+    }, null, 2));
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    try {
+      await expect(runMemory({ projectRoot: tmpDir, homeDir, argv: ['v2', 'promote', 'mem_aabbccddee03'] })).rejects.toThrow(/only pattern or learning candidates/);
+    } finally {
+      logSpy.mockRestore();
+    }
+    const after = await getRecord(tmpDir, 'mem_aabbccddee03');
+    expect(after.type).toBe('derived_fact');
+    expect(after.trust_tier).toBe('candidate');
+  });
+});
+
 describe('memory episode', () => {
   const ledgerDir = () => path.join(tmpDir, '.ukit', 'storage', 'cache', 'exec-ledger');
 

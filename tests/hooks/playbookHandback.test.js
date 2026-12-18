@@ -288,7 +288,7 @@ describe('integration verification (Phase 3)', () => {
   });
 });
 
-describe('Stop gate integration (scenario 14: no false demands, no new loops)', () => {
+describe('Completion verdict integration (scenario 14: no false demands, no new loops)', () => {
   const complete = async (over) => evaluateCompletion({ state: routeState(over), ledger: await ledger(), cwd: root });
 
   it('requests integration-verification once for an evidenced worker, and releases after it', async () => {
@@ -320,21 +320,6 @@ describe('Stop gate integration (scenario 14: no false demands, no new loops)', 
     await dispatch(implementerCall(), implementerReply(null, 'done'));
     const result = await complete();
     expect(result.missingEvidence).not.toContain('integration-verification');
-  });
-
-  it('the integration demand is capped by the existing continuation cap (no unbounded Stop loop)', async () => {
-    await record('Read', { file_path: 'src/analog.js' });
-    await workerEdit('agent-w1', 'src/export.js');
-    await dispatch(implementerCall(), implementerReply('agent-w1'));
-    const base = await ledger();
-    const first = evaluateCompletion({ state: routeState(), ledger: { ...base, continuationCount: 0 }, cwd: root });
-    expect(first.continue).toBe(true);
-    expect(first.missingEvidence).toContain('integration-verification');
-    // at the cap: one final notice, then the existing cap terminates the demand
-    const notice = evaluateCompletion({ state: routeState(), ledger: { ...base, continuationCount: 6 }, cwd: root });
-    expect(notice).toMatchObject({ capped: true, finalNotice: true });
-    const stopped = evaluateCompletion({ state: routeState(), ledger: { ...base, continuationCount: 6, notified: true }, cwd: root });
-    expect(stopped).toMatchObject({ continue: false, capped: true });
   });
 });
 

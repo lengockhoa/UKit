@@ -34,6 +34,11 @@ if (changedFiles.length > 0 && !force) {
   console.log(`files: ${summary.fileCount}`);
   console.log(`parsed: ${summary.parsedCodeFileCount}`);
   console.log(`reused: ${summary.reusedCodeFileCount}`);
+  if (summary.reuseBasis) console.log(`reuseBasis: ${summary.reuseBasis}`);
+  // A refused hint set / unmergeable artifact fell back to the full path: name why, so the fallback is visible to the caller.
+  if (summary.incrementalFallbackReason) {
+    console.log(`incrementalFallbackReason: ${summary.incrementalFallbackReason}`);
+  }
   if (summary.removedFiles.length > 0) {
     console.log(`removed: ${summary.removedFiles.length}`);
   }
@@ -73,6 +78,7 @@ if (changedFiles.length > 0 && !force) {
     console.log(`files: ${summary.fileCount}`);
     console.log(`parsed: ${summary.parsedCodeFileCount}`);
     console.log(`reused: ${summary.reusedCodeFileCount}`);
+    if (summary.reuseBasis) console.log(`reuseBasis: ${summary.reuseBasis}`);
     console.log(`indexDir: ${summary.indexDir}`);
     indexRebuilt = true;
   }

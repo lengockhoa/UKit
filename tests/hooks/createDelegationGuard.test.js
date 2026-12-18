@@ -1,3 +1,4 @@
+// @test-size medium
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -17,6 +18,9 @@ let tmp;
 const run = (input) => {
   const env = { ...process.env, CLAUDE_PROJECT_DIR: tmp };
   delete env.UKIT_TIER_OVERRIDE;
+  // The hook's 3 s fail-open deadline can fire before the audit write on a loaded release host;
+  // these cases assert decisions/audit rows, not the deadline path, so lift it under the spawn timeout.
+  env.UKIT_HOOK_DEADLINE_MS = '14000';
   const r = spawnSync('bash', [HOOK], { cwd: tmp, env, input: JSON.stringify(input), encoding: 'utf8', timeout: 15000, killSignal: 'SIGKILL' });
   return { status: r.status ?? 1, stderr: r.stderr ?? '' };
 };

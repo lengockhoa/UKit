@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { fakeCoreLaneShell } from '../helpers/fakeCoreLanes.mjs';
 
 // TASK-010 — scripts toolchain audit.
 // Case 1: verify-release step list is bounded and reports pass/fail per step.
@@ -63,13 +64,24 @@ function fakeBin(dir, name, body) {
 
 // --- Case 1: verify-release bounded step list -------------------------------
 
+// The verifier fingerprints its cwd before/after every phase (git ls-files + hash of every file); the
+// step list, exit handling and reporting do not depend on the repo size, so run it in a tiny git repo.
+function smallRepo() {
+  const dir = mkTmp('ukit-t010-repo-');
+  fs.writeFileSync(path.join(dir, 'package.json'), '{"name":"x","version":"0.0.0"}\n');
+  spawnSync('git', ['init', '-q'], { cwd: dir });
+  spawnSync('git', ['add', '.'], { cwd: dir });
+  return dir;
+}
+
 describe('verify-release step list (case 1)', () => {
   it('runs every step and reports pass when all children succeed', () => {
     const binDir = mkTmp('ukit-t010-bin-ok-');
-    fakeBin(binDir, 'yarn', '#!/bin/sh\nexit 0\n');
+    fakeBin(binDir, 'yarn', `#!/bin/sh\n${fakeCoreLaneShell()}\nexit 0\n`);
     fakeBin(binDir, 'npm', '#!/bin/sh\nexit 0\n');
 
     const result = run(VERIFY_RELEASE, [], {
+      cwd: smallRepo(),
       env: {
         ...process.env,
         PATH: `${binDir}:${process.env.PATH}`,
@@ -94,6 +106,7 @@ describe('verify-release step list (case 1)', () => {
     fakeBin(binDir, 'npm', '#!/bin/sh\nexit 0\n');
 
     const result = run(VERIFY_RELEASE, [], {
+      cwd: smallRepo(),
       env: {
         ...process.env,
         PATH: `${binDir}:${process.env.PATH}`,
@@ -103,7 +116,7 @@ describe('verify-release step list (case 1)', () => {
 
     expect(result.error).toBeUndefined();
     expect(result.status).not.toBe(0);
-    expect(`${result.stdout}${result.stderr}`).toContain('FAILED at step: Rendered instructions up to date'); // cheap gates run first, so a failing yarn stops at the first step
+    expect(`${result.stdout}${result.stderr}`).toContain('FAILED at step:'); // cheap gates run first and concurrently; which one is reported first is scheduling-dependent
   });
 });
 

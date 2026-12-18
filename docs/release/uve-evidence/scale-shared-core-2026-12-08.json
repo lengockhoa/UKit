@@ -1,0 +1,291 @@
+{
+  "date": "2026-12-08",
+  "node": "v22.22.1",
+  "os": "Darwin 24.2.0",
+  "reps": "3 at 25k/50k, 2 at 100k; alternating variants per rep",
+  "variants": [
+    "full",
+    "selected (argv list)",
+    "chunked (4 argv chunks)",
+    "pattern (single tests/ filter)"
+  ],
+  "results": [
+    {
+      "totalCases": 25000,
+      "testFiles": 1250,
+      "selectedFiles": 1247,
+      "runs": [
+        {
+          "rep": 1,
+          "variant": "full",
+          "wallS": 37.5,
+          "cpuS": 256.6,
+          "peakRssMB": 234,
+          "status": 0
+        },
+        {
+          "rep": 1,
+          "variant": "selected",
+          "wallS": 39.9,
+          "cpuS": 256,
+          "peakRssMB": 236,
+          "status": 0
+        },
+        {
+          "rep": 1,
+          "variant": "chunked",
+          "wallS": 46.8,
+          "cpuS": 262.2,
+          "peakRssMB": 177,
+          "status": 0
+        },
+        {
+          "rep": 2,
+          "variant": "full",
+          "wallS": 40,
+          "cpuS": 253.4,
+          "peakRssMB": 242,
+          "status": 0
+        },
+        {
+          "rep": 2,
+          "variant": "selected",
+          "wallS": 44.3,
+          "cpuS": 255.5,
+          "peakRssMB": 236,
+          "status": 0
+        },
+        {
+          "rep": 2,
+          "variant": "chunked",
+          "wallS": 38.6,
+          "cpuS": 256.6,
+          "peakRssMB": 177,
+          "status": 0
+        },
+        {
+          "rep": 3,
+          "variant": "full",
+          "wallS": 32.8,
+          "cpuS": 246.1,
+          "peakRssMB": 231,
+          "status": 0
+        },
+        {
+          "rep": 3,
+          "variant": "selected",
+          "wallS": 34.7,
+          "cpuS": 247.4,
+          "peakRssMB": 235,
+          "status": 0
+        },
+        {
+          "rep": 3,
+          "variant": "chunked",
+          "wallS": 37.2,
+          "cpuS": 253.4,
+          "peakRssMB": 176,
+          "status": 0
+        }
+      ]
+    },
+    {
+      "totalCases": 50000,
+      "testFiles": 2500,
+      "selectedFiles": 2499,
+      "runs": [
+        {
+          "rep": 1,
+          "variant": "full",
+          "wallS": 66.6,
+          "cpuS": 494.3,
+          "peakRssMB": 363,
+          "status": 0
+        },
+        {
+          "rep": 1,
+          "variant": "selected",
+          "wallS": 72.9,
+          "cpuS": 501.2,
+          "peakRssMB": 324,
+          "status": 0
+        },
+        {
+          "rep": 1,
+          "variant": "chunked",
+          "wallS": 79.5,
+          "cpuS": 514,
+          "peakRssMB": 207,
+          "status": 0
+        },
+        {
+          "rep": 2,
+          "variant": "full",
+          "wallS": 69.4,
+          "cpuS": 504.6,
+          "peakRssMB": 314,
+          "status": 0
+        },
+        {
+          "rep": 2,
+          "variant": "selected",
+          "wallS": 75.5,
+          "cpuS": 510.9,
+          "peakRssMB": 328,
+          "status": 0
+        },
+        {
+          "rep": 2,
+          "variant": "chunked",
+          "wallS": 81.7,
+          "cpuS": 519.2,
+          "peakRssMB": 200,
+          "status": 0
+        },
+        {
+          "rep": 3,
+          "variant": "full",
+          "wallS": 65.5,
+          "cpuS": 492.1,
+          "peakRssMB": 323,
+          "status": 0
+        },
+        {
+          "rep": 3,
+          "variant": "selected",
+          "wallS": 72.1,
+          "cpuS": 498.3,
+          "peakRssMB": 336,
+          "status": 0
+        },
+        {
+          "rep": 3,
+          "variant": "chunked",
+          "wallS": 78.5,
+          "cpuS": 512,
+          "peakRssMB": 205,
+          "status": 0
+        }
+      ]
+    },
+    {
+      "totalCases": 100000,
+      "testFiles": 5000,
+      "selectedFiles": 4996,
+      "runs": [
+        {
+          "rep": 1,
+          "variant": "full",
+          "wallS": 139.5,
+          "cpuS": 1009.1,
+          "peakRssMB": 494,
+          "status": 0
+        },
+        {
+          "rep": 1,
+          "variant": "selected",
+          "wallS": 158.7,
+          "cpuS": 1016.7,
+          "peakRssMB": 485,
+          "status": 0
+        },
+        {
+          "rep": 2,
+          "variant": "full",
+          "wallS": 132.5,
+          "cpuS": 983.2,
+          "peakRssMB": 482,
+          "status": 0
+        },
+        {
+          "rep": 2,
+          "variant": "selected",
+          "wallS": 156.3,
+          "cpuS": 1008.4,
+          "peakRssMB": 488,
+          "status": 0
+        }
+      ]
+    }
+  ],
+  "pattern50k": {
+    "totalCases": 50000,
+    "testFiles": 2500,
+    "selectedFiles": 2499,
+    "runs": [
+      {
+        "rep": 1,
+        "variant": "selected",
+        "wallS": 72.5,
+        "cpuS": 498.9,
+        "peakRssMB": 334,
+        "status": 0
+      },
+      {
+        "rep": 1,
+        "variant": "pattern",
+        "wallS": 65.8,
+        "cpuS": 491.7,
+        "peakRssMB": 335,
+        "status": 0
+      },
+      {
+        "rep": 1,
+        "variant": "full",
+        "wallS": 66.3,
+        "cpuS": 491.6,
+        "peakRssMB": 324,
+        "status": 0
+      },
+      {
+        "rep": 2,
+        "variant": "selected",
+        "wallS": 72.4,
+        "cpuS": 497.8,
+        "peakRssMB": 332,
+        "status": 0
+      },
+      {
+        "rep": 2,
+        "variant": "pattern",
+        "wallS": 66.8,
+        "cpuS": 490.8,
+        "peakRssMB": 335,
+        "status": 0
+      },
+      {
+        "rep": 2,
+        "variant": "full",
+        "wallS": 66.5,
+        "cpuS": 490.7,
+        "peakRssMB": 324,
+        "status": 0
+      },
+      {
+        "rep": 3,
+        "variant": "selected",
+        "wallS": 72.9,
+        "cpuS": 496.5,
+        "peakRssMB": 316,
+        "status": 0
+      },
+      {
+        "rep": 3,
+        "variant": "pattern",
+        "wallS": 67.7,
+        "cpuS": 490.9,
+        "peakRssMB": 324,
+        "status": 0
+      },
+      {
+        "rep": 3,
+        "variant": "full",
+        "wallS": 67.1,
+        "cpuS": 489.9,
+        "peakRssMB": 325,
+        "status": 0
+      }
+    ]
+  },
+  "machine": "Mac16,10 M4 10c 24GB"
+}

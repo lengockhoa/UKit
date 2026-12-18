@@ -1,0 +1,512 @@
+// Main-task Goal (V5-02). One goal per session's current main task, activated automatically at the first agent dispatch.
+// Canonical record = mission events.jsonl (kinds goal.activate / goal.close / dispatch / dispatch.end); nothing else is authoritative.
+//   dispatchStart({projectRoot, missionId, sessionKey, engine, toolUseId, description, subagentType, model, background, now?})
+//       -> {ok, goalId, activated, jobStarted?}   check-and-activate runs under the mission lock, so parallel dispatches share one goal.
+//       cap (V5-04): when `cap` is given and the goal already has >= cap running dispatches (a running dispatch older than
+//       STALE_RUNNING_MS is not counted), the new one is still recorded but the result carries {overCap:true, running, cap}.
+//       lane/effort/requestedTier (V5-05) are stored on the dispatch event as given.
+//   dispatchEnd({projectRoot, missionId, toolUseId, status, sessionKey?, source?, force?})  status: completed|failed|killed
+//       a foreground PostToolUse ends the dispatch; a background launch ack (PostToolUse) does not -- only a task-notification
+//       (force:true) does, and it also ends the matching plan job.
+//   closeGoal({projectRoot, missionId, sessionKey, reason})  the next dispatch after a close opens a new goal.
+//   goalStatus(projectRoot, missionId, sessionKey) -> {goalId, promptId, dispatches[], openJobs[]} | null
+import { classifyHeavy, fileConflict } from './schedule.mjs';
+import crypto from 'node:crypto';
+import os from 'node:os';
+import fs from 'node:fs';
+import path from 'node:path';
+import { appendEvent, appendEventsLocked, drainSpool, readEventsOfKinds, readEventsTail, readKeyedEvents, readActive, missionDir, writeJsonAtomicFile, withMissionLock } from './store.mjs';
+import { listPrompts } from './journal.mjs';
+import { startJob, endJob, standingOwnerStop, readPlan } from './plan.mjs';
+import { redactText } from './redact.mjs';
+import { startSpan } from '../hook-span.mjs';
+import { classifyCapacityFailure, classifyRouteFailure, observedUnavailable, routeCooldownMs } from './route-fallback.mjs';
+import { processIdentity, processLiveness } from './hostproc.mjs';
+import { autoDelayStart, autoDelayEnd } from './delay.mjs';
+import { guardController } from './controller.mjs';
+import { classifyModelTier } from '../../index/tier-lane.mjs';
+
+const clean = (s, n = 200) => redactText(String(s ?? '')).text.replace(/\s+/g, ' ').trim().slice(0, n);
+const GOAL_KIND_LIST = ['goal.activate', 'goal.close', 'goal.stop', 'goal.resume', 'dispatch', 'dispatch.end', 'dispatch.async', 'goal.job', 'goal.job.end', 'goal.work'];
+const GOAL_KINDS = new RegExp(`^(${GOAL_KIND_LIST.map((k) => k.replace(/\./g, '\\.')).join('|')})$`);
+const OUTCOME = { completed: 'success', failed: 'failure', killed: 'cancelled' };
+export const MAX_SUBAGENTS = 8;
+export const STALE_RUNNING_MS = 6 * 3600 * 1000;
+/** orchestration.maxConcurrentSubagents clamped to 1..8 (default 8); handoff.maxParallelAgents never exceeds it. */
+export function resolveSubagentCap(config = null) {
+  const n = Math.floor(Number(config?.orchestration?.maxConcurrentSubagents));
+  return Number.isFinite(n) ? Math.min(MAX_SUBAGENTS, Math.max(1, n)) : MAX_SUBAGENTS;
+}
+// V5-04 #47: a host adapter that admits fewer concurrent children than the task cap keeps its lower limit
+// (orchestration.hostSubagentLimits.{claude|codex|omp}, integer 1..8). Returns the effective cap and which bound controls it.
+export function resolveEffectiveCap(config = null, engine = null) {
+  const cap = resolveSubagentCap(config);
+  const host = ['claude', 'codex', 'omp'].includes(engine) ? engine : null;
+  const n = host ? Math.floor(Number(config?.orchestration?.hostSubagentLimits?.[host])) : NaN;
+  if (Number.isFinite(n) && n >= 1 && n < cap) return { cap: n, bound: `host:${host}` };
+  const configured = Number.isFinite(Math.floor(Number(config?.orchestration?.maxConcurrentSubagents)));
+  return { cap, bound: configured && cap < MAX_SUBAGENTS ? 'config' : 'max' };
+}
+export function resolveParallelDefault(config = null) {
+  const n = Math.floor(Number(config?.handoff?.maxParallelAgents));
+  return Math.min(resolveSubagentCap(config), Number.isFinite(n) && n >= 1 ? n : 2);
+}
+// V5-04 #105: assignment-packet fields (source anchors, the governing Playbook, the proof the worker must return). hooks.mjs
+// derives them from mission state (deriveAssignmentPacket) unless the dispatcher supplies them; absent fields leave no `packet`.
+// The launch directory is recorded as `worktree` but is NOT proof that it is the worker's assigned write boundary.
+function packetOf(p) {
+  if (!p || typeof p !== 'object') return null;
+  const anchors = (Array.isArray(p.anchors) ? p.anchors : []).map((a) => clean(a, 160)).filter(Boolean).slice(0, 10);
+  const out = { ...(anchors.length ? { anchors } : {}), ...(p.playbook ? { playbook: clean(p.playbook, 60) } : {}), ...(p.proof ? { proof: clean(p.proof, 200) } : {}) };
+  return Object.keys(out).length ? out : null;
+}
+// V5-02 #82/#85/#92/#102/#283/#287: how the goal is carried on this host. Claude Code (`/goal`, transcript goal_status) and
+// Codex (app-server thread/goal/*) expose a native Goal; omp's `--goal` is interactive-only and unobservable. The native
+// state is READ at activation (native-goal.mjs) — UKit never sets or clears it. Native mode is recorded only when the
+// host goal was verified ACTIVE; anything else keeps the UKit continuation (mission events + hooks/CLI) and says why.
+export const GOAL_ADAPTER_VERSION = 2;
+export const GOAL_LIFECYCLE_LIMITS = ['goal-is-a-mission-event-not-a-host-object', 'native-goal-state-not-probed', 'lifecycle-advances-only-on-hook-or-cli-events'];
+// Limits that hold even when a native goal is active: UKit only reads it, and its met/cleared state is not UKit closure.
+export const NATIVE_GOAL_LIMITS = ['ukit-never-sets-or-clears-the-native-goal', 'native-met-is-not-ukit-closure', 'native-state-read-at-activation-and-claude-stop'];
+const REASON_LIMIT = { 'native-unavailable': 'native-goal-api-unavailable', 'native-unverified': 'native-goal-api-unverified', 'native-goal-not-set': 'no-native-goal-set-by-owner', 'native-state-unknown': 'native-goal-state-unknown' };
+const limitsFor = (reason) => reason === 'native-goal-not-probed' ? GOAL_LIFECYCLE_LIMITS
+  : [GOAL_LIFECYCLE_LIMITS[0], REASON_LIMIT[reason] || 'native-goal-api-unverified', GOAL_LIFECYCLE_LIMITS[2]];
+const compactState = (st) => {
+  if (!st || typeof st !== 'object') return null;
+  return { status: clean(st.status, 20) || 'unknown', ...(st.condition ? { condition: clean(st.condition, 200) } : {}), ...(st.observedAt ? { observedAt: clean(st.observedAt, 40) } : {}), ...(st.reason ? { reason: clean(st.reason, 120) } : {}) };
+};
+// `native` = {available, verified, operation, version?, state?}. A `state` (from native-goal.mjs#toNativeSupport) also
+// requires the host goal to be active; a native object without `state` is judged on available/verified/operation only.
+export function goalSupport(engine = null, native = null) {
+  const host = ['claude', 'codex', 'omp'].includes(engine) ? engine : 'unknown';
+  const opOk = native && native.available === true && native.verified === true && typeof native.operation === 'string' && native.operation;
+  const st = compactState(native?.state);
+  const ok = Boolean(opOk && (!st || st.status === 'active'));
+  const reason = ok ? null : !native ? 'native-goal-not-probed' : native.available !== true ? 'native-unavailable'
+    : !opOk ? (st && st.status === 'unknown' ? 'native-state-unknown' : 'native-unverified')
+    : st.status === 'unknown' ? 'native-state-unknown' : 'native-goal-not-set';
+  return {
+    host, adapterVersion: GOAL_ADAPTER_VERSION,
+    mode: ok ? 'native' : 'ukit-continuation',
+    operation: ok ? clean(native.operation, 60) : 'dispatchStart',
+    ...(native?.operation && !ok ? { probe: clean(native.operation, 60) } : {}),
+    ...(native?.version ? { nativeVersion: clean(native.version, 40) } : {}),
+    ...(st ? { nativeState: st } : {}),
+    continuationOwner: ok ? 'host-native-goal' : 'ukit-executor',
+    ...(reason ? { fallbackReason: reason } : {}),
+    limits: ok ? NATIVE_GOAL_LIMITS : limitsFor(reason),
+  };
+}
+// V5-04 #247: the host resource state (load, free/total RAM, CPUs) at admission, so an N-way run reports what the machine
+// looked like when its peak was reached. A caller (or test) may pass the values; otherwise they are read from the OS.
+function resourceState(r) {
+  const num = (v) => (Number.isFinite(Number(v)) ? Math.round(Number(v) * 100) / 100 : null);
+  const o = r && typeof r === 'object' ? r : {};
+  const caller = ['load1', 'freeMemMb', 'totalMemMb', 'cpus'].every((k) => o[k] != null);
+  // `controller-host`: sampled from the machine running the controller/CLI, not measured inside the worker.
+  return { load1: num(o.load1 ?? os.loadavg()[0]), freeMemMb: num(o.freeMemMb ?? os.freemem() / 1048576), totalMemMb: num(o.totalMemMb ?? os.totalmem() / 1048576), cpus: num(o.cpus ?? os.cpus().length), ...(caller ? {} : { source: 'controller-host' }) };
+}
+// `nativeGoal` may be a function: it is called only when a goal is actually activated (one probe per goal, not per dispatch).
+const nativeOf = (n) => { if (typeof n !== 'function') return n; try { return n() || null; } catch { return null; } };
+const jobIdOf = (toolUseId) => `dispatch-${clean(toolUseId, 60)}`;
+
+// Fold state per session: {goal, dispatches: Map, jobs: Map, work: []}. Pure and incremental: applying events in seq
+// order to a state is identical to folding the whole log, which is what the cached fold (goal-fold.json) relies on.
+const newState = () => ({ goal: null, dispatches: new Map(), jobs: new Map(), work: [], workTotal: 0 });
+const WORK_KEEP = 50;
+function applyGoalEvent(st, e) {
+  const d = e.data || {};
+  if (e.kind === 'goal.activate') { st.goal = { goalId: d.goalId, promptId: d.promptId || null, ts: e.ts, ...(d.support ? { support: d.support } : {}) }; st.dispatches.clear(); st.jobs.clear(); st.work = []; st.workTotal = 0; }
+  else if (e.kind === 'goal.close') { st.goal = null; st.dispatches.clear(); st.jobs.clear(); st.work = []; st.workTotal = 0; }
+  else if (!st.goal || d.goalId !== st.goal.goalId) return;
+  else if (e.kind === 'goal.stop') { st.goal.stopped = { ts: e.ts, checkpoint: d.checkpoint ?? null }; for (const x of st.dispatches.values()) if (x.status === 'running') x.stopRequested = true; for (const x of st.jobs.values()) if (x.status === 'running') x.stopRequested = true; }
+  else if (e.kind === 'goal.resume') st.goal.stopped = null;
+  else if (e.kind === 'dispatch') st.dispatches.set(d.toolUseId, { ...d, status: 'running', ts: e.ts });
+  else if (e.kind === 'dispatch.async') { const x = st.dispatches.get(d.toolUseId); if (x && x.status === 'running') x.background = true; }
+  else if (e.kind === 'dispatch.end') {
+    const x = st.dispatches.get(d.toolUseId);
+    if (x && x.status === 'running') {
+      x.status = d.status; x.endedAt = e.ts;
+      // V5-05 #453: a refused dispatch keeps WHY it never ran (route-blocked, over-cap, owner-stop, ...), distinct from a failure.
+      if (d.reason) x.endReason = d.reason;
+      // V5-05 #67: the effective route is what the host natively reported, not what was requested; a differing class means the host transformed the request.
+      if (d.observedModel) { x.observedModel = d.observedModel; if (d.observedTier) { x.effectiveTier = d.observedTier; x.routeTransformed = Boolean(x.tier) && d.observedTier !== x.tier; } }
+    }
+  }
+  else if (e.kind === 'goal.job') st.jobs.set(d.taskId, { ...d, status: 'running', ts: e.ts });
+  else if (e.kind === 'goal.job.end') { const x = st.jobs.get(d.taskId); if (x && x.status === 'running') { x.status = d.status; x.endedAt = e.ts; } }
+  else if (e.kind === 'goal.work') { st.work.push({ ...d, ts: e.ts }); st.workTotal += 1; if (st.work.length > WORK_KEEP) st.work.shift(); }
+}
+const toView = (st) => ({ goal: st.goal, dispatches: [...st.dispatches.values()], jobs: [...st.jobs.values()], work: st.work, workTotal: st.workTotal });
+
+function fold(events, sessionKey) {
+  const st = newState();
+  for (const e of events) if (GOAL_KINDS.test(e.kind) && (sessionKey == null || e.sessionKey === sessionKey)) applyGoalEvent(st, e);
+  return toView(st);
+}
+
+// Cached fold (goal-fold.json = {v, seq, anchorId, sessions: {sessionKey -> state}}): read only the events after `seq`.
+// Valid only when the event at `seq` is still the one the snapshot was built from; anything else rebuilds from the log.
+const FOLD_VERSION = 2;
+const foldFile = (projectRoot, missionId) => path.join(missionDir(projectRoot, missionId), 'goal-fold.json');
+const thaw = (o) => ({ goal: o.goal, dispatches: new Map(o.dispatches), jobs: new Map(o.jobs), work: o.work || [], workTotal: o.workTotal || 0 });
+const freeze = (st) => ({ goal: st.goal, dispatches: [...st.dispatches], jobs: [...st.jobs], work: st.work, workTotal: st.workTotal });
+
+export function foldCached(projectRoot, missionId, sessionKey) {
+  if (sessionKey == null) return fold(readEventsOfKinds(projectRoot, missionId, GOAL_KIND_LIST), null);
+  const file = foldFile(projectRoot, missionId);
+  let snap = null;
+  try { snap = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { /* none */ }
+  if (!snap || snap.v !== FOLD_VERSION || !Number.isFinite(snap.seq) || typeof snap.sessions !== 'object' || snap.sessions === null) snap = null;
+  let tail = readEventsTail(projectRoot, missionId, snap ? snap.seq : 0);
+  if (snap && snap.seq > 0 && (tail.anchorSeq !== snap.seq || tail.anchorId !== snap.anchorId)) { snap = null; tail = readEventsTail(projectRoot, missionId, 0); }
+  const states = new Map(snap ? Object.entries(snap.sessions).map(([k, v]) => [k, thaw(v)]) : []);
+  let seq = snap ? snap.seq : 0; let anchorId = snap ? snap.anchorId : null;
+  for (const e of tail.events) {
+    if (GOAL_KINDS.test(e.kind) && e.sessionKey != null) {
+      let st = states.get(e.sessionKey); if (!st) { st = newState(); states.set(e.sessionKey, st); }
+      applyGoalEvent(st, e);
+    }
+    seq = e.seq; anchorId = e.id;
+  }
+  if (tail.events.length) {
+    try { writeJsonAtomicFile(file, { v: FOLD_VERSION, seq, anchorId, sessions: Object.fromEntries([...states].map(([k, st]) => [k, freeze(st)])) }); } catch { /* cache is best effort */ }
+  }
+  return toView(states.get(sessionKey) || newState());
+}
+
+export const _foldFullForTest = fold;
+
+export function goalStatus(projectRoot, missionId, sessionKey) {
+  try {
+    const { goal, dispatches, jobs, work, workTotal } = foldCached(projectRoot, missionId, sessionKey);
+    if (!goal) return null;
+    return { goalId: goal.goalId, promptId: goal.promptId, support: goal.support || null, stopped: goal.stopped || null, dispatches, jobs, work, workTotal, openJobs: [...dispatches.filter((x) => x.background && x.status === 'running'), ...jobs.filter((x) => x.status === 'running')] };
+  } catch { return null; }
+}
+
+// V5-08: every session's own goal (per-session fold), open work first, then newest. A merged fold (sessionKey null) lets a
+// later goal.activate in one session hide another session's still-running children; a resuming session must see them all.
+export function predecessorGoals(projectRoot, missionId, { exclude = null } = {}) {
+  try {
+    // newest-active session first (reverse event order), then sessions with open work ahead of idle ones (stable sort)
+    const keys = [...new Set(readEventsOfKinds(projectRoot, missionId, GOAL_KIND_LIST).map((e) => e.sessionKey).filter((k) => k != null && k !== exclude).reverse())];
+    return keys.map((sessionKey) => ({ sessionKey, goal: goalStatus(projectRoot, missionId, sessionKey) })).filter((x) => x.goal)
+      .sort((a, b) => Number(b.goal.openJobs.length > 0) - Number(a.goal.openJobs.length > 0));
+  } catch { return []; }
+}
+
+// V5-08: a background shell command is goal work. Attaches only to an existing, un-stopped goal (never activates one).
+// taskId = the host's background task id (PostToolUse launch ack); its <task-notification> ends it.
+// pid = the real OS pid of the launched process (Codex has no host task id): recorded with its start time so a reused pid is never
+// mistaken for the job. `proc.status` is 'unknown' when the identity cannot be read (win32, process already gone).
+export async function jobStart({ projectRoot, missionId, sessionKey, engine = null, taskId, toolUseId = '', command = '', pid = null, probe, controllerGeneration = null, now = Date.now() } = {}) {
+  try {
+    const tid = clean(taskId, 80);
+    if (!projectRoot || !missionId || !sessionKey || !tid) return { ok: false, reason: 'invalid' };
+    const gate = await guardController({ projectRoot, missionId, sessionKey, generation: controllerGeneration, now });
+    if (!gate.ok) return { ok: false, reason: gate.reason };
+    const g = goalStatus(projectRoot, missionId, sessionKey);
+    if (!g) return { ok: true, skipped: 'no-goal' };
+    if (g.stopped) return { ok: true, skipped: 'goal-stopped' };
+    if (g.jobs.some((x) => x.taskId === tid)) return { ok: true, duplicate: true, goalId: g.goalId };
+    const heavy = classifyHeavy(command);
+    const ev = await appendEvent(projectRoot, missionId, { kind: 'goal.job', dedupeKey: `goal.job:${tid}`, sessionKey, engine, data: { goalId: g.goalId, taskId: tid, toolUseId: clean(toolUseId, 80), kind: 'bash', command: clean(command, 160), startedAt: now, ...(heavy ? { heavy } : {}), ...(pid ? { proc: processIdentity(pid, probe ? { probe } : {}) } : {}) } });
+    if (!ev.ok) return { ok: false, reason: ev.reason };
+    // V5-08: a concurrent start of the same host task lost the dedupe race; the winner owns the plan job (no second one).
+    if (ev.duplicate) return { ok: true, duplicate: true, goalId: g.goalId };
+    const j = await startJob({ projectRoot, missionId, jobId: `bash-${tid}`, kind: 'bash', key: tid, hostId: tid, blocks: clean(command, 80), command, owner: g.goalId });
+    return { ok: true, goalId: g.goalId, jobStarted: Boolean(j?.ok), ...(j?.ok ? {} : { jobReason: j?.reason }) };
+  } catch { return { ok: false, reason: 'error' }; }
+}
+
+// Liveness of every goal job by its recorded process identity: alive | dead | reused | unknown (no verified pid).
+export function jobLiveness({ projectRoot, missionId, sessionKey, probe } = {}) {
+  const g = goalStatus(projectRoot, missionId, sessionKey);
+  return (g?.jobs || []).map((j) => {
+    const liveness = j.status === 'running' ? processLiveness(j.proc, probe ? { probe } : {}) : 'ended';
+    // V5-09: UKit cannot kill a host process; a job the owner STOP asked to stop whose pid is still alive is reported, never hidden.
+    return { taskId: j.taskId, status: j.status, pid: j.proc?.pid ?? null, liveness, stopRequested: j.stopRequested === true, stillAlive: j.stopRequested === true && liveness === 'alive' };
+  });
+}
+
+// Settle running jobs whose process is provably gone (dead, or the pid now belongs to another process) as failed. UNKNOWN is left running.
+export async function reconcileJobs({ projectRoot, missionId, sessionKey, probe } = {}) {
+  const out = [];
+  for (const j of jobLiveness({ projectRoot, missionId, sessionKey, probe })) {
+    if (j.liveness === 'dead' || j.liveness === 'reused') { const r = await jobEnd({ projectRoot, missionId, sessionKey, taskId: j.taskId, status: 'failed' }); out.push({ ...j, settled: Boolean(r.ok) }); } else out.push({ ...j, settled: false });
+  }
+  return out;
+}
+
+export async function jobEnd({ projectRoot, missionId, sessionKey, taskId, status = 'completed' } = {}) {
+  try {
+    const tid = clean(taskId, 80);
+    if (!projectRoot || !missionId || !sessionKey || !tid || !OUTCOME[status]) return { ok: false, reason: 'invalid' };
+    let owner = sessionKey;
+    let g = goalStatus(projectRoot, missionId, owner);
+    let job = g?.jobs.find((x) => x.taskId === tid);
+    if (!job) {
+      // V5-08 #275: after a resume under a new session id the host still delivers the end of a job the previous session
+      // launched (restore lists it as an open job). Host task ids are mission-unique (goal.job dedupe), so the end is
+      // attributed to the launching session's goal instead of being dropped and leaving the job running forever.
+      const launch = readEventsOfKinds(projectRoot, missionId, ['goal.job']).filter((e) => e.data?.taskId === tid).at(-1);
+      if (launch?.sessionKey && launch.sessionKey !== sessionKey) {
+        owner = launch.sessionKey;
+        g = goalStatus(projectRoot, missionId, owner);
+        job = g?.jobs.find((x) => x.taskId === tid);
+      }
+    }
+    if (!job) return { ok: true, skipped: 'unknown-job' };
+    if (job.status !== 'running') return { ok: true, duplicate: true };
+    const outcome = job.stopRequested ? 'cancelled' : OUTCOME[status];
+    const r = await appendEvent(projectRoot, missionId, { kind: 'goal.job.end', dedupeKey: `goal.job.end:${tid}`, sessionKey: owner, data: { goalId: g.goalId, taskId: tid, status, ...(owner !== sessionKey ? { endedBy: clean(sessionKey, 80) } : {}) } });
+    await endJob({ projectRoot, missionId, jobId: `bash-${tid}`, outcome, ref: tid, ...(job.stopRequested ? { reported: OUTCOME[status] } : {}) });
+    return { ok: Boolean(r.ok), duplicate: Boolean(r.duplicate) };
+  } catch { return { ok: false, reason: 'error' }; }
+}
+
+// V5-02: a Sol call (advise/plan/final) is goal work. Best effort; attaches only to an existing goal of this session.
+export async function recordGoalWork({ projectRoot, sessionKey, work = {} } = {}) {
+  try {
+    const key = String(sessionKey || '').replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 80);
+    if (!projectRoot || !key) return { ok: false, reason: 'invalid' };
+    const active = readActive(projectRoot);
+    const missionId = active?.sessions?.[key]?.missionId || active?.activeMissionId;
+    if (!missionId) return { ok: true, skipped: 'no-mission' };
+    const g = goalStatus(projectRoot, missionId, key);
+    if (!g) return { ok: true, skipped: 'no-goal' };
+    const counts = work.counts && typeof work.counts === 'object' ? Object.fromEntries(Object.entries(work.counts).slice(0, 8).map(([k, v]) => [clean(k, 20), Number(v) || 0])) : {};
+    const r = await appendEvent(projectRoot, missionId, { kind: 'goal.work', dedupeKey: `goal.work:${clean(work.ref, 80) || `${work.kind}:${work.stage}:${Date.now()}:${Math.random()}`}`, sessionKey: key, data: { goalId: g.goalId, kind: clean(work.kind, 20) || 'work', stage: clean(work.stage, 30), outcome: clean(work.outcome, 40), counts, ...(clean(work.ref, 80) ? { ref: clean(work.ref, 80) } : {}) } });
+    return { ok: Boolean(r.ok), goalId: g.goalId };
+  } catch { return { ok: false, reason: 'error' }; }
+}
+
+function originPrompt(projectRoot, missionId, sessionKey, events) {
+  let since = 0;
+  for (const e of events) if (e.kind === 'goal.close' && e.sessionKey === sessionKey) since = e.ts;
+  const p = listPrompts(projectRoot, missionId, { origin: 'user' }).find((x) => x.sessionKey === sessionKey && x.ts > since);
+  return p?.promptId || null;
+}
+
+export async function dispatchStart({ projectRoot, missionId, sessionKey, engine = null, toolUseId, description = '', subagentType = '', model = '', background = false, cap = null, lane = null, tier = null, effort = null, reason = null, requestedTier = null, key = null, escalatedFrom = null, taskId = null, taskRevision = null, routeFallback = null, routeBlocked = null, heavy = null, heavyCap = null, files = null, controllerGeneration = null, worktree = null, isolated = null, parentAgent = null, capBound = null, packet = null, userOwnedDirty = null, pathProblems = null, nativeGoal = null, resources = null, director = null, modelApplied = null, now = Date.now() } = {}) {
+  try {
+    if (!projectRoot || !missionId) return { ok: false, reason: 'invalid' };
+    // Session-level controller lease (opt-in via `ukit mission controller acquire`): only the lease holder may dispatch.
+    const gate = await guardController({ projectRoot, missionId, sessionKey, generation: controllerGeneration, now });
+    if (!gate.ok) return { ok: false, reason: gate.reason, controllerHeld: true };
+    // V5-04: the slot record names the controller generation that admitted it, the plan candidate it works on, the host
+    // engine that launched it, the worktree (working directory) it was launched from and, for a nested launch, its parent agent.
+    const generation = gate.enforced === false ? null : (Number.isInteger(gate.generation) ? gate.generation : null);
+    let candidate = '';
+    try { candidate = readPlan(projectRoot, missionId)?.candidate?.id || ''; } catch { /* no plan */ }
+    const tid = clean(toolUseId, 80) || `anon-${crypto.createHash('sha1').update(`${description}|${now}|${Math.random()}`).digest('hex').slice(0, 12)}`;
+    // A dispatch.end spooled on a lock timeout must land before the slots are counted, or the finished agent keeps
+    // its slot until STALE_RUNNING_MS (live run 2026-12-09: the cap behaved as 7). No-op when nothing is spooled.
+    // Short deadline: on a contended lock the hook budget goes to the cap check below; the next start drains.
+    await drainSpool(projectRoot, missionId, { deadlineMs: 150 });
+    let out = null;
+    const r = await withMissionLock(projectRoot, missionId, async () => {
+      // Read the standing STOP under the lock so a STOP recorded while we waited for it is honoured.
+      const view = foldCached(projectRoot, missionId, sessionKey);
+      // A goal still stopped (its resume was refused, e.g. under a foreign controller lease) stays fenced even when a later
+      // prompt lifted the journal STOP: only a recorded goal.resume reopens it (V5-02 #386/#451).
+      const stopNow = Boolean(standingOwnerStop(listPrompts(projectRoot, missionId))) || Boolean(view.goal?.stopped);
+      let { goal } = view;
+      let activated = false;
+      // Every event of this start is decided from the pre-start view, so they land as ONE batch (one fsync + one meta write).
+      const batch = [];
+      if (!goal) {
+        const events = readEventsOfKinds(projectRoot, missionId, ['goal.close']);
+        const promptId = originPrompt(projectRoot, missionId, sessionKey, events);
+        const goalId = `G-${crypto.createHash('sha1').update(`${sessionKey}|${promptId}|${now}`).digest('hex').slice(0, 10)}`;
+        batch.push({ kind: 'goal.activate', dedupeKey: `goal:${sessionKey}:${promptId || 'none'}:${events.filter((e) => e.kind === 'goal.close' && e.sessionKey === sessionKey).length}`, sessionKey, engine, data: { goalId, promptId, sessionKey, engine, ts: now, support: goalSupport(engine, nativeOf(nativeGoal)) } });
+        goal = { goalId, promptId }; activated = true;
+      }
+      const known = view.dispatches;
+      const replay = known.some((x) => x.toolUseId === tid);
+      const live = known.filter((x) => x.toolUseId !== tid && x.status === 'running' && now - Number(x.startedAt || x.ts || 0) < STALE_RUNNING_MS);
+      const running = live.length;
+      const fileList = Array.isArray(files) ? files.map((f) => clean(f, 200)).filter(Boolean).slice(0, 20) : [];
+      const conflict = !replay ? fileConflict(fileList, live, isolated) : null;
+      // V5-04: the primary agent's own heavy background shells (full suite, build, release verify) share the heavy budget.
+      const heavyJobs = view.jobs.filter((x) => x.status === 'running' && x.heavy && now - Number(x.startedAt || x.ts || 0) < STALE_RUNNING_MS);
+      const heavyRunning = live.filter((x) => x.heavy).length + heavyJobs.length;
+      const packetRec = packetOf(packet);
+      const extra = { ...(director ? { director: { engine: clean(director.engine, 20), model: director.model ? clean(director.model, 60) : null } } : {}), ...(modelApplied ? { modelApplied: { applied: clean(modelApplied.applied, 30), ...(modelApplied.model ? { model: clean(modelApplied.model, 20) } : {}), ...(modelApplied.why ? { why: clean(modelApplied.why, 60) } : {}), effort: 'not-applicable-on-agent-tool' } } : {}), ...(lane ? { lane: clean(lane, 40) } : {}), ...(tier ? { tier: clean(tier, 20) } : {}), ...(reason ? { laneReason: clean(reason, 120) } : {}), ...(effort ? { effort: clean(effort, 20) } : {}), ...(requestedTier ? { requestedTier: clean(requestedTier, 20) } : {}), ...(key ? { key: clean(key, 40) } : {}), ...(heavy ? { heavy: clean(heavy, 20) } : {}), ...(fileList.length ? { files: fileList } : {}), ...(escalatedFrom ? { escalatedFrom: clean(escalatedFrom, 20) } : {}), ...(taskId && Number.isInteger(taskRevision) ? { taskId: clean(taskId, 20), taskRevision } : {}), ...(packetRec ? { packet: packetRec } : {}), ...(resources ? { resources: resourceState(resources) } : {}), ...(Array.isArray(pathProblems) && pathProblems.length ? { pathProblems: pathProblems.map((x) => ({ file: clean(x.file, 200), problem: clean(x.problem, 30) })).slice(0, 20) } : {}), ...(Array.isArray(userOwnedDirty) && userOwnedDirty.length ? { userOwnedDirty: userOwnedDirty.map((f) => clean(f, 200)).slice(0, 20) } : {}), ...(routeFallback ? { routeFallback: { from: clean(routeFallback.from, 20), to: clean(routeFallback.to, 20), reason: clean(routeFallback.reason, 40) } } : {}), ...(routeBlocked ? { routeBlocked: { preferred: clean(routeBlocked.preferred, 20), reason: clean(routeBlocked.reason, 40), ...(Number.isFinite(routeBlocked.retryAt) ? { retryAt: routeBlocked.retryAt } : {}) } } : {}) };
+      batch.push({ kind: 'dispatch', dedupeKey: `dispatch:${sessionKey}:${tid}`, sessionKey, engine, data: { goalId: goal.goalId, toolUseId: tid, description: clean(description), subagentType: clean(subagentType, 60), model: clean(model, 60), background: Boolean(background), startedAt: now, ...(Number.isFinite(cap) ? { cap } : {}), ...(Number.isFinite(cap) && capBound ? { capBound: clean(capBound, 20) } : {}), ...(Number.isFinite(heavyCap) ? { heavyCap } : {}), ...(generation !== null ? { controllerGeneration: generation } : {}), ...(candidate ? { candidate: clean(candidate, 80) } : {}), ...(engine ? { host: clean(engine, 20) } : {}), ...(isolated ? { isolated: clean(isolated, 240) } : {}), ...(worktree ? { worktree: clean(worktree, 240) } : {}), ...(parentAgent ? { parentAgent: clean(parentAgent, 80) } : {}), ...extra } });
+      out = { ok: true, goalId: goal.goalId, promptId: goal.promptId, activated, ...(extra.pathProblems ? { pathProblems: extra.pathProblems } : {}) };
+      const endEv = (why, more = {}) => ({ kind: 'dispatch.end', dedupeKey: `dispatch.end:${sessionKey}:${tid}`, sessionKey, engine, data: { goalId: goal.goalId, toolUseId: tid, status: 'killed', reason: why, ...(more.owner ? { owner: clean(more.owner, 80) } : {}), ...(more.file ? { file: clean(more.file, 200) } : {}) } });
+      if (!replay && stopNow) {
+        // V5-09: a standing owner STOP refuses every new start; record it closed so it never holds a slot.
+        out.ownerStop = true;
+        batch.push(endEv('owner-stop'));
+      } else if (routeBlocked && !replay) {
+        // V5-05: no eligible worker route; the dispatch is recorded with its reason and closed at once (no silent pick).
+        out.routeBlocked = true;
+        batch.push(endEv('route-blocked'));
+      } else if (heavy && Number.isFinite(heavyCap) && !replay && heavyRunning >= heavyCap) {
+        // V5-04: heavy jobs (full suite / release verify / build / bench) are admitted up to orchestration.heavyJobCap at once.
+        const owner = live.find((x) => x.heavy)?.toolUseId || (heavyJobs[0] ? `job:${heavyJobs[0].taskId}` : null);
+        Object.assign(out, { heavyDenied: true, heavyRunning, heavyCap, owner });
+        batch.push(endEv('heavy-cap', { owner }));
+      } else if (conflict) {
+        // V5-04: one running dispatch owns a file for writing; an overlapping second one is serialized (denied, retry after the owner ends).
+        Object.assign(out, { fileConflict: true, owner: conflict.owner, file: conflict.file });
+        batch.push(endEv('file-conflict', conflict));
+      } else if (Number.isFinite(cap) && !replay && running >= cap) {
+        // The call is denied and never runs: record it, but close it at once so it holds no slot.
+        Object.assign(out, { overCap: true, running, cap, ...(capBound ? { capBound: clean(capBound, 20) } : {}) });
+        batch.push(endEv('over-cap'));
+      }
+      const res = appendEventsLocked(projectRoot, missionId, batch);
+      if (activated) { const ev = res[0]; if (!ev.ok) return { ok: false, reason: ev.reason }; activated = !ev.duplicate; out.activated = activated; }
+      return out;
+    });
+    if (!r.ok || !out) return { ok: false, reason: r.reason || 'lock' };
+    // startJob only sees STOP through an existing plan; check the journal directly so a plan-less mission also refuses.
+    if (out.ownerStop) { out.jobStarted = false; out.jobReason = 'owner-stop'; }
+    else if (out.routeBlocked) { out.jobStarted = false; out.jobReason = 'route-blocked'; }
+    else if (out.overCap) { out.jobStarted = false; out.jobReason = 'over-cap'; }
+    else if (out.heavyDenied) { out.jobStarted = false; out.jobReason = 'heavy-cap'; }
+    else if (out.fileConflict) { out.jobStarted = false; out.jobReason = 'file-conflict'; }
+    else if (background) {
+      const j = await startJob({ projectRoot, missionId, jobId: jobIdOf(tid), kind: 'dispatch', key: tid, hostId: tid, blocks: clean(description, 80), owner: out.goalId });
+      out.jobStarted = Boolean(j?.ok); if (!j?.ok) out.jobReason = j?.reason;
+    }
+    return out;
+  } catch { return { ok: false, reason: 'error' }; }
+}
+
+// A host tool-use id is only unique within its own session: another session of the same mission may reuse it. When the caller
+// names its session, only that session's events for the id count (a foreign end/async must never touch another session's dispatch).
+const ownEvents = (evs, sessionKey) => (sessionKey == null ? evs : evs.filter((e) => e.sessionKey === sessionKey));
+// When the session-filtered lookup is empty but the id is open under another session, name that owner instead of "unknown".
+const foreignDispatch = (all, sessionKey) => { const d = sessionKey == null ? null : all.find((e) => e.kind === 'dispatch' && e.sessionKey !== sessionKey); return d ? { ok: false, reason: 'foreign-dispatch', ownerSession: d.sessionKey } : { ok: false, reason: 'unknown-dispatch' }; };
+
+// V5-04: the host launched the agent asynchronously (Claude Code `isAsync`/`async_launched` ack) even though the call did
+// not ask for run_in_background. The dispatch keeps its slot as background work until its task-notification ends it.
+export async function dispatchAsync({ projectRoot, missionId, toolUseId, sessionKey = null } = {}) {
+  try {
+    const tid = clean(toolUseId, 80);
+    if (!projectRoot || !missionId || !tid) return { ok: false, reason: 'invalid' };
+    const all = readKeyedEvents(projectRoot, missionId, tid, { kinds: GOAL_KINDS, open: 'dispatch' });
+    const evs = ownEvents(all, sessionKey);
+    const disp = evs.find((e) => e.kind === 'dispatch');
+    if (!disp) return foreignDispatch(all, sessionKey);
+    if (evs.some((e) => e.kind === 'dispatch.end')) return { ok: true, skipped: 'ended' };
+    if (disp.data.background || evs.some((e) => e.kind === 'dispatch.async')) return { ok: true, skipped: 'background-launch-ack' };
+    const r = await appendEvent(projectRoot, missionId, { kind: 'dispatch.async', dedupeKey: `dispatch.async:${disp.sessionKey}:${tid}`, sessionKey: sessionKey ?? disp.sessionKey, engine: disp.engine, data: { goalId: disp.data.goalId, toolUseId: tid } });
+    const j = await startJob({ projectRoot, missionId, jobId: jobIdOf(tid), kind: 'dispatch', key: tid, hostId: tid, blocks: clean(disp.data.description, 80), owner: disp.data.goalId });
+    return { ok: Boolean(r.ok), async: true, jobStarted: Boolean(j?.ok), ...(j?.ok ? {} : { jobReason: j?.reason }) };
+  } catch { return { ok: false, reason: 'error' }; }
+}
+
+export async function dispatchEnd({ projectRoot, missionId, toolUseId, status = 'completed', sessionKey = null, force = false, observedModel = '', resultText = '', cooldownMs = null } = {}) {
+  try {
+    const tid = clean(toolUseId, 80);
+    if (!projectRoot || !missionId || !tid || !OUTCOME[status]) return { ok: false, reason: 'invalid' };
+    const all = readKeyedEvents(projectRoot, missionId, tid, { kinds: GOAL_KINDS, open: 'dispatch' });
+    const evs = ownEvents(all, sessionKey);
+    const disp = evs.find((e) => e.kind === 'dispatch');
+    if (!disp) return foreignDispatch(all, sessionKey);
+    const bg = Boolean(disp.data.background) || evs.some((e) => e.kind === 'dispatch.async');
+    if (bg && !force) return { ok: true, skipped: 'background-launch-ack' };
+    const r = await appendEvent(projectRoot, missionId, { kind: 'dispatch.end', dedupeKey: `dispatch.end:${disp.sessionKey}:${tid}`, sessionKey: sessionKey ?? disp.sessionKey, engine: disp.engine, data: { goalId: disp.data.goalId, toolUseId: tid, status, ...(observedModel ? { observedModel: clean(observedModel, 60), requestedModel: disp.data.model || null, ...(classifyModelTier(observedModel) ? { observedTier: classifyModelTier(observedModel) } : {}) } : {}) } });
+    // V5-05 observed availability: a quota/capacity failure marks the tier unavailable for a cooldown; a success on it clears.
+    try {
+      const tier = clean(disp.data.tier, 20);
+      if (r.ok && !r.duplicate && tier) {
+        const reason = status === 'failed' ? (classifyCapacityFailure(resultText) || classifyRouteFailure(resultText)) : null;
+        if (reason) {
+          let ms = cooldownMs;
+          if (!(ms > 0)) { try { ms = routeCooldownMs(JSON.parse(fs.readFileSync(path.join(projectRoot, '.ukit', 'storage', 'config.json'), 'utf8'))); } catch { ms = routeCooldownMs(null); } }
+          await appendEvent(projectRoot, missionId, { kind: 'route.unavailable', dedupeKey: `route.unavailable:${disp.sessionKey}:${tid}`, sessionKey: sessionKey ?? disp.sessionKey, engine: disp.engine, data: { tier, reason, until: Date.now() + ms, toolUseId: tid } });
+        } else if (status === 'completed' && observedUnavailable(readEventsOfKinds(projectRoot, missionId, ['route.unavailable', 'route.available']))[tier]) {
+          await appendEvent(projectRoot, missionId, { kind: 'route.available', dedupeKey: `route.available:${disp.sessionKey}:${tid}`, sessionKey: sessionKey ?? disp.sessionKey, engine: disp.engine, data: { tier, toolUseId: tid } });
+        }
+      }
+    } catch { /* availability memory is advisory */ }
+    // V5-19: quota/capacity failure opens a delay interval (tier-independent); the next completed dispatch closes it.
+    try {
+      if (r.ok && !r.duplicate) {
+        const dr = status === 'failed' ? classifyCapacityFailure(resultText) : null;
+        if (dr) await autoDelayStart({ projectRoot, missionId, toolUseId: tid, reason: dr });
+        else if (status === 'completed') await autoDelayEnd({ projectRoot, missionId });
+      }
+    } catch { /* delay telemetry is advisory */ }
+    // A dispatch the owner's STOP asked to stop ends as cancelled even if the host reports it completed.
+    const stopAsked = goalStatus(projectRoot, missionId, sessionKey ?? disp.sessionKey)?.dispatches.find((x) => x.toolUseId === tid)?.stopRequested === true;
+    // The genuine host result is kept next to the stopped disposition (V5-09): it is evidence, never authority to continue.
+    if (bg) await endJob({ projectRoot, missionId, jobId: jobIdOf(tid), outcome: stopAsked ? 'cancelled' : OUTCOME[status], ref: tid, ...(stopAsked ? { reported: OUTCOME[status] } : {}) });
+    // V5-19: close the dispatch span (start = the dispatch event's startedAt). Advisory: never changes the result.
+    try {
+      const sk = sessionKey ?? disp.sessionKey;
+      if (r.ok && !r.duplicate && sk != null) {
+        const sp = await startSpan(projectRoot, String(sk), `dispatch:${clean(disp.data.subagentType, 40) || 'agent'}`, { startedAt: Number(disp.data.startedAt) || Date.now(), goalId: disp.data.goalId, missionId, event: 'dispatch', tool: 'Agent', toolUseId: disp.data.toolUseId });
+        await sp.end(status);
+      }
+    } catch { /* telemetry is advisory */ }
+    return { ok: Boolean(r.ok), duplicate: Boolean(r.duplicate) };
+  } catch { return { ok: false, reason: 'error' }; }
+}
+
+export async function closeGoal({ projectRoot, missionId, sessionKey, reason = '', controllerGeneration = null } = {}) {
+  const gate = await guardController({ projectRoot, missionId, sessionKey, generation: controllerGeneration });
+  if (!gate.ok) return { ok: false, closed: false, reason: gate.reason };
+  const g = goalStatus(projectRoot, missionId, sessionKey);
+  if (!g) return { ok: true, closed: false };
+  const r = await appendEvent(projectRoot, missionId, { kind: 'goal.close', dedupeKey: `goal.close:${g.goalId}`, sessionKey, data: { goalId: g.goalId, reason: clean(reason, 120) } });
+  return { ok: Boolean(r.ok), closed: true };
+}
+
+// Owner STOP (V5-09): mark the goal stopped and its running dispatches stop-requested. UKit cannot kill host-owned
+// subagents; the caller tells the agent which ids to stop. Returns {ok, goalId, running:[{toolUseId,description,background}]}.
+export async function stopGoal({ projectRoot, missionId, sessionKey, checkpoint = null, probe } = {}) {
+  try {
+    const g = goalStatus(projectRoot, missionId, sessionKey);
+    if (!g) return { ok: true, goalId: null, running: [] };
+    const running = g.dispatches.filter((x) => x.status === 'running').map((x) => ({ toolUseId: x.toolUseId, description: x.description || '', background: Boolean(x.background) }));
+    // A repeated STOP while the goal is already stopped is one effect: no second goal.stop (resume reopens it; a later STOP is new).
+    const r = g.stopped ? { ok: true, duplicate: true } : await appendEvent(projectRoot, missionId, { kind: 'goal.stop', sessionKey, data: { goalId: g.goalId, checkpoint, running: running.map((x) => x.toolUseId) } });
+    // UKit cannot kill a host process: a job whose pid is provably gone is settled as killed now; one still alive is named so the agent stops it.
+    const jobs = [];
+    for (const j of jobLiveness({ projectRoot, missionId, sessionKey, probe })) {
+      if (j.status !== 'running') continue;
+      if (j.liveness === 'dead' || j.liveness === 'reused') await jobEnd({ projectRoot, missionId, sessionKey, taskId: j.taskId, status: 'killed' });
+      else jobs.push({ taskId: j.taskId, pid: j.pid, liveness: j.liveness });
+    }
+    return { ok: Boolean(r.ok), goalId: g.goalId, running, jobs };
+  } catch { return { ok: false, goalId: null, running: [] }; }
+}
+
+// Explicit owner resume: dispatches still stop-requested are settled as killed (plan job -> cancelled) and the goal reopens.
+export async function resumeGoal({ projectRoot, missionId, sessionKey, controllerGeneration = null } = {}) {
+  try {
+    const g = goalStatus(projectRoot, missionId, sessionKey);
+    if (!g?.stopped) return { ok: true, resumed: false };
+    // V5-02 #386: a resume is a controller transition like close: refused while another session holds the lease or with a
+    // superseded generation, so the goal stays stopped and the fence is unchanged.
+    const gate = await guardController({ projectRoot, missionId, sessionKey, generation: controllerGeneration });
+    if (!gate.ok) return { ok: false, resumed: false, reason: gate.reason };
+    for (const x of g.dispatches) if (x.status === 'running' && x.stopRequested) await dispatchEnd({ projectRoot, missionId, toolUseId: x.toolUseId, status: 'killed', sessionKey, force: true });
+    const r = await appendEvent(projectRoot, missionId, { kind: 'goal.resume', dedupeKey: `goal.resume:${g.goalId}:${g.stopped.ts}`, sessionKey, data: { goalId: g.goalId } });
+    return { ok: Boolean(r.ok), resumed: true };
+  } catch { return { ok: false, resumed: false }; }
+}
+
+// Running dispatches launched under an older revision of their task than the task's current one (worker saw stale requirements).
+export function staleDispatches(graph, dispatches = []) {
+  try {
+    const tasks = (graph?.state || graph)?.tasks || {};
+    return (dispatches || []).filter((d) => d.status === 'running' && d.taskId && Number.isInteger(d.taskRevision)
+      && tasks[d.taskId] && d.taskRevision < (Number.isInteger(tasks[d.taskId].revision) && tasks[d.taskId].revision > 0 ? tasks[d.taskId].revision : 1))
+      .map((d) => ({ toolUseId: d.toolUseId, taskId: d.taskId, launchedRevision: d.taskRevision, currentRevision: tasks[d.taskId].revision }));
+  } catch { return []; }
+}
+
+export function renderGoal(g) {
+  if (!g) return '';
+  const run = g.dispatches.filter((d) => d.status === 'running').length;
+  return `goal ${g.goalId}${g.promptId ? ` (from ${g.promptId})` : ''}: ${g.dispatches.length} dispatch(es), ${run} running, ${g.openJobs.length} open job(s)`;
+}

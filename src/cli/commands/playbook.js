@@ -1,4 +1,7 @@
+import path from 'node:path';
+
 import { listPlaybooks, resolvePlaybook } from '../../core/userPlaybooks.js';
+import { loadRegistry } from '../../index/playbookRegistry.js';
 
 const HELP_FLAGS = new Set(['--help', '-h', 'help']);
 
@@ -45,9 +48,26 @@ export async function runPlaybook({ projectRoot, homeDir, argv = [], builtins, b
       throw new Error(`Unknown playbook: ${id}`);
     }
     console.log(`source: ${playbook.source}`);
+    // V5-06: routing (Claude/omp hook and Codex route-task) delivers the registry record, which requires `id:` + `lanes:`;
+    // name the file routing actually uses and any same-id file it skips, so `show` never claims a rule routing ignores.
+    for (const line of await routingLines(id, { projectRoot, homeDir, builtinDir })) console.log(line);
     console.log(playbook.body);
     return;
   }
 
   throw new Error(`Unknown playbook subcommand: ${subcommand}. Run ukit playbook --help for usage.`);
+}
+
+async function routingLines(id, { projectRoot, homeDir, builtinDir }) {
+  try {
+    const records = await loadRegistry({ projectRoot: projectRoot || null, homeDir: homeDir ?? undefined, builtinDir: builtinDir ?? null });
+    const used = records.find((r) => r.frontmatterValid && r.playbookId === id);
+    const lines = [used ? `routing: ${used.source} (${used.file})` : `routing: none (no ${id}.md with id and lanes frontmatter; prompts are not routed to it)`];
+    for (const r of records) {
+      if (!r.frontmatterValid && path.basename(r.file, '.md') === id) lines.push(`skipped by routing: ${r.file} (${r.reason}: id and lanes are required)`);
+    }
+    return lines;
+  } catch (e) {
+    return [`routing: unknown (registry unreadable: ${String(e?.message || e).slice(0, 80)})`];
+  }
 }

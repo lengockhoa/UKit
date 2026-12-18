@@ -173,7 +173,7 @@ describe('hook path emission parity (case 6)', () => {
     const indexDir = path.join(root, '.claude', 'ukit', 'index');
     await fs.mkdir(path.join(indexDir, 'lib'), { recursive: true });
     await fs.mkdir(path.join(root, '.claude', 'skills'), { recursive: true });
-    for (const file of ['route-resolver.mjs', 'publication-intent.mjs', 'session-history-extractor.mjs', 'playbook-registry.mjs', 'route-catalog.mjs']) {
+    for (const file of ['route-resolver.mjs', 'execution-contracts.mjs', 'lane-signals.mjs', 'publication-intent.mjs', 'session-history-extractor.mjs', 'playbook-registry.mjs', 'route-catalog.mjs']) {
       await fs.copyFile(path.join(MIRROR_INDEX_DIR, file), path.join(indexDir, file));
     }
     await fs.copyFile(
@@ -184,6 +184,12 @@ describe('hook path emission parity (case 6)', () => {
       path.join(MIRROR_INDEX_DIR, 'lib', 'semantic-lane.mjs'),
       path.join(indexDir, 'lib', 'semantic-lane.mjs'),
     );
+    // route-resolver.mjs statically imports lib/native.mjs (ExecutionPlan native capability).
+    await fs.copyFile(path.join(MIRROR_INDEX_DIR, 'lib', 'native.mjs'), path.join(indexDir, 'lib', 'native.mjs'));
+    // native.mjs statically imports lib/impact.mjs (UVE conservative impact twin).
+    await fs.copyFile(path.join(MIRROR_INDEX_DIR, 'lib', 'impact.mjs'), path.join(indexDir, 'lib', 'impact.mjs'));
+    // index-core.mjs statically imports lib/polyglot-imports.mjs (5.1.2 polyglot import graph).
+    await fs.copyFile(path.join(MIRROR_INDEX_DIR, 'lib', 'polyglot-imports.mjs'), path.join(indexDir, 'lib', 'polyglot-imports.mjs'));
     // index-core.mjs → runtime/token-utils.mjs → async-lock.mjs chain.
     const runtimeDir = path.join(root, '.claude', 'ukit', 'runtime');
     await fs.mkdir(runtimeDir, { recursive: true });
@@ -210,7 +216,7 @@ describe('hook path emission parity (case 6)', () => {
   function runHook({ cwd, input }) {
     return execFileSync(SKILL_ROUTER_HOOK, [], {
       cwd,
-      env: { ...process.env, CLAUDE_PROJECT_DIR: cwd, UKIT_HOOK_DEADLINE_MS: '15000' },
+      env: { ...process.env, CLAUDE_PROJECT_DIR: cwd, UKIT_HOOK_DEADLINE_MS: '15000', UKIT_HOOK_STAGE_MS: '15000' },
       input: JSON.stringify(input),
       encoding: 'utf8',
       stdio: ['pipe', 'pipe', 'pipe'],
@@ -303,7 +309,16 @@ describe('hook path emission parity (case 6)', () => {
     const out = runHook({ cwd: hookRoot, input: { prompt: 'fix the bug and publish a release' } });
 
     expect(out).toMatch(/\[ukit-skill-router\] Playbook candidates: bug-fix, release — /);
+    // Composition: the primary-intent playbook drives, the others' checks are folded in.
+    expect(out).toMatch(/primary intent drives; Read .*<id>\.md for each and fold the others' check\/test\/evidence steps into one todo list/);
     expect(out).not.toContain('<ukit-playbook');
+  });
+
+  it('route-task prints the same composition rule for candidates and for a single injected playbook', async () => {
+    const src = await fs.readFile(path.join(process.cwd(), 'template_project', '.claude', 'ukit', 'index', 'route-task.mjs'), 'utf8');
+    expect(src).toMatch(/playbook candidates: .* the primary-intent one drives; Read .*<id>\.md for each and fold the others' check\/test\/evidence steps into one todo list/);
+    const hook = await fs.readFile(path.join(process.cwd(), 'template_project', '.claude', 'ukit', 'runtime', 'skill-router-core.mjs'), 'utf8');
+    for (const text of [src, hook]) expect(text).toContain('Read that playbook too and fold its check/evidence steps into the same todo list');
   });
 
   it('a trivial prompt gets no playbook body even when one resolves', async () => {
@@ -417,7 +432,7 @@ describe('small-feature fast path end-to-end (BL-010)', () => {
     const indexDir = path.join(hookRoot, '.claude', 'ukit', 'index');
     await fs.mkdir(path.join(indexDir, 'lib'), { recursive: true });
     await fs.mkdir(path.join(hookRoot, '.claude', 'skills'), { recursive: true });
-    for (const file of ['route-resolver.mjs', 'publication-intent.mjs', 'session-history-extractor.mjs', 'playbook-registry.mjs', 'route-catalog.mjs']) {
+    for (const file of ['route-resolver.mjs', 'execution-contracts.mjs', 'lane-signals.mjs', 'publication-intent.mjs', 'session-history-extractor.mjs', 'playbook-registry.mjs', 'route-catalog.mjs']) {
       await fs.copyFile(path.join(MIRROR_INDEX_DIR, file), path.join(indexDir, file));
     }
     await fs.copyFile(
@@ -428,6 +443,10 @@ describe('small-feature fast path end-to-end (BL-010)', () => {
       path.join(MIRROR_INDEX_DIR, 'lib', 'semantic-lane.mjs'),
       path.join(indexDir, 'lib', 'semantic-lane.mjs'),
     );
+    await fs.copyFile(path.join(MIRROR_INDEX_DIR, 'lib', 'native.mjs'), path.join(indexDir, 'lib', 'native.mjs'));
+    await fs.copyFile(path.join(MIRROR_INDEX_DIR, 'lib', 'impact.mjs'), path.join(indexDir, 'lib', 'impact.mjs'));
+    // index-core.mjs statically imports lib/polyglot-imports.mjs (5.1.2 polyglot import graph).
+    await fs.copyFile(path.join(MIRROR_INDEX_DIR, 'lib', 'polyglot-imports.mjs'), path.join(indexDir, 'lib', 'polyglot-imports.mjs'));
     const runtimeDir = path.join(hookRoot, '.claude', 'ukit', 'runtime');
     await fs.mkdir(runtimeDir, { recursive: true });
     for (const file of ['token-utils.mjs', 'async-lock.mjs', 'handoff-intent.mjs']) {
@@ -451,7 +470,7 @@ describe('small-feature fast path end-to-end (BL-010)', () => {
 
     execFileSync(SKILL_ROUTER_HOOK, [], {
       cwd: hookRoot,
-      env: { ...process.env, CLAUDE_PROJECT_DIR: hookRoot, UKIT_HOOK_DEADLINE_MS: '15000' },
+      env: { ...process.env, CLAUDE_PROJECT_DIR: hookRoot, UKIT_HOOK_DEADLINE_MS: '15000', UKIT_HOOK_STAGE_MS: '15000' },
       input: JSON.stringify({ prompt: 'create a search-list component' }),
       encoding: 'utf8',
       stdio: ['pipe', 'pipe', 'pipe'],

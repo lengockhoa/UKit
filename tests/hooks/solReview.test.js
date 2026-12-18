@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
+import { seedGitRepo } from '../helpers/gitSeed.js';
 
 const ROOT = path.resolve('.');
 const RT = path.join(ROOT, 'template_project/.claude/ukit/runtime/sol-review.mjs');
@@ -48,8 +49,7 @@ beforeEach(() => {
   fs.writeFileSync(path.join(tmp, 'bin/codex'), FAKE, { mode: 0o755 });
   fs.mkdirSync(path.join(tmp, 'src'));
   fs.writeFileSync(path.join(tmp, 'src/a.js'), 'export const a = 1;\n');
-  const g = (...x) => execFileSync('git', x, { cwd: tmp, stdio: 'ignore' });
-  g('init', '-q'); g('add', '.'); g('-c', 'user.email=a@b', '-c', 'user.name=t', 'commit', '-qm', 'i');
+  seedGitRepo(tmp);
   fs.mkdirSync(path.join(tmp, 'codexhome'));
   fs.writeFileSync(path.join(tmp, 'codexhome/config.toml'), '[models.unic-sol]\nx = 1\n');
   saved = { ...process.env };
@@ -73,7 +73,7 @@ const expand = (over = {}, envx = {}) => gate.runHook({
   payload: { hook_event_name: 'UserPromptExpansion', expansion_type: 'slash_command', command_name: 'ukit:sol-review', command_args: 'do X', session_id: SID, transcript_path: transcript(), ...over },
 });
 const activate = async (taskId = 'T1') => {
-  const r = await expand(); expect(r.code).toBe(0);
+  const r = await expand(); expect(r.code, r.stderr).toBe(0);
   sol.bindActivation(tmp, { sessionId: SID, taskInstanceId: taskId });
   routeState({ taskInstanceId: taskId });
 };
@@ -168,7 +168,7 @@ describe('fixture: prompt matching', () => {
 
 describe('fixture: activation and review flow', () => {
   it('success activates under pending and binds to task', async () => {
-    const r = await expand(); expect(r.code).toBe(0);
+    const r = await expand(); expect(r.code, r.stderr).toBe(0);
     expect(r.stdout).toContain('unic-sol'); expect(r.stdout).not.toContain('hookSpecificOutput');
     expect(sol.readSolState(tmp, SID).activeTaskId).toBe('pending');
     sol.bindActivation(tmp, { sessionId: SID, taskInstanceId: 'T1' });

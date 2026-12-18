@@ -4,7 +4,6 @@ import path from 'node:path';
 import os from 'node:os';
 import { buildStatusReport } from '../../src/core/status.js';
 import { runIntel } from '../../src/cli/commands/intel.js';
-import { checkMilestoneProgress } from '../../src/core/taskProgressGuard.js';
 import { profileSkills } from '../../src/core/skillProfile.js';
 import { inspectUnattendedMode } from '../../src/core/unattendedDoctor.js';
 
@@ -65,23 +64,6 @@ describe('intel command', () => {
     await runIntel({ projectRoot: tmpDir, argv: ['runs', '--task', '--json'], homeDir: tmpDir });
     // --json must still be honoured: output is JSON, not the "(no runs)" text
     expect(writes.join('')).toContain('[]');
-  });
-});
-
-describe('taskProgressGuard interval', () => {
-  const md = [
-    '## Target Files', '- src/a.js', '', '## Executor Report', '', '## Progress',
-    '- 2026-09-12T08:00+07:00 · milestone: red · last-green: none · files: src/a.js · drift: none',
-  ].join('\n');
-  const now = Date.parse('2026-09-12T10:30:00+07:00');
-  it('NaN interval falls back to default 5 so stale entries still fire', () => {
-    const r = checkMilestoneProgress({ markdown: md, now, milestoneIntervalMin: Number.NaN });
-    expect(r.violations.some((v) => v.type === 'stale-milestone')).toBe(true);
-  });
-  it('zero/negative interval falls back to default instead of flagging fresh entries', () => {
-    const fresh = md.replace('08:00', '10:29');
-    const r = checkMilestoneProgress({ markdown: fresh, now, milestoneIntervalMin: 0 });
-    expect(r.violations.some((v) => v.type === 'stale-milestone')).toBe(false);
   });
 });
 

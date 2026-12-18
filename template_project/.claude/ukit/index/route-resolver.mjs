@@ -1,5 +1,7 @@
 #!/usr/bin/env node
 export { classifyTaskSemantics, applyTaskSemantics, isVerificationOnlyRequest } from './publication-intent.mjs';
+import { classifyTaskSemantics, applyTaskSemantics } from './publication-intent.mjs';
+import { describeNativeCapability } from './lib/native.mjs';
 // route-resolver.mjs — shared route resolver (C84 TASK-004, BL-006).
 //
 // Installed mirror of src/index/routeResolver.js. One resolver computes the
@@ -13,14 +15,23 @@ export { classifyTaskSemantics, applyTaskSemantics, isVerificationOnlyRequest } 
 // caller hands in — run-log/ledger IO (resumable-run emit, decision-plane
 // receipts) stays in route-task.mjs.
 //
-// Literal copies live here where the canonical file imports src/ modules
-// (contract tables from src/core/executionContracts.js, shared-impact patterns
-// from src/index/impactCatalog.js). Parity is locked by
+// Contract tables come from ./execution-contracts.mjs (single source); shared-impact
+// patterns are a literal copy of src/index/impactCatalog.js. Parity is locked by
 // tests/consistency/routeResolverParity.test.js.
 
 import crypto from 'node:crypto';
 import * as indexCore from './lib/index-core.mjs';
+import {
+  EXECUTION_MODE_ORDER,
+  ROUTE_EFFORTS,
+  EXECUTION_PLAN_VERSION,
+  buildExecutionContract,
+  planRequiredEvidence,
+  resolveModelTier,
+} from './execution-contracts.mjs';
 import { normalizeHistorySignals } from './session-history-extractor.mjs';
+
+export { ROUTE_EFFORTS, buildExecutionContract, resolveModelTier };
 
 const buildRouteSignalText = typeof indexCore.buildRouteSignalText === 'function'
   ? indexCore.buildRouteSignalText
@@ -42,7 +53,6 @@ export const ROUTE_MUTABILITIES = new Set(['read-only', 'mutating', 'mixed']);
 export const ROUTE_RIGOR_LEVELS = new Set(['R0', 'R1', 'R2', 'R3', 'R4']);
 export const ROUTE_MODEL_TIERS = new Set(['lite', 'code', 'smart']);
 export const ROUTE_RISK_FLOORS = new Set(['none', 'high-risk']);
-export const ROUTE_EFFORTS = new Set(['low', 'medium', 'high']);
 // SPEC §5 FR-003: fixed table order — codes are emitted and printed in this order.
 // The first six raise the floor to 'high-risk'; the last two are informational only.
 export const ROUTE_RISK_REASON_CODES = Object.freeze([
@@ -64,18 +74,6 @@ const ROUTE_RISK_ENGINES = ['claude code', 'codex', 'omp'];
 const FAST_PATH_MODES = new Set(['tiny-fix', 'local-fix']);
 const FAST_PATH_SUPPRESSED = Object.freeze(['design', 'smart', 'subagents', 'broad-verify']);
 const FAST_PATH_REASON_CODES = new Set(ROUTE_RISK_REASON_CODES.slice(6));
-
-// Literal copy of src/core/executionContracts.js EXECUTION_MODE_ORDER — the
-// canonical file imports it; parity is locked by routeResolverParity.test.js.
-const EXECUTION_MODE_ORDER = [
-  'tiny-fix',
-  'local-fix',
-  'local-build',
-  'find-cause',
-  'shared-edit',
-  'map-impact',
-  'review-release',
-];
 
 // 'informational' is a real router emission (no completion contract) even though it is
 // not part of the seven-lane EXECUTION_MODE_ORDER ladder.
@@ -167,124 +165,6 @@ export function resolveDecisionFamilyStage(config = null, family) {
   const globalStage = resolveDecisionPlaneStage(config);
   const override = config?.decisionPlane?.families?.[family]?.stage;
   return ROUTE_SCHEMA_STAGES.has(override) ? override : globalStage;
-}
-
-// Literal copy of src/core/executionContracts.js buildExecutionContract — the
-// route-facing contract shape (modelTier merged in). The `const contracts`
-// literal is parity-locked to EXECUTION_CONTRACTS + MODEL_TIER_BY_CONTRACT by
-// tests/consistency/routeResolverParity.test.js.
-export function buildExecutionContract(executionMode = null) {
-  if (!executionMode) {
-    return null;
-  }
-
-  const contracts = {
-    'tiny-fix': {
-      modelTier: 'lite',
-      maxReadPasses: 0,
-      maxContextPulls: 0,
-      verificationPolicy: 'minimal-or-targeted',
-      completionRule: 'never-claim-done-without-write',
-      delegationPolicy: 'disallow',
-      completionEvidence: ['write-evidence'],
-    },
-    'local-fix': {
-      modelTier: 'code',
-      maxReadPasses: 1,
-      maxContextPulls: 1,
-      verificationPolicy: 'targeted-if-covered',
-      completionRule: 'require-write',
-      delegationPolicy: 'disallow',
-      completionEvidence: ['write-evidence'],
-    },
-    'local-build': {
-      modelTier: 'code',
-      maxReadPasses: 2,
-      maxContextPulls: 1,
-      verificationPolicy: 'targeted-if-covered',
-      completionRule: 'require-write-and-verification',
-      delegationPolicy: 'disallow-by-default',
-      completionEvidence: ['write-evidence', 'verification-evidence'],
-    },
-    'find-cause': {
-      modelTier: 'code',
-      maxReadPassesBeforeReassess: 3,
-      verificationPolicy: 'root-cause-then-targeted',
-      completionRule: 'never-claim-fixed-without-write-and-verification',
-      delegationPolicy: 'allow-specialized-debug-lane',
-      completionEvidence: ['write-evidence', 'verification-evidence'],
-    },
-    'shared-edit': {
-      modelTier: 'code',
-      maxReadPasses: 2,
-      maxContextPulls: 2,
-      verificationPolicy: 'targeted-then-widen-on-risk',
-      completionRule: 'require-write-and-verification',
-      delegationPolicy: 'allow-qualified-sidecar',
-      completionEvidence: ['write-evidence', 'verification-evidence'],
-      mirrorConsistencyRequired: true,
-    },
-    'map-impact': {
-      modelTier: 'code',
-      maxReadPasses: 3,
-      maxContextPulls: 3,
-      verificationPolicy: 'impact-first-then-targeted-then-widen-on-risk',
-      completionRule: 'require-impact-evidence-before-edit-claim',
-      delegationPolicy: 'allow-impact-sidecar',
-      completionEvidence: ['impact-evidence', 'write-evidence', 'verification-evidence'],
-      mirrorConsistencyRequired: true,
-    },
-    'review-release': {
-      modelTier: 'smart',
-      verificationPolicy: 'evidence-first',
-      completionRule: 'report-findings-not-implementation',
-      delegationPolicy: 'allow-review-sidecar',
-      completionEvidence: ['verification-evidence'],
-    },
-  };
-
-  return contracts[executionMode] ? { ...contracts[executionMode] } : null;
-}
-
-// Decision table v2 (V3_RESHAPE §5): the contracts table's modelTier column is the
-// base row; resolveModelTier adds the (riskFloor, hostCapabilities) columns.
-// Deterministic — no registry, no leases, no outbound capability calls.
-// Literal mirror of src/core/executionContracts.js resolveModelTier.
-// Tier, effort and risk are independent decisions. Effort is Medium for every tier (Low for chores);
-// High needs complexity evidence (`complexityEvidence` below), never risk or tier alone.
-const MODEL_TIER_EFFORT = {
-  lite: 'low',
-  code: 'medium',
-  smart: 'medium',
-};
-
-/**
- * Resolves {tier, effort, advisoryOnly} for a route. A 'high-risk' floor lifts a Tier 1 chore to the
- * Tier 2 executor (lite→code) and goes no further: smart is the orchestrator / acceptance tier and is
- * reached only through its own contract (review-release) or failure evidence, never through risk, so
- * risk cannot turn the orchestrator into the implementation worker. Risk raises verification rigor
- * (the route's riskFloor / rigor), not the tier ceiling or the effort. Effort is 'high' only with
- * `complexityEvidence`. Unknown mode → {tier:null, effort:null, advisoryOnly:true}. Missing/unknown
- * riskFloor → 'none'. Missing hostCapabilities → advisoryOnly:true (the route text is all the host
- * gets when it cannot bind model and effort).
- */
-export function resolveModelTier({
-  executionMode = null,
-  riskFloor = null,
-  hostCapabilities = null,
-  complexityEvidence = false,
-} = {}) {
-  const baseTier = buildExecutionContract(executionMode)?.modelTier ?? null;
-  if (!baseTier) {
-    return { tier: null, effort: null, advisoryOnly: true };
-  }
-  const highRisk = riskFloor?.floor === 'high-risk';
-  const tier = highRisk && baseTier === 'lite' ? 'code' : baseTier;
-  return {
-    tier,
-    effort: complexityEvidence === true ? 'high' : MODEL_TIER_EFFORT[tier],
-    advisoryOnly: !(hostCapabilities?.canBindModel === true && hostCapabilities?.canBindEffort === true),
-  };
 }
 
 // Route-side shadow questions — mirror of the DECISION_REGISTRY entries owned
@@ -658,13 +538,45 @@ function unique(values) {
 
 // Completion contract for a lane. Informational routes carry no completion debt;
 // every contract lane returns the still-missing evidence classes plus a reason.
+// v4 M1: the one canonical ExecutionPlan = execution contract after task semantics, versioned.
+export function buildExecutionPlan({ executionMode = null, promptText = '', commandText, targetFile = null, ...rest } = {}) {
+  const semanticInput = { promptText, targetFile, ...rest };
+  if (commandText !== undefined) semanticInput.commandText = commandText;
+  const goal = classifyTaskSemantics(semanticInput);
+  return {
+    ...applyTaskSemantics(buildExecutionContract(executionMode), goal),
+    planVersion: EXECUTION_PLAN_VERSION,
+    // v2: the classification result, and routing/decision slots filled by stampPlanRouting once the route is resolved.
+    goal,
+    routing: { skills: [], lane: executionMode ?? null, playbook: null },
+    decision: null,
+    // v4: which native ops (discover/hash/grep/strip) this host can use, and why (else js-fallback).
+    native: describeNativeCapability(),
+  };
+}
+
+// v2: mirror the resolved route (skills, lane, playbook, UNIC decision accept receipt) into the versioned plan.
+// routeSummary keeps its own fields unchanged; v1 plans (no planVersion 2) are left untouched.
+export function stampPlanRouting(routeSummary, activeSkills = null) {
+  const plan = routeSummary?.executionContract;
+  if (!plan || typeof plan !== 'object' || plan.planVersion !== 2) return plan ?? null;
+  const skills = Array.isArray(activeSkills) ? activeSkills : [];
+  plan.routing = {
+    skills: skills.map((entry) => entry?.id ?? entry).filter(Boolean),
+    lane: routeSummary.executionMode ?? plan.routing?.lane ?? null,
+    playbook: routeSummary.playbookId ?? null,
+  };
+  plan.decision = routeSummary.decisionPlane?.accept ?? null;
+  return plan;
+}
+
 export function buildCompletionState({ executionMode = null, verificationRecommendation = null, executionContract = null } = {}) {
   if (!executionMode || executionMode === 'informational') {
     return null;
   }
 
   const contract = executionContract || buildExecutionContract(executionMode);
-  const missingEvidence = [...(contract?.completionEvidence ?? [])];
+  const missingEvidence = planRequiredEvidence(contract);
   const requiresVerification = missingEvidence.includes('verification-evidence');
   if (
     requiresVerification

@@ -1,0 +1,1200 @@
+{
+  "schema": 3,
+  "kind": "uve-benchmark-cases",
+  "version": 1,
+  "provenance": {
+    "reviewedCases": {
+      "path": "/tmp/v5drafts/bench/reviewed-cases.json",
+      "sha256": "8f1a68e9e0ea968bf82e776f95fa71a433b702c7317c61f9cb29967d19983944",
+      "schema": 2,
+      "cases": 29
+    },
+    "originalDraft": {
+      "path": "/tmp/v5drafts/real-cases.draft.json",
+      "sha256": "ceec80722b077ecc4f1cbe00c5bd12071d26a20e6687a19ee80782809967cb39",
+      "schema": 1,
+      "firstIdOriginal": "env-breaker-threshold"
+    },
+    "caseSourceRevision": "90839ebdeb577cee61efba2f7dcd42b8b4217cb7",
+    "ownerCopy": "docs/review/uve-semantic-real-cases.draft.json (owner checkout, not edited)"
+  },
+  "mirrorRule": {
+    "template": "template_project/.claude/",
+    "live": ".claude/",
+    "note": "live mirror is gitignored in the replay tree: invisible to git-changed selection"
+  },
+  "splitRule": "by mechanismGroup; dev groups were touched while building/probing the harness (G-settings-timeout, G-config-json, G-pm-detect); the selector (uve.mjs, rulesHash fixed) was never tuned in either split",
+  "cases": [
+    {
+      "id": "const-breaker-threshold",
+      "cohort": "original-29",
+      "parent": null,
+      "aliases": [
+        "env-breaker-threshold"
+      ],
+      "split": "blind",
+      "mechanismGroup": "G-runtime-constant",
+      "mechanismClass": "runtime",
+      "change": {
+        "path": "template_project/.claude/ukit/runtime/block-breaker.mjs",
+        "from": "threshold: 3, windowMinutes: 30",
+        "to": "threshold: 4, windowMinutes: 30",
+        "mirror": "template-only"
+      },
+      "labels": {
+        "positives": [
+          "tests/hooks/breakerReleaseSafety.test.js"
+        ],
+        "negatives": [],
+        "labelState": "known-positive"
+      },
+      "original": {
+        "kind": "constant-pinned-by-behavior",
+        "verified": "ran",
+        "literal_in_test": false,
+        "preconditions": [],
+        "review": "ok",
+        "why": "The test loads block-breaker by a path string (not an import) and asserts the advice fires exactly at the 3rd identical block, the default threshold.",
+        "evidence": "tests/hooks/breakerReleaseSafety.test.js:31-33 \"default threshold 3 ... advice appears exactly at the 3rd identical block\""
+      }
+    },
+    {
+      "id": "env-hook-shell-platform",
+      "cohort": "original-29",
+      "parent": null,
+      "aliases": [],
+      "split": "blind",
+      "mechanismGroup": "G-env-var",
+      "mechanismClass": "runtime",
+      "change": {
+        "path": "template_project/.claude/ukit/runtime/hook-process.mjs",
+        "from": "platform = env.UKIT_HOOK_SHELL_PLATFORM || process.platform",
+        "to": "platform = env.UKIT_SHELL_PLATFORM || process.platform",
+        "mirror": "template-only"
+      },
+      "labels": {
+        "positives": [
+          "tests/hooks/hookChainSpawnUnavailable.test.js"
+        ],
+        "negatives": [],
+        "labelState": "known-positive"
+      },
+      "original": {
+        "kind": "env-var",
+        "verified": "static-only",
+        "literal_in_test": true,
+        "preconditions": [
+          "host platform is not win32"
+        ],
+        "review": "check",
+        "why": "The test spawns hook-chain-runner with UKIT_HOOK_SHELL_PLATFORM=win32 to force the Windows path; renaming the env var silently drops that override.",
+        "evidence": "tests/hooks/hookChainSpawnUnavailable.test.js:17 const WIN = { UKIT_HOOK_SHELL_PLATFORM: 'win32' }"
+      }
+    },
+    {
+      "id": "env-salvaged-tool-name",
+      "cohort": "original-29",
+      "parent": null,
+      "aliases": [],
+      "split": "blind",
+      "mechanismGroup": "G-env-var-mirror",
+      "mechanismClass": "parity",
+      "change": {
+        "path": "template_project/.claude/hooks/sensitive-data-guard.mjs",
+        "from": "env: 'UKIT_SALVAGED_TOOL_NAME'",
+        "to": "env: 'UKIT_SALVAGED_TOOL'",
+        "mirror": "template-only"
+      },
+      "labels": {
+        "positives": [
+          "tests/hooks/sensitiveDataGuardModule.test.js"
+        ],
+        "negatives": [],
+        "labelState": "known-positive"
+      },
+      "original": {
+        "kind": "env-var+mirror-parity",
+        "verified": "static-only",
+        "literal_in_test": true,
+        "preconditions": [],
+        "review": "issue",
+        "why": "The test spawns the hook with UKIT_SALVAGED_TOOL_NAME and also pins the template byte-identical to the live .claude mirror.",
+        "evidence": "tests/hooks/sensitiveDataGuardModule.test.js:284 UKIT_SALVAGED_TOOL_NAME: 'Bash'; :293-296 mirror parity"
+      }
+    },
+    {
+      "id": "env-ledger-sweep-probability",
+      "cohort": "original-29",
+      "parent": null,
+      "aliases": [],
+      "split": "blind",
+      "mechanismGroup": "G-env-var-mirror",
+      "mechanismClass": "parity",
+      "change": {
+        "path": "template_project/.claude/ukit/runtime/execution-ledger.mjs",
+        "from": "Number(process.env.UKIT_LEDGER_SWEEP_PROBABILITY)",
+        "to": "Number(process.env.UKIT_LEDGER_SWEEP_PROB)",
+        "mirror": "template-only"
+      },
+      "labels": {
+        "positives": [
+          "tests/hooks/recordExecutionModule.test.js"
+        ],
+        "negatives": [],
+        "labelState": "known-positive"
+      },
+      "original": {
+        "kind": "env-var+mirror-parity",
+        "verified": "static-only",
+        "literal_in_test": true,
+        "preconditions": [
+          "deterministic only via mirror parity; env-var path alone is probabilistic"
+        ],
+        "review": "issue",
+        "why": "The test disables the sweep through this env var and asserts the template ledger is byte-identical to its .claude mirror.",
+        "evidence": "tests/hooks/recordExecutionModule.test.js:150-151 UKIT_LEDGER_SWEEP_PROBABILITY='0'; :443-451 mirror byte parity"
+      }
+    },
+    {
+      "id": "env-safe-patch-advisory",
+      "cohort": "original-29",
+      "parent": null,
+      "aliases": [],
+      "split": "blind",
+      "mechanismGroup": "G-env-var",
+      "mechanismClass": "runtime",
+      "change": {
+        "path": "template_project/.claude/ukit/runtime/safe-patch-core.mjs",
+        "from": "if (process.env.UKIT_SAFE_PATCH_ADVISORY === '1') return true;",
+        "to": "if (process.env.UKIT_SAFE_PATCH_ADVISORY === 'true') return true;",
+        "mirror": "template-only"
+      },
+      "labels": {
+        "positives": [
+          "tests/hooks/safePatchModuleSteps.test.js"
+        ],
+        "negatives": [],
+        "labelState": "known-positive"
+      },
+      "original": {
+        "kind": "env-var-value",
+        "verified": "static-only",
+        "literal_in_test": true,
+        "preconditions": [],
+        "review": "check",
+        "why": "The test copies template .claude into a temp project and runs the hook with UKIT_SAFE_PATCH_ADVISORY='1', expecting advisory (exit 0).",
+        "evidence": "tests/hooks/safePatchModuleSteps.test.js:41 UKIT_SAFE_PATCH_ADVISORY: '1'"
+      }
+    },
+    {
+      "id": "env-cli-deadline",
+      "cohort": "original-29",
+      "parent": null,
+      "aliases": [],
+      "split": "blind",
+      "mechanismGroup": "G-env-var",
+      "mechanismClass": "runtime",
+      "change": {
+        "path": "src/cli/deadline.js",
+        "from": "const raw = Number(process.env.UKIT_CLI_DEADLINE_MS);",
+        "to": "const raw = Number(process.env.UKIT_CLI_TIMEOUT_MS);",
+        "mirror": "template-only"
+      },
+      "labels": {
+        "positives": [
+          "tests/audit/cli.test.js"
+        ],
+        "negatives": [],
+        "labelState": "known-positive"
+      },
+      "original": {
+        "kind": "env-var",
+        "verified": "static-only",
+        "literal_in_test": true,
+        "preconditions": [],
+        "review": "ok",
+        "why": "The test copies deadline.js by path into a stub package, spawns bin/ukit with UKIT_CLI_DEADLINE_MS=300 and expects \"timed out after 300ms\".",
+        "evidence": "tests/audit/cli.test.js:175 env: { UKIT_CLI_DEADLINE_MS: '300' }; :179 /timed out after 300ms/"
+      }
+    },
+    {
+      "id": "config-embedding-dimensions",
+      "cohort": "original-29",
+      "parent": null,
+      "aliases": [],
+      "split": "dev",
+      "mechanismGroup": "G-config-json",
+      "mechanismClass": "contract",
+      "change": {
+        "path": "template_project/ukit/storage/config.json",
+        "from": "\"dimensions\": 256",
+        "to": "\"dimensions\": 384",
+        "mirror": "template-only"
+      },
+      "labels": {
+        "positives": [
+          "tests/consistency/runtimeConfigParity.test.js"
+        ],
+        "negatives": [],
+        "labelState": "known-positive"
+      },
+      "original": {
+        "kind": "config-json-pinned",
+        "verified": "ran",
+        "literal_in_test": true,
+        "preconditions": [],
+        "review": "ok",
+        "why": "The test reads the shipped config JSON and pins codeIntel.embedding to hashed/256.",
+        "evidence": "tests/consistency/runtimeConfigParity.test.js:74 toEqual({ provider: 'hashed', dimensions: 256 })"
+      }
+    },
+    {
+      "id": "config-retriever-vector-weight",
+      "cohort": "original-29",
+      "parent": null,
+      "aliases": [],
+      "split": "dev",
+      "mechanismGroup": "G-config-json",
+      "mechanismClass": "contract",
+      "change": {
+        "path": "template_project/ukit/storage/config.json",
+        "from": "\"vector\": 0.6",
+        "to": "\"vector\": 0.5",
+        "mirror": "template-only"
+      },
+      "labels": {
+        "positives": [
+          "tests/consistency/runtimeConfigParity.test.js"
+        ],
+        "negatives": [],
+        "labelState": "known-positive"
+      },
+      "original": {
+        "kind": "config-json-pinned",
+        "verified": "static-only",
+        "literal_in_test": true,
+        "preconditions": [],
+        "review": "check",
+        "why": "The test pins the shipped retriever vector weight at 0.6.",
+        "evidence": "tests/consistency/runtimeConfigParity.test.js:76 weights.vector).toBe(0.6)"
+      }
+    },
+    {
+      "id": "config-handoff-parity",
+      "cohort": "original-29",
+      "parent": null,
+      "aliases": [],
+      "split": "dev",
+      "mechanismGroup": "G-config-json",
+      "mechanismClass": "parity",
+      "change": {
+        "path": "template_project/ukit/storage/config.json",
+        "from": "\"maxParallelAgents\": 2,",
+        "to": "\"maxParallelAgents\": 3,",
+        "mirror": "template-only"
+      },
+      "labels": {
+        "positives": [
+          "tests/consistency/configDocsSync.test.js"
+        ],
+        "negatives": [],
+        "labelState": "known-positive"
+      },
+      "original": {
+        "kind": "config-json-mirror",
+        "verified": "static-only",
+        "literal_in_test": false,
+        "preconditions": [],
+        "review": "check",
+        "why": "The test requires the handoff block of the active .ukit config to equal the template handoff block.",
+        "evidence": "tests/consistency/configDocsSync.test.js:47-49 expect(active.handoff).toEqual(template.handoff)"
+      }
+    },
+    {
+      "id": "settings-timeout-auto-allow-bash",
+      "cohort": "original-29",
+      "parent": null,
+      "aliases": [],
+      "split": "dev",
+      "mechanismGroup": "G-settings-timeout",
+      "mechanismClass": "contract",
+      "change": {
+        "path": "template_project/.claude/settings.json",
+        "from": "auto-allow-bash.mjs\\\":15",
+        "to": "auto-allow-bash.mjs\\\":12",
+        "mirror": "template-only"
+      },
+      "labels": {
+        "positives": [
+          "tests/hooks/chainTimeoutSuffixes.test.js",
+          "tests/consistency/settingsTimeoutBudget.test.js"
+        ],
+        "negatives": [],
+        "labelState": "known-positive"
+      },
+      "original": {
+        "kind": "settings-hook-timeout",
+        "verified": "static-only",
+        "literal_in_test": true,
+        "preconditions": [],
+        "review": "ok",
+        "why": "The chain timeout suffix in settings.json is pinned at 15s and must exceed the hook internal 13s worst case plus a 1s margin.",
+        "evidence": "tests/hooks/chainTimeoutSuffixes.test.js:21 'auto-allow-bash.mjs': 15; tests/consistency/settingsTimeoutBudget.test.js:15,26,62"
+      }
+    },
+    {
+      "id": "settings-timeout-stale-spec-guard",
+      "cohort": "original-29",
+      "parent": null,
+      "aliases": [],
+      "split": "dev",
+      "mechanismGroup": "G-settings-timeout",
+      "mechanismClass": "contract",
+      "change": {
+        "path": "template_project/.claude/settings.json",
+        "from": "stale-spec-guard.mjs\\\":11",
+        "to": "stale-spec-guard.mjs\\\":9",
+        "mirror": "template-only"
+      },
+      "labels": {
+        "positives": [
+          "tests/hooks/chainTimeoutSuffixes.test.js"
+        ],
+        "negatives": [],
+        "labelState": "known-positive"
+      },
+      "original": {
+        "kind": "settings-hook-timeout",
+        "verified": "static-only",
+        "literal_in_test": true,
+        "preconditions": [],
+        "review": "check",
+        "why": "The chain timeout suffix for stale-spec-guard.mjs is pinned at 11s.",
+        "evidence": "tests/hooks/chainTimeoutSuffixes.test.js:26 'stale-spec-guard.mjs': 11"
+      }
+    },
+    {
+      "id": "settings-timeout-owner-stop-gate",
+      "cohort": "original-29",
+      "parent": null,
+      "aliases": [],
+      "split": "dev",
+      "mechanismGroup": "G-settings-timeout",
+      "mechanismClass": "contract",
+      "change": {
+        "path": "template_project/.claude/settings.json",
+        "from": "owner-stop-gate.mjs\\\":5",
+        "to": "owner-stop-gate.mjs\\\":8",
+        "mirror": "template-only"
+      },
+      "labels": {
+        "positives": [
+          "tests/hooks/chainTimeoutSuffixes.test.js"
+        ],
+        "negatives": [],
+        "labelState": "known-positive"
+      },
+      "original": {
+        "kind": "settings-hook-timeout",
+        "verified": "static-only",
+        "literal_in_test": true,
+        "preconditions": [],
+        "review": "check",
+        "why": "The chain timeout suffix for owner-stop-gate.mjs is pinned at 5s.",
+        "evidence": "tests/hooks/chainTimeoutSuffixes.test.js:36 'owner-stop-gate.mjs': 5"
+      }
+    },
+    {
+      "id": "docs-handoff-implement-wording",
+      "cohort": "original-29",
+      "parent": null,
+      "aliases": [],
+      "split": "blind",
+      "mechanismGroup": "G-docs-text",
+      "mechanismClass": "contract",
+      "change": {
+        "path": "template_project/.claude/commands/ukit/handoff-implement.md",
+        "from": "modified or already-staged owner changes stay exactly as they are",
+        "to": "owner changes are left alone",
+        "mirror": "template-only"
+      },
+      "labels": {
+        "positives": [
+          "tests/consistency/handoffCommandConsistency.test.js",
+          "tests/consistency/configDocsSync.test.js"
+        ],
+        "negatives": [],
+        "labelState": "known-positive"
+      },
+      "original": {
+        "kind": "command-md-pinned+mirror",
+        "verified": "static-only",
+        "literal_in_test": true,
+        "preconditions": [],
+        "review": "ok",
+        "why": "A consistency test regex-pins this sentence, and the template command must stay byte-identical to its .claude mirror.",
+        "evidence": "tests/consistency/handoffCommandConsistency.test.js:41 toMatch(/modified or already-staged owner changes stay exactly as they are/)"
+      }
+    },
+    {
+      "id": "shell-cleanup-fn-name",
+      "cohort": "original-29",
+      "parent": null,
+      "aliases": [],
+      "split": "blind",
+      "mechanismGroup": "G-shell-source",
+      "mechanismClass": "contract",
+      "change": {
+        "path": "template_project/.claude/ukit/runtime/hook-input.sh",
+        "from": "ukit_cleanup_hook_input() {",
+        "to": "ukit_hook_input_cleanup() {",
+        "mirror": "template-only"
+      },
+      "labels": {
+        "positives": [
+          "tests/hooks/hookInputBounds.test.js"
+        ],
+        "negatives": [],
+        "labelState": "known-positive"
+      },
+      "original": {
+        "kind": "shell-source-regex",
+        "verified": "static-only",
+        "literal_in_test": true,
+        "preconditions": [],
+        "review": "issue",
+        "why": "The test reads hook-input.sh by path and requires the ukit_cleanup_hook_input function definition.",
+        "evidence": "tests/hooks/hookInputBounds.test.js:140 toMatch(/ukit_cleanup_hook_input\\s*\\(\\)/)"
+      }
+    },
+    {
+      "id": "shell-watchdog-input-file",
+      "cohort": "original-29",
+      "parent": null,
+      "aliases": [],
+      "split": "blind",
+      "mechanismGroup": "G-shell-source",
+      "mechanismClass": "contract",
+      "change": {
+        "path": "template_project/.claude/hooks/task-watchdog.sh",
+        "from": "INPUT_FILE=\"$UKIT_INPUT_FILE\"",
+        "to": "INPUT_FILE=\"${UKIT_INPUT_FILE:-}\"",
+        "mirror": "template-only"
+      },
+      "labels": {
+        "positives": [
+          "tests/hooks/hookInputBounds.test.js"
+        ],
+        "negatives": [],
+        "labelState": "known-positive"
+      },
+      "original": {
+        "kind": "shell-source-regex",
+        "verified": "static-only",
+        "literal_in_test": true,
+        "preconditions": [],
+        "review": "ok",
+        "why": "The test reads task-watchdog.sh source and pins the INPUT_FILE handoff from the shared input helper.",
+        "evidence": "tests/hooks/hookInputBounds.test.js:185 toMatch(/INPUT_FILE=\"\\$UKIT_INPUT_FILE\"/)"
+      }
+    },
+    {
+      "id": "cli-marker-store-subcommand",
+      "cohort": "original-29",
+      "parent": null,
+      "aliases": [],
+      "split": "blind",
+      "mechanismGroup": "G-cli-dispatch",
+      "mechanismClass": "runtime",
+      "change": {
+        "path": "src/cli/index.js",
+        "from": "if (command === 'marker-store') {",
+        "to": "if (command === 'markers') {",
+        "mirror": "template-only"
+      },
+      "labels": {
+        "positives": [
+          "tests/cli/markerStoreMigration.test.js"
+        ],
+        "negatives": [],
+        "labelState": "known-positive"
+      },
+      "original": {
+        "kind": "cli-subcommand",
+        "verified": "ran",
+        "literal_in_test": true,
+        "preconditions": [],
+        "review": "ok",
+        "why": "The test spawns bin/ukit marker-store migrate and expects exit 0/2; renaming the subcommand changes dispatch.",
+        "evidence": "tests/cli/markerStoreMigration.test.js:112,114 spawnSync(... [BIN, 'marker-store', 'migrate'])"
+      }
+    },
+    {
+      "id": "src-route-task-shell-escape",
+      "cohort": "original-29",
+      "parent": null,
+      "aliases": [],
+      "split": "blind",
+      "mechanismGroup": "G-source-text",
+      "mechanismClass": "contract",
+      "change": {
+        "path": "template_project/.claude/ukit/index/route-task.mjs",
+        "from": "if (intent) parts.push(shellEscape(intent));",
+        "to": "if (intent) parts.push(JSON.stringify(intent));",
+        "mirror": "template-only"
+      },
+      "labels": {
+        "positives": [
+          "tests/consistency/cliAndMirrorSafety.test.js"
+        ],
+        "negatives": [],
+        "labelState": "known-positive"
+      },
+      "original": {
+        "kind": "source-text-pinned",
+        "verified": "static-only",
+        "literal_in_test": true,
+        "preconditions": [],
+        "review": "check",
+        "why": "The test reads route-task.mjs source and requires the helper command to shell-escape the intent.",
+        "evidence": "tests/consistency/cliAndMirrorSafety.test.js:38 toContain('shellEscape(intent)')"
+      }
+    },
+    {
+      "id": "src-diff-with-codegraph",
+      "cohort": "original-29",
+      "parent": null,
+      "aliases": [],
+      "split": "blind",
+      "mechanismGroup": "G-source-text",
+      "mechanismClass": "contract",
+      "change": {
+        "path": "src/cli/commands/diff.js",
+        "from": "parseToolsArg(argv.filter((arg) => arg !== '--with-codegraph'))",
+        "to": "parseToolsArg(argv)",
+        "mirror": "template-only"
+      },
+      "labels": {
+        "positives": [
+          "tests/consistency/cliAndMirrorSafety.test.js"
+        ],
+        "negatives": [],
+        "labelState": "known-positive"
+      },
+      "original": {
+        "kind": "source-text-pinned",
+        "verified": "static-only",
+        "literal_in_test": true,
+        "preconditions": [],
+        "review": "issue",
+        "why": "The test regex-checks diff.js source to make sure --with-codegraph is stripped before parseToolsArg.",
+        "evidence": "tests/consistency/cliAndMirrorSafety.test.js:19-24"
+      }
+    },
+    {
+      "id": "playbook-analog-anchor",
+      "cohort": "original-29",
+      "parent": null,
+      "aliases": [],
+      "split": "blind",
+      "mechanismGroup": "G-docs-text",
+      "mechanismClass": "contract",
+      "change": {
+        "path": "template_user/playbooks/feature-implementation.md",
+        "from": "2. Find the established analog — follow it unless you name why it does not fit.",
+        "to": "2. Find an existing pattern — follow it unless you name why it does not fit.",
+        "mirror": "template-only"
+      },
+      "labels": {
+        "positives": [
+          "tests/consistency/playbookStepMapDrift.test.js"
+        ],
+        "negatives": [],
+        "labelState": "known-positive"
+      },
+      "original": {
+        "kind": "playbook-md-anchor",
+        "verified": "ran",
+        "literal_in_test": false,
+        "preconditions": [],
+        "review": "ok",
+        "why": "The runtime step map anchors the analog-search step to the word 'analog' in playbook step 2.",
+        "evidence": "tests/consistency/playbookStepMapDrift.test.js:29,54 toContain(step.mdAnchor)"
+      }
+    },
+    {
+      "id": "docs-host-capability-row",
+      "cohort": "original-29",
+      "parent": null,
+      "aliases": [],
+      "split": "blind",
+      "mechanismGroup": "G-docs-text",
+      "mechanismClass": "contract",
+      "change": {
+        "path": "docs/HOST_CAPABILITY_MATRIX.md",
+        "from": "| skills | tested | observed | observed |",
+        "to": "| skills | tested | tested | observed |",
+        "mirror": "template-only"
+      },
+      "labels": {
+        "positives": [
+          "tests/consistency/hostCapabilityMatrix.test.js"
+        ],
+        "negatives": [],
+        "labelState": "known-positive"
+      },
+      "original": {
+        "kind": "docs-table-vs-manifest",
+        "verified": "static-only",
+        "literal_in_test": false,
+        "preconditions": [],
+        "review": "check",
+        "why": "The doc table must match manifests/hostCapabilities.yaml cell for cell.",
+        "evidence": "tests/consistency/hostCapabilityMatrix.test.js:9-10 MANIFEST_PATH/DOC_PATH"
+      }
+    },
+    {
+      "id": "docs-readme-install-line",
+      "cohort": "original-29",
+      "parent": null,
+      "aliases": [],
+      "split": "blind",
+      "mechanismGroup": "G-docs-text",
+      "mechanismClass": "contract",
+      "change": {
+        "path": "README.md",
+        "from": "npm install -g @ngockhoale/ukit",
+        "to": "npm i -g @ngockhoale/ukit",
+        "mirror": "template-only"
+      },
+      "labels": {
+        "positives": [
+          "tests/consistency/rootReadme.test.js"
+        ],
+        "negatives": [],
+        "labelState": "known-positive"
+      },
+      "original": {
+        "kind": "docs-text-pinned",
+        "verified": "static-only",
+        "literal_in_test": true,
+        "preconditions": [],
+        "review": "check",
+        "why": "The test requires the root README to keep the global npm install line.",
+        "evidence": "tests/consistency/rootReadme.test.js:28 toContain('npm install -g @ngockhoale/ukit')"
+      }
+    },
+    {
+      "id": "docs-context-budget-heading",
+      "cohort": "original-29",
+      "parent": null,
+      "aliases": [],
+      "split": "blind",
+      "mechanismGroup": "G-docs-text",
+      "mechanismClass": "contract",
+      "change": {
+        "path": "docs/CONTEXT_BUDGET.md",
+        "from": "## Retuning The Context Budget (maintainers)",
+        "to": "## Context Budget Tuning (maintainers)",
+        "mirror": "template-only"
+      },
+      "labels": {
+        "positives": [
+          "tests/consistency/rootReadme.test.js"
+        ],
+        "negatives": [],
+        "labelState": "known-positive"
+      },
+      "original": {
+        "kind": "docs-text-pinned",
+        "verified": "static-only",
+        "literal_in_test": true,
+        "preconditions": [],
+        "review": "check",
+        "why": "The test requires CONTEXT_BUDGET.md to keep the retuning section heading.",
+        "evidence": "tests/consistency/rootReadme.test.js:49 toContain('Retuning The Context Budget')"
+      }
+    },
+    {
+      "id": "reexport-memory-validity-label",
+      "cohort": "original-29",
+      "parent": null,
+      "aliases": [],
+      "split": "blind",
+      "mechanismGroup": "G-reexport",
+      "mechanismClass": "runtime",
+      "change": {
+        "path": "template_project/.claude/ukit/runtime/memory-recall.mjs",
+        "from": "if (mode === 'label') return list;",
+        "to": "if (mode === 'tag') return list;",
+        "mirror": "template-only"
+      },
+      "labels": {
+        "positives": [
+          "tests/core/memoryValidity.test.js"
+        ],
+        "negatives": [],
+        "labelState": "known-positive"
+      },
+      "original": {
+        "kind": "transitive-reexport",
+        "verified": "static-only",
+        "literal_in_test": true,
+        "preconditions": [],
+        "review": "issue",
+        "why": "The test reaches memory-recall only through recallEngine's re-export and expects mode 'label' to keep relevance order.",
+        "evidence": "tests/core/memoryValidity.test.js:78,88 order('label')).toBe('321'); src/core/memory/recallEngine.js re-exports memory-recall.mjs"
+      }
+    },
+    {
+      "id": "neg-codeintel-freshness",
+      "cohort": "original-29",
+      "parent": null,
+      "aliases": [],
+      "split": "blind",
+      "mechanismGroup": "G-negative-constant",
+      "mechanismClass": "runtime",
+      "change": {
+        "path": "src/core/codeintel/freshness.js",
+        "from": "const GIT_TIMEOUT_MS = 3000;",
+        "to": "const GIT_TIMEOUT_MS = 4000;",
+        "mirror": "template-only"
+      },
+      "labels": {
+        "positives": [],
+        "negatives": [
+          "tests/core/memoryFreshness.test.js"
+        ],
+        "labelState": "assessed-negative"
+      },
+      "original": {
+        "kind": "negative-name-lookalike",
+        "verified": "ran",
+        "literal_in_test": false,
+        "preconditions": [],
+        "review": "ok",
+        "why": "memoryFreshness tests src/core/memory/memoryFreshness.js; the names look alike but there is no import or literal link to codeintel freshness.",
+        "evidence": "closure NONE; no GIT_TIMEOUT_MS in tests/core/memoryFreshness.test.js"
+      }
+    },
+    {
+      "id": "neg-codeintel-compiler",
+      "cohort": "original-29",
+      "parent": null,
+      "aliases": [],
+      "split": "blind",
+      "mechanismGroup": "G-negative-constant",
+      "mechanismClass": "runtime",
+      "change": {
+        "path": "src/core/codeintel/compiler.js",
+        "from": "const EXCERPT_MAX_LINES = 40;",
+        "to": "const EXCERPT_MAX_LINES = 50;",
+        "mirror": "template-only"
+      },
+      "labels": {
+        "positives": [],
+        "negatives": [
+          "tests/core/agentRuntime/planCompiler.test.js"
+        ],
+        "labelState": "assessed-negative"
+      },
+      "original": {
+        "kind": "negative-name-lookalike",
+        "verified": "static-only",
+        "literal_in_test": false,
+        "preconditions": [],
+        "review": "check",
+        "why": "planCompiler tests the agentRuntime plan compiler, not the codeintel context compiler.",
+        "evidence": "closure NONE"
+      }
+    },
+    {
+      "id": "neg-segments-retention",
+      "cohort": "original-29",
+      "parent": null,
+      "aliases": [],
+      "split": "blind",
+      "mechanismGroup": "G-negative-constant",
+      "mechanismClass": "runtime",
+      "change": {
+        "path": "src/core/observability/segments/retention.js",
+        "from": "const timeoutMs = ioTimeoutMsOf(policy);",
+        "to": "const timeoutMs = ioTimeoutMsOf(policy) * 2;",
+        "mirror": "template-only"
+      },
+      "labels": {
+        "positives": [],
+        "negatives": [
+          "tests/liveness/visionReceiptRetention.test.js"
+        ],
+        "labelState": "assessed-negative"
+      },
+      "original": {
+        "kind": "negative-name-lookalike",
+        "verified": "static-only",
+        "literal_in_test": false,
+        "preconditions": [],
+        "review": "check",
+        "why": "visionReceiptRetention covers extract-image receipt retention, unrelated to observability segment retention.",
+        "evidence": "closure NONE"
+      }
+    },
+    {
+      "id": "neg-techintel-lifecycle",
+      "cohort": "original-29",
+      "parent": null,
+      "aliases": [],
+      "split": "blind",
+      "mechanismGroup": "G-negative-constant",
+      "mechanismClass": "runtime",
+      "change": {
+        "path": "src/core/techIntel/lifecycle.js",
+        "from": "const TERMINAL = new Set(RUN_STATES.filter((s) => s !== 'running'));",
+        "to": "const TERMINAL = new Set(RUN_STATES.filter((s) => s !== 'running' && s !== 'abandoned'));",
+        "mirror": "template-only"
+      },
+      "labels": {
+        "positives": [],
+        "negatives": [
+          "tests/hooks/operationLifecycle.test.js"
+        ],
+        "labelState": "assessed-negative"
+      },
+      "original": {
+        "kind": "negative-name-lookalike",
+        "verified": "static-only",
+        "literal_in_test": false,
+        "preconditions": [],
+        "review": "issue",
+        "why": "operationLifecycle tests the cron operation adapter and settings.json, not techIntel run lifecycle.",
+        "evidence": "closure NONE; tests/hooks/operationLifecycle.test.js:3 imports cron-operation-adapter.mjs"
+      }
+    },
+    {
+      "id": "neg-codeintel-diagnostics",
+      "cohort": "original-29",
+      "parent": null,
+      "aliases": [],
+      "split": "blind",
+      "mechanismGroup": "G-negative-constant",
+      "mechanismClass": "runtime",
+      "change": {
+        "path": "src/core/codeintel/diagnostics.js",
+        "from": "const MAX_DIAGNOSTICS = 50;",
+        "to": "const MAX_DIAGNOSTICS = 40;",
+        "mirror": "template-only"
+      },
+      "labels": {
+        "positives": [],
+        "negatives": [
+          "tests/hooks/c97ChainFailureDiagnostics.test.js"
+        ],
+        "labelState": "assessed-negative"
+      },
+      "original": {
+        "kind": "negative-name-lookalike",
+        "verified": "static-only",
+        "literal_in_test": false,
+        "preconditions": [],
+        "review": "check",
+        "why": "c97ChainFailureDiagnostics covers hook-chain failure diagnostics, not codeintel syntax diagnostics.",
+        "evidence": "closure NONE"
+      }
+    },
+    {
+      "id": "neg-uve-semantic-decision-key",
+      "cohort": "original-29",
+      "parent": null,
+      "aliases": [],
+      "split": "blind",
+      "mechanismGroup": "G-negative-shared-literal",
+      "mechanismClass": "runtime",
+      "change": {
+        "path": "template_project/.claude/ukit/index/uve-semantic.mjs",
+        "from": "export const SEMANTIC_DECISION_KEY = 'uve.add-test.v1';",
+        "to": "export const SEMANTIC_DECISION_KEY = 'uve.add-test.v2';",
+        "mirror": "template-only"
+      },
+      "labels": {
+        "positives": [],
+        "negatives": [
+          "tests/decision/registry.test.js"
+        ],
+        "labelState": "assessed-negative"
+      },
+      "original": {
+        "kind": "negative-shared-literal-other-copy",
+        "verified": "static-only",
+        "literal_in_test": true,
+        "preconditions": [],
+        "review": "check",
+        "why": "registry.test lists the same literal but checks only src/decision/registry.js, its own copy, so editing the uve-semantic copy does not break it.",
+        "evidence": "tests/decision/registry.test.js:24 'uve.add-test.v1' with imports only from src/decision/registry.js; closure NONE"
+      }
+    },
+    {
+      "id": "env-salvaged-tool-name@both-copies",
+      "cohort": "mirror-variant",
+      "parent": "env-salvaged-tool-name",
+      "aliases": [],
+      "split": "blind",
+      "mechanismGroup": "G-env-var-mirror",
+      "mechanismClass": "runtime",
+      "change": {
+        "path": "template_project/.claude/hooks/sensitive-data-guard.mjs",
+        "from": "env: 'UKIT_SALVAGED_TOOL_NAME'",
+        "to": "env: 'UKIT_SALVAGED_TOOL'",
+        "mirror": "both"
+      },
+      "labels": {
+        "positives": [],
+        "negatives": [],
+        "labelState": "unlabelled-candidate",
+        "candidates": [
+          "tests/hooks/sensitiveDataGuardModule.test.js"
+        ]
+      },
+      "original": null
+    },
+    {
+      "id": "env-ledger-sweep-probability@both-copies",
+      "cohort": "mirror-variant",
+      "parent": "env-ledger-sweep-probability",
+      "aliases": [],
+      "split": "blind",
+      "mechanismGroup": "G-env-var-mirror",
+      "mechanismClass": "runtime",
+      "change": {
+        "path": "template_project/.claude/ukit/runtime/execution-ledger.mjs",
+        "from": "Number(process.env.UKIT_LEDGER_SWEEP_PROBABILITY)",
+        "to": "Number(process.env.UKIT_LEDGER_SWEEP_PROB)",
+        "mirror": "both"
+      },
+      "labels": {
+        "positives": [],
+        "negatives": [],
+        "labelState": "unlabelled-candidate",
+        "candidates": [
+          "tests/hooks/recordExecutionModule.test.js"
+        ]
+      },
+      "original": null,
+      "probe": "ledger-sweep-seam"
+    },
+    {
+      "cohort": "paired-new",
+      "parent": null,
+      "aliases": [],
+      "split": "blind",
+      "original": null,
+      "id": "pair-cli-default-deadline",
+      "mechanismGroup": "G-cli-deadline",
+      "mechanismClass": "runtime",
+      "change": {
+        "mirror": "template-only",
+        "path": "src/cli/deadline.js",
+        "from": "export const DEFAULT_CLI_DEADLINE_MS = 120_000;",
+        "to": "export const DEFAULT_CLI_DEADLINE_MS = 90_000;"
+      },
+      "labels": {
+        "positives": [
+          "tests/cli/cliDeadline.test.js"
+        ],
+        "negatives": [],
+        "labelState": "known-positive"
+      }
+    },
+    {
+      "cohort": "paired-new",
+      "parent": null,
+      "aliases": [],
+      "split": "blind",
+      "original": null,
+      "id": "pair-cli-update-deadline-neutral",
+      "mechanismGroup": "G-cli-deadline",
+      "mechanismClass": "runtime",
+      "change": {
+        "mirror": "template-only",
+        "path": "src/cli/deadline.js",
+        "from": "export const UPDATE_CLI_DEADLINE_MS = 10 * 60 * 1000;",
+        "to": "export const UPDATE_CLI_DEADLINE_MS = 600_000;"
+      },
+      "labels": {
+        "positives": [],
+        "negatives": [
+          "tests/cli/cliDeadline.test.js",
+          "tests/rescue/recoveryState.test.js"
+        ],
+        "labelState": "assessed-negative"
+      },
+      "note": "behaviour-neutral rewrite of the same value; literal 10 * 60 * 1000 appears in both negative tests (anti-grep)"
+    },
+    {
+      "cohort": "paired-new",
+      "parent": null,
+      "aliases": [],
+      "split": "blind",
+      "original": null,
+      "id": "pair-npm-install-timeout",
+      "mechanismGroup": "G-cli-deadline",
+      "mechanismClass": "parity",
+      "change": {
+        "mirror": "template-only",
+        "path": "src/core/update.js",
+        "from": "export const NPM_INSTALL_TIMEOUT_MS = 10 * 60 * 1000;",
+        "to": "export const NPM_INSTALL_TIMEOUT_MS = 9 * 60 * 1000;"
+      },
+      "labels": {
+        "positives": [
+          "tests/cli/cliDeadline.test.js"
+        ],
+        "negatives": [
+          "tests/core/update.test.js"
+        ],
+        "labelState": "known-positive"
+      }
+    },
+    {
+      "cohort": "paired-new",
+      "parent": null,
+      "aliases": [],
+      "split": "blind",
+      "original": null,
+      "id": "pair-npm-query-timeout",
+      "mechanismGroup": "G-cli-deadline",
+      "mechanismClass": "runtime",
+      "change": {
+        "mirror": "template-only",
+        "path": "src/core/update.js",
+        "from": "export const NPM_QUERY_TIMEOUT_MS = 15_000;",
+        "to": "export const NPM_QUERY_TIMEOUT_MS = 20_000;"
+      },
+      "labels": {
+        "positives": [],
+        "negatives": [
+          "tests/core/update.test.js"
+        ],
+        "labelState": "assessed-negative"
+      }
+    },
+    {
+      "cohort": "paired-new",
+      "parent": null,
+      "aliases": [],
+      "split": "blind",
+      "original": null,
+      "id": "pair-status-omp-agent-label",
+      "mechanismGroup": "G-status-label",
+      "mechanismClass": "runtime",
+      "change": {
+        "mirror": "template-only",
+        "path": "src/core/status.js",
+        "from": "if (agentKey === 'omp') return 'Oh My Pi (omp)';",
+        "to": "if (agentKey === 'omp') return 'omp';"
+      },
+      "labels": {
+        "positives": [],
+        "negatives": [
+          "tests/cli/statusCommand.test.js",
+          "tests/integration/installPipeline.omp.test.js"
+        ],
+        "labelState": "assessed-negative"
+      },
+      "note": "literal appears in both negative tests (anti-grep); label also comes from the checks table"
+    },
+    {
+      "cohort": "paired-new",
+      "parent": null,
+      "aliases": [],
+      "split": "blind",
+      "original": null,
+      "id": "pair-status-omp-check-label",
+      "mechanismGroup": "G-status-label",
+      "mechanismClass": "runtime",
+      "change": {
+        "mirror": "template-only",
+        "path": "src/core/status.js",
+        "from": "{ label: 'Oh My Pi (omp)', path: '.omp/config.yml' },",
+        "to": "{ label: 'Oh-My-Pi (omp)', path: '.omp/config.yml' },"
+      },
+      "labels": {
+        "positives": [
+          "tests/cli/statusCommand.test.js"
+        ],
+        "negatives": [],
+        "labelState": "known-positive"
+      }
+    },
+    {
+      "cohort": "paired-new",
+      "parent": null,
+      "aliases": [],
+      "split": "dev",
+      "original": null,
+      "id": "pair-pm-bun-declared",
+      "mechanismGroup": "G-pm-detect",
+      "mechanismClass": "runtime",
+      "change": {
+        "mirror": "template-only",
+        "path": "src/core/packageManager.js",
+        "from": "if (declared.startsWith('bun')) return 'bun';",
+        "to": "if (declared.startsWith('bun')) return 'npm';"
+      },
+      "labels": {
+        "positives": [
+          "tests/context/detectProjectContext.test.js"
+        ],
+        "negatives": [],
+        "labelState": "known-positive"
+      }
+    },
+    {
+      "cohort": "paired-new",
+      "parent": null,
+      "aliases": [],
+      "split": "dev",
+      "original": null,
+      "id": "pair-pm-bun-lockb",
+      "mechanismGroup": "G-pm-detect",
+      "mechanismClass": "runtime",
+      "change": {
+        "mirror": "template-only",
+        "path": "src/core/packageManager.js",
+        "from": "['bun.lockb', 'bun'],",
+        "to": "['bun.lockb', 'npm'],"
+      },
+      "labels": {
+        "positives": [
+          "tests/context/detectProjectContext.test.js"
+        ],
+        "negatives": [],
+        "labelState": "known-positive"
+      }
+    },
+    {
+      "cohort": "paired-new",
+      "parent": "neg-techintel-lifecycle",
+      "aliases": [],
+      "split": "blind",
+      "original": null,
+      "id": "pair-techintel-lifecycle-neutral",
+      "mechanismGroup": "G-negative-constant",
+      "mechanismClass": "runtime",
+      "change": {
+        "mirror": "template-only",
+        "path": "src/core/techIntel/lifecycle.js",
+        "from": "const TERMINAL = new Set(RUN_STATES.filter((s) => s !== 'running'));",
+        "to": "const TERMINAL = new Set(RUN_STATES.filter((state) => state !== 'running'));"
+      },
+      "labels": {
+        "positives": [],
+        "negatives": [
+          "tests/hooks/operationLifecycle.test.js",
+          "tests/techIntel/lifecycle.test.js"
+        ],
+        "labelState": "assessed-negative"
+      },
+      "note": "behaviour-neutral replacement for neg-techintel-lifecycle (which changes semantics)"
+    }
+  ]
+}

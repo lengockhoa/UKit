@@ -18,7 +18,9 @@
 //   addRequirement({promptId,text,kind,priority,workstream,parent,scope}) / addTask({reqIds,title,workstream,paths,parent,outcome})
 //   addAc({taskId,reqId,text}) / addEdge({from,to,type,promptId}) (edges: DEPENDS_ON BLOCKS IMPLEMENTS RELATES_TO MODIFIES SUPERSEDES REGRESSES VERIFIED_BY)
 //   setTaskStatus(taskId, status, {owner,paths}) -- 'verified' is REJECTED here; the only road to verified is recordEvidence.
-//   recordEvidence(acId, {kind:'receipt'|'test'|'commit', ref, gitRev?, ts?}) -> bool   (kind+ref required)
+//   recordEvidence(acId, {kind:'receipt'|'test'|'commit'|'review', ref, gitRev?, ts?, missionId?, taskId?, jobId?, worktree?, taskRevision?, files?, candidate?}) -> bool
+//     binds mission+task+job+worktree+issued task revision+candidate+file hashes; foreign missionId/taskId rejected
+//     (g.lastRejection='foreign-mission'|'foreign-task', persisted as ac.rejected[] with the true origin); same kind+ref twice credits once
 //        AC -> verified; task -> verified once all its ACs are verified.
 //   readySet() -> task[]   topological: pending/ready/invalidated, all DEPENDS_ON deps verified, no BLOCKS from unverified tasks, no blocker.
 //   invalidateByPaths(paths) -> taskIds   only verified/done_unverified tasks whose paths overlap are invalidated (their ACs go stale).
@@ -30,16 +32,23 @@
 //   drainEvents() -> pending events (used by persistGraph)
 import { classifyKind, classifyPrompt, isRestrictionReq } from './classify.mjs';
 import {
-  appendEvent, appendJsonlSync, missionDir, readEvents, readSnapshot, writeSnapshot,
+  appendEvents, appendJsonlSync, missionDir, readEvents, readEventsTail, readSnapshot, writeSnapshot,
 } from './store.mjs';
+import { bindFiles, candidateOf, envOf, evidenceStale } from './evidence.mjs';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
 export const EDGE_TYPES = ['DEPENDS_ON', 'BLOCKS', 'IMPLEMENTS', 'RELATES_TO', 'MODIFIES', 'SUPERSEDES', 'REGRESSES', 'VERIFIED_BY'];
 const SETTABLE = new Set(['pending', 'ready', 'in_progress', 'blocked', 'done_unverified', 'invalidated', 'cancelled']);
 const READY_FROM = new Set(['pending', 'ready', 'invalidated']);
-const EVIDENCE_KINDS = new Set(['receipt', 'test', 'commit']);
+const OPEN_STEER = new Set(['pending', 'ready', 'in_progress', 'blocked', 'invalidated']);
+const EVIDENCE_KINDS = new Set(['receipt', 'test', 'commit', 'review']);
 const BIND_LRU = 2000;
+// Effective prompt revision of a task (absent = 1, the original). Content identity (id/title/reqIds) never changes.
+export const taskRevision = (t) => (Number.isInteger(t?.revision) && t.revision > 0 ? t.revision : 1);
+const STEER_TYPES = new Set(['refines', 'defect', 'supersedes']);
+const steerKeyOf = (text) => crypto.createHash('sha1').update(String(text).replace(/\s+/g, ' ').trim().toLowerCase()).digest('hex').slice(0, 16);
 const num = (id) => Number(String(id).replace(/\D/g, '')) || 0;
 // R8-6: questions and pure prohibitions are restrictions (checkpoint `restrictions`), never work to verify.
 // Constraints and prohibitions that carry a positive order stay work (isRestrictionReq).
@@ -54,13 +63,44 @@ function pathsOverlap(a, b) {
   return x === y || x.startsWith(`${y}/`) || y.startsWith(`${x}/`);
 }
 
+// Reworded requirement: best run of 1-3 adjacent sentences by normalized token overlap (>= 0.6 of the requirement's tokens). Marked kind:'approx'.
+const APPROX_MIN_OVERLAP = 0.6;
+const APPROX_MAX_SENTENCES = 3;
+// Tokens are stemmed to a 5-char prefix (export/exports/exporting, support/supporting) so inflected rewording still overlaps; deterministic.
+const tokensOf = (t) => new Set(String(t).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length >= 3).map((w) => (w.length > 5 ? w.slice(0, 5) : w)));
+export function approxSpan(text, reqText, from = 0) {
+  if (typeof text !== 'string' || typeof reqText !== 'string' || !reqText) return undefined;
+  const want = tokensOf(reqText);
+  if (want.size < 3) return undefined;
+  const segs = [];
+  const re = /[^.!?\n]+[.!?]*/g; let m;
+  re.lastIndex = Math.max(0, from);
+  while ((m = re.exec(text))) {
+    if (!m[0].trim()) continue;
+    segs.push({ start: m.index, end: m.index + m[0].length, have: tokensOf(m[0]) });
+  }
+  // Windows of 1..APPROX_MAX_SENTENCES adjacent sentences; a longer window must score strictly higher, so a single sentence that wins stays identical.
+  let best; let bestScore = 0; let bestN = 0;
+  for (let i = 0; i < segs.length; i += 1) {
+    const union = new Set();
+    for (let n = 0; n < APPROX_MAX_SENTENCES && i + n < segs.length; n += 1) {
+      for (const w of segs[i + n].have) union.add(w);
+      let hit = 0;
+      for (const w of want) if (union.has(w)) hit += 1;
+      const score = hit / want.size;
+      if (score > bestScore || (score === bestScore && n < bestN)) { bestScore = score; bestN = n; best = { start: segs[i].start, end: segs[i + n].end }; }
+    }
+  }
+  return best && bestScore >= APPROX_MIN_OVERLAP ? { ...best, kind: 'approx' } : undefined;
+}
+
 export function createGraph(snap) {
   const s = {
-    v: 1, rev: 0, lastSeq: 0, counters: { R: 0, T: 0, AC: 0, W: 0, ev: 0 },
+    v: 1, rev: 0, lastSeq: 0, lastId: null, counters: { R: 0, T: 0, AC: 0, W: 0, ev: 0 },
     reqs: {}, tasks: {}, acs: {}, edges: [], workstreams: {}, blockers: {},
   };
   if (snap && typeof snap === 'object') {
-    Object.assign(s, { rev: snap.rev || 0, lastSeq: snap.lastSeq || 0 });
+    Object.assign(s, { rev: snap.rev || 0, lastSeq: snap.lastSeq || 0, lastId: typeof snap.lastId === 'string' ? snap.lastId : null });
     Object.assign(s.counters, snap.counters || {});
     for (const k of ['reqs', 'tasks', 'acs', 'workstreams', 'blockers']) s[k] = { ...(snap[k] || {}) };
     s.edges = Array.isArray(snap.edges) ? [...snap.edges] : [];
@@ -83,6 +123,8 @@ export function createGraph(snap) {
       case 'req.update': if (s.reqs[d.id]) Object.assign(s.reqs[d.id], d.patch); break;
       case 'task.add': if (!s.tasks[d.task.id]) { s.tasks[d.task.id] = d.task; bump('T', d.task.id); indexTask(d.task); } break;
       case 'task.update': if (s.tasks[d.id]) Object.assign(s.tasks[d.id], d.patch); break;
+      // Steering revision: idempotent by steer key (replays and repeated identical steering never bump twice).
+      case 'task.revise': { const t = s.tasks[d.id]; if (!t || (t.steerKeys || []).includes(d.key)) return; t.steerKeys = [...(t.steerKeys || []), d.key].slice(-20); const prev = taskRevision(t); t.revision = prev + 1; t.revisedBy = d.promptId; t.revisionLog = [...(t.revisionLog || []), { revision: prev + 1, predecessor: prev, promptId: d.promptId, ...(Array.isArray(d.reqIds) && d.reqIds.length ? { reqIds: d.reqIds } : {}) }].slice(-20); } break;
       case 'ac.add': if (!s.acs[d.ac.id]) {
         s.acs[d.ac.id] = d.ac; bump('AC', d.ac.id);
         const t = s.tasks[d.ac.taskId];
@@ -92,6 +134,8 @@ export function createGraph(snap) {
         const ac = s.acs[d.id];
         if (d.evidence) { ac.evidence = [...(ac.evidence || []), d.evidence]; ac.status = 'verified'; } else Object.assign(ac, d.patch);
       } break;
+      // V5-08: a refused receipt association is kept beside the AC with the receipt's true origin (never as evidence).
+      case 'ac.reject': if (s.acs[d.id]) { const ac = s.acs[d.id]; ac.rejected = [...(ac.rejected || []), d.rejection].slice(-10); } break;
       case 'edge.add': { const k = `${d.edge.from}|${d.edge.to}|${d.edge.type}`; if (!edgeKeys.has(k)) { edgeKeys.add(k); s.edges.push(d.edge); } } break;
       case 'ws.add': if (!s.workstreams[d.ws.id]) { s.workstreams[d.ws.id] = d.ws; bump('W', d.ws.id); } break;
       case 'bind': bindings.delete(d.iid); bindings.set(d.iid, { taskId: d.taskId, reqIds: d.reqIds || [] });
@@ -102,7 +146,11 @@ export function createGraph(snap) {
     }
     s.rev += 1;
   }
-  const emit = (kind, data) => { reduce(kind, data); pending.push({ kind, data, dedupeKey: `${(s.counters.ev += 1)}:${kind}` }); };
+  // The dedupe key carries a per-graph nonce: counters.ev comes from graph.json only, so two writers that loaded the
+  // same snapshot (or one that loaded between another's append and its snapshot write) would mint equal keys and
+  // the store would drop the second writer's events as duplicates. Retries of the same drained event keep its key.
+  const nonce = crypto.randomBytes(6).toString('hex');
+  const emit = (kind, data, fixedKey) => { reduce(kind, data); pending.push({ kind, data, dedupeKey: fixedKey || `${(s.counters.ev += 1)}:${nonce}:${kind}` }); };
 
   const g = {
     state: s,
@@ -130,19 +178,20 @@ export function createGraph(snap) {
     },
 
     addWorkstream(title) { const id = `W-${s.counters.W + 1}`; emit('ws.add', { ws: { id, title: String(title).slice(0, 80) } }); return id; },
-    addRequirement({ promptId, text, kind = 'feature', priority = 'normal', workstream, parent, scope } = {}) {
+    addRequirement({ promptId, text, kind = 'feature', priority = 'normal', workstream, parent, scope, span } = {}) {
       try {
         if (!text) return null;
         const id = `R-${s.counters.R + 1}`;
         const req = { id, promptId, text: String(text), kind, status: 'active', ws: workstream, priority, revisions: [{ promptId, text: String(text) }] };
         if (parent) req.parent = parent;
         if (scope) req.scope = scope;
+        if (span && Number.isInteger(span.start) && Number.isInteger(span.end)) { req.span = { promptId, start: span.start, end: span.end }; if (span.kind === 'approx') req.span.kind = 'approx'; }
         if (priority === 'normal') delete req.priority;
         emit('req.add', { req });
         return s.reqs[id];
       } catch { return null; }
     },
-    addTask({ reqIds = [], title, workstream, paths, parent, outcome, ts } = {}) {
+    addTask({ reqIds = [], title, workstream, paths, parent, outcome, ts, steerKey } = {}) {
       try {
         if (!title) return null;
         const id = `T-${s.counters.T + 1}`;
@@ -150,6 +199,7 @@ export function createGraph(snap) {
         if (paths?.length) task.paths = [...new Set(paths)];
         if (parent) task.parent = parent;
         if (outcome) task.outcome = outcome;
+        if (steerKey) task.steerKeys = [steerKey];
         emit('task.add', { task });
         return s.tasks[id];
       } catch { return null; }
@@ -172,6 +222,17 @@ export function createGraph(snap) {
       emit('edge.add', { edge });
       return edge;
     },
+    // Owner-visible disposition (V5-10 closure reconcile): a deferred/cancelled requirement needs a reason; tasks of a cancelled one are cancelled too.
+    deferRequirement(id, reason) {
+      if (!s.reqs[id] || !String(reason || '').trim()) return false;
+      emit('req.update', { id, patch: { status: 'deferred', reason: String(reason).slice(0, 200) } }); return true;
+    },
+    cancelRequirement(id, reason) {
+      if (!s.reqs[id] || !String(reason || '').trim()) return false;
+      emit('req.update', { id, patch: { status: 'cancelled', reason: String(reason).slice(0, 200) } });
+      for (const t of g.tasksForReq(id)) if (t.status !== 'verified' && t.status !== 'cancelled') emit('task.update', { id: t.id, patch: { status: 'cancelled', ts: Date.now() } });
+      return true;
+    },
     setReqStatus(id, status) { if (!s.reqs[id]) return false; emit('req.update', { id, patch: { status } }); return true; },
     setTaskStatus(taskId, status, { owner, paths } = {}) {
       try {
@@ -187,8 +248,68 @@ export function createGraph(snap) {
     recordEvidence(acId, evidence = {}) {
       try {
         const ac = s.acs[acId];
+        g.lastRejection = null;
         if (!ac || !EVIDENCE_KINDS.has(evidence.kind) || !evidence.ref) return false;
-        emit('ac.update', { id: acId, evidence: { kind: evidence.kind, ref: String(evidence.ref), gitRev: evidence.gitRev || null, ts: evidence.ts || Date.now() } });
+        // Foreign receipt: evidence minted under another mission never verifies an AC here.
+        const ref = String(evidence.ref);
+        // V5-08: origin provenance the receipt carries (issuing task, job, worktree). Never defaulted to the AC's own task.
+        const origin = {};
+        for (const k of ['missionId', 'taskId', 'jobId', 'worktree']) if (evidence[k]) origin[k] = String(evidence[k]).slice(0, 200);
+        if (Number.isInteger(evidence.taskRevision) && evidence.taskRevision > 0) origin.taskRevision = evidence.taskRevision;
+        const reject = (reason) => {
+          g.lastRejection = reason;
+          // V5-17/19/03: a diagnostic observation stays linked to the producer that attempted the record.
+          emit('ac.reject', { id: acId, rejection: { reason, kind: evidence.kind, ref: ref.slice(0, 200), association: { missionId: g.missionId || null, taskId: ac.taskId }, origin, ...(evidence.producer && typeof evidence.producer === 'object' ? { producer: evidence.producer } : {}), ts: Date.now() } });
+          return false;
+        };
+        if (evidence.missionId && g.missionId && evidence.missionId !== g.missionId) return reject('foreign-mission');
+        // A receipt issued for another task (e.g. a similar command run for it) never verifies this AC.
+        if (evidence.taskId && evidence.taskId !== ac.taskId) return reject('foreign-task');
+        // V5-20: proof stated for another requirement (e.g. the pre-steering one) never verifies this AC's requirement.
+        if (evidence.reqId && ac.reqId && evidence.reqId !== ac.reqId) return reject('foreign-requirement');
+        // A38: a result recorded as UNKNOWN/unavailable (live run, gateway, ...) is the absence of evidence, never proof.
+        if (/^\s*(unknown|unavailable)\s*(:.*)?$/i.test(ref)) { g.lastRejection = 'unavailable-evidence'; return false; }
+        const root = g.projectRoot;
+        // Replay: same kind+ref on this AC credits once. Exception: when every earlier record of it is stale only
+        // because it came from another environment, the same check re-run here is fresh proof and is recorded
+        // (otherwise close-check stays environment-stale forever). After a code/file change a replayed ref is still
+        // never reused (V5-10 #289) — that needs a new check.
+        const same = (ac.evidence || []).filter((e) => e.kind === evidence.kind && e.ref === ref);
+        if (same.length && !(root && same.every((e) => evidenceStale(root, e)?.reason === 'environment-changed'))) {
+          // V5-08: the replay is a no-op only while an earlier record of it still verifies this AC for the current
+          // candidate and task revision. Once every one went stale (candidate drift, changed file, steering bumped the
+          // revision) a bare replay is not proof: it is refused with a reason, while a check executed now
+          // (`--run`, exit 0) is fresh proof for the current candidate/revision and is recorded below.
+          const curRev = taskRevision(s.tasks[ac.taskId]);
+          const live = same.some((e) => !(Number.isInteger(e.taskRevision) && e.taskRevision < curRev) && !(root && evidenceStale(root, e)));
+          if (ac.status === 'verified' && live) return true;
+          if (evidence.runBound?.via !== 'run' || evidence.runBound.exitCode !== 0) return reject('replayed-stale-evidence');
+        }
+        const mid = evidence.missionId || g.missionId || null;
+        const bound = evidence.files && root ? bindFiles(root, evidence.files) : null;
+        const rec = { kind: evidence.kind, ref, gitRev: evidence.gitRev || null, ts: evidence.ts || Date.now(), taskId: ac.taskId, taskRevision: origin.taskRevision || taskRevision(s.tasks[ac.taskId]) };
+        if (ac.reqId) rec.reqId = ac.reqId; // proof is bound to the requirement it verifies (V5-20)
+        if (mid) rec.missionId = mid;
+        if (origin.jobId) rec.jobId = origin.jobId;
+        if (origin.worktree) rec.worktree = origin.worktree;
+        // C7: proof that the test command actually ran (exit code + how it was bound); never taken from a bare ref.
+        if (evidence.runBound && Number.isInteger(evidence.runBound.exitCode)) rec.runBound = { exitCode: evidence.runBound.exitCode, via: String(evidence.runBound.via || '').slice(0, 60), ...(evidence.runBound.sha256 ? { sha256: String(evidence.runBound.sha256).slice(0, 64) } : {}), ts: Number(evidence.runBound.ts) || Date.now() };
+        const cand = evidence.candidate || (root ? candidateOf(root) : null);
+        if (cand) rec.candidate = cand;
+        rec.env = evidence.env && typeof evidence.env === 'object' ? evidence.env : envOf();
+        // V5-17/19/03/15/06 + V5-14/15/18 retain rows: the record keeps its canonical producer (engine + session
+        // digest + controller generation), the session that owns the evidence (12-hex, never the raw key), the
+        // command that produced it, its exact resulting status and, when one stands, the owner STOP it was
+        // captured under.
+        if (evidence.producer && typeof evidence.producer === 'object') {
+          rec.producer = evidence.producer;
+          if (evidence.producer.session) rec.evidenceOwner = evidence.producer.session;
+        }
+        if (evidence.command) rec.command = String(evidence.command).slice(0, 400);
+        if (evidence.status) rec.status = String(evidence.status).slice(0, 40);
+        if (evidence.ownerStop) rec.ownerStop = String(evidence.ownerStop).slice(0, 40);
+        if (bound?.files.length) { rec.files = bound.files; rec.hashes = evidence.hashes || bound.hashes; }
+        emit('ac.update', { id: acId, evidence: rec });
         const t = s.tasks[ac.taskId];
         if (t && (t.acIds || []).every((id) => s.acs[id]?.status === 'verified')) emit('task.update', { id: t.id, patch: { status: 'verified', ts: Date.now() } });
         return true;
@@ -277,17 +398,35 @@ export function createGraph(snap) {
         const type = relation.type;
         let ws;
         if (target && ['extends', 'refines', 'defect', 'supersedes', 'priority'].includes(type)) ws = target.ws;
+        // Steering that changes existing tasks' requirements: the exact same text again for the same task is a no-op.
+        const steerKey = targets.length ? steerKeyOf(prompt.text) : null;
+        const targetTasks = steerKey ? targets.flatMap((tid) => g.tasksForReq(tid)) : [];
+        const steered = STEER_TYPES.has(type) ? targetTasks.filter((t) => t.status !== 'cancelled') : [];
+        // Only while the matched work is still open: the same defect text after verification reopens the work.
+        // Fix tasks of an earlier identical prompt hang off child requirements of the target: they count too.
+        const childTasks = steerKey ? Object.values(s.reqs).filter((r) => r.parent && targets.includes(g.rootOf(r.id)) && !targets.includes(r.id)).flatMap((r) => g.tasksForReq(r.id)) : [];
+        if (steerKey && [...targetTasks, ...childTasks].some((t) => OPEN_STEER.has(t.status) && (t.steerKeys || []).includes(steerKey))) {
+          return { relation, reqIds: [], taskIds: [], acIds: [], workstream: target?.ws, deduped: true };
+        }
         if (!ws) ws = g.addWorkstream((extracted.requirements[0]?.text || prompt.text).slice(0, 60));
         const reqIds = []; const taskIds = []; const acIds = [];
         const cands = extracted.requirements.length ? extracted.requirements : [{ text: prompt.text, kind: 'feature', priority: 'normal', files: [] }];
+        let cursor = 0;
         for (const c of cands) {
+          // Source span (char offsets into the stored prompt text) when the sentence is found verbatim after the previous one.
+          const at = typeof c.text === 'string' && c.text ? prompt.text.indexOf(c.text, cursor) : -1;
+          const span = at >= 0 ? { start: at, end: at + c.text.length } : approxSpan(prompt.text, c.text, cursor);
+          if (span && !span.kind) cursor = span.end;
           const kind = type === 'defect' && c.kind === 'feature' ? 'defect' : c.kind;
           const parent = target && ['extends', 'refines', 'defect'].includes(type) ? target.id : undefined;
-          const req = g.addRequirement({ promptId: pid, text: c.text, kind, priority: c.priority, workstream: ws, parent });
+          const req = g.addRequirement({ promptId: pid, text: c.text, kind, priority: c.priority, workstream: ws, parent, span });
           if (!req) continue;
           reqIds.push(req.id);
+          if (c.suggestions?.length && kind !== 'suggestion') emit('req.update', { id: req.id, patch: { suggestions: c.suggestions } });
           if (isRestriction(kind, c.text)) { reduce('req.update', { id: req.id, patch: { status: 'active' } }); continue; }
-          const task = g.addTask({ reqIds: [req.id], title: c.text, workstream: ws, paths: c.files });
+          // V5-01 (085): explicitly deferred work is recorded as deferred with its own wording as the owner-visible reason.
+          if (kind === 'deferred') { g.deferRequirement(req.id, `deferred by the source: ${c.text}`); continue; }
+          const task = g.addTask({ reqIds: [req.id], title: c.text, workstream: ws, paths: c.files, steerKey });
           const ac = task && g.addAc({ taskId: task.id, reqId: req.id });
           if (task) taskIds.push(task.id);
           if (ac) acIds.push(ac.id);
@@ -318,8 +457,9 @@ export function createGraph(snap) {
             }
             if (type === 'ambiguous') {
               g.addEdge({ from: req.id, to: tid, type: 'RELATES_TO', promptId: pid });
-              emit('req.update', { id: tid, patch: { status: 'conflict' } });
-              emit('req.update', { id: req.id, patch: { status: 'conflict' } });
+              // Idempotent: re-marking an already-conflicted req emitted one event per candidate x target.
+              if (s.reqs[tid]?.status !== 'conflict') emit('req.update', { id: tid, patch: { status: 'conflict' } });
+              if (s.reqs[req.id]?.status !== 'conflict') emit('req.update', { id: req.id, patch: { status: 'conflict' } });
             }
             if (type === 'independent' && (kind === 'ui' || kind === 'test')) g.addEdge({ from: req.id, to: tid, type: 'RELATES_TO', promptId: pid });
           }
@@ -327,6 +467,8 @@ export function createGraph(snap) {
             for (const tid of targets) for (const old of g.tasksForReq(tid)) g.addEdge({ from: task.id, to: old.id, type: 'MODIFIES', promptId: pid });
           }
         }
+        // V5-01 (163): each revision records its predecessor, the steering prompt and the exact new requirement(s) it brought.
+        for (const t of steered) emit('task.revise', { id: t.id, key: steerKey, promptId: pid, reqIds }, `task.revise:${t.id}:${steerKey}`);
         return { relation, reqIds, taskIds, acIds, workstream: ws };
       } catch { return null; }
     },
@@ -352,7 +494,7 @@ export function createGraph(snap) {
       const dr = drop(c.reqs); const dt = drop(c.tasks); const da = drop(c.acs);
       const pick = (obj, skip) => Object.fromEntries(Object.entries(obj).filter(([k]) => !skip.has(k)));
       return {
-        v: 1, rev: s.rev, lastSeq: s.lastSeq, counters: s.counters,
+        v: 1, rev: s.rev, lastSeq: s.lastSeq, lastId: s.lastId ?? null, counters: s.counters,
         reqs: pick(s.reqs, dr), tasks: pick(s.tasks, dt),
         // ac.reqId is derivable from its task (first reqId) and restored on load; keeps 1000-task snapshots small
         acs: Object.fromEntries(Object.entries(s.acs).filter(([k]) => !da.has(k)).map(([k, a]) => {
@@ -368,29 +510,68 @@ export function createGraph(snap) {
   return g;
 }
 
+// Tail-only read after the snapshot seq: a long mission journal is GBs, and a full readEvents
+// on every prompt capture/compact/TodoWrite cost ~10 s to return a handful of events. The tail is
+// trusted only when it anchors at the snapshot event (same seq AND same id — a seq regression after lost
+// meta.json reuses seqs) and is gap-free; otherwise full read (same result). No recorded id -> full read.
+function readEventsSince(projectRoot, missionId, sinceSeq, sinceId) {
+  if (sinceSeq > 0 && typeof sinceId === 'string' && sinceId) {
+    try {
+      const tail = readEventsTail(projectRoot, missionId, sinceSeq);
+      if (tail && tail.anchorSeq === sinceSeq && tail.anchorId === sinceId && Array.isArray(tail.events)
+        && tail.events.every((e, i) => e.seq === sinceSeq + i + 1)) return tail.events;
+    } catch { /* fall through to the full read */ }
+  }
+  return readEvents(projectRoot, missionId, sinceSeq);
+}
+
+// Advance lastSeq/lastId to the newest event seen (the snapshot anchor checked by the next tail read).
+function noteLast(g, events) {
+  for (const e of events || []) {
+    if (Number.isFinite(e?.seq) && e.seq >= g.state.lastSeq) { g.state.lastSeq = e.seq; g.state.lastId = e.id ?? null; }
+  }
+}
+
 export async function loadGraph({ projectRoot, missionId } = {}) {
   try {
-    const snap = readSnapshot(projectRoot, missionId);
+    let snap = readSnapshot(projectRoot, missionId);
+    // V5-01: a graph.json that exists but cannot be read (torn/corrupt write) is a material failure. Fallback: the whole
+    // event log is replayed (the snapshot is only a cache) and the exact condition is kept on g.recovery for callers.
+    let recovery = null;
+    if (!snap || typeof snap !== 'object' || Array.isArray(snap)) {
+      const file = path.join(missionDir(projectRoot, missionId), 'graph.json');
+      if (fs.existsSync(file)) recovery = { condition: 'graph-snapshot-unreadable', file: 'graph.json', fallback: 'rebuilt-from-events' };
+      snap = null;
+    }
     const g = createGraph(snap);
+    g.missionId = missionId || null; g.projectRoot = projectRoot || null;
+    if (recovery) g.recovery = recovery;
     try {
       const b = JSON.parse(fs.readFileSync(path.join(missionDir(projectRoot, missionId), 'bindings.json'), 'utf8'));
       for (const [iid, v] of Object.entries(b)) g.apply('bind', { iid, taskId: v.taskId, reqIds: v.reqIds });
     } catch { /* no bindings yet */ }
-    const events = readEvents(projectRoot, missionId, g.state.lastSeq);
+    const events = readEventsSince(projectRoot, missionId, g.state.lastSeq, g.state.lastId);
     for (const e of events) if (e.kind !== 'prompt' && e.data) { g.apply(e.kind, e.data); g.state.lastSeq = Math.max(g.state.lastSeq, e.seq); }
-    for (const e of events) g.state.lastSeq = Math.max(g.state.lastSeq, e.seq);
+    noteLast(g, events);
+    if (recovery) recovery.events = events.filter((e) => e.kind !== 'prompt').length;
     g.reclassifyLive();
     return g;
   } catch { return createGraph(); }
 }
 
-export async function persistGraph(graph, { projectRoot, missionId } = {}) {
+// Event kinds the reducer folds into graph state (keep in sync with reduce() above).
+export const GRAPH_EVENT_KINDS = new Set(['req.add', 'req.update', 'task.add', 'task.update', 'ac.add', 'ac.update', 'ac.reject',
+  'edge.add', 'ws.add', 'bind', 'blocker.set', 'blocker.clear']);
+
+export async function persistGraph(graph, { projectRoot, missionId, expectGraphSeq } = {}) {
   try {
     let events = 0; let spooled = 0;
-    for (const ev of graph.drainEvents()) {
-      const r = await appendEvent(projectRoot, missionId, { kind: ev.kind, dedupeKey: ev.dedupeKey, data: ev.data });
-      if (r.ok && r.event) { events += 1; graph.state.lastSeq = Math.max(graph.state.lastSeq, r.event.seq); } else if (r.spooled) spooled += 1;
-    }
+    const r = await appendEvents(projectRoot, missionId, graph.drainEvents().map((ev) => ({ kind: ev.kind, dedupeKey: ev.dedupeKey, data: ev.data })),
+      Number.isFinite(expectGraphSeq) ? { expectGraphSeq, conflictKinds: GRAPH_EVENT_KINDS } : {});
+    if (r.conflict) return { ok: false, conflict: true, events: 0, spooled: 0 };
+    for (const e of r.events) events += 1;
+    noteLast(graph, r.events);
+    spooled += r.spooled || 0;
     const closed = graph.closedItems();
     const base = path.join(missionDir(projectRoot, missionId), 'graph-archive');
     for (const kind of ['reqs', 'tasks', 'acs']) {
@@ -404,4 +585,21 @@ export async function persistGraph(graph, { projectRoot, missionId } = {}) {
     fs.writeFileSync(path.join(missionDir(projectRoot, missionId), 'bindings.json'), JSON.stringify(graph.exportBindings()));
     return { ok: true, events, spooled };
   } catch (e) { return { ok: false, error: String(e?.message || e) }; }
+}
+
+// Optimistic load -> mutate -> persist. A foreign graph event since load means our minted ids may collide: reload and
+// redo fn (so fn must be safe to re-run). After `attempts` conflicts fall back to the unconditional persist (fail-open).
+export async function mutateGraph({ projectRoot, missionId } = {}, fn, { attempts = 3, shouldPersist } = {}) {
+  let g = null; let value; let p = null;
+  for (let i = 1; i <= attempts; i += 1) {
+    g = await loadGraph({ projectRoot, missionId });
+    const seq = g.state.lastSeq;
+    value = await fn(g);
+    if (shouldPersist && !shouldPersist(value, g)) return { ok: true, value, graph: g, persisted: null };
+    const last = i >= attempts;
+    p = await persistGraph(g, last ? { projectRoot, missionId } : { projectRoot, missionId, expectGraphSeq: seq });
+    if (last && i > 1) p = { ...p, forced: true }; // unconditional after repeated conflicts: a colliding id may be dropped
+    if (!p.conflict) break;
+  }
+  return { ok: Boolean(p?.ok), value, graph: g, persisted: p };
 }

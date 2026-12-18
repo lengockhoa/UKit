@@ -11,7 +11,6 @@ import { renderTemplateString } from '../../src/render/renderTemplate.js';
 import { renderAll } from '../../src/render/instructionRenderer.js';
 import { detectProjectContext } from '../../src/context/detectProjectContext.js';
 import { detectStack } from '../../src/stack/detectStack.js';
-import { classifyHang, HANG_CLASSES, UNKNOWN_CLASS } from '../../src/diagnostics/classifyHang.js';
 import { loadManifest } from '../../src/manifest/loadManifest.js';
 import { validateManifest } from '../../src/manifest/validateManifest.js';
 import { listLedgerFiles } from '../../src/diagnostics/ledgerFiles.js';
@@ -91,33 +90,6 @@ describe('case 2 — corrupt package.json degrades to defaults', () => {
   });
 });
 
-// ─── Case 3: classifyHang threshold boundaries ───────────────────────────────
-
-describe('case 3 — classifyHang boundary verdicts', () => {
-  it('empty bundle → unknown, never a false lane', () => {
-    const verdict = classifyHang({});
-    expect(verdict.class).toBe(UNKNOWN_CLASS);
-    expect(HANG_CLASSES).not.toContain(verdict.class);
-  });
-
-  it('stream idle below the negotiated timeout → not a gateway stall', () => {
-    const verdict = classifyHang({ stream: { idleMs: 500, idleTimeoutMs: 1000 } });
-    expect(verdict.class).toBe(UNKNOWN_CLASS);
-  });
-
-  it('stream idle at/over the timeout with no hook → gateway-stream-idle', () => {
-    const verdict = classifyHang({ stream: { idleMs: 1500, idleTimeoutMs: 1000 } });
-    expect(verdict.class).toBe('gateway-stream-idle');
-  });
-
-  it('context estimate below cap → not context-capacity; at cap → context-capacity', () => {
-    expect(classifyHang({ context: { capTokens: 1000, estimatedTokens: 999 } }).class)
-      .toBe(UNKNOWN_CLASS);
-    expect(classifyHang({ context: { capTokens: 1000, estimatedTokens: 1000 } }).class)
-      .toBe('context-capacity');
-  });
-});
-
 // ─── Case 4: malformed manifest → named validation failure ───────────────────
 
 describe('case 4 — malformed manifest produces named errors', () => {
@@ -187,14 +159,9 @@ describe('case 5 — diagnostics exports reachability', () => {
         if (!referenced) orphans.push(`${file}:${name}`);
       }
     }
-    // Recorded finding: classifyHang's exports are consumed only by the liveness
-    // test suites (no ukit doctor/metrics/script caller yet). isLedgerFilename is
-    // exported for tests only. Any NEW orphan fails this test.
+    // Recorded finding: isLedgerFilename is exported for tests only.
+    // Any NEW orphan fails this test.
     expect(orphans.sort()).toEqual([
-      'classifyHang.js:C19_LANE_MAP',
-      'classifyHang.js:HANG_CLASSES',
-      'classifyHang.js:UNKNOWN_CLASS',
-      'classifyHang.js:classifyHang',
       'ledgerFiles.js:isLedgerFilename',
     ]);
   });

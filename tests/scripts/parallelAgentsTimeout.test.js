@@ -4,13 +4,16 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { computeRecommendation } from '../../scripts/bench/parallel-agents.mjs';
+import { fileURLToPath } from 'node:url';
+
+const REPO_ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
 // TASK-067 — BUG-C22-21: parallel-agents.mjs resolved a level only when
 // `settled === n`, so one wedged `shell:true` child hung the whole benchmark
 // mid-level. The fix arms a per-level deadline that SIGKILLs unsettled
 // children (process-group tree-kill) and resolves the level marked-failed.
 
-const SCRIPT = path.resolve('scripts/bench/parallel-agents.mjs');
+const SCRIPT = path.join(REPO_ROOT_DIR, 'scripts/bench/parallel-agents.mjs');
 
 const tmpDirs = [];
 function mkOut() {

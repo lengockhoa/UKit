@@ -15,12 +15,23 @@ import { loadGraph } from './graph.mjs';
 import { listPrompts } from './journal.mjs';
 import { latestCheckpoint, buildBuckets } from './checkpoint.mjs';
 import { redactText } from './redact.mjs';
-import { missionRoot, readActive, reservedSafe, writeJsonAtomicFile } from './store.mjs';
+import { maintainMissionLocked, missionDir, missionRoot, readActive, reservedSafe, writeJsonAtomicFile } from './store.mjs';
 import { activeTaskOf, buildWorkingMemory, readMemoryItems } from './working.mjs';
-import { readPlan, renderPlan, standingOwnerStop } from './plan.mjs';
+import { publishDecision, readPlan, renderPlan, standingOwnerStop } from './plan.mjs';
+import { goalStatus, jobLiveness, predecessorGoals, renderGoal, staleDispatches } from './goal.mjs';
+import { controllerStatus } from './controller.mjs';
+import { languageState, renderLanguageLine } from './language.mjs';
+import { listMaterials } from './materials.mjs';
 
 const clip = (s, n) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? `${t.slice(0, n - 1)}…` : t; };
 const short = (h) => String(h || '').slice(0, 7);
+function activePlaybook(projectRoot, missionId) {
+  try {
+    const rec = JSON.parse(fs.readFileSync(path.join(missionDir(projectRoot, missionId), 'playbook-active.json'), 'utf8'));
+    if (!rec?.id || typeof rec.id !== 'string') return '';
+    return `ACTIVE PLAYBOOK ${clip(rec.id, 60)}: keep its numbered steps as todos (skip: <reason> / n/a: <reason>) and end with its Reply contract${typeof rec.file === 'string' && rec.file ? `; re-read ${clip(rec.file, 200)}` : ''}.`;
+  } catch { return ''; }
+}
 
 function identityMismatches({ active, missionId, sessionKey, git, cp, projectRoot }) {
   const out = [];
@@ -34,11 +45,17 @@ function identityMismatches({ active, missionId, sessionKey, git, cp, projectRoo
   if (active.remoteHash && git.remoteHash && active.remoteHash !== git.remoteHash) out.push('git remote differs from mission remote');
   if (cp?.git?.branch && git.branch && cp.git.branch !== git.branch) out.push(`branch changed (${cp.git.branch} -> ${git.branch})`);
   if (cp?.git?.head && git.head && cp.git.head !== git.head) out.push(`HEAD moved since checkpoint (${short(cp.git.head)} -> ${short(git.head)})`);
+  // V5-09 #243: the recorded controller lease is compared with the restoring session; another live holder owns plan writes.
+  try {
+    const lease = projectRoot && missionId ? controllerStatus(projectRoot, missionId) : null;
+    if (lease?.held && lease.active && lease.owner && lease.owner !== sessionKey) out.push(`controller lease held by ${lease.owner} (generation ${lease.generation}), not by this session`);
+  } catch { /* advisory */ }
   return out;
 }
 
 export async function renderRestore({ projectRoot, missionId, sessionKey = 'default', git = {}, maxChars = 6000 } = {}) {
   try {
+    maintainMissionLocked(projectRoot, missionId); // stat-only unless a pre-cap segment is oversized
     const g = await loadGraph({ projectRoot, missionId });
     const active = readActive(projectRoot);
     const cp = latestCheckpoint(projectRoot, missionId);
@@ -51,6 +68,8 @@ export async function renderRestore({ projectRoot, missionId, sessionKey = 'defa
     if (mism.length) L.push(`RECONCILE BEFORE MUTATING: ${mism.join('; ')}. Re-verify state (git status, task ownership) before any write.`);
     L.push(`[mission ${missionId}] objective ${b.objective.promptId || '?'}: ${clip(b.objective.text, 240)}`);
     L.push(`repo ${git.branch || cp?.git?.branch || '?'}@${short(git.head || cp?.git?.head) || '?'}${git.dirty ? ' dirty' : ''} | checkpoint ${cp ? `#${cp.seq} (${cp.trigger})` : 'none'} | graph rev ${g.state.rev}`);
+    // V5-01: the exact recovery condition of a material graph failure is named, never silently absorbed.
+    if (g.recovery) L.push(`RECOVERY ${g.recovery.condition}: ${g.recovery.file} unreadable; task graph ${g.recovery.fallback} (${g.recovery.events ?? 0} journal event(s) replayed); the next graph write rewrites it`);
 
     const standingStop = standingOwnerStop(prompts);
     if (standingStop || b.stop.blockers.length) {
@@ -62,6 +81,52 @@ export async function renderRestore({ projectRoot, missionId, sessionKey = 'defa
     // Durable plan (only when one was set): derived from plan events; precedes task detail so it survives the cap.
     const plan = readPlan(projectRoot, missionId);
     if (plan) L.push(renderPlan(plan, 900));
+    // V5-09 #225: only a GENUINE outstanding approval is listed - a release-grant still missing for the current candidate's version.
+    // A granted one is consumed, one bound to a superseded candidate is re-asked once for the new candidate, a stopped or already
+    // published version needs none. The grant is never inferred or self-issued here.
+    try {
+      const ver = plan?.candidate?.version;
+      const pd = ver ? publishDecision(plan, { version: ver }) : null;
+      if (pd && pd.decision === 'not-eligible' && pd.missing.includes('release-grant')) {
+        L.push(`APPROVALS awaiting the owner (candidate ${clip(plan.candidate.id, 24)}): release-grant for publish@${clip(ver, 40)} - ask once, never self-grant`);
+      }
+    } catch { /* advisory */ }
+
+    // Session Goal (V5-02): identity, stop state and open jobs survive a new session.
+    // A new session (resume after exit/compaction under a different session id) has no goal of its own yet: show the
+    // mission's goal from the predecessor session(s) so its children are not silently lost (A02).
+    // Each predecessor session's goal is folded on its own (a merged fold lets one session's later goal hide another's
+    // still-running children); open work first. Liveness is read under the session that launched the job.
+    const own = goalStatus(projectRoot, missionId, sessionKey);
+    const preds = own ? [] : predecessorGoals(projectRoot, missionId, { exclude: sessionKey });
+    const goal = own || preds[0]?.goal || null;
+    const goalSession = own ? sessionKey : preds[0]?.sessionKey;
+    if (goal) {
+      L.push(`${renderGoal(goal)}${goal.stopped ? ' [STOPPED]' : ''}${own ? '' : ' [from a previous session]'}`);
+      const stale = staleDispatches(g, goal.dispatches);
+      const staleIds = new Set(stale.map((d) => d.toolUseId));
+      for (const d of stale.slice(0, 5)) L.push(`- STALE dispatch ${d.toolUseId}: launched under ${d.taskId} r${d.launchedRevision}, task now r${d.currentRevision} (worker saw older requirements)`);
+      if (goal.stopped) for (const j of jobLiveness({ projectRoot, missionId, sessionKey: goalSession }).filter((x) => x.stillAlive).slice(0, 5)) L.push(`- STILL ALIVE after owner STOP: job ${j.taskId} pid ${j.pid} — kill it (UKit cannot) then \`ukit mission job end ${j.taskId} killed\``);
+      for (const j of goal.openJobs.slice(0, 5)) L.push(`- open job ${j.taskId || j.toolUseId}${j.description ? `: ${clip(j.description, 60)}` : ''}`);
+      // V5-01 A02/A03: every child dispatch (not only background ones) with its state and next action, so a new session
+      // can tell which workers are live, which finished and what to do with each. Running first, then the newest ended.
+      const kids = [...goal.dispatches.filter((d) => d.status === 'running'), ...goal.dispatches.filter((d) => d.status !== 'running').reverse()];
+      const nextOf = (d) => (d.status === 'running' ? (d.stopRequested ? 'stop requested: confirm it ended' : 'await its result (do not relaunch)')
+        : d.status === 'completed' ? 'integrate and verify its result' : d.status === 'failed' ? 'diagnose; retry or escalate once' : 'decide whether to relaunch');
+      if (kids.length) L.push(`CHILDREN (${kids.length}):`);
+      for (const d of kids.slice(0, 8)) L.push(`- ${d.toolUseId} [${d.status}${d.background ? ', background' : ''}]${d.taskId ? ` ${d.taskId} r${d.taskRevision ?? 1}` : ''}${staleIds.has(d.toolUseId) ? ' STALE' : ''}${d.description ? `: ${clip(d.description, 60)}` : ''} -> ${nextOf(d)}`);
+      if (kids.length > 8) L.push(`- +${kids.length - 8} more dispatches (ukit mission status)`);
+    }
+    for (const p of preds.slice(1).filter((x) => x.goal.openJobs.length).slice(0, 3)) {
+      L.push(`${renderGoal(p.goal)}${p.goal.stopped ? ' [STOPPED]' : ''} [from a previous session]`);
+      if (p.goal.stopped) for (const j of jobLiveness({ projectRoot, missionId, sessionKey: p.sessionKey }).filter((x) => x.stillAlive).slice(0, 5)) L.push(`- STILL ALIVE after owner STOP: job ${j.taskId} pid ${j.pid} — kill it (UKit cannot) then \`ukit mission job end ${j.taskId} killed\``);
+      for (const d of p.goal.dispatches.filter((x) => x.status === 'running').slice(0, 5)) L.push(`- ${d.toolUseId} [running${d.background ? ', background' : ''}]${d.description ? `: ${clip(d.description, 60)}` : ''} -> ${d.stopRequested ? 'stop requested: confirm it ended' : 'await its result (do not relaunch)'}`);
+    }
+
+    // V5-06: the playbook the router injected for this mission (playbook-active.json) is named after compaction, because the
+    // injected <ukit-playbook> block does not survive a summary and a continuation prompt does not re-inject the body.
+    const pb = activePlaybook(projectRoot, missionId);
+    if (pb) L.push(pb);
 
     const task = activeTaskOf(g);
     if (task) {
@@ -88,8 +153,13 @@ export async function renderRestore({ projectRoot, missionId, sessionKey = 'defa
       if (b.pending.length > pend.length + (task ? 1 : 0)) L.push(`- +${b.pending.length - pend.length - (task ? 1 : 0)} more (use recall)`);
       for (const f of b.failures.slice(-5)) L.push(`- FAILURE ${f.id}: ${clip(f.text, 120)}`);
     }
-    for (const h of b.hypotheses.slice(-5)) L.push(`HYPOTHESIS (unverified) ${h.id}: ${clip(h.text, 140)}`);
+    // V5-01 (183/303): required material still missing keeps its source prompt, so a new session knows the exact dependency.
+    for (const m of listMaterials(projectRoot, missionId).filter((x) => x.status === 'missing').slice(0, 5)) L.push(`MISSING MATERIAL ${m.ref} (referenced by ${m.promptId}): place it in the project root; the next capture ingests it into this task`);
+    for (const h of b.hypotheses.slice(-5)) L.push(`HYPOTHESIS (unverified${h.source ? `, source ${clip(h.source, 80)}` : ''}) ${h.id}: ${clip(h.text, 140)}`);
     for (const a of b.assumptions.slice(-5)) L.push(`ASSUMPTION (needs validation) ${a.id}: ${clip(a.text, 140)}`);
+    // V5-20: the language path (binding, per-prompt direct/normalized/pending, call count) is derived from disk, so a
+    // reconnect or a post-compaction session keeps the same selection and never re-translates a normalized prompt.
+    try { const ll = renderLanguageLine(languageState({ projectRoot, missionId, prompts })); if (ll) L.push(ll); } catch { /* advisory */ }
     if (!plan) L.push(`NEXT: ${clip(working?.nextAction, 200)}`);
     L.push(`Recall: ukit mission recall "<query>" | detail <R-/T-/D- id> | raw <P- id> (earliest prompt ${prompts[0]?.promptId || 'P-1'} stays recoverable)`);
 
@@ -98,7 +168,12 @@ export async function renderRestore({ projectRoot, missionId, sessionKey = 'defa
     const hash = crypto.createHash('sha256').update(text).digest('hex').slice(0, 16);
     const sess = active.sessions?.[reservedSafe(sessionKey)];
     if (sess?.lastInjectHash === hash) {
-      return { text: `[mission ${missionId}] context unchanged since last restore (${hash}); recall: ukit mission recall "<query>"`, hash, deduped: true, mismatches: mism };
+      // G22: the pointer may land in a fresh context window (same-id resume, compact without a new checkpoint), so it
+      // still names a standing owner STOP and the durable plan's next step — the two facts a new window must not lose.
+      const keep = [standingStop ? `owner STOP in ${standingStop.promptId}: wait for a new owner prompt` : '',
+        plan ? L.flatMap((l) => l.split('\n')).find((l) => l.startsWith('- next (')) || '' : '', pb ? pb.replace(/; re-read .*$/, '') : '']
+        .filter(Boolean).map((x) => clip(x.replace(/^- /, ''), 220)).join('; ');
+      return { text: `[mission ${missionId}] context unchanged since last restore (${hash})${keep ? `; ${keep}` : ''}; recall: ukit mission recall "<query>"`, hash, deduped: true, mismatches: mism };
     }
     try {
       active.sessions = active.sessions || {};

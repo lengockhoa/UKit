@@ -1,0 +1,1322 @@
+{
+  "kind": "ukit-v5-batch-closures",
+  "batch": 24,
+  "auditedBy": "independent read-only reviewers, 2026-12-16",
+  "rule": "An item closes only when its cited test drives the real entry point, asserts every clause of the exact master sentence, and an independent read-only audit ACCEPTs it; otherwise it stays partial with the precise remaining gap.",
+  "stats": {
+    "items": 158,
+    "accepted": 136,
+    "rejected": 0,
+    "keepPartial": 22
+  },
+  "audits": [
+    {
+      "file": "audit-A",
+      "accepted": 33,
+      "rejected": 1,
+      "fixVerdict": "APPROVED"
+    },
+    {
+      "file": "audit-B",
+      "accepted": 16,
+      "rejected": 17,
+      "fixVerdict": "APPROVED"
+    },
+    {
+      "file": "audit-C",
+      "accepted": 30,
+      "rejected": 1,
+      "fixVerdict": "APPROVED"
+    },
+    {
+      "file": "audit-D",
+      "accepted": 31,
+      "rejected": 0,
+      "fixVerdict": "APPROVED"
+    },
+    {
+      "file": "audit-E",
+      "accepted": 9,
+      "rejected": 15,
+      "fixVerdict": "APPROVED"
+    },
+    {
+      "file": "audit-F1",
+      "accepted": 2,
+      "rejected": 0,
+      "fixVerdict": "APPROVED"
+    },
+    {
+      "file": "audit-F2",
+      "accepted": 18,
+      "rejected": 0,
+      "fixVerdict": "APPROVED"
+    }
+  ],
+  "entries": [
+    {
+      "item": "V5-01:011",
+      "lane": "A",
+      "textSha": "2ad18a73b09a8fb6",
+      "ref": "test:tests/trace/b21/v5-07-routine-decisions.test.js#[V5-07:011] an eligible clear recommendation is applied",
+      "basis": "Real applyRouteDecisionAccept + shipped registry: an eligible clear Unic Decision recommendation is applied with a receipt and no owner question (recommendation clause), and unavailable/low-confidence/off-candidate/guard-blocked answers keep the established deterministic default without asking (defaults clause).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-02:011",
+      "lane": "A",
+      "textSha": "2ad18a73b09a8fb6",
+      "ref": "test:tests/trace/b21/v5-07-routine-decisions.test.js#[V5-07:011] an eligible clear recommendation is applied",
+      "basis": "Real applyRouteDecisionAccept + shipped registry: an eligible clear Unic Decision recommendation is applied with a receipt and no owner question (recommendation clause), and unavailable/low-confidence/off-candidate/guard-blocked answers keep the established deterministic default without asking (defaults clause).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-04:011",
+      "lane": "A",
+      "textSha": "2ad18a73b09a8fb6",
+      "ref": "test:tests/trace/b21/v5-07-routine-decisions.test.js#[V5-07:011] an eligible clear recommendation is applied",
+      "basis": "Real applyRouteDecisionAccept + shipped registry: an eligible clear Unic Decision recommendation is applied with a receipt and no owner question (recommendation clause), and unavailable/low-confidence/off-candidate/guard-blocked answers keep the established deterministic default without asking (defaults clause).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-05:011",
+      "lane": "A",
+      "textSha": "2ad18a73b09a8fb6",
+      "ref": "test:tests/trace/b21/v5-07-routine-decisions.test.js#[V5-07:011] an eligible clear recommendation is applied",
+      "basis": "Real applyRouteDecisionAccept + shipped registry: an eligible clear Unic Decision recommendation is applied with a receipt and no owner question (recommendation clause), and unavailable/low-confidence/off-candidate/guard-blocked answers keep the established deterministic default without asking (defaults clause).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-06:011",
+      "lane": "A",
+      "textSha": "2ad18a73b09a8fb6",
+      "ref": "test:tests/trace/b21/v5-07-routine-decisions.test.js#[V5-07:011] an eligible clear recommendation is applied",
+      "basis": "Real applyRouteDecisionAccept + shipped registry: an eligible clear Unic Decision recommendation is applied with a receipt and no owner question (recommendation clause), and unavailable/low-confidence/off-candidate/guard-blocked answers keep the established deterministic default without asking (defaults clause).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-08:011",
+      "lane": "A",
+      "textSha": "2ad18a73b09a8fb6",
+      "ref": "test:tests/trace/b21/v5-07-routine-decisions.test.js#[V5-07:011] an eligible clear recommendation is applied",
+      "basis": "Real applyRouteDecisionAccept + shipped registry: an eligible clear Unic Decision recommendation is applied with a receipt and no owner question (recommendation clause), and unavailable/low-confidence/off-candidate/guard-blocked answers keep the established deterministic default without asking (defaults clause).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-09:011",
+      "lane": "A",
+      "textSha": "2ad18a73b09a8fb6",
+      "ref": "test:tests/trace/b21/v5-07-routine-decisions.test.js#[V5-07:011] an eligible clear recommendation is applied",
+      "basis": "Real applyRouteDecisionAccept + shipped registry: an eligible clear Unic Decision recommendation is applied with a receipt and no owner question (recommendation clause), and unavailable/low-confidence/off-candidate/guard-blocked answers keep the established deterministic default without asking (defaults clause).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-10:011",
+      "lane": "A",
+      "textSha": "2ad18a73b09a8fb6",
+      "ref": "test:tests/trace/b21/v5-07-routine-decisions.test.js#[V5-07:011] an eligible clear recommendation is applied",
+      "basis": "Real applyRouteDecisionAccept + shipped registry: an eligible clear Unic Decision recommendation is applied with a receipt and no owner question (recommendation clause), and unavailable/low-confidence/off-candidate/guard-blocked answers keep the established deterministic default without asking (defaults clause).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-11:011",
+      "lane": "A",
+      "textSha": "2ad18a73b09a8fb6",
+      "ref": "test:tests/trace/b21/v5-07-routine-decisions.test.js#[V5-07:011] an eligible clear recommendation is applied",
+      "basis": "Real applyRouteDecisionAccept + shipped registry: an eligible clear Unic Decision recommendation is applied with a receipt and no owner question (recommendation clause), and unavailable/low-confidence/off-candidate/guard-blocked answers keep the established deterministic default without asking (defaults clause).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-13:011",
+      "lane": "A",
+      "textSha": "2ad18a73b09a8fb6",
+      "ref": "test:tests/trace/b21/v5-07-routine-decisions.test.js#[V5-07:011] an eligible clear recommendation is applied",
+      "basis": "Real applyRouteDecisionAccept + shipped registry: an eligible clear Unic Decision recommendation is applied with a receipt and no owner question (recommendation clause), and unavailable/low-confidence/off-candidate/guard-blocked answers keep the established deterministic default without asking (defaults clause).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-15:011",
+      "lane": "A",
+      "textSha": "2ad18a73b09a8fb6",
+      "ref": "test:tests/trace/b21/v5-07-routine-decisions.test.js#[V5-07:011] an eligible clear recommendation is applied",
+      "basis": "Real applyRouteDecisionAccept + shipped registry: an eligible clear Unic Decision recommendation is applied with a receipt and no owner question (recommendation clause), and unavailable/low-confidence/off-candidate/guard-blocked answers keep the established deterministic default without asking (defaults clause).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:011",
+      "lane": "A",
+      "textSha": "2ad18a73b09a8fb6",
+      "ref": "test:tests/trace/b21/v5-07-routine-decisions.test.js#[V5-07:011] an eligible clear recommendation is applied",
+      "basis": "Real applyRouteDecisionAccept + shipped registry: an eligible clear Unic Decision recommendation is applied with a receipt and no owner question (recommendation clause), and unavailable/low-confidence/off-candidate/guard-blocked answers keep the established deterministic default without asking (defaults clause).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:011",
+      "lane": "A",
+      "textSha": "2ad18a73b09a8fb6",
+      "ref": "test:tests/trace/b21/v5-07-routine-decisions.test.js#[V5-07:011] an eligible clear recommendation is applied",
+      "basis": "Real applyRouteDecisionAccept + shipped registry: an eligible clear Unic Decision recommendation is applied with a receipt and no owner question (recommendation clause), and unavailable/low-confidence/off-candidate/guard-blocked answers keep the established deterministic default without asking (defaults clause).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-20:011",
+      "lane": "A",
+      "textSha": "2ad18a73b09a8fb6",
+      "ref": "test:tests/trace/b21/v5-07-routine-decisions.test.js#[V5-07:011] an eligible clear recommendation is applied",
+      "basis": "Real applyRouteDecisionAccept + shipped registry: an eligible clear Unic Decision recommendation is applied with a receipt and no owner question (recommendation clause), and unavailable/low-confidence/off-candidate/guard-blocked answers keep the established deterministic default without asking (defaults clause).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-01:012",
+      "lane": "A",
+      "textSha": "1beee886ac1a0c48",
+      "ref": "test:tests/trace/b23/e-owner-asks-essentials.test.js#needless permission questions about doable work",
+      "basis": "Real evaluateHandback on a mutating route: needless questions (EN/VI) are blocked, while missing credentials, production authorization and a material preference question are released to the owner.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-02:012",
+      "lane": "A",
+      "textSha": "1beee886ac1a0c48",
+      "ref": "test:tests/trace/b23/e-owner-asks-essentials.test.js#needless permission questions about doable work",
+      "basis": "Real evaluateHandback on a mutating route: needless questions (EN/VI) are blocked, while missing credentials, production authorization and a material preference question are released to the owner.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-03:012",
+      "lane": "A",
+      "textSha": "1beee886ac1a0c48",
+      "ref": "test:tests/trace/b23/e-owner-asks-essentials.test.js#needless permission questions about doable work",
+      "basis": "Real evaluateHandback on a mutating route: needless questions (EN/VI) are blocked, while missing credentials, production authorization and a material preference question are released to the owner.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-04:012",
+      "lane": "A",
+      "textSha": "1beee886ac1a0c48",
+      "ref": "test:tests/trace/b23/e-owner-asks-essentials.test.js#needless permission questions about doable work",
+      "basis": "Real evaluateHandback on a mutating route: needless questions (EN/VI) are blocked, while missing credentials, production authorization and a material preference question are released to the owner.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-05:012",
+      "lane": "A",
+      "textSha": "1beee886ac1a0c48",
+      "ref": "test:tests/trace/b23/e-owner-asks-essentials.test.js#needless permission questions about doable work",
+      "basis": "Real evaluateHandback on a mutating route: needless questions (EN/VI) are blocked, while missing credentials, production authorization and a material preference question are released to the owner.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-06:012",
+      "lane": "A",
+      "textSha": "1beee886ac1a0c48",
+      "ref": "test:tests/trace/b23/e-owner-asks-essentials.test.js#needless permission questions about doable work",
+      "basis": "Real evaluateHandback on a mutating route: needless questions (EN/VI) are blocked, while missing credentials, production authorization and a material preference question are released to the owner.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-07:012",
+      "lane": "A",
+      "textSha": "1beee886ac1a0c48",
+      "ref": "test:tests/trace/b23/e-owner-asks-essentials.test.js#needless permission questions about doable work",
+      "basis": "Real evaluateHandback on a mutating route: needless questions (EN/VI) are blocked, while missing credentials, production authorization and a material preference question are released to the owner.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-08:012",
+      "lane": "A",
+      "textSha": "1beee886ac1a0c48",
+      "ref": "test:tests/trace/b23/e-owner-asks-essentials.test.js#needless permission questions about doable work",
+      "basis": "Real evaluateHandback on a mutating route: needless questions (EN/VI) are blocked, while missing credentials, production authorization and a material preference question are released to the owner.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-10:012",
+      "lane": "A",
+      "textSha": "1beee886ac1a0c48",
+      "ref": "test:tests/trace/b23/e-owner-asks-essentials.test.js#needless permission questions about doable work",
+      "basis": "Real evaluateHandback on a mutating route: needless questions (EN/VI) are blocked, while missing credentials, production authorization and a material preference question are released to the owner.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-11:012",
+      "lane": "A",
+      "textSha": "1beee886ac1a0c48",
+      "ref": "test:tests/trace/b23/e-owner-asks-essentials.test.js#needless permission questions about doable work",
+      "basis": "Real evaluateHandback on a mutating route: needless questions (EN/VI) are blocked, while missing credentials, production authorization and a material preference question are released to the owner.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:012",
+      "lane": "A",
+      "textSha": "1beee886ac1a0c48",
+      "ref": "test:tests/trace/b23/e-owner-asks-essentials.test.js#needless permission questions about doable work",
+      "basis": "Real evaluateHandback on a mutating route: needless questions (EN/VI) are blocked, while missing credentials, production authorization and a material preference question are released to the owner.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-13:012",
+      "lane": "A",
+      "textSha": "1beee886ac1a0c48",
+      "ref": "test:tests/trace/b23/e-owner-asks-essentials.test.js#needless permission questions about doable work",
+      "basis": "Real evaluateHandback on a mutating route: needless questions (EN/VI) are blocked, while missing credentials, production authorization and a material preference question are released to the owner.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-14:012",
+      "lane": "A",
+      "textSha": "1beee886ac1a0c48",
+      "ref": "test:tests/trace/b23/e-owner-asks-essentials.test.js#needless permission questions about doable work",
+      "basis": "Real evaluateHandback on a mutating route: needless questions (EN/VI) are blocked, while missing credentials, production authorization and a material preference question are released to the owner.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-15:012",
+      "lane": "A",
+      "textSha": "1beee886ac1a0c48",
+      "ref": "test:tests/trace/b23/e-owner-asks-essentials.test.js#needless permission questions about doable work",
+      "basis": "Real evaluateHandback on a mutating route: needless questions (EN/VI) are blocked, while missing credentials, production authorization and a material preference question are released to the owner.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:012",
+      "lane": "A",
+      "textSha": "1beee886ac1a0c48",
+      "ref": "test:tests/trace/b23/e-owner-asks-essentials.test.js#needless permission questions about doable work",
+      "basis": "Real evaluateHandback on a mutating route: needless questions (EN/VI) are blocked, while missing credentials, production authorization and a material preference question are released to the owner.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:012",
+      "lane": "A",
+      "textSha": "1beee886ac1a0c48",
+      "ref": "test:tests/trace/b23/e-owner-asks-essentials.test.js#needless permission questions about doable work",
+      "basis": "Real evaluateHandback on a mutating route: needless questions (EN/VI) are blocked, while missing credentials, production authorization and a material preference question are released to the owner.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:012",
+      "lane": "A",
+      "textSha": "1beee886ac1a0c48",
+      "ref": "test:tests/trace/b23/e-owner-asks-essentials.test.js#needless permission questions about doable work",
+      "basis": "Real evaluateHandback on a mutating route: needless questions (EN/VI) are blocked, while missing credentials, production authorization and a material preference question are released to the owner.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-19:012",
+      "lane": "A",
+      "textSha": "1beee886ac1a0c48",
+      "ref": "test:tests/trace/b23/e-owner-asks-essentials.test.js#needless permission questions about doable work",
+      "basis": "Real evaluateHandback on a mutating route: needless questions (EN/VI) are blocked, while missing credentials, production authorization and a material preference question are released to the owner.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-20:012",
+      "lane": "A",
+      "textSha": "1beee886ac1a0c48",
+      "ref": "test:tests/trace/b23/e-owner-asks-essentials.test.js#needless permission questions about doable work",
+      "basis": "Real evaluateHandback on a mutating route: needless questions (EN/VI) are blocked, while missing credentials, production authorization and a material preference question are released to the owner.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-03:262",
+      "lane": "F1",
+      "outcome": "keep-partial",
+      "reason": "Owner precedence over a CLEAR provider recommendation is a product decision; shipped behaviour (clear recommendation applies over the saved preference) is pinned by tests/decision/w35DecisionPrecedence.test.js.",
+      "auditNote": "Confirmed: a clear provider recommendation still applies over the saved explicit preference (pinned by w35DecisionPrecedence); owner-precedence needs a product decision.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-03:263",
+      "lane": "A",
+      "outcome": "keep-partial",
+      "reason": "No product channel carries an owner ANSWER to the route intent simple-choice question into the operation: the choice list is only emitted on the receipt/decisions log, and the only way the owner choice reaches the route is the owner editing decisionPlane.accept.preferences (covered by V5-14:242/243 tests) or the separate pending-confirmation gate, which is not connected to decideAcceptance choices. Proving the claim needs a product wiring decision (answer -> persisted preference/operation).",
+      "auditNote": "Confirmed: the simple-choice list only reaches the receipt/decisions log; no product path carries an owner answer into the route operation.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-06:014",
+      "lane": "B",
+      "textSha": "ecec70455268c264",
+      "ref": "test:tests/trace/b23/e-parallel-overlap.test.js#[V5-03:014] the scheduler picks the dependency-free milestone",
+      "basis": "Real plan scheduler (nextStep) names the dependency-free milestone and withholds the earlier-listed one with an unmet dependency; the real dispatch hook admits disjoint write scopes plus one heavy job and denies an overlapping scope (file-conflict) and a second heavy job (heavy-cap).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-11:014",
+      "lane": "B",
+      "textSha": "ecec70455268c264",
+      "ref": "test:tests/trace/b23/e-parallel-overlap.test.js#[V5-03:014] the scheduler picks the dependency-free milestone",
+      "basis": "Real plan scheduler (nextStep) names the dependency-free milestone and withholds the earlier-listed one with an unmet dependency; the real dispatch hook admits disjoint write scopes plus one heavy job and denies an overlapping scope (file-conflict) and a second heavy job (heavy-cap).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-13:014",
+      "lane": "B",
+      "textSha": "ecec70455268c264",
+      "ref": "test:tests/trace/b23/e-parallel-overlap.test.js#[V5-03:014] the scheduler picks the dependency-free milestone",
+      "basis": "Real plan scheduler (nextStep) names the dependency-free milestone and withholds the earlier-listed one with an unmet dependency; the real dispatch hook admits disjoint write scopes plus one heavy job and denies an overlapping scope (file-conflict) and a second heavy job (heavy-cap).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-14:014",
+      "lane": "B",
+      "textSha": "ecec70455268c264",
+      "ref": "test:tests/trace/b23/e-parallel-overlap.test.js#[V5-03:014] the scheduler picks the dependency-free milestone",
+      "basis": "Real plan scheduler (nextStep) names the dependency-free milestone and withholds the earlier-listed one with an unmet dependency; the real dispatch hook admits disjoint write scopes plus one heavy job and denies an overlapping scope (file-conflict) and a second heavy job (heavy-cap).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:014",
+      "lane": "B",
+      "textSha": "ecec70455268c264",
+      "ref": "test:tests/trace/b23/e-parallel-overlap.test.js#[V5-03:014] the scheduler picks the dependency-free milestone",
+      "basis": "Real plan scheduler (nextStep) names the dependency-free milestone and withholds the earlier-listed one with an unmet dependency; the real dispatch hook admits disjoint write scopes plus one heavy job and denies an overlapping scope (file-conflict) and a second heavy job (heavy-cap).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:014",
+      "lane": "B",
+      "textSha": "ecec70455268c264",
+      "ref": "test:tests/trace/b23/e-parallel-overlap.test.js#[V5-03:014] the scheduler picks the dependency-free milestone",
+      "basis": "Real plan scheduler (nextStep) names the dependency-free milestone and withholds the earlier-listed one with an unmet dependency; the real dispatch hook admits disjoint write scopes plus one heavy job and denies an overlapping scope (file-conflict) and a second heavy job (heavy-cap).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-19:014",
+      "lane": "B",
+      "textSha": "ecec70455268c264",
+      "ref": "test:tests/trace/b23/e-parallel-overlap.test.js#[V5-03:014] the scheduler picks the dependency-free milestone",
+      "basis": "Real plan scheduler (nextStep) names the dependency-free milestone and withholds the earlier-listed one with an unmet dependency; the real dispatch hook admits disjoint write scopes plus one heavy job and denies an overlapping scope (file-conflict) and a second heavy job (heavy-cap).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-20:014",
+      "lane": "B",
+      "textSha": "ecec70455268c264",
+      "ref": "test:tests/trace/b23/e-parallel-overlap.test.js#[V5-03:014] the scheduler picks the dependency-free milestone",
+      "basis": "Real plan scheduler (nextStep) names the dependency-free milestone and withholds the earlier-listed one with an unmet dependency; the real dispatch hook admits disjoint write scopes plus one heavy job and denies an overlapping scope (file-conflict) and a second heavy job (heavy-cap).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-06:015",
+      "lane": "B",
+      "textSha": "f21196c31e911ad6",
+      "ref": "test:tests/trace/b23/e-integration-owner-caps.test.js#[V5-09:015][V5-01:015] cap-and-host-limit",
+      "basis": "Real capture hook with a controller lease: one holder (controllerStatus owner/generation), second session refused without taking a slot, lower omp host limit 2 and task-wide cap 8 each deny the next dispatch with their own reason.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-11:015",
+      "lane": "B",
+      "textSha": "f21196c31e911ad6",
+      "ref": "test:tests/trace/b23/e-integration-owner-caps.test.js#[V5-09:015][V5-01:015] cap-and-host-limit",
+      "basis": "Real capture hook with a controller lease: one holder (controllerStatus owner/generation), second session refused without taking a slot, lower omp host limit 2 and task-wide cap 8 each deny the next dispatch with their own reason.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-13:015",
+      "lane": "B",
+      "textSha": "f21196c31e911ad6",
+      "ref": "test:tests/trace/b23/e-integration-owner-caps.test.js#[V5-09:015][V5-01:015] cap-and-host-limit",
+      "basis": "Real capture hook with a controller lease: one holder (controllerStatus owner/generation), second session refused without taking a slot, lower omp host limit 2 and task-wide cap 8 each deny the next dispatch with their own reason.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:015",
+      "lane": "B",
+      "textSha": "f21196c31e911ad6",
+      "ref": "test:tests/trace/b23/e-integration-owner-caps.test.js#[V5-09:015][V5-01:015] cap-and-host-limit",
+      "basis": "Real capture hook with a controller lease: one holder (controllerStatus owner/generation), second session refused without taking a slot, lower omp host limit 2 and task-wide cap 8 each deny the next dispatch with their own reason.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:015",
+      "lane": "B",
+      "textSha": "f21196c31e911ad6",
+      "ref": "test:tests/trace/b23/e-integration-owner-caps.test.js#[V5-09:015][V5-01:015] cap-and-host-limit",
+      "basis": "Real capture hook with a controller lease: one holder (controllerStatus owner/generation), second session refused without taking a slot, lower omp host limit 2 and task-wide cap 8 each deny the next dispatch with their own reason.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:015",
+      "lane": "B",
+      "textSha": "f21196c31e911ad6",
+      "ref": "test:tests/trace/b23/e-integration-owner-caps.test.js#[V5-09:015][V5-01:015] cap-and-host-limit",
+      "basis": "Real capture hook with a controller lease: one holder (controllerStatus owner/generation), second session refused without taking a slot, lower omp host limit 2 and task-wide cap 8 each deny the next dispatch with their own reason.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-19:015",
+      "lane": "B",
+      "textSha": "f21196c31e911ad6",
+      "ref": "test:tests/trace/b23/e-integration-owner-caps.test.js#[V5-09:015][V5-01:015] cap-and-host-limit",
+      "basis": "Real capture hook with a controller lease: one holder (controllerStatus owner/generation), second session refused without taking a slot, lower omp host limit 2 and task-wide cap 8 each deny the next dispatch with their own reason.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-20:015",
+      "lane": "B",
+      "textSha": "f21196c31e911ad6",
+      "ref": "test:tests/trace/b23/e-integration-owner-caps.test.js#[V5-09:015][V5-01:015] cap-and-host-limit",
+      "basis": "Real capture hook with a controller lease: one holder (controllerStatus owner/generation), second session refused without taking a slot, lower omp host limit 2 and task-wide cap 8 each deny the next dispatch with their own reason.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-01:035",
+      "lane": "F1",
+      "outcome": "keep-partial",
+      "reason": "Permission: guardCommand/publishDecision enforce a matching release-grant for 'npm publish' only when the plan releaseGates name it (opt-in), and intendMutation (plan.mjs) never checks a grant; a global grant requirement would break ~66 existing test files and non-release effects have no permission model. Writes: the controller fence covers plan-store intents/jobs and Agent dispatch only; no file Edit/Write hook refuses a non-controller session, and subagents legitimately write files, so a fence needs an owner design decision. Owner and active-controller halves are proven (b21 v5-10-plan-jobs).",
+      "auditNote": "Confirmed: intendMutation (plan.mjs:220) checks no grant/permission; release-grant enforcement is opt-in via plan releaseGates; no Edit/Write fence for non-controller sessions. Permission + writes clauses remain unproven.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-03:035",
+      "lane": "F1",
+      "outcome": "keep-partial",
+      "reason": "Permission: guardCommand/publishDecision enforce a matching release-grant for 'npm publish' only when the plan releaseGates name it (opt-in), and intendMutation (plan.mjs) never checks a grant; a global grant requirement would break ~66 existing test files and non-release effects have no permission model. Writes: the controller fence covers plan-store intents/jobs and Agent dispatch only; no file Edit/Write hook refuses a non-controller session, and subagents legitimately write files, so a fence needs an owner design decision. Owner and active-controller halves are proven (b21 v5-10-plan-jobs).",
+      "auditNote": "Confirmed: intendMutation (plan.mjs:220) checks no grant/permission; release-grant enforcement is opt-in via plan releaseGates; no Edit/Write fence for non-controller sessions. Permission + writes clauses remain unproven.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-04:035",
+      "lane": "F1",
+      "outcome": "keep-partial",
+      "reason": "Permission: guardCommand/publishDecision enforce a matching release-grant for 'npm publish' only when the plan releaseGates name it (opt-in), and intendMutation (plan.mjs) never checks a grant; a global grant requirement would break ~66 existing test files and non-release effects have no permission model. Writes: the controller fence covers plan-store intents/jobs and Agent dispatch only; no file Edit/Write hook refuses a non-controller session, and subagents legitimately write files, so a fence needs an owner design decision. Owner and active-controller halves are proven (b21 v5-10-plan-jobs).",
+      "auditNote": "Confirmed: intendMutation (plan.mjs:220) checks no grant/permission; release-grant enforcement is opt-in via plan releaseGates; no Edit/Write fence for non-controller sessions. Permission + writes clauses remain unproven.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-05:035",
+      "lane": "F1",
+      "outcome": "keep-partial",
+      "reason": "Permission: guardCommand/publishDecision enforce a matching release-grant for 'npm publish' only when the plan releaseGates name it (opt-in), and intendMutation (plan.mjs) never checks a grant; a global grant requirement would break ~66 existing test files and non-release effects have no permission model. Writes: the controller fence covers plan-store intents/jobs and Agent dispatch only; no file Edit/Write hook refuses a non-controller session, and subagents legitimately write files, so a fence needs an owner design decision. Owner and active-controller halves are proven (b21 v5-10-plan-jobs).",
+      "auditNote": "Confirmed: intendMutation (plan.mjs:220) checks no grant/permission; release-grant enforcement is opt-in via plan releaseGates; no Edit/Write fence for non-controller sessions. Permission + writes clauses remain unproven.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-06:035",
+      "lane": "F1",
+      "outcome": "keep-partial",
+      "reason": "Permission: guardCommand/publishDecision enforce a matching release-grant for 'npm publish' only when the plan releaseGates name it (opt-in), and intendMutation (plan.mjs) never checks a grant; a global grant requirement would break ~66 existing test files and non-release effects have no permission model. Writes: the controller fence covers plan-store intents/jobs and Agent dispatch only; no file Edit/Write hook refuses a non-controller session, and subagents legitimately write files, so a fence needs an owner design decision. Owner and active-controller halves are proven (b21 v5-10-plan-jobs).",
+      "auditNote": "Confirmed: intendMutation (plan.mjs:220) checks no grant/permission; release-grant enforcement is opt-in via plan releaseGates; no Edit/Write fence for non-controller sessions. Permission + writes clauses remain unproven.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-07:035",
+      "lane": "F1",
+      "outcome": "keep-partial",
+      "reason": "Permission: guardCommand/publishDecision enforce a matching release-grant for 'npm publish' only when the plan releaseGates name it (opt-in), and intendMutation (plan.mjs) never checks a grant; a global grant requirement would break ~66 existing test files and non-release effects have no permission model. Writes: the controller fence covers plan-store intents/jobs and Agent dispatch only; no file Edit/Write hook refuses a non-controller session, and subagents legitimately write files, so a fence needs an owner design decision. Owner and active-controller halves are proven (b21 v5-10-plan-jobs).",
+      "auditNote": "Confirmed: intendMutation (plan.mjs:220) checks no grant/permission; release-grant enforcement is opt-in via plan releaseGates; no Edit/Write fence for non-controller sessions. Permission + writes clauses remain unproven.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-11:035",
+      "lane": "F1",
+      "outcome": "keep-partial",
+      "reason": "Permission: guardCommand/publishDecision enforce a matching release-grant for 'npm publish' only when the plan releaseGates name it (opt-in), and intendMutation (plan.mjs) never checks a grant; a global grant requirement would break ~66 existing test files and non-release effects have no permission model. Writes: the controller fence covers plan-store intents/jobs and Agent dispatch only; no file Edit/Write hook refuses a non-controller session, and subagents legitimately write files, so a fence needs an owner design decision. Owner and active-controller halves are proven (b21 v5-10-plan-jobs).",
+      "auditNote": "Confirmed: intendMutation (plan.mjs:220) checks no grant/permission; release-grant enforcement is opt-in via plan releaseGates; no Edit/Write fence for non-controller sessions. Permission + writes clauses remain unproven.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-12:035",
+      "lane": "F1",
+      "outcome": "keep-partial",
+      "reason": "Permission: guardCommand/publishDecision enforce a matching release-grant for 'npm publish' only when the plan releaseGates name it (opt-in), and intendMutation (plan.mjs) never checks a grant; a global grant requirement would break ~66 existing test files and non-release effects have no permission model. Writes: the controller fence covers plan-store intents/jobs and Agent dispatch only; no file Edit/Write hook refuses a non-controller session, and subagents legitimately write files, so a fence needs an owner design decision. Owner and active-controller halves are proven (b21 v5-10-plan-jobs).",
+      "auditNote": "Confirmed: intendMutation (plan.mjs:220) checks no grant/permission; release-grant enforcement is opt-in via plan releaseGates; no Edit/Write fence for non-controller sessions. Permission + writes clauses remain unproven.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-13:035",
+      "lane": "F1",
+      "outcome": "keep-partial",
+      "reason": "Permission: guardCommand/publishDecision enforce a matching release-grant for 'npm publish' only when the plan releaseGates name it (opt-in), and intendMutation (plan.mjs) never checks a grant; a global grant requirement would break ~66 existing test files and non-release effects have no permission model. Writes: the controller fence covers plan-store intents/jobs and Agent dispatch only; no file Edit/Write hook refuses a non-controller session, and subagents legitimately write files, so a fence needs an owner design decision. Owner and active-controller halves are proven (b21 v5-10-plan-jobs).",
+      "auditNote": "Confirmed: intendMutation (plan.mjs:220) checks no grant/permission; release-grant enforcement is opt-in via plan releaseGates; no Edit/Write fence for non-controller sessions. Permission + writes clauses remain unproven.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-14:035",
+      "lane": "F1",
+      "outcome": "keep-partial",
+      "reason": "Permission: guardCommand/publishDecision enforce a matching release-grant for 'npm publish' only when the plan releaseGates name it (opt-in), and intendMutation (plan.mjs) never checks a grant; a global grant requirement would break ~66 existing test files and non-release effects have no permission model. Writes: the controller fence covers plan-store intents/jobs and Agent dispatch only; no file Edit/Write hook refuses a non-controller session, and subagents legitimately write files, so a fence needs an owner design decision. Owner and active-controller halves are proven (b21 v5-10-plan-jobs).",
+      "auditNote": "Confirmed: intendMutation (plan.mjs:220) checks no grant/permission; release-grant enforcement is opt-in via plan releaseGates; no Edit/Write fence for non-controller sessions. Permission + writes clauses remain unproven.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-15:035",
+      "lane": "F1",
+      "outcome": "keep-partial",
+      "reason": "Permission: guardCommand/publishDecision enforce a matching release-grant for 'npm publish' only when the plan releaseGates name it (opt-in), and intendMutation (plan.mjs) never checks a grant; a global grant requirement would break ~66 existing test files and non-release effects have no permission model. Writes: the controller fence covers plan-store intents/jobs and Agent dispatch only; no file Edit/Write hook refuses a non-controller session, and subagents legitimately write files, so a fence needs an owner design decision. Owner and active-controller halves are proven (b21 v5-10-plan-jobs).",
+      "auditNote": "Confirmed: intendMutation (plan.mjs:220) checks no grant/permission; release-grant enforcement is opt-in via plan releaseGates; no Edit/Write fence for non-controller sessions. Permission + writes clauses remain unproven.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-16:035",
+      "lane": "F1",
+      "outcome": "keep-partial",
+      "reason": "Permission: guardCommand/publishDecision enforce a matching release-grant for 'npm publish' only when the plan releaseGates name it (opt-in), and intendMutation (plan.mjs) never checks a grant; a global grant requirement would break ~66 existing test files and non-release effects have no permission model. Writes: the controller fence covers plan-store intents/jobs and Agent dispatch only; no file Edit/Write hook refuses a non-controller session, and subagents legitimately write files, so a fence needs an owner design decision. Owner and active-controller halves are proven (b21 v5-10-plan-jobs).",
+      "auditNote": "Confirmed: intendMutation (plan.mjs:220) checks no grant/permission; release-grant enforcement is opt-in via plan releaseGates; no Edit/Write fence for non-controller sessions. Permission + writes clauses remain unproven.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-17:035",
+      "lane": "F1",
+      "outcome": "keep-partial",
+      "reason": "Permission: guardCommand/publishDecision enforce a matching release-grant for 'npm publish' only when the plan releaseGates name it (opt-in), and intendMutation (plan.mjs) never checks a grant; a global grant requirement would break ~66 existing test files and non-release effects have no permission model. Writes: the controller fence covers plan-store intents/jobs and Agent dispatch only; no file Edit/Write hook refuses a non-controller session, and subagents legitimately write files, so a fence needs an owner design decision. Owner and active-controller halves are proven (b21 v5-10-plan-jobs).",
+      "auditNote": "Confirmed: intendMutation (plan.mjs:220) checks no grant/permission; release-grant enforcement is opt-in via plan releaseGates; no Edit/Write fence for non-controller sessions. Permission + writes clauses remain unproven.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-18:035",
+      "lane": "F1",
+      "outcome": "keep-partial",
+      "reason": "Permission: guardCommand/publishDecision enforce a matching release-grant for 'npm publish' only when the plan releaseGates name it (opt-in), and intendMutation (plan.mjs) never checks a grant; a global grant requirement would break ~66 existing test files and non-release effects have no permission model. Writes: the controller fence covers plan-store intents/jobs and Agent dispatch only; no file Edit/Write hook refuses a non-controller session, and subagents legitimately write files, so a fence needs an owner design decision. Owner and active-controller halves are proven (b21 v5-10-plan-jobs).",
+      "auditNote": "Confirmed: intendMutation (plan.mjs:220) checks no grant/permission; release-grant enforcement is opt-in via plan releaseGates; no Edit/Write fence for non-controller sessions. Permission + writes clauses remain unproven.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-19:035",
+      "lane": "F1",
+      "outcome": "keep-partial",
+      "reason": "Permission: guardCommand/publishDecision enforce a matching release-grant for 'npm publish' only when the plan releaseGates name it (opt-in), and intendMutation (plan.mjs) never checks a grant; a global grant requirement would break ~66 existing test files and non-release effects have no permission model. Writes: the controller fence covers plan-store intents/jobs and Agent dispatch only; no file Edit/Write hook refuses a non-controller session, and subagents legitimately write files, so a fence needs an owner design decision. Owner and active-controller halves are proven (b21 v5-10-plan-jobs).",
+      "auditNote": "Confirmed: intendMutation (plan.mjs:220) checks no grant/permission; release-grant enforcement is opt-in via plan releaseGates; no Edit/Write fence for non-controller sessions. Permission + writes clauses remain unproven.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-04:082",
+      "lane": "F1",
+      "textSha": "11a3e837a93edd52",
+      "ref": "test:tests/trace/b24/b-split-and-landing.test.js#[V5-04:082] work is split by real outputs",
+      "basis": "Dependent milestone is now listed before its dependency so removing the depsMet check at plan.mjs fails the test (verified by mutation); outputs and write-ownership clauses unchanged.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-04:343",
+      "lane": "F1",
+      "outcome": "keep-partial",
+      "reason": "Product admits a dependent dispatch as soon as the owner dispatch ends; no link between a land receipt and dispatch admission exists. A landing gate would couple the dispatch hook to land-worktree receipts for non-worktree workflows (shared-root agents never land), so it is a product decision, not a small safe rule.",
+      "auditNote": "Confirmed: dispatch admission is tied to owner dispatch end only; nothing in the capture hook or mission runtime links a land receipt to admitting the dependent.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-04:045",
+      "lane": "B",
+      "outcome": "keep-partial",
+      "reason": "Product tracks only running/ended(terminal) dispatch states; there is no queued, reserved or cancelling state (the 9th dispatch over the cap is denied, not queued), so the sentence cannot be proven without a product change.",
+      "auditNote": "Confirmed: no queued/reserved/cancelling state exists in goal/hooks/schedule; an over-cap dispatch is denied, not queued.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-03:016",
+      "lane": "C",
+      "textSha": "4b5e82fcf3866930",
+      "ref": "test:tests/trace/b21/v5-15-orchestration-limits.test.js#a Vietnamese owner prompt yields English implementation/planning instructions and English briefs for implementer, reviewer and verifier workers",
+      "basis": "Real captureStep hook injects the English-working-language instruction for a Vietnamese prompt and the real dispatchStep hook adds the English-brief advisory for implementer, reviewer and verifier workers (with an English-brief counterfactual), covering implementation, coordination/dispatch, review and verification.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-04:016",
+      "lane": "C",
+      "textSha": "4b5e82fcf3866930",
+      "ref": "test:tests/trace/b21/v5-15-orchestration-limits.test.js#a Vietnamese owner prompt yields English implementation/planning instructions and English briefs for implementer, reviewer and verifier workers",
+      "basis": "Real captureStep hook injects the English-working-language instruction for a Vietnamese prompt and the real dispatchStep hook adds the English-brief advisory for implementer, reviewer and verifier workers (with an English-brief counterfactual), covering implementation, coordination/dispatch, review and verification.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-05:016",
+      "lane": "C",
+      "textSha": "4b5e82fcf3866930",
+      "ref": "test:tests/trace/b21/v5-15-orchestration-limits.test.js#a Vietnamese owner prompt yields English implementation/planning instructions and English briefs for implementer, reviewer and verifier workers",
+      "basis": "Real captureStep hook injects the English-working-language instruction for a Vietnamese prompt and the real dispatchStep hook adds the English-brief advisory for implementer, reviewer and verifier workers (with an English-brief counterfactual), covering implementation, coordination/dispatch, review and verification.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-06:016",
+      "lane": "C",
+      "textSha": "4b5e82fcf3866930",
+      "ref": "test:tests/trace/b21/v5-15-orchestration-limits.test.js#a Vietnamese owner prompt yields English implementation/planning instructions and English briefs for implementer, reviewer and verifier workers",
+      "basis": "Real captureStep hook injects the English-working-language instruction for a Vietnamese prompt and the real dispatchStep hook adds the English-brief advisory for implementer, reviewer and verifier workers (with an English-brief counterfactual), covering implementation, coordination/dispatch, review and verification.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-07:016",
+      "lane": "C",
+      "textSha": "4b5e82fcf3866930",
+      "ref": "test:tests/trace/b21/v5-15-orchestration-limits.test.js#a Vietnamese owner prompt yields English implementation/planning instructions and English briefs for implementer, reviewer and verifier workers",
+      "basis": "Real captureStep hook injects the English-working-language instruction for a Vietnamese prompt and the real dispatchStep hook adds the English-brief advisory for implementer, reviewer and verifier workers (with an English-brief counterfactual), covering implementation, coordination/dispatch, review and verification.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-08:016",
+      "lane": "C",
+      "textSha": "4b5e82fcf3866930",
+      "ref": "test:tests/trace/b21/v5-15-orchestration-limits.test.js#a Vietnamese owner prompt yields English implementation/planning instructions and English briefs for implementer, reviewer and verifier workers",
+      "basis": "Real captureStep hook injects the English-working-language instruction for a Vietnamese prompt and the real dispatchStep hook adds the English-brief advisory for implementer, reviewer and verifier workers (with an English-brief counterfactual), covering implementation, coordination/dispatch, review and verification.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-09:016",
+      "lane": "C",
+      "textSha": "4b5e82fcf3866930",
+      "ref": "test:tests/trace/b21/v5-15-orchestration-limits.test.js#a Vietnamese owner prompt yields English implementation/planning instructions and English briefs for implementer, reviewer and verifier workers",
+      "basis": "Real captureStep hook injects the English-working-language instruction for a Vietnamese prompt and the real dispatchStep hook adds the English-brief advisory for implementer, reviewer and verifier workers (with an English-brief counterfactual), covering implementation, coordination/dispatch, review and verification.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-11:016",
+      "lane": "C",
+      "textSha": "4b5e82fcf3866930",
+      "ref": "test:tests/trace/b21/v5-15-orchestration-limits.test.js#a Vietnamese owner prompt yields English implementation/planning instructions and English briefs for implementer, reviewer and verifier workers",
+      "basis": "Real captureStep hook injects the English-working-language instruction for a Vietnamese prompt and the real dispatchStep hook adds the English-brief advisory for implementer, reviewer and verifier workers (with an English-brief counterfactual), covering implementation, coordination/dispatch, review and verification.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:016",
+      "lane": "C",
+      "textSha": "4b5e82fcf3866930",
+      "ref": "test:tests/trace/b21/v5-15-orchestration-limits.test.js#a Vietnamese owner prompt yields English implementation/planning instructions and English briefs for implementer, reviewer and verifier workers",
+      "basis": "Real captureStep hook injects the English-working-language instruction for a Vietnamese prompt and the real dispatchStep hook adds the English-brief advisory for implementer, reviewer and verifier workers (with an English-brief counterfactual), covering implementation, coordination/dispatch, review and verification.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-13:016",
+      "lane": "C",
+      "textSha": "4b5e82fcf3866930",
+      "ref": "test:tests/trace/b21/v5-15-orchestration-limits.test.js#a Vietnamese owner prompt yields English implementation/planning instructions and English briefs for implementer, reviewer and verifier workers",
+      "basis": "Real captureStep hook injects the English-working-language instruction for a Vietnamese prompt and the real dispatchStep hook adds the English-brief advisory for implementer, reviewer and verifier workers (with an English-brief counterfactual), covering implementation, coordination/dispatch, review and verification.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:016",
+      "lane": "C",
+      "textSha": "4b5e82fcf3866930",
+      "ref": "test:tests/trace/b21/v5-15-orchestration-limits.test.js#a Vietnamese owner prompt yields English implementation/planning instructions and English briefs for implementer, reviewer and verifier workers",
+      "basis": "Real captureStep hook injects the English-working-language instruction for a Vietnamese prompt and the real dispatchStep hook adds the English-brief advisory for implementer, reviewer and verifier workers (with an English-brief counterfactual), covering implementation, coordination/dispatch, review and verification.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:016",
+      "lane": "C",
+      "textSha": "4b5e82fcf3866930",
+      "ref": "test:tests/trace/b21/v5-15-orchestration-limits.test.js#a Vietnamese owner prompt yields English implementation/planning instructions and English briefs for implementer, reviewer and verifier workers",
+      "basis": "Real captureStep hook injects the English-working-language instruction for a Vietnamese prompt and the real dispatchStep hook adds the English-brief advisory for implementer, reviewer and verifier workers (with an English-brief counterfactual), covering implementation, coordination/dispatch, review and verification.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:016",
+      "lane": "C",
+      "textSha": "4b5e82fcf3866930",
+      "ref": "test:tests/trace/b21/v5-15-orchestration-limits.test.js#a Vietnamese owner prompt yields English implementation/planning instructions and English briefs for implementer, reviewer and verifier workers",
+      "basis": "Real captureStep hook injects the English-working-language instruction for a Vietnamese prompt and the real dispatchStep hook adds the English-brief advisory for implementer, reviewer and verifier workers (with an English-brief counterfactual), covering implementation, coordination/dispatch, review and verification.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-19:016",
+      "lane": "C",
+      "textSha": "4b5e82fcf3866930",
+      "ref": "test:tests/trace/b21/v5-15-orchestration-limits.test.js#a Vietnamese owner prompt yields English implementation/planning instructions and English briefs for implementer, reviewer and verifier workers",
+      "basis": "Real captureStep hook injects the English-working-language instruction for a Vietnamese prompt and the real dispatchStep hook adds the English-brief advisory for implementer, reviewer and verifier workers (with an English-brief counterfactual), covering implementation, coordination/dispatch, review and verification.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-20:016",
+      "lane": "C",
+      "textSha": "4b5e82fcf3866930",
+      "ref": "test:tests/trace/b21/v5-15-orchestration-limits.test.js#a Vietnamese owner prompt yields English implementation/planning instructions and English briefs for implementer, reviewer and verifier workers",
+      "basis": "Real captureStep hook injects the English-working-language instruction for a Vietnamese prompt and the real dispatchStep hook adds the English-brief advisory for implementer, reviewer and verifier workers (with an English-brief counterfactual), covering implementation, coordination/dispatch, review and verification.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-04:017",
+      "lane": "C",
+      "textSha": "b86517e6a5950f53",
+      "ref": "test:tests/trace/b23/lane-d-stop.test.js#for either input language (English and Vietnamese intake) the product binds Vietnamese delivery",
+      "basis": "Real capture hook for an English and a Vietnamese first prompt binds delivery=vi, injects the Vietnamese final-report instruction, and the real reply-check CLI rejects an English final report and accepts a Vietnamese one.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-06:017",
+      "lane": "C",
+      "textSha": "b86517e6a5950f53",
+      "ref": "test:tests/trace/b23/lane-d-stop.test.js#for either input language (English and Vietnamese intake) the product binds Vietnamese delivery",
+      "basis": "Real capture hook for an English and a Vietnamese first prompt binds delivery=vi, injects the Vietnamese final-report instruction, and the real reply-check CLI rejects an English final report and accepts a Vietnamese one.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-07:017",
+      "lane": "C",
+      "textSha": "b86517e6a5950f53",
+      "ref": "test:tests/trace/b23/lane-d-stop.test.js#for either input language (English and Vietnamese intake) the product binds Vietnamese delivery",
+      "basis": "Real capture hook for an English and a Vietnamese first prompt binds delivery=vi, injects the Vietnamese final-report instruction, and the real reply-check CLI rejects an English final report and accepts a Vietnamese one.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-11:017",
+      "lane": "C",
+      "textSha": "b86517e6a5950f53",
+      "ref": "test:tests/trace/b23/lane-d-stop.test.js#for either input language (English and Vietnamese intake) the product binds Vietnamese delivery",
+      "basis": "Real capture hook for an English and a Vietnamese first prompt binds delivery=vi, injects the Vietnamese final-report instruction, and the real reply-check CLI rejects an English final report and accepts a Vietnamese one.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-13:017",
+      "lane": "C",
+      "textSha": "b86517e6a5950f53",
+      "ref": "test:tests/trace/b23/lane-d-stop.test.js#for either input language (English and Vietnamese intake) the product binds Vietnamese delivery",
+      "basis": "Real capture hook for an English and a Vietnamese first prompt binds delivery=vi, injects the Vietnamese final-report instruction, and the real reply-check CLI rejects an English final report and accepts a Vietnamese one.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:017",
+      "lane": "C",
+      "textSha": "b86517e6a5950f53",
+      "ref": "test:tests/trace/b23/lane-d-stop.test.js#for either input language (English and Vietnamese intake) the product binds Vietnamese delivery",
+      "basis": "Real capture hook for an English and a Vietnamese first prompt binds delivery=vi, injects the Vietnamese final-report instruction, and the real reply-check CLI rejects an English final report and accepts a Vietnamese one.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:017",
+      "lane": "C",
+      "textSha": "b86517e6a5950f53",
+      "ref": "test:tests/trace/b23/lane-d-stop.test.js#for either input language (English and Vietnamese intake) the product binds Vietnamese delivery",
+      "basis": "Real capture hook for an English and a Vietnamese first prompt binds delivery=vi, injects the Vietnamese final-report instruction, and the real reply-check CLI rejects an English final report and accepts a Vietnamese one.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:017",
+      "lane": "C",
+      "textSha": "b86517e6a5950f53",
+      "ref": "test:tests/trace/b23/lane-d-stop.test.js#for either input language (English and Vietnamese intake) the product binds Vietnamese delivery",
+      "basis": "Real capture hook for an English and a Vietnamese first prompt binds delivery=vi, injects the Vietnamese final-report instruction, and the real reply-check CLI rejects an English final report and accepts a Vietnamese one.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-19:017",
+      "lane": "C",
+      "textSha": "b86517e6a5950f53",
+      "ref": "test:tests/trace/b23/lane-d-stop.test.js#for either input language (English and Vietnamese intake) the product binds Vietnamese delivery",
+      "basis": "Real capture hook for an English and a Vietnamese first prompt binds delivery=vi, injects the Vietnamese final-report instruction, and the real reply-check CLI rejects an English final report and accepts a Vietnamese one.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-04:443",
+      "lane": "C",
+      "textSha": "498d652e37c3a78f",
+      "ref": "test:tests/trace/b23/lane-d-stop.test.js#the exact original requirement and the latest VALID owner steering",
+      "basis": "Real capture hook journals the original prompt and two steerings plus a later system message; the journal keeps the exact original text, the latest valid steering is the live requirement and appears in renderRestore while the system text does not.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:443",
+      "lane": "C",
+      "textSha": "498d652e37c3a78f",
+      "ref": "test:tests/trace/b23/lane-d-stop.test.js#the exact original requirement and the latest VALID owner steering",
+      "basis": "Real capture hook journals the original prompt and two steerings plus a later system message; the journal keeps the exact original text, the latest valid steering is the live requirement and appears in renderRestore while the system text does not.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:443",
+      "lane": "C",
+      "textSha": "498d652e37c3a78f",
+      "ref": "test:tests/trace/b23/lane-d-stop.test.js#the exact original requirement and the latest VALID owner steering",
+      "basis": "Real capture hook journals the original prompt and two steerings plus a later system message; the journal keeps the exact original text, the latest valid steering is the live requirement and appears in renderRestore while the system text does not.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-03:451",
+      "lane": "C",
+      "textSha": "8c78aece4a78a766",
+      "ref": "test:tests/trace/b24/c-stop-evidence.test.js#[b24C-451]",
+      "basis": "Real capture hook STOP with an in-flight intent, running job and done milestone: state survives a fresh renderRestore/readPlan, the receipt reconciles the intent without a second intent, new intents are refused, and explicit resume restores eligibility (next milestone, new job) with the done milestone preserved.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:451",
+      "lane": "C",
+      "textSha": "8c78aece4a78a766",
+      "ref": "test:tests/trace/b24/c-stop-evidence.test.js#[b24C-451]",
+      "basis": "Real capture hook STOP with an in-flight intent, running job and done milestone: state survives a fresh renderRestore/readPlan, the receipt reconciles the intent without a second intent, new intents are refused, and explicit resume restores eligibility (next milestone, new job) with the done milestone preserved.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-09:258",
+      "lane": "F1",
+      "textSha": "9ff4010baf8dc6cb",
+      "ref": "test:tests/trace/b24/c-stop-evidence.test.js#[b24C-258]",
+      "basis": "Second mission B in the same project: STOP in B (with A-side worklog/next-action naming it) leaves A unstopped across gate, plan, startJob, intendMutation, guardCommand while B is stopped; A own STOP then stops A; original log/plan/prediction case kept.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-09:282",
+      "lane": "C",
+      "textSha": "458d694740914300",
+      "ref": "test:tests/trace/b24/c-stop-evidence.test.js#[b24C-282]",
+      "basis": "A real spawned child process is killed and has exited, then a real capture-hook STOP lands before the completion callback; the late completed callback yields exactly one cancelled terminal (not success), replays are no-ops and no new job starts.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-09:147",
+      "lane": "C",
+      "outcome": "keep-partial",
+      "reason": "The Stop path (stop-coordinator runStopCoordinator/evaluateMissionGate/evaluatePlanGate) never reads the controller lease (controller.json); a Stop from a non-holder session of the same mission gets the same continuation as the holder, so there is no product behaviour that keeps a single continuation owner across repeated Stop callbacks. Proving it needs a product decision to fence continuation to the lease holder; a test showing only that Stop leaves the lease untouched would be vacuous.",
+      "auditNote": "Confirmed: stop-coordinator.mjs and mission/native-goal.mjs never import controller.mjs or read controller.json; only restore/goal/plan/controller do. The Stop path cannot distinguish the lease holder, so no product behaviour keeps a single continuation owner across repeated Stop callbacks; a test would be vacuous.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-01:022",
+      "lane": "D",
+      "textSha": "9733f6006099eb13",
+      "ref": "test:tests/trace/b24/v5-d-identity-before-effects.test.js#[b24D-022]",
+      "basis": "Real sessionRestoreStep on a real git repo names moved branch, candidate HEAD, other repository root and foreign controller (authorized state); worktreeSnapshot reports worktree path, branch, head and bound state for the claiming session only.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-03:022",
+      "lane": "D",
+      "textSha": "9733f6006099eb13",
+      "ref": "test:tests/trace/b24/v5-d-identity-before-effects.test.js#[b24D-022]",
+      "basis": "Real sessionRestoreStep on a real git repo names moved branch, candidate HEAD, other repository root and foreign controller (authorized state); worktreeSnapshot reports worktree path, branch, head and bound state for the claiming session only.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-04:022",
+      "lane": "D",
+      "textSha": "9733f6006099eb13",
+      "ref": "test:tests/trace/b24/v5-d-identity-before-effects.test.js#[b24D-022]",
+      "basis": "Real sessionRestoreStep on a real git repo names moved branch, candidate HEAD, other repository root and foreign controller (authorized state); worktreeSnapshot reports worktree path, branch, head and bound state for the claiming session only.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-05:022",
+      "lane": "D",
+      "textSha": "9733f6006099eb13",
+      "ref": "test:tests/trace/b24/v5-d-identity-before-effects.test.js#[b24D-022]",
+      "basis": "Real sessionRestoreStep on a real git repo names moved branch, candidate HEAD, other repository root and foreign controller (authorized state); worktreeSnapshot reports worktree path, branch, head and bound state for the claiming session only.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-06:022",
+      "lane": "D",
+      "textSha": "9733f6006099eb13",
+      "ref": "test:tests/trace/b24/v5-d-identity-before-effects.test.js#[b24D-022]",
+      "basis": "Real sessionRestoreStep on a real git repo names moved branch, candidate HEAD, other repository root and foreign controller (authorized state); worktreeSnapshot reports worktree path, branch, head and bound state for the claiming session only.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-07:022",
+      "lane": "D",
+      "textSha": "9733f6006099eb13",
+      "ref": "test:tests/trace/b24/v5-d-identity-before-effects.test.js#[b24D-022]",
+      "basis": "Real sessionRestoreStep on a real git repo names moved branch, candidate HEAD, other repository root and foreign controller (authorized state); worktreeSnapshot reports worktree path, branch, head and bound state for the claiming session only.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-10:022",
+      "lane": "D",
+      "textSha": "9733f6006099eb13",
+      "ref": "test:tests/trace/b24/v5-d-identity-before-effects.test.js#[b24D-022]",
+      "basis": "Real sessionRestoreStep on a real git repo names moved branch, candidate HEAD, other repository root and foreign controller (authorized state); worktreeSnapshot reports worktree path, branch, head and bound state for the claiming session only.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-11:022",
+      "lane": "D",
+      "textSha": "9733f6006099eb13",
+      "ref": "test:tests/trace/b24/v5-d-identity-before-effects.test.js#[b24D-022]",
+      "basis": "Real sessionRestoreStep on a real git repo names moved branch, candidate HEAD, other repository root and foreign controller (authorized state); worktreeSnapshot reports worktree path, branch, head and bound state for the claiming session only.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:022",
+      "lane": "D",
+      "textSha": "9733f6006099eb13",
+      "ref": "test:tests/trace/b24/v5-d-identity-before-effects.test.js#[b24D-022]",
+      "basis": "Real sessionRestoreStep on a real git repo names moved branch, candidate HEAD, other repository root and foreign controller (authorized state); worktreeSnapshot reports worktree path, branch, head and bound state for the claiming session only.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-14:022",
+      "lane": "D",
+      "textSha": "9733f6006099eb13",
+      "ref": "test:tests/trace/b24/v5-d-identity-before-effects.test.js#[b24D-022]",
+      "basis": "Real sessionRestoreStep on a real git repo names moved branch, candidate HEAD, other repository root and foreign controller (authorized state); worktreeSnapshot reports worktree path, branch, head and bound state for the claiming session only.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-15:022",
+      "lane": "D",
+      "textSha": "9733f6006099eb13",
+      "ref": "test:tests/trace/b24/v5-d-identity-before-effects.test.js#[b24D-022]",
+      "basis": "Real sessionRestoreStep on a real git repo names moved branch, candidate HEAD, other repository root and foreign controller (authorized state); worktreeSnapshot reports worktree path, branch, head and bound state for the claiming session only.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:022",
+      "lane": "D",
+      "textSha": "9733f6006099eb13",
+      "ref": "test:tests/trace/b24/v5-d-identity-before-effects.test.js#[b24D-022]",
+      "basis": "Real sessionRestoreStep on a real git repo names moved branch, candidate HEAD, other repository root and foreign controller (authorized state); worktreeSnapshot reports worktree path, branch, head and bound state for the claiming session only.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:022",
+      "lane": "D",
+      "textSha": "9733f6006099eb13",
+      "ref": "test:tests/trace/b24/v5-d-identity-before-effects.test.js#[b24D-022]",
+      "basis": "Real sessionRestoreStep on a real git repo names moved branch, candidate HEAD, other repository root and foreign controller (authorized state); worktreeSnapshot reports worktree path, branch, head and bound state for the claiming session only.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-01:027",
+      "lane": "D",
+      "textSha": "6ae8f996b8cd2fcb",
+      "ref": "test:tests/trace/b24/v5-d-identity-before-effects.test.js#[b24D-027]",
+      "basis": "Real `mission plan reconcile` CLI and `mission guard` on a real git repo inspect task state (unreceipted intent is the next step), source state (real HEAD moved) and artifact state (candidate changed, registry already serves version) and refuse a repeat effect/publish.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-03:027",
+      "lane": "D",
+      "textSha": "6ae8f996b8cd2fcb",
+      "ref": "test:tests/trace/b24/v5-d-identity-before-effects.test.js#[b24D-027]",
+      "basis": "Real `mission plan reconcile` CLI and `mission guard` on a real git repo inspect task state (unreceipted intent is the next step), source state (real HEAD moved) and artifact state (candidate changed, registry already serves version) and refuse a repeat effect/publish.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-04:027",
+      "lane": "D",
+      "textSha": "6ae8f996b8cd2fcb",
+      "ref": "test:tests/trace/b24/v5-d-identity-before-effects.test.js#[b24D-027]",
+      "basis": "Real `mission plan reconcile` CLI and `mission guard` on a real git repo inspect task state (unreceipted intent is the next step), source state (real HEAD moved) and artifact state (candidate changed, registry already serves version) and refuse a repeat effect/publish.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-05:027",
+      "lane": "D",
+      "textSha": "6ae8f996b8cd2fcb",
+      "ref": "test:tests/trace/b24/v5-d-identity-before-effects.test.js#[b24D-027]",
+      "basis": "Real `mission plan reconcile` CLI and `mission guard` on a real git repo inspect task state (unreceipted intent is the next step), source state (real HEAD moved) and artifact state (candidate changed, registry already serves version) and refuse a repeat effect/publish.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-06:027",
+      "lane": "D",
+      "textSha": "6ae8f996b8cd2fcb",
+      "ref": "test:tests/trace/b24/v5-d-identity-before-effects.test.js#[b24D-027]",
+      "basis": "Real `mission plan reconcile` CLI and `mission guard` on a real git repo inspect task state (unreceipted intent is the next step), source state (real HEAD moved) and artifact state (candidate changed, registry already serves version) and refuse a repeat effect/publish.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-07:027",
+      "lane": "D",
+      "textSha": "6ae8f996b8cd2fcb",
+      "ref": "test:tests/trace/b24/v5-d-identity-before-effects.test.js#[b24D-027]",
+      "basis": "Real `mission plan reconcile` CLI and `mission guard` on a real git repo inspect task state (unreceipted intent is the next step), source state (real HEAD moved) and artifact state (candidate changed, registry already serves version) and refuse a repeat effect/publish.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-10:027",
+      "lane": "D",
+      "textSha": "6ae8f996b8cd2fcb",
+      "ref": "test:tests/trace/b24/v5-d-identity-before-effects.test.js#[b24D-027]",
+      "basis": "Real `mission plan reconcile` CLI and `mission guard` on a real git repo inspect task state (unreceipted intent is the next step), source state (real HEAD moved) and artifact state (candidate changed, registry already serves version) and refuse a repeat effect/publish.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-11:027",
+      "lane": "D",
+      "textSha": "6ae8f996b8cd2fcb",
+      "ref": "test:tests/trace/b24/v5-d-identity-before-effects.test.js#[b24D-027]",
+      "basis": "Real `mission plan reconcile` CLI and `mission guard` on a real git repo inspect task state (unreceipted intent is the next step), source state (real HEAD moved) and artifact state (candidate changed, registry already serves version) and refuse a repeat effect/publish.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:027",
+      "lane": "D",
+      "textSha": "6ae8f996b8cd2fcb",
+      "ref": "test:tests/trace/b24/v5-d-identity-before-effects.test.js#[b24D-027]",
+      "basis": "Real `mission plan reconcile` CLI and `mission guard` on a real git repo inspect task state (unreceipted intent is the next step), source state (real HEAD moved) and artifact state (candidate changed, registry already serves version) and refuse a repeat effect/publish.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-13:027",
+      "lane": "D",
+      "textSha": "6ae8f996b8cd2fcb",
+      "ref": "test:tests/trace/b24/v5-d-identity-before-effects.test.js#[b24D-027]",
+      "basis": "Real `mission plan reconcile` CLI and `mission guard` on a real git repo inspect task state (unreceipted intent is the next step), source state (real HEAD moved) and artifact state (candidate changed, registry already serves version) and refuse a repeat effect/publish.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-14:027",
+      "lane": "D",
+      "textSha": "6ae8f996b8cd2fcb",
+      "ref": "test:tests/trace/b24/v5-d-identity-before-effects.test.js#[b24D-027]",
+      "basis": "Real `mission plan reconcile` CLI and `mission guard` on a real git repo inspect task state (unreceipted intent is the next step), source state (real HEAD moved) and artifact state (candidate changed, registry already serves version) and refuse a repeat effect/publish.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-15:027",
+      "lane": "D",
+      "textSha": "6ae8f996b8cd2fcb",
+      "ref": "test:tests/trace/b24/v5-d-identity-before-effects.test.js#[b24D-027]",
+      "basis": "Real `mission plan reconcile` CLI and `mission guard` on a real git repo inspect task state (unreceipted intent is the next step), source state (real HEAD moved) and artifact state (candidate changed, registry already serves version) and refuse a repeat effect/publish.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:027",
+      "lane": "D",
+      "textSha": "6ae8f996b8cd2fcb",
+      "ref": "test:tests/trace/b24/v5-d-identity-before-effects.test.js#[b24D-027]",
+      "basis": "Real `mission plan reconcile` CLI and `mission guard` on a real git repo inspect task state (unreceipted intent is the next step), source state (real HEAD moved) and artifact state (candidate changed, registry already serves version) and refuse a repeat effect/publish.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:027",
+      "lane": "D",
+      "textSha": "6ae8f996b8cd2fcb",
+      "ref": "test:tests/trace/b24/v5-d-identity-before-effects.test.js#[b24D-027]",
+      "basis": "Real `mission plan reconcile` CLI and `mission guard` on a real git repo inspect task state (unreceipted intent is the next step), source state (real HEAD moved) and artifact state (candidate changed, registry already serves version) and refuse a repeat effect/publish.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:027",
+      "lane": "D",
+      "textSha": "6ae8f996b8cd2fcb",
+      "ref": "test:tests/trace/b24/v5-d-identity-before-effects.test.js#[b24D-027]",
+      "basis": "Real `mission plan reconcile` CLI and `mission guard` on a real git repo inspect task state (unreceipted intent is the next step), source state (real HEAD moved) and artifact state (candidate changed, registry already serves version) and refuse a repeat effect/publish.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-08:063",
+      "lane": "D",
+      "textSha": "bd1226f30279ba59",
+      "ref": "test:tests/trace/b24/v5-d-job-control.test.js#[b24D-063]",
+      "basis": "A real spawned host process launched via `mission job start --pid` is reported alive by the process table while running and dead once exited; reconcile settles it failed and the plan stops awaiting it; plan reconcile reports a recorded-running job the host does not list with its recovery action.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-08:065",
+      "lane": "D",
+      "textSha": "b1f6965a4efa8abd",
+      "ref": "test:tests/trace/b24/v5-d-job-control.test.js#[b24D-065]",
+      "basis": "Hook-launched and CLI-started jobs record command, owner, candidate and scope; a result with a never-started job, wrong command, wrong owner, wrong candidate or wrong executed scope is each recorded as failure naming both values, and an all-matching result is the only success.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-08:122",
+      "lane": "D",
+      "textSha": "00814a5df071aa5f",
+      "ref": "test:tests/trace/b24/v5-d-job-control.test.js#[b24D-122]",
+      "basis": "acquireController/CLI refuse a mismatched task, project, unclaimed or foreign worktree before any lease is written (field named), and a foreign live holder (owner) is refused; a fully matching claim acquires.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-01:026",
+      "lane": "F2",
+      "textSha": "ec60e23bc10f46e6",
+      "ref": "test:tests/trace/b24/hostCapabilityRecord.test.js#[b24-026-capability]",
+      "basis": "For each of claude-code, codex and omp the real ambient marker is fed to detectHost, then probeSubagentCapabilities(undefined,{env}) resolves that same detected host and its capability record (toolFiltering/writeScope/modelBind/usageCache per host, fork unsupported, completionSignal supported, spawn unverified, win32 spawn unsupported) equals the record probed for the detected name; probeHostAdapter(detected) carries its completion API and primitives.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-05:026",
+      "lane": "F2",
+      "textSha": "ec60e23bc10f46e6",
+      "ref": "test:tests/trace/b24/hostCapabilityRecord.test.js#[b24-026-capability]",
+      "basis": "For each of claude-code, codex and omp the real ambient marker is fed to detectHost, then probeSubagentCapabilities(undefined,{env}) resolves that same detected host and its capability record (toolFiltering/writeScope/modelBind/usageCache per host, fork unsupported, completionSignal supported, spawn unverified, win32 spawn unsupported) equals the record probed for the detected name; probeHostAdapter(detected) carries its completion API and primitives.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-06:026",
+      "lane": "F2",
+      "textSha": "ec60e23bc10f46e6",
+      "ref": "test:tests/trace/b24/hostCapabilityRecord.test.js#[b24-026-capability]",
+      "basis": "For each of claude-code, codex and omp the real ambient marker is fed to detectHost, then probeSubagentCapabilities(undefined,{env}) resolves that same detected host and its capability record (toolFiltering/writeScope/modelBind/usageCache per host, fork unsupported, completionSignal supported, spawn unverified, win32 spawn unsupported) equals the record probed for the detected name; probeHostAdapter(detected) carries its completion API and primitives.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-11:026",
+      "lane": "F2",
+      "textSha": "ec60e23bc10f46e6",
+      "ref": "test:tests/trace/b24/hostCapabilityRecord.test.js#[b24-026-capability]",
+      "basis": "For each of claude-code, codex and omp the real ambient marker is fed to detectHost, then probeSubagentCapabilities(undefined,{env}) resolves that same detected host and its capability record (toolFiltering/writeScope/modelBind/usageCache per host, fork unsupported, completionSignal supported, spawn unverified, win32 spawn unsupported) equals the record probed for the detected name; probeHostAdapter(detected) carries its completion API and primitives.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:026",
+      "lane": "F2",
+      "textSha": "ec60e23bc10f46e6",
+      "ref": "test:tests/trace/b24/hostCapabilityRecord.test.js#[b24-026-capability]",
+      "basis": "For each of claude-code, codex and omp the real ambient marker is fed to detectHost, then probeSubagentCapabilities(undefined,{env}) resolves that same detected host and its capability record (toolFiltering/writeScope/modelBind/usageCache per host, fork unsupported, completionSignal supported, spawn unverified, win32 spawn unsupported) equals the record probed for the detected name; probeHostAdapter(detected) carries its completion API and primitives.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-14:026",
+      "lane": "F2",
+      "textSha": "ec60e23bc10f46e6",
+      "ref": "test:tests/trace/b24/hostCapabilityRecord.test.js#[b24-026-capability]",
+      "basis": "For each of claude-code, codex and omp the real ambient marker is fed to detectHost, then probeSubagentCapabilities(undefined,{env}) resolves that same detected host and its capability record (toolFiltering/writeScope/modelBind/usageCache per host, fork unsupported, completionSignal supported, spawn unverified, win32 spawn unsupported) equals the record probed for the detected name; probeHostAdapter(detected) carries its completion API and primitives.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-15:026",
+      "lane": "F2",
+      "textSha": "ec60e23bc10f46e6",
+      "ref": "test:tests/trace/b24/hostCapabilityRecord.test.js#[b24-026-capability]",
+      "basis": "For each of claude-code, codex and omp the real ambient marker is fed to detectHost, then probeSubagentCapabilities(undefined,{env}) resolves that same detected host and its capability record (toolFiltering/writeScope/modelBind/usageCache per host, fork unsupported, completionSignal supported, spawn unverified, win32 spawn unsupported) equals the record probed for the detected name; probeHostAdapter(detected) carries its completion API and primitives.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:026",
+      "lane": "F2",
+      "textSha": "ec60e23bc10f46e6",
+      "ref": "test:tests/trace/b24/hostCapabilityRecord.test.js#[b24-026-capability]",
+      "basis": "For each of claude-code, codex and omp the real ambient marker is fed to detectHost, then probeSubagentCapabilities(undefined,{env}) resolves that same detected host and its capability record (toolFiltering/writeScope/modelBind/usageCache per host, fork unsupported, completionSignal supported, spawn unverified, win32 spawn unsupported) equals the record probed for the detected name; probeHostAdapter(detected) carries its completion API and primitives.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:026",
+      "lane": "F2",
+      "textSha": "ec60e23bc10f46e6",
+      "ref": "test:tests/trace/b24/hostCapabilityRecord.test.js#[b24-026-capability]",
+      "basis": "For each of claude-code, codex and omp the real ambient marker is fed to detectHost, then probeSubagentCapabilities(undefined,{env}) resolves that same detected host and its capability record (toolFiltering/writeScope/modelBind/usageCache per host, fork unsupported, completionSignal supported, spawn unverified, win32 spawn unsupported) equals the record probed for the detected name; probeHostAdapter(detected) carries its completion API and primitives.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:026",
+      "lane": "F2",
+      "textSha": "ec60e23bc10f46e6",
+      "ref": "test:tests/trace/b24/hostCapabilityRecord.test.js#[b24-026-capability]",
+      "basis": "For each of claude-code, codex and omp the real ambient marker is fed to detectHost, then probeSubagentCapabilities(undefined,{env}) resolves that same detected host and its capability record (toolFiltering/writeScope/modelBind/usageCache per host, fork unsupported, completionSignal supported, spawn unverified, win32 spawn unsupported) equals the record probed for the detected name; probeHostAdapter(detected) carries its completion API and primitives.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-19:026",
+      "lane": "F2",
+      "textSha": "ec60e23bc10f46e6",
+      "ref": "test:tests/trace/b24/hostCapabilityRecord.test.js#[b24-026-capability]",
+      "basis": "For each of claude-code, codex and omp the real ambient marker is fed to detectHost, then probeSubagentCapabilities(undefined,{env}) resolves that same detected host and its capability record (toolFiltering/writeScope/modelBind/usageCache per host, fork unsupported, completionSignal supported, spawn unverified, win32 spawn unsupported) equals the record probed for the detected name; probeHostAdapter(detected) carries its completion API and primitives.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-10:444",
+      "lane": "F2",
+      "textSha": "7bf5c31675bef2a1",
+      "ref": "test:tests/trace/b24/evaluatorPriorState.test.js#[b24-444-prior]",
+      "basis": "Real install pipeline consumer: a mission is captured, an AC verified by --run and close-check is closable; a repeat real install leaves every mission store file byte-identical and the installed runtime close-check keeps the same closable verdict/audit, still refuses a failing run without disturbing the verified AC.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-09:450",
+      "lane": "F2",
+      "textSha": "a5c7bc68b5063ec9",
+      "ref": "test:tests/trace/b24/unaffectedProofReuse.test.js#b24-450-",
+      "basis": "Real graph with 3 ACs: a changed file stales only the proof over it while the unaffected AC proof is kept; [b24-450-rules] shows reuse rejected for changed env/foreign task/mission.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:453",
+      "lane": "E",
+      "textSha": "2042ca7b3e3bcd35",
+      "ref": "test:tests/mission/w51GoalIdentity.test.js#active, failed, waiting, blocked and verified outcomes are kept distinct",
+      "basis": "Existing test drives goal state and asserts the five outcomes stay distinct.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:454",
+      "lane": "F2",
+      "textSha": "900b14d56913af7b",
+      "ref": "test:tests/trace/b24/independentVerification.test.js#b24-454-",
+      "basis": "Each pending kind (capability, job, reviewer, grant) parks only the gated milestone while independent verification is next, recorded and completes.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-14:284",
+      "lane": "F2",
+      "textSha": "17e3398b7e2b57e7",
+      "ref": "test:tests/trace/b24/ownerOfferRoute.test.js#[b24-284-visible]",
+      "basis": "deriveTaskRoute (real route entry, real decision client with a gateway transport answering a 0.46/0.44 tie) returns the owner-facing warning \"equivalent options, owner picks (Recommended first): review | investigation\" with the recommended option first; a clear leader returns none. Mutation of the pushed text fails the test.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-03:446",
+      "lane": "E",
+      "outcome": "keep-partial",
+      "reason": "Only the repo-only installed harness scripts/e2e/v5-stop-installed.mjs records environment/invocation/expected/observed/terminal for STOP-guard checks; driving it needs npm pack plus a global install, and no STOP-guard check record exists for V5-03.",
+      "auditNote": "No V5-03 STOP-guard check record or test-driven run exists. The only installed STOP record (docs/release/evidence/v5-09-stop-installed-2026-12-16.json) belongs to V5-09.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-09:446",
+      "lane": "E",
+      "outcome": "keep-partial",
+      "reason": "STOP-guard check record (environment, invocation, expected, observed, terminal) is produced only by scripts/e2e/v5-stop-installed.mjs needing npm pack and global install; tests/release/v5StopInstalled.test.js only validates the committed JSON, not a real run.",
+      "auditNote": "docs/release/evidence/v5-09-stop-installed-2026-12-16.json has top-level node/platform and per-check {id,ok,mode,why,observed}, but no explicit per-check invocation or expected field. tests/release/v5StopInstalled.test.js only validates that committed JSON, so no test drives a real run. The gap is real.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-10:446",
+      "lane": "F2",
+      "textSha": "2b03b8519debdff2",
+      "ref": "test:tests/trace/b24/evaluatorRunRecord.test.js#[b24-446-",
+      "basis": "Product change in mission verify --run: every executed run (pass and fail) appends a verify.run journal event with env, invocation, expected (AC ref+text), observed exit/timedOut/sha and status passed|failed; [b24-446-pass] and [b24-446-fail] assert the record and that a failed run is never evidence (AC stays unverified, close-check not-closable).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-04:449",
+      "lane": "E",
+      "textSha": "251aef17c2e86c0c",
+      "ref": "test:tests/trace/b24/evidenceRerun.test.js#[b24-449] integration flags",
+      "basis": "Real git merge, source change and owner steering each stale only affected proof and the re-run restores closure (three cases in the file).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-08:449",
+      "lane": "E",
+      "textSha": "251aef17c2e86c0c",
+      "ref": "test:tests/trace/b24/evidenceRerun.test.js#[b24-449] integration flags",
+      "basis": "Real git merge, source change and owner steering each stale only affected proof and the re-run restores closure (three cases in the file).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-09:449",
+      "lane": "E",
+      "textSha": "251aef17c2e86c0c",
+      "ref": "test:tests/trace/b24/evidenceRerun.test.js#[b24-449] integration flags",
+      "basis": "Real git merge, source change and owner steering each stale only affected proof and the re-run restores closure (three cases in the file).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:449",
+      "lane": "E",
+      "textSha": "251aef17c2e86c0c",
+      "ref": "test:tests/trace/b24/evidenceRerun.test.js#[b24-449] integration flags",
+      "basis": "Real git merge, source change and owner steering each stale only affected proof and the re-run restores closure (three cases in the file).",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-02:103",
+      "lane": "F2",
+      "textSha": "c0845e001e8774fc",
+      "ref": "test:tests/trace/b24/bindingProvenance.test.js#b24-103-",
+      "basis": "Reuse of same-task bindings succeeds with verified provenance; [b24-103-owner], [-project], [-task], [-evidence] reject mismatches.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-11:067",
+      "lane": "E",
+      "textSha": "36a608c969b06bb5",
+      "ref": "test:tests/trace/b24/updateJournalPrepare.test.js#[b24-067-journal]",
+      "basis": "Real update killed at prune intent shows planned writes, hash-backed prune intent and byte-exact backups before the delete.",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-08:207",
+      "lane": "F2",
+      "textSha": "46ea10e019fdce88",
+      "ref": "test:tests/trace/b24/missionStateRetire.test.js#[b24-207-",
+      "basis": "Real checkpoint + store runtime: [b24-207-checkpoints] retires only superseded older checkpoints of this mission (newest kept, resume works, unowned file and other mission untouched); [b24-207-spool] retires a claimed spool only after its events are applied, removes only abandoned (>60s) tmp, keeps a live writer tmp and foreign files.",
+      "outcome": "accepted"
+    }
+  ]
+}

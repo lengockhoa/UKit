@@ -25,6 +25,13 @@ const worktreeRoot = path.resolve(__dirname, '../../..');
 const ROUTER_HOOK = path.join(worktreeRoot, 'template_project', '.claude', 'hooks', 'skill-router.sh');
 const STALE_HOOK = path.join(worktreeRoot, 'template_project', '.claude', 'hooks', 'stale-spec-guard.sh');
 const PROTECT_HOOK = path.join(worktreeRoot, 'template_project', '.claude', 'hooks', 'protect-files.sh');
+// v4: stale-spec-guard.sh / protect-files.sh were retired; their .mjs steps run through the
+// test-only hook-cli stand-ins (same stdin + CLAUDE_PROJECT_DIR contract, one node process).
+const HOOK_CLI_DIR = path.join(worktreeRoot, 'tests', 'helpers', 'hook-cli');
+function hookCommand(hookPath) {
+  if (fs.existsSync(hookPath)) return ['bash', [hookPath]];
+  return ['node', [path.join(HOOK_CLI_DIR, path.basename(hookPath).replace(/\.sh$/, '.mjs'))]];
+}
 const TEMPLATE_UKIT_INDEX = path.join(worktreeRoot, 'template_project', '.claude', 'ukit', 'index');
 const TEMPLATE_UKIT_RUNTIME = path.join(worktreeRoot, 'template_project', '.claude', 'ukit', 'runtime');
 
@@ -46,11 +53,13 @@ function makeSandbox() {
   const ukitDir = path.join(root, '.claude', 'ukit');
   fs.cpSync(TEMPLATE_UKIT_INDEX, path.join(ukitDir, 'index'), { recursive: true });
   fs.cpSync(TEMPLATE_UKIT_RUNTIME, path.join(ukitDir, 'runtime'), { recursive: true });
+  fs.mkdirSync(path.join(root, '.claude', 'hooks'), { recursive: true });
+  fs.copyFileSync(path.join(worktreeRoot, 'template_project', '.claude', 'hooks', 'stale-spec-guard.mjs'), path.join(root, '.claude', 'hooks', 'stale-spec-guard.mjs'));
   return root;
 }
 
 function runHook(hookPath, input, cwd) {
-  const result = spawnSync('bash', [hookPath], {
+  const result = spawnSync(...hookCommand(hookPath), {
     cwd,
     env: { ...process.env, CLAUDE_PROJECT_DIR: cwd },
     input,
@@ -95,7 +104,7 @@ function countNodeInvocations(hookPath, payload, cwd) {
     '',
   ].join('\n'));
   fs.chmodSync(wrapperPath, 0o755);
-  const result = spawnSync('bash', [hookPath], {
+  const result = spawnSync(...hookCommand(hookPath), {
     cwd,
     env: { ...process.env, CLAUDE_PROJECT_DIR: cwd, PATH: `${binDir}:${process.env.PATH}` },
     input: JSON.stringify(payload),
@@ -118,8 +127,13 @@ function installStaleSpecStub(cwd) {
   fs.writeFileSync(stubPath, [
     "import fs from 'node:fs';",
     "import path from 'node:path';",
-    "const root = process.env.CLAUDE_PROJECT_DIR || process.cwd();",
-    "fs.writeFileSync(path.join(root, 'marker.txt'), 'ran');",
+    "// v4 .mjs step imports this module, then calls runStaleSpecHook only for non-worktree paths.",
+    "export async function runStaleSpecHook({ projectRoot }) {",
+    "  fs.writeFileSync(path.join(projectRoot || process.cwd(), 'marker.txt'), 'ran');",
+    "  return { code: 0, stdout: '', stderr: '' };",
+    "}",
+    "export const staleSpecLateMessage = () => 'late';",
+    "export const staleSpecCrashMessage = () => 'crash';",
     '',
   ].join('\n'));
   return stubPath;
@@ -260,7 +274,7 @@ check('9: protect-files.sh still blocks protected targets (.git internals) insid
     `direct host must emit deny (ask auto-approves under bypassPermissions); got ${res.stdout}`);
 
   // Chain lane: UKIT_HOOK_CHAIN_RUNNER set → exit 2 with `ask`.
-  const chained = spawnSync('bash', [PROTECT_HOOK], {
+  const chained = spawnSync(...hookCommand(PROTECT_HOOK), {
     cwd,
     env: { ...process.env, CLAUDE_PROJECT_DIR: cwd, UKIT_HOOK_CHAIN_RUNNER: '1' },
     input: JSON.stringify({ tool_name: 'Write', tool_input: { file_path: '.worktrees/task-001/.git/config' } }),
@@ -311,10 +325,9 @@ check('13: stale-spec-guard spawns no extra node process for a non-worktree payl
   installStaleSpecStub(cwd);
   const res = countNodeInvocations(STALE_HOOK, { tool_name: 'Edit', tool_input: { file_path: 'src/foo.js' } }, cwd);
   assert.equal(res.status, 0, `stderr=${res.stderr}`);
-  // Two spawns are the floor since TASK-019: stale-spec-check.mjs plus the
-  // advisory telemetry finish marker (hook-telemetry.mjs --finish). A guard
-  // that spawns node unconditionally (the fix-round-1 finding) adds a THIRD.
-  assert.equal(res.count, 2, `expected exactly 2 node invocations (stale-spec-check + telemetry finish, no guard spawn), got ${res.count} — guard is spawning node unconditionally again`);
+  // v4 .mjs step: the guard and stale-spec-check run in-process, so the only node process is the
+  // launcher itself. Any extra spawn (guard or check as a child) would raise the count above 1.
+  assert.equal(res.count, 1, `expected exactly 1 node invocation (in-process guard + check), got ${res.count}`);
 });
 
 // ---------------------------------------------------------------------------

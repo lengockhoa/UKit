@@ -102,20 +102,14 @@ describe('canonical execution contract tables', () => {
   });
 });
 
-describe('route-resolver.mjs contract copy stays locked to the canonical tables', () => {
-  const shipped = extractObjectLiteral(routeResolverSource, 'const contracts = {');
-
-  it('finds the literal contracts table in route-resolver.mjs', () => {
-    expect(shipped).toBeTruthy();
-  });
-
-  it('defines exactly the canonical modes', () => {
-    expect(Object.keys(shipped).sort()).toEqual([...EXECUTION_MODE_ORDER].sort());
+describe('route-resolver.mjs contracts come from the single runtime source', () => {
+  it('has no literal contracts table', () => {
+    expect(routeResolverSource.includes('const contracts = {')).toBe(false);
   });
 
   for (const mode of EXECUTION_MODE_ORDER) {
     it(`${mode} equals the canonical contract plus its model tier`, () => {
-      expect(shipped[mode]).toEqual({
+      expect(buildExecutionContract(mode)).toEqual({
         modelTier: MODEL_TIER_BY_CONTRACT[mode],
         ...EXECUTION_CONTRACTS[mode],
       });
@@ -153,10 +147,12 @@ describe('config contract defaults derive from the canonical tables', () => {
 });
 
 describe('in-process routing consumes the canonical module', () => {
-  it('taskRouting.js imports the shared tables', () => {
+  it('taskRouting.js imports the canonical contract builder (no private twin)', () => {
     expect(taskRoutingSource).toMatch(
-      /import\s*\{[^}]*EXECUTION_CONTRACTS[^}]*\}\s*from\s*'\.\.\/core\/executionContracts\.js';/
+      /import\s*\{[^}]*buildExecutionContract[^}]*\}\s*from\s*'\.\.\/core\/executionContracts\.js';/
     );
+    expect(taskRoutingSource).not.toMatch(/^function buildExecutionContract\(/m);
+    expect(taskRoutingSource).toMatch(/buildExecutionPlan\(\{ executionMode/);
   });
 
   it('taskRouting.js no longer carries its own literal contract table', () => {

@@ -95,6 +95,20 @@ rules:
       `WAITING ON YOU:` line and schedule a one-shot wakeup when available.
     marker_in: [template_project/CLAUDE.md, template_project/AGENTS.md, CLAUDE.md, AGENTS.md]
     anchor: 'WAITING ON YOU'
+  - id: EXEC-05
+    title: Own the defect class; run your own checks
+    kind: critical
+    statement: >-
+      After a fix, follow the root cause to sibling paths with the same
+      mechanism and fix + verify them in the same turn; a different-cause
+      defect met in what the task reads or runs is fixed too when its intended
+      behaviour is already stated and the fix is local and reversible; a
+      product decision, redesign or irreversible step is reported, not
+      changed; a new field/view/endpoint is carried end to end to every
+      layer an existing sibling reaches (DB, API, UI). Checks a tool can answer are run, never handed to the user;
+      explicit STOP, read-only or "only X" requests win.
+    marker_in: [template_project/CLAUDE.md, template_project/AGENTS.md, CLAUDE.md, AGENTS.md]
+    anchor: 'Own the defect, not just the reported line'
   - id: STALL-01
     title: Announce waits, verbatim errors, never blame UKit
     kind: critical

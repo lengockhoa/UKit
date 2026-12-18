@@ -7,11 +7,17 @@
 #   hook measures wall-clock per in_progress task against approved budgets
 #   (S 8/15, M 15/30, L 25/45 minutes by default).
 #
-# UKit v4: Stop is not a decision point. The watchdog owns no Stop decision and the
-# old stop coordinator is retired; budgets are reported as PostToolUse advisories.
+# TASK-025 (PLAN §2 H17): the watchdog no longer owns any Stop decision. A single
+# coordinator (.claude/ukit/runtime/stop-coordinator.mjs, registered once on Stop
+# through completion-gate.sh) evaluates BOTH the completion policy and this
+# watchdog's budget policy and emits at most one continuation decision — two
+# independent blockers used to double-block the same Stop.
 #
 # Dispatch on hook_event_name:
-#   Stop         → exit 0, empty stdout (legacy registrations settle normally).
+#   Stop         → thin delegate: hand the staged payload to the stop coordinator
+#                  and pass its single decision through. Kept for legacy settings
+#                  that still register this script on Stop; the coordinator's
+#                  once-per-stop dedupe keeps a double-registered Stop inert.
 #   PostToolUse  → advisory only (systemMessage); NEVER emits decision. Re-evaluates
 #                  so the runtime state stays warm for the next Stop.
 #   anything else → exit 0 silently.
@@ -29,7 +35,7 @@ if source "$SCRIPT_DIR/../ukit/runtime/hook-input.sh" 2>/dev/null; then
 # runtime (pre-install tree) simply leaves telemetry off.
 source "$SCRIPT_DIR/../ukit/runtime/hook-telemetry.sh" 2>/dev/null || true
   trap ukit_cleanup_hook_input EXIT
-  # Bounded stdin (H01): the cap is 2 MiB like the other Stop hooks, but the payload now travels
+  # Bounded stdin (H01): the cap is 2 MiB like the other hooks, but the payload now travels
   # as a staged file path — never through the exec environment, so an oversized
   # input can no longer stop node from starting (E2BIG) or stall the wrapper in
   # `cat`. A truncated payload simply fails JSON.parse inside node → {} → silent
@@ -45,8 +51,7 @@ source "$SCRIPT_DIR/../ukit/runtime/hook-telemetry.sh" 2>/dev/null || true
 # Exception: a payload cut ONLY by the 2 MiB size cap (not a stall) for PostToolUse. That path reads
 # nothing but hook_event_name from the payload (tasks/state/config all come from disk), so a size-truncated
 # payload is not incomplete for this hook. The event name is recovered only when provably complete
-# (ukit_salvage_tool_field); anything else - stall, unrecoverable name, non-PostToolUse (Stop forwards the
-# raw payload to the coordinator) - keeps the announced degrade.
+# (ukit_salvage_tool_field); anything else - stall, unrecoverable name, non-PostToolUse - keeps the announced degrade.
 UKIT_WD_SALVAGED_EVENT=""
 if ukit_input_degraded; then
   if [ "${UKIT_HOOK_INPUT_STALLED:-0}" != "1" ] && [ -n "${UKIT_INPUT_FILE:-}" ]; then
@@ -105,6 +110,7 @@ const fsp = require('fs/promises');
 // hook silently became a no-op (empty payload → irrelevant event → exit 0).
 const fs = require('fs');
 const path = require('path');
+const { spawn } = require('child_process');
 const { pathToFileURL } = require('url');
 
 // Wall-clock watchdog. Anything that stalls here must end in clean exit 0 —
@@ -142,10 +148,60 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
     process.exit(0);
   }
 
-  // UKit v4: Stop is not a decision point. A legacy registration of this script on
-  // Stop (pre-v4 settings) settles silently: exit 0, empty stdout, no evaluation.
+  // TASK-025: Stop is a thin delegate — the stop coordinator owns every Stop
+  // decision (completion policy + this watchdog's budget policy, merged into at
+  // most one continuation decision). Fail-open: a missing coordinator (pre-install
+  // tree) just means no watchdog Stop evaluation, as before the delegate existed.
   if (hookEvent === 'Stop') {
-    process.exit(0);
+    const coordinatorPath = path.join(projectRoot, '.claude', 'ukit', 'runtime', 'stop-coordinator.mjs');
+    try {
+      await fsp.access(coordinatorPath);
+    } catch {
+      process.exit(0);
+    }
+    const delegateInput = rawInput;
+    const child = spawn(process.execPath, [coordinatorPath, '--evaluate-stop'], {
+      cwd: projectRoot,
+      env: { ...process.env, CLAUDE_PROJECT_DIR: projectRoot },
+      stdio: ['pipe', 'pipe', 'inherit'],
+    });
+    let delegatedOutput = '';
+    // BUG-C23-07: spawn-error / killed-empty-output paths abandoned the delegated
+    // stop evaluation silently — announce a degrade (SPEC §8(ii)) when the child
+    // fails or is force-killed with nothing to say. Fail-open posture kept.
+    let killedByDeadline = false;
+    const emitDelegateDegrade = (reason) => {
+      try {
+        process.stdout.write(`${JSON.stringify({
+          systemMessage: `UKit task-watchdog: delegated stop evaluation ${reason} — this stop passed without coordinator review.`,
+        })}\n`);
+      } catch {}
+    };
+    // Fire marginally BEFORE the process self-deadline so the close handler still
+    // has a tick to emit the degrade after the kill lands.
+    const killTimer = setTimeout(() => {
+      killedByDeadline = true;
+      try { child.kill('SIGKILL'); } catch {}
+    }, Math.max(100, HOOK_DEADLINE_MS - 250));
+    if (typeof killTimer.unref === 'function') killTimer.unref();
+    child.stdout.on('data', (chunk) => { delegatedOutput += chunk; });
+    child.stdin.on('error', () => {}); // a stub coordinator that never reads stdin must not crash us
+    child.on('error', (spawnErr) => {
+      emitDelegateDegrade(`failed to spawn (${String(spawnErr?.message ?? spawnErr).slice(0, 150)})`);
+      try { process.exit(0); } catch {}
+    });
+    child.on('close', () => {
+      try {
+        if (delegatedOutput.trim()) {
+          process.stdout.write(delegatedOutput);
+        } else if (killedByDeadline) {
+          emitDelegateDegrade(`exceeded its ${HOOK_DEADLINE_MS}ms deadline and was killed`);
+        }
+      } catch {}
+      process.exit(0);
+    });
+    child.stdin.end(delegateInput);
+    return;
   }
 
   const runtimePath = path.join(projectRoot, '.claude', 'ukit', 'runtime', 'task-watchdog.mjs');
@@ -180,7 +236,7 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
 
   // PostToolUse: advisory only. NEVER emit decision — that would block the
   // in-flight Edit and stall the run. We still re-evaluate so the runtime
-  // state stays warm and the next Stop sees an up-to-date view.
+  // state stays warm for the next evaluation.
   const now = Date.now();
   const evals = runtime.evaluateBudgets({ tasks, state, now, config });
   const advisories = evals

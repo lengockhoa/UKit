@@ -1,0 +1,221 @@
+{
+  "derivedFrom": "decision-holdout3.json (severity, solStatus only; its own labels are not read)",
+  "items": [
+    {
+      "id": "R-0154906b",
+      "label": "Noted",
+      "labelSource": "rule:holdout3Bucket@v1(severity,solStatus)",
+      "routerBaseline": "Noted"
+    },
+    {
+      "id": "R-029ff39e",
+      "label": "Dismissed",
+      "labelSource": "rule:holdout3Bucket@v1(severity,solStatus)",
+      "routerBaseline": "Act on"
+    },
+    {
+      "id": "R-02a8482a",
+      "label": "Dismissed",
+      "labelSource": "rule:holdout3Bucket@v1(severity,solStatus)",
+      "routerBaseline": "Act on"
+    },
+    {
+      "id": "R-03b0e2ff",
+      "label": "Act on",
+      "labelSource": "rule:holdout3Bucket@v1(severity,solStatus)",
+      "routerBaseline": "Act on"
+    },
+    {
+      "id": "R-04735303",
+      "label": "Act on",
+      "labelSource": "rule:holdout3Bucket@v1(severity,solStatus)",
+      "routerBaseline": "Act on"
+    },
+    {
+      "id": "R-07e2db6d",
+      "label": "Dismissed",
+      "labelSource": "rule:holdout3Bucket@v1(severity,solStatus)",
+      "routerBaseline": "Act on"
+    },
+    {
+      "id": "R-081cbbcf",
+      "label": "Noted",
+      "labelSource": "rule:holdout3Bucket@v1(severity,solStatus)",
+      "routerBaseline": "Noted"
+    },
+    {
+      "id": "R-0833431d",
+      "label": "Dismissed",
+      "labelSource": "rule:holdout3Bucket@v1(severity,solStatus)",
+      "routerBaseline": "Act on"
+    },
+    {
+      "id": "R-0a5a7e1a",
+      "label": "Act on",
+      "labelSource": "rule:holdout3Bucket@v1(severity,solStatus)",
+      "routerBaseline": "Act on"
+    },
+    {
+      "id": "R-0b18981e",
+      "label": "Act on",
+      "labelSource": "rule:holdout3Bucket@v1(severity,solStatus)",
+      "routerBaseline": "Act on"
+    },
+    {
+      "id": "R-0e8bfb86",
+      "label": "Noted",
+      "labelSource": "rule:holdout3Bucket@v1(severity,solStatus)",
+      "routerBaseline": "Noted"
+    },
+    {
+      "id": "R-100adae7",
+      "label": "Dismissed",
+      "labelSource": "rule:holdout3Bucket@v1(severity,solStatus)",
+      "routerBaseline": "Act on"
+    },
+    {
+      "id": "R-12ec3e1b",
+      "label": "Dismissed",
+      "labelSource": "rule:holdout3Bucket@v1(severity,solStatus)",
+      "routerBaseline": "Act on"
+    },
+    {
+      "id": "R-14cab680",
+      "label": "Act on",
+      "labelSource": "rule:holdout3Bucket@v1(severity,solStatus)",
+      "routerBaseline": "Act on"
+    },
+    {
+      "id": "R-18df0454",
+      "label": "Dismissed",
+      "labelSource": "rule:holdout3Bucket@v1(severity,solStatus)",
+      "routerBaseline": "Act on"
+    },
+    {
+      "id": "R-1d17a87f",
+      "label": "Act on",
+      "labelSource": "rule:holdout3Bucket@v1(severity,solStatus)",
+      "routerBaseline": "Act on"
+    },
+    {
+      "id": "R-204406bb",
+      "label": "Act on",
+      "labelSource": "rule:holdout3Bucket@v1(severity,solStatus)",
+      "routerBaseline": "Act on"
+    },
+    {
+      "id": "R-2285c81f",
+      "label": "Noted",
+      "labelSource": "rule:holdout3Bucket@v1(severity,solStatus)",
+      "routerBaseline": "Noted"
+    },
+    {
+      "id": "R-23c5a4bd",
+      "label": "Act on",
+      "labelSource": "rule:holdout3Bucket@v1(severity,solStatus)",
+      "routerBaseline": "Act on"
+    },
+    {
+      "id": "R-25a961f4",
+      "label": "Act on",
+      "labelSource": "rule:holdout3Bucket@v1(severity,solStatus)",
+      "routerBaseline": "Act on"
+    },
+    {
+      "id": "R-29f96a65",
+      "label": "Act on",
+      "labelSource": "rule:holdout3Bucket@v1(severity,solStatus)",
+      "routerBaseline": "Act on"
+    },
+    {
+      "id": "R-2a8dd70c",
+      "label": "Dismissed",
+      "labelSource": "rule:holdout3Bucket@v1(severity,solStatus)",
+      "routerBaseline": "Act on"
+    },
+    {
+      "id": "R-2cc47dc1",
+      "label": "Noted",
+      "labelSource": "rule:holdout3Bucket@v1(severity,solStatus)",
+      "routerBaseline": "Noted"
+    },
+    {
+      "id": "R-36ecdb1f",
+      "label": "Act on",
+      "labelSource": "rule:holdout3Bucket@v1(severity,solStatus)",
+      "routerBaseline": "Act on"
+    },
+    {
+      "id": "R-3a0212a5",
+      "label": "Dismissed",
+      "labelSource": "rule:holdout3Bucket@v1(severity,solStatus)",
+      "routerBaseline": "Act on"
+    },
+    {
+      "id": "R-3a5bed36",
+      "label": "Noted",
+      "labelSource": "rule:holdout3Bucket@v1(severity,solStatus)",
+      "routerBaseline": "Noted"
+    },
+    {
+      "id": "R-3c4f9f6f",
+      "label": "Act on",
+      "labelSource": "rule:holdout3Bucket@v1(severity,solStatus)",
+      "routerBaseline": "Act on"
+    },
+    {
+      "id": "R-3f2c3f2b",
+      "label": "Dismissed",
+      "labelSource": "rule:holdout3Bucket@v1(severity,solStatus)",
+      "routerBaseline": "Act on"
+    },
+    {
+      "id": "R-454daae7",
+      "label": "Dismissed",
+      "labelSource": "rule:holdout3Bucket@v1(severity,solStatus)",
+      "routerBaseline": "Act on"
+    },
+    {
+      "id": "R-4d652212",
+      "label": "Dismissed",
+      "labelSource": "rule:holdout3Bucket@v1(severity,solStatus)",
+      "routerBaseline": "Act on"
+    },
+    {
+      "id": "R-4fb0e110",
+      "label": "Noted",
+      "labelSource": "rule:holdout3Bucket@v1(severity,solStatus)",
+      "routerBaseline": "Noted"
+    },
+    {
+      "id": "R-54114452",
+      "label": "Noted",
+      "labelSource": "rule:holdout3Bucket@v1(severity,solStatus)",
+      "routerBaseline": "Noted"
+    },
+    {
+      "id": "R-749627dc",
+      "label": "Noted",
+      "labelSource": "rule:holdout3Bucket@v1(severity,solStatus)",
+      "routerBaseline": "Noted"
+    },
+    {
+      "id": "R-788aa6d1",
+      "label": "Noted",
+      "labelSource": "rule:holdout3Bucket@v1(severity,solStatus)",
+      "routerBaseline": "Noted"
+    },
+    {
+      "id": "R-8e509b6c",
+      "label": "Consider",
+      "labelSource": "rule:holdout3Bucket@v1(severity,solStatus)",
+      "routerBaseline": "Act on"
+    },
+    {
+      "id": "R-99a926b0",
+      "label": "Noted",
+      "labelSource": "rule:holdout3Bucket@v1(severity,solStatus)",
+      "routerBaseline": "Noted"
+    }
+  ]
+}

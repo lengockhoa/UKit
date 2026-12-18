@@ -246,7 +246,7 @@ pass, the tasks STAY `needs_breakdown` — INDEX.md and ACTIVE.md must name whic
 missing. A batch that never saw a `VERDICT: ok` is never `ready`, no matter how complete
 the files look.
 
-Numeric thresholds and the minute table live in `src/core/taskBudgetValidator.js` and the shipped CLI twin. Do not restate them here — `tests/consistency/configDocsSync.test.js` greps this file for stale numbers and will fail if a threshold is hard-coded. Reference the validator / PLAN §3 instead.
+Numeric thresholds and the minute table live in the shipped validator `.claude/ukit/index/task-budget-validator.mjs`. Do not restate them here — `tests/consistency/configDocsSync.test.js` greps this file for stale numbers and will fail if a threshold is hard-coded. Reference the validator / PLAN §3 instead.
 
 ### Maximize wave width — dependencies are expensive
 

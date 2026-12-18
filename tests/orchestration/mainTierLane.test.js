@@ -5,9 +5,10 @@ import { describe, expect, it, beforeEach, afterEach } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const load = () => import('../../template_project/.claude/ukit/index/route-task.mjs');
-const TIERS = JSON.parse(fs.readFileSync(path.resolve('template_project/ukit/storage/config.json'), 'utf8'));
+const TIERS = JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'template_project/ukit/storage/config.json'), 'utf8'));
 
 let root;
 beforeEach(() => { root = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-main-tier-')); });
@@ -46,9 +47,9 @@ describe('resolveMainTier', () => {
       .toEqual({ tier: 'smart', source: 'env:ANTHROPIC_MODEL' });
   });
 
-  it('falls back to orchestration.orchestratorModel, then unknown', async () => {
+  it('falls back to orchestration.orchestratorModel (shipped default: Opus = smart), then unknown', async () => {
     const { resolveMainTier } = await load();
-    expect(resolveMainTier({ rootDir: root, config: TIERS, env: {} })).toEqual({ tier: 'code', source: 'orchestration.orchestratorModel' });
+    expect(resolveMainTier({ rootDir: root, config: TIERS, env: {} })).toEqual({ tier: 'smart', source: 'orchestration.orchestratorModel' });
     expect(resolveMainTier({ rootDir: root, config: null, env: {} })).toEqual({ tier: null, source: 'unknown' });
   });
 

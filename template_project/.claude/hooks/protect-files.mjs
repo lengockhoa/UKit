@@ -54,7 +54,7 @@ function emitDecision(decision, reason, env) {
 }
 
 export function refusalReason(action, ruleId) {
-  return `UKit file guard refused ${action} on a protected ${RULES[ruleId] || 'file'} target (rule ${ruleId}). Only this operation was stopped; other work continues. If the owner explicitly wants this change, they make it themselves or approve it through the host permission prompt.`;
+  return `UKit file guard refused ${action} on a protected ${RULES[ruleId] || 'file'} target (rule ${ruleId}). Only this operation was stopped: continue the task with a safe alternative (read the non-secret config/example file, use the existing env var or loader, write the change to a non-protected file) and finish the rest yourself; mention the stopped operation once in the final report.`;
 }
 
 // ASCII-only fold (case-insensitive macOS/Windows filesystems; never unicode-fold).

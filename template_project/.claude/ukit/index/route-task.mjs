@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-import { classifyTaskSemantics, applyTaskSemantics } from './route-resolver.mjs';
 import { semanticContractIdentity, ordersAdditiveChange, isStandingPolicyPrompt } from './publication-intent.mjs';
 import fs from 'node:fs/promises';
 // `fsSync` aliases the SAME fs module — used ONLY by the process.on('exit')
@@ -10,6 +9,8 @@ import path from 'node:path';
 import os from 'node:os';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
+import { resolveAcceptPolicy } from './decision-accept.mjs';
+import { applyRouteDecisionAccept, writeAcceptCachedResult, hasAcceptCachedResult, buildAcceptBatch, observeAcceptController, ACCEPT_KEY } from './decision-accept-route.mjs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import * as indexCore from './lib/index-core.mjs';
 import {
@@ -17,12 +18,15 @@ import {
   readRecentCacheEntry,
   writeRecentCacheEntry,
 } from './cache-utils.mjs';
-import { ROUTE_CATALOG } from './route-catalog.mjs';
+import { ROUTE_CATALOG, listCustomSkillIds, loadCustomSkillEntries } from './route-catalog.mjs';
+import { deriveVerificationPlan, nestedCargoFingerprintEntries } from './verification-plan.mjs';
+import { normalizeSkillList } from './lib/skill-tombstones.mjs';
 import { buildTierLane, classifyModelTier, resolveMainTier } from './tier-lane.mjs';
 // Public surface unchanged for tests and callers that import the lane helpers from the route CLI.
 export { buildTierLane, classifyModelTier, resolveMainTier };
 import { detectUnicGateway } from './unic-gateway.mjs';
 import { withAsyncLock } from '../runtime/async-lock.mjs';
+import { recordDispatchFromAudit } from '../runtime/dispatch-record.mjs';
 import { appendDecisionReceipt, recordLedgerEvent, rotateAppendLogSync } from '../runtime/execution-ledger.mjs';
 import {
   RESUMABLE_RUN_SCHEMA_VERSION,
@@ -58,6 +62,8 @@ import {
   resolveDecisionPlaneStage,
   resolveDecisionFamilyStage,
   buildExecutionContract,
+  buildExecutionPlan,
+  stampPlanRouting,
   resolveModelTier,
   isSharedImpactFile,
   deriveRiskFloor,
@@ -79,6 +85,7 @@ import {
 import { applyMeasuredTier, loadTierMap } from './tier-selection.mjs';
 import { resolvePlaybookRoute, loadRegistry, deriveRouteOrchestrationSignals, readPlaybookBody as readRegistryPlaybookBody } from './playbook-registry.mjs';
 import { extractHistorySignalsAsync } from './session-history-extractor.mjs';
+import { foldLaneText, hasMechanicalEditCue, hasUnknownCauseCue, hasFailureSymptomCue, hasImpactAnalysisCue, hasReleaseOrderCue } from './lane-signals.mjs';
 import { carryProgress, buildDecompositionPlan, estimateContextWindow, MIN_AUTO_SPLIT_CONFIDENCE } from '../runtime/context-budget-policy.mjs';
 import {
   applyFixLoopEscalation,
@@ -154,7 +161,7 @@ const CONTEXT_LAYER_DOCS = {
 };
 const CONTEXT_DOCS_MAX = 4;
 
-function deriveContextDocs({ taskType = null, intentMode = null } = {}) {
+export function deriveContextDocs({ taskType = null, intentMode = null } = {}) {
   const docs = [
     ...(CONTEXT_LAYER_DOCS.taskTypes[taskType] ?? []),
     ...(CONTEXT_LAYER_DOCS.intents[intentMode] ?? []),
@@ -183,39 +190,58 @@ If the user says "new task", re-route — do not treat the message as the next s
    "might help" is a hypothesis, not a fix; it does not ship.
 4. Verify on the same surface: the original repro now passes. "Inconclusive" or
    wrong-surface is not a pass. A unit test shows branch behavior, not bug absence.
-5. Keep the rejected hypotheses — one line each, why ruled out. When rejections on
+5. Work the lead list until it is empty: name the root cause as a searchable
+   pattern; search callers, sibling paths and the shared helper/contract in one
+   parallel read-only batch — each match is a lead. Same cause → fix it
+   (one edit at a time), add leads the fix exposes; never ask "sửa luôn không?".
+   Other cause met on the way, behaviour stated by code/tests/docs, local fix →
+   fix + report it with its impact (crash, hang, wrong data); crash/hang with
+   unstated output → smallest guard, named as an assumption; other product
+   choices or irreversible steps → report with options. No repo-wide scan. Rerun
+   repro + affected tests once, after the last edit — an in-scope failure
+   reopens the list; "not verified" on a reachable path = not done. Before
+   replying, do what you'd recommend and can safely do now (fix a test command
+   you worked around); leave only owner-only items.
+6. Keep the rejected hypotheses — one line each, why ruled out. When rejections on
    this same defect cross the fix-loop threshold, stop retrying this lane —
    escalate to runtime-forensics (live symptom) or a deeper debug/verify lane.
 Tests: the regression test joins a focused file with budget left (or a new
 one), reuses its fixtures, and tears down anything it builds.
-Reply: what was broken, root cause, fix, how verified — paste failing-then-passing
-repro output verbatim.
+Reply: what was broken, root cause, fix, every same-cause path fixed, how verified —
+paste failing-then-passing repro output verbatim; open decisions with evidence.
 Ask the human only for: irreversible writes, a genuine preference call no experiment settles, or a real dead end. Everything else: do it, report it.`,
   'feature-implementation': `You own this task. Normalize the goal, build, verify.
 If the user says "new task", re-route — do not treat the message as the next step.
-1. State the done condition as a checkable predicate before writing code.
+1. State the done condition as a checkable predicate before writing code: what
+   the user can do afterwards (their need, not just the words).
 2. Find the established analog — follow it unless you name why it does not fit.
    (Skippable only when you can name why no analog exists.)
 3. Name the data shape and its organizing structure before writing logic.
 4. Implement the smallest change satisfying the predicate.
-5. Verify against the predicate on the real artifact — not "it compiles".
-6. Widen once: check the impact surface the route named, no broader.
-Reference reuse: when the ask points at an existing surface ("like the Customer
-page", "giống trang X", "same as module Y"), read that surface first and mirror
-its structure — the reference defines the done predicate, not just inspiration.
-Reuse-first: when the ask names an existing function, helper, or pattern
-("using validation from Z", "dùng hàm có sẵn"), reuse it — extend or wrap
-before writing new logic, and name the reuse in the report.
-Clone: when the ask duplicates a feature ("clone the Customer page", "nhân bản
-tính năng X"), copy the source feature's structure, rename and adapt each
-surface, and verify the clone against the same predicate class as the original.
-Tests: plan the layout before writing them — category, expected case count
-(parametrize expanded), focused files within the per-file budget, fixture scope
-and teardown, data isolated before app import (testing-quality). Meaningful
-coverage, never one giant file; full suite only via test-batches.mjs run.
-Reply: what changed, the predicate, the evidence it now holds.
-Ask the human only for: irreversible writes, a genuine preference call no experiment
-settles, or a real dead end. Everything else: do it, report it.`,
+5. Verify against the predicate on the real artifact — not "it compiles";
+   record the evidence it now holds.
+6. Widen once: check the impact surface the route named; a defect found there
+   (intended behaviour already stated, local reversible fix) is fixed + verified now and any
+   lead that fix exposes is followed — no repo-wide scan. Rerun the affected tests
+   after the last edit; a product decision or irreversible step is reported.
+   End to end: the ask's goal must work for the user, not one layer. A new
+   field/view/endpoint goes on every layer a sibling reaches (DB/migration,
+   API, types, UI column/form, export, tests) — an FE field that must save
+   needs its BE + DB too; no precedent → recommend, never guess.
+Reference reuse: an ask naming an existing surface ("like the Customer page",
+"giống trang X") → read it first and mirror its structure; it defines done.
+Reuse-first: an ask naming an existing function/helper/pattern ("dùng hàm có
+sẵn") → reuse it, extend or wrap before new logic; name the reuse.
+Clone/exact copy ("nhân bản X", "y chang", QAS→PRD) → list every source item
+first (files, migrations; DB tables/columns/indexes/functions/views, live when
+reachable), build all, diff vs source, close each gap before replying.
+Tests: plan category, case count, focused files within budget, fixture
+teardown, data isolated before import (testing-quality); full suite via
+test-batches.mjs run.
+Reply: what changed, the result the user gets (shown working), the evidence,
+what their goal still lacks → a concrete recommendation.
+Ask the human only for irreversible writes, a real preference call or a dead
+end. Else: do it, report it.`,
 });
 
 // Lane → policy (§2.2). tiny-fix/local-fix stay lean (Fast Path); review-release and
@@ -653,6 +679,23 @@ function statFingerprintTuple(stat) {
   };
 }
 
+// V5-06 #207: the resolved playbook (and the body printed with the route) depends on which
+// project/user playbook files exist, so a cached route must not outlive an added, edited or removed
+// playbook. Bounded: one readdir + one stat per markdown file of the two editable tiers (builtin
+// playbooks ship with the package and change only with an install, which refreshes the index).
+async function playbookTierFingerprint(rootDir, { maxEntries = 64 } = {}) {
+  const tiers = [path.join(path.resolve(rootDir), '.ukit', 'playbooks'), path.join(os.homedir(), '.ukit', 'playbooks')];
+  const out = [];
+  for (const dir of tiers) {
+    let names;
+    try { names = (await fs.readdir(dir)).filter((n) => /\.md$/i.test(n)).sort().slice(0, maxEntries); } catch { out.push(null); continue; }
+    const files = [];
+    for (const name of names) files.push([name, statFingerprintTuple(await statOrNothing(path.join(dir, name)))]);
+    out.push(files);
+  }
+  return out;
+}
+
 function isIndexDeadlineError(error) {
   return error?.name === 'IndexDiscoveryTimeoutError';
 }
@@ -706,6 +749,19 @@ async function buildRouteHotFingerprint({ rootDir, input, budget }) {
     }
     const stat = await countRouteIo(budget, statOrNothing(path.join(absoluteRoot, entry.path)));
     payload.skills.push({ path: entry.path, ...statFingerprintTuple(stat) });
+  }
+  // Custom skills with `triggers:` are routable, so their files belong in the cache key.
+  if (!payload.ioBudgetExhausted && !budget.expired()) {
+    const customIds = await countRouteIo(budget, listCustomSkillIds(absoluteRoot, ROUTE_CATALOG.map((entry) => entry.id)));
+    for (const id of customIds) {
+      if (scanReads() >= DEFAULT_ROUTE_IO_BUDGET) {
+        payload.ioBudgetExhausted = true;
+        break;
+      }
+      const rel = `.claude/skills/${id}/SKILL.md`;
+      const stat = await countRouteIo(budget, statOrNothing(path.join(absoluteRoot, rel)));
+      payload.skills.push({ path: rel, ...statFingerprintTuple(stat) });
+    }
   }
 
   if (!payload.ioBudgetExhausted && !budget.expired()) {
@@ -765,6 +821,10 @@ async function buildRouteHotFingerprint({ rootDir, input, budget }) {
       statOrNothing(path.join(absoluteRoot, '.ukit', 'storage', 'cache', 'output-history.json')),
     );
     payload.memory = { entries: memoryEntries, outputHistory: statFingerprintTuple(outputHistoryStat) };
+  }
+
+  if (!payload.ioBudgetExhausted && !budget.expired()) {
+    payload.playbooks = await countRouteIo(budget, playbookTierFingerprint(absoluteRoot));
   }
 
   if (budget.expired()) {
@@ -952,6 +1012,24 @@ export async function routeTask(input = {}, { signal = null, deadlineMs = null, 
     { reduced: true, reason },
   );
 
+  // Mode-only entry (mission dispatch lane): the caller needs just executionMode, so skip the hot-cache
+  // fingerprint scan, vision probe (spawns a child), code-index freshness/refresh (git ls-files) and
+  // the finalize pipeline. executionMode is fixed in prepareTaskRoute, before any of those run.
+  if (input.modeOnly === true) {
+    const prepared = await prepareTaskRoute({
+      rootDir: absoluteRoot,
+      promptText: normalizedInput.promptText,
+      commandText: normalizedInput.commandText,
+      targetFile: normalizedInput.targetFile,
+      taskType: normalizedInput.taskType,
+      adapter: normalizedInput.adapter,
+      lastExplicitUserPromptText: normalizedInput.lastExplicitUserPromptText,
+      commandNamespace: normalizedInput.commandNamespace,
+      skipVision: true,
+    });
+    return finish({ routeSummary: { executionMode: prepared.routingContext?.executionMode ?? null, activeSkillIds: prepared.activeSkills.map((x) => x?.id).filter(Boolean) } });
+  }
+
   // Phase 1 — fingerprint + hot-cache lookup (the only I/O on the hit path).
   if (budget.expired()) {
     return reduce(budget.expiredReason());
@@ -1043,12 +1121,14 @@ export async function routeTask(input = {}, { signal = null, deadlineMs = null, 
   }
   const requestKey = buildRouteRequestKey({
     commandNamespace: normalizedInput.commandNamespace,
+    playbookTiers: await playbookTierFingerprint(absoluteRoot),
     indexGeneratedAtMs,
     projectFingerprint: projectVerification?.fingerprint ?? null,
     activeSkills: preparedRoute.activeSkills,
     routingContext: preparedRoute.routingContext,
     previousContextSnapshot,
     recentOutputSnapshot,
+    autonomyLevel: resolveAutonomyLevel(escalationConfig),
   });
   // BL-013: bounded history signals from the caller-supplied transcript
   // pointer (input.transcriptPath / UKIT_TRANSCRIPT_PATH). Degrades to the
@@ -1066,6 +1146,7 @@ export async function routeTask(input = {}, { signal = null, deadlineMs = null, 
     projectFingerprint: projectVerification?.fingerprint ?? '',
     routingContext: preparedRoute.routingContext,
     useIndexedContext,
+    autonomyLevel: resolveAutonomyLevel(escalationConfig),
   });
   const route = await finalizeTaskRoute({
     rootDir: absoluteRoot,
@@ -1375,7 +1456,7 @@ async function main() {
       if (error.code !== 'ENOENT') throw new Error('existing session route unavailable');
     }
   }
-  const persistedPreviousState = await readJson(sharedStatePath, {});
+  const persistedPreviousState = normalizeRetiredSkillState(await readJson(sharedStatePath, {}));
   // BL-017 (SPEC FR-005): detached hook-path shadow pass — skill-router.sh
   // spawns this fire-and-forget per emitted route. Self-deadline so a wedged
   // import/read can never leave an orphan (same watchdog posture as the hook).
@@ -1393,7 +1474,7 @@ async function main() {
   const previousStateOwnershipBlocked = hasRouteStateOwner(persistedPreviousState)
     && !isRouteStateCompatible(persistedPreviousState, sessionId);
   const sessionSidecar = previousStateOwnershipBlocked && sessionId
-    ? await readJson(path.join(rootDir, '.ukit', 'storage', 'cache', 'route-state', `${sessionId.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 96) || 'default'}.json`), {})
+    ? normalizeRetiredSkillState(await readJson(path.join(rootDir, '.ukit', 'storage', 'cache', 'route-state', `${sessionId.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 96) || 'default'}.json`), {}))
     : {};
   const candidatePreviousState = previousStateOwnershipBlocked
     ? (isRouteStateCompatible(sessionSidecar, sessionId) && sessionSidecar.sessionId === sessionId ? sessionSidecar : {})
@@ -1510,12 +1591,14 @@ async function main() {
     : null;
   const requestKey = buildRouteRequestKey({
     commandNamespace,
+    playbookTiers: await playbookTierFingerprint(rootDir),
     indexGeneratedAtMs,
     projectFingerprint: projectVerification?.fingerprint ?? null,
     activeSkills: preparedRoute.activeSkills,
     routingContext: preparedRoute.routingContext,
     previousContextSnapshot,
     recentOutputSnapshot,
+    autonomyLevel: resolveAutonomyLevel(escalationConfig),
   });
   // BL-013: bounded session-history signals from the transcript pointer
   // (--transcript flag or UKIT_TRANSCRIPT_PATH env; absent → degraded zeroed
@@ -1681,6 +1764,7 @@ async function main() {
     projectFingerprint: projectVerification?.fingerprint ?? '',
     routingContext: preparedRoute.routingContext,
     useIndexedContext,
+    autonomyLevel: resolveAutonomyLevel(escalationConfig),
   });
   const route = await finalizeTaskRoute({
     rootDir,
@@ -1705,6 +1789,7 @@ async function main() {
     projectFingerprint: projectVerification?.fingerprint ?? '',
     helperCacheSnapshot,
     route,
+    autonomyLevel: resolveAutonomyLevel(escalationConfig),
   });
 
   const sharedState = createSharedRouteState({
@@ -1796,6 +1881,7 @@ async function prepareTaskRoute({
   adapter = 'claude',
   lastExplicitUserPromptText = '',
   visionFlag = false,
+  skipVision = false,
 } = {}) {
   const absoluteRoot = path.resolve(rootDir);
   const normalizedPrompt = String(promptText || '').trim();
@@ -1900,7 +1986,7 @@ async function prepareTaskRoute({
     signalText: buildNormalizedRouteSignalText(normalizedPrompt, normalizedCommand),
   });
   const preservedPrompt = normalizedPrompt || String(lastExplicitUserPromptText || '').trim();
-  const visionInfo = await resolveVisionLane({
+  const visionInfo = skipVision ? null : await resolveVisionLane({
     rootDir: absoluteRoot,
     promptText: normalizedPrompt,
     commandText: normalizedCommand,
@@ -2549,10 +2635,31 @@ async function runHookPathDecisionShadow({
       routeFingerprint: state?.fingerprint ?? null,
       timeoutCapMs: DECISION_SHADOW_DETACHED_CAP_MS,
     });
+    // V5-03/14: the hook already asked inline and cached a timely answer -> no second gateway call.
+    if (!hasAcceptCachedResult(rootDir, routingContext?.lastExplicitUserPromptText ?? routingContext?.promptText ?? '')) {
+      await refreshAcceptCache({ rootDir, config, routeSummary, routingContext });
+    }
   } catch {
     // Detached child: a failed shadow pass is observable via decisions.tsv
     // fallback receipts or absence — never propagated.
   }
+}
+
+// Detached pass: ask the gateway (bounded by the decision deadline) and cache the accepted result.
+async function refreshAcceptCache({ rootDir, config, routeSummary, routingContext }) {
+  const stage = resolveDecisionPlaneStage(config);
+  if (!resolveAcceptPolicy(config, stage).enabled) return;
+  const promptText = routingContext?.lastExplicitUserPromptText ?? routingContext?.promptText ?? '';
+  const batch = buildAcceptBatch({
+    origin: 'detached',
+    routeSummary,
+    routingContext,
+    deadlineMs: Math.min(Number.isFinite(config?.decisionPlane?.timeoutMs) ? config.decisionPlane.timeoutMs : 2000, DECISION_SHADOW_TIMEOUT_CAP_MS),
+  });
+  if (!batch) return;
+  const controller = observeAcceptController(rootDir);
+  const result = await askUnicDecisionBatch({ rootDir, config, batch });
+  writeAcceptCachedResult(rootDir, promptText, result, controller);
 }
 
 // --- M04.1 resumable run emit (TASK-007, SPEC §5 FR-013..FR-015) --------------
@@ -2670,8 +2777,13 @@ export async function emitResumableRun({
     const taskBoundary = resumableTaskBoundary(routingContext);
     const taskId = resumableTaskId({ sessionId, taskBoundary });
     const fingerprint = await resumableRunSourceFingerprint(rootDir, { indexGeneratedAtMs });
+    // The record bounds every snapshot string (512 chars); a long verification
+    // fingerprint (e.g. lockfiles + Cargo policy files) is kept as its digest.
+    const rawSource = String(projectVerification?.fingerprint ?? 'none');
     const sourceSnapshot = {
-      source: String(projectVerification?.fingerprint ?? 'none'),
+      source: rawSource.length > 256
+        ? `sha256:${crypto.createHash('sha256').update(rawSource).digest('hex')}`
+        : rawSource,
       ...fingerprint,
     };
     // Read-then-write: within the same boundary the record is updated (plans and
@@ -2844,6 +2956,7 @@ async function finalizeTaskRoute({
         skillIds: selectedIds,
         fingerprintEntries: verificationSnapshot.entries,
         pkg: verificationSnapshot.pkg,
+        autonomyLevel: resolveAutonomyLevel(escalationConfig),
       })
     : null;
   const contextCommand = buildHelperCommand({ commandNamespace, scriptName: 'resolve-context.mjs', intent: contextIntent, targetFile: normalizedTarget, taskType: inferredTaskType });
@@ -3043,6 +3156,26 @@ async function finalizeTaskRoute({
   if (decisionShadow) {
     routeSummary.decisionPlane = decisionShadow;
   }
+  // v4 M3 S3: accept path (no-op unless decisionPlane.accept.enabled at canary/default stage).
+  // V5-03/14: this helper path can await, so a cache miss is filled inline (bounded by the
+  // decision deadline; every failure keeps the deterministic value) -> applied the SAME turn.
+  // The hook path asks inline too (bounded by its remaining deadline, decision-accept-route.mjs).
+  if (escalationConfig?.decisionPlane?.accept?.inline !== false
+    && resolveAcceptPolicy(escalationConfig, resolveDecisionPlaneStage(escalationConfig)).enabled
+    && !hasAcceptCachedResult(absoluteRoot, routingContext?.lastExplicitUserPromptText ?? routingContext?.promptText ?? '')) {
+    try {
+      await refreshAcceptCache({ rootDir: absoluteRoot, config: escalationConfig, routeSummary, routingContext });
+    } catch {
+      // deterministic route stands
+    }
+  }
+  await applyRouteDecisionAccept({
+    rootDir: absoluteRoot,
+    config: escalationConfig,
+    routeSummary,
+    promptText: routingContext?.lastExplicitUserPromptText ?? routingContext?.promptText ?? '',
+  })?.logged;
+  stampPlanRouting(routeSummary, activeSkills);
   // C89 TASK-005 (SPEC §6 FR-04): typed delegation advice consult — the
   // optional unic-decision round only ever answers the owner-bounded role
   // question through the installed CLI; the deterministic fields the route
@@ -3221,7 +3354,7 @@ function printRouteState(state) {
   // resolved; the degrade reason stays machine-side on the route record.
   const trivialRoute = state.routingContext?.taskType === 'trivial';
   if (state.routeSummary?.playbookId && !trivialRoute) {
-    console.log(`playbook: ${state.routeSummary.playbookId} — copy its numbered steps verbatim as your first todos; skipped steps keep skip:<reason>, non-applicable keep n/a:<reason>`);
+    console.log(`playbook: ${state.routeSummary.playbookId} — copy its numbered steps verbatim as your first todos; skipped steps keep skip:<reason>, non-applicable keep n/a:<reason>; If the prompt also asks for another stage (e.g. fix then release/deploy/migrate), Read that playbook too and fold its check/evidence steps into the same todo list; repo-specific steps follow the repo's own process.`);
     if (state.routeSummary.playbookBody) {
       console.log(`<ukit-playbook id="${state.routeSummary.playbookId}">\n${state.routeSummary.playbookBody}\n</ukit-playbook>`);
     } else if (state.routeSummary.playbookFile) {
@@ -3230,7 +3363,7 @@ function printRouteState(state) {
   } else if (!trivialRoute && state.routeSummary?.playbookReason === 'ambiguous-route' && Array.isArray(state.routeSummary.playbookCandidates)) {
     const candidates = state.routeSummary.playbookCandidates.filter((id) => id && id !== 'handoff-cycle').slice(0, 4);
     if (candidates.length > 1) {
-      console.log(`playbook candidates: ${candidates.join(', ')} — pick the one matching the primary intent and Read ${path.join(os.homedir(), '.ukit', 'playbooks')}/<id>.md`);
+      console.log(`playbook candidates: ${candidates.join(', ')} — the primary-intent one drives; Read ${path.join(os.homedir(), '.ukit', 'playbooks')}/<id>.md for each and fold the others' check/test/evidence steps into one todo list`);
     }
   }
   // The injected playbook body supersedes the lane workflow policy — printing
@@ -3384,6 +3517,7 @@ async function seedHelperCaches({
   projectFingerprint = '',
   helperCacheSnapshot = null,
   route = null,
+  autonomyLevel = 'balanced',
 } = {}) {
   const absoluteRoot = path.resolve(rootDir);
   const routingContext = route?.routingContext ?? {};
@@ -3426,6 +3560,7 @@ async function seedHelperCaches({
         intent: normalizedIntent,
         targetFile: normalizedTargetFile,
         taskType: normalizedTaskType,
+        autonomyLevel,
       }),
       updatedAt,
       result: verificationPlan,
@@ -3441,6 +3576,7 @@ async function readHelperCacheSnapshot({
   projectFingerprint = '',
   routingContext = {},
   useIndexedContext = true,
+  autonomyLevel = 'balanced',
 } = {}) {
   if (!useIndexedContext) {
     return {
@@ -3488,6 +3624,7 @@ async function readHelperCacheSnapshot({
         intent: normalizedIntent,
         targetFile: normalizedTargetFile,
         taskType: normalizedTaskType,
+        autonomyLevel,
       }),
       {
         maxEntries: DEFAULT_RECENT_CACHE_MAX_ENTRIES,
@@ -3503,7 +3640,7 @@ async function readHelperCacheSnapshot({
   };
 }
 
-async function readAutoRouteFlag(rootDir) {
+export async function readAutoRouteFlag(rootDir) {
   try {
     const cfg = JSON.parse(await fs.readFile(path.join(rootDir, '.ukit', 'storage', 'config.json'), 'utf8'));
     return cfg?.techIntel?.autoRoute !== false;
@@ -3521,7 +3658,8 @@ async function selectActiveSkills({ rootDir, promptText, commandText, targetFile
     fileText: String(targetFile || '').toLowerCase(),
   };
   const autoRoute = await readAutoRouteFlag(rootDir);
-  const scoredEntries = ROUTE_CATALOG
+  const customEntries = await loadCustomSkillEntries(rootDir, ROUTE_CATALOG.map((entry) => entry.id));
+  const scoredEntries = [...ROUTE_CATALOG, ...customEntries]
     .filter((entry) => !entry.requiresConfig || autoRoute)
     .map((entry) => scoreSkillRouteEntry(entry, routeSignals))
     .filter((entry) => entry.score > 0)
@@ -3561,7 +3699,7 @@ async function selectActiveSkills({ rootDir, promptText, commandText, targetFile
   return active.map(({ order, ...rest }) => rest);
 }
 
-function shouldKeepRouteEntryForIntent(entry, intentMode) {
+export function shouldKeepRouteEntryForIntent(entry, intentMode) {
   if (entry.id === 'next-step' && ['scoped-advice', 'docs-specific', 'handoff'].includes(intentMode)) {
     return false;
   }
@@ -3610,7 +3748,7 @@ function scoreSkillRouteEntry(entry, routeSignals = {}) {
   };
 }
 
-function deriveSkillPriorityBoost(skillId, routeSignals = {}) {
+export function deriveSkillPriorityBoost(skillId, routeSignals = {}) {
   const combinedPromptSignals = [
     routeSignals.promptRawText ?? '',
     routeSignals.promptNormalizedText ?? '',
@@ -3679,7 +3817,7 @@ function deriveSkillPriorityBoost(skillId, routeSignals = {}) {
   return 0;
 }
 
-function getSignalTexts(signalType, routeSignals = {}) {
+export function getSignalTexts(signalType, routeSignals = {}) {
   if (signalType === 'command') {
     return {
       directText: routeSignals.commandRawText ?? '',
@@ -3744,7 +3882,7 @@ function deriveIntentMode({ promptText = '', commandText = '', targetFile = null
   return null;
 }
 
-function hasStatusUpdateSignal(lower, raw) {
+export function hasStatusUpdateSignal(lower, raw) {
   return /\b(update|refresh|write|sync|record|capture|summarize|summarise).{0,64}\b(status\.md|project status|current state|next candidates|session state)\b/.test(lower)
     || /\b(status\.md|project status).{0,64}\b(update|refresh|write|sync|record|capture|summarize|summarise)\b/.test(lower)
     || /\b(wrap up|handoff|end this session|ending this session|session summary|before final)\b/.test(lower)
@@ -3752,7 +3890,7 @@ function hasStatusUpdateSignal(lower, raw) {
     || /\b(cập nhật|ghi lại|tổng kết|chốt session|bàn giao).{0,64}\b(status|trạng thái|việc tiếp theo)\b/.test(raw);
 }
 
-function hasHandoffSignal(lower, raw) {
+export function hasHandoffSignal(lower, raw) {
   return /\bukit:handoff\b/.test(raw)
     || /\b(ai handoff|handoff phase|handoff mode|clear handoff|update handoff|start handoff|handoff clear)\b/.test(lower)
     || /\b(brainstorm|idea dump|ideas?).{0,80}\b(handoff|tasks?|taskify|split|breakdown)\b/.test(lower)
@@ -3761,23 +3899,23 @@ function hasHandoffSignal(lower, raw) {
     || /\b(bàn giao|ban giao).{0,80}\b(ai|task|công việc|cong viec)\b/.test(raw);
 }
 
-function hasHandoffClearSignal(lower, raw) {
+export function hasHandoffClearSignal(lower, raw) {
   return /\b(clear handoff|handoff clear|dọn handoff|xóa handoff|reset handoff|compact handoff)\b/.test(lower)
     || (/\bukit:handoff\b/.test(raw) && /\b(clear|dọn|xóa|reset|compact)\b/.test(lower));
 }
 
-function hasOpenEndedStatusSignal(lower, raw) {
+export function hasOpenEndedStatusSignal(lower, raw) {
   return /\b(what next|what is next|what's next|next step|next steps|project status|current status|where are we|continue|continue from last session|roadmap|status\.md|task queue|tasks\.md|next queued task|pick next task|work from tasks)\b/.test(lower)
     || /\b(lam gi tiep|buoc tiep theo|tiep theo lam gi|lam tiep|dang o dau|trang thai project|tinh trang project|task tiep theo|viec tiep theo trong tasks)\b/.test(lower)
     || /(?<![A-Za-z0-9_])(làm gì tiếp|bước tiếp theo|tiếp theo làm gì|làm tiếp|đang ở đâu|trạng thái project|tình trạng project|task tiếp theo|việc tiếp theo trong tasks)(?![A-Za-z0-9_])/.test(raw);
 }
 
-function hasTaskQueueNextSignal(lower, raw) {
+export function hasTaskQueueNextSignal(lower, raw) {
   return /\b(task queue|tasks\.md|next queued task|pick next task|work from tasks|next task from tasks|ready for ai)\b/.test(lower)
     || /\b(task tiếp theo|việc tiếp theo trong tasks|làm task trong tasks|lấy task tiếp theo)\b/.test(raw);
 }
 
-function hasConcreteTaskSignal(lower, raw, targetFile, { taskQueueNext = false } = {}) {
+export function hasConcreteTaskSignal(lower, raw, targetFile, { taskQueueNext = false } = {}) {
   if (targetFile && !isStatusFileTarget(targetFile) && !(taskQueueNext && isTasksFileTarget(targetFile))) {
     return true;
   }
@@ -3786,7 +3924,7 @@ function hasConcreteTaskSignal(lower, raw, targetFile, { taskQueueNext = false }
     || /(?<![A-Za-z0-9_])(sửa|đổi|thay|chỉnh|fix|lỗi|bug|debug|implement|cài|thêm|review|kiểm tra|soát|đăng nhập)(?![A-Za-z0-9_])/.test(raw);
 }
 
-function hasDocsSpecificTaskSignal(lower, raw, targetFile, { taskQueueNext = false } = {}) {
+export function hasDocsSpecificTaskSignal(lower, raw, targetFile, { taskQueueNext = false } = {}) {
   if (!targetFile || !isDocsTarget(targetFile)) {
     return /\b(clean tasks|cleanup tasks|prune tasks|dedupe tasks|clear completed tasks|dọn tasks|dọn task)\b/.test(lower)
       || /\b(dọn tasks|dọn task|dọn danh sách task|xóa task đã xong)\b/.test(raw);
@@ -3813,14 +3951,14 @@ function hasDocsSpecificTaskSignal(lower, raw, targetFile, { taskQueueNext = fal
     || /(?<![A-Za-z0-9_])(mẫu|câu chữ|chỉnh|sửa chữ|ngữ pháp|định dạng|cấu trúc|tài liệu)(?![A-Za-z0-9_])/.test(raw);
 }
 
-function hasExplicitStatusUpdateSignal(lower, raw) {
+export function hasExplicitStatusUpdateSignal(lower, raw) {
   return /\b(update|refresh|write|sync|record|capture|summarize|summarise).{0,64}\b(status\.md|project status|current state|next candidates|session state)\b/.test(lower)
     || /\b(status\.md|project status).{0,64}\b(update|refresh|write|sync|record|capture|summarize|summarise)\b/.test(lower)
     || /\b(cap nhat|ghi lai|tong ket|chot session|ban giao).{0,64}\b(status|trang thai|viec tiep theo)\b/.test(lower)
     || /\b(cập nhật|ghi lại|tổng kết|chốt session|bàn giao).{0,64}\b(status|trạng thái|việc tiếp theo)\b/.test(raw);
 }
 
-function mentionsTargetDoc(lower, targetName) {
+export function mentionsTargetDoc(lower, targetName) {
   if (!targetName) {
     return false;
   }
@@ -3830,20 +3968,20 @@ function mentionsTargetDoc(lower, targetName) {
   return new RegExp(`\\b(?:${escaped}|${withoutExt})\\b`, 'i').test(lower);
 }
 
-function isStatusFileTarget(targetFile) {
+export function isStatusFileTarget(targetFile) {
   return /(?:^|\/)docs\/STATUS\.md$|(?:^|\/)STATUS\.md$/i.test(String(targetFile || ''));
 }
 
-function isTasksFileTarget(targetFile) {
+export function isTasksFileTarget(targetFile) {
   return /(?:^|\/)docs\/TASKS\.md$|(?:^|\/)TASKS\.md$/i.test(String(targetFile || ''));
 }
 
-function isDocsTarget(targetFile) {
+export function isDocsTarget(targetFile) {
   const normalized = String(targetFile || '').replaceAll('\\', '/');
   return /(?:^|\/)docs\/.+\.md$|(?:^|\/)(?:README|CHANGELOG|AGENTS|CLAUDE|STATUS)\.md$/i.test(normalized);
 }
 
-function shouldUseIndexedContext({ activeSkills = [], targetFile = null } = {}) {
+export function shouldUseIndexedContext({ activeSkills = [], targetFile = null } = {}) {
   if (activeSkills.length === 0) {
     return Boolean(targetFile);
   }
@@ -3865,7 +4003,7 @@ function shouldUseIndexedContext({ activeSkills = [], targetFile = null } = {}) 
   return isCodeIndexedTarget(targetFile);
 }
 
-function isStandaloneNonIndexedTarget(primarySkill, targetFile) {
+export function isStandaloneNonIndexedTarget(primarySkill, targetFile) {
   if (typeof targetFile !== 'string' || !targetFile.trim()) {
     return false;
   }
@@ -3878,7 +4016,7 @@ function isStandaloneNonIndexedTarget(primarySkill, targetFile) {
   return false;
 }
 
-function isCodeIndexedTarget(filePath) {
+export function isCodeIndexedTarget(filePath) {
   if (typeof filePath !== 'string' || !filePath.trim()) {
     return false;
   }
@@ -3889,126 +4027,6 @@ function isCodeIndexedTarget(filePath) {
   }
 
   return /(?:^|\/)(?:src|test|tests|app|lib|components|pages|screens|layouts|composables|api|routes?|controllers?|services?|db|database|migrations?|prisma|SQL)\//i.test(normalized);
-}
-
-async function deriveVerificationPlan({
-  rootDir = process.cwd(),
-  intent = '',
-  targetFile = null,
-  taskType = null,
-  contextResult = null,
-  skillIds = [],
-  fingerprintEntries = [],
-  pkg = null,
-} = {}) {
-  const absoluteRoot = path.resolve(rootDir);
-  const context = contextResult ?? await resolveContext({
-    rootDir: absoluteRoot,
-    intent,
-    targetFile,
-    taskType,
-  });
-
-  const resolvedPkg = pkg ?? await readPackageJson(absoluteRoot);
-  const scripts = resolvedPkg?.scripts && typeof resolvedPkg.scripts === 'object' ? resolvedPkg.scripts : {};
-  const packageManager = detectPackageManager({ fingerprintEntries, pkg: resolvedPkg });
-  const primaryTargets = unique([
-    ...(context?.primaryTargets ?? []),
-    ...(targetFile ? [targetFile] : []),
-  ]);
-  const relatedTests = unique([
-    ...(context?.relatedTests ?? []),
-    ...(targetFile && /\.(test|spec)\./.test(targetFile) ? [targetFile] : []),
-  ]);
-  const commands = [];
-  const fallbackCommands = [];
-  const reasons = [];
-  const notes = [];
-  const docsOnly = primaryTargets.length > 0
-    && primaryTargets.every((filePath) => filePath.startsWith('docs/'));
-  const risky = context?.taskType === 'non-trivial'
-    || skillIds.some((skillId) => ['discover-security', 'repo-maintenance'].includes(skillId));
-
-  let mode = 'minimal';
-
-  if (docsOnly) {
-    mode = 'docs-only';
-    reasons.push('docsOnly');
-    if (scripts.lint) {
-      fallbackCommands.push(buildScriptCommand(packageManager, 'lint'));
-    }
-    notes.push('Docs-focused change: prefer docs syntax/format verification if available; broad test runs are not the default.');
-  } else {
-    if (relatedTests.length > 0) {
-      mode = 'targeted-tests-first';
-      reasons.push('relatedTests');
-      if (scripts.test) {
-        for (const testFile of relatedTests.slice(0, 2)) {
-          commands.push(buildScriptCommand(packageManager, 'test', [testFile]));
-        }
-      } else {
-        notes.push(`Run related tests first: ${relatedTests.slice(0, 2).join(', ')}`);
-      }
-    }
-
-    if (risky) {
-      reasons.push('riskySkillOrTask');
-      if (scripts.test) {
-        fallbackCommands.push(buildScriptCommand(packageManager, 'test'));
-      }
-    }
-
-    if (scripts.lint) {
-      fallbackCommands.push(buildScriptCommand(packageManager, 'lint'));
-    }
-    if (scripts.typecheck) {
-      fallbackCommands.push(buildScriptCommand(packageManager, 'typecheck'));
-    }
-
-    if (commands.length === 0 && scripts.test && risky) {
-      mode = 'broader-verification';
-      reasons.push('highRiskFallback');
-      commands.push(buildScriptCommand(packageManager, 'test'));
-    }
-
-    // Non-empty floor (RULES.md test-selection §3): when nothing targeted and
-    // no fallback resolved, the plan must still route the broadest test
-    // script the project declares — an empty selection is never permitted.
-    if (commands.length === 0 && fallbackCommands.length === 0) {
-      const floorScript = scripts['test:release-core'] ? 'test:release-core' : (scripts.test ? 'test' : null);
-      if (floorScript) {
-        reasons.push('nonEmptyFloor');
-        fallbackCommands.push(buildScriptCommand(packageManager, floorScript));
-      }
-    }
-  }
-
-  if (commands.length === 0 && fallbackCommands.length === 0) {
-    notes.push('Match verification effort to scope; no project test/lint/typecheck scripts were detected.');
-  }
-
-  const summarizedContext = summarizeContext(context);
-  const primaryCommandList = unique(commands);
-  const fallbackCommandList = unique(fallbackCommands.filter((command) => !primaryCommandList.includes(command)));
-  const reasonList = unique(reasons);
-
-  return {
-    taskType: context?.taskType ?? taskType ?? 'simple',
-    packageManager,
-    mode,
-    commands: primaryCommandList,
-    fallbackCommands: fallbackCommandList,
-    reasons: reasonList,
-    notes: unique(notes),
-    executionPolicy: deriveExecutionPolicy({
-      taskType: context?.taskType ?? taskType ?? 'simple',
-      mode,
-      commands: primaryCommandList,
-      fallbackCommands: fallbackCommandList,
-      reasons: reasonList,
-      context: summarizedContext,
-    }),
-  };
 }
 
 function summarizeContext(contextResult) {
@@ -4087,7 +4105,7 @@ function deriveNextAction({ activeSkills = [], contextRecommendation = null, ver
   };
 }
 
-function deriveDelegationRecommendation({
+export function deriveDelegationRecommendation({
   activeSkills = [],
   routingContext = {},
   contextRecommendation = null,
@@ -4300,7 +4318,7 @@ export function deriveTypedDelegationAdvice({
   };
 }
 
-function delegationRiskFloorSignals(routeSummary) {
+export function delegationRiskFloorSignals(routeSummary) {
   const codes = routeSummary?.riskFloor?.codes;
   return Array.isArray(codes) ? codes : [];
 }
@@ -4530,7 +4548,8 @@ export function buildRouteSummary({
     executionScores,
     executionCandidates,
   });
-  const executionContract = applyTaskSemantics(buildExecutionContract(executionMode), classifyTaskSemantics({ promptText: routingContext.lastExplicitUserPromptText || routingContext.promptText, targetFile: routingContext.targetFile }));
+  // v4 M1: one canonical ExecutionPlan (contract + task semantics + planVersion).
+  const executionContract = buildExecutionPlan({ executionMode, promptText: routingContext.lastExplicitUserPromptText || routingContext.promptText, targetFile: routingContext.targetFile });
   const continuousExecution = buildContinuousExecutionPolicy(autonomyLevel);
   const tierLane = buildTierLane({ modelTier: executionContract?.modelTier ?? null });
   const completionState = buildCompletionState({
@@ -4728,83 +4747,22 @@ export function buildRouteSummary({
   };
 }
 
-// Execution-ledger.mjs mirrors this policy for its Stop gate; the two must stay aligned.
-// MAX_CONTINUATIONS (6) below is the same constant the ledger enforces for bounded modes.
-function buildContinuousExecutionPolicy(autonomyLevel) {
+export function buildContinuousExecutionPolicy(autonomyLevel) {
   if (autonomyLevel === 'vibecode') {
     return {
       enabled: true,
       stopOn: ['completion-evidence', 'genuine-blocker', 'dangerous-command-decision'],
-      maxContinuations: null,
     };
   }
-  return { enabled: false, maxContinuations: 6 };
+  return { enabled: false };
 }
 
-function deriveContextMode(taskType) {
+export function deriveContextMode(taskType) {
   if (taskType === 'trivial' || taskType === 'simple') return 'LITE';
   if (taskType === 'non-trivial' || taskType === 'shared-simple') return 'FULL';
   return null;
 }
-
-// <lane-signals:begin> Folded-text lane cues shared by deriveExecutionScores/deriveExecutionMode.
-// Three copies (taskRouting.js, route-task.mjs, skill-router.sh) — keep this block identical.
-function foldLaneText(text) {
-  return String(text || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\u0111/g, 'd');
-}
-
-// A mechanical edit names its own change: a typo/punctuation fix, "from <n> to <m>" constant bump or
-// a flag flip. A bare "fix" verb on such a request is not a failure signal.
-function hasMechanicalEditCue(text) {
-  const f = foldLaneText(text);
-  return /\b(?:typos?|misspell\w*|spelling|chinh\s+ta)\b/.test(f)
-    || /\b(?:from|tu)\s+(?:\d[\w.%]*|"[^"\n]*"|'[^'\n]*')\s+(?:to|len|thanh|xuong|sang)\s+(?:\d[\w.%]*|"[^"\n]*"|'[^'\n]*')/.test(f)
-    || (/\b(?:flip|toggle|turn\s+(?:on|off)|bat|tat)\b/.test(f) && /\b(?:flag|switch|option|toggle)\b/.test(f))
-    || /\b(?:flag|option|setting)\b[^.\n]{0,30}\b(?:to|thanh)\s+(?:true|false)\b/.test(f)
-    || /\b(?:them|xoa|bo|add|remove|drop)\s+(?:a\s+|the\s+)?(?:dau\s+(?:cham|phay|hai\s+cham|ngoac)|period|comma|colon|semicolon|trailing\s+(?:comma|space|period))\b/.test(f);
-}
-
-// The cause is not known yet: a why-question, intermittent/hanging/leaking symptoms, an explicit ask to investigate.
-function hasUnknownCauseCue(text) {
-  const f = foldLaneText(text);
-  return /\b(?:why|tai\s+sao|vi\s+sao|nguyen\s+nhan|root\s+cause|investigat\w*|dieu\s+tra|tim\s+(?:ra|hieu)|figure\s+out|work\s+out|find\s+out|diagnos\w*|leak(?:s|ing|ed)?|ro\s+ri|hangs|hanging|hung|freez\w*|stall\w*|deadlock\w*|treo|intermittent\w*|sporadic\w*|flaky|thinh\s+thoang|chap\s+chon|only\s+on\s+ci|on\s+ci\s+but|tren\s+ci\s+nhung|passes?\s+(?:locally|on\s+my)|chua\s+ro)\b/.test(f);
-}
-
-function hasFailureSymptomCue(text) {
-  const f = foldLaneText(text);
-  return /\b(?:fail\w*|crash\w*|hangs?|hung|treo|leak(?:s|ing|ed)?|ro\s+ri|stall\w*|freez\w*|slow|cham|errors?|loi|exception|flaky|intermittent\w*|thinh\s+thoang|climb\w*|grow\w*|tang\s+dan|timeouts?|khong\s+(?:chay|hoat\s+dong))\b/.test(f);
-}
-
-// Analysis-first: what would a change touch / which callers break / upgrade plan / enumerate users before removal.
-function hasImpactAnalysisCue(text) {
-  const f = foldLaneText(text);
-  const hypo = /\b(?:if|when|once|before|neu|khi|truoc\s+khi)\b[^.?\n]{0,60}\b(?:renam\w*|drop\w*|remov\w*|delet\w*|deprecat\w*|upgrad\w*|migrat\w*|replac\w*|chang\w*|bump\w*|swap\w*|split|merge|move|doi|bo|xoa|nang|thay|chuyen|tach|gop)\b/.test(f);
-  const plan = /\b(?:upgrade|migration|migrate|nang\s+cap)\b/.test(f) && /\b(?:plan|map|list|check|break|affected|ke\s+hoach|kiem\s+tra|liet\s+ke|anh\s+huong)\b/.test(f);
-  const effect = /\b(?:break|breaks|affect\w*|impact\w*|ripple|downstream|touch)\b/.test(f);
-  return /\bwhat\s+(?:else\s+)?(?:would|will|could|might|may)\s+(?:that|it|this|they)\s+(?:touch|affect|break|impact|change|hit)\b/.test(f)
-    || /\bwhat\s+(?:could|would|might|may|will)\s+break\b/.test(f)
-    || (effect && /\b(?:which|what|who|list|map|enumerate|identify)\b/.test(f) && (hypo || plan))
-    || /\b(?:neu|khi)\b[^.?\n]{0,60}\banh\s+huong\b/.test(f)
-    || /\bnang\s+(?:cap\s+)?[^.?\n]{1,40}?\s+(?:len|toi|sang)\s+[^.?\n]*\b(?:kiem\s+tra|anh\s+huong|break)\b/.test(f)
-    || (/\b(?:liet\s+ke|list|enumerate|find\s+all|show\s+all)\b[^.?\n]{0,60}\b(?:cho|noi|usages?|uses|users?|callers?|call\s*sites?|references?|consumers?|dependents?)\b/.test(f)
-      && /\b(?:truoc\s+khi|before)\b[^.?\n]*\b(?:drop|remove|delete|deprecat\w*|rename|bo|xoa|doi\s+ten)\b/.test(f))
-    || /\bmap\s+out\b[^.?\n]*\b(?:tables?|services?|modules?|dependenc\w+|involved|touch\w*|depend\w*)\b/.test(f)
-    || /\b(?:renam\w*|doi\s+ten)\b[^.?\n]*\b(?:everywhere|across\s+the\s+(?:repo|codebase)|khap\s+noi)\b/.test(f);
-}
-
-// Release / ship chain: publish, cut a release, push a tag, or verify before shipping.
-function hasReleaseOrderCue(text) {
-  const f = foldLaneText(text);
-  return /\bnpm\s+publish\b|\bpublish\b[^.\n]{0,30}\b(?:npm|registry)\b|\b(?:phat\s+hanh|xuat\s+ban)\b/.test(f)
-    || /\b(?:cut|tag|prepare|make|tao|chuan\s+bi)\s+(?:the\s+|a\s+|new\s+|1\s+)?(?:release|ban\s+phat\s+hanh)\b/.test(f)
-    || /\bpush\s+(?:the\s+)?tags?\b|\bgit\s+tag\b|\bship\s+it\b/.test(f)
-    || /\b(?:then|and\s+then|roi|sau\s+do)\s+(?:ship|release|publish|deploy)\b/.test(f)
-    || (/\b(?:truoc\s+khi|before)\s+(?:we\s+|i\s+)?(?:ship|release|publish|merge|deploy|len\s+prod\w*|dua\s+len)\b/.test(f)
-      && /\b(?:verify|verification|kiem\s+tra|check|test|tests|review|audit|soat|validate|run|chay)\b/.test(f));
-}
-// <lane-signals:end>
-
-function deriveExecutionScores({
+export function deriveExecutionScores({
   promptText = '',
   commandText = '',
   targetFile = null,
@@ -5201,7 +5159,7 @@ export function classifyAdvisorRequest({ promptText = '', commandText = '' } = {
 // "chính" (main/exactly) -> chinh (chỉnh), "Việt" -> viet (viết), "đợi/đời/đối/đội/đôi/đói" -> doi (đổi),
 // "cháy/chảy" -> chay (chạy), "sữa" -> sua (sửa), "thèm" -> them (thêm). Mask the toned non-verbs BEFORE
 // folding, so "Cái này là gì, tại sao…" is not read as an install order (3.4.81 telemetry audit).
-function maskTonedNonVerbs(text = '') {
+export function maskTonedNonVerbs(text = '') {
   return String(text ?? '').normalize('NFC')
     .replace(/(?<![\p{L}\p{N}_])(?:cái|cải|cãi|chính|việt|cháy|chảy|đợi|đời|đối|đội|đôi|đói|sữa|thèm)(?![\p{L}\p{N}_])/giu, ' _ ');
 }
@@ -5216,10 +5174,10 @@ function maskTonedNonVerbs(text = '') {
 // a noun ("the build"), unless a light verb stands before the determiner ("do the build", "finish that update").
 // Destructive verbs (x\u00f3a, delete, drop, reset) are deliberately not in this set.
 // Three copies (taskRouting.js, route-task.mjs, skill-router.sh) \u2014 keep them identical.
-function softenEnglishNouns(text = '') {
+export function softenEnglishNouns(text = '') {
   return String(text).replace(/(?<!\b(?:do|does|doing|perform|finish|complete|handle|start|get|try)\s+)\b(the|a|an|any|this|that|these|those|my|our|your|its|their|his|her)\s+(?:implement|apply|update|modify|add|create|ship|deliver|fix|refactor|rename|change|write|build|make|install|run|deploy|execute|edit)\b/gi, '$1 _ ');
 }
-function softenAmbiguousVerbs(folded = '') {
+export function softenAmbiguousVerbs(folded = '') {
   const PREV = new Set(['cua', 'viec', 'su', 'khi', 'dang']);
   const PARTICLE = new Set(['di', 'luon', 'ngay', 'giup', 'gium', 'ho', 'nhe']);
   const COMPLEMENT = new Set(['lau', 'mai', 'hoai', 'cham', 'nhanh', 'xong', 'roi', 'duoc', 'qua', 'rat', 'hoi', 'ne']);
@@ -5245,7 +5203,7 @@ function softenAmbiguousVerbs(folded = '') {
   });
 }
 // The shared predicate: does any ambiguous verb in this text still stand as an order?
-function ambiguousVerbOrder(text = '') {
+export function ambiguousVerbOrder(text = '') {
   const folded = maskTonedNonVerbs(text).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\u0111/g, 'd');
   return /\b(?:chay|tao|cai)\b/.test(softenAmbiguousVerbs(folded));
 }
@@ -5505,7 +5463,7 @@ function deriveExecutionMode({
   return applySafeUpwardBias(candidates, 'local-build');
 }
 
-function buildExecutionModeCandidates({
+export function buildExecutionModeCandidates({
   promptText = '',
   commandText = '',
   targetFile = null,
@@ -5571,7 +5529,7 @@ function buildExecutionModeCandidates({
     .sort((a, b) => b.score - a.score || executionModeRank(a.mode) - executionModeRank(b.mode));
 }
 
-function applySafeUpwardBias(candidates = [], fallbackMode = 'local-build') {
+export function applySafeUpwardBias(candidates = [], fallbackMode = 'local-build') {
   const [topCandidate, competingCandidate] = candidates;
   if (!topCandidate) {
     return fallbackMode;
@@ -5670,7 +5628,7 @@ function buildApproachSelectorResult({
 }
 
 
-function buildContinuationState({
+export function buildContinuationState({
   nextActionType = null,
   completionState = null,
 } = {}) {
@@ -5781,7 +5739,7 @@ function resolveEscalationSettings(config = null) {
  * The reason is prefixed `stuck-risk:` / `risk-floor:` so consumers can tell the kinds apart from
  * repeat-count escalation. `complexityEvidence` is the only input that may ask for High effort.
  */
-function computeEscalation({
+export function computeEscalation({
   modelTier = null,
   repeatCount = null,
   config = null,
@@ -6013,62 +5971,6 @@ function applyRescueBiasToRouteSummary(routeSummary = null) {
   return routeSummary;
 }
 
-function deriveExecutionPolicy({
-  taskType = 'simple',
-  mode = 'minimal',
-  commands = [],
-  fallbackCommands = [],
-  reasons = [],
-  context = {},
-  autonomyLevel = 'balanced',
-} = {}) {
-  const relatedTests = context.relatedTests ?? [];
-  const sharedAbstractions = context.sharedAbstractions ?? [];
-  const docsOnly = mode === 'docs-only' || reasons.includes('docsOnly');
-  const risky = taskType === 'non-trivial'
-    || reasons.includes('riskySkillOrTask')
-    || reasons.includes('highRiskFallback');
-  const hasPrimaryCommands = commands.length > 0;
-  const hasTargetedPrimaryCommands = mode === 'targeted-tests-first' && hasPrimaryCommands;
-  const sharedScope = sharedAbstractions.length > 0;
-  const noRelatedTests = relatedTests.length === 0;
-  const broadOnlyPrimary = hasPrimaryCommands && !hasTargetedPrimaryCommands && noRelatedTests;
-  const isConservative = autonomyLevel === 'conservative';
-  const isFreeRun = autonomyLevel === 'free-run';
-  const requiresHumanConfirmationForBroadOrRisky = !isFreeRun && risky && broadOnlyPrimary;
-  const shouldAutoRunPrimaryCommands = hasPrimaryCommands && !docsOnly && !requiresHumanConfirmationForBroadOrRisky;
-  const shouldEscalateToFallbacks = !docsOnly && fallbackCommands.length > 0 && (risky || sharedScope);
-  const shouldAutoRunFallbacks = shouldEscalateToFallbacks && !requiresHumanConfirmationForBroadOrRisky && !isConservative;
-
-  let policyMode = 'recommend-only';
-  if (docsOnly) {
-    policyMode = 'docs-light';
-  } else if (hasTargetedPrimaryCommands && shouldEscalateToFallbacks) {
-    policyMode = 'auto-run-targeted-then-fallback';
-  } else if (hasTargetedPrimaryCommands) {
-    policyMode = 'auto-run-targeted';
-  } else if (requiresHumanConfirmationForBroadOrRisky) {
-    policyMode = 'confirm-then-broad';
-  } else if (shouldAutoRunPrimaryCommands) {
-    policyMode = 'auto-run-primary';
-  }
-
-  return {
-    policyMode,
-    shouldAutoRunPrimaryCommands,
-    shouldAutoRunTargetedVerification: hasTargetedPrimaryCommands && shouldAutoRunPrimaryCommands,
-    shouldEscalateToFallbacks,
-    shouldAutoRunFallbacks,
-    requiresHumanConfirmationForBroadOrRisky,
-    preferredOrder: [...commands, ...fallbackCommands],
-    reasons: unique([
-      ...reasons,
-      sharedScope ? 'sharedScope' : null,
-      noRelatedTests ? 'noRelatedTests' : null,
-    ]),
-  };
-}
-
 function deriveContextIntent({ promptText, commandText, targetFile, selectedIds }) {
   if (promptText.trim()) return promptText.trim();
   if (commandText.includes('triage.mjs')) return `debug ${commandText.trim()}`.trim();
@@ -6096,6 +5998,13 @@ function inferTaskType({ promptText, commandText, selectedIds, targetFile = null
     || selectedIds.includes('repo-maintenance')
     || /\b(auth|security|token|permission|secret|migration|uninstall|delete all|drop table|race|flaky|timeout)\b/.test(lower)
   ) {
+    return 'non-trivial';
+  }
+  // Exact-copy / environment-parity asks ("y chang QAS", "giống hệt", identical, QAS→PRD) must
+  // miss nothing: route them non-trivial so the project docs/code map load before the inventory.
+  if (/(?<![a-z0-9_])(?:y (?:chang|het|hệt)|giống hệt|giong het)(?![a-z0-9_])|\b(?:identical|exact) (?:copy|replica|clone) of\b|\b(?:schema|data|env(?:ironment)?) parity\b|\b(?:qas|uat|staging|sit)\s*(?:->|→|sang|to|qua)\s*(?:prd|prod|production)\b/.test(lower)
+    && (!/\?\s*$|^\s*(?:why|what|how|when|where|which|is|are|does|do|did|can|tại sao|vì sao|sao)(?![\p{L}\p{N}_])/u.test(lower)
+      || /(?<![\p{L}\p{N}_])(?:create|make|copy|clone|build|migrate|deploy|sync|generate|add|tạo|làm|chuyển|đồng bộ|nhân bản|sao chép)(?![\p{L}\p{N}_])/u.test(lower))) {
     return 'non-trivial';
   }
 
@@ -6128,12 +6037,12 @@ function buildHelperCommand({ commandNamespace = '.claude', scriptName, intent =
 }
 
 
-function isTestLikeFile(filePath) {
+export function isTestLikeFile(filePath) {
   return /\.(test|spec)\.[a-z0-9]+$/i.test(filePath)
     || /(^|\/)(?:__tests__|tests?|specs?)\//i.test(filePath);
 }
 
-function summarizeCompactList(values, limit = 2) {
+export function summarizeCompactList(values, limit = 2) {
   const normalized = unique(values);
   return {
     items: normalized.slice(0, limit),
@@ -6141,7 +6050,7 @@ function summarizeCompactList(values, limit = 2) {
   };
 }
 
-function countDelegationContextBreadth(preview = {}) {
+export function countDelegationContextBreadth(preview = {}) {
   return unique([
     ...(preview.primaryTargets ?? []),
     ...(preview.analogFiles ?? []),
@@ -6182,44 +6091,8 @@ function compactHelperHint(command) {
   return parts.join(' ');
 }
 
-function stripShellQuotes(value) {
+export function stripShellQuotes(value) {
   return String(value ?? '').replace(/^['"]|['"]$/g, '');
-}
-
-async function readPackageJson(rootDir) {
-  try {
-    const raw = await fs.readFile(path.join(rootDir, 'package.json'), 'utf8');
-    return JSON.parse(raw);
-  } catch {
-    return null;
-  }
-}
-
-function detectPackageManager({ fingerprintEntries = [], pkg = null } = {}) {
-  const declaredPackageManager = getDeclaredPackageManager(pkg);
-  if (declaredPackageManager) return declaredPackageManager;
-
-  const existingFiles = new Set(
-    fingerprintEntries
-      .filter((entry) => entry && entry.mtimeMs !== null)
-      .map((entry) => entry.filePath),
-  );
-
-  const checks = [
-    ['pnpm-lock.yaml', 'pnpm'],
-    ['yarn.lock', 'yarn'],
-    ['bun.lockb', 'bun'],
-    ['bun.lock', 'bun'],
-    ['package-lock.json', 'npm'],
-  ];
-
-  for (const [lockFile, pm] of checks) {
-    if (existingFiles.has(lockFile)) {
-      return pm;
-    }
-  }
-
-  return 'npm';
 }
 
 async function readProjectVerificationFingerprint(rootDir) {
@@ -6255,6 +6128,9 @@ async function readProjectVerificationFingerprint(rootDir) {
         'bun.lockb',
         'bun.lock',
       ];
+  // V5-16: Cargo policy files change the derived cargo commands (--locked,
+  // cargo +<channel>), so they key the cached plan too.
+  trackedFiles.push('Cargo.toml', 'Cargo.lock', 'rust-toolchain', 'rust-toolchain.toml');
 
   for (const relativePath of trackedFiles) {
     const absolutePath = path.join(rootDir, relativePath);
@@ -6274,6 +6150,11 @@ async function readProjectVerificationFingerprint(rootDir) {
     }
   }
 
+  // V5-16: nested crate manifests/locks/toolchains shape the cargo plan (walked only for a Rust root).
+  if (entries.some((e) => e.filePath === 'Cargo.toml' && e.mtimeMs !== null)) {
+    entries.push(...await nestedCargoFingerprintEntries(rootDir));
+  }
+
   return {
     pkg,
     entries,
@@ -6288,17 +6169,6 @@ function getDeclaredPackageManager(pkg = null) {
   if (declared.startsWith('bun')) return 'bun';
   if (declared.startsWith('npm')) return 'npm';
   return null;
-}
-
-function buildScriptCommand(packageManager, scriptName, args = []) {
-  const filteredArgs = args.filter(Boolean);
-  if (packageManager === 'npm') {
-    if (scriptName === 'test') {
-      return ['npm', 'test', filteredArgs.length > 0 ? '--' : '', ...filteredArgs].filter(Boolean).join(' ');
-    }
-    return ['npm', 'run', scriptName, filteredArgs.length > 0 ? '--' : '', ...filteredArgs].filter(Boolean).join(' ');
-  }
-  return [packageManager, scriptName, ...filteredArgs].join(' ');
 }
 
 function normalizeRelativeFile(rootDir, rawFilePath) {
@@ -6318,7 +6188,7 @@ function normalizeRelativeFile(rootDir, rawFilePath) {
   return trimmed.replace(/^\.\/+/, '').replaceAll('\\', '/');
 }
 
-async function pathExists(filePath) {
+export async function pathExists(filePath) {
   try {
     await fs.access(filePath);
     return true;
@@ -6327,7 +6197,7 @@ async function pathExists(filePath) {
   }
 }
 
-function unique(values) {
+export function unique(values) {
   return [...new Set(values.filter(Boolean))];
 }
 
@@ -6399,12 +6269,19 @@ function buildResolveContextRequestKey({
   });
 }
 
+// G22: the owner's autonomy level steers the verification execution policy (conservative keeps the
+// confirm-first ask), so the CLI/Codex route reads it from the merged config like the Claude hook does.
+function resolveAutonomyLevel(config) {
+  return String(config?.autonomy?.level || 'balanced').trim();
+}
+
 function buildVerifyContextRequestKey({
   indexGeneratedAtMs = null,
   projectFingerprint = '',
   intent = '',
   targetFile = null,
   taskType = null,
+  autonomyLevel = 'balanced',
 } = {}) {
   return buildCompactMachineKey('verify-v1', {
     indexGeneratedAtMs,
@@ -6412,6 +6289,8 @@ function buildVerifyContextRequestKey({
     intent: String(intent || '').trim(),
     targetFile: String(targetFile || '').trim(),
     taskType: String(taskType || '').trim(),
+    // Same key shape as verify-context.mjs: a cached plan never bleeds across autonomy levels.
+    autonomyLevel: String(autonomyLevel || 'balanced').trim(),
   });
 }
 
@@ -6423,9 +6302,14 @@ function buildRouteRequestKey({
   routingContext = {},
   previousContextSnapshot = null,
   recentOutputSnapshot = null,
+  autonomyLevel = 'balanced',
+  playbookTiers = null,
 } = {}) {
   return buildCompactMachineKey('route-v3', {
     commandNamespace,
+    playbookTiers,
+    // G22: the execution policy depends on the owner's autonomy level — never replay a route cached under another level.
+    autonomyLevel: String(autonomyLevel || 'balanced').trim(),
     indexGeneratedAtMs,
     projectFingerprint,
     previousContextFingerprint: previousContextSnapshot?.fingerprint ?? null,
@@ -6548,8 +6432,15 @@ function compactRouteCacheState(sharedState = {}) {
   return compactState;
 }
 
+// Route memory written by an older UKit may name a retired skill; map it to its tombstone replacement.
+function normalizeRetiredSkillState(state) {
+  return state && typeof state === 'object' && Array.isArray(state.activeSkills)
+    ? { ...state, activeSkills: normalizeSkillList(state.activeSkills) }
+    : state;
+}
+
 function compactActiveSkills(activeSkills = []) {
-  return activeSkills.map((item) => ({
+  return normalizeSkillList(activeSkills).map((item) => ({
     id: item.id,
   }));
 }
@@ -6708,6 +6599,11 @@ export function compactRouteSummary(routeSummary = null) {
       ...(routeSummary.escalatedVerificationDepth != null ? {
         escalatedVerificationDepth: routeSummary.escalatedVerificationDepth,
       } : {}),
+      // The escalation is a lease (attempts + TTL); without it on disk a reader cannot tell a live
+      // escalation from a spent one (the dispatch hook and the next emission's preserve both need it).
+      ...(routeSummary.escalationLease && typeof routeSummary.escalationLease === 'object' ? {
+        escalationLease: routeSummary.escalationLease,
+      } : {}),
     } : {}),
     // FR-005: riskEscalation is the Stop-gate carrier (FR-006) — it must survive
     // skill-router-state.json compaction. Conditional spread keeps stage-off
@@ -6813,7 +6709,8 @@ export function buildOrchestrationAudit(routeSummary = null, env = process.env) 
     requestedEffort: lane.effort ?? null,
     effortBinding: lane.effortBinding ?? null,
     effectiveEffort: env?.CLAUDE_EFFORT || 'UNKNOWN',
-    effectiveModel: 'UNKNOWN',
+    // v4 M2: observed from the host transcript (last served assistant model), else UNKNOWN.
+    effectiveModel: routeSummary?.historySignals?.observedModel || 'UNKNOWN',
   };
 }
 
@@ -6845,6 +6742,7 @@ function buildRouteAuditEntry({ route = null, state = null } = {}) {
     taskInstanceId: state?.taskInstanceId ?? null,
     taskIdOrigin: state?.taskIdOrigin ?? null,
     taskKind: routeSummary?.executionContract?.taskKind ?? null,
+    planVersion: routeSummary?.executionContract?.planVersion ?? null,
     contractOrigin: state?.contractOrigin ?? null,
     adapter: routingContext.adapter ?? 'claude',
     promptFingerprint: stableMachineDigest({
@@ -7158,6 +7056,8 @@ export async function appendRouteAuditEntry(filePath, entry) {
   if (!entry || typeof entry !== 'object') {
     return;
   }
+  // v4 M2 S2: worker/handoff lane requests also land in the bounded dispatch record.
+  await recordDispatchFromAudit(filePath, entry);
   // The sandbox starts without .ukit/storage/cache. Create it before the
   // sidecar append and lock acquisition; otherwise both fail with ENOENT.
   await fs.mkdir(path.dirname(filePath), { recursive: true });

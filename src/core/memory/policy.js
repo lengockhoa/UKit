@@ -97,5 +97,13 @@ export function eligible(record, context = {}, policy = {}) {
     }
   }
 
+  // V5-17: a task-scope record bound to one task (meta.taskId) is never served
+  // to a caller that names a different task. Unbound records and callers that
+  // name no task keep the previous behaviour.
+  if (record.scope === 'task' && typeof context.taskId === 'string' && context.taskId
+      && typeof record.meta?.taskId === 'string' && record.meta.taskId !== context.taskId) {
+    return deny('task-mismatch');
+  }
+
   return { ok: true, reason: 'ok' };
 }
