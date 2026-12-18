@@ -3,12 +3,17 @@
 // sentence reads "Keep legitimate custom settings and ownership protections effective along event
 // identity and current operation provenance": a setting can only be dropped along a path that consumes
 // it. The test enumerates EVERY .ukit/storage/config.json read site transitively reachable from the
-// real named modules (scripts/release/verify-release.mjs + src/core/installJournal.js) — both
-// enumerated sets are EMPTY — and then drives the real entry points: the real install journal
+// real named modules with the repaired walker (non-literal dynamic imports + indirection): the
+// installJournal.js closure is genuinely site-free, but verify-release.mjs:167's non-literal dynamic
+// import (pathToFileURL(path.join(rootDir, 'template_project/.claude/ukit/index/test-batches.mjs')))
+// reaches test-batches.mjs's closure, which contains REAL config.json read sites (uve.mjs:829
+// semanticEnabledIn — the audit-named site — plus uve-resources.mjs:256, semantic-lane.mjs and
+// unic-decision.mjs). The tests then drive the real entry points: the real install journal
 // (event identity + operation provenance records) in-process with the builtin fs instrumented, and the
 // REAL verify-release.mjs entry point in a child run (temp candidate repo) with the child's fs
-// instrumented — the verifier's invocation provenance is recorded from UKIT_VERIFY_* env knobs only,
-// and the instrumented run consumes zero config.json bytes. Cases: 2
+// instrumented — the verifier imports only availableMemoryMb from test-batches and its invocation
+// provenance comes from UKIT_VERIFY_* env knobs only, and the (source-agnostic) instrumented run
+// consumes zero config.json bytes: none of the enumerated sites is executed. Cases: 2
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -43,6 +48,15 @@ import { cfgJsonReads, resetCfgReads } from './_cfg-recorder.js';
 
 const ENTRIES_JOURNAL = ['src/core/installJournal.js'];
 const ENTRIES_VERIFY = ['scripts/release/verify-release.mjs'];
+// the TRUE enumerated config.json read-site files over the verify-release closure (audit fix round:
+// the old assertion of zero sites for verify-release.mjs was false — its non-literal dynamic import
+// at line 167 pulls test-batches.mjs, whose closure reaches uve.mjs:829 and other real read sites)
+const VERIFY_SITE_FILES = [
+  'template_project/.claude/ukit/index/lib/semantic-lane.mjs',
+  'template_project/.claude/ukit/index/unic-decision.mjs',
+  'template_project/.claude/ukit/index/uve-resources.mjs',
+  'template_project/.claude/ukit/index/uve.mjs',
+];
 
 afterEach(() => { cleanTmp(); });
 beforeEach(() => { resetCfgReads(); });
@@ -81,7 +95,12 @@ describe('b30 lane cfg: verify-release.mjs + installJournal.js consume zero conf
   });
 
   it('[V5-19:120-verify] the REAL verify-release.mjs entry point records its run identity/provenance and consumes zero config.json reads in a real child run', async () => {
-    expect(enumerateConfigSites(REPO, ENTRIES_VERIFY).sites).toEqual([]);
+    // true closure set: the audit-named uve.mjs:829 (behind verify-release.mjs:167's non-literal
+    // dynamic import into test-batches.mjs) plus the rest of the reachable index-lane reads
+    const { sites } = enumerateConfigSites(REPO, ENTRIES_VERIFY);
+    expect([...new Set(sites.map((s) => s.file))].sort()).toEqual(VERIFY_SITE_FILES);
+    expect(sites.filter((s) => s.file.endsWith('uve.mjs')).map((s) => s.line)).toContain(829);
+    expect(sites.filter((s) => s.file.endsWith('uve-resources.mjs')).map((s) => s.line)).toContain(256);
     // a minimal real candidate repo: the verifier needs a git checkout + package.json
     const root = mkTmp('ukit-b30cfg-verify-');
     const git = (...args) => execFileSync('git', ['-C', root, ...args], { encoding: 'utf8' });

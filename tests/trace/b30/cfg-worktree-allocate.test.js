@@ -3,10 +3,18 @@
 // "Keep legitimate custom settings and ownership protections effective along authorized checkout,
 // admitted master, and ownership": a setting can only be dropped along a path that consumes it. The
 // test enumerates EVERY .ukit/storage/config.json read site transitively reachable from the real named
-// modules (mission/worktree-binding.mjs + index/allocate-task-worktree.mjs) — the enumerated set is
-// EMPTY — and then drives the real allocation/binding path both in-process (real git repo, real linked
-// worktree, real ownership claim) and through the REAL allocate-task-worktree.mjs CLI entry point with
-// the child's builtin fs instrumented, proving zero config.json bytes are consumed. Cases: 2
+// modules (mission/worktree-binding.mjs + index/allocate-task-worktree.mjs) with the repaired walker
+// (config-path-then-read indirection + non-literal dynamic imports): the closure is NOT site-free —
+// worktree-allocation.mjs:6 pulls resumable-run.mjs whose readStageConfig:254 (readJson of
+// buildRuntimePaths().configPath) and resumableRunSourceFingerprint:696 (fs.readFile of
+// runtimePaths.configPath) read the real config.json behind the configPath indirection, and
+// resumable-run.mjs:1508's non-literal dynamic import reaches stop-coordinator.mjs's sites — plus the
+// index-lane sites behind the same graph. The tests then drive the REAL allocation/binding path both
+// in-process (real git repo, real linked worktree, real ownership claim) and through the REAL
+// allocate-task-worktree.mjs CLI entry point with the child's builtin fs instrumented, proving NONE of
+// the enumerated sites is consumed along the driven authorized-checkout/admitted-master/ownership
+// flows: allocateTaskWorktree only uses readTaskClaim/taskClaimsPath (config-free bodies), and both
+// recorders are source-agnostic — any config.json consumption would have been caught. Cases: 2
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -43,6 +51,41 @@ const ENTRIES = [
   'template_project/.claude/ukit/index/allocate-task-worktree.mjs',
 ];
 const CLI = path.join(REPO, 'template_project', '.claude', 'ukit', 'index', 'allocate-task-worktree.mjs');
+// the TRUE enumerated config.json read-site files over the worktree/allocate closure (audit fix round:
+// the old assertion of an EMPTY set was false — the resumable-run configPath-indirection reads, the
+// stop-coordinator sites behind resumable-run:1508's non-literal dynamic import, and the index lane
+// were all missed)
+const WORKTREE_SITE_FILES = [
+  'template_project/.claude/ukit/index/edit-graph.mjs',
+  'template_project/.claude/ukit/index/lib/index-core.mjs',
+  'template_project/.claude/ukit/index/lib/semantic-lane.mjs',
+  'template_project/.claude/ukit/index/route-catalog.mjs',
+  'template_project/.claude/ukit/index/unic-decision.mjs',
+  'template_project/.claude/ukit/index/uve.mjs',
+  'template_project/.claude/ukit/runtime/block-breaker.mjs',
+  'template_project/.claude/ukit/runtime/loop-state.mjs',
+  'template_project/.claude/ukit/runtime/observability-emit.mjs',
+  'template_project/.claude/ukit/runtime/resumable-run.mjs',
+  'template_project/.claude/ukit/runtime/safe-patch-core.mjs',
+  'template_project/.claude/ukit/runtime/sol-advisor.mjs',
+  'template_project/.claude/ukit/runtime/sol-review.mjs',
+  'template_project/.claude/ukit/runtime/stop-coordinator.mjs',
+  'template_project/.claude/ukit/runtime/task-watchdog.mjs',
+  'template_project/.claude/ukit/runtime/token-utils.mjs',
+  'template_project/.claude/ukit/runtime/usage-capture.mjs',
+];
+// the audit-named sites the old walker could not see — now enumerated with their exact lines
+const WORKTREE_KEY_SITES = [
+  { file: 'template_project/.claude/ukit/runtime/resumable-run.mjs', lines: [254, 696] }, // configPath indirection reads
+  { file: 'template_project/.claude/ukit/runtime/token-utils.mjs', lines: [40] }, // configPath descriptor binding
+  { file: 'template_project/.claude/ukit/runtime/stop-coordinator.mjs', lines: [893, 3060, 3307] }, // behind resumable-run:1508 dynamic import
+];
+const expectWorktreeKeySites = (sites) => {
+  for (const k of WORKTREE_KEY_SITES) {
+    const got = sites.filter((s) => s.file === k.file).map((s) => s.line);
+    expect(got).toEqual(expect.arrayContaining(k.lines));
+  }
+};
 
 afterEach(() => { cleanTmp(); });
 beforeEach(() => { resetCfgReads(); });
@@ -65,9 +108,10 @@ function repo() {
 }
 
 describe('b30 lane cfg: worktree-binding.mjs + allocate-task-worktree.mjs consume zero config.json along authorized checkout/admitted master/ownership', () => {
-  it('[V5-15:059] the enumerated config surface is empty and the real in-process allocation + ownership binding consumes zero config reads', async () => {
+  it('[V5-15:059] the enumerated config surface is the TRUE closure set and the real in-process allocation + ownership binding consumes zero config reads', async () => {
     const { sites } = enumerateConfigSites(REPO, ENTRIES);
-    expect(sites).toEqual([]);
+    expect([...new Set(sites.map((s) => s.file))].sort()).toEqual(WORKTREE_SITE_FILES);
+    expectWorktreeKeySites(sites);
     const root = repo();
     resetCfgReads();
     // authorized checkout: the session base is the real HEAD of the real checkout
@@ -93,7 +137,8 @@ describe('b30 lane cfg: worktree-binding.mjs + allocate-task-worktree.mjs consum
 
   it('[V5-15:059-cli] the REAL allocate-task-worktree.mjs CLI entry point consumes zero config.json reads in a real child run', async () => {
     const { sites } = enumerateConfigSites(REPO, ENTRIES);
-    expect(sites).toEqual([]);
+    expect([...new Set(sites.map((s) => s.file))].sort()).toEqual(WORKTREE_SITE_FILES);
+    expectWorktreeKeySites(sites);
     const root = repo();
     const rec = makeChildRecorder(mkTmp('ukit-b30cfg-wtrec-'));
     await new Promise((resolve) => {
