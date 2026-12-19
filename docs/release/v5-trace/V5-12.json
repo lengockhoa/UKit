@@ -272,7 +272,7 @@
     "r257": "test:tests/e2e/journeys/w81InstalledConsumerE.test.js#falls back to the package runtime",
     "r258": "test:tests/bench/w94SpeedCompare.test.js#compares baseline and candidate only at equal workload",
     "r259": "test:tests/e2e/journeys/w81InstalledConsumerE.test.js#platform coverage",
-    "r260": "test:tests/release/publishGuard.test.js#refuses a transcript that never mentions the exact candidate fingerprint",
+    "r260": "test:tests/release/publishGuardReceipt.test.js#refuses a transcript that never mentions the exact candidate fingerprint",
     "r261": "test:tests/release/publishGuard.test.js#refuses candidate drift between the verified run and the current bytes",
     "r262": "test:tests/release/publishGuard.test.js#passes a verified, independently APPROVED candidate with no owner authorization",
     "r263": "test:tests/release/stagedRelease.test.js#publishes to next, verifies next, then promotes, then verifies latest, in order",

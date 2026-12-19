@@ -37,7 +37,7 @@ beforeAll(async () => {
     // metadata without attempting a publish. `npm publish --dry-run` must NOT be used here —
     // it runs package.json#prepublishOnly, which is the 3.4.72 release publish gate and
     // refuses any publication attempt that lacks verification/review/authorization evidence
-    // (gating behavior is covered by tests/release/publishGuard.test.js).
+    // (gating behavior is covered by tests/release/publishGuard*.test.js).
     const { stdout } = await execFileAsync(
       'npm',
       ['pack', '--dry-run', '--json', '--cache', cacheDir],

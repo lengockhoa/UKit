@@ -2286,7 +2286,7 @@
    "to": 764,
    "status": "partial",
    "refs": [
-    "test:tests/release/publishGuard.test.js#loads the verifier --post-publish from a real packed artifact"
+    "test:tests/release/publishGuardWired.test.js#loads the verifier --post-publish from a real packed artifact"
    ],
    "gap": "dist-tag/integrity checks against the real registry not shown in a test"
   },
@@ -2329,7 +2329,7 @@
    "to": 768,
    "status": "partial",
    "refs": [
-    "test:tests/release/publishGuard.test.js#refuses an actual npm publish --dry-run that has no prerequisites",
+    "test:tests/release/publishGuardWired.test.js#refuses an actual npm publish --dry-run that has no prerequisites",
     "doc:docs/release/v5-acceptance-matrix.md"
    ],
    "gap": "separation shown only via guard + docs"
@@ -128593,7 +128593,7 @@
    "to": 463,
    "status": "partial",
    "refs": [
-    "test:tests/release/publishGuard.test.js#is wired as package.json prepublishOnly with the shipped dispatcher, shipped steps and repo-only core excluded"
+    "test:tests/release/publishGuardWired.test.js#is wired as package.json prepublishOnly with the shipped dispatcher, shipped steps and repo-only core excluded"
    ],
    "gap": "publication tooling tested; no recorded V5-01 delivery through it",
    "source": "UKit-v5-ALL-PROMPTS.txt#L27-526"
@@ -128627,7 +128627,7 @@
    "status": "partial",
    "refs": [
     "test:tests/release/publishGuard.test.js#refuses candidate drift between the verified run and the current bytes",
-    "test:tests/release/publishGuard.test.js#is wired as package.json prepublishOnly with the shipped dispatcher, shipped steps and repo-only core excluded"
+    "test:tests/release/publishGuardWired.test.js#is wired as package.json prepublishOnly with the shipped dispatcher, shipped steps and repo-only core excluded"
    ],
    "gap": "audit downgrade: Guard tests prove byte-drift refusal + prepublish wiring only; the required independent review on the exact candidate is not demonstrated.",
    "source": "UKit-v5-ALL-PROMPTS.txt#L27-526"
@@ -129523,7 +129523,7 @@
    "to": 124,
    "status": "partial",
    "refs": [
-    "test:tests/release/publishGuard.test.js#refuses a transcript that never mentions the exact candidate fingerprint",
+    "test:tests/release/publishGuardReceipt.test.js#refuses a transcript that never mentions the exact candidate fingerprint",
     "test:tests/mission/a14SolReviewJourney.test.js#sends master + steering + the real diff"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L530-1029",
@@ -132665,7 +132665,7 @@
    "to": 167,
    "status": "done",
    "refs": [
-    "test:tests/release/publishGuard.test.js#refuses a receipt with no transcript"
+    "test:tests/release/publishGuardReceipt.test.js#refuses a receipt with no transcript"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532"
   },
@@ -134576,7 +134576,7 @@
    "to": 365,
    "status": "done",
    "refs": [
-    "test:tests/release/publishGuard.test.js#refuses an actual npm publish --dry-run that has no prerequisites",
+    "test:tests/release/publishGuardWired.test.js#refuses an actual npm publish --dry-run that has no prerequisites",
     "test:tests/release/stagedRelease.test.js#publishes to next, verifies next, then promotes, then verifies latest, in order"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532"
@@ -134637,7 +134637,7 @@
    "to": 371,
    "status": "partial",
    "refs": [
-    "test:tests/release/publishGuard.test.js#loads the verifier --post-publish from a real packed artifact"
+    "test:tests/release/publishGuardWired.test.js#loads the verifier --post-publish from a real packed artifact"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
    "gap": "audit downgrade: Packed tarball verifier loads without dangling imports; no caller resolution or artifact version check, no consumer install."
@@ -135518,7 +135518,7 @@
    "status": "done",
    "refs": [
     "test:tests/release/publishGuard.test.js#passes a verified, independently APPROVED candidate",
-    "test:tests/release/publishGuard.test.js#refuses REVIEW_PENDING and CHANGES-REQUESTED receipt verdicts; only exactly APPROVED passes"
+    "test:tests/release/publishGuardReceipt.test.js#refuses REVIEW_PENDING and CHANGES-REQUESTED receipt verdicts; only exactly APPROVED passes"
    ],
    "source": "UKit-v5-ALL-PROMPTS.txt#L1033-1532"
   },
@@ -140273,7 +140273,7 @@
    "to": 367,
    "status": "partial",
    "refs": [
-    "test:tests/release/publishGuard.test.js#refuses REVIEW_PENDING and CHANGES-REQUESTED receipt verdicts; only exactly APPROVED passes"
+    "test:tests/release/publishGuardReceipt.test.js#refuses REVIEW_PENDING and CHANGES-REQUESTED receipt verdicts; only exactly APPROVED passes"
    ],
    "gap": "audit downgrade: Review verdict exactness enforced; authorization side of the guard not exercised.",
    "source": "UKit-v5-ALL-PROMPTS.txt#L5560-6059"
@@ -140512,7 +140512,7 @@
    "to": 466,
    "status": "partial",
    "refs": [
-    "test:tests/release/publishGuard.test.js#loads the verifier --post-publish from a real packed artifact"
+    "test:tests/release/publishGuardWired.test.js#loads the verifier --post-publish from a real packed artifact"
    ],
    "gap": "packed artifact loads verifier; contents/source relationship check on the final V5-12 candidate not recorded",
    "source": "UKit-v5-ALL-PROMPTS.txt#L5560-6059"
@@ -140523,7 +140523,7 @@
    "to": 467,
    "status": "done",
    "refs": [
-    "test:tests/release/publishGuard.test.js#refuses a transcript that never mentions the exact candidate fingerprint",
+    "test:tests/release/publishGuardReceipt.test.js#refuses a transcript that never mentions the exact candidate fingerprint",
     "test:tests/release/publishGuard.test.js#refuses candidate drift between the verified run and the current bytes"
    ],
    "gap": "",
@@ -165352,7 +165352,7 @@
    "refs": [
     "test:tests/mission/codexGuard.test.js#refuses a publish while the plan release gates are unmet",
     "test:tests/mission/w33ReleaseAuthority.test.js#a publish grant resolves exactly one action",
-    "test:tests/release/publishGuard.test.js#refuses a transcript that never mentions the exact candidate fingerprint"
+    "test:tests/release/publishGuardReceipt.test.js#refuses a transcript that never mentions the exact candidate fingerprint"
    ],
    "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L4051-4550"
@@ -165364,7 +165364,7 @@
    "status": "partial",
    "refs": [
     "test:tests/mission/codexGuard.test.js#allows before STOP, refuses npm publish and git push after STOP",
-    "test:tests/release/publishGuard.test.js#refuses an actual npm publish --dry-run that has no prerequisites"
+    "test:tests/release/publishGuardWired.test.js#refuses an actual npm publish --dry-run that has no prerequisites"
    ],
    "gap": "audit downgrade: STOP guard and publish guard shown; destructive-operation and service boundaries not exercised.",
    "source": "UKit-v5-ALL-PROMPTS.txt#L4051-4550"
@@ -165468,7 +165468,7 @@
    "status": "done",
    "refs": [
     "test:tests/mission/w33ReleaseAuthority.test.js#a candidate change between grant and publish",
-    "test:tests/release/publishGuard.test.js#refuses a transcript that never mentions the exact candidate fingerprint"
+    "test:tests/release/publishGuardReceipt.test.js#refuses a transcript that never mentions the exact candidate fingerprint"
    ],
    "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L4051-4550"
@@ -165579,7 +165579,7 @@
    "status": "done",
    "refs": [
     "test:tests/release/publishGuard.test.js#passes a verified, independently APPROVED candidate",
-    "test:tests/release/publishGuard.test.js#refuses a transcript that never mentions the exact candidate fingerprint",
+    "test:tests/release/publishGuardReceipt.test.js#refuses a transcript that never mentions the exact candidate fingerprint",
     "test:tests/hooks/executionLedgerReleaseVerify.test.js#printing the runner exit without propagating it cannot mint test-verified"
    ],
    "gap": "",
@@ -165758,7 +165758,7 @@
    "status": "partial",
    "refs": [
     "test:tests/mission/v5DecisionGrantScope.test.js#evidence bound to a different candidate is not a grant for the current one",
-    "test:tests/release/publishGuard.test.js#refuses a transcript that never mentions the exact candidate fingerprint"
+    "test:tests/release/publishGuardReceipt.test.js#refuses a transcript that never mentions the exact candidate fingerprint"
    ],
    "gap": "no test shows mismatched candidate scope at package/publication reconciled before use",
    "source": "UKit-v5-ALL-PROMPTS.txt#L4051-4550"
@@ -167519,7 +167519,7 @@
    "status": "done",
    "refs": [
     "test:tests/mission/codexGuard.test.js#refuses a publish while the plan release gates are unmet",
-    "test:tests/release/publishGuard.test.js#refuses an actual npm publish --dry-run that has no prerequisites"
+    "test:tests/release/publishGuardWired.test.js#refuses an actual npm publish --dry-run that has no prerequisites"
    ],
    "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L4051-4550"
@@ -167741,7 +167741,7 @@
    "to": 384,
    "status": "done",
    "refs": [
-    "test:tests/release/publishGuard.test.js#refuses a transcript that never mentions the exact candidate fingerprint",
+    "test:tests/release/publishGuardReceipt.test.js#refuses a transcript that never mentions the exact candidate fingerprint",
     "test:tests/mission/evidenceBinding.test.js#hashless evidence goes stale with candidate-changed when the candidate differs"
    ],
    "gap": "",
@@ -167754,7 +167754,7 @@
    "status": "done",
    "refs": [
     "test:tests/mission/w33ReleaseAuthority.test.js#the actual publish guard command preserves scope",
-    "test:tests/release/publishGuard.test.js#refuses a transcript that never mentions the exact candidate fingerprint",
+    "test:tests/release/publishGuardReceipt.test.js#refuses a transcript that never mentions the exact candidate fingerprint",
     "test:tests/release/publishGuard.test.js#refuses reordered or renamed phases against the shared verifier step definition"
    ],
    "gap": "",
@@ -168377,7 +168377,7 @@
    "to": 447,
    "status": "partial",
    "refs": [
-    "test:tests/release/publishGuard.test.js#is wired as package.json prepublishOnly with the shipped dispatcher",
+    "test:tests/release/publishGuardWired.test.js#is wired as package.json prepublishOnly with the shipped dispatcher",
     "test:tests/release/publishGuard.test.js#passes a verified, independently APPROVED candidate"
    ],
    "gap": "prepublishOnly wiring exists; no test shows the existing check/review/acceptance entry points run on the integrated candidate",
@@ -168567,7 +168567,7 @@
    "to": 463,
    "status": "partial",
    "refs": [
-    "test:tests/release/publishGuard.test.js#is wired as package.json prepublishOnly with the shipped dispatcher",
+    "test:tests/release/publishGuardWired.test.js#is wired as package.json prepublishOnly with the shipped dispatcher",
     "test:tests/mission/a38ReleaseProofKinds.test.js#a consumer-named requirement stays open until consumer proof is recorded"
    ],
    "gap": "prepublishOnly and release verifier tests; no test runs the repository normal npm publication plus consumer verification",
@@ -168615,7 +168615,7 @@
    "status": "done",
    "refs": [
     "test:tests/release/publishGuard.test.js#passes a verified, independently APPROVED candidate",
-    "test:tests/release/publishGuard.test.js#refuses a transcript that never mentions the exact candidate fingerprint",
+    "test:tests/release/publishGuardReceipt.test.js#refuses a transcript that never mentions the exact candidate fingerprint",
     "test:tests/hooks/executionLedgerReleaseVerify.test.js#printing the runner exit without propagating it cannot mint test-verified"
    ],
    "gap": "",
@@ -168813,7 +168813,7 @@
    "to": 485,
    "status": "partial",
    "refs": [
-    "test:tests/release/publishGuard.test.js#is wired as package.json prepublishOnly with the shipped dispatcher",
+    "test:tests/release/publishGuardWired.test.js#is wired as package.json prepublishOnly with the shipped dispatcher",
     "test:tests/release/publishGuard.test.js#passes a verified, independently APPROVED candidate"
    ],
    "gap": "prepublishOnly and publishGuard cover the final test/review/package conditions; no test checks the level the task requires",
@@ -169465,7 +169465,7 @@
    "to": 63,
    "status": "partial",
    "refs": [
-    "test:tests/release/publishGuard.test.js#records every official phase with native exit 0 and candidate before/after equal to the run candidate"
+    "test:tests/release/publishGuardWired.test.js#records every official phase with native exit 0 and candidate before/after equal to the run candidate"
    ],
    "gap": "a38ReleaseProofKinds and publishGuard check phases; no test verifies invocation, command, config, environment and executed scope for every receipt",
    "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053"
@@ -170077,8 +170077,8 @@
    "to": 122,
    "status": "partial",
    "refs": [
-    "test:tests/release/publishGuard.test.js#refuses a transcript that never mentions the exact candidate fingerprint",
-    "test:tests/release/publishGuard.test.js#binds the review to the cited native message: an unknown message uuid refuses"
+    "test:tests/release/publishGuardReceipt.test.js#refuses a transcript that never mentions the exact candidate fingerprint",
+    "test:tests/release/publishGuardNativeReview.test.js#binds the review to the cited native message: an unknown message uuid refuses"
    ],
    "gap": "publishGuard binds the review to the exact candidate fingerprint; no test binds the review packet to original scope and current steering",
    "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053"
@@ -170238,7 +170238,7 @@
    "to": 138,
    "status": "partial",
    "refs": [
-    "test:tests/release/publishGuard.test.js#refuses a transcript that never mentions the exact candidate fingerprint"
+    "test:tests/release/publishGuardReceipt.test.js#refuses a transcript that never mentions the exact candidate fingerprint"
    ],
    "gap": "no test proves, as a distinct case: \"Treat mismatched source identity or candidate scope at Sol and required independent review gates as a conditio\"",
    "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053"
@@ -170479,7 +170479,7 @@
    "to": 162,
    "status": "partial",
    "refs": [
-    "test:tests/release/publishGuard.test.js#records every official phase with native exit 0 and candidate before/after equal to the run candidate"
+    "test:tests/release/publishGuardWired.test.js#records every official phase with native exit 0 and candidate before/after equal to the run candidate"
    ],
    "gap": "no test locates the established final verification entry and scope",
    "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053"
@@ -170673,7 +170673,7 @@
    "to": 182,
    "status": "partial",
    "refs": [
-    "test:tests/release/publishGuard.test.js#refuses a transcript that never mentions the exact candidate fingerprint",
+    "test:tests/release/publishGuardReceipt.test.js#refuses a transcript that never mentions the exact candidate fingerprint",
     "test:tests/release/publishGuard.test.js#refuses candidate drift between the verified run and the current bytes"
    ],
    "gap": "publishGuard fingerprints the candidate; no test fingerprints source provenance with the final package",
@@ -170699,7 +170699,7 @@
    "status": "partial",
    "refs": [
     "test:tests/release/publishGuard.test.js#passes a verified, independently APPROVED candidate",
-    "test:tests/release/publishGuard.test.js#refuses an actual npm publish --dry-run that has no prerequisites"
+    "test:tests/release/publishGuardWired.test.js#refuses an actual npm publish --dry-run that has no prerequisites"
    ],
    "gap": "no test uses the guard authority for a registry effect",
    "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053"
@@ -172127,8 +172127,8 @@
    "to": 326,
    "status": "partial",
    "refs": [
-    "test:tests/release/publishGuard.test.js#refuses a self-review",
-    "test:tests/release/publishGuard.test.js#requires a separate reviewer agent",
+    "test:tests/release/publishGuardReceipt.test.js#refuses a self-review",
+    "test:tests/release/publishGuardNativeReview.test.js#requires a separate reviewer agent",
     "test:tests/hooks/solReviewConvergence.test.js#solObligations reports legacyDecisionPending + advisory and the completion gate never waits or hands back for Sol"
    ],
    "gap": "solObligations proves the Sol gate is advisory; the policy-required independent review is proven by publishGuard (separate agent, different model)",
@@ -172140,7 +172140,7 @@
    "to": 327,
    "status": "partial",
    "refs": [
-    "test:tests/release/publishGuard.test.js#refuses a transcript that never mentions the exact candidate fingerprint",
+    "test:tests/release/publishGuardReceipt.test.js#refuses a transcript that never mentions the exact candidate fingerprint",
     "test:tests/hooks/solReviewConvergence.test.js#a correct finding accepted + fixed is closed (VERIFIED) and approves"
    ],
    "gap": "no test records the final candidate and accepted disposition together",
@@ -172531,7 +172531,7 @@
    "to": 367,
    "status": "partial",
    "refs": [
-    "test:tests/release/publishGuard.test.js#records every official phase with native exit 0 and candidate before/after equal to the run candidate",
+    "test:tests/release/publishGuardWired.test.js#records every official phase with native exit 0 and candidate before/after equal to the run candidate",
     "test:tests/release/publishGuard.test.js#refuses any phase that did not end in native exit 0"
    ],
    "gap": "audit downgrade: Phases/exits/candidate recorded; gate decision recording not in the cited tests",
@@ -172670,7 +172670,7 @@
    "status": "partial",
    "refs": [
     "test:tests/integration/packageArtifact.test.js#includes every non-excluded file from package.json publish directories in npm pack output",
-    "test:tests/release/publishGuard.test.js#loads the verifier --post-publish from a real packed artifact"
+    "test:tests/release/publishGuardWired.test.js#loads the verifier --post-publish from a real packed artifact"
    ],
    "gap": "no test builds the intended artifact and inspects source/package association",
    "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053"
@@ -173309,7 +173309,7 @@
    "to": 446,
    "status": "partial",
    "refs": [
-    "test:tests/release/publishGuard.test.js#records every official phase with native exit 0 and candidate before/after equal to the run candidate"
+    "test:tests/release/publishGuardWired.test.js#records every official phase with native exit 0 and candidate before/after equal to the run candidate"
    ],
    "gap": "no test records environment, invocation, expected, observed and terminal status for the evaluator",
    "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053"
@@ -173320,7 +173320,7 @@
    "to": 447,
    "status": "partial",
    "refs": [
-    "test:tests/release/publishGuard.test.js#is wired as package.json prepublishOnly with the shipped dispatcher",
+    "test:tests/release/publishGuardWired.test.js#is wired as package.json prepublishOnly with the shipped dispatcher",
     "test:tests/release/publishGuard.test.js#passes a verified, independently APPROVED candidate"
    ],
    "gap": "prepublishOnly runs the publish guard with verification; no test runs existing check/review/acceptance on the integrated candidate",
@@ -173510,7 +173510,7 @@
    "to": 463,
    "status": "partial",
    "refs": [
-    "test:tests/release/publishGuard.test.js#is wired as package.json prepublishOnly with the shipped dispatcher",
+    "test:tests/release/publishGuardWired.test.js#is wired as package.json prepublishOnly with the shipped dispatcher",
     "test:tests/mission/a38ReleaseProofKinds.test.js#a consumer-named requirement stays open until consumer proof is recorded"
    ],
    "gap": "prepublishOnly and proof kinds exist; no test runs the whole publication + consumer process",
@@ -173559,8 +173559,8 @@
    "status": "done",
    "refs": [
     "test:tests/release/publishGuard.test.js#passes a verified, independently APPROVED candidate",
-    "test:tests/release/publishGuard.test.js#refuses a transcript that never mentions the exact candidate fingerprint",
-    "test:tests/release/publishGuard.test.js#refuses a self-review"
+    "test:tests/release/publishGuardReceipt.test.js#refuses a transcript that never mentions the exact candidate fingerprint",
+    "test:tests/release/publishGuardReceipt.test.js#refuses a self-review"
    ],
    "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053"
@@ -173621,7 +173621,7 @@
    "status": "partial",
    "refs": [
     "test:tests/release/publishGuard.test.js#passes a verified, independently APPROVED candidate",
-    "test:tests/release/publishGuard.test.js#refuses an actual npm publish --dry-run that has no prerequisites"
+    "test:tests/release/publishGuardWired.test.js#refuses an actual npm publish --dry-run that has no prerequisites"
    ],
    "gap": "publishGuard gates publish; the real publish happens in a release cycle, no test publishes",
    "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053"
@@ -173767,7 +173767,7 @@
    "to": 485,
    "status": "partial",
    "refs": [
-    "test:tests/release/publishGuard.test.js#is wired as package.json prepublishOnly with the shipped dispatcher"
+    "test:tests/release/publishGuardWired.test.js#is wired as package.json prepublishOnly with the shipped dispatcher"
    ],
    "gap": "prepublishOnly and release verifier check final conditions; no test checks the level the task requires",
    "source": "UKit-v5-ALL-PROMPTS.txt#L4554-5053"
@@ -175180,7 +175180,7 @@
    "to": 142,
    "status": "partial",
    "refs": [
-    "test:tests/release/publishGuard.test.js#is wired as package.json prepublishOnly with the shipped dispatcher"
+    "test:tests/release/publishGuardWired.test.js#is wired as package.json prepublishOnly with the shipped dispatcher"
    ],
    "gap": "verify-release phase list and guard are tested with fake yarn/npm; no test proves the repository release requirements were resolved from real policy",
    "source": "UKit-v5-ALL-PROMPTS.txt#L5057-5556"
@@ -175191,7 +175191,7 @@
    "to": 143,
    "status": "partial",
    "refs": [
-    "test:tests/release/publishGuard.test.js#records every official phase with native exit 0"
+    "test:tests/release/publishGuardWired.test.js#records every official phase with native exit 0"
    ],
    "gap": "phase recording tested with stubbed yarn/npm; no test runs final verification on the real integrated candidate",
    "source": "UKit-v5-ALL-PROMPTS.txt#L5057-5556"
@@ -175202,7 +175202,7 @@
    "to": 144,
    "status": "partial",
    "refs": [
-    "test:tests/release/publishGuard.test.js#refuses an unofficial receipt schema and a candidate/version identity mismatch"
+    "test:tests/release/publishGuardReceipt.test.js#refuses an unofficial receipt schema and a candidate/version identity mismatch"
    ],
    "gap": "fingerprint and version bound by the guard, integrity compared in post-publish; package size and contents are not bound to provenance",
    "source": "UKit-v5-ALL-PROMPTS.txt#L5057-5556"
@@ -175387,7 +175387,7 @@
    "to": 162,
    "status": "partial",
    "refs": [
-    "test:tests/release/publishGuard.test.js#refuses REVIEW_PENDING and CHANGES-REQUESTED receipt verdicts; only exactly APPROVED passes"
+    "test:tests/release/publishGuardReceipt.test.js#refuses REVIEW_PENDING and CHANGES-REQUESTED receipt verdicts; only exactly APPROVED passes"
    ],
    "gap": "approval source is verification + independent APPROVED review (owner grant removed by policy); guard tests cover it but master asks for a recorded owner grant",
    "source": "UKit-v5-ALL-PROMPTS.txt#L5057-5556"
@@ -175398,7 +175398,7 @@
    "to": 163,
    "status": "done",
    "refs": [
-    "test:tests/release/publishGuard.test.js#refuses an unofficial receipt schema and a candidate/version identity mismatch",
+    "test:tests/release/publishGuardReceipt.test.js#refuses an unofficial receipt schema and a candidate/version identity mismatch",
     "test:tests/release/w44PublishProvenance.test.js#a dry-run and a non-latest dist-tag",
     "test:tests/release/w44PublishProvenance.test.js#the decision names the package, version, candidate, channel"
    ],
@@ -175429,7 +175429,7 @@
    "to": 167,
    "status": "partial",
    "refs": [
-    "test:tests/release/publishGuard.test.js#is wired as package.json prepublishOnly with the shipped dispatcher"
+    "test:tests/release/publishGuardWired.test.js#is wired as package.json prepublishOnly with the shipped dispatcher"
    ],
    "gap": "prepublishOnly wiring asserted; no test runs the real npm publish after eligibility",
    "source": "UKit-v5-ALL-PROMPTS.txt#L5057-5556"
@@ -177068,7 +177068,7 @@
    "to": 342,
    "status": "partial",
    "refs": [
-    "test:tests/release/publishGuard.test.js#refuses an unofficial receipt schema and a candidate/version identity mismatch"
+    "test:tests/release/publishGuardReceipt.test.js#refuses an unofficial receipt schema and a candidate/version identity mismatch"
    ],
    "gap": "version/schema identity mismatch refuses; no inspection of exact package contents vs approved identity",
    "source": "UKit-v5-ALL-PROMPTS.txt#L5057-5556"
@@ -177268,7 +177268,7 @@
    "to": 363,
    "status": "done",
    "refs": [
-    "test:tests/release/publishGuard.test.js#refuses an actual npm publish --dry-run that has no prerequisites"
+    "test:tests/release/publishGuardWired.test.js#refuses an actual npm publish --dry-run that has no prerequisites"
    ],
    "gap": "",
    "source": "UKit-v5-ALL-PROMPTS.txt#L5057-5556"
@@ -177638,7 +177638,7 @@
    "to": 403,
    "status": "partial",
    "refs": [
-    "test:tests/release/publishGuard.test.js#loads the verifier --post-publish from a real packed artifact"
+    "test:tests/release/publishGuardWired.test.js#loads the verifier --post-publish from a real packed artifact"
    ],
    "gap": "packed-artifact install tests exist; no fresh consumer install of the registry artifact",
    "source": "UKit-v5-ALL-PROMPTS.txt#L5057-5556"
@@ -242457,7 +242457,7 @@
    "to": 463,
    "status": "done",
    "refs": [
-    "test:tests/release/publishGuard.test.js#is wired as package.json prepublishOnly with the shipped dispatcher",
+    "test:tests/release/publishGuardWired.test.js#is wired as package.json prepublishOnly with the shipped dispatcher",
     "test:tests/mission/a38ReleaseProofKinds.test.js#a consumer-named requirement stays open until consumer proof is recorded",
     "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
     "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
@@ -242627,7 +242627,7 @@
    "to": 463,
    "status": "done",
    "refs": [
-    "test:tests/release/publishGuard.test.js#is wired as package.json prepublishOnly with the shipped dispatcher",
+    "test:tests/release/publishGuardWired.test.js#is wired as package.json prepublishOnly with the shipped dispatcher",
     "test:tests/mission/a38ReleaseProofKinds.test.js#a consumer-named requirement stays open until consumer proof is recorded",
     "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
     "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
