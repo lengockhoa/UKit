@@ -38,6 +38,7 @@ let base;
 afterEach(() => {
   if (base) fs.rmSync(base, { recursive: true, force: true });
   base = null;
+  if (remoteBin) { fs.rmSync(remoteBin, { recursive: true, force: true }); remoteBin = null; }
   fs.rmSync(DECISION, { force: true }); // dry-run PASSes write a decision record into the repo; never leave it
 });
 
@@ -110,10 +111,48 @@ function writeRun(baseDir, { fp, phasesOver = {}, runOver = {} }) {
   return file;
 }
 
+// Remote-provenance fixtures: since 7f9534f2 the guard enforces the §4.2 ship order (git push →
+// GitHub Release → npm publish) before any decision record, including on --dry-run PASS runs. This
+// test drives the real dispatcher against the real repo, whose origin does not (yet) carry the
+// release tag, so every guard run gets PATH-injected git/gh shims (created in a tmpdir OUTSIDE the
+// repo — a file inside would shift the candidate fingerprint) that satisfy the two remote checks for
+// the real package version; the git shim delegates every other call (fingerprint ls-files,
+// rev-parse HEAD) to the real binary by stripping its own dir from PATH. The refusal cases are
+// unaffected: their step-list, native-exit, identity, finding and drift checks all precede the
+// remote enforcement, so their exact refusal reasons still surface. Same pattern as the
+// publishGuard.test.js fixtures.
+let remoteBin = null;
+function fakeRemoteBin() {
+  const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-b29-c3-remote-bin-'));
+  const gitShim = [
+    '#!/bin/sh',
+    'case "$1 $2" in',
+    `  "ls-remote --tags") printf '0123456789abcdef0123456789abcdef01234567\\trefs/tags/v${VERSION}\\n'; exit 0 ;;`,
+    'esac',
+    'PATH="${PATH#*:}" exec git "$@"',
+    '',
+  ].join('\n');
+  const ghShim = [
+    '#!/bin/sh',
+    'case "$1 $2 $3" in',
+    `  "release view v${VERSION}") printf '{"name":"v${VERSION}","tagName":"v${VERSION}"}\\n'; exit 0 ;;`,
+    'esac',
+    'echo "unexpected gh call: $*" >&2',
+    'exit 1',
+    '',
+  ].join('\n');
+  fs.writeFileSync(path.join(bin, 'git'), gitShim);
+  fs.writeFileSync(path.join(bin, 'gh'), ghShim);
+  fs.chmodSync(path.join(bin, 'git'), 0o755);
+  fs.chmodSync(path.join(bin, 'gh'), 0o755);
+  return bin;
+}
+
 function runGuard(resultFile, receiptFile) {
   const args = [GUARD, '--verify-result', resultFile, '--dry-run'];
   if (receiptFile) args.push('--review-receipt', receiptFile);
-  return spawnSync('node', args, { cwd: REPO, encoding: 'utf8', timeout: 120000 });
+  if (!remoteBin) remoteBin = fakeRemoteBin();
+  return spawnSync('node', args, { cwd: REPO, encoding: 'utf8', timeout: 120000, env: { ...process.env, PATH: `${remoteBin}:${process.env.PATH}` } });
 }
 
 const expectRefuse = (res, fragment) => {
