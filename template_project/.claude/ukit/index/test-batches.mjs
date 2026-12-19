@@ -903,8 +903,13 @@ export function updateHistory(history, batchResults) {
   const next = { schema: HISTORY_SCHEMA, files: { ...(history.files ?? {}) }, updatedAt: new Date().toISOString() };
   for (const b of batchResults) {
     if (!b.complete || !b.fileMs) continue;
+    // A failed/errored file's duration is the time to fail (e.g. a 10 ms import error), not a
+    // steady-state sample — recording it would poison the ratchet baseline with a bogus fast
+    // run that later real runs then "regress" against. Sol advisor F-a81d7fd8 (batch 35).
+    const bad = new Set((b.results ?? []).filter((r) => r.outcome === 'failed' || r.outcome === 'error').map((r) => r.file ?? String(r.id).split('::')[0])); // jest/vitest ids are `file > suite > test`
+    for (const fe of b.fileErrors ?? []) if (fe.file) bad.add(fe.file);
     for (const [file, ms] of Object.entries(b.fileMs)) {
-      if (b.files.includes(file) && Number.isFinite(ms)) next.files[file] = { ...(next.files[file] ?? {}), ms, msRuns: [...(next.files[file]?.msRuns ?? []), ms].slice(-HIST_RUNS), at: next.updatedAt };
+      if (b.files.includes(file) && Number.isFinite(ms) && !bad.has(file)) next.files[file] = { ...(next.files[file] ?? {}), ms, msRuns: [...(next.files[file]?.msRuns ?? []), ms].slice(-HIST_RUNS), at: next.updatedAt };
     }
   }
   for (const b of batchResults) { // failure flag: only complete batches are authoritative, others keep the previous flag
