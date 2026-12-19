@@ -1,4 +1,6 @@
-// @test-size small
+// @test-size medium — honest resource profile: the shipping cases drive real measurement flows
+// that spawn child processes per sample (b34 m-measured-* convention — real child processes are
+// integration-shaped, never unit)
 // Batch-35 lane 3 — the 094 rows (credible measured comparison when selecting a new primitive)
 // and the comparator SHIPPING proof. The new primitive shipped in this lane is the measured-
 // comparison comparator itself in the packed layout (scripts/bench/speed-compare.mjs, import-

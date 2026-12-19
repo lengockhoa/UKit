@@ -1,4 +1,6 @@
-// @test-size small
+// @test-size medium — honest resource profile: every 040 case drives the real comparator through
+// lane3-helpers, which spawns one child process per sample side (b34 m-measured-* convention —
+// real child processes are integration-shaped, never unit)
 // Batch-35 lane 3 — the 040 family (comparable-baseline capture) driving tests, one literal
 // it() per row. Every case: the row's master-sentence identity (sha256 16-hex prefix === the
 // ledger textSha), the flip-safe gap tie over the row's own ledger text, and the REAL domain
