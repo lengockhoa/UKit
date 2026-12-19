@@ -308,7 +308,9 @@
     "r293": "test:tests/trace/b33/i-integrated-rows-a.test.js#[V5-20:030] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-33 driving test + closure evidence are cited",
     "r294": "test:tests/trace/b33/i-integrated-records.test.js#identifies the existing tests and fixtures that already distinguish a material failure over real drives, per pooled integrated-candidate row",
     "r295": "doc:docs/release/evidence/v5-batch34-closures.json",
-    "r296": "test:tests/trace/b34/p-reeval-471.test.js#[V5-20:471] affected proof and authority are reevaluated through the real publish-guard on real source, package and intended-channel change events"
+    "r296": "test:tests/trace/b34/p-reeval-471.test.js#[V5-20:471] affected proof and authority are reevaluated through the real publish-guard on real source, package and intended-channel change events",
+    "r297": "test:tests/trace/b34/p-delivery-scope.test.js#[V5-20:461] the delivery-scope determination for this verified slice is recorded carried-forward into the open v5 integration and tied to the published candidate",
+    "r298": "file:scripts/release/delivery-scope-determination.mjs"
   },
   "requirements": [
     {"id":"001","textSha":"a3e7c593e41acc76","status":"partial","evidence":["r1","r250"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -771,7 +773,7 @@
     {"id":"458","textSha":"82b9f2ed94459324","status":"partial","evidence":["r1"],"gap":"No integrated V5-20 end-to-end journey record on the integrated candidate."},
     {"id":"459","textSha":"e4548f630406e32c","status":"done","evidence":["r44"],"gap":""},
     {"id":"460","textSha":"3bd76d7ec4e31dcd","status":"done","evidence":["r208"],"gap":""},
-    {"id":"461","textSha":"f8605e2fb4f6ed1a","status":"partial","evidence":["r1","r250","r295"],"gap":"Batch 34 kept partial — remaining gap: \"Gated on the real published candidate: lane-P audit accepted this delivery-scope determination (conditional), but the 'Published candidate' stamp must name a version that actually exists on npm — flips in the post-publish apply run with --published-version.\""},
+    {"id":"461","textSha":"f8605e2fb4f6ed1a","status":"done","evidence":["r1","r250","r295","r297","r298"],"gap":""},
     {"id":"462","textSha":"cb840ff2c5a5d109","status":"partial","evidence":["r1","r250"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"v5 release record referencing the slice candidate and proof\""},
     {"id":"463","textSha":"0ff3b5df77769bfd","status":"done","evidence":["r1","r213","r214","r215","r216"],"gap":""},
     {"id":"464","textSha":"7a459942b99d61a3","status":"done","evidence":["r1","r213","r214","r217"],"gap":""},

@@ -327,7 +327,9 @@
     "r312": "test:tests/trace/b34/i-integrated-031-regressions.test.js#[V5-17:031] Vietnamese memory terms fold diacritics and đ so accented content stays recallable and deduplicated",
     "r313": "test:tests/trace/b34/i-integrated-packaged.test.js#[V5-17:458] the packaged-entry run preserves the impacted coverage as applicable for V5-17 (packed tarball imported and exercised)",
     "r314": "test:tests/trace/b34/p-records-446-449.test.js#[V5-17:446] a real record-entry-point run records the actual environment, invocation, expected result, observed result and terminal status",
-    "r315": "test:tests/trace/b34/p-records-446-449.test.js#[V5-17:449] affected evidence is re-run and re-recorded after a real source change in a temp worktree copy"
+    "r315": "test:tests/trace/b34/p-records-446-449.test.js#[V5-17:449] affected evidence is re-run and re-recorded after a real source change in a temp worktree copy",
+    "r316": "test:tests/trace/b34/p-delivery-scope.test.js#[V5-17:461] the delivery-scope determination for this verified slice is recorded carried-forward into the open v5 integration and tied to the published candidate",
+    "r317": "file:scripts/release/delivery-scope-determination.mjs"
   },
   "requirements": [
     {"id":"001","textSha":"c350d8915beb6068","status":"partial","evidence":["r221"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -790,7 +792,7 @@
     {"id":"458","textSha":"82b9f2ed94459324","status":"done","evidence":["r221","r313","r309"],"gap":""},
     {"id":"459","textSha":"e4548f630406e32c","status":"done","evidence":["r183"],"gap":""},
     {"id":"460","textSha":"3bd76d7ec4e31dcd","status":"done","evidence":["r221","r304","r305","r297"],"gap":""},
-    {"id":"461","textSha":"f8605e2fb4f6ed1a","status":"partial","evidence":["r221","r309"],"gap":"Batch 34 kept partial — remaining gap: \"Gated on the real published candidate: lane-P audit accepted this delivery-scope determination (conditional), but the 'Published candidate' stamp must name a version that actually exists on npm — flips in the post-publish apply run with --published-version.\""},
+    {"id":"461","textSha":"f8605e2fb4f6ed1a","status":"done","evidence":["r221","r309","r316","r317"],"gap":""},
     {"id":"462","textSha":"cb840ff2c5a5d109","status":"done","evidence":["r184"],"gap":""},
     {"id":"463","textSha":"0ff3b5df77769bfd","status":"done","evidence":["r190","r191","r192","r193"],"gap":""},
     {"id":"464","textSha":"7a459942b99d61a3","status":"done","evidence":["r190","r191","r194"],"gap":""},

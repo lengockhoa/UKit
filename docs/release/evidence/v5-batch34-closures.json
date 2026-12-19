@@ -5,9 +5,9 @@
   "rule": "An item closes only when its cited test drives the real entry point, asserts every clause of the exact master sentence, and an independent read-only audit ACCEPTs it; otherwise it stays partial with the precise remaining gap.",
   "stats": {
     "items": 80,
-    "accepted": 63,
+    "accepted": 68,
     "rejected": 0,
-    "keepPartial": 17,
+    "keepPartial": 12,
     "lanes": {
       "measured-comparison": {
         "items": 32,
@@ -23,9 +23,9 @@
       },
       "process-step": {
         "items": 25,
-        "accepted": 20,
+        "accepted": 25,
         "rejected": 0,
-        "keepPartial": 5
+        "keepPartial": 0
       }
     }
   },
@@ -706,13 +706,11 @@
       "ref": "test:tests/trace/b34/p-delivery-scope.test.js#[V5-02:461] the delivery-scope determination for this verified slice is recorded carried-forward into the open v5 integration and tied to the published candidate",
       "refs": [
         "test:tests/trace/b34/p-delivery-scope.test.js#[V5-02:461] the delivery-scope determination for this verified slice is recorded carried-forward into the open v5 integration and tied to the published candidate",
-        "scripts/release/delivery-scope-determination.mjs"
+        "file:scripts/release/delivery-scope-determination.mjs"
       ],
-      "basis": "V5-02:461 dated record (recorded 2026-12-19): the delivery-scope determination mechanism for this verified slice is implemented and machine-checked — scripts/release/delivery-scope-determination.mjs (buildDeliveryScopeDetermination + CLI) emits the ukit-delivery-scope-determination/1 record with one entry per V5 workstream slice, every entry carrying the tied-to-candidate fields (published version + candidate fingerprint) plus the per-slice determination (default \"carried-forward into the open v5 integration task\"; an owner flag names a slice final-delivery) and the evidence pointer (this batch's closures evidence + the driving test); the driving test runs the generator against a fixture version/fingerprint and asserts the schema, the per-slice entries, the candidate-binding fields in EVERY entry, and publishGate.required = true on every record — the closure of V5-02:461 completes ONLY when the batch's real publish supplies the real published version + candidate fingerprint (the apply/verify order gates this; the record is regenerated against the published candidate at flip time). Driving test: tests/trace/b34/p-delivery-scope.test.js#[V5-02:461] the delivery-scope determination for this verified slice is recorded carried-forward into the open v5 integration and tied to the published candidate",
-      "outcome": "keep-partial",
-      "reason": "Gated on the real published candidate: lane-P audit accepted this delivery-scope determination (conditional), but the \"Published candidate\" stamp must name a version that actually exists on npm — flips in the post-publish apply run with --published-version.",
-      "auditNote": "lane-P audit ACCEPTED (conditional): closure completes only when the real published candidate exists; deferred to the post-publish apply run.",
-      "auditAgrees": true
+      "basis": "V5-02:461 dated record (recorded 2026-12-19): the delivery-scope determination mechanism for this verified slice is implemented and machine-checked — scripts/release/delivery-scope-determination.mjs (buildDeliveryScopeDetermination + CLI) emits the ukit-delivery-scope-determination/1 record with one entry per V5 workstream slice, every entry carrying the tied-to-candidate fields (published version + candidate fingerprint) plus the per-slice determination (default \"carried-forward into the open v5 integration task\"; an owner flag names a slice final-delivery) and the evidence pointer (this batch's closures evidence + the driving test); the driving test runs the generator against a fixture version/fingerprint and asserts the schema, the per-slice entries, the candidate-binding fields in EVERY entry, and publishGate.required = true on every record — the closure of V5-02:461 completes ONLY when the batch's real publish supplies the real published version + candidate fingerprint (the apply/verify order gates this; the record is regenerated against the published candidate at flip time). Driving test: tests/trace/b34/p-delivery-scope.test.js#[V5-02:461] the delivery-scope determination for this verified slice is recorded carried-forward into the open v5 integration and tied to the published candidate Published candidate: 5.2.78.",
+      "outcome": "accepted",
+      "publishedVersion": "5.2.78"
     },
     {
       "item": "V5-05:461",
@@ -721,13 +719,11 @@
       "ref": "test:tests/trace/b34/p-delivery-scope.test.js#[V5-05:461] the delivery-scope determination for this verified slice is recorded carried-forward into the open v5 integration and tied to the published candidate",
       "refs": [
         "test:tests/trace/b34/p-delivery-scope.test.js#[V5-05:461] the delivery-scope determination for this verified slice is recorded carried-forward into the open v5 integration and tied to the published candidate",
-        "scripts/release/delivery-scope-determination.mjs"
+        "file:scripts/release/delivery-scope-determination.mjs"
       ],
-      "basis": "V5-05:461 dated record (recorded 2026-12-19): the delivery-scope determination mechanism for this verified slice is implemented and machine-checked — scripts/release/delivery-scope-determination.mjs (buildDeliveryScopeDetermination + CLI) emits the ukit-delivery-scope-determination/1 record with one entry per V5 workstream slice, every entry carrying the tied-to-candidate fields (published version + candidate fingerprint) plus the per-slice determination (default \"carried-forward into the open v5 integration task\"; an owner flag names a slice final-delivery) and the evidence pointer (this batch's closures evidence + the driving test); the driving test runs the generator against a fixture version/fingerprint and asserts the schema, the per-slice entries, the candidate-binding fields in EVERY entry, and publishGate.required = true on every record — the closure of V5-05:461 completes ONLY when the batch's real publish supplies the real published version + candidate fingerprint (the apply/verify order gates this; the record is regenerated against the published candidate at flip time). Driving test: tests/trace/b34/p-delivery-scope.test.js#[V5-05:461] the delivery-scope determination for this verified slice is recorded carried-forward into the open v5 integration and tied to the published candidate",
-      "outcome": "keep-partial",
-      "reason": "Gated on the real published candidate: lane-P audit accepted this delivery-scope determination (conditional), but the \"Published candidate\" stamp must name a version that actually exists on npm — flips in the post-publish apply run with --published-version.",
-      "auditNote": "lane-P audit ACCEPTED (conditional): closure completes only when the real published candidate exists; deferred to the post-publish apply run.",
-      "auditAgrees": true
+      "basis": "V5-05:461 dated record (recorded 2026-12-19): the delivery-scope determination mechanism for this verified slice is implemented and machine-checked — scripts/release/delivery-scope-determination.mjs (buildDeliveryScopeDetermination + CLI) emits the ukit-delivery-scope-determination/1 record with one entry per V5 workstream slice, every entry carrying the tied-to-candidate fields (published version + candidate fingerprint) plus the per-slice determination (default \"carried-forward into the open v5 integration task\"; an owner flag names a slice final-delivery) and the evidence pointer (this batch's closures evidence + the driving test); the driving test runs the generator against a fixture version/fingerprint and asserts the schema, the per-slice entries, the candidate-binding fields in EVERY entry, and publishGate.required = true on every record — the closure of V5-05:461 completes ONLY when the batch's real publish supplies the real published version + candidate fingerprint (the apply/verify order gates this; the record is regenerated against the published candidate at flip time). Driving test: tests/trace/b34/p-delivery-scope.test.js#[V5-05:461] the delivery-scope determination for this verified slice is recorded carried-forward into the open v5 integration and tied to the published candidate Published candidate: 5.2.78.",
+      "outcome": "accepted",
+      "publishedVersion": "5.2.78"
     },
     {
       "item": "V5-06:461",
@@ -736,13 +732,11 @@
       "ref": "test:tests/trace/b34/p-delivery-scope.test.js#[V5-06:461] the delivery-scope determination for this verified slice is recorded carried-forward into the open v5 integration and tied to the published candidate",
       "refs": [
         "test:tests/trace/b34/p-delivery-scope.test.js#[V5-06:461] the delivery-scope determination for this verified slice is recorded carried-forward into the open v5 integration and tied to the published candidate",
-        "scripts/release/delivery-scope-determination.mjs"
+        "file:scripts/release/delivery-scope-determination.mjs"
       ],
-      "basis": "V5-06:461 dated record (recorded 2026-12-19): the delivery-scope determination mechanism for this verified slice is implemented and machine-checked — scripts/release/delivery-scope-determination.mjs (buildDeliveryScopeDetermination + CLI) emits the ukit-delivery-scope-determination/1 record with one entry per V5 workstream slice, every entry carrying the tied-to-candidate fields (published version + candidate fingerprint) plus the per-slice determination (default \"carried-forward into the open v5 integration task\"; an owner flag names a slice final-delivery) and the evidence pointer (this batch's closures evidence + the driving test); the driving test runs the generator against a fixture version/fingerprint and asserts the schema, the per-slice entries, the candidate-binding fields in EVERY entry, and publishGate.required = true on every record — the closure of V5-06:461 completes ONLY when the batch's real publish supplies the real published version + candidate fingerprint (the apply/verify order gates this; the record is regenerated against the published candidate at flip time). Driving test: tests/trace/b34/p-delivery-scope.test.js#[V5-06:461] the delivery-scope determination for this verified slice is recorded carried-forward into the open v5 integration and tied to the published candidate",
-      "outcome": "keep-partial",
-      "reason": "Gated on the real published candidate: lane-P audit accepted this delivery-scope determination (conditional), but the \"Published candidate\" stamp must name a version that actually exists on npm — flips in the post-publish apply run with --published-version.",
-      "auditNote": "lane-P audit ACCEPTED (conditional): closure completes only when the real published candidate exists; deferred to the post-publish apply run.",
-      "auditAgrees": true
+      "basis": "V5-06:461 dated record (recorded 2026-12-19): the delivery-scope determination mechanism for this verified slice is implemented and machine-checked — scripts/release/delivery-scope-determination.mjs (buildDeliveryScopeDetermination + CLI) emits the ukit-delivery-scope-determination/1 record with one entry per V5 workstream slice, every entry carrying the tied-to-candidate fields (published version + candidate fingerprint) plus the per-slice determination (default \"carried-forward into the open v5 integration task\"; an owner flag names a slice final-delivery) and the evidence pointer (this batch's closures evidence + the driving test); the driving test runs the generator against a fixture version/fingerprint and asserts the schema, the per-slice entries, the candidate-binding fields in EVERY entry, and publishGate.required = true on every record — the closure of V5-06:461 completes ONLY when the batch's real publish supplies the real published version + candidate fingerprint (the apply/verify order gates this; the record is regenerated against the published candidate at flip time). Driving test: tests/trace/b34/p-delivery-scope.test.js#[V5-06:461] the delivery-scope determination for this verified slice is recorded carried-forward into the open v5 integration and tied to the published candidate Published candidate: 5.2.78.",
+      "outcome": "accepted",
+      "publishedVersion": "5.2.78"
     },
     {
       "item": "V5-17:461",
@@ -751,13 +745,11 @@
       "ref": "test:tests/trace/b34/p-delivery-scope.test.js#[V5-17:461] the delivery-scope determination for this verified slice is recorded carried-forward into the open v5 integration and tied to the published candidate",
       "refs": [
         "test:tests/trace/b34/p-delivery-scope.test.js#[V5-17:461] the delivery-scope determination for this verified slice is recorded carried-forward into the open v5 integration and tied to the published candidate",
-        "scripts/release/delivery-scope-determination.mjs"
+        "file:scripts/release/delivery-scope-determination.mjs"
       ],
-      "basis": "V5-17:461 dated record (recorded 2026-12-19): the delivery-scope determination mechanism for this verified slice is implemented and machine-checked — scripts/release/delivery-scope-determination.mjs (buildDeliveryScopeDetermination + CLI) emits the ukit-delivery-scope-determination/1 record with one entry per V5 workstream slice, every entry carrying the tied-to-candidate fields (published version + candidate fingerprint) plus the per-slice determination (default \"carried-forward into the open v5 integration task\"; an owner flag names a slice final-delivery) and the evidence pointer (this batch's closures evidence + the driving test); the driving test runs the generator against a fixture version/fingerprint and asserts the schema, the per-slice entries, the candidate-binding fields in EVERY entry, and publishGate.required = true on every record — the closure of V5-17:461 completes ONLY when the batch's real publish supplies the real published version + candidate fingerprint (the apply/verify order gates this; the record is regenerated against the published candidate at flip time). Driving test: tests/trace/b34/p-delivery-scope.test.js#[V5-17:461] the delivery-scope determination for this verified slice is recorded carried-forward into the open v5 integration and tied to the published candidate",
-      "outcome": "keep-partial",
-      "reason": "Gated on the real published candidate: lane-P audit accepted this delivery-scope determination (conditional), but the \"Published candidate\" stamp must name a version that actually exists on npm — flips in the post-publish apply run with --published-version.",
-      "auditNote": "lane-P audit ACCEPTED (conditional): closure completes only when the real published candidate exists; deferred to the post-publish apply run.",
-      "auditAgrees": true
+      "basis": "V5-17:461 dated record (recorded 2026-12-19): the delivery-scope determination mechanism for this verified slice is implemented and machine-checked — scripts/release/delivery-scope-determination.mjs (buildDeliveryScopeDetermination + CLI) emits the ukit-delivery-scope-determination/1 record with one entry per V5 workstream slice, every entry carrying the tied-to-candidate fields (published version + candidate fingerprint) plus the per-slice determination (default \"carried-forward into the open v5 integration task\"; an owner flag names a slice final-delivery) and the evidence pointer (this batch's closures evidence + the driving test); the driving test runs the generator against a fixture version/fingerprint and asserts the schema, the per-slice entries, the candidate-binding fields in EVERY entry, and publishGate.required = true on every record — the closure of V5-17:461 completes ONLY when the batch's real publish supplies the real published version + candidate fingerprint (the apply/verify order gates this; the record is regenerated against the published candidate at flip time). Driving test: tests/trace/b34/p-delivery-scope.test.js#[V5-17:461] the delivery-scope determination for this verified slice is recorded carried-forward into the open v5 integration and tied to the published candidate Published candidate: 5.2.78.",
+      "outcome": "accepted",
+      "publishedVersion": "5.2.78"
     },
     {
       "item": "V5-20:461",
@@ -766,13 +758,11 @@
       "ref": "test:tests/trace/b34/p-delivery-scope.test.js#[V5-20:461] the delivery-scope determination for this verified slice is recorded carried-forward into the open v5 integration and tied to the published candidate",
       "refs": [
         "test:tests/trace/b34/p-delivery-scope.test.js#[V5-20:461] the delivery-scope determination for this verified slice is recorded carried-forward into the open v5 integration and tied to the published candidate",
-        "scripts/release/delivery-scope-determination.mjs"
+        "file:scripts/release/delivery-scope-determination.mjs"
       ],
-      "basis": "V5-20:461 dated record (recorded 2026-12-19): the delivery-scope determination mechanism for this verified slice is implemented and machine-checked — scripts/release/delivery-scope-determination.mjs (buildDeliveryScopeDetermination + CLI) emits the ukit-delivery-scope-determination/1 record with one entry per V5 workstream slice, every entry carrying the tied-to-candidate fields (published version + candidate fingerprint) plus the per-slice determination (default \"carried-forward into the open v5 integration task\"; an owner flag names a slice final-delivery) and the evidence pointer (this batch's closures evidence + the driving test); the driving test runs the generator against a fixture version/fingerprint and asserts the schema, the per-slice entries, the candidate-binding fields in EVERY entry, and publishGate.required = true on every record — the closure of V5-20:461 completes ONLY when the batch's real publish supplies the real published version + candidate fingerprint (the apply/verify order gates this; the record is regenerated against the published candidate at flip time). Driving test: tests/trace/b34/p-delivery-scope.test.js#[V5-20:461] the delivery-scope determination for this verified slice is recorded carried-forward into the open v5 integration and tied to the published candidate",
-      "outcome": "keep-partial",
-      "reason": "Gated on the real published candidate: lane-P audit accepted this delivery-scope determination (conditional), but the \"Published candidate\" stamp must name a version that actually exists on npm — flips in the post-publish apply run with --published-version.",
-      "auditNote": "lane-P audit ACCEPTED (conditional): closure completes only when the real published candidate exists; deferred to the post-publish apply run.",
-      "auditAgrees": true
+      "basis": "V5-20:461 dated record (recorded 2026-12-19): the delivery-scope determination mechanism for this verified slice is implemented and machine-checked — scripts/release/delivery-scope-determination.mjs (buildDeliveryScopeDetermination + CLI) emits the ukit-delivery-scope-determination/1 record with one entry per V5 workstream slice, every entry carrying the tied-to-candidate fields (published version + candidate fingerprint) plus the per-slice determination (default \"carried-forward into the open v5 integration task\"; an owner flag names a slice final-delivery) and the evidence pointer (this batch's closures evidence + the driving test); the driving test runs the generator against a fixture version/fingerprint and asserts the schema, the per-slice entries, the candidate-binding fields in EVERY entry, and publishGate.required = true on every record — the closure of V5-20:461 completes ONLY when the batch's real publish supplies the real published version + candidate fingerprint (the apply/verify order gates this; the record is regenerated against the published candidate at flip time). Driving test: tests/trace/b34/p-delivery-scope.test.js#[V5-20:461] the delivery-scope determination for this verified slice is recorded carried-forward into the open v5 integration and tied to the published candidate Published candidate: 5.2.78.",
+      "outcome": "accepted",
+      "publishedVersion": "5.2.78"
     },
     {
       "item": "V5-20:471",
