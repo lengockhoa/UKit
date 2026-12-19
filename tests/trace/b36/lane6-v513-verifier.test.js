@@ -39,7 +39,6 @@ describe('batch-36 lane 6 — V5-13 (total verifier time on the real verifier + 
     expect(v.registryParity.registryVersion).toBe(v.registryParity.recordVersion);
     expect(v.registryParity.atLeast).toBe(true);
     expect(v.registryParity.source).toContain('npm registry');
-    expect(v.registryParity.source).toContain('npm registry');
     // The live bounded run is wall-timed; its total time IS the caller's measured wait.
     expect(v.wallMs).toBeGreaterThan(0);
     expect(v.callerWaitMs).toBe(v.wallMs);

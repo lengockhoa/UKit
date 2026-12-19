@@ -218,8 +218,9 @@ describe('b35 lane 4 — installed baselines: the recorded traces the gaps name,
     expect(versionAtLeast(cur.stdout.trim(), '5.2.78'), 'V5-11:500 the npm candidate chain resolves to the shipped 5.2.78 channel or a later release of the same program (the channel only moves forward)').toBe(true);
     // The installed copy is packed from THIS worktree, so it carries the worktree candidate —
     // bump-tolerant (b34 pattern): registry parity is a release-time fact asserted by
-    // verify-release --post-publish, not by this chain-identification drive (after the 5.2.79
-    // bump the registry still serves 5.2.78 until this batch publishes).
+    // verify-release --post-publish, not by this chain-identification drive (in the pre-ship
+    // window the registry serves the last release while the tree carries the NEXT candidate;
+    // the channel only moves forward).
     const wtVersion = JSON.parse(fs.readFileSync(new URL('../../../package.json', import.meta.url), 'utf8')).version;
     expect(readOut(runInstalled(ctx, root, ['--version'])).trim(), 'V5-11:500 the installed copy carries the packed worktree candidate').toContain(`ukit ${wtVersion}`);
 
