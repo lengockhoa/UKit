@@ -534,7 +534,8 @@ describe('release artifact smoke', { timeout: process.platform === 'win32' ? 180
     //   speed-evidence.mjs dependency inlined so the packed module loads standalone), but the full
     //   comparator API is pinned by the repo's own comparator tests (w94/w133/b25/b33/b34) — the
     //   file has no further honest trim, so the ~21.7 KB delta cannot come out of the file.
-    //   Measured 12,610,618. Raised once 12,600,000 -> 12,700,000 (measured + ~0.7%, room for this
+    //   Measured 12,622,298 at the ship tree (pack unpacked 18,744,066 - 6,121,768 prebuild
+    //   binaries). Raised once 12,600,000 -> 12,700,000 (measured + ~0.6%, room for this
     //   release's CHANGELOG entry); packed ceiling unchanged (gzipped comparator ~5.9 KB).
     expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(12_700_000);
 

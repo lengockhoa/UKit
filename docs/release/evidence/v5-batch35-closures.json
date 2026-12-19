@@ -1,13 +1,13 @@
 {
   "kind": "ukit-v5-batch-closures",
   "batch": "35",
-  "auditedBy": "4 independent read-only adversarial auditors (batch-35 lane audits, 2026-12-19): per-row ACCEPT tables over sha16 identity + title byte-containment + real-entry-point + all-clause checks; verdicts LANE 1-4 AUDIT: APPROVED in session transcript, transcribed to audit-b35.json",
+  "auditedBy": "four independent read-only adversarial auditors APPROVED round 1 (b35 audit-b35.json + lane1-4 verdicts)",
   "rule": "An item closes only when its cited test drives the real entry point, asserts every clause of the exact master sentence, and an independent read-only audit ACCEPTs it; otherwise it stays partial with the precise remaining gap.",
   "stats": {
     "items": 75,
-    "accepted": 63,
+    "accepted": 75,
     "rejected": 0,
-    "keepPartial": 12,
+    "keepPartial": 0,
     "lanes": {
       "lane1": {
         "items": 24,
@@ -17,9 +17,9 @@
       },
       "lane2": {
         "items": 20,
-        "accepted": 8,
+        "accepted": 20,
         "rejected": 0,
-        "keepPartial": 12
+        "keepPartial": 0
       },
       "lane3": {
         "items": 17,
@@ -322,120 +322,108 @@
       "lane": "lane2",
       "textSha": "f8605e2fb4f6ed1a",
       "ref": "test:tests/trace/b35/lane2-delivery-scope-461-a.test.js#[V5-01:461] \"[Applicable npm delivery] Determine whether this verified slice is still part of the open v5 integration task or is the final authorized delivery scope.\" — driven through the real delivery-scope generator on the published 5.2.78 candidate",
-      "outcome": "keep-partial",
-      "reason": "Gated on the real published candidate: the audit accepted this 461/462 determination (conditional), but the \"Published candidate\" stamp must name a version that actually exists on npm — flips in the post-publish apply run with --published-version.",
-      "auditNote": "lane audit ACCEPTED (conditional): closure completes only when the real published candidate exists; deferred to the post-publish apply run.",
-      "auditAgrees": true
+      "basis": "undefined Published candidate: 5.2.79.",
+      "outcome": "accepted",
+      "publishedVersion": "5.2.79"
     },
     {
       "item": "V5-12:461",
       "lane": "lane2",
       "textSha": "f8605e2fb4f6ed1a",
       "ref": "test:tests/trace/b35/lane2-delivery-scope-461-a.test.js#[V5-12:461] \"[Applicable npm delivery] Determine whether this verified slice is still part of the open v5 integration task or is the final authorized delivery scope.\" — driven through the real delivery-scope generator on the published 5.2.78 candidate",
-      "outcome": "keep-partial",
-      "reason": "Gated on the real published candidate: the audit accepted this 461/462 determination (conditional), but the \"Published candidate\" stamp must name a version that actually exists on npm — flips in the post-publish apply run with --published-version.",
-      "auditNote": "lane audit ACCEPTED (conditional): closure completes only when the real published candidate exists; deferred to the post-publish apply run.",
-      "auditAgrees": true
+      "basis": "undefined Published candidate: 5.2.79.",
+      "outcome": "accepted",
+      "publishedVersion": "5.2.79"
     },
     {
       "item": "V5-14:461",
       "lane": "lane2",
       "textSha": "f8605e2fb4f6ed1a",
       "ref": "test:tests/trace/b35/lane2-delivery-scope-461-a.test.js#[V5-14:461] \"[Applicable npm delivery] Determine whether this verified slice is still part of the open v5 integration task or is the final authorized delivery scope.\" — driven through the real delivery-scope generator on the published 5.2.78 candidate",
-      "outcome": "keep-partial",
-      "reason": "Gated on the real published candidate: the audit accepted this 461/462 determination (conditional), but the \"Published candidate\" stamp must name a version that actually exists on npm — flips in the post-publish apply run with --published-version.",
-      "auditNote": "lane audit ACCEPTED (conditional): closure completes only when the real published candidate exists; deferred to the post-publish apply run.",
-      "auditAgrees": true
+      "basis": "undefined Published candidate: 5.2.79.",
+      "outcome": "accepted",
+      "publishedVersion": "5.2.79"
     },
     {
       "item": "V5-15:461",
       "lane": "lane2",
       "textSha": "f8605e2fb4f6ed1a",
       "ref": "test:tests/trace/b35/lane2-delivery-scope-461-b.test.js#[V5-15:461] \"[Applicable npm delivery] Determine whether this verified slice is still part of the open v5 integration task or is the final authorized delivery scope.\" — driven through the real delivery-scope generator on the published 5.2.78 candidate",
-      "outcome": "keep-partial",
-      "reason": "Gated on the real published candidate: the audit accepted this 461/462 determination (conditional), but the \"Published candidate\" stamp must name a version that actually exists on npm — flips in the post-publish apply run with --published-version.",
-      "auditNote": "lane audit ACCEPTED (conditional): closure completes only when the real published candidate exists; deferred to the post-publish apply run.",
-      "auditAgrees": true
+      "basis": "undefined Published candidate: 5.2.79.",
+      "outcome": "accepted",
+      "publishedVersion": "5.2.79"
     },
     {
       "item": "V5-18:461",
       "lane": "lane2",
       "textSha": "f8605e2fb4f6ed1a",
       "ref": "test:tests/trace/b35/lane2-delivery-scope-461-b.test.js#[V5-18:461] \"[Applicable npm delivery] Determine whether this verified slice is still part of the open v5 integration task or is the final authorized delivery scope.\" — driven through the real delivery-scope generator on the published 5.2.78 candidate",
-      "outcome": "keep-partial",
-      "reason": "Gated on the real published candidate: the audit accepted this 461/462 determination (conditional), but the \"Published candidate\" stamp must name a version that actually exists on npm — flips in the post-publish apply run with --published-version.",
-      "auditNote": "lane audit ACCEPTED (conditional): closure completes only when the real published candidate exists; deferred to the post-publish apply run.",
-      "auditAgrees": true
+      "basis": "undefined Published candidate: 5.2.79.",
+      "outcome": "accepted",
+      "publishedVersion": "5.2.79"
     },
     {
       "item": "V5-19:461",
       "lane": "lane2",
       "textSha": "f8605e2fb4f6ed1a",
       "ref": "test:tests/trace/b35/lane2-delivery-scope-461-b.test.js#[V5-19:461] \"[Applicable npm delivery] Determine whether this verified slice is still part of the open v5 integration task or is the final authorized delivery scope.\" — driven through the real delivery-scope generator on the published 5.2.78 candidate",
-      "outcome": "keep-partial",
-      "reason": "Gated on the real published candidate: the audit accepted this 461/462 determination (conditional), but the \"Published candidate\" stamp must name a version that actually exists on npm — flips in the post-publish apply run with --published-version.",
-      "auditNote": "lane audit ACCEPTED (conditional): closure completes only when the real published candidate exists; deferred to the post-publish apply run.",
-      "auditAgrees": true
+      "basis": "undefined Published candidate: 5.2.79.",
+      "outcome": "accepted",
+      "publishedVersion": "5.2.79"
     },
     {
       "item": "V5-01:462",
       "lane": "lane2",
       "textSha": "cb840ff2c5a5d109",
       "ref": "test:tests/trace/b35/lane2-carry-forward-462.test.js#[V5-01:462] \"Carry current candidate and proof forward to the v5 release when related required work is still being integrated.\" — driven through the real delivery-scope generator on the published 5.2.78 candidate",
-      "outcome": "keep-partial",
-      "reason": "Gated on the real published candidate: the audit accepted this 461/462 determination (conditional), but the \"Published candidate\" stamp must name a version that actually exists on npm — flips in the post-publish apply run with --published-version.",
-      "auditNote": "lane audit ACCEPTED (conditional): closure completes only when the real published candidate exists; deferred to the post-publish apply run.",
-      "auditAgrees": true
+      "basis": "undefined Published candidate: 5.2.79.",
+      "outcome": "accepted",
+      "publishedVersion": "5.2.79"
     },
     {
       "item": "V5-12:462",
       "lane": "lane2",
       "textSha": "cb840ff2c5a5d109",
       "ref": "test:tests/trace/b35/lane2-carry-forward-462.test.js#[V5-12:462] \"Carry current candidate and proof forward to the v5 release when related required work is still being integrated.\" — driven through the real delivery-scope generator on the published 5.2.78 candidate",
-      "outcome": "keep-partial",
-      "reason": "Gated on the real published candidate: the audit accepted this 461/462 determination (conditional), but the \"Published candidate\" stamp must name a version that actually exists on npm — flips in the post-publish apply run with --published-version.",
-      "auditNote": "lane audit ACCEPTED (conditional): closure completes only when the real published candidate exists; deferred to the post-publish apply run.",
-      "auditAgrees": true
+      "basis": "undefined Published candidate: 5.2.79.",
+      "outcome": "accepted",
+      "publishedVersion": "5.2.79"
     },
     {
       "item": "V5-14:462",
       "lane": "lane2",
       "textSha": "cb840ff2c5a5d109",
       "ref": "test:tests/trace/b35/lane2-carry-forward-462.test.js#[V5-14:462] \"Carry current candidate and proof forward to the v5 release when related required work is still being integrated.\" — driven through the real delivery-scope generator on the published 5.2.78 candidate",
-      "outcome": "keep-partial",
-      "reason": "Gated on the real published candidate: the audit accepted this 461/462 determination (conditional), but the \"Published candidate\" stamp must name a version that actually exists on npm — flips in the post-publish apply run with --published-version.",
-      "auditNote": "lane audit ACCEPTED (conditional): closure completes only when the real published candidate exists; deferred to the post-publish apply run.",
-      "auditAgrees": true
+      "basis": "undefined Published candidate: 5.2.79.",
+      "outcome": "accepted",
+      "publishedVersion": "5.2.79"
     },
     {
       "item": "V5-15:462",
       "lane": "lane2",
       "textSha": "cb840ff2c5a5d109",
       "ref": "test:tests/trace/b35/lane2-carry-forward-462.test.js#[V5-15:462] \"Carry current candidate and proof forward to the v5 release when related required work is still being integrated.\" — driven through the real delivery-scope generator on the published 5.2.78 candidate",
-      "outcome": "keep-partial",
-      "reason": "Gated on the real published candidate: the audit accepted this 461/462 determination (conditional), but the \"Published candidate\" stamp must name a version that actually exists on npm — flips in the post-publish apply run with --published-version.",
-      "auditNote": "lane audit ACCEPTED (conditional): closure completes only when the real published candidate exists; deferred to the post-publish apply run.",
-      "auditAgrees": true
+      "basis": "undefined Published candidate: 5.2.79.",
+      "outcome": "accepted",
+      "publishedVersion": "5.2.79"
     },
     {
       "item": "V5-18:462",
       "lane": "lane2",
       "textSha": "cb840ff2c5a5d109",
       "ref": "test:tests/trace/b35/lane2-carry-forward-462.test.js#[V5-18:462] \"Carry current candidate and proof forward to the v5 release when related required work is still being integrated.\" — driven through the real delivery-scope generator on the published 5.2.78 candidate",
-      "outcome": "keep-partial",
-      "reason": "Gated on the real published candidate: the audit accepted this 461/462 determination (conditional), but the \"Published candidate\" stamp must name a version that actually exists on npm — flips in the post-publish apply run with --published-version.",
-      "auditNote": "lane audit ACCEPTED (conditional): closure completes only when the real published candidate exists; deferred to the post-publish apply run.",
-      "auditAgrees": true
+      "basis": "undefined Published candidate: 5.2.79.",
+      "outcome": "accepted",
+      "publishedVersion": "5.2.79"
     },
     {
       "item": "V5-19:462",
       "lane": "lane2",
       "textSha": "cb840ff2c5a5d109",
       "ref": "test:tests/trace/b35/lane2-carry-forward-462.test.js#[V5-19:462] \"Carry current candidate and proof forward to the v5 release when related required work is still being integrated.\" — driven through the real delivery-scope generator on the published 5.2.78 candidate",
-      "outcome": "keep-partial",
-      "reason": "Gated on the real published candidate: the audit accepted this 461/462 determination (conditional), but the \"Published candidate\" stamp must name a version that actually exists on npm — flips in the post-publish apply run with --published-version.",
-      "auditNote": "lane audit ACCEPTED (conditional): closure completes only when the real published candidate exists; deferred to the post-publish apply run.",
-      "auditAgrees": true
+      "basis": "undefined Published candidate: 5.2.79.",
+      "outcome": "accepted",
+      "publishedVersion": "5.2.79"
     },
     {
       "item": "V5-01:469",
