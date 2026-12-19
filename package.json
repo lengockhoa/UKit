@@ -83,6 +83,7 @@
     "!scripts/native/bench-*.mjs",
     "!scripts/native/salsa-probe/**",
     "scripts/bench/decision-runtime-metrics.mjs",
+    "scripts/bench/speed-compare.mjs",
     "!scripts/perf/**",
     "template_project/",
     "template_user/",
