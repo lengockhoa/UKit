@@ -22,6 +22,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   adviseWithRetry, disposeInstalled, driveRecord, envOf, expectRowIdentity, ensureInstalled, makeProject, runInstalled,
 } from './lane4-helpers.mjs';
+import { versionAtLeast } from './lane1-helpers.mjs';
 
 let ctx;
 
@@ -214,7 +215,7 @@ describe('b35 lane 4 — installed baselines: the recorded traces the gaps name,
     const pred = spawnSync('npm', ['view', '@ngockhoale/ukit@5.2.77', 'version'], { encoding: 'utf8', timeout: 90_000 });
     expect(pred.stdout.trim(), 'V5-11:500 the real predecessor package exists on the registry').toBe('5.2.77');
     const cur = spawnSync('npm', ['view', '@ngockhoale/ukit', 'version'], { encoding: 'utf8', timeout: 90_000 });
-    expect(cur.stdout.trim(), 'V5-11:500 the npm candidate chain resolves to the shipped version').toBe('5.2.78');
+    expect(versionAtLeast(cur.stdout.trim(), '5.2.78'), 'V5-11:500 the npm candidate chain resolves to the shipped 5.2.78 channel or a later release of the same program (the channel only moves forward)').toBe(true);
     // The installed copy is packed from THIS worktree, so it carries the worktree candidate —
     // bump-tolerant (b34 pattern): registry parity is a release-time fact asserted by
     // verify-release --post-publish, not by this chain-identification drive (after the 5.2.79

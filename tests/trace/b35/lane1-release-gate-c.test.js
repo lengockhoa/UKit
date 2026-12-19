@@ -34,7 +34,7 @@ const drive455 = (ws) => {
 
   // --- world 1: REAL installed/destination behavior — the published 5.2.78 artifact in the real
   //     registry and the real origin, driven through the real guard entry point ---
-  expect(liveNpmVersion(), `${ws}:455 real installed behavior: @ngockhoale/ukit@5.2.78 is the real version in the npm registry`).toBe(VERSION);
+  expect(versionAtLeast(liveNpmVersion(), VERSION), `${ws}:455 real installed behavior: the npm registry serves the steered version's channel (5.2.78 delivered; the channel only moves forward)`).toBe(true);
   const live = liveProvenance();
   expect(live.status, `${ws}:455 real installed behavior: the real origin holds git tag + GitHub Release v5.2.78 (live PASS)`).toBe(0);
   expect(live.stdout).toContain('PASS: remote provenance for v5.2.78');
@@ -59,7 +59,7 @@ const drive455 = (ws) => {
   // the distinction is bound to real state: the real remote passes exactly the published version and
   // refuses exactly the never-published one, while the fixture does the opposite for its fake version
   expect(DECISION.version, `${ws}:455 the real PASS is bound to the actually-published candidate`).toBe(VERSION);
-  expect(liveNpmVersion() === VERSION && fixture.pass.stdout.includes(FIXTURE_VERSION), `${ws}:455 real registry parity and the fixture verdict stay separated`).toBe(true);
+  expect(versionAtLeast(liveNpmVersion(), VERSION) && fixture.pass.stdout.includes(FIXTURE_VERSION), `${ws}:455 real registry parity and the fixture verdict stay separated`).toBe(true);
 };
 
 // ---------------------------------------------------------------------------
@@ -95,7 +95,7 @@ const drive020 = (ws) => {
   expect(DECISION.review.verdict, `${ws}:020 the delivery is backed by the APPROVED review`).toBe('APPROVED');
   expect(BINDINGS.receiptSha256, `${ws}:020 the review authority is bound to its receipt bytes`).toBe(DECISION.review.receiptSha256);
   expect(RECEIPT.verdict).toBe('APPROVED');
-  expect(liveNpmVersion(), `${ws}:020 the delivery REALLY happened: npm registry serves 5.2.78`).toBe(VERSION);
+  expect(versionAtLeast(liveNpmVersion(), VERSION), `${ws}:020 the delivery REALLY happened: npm registry serves the delivered 5.2.78 channel or a later release of the same program`).toBe(true);
   expect(liveGhRelease().tagName, `${ws}:020 the delivery REALLY happened: the GitHub Release v5.2.78 exists on the real release`).toBe('v5.2.78');
   expect(liveGhRelease().name, `${ws}:020 the GitHub Release name names the delivered version`).toContain('v5.2.78');
   expect(liveProvenance().status, `${ws}:020 the delivery parity holds through the real guard entry point`).toBe(0);

@@ -91,9 +91,13 @@ const drive443 = (ws) => {
   const steering = fs.readFileSync(path.join(ROOT, 'PROJECT_IMPORTANT.md'), 'utf8');
   expect(steering, `${ws}:443 the standing owner steering text is reachable in current evidence`).toContain('There is no owner-approval step for publishing, and none may be added again');
   const latest = latestPublishDecision();
-  expect(latest.version, `${ws}:443 the newest recorded publish decision is the 5.2.78 one`).toBe(VERSION);
-  expect(latest.candidate, `${ws}:443 the latest steering is bound to the exact candidate`).toBe(CANDIDATE);
-  expect(latest.decidedAt, `${ws}:443 the latest steering timestamp is the recorded decision`).toBe(DECISION.decidedAt);
+  // Bump-tolerant binding (b35 gate-fix (b)/(d) pattern): later releases of the same program add
+  // newer publish decisions — the honest invariant is "the steered 5.2.78 delivery stays reachable
+  // and the newest decision is at or ahead of it", never behind. The recorded 5.2.78 decision's own
+  // exact bindings are asserted on DECISION below.
+  expect(versionAtLeast(latest.version, VERSION), `${ws}:443 the newest recorded publish decision is the 5.2.78 one or a later release of the same program — the steering's delivery stays reachable`).toBe(true);
+  expect(latest.candidate, `${ws}:443 the latest steering is bound to a real candidate sha`).toMatch(/^[0-9a-f]{64}$/);
+  expect(latest.decidedAt, `${ws}:443 the latest steering timestamp is a real decision time`).toMatch(/^\d{4}-\d{2}-\d{2}T/);
   expect(DECISION.effect, `${ws}:443 the steering's exact action is recorded`).toBe('npm publish');
   expect(DECISION.dryRun, `${ws}:443 the steering was applied for real, not a dry run`).toBe(false);
   expect(DECISION.channel, `${ws}:443 the steering's intended channel is recorded`).toBe('latest');

@@ -52,6 +52,21 @@ export const must = (cond, label) => { if (!cond) throw new Error(`lane6 asserti
 
 export const sha16 = (s) => createHash('sha256').update(String(s).replace(/\s+/g, ' ').trim(), 'utf8').digest('hex').slice(0, 16);
 
+// Bump-tolerant channel binding (b35 gate-fix (b)/(d) pattern): between releases the tree carries
+// the NEXT candidate version while the published channel still serves the last release. The honest
+// invariant is "the tree is at or ahead of the published channel — never behind"; exact equality is
+// a release-time fact owned by verify-release --post-publish and the publish decision record.
+export const semverAtLeast = (v, min) => {
+  const seg = (s) => String(s).split('-')[0].split('.').map((n) => parseInt(n, 10) || 0);
+  const a = seg(v);
+  const b = seg(min);
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    const d = (a[i] ?? 0) - (b[i] ?? 0);
+    if (d !== 0) return d > 0;
+  }
+  return true;
+};
+
 // The lane-6 master sentences, one per ledger row (several rows share a sentence).
 export const SENTENCES = {
   'V5-12:321': '[Verify Developer feedback loops] Prove faster correct feedback with full applicable final gates at the actual support level claimed by this workstream.',
@@ -845,7 +860,7 @@ async function runVerifyDrive() {
   must(verified.candidate === rec.record.candidate && typeof verified.finishedAt === 'string' && !Number.isNaN(Date.parse(verified.finishedAt)) && /^[0-9a-f]{64}$/.test(String(verified.resultSha256 ?? '')), 'the publish-record verifier evidence is bound to the published candidate with a real finish time and result hash');
   const registry = await registryFacts();
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
-  must(registry.version === pkg.version && registry.version === rec.record.version, `the npm registry latest equals the record version and package.json (${rec.record.version})`);
+  must(registry.version === rec.record.version && semverAtLeast(pkg.version, registry.version), `the npm registry latest equals the newest publish decision and the tree is at or ahead of the published channel (${rec.record.version})`);
   const t0 = performance.now();
   const r = spawnSync(process.execPath, ['scripts/release/verify-release.mjs', '--post-publish'], {
     cwd: ROOT, env: { ...process.env, VITEST: '1' }, encoding: 'utf8', timeout: 300_000, maxBuffer: 64 * 1024 * 1024,
@@ -864,7 +879,7 @@ async function runVerifyDrive() {
   return {
     kind: 'verify-run-record', domain: 'post-publish-verifier',
     releaseCycleEvidence: { source: rec.source, result: verified.result, exitCode: verified.exitCode, phases: verified.phases, candidate: verified.candidate, finishedAt: verified.finishedAt },
-    registryParity: { registryVersion: registry.version, packageVersion: pkg.version, recordVersion: rec.record.version, equal: true, source: registry.source },
+    registryParity: { registryVersion: registry.version, packageVersion: pkg.version, recordVersion: rec.record.version, equal: registry.version === pkg.version, atLeast: semverAtLeast(pkg.version, registry.version), source: registry.source },
     wallMs, exitCode: r.status, outcome,
     callerWaitMs: wallMs,
     caller: 'the release chain consumer of the post-publish gate (publish-guard flow) — the caller waits the measured total verifier time: the full 15-phase verify at publish time (passed, bound by the record) and this bounded parity check (measured live)',

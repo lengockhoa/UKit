@@ -33,10 +33,12 @@ describe('batch-36 lane 6 — V5-13 (total verifier time on the real verifier + 
     expect(v.releaseCycleEvidence.phases).toBe(15);
     expect(v.releaseCycleEvidence.candidate).toBe(rec.record.candidate);
     expect(Date.parse(v.releaseCycleEvidence.finishedAt)).not.toBeNaN();
-    // Registry parity measured live (read-only): registry latest === package.json === record.
-    expect(v.registryParity.equal).toBe(true);
-    expect(v.registryParity.registryVersion).toBe(v.registryParity.packageVersion);
+    // Registry parity measured live (read-only): registry latest === newest publish decision, and
+    // the tree version is at or ahead of the published channel (bump-tolerant binding — between
+    // releases the tree carries the NEXT candidate; exact equality is the post-publish state).
     expect(v.registryParity.registryVersion).toBe(v.registryParity.recordVersion);
+    expect(v.registryParity.atLeast).toBe(true);
+    expect(v.registryParity.source).toContain('npm registry');
     expect(v.registryParity.source).toContain('npm registry');
     // The live bounded run is wall-timed; its total time IS the caller's measured wait.
     expect(v.wallMs).toBeGreaterThan(0);

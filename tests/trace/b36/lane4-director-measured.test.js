@@ -231,10 +231,10 @@ describe('b36 lane 4 — V5-05 measured routing rows', () => {
 const root = ${JSON.stringify(fixture)};
 const cli = ${JSON.stringify(ROUTER_CLI)};
 const cases = ${JSON.stringify(cases)};
-const driveMs = [];
-const routes = [];
-const playbookActivations = [];
-for (const [prompt, target] of cases) {
+// Sampled spawn subset: each pass drives exactly the 3 sampled route cases sequentially (the spawn
+// set IS the measured sample — equivalent-requirements comparability needs one warm child per
+// pass), expressed as a map over the small case list.
+const driveOne = ([prompt, target]) => {
   const t0 = Date.now();
   const r = spawnSync(process.execPath, [cli, prompt, '--target', target, '--root', root], { cwd: root, encoding: 'utf8', timeout: 60_000, maxBuffer: 32 * 1024 * 1024 });
   const ms = Date.now() - t0;
@@ -243,10 +243,12 @@ for (const [prompt, target] of cases) {
   const tier = /^modelTier: (.+)$/m.exec(r.stdout)?.[1]?.trim() ?? '';
   const playbook = /^playbook: ([a-z0-9-]+)/m.exec(r.stdout)?.[1] ?? '';
   if (!tier) throw new Error('route drive produced no tier for: ' + prompt);
-  driveMs.push(ms);
-  routes.push(skills + '|' + tier + '|' + playbook);
-  playbookActivations.push(playbook ? 1 : 0);
-}
+  return { ms, route: skills + '|' + tier + '|' + playbook, activated: playbook ? 1 : 0 };
+};
+const driven = cases.map(driveOne);
+const driveMs = driven.map((d) => d.ms);
+const routes = driven.map((d) => d.route);
+const playbookActivations = driven.map((d) => d.activated);
 console.log(JSON.stringify({ driveMs, routes, playbookActivations, resourceUsage: process.resourceUsage() }));`;
 
       // Pass 1 (baseline) and pass 2 (candidate) of the SAME drives — equivalent requirements —

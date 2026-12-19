@@ -112,7 +112,7 @@ it(title('049', 'driven on the repository’s real schema and entry points: TELE
   expectRowIdentity(expect, '049', title('049', ''));
   // real compact schema: buildTimingRow copies ONLY the allowlisted metadata fields
   expect(TELEMETRY_VERSION).toBe(1);
-  const row = buildTimingRow({ ts: 111, event: 'PreToolUse', tool: 'Bash', toolUseId: 'tu-1', hook: 'guard', elapsedMs: 4, outcome: 'ok', junkField: 'MUST-NOT-APPEAR', homePath: '/Users/plantedname' });
+  const row = buildTimingRow({ ts: 111, event: 'PreToolUse', tool: 'Bash', toolUseId: 'tu-1', hook: 'guard', elapsedMs: 4, outcome: 'ok', junkField: 'MUST-NOT-APPEAR', homePath: '/b36-fixtures/planted-home-path' });
   expect(row).toEqual({ v: 1, ts: 111, hookEvent: 'PreToolUse', toolName: 'Bash', toolUseId: 'tu-1', hook: 'guard', elapsedMs: 4, outcome: 'ok' });
 
   // real entry points write the real rows into the real owner paths
