@@ -1,7 +1,7 @@
 # Topic: template_project/.claude/ukit/runtime
-<!-- ukit-topic dir=template_project/.claude/ukit/runtime fingerprint=b286d2da57fbba208a516000f54e9ed653e576a5 files=100 -->
+<!-- ukit-topic dir=template_project/.claude/ukit/runtime fingerprint=81180016a0356057442918ffed0d9ea785508ccb files=100 -->
 
-Generated skeleton for `template_project/.claude/ukit/runtime` (100 files, built 2026-12-18). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build template_project/.claude/ukit/runtime`. If the module changed since the build the page is stale: verify before relying on it.
+Generated skeleton for `template_project/.claude/ukit/runtime` (100 files, built 2026-12-19). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build template_project/.claude/ukit/runtime`. If the module changed since the build the page is stale: verify before relying on it.
 
 ## What it is for
 - `template_project/.claude/ukit/runtime/sol-review.mjs`: sol-review.mjs — runtime for `/ukit:sol-review` (Opus main + Sonnet implementer + Sol reviewer via `codex exec`). Contract: docs/plans/SOL_REVIEW_DESIGN.md. Node built-ins + sibling runti...
@@ -14,7 +14,7 @@ Generated skeleton for `template_project/.claude/ukit/runtime` (100 files, built
 - `template_project/.claude/ukit/runtime/sol-review.mjs` exports _buildBundleForTest, _parseArgsForTest, _stealLockForTest, _withLockForTest, activeFor, adapterCapabilities; imported by 5+ file(s)
 - `template_project/.claude/ukit/runtime/execution-ledger.mjs` exports appendDecision, appendDecisionReceipt, buildPlaybookTrace, checkpointPredecessorLink, completionContinuationReasonHash, completionContinuationTaskId; imported by 5+ file(s)
 - `template_project/.claude/ukit/runtime/stop-coordinator.mjs` exports alreadyCoordinatedThisStop, classifyQueuedBlueprints, classifyTaskStatus, coordinateStopDecisions, deriveGoalStatus, describeQueuedBacklog; imported by 5+ file(s)
-- `template_project/.claude/ukit/runtime/mission/plan.mjs` exports addEvidence, clearPlanBlocker, confirmMutation, decideExpansion, decisionValidity, endJob; imported by 5+ file(s)
+- `template_project/.claude/ukit/runtime/mission/plan.mjs` exports addEvidence, clearPlanBlocker, confirmMutation, decideExpansion, decisionValidity, destinationFromProject; imported by 5+ file(s)
 - `template_project/.claude/ukit/runtime/sol-advisor.mjs` exports _readAdvisorStateForTest, advisorSummary, buildAdvisorContext, cancelAdvisor, candidateBinding, classifyFailure; imported by 5+ file(s)
 - `template_project/.claude/ukit/runtime/mission/hooks.mjs` exports approvalDelayStep, approvalMarker, assignmentDepthCues, assignmentKey, bashJobStep, captureStep; imported by 5+ file(s)
 - `template_project/.claude/ukit/runtime/mission/store.mjs` exports appendEvent, appendEvents, appendEventsLocked, appendJsonlSync, claimPromptId, drainSpool; imported by 5+ file(s)
@@ -43,7 +43,7 @@ Generated skeleton for `template_project/.claude/ukit/runtime` (100 files, built
 - mirror: `template_project/.claude/ukit/runtime/memory-topics.mjs` -> `src/core/memory/topicPages.js`
 - mirror: `template_project/.claude/ukit/runtime/output-compression.mjs` -> `src/core/output/index.js`
 - mirror: `template_project/.claude/ukit/runtime/token-utils.mjs` -> `src/core/token/index.js`
-- tests (327): `tests/audit/noLocalInference.test.js`, `tests/audit/scriptsToolchain.test.js`, `tests/audit/w44TwinParity.test.js`, `tests/audit/w57LiveCallers.test.js`, `tests/cli/memoryConfirm.test.js`, `tests/cli/mission.test.js`, `tests/cli/missionDispatch.test.js`, `tests/cli/w163StatusVi.test.js`, ...
+- tests (327): `tests/audit/noLocalInference.test.js`, `tests/audit/w44TwinParity.test.js`, `tests/audit/w57LiveCallers.test.js`, `tests/cli/memoryConfirm.test.js`, `tests/cli/mission.test.js`, `tests/cli/missionDispatch.test.js`, `tests/cli/w163StatusVi.test.js`, `tests/consistency/engineConformance.test.js`, ...
 
 ## Notes naming this module
 - [docs/MEMORY.md:17] [2026-11-15] Module pages and index vocabulary 3.5.5: src/core/memory/topicPages.js has a byte-identical mirror template_project/.claude/ukit/runtime/memory-topics.mjs; natural-language index changes are judged on the sealed sc...
