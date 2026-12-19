@@ -26,3 +26,10 @@
 
 - Root `docs/AI_HANDOFF/RUN.md` is historical C101/Phase done, not this acceptance fixture's cursor. No unrelated backlog reopen.
 - Permission-mode investigation remains OPEN/paused pending actual transition observation; no trust or mode edits authorized here. See [permission evidence](analysis/CLAUDE_PERMISSION_MODE.md).
+- Historical concurrency pilot consumed, no four-worker adoption/default change; do not restart. SO-008/SO-009, GO measurements and decisionRuntime promotion remain evidence-gated, outside current frozen repair scope. · Compact/checkpoint is not completion. Continue until assigned work is verified and released, or a genuine evidenced external blocker remains with no independent ready work. · Superseded 2026-10-25 checkpoint pointer moved to [archive](archive/status/STATUS-2026-11-08-superseded-pointer.md); full history: [STATUS-HISTORY-2026-10-25.md](STATUS-HISTORY-2026-10-25.md). 3.4.78 section: [archive](archive/status/STATUS-2026-11-10-v3.4.78.md). 3.4.82 section: [archive](archive/status/STATUS-2026-11-14-v3.4.82.md).
+- Full history and superseded STATUS snapshots: [evidence trace](analysis/HANDOFF-POST-3467-TRACE.md). Acceptance inventory: [goal coverage](analysis/HANDOFF-GOAL-COVERAGE.md). Defects/limits: [hardening](analysis/HANDOFF-HARDENING.md).
+- Updated by: Claude · Last meaningful update: 2026-12-19 · batch-34 release cycle (5.2.78 candidate); release-lineage parity records intact through v3.4.73 RELEASED_AND_REGISTRY_CONSUMER_VERIFIED (3.x checkpoints in the archive).
+
+## Archive pointer
+
+Historical checkpoints and superseded STATUS snapshots (date-rotated 2026-12-19): [STATUS-2026-12-19-pre-b34-history.md](archive/status/STATUS-2026-12-19-pre-b34-history.md) · [STATUS-HISTORY-2026-10-25.md](STATUS-HISTORY-2026-10-25.md) · [archive/status/](archive/status/).
