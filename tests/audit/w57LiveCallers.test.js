@@ -195,8 +195,11 @@ describe('package inclusion rules on the packed artifact', () => {
     expect(audit.srcModules).toBeGreaterThan(100);
     expect(audit.unreachable).toEqual([]);
     expect(audit.testOnly).toEqual([]);
-    // the only reinclusion behind a blanket exclusion is shipped, because a shipped src module imports it
+    // the reinclusions behind a blanket exclusion are shipped: decision-runtime-metrics.mjs
+    // (a shipped src module imports it) and speed-compare.mjs (batch-35 approved reinclusion —
+    // the measured-comparison comparator ships in the packed artifact, see
+    // tests/integration/packageArtifact.test.js APPROVED_PACK_REINCLUSIONS)
     expect(fs.existsSync(path.join(pkg, 'scripts/bench/decision-runtime-metrics.mjs'))).toBe(true);
-    expect(fs.readdirSync(path.join(pkg, 'scripts/bench'))).toEqual(['decision-runtime-metrics.mjs']);
+    expect(fs.readdirSync(path.join(pkg, 'scripts/bench'))).toEqual(['decision-runtime-metrics.mjs', 'speed-compare.mjs']);
   });
 });

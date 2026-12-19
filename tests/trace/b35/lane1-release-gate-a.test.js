@@ -19,7 +19,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   BINDINGS, CANDIDATE, DECISION, GITHEAD, RECEIPT, ROOT, SENTENCES, VERIFY_RESULT, VERIFY_RESULT_PATH,
   expectSentenceIdentity, gateOrdering, guardTeeth, liveLsRemoteTag, liveProvenance, localGitHeadCommit,
-  pkgVersion, rerunDrive, repoSteps, teardownSharedDrives, VERSION,
+  versionAtLeast, pkgVersion, rerunDrive, repoSteps, teardownSharedDrives, VERSION,
 } from './lane1-helpers.mjs';
 
 afterEach(teardownSharedDrives);
@@ -40,7 +40,7 @@ const drive447 = (ws) => {
   expect(DECISION.candidate, `${ws}:447 the candidate fingerprint is a full sha256 binding`).toMatch(/^[0-9a-f]{64}$/);
   expect(RECEIPT.candidate, `${ws}:447 the APPROVED review receipt binds the SAME candidate`).toBe(CANDIDATE);
   expect(VERIFY_RESULT.candidate, `${ws}:447 the recorded verify run binds the SAME candidate`).toBe(CANDIDATE);
-  expect(pkgVersion(), `${ws}:447 the repo package.json is still the published version`).toBe(VERSION);
+  expect(versionAtLeast(pkgVersion(), VERSION), `${ws}:447 the tree never regressed below the steered version (recorded artifacts carry the exact 5.2.78 binding)`).toBe(true);
   expect(localGitHeadCommit(), `${ws}:447 the recorded gitHead resolves to a real commit`).toBe(GITHEAD);
 
   // --- clause 1, final check: the official verify-release phase list is the list the real run executed ---

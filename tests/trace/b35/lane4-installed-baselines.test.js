@@ -215,12 +215,17 @@ describe('b35 lane 4 — installed baselines: the recorded traces the gaps name,
     expect(pred.stdout.trim(), 'V5-11:500 the real predecessor package exists on the registry').toBe('5.2.77');
     const cur = spawnSync('npm', ['view', '@ngockhoale/ukit', 'version'], { encoding: 'utf8', timeout: 90_000 });
     expect(cur.stdout.trim(), 'V5-11:500 the npm candidate chain resolves to the shipped version').toBe('5.2.78');
-    expect(readOut(runInstalled(ctx, root, ['--version'])).trim(), 'V5-11:500 the installed copy carries the same candidate the registry serves').toContain('ukit 5.2.78');
+    // The installed copy is packed from THIS worktree, so it carries the worktree candidate —
+    // bump-tolerant (b34 pattern): registry parity is a release-time fact asserted by
+    // verify-release --post-publish, not by this chain-identification drive (after the 5.2.79
+    // bump the registry still serves 5.2.78 until this batch publishes).
+    const wtVersion = JSON.parse(fs.readFileSync(new URL('../../../package.json', import.meta.url), 'utf8')).version;
+    expect(readOut(runInstalled(ctx, root, ['--version'])).trim(), 'V5-11:500 the installed copy carries the packed worktree candidate').toContain(`ukit ${wtVersion}`);
 
     // Updater + runtime paths: the real installed copy on disk is what `ukit update` would pull
     // into a project; the runtime files exist under the installed prefix.
     const pkg = JSON.parse(fs.readFileSync(path.join(ctx.prefix, 'lib', 'node_modules', '@ngockhoale', 'ukit', 'package.json'), 'utf8'));
-    expect(pkg.version, 'V5-11:500 the real installed runtime path holds the packed candidate').toBe('5.2.78');
+    expect(pkg.version, 'V5-11:500 the real installed runtime path holds the packed worktree candidate').toBe(wtVersion);
     const inst = runInstalled(ctx, root, ['install'], { timeout: 300_000 });
     expect(inst.status, 'V5-11:500 the updater path completes through the installed copy').toBe(0);
     for (const rel of ['.claude/ukit/runtime/mission/plan.mjs', '.claude/ukit/index/safe-patch.mjs']) {

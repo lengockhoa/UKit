@@ -146,10 +146,15 @@ describe('b35 lane 2, families 469 + 470 — reuse of valid authority, and prepa
     const dir = tmp('ukit-b35-l2-470-');
     const resultPath = path.join(dir, 'result.json');
     const receiptPath = path.join(dir, 'receipt-pending.json');
-    fs.writeFileSync(resultPath, JSON.stringify(resultFixture(fp, PUBLISHED_VERSION)));
+    // The fixture binds the guard's version gate to the CURRENT package.json (the recorded
+    // PUBLISHED_VERSION stays the history binding above; after the 5.2.79 bump the guard's
+    // candidate-identity check would refuse on version mismatch before the approval teeth —
+    // dynamic binding keeps the refusal landing on the exactly-APPROVED gate this row asserts).
+    const guardVersion = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
+    fs.writeFileSync(resultPath, JSON.stringify(resultFixture(fp, guardVersion)));
     fs.writeFileSync(receiptPath, JSON.stringify({
       schema: 'ukit-release-review-receipt/1',
-      version: PUBLISHED_VERSION,
+      version: guardVersion,
       candidate: fp,
       verdict: 'REVIEW_PENDING',
       reviewer: { model: 'reviewer-x', executorModel: 'executor-y' },

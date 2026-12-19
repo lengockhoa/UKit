@@ -20,7 +20,7 @@ import {
   BINDINGS, CANDIDATE, DECISION, FIXTURE_VERSION, GITHEAD, RECEIPT, ROOT, SENTENCES, VERIFY_RESULT,
   checkRemoteProvenance, deliveryScopeSlice, expectSentenceIdentity, fixtureDrive, liveGhRelease, liveLsRemoteTag,
   liveNpmVersion, liveProvenance, liveProvenanceRefusal, localGitHeadCommit, localTagCommit,
-  pkgVersion, repoSteps, teardownSharedDrives, VERSION,
+  versionAtLeast, pkgVersion, repoSteps, teardownSharedDrives, VERSION,
 } from './lane1-helpers.mjs';
 
 afterEach(teardownSharedDrives);
@@ -77,7 +77,7 @@ const drive020 = (ws) => {
 
   // --- clause: integration — the tagged candidate is the integrated release head ---
   expect(DECISION.source.tags, `${ws}:020 the integration is tagged v5.2.78 in the decision record`).toEqual(['v5.2.78']);
-  expect(pkgVersion(), `${ws}:020 the integrated package is the carried candidate's version`).toBe(VERSION);
+  expect(versionAtLeast(pkgVersion(), VERSION), `${ws}:020 the tree never regressed below the carried candidate's version (exact 5.2.78 binding on the recorded gate artifacts)`).toBe(true);
   expect(fs.readFileSync(path.join(ROOT, 'CHANGELOG.md'), 'utf8'), `${ws}:020 the integrated result is recorded in the changelog §5.2.78`).toContain(`## ${VERSION} - 2026-12-19`);
 
   // --- clause: applicable verification — the full 15-phase release:verify run, sha256-bound ---

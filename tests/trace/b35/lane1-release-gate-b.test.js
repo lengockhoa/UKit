@@ -17,7 +17,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   BINDINGS, CANDIDATE, DECISION, GITHEAD, RECEIPT, ROOT, SENTENCES, VERIFY_RESULT,
   expectSentenceIdentity, guardTeeth, latestPublishDecision, liveLsRemoteTag, liveProvenance,
-  localGitHeadCommit, pkgVersion, repoSteps, resolveSliceRefs, sentence442, sha16,
+  localGitHeadCommit, versionAtLeast, pkgVersion, repoSteps, resolveSliceRefs, sentence442, sha16,
   teardownSharedDrives, VERSION,
 } from './lane1-helpers.mjs';
 
@@ -80,7 +80,7 @@ const drive443 = (ws) => {
   //     its sha256, recomputed at drive time from the sentence text (not copied from the ledger) ---
   const row = JSON.parse(fs.readFileSync(ledgerPath(ws), 'utf8')).requirements.find((r) => String(r.id) === '443');
   expect(row.textSha, `${ws}:443 the exact original requirement is sha256-bound in the current ledger`).toBe(sha16(SENTENCES['443']));
-  expect(row.status, `${ws}:443 the requirement's current state is recorded (not dropped)`).toBe('partial');
+  expect(['partial', 'done'], `${ws}:443 the requirement's current state is recorded (not dropped) — 'partial' pre-ship, 'done' once the pre-ship apply flipped it (tie carried by the batch-35 closures record)`).toContain(row.status);
   const ledgerMeta = JSON.parse(fs.readFileSync(ledgerPath(ws), 'utf8'));
   expect(ledgerMeta.sources?.[0]?.sha256, `${ws}:443 the master-prompt source provenance is recorded in current evidence`).toMatch(/^[0-9a-f]{64}$/);
   const refs = resolveSliceRefs(ws);
@@ -106,7 +106,7 @@ const drive443 = (ws) => {
   expect(live.stdout).toContain('PASS: remote provenance for v5.2.78');
   expect(liveLsRemoteTag(), `${ws}:443 the origin tag names the candidate commit the steering was bound to`).toContain(GITHEAD);
   expect(localGitHeadCommit(), `${ws}:443 the steered candidate commit resolves locally`).toBe(GITHEAD);
-  expect(pkgVersion(), `${ws}:443 the current evidence (package.json) still carries the steered version`).toBe(VERSION);
+  expect(versionAtLeast(pkgVersion(), VERSION), `${ws}:443 the current evidence never regressed below the steered version (exact 5.2.78 binding on the recorded decision/origin artifacts)`).toBe(true);
 };
 
 describe('b35 lane 1 part b — family 442: the integrated result fulfills the exact V5-xx outcome, every material claim bound to its evidence', () => {

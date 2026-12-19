@@ -64,6 +64,19 @@ export const GITHEAD = DECISION.source.gitHead;
 export const CANDIDATE = DECISION.candidate;
 
 export const pkgVersion = () => readJson(path.join(ROOT, 'package.json')).version;
+// Bump-tolerant steering check (b34 pattern): the tree moves to the NEXT batch candidate between
+// releases, so "current evidence still carries the steered version" is asserted as a version-chain
+// floor (never regressed below the steered version) — the recorded decision/receipt/tag/registry
+// artifacts remain the exact-version binding for the steered release itself.
+export const versionAtLeast = (v, min) => {
+  const p = (s) => String(s).split('-')[0].split('.').map(Number);
+  const a = p(v), b = p(min);
+  for (let i = 0; i < 3; i++) {
+    if ((a[i] ?? 0) > (b[i] ?? 0)) return true;
+    if ((a[i] ?? 0) < (b[i] ?? 0)) return false;
+  }
+  return true;
+};
 
 // The recomputed sha256 bindings of every material claim the gate record makes (each is asserted
 // against the recorded value by the driving tests — the claim is bound to its evidence bytes).
@@ -120,7 +133,11 @@ export const expectSentenceIdentity = (ws, fam, sentence) => {
   if (got !== expected) throw new Error(`${ws}:${fam} sha256(master sentence) prefix === the family textSha (got ${got}, want ${expected})`);
   const row = ledgerRow(ws, fam);
   if (row.textSha !== expected) throw new Error(`${ws}:${fam} ledger textSha (${row.textSha}) does not match the master sentence sha (${expected})`);
-  if (row.status !== 'partial') throw new Error(`${ws}:${fam} ledger row is '${row.status}', expected the pooled 'partial' row`);
+  // b34 post-flip pattern: the pre-ship apply flips accepted rows to done (this test is the cited
+  // evidence), so accept partial (pre-ship: gap tie asserted by the drive) or done (post-flip: the
+  // tie is carried by the closure record in docs/release/evidence/v5-batch35-closures.json). Any
+  // other status (na/open) is still a hard error.
+  if (row.status !== 'partial' && row.status !== 'done') throw new Error(`${ws}:${fam} ledger row is '${row.status}', expected the pooled 'partial' row (pre-ship) or 'done' (post-flip)`);
 };
 
 // Every slice ledger ref (test:<file>#<title>) resolves in the current tree: the file is tracked

@@ -43,11 +43,29 @@ const CHECK = 'release-closure-summary-equivalence';
 const STATUS_CLASSES = ['done', 'partial', 'open', 'na'];
 const VERSION = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
 
-const artifacts = () => ({
-  publishDecision: path.join(ROOT, '.ukit/storage/release-guard', `publish-${VERSION}.json`),
-  reviewReceipt: path.join(ROOT, '.ukit/storage/release', `review-${VERSION}.json`),
-  ledgerDir: path.join(ROOT, 'docs/release/v5-trace'),
-});
+const artifacts = () => {
+  const guardDir = path.join(ROOT, '.ukit/storage/release-guard');
+  // The workload binds to the newest COMPLETE real release pair on disk: the current package.json
+  // version only has a publish decision AFTER it publishes, so pre-publish runs (this batch's own
+  // release gate) measure the newest recorded real release; dry-run decision records
+  // (dryRun:true) are never measured. The version the summary reports is the record's own
+  // version — never assumed from package.json.
+  let best = null;
+  for (const f of fs.readdirSync(guardDir).filter((f) => /^publish-.+\.json$/.test(f))) {
+    try {
+      const d = JSON.parse(fs.readFileSync(path.join(guardDir, f), 'utf8'));
+      if (d?.version && d?.decidedAt && d?.dryRun === false && (!best || String(d.decidedAt) > String(best.decidedAt))) {
+        best = { version: d.version, decidedAt: String(d.decidedAt) };
+      }
+    } catch { /* unreadable record — skip it */ }
+  }
+  const version = best?.version ?? VERSION;
+  return {
+    publishDecision: path.join(guardDir, `publish-${version}.json`),
+    reviewReceipt: path.join(ROOT, '.ukit/storage/release', `review-${version}.json`),
+    ledgerDir: path.join(ROOT, 'docs/release/v5-trace'),
+  };
+};
 
 // One full run of a release flow. `perCheckReRead` selects the baseline flow (every check
 // independently re-reads + re-parses what it needs; the ledger summary re-reads every ledger once
@@ -136,7 +154,7 @@ export async function measure({ samples = 3 } = {}) {
   const med = { baseline: medianChild('baseline'), candidate: medianChild('candidate') };
 
   const candidateFp = createHash('sha256').update(fs.readFileSync(path.join(ROOT, 'scripts/bench/speed-compare.mjs'))).digest('hex');
-  const commit = spawnSync('git', ['-C', ROOT, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).stdout.trim();
+  const commit = spawnSync('git', ['-C', ROOT, 'rev-parse', 'HEAD'], { encoding: 'utf8', timeout: 30_000 }).stdout.trim();
   const workload = {
     command: `release-closure verification reads over the real ${VERSION} release artifacts: publish decision record + review receipt + trace-ledger status summary (per-check re-read vs single-pass, one child process per sample)`,
     testScope: `docs/release/v5-trace (V5-*.json ledgers) + .ukit/storage release records for ${VERSION}`,

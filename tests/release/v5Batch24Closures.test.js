@@ -39,7 +39,20 @@ describe('batch 24 closures', () => {
     }
   });
 
-  it('no rejected or keep-partial item is closed', () => {
-    for (const e of closures.entries.filter((x) => x.outcome !== 'accepted')) expect(reqOf(e.item)?.status, e.item).not.toBe('done');
+  it('rejected items are never closed; keep-partial items close only through a later batch audited acceptance', () => {
+    // Governance evolved with the program (b34 convention): a keep-partial entry states a
+    // remaining gap, and a LATER batch may close it with its own independently audited cure —
+    // the later batch's closures doc must cite the item as accepted. Rejected items stay open.
+    const laterAccepted = new Set(
+      ['v5-batch33', 'v5-batch34', 'v5-batch35'].flatMap((b) => {
+        const f = path.join(ROOT, 'docs/release/evidence', `${b}-closures.json`);
+        if (!fs.existsSync(f)) return [];
+        return JSON.parse(fs.readFileSync(f, 'utf8')).entries.filter((x) => x.outcome === 'accepted').map((x) => x.item);
+      })
+    );
+    for (const e of closures.entries.filter((x) => x.outcome === 'rejected')) expect(reqOf(e.item)?.status, e.item).not.toBe('done');
+    for (const e of closures.entries.filter((x) => x.outcome === 'keep-partial')) {
+      if (reqOf(e.item)?.status === 'done') expect(laterAccepted.has(e.item), `${e.item} closed by a later audited batch`).toBe(true);
+    }
   });
 });
