@@ -1,0 +1,714 @@
+{
+  "kind": "ukit-v5-batch-closures",
+  "batch": "35",
+  "auditedBy": "4 independent read-only adversarial auditors (batch-35 lane audits, 2026-12-19): per-row ACCEPT tables over sha16 identity + title byte-containment + real-entry-point + all-clause checks; verdicts LANE 1-4 AUDIT: APPROVED in session transcript, transcribed to audit-b35.json",
+  "rule": "An item closes only when its cited test drives the real entry point, asserts every clause of the exact master sentence, and an independent read-only audit ACCEPTs it; otherwise it stays partial with the precise remaining gap.",
+  "stats": {
+    "items": 75,
+    "accepted": 63,
+    "rejected": 0,
+    "keepPartial": 12,
+    "lanes": {
+      "lane1": {
+        "items": 24,
+        "accepted": 24,
+        "rejected": 0,
+        "keepPartial": 0
+      },
+      "lane2": {
+        "items": 20,
+        "accepted": 8,
+        "rejected": 0,
+        "keepPartial": 12
+      },
+      "lane3": {
+        "items": 17,
+        "accepted": 17,
+        "rejected": 0,
+        "keepPartial": 0
+      },
+      "lane4": {
+        "items": 14,
+        "accepted": 14,
+        "rejected": 0,
+        "keepPartial": 0
+      }
+    }
+  },
+  "audits": [
+    {
+      "file": "audit-b35.json",
+      "lane": "lane1",
+      "accepted": 24,
+      "acceptedItems": [
+        "V5-17:447",
+        "V5-05:447",
+        "V5-06:447",
+        "V5-11:447",
+        "V5-13:447",
+        "V5-05:449",
+        "V5-06:449",
+        "V5-11:449",
+        "V5-13:449",
+        "V5-05:442",
+        "V5-06:442",
+        "V5-11:442",
+        "V5-13:442",
+        "V5-05:443",
+        "V5-06:443",
+        "V5-11:443",
+        "V5-13:443",
+        "V5-05:455",
+        "V5-06:455",
+        "V5-17:020",
+        "V5-18:020",
+        "V5-19:020",
+        "V5-20:020",
+        "V5-02:020"
+      ],
+      "rejected": 0,
+      "fixVerdict": "APPROVED"
+    },
+    {
+      "file": "audit-b35.json",
+      "lane": "lane2",
+      "accepted": 20,
+      "acceptedItems": [
+        "V5-01:461",
+        "V5-12:461",
+        "V5-14:461",
+        "V5-15:461",
+        "V5-18:461",
+        "V5-19:461",
+        "V5-01:462",
+        "V5-12:462",
+        "V5-14:462",
+        "V5-15:462",
+        "V5-18:462",
+        "V5-19:462",
+        "V5-01:469",
+        "V5-16:469",
+        "V5-01:471",
+        "V5-16:471",
+        "V5-01:470",
+        "V5-16:470",
+        "V5-16:452",
+        "V5-16:450"
+      ],
+      "rejected": 0,
+      "fixVerdict": "APPROVED"
+    },
+    {
+      "file": "audit-b35.json",
+      "lane": "lane3",
+      "accepted": 17,
+      "acceptedItems": [
+        "V5-08:456",
+        "V5-09:456",
+        "V5-10:456",
+        "V5-09:457",
+        "V5-10:457",
+        "V5-03:040",
+        "V5-07:040",
+        "V5-08:040",
+        "V5-09:040",
+        "V5-10:040",
+        "V5-11:040",
+        "V5-11:456",
+        "V5-13:456",
+        "V5-11:457",
+        "V5-04:040",
+        "V5-17:094",
+        "V5-20:094"
+      ],
+      "rejected": 0,
+      "fixVerdict": "APPROVED"
+    },
+    {
+      "file": "audit-b35.json",
+      "lane": "lane4",
+      "accepted": 14,
+      "acceptedItems": [
+        "V5-01:452",
+        "V5-02:452",
+        "V5-15:031",
+        "V5-11:460",
+        "V5-03:446",
+        "V5-11:500",
+        "V5-14:500",
+        "V5-01:001",
+        "V5-02:001",
+        "V5-03:001",
+        "V5-08:001",
+        "V5-02:031",
+        "V5-12:031",
+        "V5-20:031"
+      ],
+      "rejected": 0,
+      "fixVerdict": "APPROVED"
+    }
+  ],
+  "entries": [
+    {
+      "item": "V5-17:447",
+      "lane": "lane1",
+      "textSha": "aa7982d69c789cc7",
+      "ref": "test:tests/trace/b35/lane1-release-gate-a.test.js#[V5-17:447] Use existing final check, review, and acceptance entry points on the exact integrated candidate. — driven on published 5.2.78: release-steps phase list bound to the recorded 15-phase run (resultSha256 a0a6edba…), publish-guard review-receipt + argv gates, live --check-remote provenance on origin tag v5.2.78 = c38dc7a8…",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-05:447",
+      "lane": "lane1",
+      "textSha": "aa7982d69c789cc7",
+      "ref": "test:tests/trace/b35/lane1-release-gate-a.test.js#[V5-05:447] Use existing final check, review, and acceptance entry points on the exact integrated candidate. — driven on published 5.2.78: release-steps phase list bound to the recorded 15-phase run (resultSha256 a0a6edba…), publish-guard review-receipt + argv gates, live --check-remote provenance on origin tag v5.2.78 = c38dc7a8…",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-06:447",
+      "lane": "lane1",
+      "textSha": "aa7982d69c789cc7",
+      "ref": "test:tests/trace/b35/lane1-release-gate-a.test.js#[V5-06:447] Use existing final check, review, and acceptance entry points on the exact integrated candidate. — driven on published 5.2.78: release-steps phase list bound to the recorded 15-phase run (resultSha256 a0a6edba…), publish-guard review-receipt + argv gates, live --check-remote provenance on origin tag v5.2.78 = c38dc7a8…",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-11:447",
+      "lane": "lane1",
+      "textSha": "aa7982d69c789cc7",
+      "ref": "test:tests/trace/b35/lane1-release-gate-a.test.js#[V5-11:447] Use existing final check, review, and acceptance entry points on the exact integrated candidate. — driven on published 5.2.78: release-steps phase list bound to the recorded 15-phase run (resultSha256 a0a6edba…), publish-guard review-receipt + argv gates, live --check-remote provenance on origin tag v5.2.78 = c38dc7a8…",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-13:447",
+      "lane": "lane1",
+      "textSha": "aa7982d69c789cc7",
+      "ref": "test:tests/trace/b35/lane1-release-gate-a.test.js#[V5-13:447] Use existing final check, review, and acceptance entry points on the exact integrated candidate. — driven on published 5.2.78: release-steps phase list bound to the recorded 15-phase run (resultSha256 a0a6edba…), publish-guard review-receipt + argv gates, live --check-remote provenance on origin tag v5.2.78 = c38dc7a8…",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-05:449",
+      "lane": "lane1",
+      "textSha": "251aef17c2e86c0c",
+      "ref": "test:tests/trace/b35/lane1-release-gate-a.test.js#[V5-05:449] Re-run affected evidence after integration, source change, or material owner steering. — driven: the recorded 15-phase gate re-run chain (verify → APPROVED review → decision) on the integrated candidate, plus the real publish-guard refusing stale evidence after a real source byte change and consuming the re-run",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-06:449",
+      "lane": "lane1",
+      "textSha": "251aef17c2e86c0c",
+      "ref": "test:tests/trace/b35/lane1-release-gate-a.test.js#[V5-06:449] Re-run affected evidence after integration, source change, or material owner steering. — driven: the recorded 15-phase gate re-run chain (verify → APPROVED review → decision) on the integrated candidate, plus the real publish-guard refusing stale evidence after a real source byte change and consuming the re-run",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-11:449",
+      "lane": "lane1",
+      "textSha": "251aef17c2e86c0c",
+      "ref": "test:tests/trace/b35/lane1-release-gate-a.test.js#[V5-11:449] Re-run affected evidence after integration, source change, or material owner steering. — driven: the recorded 15-phase gate re-run chain (verify → APPROVED review → decision) on the integrated candidate, plus the real publish-guard refusing stale evidence after a real source byte change and consuming the re-run",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-13:449",
+      "lane": "lane1",
+      "textSha": "251aef17c2e86c0c",
+      "ref": "test:tests/trace/b35/lane1-release-gate-a.test.js#[V5-13:449] Re-run affected evidence after integration, source change, or material owner steering. — driven: the recorded 15-phase gate re-run chain (verify → APPROVED review → decision) on the integrated candidate, plus the real publish-guard refusing stale evidence after a real source byte change and consuming the re-run",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-05:442",
+      "lane": "lane1",
+      "textSha": "38b91c853f92cfc8",
+      "ref": "test:tests/trace/b35/lane1-release-gate-b.test.js#[V5-05:442] Confirm the integrated result fulfills the exact V5-05 outcome and bind each material claim to its evidence. — driven on published 5.2.78: slice outcome + all ledger refs resolved in the current tree, candidate bound across decision/receipt/verify-run/origin tag, every sha256 claim recomputed from its evidence bytes, review + acceptance gates enforced by the real publish-guard",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-06:442",
+      "lane": "lane1",
+      "textSha": "ab643ae5f438a9d7",
+      "ref": "test:tests/trace/b35/lane1-release-gate-b.test.js#[V5-06:442] Confirm the integrated result fulfills the exact V5-06 outcome and bind each material claim to its evidence. — driven on published 5.2.78: slice outcome + all ledger refs resolved in the current tree, candidate bound across decision/receipt/verify-run/origin tag, every sha256 claim recomputed from its evidence bytes, review + acceptance gates enforced by the real publish-guard",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-11:442",
+      "lane": "lane1",
+      "textSha": "68bcb4826414535c",
+      "ref": "test:tests/trace/b35/lane1-release-gate-b.test.js#[V5-11:442] Confirm the integrated result fulfills the exact V5-11 outcome and bind each material claim to its evidence. — driven on published 5.2.78: slice outcome + all ledger refs resolved in the current tree, candidate bound across decision/receipt/verify-run/origin tag, every sha256 claim recomputed from its evidence bytes, review + acceptance gates enforced by the real publish-guard",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-13:442",
+      "lane": "lane1",
+      "textSha": "ac3d29f5c321f4b6",
+      "ref": "test:tests/trace/b35/lane1-release-gate-b.test.js#[V5-13:442] Confirm the integrated result fulfills the exact V5-13 outcome and bind each material claim to its evidence. — driven on published 5.2.78: slice outcome + all ledger refs resolved in the current tree, candidate bound across decision/receipt/verify-run/origin tag, every sha256 claim recomputed from its evidence bytes, review + acceptance gates enforced by the real publish-guard",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-05:443",
+      "lane": "lane1",
+      "textSha": "498d652e37c3a78f",
+      "ref": "test:tests/trace/b35/lane1-release-gate-b.test.js#[V5-05:443] Keep the exact original requirement and latest valid owner steering reachable in current evidence. — driven: the master sentence sha256-bound in the current ledger row, the newest recorded publish decision (5.2.78, dryRun:false, npm publish, latest) bound to candidate c38dc7a8…, and the live origin provenance for the steered version",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-06:443",
+      "lane": "lane1",
+      "textSha": "498d652e37c3a78f",
+      "ref": "test:tests/trace/b35/lane1-release-gate-b.test.js#[V5-06:443] Keep the exact original requirement and latest valid owner steering reachable in current evidence. — driven: the master sentence sha256-bound in the current ledger row, the newest recorded publish decision (5.2.78, dryRun:false, npm publish, latest) bound to candidate c38dc7a8…, and the live origin provenance for the steered version",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-11:443",
+      "lane": "lane1",
+      "textSha": "498d652e37c3a78f",
+      "ref": "test:tests/trace/b35/lane1-release-gate-b.test.js#[V5-11:443] Keep the exact original requirement and latest valid owner steering reachable in current evidence. — driven: the master sentence sha256-bound in the current ledger row, the newest recorded publish decision (5.2.78, dryRun:false, npm publish, latest) bound to candidate c38dc7a8…, and the live origin provenance for the steered version",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-13:443",
+      "lane": "lane1",
+      "textSha": "498d652e37c3a78f",
+      "ref": "test:tests/trace/b35/lane1-release-gate-b.test.js#[V5-13:443] Keep the exact original requirement and latest valid owner steering reachable in current evidence. — driven: the master sentence sha256-bound in the current ledger row, the newest recorded publish decision (5.2.78, dryRun:false, npm publish, latest) bound to candidate c38dc7a8…, and the live origin provenance for the steered version",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-05:455",
+      "lane": "lane1",
+      "textSha": "147dce165277b359",
+      "ref": "test:tests/trace/b35/lane1-release-gate-c.test.js#[V5-05:455] Distinguish real installed behavior from deterministic fixtures and source-only inspection. — driven: the same publish-guard --check-remote entry point in three worlds (real origin: 5.2.78 PASS + never-published refuse; deterministic shims: fixture refuse + never-published fixture PASS; static import decides nothing), npm registry parity 5.2.78",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-06:455",
+      "lane": "lane1",
+      "textSha": "147dce165277b359",
+      "ref": "test:tests/trace/b35/lane1-release-gate-c.test.js#[V5-06:455] Distinguish real installed behavior from deterministic fixtures and source-only inspection. — driven: the same publish-guard --check-remote entry point in three worlds (real origin: 5.2.78 PASS + never-published refuse; deterministic shims: fixture refuse + never-published fixture PASS; static import decides nothing), npm registry parity 5.2.78",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:020",
+      "lane": "lane1",
+      "textSha": "f6167ed6ec5596fc",
+      "ref": "test:tests/trace/b35/lane1-release-gate-c.test.js#[V5-17:020] Carry the actual implementation through integration, applicable verification, and required authorized delivery. — driven on 5.2.78: candidate commit c38dc7a8… = tag v5.2.78 on origin, the sha256-bound 15-phase verification log, dryRun:false npm-publish decision with registry + GitHub Release parity, and the per-slice delivery-scope carry for V5-17",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:020",
+      "lane": "lane1",
+      "textSha": "f6167ed6ec5596fc",
+      "ref": "test:tests/trace/b35/lane1-release-gate-c.test.js#[V5-18:020] Carry the actual implementation through integration, applicable verification, and required authorized delivery. — driven on 5.2.78: candidate commit c38dc7a8… = tag v5.2.78 on origin, the sha256-bound 15-phase verification log, dryRun:false npm-publish decision with registry + GitHub Release parity, and the per-slice delivery-scope carry for V5-18",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-19:020",
+      "lane": "lane1",
+      "textSha": "f6167ed6ec5596fc",
+      "ref": "test:tests/trace/b35/lane1-release-gate-c.test.js#[V5-19:020] Carry the actual implementation through integration, applicable verification, and required authorized delivery. — driven on 5.2.78: candidate commit c38dc7a8… = tag v5.2.78 on origin, the sha256-bound 15-phase verification log, dryRun:false npm-publish decision with registry + GitHub Release parity, and the per-slice delivery-scope carry for V5-19",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-20:020",
+      "lane": "lane1",
+      "textSha": "f6167ed6ec5596fc",
+      "ref": "test:tests/trace/b35/lane1-release-gate-c.test.js#[V5-20:020] Carry the actual implementation through integration, applicable verification, and required authorized delivery. — driven on 5.2.78: candidate commit c38dc7a8… = tag v5.2.78 on origin, the sha256-bound 15-phase verification log, dryRun:false npm-publish decision with registry + GitHub Release parity, and the per-slice delivery-scope carry for V5-20",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-02:020",
+      "lane": "lane1",
+      "textSha": "f6167ed6ec5596fc",
+      "ref": "test:tests/trace/b35/lane1-release-gate-c.test.js#[V5-02:020] Carry the actual implementation through integration, applicable verification, and required authorized delivery. — driven on 5.2.78: candidate commit c38dc7a8… = tag v5.2.78 on origin, the sha256-bound 15-phase verification log, dryRun:false npm-publish decision with registry + GitHub Release parity, and the per-slice delivery-scope carry for V5-02",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-01:461",
+      "lane": "lane2",
+      "textSha": "f8605e2fb4f6ed1a",
+      "ref": "test:tests/trace/b35/lane2-delivery-scope-461-a.test.js#[V5-01:461] \"[Applicable npm delivery] Determine whether this verified slice is still part of the open v5 integration task or is the final authorized delivery scope.\" — driven through the real delivery-scope generator on the published 5.2.78 candidate",
+      "outcome": "keep-partial",
+      "reason": "Gated on the real published candidate: the audit accepted this 461/462 determination (conditional), but the \"Published candidate\" stamp must name a version that actually exists on npm — flips in the post-publish apply run with --published-version.",
+      "auditNote": "lane audit ACCEPTED (conditional): closure completes only when the real published candidate exists; deferred to the post-publish apply run.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-12:461",
+      "lane": "lane2",
+      "textSha": "f8605e2fb4f6ed1a",
+      "ref": "test:tests/trace/b35/lane2-delivery-scope-461-a.test.js#[V5-12:461] \"[Applicable npm delivery] Determine whether this verified slice is still part of the open v5 integration task or is the final authorized delivery scope.\" — driven through the real delivery-scope generator on the published 5.2.78 candidate",
+      "outcome": "keep-partial",
+      "reason": "Gated on the real published candidate: the audit accepted this 461/462 determination (conditional), but the \"Published candidate\" stamp must name a version that actually exists on npm — flips in the post-publish apply run with --published-version.",
+      "auditNote": "lane audit ACCEPTED (conditional): closure completes only when the real published candidate exists; deferred to the post-publish apply run.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-14:461",
+      "lane": "lane2",
+      "textSha": "f8605e2fb4f6ed1a",
+      "ref": "test:tests/trace/b35/lane2-delivery-scope-461-a.test.js#[V5-14:461] \"[Applicable npm delivery] Determine whether this verified slice is still part of the open v5 integration task or is the final authorized delivery scope.\" — driven through the real delivery-scope generator on the published 5.2.78 candidate",
+      "outcome": "keep-partial",
+      "reason": "Gated on the real published candidate: the audit accepted this 461/462 determination (conditional), but the \"Published candidate\" stamp must name a version that actually exists on npm — flips in the post-publish apply run with --published-version.",
+      "auditNote": "lane audit ACCEPTED (conditional): closure completes only when the real published candidate exists; deferred to the post-publish apply run.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-15:461",
+      "lane": "lane2",
+      "textSha": "f8605e2fb4f6ed1a",
+      "ref": "test:tests/trace/b35/lane2-delivery-scope-461-b.test.js#[V5-15:461] \"[Applicable npm delivery] Determine whether this verified slice is still part of the open v5 integration task or is the final authorized delivery scope.\" — driven through the real delivery-scope generator on the published 5.2.78 candidate",
+      "outcome": "keep-partial",
+      "reason": "Gated on the real published candidate: the audit accepted this 461/462 determination (conditional), but the \"Published candidate\" stamp must name a version that actually exists on npm — flips in the post-publish apply run with --published-version.",
+      "auditNote": "lane audit ACCEPTED (conditional): closure completes only when the real published candidate exists; deferred to the post-publish apply run.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-18:461",
+      "lane": "lane2",
+      "textSha": "f8605e2fb4f6ed1a",
+      "ref": "test:tests/trace/b35/lane2-delivery-scope-461-b.test.js#[V5-18:461] \"[Applicable npm delivery] Determine whether this verified slice is still part of the open v5 integration task or is the final authorized delivery scope.\" — driven through the real delivery-scope generator on the published 5.2.78 candidate",
+      "outcome": "keep-partial",
+      "reason": "Gated on the real published candidate: the audit accepted this 461/462 determination (conditional), but the \"Published candidate\" stamp must name a version that actually exists on npm — flips in the post-publish apply run with --published-version.",
+      "auditNote": "lane audit ACCEPTED (conditional): closure completes only when the real published candidate exists; deferred to the post-publish apply run.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-19:461",
+      "lane": "lane2",
+      "textSha": "f8605e2fb4f6ed1a",
+      "ref": "test:tests/trace/b35/lane2-delivery-scope-461-b.test.js#[V5-19:461] \"[Applicable npm delivery] Determine whether this verified slice is still part of the open v5 integration task or is the final authorized delivery scope.\" — driven through the real delivery-scope generator on the published 5.2.78 candidate",
+      "outcome": "keep-partial",
+      "reason": "Gated on the real published candidate: the audit accepted this 461/462 determination (conditional), but the \"Published candidate\" stamp must name a version that actually exists on npm — flips in the post-publish apply run with --published-version.",
+      "auditNote": "lane audit ACCEPTED (conditional): closure completes only when the real published candidate exists; deferred to the post-publish apply run.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-01:462",
+      "lane": "lane2",
+      "textSha": "cb840ff2c5a5d109",
+      "ref": "test:tests/trace/b35/lane2-carry-forward-462.test.js#[V5-01:462] \"Carry current candidate and proof forward to the v5 release when related required work is still being integrated.\" — driven through the real delivery-scope generator on the published 5.2.78 candidate",
+      "outcome": "keep-partial",
+      "reason": "Gated on the real published candidate: the audit accepted this 461/462 determination (conditional), but the \"Published candidate\" stamp must name a version that actually exists on npm — flips in the post-publish apply run with --published-version.",
+      "auditNote": "lane audit ACCEPTED (conditional): closure completes only when the real published candidate exists; deferred to the post-publish apply run.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-12:462",
+      "lane": "lane2",
+      "textSha": "cb840ff2c5a5d109",
+      "ref": "test:tests/trace/b35/lane2-carry-forward-462.test.js#[V5-12:462] \"Carry current candidate and proof forward to the v5 release when related required work is still being integrated.\" — driven through the real delivery-scope generator on the published 5.2.78 candidate",
+      "outcome": "keep-partial",
+      "reason": "Gated on the real published candidate: the audit accepted this 461/462 determination (conditional), but the \"Published candidate\" stamp must name a version that actually exists on npm — flips in the post-publish apply run with --published-version.",
+      "auditNote": "lane audit ACCEPTED (conditional): closure completes only when the real published candidate exists; deferred to the post-publish apply run.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-14:462",
+      "lane": "lane2",
+      "textSha": "cb840ff2c5a5d109",
+      "ref": "test:tests/trace/b35/lane2-carry-forward-462.test.js#[V5-14:462] \"Carry current candidate and proof forward to the v5 release when related required work is still being integrated.\" — driven through the real delivery-scope generator on the published 5.2.78 candidate",
+      "outcome": "keep-partial",
+      "reason": "Gated on the real published candidate: the audit accepted this 461/462 determination (conditional), but the \"Published candidate\" stamp must name a version that actually exists on npm — flips in the post-publish apply run with --published-version.",
+      "auditNote": "lane audit ACCEPTED (conditional): closure completes only when the real published candidate exists; deferred to the post-publish apply run.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-15:462",
+      "lane": "lane2",
+      "textSha": "cb840ff2c5a5d109",
+      "ref": "test:tests/trace/b35/lane2-carry-forward-462.test.js#[V5-15:462] \"Carry current candidate and proof forward to the v5 release when related required work is still being integrated.\" — driven through the real delivery-scope generator on the published 5.2.78 candidate",
+      "outcome": "keep-partial",
+      "reason": "Gated on the real published candidate: the audit accepted this 461/462 determination (conditional), but the \"Published candidate\" stamp must name a version that actually exists on npm — flips in the post-publish apply run with --published-version.",
+      "auditNote": "lane audit ACCEPTED (conditional): closure completes only when the real published candidate exists; deferred to the post-publish apply run.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-18:462",
+      "lane": "lane2",
+      "textSha": "cb840ff2c5a5d109",
+      "ref": "test:tests/trace/b35/lane2-carry-forward-462.test.js#[V5-18:462] \"Carry current candidate and proof forward to the v5 release when related required work is still being integrated.\" — driven through the real delivery-scope generator on the published 5.2.78 candidate",
+      "outcome": "keep-partial",
+      "reason": "Gated on the real published candidate: the audit accepted this 461/462 determination (conditional), but the \"Published candidate\" stamp must name a version that actually exists on npm — flips in the post-publish apply run with --published-version.",
+      "auditNote": "lane audit ACCEPTED (conditional): closure completes only when the real published candidate exists; deferred to the post-publish apply run.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-19:462",
+      "lane": "lane2",
+      "textSha": "cb840ff2c5a5d109",
+      "ref": "test:tests/trace/b35/lane2-carry-forward-462.test.js#[V5-19:462] \"Carry current candidate and proof forward to the v5 release when related required work is still being integrated.\" — driven through the real delivery-scope generator on the published 5.2.78 candidate",
+      "outcome": "keep-partial",
+      "reason": "Gated on the real published candidate: the audit accepted this 461/462 determination (conditional), but the \"Published candidate\" stamp must name a version that actually exists on npm — flips in the post-publish apply run with --published-version.",
+      "auditNote": "lane audit ACCEPTED (conditional): closure completes only when the real published candidate exists; deferred to the post-publish apply run.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-01:469",
+      "lane": "lane2",
+      "textSha": "6acfeef28e331b88",
+      "ref": "test:tests/trace/b35/lane2-authority-469-470.test.js#[V5-01:469] \"Reuse existing valid authority while the exact action and its recorded scope still match.\" — driven through the real delivery-scope generator reusing the recorded 5.2.78 publish authority",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:469",
+      "lane": "lane2",
+      "textSha": "6acfeef28e331b88",
+      "ref": "test:tests/trace/b35/lane2-authority-469-470.test.js#[V5-16:469] \"Reuse existing valid authority while the exact action and its recorded scope still match.\" — driven through the real delivery-scope generator reusing the recorded 5.2.78 publish authority",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-01:471",
+      "lane": "lane2",
+      "textSha": "6e45e89d3994dcb9",
+      "ref": "test:tests/trace/b35/lane2-reeval-471.test.js#[V5-01:471] \"Reevaluate affected proof and authority when source, package, or intended channel changes.\" — the real 5.2.77 → registry 5.2.78 channel switch plus the real generator reevaluation",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:471",
+      "lane": "lane2",
+      "textSha": "6e45e89d3994dcb9",
+      "ref": "test:tests/trace/b35/lane2-reeval-471.test.js#[V5-16:471] \"Reevaluate affected proof and authority when source, package, or intended channel changes.\" — the real 5.2.77 → registry 5.2.78 channel switch plus the real generator reevaluation",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-01:470",
+      "lane": "lane2",
+      "textSha": "14ea518f70e14d8a",
+      "ref": "test:tests/trace/b35/lane2-authority-469-470.test.js#[V5-01:470] \"Finish independently authorized preparation and verification while genuinely missing approval is pending.\" — recorded gate ordering + the real publish-guard approval teeth (CONDITIONAL, pool-plan risk note 1)",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:470",
+      "lane": "lane2",
+      "textSha": "14ea518f70e14d8a",
+      "ref": "test:tests/trace/b35/lane2-authority-469-470.test.js#[V5-16:470] \"Finish independently authorized preparation and verification while genuinely missing approval is pending.\" — recorded gate ordering + the real publish-guard approval teeth (CONDITIONAL, pool-plan risk note 1)",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:452",
+      "lane": "lane2",
+      "textSha": "e04aff6265cbe02d",
+      "ref": "test:tests/trace/b35/lane2-reconcile-reuse-452-450.test.js#[V5-16:452] \"Reconcile uncertain operations with actual host or destination state before repeating their effects.\" — the real generator refuses a blind repeat into the same destination",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:450",
+      "lane": "lane2",
+      "textSha": "a5c7bc68b5063ec9",
+      "ref": "test:tests/trace/b35/lane2-reconcile-reuse-452-450.test.js#[V5-16:450] \"Keep proof from independent unaffected work where repository applicability rules permit reuse.\" — the shipped generator reuses the audited batch-34 proof by default",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-08:456",
+      "lane": "lane3",
+      "textSha": "bc7265907c2c44ed",
+      "ref": "test:tests/trace/b35/lane3-456-rows.test.js#V5-08:456 — \"Measure time, resource effects, context volume, or duplicate work when relevant to this change.\" (recovery)",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-09:456",
+      "lane": "lane3",
+      "textSha": "bc7265907c2c44ed",
+      "ref": "test:tests/trace/b35/lane3-456-rows.test.js#V5-09:456 — \"Measure time, resource effects, context volume, or duplicate work when relevant to this change.\" (STOP guard)",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-10:456",
+      "lane": "lane3",
+      "textSha": "bc7265907c2c44ed",
+      "ref": "test:tests/trace/b35/lane3-456-rows.test.js#V5-10:456 — \"Measure time, resource effects, context volume, or duplicate work when relevant to this change.\" (closure checks)",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-09:457",
+      "lane": "lane3",
+      "textSha": "f65892a28eb51a3a",
+      "ref": "test:tests/trace/b35/lane3-457-rows.test.js#V5-09:457 — \"Compare baseline and candidate at equivalent workload, observable acceptance, and required check scope.\" (STOP guards)",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-10:457",
+      "lane": "lane3",
+      "textSha": "f65892a28eb51a3a",
+      "ref": "test:tests/trace/b35/lane3-457-rows.test.js#V5-10:457 — \"Compare baseline and candidate at equivalent workload, observable acceptance, and required check scope.\" (closure verification)",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-03:040",
+      "lane": "lane3",
+      "textSha": "3de537380bd39a7d",
+      "ref": "test:tests/trace/b35/lane3-040-rows.test.js#V5-03:040 — \"Capture a comparable baseline where elapsed time, resource usage, or repeated work are part of the claim.\" (decision runtime)",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-07:040",
+      "lane": "lane3",
+      "textSha": "3de537380bd39a7d",
+      "ref": "test:tests/trace/b35/lane3-040-rows.test.js#V5-07:040 — \"Capture a comparable baseline where elapsed time, resource usage, or repeated work are part of the claim.\" (sol-review entry path)",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-08:040",
+      "lane": "lane3",
+      "textSha": "3de537380bd39a7d",
+      "ref": "test:tests/trace/b35/lane3-040-rows.test.js#V5-08:040 — \"Capture a comparable baseline where elapsed time, resource usage, or repeated work are part of the claim.\" (resume recovery)",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-09:040",
+      "lane": "lane3",
+      "textSha": "3de537380bd39a7d",
+      "ref": "test:tests/trace/b35/lane3-040-rows.test.js#V5-09:040 — \"Capture a comparable baseline where elapsed time, resource usage, or repeated work are part of the claim.\" (STOP-guard handling)",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-10:040",
+      "lane": "lane3",
+      "textSha": "3de537380bd39a7d",
+      "ref": "test:tests/trace/b35/lane3-040-rows.test.js#V5-10:040 — \"Capture a comparable baseline where elapsed time, resource usage, or repeated work are part of the claim.\" (release closure flow)",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-11:040",
+      "lane": "lane3",
+      "textSha": "3de537380bd39a7d",
+      "ref": "test:tests/trace/b35/lane3-040-rows.test.js#V5-11:040 — \"Capture a comparable baseline where elapsed time, resource usage, or repeated work are part of the claim.\" (resource + repeated-work gates now exist)",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-11:456",
+      "lane": "lane3",
+      "textSha": "bc7265907c2c44ed",
+      "ref": "test:tests/trace/b35/lane3-456-rows.test.js#V5-11:456 — \"Measure time, resource effects, context volume, or duplicate work when relevant to this change.\" (release cycle)",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-13:456",
+      "lane": "lane3",
+      "textSha": "bc7265907c2c44ed",
+      "ref": "test:tests/trace/b35/lane3-456-rows.test.js#V5-13:456 — \"Measure time, resource effects, context volume, or duplicate work when relevant to this change.\" (release cycle)",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-11:457",
+      "lane": "lane3",
+      "textSha": "f65892a28eb51a3a",
+      "ref": "test:tests/trace/b35/lane3-457-rows.test.js#V5-11:457 — \"Compare baseline and candidate at equivalent workload, observable acceptance, and required check scope.\" (release cycle)",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-04:040",
+      "lane": "lane3",
+      "textSha": "3de537380bd39a7d",
+      "ref": "test:tests/trace/b35/lane3-040-rows.test.js#V5-04:040 — \"Capture a comparable baseline where elapsed time, resource usage, or repeated work are part of the claim.\" (subagent scheduling)",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:094",
+      "lane": "lane3",
+      "textSha": "ccb76ff48ccc757c",
+      "ref": "test:tests/trace/b35/lane3-094-shipping.test.js#V5-17:094 — \"Use a credible measured comparison when selecting a new primitive for supersession, source version, and owner direction.\"",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-20:094",
+      "lane": "lane3",
+      "textSha": "ca49ae66f9c2df65",
+      "ref": "test:tests/trace/b35/lane3-094-shipping.test.js#V5-20:094 — \"Use a credible measured comparison when selecting a new primitive for existing provider and logical intake operation.\"",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-01:452",
+      "lane": "lane4",
+      "textSha": "e04aff6265cbe02d",
+      "ref": "test:tests/trace/b35/lane4-reconcile-452.test.js#[V5-01:452] \"Reconcile uncertain operations with actual host or destination state before repeating their effects.\" — the real mission CLI reconciles the tag intent against the REAL git destination and the repeat stays refused",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-02:452",
+      "lane": "lane4",
+      "textSha": "e04aff6265cbe02d",
+      "ref": "test:tests/trace/b35/lane4-reconcile-452.test.js#[V5-02:452] \"Reconcile uncertain operations with actual host or destination state before repeating their effects.\" — a publish intent is reconciled against the registry destination the bound checkout names",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-15:031",
+      "lane": "lane4",
+      "textSha": "cf8cedf4d23c5fd9",
+      "ref": "test:tests/trace/b35/lane4-scope-cures.test.js#[V5-15:031] \"Add focused regression proof where existing checks miss a real risk introduced or repaired by the change.\" — a symlinked PARENT directory carrying the write outside the root is refused by the shipped realpath check (NEW mutant class: leaf-only symlink consult)",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-11:460",
+      "lane": "lane4",
+      "textSha": "3bd76d7ec4e31dcd",
+      "ref": "test:tests/trace/b35/lane4-scope-cures.test.js#[V5-11:460] \"Review post-integration diff, operation effects, user-owned state, and claimed acceptance against scope.\" — the real tracked diff path lands in scope with banked receipts, operation effects reconcile against the registry, the out-of-projectRoot edit is refused byte-intact, and the claimed count is checked",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-03:446",
+      "lane": "lane4",
+      "textSha": "2b03b8519debdff2",
+      "ref": "test:tests/trace/b35/lane4-installed-baselines.test.js#[V5-03:446] \"Record the actual environment, invocation, expected result, observed result, and terminal status.\" — real installed entry points are driven with every field recorded real",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-11:500",
+      "lane": "lane4",
+      "textSha": "3ed9a73269fdce2f",
+      "ref": "test:tests/trace/b35/lane4-installed-baselines.test.js#[V5-11:500] \"Start now. Identify the real supported predecessor packages, updater, npm candidate chain, runtime paths, and actual release authorization boundary.\" — the real chain is identified on the installed copy and recorded",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-14:500",
+      "lane": "lane4",
+      "textSha": "bcfdf50a675c9322",
+      "ref": "test:tests/trace/b35/lane4-installed-baselines.test.js#[V5-14:500] \"Start now. Trace the real recommendation-to-interaction path and reproduce a routine owner question that can be resolved by the existing policy.\" — recall recommends and the standing policy line answers the routine question",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-01:001",
+      "lane": "lane4",
+      "textSha": "55c5d8b5d8842734",
+      "ref": "test:tests/trace/b35/lane4-installed-001.test.js#[V5-01:001] \"[UKit v5 | V5-01 | Admit the complete owner master through sol-review] Implement and verify V5-01 in the authorized UKit checkout through its normal installed workflow.\" — ukit install lands the runtime and the installed sol-review admits the master live",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-02:001",
+      "lane": "lane4",
+      "textSha": "77286c42d9c5b62e",
+      "ref": "test:tests/trace/b35/lane4-installed-001.test.js#[V5-02:001] \"[UKit v5 | V5-02 | Activate one Goal automatically at first dispatch] Implement and verify V5-02 in the authorized UKit checkout through its normal installed workflow.\" — the first dispatch through the installed copy auto-activates the Goal",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-03:001",
+      "lane": "lane4",
+      "textSha": "bf1b04a32271ced9",
+      "ref": "test:tests/trace/b35/lane4-installed-001.test.js#[V5-03:001] \"[UKit v5 | V5-03 | Apply Auto Decision throughout the task] Implement and verify V5-03 in the authorized UKit checkout through its normal installed workflow.\" — the installed decision gateway resolves deterministically through the normal workflow",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-08:001",
+      "lane": "lane4",
+      "textSha": "ed0033fa3edf5dc6",
+      "ref": "test:tests/trace/b35/lane4-installed-001.test.js#[V5-08:001] \"[UKit v5 | V5-08 | Resume the same task across interruptions and compaction] Implement and verify V5-08 in the authorized UKit checkout through its normal installed workflow.\" — capture, checkpoint, then a NEW process restores the same task",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-02:031",
+      "lane": "lane4",
+      "textSha": "cf8cedf4d23c5fd9",
+      "ref": "test:tests/trace/b35/lane4-installed-baselines.test.js#[V5-02:031] \"Add focused regression proof where existing checks miss a real risk introduced or repaired by the change.\" — an ordinary long request and a real installed sol-review invocation are recorded as the live baseline",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:031",
+      "lane": "lane4",
+      "textSha": "cf8cedf4d23c5fd9",
+      "ref": "test:tests/trace/b35/lane4-installed-baselines.test.js#[V5-12:031] \"Add focused regression proof where existing checks miss a real risk introduced or repaired by the change.\" — one ordinary end-to-end delegated task is recorded with its task id, goal id, candidate and timings",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-20:031",
+      "lane": "lane4",
+      "textSha": "cf8cedf4d23c5fd9",
+      "ref": "test:tests/trace/b35/lane4-installed-baselines.test.js#[V5-20:031] \"Add focused regression proof where existing checks miss a real risk introduced or repaired by the change.\" — a matched EN/VI run records the normalization traces across fan-out and resume",
+      "outcome": "accepted"
+    }
+  ]
+}

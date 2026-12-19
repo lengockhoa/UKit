@@ -404,7 +404,9 @@
     "r389": "test:tests/trace/b34/i-integrated-packaged.test.js#[V5-07:458] the packaged-entry run preserves the impacted coverage as applicable for V5-07 (packed tarball imported and exercised)",
     "r390": "test:tests/trace/b34/p-finalcheck-447-a.test.js#[V5-07:447] final check, review and acceptance entry points are driven on the exact integrated candidate: verify-release phase list, publish-guard argv + review-receipt gates, packaged tarball entry-point drive",
     "r391": "test:tests/trace/b34/p-reuse-498.test.js#[V5-07:498] batch-33 task evidence and decisions are kept reusable: a new subsequent-workstream consumer re-validates and reuses them",
-    "r392": "test:tests/trace/b34/p-entrypaths-023-026.test.js#[V5-07:026] the exact installed host claude-code is identified with its current supported capabilities by real probes"
+    "r392": "test:tests/trace/b34/p-entrypaths-023-026.test.js#[V5-07:026] the exact installed host claude-code is identified with its current supported capabilities by real probes",
+    "r393": "test:tests/trace/b35/lane3-040-rows.test.js#V5-07:040 — \"Capture a comparable baseline where elapsed time, resource usage, or repeated work are part of the claim.\" (sol-review entry path)",
+    "r394": "doc:docs/release/evidence/v5-batch35-closures.json"
   },
   "requirements": [
     {"id":"001","textSha":"1cc8fc0c64aef677","status":"partial","evidence":["r323"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -446,7 +448,7 @@
     {"id":"037","textSha":"d3d7b8100609a745","status":"done","evidence":["r323","r376","r377","r375"],"gap":""},
     {"id":"038","textSha":"489de2f047c2a336","status":"done","evidence":["r341","r331"],"gap":""},
     {"id":"039","textSha":"f650a3001bb3af72","status":"done","evidence":["r332","r331"],"gap":""},
-    {"id":"040","textSha":"3de537380bd39a7d","status":"partial","evidence":["r22","r386"],"gap":"Batch 34 kept partial — remaining gap: \"Row gap (own ledger text, verbatim): 'Timing is computed from recorded timestamps but no baseline of elapsed time or repeated work for sol-review is captured or compared' Tie: the gap names 'no baseline of elapsed time or repeated work for sol-review is captured or compared', and the shared real dri\""},
+    {"id":"040","textSha":"3de537380bd39a7d","status":"done","evidence":["r22","r386","r393","r394"],"gap":""},
     {"id":"041","textSha":"d48ad2b2a902f6f3","status":"partial","evidence":["r14","r2"],"gap":"Chain and activation tests show command to plugin to bound task with fake codex; no test of real Director dispatch effect with installed plugin"},
     {"id":"042","textSha":"da0fef3b06185234","status":"done","evidence":["r23"],"gap":""},
     {"id":"043","textSha":"cb076b005486c5fb","status":"done","evidence":["r24","r25","r11"],"gap":""},

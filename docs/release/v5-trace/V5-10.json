@@ -384,7 +384,11 @@
     "r369": "doc:docs/release/evidence/v5-batch34-closures.json",
     "r370": "test:tests/trace/b34/i-integrated-031-regressions.test.js#[V5-10:031] hostile cross-check inputs still resolve a deterministic depth through the residual rule",
     "r371": "test:tests/trace/b34/i-integrated-packaged.test.js#[V5-10:458] the packaged-entry run preserves the impacted coverage as applicable for V5-10 (packed tarball imported and exercised)",
-    "r372": "test:tests/trace/b34/p-finalcheck-447-b.test.js#[V5-10:447] final check, review and acceptance entry points are driven on the exact integrated candidate: verify-release phase list, publish-guard argv + review-receipt gates, packaged tarball entry-point drive"
+    "r372": "test:tests/trace/b34/p-finalcheck-447-b.test.js#[V5-10:447] final check, review and acceptance entry points are driven on the exact integrated candidate: verify-release phase list, publish-guard argv + review-receipt gates, packaged tarball entry-point drive",
+    "r373": "test:tests/trace/b35/lane3-456-rows.test.js#V5-10:456 — \"Measure time, resource effects, context volume, or duplicate work when relevant to this change.\" (closure checks)",
+    "r374": "doc:docs/release/evidence/v5-batch35-closures.json",
+    "r375": "test:tests/trace/b35/lane3-457-rows.test.js#V5-10:457 — \"Compare baseline and candidate at equivalent workload, observable acceptance, and required check scope.\" (closure verification)",
+    "r376": "test:tests/trace/b35/lane3-040-rows.test.js#V5-10:040 — \"Capture a comparable baseline where elapsed time, resource usage, or repeated work are part of the claim.\" (release closure flow)"
   },
   "requirements": [
     {"id":"001","textSha":"33b1f854b9ba9200","status":"partial","evidence":["r294"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -426,7 +430,7 @@
     {"id":"037","textSha":"d3d7b8100609a745","status":"done","evidence":["r294","r357","r358","r356"],"gap":""},
     {"id":"038","textSha":"489de2f047c2a336","status":"done","evidence":["r294","r353","r350"],"gap":""},
     {"id":"039","textSha":"f650a3001bb3af72","status":"done","evidence":["r294","r304","r303"],"gap":""},
-    {"id":"040","textSha":"3de537380bd39a7d","status":"partial","evidence":["r16","r17","r369"],"gap":"Batch 34 kept partial — remaining gap: \"Row gap (own ledger text, verbatim): 'continuationMetrics measure duplicates/turns, no elapsed-time baseline for closure verification' Tie: the gap names 'no elapsed-time baseline for closure verification', and the shared real drive records exactly that artifact class (the row's own it() asserts the\""},
+    {"id":"040","textSha":"3de537380bd39a7d","status":"done","evidence":["r16","r17","r369","r376","r374"],"gap":""},
     {"id":"041","textSha":"293644d3a6e3b9b5","status":"partial","evidence":["r294"],"gap":"Batch 23 re-triage (product, not n/a): no direct test yet — needs \"Evidence that the Obligation inventory workstream is implemented on the candidate, with the current vs expected effect of complete master, accepted steering, and canonical gate recorded and verified.\""},
     {"id":"042","textSha":"ff0b310dce623ce0","status":"partial","evidence":["r18","r19"],"gap":"audit downgrade: Tests only count revisions and title identity; nothing shows work built from the original plus effective revision content"},
     {"id":"043","textSha":"e379a59fc28cccfe","status":"done","evidence":["r20"],"gap":""},
@@ -842,8 +846,8 @@
     {"id":"453","textSha":"2042ca7b3e3bcd35","status":"done","evidence":["r244","r183"],"gap":""},
     {"id":"454","textSha":"900b14d56913af7b","status":"done","evidence":["r7","r8"],"gap":""},
     {"id":"455","textSha":"147dce165277b359","status":"done","evidence":["r54","r363","r364","r356"],"gap":""},
-    {"id":"456","textSha":"bc7265907c2c44ed","status":"partial","evidence":["r16","r17","r369"],"gap":"Batch 34 kept partial — remaining gap: \"Row gap (own ledger text, verbatim): 'continuation metrics measure duplicates and turns; no measurement for closure checks' Tie: the gap names 'no measurement for closure checks', and the shared real drive records exactly that artifact class (the row's own it() asserts the tie flip-safely and the te\""},
-    {"id":"457","textSha":"f65892a28eb51a3a","status":"partial","evidence":["r369"],"gap":"Batch 34 kept partial — remaining gap: \"Row gap (own ledger text, verbatim): 'no baseline versus candidate comparison for closure verification' Tie: the gap names 'no baseline versus candidate comparison for closure verification', and the shared real drive records exactly that artifact class (the row's own it() asserts the tie flip-safely\""},
+    {"id":"456","textSha":"bc7265907c2c44ed","status":"done","evidence":["r16","r17","r369","r373","r374"],"gap":""},
+    {"id":"457","textSha":"f65892a28eb51a3a","status":"done","evidence":["r369","r375","r374"],"gap":""},
     {"id":"458","textSha":"82b9f2ed94459324","status":"done","evidence":["r54","r147","r371","r369"],"gap":""},
     {"id":"459","textSha":"e4548f630406e32c","status":"done","evidence":["r152","r66"],"gap":""},
     {"id":"460","textSha":"3bd76d7ec4e31dcd","status":"done","evidence":["r365","r366","r356"],"gap":""},

@@ -391,7 +391,9 @@
     "r376": "test:tests/trace/b34/m-measured-rows-c.test.js#[V5-04:456] measured-comparison evidence: the row's ledger gap is tied to the shared real drive, the master sentence's textSha matches the ledger, and every clause (time, resource effects, context volume, duplicate work) is covered by the measured content",
     "r377": "doc:docs/release/evidence/v5-batch34-closures.json",
     "r378": "test:tests/trace/b34/m-measured-rows-b.test.js#[V5-04:457] measured-comparison evidence: the row's ledger gap is tied to the shared real drive, the master sentence's textSha matches the ledger, and every clause (equivalent workload, observable acceptance, required check scope) is covered by the measured content",
-    "r379": "test:tests/trace/b34/p-finalcheck-447-a.test.js#[V5-04:447] final check, review and acceptance entry points are driven on the exact integrated candidate: verify-release phase list, publish-guard argv + review-receipt gates, packaged tarball entry-point drive"
+    "r379": "test:tests/trace/b34/p-finalcheck-447-a.test.js#[V5-04:447] final check, review and acceptance entry points are driven on the exact integrated candidate: verify-release phase list, publish-guard argv + review-receipt gates, packaged tarball entry-point drive",
+    "r380": "test:tests/trace/b35/lane3-040-rows.test.js#V5-04:040 — \"Capture a comparable baseline where elapsed time, resource usage, or repeated work are part of the claim.\" (subagent scheduling)",
+    "r381": "doc:docs/release/evidence/v5-batch35-closures.json"
   },
   "requirements": [
     {"id":"001","textSha":"6d08341cfbd6e2c9","status":"partial","evidence":["r318"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -433,7 +435,7 @@
     {"id":"037","textSha":"d3d7b8100609a745","status":"done","evidence":["r318","r369","r370","r368"],"gap":""},
     {"id":"038","textSha":"489de2f047c2a336","status":"done","evidence":["r318","r365","r359"],"gap":""},
     {"id":"039","textSha":"f650a3001bb3af72","status":"done","evidence":["r318","r331","r330"],"gap":""},
-    {"id":"040","textSha":"3de537380bd39a7d","status":"partial","evidence":["r17"],"gap":"1/4/8 baseline exists only for test-batches workers, not for AI subagent scheduling time/resource"},
+    {"id":"040","textSha":"3de537380bd39a7d","status":"done","evidence":["r17","r380","r381"],"gap":""},
     {"id":"041","textSha":"a1f8999620f34810","status":"partial","evidence":["r1"],"gap":"implementation of cap exists; no artifact establishing supported host limits per engine"},
     {"id":"042","textSha":"996684c0b5ac008d","status":"partial","evidence":["r11"],"gap":"config cap resolved; actual host/provider limits and resource bounds not resolved at admission"},
     {"id":"043","textSha":"cceec83814ec7a33","status":"done","evidence":["r1","r18"],"gap":""},
