@@ -2,10 +2,10 @@
   "kind": "ukit-v5-owner-summary-proof",
   "generatedFrom": "scripts/release/owner-report-from-proof.mjs",
   "candidate": {
-    "version": "5.2.77",
-    "evidenceVersion": "5.2.77",
-    "head": "518bf91f51767f3630b743dc2d7df7ea18d6ebf8",
-    "describe": "v5.2.77"
+    "version": "5.2.78",
+    "evidenceVersion": "5.2.78",
+    "head": "fe62a8992148d885c08e930ffba8c081523e776e",
+    "describe": "v5.2.78-2-gfe62a899"
   },
   "outputs": [
     "docs/release/v5-owner-summary-vi.md",
@@ -46,10 +46,10 @@
         "tests/trace/b31/vi-owner-report-rows-b.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L17",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-consumer-darwin-arm64-simple.json",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-consumer-darwin-arm64-spaced.json",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-fresh-darwin-arm64-simple.json",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-fresh-darwin-arm64-spaced.json"
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-consumer-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-consumer-darwin-arm64-spaced.json",
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-fresh-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-fresh-darwin-arm64-spaced.json"
       ]
     },
     {
@@ -98,8 +98,8 @@
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L17",
         "docs/release/v5-owner-summary-proof.json",
-        "docs/release/evidence/v5-batch32-closures.json",
-        "docs/release/evidence/v5-batch33-closures.json"
+        "docs/release/evidence/v5-batch33-closures.json",
+        "docs/release/evidence/v5-batch34-closures.json"
       ]
     },
     {
@@ -221,10 +221,10 @@
         "tests/trace/b31/vi-owner-report-rows-b.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L18",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-consumer-darwin-arm64-simple.json",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-consumer-darwin-arm64-spaced.json",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-fresh-darwin-arm64-simple.json",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-fresh-darwin-arm64-spaced.json"
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-consumer-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-consumer-darwin-arm64-spaced.json",
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-fresh-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-fresh-darwin-arm64-spaced.json"
       ]
     },
     {
@@ -271,8 +271,8 @@
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L18",
         "docs/release/v5-owner-summary-proof.json",
-        "docs/release/evidence/v5-batch32-closures.json",
-        "docs/release/evidence/v5-batch33-closures.json"
+        "docs/release/evidence/v5-batch33-closures.json",
+        "docs/release/evidence/v5-batch34-closures.json"
       ]
     },
     {
@@ -385,10 +385,10 @@
         "tests/trace/b31/vi-owner-report-rows-b.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L19",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-consumer-darwin-arm64-simple.json",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-consumer-darwin-arm64-spaced.json",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-fresh-darwin-arm64-simple.json",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-fresh-darwin-arm64-spaced.json"
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-consumer-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-consumer-darwin-arm64-spaced.json",
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-fresh-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-fresh-darwin-arm64-spaced.json"
       ]
     },
     {
@@ -437,8 +437,8 @@
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L19",
         "docs/release/v5-owner-summary-proof.json",
-        "docs/release/evidence/v5-batch32-closures.json",
-        "docs/release/evidence/v5-batch33-closures.json"
+        "docs/release/evidence/v5-batch33-closures.json",
+        "docs/release/evidence/v5-batch34-closures.json"
       ]
     },
     {
@@ -555,10 +555,10 @@
         "tests/trace/b31/vi-owner-report-rows-b.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L20",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-consumer-darwin-arm64-simple.json",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-consumer-darwin-arm64-spaced.json",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-fresh-darwin-arm64-simple.json",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-fresh-darwin-arm64-spaced.json"
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-consumer-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-consumer-darwin-arm64-spaced.json",
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-fresh-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-fresh-darwin-arm64-spaced.json"
       ]
     },
     {
@@ -606,8 +606,8 @@
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L20",
         "docs/release/v5-owner-summary-proof.json",
-        "docs/release/evidence/v5-batch32-closures.json",
-        "docs/release/evidence/v5-batch33-closures.json"
+        "docs/release/evidence/v5-batch33-closures.json",
+        "docs/release/evidence/v5-batch34-closures.json"
       ]
     },
     {
@@ -722,10 +722,10 @@
         "docs/release/v5-trace/V5-05.json",
         "tests/release/w163DeliveryReport.test.js",
         "docs/release/v5-acceptance-matrix.md#L21",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-consumer-darwin-arm64-simple.json",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-consumer-darwin-arm64-spaced.json",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-fresh-darwin-arm64-simple.json",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-fresh-darwin-arm64-spaced.json"
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-consumer-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-consumer-darwin-arm64-spaced.json",
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-fresh-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-fresh-darwin-arm64-spaced.json"
       ]
     },
     {
@@ -772,8 +772,8 @@
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L21",
         "docs/release/v5-owner-summary-proof.json",
-        "docs/release/evidence/v5-batch32-closures.json",
-        "docs/release/evidence/v5-batch33-closures.json"
+        "docs/release/evidence/v5-batch33-closures.json",
+        "docs/release/evidence/v5-batch34-closures.json"
       ]
     },
     {
@@ -881,10 +881,10 @@
         "tests/trace/b31/vi-owner-report-rows-b.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L22",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-consumer-darwin-arm64-simple.json",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-consumer-darwin-arm64-spaced.json",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-fresh-darwin-arm64-simple.json",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-fresh-darwin-arm64-spaced.json"
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-consumer-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-consumer-darwin-arm64-spaced.json",
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-fresh-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-fresh-darwin-arm64-spaced.json"
       ]
     },
     {
@@ -932,8 +932,8 @@
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L22",
         "docs/release/v5-owner-summary-proof.json",
-        "docs/release/evidence/v5-batch32-closures.json",
-        "docs/release/evidence/v5-batch33-closures.json"
+        "docs/release/evidence/v5-batch33-closures.json",
+        "docs/release/evidence/v5-batch34-closures.json"
       ]
     },
     {
@@ -1044,10 +1044,10 @@
       "refs": [
         "docs/release/v5-trace/V5-07.json",
         "docs/release/v5-acceptance-matrix.md#L23",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-consumer-darwin-arm64-simple.json",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-consumer-darwin-arm64-spaced.json",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-fresh-darwin-arm64-simple.json",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-fresh-darwin-arm64-spaced.json"
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-consumer-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-consumer-darwin-arm64-spaced.json",
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-fresh-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-fresh-darwin-arm64-spaced.json"
       ]
     },
     {
@@ -1089,9 +1089,10 @@
       "section": "10. Trạng thái chi tiết theo workstream (V5-07)",
       "refs": [
         "docs/release/v5-trace/V5-07.json",
+        "tests/trace/b34/p-reuse-498.test.js",
+        "docs/release/evidence/v5-batch34-closures.json",
         "docs/release/v5-acceptance-matrix.md#L23",
         "docs/release/v5-owner-summary-proof.json",
-        "docs/release/evidence/v5-batch32-closures.json",
         "docs/release/evidence/v5-batch33-closures.json"
       ]
     },
@@ -1193,10 +1194,10 @@
       "refs": [
         "docs/release/v5-trace/V5-08.json",
         "docs/release/v5-acceptance-matrix.md#L24",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-consumer-darwin-arm64-simple.json",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-consumer-darwin-arm64-spaced.json",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-fresh-darwin-arm64-simple.json",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-fresh-darwin-arm64-spaced.json"
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-consumer-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-consumer-darwin-arm64-spaced.json",
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-fresh-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-fresh-darwin-arm64-spaced.json"
       ]
     },
     {
@@ -1240,9 +1241,10 @@
       "section": "10. Trạng thái chi tiết theo workstream (V5-08)",
       "refs": [
         "docs/release/v5-trace/V5-08.json",
+        "tests/trace/b34/p-reuse-498.test.js",
+        "docs/release/evidence/v5-batch34-closures.json",
         "docs/release/v5-acceptance-matrix.md#L24",
         "docs/release/v5-owner-summary-proof.json",
-        "docs/release/evidence/v5-batch32-closures.json",
         "docs/release/evidence/v5-batch33-closures.json"
       ]
     },
@@ -1344,16 +1346,17 @@
       "section": "10. Trạng thái chi tiết theo workstream (V5-09)",
       "refs": [
         "docs/release/v5-trace/V5-09.json",
+        "tests/release/publishGuardWired.test.js",
         "tests/release/publishGuard.test.js",
         "tests/trace/b25/d-plan-state.test.js",
         "tests/release/w152VerifierScope.test.js",
         "tests/release/w163DeliveryReport.test.js",
         "docs/release/evidence/v5-batch25-closures.json",
         "docs/release/v5-acceptance-matrix.md#L25",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-consumer-darwin-arm64-simple.json",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-consumer-darwin-arm64-spaced.json",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-fresh-darwin-arm64-simple.json",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-fresh-darwin-arm64-spaced.json"
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-consumer-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-consumer-darwin-arm64-spaced.json",
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-fresh-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-fresh-darwin-arm64-spaced.json"
       ]
     },
     {
@@ -1401,8 +1404,8 @@
         "docs/release/evidence/v5-batch25-closures.json",
         "docs/release/v5-acceptance-matrix.md#L25",
         "docs/release/v5-owner-summary-proof.json",
-        "docs/release/evidence/v5-batch32-closures.json",
-        "docs/release/evidence/v5-batch33-closures.json"
+        "docs/release/evidence/v5-batch33-closures.json",
+        "docs/release/evidence/v5-batch34-closures.json"
       ]
     },
     {
@@ -1507,10 +1510,10 @@
         "docs/release/v5-trace/V5-10.json",
         "tests/release/w152VerifierScope.test.js",
         "docs/release/v5-acceptance-matrix.md#L26",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-consumer-darwin-arm64-simple.json",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-consumer-darwin-arm64-spaced.json",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-fresh-darwin-arm64-simple.json",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-fresh-darwin-arm64-spaced.json"
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-consumer-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-consumer-darwin-arm64-spaced.json",
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-fresh-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-fresh-darwin-arm64-spaced.json"
       ]
     },
     {
@@ -1558,8 +1561,8 @@
         "docs/release/evidence/v5-batch25-closures.json",
         "docs/release/v5-acceptance-matrix.md#L26",
         "docs/release/v5-owner-summary-proof.json",
-        "docs/release/evidence/v5-batch32-closures.json",
-        "docs/release/evidence/v5-batch33-closures.json"
+        "docs/release/evidence/v5-batch33-closures.json",
+        "docs/release/evidence/v5-batch34-closures.json"
       ]
     },
     {
@@ -1665,10 +1668,10 @@
       "refs": [
         "docs/release/v5-trace/V5-11.json",
         "docs/release/v5-acceptance-matrix.md#L27",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-consumer-darwin-arm64-simple.json",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-consumer-darwin-arm64-spaced.json",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-fresh-darwin-arm64-simple.json",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-fresh-darwin-arm64-spaced.json"
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-consumer-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-consumer-darwin-arm64-spaced.json",
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-fresh-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-fresh-darwin-arm64-spaced.json"
       ]
     },
     {
@@ -1713,8 +1716,8 @@
         "docs/release/v5-trace/V5-11.json",
         "docs/release/v5-acceptance-matrix.md#L27",
         "docs/release/v5-owner-summary-proof.json",
-        "docs/release/evidence/v5-batch32-closures.json",
-        "docs/release/evidence/v5-batch33-closures.json"
+        "docs/release/evidence/v5-batch33-closures.json",
+        "docs/release/evidence/v5-batch34-closures.json"
       ]
     },
     {
@@ -1820,10 +1823,10 @@
         "tests/trace/b31/vi-owner-report-rows-b.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L28",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-consumer-darwin-arm64-simple.json",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-consumer-darwin-arm64-spaced.json",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-fresh-darwin-arm64-simple.json",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-fresh-darwin-arm64-spaced.json"
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-consumer-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-consumer-darwin-arm64-spaced.json",
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-fresh-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-fresh-darwin-arm64-spaced.json"
       ]
     },
     {
@@ -1871,8 +1874,8 @@
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L28",
         "docs/release/v5-owner-summary-proof.json",
-        "docs/release/evidence/v5-batch32-closures.json",
-        "docs/release/evidence/v5-batch33-closures.json"
+        "docs/release/evidence/v5-batch33-closures.json",
+        "docs/release/evidence/v5-batch34-closures.json"
       ]
     },
     {
@@ -1982,10 +1985,10 @@
       "refs": [
         "docs/release/v5-trace/V5-13.json",
         "docs/release/v5-acceptance-matrix.md#L29",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-consumer-darwin-arm64-simple.json",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-consumer-darwin-arm64-spaced.json",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-fresh-darwin-arm64-simple.json",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-fresh-darwin-arm64-spaced.json"
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-consumer-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-consumer-darwin-arm64-spaced.json",
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-fresh-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-fresh-darwin-arm64-spaced.json"
       ]
     },
     {
@@ -2027,8 +2030,8 @@
         "docs/release/v5-trace/V5-13.json",
         "docs/release/v5-acceptance-matrix.md#L29",
         "docs/release/v5-owner-summary-proof.json",
-        "docs/release/evidence/v5-batch32-closures.json",
-        "docs/release/evidence/v5-batch33-closures.json"
+        "docs/release/evidence/v5-batch33-closures.json",
+        "docs/release/evidence/v5-batch34-closures.json"
       ]
     },
     {
@@ -2136,10 +2139,10 @@
         "tests/trace/b31/vi-owner-report-rows-b.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L19",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-consumer-darwin-arm64-simple.json",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-consumer-darwin-arm64-spaced.json",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-fresh-darwin-arm64-simple.json",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-fresh-darwin-arm64-spaced.json"
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-consumer-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-consumer-darwin-arm64-spaced.json",
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-fresh-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-fresh-darwin-arm64-spaced.json"
       ]
     },
     {
@@ -2185,8 +2188,8 @@
         "tests/mission/w151GoalPlanCarry.test.js",
         "docs/release/v5-acceptance-matrix.md#L19",
         "docs/release/v5-owner-summary-proof.json",
-        "docs/release/evidence/v5-batch32-closures.json",
-        "docs/release/evidence/v5-batch33-closures.json"
+        "docs/release/evidence/v5-batch33-closures.json",
+        "docs/release/evidence/v5-batch34-closures.json"
       ]
     },
     {
@@ -2304,10 +2307,10 @@
         "tests/trace/b31/vi-owner-report-rows-b.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L35",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-consumer-darwin-arm64-simple.json",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-consumer-darwin-arm64-spaced.json",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-fresh-darwin-arm64-simple.json",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-fresh-darwin-arm64-spaced.json"
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-consumer-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-consumer-darwin-arm64-spaced.json",
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-fresh-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-fresh-darwin-arm64-spaced.json"
       ]
     },
     {
@@ -2358,8 +2361,8 @@
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L35",
         "docs/release/v5-owner-summary-proof.json",
-        "docs/release/evidence/v5-batch32-closures.json",
-        "docs/release/evidence/v5-batch33-closures.json"
+        "docs/release/evidence/v5-batch33-closures.json",
+        "docs/release/evidence/v5-batch34-closures.json"
       ]
     },
     {
@@ -2477,10 +2480,10 @@
         "tests/release/w163DeliveryReport.test.js",
         "docs/release/evidence/v5-batch25-closures.json",
         "docs/release/v5-acceptance-matrix.md#L30",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-consumer-darwin-arm64-simple.json",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-consumer-darwin-arm64-spaced.json",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-fresh-darwin-arm64-simple.json",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-fresh-darwin-arm64-spaced.json"
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-consumer-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-consumer-darwin-arm64-spaced.json",
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-fresh-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-fresh-darwin-arm64-spaced.json"
       ]
     },
     {
@@ -2526,8 +2529,8 @@
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L30",
         "docs/release/v5-owner-summary-proof.json",
-        "docs/release/evidence/v5-batch32-closures.json",
-        "docs/release/evidence/v5-batch33-closures.json"
+        "docs/release/evidence/v5-batch33-closures.json",
+        "docs/release/evidence/v5-batch34-closures.json"
       ]
     },
     {
@@ -2635,10 +2638,10 @@
         "tests/trace/b31/vi-owner-report-rows-b.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L31",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-consumer-darwin-arm64-simple.json",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-consumer-darwin-arm64-spaced.json",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-fresh-darwin-arm64-simple.json",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-fresh-darwin-arm64-spaced.json"
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-consumer-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-consumer-darwin-arm64-spaced.json",
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-fresh-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-fresh-darwin-arm64-spaced.json"
       ]
     },
     {
@@ -2686,8 +2689,8 @@
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L31",
         "docs/release/v5-owner-summary-proof.json",
-        "docs/release/evidence/v5-batch32-closures.json",
-        "docs/release/evidence/v5-batch33-closures.json"
+        "docs/release/evidence/v5-batch33-closures.json",
+        "docs/release/evidence/v5-batch34-closures.json"
       ]
     },
     {
@@ -2797,10 +2800,10 @@
       "refs": [
         "docs/release/v5-trace/V5-18.json",
         "docs/release/v5-acceptance-matrix.md#L32",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-consumer-darwin-arm64-simple.json",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-consumer-darwin-arm64-spaced.json",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-fresh-darwin-arm64-simple.json",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-fresh-darwin-arm64-spaced.json"
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-consumer-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-consumer-darwin-arm64-spaced.json",
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-fresh-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-fresh-darwin-arm64-spaced.json"
       ]
     },
     {
@@ -2840,8 +2843,8 @@
         "docs/release/v5-trace/V5-18.json",
         "docs/release/v5-acceptance-matrix.md#L32",
         "docs/release/v5-owner-summary-proof.json",
-        "docs/release/evidence/v5-batch32-closures.json",
-        "docs/release/evidence/v5-batch33-closures.json"
+        "docs/release/evidence/v5-batch33-closures.json",
+        "docs/release/evidence/v5-batch34-closures.json"
       ]
     },
     {
@@ -2947,10 +2950,10 @@
       "refs": [
         "docs/release/v5-trace/V5-19.json",
         "docs/release/v5-acceptance-matrix.md#L33",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-consumer-darwin-arm64-simple.json",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-consumer-darwin-arm64-spaced.json",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-fresh-darwin-arm64-simple.json",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-fresh-darwin-arm64-spaced.json"
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-consumer-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-consumer-darwin-arm64-spaced.json",
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-fresh-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-fresh-darwin-arm64-spaced.json"
       ]
     },
     {
@@ -2992,8 +2995,8 @@
         "docs/release/v5-trace/V5-19.json",
         "docs/release/v5-acceptance-matrix.md#L33",
         "docs/release/v5-owner-summary-proof.json",
-        "docs/release/evidence/v5-batch32-closures.json",
-        "docs/release/evidence/v5-batch33-closures.json"
+        "docs/release/evidence/v5-batch33-closures.json",
+        "docs/release/evidence/v5-batch34-closures.json"
       ]
     },
     {
@@ -3104,10 +3107,10 @@
         "tests/trace/b31/vi-owner-report-rows-b.test.js",
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L34",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-consumer-darwin-arm64-simple.json",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-consumer-darwin-arm64-spaced.json",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-fresh-darwin-arm64-simple.json",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-fresh-darwin-arm64-spaced.json"
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-consumer-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-consumer-darwin-arm64-spaced.json",
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-fresh-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-fresh-darwin-arm64-spaced.json"
       ]
     },
     {
@@ -3157,8 +3160,8 @@
         "docs/release/evidence/v5-batch31-closures.json",
         "docs/release/v5-acceptance-matrix.md#L34",
         "docs/release/v5-owner-summary-proof.json",
-        "docs/release/evidence/v5-batch32-closures.json",
-        "docs/release/evidence/v5-batch33-closures.json"
+        "docs/release/evidence/v5-batch33-closures.json",
+        "docs/release/evidence/v5-batch34-closures.json"
       ]
     },
     {
@@ -3252,10 +3255,10 @@
       "section": "10. Trạng thái chi tiết theo workstream (V5-20)",
       "refs": [
         "docs/release/v5-trace/V5-20.json",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-consumer-darwin-arm64-simple.json",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-consumer-darwin-arm64-spaced.json",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-fresh-darwin-arm64-simple.json",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-fresh-darwin-arm64-spaced.json",
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-consumer-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-consumer-darwin-arm64-spaced.json",
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-fresh-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-fresh-darwin-arm64-spaced.json",
         "docs/release/evidence/impact-bench.json",
         "docs/release/evidence/uve-accel-bench-2026-12-07.json",
         "docs/release/evidence/v5-20-language-intake-ab-2026-12-14.json",
@@ -3270,10 +3273,10 @@
       "section": "10. Trạng thái chi tiết theo workstream (V5-20)",
       "refs": [
         "docs/release/v5-trace/V5-20.json",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-consumer-darwin-arm64-simple.json",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-consumer-darwin-arm64-spaced.json",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-fresh-darwin-arm64-simple.json",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-fresh-darwin-arm64-spaced.json",
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-consumer-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-consumer-darwin-arm64-spaced.json",
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-fresh-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-fresh-darwin-arm64-spaced.json",
         "docs/release/evidence/impact-bench.json",
         "docs/release/evidence/uve-accel-bench-2026-12-07.json",
         "docs/release/evidence/v5-20-language-intake-ab-2026-12-14.json",
@@ -3288,10 +3291,10 @@
       "section": "10. Trạng thái chi tiết theo workstream (V5-20)",
       "refs": [
         "docs/release/v5-trace/V5-20.json",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-consumer-darwin-arm64-simple.json",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-consumer-darwin-arm64-spaced.json",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-fresh-darwin-arm64-simple.json",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-fresh-darwin-arm64-spaced.json",
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-consumer-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-consumer-darwin-arm64-spaced.json",
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-fresh-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-fresh-darwin-arm64-spaced.json",
         "docs/release/evidence/impact-bench.json",
         "docs/release/evidence/uve-accel-bench-2026-12-07.json",
         "docs/release/evidence/v5-20-language-intake-ab-2026-12-14.json",
@@ -3306,10 +3309,10 @@
       "section": "10. Trạng thái chi tiết theo workstream (V5-20)",
       "refs": [
         "docs/release/v5-trace/V5-20.json",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-consumer-darwin-arm64-simple.json",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-consumer-darwin-arm64-spaced.json",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-fresh-darwin-arm64-simple.json",
-        "docs/release/registry-consumer-evidence/local-5.2.77-registry-fresh-darwin-arm64-spaced.json",
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-consumer-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-consumer-darwin-arm64-spaced.json",
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-fresh-darwin-arm64-simple.json",
+        "docs/release/registry-consumer-evidence/local-5.2.78-registry-fresh-darwin-arm64-spaced.json",
         "docs/release/evidence/impact-bench.json",
         "docs/release/evidence/uve-accel-bench-2026-12-07.json",
         "docs/release/evidence/v5-20-language-intake-ab-2026-12-14.json",
