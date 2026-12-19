@@ -321,7 +321,10 @@ async function runPlan({ projectRoot, missionId, args, log, fail, plan, safe, se
   if (sub === 'reconcile') {
     const st = plan.readPlan(projectRoot, missionId);
     const live = flag(args, '--live-jobs');
-    const opts = { candidate: flag(args, '--candidate'), version: flag(args, '--version'), registryVersion: flag(args, '--registry-version'), liveJobIds: typeof live === 'string' ? live.split(',').filter(Boolean) : undefined, head: gitHead(projectRoot) };
+    // V5-01/02:452 — reconcile consults the ACTUAL host/destination state: the CLI binds the real
+    // destination probes (git tag consult, npm registry consult) of THIS checkout to every run.
+    const destination = typeof plan.destinationFromProject === 'function' ? plan.destinationFromProject(projectRoot) : undefined;
+    const opts = { candidate: flag(args, '--candidate'), version: flag(args, '--version'), registryVersion: flag(args, '--registry-version'), liveJobIds: typeof live === 'string' ? live.split(',').filter(Boolean) : undefined, head: gitHead(projectRoot), destination };
     const r = plan.reconcile(st, opts);
     if (!r.mismatches.length) log('[UKit] mission plan: reconciled, no mismatch.');
     for (let i = 0; i < r.mismatches.length; i += 1) log(safe(`[UKit] mission plan mismatch: ${r.mismatches[i]} -> ${r.actions[i] || ''}`));

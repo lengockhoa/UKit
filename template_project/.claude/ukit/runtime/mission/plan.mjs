@@ -53,13 +53,20 @@
 //        Evidence kinds come from the plan's releaseGates (default release-verify + review). The review evidence must be
 //        the receipt the project's real publish guard accepts (observed model, independence, candidate binding) — an
 //        advisor opinion is not a receipt.
-//   reconcile(state, {candidate?, registryVersion?, version?, liveJobIds?}) -> {mismatches[], actions[]}
+//   reconcile(state, {candidate?, registryVersion?, version?, liveJobIds?, head?, destination?}) -> {mismatches[], actions[]}
+//        destination (V5-01/02:452) = {cwd, packageName?, git?, registry?} — when bound (the CLI binds
+//        destinationFromProject(projectRoot)), uncertain operations are reconciled against the ACTUAL
+//        destination state before any repeat is advised: a tag intent is probed with the real git binary,
+//        a publish intent and the release record are probed with `npm view`; the mismatch names what the
+//        destination shows and the action follows it (confirm success / confirm absent) instead of a blind
+//        repeat. Without a destination the text is unchanged.
 //   renderPlan(state, maxChars=900) -> string
 // No LLM call, no daemon: deadlines are evaluated when the state is read. A job whose deadline passed is reported as
 // timed out, never as still running.
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { spawnSync as defaultSpawnSync } from 'node:child_process';
 import { appendEvent, readEventsOfKinds, readEventsTail, readKeyedEvents, readActive, missionDir, writeJsonAtomicFile } from './store.mjs';
 import { listPrompts } from './journal.mjs';
 import { classifyKind } from './classify.mjs';
@@ -761,17 +768,98 @@ export function guardCommand(command, { st = null, stop = false, configChannel =
   return { allowed: true, kind: hit[1] };
 }
 
-export function reconcile(st, { candidate, registryVersion, version, liveJobIds, head } = {}) {
+// ---------------------------------------------------------------------------
+// Destination-state probes (V5-01/02:452 cure): reconcile must consult the ACTUAL host or
+// destination state before advising a repeat of an uncertain operation — an intent without a
+// receipt is reconciled against the real target, not just reported. The default probes are the
+// real consults (git destination through the git binary — local, no network; npm registry
+// destination through `npm view`); both accept an injectable spawnSync so a caller or test can
+// point them at a fixture. destinationFromProject binds them to a real checkout for the CLI
+// call site (`ukit mission plan reconcile`), which passes the bound destination on every run.
+// ---------------------------------------------------------------------------
+export function probeGitDestination(tag, { cwd = process.cwd(), spawnSync = defaultSpawnSync } = {}) {
+  const name = String(tag ?? '').trim().replace(/^refs\/tags\//, '');
+  if (!name || /\s/.test(name) || name.startsWith('-')) return { consulted: false, why: 'not a literal tag ref' };
+  const r = spawnSync('git', ['rev-parse', '-q', '--verify', `refs/tags/${name}`], { cwd, encoding: 'utf8', timeout: 15_000 });
+  if (r.error) return { consulted: false, why: r.error.message };
+  const out = String(r.stdout || '').trim();
+  if (r.status === 0 && out) return { consulted: true, exists: true, detail: `refs/tags/${name} -> ${out.slice(0, 12)}` };
+  if (/not a git repository/i.test(String(r.stderr || ''))) return { consulted: false, why: 'not a git repository' };
+  return { consulted: true, exists: false, detail: `refs/tags/${name} not found at the git destination` };
+}
+
+export function probeRegistryDestination(spec, { spawnSync = defaultSpawnSync, timeout = 60_000 } = {}) {
+  const s = String(spec ?? '').trim();
+  if (!s || /\s/.test(s)) return { consulted: false, why: 'not a literal package spec' };
+  const r = spawnSync('npm', ['view', s, 'version'], { encoding: 'utf8', timeout, windowsHide: true });
+  if (r.error) return { consulted: false, why: r.error.message };
+  const out = String(r.stdout || '').trim();
+  if (r.status === 0 && out) return { consulted: true, exists: true, detail: `registry serves ${s} @ ${out.split('\n')[0].trim()}` };
+  return { consulted: true, exists: false, detail: `registry does not serve ${s}` };
+}
+
+/** Bind the real probes to one checkout: cwd for git, the package name for registry specs. `registry` may be
+ * passed false to ship only the (network-free) git consult. */
+export function destinationFromProject(projectRoot, { registry = true } = {}) {
+  const root = path.resolve(projectRoot || process.cwd());
+  let packageName = null;
+  try {
+    packageName = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'))?.name ?? null;
+  } catch { /* no readable package.json: registry specs cannot be formed */ }
+  return {
+    cwd: root,
+    packageName,
+    git: probeGitDestination,
+    registry: registry ? probeRegistryDestination : null,
+  };
+}
+
+// Which destination consult answers one uncertain mutation: a literal tag ref is probed on the
+// git destination; a publish is probed on the registry destination (spec = packageName@version,
+// both known). Anything else is not consultable and keeps the legacy reconcile text.
+function destinationConsult(m, destination, version) {
+  if (!destination) return null;
+  const text = `${m.action ?? ''} ${m.target ?? ''}`;
+  const tag = /(?:\bgit\s+tag|\btag)\s+(\S+)/i.exec(text)?.[1];
+  if (tag) return destination.git?.(tag, { cwd: destination.cwd });
+  if (/publish/i.test(text)) {
+    const v = version ?? null;
+    if (!destination.registry || !destination.packageName || !v) return null;
+    return destination.registry(`${destination.packageName}@${v}`);
+  }
+  return null;
+}
+
+export function reconcile(st, { candidate, registryVersion, version, liveJobIds, head, destination } = {}) {
   const mismatches = [];
   const actions = [];
   if (!st) return { mismatches, actions };
+  // The registry destination state: the caller may bring it (--registry-version); otherwise it is
+  // CONSULTED (npm view) when a destination with a package name is bound — the release-record
+  // reconciliation below then follows what the registry actually serves, in both directions.
+  let registryServes = null;
+  let registryLacks = null;
+  if (version && registryVersion === undefined && destination?.registry && destination?.packageName) {
+    const p = destination.registry(`${destination.packageName}@${version}`);
+    if (p?.consulted) {
+      if (p.exists) registryServes = version;
+      else registryLacks = version;
+    }
+  } else if (version && registryVersion !== undefined) {
+    if (registryVersion === version) registryServes = version;
+    else registryLacks = version;
+  }
   if (candidate && st.candidate?.id && candidate !== st.candidate.id) {
     mismatches.push(`candidate changed (${st.candidate.id.slice(0, 12)} -> ${String(candidate).slice(0, 12)})`);
     actions.push('setCandidate: evidence and jobs bound to the old candidate become stale; rerun required verification/review');
   }
-  if (version && registryVersion === version && !st.releases.some((r) => r.version === version)) {
+  if (registryServes === version && version && !st.releases.some((r) => r.version === version)) {
     mismatches.push(`registry already serves ${version} but the plan has no release record`);
     actions.push(`recordRelease ${version} after post-publish verification; never republish`);
+  }
+  if (registryLacks === version && version && st.releases.some((r) => r.version === version)) {
+    mismatches.push(`plan records release ${version} but the consulted registry does not serve it`);
+    actions.push(`the destination lacks the release — re-verify before any republish; correct or retire the release record`);
   }
   if (Array.isArray(liveJobIds)) {
     for (const j of st.jobs.filter((x) => (x.status === 'running' || x.derived === 'deadline-passed') && !liveJobIds.includes(x.hostId || x.jobId) && !liveJobIds.includes(x.jobId))) {
@@ -782,8 +870,20 @@ export function reconcile(st, { candidate, registryVersion, version, liveJobIds,
   for (const m of st.mutations.filter((x) => x.status === 'unknown')) {
     const moved = head && m.head && head !== m.head;
     const superseded = m.candidate && st.candidate?.id && m.candidate !== st.candidate.id;
-    mismatches.push(`mutation ${m.id} (${m.action}) has an intent but no receipt${moved ? `; HEAD moved since the intent (${m.head.slice(0, 8)} -> ${String(head).slice(0, 8)}): it probably happened` : ''}${superseded ? `; intent made on superseded candidate ${m.candidate.slice(0, 16)} (current ${st.candidate.id.slice(0, 16)}): reassess before relying on it` : ''}`);
-    actions.push(`check ${m.target || 'the target'} for ${m.action}; confirmMutation ${m.id} success|absent — never replay blindly`);
+    // V5-01/02:452 — consult the ACTUAL destination for the uncertain effect before advising a repeat.
+    const probe = destinationConsult(m, destination, version);
+    const at = probe?.consulted
+      ? (probe.exists
+        ? `; destination consulted: it SHOWS the effect (${probe.detail})`
+        : `; destination consulted: it does NOT show the effect (${probe.detail})`)
+      : '';
+    mismatches.push(`mutation ${m.id} (${m.action}) has an intent but no receipt${moved ? `; HEAD moved since the intent (${m.head.slice(0, 8)} -> ${String(head).slice(0, 8)}): it probably happened` : ''}${superseded ? `; intent made on superseded candidate ${m.candidate.slice(0, 16)} (current ${st.candidate.id.slice(0, 16)}): reassess before relying on it` : ''}${at}`);
+    actions.push(
+      probe?.consulted
+        ? (probe.exists
+          ? `check ${m.target || 'the target'} for ${m.action}; the destination already carries the effect — confirmMutation ${m.id} success; never replay blindly`
+          : `check ${m.target || 'the target'} for ${m.action}; the destination lacks the effect — confirmMutation ${m.id} absent, then a retry may run after this reconcile; never replay blindly`)
+        : `check ${m.target || 'the target'} for ${m.action}; confirmMutation ${m.id} success|absent — never replay blindly`);
   }
   return { mismatches, actions };
 }
