@@ -203,3 +203,105 @@ export function speedClaim({ claim, baseline, candidate }) {
   if (r.verdict === 'faster' || r.verdict === 'equal' || r.verdict === 'slower') return { status: 'measured', claim, result: r };
   return { status: 'open', prerequisite: r.reasons.join('; '), claim };
 }
+
+// ---------------------------------------------------------------------------
+// V5-11:040 cure (batch 34, audited): resource-usage and repeated-work claim gates. Until now
+// elapsed time was the only gated claim (speedClaim compares samplesMs); the measured-comparison
+// sentence names two more claim classes — resource usage and repeated work — and a comparable
+// baseline claim of those kinds had no gate. A missing measurement stays open with its named
+// prerequisite, never 0, never an estimate. Resource usage is captured per side via
+// process.resourceUsage() — per-side isolation requires one process per side (a process-lifetime
+// maxRSS cannot be split between two sides of one process), so captureResource is meant to run in
+// the measured side's own process. The three gates compose into one comparison output record
+// (comparisonRecord) that asserts every gate present and comparable.
+// ---------------------------------------------------------------------------
+const RESOURCE_METRICS = ['peakRssBytes', 'cpuUserMs', 'cpuSystemMs'];
+
+/** One side's resource-usage measurement (peak RSS + CPU time). Every field must be a real recorded observation. */
+export function resourceRecord({ peakRssBytes, cpuUserMs, cpuSystemMs, operationRef } = {}) {
+  need(nonEmpty(operationRef), 'resource record needs operationRef (the observed operation)');
+  const fields = { peakRssBytes, cpuUserMs, cpuSystemMs };
+  for (const k of RESOURCE_METRICS) need(Number.isFinite(fields[k]) && fields[k] >= 0, `resource field ${k} must be a measured non-negative number — a missing resource measurement stays UNKNOWN, never 0`);
+  return { kind: 'resource-usage', peakRssBytes, cpuUserMs, cpuSystemMs, operationRef };
+}
+
+/** Capture the current process's resource usage as a resource record (run in the measured side's own process). */
+export function captureResource(operationRef, { resourceUsage = process.resourceUsage() } = {}) {
+  need(resourceUsage && Number.isFinite(resourceUsage.maxRSS) && Number.isFinite(resourceUsage.userCPUTime) && Number.isFinite(resourceUsage.systemCPUTime), 'process.resourceUsage() fields missing — no resource measurement recorded');
+  // Node reports ru.maxRSS in kilobytes (cross-checked against process.memoryUsage().rss); normalize to bytes.
+  return resourceRecord({
+    peakRssBytes: resourceUsage.maxRSS * 1024,
+    cpuUserMs: resourceUsage.userCPUTime / 1000,
+    cpuSystemMs: resourceUsage.systemCPUTime / 1000,
+    operationRef,
+  });
+}
+
+/** Resource-usage claim gate: resource usage is comparable only when both sides of the comparison measured it. */
+export function resourceClaim({ claim, baseline, candidate }) {
+  if (!baseline || !candidate) return { status: 'open', gate: 'resource-usage', claim, prerequisite: 'capture resource usage (peak RSS + CPU time via process.resourceUsage()) for BOTH sides' };
+  const unmeasured = RESOURCE_METRICS.filter((k) => !Number.isFinite(baseline[k]) || !Number.isFinite(candidate[k]));
+  if (unmeasured.length) return { status: 'open', gate: 'resource-usage', claim, prerequisite: `resource usage not measured on every side: ${unmeasured.join(', ')}` };
+  const metrics = RESOURCE_METRICS.map((k) => ({
+    metric: k,
+    baseline: baseline[k],
+    candidate: candidate[k],
+    deltaPct: baseline[k] > 0 ? Math.round(((candidate[k] - baseline[k]) / baseline[k]) * 1000) / 10 : null,
+    direction: candidate[k] < baseline[k] ? 'lower' : candidate[k] > baseline[k] ? 'higher' : 'equal',
+  }));
+  return { status: 'measured', gate: 'resource-usage', claim, metrics, baselineRef: baseline.operationRef, candidateRef: candidate.operationRef };
+}
+
+/** One side's repeated-work measurement (counts of redundant re-reads / re-parses / rebuilds, per operation). */
+export function repeatedWorkRecord({ counts, operationRef } = {}) {
+  need(nonEmpty(operationRef), 'repeated-work record needs operationRef (the observed operation)');
+  need(counts && typeof counts === 'object' && !Array.isArray(counts) && Object.keys(counts).length > 0, 'repeated-work counts required (one counter per redundant operation)');
+  for (const [k, v] of Object.entries(counts)) need(nonEmpty(k) && Number.isFinite(v) && v >= 0, `repeated-work count ${k} must be a measured non-negative number — an uncounted operation stays out of the record, never guessed`);
+  return { kind: 'repeated-work', counts: { ...counts }, operationRef };
+}
+
+/** Repeated-work claim gate: duplicate work is comparable only when both sides counted the same operations. */
+export function repeatedWorkClaim({ claim, baseline, candidate }) {
+  if (!baseline || !candidate) return { status: 'open', gate: 'repeated-work', claim, prerequisite: 'count the repeated work (redundant re-reads / re-parses / rebuilds) on BOTH sides of the comparison' };
+  const keys = [...new Set([...Object.keys(baseline.counts), ...Object.keys(candidate.counts)])].sort();
+  const uncounted = keys.filter((k) => !(k in baseline.counts) || !(k in candidate.counts));
+  if (uncounted.length) return { status: 'open', gate: 'repeated-work', claim, prerequisite: `repeated work not counted on every side: ${uncounted.join(', ')}` };
+  const rows = keys.map((k) => ({ op: k, baseline: baseline.counts[k], candidate: candidate.counts[k], delta: candidate.counts[k] - baseline.counts[k] }));
+  const totals = { baseline: rows.reduce((s, r) => s + r.baseline, 0), candidate: rows.reduce((s, r) => s + r.candidate, 0) };
+  const verdict = totals.candidate < totals.baseline ? 'less-duplicate-work' : totals.candidate > totals.baseline ? 'more-duplicate-work' : 'equal';
+  return { status: 'measured', gate: 'repeated-work', claim, rows, totals, verdict, baselineRef: baseline.operationRef, candidateRef: candidate.operationRef };
+}
+
+/**
+ * The comparison output record: the elapsed-time, resource-usage and repeated-work claim gates
+ * together, every gate asserted present (an open gate carries its named prerequisite, never a
+ * default value) and comparable (a measured gate carries both sides' real observations). `complete`
+ * is true only when all three gates are measured — a record that hides an open gate would present
+ * an unmeasured claim as a comparison.
+ */
+export function comparisonRecord({ time, resource, repeatedWork } = {}) {
+  need(time && nonEmpty(time.status), 'comparison record needs the elapsed-time gate result (speedClaim)');
+  need(resource && nonEmpty(resource.status), 'comparison record needs the resource-usage gate result (resourceClaim)');
+  need(repeatedWork && nonEmpty(repeatedWork.status), 'comparison record needs the repeated-work gate result (repeatedWorkClaim)');
+  const gate = (g) => {
+    const out = { status: g.status, gate: g.gate ?? null, claim: g.claim ?? null };
+    if (g.status === 'measured') {
+      out.result = g.result ?? null;
+      out.metrics = g.metrics ?? null;
+      out.rows = g.rows ?? null;
+      out.totals = g.totals ?? null;
+      out.verdict = g.verdict ?? g.result?.verdict ?? null;
+      out.baselineRef = g.baselineRef ?? null;
+      out.candidateRef = g.candidateRef ?? null;
+    } else {
+      out.prerequisite = g.prerequisite ?? 'unmeasured';
+    }
+    return out;
+  };
+  const gates = { elapsedTime: gate(time), resourceUsage: gate(resource), repeatedWork: gate(repeatedWork) };
+  return {
+    kind: 'measured-comparison-record',
+    gates,
+    complete: Object.values(gates).every((g) => g.status === 'measured'),
+  };
+}
