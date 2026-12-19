@@ -13,7 +13,7 @@ const GUARD = path.join(PACKAGE_ROOT, 'scripts/release/publish-guard-core.mjs');
 const VERIFIER = path.join(PACKAGE_ROOT, 'scripts/release/verify-release.mjs');
 export const VERSION = '3.4.72';
 export const roots = [];
-afterEach(() => { for (const r of roots.splice(0)) fs.rmSync(r, { recursive: true, force: true }); });
+afterEach(() => { for (const r of roots.splice(0)) fs.rmSync(r, { recursive: true, force: true }); remoteBin = null; });
 
 export const git = (root, ...a) => execFileSync('git', ['-C', root, ...a], { encoding: 'utf8' }).trim();
 export function fixture({ commit = false, tag = null } = {}) {
@@ -58,8 +58,45 @@ export function evidence(root) {
   });
   return { fp, dir, args: ['--verify-result', resultPath, '--review-receipt', receiptPath] };
 }
+// Remote-provenance fixtures: the guard enforces the §4.2 ship order (git push → GitHub Release →
+// npm publish) before any decision record. Fixtures have no real origin/GitHub, so every guard run
+// gets PATH-injected git/gh shims (created OUTSIDE the fixture repo — a file inside would shift the
+// candidate fingerprint) that satisfy the two remote checks for the fixture version; the git shim
+// delegates every other call (fingerprint ls-files, rev-parse HEAD) to the real binary by stripping
+// its own dir from PATH. Refusal cases are unaffected: their checks precede the remote enforcement.
+// Same pattern as the publishGuard.test.js fixtures. Covers every consumer of this harness
+// (w108DeliveryClaims, w111ReleaseEvidence, w132DeliveryClosure, w143DeliveryProvenance,
+// w151GuardDelivery, w163DeliveryReport).
+let remoteBin = null;
+function fakeRemoteBin() {
+  const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-w108d-remote-bin-'));
+  roots.push(bin);
+  const gitShim = [
+    '#!/bin/sh',
+    'case "$1 $2" in',
+    `  "ls-remote --tags") printf '0123456789abcdef0123456789abcdef01234567\\trefs/tags/v${VERSION}\\n'; exit 0 ;;`,
+    'esac',
+    'PATH="${PATH#*:}" exec git "$@"',
+    '',
+  ].join('\n');
+  const ghShim = [
+    '#!/bin/sh',
+    'case "$1 $2 $3" in',
+    `  "release view v${VERSION}") printf '{"name":"v${VERSION}","tagName":"v${VERSION}"}\\n'; exit 0 ;;`,
+    'esac',
+    'echo "unexpected gh call: $*" >&2',
+    'exit 1',
+    '',
+  ].join('\n');
+  fs.writeFileSync(path.join(bin, 'git'), gitShim);
+  fs.writeFileSync(path.join(bin, 'gh'), ghShim);
+  fs.chmodSync(path.join(bin, 'git'), 0o755);
+  fs.chmodSync(path.join(bin, 'gh'), 0o755);
+  return bin;
+}
 export const guard = (root, args, env = {}) => {
-  const r = spawnSync(process.execPath, [GUARD, ...args], { cwd: root, encoding: 'utf8', timeout: 20_000, env: { ...process.env, npm_config_tag: '', npm_config_dry_run: '', ...env } });
+  if (!remoteBin) remoteBin = fakeRemoteBin();
+  const r = spawnSync(process.execPath, [GUARD, ...args], { cwd: root, encoding: 'utf8', timeout: 20_000, env: { ...process.env, PATH: `${remoteBin}:${process.env.PATH}`, npm_config_tag: '', npm_config_dry_run: '', ...env } });
   return { status: r.status, out: `${r.stdout}${r.stderr}` };
 };
 export const decisionOf = (built) => JSON.parse(fs.readFileSync(path.join(built.dir, `publish-${VERSION}.json`), 'utf8'));
