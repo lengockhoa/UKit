@@ -636,6 +636,12 @@ async function runConcurrencyDrive() {
 // files: baseline = one batch per file (3 real sequential vitest subprocesses), candidate = one
 // batch (1 real vitest subprocess). Observable acceptance: the same files, the same reported
 // case count, every case passing on both sides (no weakened coverage), candidate faster.
+// The plan is pinned to this drive's own inputs and must never see shared tree state: the
+// discovered universe comes from a temp vitest config whose include is exactly the 3 fixture
+// paths, and history/categories/budgets/learn-coverage (tree-local .ukit storage that other
+// runs and lanes write) are isolated into the same temp dir, so the planned batch count
+// depends only on the pinned files + pinned batchFiles/workers — identical on either side
+// of the comparison and identical in any tree these tests are merged into.
 // ---------------------------------------------------------------------------
 const TEST_BATCHES_URL = new URL('../../../template_project/.claude/ukit/index/test-batches.mjs', import.meta.url);
 export const SUITE_FILES = [
@@ -648,26 +654,59 @@ const SUITE_SAMPLES = 2;
 async function runSuiteOnce({ batchFiles }) {
   const { makeContext, runSuite, chooseFramework } = await import(TEST_BATCHES_URL);
   const { framework } = chooseFramework(ROOT, 'vitest');
-  const ukitExisted = fs.existsSync(path.join(ROOT, '.ukit'));
+  // Pinned inputs, isolated state. test-batches planning reads tree-local shared state that
+  // other runs and other lanes' tests write (loadProjectConfig over
+  // <root>/.ukit/storage/test-batches.json: learnCoverage/categories/budgets/batchFiles…;
+  // readHistory over <root>/.ukit/storage/test-batches/history.json: isolatedPeakMb solo and
+  // memory gates). In a merged tree those inputs differ per tree and reshape the plan, so the
+  // drive pins every planning input into one fresh temp dir per run:
+  //   - discovery: a temp vitest config importing the real repo vitest.config.js and overriding
+  //     test.include to exactly SUITE_FILES (runner-root-relative), so nothing else that lives
+  //     in tests/trace/b36/ can enter the inventory and the repo glob cannot drift;
+  //   - history: ctx.storage inside the temp dir → readHistory starts cold and updateHistory
+  //     writes there, never the shared history.json;
+  //   - config/categories/budgets/learn-coverage: ctx.config pinned to {} and every
+  //     planner-facing ctx field re-pinned after makeContext (makeContext reads the tree-local
+  //     config before this overlay can apply), so only pinned files + pinned batchFiles/workers
+  //     shape the plan;
+  //   - runDir (args.out) and pluginDir/tmpDir live in the same temp dir and pruneRuns is
+  //     skipped (it only runs when args.out is unset).
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'b36-lane6-suite-'));
+  const cfgPath = path.join(tempRoot, 'vitest.pinned.config.mjs');
+  fs.writeFileSync(cfgPath, [
+    `import base from ${JSON.stringify(path.join(ROOT, 'vitest.config.js'))};`,
+    `// Pinned discovery universe: exactly the 3 real suite files (resolved from the runner root).`,
+    `const pinned = { ...base, test: { ...base.test, include: ${JSON.stringify(SUITE_FILES)} } };`,
+    `export default pinned;`,
+    ``,
+  ].join('\n'));
+  fs.mkdirSync(path.join(tempRoot, 'storage'), { recursive: true });
   const args = {
-    mode: 'run', extra: SUITE_FILES, guard: [], focus: [], changed: false, batchFiles, workers: 1,
-    timeoutMs: 120_000, splitOversized: false, persistentWorkers: false, fixtureAffinity: false,
-    learnCoverage: false, resourceWarnings: false, failFast: false,
+    mode: 'run', out: path.join(tempRoot, 'run'), guard: [], focus: [], changed: false,
+    batchFiles, workers: 1, timeoutMs: 120_000, splitOversized: false, persistentWorkers: false,
+    fixtureAffinity: false, learnCoverage: false, resourceWarnings: false, failFast: false,
+    extra: ['--config', cfgPath],
   };
   const ctx = makeContext(args, ROOT);
+  Object.assign(ctx, {
+    storage: path.join(tempRoot, 'storage'), config: {}, batchCases: null, batchFiles, workers: 1,
+    timeoutMs: 120_000, heavyMb: 1024, criticalFreeMb: 200, splitOversized: false,
+    persistentWorkers: false, fixtureAffinity: false, learnCoverage: false, resourceWarnings: false,
+    extra: args.extra, guard: [], focus: [], python: null,
+  });
   ctx.onlyFiles = SUITE_FILES;
-  // The real adapter's discovery runs `vitest list` over the whole repo universe (minutes on this
+  // The real adapter's discovery runs `vitest list` over the repo universe (minutes on this
   // volume and irrelevant to the measured subprocess scheduling): filesOnly skips the case-id
-  // pass, and the file paths as vitest positional filters scope the collection to the 3 real
-  // suite files — the same filter list the batch run receives.
+  // pass, and the pinned --config include scopes collection to the 3 real suite files, with
+  // onlyFiles as the keep-set guarantee that the inventory is exactly that set.
   ctx.filesOnly = true;
   const t0 = performance.now();
   const cpuBefore = process.resourceUsage();
   const out = await runSuite(ctx, framework);
   const wallMs = performance.now() - t0;
   const cpuAfter = process.resourceUsage();
-  const created = [ctx.runDir, path.join(ctx.storage, 'history.json')];
-  if (!ukitExisted) created.push(path.join(ROOT, '.ukit'));
+  // Everything the runner created (runDir, pluginDir, history.json, summary) lives in tempRoot.
+  const created = [tempRoot];
   return { out, wallMs, cpu: { userMs: (cpuAfter.userCPUTime - cpuBefore.userCPUTime) / 1000, systemMs: (cpuAfter.systemCPUTime - cpuBefore.systemCPUTime) / 1000 }, created };
 }
 

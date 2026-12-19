@@ -1,0 +1,1086 @@
+{
+  "kind": "ukit-v5-batch-closures",
+  "batch": "36",
+  "auditedBy": "independent read-only auditor lanes 1-6 (b36 audit, main session batch-36 closure)",
+  "rule": "An item closes only when its cited test drives the real entry point, asserts every clause of the exact master sentence, and an independent read-only audit ACCEPTs it; otherwise it stays partial with the precise remaining gap.",
+  "stats": {
+    "items": 120,
+    "accepted": 114,
+    "rejected": 0,
+    "keepPartial": 6,
+    "lanes": {
+      "lane1": {
+        "items": 20,
+        "accepted": 20,
+        "rejected": 0,
+        "keepPartial": 0
+      },
+      "lane2": {
+        "items": 18,
+        "accepted": 18,
+        "rejected": 0,
+        "keepPartial": 0
+      },
+      "lane3": {
+        "items": 20,
+        "accepted": 20,
+        "rejected": 0,
+        "keepPartial": 0
+      },
+      "lane4": {
+        "items": 20,
+        "accepted": 20,
+        "rejected": 0,
+        "keepPartial": 0
+      },
+      "lane5": {
+        "items": 18,
+        "accepted": 18,
+        "rejected": 0,
+        "keepPartial": 0
+      },
+      "lane6": {
+        "items": 24,
+        "accepted": 18,
+        "rejected": 0,
+        "keepPartial": 6
+      }
+    }
+  },
+  "audits": [
+    {
+      "file": "audit-b36.json",
+      "lane": "lane1",
+      "accepted": 20,
+      "acceptedItems": [
+        "V5-19:002",
+        "V5-19:041",
+        "V5-19:042",
+        "V5-19:044",
+        "V5-19:049",
+        "V5-19:052",
+        "V5-19:055",
+        "V5-19:068",
+        "V5-19:071",
+        "V5-19:087",
+        "V5-19:129",
+        "V5-19:150",
+        "V5-19:160",
+        "V5-19:162",
+        "V5-19:181",
+        "V5-19:190",
+        "V5-19:201",
+        "V5-19:221",
+        "V5-19:223",
+        "V5-19:235"
+      ],
+      "rejected": 0,
+      "fixVerdict": "APPROVED"
+    },
+    {
+      "file": "audit-b36.json",
+      "lane": "lane2",
+      "accepted": 18,
+      "acceptedItems": [
+        "V5-18:041",
+        "V5-18:045",
+        "V5-18:052",
+        "V5-18:059",
+        "V5-18:068",
+        "V5-18:132",
+        "V5-18:141",
+        "V5-18:158",
+        "V5-18:171",
+        "V5-18:173",
+        "V5-18:176",
+        "V5-18:181",
+        "V5-18:189",
+        "V5-18:192",
+        "V5-18:200",
+        "V5-18:201",
+        "V5-18:203",
+        "V5-18:221"
+      ],
+      "rejected": 0,
+      "fixVerdict": "APPROVED"
+    },
+    {
+      "file": "audit-b36.json",
+      "lane": "lane3",
+      "accepted": 20,
+      "acceptedItems": [
+        "V5-14:041",
+        "V5-14:052",
+        "V5-14:081",
+        "V5-14:144",
+        "V5-14:161",
+        "V5-14:169",
+        "V5-14:206",
+        "V5-14:221",
+        "V5-14:230",
+        "V5-14:321",
+        "V5-15:041",
+        "V5-15:061",
+        "V5-15:074",
+        "V5-15:082",
+        "V5-15:092",
+        "V5-15:181",
+        "V5-15:221",
+        "V5-15:242",
+        "V5-15:426",
+        "V5-15:436"
+      ],
+      "rejected": 0,
+      "fixVerdict": "APPROVED"
+    },
+    {
+      "file": "audit-b36.json",
+      "lane": "lane4",
+      "accepted": 20,
+      "acceptedItems": [
+        "V5-05:002",
+        "V5-05:051",
+        "V5-05:061",
+        "V5-05:068",
+        "V5-05:081",
+        "V5-05:094",
+        "V5-05:112",
+        "V5-05:129",
+        "V5-05:155",
+        "V5-05:223",
+        "V5-06:002",
+        "V5-06:041",
+        "V5-06:047",
+        "V5-06:049",
+        "V5-06:068",
+        "V5-06:081",
+        "V5-06:142",
+        "V5-06:161",
+        "V5-06:187",
+        "V5-06:222"
+      ],
+      "rejected": 0,
+      "fixVerdict": "APPROVED"
+    },
+    {
+      "file": "audit-b36.json",
+      "lane": "lane5",
+      "accepted": 18,
+      "acceptedItems": [
+        "V5-10:002",
+        "V5-10:041",
+        "V5-10:042",
+        "V5-10:045",
+        "V5-10:061",
+        "V5-10:068",
+        "V5-10:071",
+        "V5-10:094",
+        "V5-10:099",
+        "V5-10:101",
+        "V5-10:121",
+        "V5-10:129",
+        "V5-10:141",
+        "V5-10:155",
+        "V5-10:171",
+        "V5-10:181",
+        "V5-10:196",
+        "V5-10:230"
+      ],
+      "rejected": 0,
+      "fixVerdict": "APPROVED"
+    },
+    {
+      "file": "audit-b36.json",
+      "lane": "lane6",
+      "accepted": 24,
+      "acceptedItems": [
+        "V5-12:321",
+        "V5-12:322",
+        "V5-12:323",
+        "V5-12:324",
+        "V5-12:325",
+        "V5-12:326",
+        "V5-12:329",
+        "V5-12:331",
+        "V5-04:221",
+        "V5-04:222",
+        "V5-04:223",
+        "V5-04:224",
+        "V5-04:225",
+        "V5-04:226",
+        "V5-13:141",
+        "V5-13:202",
+        "V5-13:205",
+        "V5-13:214",
+        "V5-04:461",
+        "V5-04:462",
+        "V5-11:461",
+        "V5-13:461",
+        "V5-16:461",
+        "V5-16:462"
+      ],
+      "rejected": 0,
+      "fixVerdict": "APPROVED"
+    }
+  ],
+  "entries": [
+    {
+      "item": "V5-19:002",
+      "lane": "lane1",
+      "textSha": "c53cd29c7534a8f4",
+      "ref": "test:tests/trace/b36/lane1-telemetry-a.test.js#title('002', …) [helper-built, SENTENCES byte-checked]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-19:041",
+      "lane": "lane1",
+      "textSha": "ea7ed709724dde5f",
+      "ref": "test:tests/trace/b36/lane1-telemetry-b.test.js#title('041', …) [helper-built, SENTENCES byte-checked]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-19:042",
+      "lane": "lane1",
+      "textSha": "fe1aaa3fdb0ad573",
+      "ref": "test:tests/trace/b36/lane1-telemetry-b.test.js#title('042', …) [helper-built, SENTENCES byte-checked]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-19:044",
+      "lane": "lane1",
+      "textSha": "888eaf0190e4fcfd",
+      "ref": "test:tests/trace/b36/lane1-telemetry-a.test.js#title('044', …) [helper-built, SENTENCES byte-checked]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-19:049",
+      "lane": "lane1",
+      "textSha": "13264be00b3d5f27",
+      "ref": "test:tests/trace/b36/lane1-telemetry-a.test.js#title('049', …) [helper-built, SENTENCES byte-checked]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-19:052",
+      "lane": "lane1",
+      "textSha": "a6d17b05ea0f1929",
+      "ref": "test:tests/trace/b36/lane1-telemetry-c.test.js#title('052', …) [helper-built, SENTENCES byte-checked]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-19:055",
+      "lane": "lane1",
+      "textSha": "67b86786f8ee1f03",
+      "ref": "test:tests/trace/b36/lane1-telemetry-b.test.js#title('055', …) [helper-built, SENTENCES byte-checked]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-19:068",
+      "lane": "lane1",
+      "textSha": "ae727d6a85498b48",
+      "ref": "test:tests/trace/b36/lane1-telemetry-c.test.js#title('068', …) [helper-built, SENTENCES byte-checked]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-19:071",
+      "lane": "lane1",
+      "textSha": "fb3763940032ce8a",
+      "ref": "test:tests/trace/b36/lane1-telemetry-d.test.js#title('071', …) [helper-built, SENTENCES byte-checked]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-19:087",
+      "lane": "lane1",
+      "textSha": "de1cba1321562530",
+      "ref": "test:tests/trace/b36/lane1-telemetry-b.test.js#title('087', …) [helper-built, SENTENCES byte-checked]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-19:129",
+      "lane": "lane1",
+      "textSha": "d147d2faa23d24c2",
+      "ref": "test:tests/trace/b36/lane1-telemetry-c.test.js#title('129', …) [helper-built, SENTENCES byte-checked]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-19:150",
+      "lane": "lane1",
+      "textSha": "8fad6e344de723f3",
+      "ref": "test:tests/trace/b36/lane1-telemetry-c.test.js#title('150', …) [helper-built, SENTENCES byte-checked]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-19:160",
+      "lane": "lane1",
+      "textSha": "573f9a7a2a30a795",
+      "ref": "test:tests/trace/b36/lane1-telemetry-c.test.js#title('160', …) [helper-built, SENTENCES byte-checked]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-19:162",
+      "lane": "lane1",
+      "textSha": "623a3eb06e327c5c",
+      "ref": "test:tests/trace/b36/lane1-telemetry-d.test.js#title('162', …) [helper-built, SENTENCES byte-checked]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-19:181",
+      "lane": "lane1",
+      "textSha": "8376b721d8c50c0a",
+      "ref": "test:tests/trace/b36/lane1-telemetry-a.test.js#title('181', …) [helper-built, SENTENCES byte-checked]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-19:190",
+      "lane": "lane1",
+      "textSha": "a0a835a08b9ccbf2",
+      "ref": "test:tests/trace/b36/lane1-telemetry-a.test.js#title('190', …) [helper-built, SENTENCES byte-checked]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-19:201",
+      "lane": "lane1",
+      "textSha": "9432fb2eaf1e1419",
+      "ref": "test:tests/trace/b36/lane1-telemetry-b.test.js#title('201', …) [helper-built, SENTENCES byte-checked]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-19:221",
+      "lane": "lane1",
+      "textSha": "f74e01960af60a27",
+      "ref": "test:tests/trace/b36/lane1-telemetry-e.test.js#title('221', …) [helper-built, SENTENCES byte-checked]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-19:223",
+      "lane": "lane1",
+      "textSha": "bb271f5079db9c5e",
+      "ref": "test:tests/trace/b36/lane1-telemetry-d.test.js#title('223', …) [helper-built, SENTENCES byte-checked]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-19:235",
+      "lane": "lane1",
+      "textSha": "e1a2f2ddb3d73323",
+      "ref": "test:tests/trace/b36/lane1-telemetry-d.test.js#title('235', …) [helper-built, SENTENCES byte-checked]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:041",
+      "lane": "lane2",
+      "textSha": "57628ec789bec892",
+      "ref": "test:tests/trace/b36/lane2-index-discovery.test.js#[V5-18:041] \"[Implement Discovery and production callers] Establish the current implementation and expected effect of existing source CLI, managed Skill, and parser tools.\" — driven through the real buildIndex discovery, the parser tools, the managed Skill catalog scan and the production query path",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:045",
+      "lane": "lane2",
+      "textSha": "4a584059c211c824",
+      "ref": "test:tests/trace/b36/lane2-index-measured.test.js#[V5-18:045] \"Measure retrieval and repeated read cost before rewriting.\" — real retrieval + repeated-read samples recorded through baselineRecord; the harness refuses cold/warm mixing and unmeasured claims",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:052",
+      "lane": "lane2",
+      "textSha": "11d7b15154cc884f",
+      "ref": "test:tests/trace/b36/lane2-index-discovery.test.js#[V5-18:052] \"Scope discovery and production callers to the smallest actual code or configuration change that fulfills its acceptance contract.\" — file-set assertion: the discovery drive touches only index surfaces and the resolver refuses outside scope",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:059",
+      "lane": "lane2",
+      "textSha": "005b0a586c7e1cc9",
+      "ref": "test:tests/trace/b36/lane2-index-discovery.test.js#[V5-18:059] \"Keep legitimate custom settings and ownership protections effective along existing source CLI, managed Skill, and parser tools.\" — preserved custom settings honored along the drive, refusal on protected ownership paths",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:068",
+      "lane": "lane2",
+      "textSha": "8e40f0d64fe5e1c0",
+      "ref": "test:tests/trace/b36/lane2-index-discovery.test.js#[V5-18:068] \"Keep the owner of worktree and snapshot identity responsible for canonical state and permit other roles to contribute scoped evidence.\" — real git worktree fixture: each root records its own snapshot identity and contributor writes stay scoped",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:132",
+      "lane": "lane2",
+      "textSha": "18b30d7c5485d87c",
+      "ref": "test:tests/trace/b36/lane2-index-measured.test.js#[V5-18:132] \"Use actual workflow impact to decide whether extra caching, configuration, or abstraction helps deterministic editing preconditions.\" — real duplicate-work counts + child resource captures feed the gates; expectSha determinism is driven",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:141",
+      "lane": "lane2",
+      "textSha": "3a1c978f8e3a93e6",
+      "ref": "test:tests/trace/b36/lane2-index-discovery.test.js#[V5-18:141] \"[Implement Concurrent reads and writes] Establish the current implementation and expected effect of snapshot boundaries, writer ownership, and invalidation.\" — concurrent buildIndex + safe-patch writers over one fixture: snapshot boundary, writer ownership, invalidation fires",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:158",
+      "lane": "lane2",
+      "textSha": "85c3672541f068fe",
+      "ref": "test:tests/trace/b36/lane2-index-discovery.test.js#[V5-18:158] \"Reuse findings from unchanged evidence when they already establish the real behavior of snapshot boundaries, writer ownership, and invalidation.\" — re-run discovery over an unchanged fixture and assert the cache-hit reuse path",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:171",
+      "lane": "lane2",
+      "textSha": "3e6f87f24b2964c7",
+      "ref": "test:tests/trace/b36/lane2-index-native.test.js#[V5-18:171] \"Use the repository’s real schema and entry points for measured Rust inspector choice where their semantics are sufficient.\" — real prebuilds schema + install entry point produce the artifact and the real loader chooses it",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:173",
+      "lane": "lane2",
+      "textSha": "0b3f2dc7c378e00e",
+      "ref": "test:tests/trace/b36/lane2-index-native.test.js#[V5-18:173] \"Reassess the chosen change for measured Rust inspector choice if it expands affected callers, supported behavior, or owner authority.\" — config flip to disabled, checksum refusal, override source, dryRun writes nothing",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:176",
+      "lane": "lane2",
+      "textSha": "957ed6e9b0563bbe",
+      "ref": "test:tests/trace/b36/lane2-index-native.test.js#[V5-18:176] \"Keep enough exact evidence for another authorized session to continue measured Rust inspector choice from current state.\" — the manifest retains exact fields and a cold-cache re-resolution re-derives the same choice",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:181",
+      "lane": "lane2",
+      "textSha": "968a8cb071c6f2a0",
+      "ref": "test:tests/trace/b36/lane2-index-safepatch.test.js#[V5-18:181] \"[Implement Scope, recovery, and preservation] Establish the current implementation and expected effect of partial edits, diagnostics, and ownership.\" — byte-exact partial edit, refusal diagnostics, nested-ownership refusal, untouched bytes, recovery",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:189",
+      "lane": "lane2",
+      "textSha": "052e45f7e7f17391",
+      "ref": "test:tests/trace/b36/lane2-index-safepatch.test.js#[V5-18:189] \"Retain explicit requirement and scope references while changing partial edits, diagnostics, and ownership.\" — real CLI --json runs: the patched receipt and the classified refusal each retain command + evidence owner + scope references",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:192",
+      "lane": "lane2",
+      "textSha": "d0ef38108bec24a0",
+      "ref": "test:tests/trace/b36/lane2-index-safepatch.test.js#[V5-18:192] \"Identify dependencies that must be resolved before partial edits, diagnostics, and ownership can safely perform the intended effect.\" — each dependency (fresh snapshot, unique anchor, bounded window, strict UTF-8) refuses until resolved, then the effect lands",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:200",
+      "lane": "lane2",
+      "textSha": "6d238519eb7ce80b",
+      "ref": "test:tests/trace/b36/lane2-index-safepatch.test.js#[V5-18:200] \"Specify how partial edits, diagnostics, and ownership hands off a verified result or precise outstanding prerequisite to the next real caller.\" — the receipt hands the next caller a verified result (digest reuse) and a refusal hands the exact prerequisite",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:201",
+      "lane": "lane2",
+      "textSha": "ec62e7ab84cf7b94",
+      "ref": "test:tests/trace/b36/lane2-index-installed.test.js#[V5-18:201] \"[Implement Installed and updated entry behavior] Establish the current implementation and expected effect of package, managed Skill, and actual consumer.\" — npm pack → isolated install → real ukit install consumer → installed safe-patch entry drives",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:203",
+      "lane": "lane2",
+      "textSha": "ceade9755c8190bb",
+      "ref": "test:tests/trace/b36/lane2-index-installed.test.js#[V5-18:203] \"Regenerate package components through existing owners.\" — sync-installed-mirror: --check reports the drift, apply regenerates byte-identically under managed prefixes only, re-check is clean",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-18:221",
+      "lane": "lane2",
+      "textSha": "c63db79f1b593e81",
+      "ref": "test:tests/trace/b36/lane2-index-measured.test.js#[V5-18:221] \"[Implement Final fidelity and speed report] Establish the current implementation and expected effect of actual verified lookup, edit scope, and metrics.\" — real lookup + scoped edit + real metrics compose into one verified comparisonRecord",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-14:041",
+      "lane": "lane3",
+      "textSha": "c63dda931923ee6e",
+      "ref": "test:tests/trace/b36/lane3-decision-precedence.test.js#V5-14:041 — \"[Implement Decision precedence] Establish the current implementation and expected effect of latest owner choice, valid default, and current recommendation.\" (decision precedence three sources)",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-14:052",
+      "lane": "lane3",
+      "textSha": "57f9ac273374ba1f",
+      "ref": "test:tests/trace/b36/lane3-decision-precedence.test.js#V5-14:052 — \"Scope decision precedence to the smallest actual code or configuration change that fulfills its acceptance contract.\" (precedence scope is smallest)",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-14:081",
+      "lane": "lane3",
+      "textSha": "9a8d7f528ef38723",
+      "ref": "test:tests/trace/b36/lane3-decision-precedence.test.js#V5-14:081 — \"[Implement Genuine equivalent options] Establish the current implementation and expected effect of preference comparison and current default source.\" (genuine equivalence comparison)",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-14:144",
+      "lane": "lane3",
+      "textSha": "8656b905a1c8bdc3",
+      "ref": "test:tests/trace/b36/lane3-decision-precedence.test.js#V5-14:144 — \"Reconsider when owner steering, candidate, capability, or authority changes materially.\" (material change forces reconsideration)",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-14:161",
+      "lane": "lane3",
+      "textSha": "0e0ef2af26425afc",
+      "ref": "test:tests/trace/b36/lane3-permission-wait.test.js#V5-14:161 — \"[Implement Permission wait and independent progress] Establish the current implementation and expected effect of task state, queue, and continuation owner.\" (permission wait state, queue, owner)",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-14:169",
+      "lane": "lane3",
+      "textSha": "19c56e7cb99e6f42",
+      "ref": "test:tests/trace/b36/lane3-permission-wait.test.js#V5-14:169 — \"Specify how task state, queue, and continuation owner hands off a verified result or precise outstanding prerequisite to the next real caller.\" (wait resolution handoff)",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-14:206",
+      "lane": "lane3",
+      "textSha": "698676ed3e01d555",
+      "ref": "test:tests/trace/b36/lane3-scope-binding.test.js#V5-14:206 — \"Keep unrelated workflow redesign outside the approved change.\" (approved-scope refusal)",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-14:221",
+      "lane": "lane3",
+      "textSha": "cc604f321bd51c77",
+      "ref": "test:tests/trace/b36/lane3-mission-journey.test.js#V5-14:221 — \"[Implement Complete four-case acceptance] Establish the current implementation and expected effect of normal entry to decision, side effect, and final verification.\" (four-case acceptance journey)",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-14:230",
+      "lane": "lane3",
+      "textSha": "5a8d9a63ec2eb1ff",
+      "ref": "test:tests/trace/b36/lane3-mission-journey.test.js#V5-14:230 — \"Specify how normal entry to decision, side effect, and final verification hands off a verified result or precise outstanding prerequisite to the next real caller.\" (verified handoff vs precise prerequisite)",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-14:321",
+      "lane": "lane3",
+      "textSha": "3ecfc9f28b3f87cd",
+      "ref": "test:tests/trace/b36/lane3-permission-wait.test.js#V5-14:321 — \"[Verify Authentic effect authorization] Prove genuine approval remains exact and independently enforced at the actual support level claimed by this workstream.\" (authentic authorization exactness)",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-15:041",
+      "lane": "lane3",
+      "textSha": "a838139bad57975d",
+      "ref": "test:tests/trace/b36/lane3-scope-binding.test.js#V5-15:041 — \"[Implement Project and master binding] Establish the current implementation and expected effect of authorized checkout, admitted master, and ownership.\" (master binding admission)",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-15:061",
+      "lane": "lane3",
+      "textSha": "311c32fb2151cbfd",
+      "ref": "test:tests/trace/b36/lane3-dispatch-routing.test.js#V5-15:061 — \"[Implement Eligibility before speed] Establish the current implementation and expected effect of requirement, compatibility, and authority assessment.\" (admission gates in order)",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-15:074",
+      "lane": "lane3",
+      "textSha": "1a9edcd80a898fa3",
+      "ref": "test:tests/trace/b36/lane3-dispatch-routing.test.js#V5-15:074 — \"Compare eligibility before speed with related behavior that its existing callers legitimately depend on.\" (cap slots for eligible callers only)",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-15:082",
+      "lane": "lane3",
+      "textSha": "2f8b472f181eff6a",
+      "ref": "test:tests/trace/b36/lane3-dispatch-routing.test.js#V5-15:082 — \"Trace the real bottleneck or correctness defect.\" (real router triage)",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-15:092",
+      "lane": "lane3",
+      "textSha": "26ea2b8ac0b4923a",
+      "ref": "test:tests/trace/b36/lane3-mission-journey.test.js#V5-15:092 — \"Establish small scoped change works through normal paths as observable proof for this workstream on the candidate it affects.\" (scoped change, observable proof)",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-15:181",
+      "lane": "lane3",
+      "textSha": "5ef9072fa9b40315",
+      "ref": "test:tests/trace/b36/lane3-verify-context.test.js#V5-15:181 — \"[Implement Developer and release verification] Establish the current implementation and expected effect of applicable obligation scope and actual tests.\" (verification plan names the actual commands)",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-15:221",
+      "lane": "lane3",
+      "textSha": "7af4a314ab2a7422",
+      "ref": "test:tests/trace/b36/lane3-final-audit.test.js#V5-15:221 — \"[Implement Final scope and speed audit] Establish the current implementation and expected effect of candidate diff, proof ledger, and owner outcome.\" (final audit fold)",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-15:242",
+      "lane": "lane3",
+      "textSha": "5c6cd8ddf0b844f3",
+      "ref": "test:tests/trace/b36/lane3-scope-binding.test.js#V5-15:242 — \"Prepare similar code in an authorized UKit checkout and a separate project.\" (two checkouts, same rel path, isolated journals)",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-15:426",
+      "lane": "lane3",
+      "textSha": "16ff1a2a67d95bdd",
+      "ref": "test:tests/trace/b36/lane3-final-audit.test.js#V5-15:426 — \"Identify any material assumption affecting comparability.\" (comparability assumptions on receipts)",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-15:436",
+      "lane": "lane3",
+      "textSha": "5cd3fc5b0b78ae21",
+      "ref": "test:tests/trace/b36/lane3-final-audit.test.js#V5-15:436 — \"Make the boundaries of platform, mode, configuration, and policy coverage explicit for intended result delivered with traceable constraints and verified benefit.\" (explicit boundary matrix)",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-05:002",
+      "lane": "lane4",
+      "textSha": "4b059bbe3ccb17fe",
+      "ref": "test:tests/trace/b36/lane4-director-installed.test.js#V5-05:002 — \"Your task is to keep Director on Claude Code with model null and route each assignment using live eligibility, preserved presets, and evidence-based effort.\" (installed consumer)",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-05:051",
+      "lane": "lane4",
+      "textSha": "d61999156ce84b41",
+      "ref": "test:tests/trace/b36/lane4-director-routing.test.js#V5-05:051 — \"Reassess the chosen change for director engine and default model if it expands affected callers, supported behavior, or owner authority.\" (tier-lane reassessment)",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-05:061",
+      "lane": "lane4",
+      "textSha": "f7543c39d40b2bb9",
+      "ref": "test:tests/trace/b36/lane4-director-routing.test.js#V5-05:061 — \"[Implement Adapter role and provider semantics] Establish the current implementation and expected effect of Claude Code, OMP, and configured Codex integration.\" (adapter semantics)",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-05:068",
+      "lane": "lane4",
+      "textSha": "47a7e0b5d3ea9c10",
+      "ref": "test:tests/trace/b36/lane4-director-routing.test.js#V5-05:068 — \"Keep the owner of adapter role and provider semantics responsible for canonical state and permit other roles to contribute scoped evidence.\" (canonical lane-registry owner)",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-05:081",
+      "lane": "lane4",
+      "textSha": "966b1148b583afbe",
+      "ref": "test:tests/trace/b36/lane4-director-routing.test.js#V5-05:081 — \"[Implement Seven seeded presets] Establish the current implementation and expected effect of canonical seeded lane registry and managed ownership.\" (seven seeded presets)",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-05:094",
+      "lane": "lane4",
+      "textSha": "e295411dc7ea27fc",
+      "ref": "test:tests/trace/b36/lane4-director-measured.test.js#V5-05:094 — \"Use a credible measured comparison when selecting a new primitive for canonical seeded lane registry and managed ownership.\" (primitive selection)",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-05:112",
+      "lane": "lane4",
+      "textSha": "e12023192cdb7e53",
+      "ref": "test:tests/trace/b36/lane4-director-routing.test.js#V5-05:112 — \"Reassess the chosen change for default and custom lane migration if it expands affected callers, supported behavior, or owner authority.\" (default/custom lane migration reassessment)",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-05:129",
+      "lane": "lane4",
+      "textSha": "10b0f2db3034731b",
+      "ref": "test:tests/trace/b36/lane4-director-routing.test.js#V5-05:129 — \"Keep the owner of validation and invalid settings responsible for canonical state and permit other roles to contribute scoped evidence.\" (validation/invalid-settings owner)",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-05:155",
+      "lane": "lane4",
+      "textSha": "bbccc1fabb383f86",
+      "ref": "test:tests/trace/b36/lane4-director-measured.test.js#V5-05:155 — \"Use a credible measured comparison when selecting a new primitive for per-assignment workload characterization.\" (per-assignment characterization)",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-05:223",
+      "lane": "lane4",
+      "textSha": "3d5fd913e9c8d2e8",
+      "ref": "test:tests/trace/b36/lane4-director-measured.test.js#V5-05:223 — \"Compare route quality, wait time, reruns, and work completion under equivalent requirements.\" (paired routing drives)",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-06:002",
+      "lane": "lane4",
+      "textSha": "e67926977aba7f62",
+      "ref": "test:tests/trace/b36/lane4-guidance-installed.test.js#V5-06:002 — \"Your task is to activate relevant managed and project guidance through normal callers with traceable decisions, verification, and preserved user customization.\" (installed consumer)",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-06:041",
+      "lane": "lane4",
+      "textSha": "02dcf119163b4032",
+      "ref": "test:tests/trace/b36/lane4-guidance-catalog.test.js#V5-06:041 — \"[Implement Catalog and source ownership] Establish the current implementation and expected effect of current managed templates, project guidance, and installed Skills.\" (catalog + source ownership)",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-06:047",
+      "lane": "lane4",
+      "textSha": "631f0cee276a30db",
+      "ref": "test:tests/trace/b36/lane4-guidance-catalog.test.js#V5-06:047 — \"Keep catalog expansion tied to the approved v5 scope.\" (expansion refusal)",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-06:049",
+      "lane": "lane4",
+      "textSha": "ba51495d1338ea9a",
+      "ref": "test:tests/trace/b36/lane4-guidance-catalog.test.js#V5-06:049 — \"Use the repository’s real schema and entry points for catalog and source ownership where their semantics are sufficient.\" (real schema + entry points)",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-06:068",
+      "lane": "lane4",
+      "textSha": "101dc587b979b258",
+      "ref": "test:tests/trace/b36/lane4-guidance-catalog.test.js#V5-06:068 — \"Keep the owner of deterministic activation responsible for canonical state and permit other roles to contribute scoped evidence.\" (deterministic activation owner)",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-06:081",
+      "lane": "lane4",
+      "textSha": "978d961e6d351495",
+      "ref": "test:tests/trace/b36/lane4-guidance-catalog.test.js#V5-06:081 — \"[Implement Mandatory, conditional, and advisory rules] Establish the current implementation and expected effect of requirement evaluator and rule authority.\" (evaluator + rule authority)",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-06:142",
+      "lane": "lane4",
+      "textSha": "01b3cc8fffce0f55",
+      "ref": "test:tests/trace/b36/lane4-guidance-measured.test.js#V5-06:142 — \"Compare duplicate rules by authority, triggers, behavior, and live callers.\" (duplicate-rule comparison)",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-06:161",
+      "lane": "lane4",
+      "textSha": "1630cc60dbde559d",
+      "ref": "test:tests/trace/b36/lane4-guidance-measured.test.js#V5-06:161 — \"[Implement User customization and migration] Establish the current implementation and expected effect of owner-managed policy and ordinary ukit update.\" (owner-managed migration)",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-06:187",
+      "lane": "lane4",
+      "textSha": "5c594a190c566546",
+      "ref": "test:tests/trace/b36/lane4-guidance-measured.test.js#V5-06:187 — \"Use V5-16 and V5-18 actual boundaries without duplicating their engines.\" (boundary reuse)",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-06:222",
+      "lane": "lane4",
+      "textSha": "ddb453e21792fd30",
+      "ref": "test:tests/trace/b36/lane4-guidance-measured.test.js#V5-06:222 — \"Measure observed rule use, execution effect, and repeated work for representative tasks.\" (observed rule use + repeated work)",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-10:002",
+      "lane": "lane5",
+      "textSha": "8e4a228f2bedfc19",
+      "ref": "test:tests/trace/b36/lane5-closure-gate.test.js#[V5-10:002] \"Your task is to close only when every applicable requirement has authentic current proof and correctly distinguish implementation, package, registry, and consumer evidence.\" — the real closureCheck climbs the four evidence tiers and refuses unauthentic or non-current proof",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-10:041",
+      "lane": "lane5",
+      "textSha": "293644d3a6e3b9b5",
+      "ref": "test:tests/trace/b36/lane5-obligation-inventory.test.js#[V5-10:041] \"[Implement Obligation inventory] Establish the current implementation and expected effect of complete master, accepted steering, and canonical gate.\" — a mixed master inventories every obligation kind, steering extends it, and the canonical gate audits exactly the work orders",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-10:042",
+      "lane": "lane5",
+      "textSha": "ff0b310dce623ce0",
+      "ref": "test:tests/trace/b36/lane5-obligation-inventory.test.js#[V5-10:042] \"Build from the immutable original and effective owner revision.\" — revisions keep the byte-exact original, the journal stays immutable, the revision chain is predecessor-linked, and an identical steering replay never double-bumps",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-10:045",
+      "lane": "lane5",
+      "textSha": "01eb835d7bb857f5",
+      "ref": "test:tests/trace/b36/lane5-obligation-inventory.test.js#[V5-10:045] \"Associate each requirement with intended behavior and evidence owner.\" — every requirement binds text + source span + task + AC, and evidence stamps its owner with a neutral label when unowned",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-10:061",
+      "lane": "lane5",
+      "textSha": "8d2c1482a731cddc",
+      "ref": "test:tests/trace/b36/lane5-closure-gate.test.js#[V5-10:061] \"[Implement Receipt provenance] Establish the current implementation and expected effect of trusted job, attempt, owner, and executed scope.\" — trusted jobs, attempt counting, owner/scope/candidate mismatch teeth, and candidate-scoped run-ref binding",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-10:068",
+      "lane": "lane5",
+      "textSha": "301a92712d002db4",
+      "ref": "test:tests/trace/b36/lane5-closure-gate.test.js#[V5-10:068] \"Keep the owner of receipt provenance responsible for canonical state and permit other roles to contribute scoped evidence.\" — the lease holder owns canonical receipts; another session contributes scoped evidence without touching them",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-10:071",
+      "lane": "lane5",
+      "textSha": "385abb45586cefa1",
+      "ref": "test:tests/trace/b36/lane5-measured-comparisons.test.js#[V5-10:071] \"Use actual workflow impact to decide whether extra caching, configuration, or abstraction helps receipt provenance.\" — a one-read journal cache is measured against the shipped per-query receipt read with real numbers, and the adoption decision follows the measured comparison",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-10:094",
+      "lane": "lane5",
+      "textSha": "ebc54b863031e618",
+      "ref": "test:tests/trace/b36/lane5-measured-comparisons.test.js#[V5-10:094] \"Use a credible measured comparison when selecting a new primitive for operation effect reconciliation and no false completion.\" — the destination-consult reconcile is measured against the report-only reconcile with real numbers, and neither primitive ever completes an unreceipted mutation",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-10:099",
+      "lane": "lane5",
+      "textSha": "d8aa4e11df2b1245",
+      "ref": "test:tests/trace/b36/lane5-closure-gate.test.js#[V5-10:099] \"Keep the owner of replay and uncertainty responsible for canonical state and permit other roles to contribute scoped evidence.\" — stale replays are refused, uncertainty stays open with never-replay-blind guidance, and only the owner confirms",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-10:101",
+      "lane": "lane5",
+      "textSha": "b80dcf4846ab7ca6",
+      "ref": "test:tests/trace/b36/lane5-candidate-drift.test.js#[V5-10:101] \"[Implement Candidate drift and scope] Establish the current implementation and expected effect of source, dirty inputs, configuration, and dependency impact.\" — per-file hashes name the drifted source, dirty inputs and moved HEAD change the candidate, a changed environment goes stale, and a committed diff stays current",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-10:121",
+      "lane": "lane5",
+      "textSha": "95a48dd0bec73eee",
+      "ref": "test:tests/trace/b36/lane5-review-disposition.test.js#[V5-10:121] \"[Implement Review disposition] Establish the current implementation and expected effect of Sol and required independent review gates.\" — the real sol-review gate records a non-APPROVED verdict as an open disposition that still owes its approval and keeps its findings advisory, while the schema refuses verdicts the shipped gates never accept",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-10:129",
+      "lane": "lane5",
+      "textSha": "6da3987305746b73",
+      "ref": "test:tests/trace/b36/lane5-closure-gate.test.js#[V5-10:129] \"Keep the owner of review disposition responsible for canonical state and permit other roles to contribute scoped evidence.\" — the canonical decision binds the task revision, steering invalidates it, and scoped review evidence never rewrites it",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-10:141",
+      "lane": "lane5",
+      "textSha": "26e07230e210ad4a",
+      "ref": "test:tests/trace/b36/lane5-applicability-policy.test.js#[V5-10:141] \"[Implement Applicability and existing gates] Establish the current implementation and expected effect of task type, Playbook, and policy.\" — the real route resolves the task type, the Playbook registry routes it to a real playbook file, and the mode binds a policy whose text carries that mode's obligations",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-10:155",
+      "lane": "lane5",
+      "textSha": "2cb85113e7596f4d",
+      "ref": "test:tests/trace/b36/lane5-measured-comparisons.test.js#[V5-10:155] \"Use a credible measured comparison when selecting a new primitive for task type, Playbook, and policy.\" — the split applicability primitive is measured against the full route over a real corpus with mode parity, and the selection follows the measured end-to-end totals",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-10:171",
+      "lane": "lane5",
+      "textSha": "2ebb9aceae741f3d",
+      "ref": "test:tests/trace/b36/lane5-release-native-exit.test.js#[V5-10:171] \"Use the repository’s real schema and entry points for final native-exit verification where their semantics are sufficient.\" — the real verifier entry point records 15 official phases on the real release schema, pass = every phase native exit 0 on one candidate, and a failing or non-native phase can never pass",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-10:181",
+      "lane": "lane5",
+      "textSha": "dfbf78a1c6bb08be",
+      "ref": "test:tests/trace/b36/lane5-package-registry.test.js#[V5-10:181] \"[Implement Package and registry provenance] Establish the current implementation and expected effect of artifact verification, publish, and installed consumer.\" — the real pack artifact is verified (identity + entry points), the real publish gate refuses drifted candidates and self-reviews, and the installed copy runs its own CLI",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-10:196",
+      "lane": "lane5",
+      "textSha": "0ecee342b3c97fcd",
+      "ref": "test:tests/trace/b36/lane5-package-registry.test.js#[V5-10:196] \"Compare package and registry provenance with related behavior that its existing callers legitimately depend on.\" — npm’s own provenance report and the real tarball bytes agree on one artifact, and that artifact also carries every file the existing callers import",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-10:230",
+      "lane": "lane5",
+      "textSha": "e01ef14193f519bb",
+      "ref": "test:tests/trace/b36/lane5-release-native-exit.test.js#[V5-10:230] \"Specify how normal sol-review or task entry to closure hands off a verified result or precise outstanding prerequisite to the next real caller.\" — a verified result hands off as proved with its basis, an outstanding one as a precise why naming the check, and the shipped S34 record follows the same contract",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:321",
+      "lane": "lane6",
+      "textSha": "907e248f148f0a16",
+      "ref": "test:tests/trace/b36/lane6-v512-feedback.test.js#V5-12:321 — \"Prove faster correct feedback with full applicable final gates at the actual support level claimed by this workstream.\"",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:322",
+      "lane": "lane6",
+      "textSha": "c3f8f01217f0590e",
+      "ref": "test:tests/trace/b36/lane6-v512-feedback.test.js#V5-12:322 — \"Compare a representative edit followed by the normal relevant check.\"",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:323",
+      "lane": "lane6",
+      "textSha": "8026df3ab4b3a49b",
+      "ref": "test:tests/trace/b36/lane6-v512-feedback.test.js#V5-12:323 — \"Use both justified cold and warm observations when material.\"",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:324",
+      "lane": "lane6",
+      "textSha": "b261eebb8f50444e",
+      "ref": "test:tests/trace/b36/lane6-v512-feedback.test.js#V5-12:324 — \"Record scope selected and unexpected reruns.\"",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:325",
+      "lane": "lane6",
+      "textSha": "2fc599bbe592cd7d",
+      "ref": "test:tests/trace/b36/lane6-v512-feedback.test.js#V5-12:325 — \"Measure end-to-end developer feedback separately from isolated tool speed.\"",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:326",
+      "lane": "lane6",
+      "textSha": "23b141d9aae32822",
+      "ref": "test:tests/trace/b36/lane6-v512-feedback.test.js#V5-12:326 — \"Exercise a change requiring broader verification.\"",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:329",
+      "lane": "lane6",
+      "textSha": "b721e1c7fe4a899f",
+      "ref": "test:tests/trace/b36/lane6-v512-feedback.test.js#V5-12:329 — \"Retain command, evidence owner, and exact resulting status for normal source edit and scoped verification in the existing task record.\"",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:331",
+      "lane": "lane6",
+      "textSha": "653ebf9b858f7ae6",
+      "ref": "test:tests/trace/b36/lane6-v512-feedback.test.js#V5-12:331 — \"Capture faster correct feedback with full applicable final gates with a direct reference to the actual observed operation.\"",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-04:221",
+      "lane": "lane6",
+      "textSha": "a169c6214620606e",
+      "ref": "test:tests/trace/b36/lane6-v504-concurrency.test.js#V5-04:221 — \"Establish the current implementation and expected effect of 1, 4, and 8-worker runs and final integration.\"",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-04:222",
+      "lane": "lane6",
+      "textSha": "53e7fce31519fe1f",
+      "ref": "test:tests/trace/b36/lane6-v504-concurrency.test.js#V5-04:222 — \"Select representative independent work and equivalent acceptance across runs.\"",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-04:223",
+      "lane": "lane6",
+      "textSha": "936474edde4a77d3",
+      "ref": "test:tests/trace/b36/lane6-v504-concurrency.test.js#V5-04:223 — \"Capture actual used capacity, provider conditions, warm or cold state, and resource limits.\"",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-04:224",
+      "lane": "lane6",
+      "textSha": "b97eb4c7b62d4542",
+      "ref": "test:tests/trace/b36/lane6-v504-concurrency.test.js#V5-04:224 — \"Measure queue, worktree setup, review, merging, reruns, and final checks.\"",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-04:225",
+      "lane": "lane6",
+      "textSha": "6d110c5eda287385",
+      "ref": "test:tests/trace/b36/lane6-v504-concurrency.test.js#V5-04:225 — \"Track results that were used versus duplicate, cancelled, or discarded work.\"",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-04:226",
+      "lane": "lane6",
+      "textSha": "d061fe1815f7a688",
+      "ref": "test:tests/trace/b36/lane6-v504-concurrency.test.js#V5-04:226 — \"Prefer actual end-to-end improvement over maximum observed occupancy alone.\"",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-13:141",
+      "lane": "lane6",
+      "textSha": "702ff169591e194b",
+      "ref": "test:tests/trace/b36/lane6-v513-suite.test.js#V5-13:141 — \"Establish the current implementation and expected effect of actual runner, fixture allocation, and subprocess scheduling.\"",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-13:202",
+      "lane": "lane6",
+      "textSha": "0a6a14ec3a91d168",
+      "ref": "test:tests/trace/b36/lane6-v513-verifier.test.js#V5-13:202 — \"Measure total verifier time and effect on supported callers.\"",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-13:205",
+      "lane": "lane6",
+      "textSha": "549849caa1657724",
+      "ref": "test:tests/trace/b36/lane6-v513-verifier.test.js#V5-13:205 — \"Compare elapsed time, subprocess count, package size, and memory where affected.\"",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-13:214",
+      "lane": "lane6",
+      "textSha": "2092bdfbd18a1086",
+      "ref": "test:tests/trace/b36/lane6-v513-suite.test.js#V5-13:214 — \"Establish shorter verified developer or suite time without weakened coverage as observable proof for this workstream on the candidate it affects.\"",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-04:461",
+      "lane": "lane6",
+      "textSha": "f8605e2fb4f6ed1a",
+      "ref": "test:tests/trace/b36/lane6-postpublish-delivery.test.js#V5-04:461 — \"Determine whether this verified slice is still part of the open v5 integration task or is the final authorized delivery scope.\"",
+      "outcome": "keep-partial",
+      "reason": "Gated on the real published candidate: the audit accepted this POST-PUBLISH live determination (conditional), but the \"Published candidate\" stamp must name a version that actually exists on npm — flips in the post-publish apply run with --published-version.",
+      "auditNote": "lane audit ACCEPTED (conditional): closure completes only when the real published candidate exists; deferred to the post-publish apply run.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-04:462",
+      "lane": "lane6",
+      "textSha": "cb840ff2c5a5d109",
+      "ref": "test:tests/trace/b36/lane6-postpublish-delivery.test.js#V5-04:462 — \"Carry current candidate and proof forward to the v5 release when related required work is still being integrated.\"",
+      "outcome": "keep-partial",
+      "reason": "Gated on the real published candidate: the audit accepted this POST-PUBLISH live determination (conditional), but the \"Published candidate\" stamp must name a version that actually exists on npm — flips in the post-publish apply run with --published-version.",
+      "auditNote": "lane audit ACCEPTED (conditional): closure completes only when the real published candidate exists; deferred to the post-publish apply run.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-11:461",
+      "lane": "lane6",
+      "textSha": "f8605e2fb4f6ed1a",
+      "ref": "test:tests/trace/b36/lane6-postpublish-delivery.test.js#V5-11:461 — \"Determine whether this verified slice is still part of the open v5 integration task or is the final authorized delivery scope.\"",
+      "outcome": "keep-partial",
+      "reason": "Gated on the real published candidate: the audit accepted this POST-PUBLISH live determination (conditional), but the \"Published candidate\" stamp must name a version that actually exists on npm — flips in the post-publish apply run with --published-version.",
+      "auditNote": "lane audit ACCEPTED (conditional): closure completes only when the real published candidate exists; deferred to the post-publish apply run.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-13:461",
+      "lane": "lane6",
+      "textSha": "f8605e2fb4f6ed1a",
+      "ref": "test:tests/trace/b36/lane6-postpublish-delivery.test.js#V5-13:461 — \"Determine whether this verified slice is still part of the open v5 integration task or is the final authorized delivery scope.\"",
+      "outcome": "keep-partial",
+      "reason": "Gated on the real published candidate: the audit accepted this POST-PUBLISH live determination (conditional), but the \"Published candidate\" stamp must name a version that actually exists on npm — flips in the post-publish apply run with --published-version.",
+      "auditNote": "lane audit ACCEPTED (conditional): closure completes only when the real published candidate exists; deferred to the post-publish apply run.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-16:461",
+      "lane": "lane6",
+      "textSha": "f8605e2fb4f6ed1a",
+      "ref": "test:tests/trace/b36/lane6-postpublish-delivery.test.js#V5-16:461 — \"Determine whether this verified slice is still part of the open v5 integration task or is the final authorized delivery scope.\"",
+      "outcome": "keep-partial",
+      "reason": "Gated on the real published candidate: the audit accepted this POST-PUBLISH live determination (conditional), but the \"Published candidate\" stamp must name a version that actually exists on npm — flips in the post-publish apply run with --published-version.",
+      "auditNote": "lane audit ACCEPTED (conditional): closure completes only when the real published candidate exists; deferred to the post-publish apply run.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-16:462",
+      "lane": "lane6",
+      "textSha": "cb840ff2c5a5d109",
+      "ref": "test:tests/trace/b36/lane6-postpublish-delivery.test.js#V5-16:462 — \"Carry current candidate and proof forward to the v5 release when related required work is still being integrated.\"",
+      "outcome": "keep-partial",
+      "reason": "Gated on the real published candidate: the audit accepted this POST-PUBLISH live determination (conditional), but the \"Published candidate\" stamp must name a version that actually exists on npm — flips in the post-publish apply run with --published-version.",
+      "auditNote": "lane audit ACCEPTED (conditional): closure completes only when the real published candidate exists; deferred to the post-publish apply run.",
+      "auditAgrees": true
+    }
+  ]
+}
