@@ -42,14 +42,14 @@ export const POOLS = {
 // sentence's five coverage classes the workstream's change domain actually touches, and which it
 // does not (the basis in the lane rows file states the same per row; no row claims all five).
 export const COVERAGE_CLASSES_458 = {
-  'V5-03': { applies: ['failure', 'compatibility', 'consumer'], notApplicable: ['platform', 'migration'] },
-  'V5-07': { applies: ['failure', 'compatibility', 'consumer'], notApplicable: ['platform', 'migration'] },
-  'V5-08': { applies: ['failure', 'compatibility', 'consumer'], notApplicable: ['platform', 'migration'] },
-  'V5-09': { applies: ['failure', 'platform', 'compatibility'], notApplicable: ['migration', 'consumer'] },
-  'V5-10': { applies: ['failure', 'compatibility', 'consumer'], notApplicable: ['platform', 'migration'] },
-  'V5-17': { applies: ['failure', 'platform', 'consumer'], notApplicable: ['compatibility', 'migration'] },
-  'V5-14': { applies: ['failure', 'compatibility', 'consumer'], notApplicable: ['platform', 'migration'] },
-  'V5-15': { applies: ['failure', 'platform', 'compatibility'], notApplicable: ['migration', 'consumer'] },
+  'V5-03': { applies: ['compatibility', 'consumer', 'failure'], notApplicable: ['platform', 'migration'] },
+  'V5-07': { applies: ['compatibility', 'consumer', 'failure'], notApplicable: ['platform', 'migration'] },
+  'V5-08': { applies: ['compatibility', 'consumer', 'failure'], notApplicable: ['platform', 'migration'] },
+  'V5-09': { applies: ['compatibility', 'failure', 'platform'], notApplicable: ['migration', 'consumer'] },
+  'V5-10': { applies: ['compatibility', 'consumer', 'failure'], notApplicable: ['platform', 'migration'] },
+  'V5-17': { applies: ['consumer', 'failure', 'platform'], notApplicable: ['compatibility', 'migration'] },
+  'V5-14': { applies: ['compatibility', 'consumer', 'failure'], notApplicable: ['platform', 'migration'] },
+  'V5-15': { applies: ['compatibility', 'failure', 'platform'], notApplicable: ['migration', 'consumer'] },
 };
 
 const ledgerCache = new Map();

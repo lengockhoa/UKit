@@ -82,7 +82,7 @@ const PACKED458 = {
       expect(applied.receipt.receiptVersion, 'consumer: receipt version survives packaging').toBe(1);
       expect(applied.receipt.appliedValue, 'consumer: the receipt carries the applied value').toBe('apply');
       expect(applied.receipt.threshold, 'consumer: the receipt carries the policy threshold').toBe(0.8);
-      return 'failure+compatibility+consumer';
+      return 'compatibility+consumer+failure';
     },
   },
   'V5-07': {
@@ -99,7 +99,7 @@ const PACKED458 = {
       expect(reopen.items[0].reopenCause, 'compatibility: the pre-binding ledger format reopens as unbound').toBe('unbound');
       // consumer: stable finding ids for downstream marking
       expect(m.findingId({ title: 'unbound restatement probe' }), 'consumer: the finding id is stable for downstream marking').toBe(id);
-      return 'failure+compatibility+consumer';
+      return 'compatibility+consumer+failure';
     },
   },
   'V5-08': {
@@ -114,7 +114,7 @@ const PACKED458 = {
       // consumer: the PreToolUse gate consumes these exports from the packed artifact
       expect(typeof m.keepsOwnerStop, 'consumer: the gate-consumed export survives packaging').toBe('function');
       expect(typeof m.isBareAcknowledgement, 'consumer: the ack classifier export survives packaging').toBe('function');
-      return 'failure+compatibility+consumer';
+      return 'compatibility+consumer+failure';
     },
   },
   'V5-09': {
@@ -128,7 +128,7 @@ const PACKED458 = {
       // compatibility: host payload variance (non-finite / string deadlines) cannot wedge the Stop path
       expect(m.resolveLedgerBudgetMs(Number.NaN), 'compatibility: a NaN deadline floors').toBe(1500);
       expect(m.resolveLedgerBudgetMs('9000'), 'compatibility: a string deadline coerces and scales').toBe(6000);
-      return 'failure+platform+compatibility';
+      return 'compatibility+failure+platform';
     },
   },
   'V5-10': {
@@ -145,7 +145,7 @@ const PACKED458 = {
       const high = m.resolveCrossCheckDepth({ riskFloor: 'high', implementerReliability: 'high', evidenceQuality: 'verified', runnable: true });
       expect(high.reasons.join(' '), 'consumer: the deciding matrix row is named for downstream panels').toMatch(/matrix row \d+/);
       expect(high.reasons.join(' '), 'consumer: the high-risk override reason rides along').toContain('high change-risk overrides');
-      return 'failure+compatibility+consumer';
+      return 'compatibility+consumer+failure';
     },
   },
   'V5-17': {
@@ -160,7 +160,7 @@ const PACKED458 = {
       for (const t of ['bo', 'nho', 'dung', 'vua', 'roi']) expect(folded, `platform: the folded single-byte term '${t}' survives`).toContain(t);
       // consumer: recall scoring gets a stable, deduplicated term set
       expect(m.termsOf('Đúng đúng ĐÚNG'), 'consumer: repeated spellings collapse to one scored term').toEqual(['dung']);
-      return 'failure+platform+consumer';
+      return 'consumer+failure+platform';
     },
   },
   'V5-14': {
@@ -180,7 +180,7 @@ const PACKED458 = {
       const applied = m.decideAcceptance(tied);
       expect(applied.reason, 'consumer: the applied receipt names the saved-preference source').toBe('saved-preference');
       expect(applied.receipt.eligibility?.tiedOptions, 'consumer: the receipt carries the tied options for downstream rendering').toEqual(['apply', 'advisory']);
-      return 'failure+compatibility+consumer';
+      return 'compatibility+consumer+failure';
     },
   },
   'V5-15': {
@@ -196,7 +196,7 @@ const PACKED458 = {
       // compatibility: the prior-config default shape still resolves (no safePatch key needed)
       expect(m.isSafePatchAdvisoryOnly(m.DEFAULT_SAFE_PATCH_CONFIG), 'compatibility: the default config keeps advisoryOnly off').toBe(false);
       expect(typeof m.resolveEditTarget, 'compatibility: the edit-target resolver export survives packaging').toBe('function');
-      return 'failure+platform+compatibility';
+      return 'compatibility+failure+platform';
     },
   },
 };
@@ -252,7 +252,8 @@ describe('b34 integrated-candidate lane: packaged-entry drives (families 458 + 4
       // the "as applicable" honesty bar: the row names exactly which coverage classes its change
       // domain touches, and never claims the rest
       const coverage = COVERAGE_CLASSES_458[ws];
-      expect([...coverage.applies].sort(), `458/${ws}: the applies list is stated`).toBeTruthy();
+      expect(coverage.applies, `458/${ws}: the applies list is stated in canonical sorted order`).toEqual([...coverage.applies].sort());
+      expect(coverage.applies.every((c) => ['compatibility', 'consumer', 'failure', 'migration', 'platform'].includes(c)), `458/${ws}: every applies entry is one of the sentence's five coverage classes`).toBe(true);
       expect(coverage.applies.length + coverage.notApplicable.length, `458/${ws}: every coverage class is named as applied or not applicable`).toBe(5);
       expect(coverage.applies.length, `458/${ws}: at least one coverage class applies`).toBeGreaterThan(0);
       const ctx = ensurePackagedArtifact();
