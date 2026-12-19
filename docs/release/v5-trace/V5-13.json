@@ -253,7 +253,8 @@
     "r238": "doc:docs/release/evidence/v5-batch36-closures.json",
     "r239": "test:tests/trace/b36/lane6-v513-verifier.test.js#V5-13:202 — \"Measure total verifier time and effect on supported callers.\"",
     "r240": "test:tests/trace/b36/lane6-v513-verifier.test.js#V5-13:205 — \"Compare elapsed time, subprocess count, package size, and memory where affected.\"",
-    "r241": "test:tests/trace/b36/lane6-v513-suite.test.js#V5-13:214 — \"Establish shorter verified developer or suite time without weakened coverage as observable proof for this workstream on the candidate it affects.\""
+    "r241": "test:tests/trace/b36/lane6-v513-suite.test.js#V5-13:214 — \"Establish shorter verified developer or suite time without weakened coverage as observable proof for this workstream on the candidate it affects.\"",
+    "r242": "test:tests/trace/b36/lane6-postpublish-delivery.test.js#V5-13:461 — \"Determine whether this verified slice is still part of the open v5 integration task or is the final authorized delivery scope.\""
   },
   "requirements": [
     {"id":"001","textSha":"9deb7a858aaa4b7c","status":"partial","evidence":["r195"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -716,7 +717,7 @@
     {"id":"458","textSha":"82b9f2ed94459324","status":"done","evidence":["r161"],"gap":""},
     {"id":"459","textSha":"e4548f630406e32c","status":"done","evidence":["r162"],"gap":""},
     {"id":"460","textSha":"3bd76d7ec4e31dcd","status":"partial","evidence":["r226"],"gap":"Batch 33 kept partial — remaining gap: \"The four sentence clauses are driven for real over the fixture (real tracked diff path src/core/retireLegacyStopHooks.js, banked receipts, the out-of-projectRoot user-owned Edit refused by the shipped scope guard with zero receipts and byte-untouched assertion, scope-checked claimed acceptance), but\""},
-    {"id":"461","textSha":"f8605e2fb4f6ed1a","status":"partial","evidence":["r238"],"gap":"No test asserts: \"Determine whether this verified slice is still part of the open v5 integration task or is the final authorized\"; integration/delivery/report step; needs the real release cycle — Batch 36 kept partial, gated on the real published candidate: Gated on the real published candidate: the audit accepted this POST-PUBLISH live determination (conditional), but the 'Published candidate' stamp must name a version that actually exists on npm — flips in the post-publish apply run with --published-version."},
+    {"id":"461","textSha":"f8605e2fb4f6ed1a","status":"done","evidence":["r238","r242"],"gap":""},
     {"id":"462","textSha":"cb840ff2c5a5d109","status":"done","evidence":["r163"],"gap":""},
     {"id":"463","textSha":"0ff3b5df77769bfd","status":"done","evidence":["r171","r172","r173","r174"],"gap":""},
     {"id":"464","textSha":"7a459942b99d61a3","status":"done","evidence":["r164"],"gap":""},

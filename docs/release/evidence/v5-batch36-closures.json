@@ -5,9 +5,9 @@
   "rule": "An item closes only when its cited test drives the real entry point, asserts every clause of the exact master sentence, and an independent read-only audit ACCEPTs it; otherwise it stays partial with the precise remaining gap.",
   "stats": {
     "items": 120,
-    "accepted": 114,
+    "accepted": 120,
     "rejected": 0,
-    "keepPartial": 6,
+    "keepPartial": 0,
     "lanes": {
       "lane1": {
         "items": 20,
@@ -41,9 +41,9 @@
       },
       "lane6": {
         "items": 24,
-        "accepted": 18,
+        "accepted": 24,
         "rejected": 0,
-        "keepPartial": 6
+        "keepPartial": 0
       }
     }
   },
@@ -1027,60 +1027,54 @@
       "lane": "lane6",
       "textSha": "f8605e2fb4f6ed1a",
       "ref": "test:tests/trace/b36/lane6-postpublish-delivery.test.js#V5-04:461 — \"Determine whether this verified slice is still part of the open v5 integration task or is the final authorized delivery scope.\"",
-      "outcome": "keep-partial",
-      "reason": "Gated on the real published candidate: the audit accepted this POST-PUBLISH live determination (conditional), but the \"Published candidate\" stamp must name a version that actually exists on npm — flips in the post-publish apply run with --published-version.",
-      "auditNote": "lane audit ACCEPTED (conditional): closure completes only when the real published candidate exists; deferred to the post-publish apply run.",
-      "auditAgrees": true
+      "basis": "Published candidate: 5.2.80.",
+      "outcome": "accepted",
+      "publishedVersion": "5.2.80"
     },
     {
       "item": "V5-04:462",
       "lane": "lane6",
       "textSha": "cb840ff2c5a5d109",
       "ref": "test:tests/trace/b36/lane6-postpublish-delivery.test.js#V5-04:462 — \"Carry current candidate and proof forward to the v5 release when related required work is still being integrated.\"",
-      "outcome": "keep-partial",
-      "reason": "Gated on the real published candidate: the audit accepted this POST-PUBLISH live determination (conditional), but the \"Published candidate\" stamp must name a version that actually exists on npm — flips in the post-publish apply run with --published-version.",
-      "auditNote": "lane audit ACCEPTED (conditional): closure completes only when the real published candidate exists; deferred to the post-publish apply run.",
-      "auditAgrees": true
+      "basis": "Published candidate: 5.2.80.",
+      "outcome": "accepted",
+      "publishedVersion": "5.2.80"
     },
     {
       "item": "V5-11:461",
       "lane": "lane6",
       "textSha": "f8605e2fb4f6ed1a",
       "ref": "test:tests/trace/b36/lane6-postpublish-delivery.test.js#V5-11:461 — \"Determine whether this verified slice is still part of the open v5 integration task or is the final authorized delivery scope.\"",
-      "outcome": "keep-partial",
-      "reason": "Gated on the real published candidate: the audit accepted this POST-PUBLISH live determination (conditional), but the \"Published candidate\" stamp must name a version that actually exists on npm — flips in the post-publish apply run with --published-version.",
-      "auditNote": "lane audit ACCEPTED (conditional): closure completes only when the real published candidate exists; deferred to the post-publish apply run.",
-      "auditAgrees": true
+      "basis": "Published candidate: 5.2.80.",
+      "outcome": "accepted",
+      "publishedVersion": "5.2.80"
     },
     {
       "item": "V5-13:461",
       "lane": "lane6",
       "textSha": "f8605e2fb4f6ed1a",
       "ref": "test:tests/trace/b36/lane6-postpublish-delivery.test.js#V5-13:461 — \"Determine whether this verified slice is still part of the open v5 integration task or is the final authorized delivery scope.\"",
-      "outcome": "keep-partial",
-      "reason": "Gated on the real published candidate: the audit accepted this POST-PUBLISH live determination (conditional), but the \"Published candidate\" stamp must name a version that actually exists on npm — flips in the post-publish apply run with --published-version.",
-      "auditNote": "lane audit ACCEPTED (conditional): closure completes only when the real published candidate exists; deferred to the post-publish apply run.",
-      "auditAgrees": true
+      "basis": "Published candidate: 5.2.80.",
+      "outcome": "accepted",
+      "publishedVersion": "5.2.80"
     },
     {
       "item": "V5-16:461",
       "lane": "lane6",
       "textSha": "f8605e2fb4f6ed1a",
       "ref": "test:tests/trace/b36/lane6-postpublish-delivery.test.js#V5-16:461 — \"Determine whether this verified slice is still part of the open v5 integration task or is the final authorized delivery scope.\"",
-      "outcome": "keep-partial",
-      "reason": "Gated on the real published candidate: the audit accepted this POST-PUBLISH live determination (conditional), but the \"Published candidate\" stamp must name a version that actually exists on npm — flips in the post-publish apply run with --published-version.",
-      "auditNote": "lane audit ACCEPTED (conditional): closure completes only when the real published candidate exists; deferred to the post-publish apply run.",
-      "auditAgrees": true
+      "basis": "Published candidate: 5.2.80.",
+      "outcome": "accepted",
+      "publishedVersion": "5.2.80"
     },
     {
       "item": "V5-16:462",
       "lane": "lane6",
       "textSha": "cb840ff2c5a5d109",
       "ref": "test:tests/trace/b36/lane6-postpublish-delivery.test.js#V5-16:462 — \"Carry current candidate and proof forward to the v5 release when related required work is still being integrated.\"",
-      "outcome": "keep-partial",
-      "reason": "Gated on the real published candidate: the audit accepted this POST-PUBLISH live determination (conditional), but the \"Published candidate\" stamp must name a version that actually exists on npm — flips in the post-publish apply run with --published-version.",
-      "auditNote": "lane audit ACCEPTED (conditional): closure completes only when the real published candidate exists; deferred to the post-publish apply run.",
-      "auditAgrees": true
+      "basis": "Published candidate: 5.2.80.",
+      "outcome": "accepted",
+      "publishedVersion": "5.2.80"
     }
   ]
 }
