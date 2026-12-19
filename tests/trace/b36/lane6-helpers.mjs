@@ -38,6 +38,13 @@ import {
 import { benchEnvironment, benchWorkload } from '../../../scripts/bench/parallel-agents.mjs';
 
 export const ROOT = path.resolve(import.meta.dirname, '../../..');
+// Bump-tolerant version binding (b35 gate-fix (b)/(d) pattern): the tree may move to the next batch
+// candidate between releases — parity claims compare against the TREE's package.json, exact-version
+// binding stays on the recorded decision/receipt/tag/registry artifacts.
+export const TREE_PACKAGE = (() => {
+  const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+  return `${pkg.name}@${pkg.version}`;
+})();
 export const TRACE_DIR = 'docs/release/v5-trace';
 
 // Plain assertion (not vitest expect) so the drives also smoke-run outside the vitest worker.
@@ -561,7 +568,7 @@ async function runConcurrencyDrive() {
     // Capacity, provider conditions and resource limits (the 223 clause) through the real bench harness.
     const envBefore = benchEnvironment({ cmd }, [1, 4, 8], { root: ROOT });
     const envAfter = benchEnvironment({ cmd }, [1, 4, 8], { root: ROOT });
-    must(/^[0-9a-f]{40}$/.test(String(envBefore.commit)) && envBefore.installedPackage === `@ngockhoale/ukit@5.2.79`, 'the bench environment records the real commit and installed package');
+    must(/^[0-9a-f]{40}$/.test(String(envBefore.commit)) && envBefore.installedPackage === TREE_PACKAGE, 'the bench environment records the real commit and installed package');
     must(envBefore.allowedCompute.maxConcurrentAgents === 8 && envBefore.allowedCompute.levelTimeoutMs > 0 && envBefore.allowedCompute.slowdownLimit > 1, 'the real resource limits (max concurrent agents, level timeout, slowdown limit) are recorded');
     const capChange = capacityChanges({ ...envBefore, cacheState: 'cold' }, { ...envAfter, cacheState: 'warm' });
     must(capChange.changed && capChange.changes.some((c) => c.what === 'cache-state'), 'the cold -> warm state change is detected by capacityChanges');

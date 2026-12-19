@@ -8,7 +8,7 @@
 // scripts/bench/v5-04-dispatch-overlap.mjs.
 import { describe, expect, it } from 'vitest';
 import {
-  concurrencyDrive, expectGapTie, ledgerRow, sentenceOf, sha16,
+  concurrencyDrive, expectGapTie, ledgerRow, sentenceOf, sha16, TREE_PACKAGE,
 } from './lane6-helpers.mjs';
 
 const assertRowIdentity = (ws, id) => {
@@ -55,7 +55,7 @@ describe('batch-36 lane 6 — V5-04 (comparable concurrency measurement over the
     const cc = await concurrencyDrive();
     // Actual capacity + provider conditions through the real bench environment harness.
     expect(cc.environment.commit).toMatch(/^[0-9a-f]{40}$/);
-    expect(cc.environment.installedPackage).toBe('@ngockhoale/ukit@5.2.79');
+    expect(cc.environment.installedPackage).toBe(TREE_PACKAGE);
     expect(cc.environment.cpu.count).toBeGreaterThan(0);
     expect(cc.environment.ram).toBeTruthy();
     expect(cc.environment.provider).toBeTruthy();
