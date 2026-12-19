@@ -389,7 +389,10 @@
     "r374": "test:tests/trace/b33/m-measured-rows-a.test.js#[V5-01:018] closure bar met: committed proof record exists with the ledger textSha, the recorded measured comparison content, and the batch-33 driving test + closure evidence are cited",
     "r375": "test:tests/trace/b33/m-measured-rows-b.test.js#[V5-01:028] closure bar met: committed proof record exists with the ledger textSha, the recorded capture content, and the batch-33 driving test + closure evidence are cited",
     "r376": "test:tests/trace/b33/i-integrated-rows-a.test.js#[V5-01:030] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-33 driving test + closure evidence are cited",
-    "r377": "test:tests/trace/b33/i-integrated-records.test.js#identifies the existing tests and fixtures that already distinguish a material failure over real drives, per pooled integrated-candidate row"
+    "r377": "test:tests/trace/b33/i-integrated-records.test.js#identifies the existing tests and fixtures that already distinguish a material failure over real drives, per pooled integrated-candidate row",
+    "r378": "test:tests/trace/b34/m-measured-rows-a.test.js#[V5-01:040] measured-comparison evidence: the row's ledger gap is tied to the shared real drive, the master sentence's textSha matches the ledger, and every clause (comparable baseline with elapsed time, resource usage, repeated work) is covered by the measured content",
+    "r379": "doc:docs/release/evidence/v5-batch34-closures.json",
+    "r380": "test:tests/trace/b34/i-integrated-031-regressions.test.js#[V5-01:031] a system-origin prompt can neither establish nor lift a standing owner STOP; an origin-less STOP stands (mission admission fail-safe)"
   },
   "requirements": [
     {"id":"001","textSha":"55c5d8b5d8842734","status":"partial","evidence":["r1","r2"],"gap":"no recorded installed-workflow run of V5-01 end to end in an authorized checkout; only component tests"},
@@ -422,7 +425,7 @@
     {"id":"028","textSha":"4af977faf3a4dc8d","status":"done","evidence":["r4","r312","r375","r369"],"gap":""},
     {"id":"029","textSha":"23719e0a8250ad7d","status":"done","evidence":["r4","r312","r372","r373","r369"],"gap":""},
     {"id":"030","textSha":"bca766c709743f1d","status":"done","evidence":["r4","r312","r361","r376","r377","r369"],"gap":""},
-    {"id":"031","textSha":"cf8cedf4d23c5fd9","status":"partial","evidence":["r4","r312"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"recorded evidence (test run, capture, comparison or task-record entry) satisfying: Add focused regression proof where existing checks miss a real risk introduced or repaired by the change.\""},
+    {"id":"031","textSha":"cf8cedf4d23c5fd9","status":"done","evidence":["r4","r312","r380","r379"],"gap":""},
     {"id":"032","textSha":"e4f5cdbcba959038","status":"done","evidence":["r4","r312","r364","r361"],"gap":""},
     {"id":"033","textSha":"3d07f8a2b303b654","status":"done","evidence":["r4","r312","r365","r361"],"gap":""},
     {"id":"034","textSha":"8a33d9ed64867170","status":"partial","evidence":["r4","r312"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"recorded evidence (test run, capture, comparison or task-record entry) satisfying: Observe the working behavior of at least one normal supported caller before consolidation or migration.\""},
@@ -431,7 +434,7 @@
     {"id":"037","textSha":"d3d7b8100609a745","status":"done","evidence":["r4","r312","r370","r371","r369"],"gap":""},
     {"id":"038","textSha":"489de2f047c2a336","status":"done","evidence":["r4","r312","r366","r361"],"gap":""},
     {"id":"039","textSha":"f650a3001bb3af72","status":"done","evidence":["r4","r312","r321","r320"],"gap":""},
-    {"id":"040","textSha":"3de537380bd39a7d","status":"partial","evidence":["r4","r312"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"recorded evidence (test run, capture, comparison or task-record entry) satisfying: Capture a comparable baseline where elapsed time, resource usage, or repeated work are part of the claim.\""},
+    {"id":"040","textSha":"3de537380bd39a7d","status":"done","evidence":["r4","r312","r378","r379"],"gap":""},
     {"id":"041","textSha":"52943229ac1525ce","status":"partial","evidence":["r1"],"gap":"implementation established in commits, but no recorded baseline of sol-review admission effect"},
     {"id":"042","textSha":"b5f3d1e37ad61e34","status":"done","evidence":["r17"],"gap":""},
     {"id":"043","textSha":"08caf7b6bed50f2d","status":"partial","evidence":["r1"],"gap":"no observation of which host path exposes full multiline/attachment payload"},

@@ -387,7 +387,11 @@
     "r372": "test:tests/trace/b33/p-process-steps-records.test.js#process-step 029: the mission plan records an independently observable expected result for each important case before the implementation marker",
     "r373": "test:tests/trace/b33/m-measured-rows-a.test.js#[V5-04:018] closure bar met: committed proof record exists with the ledger textSha, the recorded measured comparison content, and the batch-33 driving test + closure evidence are cited",
     "r374": "test:tests/trace/b33/i-integrated-rows-a.test.js#[V5-04:460] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-33 driving test + closure evidence are cited",
-    "r375": "test:tests/trace/b33/i-integrated-records.test.js#reviews the post-integration diff, the operation effects, the untouched user-owned state and the claimed acceptance against scope through the record entry point, per pooled integrated-candidate row"
+    "r375": "test:tests/trace/b33/i-integrated-records.test.js#reviews the post-integration diff, the operation effects, the untouched user-owned state and the claimed acceptance against scope through the record entry point, per pooled integrated-candidate row",
+    "r376": "test:tests/trace/b34/m-measured-rows-c.test.js#[V5-04:456] measured-comparison evidence: the row's ledger gap is tied to the shared real drive, the master sentence's textSha matches the ledger, and every clause (time, resource effects, context volume, duplicate work) is covered by the measured content",
+    "r377": "doc:docs/release/evidence/v5-batch34-closures.json",
+    "r378": "test:tests/trace/b34/m-measured-rows-b.test.js#[V5-04:457] measured-comparison evidence: the row's ledger gap is tied to the shared real drive, the master sentence's textSha matches the ledger, and every clause (equivalent workload, observable acceptance, required check scope) is covered by the measured content",
+    "r379": "test:tests/trace/b34/p-finalcheck-447-a.test.js#[V5-04:447] final check, review and acceptance entry points are driven on the exact integrated candidate: verify-release phase list, publish-guard argv + review-receipt gates, packaged tarball entry-point drive"
   },
   "requirements": [
     {"id":"001","textSha":"6d08341cfbd6e2c9","status":"partial","evidence":["r318"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -836,7 +840,7 @@
     {"id":"444","textSha":"7bf5c31675bef2a1","status":"done","evidence":["r277"],"gap":""},
     {"id":"445","textSha":"6ce205e0c92d1839","status":"done","evidence":["r278"],"gap":""},
     {"id":"446","textSha":"2b03b8519debdff2","status":"done","evidence":["r279"],"gap":""},
-    {"id":"447","textSha":"aa7982d69c789cc7","status":"partial","evidence":["r318"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"recorded evidence (test run, capture, comparison or task-record entry) satisfying: Use existing final check, review, and acceptance entry points on the exact integrated candidate.\""},
+    {"id":"447","textSha":"aa7982d69c789cc7","status":"done","evidence":["r318","r379","r377"],"gap":""},
     {"id":"448","textSha":"42fce1c9db2a70d5","status":"done","evidence":["r280"],"gap":""},
     {"id":"449","textSha":"251aef17c2e86c0c","status":"done","evidence":["r281","r328","r320"],"gap":""},
     {"id":"450","textSha":"a5c7bc68b5063ec9","status":"done","evidence":["r97"],"gap":""},
@@ -845,8 +849,8 @@
     {"id":"453","textSha":"2042ca7b3e3bcd35","status":"done","evidence":["r284"],"gap":""},
     {"id":"454","textSha":"900b14d56913af7b","status":"done","evidence":["r285"],"gap":""},
     {"id":"455","textSha":"147dce165277b359","status":"done","evidence":["r286"],"gap":""},
-    {"id":"456","textSha":"bc7265907c2c44ed","status":"partial","evidence":["r318"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"recorded evidence (test run, capture, comparison or task-record entry) satisfying: Measure time, resource effects, context volume, or duplicate work when relevant to this change.\""},
-    {"id":"457","textSha":"f65892a28eb51a3a","status":"partial","evidence":["r318"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"recorded evidence (test run, capture, comparison or task-record entry) satisfying: Compare baseline and candidate at equivalent workload, observable acceptance, and required check scope.\""},
+    {"id":"456","textSha":"bc7265907c2c44ed","status":"done","evidence":["r318","r376","r377"],"gap":""},
+    {"id":"457","textSha":"f65892a28eb51a3a","status":"done","evidence":["r318","r378","r377"],"gap":""},
     {"id":"458","textSha":"82b9f2ed94459324","status":"done","evidence":["r287"],"gap":""},
     {"id":"459","textSha":"e4548f630406e32c","status":"done","evidence":["r288"],"gap":""},
     {"id":"460","textSha":"3bd76d7ec4e31dcd","status":"done","evidence":["r318","r374","r375","r368"],"gap":""},

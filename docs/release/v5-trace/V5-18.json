@@ -354,7 +354,10 @@
     "r339": "test:tests/trace/b33/i-integrated-rows-b.test.js#[V5-18:455] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-33 driving test + closure evidence are cited",
     "r340": "test:tests/trace/b33/i-integrated-records.test.js#drives the packaged installed artifact and the deterministic fixture path and records which was observed, per pooled integrated-candidate row",
     "r341": "test:tests/trace/b33/i-integrated-rows-a.test.js#[V5-18:030] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-33 driving test + closure evidence are cited",
-    "r342": "test:tests/trace/b33/i-integrated-records.test.js#identifies the existing tests and fixtures that already distinguish a material failure over real drives, per pooled integrated-candidate row"
+    "r342": "test:tests/trace/b33/i-integrated-records.test.js#identifies the existing tests and fixtures that already distinguish a material failure over real drives, per pooled integrated-candidate row",
+    "r343": "test:tests/trace/b34/m-measured-rows-a.test.js#[V5-18:040] measured-comparison evidence: the row's ledger gap is tied to the shared real drive, the master sentence's textSha matches the ledger, and every clause (comparable baseline with elapsed time, resource usage, repeated work) is covered by the measured content",
+    "r344": "doc:docs/release/evidence/v5-batch34-closures.json",
+    "r345": "test:tests/trace/b34/i-integrated-031-regressions.test.js#[V5-18:031] identifier tokens fold camelCase, snake_case and kebab-case to the same searchable tokens"
   },
   "requirements": [
     {"id":"001","textSha":"d48b37e40cc665ff","status":"partial","evidence":["r213"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -387,7 +390,7 @@
     {"id":"028","textSha":"4af977faf3a4dc8d","status":"done","evidence":["r213","r338","r333"],"gap":""},
     {"id":"029","textSha":"23719e0a8250ad7d","status":"done","evidence":["r213","r336","r337","r333"],"gap":""},
     {"id":"030","textSha":"bca766c709743f1d","status":"done","evidence":["r213","r326","r341","r342","r333"],"gap":""},
-    {"id":"031","textSha":"cf8cedf4d23c5fd9","status":"partial","evidence":["r213"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"committed regression tests covering the repaired risk\""},
+    {"id":"031","textSha":"cf8cedf4d23c5fd9","status":"done","evidence":["r213","r345","r344"],"gap":""},
     {"id":"032","textSha":"e4f5cdbcba959038","status":"done","evidence":["r213","r329","r326"],"gap":""},
     {"id":"033","textSha":"3d07f8a2b303b654","status":"done","evidence":["r17","r18","r19","r20"],"gap":""},
     {"id":"034","textSha":"8a33d9ed64867170","status":"partial","evidence":["r213"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"recorded evidence (test run, capture, comparison or task-record entry) satisfying: Observe the working behavior of at least one normal supported caller before consolidation or migration.\""},
@@ -396,7 +399,7 @@
     {"id":"037","textSha":"d3d7b8100609a745","status":"done","evidence":["r213","r334","r335","r333"],"gap":""},
     {"id":"038","textSha":"489de2f047c2a336","status":"done","evidence":["r213","r330","r326"],"gap":""},
     {"id":"039","textSha":"f650a3001bb3af72","status":"done","evidence":["r213","r221","r222"],"gap":""},
-    {"id":"040","textSha":"3de537380bd39a7d","status":"partial","evidence":["r213"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"stored baseline output (failure/gap or timing) linked to the task record\""},
+    {"id":"040","textSha":"3de537380bd39a7d","status":"done","evidence":["r213","r343","r344"],"gap":""},
     {"id":"041","textSha":"57628ec789bec892","status":"partial","evidence":[],"gap":"Implement directive \"Establish the current implementation and expected effect of existing source CLI, managed Skill…\": no test pins this exact behaviour; related index/safe-patch tests do not cover i"},
     {"id":"042","textSha":"aadf4e78329b44ac","status":"done","evidence":["r21"],"gap":""},
     {"id":"043","textSha":"8bf3d290aef449a9","status":"done","evidence":["r22","r23"],"gap":""},

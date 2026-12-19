@@ -232,7 +232,10 @@
     "r217": "test:tests/trace/b33/i-integrated-rows-b.test.js#[V5-19:455] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-33 driving test + closure evidence are cited",
     "r218": "test:tests/trace/b33/i-integrated-records.test.js#drives the packaged installed artifact and the deterministic fixture path and records which was observed, per pooled integrated-candidate row",
     "r219": "test:tests/trace/b33/i-integrated-rows-a.test.js#[V5-19:030] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-33 driving test + closure evidence are cited",
-    "r220": "test:tests/trace/b33/i-integrated-records.test.js#identifies the existing tests and fixtures that already distinguish a material failure over real drives, per pooled integrated-candidate row"
+    "r220": "test:tests/trace/b33/i-integrated-records.test.js#identifies the existing tests and fixtures that already distinguish a material failure over real drives, per pooled integrated-candidate row",
+    "r221": "test:tests/trace/b34/m-measured-rows-a.test.js#[V5-19:040] measured-comparison evidence: the row's ledger gap is tied to the shared real drive, the master sentence's textSha matches the ledger, and every clause (comparable baseline with elapsed time, resource usage, repeated work) is covered by the measured content",
+    "r222": "doc:docs/release/evidence/v5-batch34-closures.json",
+    "r223": "test:tests/trace/b34/i-integrated-031-regressions.test.js#[V5-19:031] a telemetry record below its semantic privacy floor is rejected with the typed floor error"
   },
   "requirements": [
     {"id":"001","textSha":"dfbe694e2947e75e","status":"partial","evidence":["r173"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -265,7 +268,7 @@
     {"id":"028","textSha":"4af977faf3a4dc8d","status":"done","evidence":["r173","r216","r211"],"gap":""},
     {"id":"029","textSha":"23719e0a8250ad7d","status":"done","evidence":["r173","r214","r215","r211"],"gap":""},
     {"id":"030","textSha":"bca766c709743f1d","status":"done","evidence":["r173","r205","r219","r220","r211"],"gap":""},
-    {"id":"031","textSha":"cf8cedf4d23c5fd9","status":"partial","evidence":["r173"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"committed regression tests covering the repaired risk\""},
+    {"id":"031","textSha":"cf8cedf4d23c5fd9","status":"done","evidence":["r173","r223","r222"],"gap":""},
     {"id":"032","textSha":"e4f5cdbcba959038","status":"done","evidence":["r173","r208","r205"],"gap":""},
     {"id":"033","textSha":"3d07f8a2b303b654","status":"done","evidence":["r7","r10"],"gap":""},
     {"id":"034","textSha":"8a33d9ed64867170","status":"partial","evidence":["r173"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"recorded evidence (test run, capture, comparison or task-record entry) satisfying: Observe the working behavior of at least one normal supported caller before consolidation or migration.\""},
@@ -274,7 +277,7 @@
     {"id":"037","textSha":"d3d7b8100609a745","status":"done","evidence":["r173","r212","r213","r211"],"gap":""},
     {"id":"038","textSha":"489de2f047c2a336","status":"done","evidence":["r5"],"gap":""},
     {"id":"039","textSha":"f650a3001bb3af72","status":"done","evidence":["r11"],"gap":""},
-    {"id":"040","textSha":"3de537380bd39a7d","status":"partial","evidence":["r173"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"stored baseline output (failure/gap or timing) linked to the task record\""},
+    {"id":"040","textSha":"3de537380bd39a7d","status":"done","evidence":["r173","r221","r222"],"gap":""},
     {"id":"041","textSha":"ea7ed709724dde5f","status":"partial","evidence":[],"gap":"Implement directive \"Establish the current implementation and expected effect of existing events, support path, and…\": existing v5Telemetry/dispatchSpan/delay tests do not pin this exact behaviour"},
     {"id":"042","textSha":"fe1aaa3fdb0ad573","status":"partial","evidence":[],"gap":"Implement directive \"Trace the current installed telemetry and task state owners.\": existing v5Telemetry/dispatchSpan/delay tests do not pin this exact behaviour"},
     {"id":"043","textSha":"f8aafbdf87af9310","status":"done","evidence":["r12","r13","r14"],"gap":""},

@@ -326,7 +326,10 @@
     "r311": "test:tests/trace/b33/m-measured-rows-a.test.js#[V5-05:018] closure bar met: committed proof record exists with the ledger textSha, the recorded measured comparison content, and the batch-33 driving test + closure evidence are cited",
     "r312": "test:tests/trace/b33/m-measured-rows-b.test.js#[V5-05:028] closure bar met: committed proof record exists with the ledger textSha, the recorded capture content, and the batch-33 driving test + closure evidence are cited",
     "r313": "test:tests/trace/b33/i-integrated-rows-a.test.js#[V5-05:030] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-33 driving test + closure evidence are cited",
-    "r314": "test:tests/trace/b33/i-integrated-records.test.js#identifies the existing tests and fixtures that already distinguish a material failure over real drives, per pooled integrated-candidate row"
+    "r314": "test:tests/trace/b33/i-integrated-records.test.js#identifies the existing tests and fixtures that already distinguish a material failure over real drives, per pooled integrated-candidate row",
+    "r315": "test:tests/trace/b34/m-measured-rows-a.test.js#[V5-05:040] measured-comparison evidence: the row's ledger gap is tied to the shared real drive, the master sentence's textSha matches the ledger, and every clause (comparable baseline with elapsed time, resource usage, repeated work) is covered by the measured content",
+    "r316": "doc:docs/release/evidence/v5-batch34-closures.json",
+    "r317": "test:tests/trace/b34/i-integrated-031-regressions.test.js#[V5-05:031] depth cues: ambiguity escalates the tier, cross-module evidence raises effort only — narrow phrases never false-positive"
   },
   "requirements": [
     {"id":"001","textSha":"8bd0e15888cd240b","status":"partial","evidence":["r268"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -359,7 +362,7 @@
     {"id":"028","textSha":"4af977faf3a4dc8d","status":"done","evidence":["r268","r312","r306"],"gap":""},
     {"id":"029","textSha":"23719e0a8250ad7d","status":"done","evidence":["r268","r309","r310","r306"],"gap":""},
     {"id":"030","textSha":"bca766c709743f1d","status":"done","evidence":["r268","r301","r313","r314","r306"],"gap":""},
-    {"id":"031","textSha":"cf8cedf4d23c5fd9","status":"partial","evidence":["r268"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"recorded evidence (test run, capture, comparison or task-record entry) satisfying: Add focused regression proof where existing checks miss a real risk introduced or repaired by the change.\""},
+    {"id":"031","textSha":"cf8cedf4d23c5fd9","status":"done","evidence":["r268","r317","r316"],"gap":""},
     {"id":"032","textSha":"e4f5cdbcba959038","status":"done","evidence":["r268","r302","r301"],"gap":""},
     {"id":"033","textSha":"3d07f8a2b303b654","status":"done","evidence":["r12"],"gap":""},
     {"id":"034","textSha":"8a33d9ed64867170","status":"partial","evidence":["r268"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"recorded evidence (test run, capture, comparison or task-record entry) satisfying: Observe the working behavior of at least one normal supported caller before consolidation or migration.\""},
@@ -368,7 +371,7 @@
     {"id":"037","textSha":"d3d7b8100609a745","status":"done","evidence":["r268","r307","r308","r306"],"gap":""},
     {"id":"038","textSha":"489de2f047c2a336","status":"done","evidence":["r268","r303","r301"],"gap":""},
     {"id":"039","textSha":"f650a3001bb3af72","status":"done","evidence":["r268","r278","r277"],"gap":""},
-    {"id":"040","textSha":"3de537380bd39a7d","status":"partial","evidence":["r268"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"recorded evidence (test run, capture, comparison or task-record entry) satisfying: Capture a comparable baseline where elapsed time, resource usage, or repeated work are part of the claim.\""},
+    {"id":"040","textSha":"3de537380bd39a7d","status":"done","evidence":["r268","r315","r316"],"gap":""},
     {"id":"041","textSha":"60bcff71ee68fc56","status":"done","evidence":["r13"],"gap":""},
     {"id":"042","textSha":"16c3dc69bb807134","status":"done","evidence":["r14"],"gap":""},
     {"id":"043","textSha":"b288074498cf25e5","status":"done","evidence":["r15"],"gap":""},
@@ -789,7 +792,7 @@
     {"id":"458","textSha":"82b9f2ed94459324","status":"partial","evidence":[],"gap":"Integrated journey step \"Preserve impacted failure, compatibility, platform, migration, and consumer coverage as appl\": release-gate evidence on the exact candidate, no standing test"},
     {"id":"459","textSha":"e4548f630406e32c","status":"done","evidence":["r224","r225","r226"],"gap":""},
     {"id":"460","textSha":"3bd76d7ec4e31dcd","status":"partial","evidence":[],"gap":"Integrated journey step \"Review post-integration diff, operation effects, user-owned state, and claimed acceptance ag\": release-gate evidence on the exact candidate, no standing test"},
-    {"id":"461","textSha":"f8605e2fb4f6ed1a","status":"partial","evidence":["r268"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"A recorded delivery-scope determination per slice (carried forward into the v5 release vs final delivery) tied to the published candidate.\""},
+    {"id":"461","textSha":"f8605e2fb4f6ed1a","status":"partial","evidence":["r268","r316"],"gap":"Batch 34 kept partial — remaining gap: \"Gated on the real published candidate: lane-P audit accepted this delivery-scope determination (conditional), but the 'Published candidate' stamp must name a version that actually exists on npm — flips in the post-publish apply run with --published-version.\""},
     {"id":"462","textSha":"cb840ff2c5a5d109","status":"partial","evidence":["r268"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"recorded evidence (test run, capture, comparison or task-record entry) satisfying: Carry current candidate and proof forward to the v5 release when related required work is still being integrated.\""},
     {"id":"463","textSha":"0ff3b5df77769bfd","status":"done","evidence":["r227"],"gap":""},
     {"id":"464","textSha":"7a459942b99d61a3","status":"done","evidence":["r228"],"gap":""},

@@ -306,7 +306,9 @@
     "r291": "test:tests/trace/b32/h-proof-step-rows-b.test.js#[V5-20:038] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 task-representation driving test + batch-25 closure evidence are cited",
     "r292": "doc:docs/release/evidence/v5-batch33-closures.json",
     "r293": "test:tests/trace/b33/i-integrated-rows-a.test.js#[V5-20:030] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-33 driving test + closure evidence are cited",
-    "r294": "test:tests/trace/b33/i-integrated-records.test.js#identifies the existing tests and fixtures that already distinguish a material failure over real drives, per pooled integrated-candidate row"
+    "r294": "test:tests/trace/b33/i-integrated-records.test.js#identifies the existing tests and fixtures that already distinguish a material failure over real drives, per pooled integrated-candidate row",
+    "r295": "doc:docs/release/evidence/v5-batch34-closures.json",
+    "r296": "test:tests/trace/b34/p-reeval-471.test.js#[V5-20:471] affected proof and authority are reevaluated through the real publish-guard on real source, package and intended-channel change events"
   },
   "requirements": [
     {"id":"001","textSha":"a3e7c593e41acc76","status":"partial","evidence":["r1","r250"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -769,7 +771,7 @@
     {"id":"458","textSha":"82b9f2ed94459324","status":"partial","evidence":["r1"],"gap":"No integrated V5-20 end-to-end journey record on the integrated candidate."},
     {"id":"459","textSha":"e4548f630406e32c","status":"done","evidence":["r44"],"gap":""},
     {"id":"460","textSha":"3bd76d7ec4e31dcd","status":"done","evidence":["r208"],"gap":""},
-    {"id":"461","textSha":"f8605e2fb4f6ed1a","status":"partial","evidence":["r1","r250"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"A recorded delivery-scope determination per slice (carried forward into the v5 release vs final delivery) tied to the published candidate.\""},
+    {"id":"461","textSha":"f8605e2fb4f6ed1a","status":"partial","evidence":["r1","r250","r295"],"gap":"Batch 34 kept partial — remaining gap: \"Gated on the real published candidate: lane-P audit accepted this delivery-scope determination (conditional), but the 'Published candidate' stamp must name a version that actually exists on npm — flips in the post-publish apply run with --published-version.\""},
     {"id":"462","textSha":"cb840ff2c5a5d109","status":"partial","evidence":["r1","r250"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"v5 release record referencing the slice candidate and proof\""},
     {"id":"463","textSha":"0ff3b5df77769bfd","status":"done","evidence":["r1","r213","r214","r215","r216"],"gap":""},
     {"id":"464","textSha":"7a459942b99d61a3","status":"done","evidence":["r1","r213","r214","r217"],"gap":""},
@@ -779,7 +781,7 @@
     {"id":"468","textSha":"6f34dde16dd4c02e","status":"done","evidence":["r1","r213","r219","r220"],"gap":""},
     {"id":"469","textSha":"6acfeef28e331b88","status":"na","evidence":["r1","r250"],"gap":"N/A (Sol+Opus, owner-delegated 2026-12-16): na:superseded — \"Reuse existing valid authority while the exact action and its recorded scope still match.\" is about reusing owner publish authority, but the owner removed every owner-approval step for publishing, so there is no authority to reuse. [PROJECT_IMPORTANT.md §4.4 — finished work ships without asking; no owner-approval step for publishing]"},
     {"id":"470","textSha":"14ea518f70e14d8a","status":"na","evidence":["r1","r250"],"gap":"N/A (Sol+Opus, owner-delegated 2026-12-16): na:superseded — \"Finish independently authorized preparation and verification while genuinely missing ap...\" assumes a pending publish approval, which the owner permanently removed for this package. [PROJECT_IMPORTANT.md §4.4 — finished work ships without asking; no owner-approval step for publishing]"},
-    {"id":"471","textSha":"6e45e89d3994dcb9","status":"partial","evidence":["r1","r250"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"updated verification record after material input change\""},
+    {"id":"471","textSha":"6e45e89d3994dcb9","status":"done","evidence":["r1","r250","r296","r295"],"gap":""},
     {"id":"472","textSha":"eade73bedf6ffb23","status":"done","evidence":["r1","r213","r214","r219"],"gap":""},
     {"id":"473","textSha":"056ba4a7a8c7d6f7","status":"done","evidence":["r1","r221","r222"],"gap":""},
     {"id":"474","textSha":"499345a6624968b4","status":"done","evidence":["r1","r213","r214","r217","r218"],"gap":""},

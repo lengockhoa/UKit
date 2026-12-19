@@ -234,7 +234,8 @@
     "r219": "test:tests/trace/b32/h-proof-step-rows-a.test.js#[V5-11:006] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-29 e3-oc root-task driving test + batch-29 closure evidence are cited",
     "r220": "doc:docs/release/evidence/v5-batch33-closures.json",
     "r221": "test:tests/trace/b33/i-integrated-rows-a.test.js#[V5-11:030] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-33 driving test + closure evidence are cited",
-    "r222": "test:tests/trace/b33/i-integrated-records.test.js#identifies the existing tests and fixtures that already distinguish a material failure over real drives, per pooled integrated-candidate row"
+    "r222": "test:tests/trace/b33/i-integrated-records.test.js#identifies the existing tests and fixtures that already distinguish a material failure over real drives, per pooled integrated-candidate row",
+    "r223": "doc:docs/release/evidence/v5-batch34-closures.json"
   },
   "requirements": [
     {"id":"001","textSha":"5a2c122713e54b1c","status":"partial","evidence":["r171"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -276,7 +277,7 @@
     {"id":"037","textSha":"d3d7b8100609a745","status":"partial","evidence":["r220"],"gap":"Batch 33 kept partial — remaining gap: \"the 037 sentence is covered by the pinned first-seam family drive, but the row's compound gap clause 'upgrade graph from real v4 predecessor via ukit update to candidate not proven' is not addressed by this lane's drive and no accepted audit item proves it — remaining gap: that upgrade-graph proof\""},
     {"id":"038","textSha":"489de2f047c2a336","status":"done","evidence":["r199","r184"],"gap":""},
     {"id":"039","textSha":"f650a3001bb3af72","status":"done","evidence":["r185","r184"],"gap":""},
-    {"id":"040","textSha":"3de537380bd39a7d","status":"partial","evidence":["r184"],"gap":"Batch 25 kept partial — remaining gap: \"Only elapsed time has a claim gate (speedClaim compares samplesMs). A resource-usage claim and a repeated-work claim have no comparable-baseline gate in scripts/bench/speed-compare.mjs (baselineRecord carries no resource or work-count fields) and no release flow measures them; honest cure needs new \""},
+    {"id":"040","textSha":"3de537380bd39a7d","status":"partial","evidence":["r184","r223"],"gap":"Batch 34 kept partial — remaining gap: \"Row gap (own ledger text, verbatim): 'Batch 25 kept partial — remaining gap: 'Only elapsed time has a claim gate (speedClaim compares samplesMs). A resource-usage claim and a repeated-work claim have no comparable-baseline gate in scripts/bench/speed-compare.mjs (baselineRecord carries no resource o\""},
     {"id":"041","textSha":"4cc3a255b96d6c31","status":"partial","evidence":[],"gap":"No test asserts: \"Establish the current implementation and expected effect of actual installed packages, manifests, and updater.\"; upgrade graph from real v4 predecessor via ukit update to candidate n"},
     {"id":"042","textSha":"a1dc5932bd7a98bb","status":"done","evidence":["r2"],"gap":""},
     {"id":"043","textSha":"0157c0be70567530","status":"done","evidence":["r3","r4"],"gap":""},

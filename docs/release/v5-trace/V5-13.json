@@ -240,7 +240,9 @@
     "r225": "test:tests/trace/b32/h-proof-step-rows-a.test.js#[V5-13:006] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-29 e3-oc root-task driving test + batch-29 closure evidence are cited",
     "r226": "doc:docs/release/evidence/v5-batch33-closures.json",
     "r227": "test:tests/trace/b33/i-integrated-rows-a.test.js#[V5-13:030] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-33 driving test + closure evidence are cited",
-    "r228": "test:tests/trace/b33/i-integrated-records.test.js#identifies the existing tests and fixtures that already distinguish a material failure over real drives, per pooled integrated-candidate row"
+    "r228": "test:tests/trace/b33/i-integrated-records.test.js#identifies the existing tests and fixtures that already distinguish a material failure over real drives, per pooled integrated-candidate row",
+    "r229": "test:tests/trace/b34/p-entrypaths-023-026.test.js#[V5-13:023] all applicable repository and project instructions are readable along the affected normal entry paths of a real installed consumer",
+    "r230": "doc:docs/release/evidence/v5-batch34-closures.json"
   },
   "requirements": [
     {"id":"001","textSha":"9deb7a858aaa4b7c","status":"partial","evidence":["r195"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -265,7 +267,7 @@
     {"id":"020","textSha":"f6167ed6ec5596fc","status":"partial","evidence":["r195","r205"],"gap":"Batch 25 kept partial — remaining gap: \"Stop cannot hold for a publish the agent owes: there is no structured, agent-owned publish obligation record (distinguishing mandatory publish from release prep, dry-run, owner-self-publish, cancelled). Prose regex/LLM inference must not gate the shared Stop path (Sol F-77c8c242/F-46f87c11; two re-a\""},
     {"id":"021","textSha":"d1dc9aeb058ccf6e","status":"done","evidence":["r2"],"gap":""},
     {"id":"022","textSha":"9733f6006099eb13","status":"done","evidence":["r3","r4","r5"],"gap":""},
-    {"id":"023","textSha":"0fbc9f6c7195f31f","status":"partial","evidence":["r205"],"gap":"Batch 25 kept partial — remaining gap: \"Entry-path clause now proven on a real installed project, but the row gap (baseline/entry-point resolution for the lean pass) is not touched by this test.\""},
+    {"id":"023","textSha":"0fbc9f6c7195f31f","status":"done","evidence":["r205","r229","r230"],"gap":""},
     {"id":"024","textSha":"7c5302ebe54c2a9b","status":"partial","evidence":[],"gap":"No test asserts: \"Resolve the accepted master text and supporting acceptance conditions for V5-13 from the current task.\"; baseline/entry-point resolution for the lean pass not proven"},
     {"id":"025","textSha":"b198ff39da9ef6a6","status":"done","evidence":["r222","r223"],"gap":""},
     {"id":"026","textSha":"ec60e23bc10f46e6","status":"done","evidence":["r6","r7"],"gap":""},
