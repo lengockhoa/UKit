@@ -1,0 +1,153 @@
+#!/usr/bin/env node
+// Delivery-scope determination record (batch 34, lane P — family 461).
+//
+// "[Applicable npm delivery] Determine whether this verified slice is still part of the open v5
+// integration task or is the final authorized delivery scope." (ledger textSha f8605e2fb4f6ed1a)
+//
+// Emits the per-slice determination record TIED TO THE PUBLISHED CANDIDATE: one entry per V5
+// workstream slice (V5-01..V5-20), every entry carrying the published version + candidate
+// fingerprint, the per-slice determination (default "carried-forward into the open v5 integration
+// task"; an owner flag --final names a slice as the final authorized delivery scope) and the
+// evidence pointer (the batch's closures evidence + the driving test). Every record carries
+// publishGate.required = true: the closure of a 461 row completes ONLY when the batch's real
+// publish supplies the real published version + candidate fingerprint — the apply/verify order
+// gates this; regenerate the record against the published candidate at flip time.
+//
+// Usage:
+//   node scripts/release/delivery-scope-determination.mjs --version 5.2.78 --candidate <hex> [--final V5-02,V5-05] [--out <path>]
+//   (without --out the record JSON is printed to stdout)
+//
+// Default evidence pointer: docs/release/evidence/v5-batch34-closures.json (the audited batch-34
+// closure doc the apply script commits); override with --evidence if the flip lands elsewhere.
+import { existsSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+export const DELIVERY_SCOPE_SCHEMA = 'ukit-delivery-scope-determination/1';
+
+// The V5 workstream slices (the ledger's workstream set; one entry per slice).
+export const V5_SLICES = Object.freeze(
+  Array.from({ length: 20 }, (_, i) => `V5-${String(i + 1).padStart(2, '0')}`),
+);
+
+export const DEFAULT_EVIDENCE = 'docs/release/evidence/v5-batch34-closures.json';
+export const DRIVING_TEST = 'tests/trace/b34/p-delivery-scope.test.js';
+export const INTEGRATION_TASK = 'open v5 integration task';
+
+const fail = (message) => { throw new TypeError(`delivery-scope-determination: ${message}`); };
+
+const isValidVersion = (version) => /^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/.test(String(version ?? ''));
+const isValidCandidate = (candidate) => /^[0-9a-f]{16,64}$/.test(String(candidate ?? ''));
+
+export const CARRIED_FORWARD_REASON = (ws) =>
+  `${ws} is still part of the ${INTEGRATION_TASK}: the verified slice is carried forward into the open v5 integration, not the final authorized delivery scope`;
+export const FINAL_REASON = (ws) =>
+  `${ws} is the final authorized delivery scope for this slice (owner-recorded), not carried forward into the ${INTEGRATION_TASK}`;
+
+/**
+ * Build the delivery-scope determination record.
+ *
+ * @param {object} args
+ * @param {string} args.version the PUBLISHED package version the determination is tied to
+ * @param {string} args.candidate the candidate fingerprint (16-64 hex) of the published candidate
+ * @param {string[]} [args.finalSlices] workstream ids the owner flags as final delivery (default none)
+ * @param {string} [args.evidence] evidence pointer (default the batch-34 closures doc)
+ * @param {string} [args.batch] batch tag (default 'b34')
+ * @param {string} [args.determinedAt] ISO timestamp (default now)
+ * @returns the record object
+ */
+export function buildDeliveryScopeDetermination({
+  version,
+  candidate,
+  finalSlices = [],
+  evidence = DEFAULT_EVIDENCE,
+  batch = 'b34',
+  determinedAt = new Date().toISOString(),
+}) {
+  if (!isValidVersion(version)) fail(`--version must be a published semver version (e.g. 5.2.78), got '${version}'`);
+  if (!isValidCandidate(candidate)) fail(`--candidate must be the candidate fingerprint (16-64 hex chars), got '${candidate}'`);
+  if (!Array.isArray(finalSlices)) fail('finalSlices must be an array of workstream ids');
+  const final = new Set();
+  for (const ws of finalSlices) {
+    if (!V5_SLICES.includes(ws)) fail(`unknown workstream slice '${ws}' — one of ${V5_SLICES.join(', ')} expected`);
+    if (final.has(ws)) fail(`duplicate final slice '${ws}'`);
+    final.add(ws);
+  }
+  if (!Number.isFinite(Date.parse(determinedAt))) fail(`determinedAt must be an ISO timestamp, got '${determinedAt}'`);
+  const slices = V5_SLICES.map((ws) => {
+    const isFinal = final.has(ws);
+    return {
+      workstream: ws,
+      determination: isFinal ? 'final-delivery' : 'carried-forward',
+      reason: isFinal ? FINAL_REASON(ws) : CARRIED_FORWARD_REASON(ws),
+      // tied-to-candidate fields, present in EVERY entry
+      version,
+      candidate,
+      evidence: {
+        batch,
+        closure: evidence,
+        item: `${ws}:461`,
+        drivingTest: DRIVING_TEST,
+      },
+    };
+  });
+  return {
+    schema: DELIVERY_SCOPE_SCHEMA,
+    package: '@ngockhoale/ukit',
+    version,
+    candidate,
+    batch,
+    determinedAt,
+    integrationTask: INTEGRATION_TASK,
+    counts: { total: slices.length, carriedForward: slices.length - final.size, finalDelivery: final.size },
+    // The publish gate: a 461 closure completes only when the batch's real publish supplies the
+    // real published version + candidate fingerprint (apply/verify order gates this).
+    publishGate: {
+      required: true,
+      note: 'closure of a 461 row completes only when the batch\'s real publish supplies the real published version + candidate fingerprint — the apply/verify order gates this; regenerate this record against the published candidate at flip time',
+    },
+    slices,
+  };
+}
+
+const parseArgs = (argv) => {
+  const args = { finalSlices: [] };
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === '--version' || a === '--candidate' || a === '--evidence' || a === '--batch' || a === '--out') {
+      if (i + 1 >= argv.length) fail(`${a} requires a value`);
+      args[a.slice(2)] = argv[++i];
+    } else if (a === '--final') {
+      if (i + 1 >= argv.length) fail('--final requires a comma-separated list of workstream ids (e.g. --final V5-02,V5-05)');
+      args.finalSlices.push(...argv[++i].split(',').map((s) => s.trim()).filter(Boolean));
+    } else {
+      fail(`unknown argument: ${a}`);
+    }
+  }
+  return args;
+};
+
+export async function main(argv = process.argv.slice(2)) {
+  const args = parseArgs(argv);
+  let record;
+  try {
+    record = buildDeliveryScopeDetermination(args);
+  } catch (error) {
+    console.error(`[release:delivery-scope] REFUSED: ${error.message}`);
+    console.error('  usage: node scripts/release/delivery-scope-determination.mjs --version <published semver> --candidate <hex fingerprint> [--final V5-02,V5-05] [--out <path>]');
+    process.exit(2);
+  }
+  const json = `${JSON.stringify(record, null, 2)}\n`;
+  if (args.out) {
+    if (existsSync(args.out) && !process.env.UKIT_DELIVERY_SCOPE_OVERWRITE) {
+      console.error(`[release:delivery-scope] REFUSED: output file exists: ${args.out} (set UKIT_DELIVERY_SCOPE_OVERWRITE=1 to replace)`);
+      process.exit(2);
+    }
+    writeFileSync(path.resolve(args.out), json);
+    console.log(`[release:delivery-scope] wrote ${args.out}: ${record.counts.total} slices (${record.counts.carriedForward} carried-forward, ${record.counts.finalDelivery} final-delivery), tied to ${record.version} / candidate ${record.candidate.slice(0, 12)}…`);
+  } else {
+    process.stdout.write(json);
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) await main();
