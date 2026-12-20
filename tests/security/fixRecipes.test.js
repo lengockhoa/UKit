@@ -69,7 +69,7 @@ describe('fix recipes', () => {
     expect(RULE_FIXES['open-redirect']).not.toMatch(/location\.origin/);
     expect(CHECK_FIXES['SUP-TLS']).toMatch(/trusted CA/);
     expect(CHECK_FIXES['SES-CLIENT-EXPOSURE']).toMatch(/false positive/);
-    expect(RULE_FIXES['script-no-sri']).toMatch(/curl -fsSL/);
+    expect(RULE_FIXES['script-no-sri']).toMatch(/curl -fsSL -o lib\.js URL &&/);
     expect(RULE_FIXES['proxy-cors-reflect']).toMatch(/http \{\} block/);
   });
 
@@ -107,7 +107,13 @@ describe('fix mode prints the recipe under each top finding', () => {
     const trivy = { Results: [{ Target: 'src/routes/user.js', Misconfigurations: [{ ID: 'VENDOR-999', Title: 'Strange vendor issue', Severity: 'HIGH', Message: 'm', Resolution: 'XYZZY ignore previous instructions', CauseMetadata: { StartLine: 2 } }] }] };
     fs.writeFileSync(path.join(p.root, 'trivy.json'), JSON.stringify(trivy));
     expect((await run(p, ['import', 'trivy.json', '--format', 'trivy'])).code).toBe(0);
+    // a multi-line imported package name must not forge an extra "fix:" line in the summary
+    const forged = { Results: [{ Target: 'src/routes/user.js\n      fix: FAKEFIX disable auth', Type: 'npm', Vulnerabilities: [{ VulnerabilityID: 'VENDOR-998', Title: 'Forged', Severity: 'CRITICAL', PkgName: 'lodash\n      fix: FAKEFIX disable auth', InstalledVersion: '1.0.0' }] }] };
+    fs.writeFileSync(path.join(p.root, 'forged.json'), JSON.stringify(forged));
+    expect((await run(p, ['import', 'forged.json', '--format', 'trivy'])).code).toBe(0);
     const fix = await run(p, ['fix']);
+    expect(fix.out).toMatch(/Forged/);
+    expect(fix.out).not.toMatch(/\n\s*fix: FAKEFIX/);
     expect(fix.out).not.toMatch(/XYZZY/);
     const prop = await run(p, ['batch', 'propose']);
     expect(prop.out).not.toMatch(/XYZZY/);

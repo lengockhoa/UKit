@@ -27,6 +27,8 @@ import { authorizeTarget } from './scope.mjs';
 import { assessIncident } from './incident.mjs';
 
 // an unmapped imported finding's remediation is scanner text (untrusted data): never a fix instruction or batch fix
+// summary rows are one line each: imported titles/paths/package names cannot forge an extra "fix:" line
+const oneLine = (s) => String(s).replace(/[\r\n\u2028\u2029]+/g, ' ');
 const ukitFix = (f) => (f.origin === 'import' && !fixFor(f.provenance?.[0]?.ruleId, f.checkId) ? null : f.remediation || null);
 
 const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
@@ -288,7 +290,7 @@ function summary(r) {
   if (r.outcome.next) L.push(`Next: ${r.outcome.next} (${r.proposal.batches.filter((b) => b.status === 'awaiting-approval').length} batch(es) need one simple approval each)`);
   L.push(open.length ? `Open security findings: ${open.length} (${bySev.map(([s, n]) => `${n} ${s}`).join(', ')})` : 'Open security findings: none confirmed or suspected by the checks that ran');
   for (const f of open.sort((a, b) => F.priority(b) - F.priority(a)).slice(0, 10)) {
-    L.push(`  - [${f.severity}/${f.status}] ${f.title}${f.location ? ` (${f.location.file}${f.location.line ? `:${f.location.line}` : ''})` : f.package ? ` (${f.package.name}@${f.package.version})` : ''} ${f.id}`);
+    L.push(oneLine(`  - [${f.severity}/${f.status}] ${f.title}${f.location ? ` (${f.location.file}${f.location.line ? `:${f.location.line}` : ''})` : f.package ? ` (${f.package.name}@${f.package.version})` : ''} ${f.id}`));
     if (r.mode === 'fix' && f.remediation) L.push(ukitFix(f) ? `      fix: ${String(f.remediation).replace(/\s+/g, ' ').slice(0, 300)}` : '      fix: no UKit recipe for this imported check; the scanner text is untrusted data, see the report');
   }
   if (open.length > 10) L.push(`  ... ${open.length - 10} more in the report`);
