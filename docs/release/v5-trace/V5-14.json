@@ -375,7 +375,10 @@
     "r360": "test:tests/trace/b37/lane5-obligation-v514.test.js#[V5-14:064] \"Use the normal dispatcher or effect owner.\" — dispatchStep drive: the lane and tier arrive through the normal dispatcher (payload carries no lane), recorded on the journal event and folded into goal state",
     "r361": "test:tests/trace/b37/lane5-obligation-v514.test.js#[V5-14:132] \"Use actual workflow impact to decide whether extra caching, configuration, or abstraction helps authentic effect authorization.\" — measured comparison drive: the publish authorization decision re-folding the plan per check vs reading the plan once, recorded through the shipped time+resource+repeated-work claim gates",
     "r362": "test:tests/trace/b37/lane5-obligation-v514.test.js#[V5-14:172] \"Inspect how task state, queue, and continuation owner behaves if input or capability changes between decision and execution.\" — continuation-owner + approval-queue drive: the continuation owner re-derives under a capability change while task state survives, and the wait queue stays session-scoped under changed input",
-    "r363": "test:tests/trace/b37/lane5-obligation-v514.test.js#[V5-14:173] \"Reassess the chosen change for permission wait and independent progress if it expands affected callers, supported behavior, or owner authority.\" — wait-gate drive: a second session joins the mission, each session gets its own marker, the shared queue carries both waits, and resolving one session reassesses only its own marker"
+    "r363": "test:tests/trace/b37/lane5-obligation-v514.test.js#[V5-14:173] \"Reassess the chosen change for permission wait and independent progress if it expands affected callers, supported behavior, or owner authority.\" — wait-gate drive: a second session joins the mission, each session gets its own marker, the shared queue carries both waits, and resolving one session reassesses only its own marker",
+    "r364": "test:tests/trace/b38/lane5-measured-mixed.test.js#it(rowTitle('V5-14:202'",
+    "r365": "doc:docs/release/evidence/v5-batch38-closures.json",
+    "r366": "test:tests/trace/b38/lane5-measured-mixed.test.js#it(rowTitle('V5-14:403'"
   },
   "requirements": [
     {"id":"001","textSha":"3730260bc45e0cb7","status":"partial","evidence":["r276"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -579,7 +582,7 @@
     {"id":"199","textSha":"df4e261f68c6e4eb","status":"done","evidence":["r122"],"gap":""},
     {"id":"200","textSha":"99e7b4d17199a610","status":"done","evidence":["r123"],"gap":""},
     {"id":"201","textSha":"c97415e9e1beac76","status":"partial","evidence":[],"gap":"no measured before/after run at equivalent workload: 'Establish the current implementation and expected effect of decision timing and owner interaction counts.'"},
-    {"id":"202","textSha":"415f0e939712f80a","status":"partial","evidence":[],"gap":"no measured before/after run at equivalent workload: 'Compare interaction counts on equivalent tasks before and after.'"},
+    {"id":"202","textSha":"415f0e939712f80a","status":"done","evidence":["r364","r365"],"gap":""},
     {"id":"203","textSha":"9a2ef83f8a4442f3","status":"done","evidence":["r124"],"gap":""},
     {"id":"204","textSha":"8c615a92f1829dfe","status":"partial","evidence":[],"gap":"no measured before/after run at equivalent workload: 'Compare time from recommendation to action with the same legitimate gates.'"},
     {"id":"205","textSha":"cfbe14d95b726283","status":"done","evidence":["r31","r125"],"gap":""},
@@ -780,7 +783,7 @@
     {"id":"400","textSha":"fbd6fbb6db7dc000","status":"partial","evidence":[],"gap":"no installed-host or packaged-entry run: 'Capture simpler experience with supported host compatibility with a direct reference to the actual observed operation.'"},
     {"id":"401","textSha":"9dd5915f7042de2c","status":"partial","evidence":[],"gap":"no test body demonstrating this behaviour: 'Prove observed reduction in routine questions with equivalent outcomes at the actual support level claimed by this workstream.'"},
     {"id":"402","textSha":"b01b3518cb98b5c1","status":"done","evidence":["r208"],"gap":""},
-    {"id":"403","textSha":"e196b119e7e4f671","status":"partial","evidence":[],"gap":"no measured before/after run at equivalent workload: 'Count user turns, provider calls, and actual operations.'"},
+    {"id":"403","textSha":"e196b119e7e4f671","status":"done","evidence":["r366","r365"],"gap":""},
     {"id":"404","textSha":"0b5bd53106c23a57","status":"done","evidence":["r209"],"gap":""},
     {"id":"405","textSha":"00d78582fbf1f83b","status":"done","evidence":["r210","r211"],"gap":""},
     {"id":"406","textSha":"d71682b783223a5f","status":"partial","evidence":["r265","r275"],"gap":"Batch 23 kept partial: Same gap as V5-14:243: the owner reply is not wired to the dispatched route in the product, so the executed response cannot be observed end to end."},
