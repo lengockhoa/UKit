@@ -115,7 +115,8 @@ const posInt = (n) => (Number.isInteger(n) && n > 0 ? n : Number.isInteger(Numbe
 // htmlText: tags stripped, entities decoded, whitespace collapsed — report HTML is DATA, never rendered
 const htmlText = (s) => dec(str(s).replace(/<br\s*\/?>|<\/p>|<\/li>/gi, ' ').replace(/<[^>]*>/g, '').replace(/&nbsp;/gi, ' ')).replace(/\s+/g, ' ').trim();
 // burpCategory: web-scanner issue name -> UKit check so imported DAST findings land on the same check as code findings
-const BURP_CAT = [[/cross-origin resource sharing|\bcors\b/i, 'SES-CORS'], [/sql injection/i, 'INJ-SQL'], [/html5 storage|local storage|session storage/i, 'SES-BROWSER-STORAGE'], [/cross-site scripting|dom data manipulation|dom-based|input returned in response/i, 'INJ-XSS'], [/cross-site request forgery|\bcsrf\b/i, 'SES-CSRF'], [/cross-domain script include|subresource integrity/i, 'SUP-INTEGRITY'], [/strict transport security|\bhsts\b|tls certificate|ssl certificate|unencrypted communications/i, 'SUP-TLS'], [/backup file|source code disclosure|directory listing/i, 'DAT-BACKUPS'], [/cookie/i, 'SES-COOKIE'], [/clickjacking|frameable/i, 'SES-CLICKJACK'], [/open redirect/i, 'SES-OPEN-REDIRECT'], [/private ip|email addresses disclosed|credit card|cacheable https|source map/i, 'SES-CLIENT-EXPOSURE'], [/content security policy/i, 'SES-CSP'], [/external service interaction|server-side request forgery/i, 'API-SSRF'], [/path traversal|file path manipulation/i, 'API-PATH-TRAVERSAL'], [/os command injection/i, 'INJ-CMD'], [/template injection/i, 'INJ-SSTI'], [/xml external entity/i, 'INJ-XXE']];
+const BURP_CAT = [[/cross-origin resource sharing|\bcors\b/i, 'SES-CORS'], [/sql injection/i, 'INJ-SQL'], [/html5 storage|local storage|session storage/i, 'SES-BROWSER-STORAGE'], [/open redirect/i, 'SES-OPEN-REDIRECT'], [/source map|javascript map/i, 'SES-CLIENT-EXPOSURE'], [/cross-site scripting|dom data manipulation|dom-based|input returned in response/i, 'INJ-XSS'], [/cross-site request forgery|\bcsrf\b/i, 'SES-CSRF'], [/cross-domain script include|subresource integrity/i, 'SUP-INTEGRITY'], [/strict transport security|\bhsts\b|tls certificate|ssl certificate|unencrypted communications/i, 'SUP-TLS'], [/backup file|source code disclosure|directory listing/i, 'DAT-BACKUPS'], [/cookie/i, 'SES-COOKIE'], [/clickjacking|frameable/i, 'SES-CLICKJACK'], [/open redirect/i, 'SES-OPEN-REDIRECT'], [/private ip|email addresses disclosed|credit card|cacheable https|source map/i, 'SES-CLIENT-EXPOSURE'], [/content security policy/i, 'SES-CSP'], [/external service interaction|server-side request forgery/i, 'API-SSRF'], [/path traversal|file path manipulation/i, 'API-PATH-TRAVERSAL'], [/os command injection/i, 'INJ-CMD'], [/template injection/i, 'INJ-SSTI'], [/xml external entity/i, 'INJ-XXE']];
+const BURP_HTML_MAX_HEADS = 50000;
 const burpCategory = (name) => BURP_CAT.find(([re]) => re.test(name))?.[1] ?? null;
 
 function mk(o) {
@@ -168,11 +169,15 @@ const P = {
   // Burp Scanner "HTML report": BODH0 = issue type, BODH1 = per-URL instance; each block carries a summary_table.
   'burp-html'(t) {
     const out = [];
-    const heads = [...String(t).matchAll(/<span class="BODH([01])" id="([\d.]+)">([\s\S]*?)<\/span>/g)].slice(0, 50000);
+    // Bounded heading label (no rescan to the end of an unclosed span) and a streamed heading budget:
+    // collect one heading past the budget so the last kept block ends at the next heading, then flag truncation.
+    const heads = [];
+    for (const h of String(t).matchAll(/<span class="BODH([01])" id="([\d.]+)">([^<]{0,500}(?:<(?!\/span>)[^<]{0,500}){0,20})<\/span>/g)) { heads.push(h); if (heads.length > BURP_HTML_MAX_HEADS) break; }
+    if (heads.length > BURP_HTML_MAX_HEADS) out.truncated = true;
     let issue = '';
-    for (let k = 0; k < heads.length; k++) {
+    for (let k = 0; k < Math.min(heads.length, BURP_HTML_MAX_HEADS); k++) {
       const h = heads[k];
-      const body = t.slice(h.index + h[0].length, heads[k + 1]?.index ?? t.length);
+      const body = t.slice(h.index + h[0].length, Math.min(heads[k + 1]?.index ?? t.length, h.index + h[0].length + 262144));
       const label = htmlText(h[3]).replace(/^[\d.]+\s*/, '');
       if (h[1] === '0') issue = label;
       const cell = (name) => htmlText(new RegExp(`<td>${name}:(?:&nbsp;|\\s)*</td>\\s*<td>([\\s\\S]*?)</td>`, 'i').exec(body)?.[1] ?? '');
@@ -299,7 +304,7 @@ export function importReport(text, { format = 'auto', now } = {}) {
     else if (fmt === 'pdf-text') raws = P['pdf-text'](text);
     else if (fmt === 'qualys' || fmt === 'csv') raws = fromCsv(text, fmt, warnings).map((r) => ({ ...r, scanner: fmt }));
     else if (fmt === 'text') raws = P.text(text);
-    else if (fmt === 'burp-html') raws = P['burp-html'](text);
+    else if (fmt === 'burp-html') { raws = P['burp-html'](text); if (raws.truncated) warnings.push(`report has more than ${BURP_HTML_MAX_HEADS} issue headings; only the first ${BURP_HTML_MAX_HEADS} were read (compare results are incomplete)`); }
     else if (['nessus', 'burp', 'zap-xml', 'rapid7', 'fortify'].includes(fmt) || (fmt === 'checkmarx' && text.trimStart()[0] === '<')) raws = P[fmt](parseXml(text));
     else raws = P[fmt](JSON.parse(text));
     if (raws.length > 50000) warnings.push(`report has ${raws.length} findings; only the first 50000 were imported (compare results are incomplete)`);

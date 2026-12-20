@@ -80,11 +80,17 @@ export async function probe(url, opts = {}) {
     }
   }
   // public source maps expose the original front-end source (Burp "Source code disclosure")
-  const js = /<script\b[^>]*\bsrc\s*=\s*["']([^"'#?]+\.js)(?:\?[^"']*)?["']/i.exec(main.body || '')?.[1];
-  if (js) {
-    let mapUrl = null; try { const u = new URL(js, main.url); if (u.origin === new URL(main.url).origin) mapUrl = `${u.toString()}.map`; } catch { /* ignore */ }
-    const sm = mapUrl ? await get(mapUrl, {}, 'HEAD') : null;
-    if (sm && sm.res.status === 200 && !/text\/html/i.test(sm.res.headers.get('content-type') || '')) f('sourcemap-exposed', 'SES-CLIENT-EXPOSURE', 'JavaScript source map publicly served', 'medium', 'high', `source map reachable for ${cl(new URL(mapUrl).pathname, 120)}`);
+  // first same-origin bundle (a CDN script before it must not hide the app bundle); at most 20 tags examined
+  let mapUrl = null; let k = 0;
+  for (const m of String(main.body || '').matchAll(/<script\b[^>]{0,2000}?\bsrc\s*=\s*["']([^"'#?]+\.js)(?:\?[^"']*)?["']/gi)) {
+    if (++k > 20) break;
+    try { const u = new URL(m[1], main.url); if (u.origin === new URL(main.url).origin) { mapUrl = `${u.origin}${u.pathname}.map`; break; } } catch { /* ignore */ }
+  }
+  if (mapUrl) {
+    const sm = await get(mapUrl, {}, 'HEAD');
+    const ct = sm?.res.headers.get('content-type') || '';
+    // HTML = SPA fallback (not a map); JSON/octet-stream = a real map; anything else (missing, text/plain) stays low confidence
+    if (sm && sm.res.status === 200 && !/text\/html/i.test(ct)) f('sourcemap-exposed', 'SES-CLIENT-EXPOSURE', 'JavaScript source map publicly served', 'medium', /json|octet-stream/i.test(ct) ? 'high' : 'low', `source map reachable for ${cl(new URL(mapUrl).pathname, 120)}${/json|octet-stream/i.test(ct) ? '' : ` (content-type ${cl(ct || 'missing', 40)}; confirm with a GET)`}`);
   }
   const rnd = `/${crypto.randomBytes(8).toString('hex')}`;
   const nf = await get(new URL(rnd, first.url).toString());
