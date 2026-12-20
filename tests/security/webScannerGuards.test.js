@@ -1,4 +1,4 @@
-// False-positive / robustness guards for the web-scanner rules (review + Sol findings on 5.2.81).
+// False-positive / robustness guards for the web-scanner rules (review + Sol findings, shipped in 5.2.82).
 // Safe framework idioms stay silent, real variants are still caught, parsers stay linear. Synthetic fixtures only.
 import { describe, it, expect, beforeEach, afterEach, beforeAll, afterAll } from 'vitest';
 import fs from 'node:fs';
