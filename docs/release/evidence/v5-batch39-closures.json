@@ -1,0 +1,1460 @@
+{
+  "kind": "ukit-v5-batch-closures",
+  "batch": "39",
+  "auditedBy": "8 independent read-only adversarial auditors (batch-39 lane audits, 2026-12-20): lanes 1,2,3,4,5,6,8 APPROVED-WITH-MINOR 20/20 accepted; lane7 APPROVED-WITH-MINOR 18 accepted + V5-12:405/406 keep-partial (live registry drift: npm latest 5.2.82 vs worktree 5.2.81 after ukit-63 published 5.2.82 — clauses verified real, pre-authorized accept on green re-run at version alignment)",
+  "rule": "An item closes only when its cited test drives the real entry point, asserts every clause of the exact master sentence, and an independent read-only audit ACCEPTs it; otherwise it stays partial with the precise remaining gap.",
+  "stats": {
+    "items": 160,
+    "accepted": 158,
+    "rejected": 0,
+    "keepPartial": 2,
+    "lanes": {
+      "lane1": {
+        "items": 20,
+        "accepted": 20,
+        "rejected": 0,
+        "keepPartial": 0
+      },
+      "lane2": {
+        "items": 20,
+        "accepted": 20,
+        "rejected": 0,
+        "keepPartial": 0
+      },
+      "lane3": {
+        "items": 20,
+        "accepted": 20,
+        "rejected": 0,
+        "keepPartial": 0
+      },
+      "lane4": {
+        "items": 20,
+        "accepted": 20,
+        "rejected": 0,
+        "keepPartial": 0
+      },
+      "lane5": {
+        "items": 20,
+        "accepted": 20,
+        "rejected": 0,
+        "keepPartial": 0
+      },
+      "lane6": {
+        "items": 20,
+        "accepted": 20,
+        "rejected": 0,
+        "keepPartial": 0
+      },
+      "lane7": {
+        "items": 20,
+        "accepted": 18,
+        "rejected": 0,
+        "keepPartial": 2
+      },
+      "lane8": {
+        "items": 20,
+        "accepted": 20,
+        "rejected": 0,
+        "keepPartial": 0
+      }
+    }
+  },
+  "audits": [
+    {
+      "file": "audit-b39.json",
+      "lane": "lane1",
+      "accepted": 20,
+      "acceptedItems": [
+        "V5-16:159",
+        "V5-16:175",
+        "V5-16:176",
+        "V5-16:181",
+        "V5-16:195",
+        "V5-16:201",
+        "V5-16:213",
+        "V5-16:220",
+        "V5-16:241",
+        "V5-16:253",
+        "V5-16:258",
+        "V5-16:259",
+        "V5-16:261",
+        "V5-16:269",
+        "V5-16:276",
+        "V5-16:277",
+        "V5-16:289",
+        "V5-16:296",
+        "V5-16:301",
+        "V5-16:321"
+      ],
+      "rejected": 0,
+      "fixVerdict": "APPROVED-WITH-MINOR all 20 rows bound: refs resolve to real it() cases, plan sentences byte-exact in the helper SENTENCES table, sha16 chain verified plan==helper==ledger==contract, drives hit real surfaces (src/native/prebuilds.js statuses/reasons match drives; UKIT_NATIVE_BIN is a real documented seam via index-core->lib/native.mjs; real cargo 1.100.1/npm pack/captureResource/plan.mjs/test-batches/native-parity bench), 20/20 targeted vitest pass; minor softness only, recorded in keepPartialNotes (159 no independent proof the rewired child used the installed binary; 201 captureResource cumulative not bracketed; 213 trigger argv is CLI-equivalent descriptor not spawned; 258 refusal gate test-local; 277 feature/profile legs carried by rows 261/276)"
+    },
+    {
+      "file": "audit-b39.json",
+      "lane": "lane2",
+      "accepted": 20,
+      "acceptedItems": [
+        "V5-17:221",
+        "V5-17:226",
+        "V5-17:228",
+        "V5-17:237",
+        "V5-17:241",
+        "V5-17:249",
+        "V5-17:250",
+        "V5-17:253",
+        "V5-17:254",
+        "V5-17:255",
+        "V5-17:256",
+        "V5-17:258",
+        "V5-17:259",
+        "V5-17:260",
+        "V5-17:268",
+        "V5-17:269",
+        "V5-17:277",
+        "V5-17:278",
+        "V5-17:289",
+        "V5-17:301"
+      ],
+      "rejected": 0,
+      "fixVerdict": "APPROVED-WITH-MINOR All 20 rows honestly bound: refs resolve to real it(title('NNN',...)) cases (10+10 across the two files, no skips/hidden cases); sha16(master sentence) is byte-bound plan <-> lane2-rows.json <-> helper SENTENCES/PLAN_SHA <-> ledger textSha (20/20); all drives hit real surfaces (storeV2/retrieval/projectIdentity/writeGate/storeBackup/memoryCheckRun, shipped .claude/ukit runtimes, CLI runMemory, mission journal/plan/checkpoint runtime, real memory-corpus.mjs + memory-bench.mjs child runs with env.sha = worktree git rev-parse, real git init/commit/clone/rename fixtures, row 237's second session is a real separate node process); no masking memoization found (per-test temp roots/homes, caches reset where needed); targeted run `npx vitest run tests/trace/b39/lane2-memory-c.test.js tests/trace/b39/lane2-memory-d.test.js` = 20/20 pass in 8.57s. Minor, verdict-neutral: (1) row 258's plan-only refusal negative control is a test-local function (bindClaimToRun), not a real gate surface — the positive observed-run binding and recorded decision/evidence are real; (2) row 226's must(...|| commit.startsWith(...)) line is near-tautological, real binding carried by the preceding expects on the folded evidence ref; (3) row 260's baseline and candidate run the identical build — matches the plan drive text (memory-bench numbers on both sides, same corpus), so within contract; (4) the 256/258/259/260 file repoint to lane2-memory-d.test.js is documented in both file headers and matches the operative refs."
+    },
+    {
+      "file": "audit-b39.json",
+      "lane": "lane3",
+      "accepted": 20,
+      "acceptedItems": [
+        "V5-01:046",
+        "V5-01:294",
+        "V5-01:295",
+        "V5-01:310",
+        "V5-01:313",
+        "V5-01:316",
+        "V5-01:317",
+        "V5-01:328",
+        "V5-01:329",
+        "V5-01:333",
+        "V5-01:348",
+        "V5-01:351",
+        "V5-01:356",
+        "V5-01:359",
+        "V5-01:368",
+        "V5-01:370",
+        "V5-01:376",
+        "V5-01:378",
+        "V5-01:380",
+        "V5-01:408"
+      ],
+      "rejected": 0,
+      "fixVerdict": "APPROVED-WITH-MINOR rows 313/348/359 memoize npm pack+install per worker (dedupe only — every per-test assertion still runs and a failed install rejects the shared promise); row 408's trailing count assertions (refused.length===partial.length, counterRefusals.length===7) are tautological bookkeeping after the loop assertions that carry the real teeth — cosmetic, no verdict change"
+    },
+    {
+      "file": "audit-b39.json",
+      "lane": "lane4",
+      "accepted": 20,
+      "acceptedItems": [
+        "V5-03:004",
+        "V5-03:073",
+        "V5-03:115",
+        "V5-03:195",
+        "V5-03:224",
+        "V5-03:255",
+        "V5-03:278",
+        "V5-03:299",
+        "V5-03:309",
+        "V5-03:333",
+        "V5-03:335",
+        "V5-03:339",
+        "V5-03:355",
+        "V5-03:368",
+        "V5-03:374",
+        "V5-03:378",
+        "V5-03:391",
+        "V5-03:395",
+        "V5-03:420",
+        "V5-03:424"
+      ],
+      "rejected": 0,
+      "fixVerdict": "APPROVED-WITH-MINOR <minor notes, no verdict changes: (1) V5-03:224 record's decisionsIn/decisionsOut are by-construction hardcoded 1/1 (one awaited decide() per arm) rather than counted from the chain — the substantive before/after typed outputs and actionChanging=true are real and exact; (2) V5-03:299 record.inputs is captured from the real wire body (calls[0]) and persisted but its subfields carry no explicit expect() (candidate/host/terminal are asserted); (3) V5-03:424 and the lane header substitute copying the shipped template_project/.claude files into the disposable root for a literal npm pack, and helper entry point scripts/bench/v5-03-accept-ab.mjs is existence-asserted but never driven — the installed journey itself (real shipped skill-router.sh child process, seeded home, two legs incl. recovery) is genuine with specific assertions, so no row's sentence binding is weakened>"
+    },
+    {
+      "file": "audit-b39.json",
+      "lane": "lane5",
+      "accepted": 20,
+      "acceptedItems": [
+        "V5-04:041",
+        "V5-04:083",
+        "V5-04:312",
+        "V5-04:314",
+        "V5-04:333",
+        "V5-04:335",
+        "V5-04:337",
+        "V5-04:355",
+        "V5-04:356",
+        "V5-04:358",
+        "V5-04:360",
+        "V5-04:375",
+        "V5-04:379",
+        "V5-04:388",
+        "V5-04:393",
+        "V5-04:400",
+        "V5-04:416",
+        "V5-04:429",
+        "V5-04:431",
+        "V5-04:442"
+      ],
+      "rejected": 0,
+      "fixVerdict": "APPROVED-WITH-MINOR All 20 rows honestly bound: refs resolve 1:1 to real it(title('NNN',...)) cases (11 in lane5-subagent-c.test.js + 9 in lane5-subagent-d.test.js, no skips/only/todo/describe wrappers, file assignment matches the row contract exactly); sha16(master sentence) verified independently by the auditor (not via the tests' own assertions): pool-plan-b39.md lane-5 sentence bytes -> plan sha -> lane5-rows.json textSha -> ledger docs/release/v5-trace/V5-04.json textSha -> helper SENTENCES bytes, 20/20 four-way; every driven surface exists and exports the invoked functions (goal.mjs resolveSubagentCap/resolveEffectiveCap/MAX_SUBAGENTS/dispatchStart/stopGoal/resumeGoal/jobStart/jobLiveness, route-fallback.mjs resolveDirectorBinding/resolveWorkerRoute/observedUnavailable, worktree-binding.mjs, hostproc.mjs processIdentity/processLiveness/psProbe, controller.mjs, schedule.mjs scheduleEvidence, hooks.mjs deriveAssignmentPacket, graph.mjs readySet, test-batches.mjs buildInventory/planBatches/verifyPlan/oversizedFiles/waitForMemory/availableMemoryMb, parallel-agents.mjs runLevel/compareLevels/benchEnvironment/benchWorkload, v5-04-dispatch-overlap.mjs measureOverlap/readDispatchEvents, speed-compare.mjs captureResource/resourceClaim, delegation-trace.mjs spansFromMissionEvents/criticalPath/lateCompletionControl/workSplit); drives are real (real git worktree add/commit/merge-base fixtures, real mission journals folded into spans, real spawned node workers/sleeper with ps-verified pid liveness alive->dead, real vm_stat RAM probe, real journal statSync disk bytes, real 429 route.unavailable recorded by the runtime, real worktree removal corrective change, real over-cap/foreign-session/stale-generation/file-conflict refusals); no masking memoization (per-test temp roots via makeTmpTracker, module-import and ledger-read caches only; baseline vs candidate drives in rows 333/356 use independent fresh roots with baseline-specific verdict assertions so a broken surface cannot 'match' trivially); kill() negative checks have real teeth on 312/314/335/355/358/360/379/388/393/400/416/429/431/442 (a mutated surface makes kill fail the test); targeted run npx vitest run tests/trace/b39/lane5-subagent-c.test.js tests/trace/b39/lane5-subagent-d.test.js = 20/20 pass in 4.95s with titles byte-carrying [V5-04:NNN] + the exact sentence. Minor, verdict-neutral: (1) rows 083/312/314 kill() bodies are written inverted (throw-when-correct so a mutated surface makes kill fail) — teeth are real but the pattern is easy to misread; (2) row 379's baseline and candidate both sample the same vitest worker's process.resourceUsage (disclosed in-test: process-lifetime maxRSS cannot be split across processes) and its per-side metric rows are peakRssBytes/cpuUserMs/cpuSystemMs — the shipped captureResource scope, with RAM-free/disk/subprocess pressure kinds covered by row 375's drive; matches the plan's stated design for the row; (3) row 041's per-engine host limits are driven through an in-test config (real resolveEffectiveCap binding logic, journal leg + runLevel launcher leg fully real) — appropriate for an establish-current-implementation baseline row; (4) row 375 asserts evidenceOwner equals the 12-hex session digest without an explicit negative assertion that the raw session key is absent from the record."
+    },
+    {
+      "file": "audit-b39.json",
+      "lane": "lane6",
+      "accepted": 20,
+      "acceptedItems": [
+        "V5-13:150",
+        "V5-13:152",
+        "V5-13:154",
+        "V5-13:155",
+        "V5-13:156",
+        "V5-13:157",
+        "V5-13:158",
+        "V5-13:159",
+        "V5-13:160",
+        "V5-13:164",
+        "V5-13:168",
+        "V5-13:169",
+        "V5-13:170",
+        "V5-13:171",
+        "V5-13:172",
+        "V5-13:201",
+        "V5-13:203",
+        "V5-13:204",
+        "V5-13:206",
+        "V5-13:207"
+      ],
+      "rejected": 0,
+      "fixVerdict": "APPROVED-WITH-MINOR: lane is honest and bound — all 20 refs resolve to real it(title('NNN',…)) cases (9 resource / 6 native / 5 tradeoffs), all 20 SENTENCES byte-exact vs pool-plan-b39.md and sha16-match the ledger textShas, all drives run real shipped surfaces (speed-compare.mjs gates, test-batches.mjs allocation gates, native.mjs ops over the canonically installed prebuild, real npm pack -> installed-copy imports, per-side spawnSync children with own process.resourceUsage()), memoize resets on failure so a broken drive cannot mask rows, targeted run 20/20 green. Minor (non-verdict-changing): V5-13:168 'order' is a declarative label array backed by real underlying checks rather than observed sequencing; V5-13:203 'refusal' is a declarative string backed by real byte-identity checks; V5-13:206 broad-rewrite isolatedMs is a disclosed modeled estimate on the refused option only (record carries modeledIsolatedEstimates); V5-13:158 reuse map is a drive-local evidence-identity memo backed by the shipped benchReuseDecision refusal teeth; waitForMemory drives use the shipped injectable probe/sleep/now deps (fake clock, documented) with the real host probe asserted separately; no kill()-based mutation teeth in this measure-class lane — teeth are shipped-gate refusal teeth (throwsWith/open-prerequisite/compareVerifierRuns/partitionByWorkload/chooseApproach/benchReuseDecision/capacityChanges), all real."
+    },
+    {
+      "file": "audit-b39.json",
+      "lane": "lane7",
+      "accepted": 18,
+      "acceptedItems": [
+        "V5-12:308",
+        "V5-12:312",
+        "V5-12:313",
+        "V5-12:314",
+        "V5-12:348",
+        "V5-12:349",
+        "V5-12:350",
+        "V5-12:351",
+        "V5-12:361",
+        "V5-12:364",
+        "V5-12:368",
+        "V5-12:369",
+        "V5-12:381",
+        "V5-12:388",
+        "V5-12:389",
+        "V5-12:391",
+        "V5-12:428",
+        "V5-12:430"
+      ],
+      "rejected": 0,
+      "fixVerdict": "APPROVED-WITH-MINOR: lane is honest and bound — all 20 refs resolve to real it(title('NNN',…)) cases (5 files x 4: suite 308/312/313/314, native 348-351, interactions 361-369, repeatability 381-391, parity/opt 405-430), all 20 SENTENCES byte-exact vs pool-plan-b39.md lane-7 table and sha16-match both lane7-rows.json and the V5-12 ledger textShas (ledger ids 'NNN', all partial, gap-tie fragments exact), every case asserts expectRowIdentity (title byte-contains [V5-12:NNN] + master sentence) and expectGapTie (flip-safe). Drives are real: one spawnSync child per sample with its own process.resourceUsage (suite per-file=10 real node starts vs batched=1 counted by the driver; 320-file native old-JS vs native-batch with fingerprint parity + missing-input no-fabricated-digest probe; 48-file repeat runs; 20-file optimization per-boundary-crossing vs batched), real npm pack -> extracted package imports for the ordinary installed path (313) and caller-resolution/artifact-version gate (348, label refused for an unresolved UKIT_NATIVE=0 backend), real npm view registry leg (406), real src/cli/commands/feedback.js runFeedback over a fixture project with counters read from the real feedback-manual.jsonl + outcome.observed segments (361/364/368/369 incl. a genuinely erroring --bogus-flag replay that writes nothing), real native.mjs ops over the canonically installed prebuild (350 maxBytes/capability variation per contract, 351 empty-workload inapplicable case left open), real test-batches.mjs waitForMemory allocation gate (405, seq-probe forces a real sleep below threshold, ungated boundary waitedMs 0). Refusal teeth are the shipped speed-compare.mjs gates: partitionByWorkload 'materially different workload' refusals for the stale post-corrective-change proof (312), the non-representative run (389) and the registry scope (406); reproduce with the recorded 40% tolerance plus the hard same-host/same-config refusal (381); sampleless speedClaim stays open 'missing timing samples' (351/381); optimizationGate two-recorded-runs refusal (430); proofParity lost-proof tooth (405/406 reconciliation); pre-registered-expectation negative controls that fail on a wrong count/host (368/391); acceptance predicate that refuses an unverified dependent (430). Memoized drives reset on failure and re-run (p=null in the catch, rejection propagates to every awaiting row) — a broken drive cannot mask rows; targeted run measured 18/20 green. The 2 failures (V5-12:405/406, both callers of the shared parityDrive, failing at helpers-lane7.js:1331 'the public registry version matches the package (5.2.82 === 5.2.81)') are NOT binding failures: ukit-63 published 5.2.82 at ~18:25, after this 5.2.81 worktree was cut and after the lane's 20/20 run — the exact-equality versionParity assertion now trips on live registry drift, which is itself proof the npm-view leg is real (it fetched today's live registry state, not a canned 5.2.81). 405/406 are therefore held out of accepted as keep-partial: no test rewrite is required — the 405 grant-wait leg and the 406 data-scope separation leg were verified real by reading and passed at lane build time; re-run lane7-measured-parity.test.js once the version aligns (rebase this worktree onto the 5.2.82 state, or re-run after the batch's own publish makes npm view match package.json) and accept both on the green run. Minor (non-verdict-changing): declarative flags backed by real underlying checks (314 beforeUse, 364 bothRunsRecorded, 405 notConflated, 430 verifiedBeforeAccepting/order); 349 'establishes' concreteness enforced only as a length floor; 351 js-side zero-op count is analytic (empty list = zero hash ops) while the native empty run is really executed; 388 label rule is a drive-local rule with a real mislabel refusal rather than a shipped gate."
+    },
+    {
+      "file": "audit-b39.json",
+      "lane": "lane8",
+      "accepted": 20,
+      "acceptedItems": [
+        "V5-11:189",
+        "V5-11:191",
+        "V5-11:192",
+        "V5-11:193",
+        "V5-11:196",
+        "V5-11:197",
+        "V5-11:198",
+        "V5-11:199",
+        "V5-11:200",
+        "V5-11:204",
+        "V5-11:207",
+        "V5-11:223",
+        "V5-19:241",
+        "V5-19:249",
+        "V5-19:250",
+        "V5-19:252",
+        "V5-19:253",
+        "V5-19:254",
+        "V5-19:255",
+        "V5-19:256"
+      ],
+      "rejected": 0,
+      "fixVerdict": "APPROVED-WITH-MINOR minor only, no verdict changes: (1) V5-11:204 'expect(drive.kind ?? \"exact-install-record\").toBeTruthy()' is vacuous (exactInstallDrive sets no kind) — the row's real bindings (exact 5.2.81 install, empty project, byte-identical pack) carry it; (2) V5-11:223 'new Set(labels).size === 4' over a constant array is decorative — the four states are each bound to real evidence (guard verified record, pack sha512 = served integrity, served manifest, installed --version); (3) V5-11:198 demonstrates candidate + environment invalidation legs directly, the 'requirement change' leg only by proxy (bogus version has no decision record / unregistered version honestly undetectable); (4) V5-11:192 github-release blocking leg proven via injected throwing runGh on the shipped decision path (real remote leg covered by the live pass). All 20 rows verified live: registry latest has moved to 5.2.82 since plan time and every row handled it through the bump-tolerant at-or-ahead binding while exact rows pin @5.2.81; run green 20/20."
+    }
+  ],
+  "entries": [
+    {
+      "item": "V5-16:159",
+      "lane": "lane1",
+      "textSha": "f27f4183d241ebef",
+      "ref": "test:tests/trace/b39/lane1-native-rust-c.test.js#it(title('159', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-16]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:175",
+      "lane": "lane1",
+      "textSha": "522865fcc736c62c",
+      "ref": "test:tests/trace/b39/lane1-native-rust-c.test.js#it(title('175', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-16]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:176",
+      "lane": "lane1",
+      "textSha": "980851eb0ccb38f3",
+      "ref": "test:tests/trace/b39/lane1-native-rust-c.test.js#it(title('176', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-16]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:181",
+      "lane": "lane1",
+      "textSha": "5e64b382e066360c",
+      "ref": "test:tests/trace/b39/lane1-native-rust-c.test.js#it(title('181', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-16]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:195",
+      "lane": "lane1",
+      "textSha": "2bb4ab1634b68ca7",
+      "ref": "test:tests/trace/b39/lane1-native-rust-c.test.js#it(title('195', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-16]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:201",
+      "lane": "lane1",
+      "textSha": "293c40bdf4b1ae5f",
+      "ref": "test:tests/trace/b39/lane1-native-rust-c.test.js#it(title('201', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-16]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:213",
+      "lane": "lane1",
+      "textSha": "0916b83707a0ebf5",
+      "ref": "test:tests/trace/b39/lane1-native-rust-c.test.js#it(title('213', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-16]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:220",
+      "lane": "lane1",
+      "textSha": "7934de283344a95c",
+      "ref": "test:tests/trace/b39/lane1-native-rust-c.test.js#it(title('220', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-16]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:241",
+      "lane": "lane1",
+      "textSha": "3d1a9ca56b42bb7b",
+      "ref": "test:tests/trace/b39/lane1-native-rust-d.test.js#it(title('241', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-16]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:253",
+      "lane": "lane1",
+      "textSha": "5b7778a1ec5460cd",
+      "ref": "test:tests/trace/b39/lane1-native-rust-d.test.js#it(title('253', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-16]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:258",
+      "lane": "lane1",
+      "textSha": "61cf9e907a6b0ac2",
+      "ref": "test:tests/trace/b39/lane1-native-rust-d.test.js#it(title('258', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-16]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:259",
+      "lane": "lane1",
+      "textSha": "d9f7557c26f71aed",
+      "ref": "test:tests/trace/b39/lane1-native-rust-d.test.js#it(title('259', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-16]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:261",
+      "lane": "lane1",
+      "textSha": "a8b03a220b81fddf",
+      "ref": "test:tests/trace/b39/lane1-native-rust-d.test.js#it(title('261', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-16]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:269",
+      "lane": "lane1",
+      "textSha": "c974b3a6f6a2590e",
+      "ref": "test:tests/trace/b39/lane1-native-rust-d.test.js#it(title('269', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-16]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:276",
+      "lane": "lane1",
+      "textSha": "37eb7ac0c12688e0",
+      "ref": "test:tests/trace/b39/lane1-native-rust-d.test.js#it(title('276', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-16]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:277",
+      "lane": "lane1",
+      "textSha": "318d5a6804c2cf89",
+      "ref": "test:tests/trace/b39/lane1-native-rust-d.test.js#it(title('277', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-16]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:289",
+      "lane": "lane1",
+      "textSha": "148059c0b6ab2c53",
+      "ref": "test:tests/trace/b39/lane1-native-rust-d.test.js#it(title('289', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-16]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:296",
+      "lane": "lane1",
+      "textSha": "41fc34ca714f5ff4",
+      "ref": "test:tests/trace/b39/lane1-native-rust-d.test.js#it(title('296', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-16]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:301",
+      "lane": "lane1",
+      "textSha": "d417ad5b3ac145ff",
+      "ref": "test:tests/trace/b39/lane1-native-rust-d.test.js#it(title('301', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-16]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:321",
+      "lane": "lane1",
+      "textSha": "de38a0c630529f43",
+      "ref": "test:tests/trace/b39/lane1-native-rust-d.test.js#it(title('321', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-16]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:221",
+      "lane": "lane2",
+      "textSha": "0a7e1575f6667920",
+      "ref": "test:tests/trace/b39/lane2-memory-c.test.js#it(title('221', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-17]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:226",
+      "lane": "lane2",
+      "textSha": "1f32392c9c4e347d",
+      "ref": "test:tests/trace/b39/lane2-memory-c.test.js#it(title('226', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-17]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:228",
+      "lane": "lane2",
+      "textSha": "0f7a6dac1b55ac13",
+      "ref": "test:tests/trace/b39/lane2-memory-c.test.js#it(title('228', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-17]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:237",
+      "lane": "lane2",
+      "textSha": "7d2bf8e4a770e23c",
+      "ref": "test:tests/trace/b39/lane2-memory-c.test.js#it(title('237', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-17]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:241",
+      "lane": "lane2",
+      "textSha": "c2605f91527eb674",
+      "ref": "test:tests/trace/b39/lane2-memory-c.test.js#it(title('241', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-17]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:249",
+      "lane": "lane2",
+      "textSha": "4701969fc836f1ee",
+      "ref": "test:tests/trace/b39/lane2-memory-c.test.js#it(title('249', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-17]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:250",
+      "lane": "lane2",
+      "textSha": "4f9c42ad058c26e8",
+      "ref": "test:tests/trace/b39/lane2-memory-c.test.js#it(title('250', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-17]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:253",
+      "lane": "lane2",
+      "textSha": "13514c7634cb78e7",
+      "ref": "test:tests/trace/b39/lane2-memory-c.test.js#it(title('253', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-17]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:254",
+      "lane": "lane2",
+      "textSha": "bc9c81001e109a72",
+      "ref": "test:tests/trace/b39/lane2-memory-c.test.js#it(title('254', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-17]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:255",
+      "lane": "lane2",
+      "textSha": "227dde92944bd9a7",
+      "ref": "test:tests/trace/b39/lane2-memory-c.test.js#it(title('255', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-17]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:256",
+      "lane": "lane2",
+      "textSha": "82b6995d3f6db7e4",
+      "ref": "test:tests/trace/b39/lane2-memory-d.test.js#it(title('256', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-17]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:258",
+      "lane": "lane2",
+      "textSha": "4e26c7cf3f1a745c",
+      "ref": "test:tests/trace/b39/lane2-memory-d.test.js#it(title('258', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-17]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:259",
+      "lane": "lane2",
+      "textSha": "002580cd84a6517e",
+      "ref": "test:tests/trace/b39/lane2-memory-d.test.js#it(title('259', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-17]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:260",
+      "lane": "lane2",
+      "textSha": "4fe21c6e515d2d8d",
+      "ref": "test:tests/trace/b39/lane2-memory-d.test.js#it(title('260', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-17]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:268",
+      "lane": "lane2",
+      "textSha": "d56efdee6d9495cf",
+      "ref": "test:tests/trace/b39/lane2-memory-d.test.js#it(title('268', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-17]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:269",
+      "lane": "lane2",
+      "textSha": "ea89cc4174dc3b03",
+      "ref": "test:tests/trace/b39/lane2-memory-d.test.js#it(title('269', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-17]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:277",
+      "lane": "lane2",
+      "textSha": "64ff2ff492112a85",
+      "ref": "test:tests/trace/b39/lane2-memory-d.test.js#it(title('277', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-17]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:278",
+      "lane": "lane2",
+      "textSha": "4e632590f70d7f9a",
+      "ref": "test:tests/trace/b39/lane2-memory-d.test.js#it(title('278', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-17]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:289",
+      "lane": "lane2",
+      "textSha": "d4abc5580ec8462d",
+      "ref": "test:tests/trace/b39/lane2-memory-d.test.js#it(title('289', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-17]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:301",
+      "lane": "lane2",
+      "textSha": "954a19583cf4ddae",
+      "ref": "test:tests/trace/b39/lane2-memory-d.test.js#it(title('301', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-17]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-01:046",
+      "lane": "lane3",
+      "textSha": "d5e9da136a4ad7a6",
+      "ref": "test:tests/trace/b39/lane3-admission-v501-c.test.js#it(title('046', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-01]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-01:294",
+      "lane": "lane3",
+      "textSha": "bdfec3b052354e51",
+      "ref": "test:tests/trace/b39/lane3-admission-v501-c.test.js#it(title('294', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-01]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-01:295",
+      "lane": "lane3",
+      "textSha": "0e5bff2f0ed0a9d7",
+      "ref": "test:tests/trace/b39/lane3-admission-v501-c.test.js#it(title('295', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-01]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-01:310",
+      "lane": "lane3",
+      "textSha": "7221f3c33a360450",
+      "ref": "test:tests/trace/b39/lane3-admission-v501-c.test.js#it(title('310', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-01]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-01:313",
+      "lane": "lane3",
+      "textSha": "7ca1df929572ad9d",
+      "ref": "test:tests/trace/b39/lane3-admission-v501-c.test.js#it(title('313', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-01]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-01:316",
+      "lane": "lane3",
+      "textSha": "2cb395c9604234b3",
+      "ref": "test:tests/trace/b39/lane3-admission-v501-c.test.js#it(title('316', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-01]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-01:317",
+      "lane": "lane3",
+      "textSha": "956445f12f4603af",
+      "ref": "test:tests/trace/b39/lane3-admission-v501-c.test.js#it(title('317', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-01]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-01:328",
+      "lane": "lane3",
+      "textSha": "eeeba1c6e8e5b88d",
+      "ref": "test:tests/trace/b39/lane3-admission-v501-d.test.js#it(title('328', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-01]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-01:329",
+      "lane": "lane3",
+      "textSha": "bdd7bcceb414c1c2",
+      "ref": "test:tests/trace/b39/lane3-admission-v501-d.test.js#it(title('329', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-01]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-01:333",
+      "lane": "lane3",
+      "textSha": "eb590c09f5110172",
+      "ref": "test:tests/trace/b39/lane3-admission-v501-d.test.js#it(title('333', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-01]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-01:348",
+      "lane": "lane3",
+      "textSha": "a9e6cd175cc3cb1a",
+      "ref": "test:tests/trace/b39/lane3-admission-v501-d.test.js#it(title('348', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-01]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-01:351",
+      "lane": "lane3",
+      "textSha": "b3a6ede0de25a9f1",
+      "ref": "test:tests/trace/b39/lane3-admission-v501-d.test.js#it(title('351', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-01]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-01:356",
+      "lane": "lane3",
+      "textSha": "5aa45622e8129b62",
+      "ref": "test:tests/trace/b39/lane3-admission-v501-d.test.js#it(title('356', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-01]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-01:359",
+      "lane": "lane3",
+      "textSha": "43dd2b278c6adad7",
+      "ref": "test:tests/trace/b39/lane3-admission-v501-d.test.js#it(title('359', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-01]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-01:368",
+      "lane": "lane3",
+      "textSha": "edaf3718b9c025c8",
+      "ref": "test:tests/trace/b39/lane3-admission-v501-d.test.js#it(title('368', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-01]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-01:370",
+      "lane": "lane3",
+      "textSha": "314f03780926c4fd",
+      "ref": "test:tests/trace/b39/lane3-admission-v501-d.test.js#it(title('370', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-01]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-01:376",
+      "lane": "lane3",
+      "textSha": "c7a2bb98dd74b548",
+      "ref": "test:tests/trace/b39/lane3-admission-v501-d.test.js#it(title('376', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-01]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-01:378",
+      "lane": "lane3",
+      "textSha": "66299d1cd07b46f1",
+      "ref": "test:tests/trace/b39/lane3-admission-v501-d.test.js#it(title('378', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-01]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-01:380",
+      "lane": "lane3",
+      "textSha": "60f3688cfbad737b",
+      "ref": "test:tests/trace/b39/lane3-admission-v501-d.test.js#it(title('380', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-01]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-01:408",
+      "lane": "lane3",
+      "textSha": "5de4fe3402396eef",
+      "ref": "test:tests/trace/b39/lane3-admission-v501-d.test.js#it(title('408', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-01]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-03:004",
+      "lane": "lane4",
+      "textSha": "582445d688a4203e",
+      "ref": "test:tests/trace/b39/lane4-decision-v503-c.test.js#it(title('004', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-03]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-03:073",
+      "lane": "lane4",
+      "textSha": "17263eed4341fb61",
+      "ref": "test:tests/trace/b39/lane4-decision-v503-c.test.js#it(title('073', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-03]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-03:115",
+      "lane": "lane4",
+      "textSha": "d90708a943ccfbfb",
+      "ref": "test:tests/trace/b39/lane4-decision-v503-c.test.js#it(title('115', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-03]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-03:195",
+      "lane": "lane4",
+      "textSha": "48c7cad75cfd4f70",
+      "ref": "test:tests/trace/b39/lane4-decision-v503-c.test.js#it(title('195', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-03]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-03:224",
+      "lane": "lane4",
+      "textSha": "0d7a67d3bffb45cc",
+      "ref": "test:tests/trace/b39/lane4-decision-v503-c.test.js#it(title('224', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-03]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-03:255",
+      "lane": "lane4",
+      "textSha": "bc9f91f69de6db42",
+      "ref": "test:tests/trace/b39/lane4-decision-v503-c.test.js#it(title('255', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-03]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-03:278",
+      "lane": "lane4",
+      "textSha": "8b6f8111f7744c8e",
+      "ref": "test:tests/trace/b39/lane4-decision-v503-c.test.js#it(title('278', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-03]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-03:299",
+      "lane": "lane4",
+      "textSha": "c86345e99b57a729",
+      "ref": "test:tests/trace/b39/lane4-decision-v503-c.test.js#it(title('299', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-03]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-03:309",
+      "lane": "lane4",
+      "textSha": "b56de529659a8e8c",
+      "ref": "test:tests/trace/b39/lane4-decision-v503-c.test.js#it(title('309', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-03]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-03:333",
+      "lane": "lane4",
+      "textSha": "ab6982d45f07551f",
+      "ref": "test:tests/trace/b39/lane4-decision-v503-d.test.js#it(title('333', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-03]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-03:335",
+      "lane": "lane4",
+      "textSha": "501b12a7bf728038",
+      "ref": "test:tests/trace/b39/lane4-decision-v503-d.test.js#it(title('335', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-03]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-03:339",
+      "lane": "lane4",
+      "textSha": "00406c101768de33",
+      "ref": "test:tests/trace/b39/lane4-decision-v503-d.test.js#it(title('339', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-03]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-03:355",
+      "lane": "lane4",
+      "textSha": "459738e6d87b7919",
+      "ref": "test:tests/trace/b39/lane4-decision-v503-d.test.js#it(title('355', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-03]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-03:368",
+      "lane": "lane4",
+      "textSha": "517b60917b0ac3c9",
+      "ref": "test:tests/trace/b39/lane4-decision-v503-d.test.js#it(title('368', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-03]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-03:374",
+      "lane": "lane4",
+      "textSha": "b2aa53b5e618b5ce",
+      "ref": "test:tests/trace/b39/lane4-decision-v503-d.test.js#it(title('374', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-03]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-03:378",
+      "lane": "lane4",
+      "textSha": "e7ca4f94d47098b8",
+      "ref": "test:tests/trace/b39/lane4-decision-v503-d.test.js#it(title('378', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-03]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-03:391",
+      "lane": "lane4",
+      "textSha": "26e5a4603a5e48ec",
+      "ref": "test:tests/trace/b39/lane4-decision-v503-d.test.js#it(title('391', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-03]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-03:395",
+      "lane": "lane4",
+      "textSha": "40f5caab0874c2df",
+      "ref": "test:tests/trace/b39/lane4-decision-v503-d.test.js#it(title('395', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-03]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-03:420",
+      "lane": "lane4",
+      "textSha": "4b06ea0c233613c5",
+      "ref": "test:tests/trace/b39/lane4-decision-v503-d.test.js#it(title('420', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-03]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-03:424",
+      "lane": "lane4",
+      "textSha": "712d16844386bd4b",
+      "ref": "test:tests/trace/b39/lane4-decision-v503-d.test.js#it(title('424', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-03]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-04:041",
+      "lane": "lane5",
+      "textSha": "a1f8999620f34810",
+      "ref": "test:tests/trace/b39/lane5-subagent-c.test.js#it(title('041', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-04]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-04:083",
+      "lane": "lane5",
+      "textSha": "aa3a050fe65ff2eb",
+      "ref": "test:tests/trace/b39/lane5-subagent-c.test.js#it(title('083', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-04]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-04:312",
+      "lane": "lane5",
+      "textSha": "95f745a6cdce4f89",
+      "ref": "test:tests/trace/b39/lane5-subagent-c.test.js#it(title('312', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-04]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-04:314",
+      "lane": "lane5",
+      "textSha": "c3502269a2473a80",
+      "ref": "test:tests/trace/b39/lane5-subagent-c.test.js#it(title('314', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-04]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-04:333",
+      "lane": "lane5",
+      "textSha": "21b2784a776aa312",
+      "ref": "test:tests/trace/b39/lane5-subagent-c.test.js#it(title('333', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-04]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-04:335",
+      "lane": "lane5",
+      "textSha": "b4f775d8a85d4347",
+      "ref": "test:tests/trace/b39/lane5-subagent-c.test.js#it(title('335', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-04]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-04:337",
+      "lane": "lane5",
+      "textSha": "0b276d52062da753",
+      "ref": "test:tests/trace/b39/lane5-subagent-c.test.js#it(title('337', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-04]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-04:355",
+      "lane": "lane5",
+      "textSha": "d85b4f01f43d0fbc",
+      "ref": "test:tests/trace/b39/lane5-subagent-c.test.js#it(title('355', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-04]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-04:356",
+      "lane": "lane5",
+      "textSha": "ddcc77f05c9cc646",
+      "ref": "test:tests/trace/b39/lane5-subagent-c.test.js#it(title('356', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-04]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-04:358",
+      "lane": "lane5",
+      "textSha": "fefae7f8b2ee9957",
+      "ref": "test:tests/trace/b39/lane5-subagent-c.test.js#it(title('358', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-04]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-04:360",
+      "lane": "lane5",
+      "textSha": "47d8fd8384d4a811",
+      "ref": "test:tests/trace/b39/lane5-subagent-c.test.js#it(title('360', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-04]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-04:375",
+      "lane": "lane5",
+      "textSha": "484ad217a8dcef9d",
+      "ref": "test:tests/trace/b39/lane5-subagent-d.test.js#it(title('375', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-04]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-04:379",
+      "lane": "lane5",
+      "textSha": "3160c244bad05290",
+      "ref": "test:tests/trace/b39/lane5-subagent-d.test.js#it(title('379', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-04]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-04:388",
+      "lane": "lane5",
+      "textSha": "e9229ed448829f3d",
+      "ref": "test:tests/trace/b39/lane5-subagent-d.test.js#it(title('388', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-04]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-04:393",
+      "lane": "lane5",
+      "textSha": "77eb0b94fedc595e",
+      "ref": "test:tests/trace/b39/lane5-subagent-d.test.js#it(title('393', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-04]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-04:400",
+      "lane": "lane5",
+      "textSha": "75dddd0228f48e16",
+      "ref": "test:tests/trace/b39/lane5-subagent-d.test.js#it(title('400', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-04]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-04:416",
+      "lane": "lane5",
+      "textSha": "8d2cfd25ce7eeb9a",
+      "ref": "test:tests/trace/b39/lane5-subagent-d.test.js#it(title('416', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-04]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-04:429",
+      "lane": "lane5",
+      "textSha": "d92053e781a1487f",
+      "ref": "test:tests/trace/b39/lane5-subagent-d.test.js#it(title('429', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-04]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-04:431",
+      "lane": "lane5",
+      "textSha": "d78bb430a99ed8df",
+      "ref": "test:tests/trace/b39/lane5-subagent-d.test.js#it(title('431', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-04]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-04:442",
+      "lane": "lane5",
+      "textSha": "147e86b19011dae8",
+      "ref": "test:tests/trace/b39/lane5-subagent-d.test.js#it(title('442', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-04]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-13:150",
+      "lane": "lane6",
+      "textSha": "d7065dd6f1855b46",
+      "ref": "test:tests/trace/b39/lane6-measured-resource.test.js#it(title('150', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-13]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-13:152",
+      "lane": "lane6",
+      "textSha": "e63976f6712ad771",
+      "ref": "test:tests/trace/b39/lane6-measured-resource.test.js#it(title('152', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-13]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-13:154",
+      "lane": "lane6",
+      "textSha": "17d9914e4fa4a8dd",
+      "ref": "test:tests/trace/b39/lane6-measured-resource.test.js#it(title('154', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-13]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-13:155",
+      "lane": "lane6",
+      "textSha": "342d480f4fc2461e",
+      "ref": "test:tests/trace/b39/lane6-measured-resource.test.js#it(title('155', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-13]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-13:156",
+      "lane": "lane6",
+      "textSha": "2ea9775582db36a2",
+      "ref": "test:tests/trace/b39/lane6-measured-resource.test.js#it(title('156', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-13]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-13:157",
+      "lane": "lane6",
+      "textSha": "b6ede1446bb300c3",
+      "ref": "test:tests/trace/b39/lane6-measured-resource.test.js#it(title('157', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-13]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-13:158",
+      "lane": "lane6",
+      "textSha": "cd1b67b33c144321",
+      "ref": "test:tests/trace/b39/lane6-measured-resource.test.js#it(title('158', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-13]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-13:159",
+      "lane": "lane6",
+      "textSha": "e32a3a108daaa197",
+      "ref": "test:tests/trace/b39/lane6-measured-resource.test.js#it(title('159', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-13]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-13:160",
+      "lane": "lane6",
+      "textSha": "053f18ed0b2411d9",
+      "ref": "test:tests/trace/b39/lane6-measured-resource.test.js#it(title('160', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-13]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-13:164",
+      "lane": "lane6",
+      "textSha": "da754e7989acf885",
+      "ref": "test:tests/trace/b39/lane6-measured-native.test.js#it(title('164', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-13]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-13:168",
+      "lane": "lane6",
+      "textSha": "773bdf29b517ad9d",
+      "ref": "test:tests/trace/b39/lane6-measured-native.test.js#it(title('168', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-13]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-13:169",
+      "lane": "lane6",
+      "textSha": "c5cacc0787535e53",
+      "ref": "test:tests/trace/b39/lane6-measured-native.test.js#it(title('169', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-13]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-13:170",
+      "lane": "lane6",
+      "textSha": "d0c201c59a37bc4b",
+      "ref": "test:tests/trace/b39/lane6-measured-native.test.js#it(title('170', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-13]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-13:171",
+      "lane": "lane6",
+      "textSha": "409808f1ff6ed5d1",
+      "ref": "test:tests/trace/b39/lane6-measured-native.test.js#it(title('171', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-13]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-13:172",
+      "lane": "lane6",
+      "textSha": "ad0718bac3de1acd",
+      "ref": "test:tests/trace/b39/lane6-measured-native.test.js#it(title('172', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-13]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-13:201",
+      "lane": "lane6",
+      "textSha": "4c49c0abc1c2c9ac",
+      "ref": "test:tests/trace/b39/lane6-measured-tradeoffs.test.js#it(title('201', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-13]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-13:203",
+      "lane": "lane6",
+      "textSha": "b078a7c4cfca855e",
+      "ref": "test:tests/trace/b39/lane6-measured-tradeoffs.test.js#it(title('203', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-13]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-13:204",
+      "lane": "lane6",
+      "textSha": "3470757a5cfbbf8a",
+      "ref": "test:tests/trace/b39/lane6-measured-tradeoffs.test.js#it(title('204', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-13]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-13:206",
+      "lane": "lane6",
+      "textSha": "1dbd4eda31367918",
+      "ref": "test:tests/trace/b39/lane6-measured-tradeoffs.test.js#it(title('206', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-13]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-13:207",
+      "lane": "lane6",
+      "textSha": "820b0f6bc987487b",
+      "ref": "test:tests/trace/b39/lane6-measured-tradeoffs.test.js#it(title('207', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-13]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:308",
+      "lane": "lane7",
+      "textSha": "712a811165a9e7de",
+      "ref": "test:tests/trace/b39/lane7-measured-suite.test.js#it(title('308', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-12]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:312",
+      "lane": "lane7",
+      "textSha": "cbc12ea1a08129fa",
+      "ref": "test:tests/trace/b39/lane7-measured-suite.test.js#it(title('312', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-12]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:313",
+      "lane": "lane7",
+      "textSha": "851a48c67dc9f6f1",
+      "ref": "test:tests/trace/b39/lane7-measured-suite.test.js#it(title('313', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-12]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:314",
+      "lane": "lane7",
+      "textSha": "57e9d9556c6ab3a0",
+      "ref": "test:tests/trace/b39/lane7-measured-suite.test.js#it(title('314', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-12]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:348",
+      "lane": "lane7",
+      "textSha": "06f4f3c844365c0c",
+      "ref": "test:tests/trace/b39/lane7-measured-native.test.js#it(title('348', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-12]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:349",
+      "lane": "lane7",
+      "textSha": "a6b7c172e1f1579a",
+      "ref": "test:tests/trace/b39/lane7-measured-native.test.js#it(title('349', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-12]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:350",
+      "lane": "lane7",
+      "textSha": "d9956d4ee4ab18e8",
+      "ref": "test:tests/trace/b39/lane7-measured-native.test.js#it(title('350', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-12]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:351",
+      "lane": "lane7",
+      "textSha": "46db80671084eee2",
+      "ref": "test:tests/trace/b39/lane7-measured-native.test.js#it(title('351', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-12]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:361",
+      "lane": "lane7",
+      "textSha": "308a24e13d015b24",
+      "ref": "test:tests/trace/b39/lane7-measured-interactions.test.js#it(title('361', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-12]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:364",
+      "lane": "lane7",
+      "textSha": "b49ee5207005b576",
+      "ref": "test:tests/trace/b39/lane7-measured-interactions.test.js#it(title('364', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-12]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:368",
+      "lane": "lane7",
+      "textSha": "bb4ffd3bd36c6081",
+      "ref": "test:tests/trace/b39/lane7-measured-interactions.test.js#it(title('368', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-12]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:369",
+      "lane": "lane7",
+      "textSha": "083422d7f690a09b",
+      "ref": "test:tests/trace/b39/lane7-measured-interactions.test.js#it(title('369', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-12]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:381",
+      "lane": "lane7",
+      "textSha": "a781c651d155976b",
+      "ref": "test:tests/trace/b39/lane7-measured-repeatability.test.js#it(title('381', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-12]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:388",
+      "lane": "lane7",
+      "textSha": "7c388f961cfb9cc4",
+      "ref": "test:tests/trace/b39/lane7-measured-repeatability.test.js#it(title('388', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-12]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:389",
+      "lane": "lane7",
+      "textSha": "7d460b7146ae4507",
+      "ref": "test:tests/trace/b39/lane7-measured-repeatability.test.js#it(title('389', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-12]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:391",
+      "lane": "lane7",
+      "textSha": "92392014797e4adb",
+      "ref": "test:tests/trace/b39/lane7-measured-repeatability.test.js#it(title('391', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-12]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:405",
+      "lane": "lane7",
+      "textSha": "a81ac88638f6ca5c",
+      "ref": "test:tests/trace/b39/lane7-measured-parity.test.js#it(title('405', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-12]",
+      "outcome": "keep-partial",
+      "auditNote": "Row's own grant-wait clauses verified real by reading and by the passing parts of the run (real waitForMemory seq-probe gate with real sleep, waitedMs>0 at the freeMb=60 crossing, own operationRef via captureResource, ungated boundary waitedMs 0, separate refs from the real 12-file work leg, measured grantRow with baseline 0 at op:grant-ungated) — but the shared parityDrive currently throws at the registry version-parity must() (npm view 5.2.82 vs worktree package.json 5.2.81) before returning the record. Keep partial until a green re-run on the aligned version; no binding rewrite needed.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-12:406",
+      "lane": "lane7",
+      "textSha": "8c5217a82ea7b7ce",
+      "ref": "test:tests/trace/b39/lane7-measured-parity.test.js#it(title('406', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-12]",
+      "outcome": "keep-partial",
+      "auditNote": "Data-scope separation is real (separate operationRefs for local timing vs registry, real npm view timed in its own scope, real partitionByWorkload refusal keeping the registry run out of the local comparison) and it PASSED at lane build time, but the exact-equality versionParity assertion (registryVersion === pkgVersion) now fails on the 5.2.82 registry bump vs the 5.2.81 worktree. Keep partial until the worktree version aligns with the published registry (or the batch's own publish matches), then re-run.",
+      "auditAgrees": true
+    },
+    {
+      "item": "V5-12:428",
+      "lane": "lane7",
+      "textSha": "46922d1e535b44a4",
+      "ref": "test:tests/trace/b39/lane7-measured-parity.test.js#it(title('428', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-12]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:430",
+      "lane": "lane7",
+      "textSha": "b0580ae381a52b11",
+      "ref": "test:tests/trace/b39/lane7-measured-parity.test.js#it(title('430', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-12]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-11:189",
+      "lane": "lane8",
+      "textSha": "3e75014c7373e127",
+      "ref": "test:tests/trace/b39/lane8-registry-v511.test.js#it(rowTitle('V5-11:189', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "basis": "Published candidate: 5.2.81.",
+      "outcome": "accepted",
+      "publishedVersion": "5.2.81"
+    },
+    {
+      "item": "V5-11:191",
+      "lane": "lane8",
+      "textSha": "914d8ebfe5ddc8c0",
+      "ref": "test:tests/trace/b39/lane8-registry-v511.test.js#it(rowTitle('V5-11:191', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "basis": "Published candidate: 5.2.81.",
+      "outcome": "accepted",
+      "publishedVersion": "5.2.81"
+    },
+    {
+      "item": "V5-11:192",
+      "lane": "lane8",
+      "textSha": "1ddf920521266843",
+      "ref": "test:tests/trace/b39/lane8-registry-v511.test.js#it(rowTitle('V5-11:192', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "basis": "Published candidate: 5.2.81.",
+      "outcome": "accepted",
+      "publishedVersion": "5.2.81"
+    },
+    {
+      "item": "V5-11:193",
+      "lane": "lane8",
+      "textSha": "8bcdcd7b055b357a",
+      "ref": "test:tests/trace/b39/lane8-registry-v511.test.js#it(rowTitle('V5-11:193', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "basis": "Published candidate: 5.2.81.",
+      "outcome": "accepted",
+      "publishedVersion": "5.2.81"
+    },
+    {
+      "item": "V5-11:196",
+      "lane": "lane8",
+      "textSha": "1541c049c87f3851",
+      "ref": "test:tests/trace/b39/lane8-registry-v511.test.js#it(rowTitle('V5-11:196', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "basis": "Published candidate: 5.2.81.",
+      "outcome": "accepted",
+      "publishedVersion": "5.2.81"
+    },
+    {
+      "item": "V5-11:197",
+      "lane": "lane8",
+      "textSha": "8b7b664a4ac1961a",
+      "ref": "test:tests/trace/b39/lane8-registry-v511.test.js#it(rowTitle('V5-11:197', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "basis": "Published candidate: 5.2.81.",
+      "outcome": "accepted",
+      "publishedVersion": "5.2.81"
+    },
+    {
+      "item": "V5-11:198",
+      "lane": "lane8",
+      "textSha": "d4204821fce82b6f",
+      "ref": "test:tests/trace/b39/lane8-registry-v511.test.js#it(rowTitle('V5-11:198', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "basis": "Published candidate: 5.2.81.",
+      "outcome": "accepted",
+      "publishedVersion": "5.2.81"
+    },
+    {
+      "item": "V5-11:199",
+      "lane": "lane8",
+      "textSha": "a6391a3c8df956f6",
+      "ref": "test:tests/trace/b39/lane8-registry-v511.test.js#it(rowTitle('V5-11:199', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "basis": "Published candidate: 5.2.81.",
+      "outcome": "accepted",
+      "publishedVersion": "5.2.81"
+    },
+    {
+      "item": "V5-11:200",
+      "lane": "lane8",
+      "textSha": "c8430b2b84f9adbd",
+      "ref": "test:tests/trace/b39/lane8-registry-v511.test.js#it(rowTitle('V5-11:200', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "basis": "Published candidate: 5.2.81.",
+      "outcome": "accepted",
+      "publishedVersion": "5.2.81"
+    },
+    {
+      "item": "V5-11:204",
+      "lane": "lane8",
+      "textSha": "6e90047fb570b3d8",
+      "ref": "test:tests/trace/b39/lane8-registry-v511.test.js#it(rowTitle('V5-11:204', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "basis": "Published candidate: 5.2.81.",
+      "outcome": "accepted",
+      "publishedVersion": "5.2.81"
+    },
+    {
+      "item": "V5-11:207",
+      "lane": "lane8",
+      "textSha": "03bb9283c47a3183",
+      "ref": "test:tests/trace/b39/lane8-registry-v511.test.js#it(rowTitle('V5-11:207', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "basis": "Published candidate: 5.2.81.",
+      "outcome": "accepted",
+      "publishedVersion": "5.2.81"
+    },
+    {
+      "item": "V5-11:223",
+      "lane": "lane8",
+      "textSha": "f5b9aaeb5897808c",
+      "ref": "test:tests/trace/b39/lane8-registry-v511.test.js#it(rowTitle('V5-11:223', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "basis": "Published candidate: 5.2.81.",
+      "outcome": "accepted",
+      "publishedVersion": "5.2.81"
+    },
+    {
+      "item": "V5-19:241",
+      "lane": "lane8",
+      "textSha": "7899affd916e3e30",
+      "ref": "test:tests/trace/b39/lane8-installed-v519.test.js#it(rowTitle('V5-19:241', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "basis": "Published candidate: 5.2.81.",
+      "outcome": "accepted",
+      "publishedVersion": "5.2.81"
+    },
+    {
+      "item": "V5-19:249",
+      "lane": "lane8",
+      "textSha": "981460ee3965b969",
+      "ref": "test:tests/trace/b39/lane8-installed-v519.test.js#it(rowTitle('V5-19:249', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "basis": "Published candidate: 5.2.81.",
+      "outcome": "accepted",
+      "publishedVersion": "5.2.81"
+    },
+    {
+      "item": "V5-19:250",
+      "lane": "lane8",
+      "textSha": "5348dacf00606fb9",
+      "ref": "test:tests/trace/b39/lane8-installed-v519.test.js#it(rowTitle('V5-19:250', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "basis": "Published candidate: 5.2.81.",
+      "outcome": "accepted",
+      "publishedVersion": "5.2.81"
+    },
+    {
+      "item": "V5-19:252",
+      "lane": "lane8",
+      "textSha": "59f2f9b84b69de23",
+      "ref": "test:tests/trace/b39/lane8-installed-v519.test.js#it(rowTitle('V5-19:252', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "basis": "Published candidate: 5.2.81.",
+      "outcome": "accepted",
+      "publishedVersion": "5.2.81"
+    },
+    {
+      "item": "V5-19:253",
+      "lane": "lane8",
+      "textSha": "77b7c01fba0d5789",
+      "ref": "test:tests/trace/b39/lane8-installed-v519.test.js#it(rowTitle('V5-19:253', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "basis": "Published candidate: 5.2.81.",
+      "outcome": "accepted",
+      "publishedVersion": "5.2.81"
+    },
+    {
+      "item": "V5-19:254",
+      "lane": "lane8",
+      "textSha": "bfb682a1e7528019",
+      "ref": "test:tests/trace/b39/lane8-installed-v519.test.js#it(rowTitle('V5-19:254', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "basis": "Published candidate: 5.2.81.",
+      "outcome": "accepted",
+      "publishedVersion": "5.2.81"
+    },
+    {
+      "item": "V5-19:255",
+      "lane": "lane8",
+      "textSha": "aa3f4e1a9b91ae55",
+      "ref": "test:tests/trace/b39/lane8-installed-v519.test.js#it(rowTitle('V5-19:255', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "basis": "Published candidate: 5.2.81.",
+      "outcome": "accepted",
+      "publishedVersion": "5.2.81"
+    },
+    {
+      "item": "V5-19:256",
+      "lane": "lane8",
+      "textSha": "f0a791b44bc60adc",
+      "ref": "test:tests/trace/b39/lane8-installed-v519.test.js#it(rowTitle('V5-19:256', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "basis": "Published candidate: 5.2.81.",
+      "outcome": "accepted",
+      "publishedVersion": "5.2.81"
+    }
+  ]
+}
