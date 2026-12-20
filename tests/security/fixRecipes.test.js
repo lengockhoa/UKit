@@ -69,7 +69,11 @@ describe('fix recipes', () => {
     expect(RULE_FIXES['open-redirect']).not.toMatch(/location\.origin/);
     expect(CHECK_FIXES['SUP-TLS']).toMatch(/trusted CA/);
     expect(CHECK_FIXES['SES-CLIENT-EXPOSURE']).toMatch(/false positive/);
-    expect(RULE_FIXES['script-no-sri']).toMatch(/curl -fsSL -o lib\.js URL &&/);
+    // SRI: download to a temp file (never a project file), prose kept out of the shell commands, hash that same file.
+    const sri = RULE_FIXES['script-no-sri'];
+    expect(sri).toMatch(/curl -fsSL -o \/tmp\/sri-check\.js URL \(stop if this fails\)/);
+    expect(sri).toMatch(/openssl dgst -sha384 -binary \/tmp\/sri-check\.js \| openssl base64 -A\./);
+    expect(sri).not.toMatch(/-o lib\.js|&& check|curl -fsSL URL \|/);
     expect(RULE_FIXES['proxy-cors-reflect']).toMatch(/http \{\} block/);
   });
 
