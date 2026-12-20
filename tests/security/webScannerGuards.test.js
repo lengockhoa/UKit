@@ -82,6 +82,20 @@ describe('web-scanner rules: safe idioms silent, real variants caught', () => {
       const t = Date.now(); await scan();
       expect(Date.now() - t).toBeLessThan(3000);
     }
+    // thousands of distinct CDN URLs (one line and many lines): bounded work and at most 200 findings per file
+    for (const sep of ['', '\n']) {
+      let html = ''; for (let i = 0; html.length < 600000; i++) html += `<script src="//c${i}.example.com/${i}.js"></script>${sep}`;
+      w('web/page.html', html);
+      const t = Date.now(); const sri = (await scan()).filter((f) => f.ruleId === 'script-no-sri');
+      expect(Date.now() - t).toBeLessThan(3000);
+      expect(sri.length).toBe(200);
+      expect(sri.every((f) => f.snippet.length <= 450)).toBe(true);
+    }
+  });
+
+  it('data-src / data-href attributes are not the loaded URL', async () => {
+    w('web/lazy.html', '<script data-src="https://cdn.example.com/a.js" src="/local.js"></script>\n<link rel="stylesheet" data-href="https://cdn.example.com/a.css" href="/a.css">\n');
+    expect(await idsIn('web/lazy.html')).not.toContain('script-no-sri');
   });
 
   it('nginx guarded reflection is low confidence; HSTS possibly in an include is low confidence; explicit Vue map setting is not "by default"', async () => {

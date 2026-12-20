@@ -204,14 +204,15 @@ function configFindings(ctx) {
   // third-party <script>/<link stylesheet> without Subresource Integrity (Burp "Cross-domain script include");
   // one finding per distinct URL (generated pages repeat the same tag hundreds of times)
   const sri = new Map();
-  const SRI_START = /<(script|link)\b/gi; const SRI_URL = /\b(src|href)\s*=\s*["']?((?:https?:)?\/\/([^/"'\s>]+)[^"'\s>]*)/gi;
+  const SRI_START = /<(script|link)\b/gi; const SRI_URL = /(?<![\w-])(src|href)\s*=\s*["']?((?:https?:)?\/\/([^/"'\s>]+)[^"'\s>]*)/gi;
   for (const f of d.files || []) if (/\.(?:html?|vue|ejs|hbs|njk|j2|jinja2?|twig|php|erb|cshtml|jsp)$/i.test(f) && !/(^|\/)(?:node_modules|tests?|__tests__|e2e|fixtures?|coverage)\//i.test(f)) {
     const t = rd(f); if (!/<(?:script|link)\b/i.test(t)) continue;
     // blank out HTML comments (keep offsets/newlines), then check every tag on its own — several per line or one tag over several lines
     const parts = []; let i = 0;
     for (let a = t.indexOf('<!--'); a !== -1; a = t.indexOf('<!--', i)) { const b = t.indexOf('-->', a + 4); const e = b === -1 ? t.length : b + 3; parts.push(t.slice(i, a), t.slice(a, e).replace(/[^\n]/g, ' ')); i = e; }
     parts.push(t.slice(i)); const nc = parts.join('');
-    let gt = -1;
+    // everything below is amortised linear in the file: cached next '>', running line counter, bounded snippet, capped distinct URLs per file
+    let gt = -1; let nl = nc.indexOf('\n'); let line = 1; let lineStart = 0; let fresh = 0;
     for (const s of nc.matchAll(SRI_START)) {
       if (gt < s.index) gt = nc.indexOf('>', s.index); if (gt === -1) break; // no closing '>' anywhere after: done
       if (gt - s.index > 4000) continue;
@@ -221,8 +222,10 @@ function configFindings(ctx) {
       if (!u || /\bintegrity\s*=/i.test(tag) || /^fonts\.(?:googleapis|gstatic)\.com$/i.test(u[3])) continue;
       const url = u[2]; const e = sri.get(url);
       if (e) { e.count++; continue; }
-      const n = nc.slice(0, s.index).split('\n').length;
-      sri.set(url, { f, n, l: (t.split('\n')[n - 1] || tag).trim(), kind: script ? 'script' : 'stylesheet', host: u[3], count: 1 });
+      if (++fresh > 200) continue; // pathological/generated page: first 200 distinct URLs per file are enough to act on
+      while (nl !== -1 && nl < s.index) { line++; lineStart = nl + 1; nl = nc.indexOf('\n', nl + 1); }
+      const lo = Math.max(lineStart, s.index - 150); const win = t.slice(lo, s.index + 300); const cut = win.indexOf('\n', s.index - lo);
+      sri.set(url, { f, n: line, l: (cut === -1 ? win : win.slice(0, cut)).trim(), kind: script ? 'script' : 'stylesheet', host: u[3], count: 1 });
     }
   }
   for (const e of sri.values()) add('script-no-sri', 'SUP-INTEGRITY', `third-party ${e.kind} from ${clean(e.host, 80)} without integrity= (self-host or add SRI)${e.count > 1 ? ` — ${e.count} occurrences` : ''}`, 'low', 'high', e.f, e.n, e.l, 'CWE-829');
