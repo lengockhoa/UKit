@@ -232,7 +232,7 @@ async function scan(ctx, { depth, files = null, mode = 'scan' } = {}) {
     partial, gate, disagreements: ag.count, semanticReviewer: SEMANTIC, findings: out.findings, coverage, providers: results, skipped, warnings: ctx.warn.slice(0, 20),
     intel: { id: intel.id, digest: intelDigest(intel), takenAt: intel.takenAt, complete: intel.complete, stale: intel.stale, sources: arr(intel.sources).map((s) => ({ name: s.name, ok: s.ok, fresh: s.fresh, error: s.error })) },
     inventory: { components: arr(inventory.components).length, gaps: arr(inventory.gaps) },
-    proposal: { classes: out.proposal.classes, batches: gateBatches.map((b, i) => ({ id: b.id, status: b.status, ownerBrief: out.proposal.batches[i].ownerBrief, hash: out.proposal.batches[i].hash, class: out.proposal.batches[i].class, files: out.proposal.batches[i].files })), coreSecurityTasks: out.proposal.coreSecurityTasks, nonSecurity: out.proposal.nonSecurity },
+    proposal: { classes: out.proposal.classes, batches: gateBatches.map((b, i) => ({ id: b.id, status: b.status, ownerBrief: out.proposal.batches[i].ownerBrief, hash: out.proposal.batches[i].hash, class: out.proposal.batches[i].class, files: out.proposal.batches[i].files, ...(out.proposal.batches[i].fixes ? { fixes: out.proposal.batches[i].fixes } : {}) })), coreSecurityTasks: out.proposal.coreSecurityTasks, nonSecurity: out.proposal.nonSecurity },
     binding: gateInput.evidenceBinding, limitations: ['Repository evidence only; never a claim of absolute security or production state.'],
   };
   saveState(root, report, scanner, st, gateInput.evidenceBinding);
@@ -255,7 +255,7 @@ function buildGateInput(ctx, { all, coverage, intel, inventory, results, depth, 
 function classify(ctx, all, discovery) {
   const adapt = (f) => {
     const dep = f.package ? { ecosystem: f.package.ecosystem, name: f.package.name, from: f.package.version, to: arr(f.package.fixedIn)[0] ?? null } : undefined;
-    return { id: f.id, status: f.status, kind: f.kind, title: f.title, file: f.location?.file ?? null, dep, depFiles: f.package && f.location?.file ? [f.location.file] : [], coverage: f.package && !dep.to ? 'unavailable' : undefined, behavior: f.behavior };
+    return { id: f.id, status: f.status, kind: f.kind, title: f.title, file: f.location?.file ?? null, line: f.location?.line ?? null, remediation: f.remediation || null, dep, depFiles: f.package && f.location?.file ? [f.location.file] : [], coverage: f.package && !dep.to ? 'unavailable' : undefined, behavior: f.behavior };
   };
   const live = all.filter((f) => F.OPEN_STATUSES.includes(f.status) || f.kind === 'non-security' && !['verified', 'false-positive'].includes(f.status));
   const proposal = B.proposeBatches(live.map(adapt), { root: ctx.root });
@@ -544,7 +544,7 @@ async function runBatch(ctx, args, latest) {
     case 'propose': {
       if (!latest) { ctx.out('Run a scan first.\n'); return 2; }
       const p = latest.proposal.batches;
-      j(ctx, latest.proposal, p.length ? p.map((b) => `${b.id} class ${b.class} hash ${b.hash} ${b.status}\n  edit: ${b.files.modify.join(', ') || '-'}  new tests: ${b.files.create.join(', ') || '-'}`).join('\n') : 'No A/B batches proposed.'); return 0;
+      j(ctx, latest.proposal, p.length ? p.map((b) => `${b.id} class ${b.class} hash ${b.hash} ${b.status}\n  edit: ${b.files.modify.join(', ') || '-'}  new tests: ${b.files.create.join(', ') || '-'}${(b.fixes || []).map((x) => `\n  fix ${x.id}${x.file ? ` (${x.file}${x.line ? `:${x.line}` : ''})` : ''}: ${x.fix.replace(/\s+/g, ' ')}`).join('')}`).join('\n') : 'No A/B batches proposed.'); return 0;
     }
     case 'approve': {
       if (!id) return 4; const b = B.getBatch(root, id); if (!b) { ctx.out('unknown batch\n'); return 4; }

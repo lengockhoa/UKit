@@ -49,6 +49,7 @@ const coreTask = (f, why, cls) => ({
   protectedInvariants: ['public signatures unchanged', 'existing behaviour (incl. known defects) unchanged outside the security fix'],
   compat: f.compat || 'owner must confirm compatibility impact',
   verification: ['characterization tests before/after', 'security regression test that fails before the fix'],
+  ...(f.remediation ? { suggestedFix: f.remediation } : {}),
 });
 
 /** findings -> {batches, classes:{A..E}, coreSecurityTasks, nonSecurity, unverified}. Never writes. */
@@ -77,10 +78,12 @@ export function proposeBatches(findings, { root, registry } = {}) {
       for (const k of Object.keys(bc)) if (Array.isArray(f.behavior?.[k])) bc[k].push(...f.behavior[k]);
     }
     const ids = list.map((f) => f.id).sort();
+    // per-finding source-level recipe (fixes.mjs) carried to the edit step; guidance only, adapted to the project
+    const fixes = list.filter((f) => f.remediation).map((f) => ({ id: f.id, file: f.file ? normalizeRel(f.file) : null, line: f.line ?? null, fix: String(f.remediation) })).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
     const b = {
       id: `batch-${cls}-${sha(ids.join('|')).slice(0, 8)}`, findingIds: ids, class: cls,
       files: { modify: [...modify].filter(Boolean).sort(), create: [...create].filter(Boolean).sort() },
-      depOps, allowMajor: false, majorBlocked: depOps.filter(isMajorUpgrade).map((o) => o.name),
+      depOps, ...(fixes.length ? { fixes } : {}), allowMajor: false, majorBlocked: depOps.filter(isMajorUpgrade).map((o) => o.name),
       behaviorChanges: bc,
       verification: ['re-run the detecting scanner on the changed files (no suppression)', 'security regression test + characterization tests', 'validateBatch ok'],
       rollback: 'rollbackBatch restores only batch-owned files from baseline copies',
