@@ -62,11 +62,29 @@ export async function probe(url, opts = {}) {
   const srv = `${h.get('server') || ''} ${h.get('x-powered-by') || ''}`;
   if (/\d+\.\d+/.test(srv)) f('version-disclosure', 'SUP-PROXY', 'Server version disclosed', 'low', 'high', `Server/X-Powered-By: ${cl(srv.trim(), 100)}`);
 
-  const cors = await get(first.url, { origin: 'https://ukit-probe.invalid' }, 'HEAD');
+  // CORS: arbitrary origin first; only when that is refused, try the subtler trusts Burp reports
+  // (plain-http scheme of the same host, any subdomain, the opaque `null` origin). GET, like a browser.
+  const host = new URL(first.url).hostname;
+  const corsCheck = async (origin) => { const r = await get(first.url, { origin }); if (!r) return null; const rh = r.res.headers; return { ao: rh.get('access-control-allow-origin'), ac: (rh.get('access-control-allow-credentials') || '').toLowerCase() === 'true' }; };
+  const cors = await corsCheck('https://ukit-probe.invalid');
   if (cors) {
-    const ao = cors.res.headers.get('access-control-allow-origin'); const ac = (cors.res.headers.get('access-control-allow-credentials') || '').toLowerCase() === 'true';
+    const { ao, ac } = cors;
     if (ao === 'https://ukit-probe.invalid') f('cors-reflect', 'SES-CORS', ac ? 'CORS reflects arbitrary origin with credentials' : 'CORS reflects arbitrary origin', ac ? 'high' : 'medium', 'high', 'Access-Control-Allow-Origin reflected the probe origin');
     else if (ao === '*' && ac) f('cors-wildcard-creds', 'SES-CORS', 'CORS wildcard with credentials', 'medium', 'medium', 'Allow-Origin * with Allow-Credentials true');
+    else if (ao !== '*') {
+      for (const [id, origin, title] of [['cors-subdomain-trusted', `https://ukit-probe.${host}`, 'CORS trusts every subdomain'], ['cors-unencrypted-origin', `http://${host}`, 'CORS trusts the plain-http origin'], ['cors-null-origin', 'null', 'CORS trusts the null origin']]) {
+        if (id === 'cors-unencrypted-origin' && !https) continue;
+        const r = await corsCheck(origin); if (!r) break;
+        if (r.ao === origin) f(id, 'SES-CORS', r.ac ? `${title} with credentials` : title, r.ac ? 'high' : 'medium', 'high', `Access-Control-Allow-Origin echoed ${cl(origin, 80)}`);
+      }
+    }
+  }
+  // public source maps expose the original front-end source (Burp "Source code disclosure")
+  const js = /<script\b[^>]*\bsrc\s*=\s*["']([^"'#?]+\.js)(?:\?[^"']*)?["']/i.exec(main.body || '')?.[1];
+  if (js) {
+    let mapUrl = null; try { const u = new URL(js, main.url); if (u.origin === new URL(main.url).origin) mapUrl = `${u.toString()}.map`; } catch { /* ignore */ }
+    const sm = mapUrl ? await get(mapUrl, {}, 'HEAD') : null;
+    if (sm && sm.res.status === 200 && !/text\/html/i.test(sm.res.headers.get('content-type') || '')) f('sourcemap-exposed', 'SES-CLIENT-EXPOSURE', 'JavaScript source map publicly served', 'medium', 'high', `source map reachable for ${cl(new URL(mapUrl).pathname, 120)}`);
   }
   const rnd = `/${crypto.randomBytes(8).toString('hex')}`;
   const nf = await get(new URL(rnd, first.url).toString());

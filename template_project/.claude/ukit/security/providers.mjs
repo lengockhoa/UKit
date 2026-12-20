@@ -78,7 +78,7 @@ const SAST = [
   ['py-shell-true', 'INJ-CMD', 'subprocess with shell=True', 'high', 'medium', /subprocess\.\w+\([^)]*shell\s*=\s*True/, 'CWE-78', /\.py$/],
   ['py-os-system', 'INJ-CMD', 'os.system call', 'medium', 'medium', /\bos\.(?:system|popen)\s*\(/, 'CWE-78', /\.py$/],
   ['sql-concat', 'INJ-SQL', 'SQL built by concatenation/interpolation', 'high', 'medium', new RegExp(String.raw`\b(?:query|execute|raw|whereRaw|queryRawUnsafe|executeQuery|exec)\s*\(\s*(?:` + '`[^`]*\\$\\{|f["\'][^"\']*\\{|["\'][^"\']*(?:select|insert|update|delete)[^"\']*["\']\\s*(?:\\+|%))', 'i'), 'CWE-89', /\.(js|ts|mjs|py|go|php|java|rb)$/],
-  ['xss-innerhtml', 'INJ-XSS', 'HTML injection sink (innerHTML/dangerouslySetInnerHTML/v-html/document.write)', 'medium', 'medium', /\.innerHTML\s*=|dangerouslySetInnerHTML|v-html\s*=|document\.write\s*\(/, 'CWE-79', /\.(js|ts|jsx|tsx|vue|html|svelte)$/],
+  ['xss-innerhtml', 'INJ-XSS', 'HTML injection sink (innerHTML/dangerouslySetInnerHTML/v-html/document.write)', 'medium', 'medium', /\.innerHTML\s*=|dangerouslySetInnerHTML|v-html\s*=|document\.write\s*\(/, 'CWE-79', /\.(js|ts|jsx|tsx|vue|html|svelte)$/, { skipIf: ['dom-source-to-sink'] }],
   ['py-yaml-load', 'INJ-DESER', 'yaml.load without SafeLoader', 'high', 'medium', /yaml\.load\s*\((?![^)]*Safe(?:Loader)?)/, 'CWE-502', /\.py$/],
   ['py-pickle', 'INJ-DESER', 'pickle.loads', 'high', 'medium', /\bpickle\.loads?\s*\(/, 'CWE-502', /\.py$/],
   ['php-unserialize', 'INJ-DESER', 'unserialize()', 'high', 'medium', /\bunserialize\s*\(/, 'CWE-502', /\.php$/],
@@ -86,7 +86,6 @@ const SAST = [
   ['weak-hash-password', 'DAT-WEAK-CRYPTO', 'MD5/SHA1 near password', 'medium', 'low', /(?:md5|sha1)\b.*passw|passw.*\b(?:md5|sha1)\b/i, 'CWE-328', /\.(js|ts|py|php|java|rb|go)$/],
   ['math-random-token', 'DAT-WEAK-CRYPTO', 'Math.random near token/secret', 'medium', 'low', /(?:token|secret|nonce|session).*Math\.random|Math\.random.*(?:token|secret|nonce|session)/i, 'CWE-330', /\.(js|ts|jsx|tsx)$/],
   ['tls-verify-off', 'DAT-TRANSPORT', 'TLS verification disabled', 'high', 'high', /verify\s*=\s*False|rejectUnauthorized\s*:\s*false|InsecureSkipVerify\s*:\s*true|NODE_TLS_REJECT_UNAUTHORIZED\s*=\s*["']?0/, 'CWE-295', /\.(js|ts|py|go|java|rb|php|mjs)$/],
-  ['cors-wildcard-credentials', 'SES-CORS', 'CORS wildcard origin with credentials', 'medium', 'medium', /origin\s*:\s*["']\*["'][^\n]*credentials\s*:\s*true|credentials\s*:\s*true[^\n]*origin\s*:\s*["']\*["']/, 'CWE-942', /\.(js|ts|mjs)$/],
   ['jwt-decode-noverify', 'ACC-JWT-OAUTH', 'JWT decoded/accepted without verification', 'high', 'medium', /jwt\.decode\s*\(|algorithms?\s*[:=]\s*\[?\s*["']none["']|verify_signature["']?\s*:\s*False|ignoreExpiration\s*:\s*true/i, 'CWE-347', /\.(js|ts|py|java|rb|php|go)$/],
   ['open-redirect', 'SES-OPEN-REDIRECT', 'redirect target from request', 'medium', 'medium', new RegExp(String.raw`\bres\.redirect\s*\(\s*` + IN), 'CWE-601', /\.(js|ts|mjs)$/],
   ['fs-request-path', 'API-PATH-TRAVERSAL', 'filesystem call using request value', 'high', 'medium', new RegExp(String.raw`\bfs\.\w+\s*\([^)]*` + IN + '|' + String.raw`\bpath\.(?:join|resolve)\s*\([^)]*` + IN), 'CWE-22', /\.(js|ts|mjs)$/],
@@ -97,17 +96,58 @@ const SAST = [
   ['mass-assignment', 'ACC-BOPLA', 'request body spread into model/update', 'medium', 'low', /(?:create|update|updateOne|findOneAndUpdate|set)\s*\(\s*(?:\{\s*\.\.\.)?req\.body\b/, 'CWE-915', /\.(js|ts|mjs)$/],
   ['cookie-insecure', 'SES-COOKIE', 'cookie flags disabled', 'medium', 'medium', /(?:secure|httpOnly|http_only)\s*:\s*false|SESSION_COOKIE_SECURE\s*=\s*False/, 'CWE-614', /\.(js|ts|py|java|rb)$/],
 ];
+// Web-scanner (Burp/ZAP) issue classes caught at the source. Optional 9th element (opts):
+//   near+before/after: another line within the window must also match · fileHas: whole file must match ·
+//   skipFile: path exclusion · skipIf: drop this hit when one of these rules fired on the same line.
+const URL_SRC = String.raw`(?:(?:window\.|document\.)?location\.(?:href|hash|search|pathname)\b|document\.(?:URL|documentURI|referrer|baseURI)\b|window\.name\b|URLSearchParams\s*\(\s*(?:window\.)?location|\$?route\.(?:query|params|fullPath)\b)`;
+const NON_TEST = /(?:^|\/)(?:tests?|__tests__|spec|e2e|fixtures?|mocks?)\/|\.(?:test|spec|stories)\.[cm]?[jt]sx?$/i;
+const SQL_SHAPE = String.raw`\b(?:select\b[^"\x60]*?\bfrom|insert\s+into|update\s+[\w."\x60\[\]]+\s+set|delete\s+from)\b`;
+// value position inside SQL text ('…' literal, = / IN / LIKE operand); identifiers like {schema}/{table} are not values
+const SQL_VAL = String.raw`(?:'|=\s*|\b(?:in|like)\s*\(?\s*'?)`;
+const NOT_IDENT = String.raw`(?!(?:\w*schema|\w*table\w*|db|tbl)\})`;
+const CORS_WILD = /allow_origins\s*=\s*\[\s*["']\*["']|\b\w*origins?\w*\s*[:=]\s*\[\s*["']\*["']\s*\]|\borigins?\s*[:=]\s*(?:["']\*["']|true\b)|AllowAnyOrigin\s*\(|(?:allowedOrigins|addAllowedOrigin|allowedOriginPatterns)\s*\(\s*["']\*["']|setAllowed(?:Origins|OriginPatterns)\s*\(\s*(?:List\.of|Arrays\.asList|Collections\.singletonList)\s*\(\s*["']\*["']|AllowOrigins\s*:\s*\[\]string\s*\{\s*"\*"|CORS_(?:ORIGIN_ALLOW_ALL|ALLOW_ALL_ORIGINS)\s*=\s*True/;
+const CORS_CREDS = /allow_credentials\s*=\s*True|\bcredentials\s*:\s*true|supports_credentials\s*=\s*True|(?:allowCredentials|setAllowCredentials)\s*\(\s*true|AllowCredentials\s*(?:\(\s*\)|:\s*true)|CORS_ALLOW_CREDENTIALS\s*=\s*True|allowCredentials\s*=\s*["']?true/;
+const WEB_FILES = /\.(js|ts|mjs|cjs|py|java|kt|go|cs|rb|php)$/;
+const DOM_FILES = /\.(js|ts|jsx|tsx|mjs|vue|svelte|html)$/;
+const WEB_SAST = [
+  ['cors-wildcard-credentials', 'SES-CORS', 'CORS any-origin with credentials (frameworks reflect the caller Origin)', 'high', 'medium', CORS_WILD, 'CWE-942', WEB_FILES, { near: CORS_CREDS, before: 25, after: 25 }],
+  ['cors-flask-credentials', 'SES-CORS', 'Flask-CORS supports_credentials without an origins allowlist (reflects any Origin)', 'high', 'medium', /\bCORS\s*\(\s*\w+(?![^)]*\borigins\s*=)[^)]*supports_credentials\s*=\s*True/, 'CWE-942', /\.py$/],
+  ['cors-reflect-origin', 'SES-CORS', 'CORS Access-Control-Allow-Origin reflects the request Origin / allows every origin', 'high', 'medium', /Access-Control-Allow-Origin[^\n]{0,40}?(?:\breq(?:uest)?\b|\bctx\b|\br\b|\$_SERVER)[^\n]{0,60}?origin|allow_origin_regex\s*=\s*r?["']\^?(?:https?:\/\/)?\.[*+]\$?["']|SetIsOriginAllowed\s*\(\s*\(?\s*\w*\s*\)?\s*=>\s*true|AllowOriginFunc\s*:\s*func\s*\([^)]*\)\s*bool\s*\{\s*return\s+true|\borigin\s*:\s*(?:function\b|\([^)]*\)\s*=>|\w+\s*=>)[^\n]*(?:cb|callback|next|done)\s*\(\s*null\s*,\s*true\s*\)/i, 'CWE-942', WEB_FILES, { skipIf: ['cors-wildcard-credentials'] }],
+  ['cors-unencrypted-origin', 'SES-CORS', 'CORS allowlist trusts a plain-http origin', 'medium', 'low', /(?:allow_origins|origins|allowedOrigins|AllowOrigins|addAllowedOrigin|setAllowedOrigins|CORS_ALLOWED_ORIGINS|CORS_ORIGIN_WHITELIST|\borigin\s*:)[^\n]*["']http:\/\/(?!localhost\b|127\.|0\.0\.0\.0|\[::1\])[^"']+["']/i, 'CWE-942', WEB_FILES, { skipFile: NON_TEST }],
+  ['sql-string-build', 'INJ-SQL', 'SQL value built with f-string/format/%/template/concatenation', 'high', 'medium', new RegExp(String.raw`\bf(?:"""|'''|"|')[^\n]*` + SQL_SHAPE + String.raw`[^\n]*` + SQL_VAL + String.raw`\{` + NOT_IDENT + String.raw`|"[^"]*` + SQL_SHAPE + String.raw`[^"]*` + SQL_VAL + String.raw`(?:"\s*\+\s*[A-Za-z_$]|%[sd][^"]*"\s*%\s*[\w(]|\{\w*\}[^"]*"\s*\.format\s*\()|'[^']*` + SQL_SHAPE + String.raw`[^']*(?:=\s*|\b(?:in|like)\s*\(?\s*)'\s*\+\s*[A-Za-z_$]|\x60[^\x60]*` + SQL_SHAPE + String.raw`[^\x60]*` + SQL_VAL + String.raw`\$\{`, 'i'), 'CWE-89', WEB_FILES, { skipIf: ['sql-concat'], skipFile: NON_TEST }],
+  ['sql-fstring-block', 'INJ-SQL', 'SQL value interpolated inside a multi-line f-string', 'high', 'medium', new RegExp(String.raw`\b(?:where|and|or|set|values|having|on)\b[^\n]*` + SQL_VAL + String.raw`\{` + NOT_IDENT, 'i'), 'CWE-89', /\.py$/, { near: /\bf(?:"""|''')/, before: 10, after: 0, skipIf: ['sql-string-build', 'sql-concat'], skipFile: NON_TEST }],
+  ['mybatis-dollar', 'INJ-SQL', 'MyBatis ${} string substitution in SQL (use #{} binding)', 'high', 'medium', /\$\{[^}]+\}/, 'CWE-89', /\.(xml|java|kt)$/, { fileHas: /<mapper\b|<(?:select|insert|update|delete)\s+id=|@(?:Select|Update|Insert|Delete)\s*\(/ }],
+  ['dom-storage-manipulation', 'SES-BROWSER-STORAGE', 'URL-controlled value written to local/sessionStorage (DOM storage manipulation)', 'medium', 'medium', new RegExp(String.raw`(?:local|session)Storage(?:\.setItem\s*\(|\[[^\]]+\]\s*=)[^\n]*` + URL_SRC), 'CWE-20', DOM_FILES, { skipFile: NON_TEST }],
+  ['dom-source-to-sink', 'INJ-XSS', 'URL-controlled value reaches an HTML/JS sink (DOM XSS)', 'high', 'medium', new RegExp(String.raw`(?:\.(?:inner|outer)HTML\s*=|insertAdjacentHTML\s*\(|document\.write(?:ln)?\s*\(|\beval\s*\(|new\s+Function\s*\(|\.html\s*\()[^\n]*` + URL_SRC), 'CWE-79', DOM_FILES, { skipFile: NON_TEST }],
+  ['dom-open-redirect', 'SES-OPEN-REDIRECT', 'navigation target taken from the URL (DOM open redirect)', 'medium', 'medium', new RegExp(String.raw`(?:(?:window\.|document\.)?location(?:\.href)?\s*=(?!=)|location\.(?:assign|replace)\s*\(|window\.open\s*\()[^\n;]*(?:\$?route\.query|URLSearchParams|location\.(?:hash|search))`), 'CWE-601', DOM_FILES, { skipFile: NON_TEST }],
+  ['private-ip-client', 'SES-CLIENT-EXPOSURE', 'private/internal IP address shipped in client code', 'low', 'medium', /["'\x60=]\s*(?:https?:\/\/)?(?:10\.\d{1,3}|192\.168|172\.(?:1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3}\b/, 'CWE-200', /\.(vue|jsx|tsx|svelte|html)$|(?:^|\/)(?:frontend|client|web|webapp|public|static|src\/(?:views|components|pages|api|services|store|router|utils|config|plugins))\/.*\.(?:js|ts|mjs)$|(?:^|\/)\.env(?:\.[\w-]+)?$/, { skipFile: NON_TEST }],
+  ['sourcemap-prod', 'SES-CLIENT-EXPOSURE', 'production build publishes source maps (original source disclosure)', 'medium', 'high', /productionSourceMap\s*:\s*true|productionBrowserSourceMaps\s*:\s*true|\bsourcemap\s*:\s*(?:true|["'](?:inline|hidden)["'])|devtool\s*:\s*["'](?:inline-|eval-|cheap-(?:module-)?)?source-map["']|GENERATE_SOURCEMAP\s*=\s*true/i, 'CWE-540', /(?:^|\/)(?:vue|vite|next|nuxt|webpack(?:\.[\w-]+)?|rollup|craco)\.config\.(?:js|ts|mjs|cjs)$|(?:^|\/)\.env(?:\.production)?$/, { skipFile: /(?:^|[./-])dev(?:elopment)?[./-]/i }],
+  ['csrf-disabled', 'SES-CSRF', 'CSRF protection disabled/exempted (safe only for pure bearer-token APIs without cookies)', 'medium', 'low', /\.csrf\s*\(\s*\)\s*\.disable\s*\(|\bcsrf\s*\(\s*(?:AbstractHttpConfigurer::disable|(\w+)\s*->\s*\1\.disable\s*\(\s*\))|@csrf_exempt\b|\bWTF_CSRF_ENABLED\s*=\s*False|skip_(?:before_action|forgery_protection)\b[^\n]*verify_authenticity_token|\bskip_forgery_protection\b|\[IgnoreAntiforgeryToken/, 'CWE-352', /\.(java|kt|py|rb|cs)$/, { skipFile: NON_TEST }],
+  ['cookie-samesite-none', 'SES-COOKIE', 'cookie sent cross-site (SameSite=None) — needs CSRF tokens', 'low', 'medium', /same_?site\s*[:=]\s*["']?none\b|SameSite=None|SameSiteMode\.None|sameSite\s*\(\s*["']None/i, 'CWE-1275', WEB_FILES, { skipFile: NON_TEST }],
+];
+SAST.push(...WEB_SAST);
 const builtinSast = {
   id: 'builtin-sast', label: 'UKit builtin SAST (pattern rules)', caps: ['sast'], license: 'MIT', maintained: true, network: 'none', defaultEnabled: true, depth: 'quick', builtin: true,
   async version() { return 'builtin-1'; },
   async run(ctx) {
     const out = [];
     for (const [rel, text] of textFiles(ctx)) {
-      const rules = SAST.filter((r) => r[7].test(rel)); if (!rules.length) continue;
+      const rules = SAST.filter((r) => r[7].test(rel) && !r[8]?.skipFile?.test(rel) && (!r[8]?.fileHas || r[8].fileHas.test(text))); if (!rules.length) continue;
       const lines = text.split('\n');
       for (let i = 0; i < lines.length; i++) {
         const l = lines[i]; if (l.length > 1000) continue;
-        for (const [ruleId, category, title, severity, confidence, re, cwe] of rules) if (re.test(l)) out.push(raw('builtin-sast', { ruleId, category, title, severity, confidence, file: rel, line: i + 1, snippet: lineSnippet(l), cwe: [cwe], message: title }));
+        const hits = [];
+        for (const r of rules) {
+          const o = r[8];
+          if (!r[5].test(l)) continue;
+          if (o?.near) { let ok = false; for (let j = Math.max(0, i - (o.before ?? 0)); j <= Math.min(lines.length - 1, i + (o.after ?? 0)) && !ok; j++) ok = lines[j].length <= 1000 && o.near.test(lines[j]); if (!ok) continue; }
+          hits.push(r);
+        }
+        const fired = new Set(hits.map((r) => r[0]));
+        for (const [ruleId, category, title, severity, confidence, , cwe, , o] of hits) {
+          if (o?.skipIf?.some((x) => fired.has(x))) continue;
+          out.push(raw('builtin-sast', { ruleId, category, title, severity, confidence, file: rel, line: i + 1, snippet: lineSnippet(l), cwe: [cwe], message: title }));
+        }
       }
     }
     return out;
@@ -146,6 +186,8 @@ function configFindings(ctx) {
       let j; try { j = JSON.parse(rd(m)); } catch { continue; }
       for (const k of ['preinstall', 'install', 'postinstall', 'prepare']) { const s = j.scripts?.[k]; if (typeof s === 'string' && /\b(?:curl|wget)\b|https?:\/\/|node\s+-e\b|\|\s*(?:ba)?sh/.test(s)) add('npm-lifecycle-remote', 'SUP-LIFECYCLE', `${k} script downloads or evals code`, 'high', 'medium', m, 1, `${k}: ${s}`.slice(0, 200), 'CWE-506'); }
       for (const [n, v] of Object.entries({ ...j.dependencies, ...j.devDependencies })) if (/^(?:git\+|git:|https?:|github:)/.test(String(v))) add('dep-nonregistry-source', 'SUP-INTEGRITY', `dependency ${clean(n, 80)} from non-registry source`, 'medium', 'high', m, 1, undefined, 'CWE-829');
+      if (j.devDependencies?.['@vue/cli-service'] || j.dependencies?.['@vue/cli-service']) { const dir = path.dirname(m); const vc = ['vue.config.js', 'vue.config.cjs', 'vue.config.mjs', 'vue.config.ts'].map((x) => (dir === '.' ? x : `${dir}/${x}`)).find((x) => fs.existsSync(path.join(ctx.root, x)));
+        if (!/productionSourceMap\s*:\s*(?:false|process\.env)/.test(vc ? rd(vc) : '')) add('vue-cli-default-sourcemap', 'SES-CLIENT-EXPOSURE', 'Vue CLI build ships source maps by default (set productionSourceMap: false)', 'medium', 'medium', vc || m, 1, undefined, 'CWE-540'); }
       if (!c.lockfiles.length && Object.keys({ ...j.dependencies, ...j.devDependencies }).length) add('manifest-no-lockfile', 'SUP-INTEGRITY', 'manifest without lockfile', 'low', 'medium', m, 1, undefined, 'CWE-494');
     }
   }
@@ -153,7 +195,20 @@ function configFindings(ctx) {
     if (/^\s*autoindex\s+on/i.test(l)) add('nginx-autoindex', 'SUP-PROXY', 'directory listing enabled', 'medium', 'high', f, n, l.trim(), 'CWE-548');
     if (/^\s*server_tokens\s+on/i.test(l)) add('nginx-server-tokens', 'SUP-PROXY', 'server version disclosure', 'low', 'high', f, n, l.trim(), 'CWE-200');
     if (/^\s*ssl_protocols\b.*TLSv1(?:\.1)?(?![.\d])/i.test(l)) add('nginx-old-tls', 'SUP-PROXY', 'legacy TLS enabled', 'medium', 'high', f, n, l.trim(), 'CWE-327');
+    if (/Access-Control-Allow-Origin["']?\s+["']?\$http_origin\b/i.test(l)) add('proxy-cors-reflect', 'SES-CORS', 'proxy reflects the request Origin into Access-Control-Allow-Origin', 'high', 'high', f, n, l.trim(), 'CWE-942');
   });
+  for (const f of inf.proxy || []) { const t = rd(f); const m = /^\s*(?:listen\s+[^;]*\b(?:443|ssl)\b|ssl_certificate\s)/m.exec(t);
+    if (m && !/Strict-Transport-Security/i.test(t)) add('proxy-no-hsts', 'SUP-TLS', 'HTTPS server without Strict-Transport-Security header', 'low', 'medium', f, t.slice(0, m.index).split('\n').length, m[0].trim(), 'CWE-319'); }
+  // third-party <script>/<link stylesheet> without Subresource Integrity (Burp "Cross-domain script include");
+  // one finding per distinct URL (generated pages repeat the same tag hundreds of times)
+  const sri = new Map();
+  for (const f of d.files || []) if (/\.(?:html?|vue|ejs|hbs|njk|j2|jinja2?|twig|php|erb|cshtml|jsp)$/i.test(f) && !/(^|\/)(?:node_modules|tests?|__tests__|e2e|fixtures?|coverage)\//i.test(f)) each(f, (l, n) => {
+    const m = /<script\b[^>]*\bsrc\s*=\s*["']?((?:https?:)?\/\/([^/"'\s>]+)[^"'\s>]*)[^>]*>|<link\b(?=[^>]*\brel\s*=\s*["']?stylesheet)[^>]*\bhref\s*=\s*["']?((?:https?:)?\/\/([^/"'\s>]+)[^"'\s>]*)[^>]*>/i.exec(l);
+    if (!m || /^\s*<!--/.test(l) || /\bintegrity\s*=/i.test(m[0]) || /^fonts\.(?:googleapis|gstatic)\.com$/i.test(m[2] || m[4])) return;
+    const url = m[1] || m[3]; const e = sri.get(url);
+    if (e) e.count++; else sri.set(url, { f, n, l: l.trim(), kind: m[1] ? 'script' : 'stylesheet', host: m[2] || m[4], count: 1 });
+  });
+  for (const e of sri.values()) add('script-no-sri', 'SUP-INTEGRITY', `third-party ${e.kind} from ${clean(e.host, 80)} without integrity= (self-host or add SRI)${e.count > 1 ? ` — ${e.count} occurrences` : ''}`, 'low', 'high', e.f, e.n, e.l, 'CWE-829');
   for (const f of d.files || []) if (BACKUP.test(f) && !/(^|\/)(migrations?|fixtures?|seeds?|tests?|__tests__|schema)\//i.test(f)) add('committed-backup', 'DAT-BACKUPS', 'backup/dump file in tree', 'medium', 'medium', f, 1, undefined, 'CWE-530');
   for (const f of inf.k8s || []) each(f, (l, n) => {
     if (/privileged:\s*true|hostNetwork:\s*true|allowPrivilegeEscalation:\s*true|runAsUser:\s*0\b/.test(l)) add('k8s-privileged', 'SUP-K8S-IAC', 'privileged pod setting', 'high', 'high', f, n, l.trim(), 'CWE-250');

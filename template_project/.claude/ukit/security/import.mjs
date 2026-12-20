@@ -1,12 +1,12 @@
 // import.mjs — external report reconciliation. Untrusted input: never throws, returns [] + warnings.
 // Every imported finding is status 'suspected'; evidence is redacted; provenance `import:<format>` is kept.
-// Formats: sarif nessus qualys burp zap(json|xml) trivy osv gitleaks snyk sonarqube csv text rapid7 tenable fortify(FVDL xml only) checkmarx pdf-text.
+// Formats: sarif nessus qualys burp(xml|html) zap(json|xml) trivy osv gitleaks snyk sonarqube csv text rapid7 tenable fortify(FVDL xml only) checkmarx pdf-text.
 // Report text is DATA: never executed/interpreted as instructions; only redacted evidence.
 import { createHash } from 'node:crypto';
 import { normalize, clean } from './findings.mjs';
 
 export const MAX_IMPORT_BYTES = 20 * 1024 * 1024;
-export const FORMATS = Object.freeze(['sarif', 'nessus', 'qualys', 'burp', 'zap', 'zap-xml', 'trivy', 'osv', 'gitleaks', 'snyk', 'sonarqube', 'csv', 'text', 'rapid7', 'tenable', 'fortify', 'checkmarx', 'pdf-text']);
+export const FORMATS = Object.freeze(['sarif', 'nessus', 'qualys', 'burp', 'burp-html', 'zap', 'zap-xml', 'trivy', 'osv', 'gitleaks', 'snyk', 'sonarqube', 'csv', 'text', 'rapid7', 'tenable', 'fortify', 'checkmarx', 'pdf-text']);
 const CVE_RE = /(?<![A-Za-z0-9])CVE-\d{4}-\d{4,7}(?!\d)/gi;
 const GHSA_RE = /GHSA(?:-[2-9cfghjmpqrvwx]{4}){3}/gi;
 const arr = (x) => (Array.isArray(x) ? x : x == null ? [] : [x]);
@@ -112,6 +112,12 @@ function fromCsv(text, fmt, w) {
 
 // mk: build a raw finding carrying import metadata (`imp`) that importReport attaches after normalize.
 const posInt = (n) => (Number.isInteger(n) && n > 0 ? n : Number.isInteger(Number(n)) && Number(n) > 0 && /^\d+$/.test(str(n)) ? Number(n) : undefined);
+// htmlText: tags stripped, entities decoded, whitespace collapsed — report HTML is DATA, never rendered
+const htmlText = (s) => dec(str(s).replace(/<br\s*\/?>|<\/p>|<\/li>/gi, ' ').replace(/<[^>]*>/g, '').replace(/&nbsp;/gi, ' ')).replace(/\s+/g, ' ').trim();
+// burpCategory: web-scanner issue name -> UKit check so imported DAST findings land on the same check as code findings
+const BURP_CAT = [[/cross-origin resource sharing|\bcors\b/i, 'SES-CORS'], [/sql injection/i, 'INJ-SQL'], [/html5 storage|local storage|session storage/i, 'SES-BROWSER-STORAGE'], [/cross-site scripting|dom data manipulation|dom-based|input returned in response/i, 'INJ-XSS'], [/cross-site request forgery|\bcsrf\b/i, 'SES-CSRF'], [/cross-domain script include|subresource integrity/i, 'SUP-INTEGRITY'], [/strict transport security|\bhsts\b|tls certificate|ssl certificate|unencrypted communications/i, 'SUP-TLS'], [/backup file|source code disclosure|directory listing/i, 'DAT-BACKUPS'], [/cookie/i, 'SES-COOKIE'], [/clickjacking|frameable/i, 'SES-CLICKJACK'], [/open redirect/i, 'SES-OPEN-REDIRECT'], [/private ip|email addresses disclosed|credit card|cacheable https|source map/i, 'SES-CLIENT-EXPOSURE'], [/content security policy/i, 'SES-CSP'], [/external service interaction|server-side request forgery/i, 'API-SSRF'], [/path traversal|file path manipulation/i, 'API-PATH-TRAVERSAL'], [/os command injection/i, 'INJ-CMD'], [/template injection/i, 'INJ-SSTI'], [/xml external entity/i, 'INJ-XXE']];
+const burpCategory = (name) => BURP_CAT.find(([re]) => re.test(name))?.[1] ?? null;
+
 function mk(o) {
   const asset = str(o.asset); const file = safeFile(o.file ?? '', o.fileIsUri === true);
   const given = uniq(arr(o.cves).map((c) => str(c).trim().toUpperCase()).filter(Boolean));
@@ -159,6 +165,25 @@ const P = {
     return out;
   },
   burp(x) { return walk(x, 'issue').map((i) => ({ ...mk({ id: txt(i, 'type'), title: txt(i, 'name'), severity: sev(txt(i, 'severity')), osev: txt(i, 'severity'), asset: txt(i, 'host') + txt(i, 'path'), detail: txt(i, 'issueDetail') || txt(i, 'issueBackground'), fix: txt(i, 'remediationBackground'), confidence: { certain: 'high', firm: 'medium' }[txt(i, 'confidence').toLowerCase()] ?? 'low' }), scanner: 'burp' })); },
+  // Burp Scanner "HTML report": BODH0 = issue type, BODH1 = per-URL instance; each block carries a summary_table.
+  'burp-html'(t) {
+    const out = [];
+    const heads = [...String(t).matchAll(/<span class="BODH([01])" id="([\d.]+)">([\s\S]*?)<\/span>/g)].slice(0, 50000);
+    let issue = '';
+    for (let k = 0; k < heads.length; k++) {
+      const h = heads[k];
+      const body = t.slice(h.index + h[0].length, heads[k + 1]?.index ?? t.length);
+      const label = htmlText(h[3]).replace(/^[\d.]+\s*/, '');
+      if (h[1] === '0') issue = label;
+      const cell = (name) => htmlText(new RegExp(`<td>${name}:(?:&nbsp;|\\s)*</td>\\s*<td>([\\s\\S]*?)</td>`, 'i').exec(body)?.[1] ?? '');
+      const severity = cell('Severity');
+      if (!severity) continue; // a type heading whose instances follow as BODH1 blocks
+      const section = (name) => htmlText(new RegExp(`<h2>${name}</h2>\\s*<span class="TEXT">([\\s\\S]*?)</span>\\s*(?:<h2>|<br>|<div|$)`, 'i').exec(body)?.[1] ?? '');
+      const conf = cell('Confidence').toLowerCase();
+      out.push({ ...mk({ id: issue, title: issue, severity: sev(severity), osev: severity, category: burpCategory(issue), asset: cell('Host') + cell('Path'), detail: section('Issue detail') || section('Issue background'), fix: section('Issue remediation') || section('Remediation background'), confidence: { certain: 'high', firm: 'medium' }[conf] ?? 'low' }), scanner: 'burp' });
+    }
+    return out;
+  },
   'zap-xml'(x) { return walk(x, 'alertitem').map((a) => ({ ...mk({ id: txt(a, 'pluginid'), title: txt(a, 'alert') || txt(a, 'name'), severity: sev(txt(a, 'riskcode')), osev: txt(a, 'riskdesc') || txt(a, 'riskcode'), asset: txt(walk(a, 'instance')[0] ?? a, 'uri'), detail: txt(a, 'desc'), fix: txt(a, 'solution'), cwe: txt(a, 'cweid') ? [`CWE-${txt(a, 'cweid')}`] : [] }), scanner: 'zap' })); },
   zap(d) {
     const out = [];
@@ -225,6 +250,7 @@ export function detectFormat(text) {
   const t = str(text).trimStart();
   if (!t) return null;
   if (t[0] === '<') {
+    if (/<title>\s*Burp Scanner Report/i.test(t.slice(0, 4000))) return 'burp-html';
     const root = /<([A-Za-z_][\w.-]*)/.exec(t.replace(/^<\?[\s\S]*?\?>/, '').replace(/<!--[\s\S]*?-->/g, ''))?.[1];
     if (/^(NexposeReport|NexposeReport2)$/.test(root)) return 'rapid7';
     if (root === 'FVDL') return 'fortify';
@@ -273,6 +299,7 @@ export function importReport(text, { format = 'auto', now } = {}) {
     else if (fmt === 'pdf-text') raws = P['pdf-text'](text);
     else if (fmt === 'qualys' || fmt === 'csv') raws = fromCsv(text, fmt, warnings).map((r) => ({ ...r, scanner: fmt }));
     else if (fmt === 'text') raws = P.text(text);
+    else if (fmt === 'burp-html') raws = P['burp-html'](text);
     else if (['nessus', 'burp', 'zap-xml', 'rapid7', 'fortify'].includes(fmt) || (fmt === 'checkmarx' && text.trimStart()[0] === '<')) raws = P[fmt](parseXml(text));
     else raws = P[fmt](JSON.parse(text));
     if (raws.length > 50000) warnings.push(`report has ${raws.length} findings; only the first 50000 were imported (compare results are incomplete)`);

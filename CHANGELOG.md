@@ -2,6 +2,16 @@
 
 All notable changes to UKit are documented here.
 
+## 5.2.82 - 2026-12-20
+
+### Security: web-scanner (Burp/ZAP) issue classes caught at the source, Burp HTML import, deeper runtime CORS probe
+- `security import` reads Burp Scanner **HTML** reports (`burp-html`): every issue instance becomes a suspected finding with severity, confidence, host+path, decoded issue detail and remediation, mapped to UKit checks (SES-CORS, INJ-SQL, INJ-XSS, SES-CSRF, SES-BROWSER-STORAGE, SUP-INTEGRITY, SUP-TLS, SES-CLIENT-EXPOSURE, …). Previously these reports were rejected as an unsupported format.
+- Builtin SAST gains web rules: `cors-wildcard-credentials` (multi-line: wildcard origin + credentials within 25 lines, e.g. FastAPI `allow_origins=["*"]` + `allow_credentials=True`), `cors-flask-credentials`, `cors-reflect-origin`, `cors-unencrypted-origin`, `sql-string-build` (f-string/`%`/`.format`/concat/template SQL at value positions; `{schema}`-only identifiers stay silent), `sql-fstring-block`, `mybatis-dollar`, `dom-storage-manipulation`, `dom-source-to-sink`, `dom-open-redirect`, `private-ip-client`, `sourcemap-prod`, `csrf-disabled`, `cookie-samesite-none`. Rule options `near`/`fileHas`/`skipFile`/`skipIf` keep false positives down.
+- Builtin config: nginx `$http_origin` reflection (`proxy-cors-reflect`), HTTPS server without HSTS (`proxy-no-hsts`), third-party script/stylesheet without SRI (`script-no-sri`, one finding per URL), Vue CLI default production source maps (`vue-cli-default-sourcemap`).
+- Runtime probe (authorized target only): CORS also tests a trusted subdomain, the plain-http origin and `null`; flags a publicly served JavaScript source map (`sourcemap-exposed`).
+- `discover-security` skill: Lane 2 web-hardening checklist item, new `references/web-scanner-findings.md` (scanner issue → root cause → fix → detecting rule, plus known scanner false positives), remediation patterns for CORS/CSRF/DOM/SRI/source maps/HSTS; `/ukit:security` documents the Burp HTML import.
+- Tests: `tests/security/webScannerRules.test.js` (26 cases: positives, safe equivalents silent, SRI dedupe, Burp HTML import, local probe server).
+
 ## 5.2.81 - 2026-12-20
 
 ### Batch 37: 120 more V5 requirements closed in ONE apply run on the published 5.2.80 candidate across a 6-lane / 120-row pool (8 POST-PUBLISH rows — 4 live registry rows + 4 report carry-forwards — flip immediately, no defer phase)

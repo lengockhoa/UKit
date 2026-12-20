@@ -50,6 +50,6 @@ Exit codes: 0 completed, 2 partial/incomplete (never PASS), 3 owner STOP (no sca
 
 ## Other subcommands
 
-`status` · `report` · `plan` · `inventory [--sbom]` · `intel [--refresh] [--named <name>]` · `gate` · `triage <id> <status> --note ...` · `import <file>` / `compare <before> <after>` (external reports stay suspected; discrepancies are shown) · `tools [install <id>]` · `protect <suggest|show>` (registry `.ukit/security/protected-core.json` is owner-confirmed; suggest, never auto-write).
+`status` · `report` · `plan` · `inventory [--sbom]` · `intel [--refresh] [--named <name>]` · `gate` · `triage <id> <status> --note ...` · `import <file>` / `compare <before> <after>` (SARIF, Semgrep, Trivy, ZAP, Burp XML **and Burp Scanner HTML** reports; external reports stay suspected; discrepancies are shown; scanner issue → source fix: `.claude/skills/discover-security/references/web-scanner-findings.md`) · `tools [install <id>]` · `protect <suggest|show>` (registry `.ukit/security/protected-core.json` is owner-confirmed; suggest, never auto-write).
 
 Reference detail: `.claude/skills/discover-security/SKILL.md` and its `references/`.

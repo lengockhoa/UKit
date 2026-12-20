@@ -1,6 +1,6 @@
 # Remediation patterns
 
-Apply inside an approved, started batch, on allowlisted files only. Smallest change; keep public signatures and behavior.
+Apply inside an approved, started batch, on allowlisted files only. Smallest change; keep public signatures and behavior. Scanner-report (Burp/ZAP) issue names → causes: `web-scanner-findings.md`.
 
 | Issue | Fix pattern |
 |---|---|
@@ -15,6 +15,12 @@ Apply inside an approved, started batch, on allowlisted files only. Smallest cha
 | Missing authz | Add check at the shared boundary (middleware/policy), not per call site |
 | Vulnerable dependency (class B) | Smallest fixed version; minor/patch only; a major upgrade needs explicit owner approval with behavior notes |
 | Missing lockfile | Class B: owner generates the lockfile with their package manager |
+| CORS reflects origin / `*` with credentials | Exact `https://` allowlist from config at the CORS middleware or proxy; credentials only with the allowlist; never echo `Origin`/`$http_origin` |
+| CSRF on cookie-auth endpoint | Bearer header auth, or CSRF token + `SameSite=Lax/Strict` + Origin check; never `csrf().disable()`/`@csrf_exempt` on cookie sessions |
+| DOM source → sink / storage / redirect | Validate URL values to same-origin paths before storing or navigating; `textContent` instead of HTML sinks |
+| Third-party script without SRI | Self-host via the bundler, or `integrity` + `crossorigin="anonymous"` |
+| Production source maps | `productionSourceMap: false` / `build.sourcemap: false` (class B: build config) |
+| Missing HSTS | `Strict-Transport-Security` at the proxy/edge or app middleware |
 
 ## Never
 - Add `nosec`, `eslint-disable`, ignore-file entries, or rule disables.

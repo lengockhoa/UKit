@@ -24,7 +24,7 @@ Command doc: `.claude/commands/ukit/security.md`. Helper: `node .claude/ukit/sec
 5. **Approve by batch.** `batch propose` (prints each batch hash) -> one plain-language question per batch -> `batch approve <id> --hash <h> --by owner` -> `batch start` -> edit allowlisted files only -> `batch validate` -> `batch complete`. Pre-write blocking is a hook on Claude Code and omp; Codex has none, so run `batch check <file>` before every edit there. On every host `batch validate`/`complete` diff the repo against the start seal (catches out-of-scope writes from shell/subprocess and symlinks among tracked and untracked files) and refuse completion. Limits to tell the owner: shell/subprocess writes are detected after the fact, not blocked; gitignored files and paths outside the repo are not in the seal. On Codex, say before `batch start` that enforcement there is post-write only; a self-check alone never makes remediation "safe". Patterns: `references/remediation-patterns.md`.
 6. **Product integrity.** A batch must not remove/disable features, routes, tests or integrations (`feature-removed`, `endpoint-removed`, `feature-disabled`, `test-weakened`, `integration-removed`). `batch complete` needs both rescan and `--test` functional evidence. `mitigated` is a temporary containment and stays open. Repo PASS is never production or corporate PASS.
 6b. **Verify.** Only a clean rescan by a covering provider makes a finding verified (vulnerability gone). That alone does not prove features still work: remediation done through a batch needs `--test` functional evidence, and a missing or failing test keeps the gate INCOMPLETE/FAIL. Always pass `--test` with the project's tests when they exist. `fixed` is not `verified`. Re-run `gate`.
-7. **Runtime testing** only against an authorized `--target`; see `references/runtime-testing.md`.
+7. **Runtime testing** only against an authorized `--target`; see `references/runtime-testing.md`. External DAST reports (Burp HTML/XML, ZAP): `import <file>`, then fix at the source per `references/web-scanner-findings.md`.
 8. **Incident** ("bị hack") is a separate lane: `incident`, read-only, preserve evidence first; see `references/incident.md`.
 
 ## Hard rules
@@ -41,8 +41,9 @@ Command doc: `.claude/commands/ukit/security.md`. Helper: `node .claude/ukit/sec
 2. **Authorization** — checked at the right layer; can a caller reach the path without permission?
 3. **Input handling** — validate shape/type/allowlist early; no "sanitize later".
 4. **Dangerous surfaces** — shell construction (use argv), SQL concatenation (parameterize), path joins (resolve + contain), recursive deletes.
-5. **Secrets** — none in logs, docs, tests, committed config.
-6. **Regression** — which safe behavior could this weaken; is the dangerous path covered by a test?
+5. **Web hardening** (what DAST scanners report) — CORS: exact `https://` allowlist, never reflect `Origin` or `*`/regex with credentials; CSRF: no cookie-authenticated state change without token/SameSite; SQL: no f-string/`%`/`.format`/concat/MyBatis `${}` values; URL values (`location.*`, `route.query`) never reach HTML sinks, `location =` or storage unvalidated; CDN scripts need SRI or self-hosting; no production source maps; no private IPs in client code; HSTS on HTTPS. Map: `references/web-scanner-findings.md`.
+6. **Secrets** — none in logs, docs, tests, committed config.
+7. **Regression** — which safe behavior could this weaken; is the dangerous path covered by a test?
 
 UKit internals: install/uninstall safety, path traversal, symlinks, manifest validation, hook auto-allow, index commands that parse project files.
 
@@ -52,4 +53,4 @@ Review -> `.claude/skills/code-review/SKILL.md` · bug investigation -> `debuggi
 
 ## References (read lazily)
 
-- `references/semantic-review.md` · `references/remediation-patterns.md` · `references/incident.md` · `references/runtime-testing.md` · `references/owner-report-template.md`
+- `references/semantic-review.md` · `references/remediation-patterns.md` · `references/web-scanner-findings.md` (Burp/ZAP issue → fix) · `references/incident.md` · `references/runtime-testing.md` · `references/owner-report-template.md`
