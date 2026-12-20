@@ -89,6 +89,7 @@ describe('web-scanner rules: safe idioms silent, real variants caught', () => {
       const t = Date.now(); const sri = (await scan()).filter((f) => f.ruleId === 'script-no-sri');
       expect(Date.now() - t).toBeLessThan(3000);
       expect(sri.length).toBe(200);
+      expect(sri.filter((f) => /\+\d+ more distinct third-party URLs/.test(f.title))).toHaveLength(1);
       expect(sri.every((f) => f.snippet.length <= 450)).toBe(true);
     }
   });

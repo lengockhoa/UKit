@@ -212,7 +212,7 @@ function configFindings(ctx) {
     for (let a = t.indexOf('<!--'); a !== -1; a = t.indexOf('<!--', i)) { const b = t.indexOf('-->', a + 4); const e = b === -1 ? t.length : b + 3; parts.push(t.slice(i, a), t.slice(a, e).replace(/[^\n]/g, ' ')); i = e; }
     parts.push(t.slice(i)); const nc = parts.join('');
     // everything below is amortised linear in the file: cached next '>', running line counter, bounded snippet, capped distinct URLs per file
-    let gt = -1; let nl = nc.indexOf('\n'); let line = 1; let lineStart = 0; let fresh = 0;
+    let gt = -1; let nl = nc.indexOf('\n'); let line = 1; let lineStart = 0; let fresh = 0; let last = null;
     for (const s of nc.matchAll(SRI_START)) {
       if (gt < s.index) gt = nc.indexOf('>', s.index); if (gt === -1) break; // no closing '>' anywhere after: done
       if (gt - s.index > 4000) continue;
@@ -225,10 +225,11 @@ function configFindings(ctx) {
       if (++fresh > 200) continue; // pathological/generated page: first 200 distinct URLs per file are enough to act on
       while (nl !== -1 && nl < s.index) { line++; lineStart = nl + 1; nl = nc.indexOf('\n', nl + 1); }
       const lo = Math.max(lineStart, s.index - 150); const win = t.slice(lo, s.index + 300); const cut = win.indexOf('\n', s.index - lo);
-      sri.set(url, { f, n: line, l: (cut === -1 ? win : win.slice(0, cut)).trim(), kind: script ? 'script' : 'stylesheet', host: u[3], count: 1 });
+      sri.set(url, last = { f, n: line, l: (cut === -1 ? win : win.slice(0, cut)).trim(), kind: script ? 'script' : 'stylesheet', host: u[3], count: 1 });
     }
+    if (fresh > 200 && last) last.more = fresh - 200; // say the per-file cap truncated the list
   }
-  for (const e of sri.values()) add('script-no-sri', 'SUP-INTEGRITY', `third-party ${e.kind} from ${clean(e.host, 80)} without integrity= (self-host or add SRI)${e.count > 1 ? ` — ${e.count} occurrences` : ''}`, 'low', 'high', e.f, e.n, e.l, 'CWE-829');
+  for (const e of sri.values()) add('script-no-sri', 'SUP-INTEGRITY', `third-party ${e.kind} from ${clean(e.host, 80)} without integrity= (self-host or add SRI)${e.count > 1 ? ` — ${e.count} occurrences` : ''}${e.more ? ` (+${e.more} more distinct third-party URLs in this file not listed)` : ''}`, 'low', 'high', e.f, e.n, e.l, 'CWE-829');
   for (const f of d.files || []) if (BACKUP.test(f) && !/(^|\/)(migrations?|fixtures?|seeds?|tests?|__tests__|schema)\//i.test(f)) add('committed-backup', 'DAT-BACKUPS', 'backup/dump file in tree', 'medium', 'medium', f, 1, undefined, 'CWE-530');
   for (const f of inf.k8s || []) each(f, (l, n) => {
     if (/privileged:\s*true|hostNetwork:\s*true|allowPrivilegeEscalation:\s*true|runAsUser:\s*0\b/.test(l)) add('k8s-privileged', 'SUP-K8S-IAC', 'privileged pod setting', 'high', 'high', f, n, l.trim(), 'CWE-250');
