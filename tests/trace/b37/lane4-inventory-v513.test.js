@@ -371,7 +371,7 @@ describe('b37 lane4 — caller and ownership inventory (V5-13:041-052)', () => {
       'walk read-set containment + git status over audited surfaces + lane write-set confinement',
       { readSet: walk.readSet.length, surfaces, laneDir: 'tests/trace/b37' },
       { reads: 'installed src/manifests/template_project + repo vitest.config.js + repo tests only', writes: 'tmp fixtures + tests/trace/b37 only; audited surfaces clean' },
-      { readsOnSurface: true, surfacesClean: true, laneFilesPresent: true },
+      { readsOnSurface: true, surfacesClean: true, laneDirCleanOrConfined: true },
       { exitCode: st.status, signal: st.signal, ms: 0 },
     );
   });
