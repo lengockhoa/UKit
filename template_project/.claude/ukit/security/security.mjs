@@ -283,7 +283,10 @@ function summary(r) {
   L.push(`Assessment: ${r.outcome.assessment}   Gate: ${r.outcome.gate}   Production: ${r.outcome.production}`);
   if (r.outcome.next) L.push(`Next: ${r.outcome.next} (${r.proposal.batches.filter((b) => b.status === 'awaiting-approval').length} batch(es) need one simple approval each)`);
   L.push(open.length ? `Open security findings: ${open.length} (${bySev.map(([s, n]) => `${n} ${s}`).join(', ')})` : 'Open security findings: none confirmed or suspected by the checks that ran');
-  for (const f of open.sort((a, b) => F.priority(b) - F.priority(a)).slice(0, 10)) L.push(`  - [${f.severity}/${f.status}] ${f.title}${f.location ? ` (${f.location.file}${f.location.line ? `:${f.location.line}` : ''})` : f.package ? ` (${f.package.name}@${f.package.version})` : ''} ${f.id}`);
+  for (const f of open.sort((a, b) => F.priority(b) - F.priority(a)).slice(0, 10)) {
+    L.push(`  - [${f.severity}/${f.status}] ${f.title}${f.location ? ` (${f.location.file}${f.location.line ? `:${f.location.line}` : ''})` : f.package ? ` (${f.package.name}@${f.package.version})` : ''} ${f.id}`);
+    if (r.mode === 'fix' && f.remediation) L.push(`      fix: ${String(f.remediation).replace(/\s+/g, ' ').slice(0, 300)}`);
+  }
   if (open.length > 10) L.push(`  ... ${open.length - 10} more in the report`);
   const cov = r.coverage; const n = (s) => cov.filter((c) => c.status === s).length;
   L.push(`Coverage: ${n('tested') + n('ai-reviewed')} tested, ${n('planned')} planned-not-run, ${n('not-tested') + n('blocked')} not tested/blocked, ${n('not-applicable')} not applicable`);

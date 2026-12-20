@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { checkById } from './registry.mjs';
+import { fixFor } from './fixes.mjs';
 import { redactText } from '../runtime/mission/redact.mjs';
 
 export const SCHEMA = 'ukit.security.finding.v1';
@@ -89,7 +90,8 @@ export function normalize(raws, ctx = {}) {
       affectedVersions: raw.affectedVersions != null ? clean(typeof raw.affectedVersions === 'string' ? raw.affectedVersions : JSON.stringify(raw.affectedVersions), 500) : null, exposure: raw.exposure ?? 'unknown', reachability: raw.reachability ?? 'unknown',
       kev: typeof raw.kev === 'boolean' ? raw.kev : null, ...(raw.cvss ? { cvss: clean(typeof raw.cvss === 'string' ? raw.cvss : JSON.stringify(raw.cvss), 200) } : {}),
       businessImpact: raw.businessImpact ? clean(raw.businessImpact, 500) : null, rootCause: raw.rootCause ? clean(raw.rootCause, 500) : null,
-      remediation: clean(raw.remediation || (k === 'secret' ? 'Remove from source and rotate/revoke the credential.' : ''), 500),
+      // imported scanner text stays in imported/external.remediation; the UKit source-level recipe wins when one exists
+      remediation: clean((origin === 'import' ? fixFor(raw.ruleId, raw.category) || raw.remediation : raw.remediation || fixFor(raw.ruleId, raw.category)) || (k === 'secret' ? 'Remove from source and rotate/revoke the credential.' : ''), 500),
       verification: arr(raw.verification).map((v) => clean(typeof v === 'string' ? v : JSON.stringify(v), 300)), firstSeen: at, lastSeen: at, relatedFindings: [], triage: null,
       originalClassification: { severity: sev, confidence: conf, status },
       history: [{ at, status, by: origin }],
@@ -269,7 +271,7 @@ const codeSpan = (v) => `\`${String(v ?? '').replace(/`/g, "'").replace(/[\r\n]+
 const row = (f) => {
   const loc = f.location ? ` ${codeSpan(`${norm(f.location.file)}${f.location.line ? `:${f.location.line}` : ''}`)}` : f.package ? ` ${codeSpan(`${norm(f.package.name)}@${norm(f.package.version)}`)}` : '';
   const rot = f.status === 'fixed' && /secret|DAT-/.test(f.checkId ?? '') ? ' — rotation required (not verifiable by UKit)' : '';
-  return `- **${f.severity}** [${f.status}] ${norm(clean(f.title, 160))}${loc} (${f.id}, priority ${priority(f)})${f.evidence?.message ? `\n  - ${norm(clean(f.evidence.message, 200))}` : ''}${f.remediation ? `\n  - Fix: ${norm(clean(f.remediation, 200))}` : ''}${rot}`;
+  return `- **${f.severity}** [${f.status}] ${norm(clean(f.title, 160))}${loc} (${f.id}, priority ${priority(f)})${f.evidence?.message ? `\n  - ${norm(clean(f.evidence.message, 200))}` : ''}${f.remediation ? `\n  - Fix: ${norm(clean(f.remediation, 500))}` : ''}${rot}`;
 };
 
 /** toMarkdown({findings, coverage?, title?, limitations?}|Finding[]) — owner-language report. */

@@ -113,7 +113,9 @@ describe('Burp Scanner HTML report import', () => {
     expect(sqli).toMatchObject({ title: 'SQL injection', severity: 'high', confidence: 'medium', checkId: 'INJ-SQL', status: 'suspected' });
     expect(sqli.imported.asset).toBe('https://app.example.test/login');
     expect(sqli.external.evidence).toBe('The email parameter appears to be vulnerable & injectable.');
-    expect(sqli.remediation).toBe('Use parameterized queries.');
+    // UKit's source-level recipe is the fix; the scanner's own remediation text is kept as external evidence
+    expect(sqli.remediation).toMatch(/driver parameters/);
+    expect(sqli.external.remediation).toBe('Use parameterized queries.');
     expect([c1.checkId, c1.severity, c1.confidence, c2.imported.asset]).toEqual(['SES-CORS', 'info', 'high', 'https://app.example.test/api']);
   });
 });

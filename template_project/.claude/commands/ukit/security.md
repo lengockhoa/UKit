@@ -20,7 +20,7 @@ node .claude/ukit/security/security.mjs <status|report|plan|brief|record|triage|
 | "security scan", "quét bảo mật" | `scan` (alias `auto`) |
 | "quick", "nhanh" | `quick` (builtin checks only) |
 | "deep", "pentest", "chuyên sâu" | `deep` (external tools, authorized `--target` only) |
-| "fix", "sửa lỗi bảo mật" | `fix` = scan + proposal. **Never edits source.** |
+| "fix", "sửa lỗi bảo mật" | `fix` = scan + proposal; each top finding prints its concrete source-level `fix:` recipe (full list in the report as "Fix:"). **Never edits source.** |
 | "verify", "kiểm tra lại" | `verify [--target f1,f2] [--test "<argv>"]` |
 | "hacked", "bị hack", "incident" | `incident [--logs a.log,b.log]` — separate outcome kind, read-only; a clean scan does not prove an incident is resolved |
 

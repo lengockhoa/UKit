@@ -1,6 +1,6 @@
 # Remediation patterns
 
-Apply inside an approved, started batch, on allowlisted files only. Smallest change; keep public signatures and behavior. Scanner-report (Burp/ZAP) issue names → causes: `web-scanner-findings.md`.
+Apply inside an approved, started batch, on allowlisted files only. Smallest change; keep public signatures and behavior. Scanner-report (Burp/ZAP) issue names → causes: `web-scanner-findings.md`. Every finding already carries its rule-specific recipe in `remediation` (from `.claude/ukit/security/fixes.mjs`); this table is the general fallback.
 
 | Issue | Fix pattern |
 |---|---|

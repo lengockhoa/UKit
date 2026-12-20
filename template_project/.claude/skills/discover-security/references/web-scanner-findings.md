@@ -35,5 +35,5 @@ authorized target (`--target`, `references/runtime-testing.md`).
 
 1. Import; group by UKit check; drop known false positives with evidence.
 2. High first: SQL injection → CORS with credentials → CSRF → DOM/reflected XSS → the rest.
-3. Fix at the shared boundary (CORS middleware, DB helper, HTTP client config, build config) — one change clears many URLs.
+3. Apply each finding's `remediation` recipe (`fix` mode prints it; imported issues get the recipe of their UKit check). Fix at the shared boundary (CORS middleware, DB helper, HTTP client config, build config) — one change clears many URLs.
 4. Rescan the source (`scan`), add a regression test, then re-probe the authorized target. Imported findings stay `suspected` until the runtime check confirms they are gone.
