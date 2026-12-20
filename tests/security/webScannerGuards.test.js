@@ -31,6 +31,9 @@ const SILENT = [
   ['srv/mw.js', "res.setHeader('Access-Control-Allow-Origin', isAllowed(req.headers.origin) ? req.headers.origin : 'null');\n", 'cors-reflect-origin'],
   ['web/src/guard.js', 'location.href = `/login?redirect=${encodeURIComponent(location.pathname + location.search)}`;\n', 'dom-open-redirect'],
   ['web/src/two.js', 'el.innerHTML = ""; const current = location.href;\n', 'dom-source-to-sink'],
+  ['srv/typed.ts', 'const n = await sql<number>`select count(*) from users where id = ${id}`;\n', 'sql-string-build'],
+  ['srv/typed2.ts', 'const u = await sql<User[]>`select * from users where email = ${email}`;\n', 'sql-string-build'],
+  ['web/src/components/About.js', "const version = '10.0.0.1';\n", 'private-ip-client'],
   ['svc/AppConfig.java', '@Select("select 1")\nclass A { @Value("${app.name}") String name; }\n', 'mybatis-dollar'],
 ];
 const CAUGHT = [
@@ -38,6 +41,9 @@ const CAUGHT = [
   ['api/ins.py', 'q = f"INSERT INTO items(id) VALUES ({item_id})"\n', 'sql-string-build'],
   ['api/edit.py', 'q = f"SELECT name FROM items WHERE status={editable}"\n', 'sql-string-build'],
   ['srv/q.js', 'const q = `SELECT * FROM users WHERE email = \'${email}\'`;\n', 'sql-string-build'],
+  ['api/like.py', 'q = f"SELECT * FROM items WHERE name LIKE \'%{s}%\'"\n', 'sql-string-build'],
+  ['srv/arrow.js', 'const q = () => `SELECT * FROM users WHERE id = ${id}`;\n', 'sql-string-build'],
+  ['web/src/components/Api.js', "const base = 'http://10.1.2.3:8080';\n", 'private-ip-client'],
   ['web/src/dom.js', 'el.innerHTML = location.hash;\n', 'dom-source-to-sink'],
 ];
 
@@ -67,6 +73,15 @@ describe('web-scanner rules: safe idioms silent, real variants caught', () => {
     expect(sri.find((f) => !f.title.includes('occurrences')).line).toBe(2);
     // exactly 2 findings (bad.js x2, multi.js): ok.js (has integrity) and the commented tag would each add a third
     expect(sri.every((f) => f.line !== 4)).toBe(true);
+  });
+
+  it('SRI scan stays linear on crafted tags with no closing bracket or repeated src attributes', async () => {
+    const big = (unit) => unit.repeat(Math.ceil(200000 / unit.length));
+    for (const unit of [' <script src=//a', '<script src=//aaaa src=//b ', '<link rel=stylesheet href=//c ']) {
+      w('web/page.html', big(unit));
+      const t = Date.now(); await scan();
+      expect(Date.now() - t).toBeLessThan(3000);
+    }
   });
 
   it('nginx guarded reflection is low confidence; HSTS possibly in an include is low confidence; explicit Vue map setting is not "by default"', async () => {

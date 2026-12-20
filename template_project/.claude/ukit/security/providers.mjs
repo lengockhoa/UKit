@@ -104,7 +104,7 @@ const URL_SRC = String.raw`(?:(?:window\.|document\.)?location\.(?:href|hash|sea
 const NON_TEST = /(?:^|\/)(?:tests?|__tests__|spec|e2e|fixtures?|mocks?)\/|\.(?:test|spec|stories)\.[cm]?[jt]sx?$/i;
 const SQL_SHAPE = String.raw`\b(?:select\b[^"\x60]{0,300}?\bfrom|insert\s+into|update\s+[\w."\x60\[\]]+\s+set|delete\s+from)\b`;
 // value position inside SQL text ('…' literal, = / IN / LIKE operand); identifiers like {schema}/{table} are not values
-const SQL_VAL = String.raw`(?:'|=\s*|\b(?:in|like)\s*\(?\s*'?|\bvalues\s*\(\s*'?)`;
+const SQL_VAL = String.raw`(?:'%?|=\s*|\b(?:in|like)\s*\(?\s*'?%?|\bvalues\s*\(\s*'?)`;
 const NOT_IDENT = String.raw`(?!(?:(?:\w*_)?(?:schema|tables?|tbl)(?:_?names?)?|db)\})`;
 const CORS_WILD = /allow_origins\s*=\s*\[\s*["']\*["']|\b\w*origins?\w*\s*[:=]\s*\[\s*["']\*["']\s*\]|\borigins?\s*[:=]\s*(?:["']\*["']|true\b)|AllowAnyOrigin\s*\(|(?:allowedOrigins|addAllowedOrigin|allowedOriginPatterns)\s*\(\s*["']\*["']|setAllowed(?:Origins|OriginPatterns)\s*\(\s*(?:List\.of|Arrays\.asList|Collections\.singletonList)\s*\(\s*["']\*["']|AllowOrigins\s*:\s*\[\]string\s*\{\s*"\*"|CORS_(?:ORIGIN_ALLOW_ALL|ALLOW_ALL_ORIGINS)\s*=\s*True/;
 const CORS_CREDS = /allow_credentials\s*=\s*True|\bcredentials\s*:\s*true|supports_credentials\s*=\s*True|(?:allowCredentials|setAllowCredentials)\s*\(\s*true|AllowCredentials\s*(?:\(\s*\)|:\s*true)|CORS_ALLOW_CREDENTIALS\s*=\s*True|allowCredentials\s*=\s*["']?true/;
@@ -115,13 +115,13 @@ const WEB_SAST = [
   ['cors-flask-credentials', 'SES-CORS', 'Flask-CORS supports_credentials without an origins allowlist (reflects any Origin)', 'high', 'medium', /\bCORS\s*\(\s*\w+(?![^)]*\borigins\s*=)[^)]*supports_credentials\s*=\s*True/, 'CWE-942', /\.py$/],
   ['cors-reflect-origin', 'SES-CORS', 'CORS Access-Control-Allow-Origin reflects the request Origin / allows every origin', 'high', 'medium', /Access-Control-Allow-Origin[^\n]{0,40}?(?:\breq(?:uest)?\b|\bctx\b|\br\b|\$_SERVER)[^\n]{0,60}?origin|allow_origin_regex\s*=\s*r?["']\^?(?:https?:\/\/)?\.[*+]\$?["']|SetIsOriginAllowed\s*\(\s*\(?\s*\w*\s*\)?\s*=>\s*true|AllowOriginFunc\s*:\s*func\s*\([^)]*\)\s*bool\s*\{\s*return\s+true|\borigin\s*:\s*(?:function\s*\w*\s*\([^)]*\)\s*\{|\([^)]*\)\s*=>\s*\{?|\w+\s*=>\s*\{?)\s*(?:return\s+)?(?:cb|callback|next|done)\s*\(\s*null\s*,\s*true\s*\)/i, 'CWE-942', WEB_FILES, { skipIf: ['cors-wildcard-credentials'], unless: /\?[^:\n]*:|\b(?:includes|indexOf|has|test|match|startsWith|endsWith)\s*\(|\bif\s*\(/ }],
   ['cors-unencrypted-origin', 'SES-CORS', 'CORS allowlist trusts a plain-http origin', 'medium', 'low', /(?:allow_origins|origins|allowedOrigins|AllowOrigins|addAllowedOrigin|setAllowedOrigins|CORS_ALLOWED_ORIGINS|CORS_ORIGIN_WHITELIST|\borigin\s*:)[^\n]*["']http:\/\/(?!localhost\b|127\.|0\.0\.0\.0|\[::1\])[^"']+["']/i, 'CWE-942', WEB_FILES, { skipFile: NON_TEST }],
-  ['sql-string-build', 'INJ-SQL', 'SQL value built with f-string/format/%/template/concatenation', 'high', 'medium', new RegExp(String.raw`\bf(?:"""|'''|"|')[^\n]{0,300}?` + SQL_SHAPE + String.raw`[^\n]{0,300}?` + SQL_VAL + String.raw`\{` + NOT_IDENT + String.raw`|"[^"]{0,300}?` + SQL_SHAPE + String.raw`[^"]{0,300}?` + SQL_VAL + String.raw`(?:"\s*\+\s*[A-Za-z_$]|%[sd][^"]*"\s*%\s*[\w(]|\{\w*\}[^"]*"\s*\.format\s*\()|'[^']{0,300}?` + SQL_SHAPE + String.raw`[^']{0,300}?(?:=\s*|\b(?:in|like)\s*\(?\s*)'\s*\+\s*[A-Za-z_$]|(?<![\w$.\])]\s*)\x60[^\x60]{0,300}?` + SQL_SHAPE + String.raw`[^\x60]{0,300}?` + SQL_VAL + String.raw`\$\{`, 'i'), 'CWE-89', WEB_FILES, { skipIf: ['sql-concat'], skipFile: NON_TEST }],
+  ['sql-string-build', 'INJ-SQL', 'SQL value built with f-string/format/%/template/concatenation', 'high', 'medium', new RegExp(String.raw`\bf(?:"""|'''|"|')[^\n]{0,300}?` + SQL_SHAPE + String.raw`[^\n]{0,300}?` + SQL_VAL + String.raw`\{` + NOT_IDENT + String.raw`|"[^"]{0,300}?` + SQL_SHAPE + String.raw`[^"]{0,300}?` + SQL_VAL + String.raw`(?:"\s*\+\s*[A-Za-z_$]|%[sd][^"]*"\s*%\s*[\w(]|\{\w*\}[^"]*"\s*\.format\s*\()|'[^']{0,300}?` + SQL_SHAPE + String.raw`[^']{0,300}?(?:=\s*|\b(?:in|like)\s*\(?\s*)'\s*\+\s*[A-Za-z_$]|(?<![\w$.\])]\s*|\w\s*<[^<>()=\n]{0,200}(?:<[^<>()=\n]{0,100}>[^<>()=\n]{0,50})?>\s*)\x60[^\x60]{0,300}?` + SQL_SHAPE + String.raw`[^\x60]{0,300}?` + SQL_VAL + String.raw`\$\{`, 'i'), 'CWE-89', WEB_FILES, { skipIf: ['sql-concat'], skipFile: NON_TEST }],
   ['sql-fstring-block', 'INJ-SQL', 'SQL value interpolated inside a multi-line f-string', 'high', 'medium', new RegExp(String.raw`\b(?:where|and|or|set|values|having|on)\b[^\n]{0,300}?` + SQL_VAL + String.raw`\{` + NOT_IDENT, 'i'), 'CWE-89', /\.py$/, { near: /\bf(?:"""|''')/, before: 10, after: 0, skipIf: ['sql-string-build', 'sql-concat'], skipFile: NON_TEST }],
   ['mybatis-dollar', 'INJ-SQL', 'MyBatis ${} string substitution in SQL (use #{} binding)', 'high', 'medium', /\$\{[^}]+\}/, 'CWE-89', /\.(xml|java|kt)$/, { fileHas: /<mapper\b|<(?:select|insert|update|delete)\s+id=|@(?:Select|Update|Insert|Delete)\s*\(/, unless: /@Value\s*\(/ }],
   ['dom-storage-manipulation', 'SES-BROWSER-STORAGE', 'URL-controlled value written to local/sessionStorage (DOM storage manipulation)', 'medium', 'medium', new RegExp(String.raw`(?:local|session)Storage(?:\.setItem\s*\(|\[[^\]]+\]\s*=)[^\n]*` + URL_SRC), 'CWE-20', DOM_FILES, { skipFile: NON_TEST }],
   ['dom-source-to-sink', 'INJ-XSS', 'URL-controlled value reaches an HTML/JS sink (DOM XSS)', 'high', 'medium', new RegExp(String.raw`(?:\.(?:inner|outer)HTML\s*=|insertAdjacentHTML\s*\(|document\.write(?:ln)?\s*\(|\beval\s*\(|new\s+Function\s*\(|\.html\s*\()[^\n;]*` + URL_SRC), 'CWE-79', DOM_FILES, { skipFile: NON_TEST }],
   ['dom-open-redirect', 'SES-OPEN-REDIRECT', 'navigation target taken from the URL (DOM open redirect)', 'medium', 'medium', new RegExp(String.raw`(?:(?:window\.|document\.)?location(?:\.href)?\s*=(?!=)|location\.(?:assign|replace)\s*\(|window\.open\s*\()[^\n;]*(?:\$?route\.query|URLSearchParams|location\.(?:hash|search))`), 'CWE-601', DOM_FILES, { skipFile: NON_TEST, unless: /encodeURIComponent\s*\(/ }],
-  ['private-ip-client', 'SES-CLIENT-EXPOSURE', 'private/internal IP address shipped in client code', 'low', 'medium', /["'\x60=]\s*(?:https?:\/\/)?(?:10\.\d{1,3}|192\.168|172\.(?:1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3}\b/, 'CWE-200', /\.(vue|jsx|tsx|svelte|html)$|(?:^|\/)(?:frontend|client|web|webapp|public|static|src\/(?:views|components|pages|api|services|store|router|utils|config|plugins))\/.*\.(?:js|ts|mjs)$|(?:^|\/)\.env(?:\.[\w-]+)?$/, { skipFile: NON_TEST }],
+  ['private-ip-client', 'SES-CLIENT-EXPOSURE', 'private/internal IP address shipped in client code', 'low', 'medium', /["'\x60=]\s*(?:https?:\/\/)?(?:10\.\d{1,3}|192\.168|172\.(?:1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3}\b/, 'CWE-200', /\.(vue|jsx|tsx|svelte|html)$|(?:^|\/)(?:frontend|client|web|webapp|public|static|src\/(?:views|components|pages|api|services|store|router|utils|config|plugins))\/.*\.(?:js|ts|mjs)$|(?:^|\/)\.env(?:\.[\w-]+)?$/, { skipFile: NON_TEST, unless: /\bver(?:sion)?\w*\s*[:=]|\bv\s*=\s*["'\x60]/i }],
   ['sourcemap-prod', 'SES-CLIENT-EXPOSURE', 'production build publishes source maps (original source disclosure)', 'medium', 'high', /productionSourceMap\s*:\s*true|productionBrowserSourceMaps\s*:\s*true|\bsourcemap\s*:\s*(?:true|["'](?:inline|hidden)["'])|devtool\s*:\s*["'](?:inline-|eval-|cheap-(?:module-)?)?source-map["']|GENERATE_SOURCEMAP\s*=\s*true/i, 'CWE-540', /(?:^|\/)(?:vue|vite|next|nuxt|webpack(?:\.[\w-]+)?|rollup|craco)\.config\.(?:js|ts|mjs|cjs)$|(?:^|\/)\.env(?:\.production)?$/, { skipFile: /(?:^|[./-])dev(?:elopment)?[./-]/i }],
   ['csrf-disabled', 'SES-CSRF', 'CSRF protection disabled/exempted (safe only for pure bearer-token APIs without cookies)', 'medium', 'low', /\.csrf\s*\(\s*\)\s*\.disable\s*\(|\bcsrf\s*\(\s*(?:AbstractHttpConfigurer::disable|(\w+)\s*->\s*\1\.disable\s*\(\s*\))|@csrf_exempt\b|\bWTF_CSRF_ENABLED\s*=\s*False|skip_(?:before_action|forgery_protection)\b[^\n]*verify_authenticity_token|\bskip_forgery_protection\b|\[IgnoreAntiforgeryToken/, 'CWE-352', /\.(java|kt|py|rb|cs)$/, { skipFile: NON_TEST }],
   ['cookie-samesite-none', 'SES-COOKIE', 'cookie sent cross-site (SameSite=None) — needs CSRF tokens', 'low', 'medium', /same_?site\s*[:=]\s*["']?none\b|SameSite=None|SameSiteMode\.None|sameSite\s*\(\s*["']None/i, 'CWE-1275', WEB_FILES, { skipFile: NON_TEST }],
@@ -204,19 +204,25 @@ function configFindings(ctx) {
   // third-party <script>/<link stylesheet> without Subresource Integrity (Burp "Cross-domain script include");
   // one finding per distinct URL (generated pages repeat the same tag hundreds of times)
   const sri = new Map();
-  const SRI_TAG = /<script\b[^>]{0,4000}?\bsrc\s*=\s*["']?((?:https?:)?\/\/([^/"'\s>]+)[^"'\s>]*)[^>]{0,4000}>|<link\b(?=[^>]{0,4000}\brel\s*=\s*["']?stylesheet)[^>]{0,4000}?\bhref\s*=\s*["']?((?:https?:)?\/\/([^/"'\s>]+)[^"'\s>]*)[^>]{0,4000}>/gi;
+  const SRI_START = /<(script|link)\b/gi; const SRI_URL = /\b(src|href)\s*=\s*["']?((?:https?:)?\/\/([^/"'\s>]+)[^"'\s>]*)/gi;
   for (const f of d.files || []) if (/\.(?:html?|vue|ejs|hbs|njk|j2|jinja2?|twig|php|erb|cshtml|jsp)$/i.test(f) && !/(^|\/)(?:node_modules|tests?|__tests__|e2e|fixtures?|coverage)\//i.test(f)) {
     const t = rd(f); if (!/<(?:script|link)\b/i.test(t)) continue;
     // blank out HTML comments (keep offsets/newlines), then check every tag on its own — several per line or one tag over several lines
     const parts = []; let i = 0;
     for (let a = t.indexOf('<!--'); a !== -1; a = t.indexOf('<!--', i)) { const b = t.indexOf('-->', a + 4); const e = b === -1 ? t.length : b + 3; parts.push(t.slice(i, a), t.slice(a, e).replace(/[^\n]/g, ' ')); i = e; }
     parts.push(t.slice(i)); const nc = parts.join('');
-    for (const m of nc.matchAll(SRI_TAG)) {
-      if (/\bintegrity\s*=/i.test(m[0]) || /^fonts\.(?:googleapis|gstatic)\.com$/i.test(m[2] || m[4])) continue;
-      const url = m[1] || m[3]; const e = sri.get(url);
+    let gt = -1;
+    for (const s of nc.matchAll(SRI_START)) {
+      if (gt < s.index) gt = nc.indexOf('>', s.index); if (gt === -1) break; // no closing '>' anywhere after: done
+      if (gt - s.index > 4000) continue;
+      const tag = nc.slice(s.index, gt + 1); const script = s[1].toLowerCase() === 'script';
+      if (!script && !/\brel\s*=\s*["']?stylesheet/i.test(tag)) continue;
+      const u = [...tag.matchAll(SRI_URL)].find((x) => x[1].toLowerCase() === (script ? 'src' : 'href'));
+      if (!u || /\bintegrity\s*=/i.test(tag) || /^fonts\.(?:googleapis|gstatic)\.com$/i.test(u[3])) continue;
+      const url = u[2]; const e = sri.get(url);
       if (e) { e.count++; continue; }
-      const n = nc.slice(0, m.index).split('\n').length;
-      sri.set(url, { f, n, l: (t.split('\n')[n - 1] || m[0]).trim(), kind: m[1] ? 'script' : 'stylesheet', host: m[2] || m[4], count: 1 });
+      const n = nc.slice(0, s.index).split('\n').length;
+      sri.set(url, { f, n, l: (t.split('\n')[n - 1] || tag).trim(), kind: script ? 'script' : 'stylesheet', host: u[3], count: 1 });
     }
   }
   for (const e of sri.values()) add('script-no-sri', 'SUP-INTEGRITY', `third-party ${e.kind} from ${clean(e.host, 80)} without integrity= (self-host or add SRI)${e.count > 1 ? ` — ${e.count} occurrences` : ''}`, 'low', 'high', e.f, e.n, e.l, 'CWE-829');

@@ -10,7 +10,7 @@ All notable changes to UKit are documented here.
 - Builtin config: nginx `$http_origin` reflection (`proxy-cors-reflect`), HTTPS server without HSTS (`proxy-no-hsts`), third-party script/stylesheet without SRI (`script-no-sri`, one finding per URL), Vue CLI default production source maps (`vue-cli-default-sourcemap`).
 - Runtime probe (authorized target only): CORS also tests a trusted subdomain, the plain-http origin and `null`; flags a publicly served JavaScript source map (`sourcemap-exposed`).
 - `discover-security` skill: Lane 2 web-hardening checklist item, new `references/web-scanner-findings.md` (scanner issue → root cause → fix → detecting rule, plus known scanner false positives), remediation patterns for CORS/CSRF/DOM/SRI/source maps/HSTS; `/ukit:security` documents the Burp HTML import.
-- Tests: `tests/security/webScannerRules.test.js` (26 cases: positives, safe equivalents silent, SRI dedupe, Burp HTML import, local probe server).
+- Tests: `tests/security/webScannerRules.test.js` (26 cases: positives, safe equivalents silent, SRI dedupe, Burp HTML import, local probe server) and `tests/security/webScannerGuards.test.js` (false-positive guards: tagged/typed SQL templates, CORS allowlists, encoded redirects, MyBatis `@Value`; per-tag SRI; bounded Burp HTML parse with truncation warning; linear-time SRI/heading scans; same-origin source-map probe confidence).
 
 ## 5.2.81 - 2026-12-20
 
