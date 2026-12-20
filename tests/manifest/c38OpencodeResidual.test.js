@@ -70,6 +70,9 @@ const KEEPER_ALLOWLIST = new Set([
   // C53 audit suite — 'opencode' appears only as an unknown-adapter fixture
   // string in the --adapter fallback test (tests/audit/cli.test.js)
   'tests/audit/cli.test.js',
+  // b37 caller/ownership inventory lane — 'opencode' appears only as a planted
+  // legacy-artifact fixture string in installed-state verification
+  'tests/trace/b37/lane4-inventory-v511-a.test.js',
 ]);
 
 // dated docs/history are keeper-class by directory, not by filename — a

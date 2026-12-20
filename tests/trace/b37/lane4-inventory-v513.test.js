@@ -352,9 +352,13 @@ describe('b37 lane4 — caller and ownership inventory (V5-13:041-052)', () => {
     expect(String(st.stdout).trim()).toBe('');
     const laneStatus = spawnSync('git', ['status', '--porcelain', '--', 'tests/trace/b37'], { cwd: ROOT, encoding: 'utf8', timeout: 60_000 });
     expect(laneStatus.status).toBe(0);
-    expect(String(laneStatus.stdout).trim().length).toBeGreaterThan(0);
-    for (const line of String(laneStatus.stdout).trim().split('\n')) {
-      expect(line.trim().slice(3).startsWith('tests/trace/b37')).toBe(true);
+    // durable post-commit form: the lane dir may be clean (everything committed); if anything is dirty,
+    // it must be confined to tests/trace/b37 — the audited surfaces above are already asserted clean.
+    for (const line of String(laneStatus.stdout).split('\n')) {
+      if (!line.trim()) continue;
+      // raw line, never trimmed: porcelain prefixes are fixed-width ('XY ' + path);
+      // an unstaged entry ' M path' loses its path offset if the line is trimmed
+      expect(line.slice(3).startsWith('tests/trace/b37')).toBe(true);
     }
 
     await kill('an invented surface path accepted by the containment gate', async () => {
