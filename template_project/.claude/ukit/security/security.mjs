@@ -17,6 +17,7 @@ import { PINS, NOT_ACQUIRABLE, acquireTool, findTool, defaultToolsDir } from './
 import { buildInventory, toCycloneDX } from './inventory.mjs';
 import { refreshIntel, lookupNamed, matchInventory } from './intel.mjs';
 import * as F from './findings.mjs';
+import { fixFor } from './fixes.mjs';
 import { importReport, correlate, compareImports } from './import.mjs';
 import { evaluateGate } from './gate.mjs';
 import * as B from './batch.mjs';
@@ -24,6 +25,9 @@ import { loadRegistry, classifyDetail, suggestCoreCandidates, countSuppressions,
 import { probe } from './runtime-probe.mjs';
 import { authorizeTarget } from './scope.mjs';
 import { assessIncident } from './incident.mjs';
+
+// an unmapped imported finding's remediation is scanner text (untrusted data): never a fix instruction or batch fix
+const ukitFix = (f) => (f.origin === 'import' && !fixFor(f.provenance?.[0]?.ruleId, f.checkId) ? null : f.remediation || null);
 
 const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
 const arr = (x) => (Array.isArray(x) ? x : x == null ? [] : [x]);
@@ -255,7 +259,7 @@ function buildGateInput(ctx, { all, coverage, intel, inventory, results, depth, 
 function classify(ctx, all, discovery) {
   const adapt = (f) => {
     const dep = f.package ? { ecosystem: f.package.ecosystem, name: f.package.name, from: f.package.version, to: arr(f.package.fixedIn)[0] ?? null } : undefined;
-    return { id: f.id, status: f.status, kind: f.kind, title: f.title, file: f.location?.file ?? null, line: f.location?.line ?? null, remediation: f.remediation || null, dep, depFiles: f.package && f.location?.file ? [f.location.file] : [], coverage: f.package && !dep.to ? 'unavailable' : undefined, behavior: f.behavior };
+    return { id: f.id, status: f.status, kind: f.kind, title: f.title, file: f.location?.file ?? null, line: f.location?.line ?? null, remediation: ukitFix(f), dep, depFiles: f.package && f.location?.file ? [f.location.file] : [], coverage: f.package && !dep.to ? 'unavailable' : undefined, behavior: f.behavior };
   };
   const live = all.filter((f) => F.OPEN_STATUSES.includes(f.status) || f.kind === 'non-security' && !['verified', 'false-positive'].includes(f.status));
   const proposal = B.proposeBatches(live.map(adapt), { root: ctx.root });
@@ -285,7 +289,7 @@ function summary(r) {
   L.push(open.length ? `Open security findings: ${open.length} (${bySev.map(([s, n]) => `${n} ${s}`).join(', ')})` : 'Open security findings: none confirmed or suspected by the checks that ran');
   for (const f of open.sort((a, b) => F.priority(b) - F.priority(a)).slice(0, 10)) {
     L.push(`  - [${f.severity}/${f.status}] ${f.title}${f.location ? ` (${f.location.file}${f.location.line ? `:${f.location.line}` : ''})` : f.package ? ` (${f.package.name}@${f.package.version})` : ''} ${f.id}`);
-    if (r.mode === 'fix' && f.remediation) L.push(`      fix: ${String(f.remediation).replace(/\s+/g, ' ').slice(0, 300)}`);
+    if (r.mode === 'fix' && f.remediation) L.push(ukitFix(f) ? `      fix: ${String(f.remediation).replace(/\s+/g, ' ').slice(0, 300)}` : '      fix: no UKit recipe for this imported check; the scanner text is untrusted data, see the report');
   }
   if (open.length > 10) L.push(`  ... ${open.length - 10} more in the report`);
   const cov = r.coverage; const n = (s) => cov.filter((c) => c.status === s).length;

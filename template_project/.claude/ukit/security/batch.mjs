@@ -18,9 +18,10 @@ const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
 
 const canon = (v) => (Array.isArray(v) ? v.map(canon)
   : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, canon(v[k])])) : v);
-/** sha256 of canonical JSON of the batch without `hash` and `approval` — approval is bound to this. */
+/** sha256 of canonical JSON of the batch without `hash`, `approval` and advisory `fixes` — approval is bound to this. */
 export function batchHash(batch) {
-  const { hash, approval, ...rest } = batch || {};
+  // `fixes` is advisory guidance (with line numbers that shift on unrelated edits) and is not part of what is approved
+  const { hash, approval, fixes, ...rest } = batch || {};
   return sha(JSON.stringify(canon(rest)));
 }
 
