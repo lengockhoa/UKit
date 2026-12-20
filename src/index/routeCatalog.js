@@ -113,6 +113,8 @@ export const ROUTE_CATALOG = [
     signals: [
       { type: 'prompt', regex: /\b(auth|authorization|permission|secret|token|security|validation|sanitize|injection|xss|csrf)\b/i, score: 4 },
       { type: 'prompt', regex: /(\b(security (scan|audit|review)|vulnerabilit(y|ies)|cve-?\d*|pentest|penetration test|hacked|breach)\b|b[aả]o m[aậ]t|l[ỗo] h[ổo]ng|b[ịi] hack|qu[ée]t b[aả]o m[aậ]t)/i, score: 6 },
+      // a plain "scan the project" request is a security scan ("scan cho tôi project", "quét dự án", "scan my repo")
+      { type: 'prompt', regex: /\bscan\b(?:\s+\S+){0,3}?\s+(?:project|repo|repository|codebase|source|d[ựu] [áa]n)\b|\bqu[ée]t\s+(?:cho\s+t[ôo]i\s+|gi[úu]p\s+(?:t[ôo]i\s+)?)?(?:project|repo|codebase|source|code|d[ựu] [áa]n)/i, score: 6 },
       { type: 'command', regex: /\b(audit|npm audit|pnpm audit|yarn audit)\b/i, score: 3 },
       { type: 'file', regex: /\b(auth|security|secret|token|permission|credential|session)\b/i, score: 3 },
     ],

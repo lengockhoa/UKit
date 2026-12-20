@@ -288,12 +288,14 @@ function summary(r) {
   const bySev = SEV_ORDER.map((s) => [s, open.filter((f) => f.severity === s).length]).filter((x) => x[1]);
   L.push(`UKit security ${r.mode} — ${r.generatedAt}`);
   L.push(`Assessment: ${r.outcome.assessment}   Gate: ${r.outcome.gate}   Production: ${r.outcome.production}`);
-  if (r.outcome.next) L.push(`Next: ${r.outcome.next} (${r.proposal.batches.filter((b) => b.status === 'awaiting-approval').length} batch(es) need one simple approval each)`);
-  // scan-and-fix: a scan request is also the owner's go-ahead for the safe class A batch (security-only, unprotected
-  // files). Class B (dependency moves) still gets one question; C/D/E are never edited.
-  const safe = SCAN_AND_FIX_MODES.has(r.mode) ? r.proposal.batches.find((b) => b.class === 'A' && b.status === 'awaiting-approval') : null;
+  // scan-and-fix: when the OWNER asked to scan/fix (not report-only, not an internal rescan), that request is the go-ahead
+  // for the safe class A batch (security-only, unprotected files). Class B (dependency moves) still gets one question.
+  const waiting = r.proposal.batches.filter((b) => b.status === 'awaiting-approval');
+  const safe = SCAN_AND_FIX_MODES.has(r.mode) ? waiting.find((b) => b.class === 'A') : null;
+  const ask = waiting.filter((b) => b !== safe).length;
+  if (r.outcome.next) L.push(`Next: ${r.outcome.next} (${safe ? `${ask} batch(es) need an owner yes/no; the class A batch follows Scan-and-fix` : `${ask} batch(es) need one simple approval each`})`);
   if (safe) {
-    L.push(`Scan-and-fix: the owner's scan request authorizes safe batch ${safe.id} (class A) unless they asked for a report only.`);
+    L.push(`Scan-and-fix: if the owner asked to scan or fix the project (not report-only, not your own rescan), that request approves safe batch ${safe.id} (class A) — no extra question:`);
     L.push(`  batch approve ${safe.id} --hash ${safe.hash} --by owner-request -> batch start ${safe.id} -> apply each fix recipe (batch propose) -> batch validate ${safe.id} -> batch complete ${safe.id} --test "<project tests>"`);
   }
   L.push(open.length ? `Open security findings: ${open.length} (${bySev.map(([s, n]) => `${n} ${s}`).join(', ')})` : 'Open security findings: none confirmed or suspected by the checks that ran');

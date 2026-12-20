@@ -27,7 +27,9 @@ describe('fix mode prints the recipe under each top finding', () => {
     const scan = await run(p, ['scan']);
     expect(fs.readFileSync(api, 'utf8')).toContain('allow_origins=["*"]'); // the scan itself edits nothing
     const m = scan.out.match(/\n {2}batch approve (batch-A-[0-9a-f]+) --hash ([0-9a-f]+) --by owner-request -> batch start/);
-    expect(scan.out).toMatch(/Scan-and-fix: the owner's scan request authorizes safe batch batch-A-/);
+    expect(scan.out).toMatch(/Scan-and-fix: if the owner asked to scan or fix the project \(not report-only, not your own rescan\), that request approves safe batch batch-A-/);
+    // the class A batch is not counted as an owner question
+    expect(scan.out).toMatch(/Next: WAITING_FOR_OWNER_AUTHORIZATION \(0 batch\(es\) need an owner yes\/no; the class A batch follows Scan-and-fix\)/);
     expect(m).not.toBeNull();
     const [, id, hash] = m;
     expect((await run(p, ['batch', 'approve', id, '--hash', hash, '--by', 'owner-request'])).code).toBe(0);
