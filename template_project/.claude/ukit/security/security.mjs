@@ -35,6 +35,7 @@ const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
 const arr = (x) => (Array.isArray(x) ? x : x == null ? [] : [x]);
 const uniq = (a) => [...new Set(a)];
 const MODES = ['auto', 'scan', 'quick', 'deep', 'fix', 'verify', 'incident'];
+const SCAN_AND_FIX_MODES = new Set(['auto', 'scan', 'quick', 'deep', 'fix']);
 const SUBS = ['status', 'report', 'plan', 'brief', 'record', 'triage', 'import', 'compare', 'inventory', 'intel', 'gate', 'tools', 'batch', 'protect'];
 const USAGE = `Usage: security.mjs [mode|subcommand] [flags]
   modes: ${MODES.join('|')} (default: read-only scan)
@@ -288,6 +289,13 @@ function summary(r) {
   L.push(`UKit security ${r.mode} — ${r.generatedAt}`);
   L.push(`Assessment: ${r.outcome.assessment}   Gate: ${r.outcome.gate}   Production: ${r.outcome.production}`);
   if (r.outcome.next) L.push(`Next: ${r.outcome.next} (${r.proposal.batches.filter((b) => b.status === 'awaiting-approval').length} batch(es) need one simple approval each)`);
+  // scan-and-fix: a scan request is also the owner's go-ahead for the safe class A batch (security-only, unprotected
+  // files). Class B (dependency moves) still gets one question; C/D/E are never edited.
+  const safe = SCAN_AND_FIX_MODES.has(r.mode) ? r.proposal.batches.find((b) => b.class === 'A' && b.status === 'awaiting-approval') : null;
+  if (safe) {
+    L.push(`Scan-and-fix: the owner's scan request authorizes safe batch ${safe.id} (class A) unless they asked for a report only.`);
+    L.push(`  batch approve ${safe.id} --hash ${safe.hash} --by owner-request -> batch start ${safe.id} -> apply each fix recipe (batch propose) -> batch validate ${safe.id} -> batch complete ${safe.id} --test "<project tests>"`);
+  }
   L.push(open.length ? `Open security findings: ${open.length} (${bySev.map(([s, n]) => `${n} ${s}`).join(', ')})` : 'Open security findings: none confirmed or suspected by the checks that ran');
   for (const f of open.sort((a, b) => F.priority(b) - F.priority(a)).slice(0, 10)) {
     L.push(oneLine(`  - [${f.severity}/${f.status}] ${f.title}${f.location ? ` (${f.location.file}${f.location.line ? `:${f.location.line}` : ''})` : f.package ? ` (${f.package.name}@${f.package.version})` : ''} ${f.id}`));

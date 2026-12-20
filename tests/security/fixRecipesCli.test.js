@@ -22,6 +22,28 @@ describe('fix mode prints the recipe under each top finding', () => {
     expect(scan.out).not.toMatch(/\n {6}fix: /);
   });
 
+  it('scan-and-fix: a scan names the safe batch and its printed steps fix the finding end to end', async () => {
+    const api = path.join(p.root, 'src/routes/api.py');
+    const scan = await run(p, ['scan']);
+    expect(fs.readFileSync(api, 'utf8')).toContain('allow_origins=["*"]'); // the scan itself edits nothing
+    const m = scan.out.match(/\n {2}batch approve (batch-A-[0-9a-f]+) --hash ([0-9a-f]+) --by owner-request -> batch start/);
+    expect(scan.out).toMatch(/Scan-and-fix: the owner's scan request authorizes safe batch batch-A-/);
+    expect(m).not.toBeNull();
+    const [, id, hash] = m;
+    expect((await run(p, ['batch', 'approve', id, '--hash', hash, '--by', 'owner-request'])).code).toBe(0);
+    expect((await run(p, ['batch', 'start', id])).code).toBe(0);
+    // what the agent does for each finding in the batch: CORS allowlist, no eval, secret read from the environment
+    fs.writeFileSync(api, 'from fastapi.middleware.cors import CORSMiddleware\napp.add_middleware(CORSMiddleware, allow_origins=settings.CORS_ORIGINS, allow_credentials=True)\n');
+    fs.writeFileSync(path.join(p.root, 'src/routes/user.js'), 'export function run(req) {\n  return String(req.query.code);\n}\n');
+    fs.writeFileSync(path.join(p.root, 'src/routes/key.js'), 'export const KEY = process.env.API_KEY;\n');
+    expect((await run(p, ['batch', 'validate', id])).code).toBe(0);
+    const done = await run(p, ['batch', 'complete', id, '--test', 'node -e 0']);
+    expect(done.out).not.toMatch(/INVALID|UNVERIFIED/);
+    expect(done.code).toBe(0);
+    // incident never offers edits
+    expect((await run(p, ['incident'])).out).not.toMatch(/Scan-and-fix/);
+  });
+
   it('the proposed batch carries the recipe to the edit step (batch propose)', async () => {
     await run(p, ['fix']);
     const prop = await run(p, ['batch', 'propose']);

@@ -6,7 +6,7 @@
 
 ---
 
-Default is a **read-only assessment**. You run the helper yourself; never ask the user to type commands. Explain results in the user's own language, in plain words (what is wrong, why it matters, what you propose). The user's reply is only a simple yes/no per batch.
+A scan request ("scan", "quét bảo mật", "scan cho tôi project") means **scan and fix**: assess, then apply the safe class A batch in the same turn — the owner's request is its approval (`--by owner-request`; the scan prints the exact steps under "Scan-and-fix"). Stop after the assessment only when the owner asks for a report only ("chỉ quét", "report only", "đừng sửa") or says "hacked"/incident. The helper itself never edits source; you do, inside the batch. You run the helper yourself; never ask the user to type commands. Explain results in the user's own language, in plain words (what was wrong, why it matters, what you changed). The only question left is one yes/no for a class B (dependency) batch.
 
 ```
 node .claude/ukit/security/security.mjs [auto|scan|quick|deep|fix|verify|incident] [--changed[=base]] [--target <url>] [--active] [--allow-network] [--no-acquire] [--offline] [--json] [--test "<argv>"] [--profile strict|standard]
@@ -20,7 +20,7 @@ node .claude/ukit/security/security.mjs <status|report|plan|brief|record|triage|
 | "security scan", "quét bảo mật" | `scan` (alias `auto`) |
 | "quick", "nhanh" | `quick` (builtin checks only) |
 | "deep", "pentest", "chuyên sâu" | `deep` (external tools, authorized `--target` only) |
-| "fix", "sửa lỗi bảo mật" | `fix` = scan + proposal; each top finding prints its concrete source-level `fix:` recipe (full list in the report as "Fix:"). **Never edits source.** |
+| "fix", "sửa lỗi bảo mật" | `fix` = scan + proposal; each top finding prints its concrete source-level `fix:` recipe (full list in the report as "Fix:"). The helper never edits source; continue with the batch workflow below. |
 | "verify", "kiểm tra lại" | `verify [--target f1,f2] [--test "<argv>"]` |
 | "hacked", "bị hack", "incident" | `incident [--logs a.log,b.log]` — separate outcome kind, read-only; a clean scan does not prove an incident is resolved |
 
@@ -43,7 +43,7 @@ Exit codes: 0 completed, 2 partial/incomplete (never PASS), 3 owner STOP (no sca
 ## Batch workflow (one approval per batch)
 
 1. `batch propose` — show each A/B batch in plain language: files to edit, new tests, dependency moves, behavior changes, rollback.
-2. Ask the owner once. `batch propose` prints each batch hash. On yes: `batch approve <id> --hash <h> --by <owner>` (the hash is required; a missing/wrong hash is refused with exit 4). An approved batch is never re-asked.
+2. Class A after a scan/fix request: approve without asking, `batch approve <id> --hash <h> --by owner-request`. Class B: ask the owner once; on yes `batch approve <id> --hash <h> --by owner`. `batch propose` prints each hash (the hash is required; a missing/wrong hash is refused with exit 4). An approved batch is never re-asked.
 3. `batch start <id>`. Edit only allowlisted files. Claude Code/omp: the PreToolUse guard enforces this. **Codex: run `batch check <file>` before every edit; exit 5 = do not edit.**
 4. `batch validate <id>`, then `batch complete <id> --test "<functional argv>"` (re-scans touched files; needs clean rescan AND passing functional test, else UNVERIFIED/INVALID; only then findings verified). Feature/route/test/dependency removal is invalid. Failure -> explain, `batch rollback <id>` (restores only allowlisted batch files; refuses on edits made after the last validate; every overwritten file is kept under `savedCopies` so nothing is lost).
 5. Re-run `scan` and `gate` for the final state.

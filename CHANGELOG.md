@@ -2,6 +2,12 @@
 
 All notable changes to UKit are documented here.
 
+## 5.2.83 - 2026-12-20
+
+### Security: a plain scan request now scans and fixes
+- "scan cho tôi project" / "quét bảo mật" in any project: the built-in checks find the issues from the code (no external report needed) and the same turn fixes the safe class A batch (security-only edits in unprotected files). The owner's scan request is the batch approval (`batch approve … --by owner-request`), recorded hash-bound as before; the scan summary prints a `Scan-and-fix:` line with the exact batch id, hash and steps (approve → start → apply each fix recipe → validate → complete `--test`). Report-only wording ("chỉ quét", "report only", "đừng sửa") and incidents still stop after the assessment; class B dependency moves keep one yes/no question; protected core/business logic (C), non-security (D) and unverified (E) are never edited. Batch allowlist, seal, rescan and functional-test checks are unchanged.
+- `/ukit:security` command doc, `discover-security` skill and the instruction router line describe the scan → fix → verify flow; `tests/security/fixRecipesCli.test.js` runs the printed steps end to end on a fixture (finding fixed, batch completes, incident offers no edits).
+
 ## 5.2.82 - 2026-12-20
 
 ### Security: web-scanner (Burp/ZAP) issue classes caught at the source, Burp HTML import, deeper runtime CORS probe
