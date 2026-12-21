@@ -685,9 +685,14 @@ export async function runInstallPipeline({
 
     // BUG-C22-19: bound the .bak accumulation — every overwrite_with_backup write
     // adds one and nothing removed them. Advisory: a prune failure must never
-    // fail the install.
+    // fail the install. Backups written by THIS run are protected: a batch that
+    // replaces more than BACKUP_MAX_FILES files would otherwise prune its own
+    // just-written backups (mtime ties make eviction arbitrary) — the CI
+    // real-v3-upgrade e2e lost the fresh CLAUDE.md backup that way (2026-12-21).
     try {
-      await pruneOldBackups(pathConfig.backupRoot);
+      await pruneOldBackups(pathConfig.backupRoot, {
+        protect: new Set((replaced ?? []).map((r) => path.resolve(r.backup))),
+      });
     } catch (pruneError) {
       console.warn(`[UKit] Warning: backup pruning skipped — ${pruneError?.message ?? pruneError}`);
     }

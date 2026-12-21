@@ -84,6 +84,24 @@ describe('BUG-C22-19 pruneOldBackups bounds .claude/ukit/.ukit/backups/', () => 
     expect(remaining).toEqual(['keep.txt']);
   });
 
+  it('protected same-run backups survive the cap even when over maxFiles (CI real-v3-upgrade regression 2026-12-21)', async () => {
+    // CI regression shape: a v3→candidate update replaced >BACKUP_MAX_FILES files,
+    // all .baks landed within the same few ms, mtime ties made the newest-first
+    // sort arbitrary, and the prune deleted the just-written CLAUDE.md backup.
+    // Deterministic here: the protected file is the OLDEST (sorts last, so it is
+    // definitely in the over-count removal set) and must still survive.
+    const others = [];
+    for (let i = 0; i < 3; i += 1) {
+      others.push(await seedBak('', `fresh-${i}`, i * 10));
+    }
+    const protectedOne = await seedBak('', 'CLAUDE.md.1797860460970', 60 * 1000); // oldest → sorts last
+    const result = await pruneOldBackups(tmpDir, { maxFiles: 2, maxAgeMs: 30 * 24 * 60 * 60 * 1000, protect: new Set([path.resolve(protectedOne)]) });
+    expect(result.removed).toBe(1); // fresh-2 (over-cap, non-protected) is pruned; the protected oldest is not
+    const remaining = new Set(await fs.readdir(tmpDir));
+    expect(remaining.has('CLAUDE.md.1797860460970.bak')).toBe(true);
+    expect(remaining.size).toBe(3); // 2 newest fresh kept + protected (over cap by design)
+  });
+
   it('default cap constant is the documented bound', () => {
     expect(BACKUP_MAX_FILES).toBe(100);
   });

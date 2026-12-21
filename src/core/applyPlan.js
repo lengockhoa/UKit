@@ -46,6 +46,11 @@ export function isTccProtectedPath(filePath) {
 // files and nothing older than BACKUP_MAX_AGE_MS. The listing itself is capped
 // (BACKUP_SCAN_LIMIT) so a huge pre-existing dir can't stall install on a slow
 // external mount; a backlog beyond the cap drains over successive installs.
+// Same-run protection: backups written by the current run are never pruned — a
+// batch replacing more than BACKUP_MAX_FILES files writes that many `.bak`s in
+// the same few ms, mtime ties make the newest-first sort order arbitrary, and
+// the prune would silently delete backups it just created (the CI
+// real-v3-upgrade e2e lost the fresh CLAUDE.md backup that way, 2026-12-21).
 export const BACKUP_MAX_FILES = 100;
 export const BACKUP_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
 export const BACKUP_SCAN_LIMIT = 5000;
@@ -79,6 +84,7 @@ export async function pruneOldBackups(backupRoot, {
   maxAgeMs = BACKUP_MAX_AGE_MS,
   scanLimit = BACKUP_SCAN_LIMIT,
   now = Date.now(),
+  protect = new Set(),
 } = {}) {
   const files = [];
   await collectBackupFiles(backupRoot, files, scanLimit);
@@ -91,6 +97,7 @@ export async function pruneOldBackups(backupRoot, {
     const overCount = i >= maxFiles;
     const overAge = now - file.mtimeMs > maxAgeMs;
     if (!overCount && !overAge) continue;
+    if (protect.has(path.resolve(file.path))) continue; // same-run backup — never prune
     try {
       await fs.rm(file.path, { force: true }); // force:true — ENOENT under a concurrent reader is fine
       removed += 1;
