@@ -1,0 +1,26 @@
+{
+  "lane": 7,
+  "item": "V5-19:289",
+  "itemId": "V5-19:289",
+  "sentence": "Recheck accepted proof for admission, routing, job, review, and release observations after a corrective change instead of reusing a result invalidated by that change.",
+  "textSha16": "8e7e9feb3932c09f",
+  "publishedVersion": "5.2.83",
+  "poolStamp": "5.2.83",
+  "recordedAt": "2026-12-21T11:53:24.952Z",
+  "drive": "telemetryConsumerDrive",
+  "baseline": {
+    "traces": 2,
+    "records": 7
+  },
+  "change": {
+    "appendedRecords": 2,
+    "newTrace": "tr-b43-new",
+    "validatorGated": true,
+    "redactionVersion": "df-redact-7"
+  },
+  "rechecked": {
+    "traces": 3,
+    "records": 9
+  },
+  "notReused": true
+}

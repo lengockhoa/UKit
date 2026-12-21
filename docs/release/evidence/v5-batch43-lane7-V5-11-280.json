@@ -1,0 +1,22 @@
+{
+  "lane": 7,
+  "item": "V5-11:280",
+  "itemId": "V5-11:280",
+  "sentence": "Compare the intended and observed operation counts or side effects for ownership inventory and preservation where duplication is a meaningful risk.",
+  "textSha16": "07eb29b09109dd29",
+  "publishedVersion": "5.2.83",
+  "poolStamp": "5.2.83",
+  "recordedAt": "2026-12-21T11:53:33.384Z",
+  "drive": "updateRouteDrive+stagedAckDrive",
+  "routeTransitions": 1,
+  "resumeTransitions": 0,
+  "routeFrom": "5.2.82",
+  "routeTo": "5.2.83",
+  "staged": {
+    "publishCalls": 1,
+    "distTagCalls": 1,
+    "rerunDelta": 0,
+    "recoveryDelta": 0,
+    "adoptionDelta": 0
+  }
+}

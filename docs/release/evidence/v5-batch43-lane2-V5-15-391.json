@@ -1,0 +1,32 @@
+{
+  "item": "V5-15:391",
+  "workstream": "V5-15",
+  "lane": 2,
+  "class": "report",
+  "sentence": "Record the expected observation for developer and release verification before inspecting its output.",
+  "commit": "3700dfeddc08ec67325c10dce12d24f785f29ff3",
+  "recordedAt": "2026-12-21T11:45:03.460Z",
+  "prerequisites": {
+    "testBatchesInProcessApis": true,
+    "fixtureFiles": 3
+  },
+  "expectedObservation": {
+    "missing": [],
+    "duplicated": [],
+    "extra": [],
+    "invariant": "every inventory file appears in exactly one whole-file batch; every test id covered exactly once"
+  },
+  "observed": {
+    "missing": [],
+    "duplicated": [],
+    "extra": []
+  },
+  "prerecorded": true,
+  "negativeControl": {
+    "plan": "first file double-booked into an extra batch",
+    "caught": [
+      "tests/unit/a.test.js"
+    ],
+    "caughtExactly": true
+  }
+}

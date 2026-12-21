@@ -1,0 +1,27 @@
+{
+  "row": "V5-13:376",
+  "batch": "b43",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Reconcile receipt, actual result, and requested scope before finalizing rust and canonical native replacement.",
+  "textSha16": "58960292b85a299a",
+  "evidenceRef": "tests/trace/b43/helpers-lane5.js",
+  "recordedAt": "2026-12-21T11:49:18.363Z",
+  "receipt": {
+    "exitCode": 0,
+    "reportFile": "../../../../../../../../var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b43-lane5-OJrlFi/parity-run-Q3m71j/parity.json",
+    "requestedRuns": 2
+  },
+  "actualResult": {
+    "runs": 2,
+    "schema": "ukit.native-parity/1",
+    "platform": "darwin-arm64",
+    "node": "v22.22.1"
+  },
+  "requestedScope": {
+    "fixture": "tests/fixtures/native-parity",
+    "operation": "discover (enumerate+stat+sha256)",
+    "scaleRun": null,
+    "workloadCommand": "node scripts/bench/native-parity.mjs --runs 2"
+  }
+}

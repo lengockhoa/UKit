@@ -1,0 +1,37 @@
+{
+  "item": "V5-13:330",
+  "batch": "b43",
+  "lane": 3,
+  "class": "measure",
+  "recordedAt": "2026-12-21T11:50:41.523Z",
+  "host": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v22.22.1",
+    "cpus": 10,
+    "osRelease": "24.2.0"
+  },
+  "file": "lane3-measure-b",
+  "master": "Reconcile receipt, actual result, and requested scope before finalizing test portfolio audit.",
+  "drive": "operationRefs + measured verdict + partitionByWorkload + reconcileInventories",
+  "reconcile": {
+    "receipts": [
+      "b43-lane3:op-source-cold",
+      "b43-lane3:op-installed-cold"
+    ],
+    "actualResult": {
+      "verdict": "faster",
+      "deltaPct": -4.1
+    },
+    "requestedScope": {
+      "included": 2,
+      "excluded": [
+        {
+          "operationRef": "b43-lane3:op-other-workload",
+          "rationale": "materially different workload: command"
+        }
+      ]
+    },
+    "proofParity": true
+  }
+}

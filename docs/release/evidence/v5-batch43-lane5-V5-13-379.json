@@ -1,0 +1,37 @@
+{
+  "row": "V5-13:379",
+  "batch": "b43",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Match the behavior of measured native candidate and superseded runtime to its baseline where compatibility or measured improvement is claimed.",
+  "textSha16": "afd4e81f7da9da01",
+  "evidenceRef": "tests/trace/b43/helpers-lane5.js",
+  "recordedAt": "2026-12-21T11:49:18.364Z",
+  "baselineMatch": {
+    "parityIdentical": true,
+    "classifications": {
+      "js": {
+        "exactCorrect": 9,
+        "missing": 0,
+        "stale": 0,
+        "misplaced": 0
+      },
+      "native": {
+        "exactCorrect": 9,
+        "missing": 0,
+        "stale": 0,
+        "misplaced": 0
+      }
+    }
+  },
+  "measuredImprovement": {
+    "verdict": "faster",
+    "deltaPct": -47.7,
+    "jsMedianMs": 39.48,
+    "nativeMedianMs": 20.64,
+    "recomputedDelta": -47.7,
+    "fixtureWinVsCold": 0.64,
+    "decision": "keep-js",
+    "decisionReason": "parity holds but no material (>=2x) win on the fixture scale"
+  }
+}

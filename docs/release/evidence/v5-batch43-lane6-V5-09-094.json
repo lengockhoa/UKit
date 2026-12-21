@@ -1,0 +1,75 @@
+{
+  "item": "V5-09:094",
+  "batch": "b43",
+  "lane": 6,
+  "class": "measure",
+  "recordedAt": "2026-12-21T11:44:30.549Z",
+  "host": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v22.22.1",
+    "cpus": 10,
+    "osRelease": "24.2.0"
+  },
+  "a": {
+    "name": "atomic-rename-claim",
+    "totalMs": 4.358208999999988
+  },
+  "b": {
+    "name": "journal-reconcile",
+    "totalMs": 1.4636669999999867
+  },
+  "comparison": {
+    "verdict": "faster",
+    "deltaPct": -66.4,
+    "baselineMs": 4.358208999999988,
+    "candidateMs": 1.4636669999999867,
+    "baselineRef": "b43-lane6:op-ownership-reconciliation-a",
+    "candidateRef": "b43-lane6:op-ownership-reconciliation-b",
+    "reasons": []
+  },
+  "claim": {
+    "status": "measured",
+    "claim": "ownership-reconciliation: measured comparison between the two candidate primitives",
+    "result": {
+      "verdict": "faster",
+      "deltaPct": -66.4,
+      "baselineMs": 4.358208999999988,
+      "candidateMs": 1.4636669999999867,
+      "baselineRef": "b43-lane6:op-ownership-reconciliation-a",
+      "candidateRef": "b43-lane6:op-ownership-reconciliation-b",
+      "reasons": []
+    }
+  },
+  "choice": {
+    "chosen": "journal-reconcile",
+    "rows": [
+      {
+        "name": "atomic-rename-claim",
+        "isolatedMs": 4.358208999999988,
+        "totalMs": 4.358208999999988,
+        "eligible": true,
+        "why": [
+          "slower end to end (4.358208999999988 ms vs 1.4636669999999867 ms)"
+        ]
+      },
+      {
+        "name": "journal-reconcile",
+        "isolatedMs": 1.4636669999999867,
+        "totalMs": 1.4636669999999867,
+        "eligible": true,
+        "why": []
+      },
+      {
+        "name": "plan-only-primitive-claim",
+        "isolatedMs": 0.3659167499999967,
+        "totalMs": "UNKNOWN",
+        "eligible": false,
+        "why": [
+          "end-to-end proof missing",
+          "total elapsed time not measured"
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "row": "V5-13:372",
+  "batch": "b43",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Link equivalent outputs, real speed gain, and one active implementation to the exact requirement it can establish and retain any genuine remaining dependency.",
+  "textSha16": "fe798e1486254e83",
+  "evidenceRef": "tests/trace/b43/helpers-lane5.js",
+  "recordedAt": "2026-12-21T11:49:18.285Z",
+  "claimLinks": {
+    "equivalentOutputs": {
+      "requirement": "V5-13:361",
+      "basis": "parity.identical",
+      "ref": "../../../../../../../../var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b43-lane5-17oYw9/parity-run-qYEYZl/parity.json#parity"
+    },
+    "realSpeedGain": {
+      "requirement": "V5-13:361",
+      "basis": "speedClaim measured",
+      "ref": "../../../../../../../../var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b43-lane5-17oYw9/parity-run-qYEYZl/parity.json#js.discoverMs|#native.coldMs"
+    },
+    "oneActiveImplementation": {
+      "requirement": "V5-13:361",
+      "basis": "loader resolveNativeBackend source=installed",
+      "ref": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b43-lane5-17oYw9/consumer-OrxpX2/.claude/ukit/native"
+    },
+    "remainingDependency": {
+      "what": "fixture-scale timings are startup-dominated; the >=2x large-repo verification is still owed before moving the hot path",
+      "realBasis": "Fixture is ~12 files: timings are dominated by process startup; they say nothing about large-repo scaling (see scaleRun when present).",
+      "second": "the native backend depends on the recorded prebuilds/manifest.json sha256 (the loader refuses checksum-mismatch)"
+    }
+  },
+  "verifiedBases": {
+    "parityIdentical": true,
+    "speedStatus": "measured",
+    "loaderSource": "installed"
+  }
+}

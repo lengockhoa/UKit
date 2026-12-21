@@ -1,0 +1,15 @@
+{
+  "lane": 7,
+  "item": "V5-11:293",
+  "itemId": "V5-11:293",
+  "sentence": "Confirm the relevant user-facing result or supported diagnostic of transaction checkpoints, idempotence, and rollback is usable in the normal workflow.",
+  "textSha16": "c298a359ef7216cd",
+  "publishedVersion": "5.2.83",
+  "poolStamp": "5.2.83",
+  "recordedAt": "2026-12-21T11:53:39.929Z",
+  "drive": "stagedAckDrive+guardProvenanceDrive+exactInstallDrive",
+  "reportVi": "Gói: @ngockhoale/ukit\nPhiên bản: 5.2.83\nTrạng thái: đã phát hành và xác minh dùng được từ latest\nKênh: latest\nIntegrity: sha512-fakeintegrity\nKết quả người dùng cài sạch: đạt (cài sạch từ latest)",
+  "guardPass": "[release:publish-guard] PASS: remote provenance for v5.2.83 — git tag and GitHub Release are both present in the origin repo (read-only check, no decision record).",
+  "guardRefusalStatus": 1,
+  "installedVersion": "5.2.83"
+}

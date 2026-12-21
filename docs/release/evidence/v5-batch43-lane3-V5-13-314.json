@@ -1,0 +1,43 @@
+{
+  "item": "V5-13:314",
+  "batch": "b43",
+  "lane": 3,
+  "class": "measure",
+  "recordedAt": "2026-12-21T11:50:41.481Z",
+  "host": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v22.22.1",
+    "cpus": 10,
+    "osRelease": "24.2.0"
+  },
+  "file": "lane3-measure-a",
+  "master": "Reevaluate one active canonical owner with safe ordinary update if material inputs change before final integration.",
+  "drive": "speed-compare gates over real discover+strip children; pre/post mutation comparison",
+  "canonicalOwner": {
+    "coreShipped": true,
+    "installedVersion": "5.2.81",
+    "digestParity": true
+  },
+  "mutation": {
+    "source": {
+      "changed": [
+        "src/s003.js"
+      ],
+      "unaffectedUnchanged": true
+    },
+    "installed": {
+      "changed": [
+        "src/s003.js"
+      ],
+      "unaffectedUnchanged": true
+    }
+  },
+  "preVerdict": "faster",
+  "postVerdict": "faster",
+  "recheck": {
+    "status": "measured",
+    "baselineRef": "b43-lane3:op-source-post-mutation",
+    "candidateRef": "b43-lane3:op-installed-post-mutation"
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "item": "V5-13:332",
+  "batch": "b43",
+  "lane": 3,
+  "class": "measure",
+  "recordedAt": "2026-12-21T11:50:41.523Z",
+  "host": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v22.22.1",
+    "cpus": 10,
+    "osRelease": "24.2.0"
+  },
+  "file": "lane3-measure-b",
+  "master": "Inspect real case selection and result scope before calling test portfolio audit verified.",
+  "drive": "chooseApproach over measured + plan-only candidates; variability/medians",
+  "caseSelection": {
+    "chosen": "installed",
+    "planOnlyEligible": false,
+    "planOnlyWhy": [
+      "end-to-end proof missing",
+      "total elapsed time not measured"
+    ]
+  },
+  "resultScope": {
+    "medians": {
+      "source": 12.818583499999999,
+      "installed": 12.296479
+    },
+    "sourceVariability": {
+      "n": 2,
+      "median": 12.818583499999999,
+      "min": 12.062125000000002,
+      "max": 13.575041999999996,
+      "spreadPct": 11.8,
+      "status": "stable",
+      "prerequisite": null
+    },
+    "deltaPct": -4.1
+  }
+}

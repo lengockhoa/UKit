@@ -1,0 +1,31 @@
+{
+  "item": "V5-09:241",
+  "workstream": "V5-09",
+  "lane": "b43-lane1",
+  "class": "report",
+  "sentence": "[Verify Authentic STOP entry] Prove verified owner STOP applies to the exact task at the actual support level claimed by this workstream.",
+  "textSha16": "4cb29dda0041f81f",
+  "commit": "3700dfeddc08ec67325c10dce12d24f785f29ff3",
+  "recordedAt": "2026-12-21T11:42:22.553Z",
+  "drive": "verification receipt: real standingOwnerStop/keepsOwnerStop/isBareAcknowledgement verdicts + exact-task journal binding + fail-safe gate probe",
+  "ledgerGapDirective": "Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Verification evidence (test/run receipt) for the named property on the candidate.\"",
+  "control": {
+    "standingStopForVerifiedOwnerStop": {
+      "promptId": "P1"
+    },
+    "failSafeOriginLessStop": {
+      "promptId": "P0"
+    },
+    "exactTaskId": "task-V5-09-241",
+    "journalBindingFound": true
+  },
+  "negativeControls": {
+    "workOrderWithoutStop": null,
+    "missionGateWithoutJournalStop": false,
+    "planOnlyClaimFails": true
+  },
+  "supportLevel": "observed real plan.mjs owner-stop controls over a real temp mission store",
+  "recordedPrerequisites": {
+    "verificationReceiptForAuthenticStopEntryOnTheExactTask": true
+  }
+}

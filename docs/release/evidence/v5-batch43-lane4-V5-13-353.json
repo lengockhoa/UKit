@@ -1,0 +1,37 @@
+{
+  "writtenAt": "2026-12-21T11:40:55.391Z",
+  "lane": "lane4",
+  "batch": "b43",
+  "item": "V5-13:353",
+  "file": "tests/trace/b43/lane4-measure-b.test.js",
+  "master": "Reconcile receipt, actual result, and requested scope before finalizing test resource controls.",
+  "title": "[V5-13:353] \"Reconcile receipt, actual result, and requested scope before finalizing test resource controls.\" — driven: reconcile the plan receipt (requested scope), the actual r3 receipt (verdict/exit/counts) and the executed file set before finalizing",
+  "drive": "driven: reconcile the plan receipt (requested scope), the actual r3 receipt (verdict/exit/counts) and the executed file set before finalizing",
+  "ledgerStatus": "partial",
+  "measured": {
+    "requested": [
+      "tests/api/test_api.py",
+      "tests/test_unit_a.py",
+      "tests/test_unit_b.py"
+    ],
+    "actual": [
+      "tests/api/test_api.py",
+      "tests/test_unit_a.py",
+      "tests/test_unit_b.py"
+    ],
+    "verdict": "FAIL",
+    "exitCode": 1,
+    "counts": {
+      "passed": 4,
+      "failed": 1,
+      "error": 0,
+      "skipped": 0,
+      "xfailed": 0,
+      "xpassed": 0
+    },
+    "failedIds": [
+      "tests/test_unit_b.py::test_b2_fail"
+    ],
+    "unaccounted": 0
+  }
+}

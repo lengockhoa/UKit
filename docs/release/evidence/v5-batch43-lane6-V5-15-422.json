@@ -1,0 +1,48 @@
+{
+  "item": "V5-15:422",
+  "batch": "b43",
+  "lane": 6,
+  "class": "measure",
+  "recordedAt": "2026-12-21T11:44:31.617Z",
+  "host": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v22.22.1",
+    "cpus": 10,
+    "osRelease": "24.2.0"
+  },
+  "head": "3700dfeddc08ec67325c10dce12d24f785f29ff3",
+  "changedCount": 184,
+  "mine": [
+    "docs/release/evidence/v5-batch43-lane6-V5-04-014.json",
+    "docs/release/evidence/v5-batch43-lane6-V5-04-084.json",
+    "docs/release/evidence/v5-batch43-lane6-V5-04-092.json",
+    "docs/release/evidence/v5-batch43-lane6-V5-04-161.json",
+    "docs/release/evidence/v5-batch43-lane6-V5-04-256.json",
+    "docs/release/evidence/v5-batch43-lane6-V5-09-094.json",
+    "docs/release/evidence/v5-batch43-lane6-V5-09-132.json",
+    "docs/release/evidence/v5-batch43-lane6-V5-09-155.json",
+    "docs/release/evidence/v5-batch43-lane6-V5-09-193.json",
+    "docs/release/evidence/v5-batch43-lane6-V5-09-216.json",
+    "docs/release/evidence/v5-batch43-lane6-V5-15-389.json",
+    "docs/release/evidence/v5-batch43-lane6-V5-15-401.json",
+    "docs/release/evidence/v5-batch43-lane6-V5-15-411.json",
+    "docs/release/evidence/v5-batch43-lane6-V5-15-413.json",
+    "docs/release/evidence/v5-batch43-lane6-V5-15-417.json",
+    "docs/release/evidence/v5-batch43-lane6-V5-15-418.json",
+    "docs/release/evidence/v5-batch43-lane6-V5-15-422.json",
+    "docs/release/evidence/v5-batch43-lane6-V5-15-432.json",
+    "docs/release/evidence/v5-batch43-lane6-V5-18-435.json",
+    "docs/release/evidence/v5-batch43-lane6-V5-18-436.json",
+    "tests/trace/b43/helpers-lane6.js",
+    "tests/trace/b43/lane6-measure-a.test.js",
+    "tests/trace/b43/lane6-measure-b.test.js"
+  ],
+  "authorized": [
+    "tests/trace/b43/helpers-lane6.js",
+    "tests/trace/b43/lane6-measure-a.test.js",
+    "tests/trace/b43/lane6-measure-b.test.js"
+  ],
+  "foreignLane6": [],
+  "ledgerUntouched": true
+}

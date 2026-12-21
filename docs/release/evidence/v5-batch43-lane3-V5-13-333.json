@@ -1,0 +1,28 @@
+{
+  "item": "V5-13:333",
+  "batch": "b43",
+  "lane": 3,
+  "class": "measure",
+  "recordedAt": "2026-12-21T11:50:41.834Z",
+  "host": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v22.22.1",
+    "cpus": 10,
+    "osRelease": "24.2.0"
+  },
+  "file": "lane3-measure-b",
+  "master": "Match the behavior of existing regression, integration, migration, security, and release suites to its baseline where compatibility or measured improvement is claimed.",
+  "drive": "digest parity + compareVerifierRuns + proofParity + speedClaim on real runs",
+  "matched": {
+    "digestParity": true,
+    "verifierParity": true,
+    "proofParity": true,
+    "measuredClaim": {
+      "status": "measured",
+      "verdict": "faster",
+      "deltaPct": -4.1
+    },
+    "nativeJsStatus": "measured"
+  }
+}

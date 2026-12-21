@@ -1,0 +1,88 @@
+{
+  "item": "V5-04:014",
+  "batch": "b43",
+  "lane": 6,
+  "class": "measure",
+  "recordedAt": "2026-12-21T11:44:32.359Z",
+  "host": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v22.22.1",
+    "cpus": 10,
+    "osRelease": "24.2.0"
+  },
+  "admissions": {
+    "admitted": [
+      {
+        "job": "par-j0",
+        "scope": "scope-par-0",
+        "admittedAt": 1797853471626
+      },
+      {
+        "job": "par-j1",
+        "scope": "scope-par-1",
+        "admittedAt": 1797853471627
+      },
+      {
+        "job": "par-j2",
+        "scope": "scope-par-2",
+        "admittedAt": 1797853471627
+      },
+      {
+        "job": "par-j3",
+        "scope": "scope-par-3",
+        "admittedAt": 1797853471628
+      },
+      {
+        "job": "par-j4",
+        "scope": "scope-par-4",
+        "admittedAt": 1797853471709
+      },
+      {
+        "job": "par-j5",
+        "scope": "scope-par-5",
+        "admittedAt": 1797853471711
+      },
+      {
+        "job": "par-j6",
+        "scope": "scope-par-6",
+        "admittedAt": 1797853471718
+      },
+      {
+        "job": "par-j7",
+        "scope": "scope-par-7",
+        "admittedAt": 1797853471719
+      }
+    ],
+    "refused": [
+      {
+        "job": "par-j-overcap",
+        "scope": null,
+        "reason": "over-cap",
+        "at": 1797853471628
+      }
+    ]
+  },
+  "peakConcurrent": 4,
+  "walls": {
+    "overlapped": 172.03212500000018,
+    "sequential": 520.3247500000002
+  },
+  "phaseClaim": {
+    "status": "measured",
+    "claim": "overlapped dispatch reaches the integrated result faster than the sequential control",
+    "result": {
+      "verdict": "faster",
+      "deltaPct": -66.9,
+      "baselineMs": 520.3247500000002,
+      "candidateMs": 172.03212500000018,
+      "baselineRef": "b43-lane6:op-dispatch-sequential",
+      "candidateRef": "b43-lane6:op-dispatch-overlapped",
+      "reasons": []
+    }
+  },
+  "expectedEffect": {
+    "peakWithinCap": true,
+    "allJobsIntegrated": true
+  }
+}

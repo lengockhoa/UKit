@@ -1,0 +1,55 @@
+{
+  "item": "V5-09:403",
+  "workstream": "V5-09",
+  "lane": "b43-lane1",
+  "class": "report",
+  "sentence": "Compare actual scope, hook output, and cancellation or monitoring behavior.",
+  "textSha16": "39df9eff2364dab9",
+  "commit": "3700dfeddc08ec67325c10dce12d24f785f29ff3",
+  "recordedAt": "2026-12-21T11:42:22.733Z",
+  "drive": "recorded comparison from a real verification run: scope strings, session/hook journal output and terminal outcomes across two real dispatched jobs",
+  "ledgerGapDirective": "Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Recorded comparison from a verification run.\"",
+  "comparison": [
+    {
+      "aspect": "actual scope",
+      "a": "tests/trace/b43",
+      "b": "docs/release",
+      "differs": true
+    },
+    {
+      "aspect": "session/hook binding",
+      "a": "s1",
+      "b": "s2",
+      "differs": true
+    },
+    {
+      "aspect": "dispatch kind",
+      "a": "local-fix",
+      "b": "shared-edit",
+      "differs": true
+    },
+    {
+      "aspect": "terminal outcome (cancellation vs completion)",
+      "a": "success",
+      "b": "cancelled",
+      "differs": true
+    }
+  ],
+  "observed": {
+    "journalEvents": 5,
+    "foldedStateChars": 1192,
+    "jobA": {
+      "id": "j-403-a",
+      "scope": "tests/trace/b43",
+      "outcome": "success"
+    },
+    "jobB": {
+      "id": "j-403-b",
+      "scope": "docs/release",
+      "outcome": "cancelled"
+    }
+  },
+  "recordedPrerequisites": {
+    "recordedComparisonOfScopeHookOutputAndCancellationOrMonitoringBehavior": true
+  }
+}

@@ -1,0 +1,75 @@
+{
+  "writtenAt": "2026-12-21T11:40:56.578Z",
+  "lane": "lane4",
+  "batch": "b43",
+  "item": "V5-13:340",
+  "file": "tests/trace/b43/lane4-measure-a.test.js",
+  "master": "Exercise existing regression, integration, migration, security, and release suites through a supported runtime boundary with the intended fixture and policy.",
+  "title": "[V5-13:340] \"Exercise existing regression, integration, migration, security, and release suites through a supported runtime boundary with the intended fixture and policy.\" — driven: real test-batches run r1 of the pytest fixture — pytest adapter runtime boundary (fresh batch processes), isolation policy, workers/timeout policy, real batch telemetry",
+  "drive": "driven: real test-batches run r1 of the pytest fixture — pytest adapter runtime boundary (fresh batch processes), isolation policy, workers/timeout policy, real batch telemetry",
+  "ledgerStatus": "partial",
+  "measured": {
+    "framework": "pytest",
+    "isolationPolicy": {
+      "mode": "fresh-process-batch",
+      "reasons": [
+        "manifest reuseSafe=false (one interpreter shares sys.modules, fixtures and threads across files)",
+        "no bench evidence for reuse"
+      ]
+    },
+    "workers": 1,
+    "command": "/Users/lenk/.nvm/versions/node/v22.22.1/bin/node ../../../../../../../Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/.claude/ukit/index/test-batches.mjs run --framework pytest --workers 1 --timeout-ms 120000 --json (cwd fixture root)",
+    "batchDetail": [
+      {
+        "index": 1,
+        "files": 3,
+        "cases": 4,
+        "reported": 4,
+        "durationMs": 195,
+        "msPerTest": 49,
+        "peakMb": 34,
+        "peakSource": "/usr/bin/time -l",
+        "complete": true,
+        "error": null,
+        "silentFiles": []
+      }
+    ],
+    "counts": {
+      "passed": 4,
+      "failed": 0,
+      "error": 0,
+      "skipped": 0,
+      "xfailed": 0,
+      "xpassed": 0
+    },
+    "fileResults": {
+      "tests/api/test_api.py": {
+        "count": 1,
+        "passed": 1,
+        "failed": 0,
+        "collectionError": false,
+        "batchComplete": true,
+        "batchExit": 0,
+        "durationMs": null
+      },
+      "tests/test_unit_a.py": {
+        "count": 2,
+        "passed": 2,
+        "failed": 0,
+        "collectionError": false,
+        "batchComplete": true,
+        "batchExit": 0,
+        "durationMs": null
+      },
+      "tests/test_unit_b.py": {
+        "count": 1,
+        "passed": 1,
+        "failed": 0,
+        "collectionError": false,
+        "batchComplete": true,
+        "batchExit": 0,
+        "durationMs": null
+      }
+    }
+  }
+}

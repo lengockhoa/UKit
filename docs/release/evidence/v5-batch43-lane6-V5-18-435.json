@@ -1,0 +1,69 @@
+{
+  "item": "V5-18:435",
+  "batch": "b43",
+  "lane": 6,
+  "class": "measure",
+  "recordedAt": "2026-12-21T11:44:32.345Z",
+  "host": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v22.22.1",
+    "cpus": 10,
+    "osRelease": "24.2.0"
+  },
+  "fairness": {
+    "fair": true,
+    "reasons": []
+  },
+  "fidelity": {
+    "digestParity": true,
+    "commentsLeft": 0,
+    "codePreserved": 18,
+    "mutation": {
+      "source": {
+        "changed": [
+          "src/s003.js"
+        ],
+        "unaffectedUnchanged": true
+      },
+      "installed": {
+        "changed": [
+          "src/s003.js"
+        ],
+        "unaffectedUnchanged": true
+      }
+    }
+  },
+  "speed": {
+    "medians": {
+      "source": 11.6399585,
+      "installed": 11.017479
+    },
+    "verdict": "faster",
+    "deltaPct": -5.3
+  },
+  "resourceMetrics": [
+    {
+      "metric": "peakRssBytes",
+      "baseline": 53264384,
+      "candidate": 53280768,
+      "deltaPct": 0,
+      "direction": "higher"
+    },
+    {
+      "metric": "cpuUserMs",
+      "baseline": 27.921,
+      "candidate": 27.682,
+      "deltaPct": -0.9,
+      "direction": "lower"
+    },
+    {
+      "metric": "cpuSystemMs",
+      "baseline": 6.645,
+      "candidate": 6.065,
+      "deltaPct": -8.7,
+      "direction": "lower"
+    }
+  ],
+  "recordComplete": true
+}

@@ -1,0 +1,34 @@
+{
+  "item": "V5-13:328",
+  "batch": "b43",
+  "lane": 3,
+  "class": "measure",
+  "recordedAt": "2026-12-21T11:50:41.522Z",
+  "host": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v22.22.1",
+    "cpus": 10,
+    "osRelease": "24.2.0"
+  },
+  "file": "lane3-measure-b",
+  "master": "Record any genuinely inapplicable case for test portfolio audit with its actual scope condition.",
+  "drive": "recorded open/blocked statuses with exact prerequisites",
+  "inapplicable": {
+    "timeOpen": {
+      "status": "open",
+      "prerequisite": "capture a comparable baseline for the same workload"
+    },
+    "resourceOpen": {
+      "status": "open",
+      "prerequisite": "capture resource usage (peak RSS + CPU time via process.resourceUsage()) for BOTH sides"
+    },
+    "noBaseline": {
+      "allowed": false,
+      "missing": [
+        "reproducible baseline (at least two recorded runs)"
+      ]
+    },
+    "rssKbDarwinScoped": 37928960
+  }
+}

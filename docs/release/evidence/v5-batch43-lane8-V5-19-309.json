@@ -1,0 +1,54 @@
+{
+  "lane": 8,
+  "batch": "b43",
+  "itemId": "V5-19:309",
+  "sentence": "Inspect real case selection and result scope before calling replay, stale evidence, and no-progress verified.",
+  "textSha16": "237e537efced490f",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-21T11:48:40.256Z",
+  "driven": "telemetryConsumerDrive + installed CLI timeline selection reads",
+  "drive": {
+    "seeded": {
+      "tracesTotal": 7,
+      "latencyRows": 15,
+      "records": 7
+    },
+    "defaultRead": {
+      "tracesTotal": 7,
+      "returned": 5
+    },
+    "traceSelection": {
+      "id": "tr-b43-a1",
+      "tracesTotal": 1
+    },
+    "goalScopes": {
+      "main": {
+        "tracesTotal": 5,
+        "goalIds": [
+          "G-b43-main"
+        ]
+      },
+      "foreign": {
+        "tracesTotal": 2
+      }
+    },
+    "widened": {
+      "limit": 20,
+      "tracesTotal": 7,
+      "returned": 7
+    },
+    "digest": {
+      "tracesTotal": 2,
+      "records": 7
+    }
+  },
+  "asserted": [
+    "tracesTotal 7 from real seeded rows",
+    "default read bounded to 5 (result scope)",
+    "distinct trace selection",
+    "--trace exact single selection",
+    "--goal exact scope (5 main / 2 foreign)",
+    "--limit widens to all 7",
+    "digest/status scopes consistent"
+  ]
+}

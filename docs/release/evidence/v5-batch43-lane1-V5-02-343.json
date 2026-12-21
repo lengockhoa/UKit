@@ -1,0 +1,39 @@
+{
+  "item": "V5-02:343",
+  "workstream": "V5-02",
+  "lane": "b43-lane1",
+  "class": "report",
+  "sentence": "Interrupt the controller, reconnect, and observe the original running or completed job.",
+  "textSha16": "0abd34b396d7d037",
+  "commit": "3700dfeddc08ec67325c10dce12d24f785f29ff3",
+  "recordedAt": "2026-12-21T11:42:22.538Z",
+  "drive": "interrupt (suspend + setPlanBlocker) → reconnect (clearPlanBlocker + verified setNext resume) → original running/completed jobs observed in the real journal",
+  "ledgerGapDirective": "Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"recorded evidence (test run, capture, comparison or task-record entry) satisfying: Interrupt the controller, reconnect, and observe the original running or completed job.\"",
+  "interrupt": {
+    "suspended": true,
+    "blockerId": "blk-343",
+    "cause": "controller interrupted",
+    "reason": "host restarted mid-run"
+  },
+  "reconnect": {
+    "blockerCleared": true,
+    "resumeAction": "resume",
+    "verifiedReceipt": "owner-receipt-343",
+    "result": "ok"
+  },
+  "observedJobs": {
+    "running": "j-343-running",
+    "completed": "j-343-completed",
+    "journalEvents": 7,
+    "jobRecovery": [
+      "retry"
+    ]
+  },
+  "nextStepAfterReconnect": {
+    "kind": "action",
+    "action": "resume"
+  },
+  "recordedPrerequisites": {
+    "observedOriginalRunningOrCompletedJobAfterControllerInterruptAndReconnect": true
+  }
+}

@@ -1,0 +1,70 @@
+{
+  "row": "V5-13:361",
+  "batch": "b43",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "[Verify Rust and canonical native replacement] Prove equivalent outputs, real speed gain, and one active implementation at the actual support level claimed by this workstream.",
+  "textSha16": "f549767ec24b91cf",
+  "evidenceRef": "tests/trace/b43/helpers-lane5.js",
+  "recordedAt": "2026-12-21T11:49:18.283Z",
+  "equivalentOutputs": {
+    "identical": true,
+    "js": {
+      "exactCorrect": 9,
+      "missing": 0,
+      "stale": 0,
+      "misplaced": 0
+    },
+    "native": {
+      "exactCorrect": 9,
+      "missing": 0,
+      "stale": 0,
+      "misplaced": 0
+    }
+  },
+  "realSpeed": {
+    "verdict": "faster",
+    "deltaPct": -45.9,
+    "jsMedianMs": 39.4,
+    "nativeMedianMs": 21.33,
+    "fixtureWinVsCold": 0.8,
+    "decision": "keep-js",
+    "decisionReason": "parity holds but no material (>=2x) win on the fixture scale"
+  },
+  "oneActiveImplementation": {
+    "loader": {
+      "ok": true,
+      "bin": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b43-lane5-17oYw9/consumer-OrxpX2/.claude/ukit/native/ukit-native",
+      "source": "installed",
+      "version": "5.2.81"
+    },
+    "jsOnlyMode": {
+      "ok": false,
+      "reason": "disabled"
+    },
+    "ops": [
+      "discover",
+      "hash",
+      "grep",
+      "strip",
+      "impact"
+    ]
+  },
+  "negativeControl": {
+    "planOnlyClaim": {
+      "status": "open",
+      "prerequisite": "capture a comparable baseline for the same workload",
+      "claim": "plan-only speed claim without any recorded baseline"
+    },
+    "unmeasuredOption": {
+      "name": "broad-unmeasured-rewrite",
+      "isolatedMs": 1,
+      "totalMs": "UNKNOWN",
+      "eligible": false,
+      "why": [
+        "end-to-end proof missing",
+        "total elapsed time not measured"
+      ]
+    }
+  }
+}

@@ -1,0 +1,73 @@
+{
+  "item": "V5-17:442",
+  "workstream": "V5-17",
+  "lane": "b43-lane1",
+  "class": "report",
+  "sentence": "Confirm the integrated result fulfills the exact V5-17 outcome and bind each material claim to its evidence.",
+  "textSha16": "8548d682557316ba",
+  "commit": "3700dfeddc08ec67325c10dce12d24f785f29ff3",
+  "recordedAt": "2026-12-21T11:42:27.308Z",
+  "drive": "acceptance record: each material claim bound to a real evidence ref (journal file, measured-comparison artifact, run output)",
+  "ledgerGapDirective": "Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"acceptance record binding each claim to evidence\"",
+  "outcomeFulfills": {
+    "workstream": "V5-17",
+    "exactOutcome": "trustworthy current memory proves preserved scope and lower overhead where claimed",
+    "integratedResultObserved": {
+      "hits": 1,
+      "jobCompleted": true
+    }
+  },
+  "acceptance": {
+    "claims": [
+      {
+        "claim": "current retrieval on the integrated result surfaces the seeded rule, scoped to the owning project",
+        "evidence": {
+          "kind": "run-output",
+          "ref": "retrieval.search over /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/b43l1-ibex-zzUNI2/ibex-proj",
+          "observed": {
+            "hits": 1,
+            "tokenInHits": true,
+            "projectBound": true
+          }
+        }
+      },
+      {
+        "claim": "preserved scope: the mission journal retains the completed integrated dispatch",
+        "evidence": {
+          "kind": "journal-artifact",
+          "ref": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/b43l1-ibex-zzUNI2/ibex-proj/.ukit/storage/mission/M-1/events.jsonl",
+          "observed": {
+            "exists": true,
+            "foldRetainsJob": true
+          }
+        }
+      },
+      {
+        "claim": "lower overhead where claimed: the real measured comparison record shows less duplicate work",
+        "evidence": {
+          "kind": "artifact",
+          "ref": "/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/docs/release/evidence/v5-batch43-lane1-V5-17-435.json",
+          "observed": {
+            "repeatedWorkVerdict": "less-duplicate-work",
+            "elapsedGate": "measured"
+          }
+        }
+      },
+      {
+        "claim": "the integrated result fulfills the exact V5-17 outcome",
+        "evidence": {
+          "kind": "artifact",
+          "ref": "/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/docs/release/evidence/v5-batch43-lane1-V5-17-434.json",
+          "observed": {
+            "exists": true,
+            "outcomePhrase": "trustworthy current memory proves preserved scope and lower overhead where claimed"
+          }
+        }
+      }
+    ],
+    "allBound": true
+  },
+  "recordedPrerequisites": {
+    "acceptanceRecordBindingEachClaimToEvidence": true
+  }
+}

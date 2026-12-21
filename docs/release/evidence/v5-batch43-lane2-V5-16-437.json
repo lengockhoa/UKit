@@ -1,0 +1,35 @@
+{
+  "item": "V5-16:437",
+  "workstream": "V5-16",
+  "lane": 2,
+  "class": "report",
+  "sentence": "Record the expected observation for integrated native delivery before inspecting its output.",
+  "commit": "3700dfeddc08ec67325c10dce12d24f785f29ff3",
+  "recordedAt": "2026-12-21T11:44:54.499Z",
+  "prerequisites": {
+    "npmPack": "ngockhoale-ukit-5.2.81.tgz",
+    "expectedRecordedBeforeDrive": true
+  },
+  "expectedObservation": {
+    "status": "installed",
+    "target": "darwin-arm64",
+    "protocol": 1,
+    "sha256": "64b6221b033dec02d4596ab2d9b4754dacc3b8da0f82d0a9b30d18d5d6d2151c",
+    "files": [
+      ".claude/ukit/native/ukit-native",
+      ".claude/ukit/native/manifest.json"
+    ]
+  },
+  "observed": {
+    "status": "installed",
+    "target": "darwin-arm64",
+    "protocol": 1,
+    "sha256": "64b6221b033dec02d4596ab2d9b4754dacc3b8da0f82d0a9b30d18d5d6d2151c",
+    "files": [
+      ".claude/ukit/native/ukit-native",
+      ".claude/ukit/native/manifest.json"
+    ]
+  },
+  "prerecorded": true,
+  "matches": true
+}

@@ -1,0 +1,67 @@
+{
+  "writtenAt": "2026-12-21T11:40:49.740Z",
+  "lane": "lane4",
+  "batch": "b43",
+  "item": "V5-13:336",
+  "file": "tests/trace/b43/lane4-measure-a.test.js",
+  "master": "Use the ordinary installed path for test portfolio audit where source-level tests would miss packaging or adapter behavior.",
+  "title": "[V5-13:336] \"Use the ordinary installed path for test portfolio audit where source-level tests would miss packaging or adapter behavior.\" — driven: npm pack → extract the packed layout → byte-compare the installed gate module, verify prebuilds manifest/binary sha parity, installNativePrebuild from the INSTALLED package into a temp project and execute a real gate through the installed module",
+  "drive": "driven: npm pack → extract the packed layout → byte-compare the installed gate module, verify prebuilds manifest/binary sha parity, installNativePrebuild from the INSTALLED package into a temp project and execute a real gate through the installed module",
+  "ledgerStatus": "partial",
+  "measured": {
+    "tgzName": "ngockhoale-ukit-5.2.81.tgz",
+    "version": "5.2.81",
+    "sourceVersion": "5.2.81",
+    "bytesEqual": true,
+    "manifest": {
+      "protocol": 1,
+      "darwinArm64ShaMatch": true,
+      "manifestVersion": "5.2.81"
+    },
+    "installedGateRun": {
+      "status": "open",
+      "prerequisite": "capture a comparable baseline for the same workload"
+    },
+    "installedVariability": {
+      "n": 3,
+      "median": 13,
+      "status": "stable"
+    },
+    "childCapture": {
+      "peakRssBytes": 38666240,
+      "cpuUserMs": 12.713,
+      "cpuSystemMs": 3.079,
+      "operationRef": "captureResource via installed scripts/bench/speed-compare.mjs (packed layout ngockhoale-ukit-5.2.81.tgz)"
+    },
+    "install": {
+      "status": "installed",
+      "key": "darwin-arm64",
+      "reason": null,
+      "loaderManifest": {
+        "protocol": 1,
+        "platform": "darwin-arm64",
+        "target": "darwin-arm64",
+        "sha256": "64b6221b033dec02d4596ab2d9b4754dacc3b8da0f82d0a9b30d18d5d6d2151c",
+        "size": 702720,
+        "version": "5.2.81",
+        "source": "ukit-prebuilds"
+      },
+      "loaderShaMatch": true
+    },
+    "install2": {
+      "status": "unchanged"
+    },
+    "paths": {
+      "installedSpeedCompare": "/private/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/b43-lane4-pack-extract-szdLoP/package/scripts/bench/speed-compare.mjs",
+      "installedPrebuildsModule": "/private/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/b43-lane4-pack-extract-szdLoP/package/src/native/prebuilds.js"
+    },
+    "environment": {
+      "host": "MacMini-2.local|darwin|node-22.22.1",
+      "commit": "3700dfeddc08ec67325c10dce12d24f785f29ff3",
+      "node": "v22.22.1",
+      "platform": "darwin-arm64",
+      "batch": "b43",
+      "lane": 4
+    }
+  }
+}

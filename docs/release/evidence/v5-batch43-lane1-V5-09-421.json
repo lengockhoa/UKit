@@ -1,0 +1,60 @@
+{
+  "item": "V5-09:421",
+  "workstream": "V5-09",
+  "lane": "b43-lane1",
+  "class": "report",
+  "sentence": "[Verify Final guard acceptance] Prove real controls stay effective with fewer false loops at the actual support level claimed by this workstream.",
+  "textSha16": "7ddbf18e7eb1781e",
+  "commit": "3700dfeddc08ec67325c10dce12d24f785f29ff3",
+  "recordedAt": "2026-12-21T11:42:22.745Z",
+  "drive": "verification receipt: real owner-stop control effective + 0/3 benign false loops + bare-ack and status-question edges, accepted in the real journal",
+  "ledgerGapDirective": "Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Verification evidence (test/run receipt) for the named property on the candidate.\"",
+  "control": {
+    "standingStop": {
+      "promptId": "P1"
+    },
+    "effective": true
+  },
+  "falseLoopProbe": {
+    "probes": [
+      {
+        "text": "continue with the memory suite",
+        "keepsStop": false,
+        "lifts": true
+      },
+      {
+        "text": "run the tests and report receipts",
+        "keepsStop": false,
+        "lifts": true
+      },
+      {
+        "text": "the migration finished, here are the numbers",
+        "keepsStop": false,
+        "lifts": true
+      }
+    ],
+    "benignCount": 3,
+    "falseLoops": 0
+  },
+  "edges": {
+    "ackProbes": [
+      {
+        "text": "ok",
+        "isBare": true
+      },
+      {
+        "text": "ok thanks",
+        "isBare": true
+      },
+      {
+        "text": "understood",
+        "isBare": true
+      }
+    ],
+    "statusQuestionKeepsStop": true
+  },
+  "supportLevel": "observed real plan.mjs owner-stop controls over a real temp mission store",
+  "recordedPrerequisites": {
+    "verificationReceiptForRealControlsStayEffectiveWithFewerFalseLoops": true
+  }
+}

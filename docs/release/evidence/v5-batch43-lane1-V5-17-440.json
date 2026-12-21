@@ -1,0 +1,52 @@
+{
+  "item": "V5-17:440",
+  "workstream": "V5-17",
+  "lane": "b43-lane1",
+  "class": "report",
+  "sentence": "Verify actual caller resolution and artifact version before treating trustworthy current memory proves preserved scope and lower overhead where claimed as installed-consumer evidence.",
+  "textSha16": "4b98f3976e191ee6",
+  "commit": "3700dfeddc08ec67325c10dce12d24f785f29ff3",
+  "recordedAt": "2026-12-21T11:42:27.232Z",
+  "drive": "real installed consumer: caller resolution, artifact version, CLI migration of a real legacy store, current CLI retrieval",
+  "ledgerGapDirective": "Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"installed-consumer evidence citing resolved caller and artifact version\"",
+  "caller": {
+    "bin": "/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/bin/ukit",
+    "binIsFile": true,
+    "versionOutput": "ukit 5.2.81",
+    "versionExit": 0,
+    "homeIsTemp": true,
+    "consumerRootName": "narval-proj",
+    "registryIdentity": {
+      "projectId": "prj_47e911eed5b0f4c3",
+      "source": "registry",
+      "unambiguous": true,
+      "aliases": [
+        "narval-proj"
+      ]
+    }
+  },
+  "artifactVersion": {
+    "package": "5.2.81",
+    "installJson": "5.2.81",
+    "recordsSchemaVersion": 2
+  },
+  "installedConsumer": {
+    "projectRoot": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/b43l1-consumer-MwWKEr/narval-proj",
+    "home": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/b43l1-consumer-MwWKEr/home",
+    "installJsonPath": ".claude/ukit/.ukit/install.json",
+    "seededBy": "real `ukit install --tools=none` (per-process template)"
+  },
+  "preservedScope": {
+    "legacyItemsRequested": 6,
+    "migratedRecords": 6,
+    "preservedWithToken": 6,
+    "projectIdKept": "narval-proj"
+  },
+  "currentRetrieval": {
+    "searchExit": 0,
+    "surfacedToken": true
+  },
+  "recordedPrerequisites": {
+    "installedConsumerEvidenceCitingResolvedCallerAndArtifactVersion": true
+  }
+}

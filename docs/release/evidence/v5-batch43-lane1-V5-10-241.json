@@ -1,0 +1,35 @@
+{
+  "item": "V5-10:241",
+  "workstream": "V5-10",
+  "lane": "b43-lane1",
+  "class": "report",
+  "sentence": "[Verify Obligation inventory] Prove every applicable requirement has an original source and verifiable outcome at the actual support level claimed by this workstream.",
+  "textSha16": "382e7815eb98e12f",
+  "commit": "3700dfeddc08ec67325c10dce12d24f785f29ff3",
+  "recordedAt": "2026-12-21T11:42:22.768Z",
+  "drive": "obligation inventory over the real docs/release/v5-trace/V5-10.json ledger: source bindings and verifiable outcomes counted for every applicable row",
+  "ledgerGapDirective": "Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Verification evidence (test/run receipt) for the named property on the candidate.\"",
+  "inventory": {
+    "total": 500,
+    "applicable": 497,
+    "done": 390,
+    "partial": 107,
+    "open": 0,
+    "notApplicable": 3
+  },
+  "checks": {
+    "applicableMissingSource": 0,
+    "applicableWithoutVerifiableOutcome": 0,
+    "everyApplicablePartitioned": true
+  },
+  "selfRow": {
+    "id": "V5-10:241",
+    "textSha": "382e7815eb98e12f",
+    "evidenceRefs": [
+      "r294"
+    ]
+  },
+  "recordedPrerequisites": {
+    "verificationReceiptForObligationInventoryOriginalSourceAndVerifiableOutcome": true
+  }
+}

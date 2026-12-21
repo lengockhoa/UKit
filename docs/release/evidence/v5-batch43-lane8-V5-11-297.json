@@ -1,0 +1,48 @@
+{
+  "lane": 8,
+  "batch": "b43",
+  "itemId": "V5-11:297",
+  "sentence": "Check that valid unaffected state remains usable when a material input to transaction checkpoints, idempotence, and rollback changes.",
+  "textSha16": "20353a508d6a9415",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-21T11:48:41.491Z",
+  "driven": "snapshotRollbackDrive (shipped updateSafety.js run in-process from the installed copy over a real installed consumer)",
+  "drive": {
+    "manifest": {
+      "version": 1,
+      "createdAt": "2026-12-21T11:48:40.837Z",
+      "files": 479,
+      "previousGlobalVersion": null,
+      "hasClaudeMd": true
+    },
+    "corruptedFromSha": "e27c71ae8266d6a597b12a2a40d57eedee4078fa0f48cdceeae8e6bbfaacc683",
+    "restoredSha": "e27c71ae8266d6a597b12a2a40d57eedee4078fa0f48cdceeae8e6bbfaacc683",
+    "restore": {
+      "ok": true,
+      "restored": 479,
+      "failures": [],
+      "mismatches": []
+    },
+    "restore2": {
+      "ok": true,
+      "restored": 479,
+      "mismatches": []
+    },
+    "strayRemoved": true,
+    "unaffectedState": {
+      "settingsIdentical": true,
+      "gitignoreIdentical": true,
+      "recordsBefore": 0,
+      "recordsAfter": 0
+    }
+  },
+  "asserted": [
+    "snapshot checkpoint files>0 with sha256",
+    "material input corrupted then restored byte-exact (sha256)",
+    "restore ok:true zero failures/mismatches",
+    "idempotent re-restore ok:true",
+    "stray file removed",
+    "unaffected settings byte-identical",
+    "telemetry records readable before/after"
+  ]
+}

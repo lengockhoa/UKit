@@ -1,0 +1,24 @@
+{
+  "lane": 7,
+  "item": "V5-19:297",
+  "itemId": "V5-19:297",
+  "sentence": "Check that valid unaffected state remains usable when a material input to admission, routing, job, review, and release observations changes.",
+  "textSha16": "80e52b43e437fd9c",
+  "publishedVersion": "5.2.83",
+  "poolStamp": "5.2.83",
+  "recordedAt": "2026-12-21T11:53:30.057Z",
+  "drive": "updateRouteDrive",
+  "materialChange": {
+    "from": "5.2.82",
+    "to": "5.2.83"
+  },
+  "unaffectedUsable": {
+    "memory": true,
+    "settingsByteIdentical": true,
+    "skillsFiles": 20,
+    "digestTraces": 2,
+    "records": 4,
+    "foldJob": "jB43UpdRunning"
+  },
+  "updateMs": 1481
+}

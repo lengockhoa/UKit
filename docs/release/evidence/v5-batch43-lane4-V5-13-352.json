@@ -1,0 +1,70 @@
+{
+  "writtenAt": "2026-12-21T11:40:55.391Z",
+  "lane": "lane4",
+  "batch": "b43",
+  "item": "V5-13:352",
+  "file": "tests/trace/b43/lane4-measure-b.test.js",
+  "master": "Retain command, evidence owner, and exact resulting status for actual runner, fixture allocation, and subprocess scheduling in the existing task record.",
+  "title": "[V5-13:352] \"Retain command, evidence owner, and exact resulting status for actual runner, fixture allocation, and subprocess scheduling in the existing task record.\" — driven: the evidence artifact retains the exact executed commands, the evidence owner (host|node + commit) and the exact resulting statuses of the five real runner runs",
+  "drive": "driven: the evidence artifact retains the exact executed commands, the evidence owner (host|node + commit) and the exact resulting statuses of the five real runner runs",
+  "ledgerStatus": "partial",
+  "measured": {
+    "statuses": {
+      "run-w1": [
+        0,
+        "PASS"
+      ],
+      "run-w2": [
+        0,
+        "PASS"
+      ],
+      "run-fail-fixture": [
+        1,
+        "FAIL"
+      ],
+      "run-after-corrective-change": [
+        1,
+        "FAIL"
+      ],
+      "run-restored": [
+        0,
+        "PASS"
+      ]
+    },
+    "commands": [
+      {
+        "label": "run-w1",
+        "cmd": "/Users/lenk/.nvm/versions/node/v22.22.1/bin/node ../../../../../../../Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/.claude/ukit/index/test-batches.mjs run --framework pytest --workers 1 --timeout-ms 120000 --json (cwd fixture root)",
+        "exitCode": 0
+      },
+      {
+        "label": "run-w2",
+        "cmd": "/Users/lenk/.nvm/versions/node/v22.22.1/bin/node ../../../../../../../Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/.claude/ukit/index/test-batches.mjs run --framework pytest --workers 2 --timeout-ms 120000 --json (cwd fixture root)",
+        "exitCode": 0
+      },
+      {
+        "label": "run-fail-fixture",
+        "cmd": "/Users/lenk/.nvm/versions/node/v22.22.1/bin/node ../../../../../../../Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/.claude/ukit/index/test-batches.mjs run --framework pytest --workers 1 --timeout-ms 120000 --json (cwd fixture root)",
+        "exitCode": 1
+      },
+      {
+        "label": "run-after-corrective-change",
+        "cmd": "/Users/lenk/.nvm/versions/node/v22.22.1/bin/node ../../../../../../../Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/.claude/ukit/index/test-batches.mjs run --framework pytest --workers 1 --timeout-ms 120000 --json (cwd fixture root)",
+        "exitCode": 1
+      },
+      {
+        "label": "run-restored",
+        "cmd": "/Users/lenk/.nvm/versions/node/v22.22.1/bin/node ../../../../../../../Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/.claude/ukit/index/test-batches.mjs run --framework pytest --workers 1 --timeout-ms 120000 --json (cwd fixture root)",
+        "exitCode": 0
+      }
+    ],
+    "owner": {
+      "host": "MacMini-2.local|darwin|node-22.22.1",
+      "commit": "3700dfeddc08ec67325c10dce12d24f785f29ff3",
+      "node": "v22.22.1",
+      "platform": "darwin-arm64",
+      "batch": "b43",
+      "lane": 4
+    }
+  }
+}

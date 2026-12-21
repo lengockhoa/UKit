@@ -1,0 +1,41 @@
+{
+  "item": "V5-18:261",
+  "workstream": "V5-18",
+  "lane": 2,
+  "class": "report",
+  "sentence": "[Verify Worktree and snapshot identity] Prove results point to the correct live snapshot at the actual support level claimed by this workstream.",
+  "commit": "3700dfeddc08ec67325c10dce12d24f785f29ff3",
+  "recordedAt": "2026-12-21T11:45:00.569Z",
+  "prerequisites": {
+    "realGitQueries": true,
+    "realCliDrive": true,
+    "inputSnapshotSha256": true
+  },
+  "verificationEvidencePointsToCorrectLiveSnapshot": {
+    "commitBeforeDrive": "3700dfeddc08ec67325c10dce12d24f785f29ff3",
+    "commitAfterDrive": "3700dfeddc08ec67325c10dce12d24f785f29ff3",
+    "toplevelMatchesWorktree": true,
+    "inputSha256Before": {
+      "tests/trace/b43/helpers-lane2.js": "34ac4903c4e3c8e959b794219392d1a564529139f182005e063278a40076be09",
+      "tests/trace/b43/lane2-report-evidence-a.test.js": "0302b44327e9fe23970b689098ce21412fe9ccb7a206f59b8a5dd20a018f01f0",
+      "tests/trace/b43/lane2-report-evidence-b.test.js": "bb5b3b12554d536535e2033d8e110e03067ec09f18cc069dff2d14103cafb94b",
+      "docs/release/v5-trace/V5-18.json": "b3195cf21d04729b483e250ce6864c6ee62edf97ff2933221d1ed34e1e4625fc"
+    },
+    "inputSha256After": {
+      "tests/trace/b43/helpers-lane2.js": "34ac4903c4e3c8e959b794219392d1a564529139f182005e063278a40076be09",
+      "tests/trace/b43/lane2-report-evidence-a.test.js": "0302b44327e9fe23970b689098ce21412fe9ccb7a206f59b8a5dd20a018f01f0",
+      "tests/trace/b43/lane2-report-evidence-b.test.js": "bb5b3b12554d536535e2033d8e110e03067ec09f18cc069dff2d14103cafb94b",
+      "docs/release/v5-trace/V5-18.json": "b3195cf21d04729b483e250ce6864c6ee62edf97ff2933221d1ed34e1e4625fc"
+    },
+    "inputsUnchangedAcrossDrive": true,
+    "drive": {
+      "command": "ukit feedback \"snapshot identity label\"",
+      "exitStatus": 0
+    },
+    "supportLevelClaimed": "worktree + snapshot identity verification for the lane's own recorded inputs (helper, both test files, the V5-18 ledger)"
+  },
+  "tamperControl": {
+    "tamperedCopyHashesDifferently": true,
+    "originalSha16": "b3195cf21d04729b"
+  }
+}

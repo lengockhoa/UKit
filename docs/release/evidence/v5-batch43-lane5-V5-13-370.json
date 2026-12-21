@@ -1,0 +1,38 @@
+{
+  "row": "V5-13:370",
+  "batch": "b43",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Verify that the chosen implementation of rust and canonical native replacement respects concrete project, owner, and operation limits.",
+  "textSha16": "682ab629f4ed1e25",
+  "evidenceRef": "tests/trace/b43/helpers-lane5.js",
+  "recordedAt": "2026-12-21T11:49:18.285Z",
+  "limits": {
+    "project": {
+      "deadlineMs": 30000,
+      "extensions": 25,
+      "excludedDirs": 18,
+      "fixture": "tests/fixtures/native-parity"
+    },
+    "owner": {
+      "guardRoots": [
+        "."
+      ],
+      "guardDiff": [
+        "./.claude/ukit/native/manifest.json created",
+        "./.claude/ukit/native/ukit-native created"
+      ],
+      "strayWrites": []
+    },
+    "operation": {
+      "ops": [
+        "discover",
+        "hash",
+        "grep",
+        "strip",
+        "impact"
+      ],
+      "unknownOpRefusal": "unknown-op"
+    }
+  }
+}

@@ -1,0 +1,68 @@
+{
+  "writtenAt": "2026-12-21T11:40:56.995Z",
+  "lane": "lane4",
+  "batch": "b43",
+  "item": "V5-13:345",
+  "file": "tests/trace/b43/lane4-measure-a.test.js",
+  "master": "Measure elapsed time and peak resources under equivalent load.",
+  "title": "[V5-13:345] \"Measure elapsed time and peak resources under equivalent load.\" — driven: measured sha-chain sides in their own child processes — wallMs + per-stage timings, child-side peak RSS/CPU, independent wall-clock cross-check, fairComparison equivalence and in-process captureResource monotonicity",
+  "drive": "driven: measured sha-chain sides in their own child processes — wallMs + per-stage timings, child-side peak RSS/CPU, independent wall-clock cross-check, fairComparison equivalence and in-process captureResource monotonicity",
+  "ledgerStatus": "partial",
+  "measured": {
+    "baseWallMs": [
+      4.59,
+      4.71,
+      4.94
+    ],
+    "candWallMs": [
+      4.65,
+      4.79,
+      4.51
+    ],
+    "baseResource": {
+      "peakRssBytes": 50036736,
+      "cpuUserMs": 18.7,
+      "cpuSystemMs": 4.27
+    },
+    "candResource": {
+      "peakRssBytes": 50036736,
+      "cpuUserMs": 18.8,
+      "cpuSystemMs": 4.29
+    },
+    "clockAgree": {
+      "agree": true,
+      "diffMs": 0.1299999999999999,
+      "reason": null
+    },
+    "fair": {
+      "fair": true,
+      "reasons": []
+    },
+    "capacity": {
+      "changed": false,
+      "changes": []
+    },
+    "monotonicRss": {
+      "before": {
+        "kind": "resource-usage",
+        "peakRssBytes": 67829760,
+        "cpuUserMs": 90.634,
+        "cpuSystemMs": 76.687,
+        "operationRef": "b43-lane4 in-process captureResource BEFORE the light workload"
+      },
+      "after": {
+        "kind": "resource-usage",
+        "peakRssBytes": 67846144,
+        "cpuUserMs": 90.713,
+        "cpuSystemMs": 76.692,
+        "operationRef": "b43-lane4 in-process captureResource AFTER the light workload"
+      },
+      "monotonic": true
+    },
+    "stageTrace": {
+      "readMs": 0.93,
+      "hashMs": 1.71,
+      "bottleneck": "sha256-rounds"
+    }
+  }
+}

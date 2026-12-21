@@ -1,0 +1,43 @@
+{
+  "lane": 8,
+  "batch": "b43",
+  "itemId": "V5-11:302",
+  "sentence": "Begin a real job and establish an independently stopped task on the predecessor.",
+  "textSha16": "5ab4fe1dfff7ad18",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-21T11:48:52.882Z",
+  "driven": "updateRouteDrive predecessor-phase capture + post-update read-back",
+  "drive": {
+    "realJob": {
+      "exitCode": 0,
+      "stdoutMark": "B43JOB:RUNNING"
+    },
+    "predecessorPhase": {
+      "version": "ukit 5.2.82",
+      "pendingIds": [
+        "jB43UpdRunning",
+        "jB43UpdRunning"
+      ],
+      "digestTraces": 2,
+      "records": 4
+    },
+    "foldStatuses": {
+      "running": "running",
+      "stopped": "stopped"
+    },
+    "postUpdate": {
+      "pendingIds": [
+        "jB43UpdRunning",
+        "jB43UpdRunning"
+      ],
+      "stoppedResurrected": false
+    }
+  },
+  "asserted": [
+    "real child job exit 0 with observed marker",
+    "predecessor timeline: running job pending",
+    "predecessor timeline: stopped task NOT pending",
+    "fold records running + stopped statuses",
+    "post-update: stopped task not resurrected, running job still folded"
+  ]
+}

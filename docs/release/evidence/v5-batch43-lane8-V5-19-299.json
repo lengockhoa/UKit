@@ -1,0 +1,60 @@
+{
+  "lane": 8,
+  "batch": "b43",
+  "itemId": "V5-19:299",
+  "sentence": "Capture actual candidate, host or environment, inputs, and terminal result when they affect material events identify where the task is and why it waits.",
+  "textSha16": "aa024866b00bdcce",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-21T11:48:47.529Z",
+  "driven": "updateRouteDrive capture + material-event timeline/fold source trace",
+  "drive": {
+    "where": {
+      "id": "jB43UpdRunning",
+      "status": "pending",
+      "kind": "job"
+    },
+    "whyItWaits": {
+      "foldStatus": "running",
+      "startedAt": 1797853664376,
+      "endedAt": null,
+      "noEndReceipt": true
+    },
+    "candidate": {
+      "version": "5.2.83",
+      "atOrAheadOfStamp": true
+    },
+    "host": {
+      "node": "v22.22.1",
+      "platform": "darwin",
+      "arch": "arm64"
+    },
+    "environment": {
+      "homeIsolatedUnderTmp": true,
+      "prefixIsolatedUnderTmp": true,
+      "registrySource": "npm registry (read-only, real host home)",
+      "registryLatest": "5.2.83"
+    },
+    "inputs": {
+      "predecessor": "5.2.82",
+      "routeArgs": [
+        "update"
+      ],
+      "seededRecords": 4,
+      "seededLatencyRows": 4,
+      "settingsRel": ".ukit/storage/config.json"
+    },
+    "terminal": {
+      "exitCode": 0,
+      "updateMs": 1859,
+      "transition": "Updated: 5.2.82 -> 5.2.83"
+    }
+  },
+  "asserted": [
+    "WHERE: pending receipt id + status + kind",
+    "WHY: fold entry running with no end receipt (startedAt set, endedAt absent)",
+    "candidate = landed at/after stamp",
+    "host child facts observed",
+    "inputs: predecessor + registry + seed counts + route args",
+    "terminal: exit 0 + measured updateMs + single transition"
+  ]
+}

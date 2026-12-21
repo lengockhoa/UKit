@@ -1,0 +1,105 @@
+{
+  "item": "V5-17:435",
+  "workstream": "V5-17",
+  "lane": "b43-lane1",
+  "class": "report",
+  "sentence": "Compare any reported time or resource effect for integrated validation and report against an equivalent representative workload.",
+  "textSha16": "86e0233fbb65ba23",
+  "commit": "3700dfeddc08ec67325c10dce12d24f785f29ff3",
+  "recordedAt": "2026-12-21T11:42:22.645Z",
+  "drive": "real measured baseline (store re-load per query) vs candidate (store loaded once) over the identical workload, gated by scripts/bench/speed-compare.mjs",
+  "ledgerGapDirective": "Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"comparison record (baseline vs candidate / intended vs observed) at equivalent workload\"",
+  "workloadEquivalence": {
+    "queries": [
+      "b43-lumen-compare config",
+      "b43-lumen-compare exports",
+      "b43-lumen-compare rounding"
+    ],
+    "iterations": 6,
+    "storeRoot": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/b43l1-lumen-qStAzQ/lumen-proj",
+    "corpusToken": "b43-lumen-compare",
+    "sameCorpusBothSides": true
+  },
+  "measured": {
+    "baselineSamplesMs": [
+      15.671,
+      8.731166,
+      8.012125,
+      7.786667,
+      8.644167,
+      8.263791
+    ],
+    "candidateSamplesMs": [
+      9.0505,
+      8.405167,
+      9.513458,
+      8.071042,
+      7.655625,
+      7.432417
+    ],
+    "baselineMs": 8.263791,
+    "candidateMs": 8.071042,
+    "preloadMs": 0.401625
+  },
+  "comparisonRecord": {
+    "kind": "measured-comparison-record",
+    "gates": {
+      "elapsedTime": {
+        "status": "measured",
+        "gate": null,
+        "claim": "integrated validation and report time effect at an equivalent representative workload (same store, same corpus, same query set, same count)",
+        "result": {
+          "verdict": "faster",
+          "deltaPct": -2.3,
+          "baselineMs": 8.263791,
+          "candidateMs": 8.071042,
+          "samplesPolicy": "medians of real hrtime samples over the same store and query set"
+        },
+        "metrics": null,
+        "rows": null,
+        "totals": null,
+        "verdict": "faster",
+        "baselineRef": null,
+        "candidateRef": null
+      },
+      "resourceUsage": {
+        "status": "open",
+        "gate": "resource-usage",
+        "claim": "integrated validation and report time effect at an equivalent representative workload (same store, same corpus, same query set, same count)",
+        "prerequisite": "resource usage not measured on every side: peakRssBytes (process-lifetime maxRSS cannot be split across two sides of one in-process comparison)"
+      },
+      "repeatedWork": {
+        "status": "measured",
+        "gate": "repeated-work",
+        "claim": "integrated validation and report time effect at an equivalent representative workload (same store, same corpus, same query set, same count)",
+        "result": null,
+        "metrics": null,
+        "rows": [
+          {
+            "op": "storeLoads",
+            "baseline": 6,
+            "candidate": 1,
+            "delta": -5
+          },
+          {
+            "op": "storeMutations",
+            "baseline": 0,
+            "candidate": 0,
+            "delta": 0
+          }
+        ],
+        "totals": {
+          "baseline": 6,
+          "candidate": 1
+        },
+        "verdict": "less-duplicate-work",
+        "baselineRef": "baseline: every query re-loads the store from disk (loadRecords per query)",
+        "candidateRef": "candidate: store loaded once, then the same query set"
+      }
+    },
+    "complete": false
+  },
+  "recordedPrerequisites": {
+    "comparisonRecordBaselineVsCandidateAtEquivalentWorkload": true
+  }
+}

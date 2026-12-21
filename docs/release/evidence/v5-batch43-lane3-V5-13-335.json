@@ -1,0 +1,28 @@
+{
+  "item": "V5-13:335",
+  "batch": "b43",
+  "lane": 3,
+  "class": "measure",
+  "recordedAt": "2026-12-21T11:50:41.835Z",
+  "host": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v22.22.1",
+    "cpus": 10,
+    "osRelease": "24.2.0"
+  },
+  "file": "lane3-measure-b",
+  "master": "Recheck accepted proof for existing regression, integration, migration, security, and release suites after a corrective change instead of reusing a result invalidated by that change.",
+  "drive": "fresh post-mutation records through speedClaim + verifier runs on the new candidate",
+  "recheck": {
+    "status": "measured",
+    "freshRefs": [
+      "b43-lane3:op-source-post-mutation",
+      "b43-lane3:op-installed-post-mutation"
+    ],
+    "invalidatedProof": "93894f23f676bb97",
+    "correctedProof": "6393208d76560650",
+    "recheckedFiles": 18,
+    "verifierParity": true
+  }
+}

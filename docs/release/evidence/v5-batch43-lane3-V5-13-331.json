@@ -1,0 +1,34 @@
+{
+  "item": "V5-13:331",
+  "batch": "b43",
+  "lane": 3,
+  "class": "measure",
+  "recordedAt": "2026-12-21T11:50:41.523Z",
+  "host": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v22.22.1",
+    "cpus": 10,
+    "osRelease": "24.2.0"
+  },
+  "file": "lane3-measure-b",
+  "master": "Capture each removal has real equivalent or superseding proof with a direct reference to the actual observed operation.",
+  "drive": "proof references across baselineRecord + comparisonRecord + repeatedWorkClaim",
+  "directRefs": {
+    "evidenceRef": "tests/trace/b43/helpers-lane3.js",
+    "gateRefs": {
+      "elapsedTime": [
+        "b43-lane3:op-source-cold",
+        "b43-lane3:op-installed-cold"
+      ],
+      "resourceUsage": [
+        "b43-lane3:op-source-cold",
+        "b43-lane3:op-installed-cold"
+      ]
+    },
+    "repeatedWorkRefs": [
+      "b43-lane3:op-source-cold",
+      "b43-lane3:op-installed-cold"
+    ]
+  }
+}

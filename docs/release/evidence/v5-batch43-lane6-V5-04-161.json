@@ -1,0 +1,33 @@
+{
+  "item": "V5-04:161",
+  "batch": "b43",
+  "lane": 6,
+  "class": "measure",
+  "recordedAt": "2026-12-21T11:44:30.516Z",
+  "host": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v22.22.1",
+    "cpus": 10,
+    "osRelease": "24.2.0"
+  },
+  "heavyJobCapGate": {
+    "overCapError": "orchestration.heavyJobCap must be an integer between 1 and 8.",
+    "inCapClean": true
+  },
+  "pressure": {
+    "cap": 4,
+    "subprocessCount": 16,
+    "cpuUserMsTotal": 626,
+    "cpuSystemMsTotal": 265,
+    "peakRssBytesMax": 58949632,
+    "diskBytes": 32750,
+    "journalBytes": 2830,
+    "peakConcurrentObserved": 4,
+    "overCapDenied": 1,
+    "expectedEffect": {
+      "peakWithinCap": true,
+      "allJobsIntegrated": true
+    }
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "row": "V5-13:368",
+  "batch": "b43",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Record the expected observation for rust and canonical native replacement before inspecting its output.",
+  "textSha16": "08450a8ba5e33e3a",
+  "evidenceRef": "tests/trace/b43/helpers-lane5.js",
+  "recordedAt": "2026-12-21T11:49:18.284Z",
+  "expectedObservation": {
+    "schema": "ukit.native-parity/1",
+    "jsStatus": "measured",
+    "nativeStatus": "measured",
+    "jsExactCorrect": 9,
+    "nativeExactCorrect": 9,
+    "parityIdentical": true,
+    "decisionIn": [
+      "consider-native",
+      "keep-js"
+    ],
+    "malformedNativeCodes": {
+      "badJson": "bad-request",
+      "unknownOp": "unknown-op"
+    },
+    "nativeMissingRoot": "root-unavailable",
+    "jsMissingRoot": "empty-result",
+    "nativeIndexOps": "N/A (no index op)"
+  },
+  "observed": {
+    "jsStatus": "measured",
+    "nativeStatus": "measured",
+    "jsExactCorrect": 9,
+    "nativeExactCorrect": 9,
+    "parityIdentical": true,
+    "decision": "keep-js",
+    "malformedNativeCodes": {
+      "badJson": "bad-request",
+      "unknownOp": "unknown-op"
+    },
+    "nativeMissingRoot": "root-unavailable",
+    "jsMissingRoot": "empty-result",
+    "nativeIndexOps": "N/A (no index op)",
+    "expectationWrittenBeforeOutput": true
+  },
+  "order": {
+    "expectationWrittenBeforeOutput": true,
+    "expectedFile": "../../../../../../../../var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b43-lane5-17oYw9/expectations-kAqHGg",
+    "reportFile": "../../../../../../../../var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b43-lane5-17oYw9/parity-run-qYEYZl/parity.json"
+  }
+}

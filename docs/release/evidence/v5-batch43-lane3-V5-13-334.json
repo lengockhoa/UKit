@@ -1,0 +1,31 @@
+{
+  "item": "V5-13:334",
+  "batch": "b43",
+  "lane": 3,
+  "class": "measure",
+  "recordedAt": "2026-12-21T11:50:41.835Z",
+  "host": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v22.22.1",
+    "cpus": 10,
+    "osRelease": "24.2.0"
+  },
+  "file": "lane3-measure-b",
+  "master": "Capture actual error, wait, or recovery status if test portfolio audit cannot reach its passing outcome.",
+  "drive": "failing-child capture + waitForMemory + blocked optimizationGate + guard recovery",
+  "captured": {
+    "error": "b43 lane3 driver failed: b43-lane3 deliberate failure-injection probe: authoritative observation unavailable in this child",
+    "memory": {
+      "ok": true,
+      "waitedMs": 2,
+      "freeMb": 11604
+    },
+    "blocked": [
+      "reproducible baseline (at least two recorded runs)"
+    ],
+    "recoveryChanged": [
+      "data/a.txt modified"
+    ]
+  }
+}

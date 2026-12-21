@@ -1,0 +1,62 @@
+{
+  "writtenAt": "2026-12-21T11:40:56.712Z",
+  "lane": "lane4",
+  "batch": "b43",
+  "item": "V5-13:359",
+  "file": "tests/trace/b43/lane4-measure-b.test.js",
+  "master": "Use the ordinary installed path for test resource controls where source-level tests would miss packaging or adapter behavior.",
+  "title": "[V5-13:359] \"Use the ordinary installed path for test resource controls where source-level tests would miss packaging or adapter behavior.\" — driven: captureResource through the INSTALLED gate module in its own child process vs the source-module peer in its own child, plus real prebuild install adapter behavior from the installed package",
+  "drive": "driven: captureResource through the INSTALLED gate module in its own child process vs the source-module peer in its own child, plus real prebuild install adapter behavior from the installed package",
+  "ledgerStatus": "partial",
+  "measured": {
+    "installedCapture": {
+      "peakRssBytes": 39485440,
+      "cpuUserMs": 12.685,
+      "cpuSystemMs": 3.249,
+      "operationRef": "captureResource via installed scripts/bench/speed-compare.mjs (packed layout ngockhoale-ukit-5.2.81.tgz)"
+    },
+    "sourceCapture": {
+      "kind": "resource-usage",
+      "peakRssBytes": 38731776,
+      "cpuUserMs": 12.816,
+      "cpuSystemMs": 3.105,
+      "operationRef": "b43-lane4 captureResource via the source scripts/bench/speed-compare.mjs (peer of the installed side)"
+    },
+    "resourceClaim": {
+      "status": "measured",
+      "gate": "resource-usage",
+      "claim": "b43 lane4 installed-path vs source-path captureResource",
+      "metrics": [
+        {
+          "metric": "peakRssBytes",
+          "baseline": 38731776,
+          "candidate": 39485440,
+          "deltaPct": 1.9,
+          "direction": "higher"
+        },
+        {
+          "metric": "cpuUserMs",
+          "baseline": 12.816,
+          "candidate": 12.685,
+          "deltaPct": -1,
+          "direction": "lower"
+        },
+        {
+          "metric": "cpuSystemMs",
+          "baseline": 3.105,
+          "candidate": 3.249,
+          "deltaPct": 4.6,
+          "direction": "higher"
+        }
+      ],
+      "baselineRef": "b43-lane4 captureResource via the source scripts/bench/speed-compare.mjs (peer of the installed side)",
+      "candidateRef": "captureResource via installed scripts/bench/speed-compare.mjs (packed layout ngockhoale-ukit-5.2.81.tgz)"
+    },
+    "install": {
+      "status": "installed",
+      "protocol": 1,
+      "loaderShaMatch": true
+    },
+    "install2": "unchanged"
+  }
+}

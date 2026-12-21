@@ -1,0 +1,57 @@
+{
+  "row": "V5-13:373",
+  "batch": "b43",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Check the behavior of measured native candidate and superseded runtime for a material input or capability variation covered by its contract.",
+  "textSha16": "c0e7ff301535e15c",
+  "evidenceRef": "tests/trace/b43/helpers-lane5.js",
+  "recordedAt": "2026-12-21T11:49:18.286Z",
+  "variations": {
+    "absentRoot": {
+      "native": "root-unavailable",
+      "js": "empty-result"
+    },
+    "malformedInputs": {
+      "labeled": [
+        "src/malformed-syntax.js",
+        "src/invalid-utf8.js",
+        "src/empty.py",
+        "data/truncated.json"
+      ],
+      "jsHandledExactly": [
+        "src/malformed-syntax.js",
+        "src/invalid-utf8.js",
+        "src/empty.py",
+        "data/truncated.json"
+      ],
+      "nativeHandledExactly": [
+        "src/malformed-syntax.js",
+        "src/invalid-utf8.js",
+        "src/empty.py",
+        "data/truncated.json"
+      ]
+    },
+    "capabilityBound": {
+      "deadlineMs": 30000,
+      "completed": true
+    }
+  },
+  "baseline": {
+    "parityIdentical": true,
+    "classifications": {
+      "js": {
+        "exactCorrect": 9,
+        "missing": 0,
+        "stale": 0,
+        "misplaced": 0
+      },
+      "native": {
+        "exactCorrect": 9,
+        "missing": 0,
+        "stale": 0,
+        "misplaced": 0
+      }
+    }
+  }
+}

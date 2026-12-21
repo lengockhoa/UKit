@@ -1,0 +1,37 @@
+{
+  "writtenAt": "2026-12-21T11:40:55.389Z",
+  "lane": "lane4",
+  "batch": "b43",
+  "item": "V5-13:351",
+  "file": "tests/trace/b43/lane4-measure-b.test.js",
+  "master": "Record any genuinely inapplicable case for test resource controls with its actual scope condition.",
+  "title": "[V5-13:351] \"Record any genuinely inapplicable case for test resource controls with its actual scope condition.\" — driven: sc.captureResource before/after a real workload in-process (monotonic ru.maxRSS) + sc.resourceClaim with a missing side (open + named prerequisite)",
+  "drive": "driven: sc.captureResource before/after a real workload in-process (monotonic ru.maxRSS) + sc.resourceClaim with a missing side (open + named prerequisite)",
+  "ledgerStatus": "partial",
+  "measured": {
+    "openClaim": {
+      "status": "open",
+      "gate": "resource-usage",
+      "claim": "b43 lane4 same-process A/B resource attribution",
+      "prerequisite": "capture resource usage (peak RSS + CPU time via process.resourceUsage()) for BOTH sides"
+    },
+    "monotonicRss": {
+      "before": {
+        "kind": "resource-usage",
+        "peakRssBytes": 60440576,
+        "cpuUserMs": 72.642,
+        "cpuSystemMs": 23.406,
+        "operationRef": "b43-lane4 in-process captureResource BEFORE the light workload"
+      },
+      "after": {
+        "kind": "resource-usage",
+        "peakRssBytes": 60473344,
+        "cpuUserMs": 72.717,
+        "cpuSystemMs": 23.41,
+        "operationRef": "b43-lane4 in-process captureResource AFTER the light workload"
+      },
+      "monotonic": true
+    },
+    "scopeCondition": "same-process A/B attribution is genuinely inapplicable for test resource controls: ru.maxRSS is process-lifetime monotonic (60440576B before -> 60473344B after on this host), so a before/after pair inside one process cannot attribute cost to one comparison side — the lane's measured sides therefore run in their own child processes"
+  }
+}

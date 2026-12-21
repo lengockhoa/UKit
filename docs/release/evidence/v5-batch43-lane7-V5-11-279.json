@@ -1,0 +1,41 @@
+{
+  "lane": 7,
+  "item": "V5-11:279",
+  "itemId": "V5-11:279",
+  "sentence": "Use a discriminating condition that would fail if ownership inventory and preservation were only partially implemented.",
+  "textSha16": "c349a65cf9ef06a9",
+  "publishedVersion": "5.2.83",
+  "poolStamp": "5.2.83",
+  "recordedAt": "2026-12-21T11:53:33.382Z",
+  "drive": "stagedAckDrive+guardProvenanceDrive",
+  "ownership": {
+    "refused": true,
+    "message": "ledger /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b43-lane7-MNyt9I/b43-staged-SubIIu/foreign-ledger.json belongs to @ngockhoale/ukit@0.0.3, not @ngockhoale/ukit@5.2.83"
+  },
+  "conflict": {
+    "ok": false,
+    "stage": "publish-next"
+  },
+  "adoption": {
+    "ok": true,
+    "summary": {
+      "pkg": "@ngockhoale/ukit",
+      "version": "5.2.83",
+      "state": "usable",
+      "channel": "latest",
+      "integrity": null,
+      "adopted": true,
+      "failed": null
+    },
+    "publishCallsDelta": 0,
+    "originalIntentAt": "2026-12-21T11:53:26.671Z"
+  },
+  "rollbackTagUntouched": true,
+  "guardCli": {
+    "passStatus": 0,
+    "passText": "[release:publish-guard] PASS: remote provenance for v5.2.83 — git tag and GitHub Release are both present in the origin repo (read-only check, no decision record).\n",
+    "refusalStatus": 1,
+    "refusalText": "[release:publish-guard] REFUSED: remote tag missing: 'git ls-remote --tags origin refs/tags/v0.0.3' returned no matching ref (empty output) — the git-push prerequisite of the §4.2 ship order (git push → GitHub Release → npm publish) is not satisfied for v0.0.3; push the tag before publishing.\n"
+  },
+  "usageStatus": 2
+}

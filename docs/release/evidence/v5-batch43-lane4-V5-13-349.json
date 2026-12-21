@@ -1,0 +1,108 @@
+{
+  "writtenAt": "2026-12-21T11:42:19.293Z",
+  "lane": "lane4",
+  "batch": "b43",
+  "item": "V5-13:349",
+  "file": "tests/trace/b43/lane4-measure-a.test.js",
+  "master": "Link equivalent full suite with lower overhead or sound resource use to the exact requirement it can establish and retain any genuine remaining dependency.",
+  "title": "[V5-13:349] \"Link equivalent full suite with lower overhead or sound resource use to the exact requirement it can establish and retain any genuine remaining dependency.\" — driven: complete three-gate comparisonRecord from the measured sha-chain sides, bound to requirement V5-13:349 with the exact operation refs and the retained single-host + fixture-scale dependency",
+  "drive": "driven: complete three-gate comparisonRecord from the measured sha-chain sides, bound to requirement V5-13:349 with the exact operation refs and the retained single-host + fixture-scale dependency",
+  "ledgerStatus": "partial",
+  "measured": {
+    "requirement": "V5-13:349",
+    "record": {
+      "kind": "measured-comparison-record",
+      "gates": {
+        "elapsedTime": {
+          "status": "measured",
+          "gate": null,
+          "claim": "b43 lane4 elapsed time, equivalent workload",
+          "result": {
+            "verdict": "faster",
+            "deltaPct": -1.3,
+            "baselineMs": 4.71,
+            "candidateMs": 4.65,
+            "baselineRef": "b43-lane4 baseline (read-per-round): node -e sha256-chain(rounds=40) over input.bin, 3 runs",
+            "candidateRef": "b43-lane4 candidate (read-per-round, unchanged workload): node -e sha256-chain(rounds=40) over input.bin, 3 runs",
+            "reasons": []
+          },
+          "metrics": null,
+          "rows": null,
+          "totals": null,
+          "verdict": "faster",
+          "baselineRef": null,
+          "candidateRef": null
+        },
+        "resourceUsage": {
+          "status": "measured",
+          "gate": "resource-usage",
+          "claim": "b43 lane4 resource usage (peak RSS + CPU time)",
+          "result": null,
+          "metrics": [
+            {
+              "metric": "peakRssBytes",
+              "baseline": 50298880,
+              "candidate": 50036736,
+              "deltaPct": -0.5,
+              "direction": "lower"
+            },
+            {
+              "metric": "cpuUserMs",
+              "baseline": 18.7,
+              "candidate": 18.8,
+              "deltaPct": 0.5,
+              "direction": "higher"
+            },
+            {
+              "metric": "cpuSystemMs",
+              "baseline": 4.27,
+              "candidate": 4.21,
+              "deltaPct": -1.4,
+              "direction": "lower"
+            }
+          ],
+          "rows": null,
+          "totals": null,
+          "verdict": null,
+          "baselineRef": "b43-lane4 baseline (read-per-round): node -e sha256-chain(rounds=40) over input.bin, 3 runs",
+          "candidateRef": "b43-lane4 candidate (read-per-round, unchanged workload): node -e sha256-chain(rounds=40) over input.bin, 3 runs"
+        },
+        "repeatedWork": {
+          "status": "measured",
+          "gate": "repeated-work",
+          "claim": "b43 lane4 repeated work (redundant re-reads)",
+          "result": null,
+          "metrics": null,
+          "rows": [
+            {
+              "op": "fixture-file-reread",
+              "baseline": 40,
+              "candidate": 40,
+              "delta": 0
+            },
+            {
+              "op": "fixture-file-write",
+              "baseline": 1,
+              "candidate": 1,
+              "delta": 0
+            }
+          ],
+          "totals": {
+            "baseline": 41,
+            "candidate": 41
+          },
+          "verdict": "equal",
+          "baselineRef": "b43-lane4 baseline (read-per-round): node -e sha256-chain(rounds=40) over input.bin, 3 runs",
+          "candidateRef": "b43-lane4 candidate (read-per-round, unchanged workload): node -e sha256-chain(rounds=40) over input.bin, 3 runs"
+        }
+      },
+      "complete": true
+    },
+    "evidenceRefs": [
+      "b43-lane4 baseline (read-per-round): node -e sha256-chain(rounds=40) over input.bin, 3 runs",
+      "b43-lane4 candidate (read-per-round, unchanged workload): node -e sha256-chain(rounds=40) over input.bin, 3 runs"
+    ],
+    "remainingDependency": "single-host observation (MacMini-2.local|darwin|node-22.22.1): elapsed/RSS measured on one host only; cross-host/CI variance not observed; native-parity fixture scale: Fixture is ~12 files: timings are dominated by process startup; they say nothing about large-repo scaling (see scaleRun when present).",
+    "host": "MacMini-2.local|darwin|node-22.22.1"
+  }
+}

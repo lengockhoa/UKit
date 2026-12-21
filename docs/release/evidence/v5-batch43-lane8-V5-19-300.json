@@ -1,0 +1,51 @@
+{
+  "lane": 8,
+  "batch": "b43",
+  "itemId": "V5-19:300",
+  "sentence": "Verify admission, routing, job, review, and release observations uses the actual accepted master revision and compatible source or artifact scope where relevant.",
+  "textSha16": "7b4ba01188cfd847",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-21T11:48:40.678Z",
+  "driven": "telemetryConsumerDrive timeline work-span reads + registryManifest(STAMP) + pinned install",
+  "drive": {
+    "spans": {
+      "dispatch": {
+        "work": true,
+        "spanId": "tr-b43-a1-s0",
+        "toolUseId": "tool-dispatch-1",
+        "outcome": "completed"
+      },
+      "sol": {
+        "work": true,
+        "outcome": "done",
+        "elapsedMs": 21
+      }
+    },
+    "stepStats": {
+      "a2TotalStepMs": null,
+      "a3TotalStepMs": 5,
+      "a3StepP50Ms": 5
+    },
+    "jobReceipt": {
+      "id": "jB43Running",
+      "kind": "job",
+      "status": "pending"
+    },
+    "revision": {
+      "manifestVersion": "5.2.83",
+      "installedVersion": "5.2.83",
+      "pinnedExact": true
+    },
+    "storeScope": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b43-lane8-wDgNww/b43-project-telemetry-GzPYnx/.ukit/storage/observability/segments/active.jsonl"
+  },
+  "asserted": [
+    "dispatch span work:true + identity + completed terminal",
+    "sol review span work:true + done terminal",
+    "done not counted as failure",
+    "work spans excluded from step stats (totalStepMs null)",
+    "plain step measured (5ms)",
+    "fold job pending receipt admitted",
+    "revision manifest-bound exact",
+    "store scope = real project path"
+  ]
+}

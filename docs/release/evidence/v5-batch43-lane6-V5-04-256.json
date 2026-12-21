@@ -1,0 +1,28 @@
+{
+  "item": "V5-04:256",
+  "batch": "b43",
+  "lane": 6,
+  "class": "measure",
+  "recordedAt": "2026-12-21T11:44:30.516Z",
+  "host": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v22.22.1",
+    "cpus": 10,
+    "osRelease": "24.2.0"
+  },
+  "discrimination": {
+    "concurrentConditionPasses": true,
+    "sequentialConditionFails": true
+  },
+  "cliConcurrent": {
+    "dispatches": 9,
+    "completed": 8,
+    "peakConcurrent": 4,
+    "peakHeldMs": 162
+  },
+  "cliSequential": {
+    "dispatches": 8,
+    "peakConcurrent": 1
+  }
+}

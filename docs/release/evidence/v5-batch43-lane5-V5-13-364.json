@@ -1,0 +1,38 @@
+{
+  "row": "V5-13:364",
+  "batch": "b43",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Exercise the previous notable errors and unique behavior.",
+  "textSha16": "5e5d62181ee78059",
+  "evidenceRef": "tests/trace/b43/helpers-lane5.js",
+  "recordedAt": "2026-12-21T11:49:18.283Z",
+  "errors": {
+    "nativeMalformed": {
+      "badJson": "bad-request",
+      "unknownOp": "unknown-op",
+      "missingRoot": "root-unavailable"
+    },
+    "jsMissingRoot": {
+      "missingRoot": "empty-result"
+    },
+    "installRefusals": {
+      "tampered": {
+        "status": "skipped",
+        "reason": "checksum-mismatch"
+      },
+      "unsupported": {
+        "status": "skipped",
+        "reason": "unsupported-platform"
+      },
+      "unsupportedKeyForSunos": null
+    }
+  },
+  "uniqueBehavior": {
+    "caveat": "Malformed files are discovered+hashed (not parsed) by both candidates: discovery has no parse step, so syntax errors surface only in the JS index parse, which this harness does not compare against native. A missing root is NOT at parity: native returns error root-unavailable, JS returns an empty list.",
+    "jsVsNativeMissingRoot": {
+      "js": "empty-result",
+      "native": "root-unavailable"
+    }
+  }
+}

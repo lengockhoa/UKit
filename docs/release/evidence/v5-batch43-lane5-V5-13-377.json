@@ -1,0 +1,35 @@
+{
+  "row": "V5-13:377",
+  "batch": "b43",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Capture equivalent outputs, real speed gain, and one active implementation with a direct reference to the actual observed operation.",
+  "textSha16": "60049acc0b0a15c8",
+  "evidenceRef": "tests/trace/b43/helpers-lane5.js",
+  "recordedAt": "2026-12-21T11:49:18.364Z",
+  "directReferences": {
+    "reportFile": "../../../../../../../../var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b43-lane5-OJrlFi/parity-run-Q3m71j/parity.json",
+    "candidateBinary": "prebuilds/darwin-arm64/ukit-native",
+    "baselineOperationRef": "node scripts/bench/native-parity.mjs --runs 2 --out /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b43-lane5-OJrlFi/parity-run-Q3m71j/parity.json + 3 fresh node discovery children (superseded runtime)",
+    "candidateOperationRef": "node scripts/bench/native-parity.mjs --runs 2 --out /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b43-lane5-OJrlFi/parity-run-Q3m71j/parity.json + 3 fresh prebuilds/darwin-arm64/ukit-native discover runs",
+    "gateRefs": {
+      "elapsedTime": {
+        "baselineRef": "node scripts/bench/native-parity.mjs --runs 2 --out /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b43-lane5-OJrlFi/parity-run-Q3m71j/parity.json + 3 fresh node discovery children (superseded runtime)",
+        "candidateRef": "node scripts/bench/native-parity.mjs --runs 2 --out /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b43-lane5-OJrlFi/parity-run-Q3m71j/parity.json + 3 fresh prebuilds/darwin-arm64/ukit-native discover runs"
+      },
+      "resourceUsage": {
+        "baselineRef": "b43-lane5-js-discover-child",
+        "candidateRef": "b43-lane5-native-discover-child (fresh ukit-native process under /usr/bin/time -l)"
+      },
+      "repeatedWork": {
+        "baselineRef": "b43-lane5-js-discover-child (fresh node process, UKIT_NATIVE=off, discoverProjectFiles)",
+        "candidateRef": "b43-lane5-native-discover-child (fresh ukit-native process under /usr/bin/time -l)"
+      }
+    }
+  },
+  "claims": {
+    "parityIdentical": true,
+    "speedVerdict": "faster",
+    "loaderSource": "installed"
+  }
+}

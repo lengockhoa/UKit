@@ -1,0 +1,47 @@
+{
+  "row": "V5-13:367",
+  "batch": "b43",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Record A27 with equivalent quality and real measured effect.",
+  "textSha16": "b90131557a889ff7",
+  "evidenceRef": "tests/trace/b43/helpers-lane5.js",
+  "recordedAt": "2026-12-21T11:49:18.284Z",
+  "a27": {
+    "quality": {
+      "identical": true,
+      "jsExactCorrect": 9,
+      "nativeExactCorrect": 9
+    },
+    "measuredEffect": {
+      "elapsed": {
+        "verdict": "faster",
+        "deltaPct": -45.9,
+        "jsMedianMs": 39.4,
+        "nativeMedianMs": 21.33
+      },
+      "resources": [
+        {
+          "metric": "peakRssBytes",
+          "deltaPct": -89.6,
+          "direction": "lower"
+        },
+        {
+          "metric": "cpuUserMs",
+          "deltaPct": -100,
+          "direction": "lower"
+        },
+        {
+          "metric": "cpuSystemMs",
+          "deltaPct": -100,
+          "direction": "lower"
+        }
+      ]
+    },
+    "refs": {
+      "report": "../../../../../../../../var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b43-lane5-17oYw9/parity-run-qYEYZl/parity.json",
+      "baselineRef": "node scripts/bench/native-parity.mjs --runs 2 --out /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b43-lane5-17oYw9/parity-run-qYEYZl/parity.json + 3 fresh node discovery children (superseded runtime)",
+      "candidateRef": "node scripts/bench/native-parity.mjs --runs 2 --out /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b43-lane5-17oYw9/parity-run-qYEYZl/parity.json + 3 fresh prebuilds/darwin-arm64/ukit-native discover runs"
+    }
+  }
+}

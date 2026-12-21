@@ -1,0 +1,46 @@
+{
+  "item": "V5-15:434",
+  "workstream": "V5-15",
+  "lane": 2,
+  "class": "report",
+  "sentence": "Distinguish supported live observation from controlled replay when reporting intended result delivered with traceable constraints and verified benefit.",
+  "commit": "3700dfeddc08ec67325c10dce12d24f785f29ff3",
+  "recordedAt": "2026-12-21T11:45:04.755Z",
+  "prerequisites": {
+    "npmPack": "ngockhoale-ukit-5.2.81.tgz",
+    "shippedPrebuildsManifest": "prebuilds/manifest.json"
+  },
+  "evidenceReportWithLabels": {
+    "live": {
+      "leg": "installNativePrebuild over npm-packed package",
+      "status": "installed",
+      "target": "darwin-arm64",
+      "thisRun": true
+    },
+    "controlledReplay": {
+      "leg": "identical re-drive",
+      "status": "unchanged",
+      "copiedAgain": false
+    },
+    "fixture": {
+      "leg": "dryRun",
+      "status": "installed",
+      "wroteFiles": false
+    }
+  },
+  "traceableConstraints": {
+    "protocol": 1,
+    "target": "darwin-arm64",
+    "sha256": "64b6221b033dec02d4596ab2d9b4754dacc3b8da0f82d0a9b30d18d5d6d2151c",
+    "sha256MatchesShippedBinary": true,
+    "source": "ukit-prebuilds",
+    "files": [
+      ".claude/ukit/native/ukit-native",
+      ".claude/ukit/native/manifest.json"
+    ]
+  },
+  "verifiedBenefit": {
+    "byteIdenticalPlacement": true,
+    "replayShortCircuitsCopy": true
+  }
+}

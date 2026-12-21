@@ -1,0 +1,44 @@
+{
+  "item": "V5-01:439",
+  "workstream": "V5-01",
+  "lane": 2,
+  "class": "report",
+  "sentence": "Verify that the chosen implementation of end-to-end closure respects concrete project, owner, and operation limits.",
+  "commit": "3700dfeddc08ec67325c10dce12d24f785f29ff3",
+  "recordedAt": "2026-12-21T11:45:00.065Z",
+  "prerequisites": {
+    "installedConsumer": true,
+    "realCliWrite": true,
+    "sessionIdEnv": "UKIT_SESSION_ID"
+  },
+  "verificationRecordCheckingTheLimits": true,
+  "limits": {
+    "project": {
+      "addedPaths": [
+        ".ukit/storage/cache/feedback-manual.jsonl",
+        ".ukit/storage/observability/segments/_state.json",
+        ".ukit/storage/observability/segments/active.jsonl"
+      ],
+      "allAddedUnderUkitStore": true,
+      "changedPaths": []
+    },
+    "owner": {
+      "homeIsTempDir": true
+    },
+    "operation": {
+      "exitStatusesObserved": [
+        0
+      ],
+      "exitCodesConfinedToZeroOrOne": true,
+      "sessionLabelRecorded": true
+    },
+    "evidenceOnlyEnvelope": {
+      "rawTextOnlyInManualStore": true,
+      "otherAddedPathsChecked": [
+        ".ukit/storage/observability/segments/_state.json",
+        ".ukit/storage/observability/segments/active.jsonl"
+      ],
+      "otherAddedCount": 2
+    }
+  }
+}

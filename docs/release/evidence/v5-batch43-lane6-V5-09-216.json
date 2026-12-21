@@ -1,0 +1,75 @@
+{
+  "item": "V5-09:216",
+  "batch": "b43",
+  "lane": 6,
+  "class": "measure",
+  "recordedAt": "2026-12-21T11:44:32.345Z",
+  "host": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v22.22.1",
+    "cpus": 10,
+    "osRelease": "24.2.0"
+  },
+  "a": {
+    "name": "append-only-jsonl-ledger",
+    "totalMs": 0.6222500000000082
+  },
+  "b": {
+    "name": "keyed-state-rewrite",
+    "totalMs": 1.9308340000000044
+  },
+  "comparison": {
+    "verdict": "slower",
+    "deltaPct": 210.3,
+    "baselineMs": 0.6222500000000082,
+    "candidateMs": 1.9308340000000044,
+    "baselineRef": "b43-lane6:op-hooks-notification-diagnostics-a",
+    "candidateRef": "b43-lane6:op-hooks-notification-diagnostics-b",
+    "reasons": []
+  },
+  "claim": {
+    "status": "measured",
+    "claim": "hooks-notification-diagnostics: measured comparison between the two candidate primitives",
+    "result": {
+      "verdict": "slower",
+      "deltaPct": 210.3,
+      "baselineMs": 0.6222500000000082,
+      "candidateMs": 1.9308340000000044,
+      "baselineRef": "b43-lane6:op-hooks-notification-diagnostics-a",
+      "candidateRef": "b43-lane6:op-hooks-notification-diagnostics-b",
+      "reasons": []
+    }
+  },
+  "choice": {
+    "chosen": "append-only-jsonl-ledger",
+    "rows": [
+      {
+        "name": "append-only-jsonl-ledger",
+        "isolatedMs": 0.6222500000000082,
+        "totalMs": 0.6222500000000082,
+        "eligible": true,
+        "why": []
+      },
+      {
+        "name": "keyed-state-rewrite",
+        "isolatedMs": 1.9308340000000044,
+        "totalMs": 1.9308340000000044,
+        "eligible": true,
+        "why": [
+          "slower end to end (1.9308340000000044 ms vs 0.6222500000000082 ms)"
+        ]
+      },
+      {
+        "name": "plan-only-primitive-claim",
+        "isolatedMs": 0.15556250000000205,
+        "totalMs": "UNKNOWN",
+        "eligible": false,
+        "why": [
+          "end-to-end proof missing",
+          "total elapsed time not measured"
+        ]
+      }
+    ]
+  }
+}

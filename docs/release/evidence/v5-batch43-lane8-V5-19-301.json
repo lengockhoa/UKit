@@ -1,0 +1,37 @@
+{
+  "lane": 8,
+  "batch": "b43",
+  "itemId": "V5-19:301",
+  "sentence": "[Verify Replay, stale evidence, and no-progress] Prove replay causes one effective diagnostic outcome and preserved history at the actual support level claimed by this workstream.",
+  "textSha16": "aabdc38ce4cd82e7",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-21T11:48:41.217Z",
+  "driven": "telemetryConsumerDrive replay append + installed CLI timeline reads",
+  "drive": {
+    "replay": {
+      "hooksBefore": 3,
+      "hooksAfterReplay": 3,
+      "tracesTotal": 1
+    },
+    "history": {
+      "digestTracesAfterReplay": 2,
+      "fileRowsPreserved": true
+    },
+    "discriminator": {
+      "distinctTsRow": true,
+      "hooksAfterDistinct": 4
+    },
+    "supportLevel": {
+      "installed": "5.2.83",
+      "stamp": "5.2.83",
+      "atOrAhead": true
+    }
+  },
+  "asserted": [
+    "replay: hooks count unchanged (one effective outcome)",
+    "summary + case selection unchanged",
+    "store history preserved (digest 2)",
+    "distinct-ts discriminator adds exactly one",
+    "support level: installed >= stamp"
+  ]
+}

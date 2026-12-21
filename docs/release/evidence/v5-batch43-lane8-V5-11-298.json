@@ -1,0 +1,38 @@
+{
+  "lane": 8,
+  "batch": "b43",
+  "itemId": "V5-11:298",
+  "sentence": "When applicable, confirm journal and interruption recovery behaves correctly after the supported update or resume path.",
+  "textSha16": "423d55679ff619da",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-21T11:48:46.974Z",
+  "driven": "updateRouteDrive + authorized UKIT_TEST_FAULT_AT=complete via the landed CLI in a disposable consumer",
+  "drive": {
+    "route": {
+      "predecessor": "5.2.82",
+      "landed": "5.2.83",
+      "resumeExit": 0,
+      "resumeInventoryIdentical": true
+    },
+    "faultedAtComplete": {
+      "exitCode": 1,
+      "journalStatus": "complete",
+      "journalVersion": "5.2.83",
+      "shippedProbeVerdict": null
+    },
+    "recovery": {
+      "exitCode": 0,
+      "journalRemoved": true,
+      "inventoryIdentical": true
+    }
+  },
+  "asserted": [
+    "post-route resume exit 0, inventory identical",
+    "no journal after clean update+resume",
+    "fault at complete exit!=0 (authorized seam)",
+    "journal status complete + landed version",
+    "describeInterruption -> null for a completed checkpoint",
+    "recovery rerun exit 0 + journal removed",
+    "recovery double-applies nothing"
+  ]
+}

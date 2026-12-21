@@ -1,0 +1,30 @@
+{
+  "row": "V5-13:380",
+  "batch": "b43",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Capture actual error, wait, or recovery status if rust and canonical native replacement cannot reach its passing outcome.",
+  "textSha16": "48e1160248827879",
+  "evidenceRef": "tests/trace/b43/helpers-lane5.js",
+  "recordedAt": "2026-12-21T11:49:18.364Z",
+  "errorStatus": {
+    "status": "skipped",
+    "reason": "checksum-mismatch"
+  },
+  "waitBounds": {
+    "parityBenchChildTimeoutMs": 240000,
+    "nativeDiscoverDeadlineMs": 30000,
+    "repeatedChildTimeoutMs": 60000
+  },
+  "recoveryStatus": {
+    "loaderDisabled": {
+      "ok": false,
+      "reason": "disabled"
+    },
+    "jsWithoutNative": {
+      "status": "measured",
+      "count": 9
+    },
+    "healthyPathOutcome": "installed"
+  }
+}

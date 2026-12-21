@@ -1,0 +1,51 @@
+{
+  "row": "V5-13:378",
+  "batch": "b43",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Inspect real case selection and result scope before calling rust and canonical native replacement verified.",
+  "textSha16": "93518d356b4e7f9c",
+  "evidenceRef": "tests/trace/b43/helpers-lane5.js",
+  "recordedAt": "2026-12-21T11:49:18.364Z",
+  "caseSelection": {
+    "expected": 9,
+    "absent": 3,
+    "expectedFiles": [
+      "src/calc.js",
+      "src/greet.py",
+      "src/typed.ts",
+      "src/malformed-syntax.js",
+      "src/invalid-utf8.js",
+      "src/empty.py",
+      "data/truncated.json",
+      "styles/site.css",
+      "docs/readme.md"
+    ],
+    "absentFiles": [
+      "vendor/skipped.js",
+      "data/blob.xyz",
+      "data/blob.bin"
+    ]
+  },
+  "resultScope": {
+    "js": {
+      "exactCorrect": 9,
+      "missing": 0,
+      "stale": 0,
+      "misplaced": 0
+    },
+    "native": {
+      "exactCorrect": 9,
+      "missing": 0,
+      "stale": 0,
+      "misplaced": 0
+    },
+    "absentSkippedByJs": [
+      "vendor/skipped.js",
+      "data/blob.xyz",
+      "data/blob.bin"
+    ],
+    "nativeIndexScope": "N/A (no index op)",
+    "parityIdentical": true
+  }
+}

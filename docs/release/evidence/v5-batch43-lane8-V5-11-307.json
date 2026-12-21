@@ -1,0 +1,43 @@
+{
+  "lane": 8,
+  "batch": "b43",
+  "itemId": "V5-11:307",
+  "sentence": "Record genuine migration and A33 evidence for both states.",
+  "textSha16": "a459a2cf2b209151",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-21T11:48:53.111Z",
+  "driven": "updateRouteDrive two-state capture (snapshot manifest + landed read-back)",
+  "drive": {
+    "stateA": {
+      "label": "predecessor-state checkpoint (real update-snapshot manifest)",
+      "snapshotManifest": {
+        "version": 1,
+        "createdAt": "2026-12-21T11:48:43.806Z",
+        "previousGlobalVersion": "5.2.82",
+        "files": 7
+      },
+      "manifestAbs": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b43-lane8-thmqP6/b43-project-upd-Cf12p1/.claude/ukit/.ukit/update-snapshots/1797853723806/manifest.json",
+      "previousGlobalVersionMatches": true
+    },
+    "stateB": {
+      "label": "landed-state read-back",
+      "landedVersion": "5.2.83",
+      "versionOut": "ukit 5.2.83",
+      "installLedgerExists": true,
+      "telemetry": {
+        "records": 4,
+        "digestTraces": 2,
+        "runningJobStillFolded": true
+      }
+    },
+    "a33": {
+      "migrationEvidence": "update-snapshot manifest (state A) + landed CLI read-back (state B)",
+      "bothStatesRecorded": true
+    }
+  },
+  "asserted": [
+    "state A: snapshot manifest previousGlobalVersion = predecessor, files>0, createdAt present",
+    "state B: landed version matches the transition, install ledger present, telemetry readable",
+    "both states recorded in one evidence artifact"
+  ]
+}

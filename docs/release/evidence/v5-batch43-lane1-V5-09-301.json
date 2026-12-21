@@ -1,0 +1,41 @@
+{
+  "item": "V5-09:301",
+  "workstream": "V5-09",
+  "lane": "b43-lane1",
+  "class": "report",
+  "sentence": "[Verify Explicit resume and migrations] Prove only valid owner resume starts further eligible work at the actual support level claimed by this workstream.",
+  "textSha16": "b19814a2ab3048d1",
+  "commit": "3700dfeddc08ec67325c10dce12d24f785f29ff3",
+  "recordedAt": "2026-12-21T11:42:22.607Z",
+  "drive": "verification receipt: unverified resume leaves the folded next-step state byte-identical; only the verified owner resume advances it (real plan.mjs)",
+  "ledgerGapDirective": "Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Verification evidence (test/run receipt) for the named property on the candidate.\"",
+  "before": {
+    "nextStep": {
+      "kind": "complete"
+    },
+    "foldedStateChars": 793
+  },
+  "invalidResume": {
+    "sessionKey": "s2",
+    "verified": false,
+    "returned": {
+      "ok": false,
+      "reason": "invalid-result"
+    },
+    "stateUnchanged": true
+  },
+  "validResume": {
+    "sessionKey": "s1",
+    "verifiedReceipt": "owner-receipt-301",
+    "result": "ok",
+    "stateAdvanced": true,
+    "nextStep": {
+      "kind": "action",
+      "action": "resume"
+    }
+  },
+  "supportLevel": "observed real plan.mjs setNext/nextStep over a real temp mission store",
+  "recordedPrerequisites": {
+    "verificationReceiptForOnlyValidOwnerResumeStartsFurtherEligibleWork": true
+  }
+}

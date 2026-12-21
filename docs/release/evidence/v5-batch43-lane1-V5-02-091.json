@@ -1,0 +1,53 @@
+{
+  "item": "V5-02:091",
+  "workstream": "V5-02",
+  "lane": "b43-lane1",
+  "class": "report",
+  "sentence": "Record the actual trigger, input representation, return value, and side effects that affect native Goal capability.",
+  "textSha16": "d6cf212a67dd4377",
+  "commit": "3700dfeddc08ec67325c10dce12d24f785f29ff3",
+  "recordedAt": "2026-12-21T11:42:35.735Z",
+  "drive": "native Goal capability recorded end to end: real transcript read (trigger), real bytes (input), real parser return, real journal appends (side effects)",
+  "ledgerGapDirective": "Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"recorded evidence (test run, capture, comparison or task-record entry) satisfying: Record the actual trigger, input representation, return value, and side effects that affect native Goal capability.\"",
+  "trigger": {
+    "surface": "Stop-hook native-goal read (readClaudeNativeGoal)",
+    "transcriptPath": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/b43l1-finn-3PRtYs/finn-proj/transcript.jsonl",
+    "adapterVersion": 1,
+    "parseError": null
+  },
+  "inputRepresentation": {
+    "bytes": 27890,
+    "lines": 200,
+    "sha16": "461c4d6973e00599",
+    "encoding": "utf8 jsonl"
+  },
+  "returnValue": {
+    "parsed": "{\"host\":\"claude\",\"source\":\"transcript\",\"adapterVersion\":1,\"status\":\"none\"}",
+    "nativeSupport": {
+      "available": true,
+      "verified": true,
+      "operation": "transcript:goal_status",
+      "state": {
+        "status": "none"
+      }
+    },
+    "supportError": null,
+    "continuationOwner": {
+      "owner": "none",
+      "inputs": [
+        "ukit-stop:release",
+        "native-goal:unknown"
+      ]
+    },
+    "goalConditionChars": 529
+  },
+  "sideEffects": {
+    "journalEventsBefore": 0,
+    "journalEventsAfter": 1,
+    "recordStopContinuationOutcome": null,
+    "evidenceEntryAppended": true
+  },
+  "recordedPrerequisites": {
+    "recordedTriggerInputReturnValueSideEffectsForNativeGoal": true
+  }
+}

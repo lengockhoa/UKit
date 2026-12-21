@@ -1,0 +1,39 @@
+{
+  "item": "V5-13:315",
+  "batch": "b43",
+  "lane": 3,
+  "class": "measure",
+  "recordedAt": "2026-12-21T11:50:41.482Z",
+  "host": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v22.22.1",
+    "cpus": 10,
+    "osRelease": "24.2.0"
+  },
+  "file": "lane3-measure-a",
+  "master": "Treat an effect claimed for managed retirement and migration as open until the actual authoritative result can be observed.",
+  "drive": "negative controls on real speedClaim/resourceClaim/compareVerifierRuns + the measured close-out",
+  "openClaims": {
+    "time": {
+      "status": "open",
+      "prerequisite": "capture a comparable baseline for the same workload"
+    },
+    "resource": {
+      "status": "open",
+      "prerequisite": "capture resource usage (peak RSS + CPU time via process.resourceUsage()) for BOTH sides"
+    }
+  },
+  "refused": {
+    "verifierSame": {
+      "parity": false,
+      "reasons": [
+        "both runs are on the same candidate"
+      ]
+    }
+  },
+  "closed": {
+    "timeStatus": "measured",
+    "recordComplete": true
+  }
+}

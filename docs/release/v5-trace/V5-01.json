@@ -464,7 +464,11 @@
     "r449": "test:tests/trace/b42/lane3-suite-evidence-b.test.js#it(rowTitle('V5-01:420'",
     "r450": "test:tests/trace/b42/lane3-suite-evidence-b.test.js#it(rowTitle('V5-01:434'",
     "r451": "test:tests/trace/b42/lane3-suite-evidence-b.test.js#it(rowTitle('V5-01:435'",
-    "r452": "test:tests/trace/b42/lane3-suite-evidence-b.test.js#it(rowTitle('V5-01:436'"
+    "r452": "test:tests/trace/b42/lane3-suite-evidence-b.test.js#it(rowTitle('V5-01:436'",
+    "r453": "test:tests/trace/b43/lane2-report-evidence-b.test.js#it(rowTitle('V5-01:437'",
+    "r454": "doc:docs/release/evidence/v5-batch43-closures.json",
+    "r455": "test:tests/trace/b43/lane2-report-evidence-b.test.js#it(rowTitle('V5-01:438'",
+    "r456": "test:tests/trace/b43/lane2-report-evidence-b.test.js#it(rowTitle('V5-01:439'"
   },
   "requirements": [
     {"id":"001","textSha":"55c5d8b5d8842734","status":"done","evidence":["r1","r2","r386","r381"],"gap":""},
@@ -903,9 +907,9 @@
     {"id":"434","textSha":"ad0bf77a6c090362","status":"done","evidence":["r4","r312","r450","r447"],"gap":""},
     {"id":"435","textSha":"f4cbb667b064fbe7","status":"done","evidence":["r4","r312","r451","r447"],"gap":""},
     {"id":"436","textSha":"92e1ff07e3baa290","status":"done","evidence":["r4","r312","r452","r447"],"gap":""},
-    {"id":"437","textSha":"96cc90bd94e71eb6","status":"partial","evidence":["r4","r312"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"recorded evidence (test run, capture, comparison or task-record entry) satisfying: Record the expected observation for end-to-end closure before inspecting its output.\""},
-    {"id":"438","textSha":"fbd003bfa35a5084","status":"partial","evidence":["r4","r312"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"recorded evidence (test run, capture, comparison or task-record entry) satisfying: Include preserved relevant behavior in the verification of end-to-end closure.\""},
-    {"id":"439","textSha":"e276794ad3a440c9","status":"partial","evidence":["r4","r312"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"recorded evidence (test run, capture, comparison or task-record entry) satisfying: Verify that the chosen implementation of end-to-end closure respects concrete project, owner, and operation limits.\""},
+    {"id":"437","textSha":"96cc90bd94e71eb6","status":"done","evidence":["r4","r312","r453","r454"],"gap":""},
+    {"id":"438","textSha":"fbd003bfa35a5084","status":"done","evidence":["r4","r312","r455","r454"],"gap":""},
+    {"id":"439","textSha":"e276794ad3a440c9","status":"done","evidence":["r4","r312","r456","r454"],"gap":""},
     {"id":"440","textSha":"79e3fd216c4542fc","status":"partial","evidence":["r4","r312"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"recorded evidence (test run, capture, comparison or task-record entry) satisfying: Verify actual caller resolution and artifact version before treating authentic acceptance for every applicable binding requirement as installed-consumer evidence.\""},
     {"id":"441","textSha":"45360b0656c08320","status":"done","evidence":["r3"],"gap":""},
     {"id":"442","textSha":"980be50a31c937a0","status":"partial","evidence":["r4"],"gap":"no integrated V5-01 journey through normal entry points with recorded environment/result"},

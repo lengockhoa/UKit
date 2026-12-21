@@ -1,0 +1,20 @@
+{
+  "lane": 7,
+  "item": "V5-19:292",
+  "itemId": "V5-19:292",
+  "sentence": "Treat an effect claimed for observable state progression as open until the actual authoritative result can be observed.",
+  "textSha16": "229cece5838ca78f",
+  "publishedVersion": "5.2.83",
+  "poolStamp": "5.2.83",
+  "recordedAt": "2026-12-21T11:53:29.688Z",
+  "drive": "emptyConsumerDrive+telemetryConsumerDrive",
+  "openBefore": {
+    "records": 0,
+    "supportLag": null
+  },
+  "authoritative": {
+    "records": 7,
+    "tracesTotal": 2,
+    "supportLagMs": 125
+  }
+}

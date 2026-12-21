@@ -1,0 +1,60 @@
+{
+  "lane": 8,
+  "batch": "b43",
+  "itemId": "V5-19:305",
+  "sentence": "Confirm observed and accepted events are distinguishable.",
+  "textSha16": "87729977d650e618",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-21T11:48:40.718Z",
+  "driven": "installed copy validateEvaluatorFindings + installed schema validator on outcome.observed",
+  "drive": {
+    "accepted": {
+      "claim": "b43 observed claim",
+      "evidence_refs": [
+        "docs/release/evidence/v5-batch43-lane8.json"
+      ],
+      "confidence": "medium",
+      "decision": "unsupported",
+      "applied": false,
+      "frozen": true
+    },
+    "rejections": {
+      "noClaim": [
+        {
+          "candidate_index": 0,
+          "reason": "missing-claim"
+        }
+      ],
+      "noRefs": [
+        {
+          "candidate_index": 0,
+          "reason": "missing-evidence-refs"
+        }
+      ],
+      "malformed": [
+        {
+          "candidate_index": null,
+          "reason": "malformed-payload"
+        }
+      ]
+    },
+    "observedRecord": {
+      "semanticName": "outcome.observed",
+      "schemaAccepted": true
+    },
+    "distinguishable": {
+      "observedAcceptedBySchema": true,
+      "acceptedFindingDecisionForced": true
+    }
+  },
+  "asserted": [
+    "accepted finding decision forced unsupported",
+    "applied forced false",
+    "promoted dropped",
+    "frozen output",
+    "missing-claim typed rejection",
+    "missing-evidence-refs typed rejection",
+    "malformed-payload typed rejection (index null)",
+    "outcome.observed passes the shipped schema validator"
+  ]
+}

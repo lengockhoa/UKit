@@ -1,0 +1,46 @@
+{
+  "item": "V5-18:246",
+  "workstream": "V5-18",
+  "lane": 2,
+  "class": "report",
+  "sentence": "Record initial timing and candidate identity.",
+  "commit": "3700dfeddc08ec67325c10dce12d24f785f29ff3",
+  "recordedAt": "2026-12-21T11:45:00.383Z",
+  "prerequisites": {
+    "realGitQueries": true,
+    "realCliDrives": 2,
+    "hrtimeClock": "process.hrtime.bigint"
+  },
+  "candidateIdentity": {
+    "commit": "3700dfeddc08ec67325c10dce12d24f785f29ff3",
+    "branch": "b33/int",
+    "toplevel": "/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21",
+    "packageVersion": "5.2.81",
+    "node": "v22.22.1",
+    "platform": "darwin-arm64",
+    "hostPrebuildKey": "darwin-arm64"
+  },
+  "initialTiming": {
+    "firstDrive": {
+      "command": "ukit feedback --list",
+      "exitStatus": 0,
+      "wallMs": 116.482291
+    },
+    "secondDrive": {
+      "command": "ukit feedback --list",
+      "exitStatus": 0,
+      "wallMs": 116.010667
+    },
+    "clock": "process.hrtime.bigint"
+  },
+  "taskRecord": {
+    "missionId": "M-1",
+    "kind": "task-record",
+    "fields": [
+      "commits",
+      "environment",
+      "timing"
+    ],
+    "journalEntryContainsCommit": true
+  }
+}

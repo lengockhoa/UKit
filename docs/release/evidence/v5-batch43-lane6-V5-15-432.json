@@ -1,0 +1,81 @@
+{
+  "item": "V5-15:432",
+  "batch": "b43",
+  "lane": 6,
+  "class": "measure",
+  "recordedAt": "2026-12-21T11:44:31.625Z",
+  "host": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v22.22.1",
+    "cpus": 10,
+    "osRelease": "24.2.0"
+  },
+  "intendedCounts": {
+    "stripCalls": 18,
+    "discoverRuns": 1,
+    "files": 18
+  },
+  "observedCounts": {
+    "source": {
+      "stripCalls": 18,
+      "discoverRuns": 1,
+      "files": 18
+    },
+    "installed": {
+      "stripCalls": 18,
+      "discoverRuns": 1,
+      "files": 18
+    }
+  },
+  "repeatedWork": {
+    "status": "measured",
+    "gate": "repeated-work",
+    "claim": "the same deterministic workload ran exactly once per sample on both sides",
+    "rows": [
+      {
+        "op": "discoverRuns",
+        "baseline": 1,
+        "candidate": 1,
+        "delta": 0
+      },
+      {
+        "op": "files",
+        "baseline": 18,
+        "candidate": 18,
+        "delta": 0
+      },
+      {
+        "op": "stripCalls",
+        "baseline": 18,
+        "candidate": 18,
+        "delta": 0
+      }
+    ],
+    "totals": {
+      "baseline": 37,
+      "candidate": 37
+    },
+    "verdict": "equal",
+    "baselineRef": "b43-lane6:op-source-cold",
+    "candidateRef": "b43-lane6:op-installed-cold"
+  },
+  "planCheck": {
+    "missing": [],
+    "duplicated": [],
+    "extra": []
+  },
+  "planned": [
+    "tests/trace/b43/lane6-measure-a.test.js",
+    "tests/trace/b43/lane6-measure-b.test.js"
+  ],
+  "guardSideEffect": {
+    "roots": [
+      "data",
+      "other"
+    ],
+    "changed": [
+      "data/a.txt created"
+    ]
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "item": "V5-09:193",
+  "batch": "b43",
+  "lane": 6,
+  "class": "measure",
+  "recordedAt": "2026-12-21T11:44:32.344Z",
+  "host": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v22.22.1",
+    "cpus": 10,
+    "osRelease": "24.2.0"
+  },
+  "parityMs": 305.83612500000027,
+  "refuseControl": {
+    "decision": "keep-js",
+    "reason": "native result is not identical to JS on the labeled set"
+  },
+  "acceptPath": {
+    "decision": "keep-js",
+    "reason": "parity holds but no material (>=2x) win on the fixture scale"
+  },
+  "reproducedDecision": "keep-js",
+  "harnessDecision": "keep-js",
+  "decision": {
+    "helpsReleaseBlocker": false,
+    "basis": {
+      "parityMs": 305.83612500000027,
+      "refuseReason": "native result is not identical to JS on the labeled set"
+    },
+    "applicability": "release-gate-pass-cannot-be-bought-by-caching"
+  }
+}

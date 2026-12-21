@@ -1,0 +1,30 @@
+{
+  "item": "V5-13:320",
+  "batch": "b43",
+  "lane": 3,
+  "class": "measure",
+  "recordedAt": "2026-12-21T11:50:41.838Z",
+  "host": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v22.22.1",
+    "cpus": 10,
+    "osRelease": "24.2.0"
+  },
+  "file": "lane3-measure-a",
+  "master": "Check that valid unaffected state remains usable when a material input to updater, managed provenance, and superseded live paths changes.",
+  "drive": "mutated 18-file fixture rerun on source + installed sides",
+  "unaffected": {
+    "commentsLeft": 0,
+    "codePreserved": 18,
+    "changedSlots": {
+      "source": [
+        "src/s003.js"
+      ],
+      "installed": [
+        "src/s003.js"
+      ]
+    }
+  },
+  "postVerdict": "faster"
+}

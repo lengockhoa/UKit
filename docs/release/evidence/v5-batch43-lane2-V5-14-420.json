@@ -1,0 +1,29 @@
+{
+  "item": "V5-14:420",
+  "workstream": "V5-14",
+  "lane": 2,
+  "class": "report",
+  "sentence": "Record any genuinely inapplicable case for scope, performance, and evidence with its actual scope condition.",
+  "commit": "3700dfeddc08ec67325c10dce12d24f785f29ff3",
+  "recordedAt": "2026-12-21T11:45:02.948Z",
+  "prerequisites": {
+    "pristineInstalledConsumer": true,
+    "zeroTelemetry": true
+  },
+  "inapplicableCase": {
+    "applies": false,
+    "scopeCondition": "feedback telemetry empty on a pristine install: route-audit.json has no entries, exec-ledger has no ledgers and no manual labels exist, so a reduction-in-questions observation is genuinely inapplicable here",
+    "observed": {
+      "exitStatus": 0,
+      "stdoutIncludes": [
+        "feedback-events",
+        "audit rows: 0",
+        "user-correction: 0"
+      ],
+      "eventLines": 0
+    },
+    "writeFreeContract": {
+      "manualStoreExistsAfterList": false
+    }
+  }
+}

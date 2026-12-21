@@ -1,0 +1,30 @@
+{
+  "lane": 7,
+  "item": "V5-11:278",
+  "itemId": "V5-11:278",
+  "sentence": "Confirm affected dependents are verified before accepting safe planned operations with user settings, Skills, memory, and task state preserved on the integrated result.",
+  "textSha16": "854aed92247c4841",
+  "publishedVersion": "5.2.83",
+  "poolStamp": "5.2.83",
+  "recordedAt": "2026-12-21T11:53:26.668Z",
+  "drive": "updateRouteDrive",
+  "predecessor": "5.2.82",
+  "landed": "5.2.83",
+  "updateMs": 1520,
+  "ledgerStatus": "partial",
+  "preserved": {
+    "settings": true,
+    "memory": true,
+    "skills": 20,
+    "records": 4,
+    "taskState": [
+      "jB43UpdRunning",
+      "jB43UpdRunning"
+    ]
+  },
+  "registry": {
+    "latest": "5.2.83",
+    "versions": 410,
+    "source": "npm registry (read-only, real host home)"
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "item": "V5-15:418",
+  "batch": "b43",
+  "lane": 6,
+  "class": "measure",
+  "recordedAt": "2026-12-21T11:44:31.598Z",
+  "host": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v22.22.1",
+    "cpus": 10,
+    "osRelease": "24.2.0"
+  },
+  "claim": "packed installed copy vs source for the identical 18-file discover+strip workload",
+  "refs": {
+    "baseline": "b43-lane6:op-source-cold",
+    "candidate": "b43-lane6:op-installed-cold"
+  },
+  "recordComplete": true,
+  "openClaim": {
+    "status": "open",
+    "prerequisite": "capture a comparable baseline for the same workload",
+    "claim": "installed copy faster with no baseline captured"
+  },
+  "partialRecord": {
+    "complete": false,
+    "prerequisite": "capture resource usage (peak RSS + CPU time via process.resourceUsage()) for BOTH sides"
+  }
+}

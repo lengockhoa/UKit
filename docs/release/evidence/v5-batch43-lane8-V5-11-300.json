@@ -1,0 +1,68 @@
+{
+  "lane": 8,
+  "batch": "b43",
+  "itemId": "V5-11:300",
+  "sentence": "Verify transaction checkpoints, idempotence, and rollback uses the actual accepted master revision and compatible source or artifact scope where relevant.",
+  "textSha16": "bdb0f85080f9a02b",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-21T11:48:52.633Z",
+  "driven": "registryManifest(STAMP) + baseInstallDrive + guardStagedDrive + updateRouteDrive snapshot scope",
+  "drive": {
+    "manifest": {
+      "name": "@ngockhoale/ukit",
+      "version": "5.2.83",
+      "bin": {
+        "ukit": "bin/ukit"
+      },
+      "engines": {
+        "node": ">=20"
+      }
+    },
+    "installed": {
+      "version": "5.2.83",
+      "pinnedExact": true
+    },
+    "landed": {
+      "version": "5.2.83",
+      "atOrAheadOfStamp": true
+    },
+    "provenance": {
+      "ok": true,
+      "tag": "refs/tags/v5.2.83",
+      "replayIdentical": true,
+      "cliPass": "[release:publish-guard] PASS: remote provenance for v5.2.83 — git tag and GitHub Release are both present in the origin repo (read-only check, no decision record).",
+      "refusalStatus": 1
+    },
+    "staged": {
+      "runOk": true,
+      "summary": {
+        "pkg": "@ngockhoale/ukit",
+        "version": "5.2.83",
+        "state": "usable",
+        "channel": "latest",
+        "integrity": "sha512-fakeintegrity",
+        "adopted": false,
+        "failed": null
+      },
+      "adopted": true,
+      "publishCallsDelta": 0
+    },
+    "snapshotScope": {
+      "version": 1,
+      "createdAt": "2026-12-21T11:48:43.806Z",
+      "previousGlobalVersion": "5.2.82",
+      "files": 7
+    }
+  },
+  "asserted": [
+    "live manifest name+version exact",
+    "pinned install version exact",
+    "landed at/after stamp (bump-tolerant)",
+    "bin mapping exists in the installed scope",
+    "engines declared",
+    "live provenance tag refs/tags/v<stamp>",
+    "CLI --check-remote PASS verbatim",
+    "staged run ok + adoption zero publish calls",
+    "snapshot artifact scope = predecessor state"
+  ]
+}

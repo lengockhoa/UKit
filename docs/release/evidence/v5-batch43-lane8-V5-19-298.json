@@ -1,0 +1,36 @@
+{
+  "lane": 8,
+  "batch": "b43",
+  "itemId": "V5-19:298",
+  "sentence": "When applicable, confirm observable state progression behaves correctly after the supported update or resume path.",
+  "textSha16": "7573543c9b5119ba",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-21T11:48:47.796Z",
+  "driven": "updateRouteDrive post-route progression (fold end receipt + validator-gated terminal pair)",
+  "drive": {
+    "postRoute": {
+      "pendingStillFolded": true,
+      "resumeExit": 0
+    },
+    "progression": {
+      "foldStatus": "completed",
+      "endedAtSet": true,
+      "exitCode": 0,
+      "validatorGated": true,
+      "landedRedaction": "df-redact-7"
+    },
+    "after": {
+      "receiptStillWaiting": false,
+      "digestTraces": 3
+    },
+    "landedVersion": "5.2.83"
+  },
+  "asserted": [
+    "receipt still pending right after the supported update",
+    "resume path exit 0",
+    "fold progressed to completed with endedAt",
+    "terminal execution pair validator-gated (landed copy)",
+    "receipt no longer waiting after progression",
+    "digest shows the new terminal trace (3 traces)"
+  ]
+}

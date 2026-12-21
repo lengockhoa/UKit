@@ -1,0 +1,55 @@
+{
+  "writtenAt": "2026-12-21T11:40:56.576Z",
+  "lane": "lane4",
+  "batch": "b43",
+  "item": "V5-13:338",
+  "file": "tests/trace/b43/lane4-measure-a.test.js",
+  "master": "Treat an effect claimed for test portfolio audit as open until the actual authoritative result can be observed.",
+  "title": "[V5-13:338] \"Treat an effect claimed for test portfolio audit as open until the actual authoritative result can be observed.\" — driven: sc.speedClaim / sc.comparisonRow without any baseline (open + named prerequisite) vs the same gates fed the real measured sha-chain sides (measured verdict from the runs)",
+  "drive": "driven: sc.speedClaim / sc.comparisonRow without any baseline (open + named prerequisite) vs the same gates fed the real measured sha-chain sides (measured verdict from the runs)",
+  "ledgerStatus": "partial",
+  "measured": {
+    "openClaim": {
+      "status": "open",
+      "prerequisite": "capture a comparable baseline for the same workload",
+      "claim": "plan-only claim: no baseline captured"
+    },
+    "openRow": {
+      "metric": "plan-only-ms",
+      "baseline": {
+        "value": "UNKNOWN",
+        "operationRef": null
+      },
+      "candidate": {
+        "value": "UNKNOWN",
+        "operationRef": null
+      },
+      "status": "open"
+    },
+    "measuredClaim": {
+      "status": "measured",
+      "claim": "b43 lane4 elapsed time, equivalent workload",
+      "result": {
+        "verdict": "faster",
+        "deltaPct": -1.3,
+        "baselineMs": 4.71,
+        "candidateMs": 4.65,
+        "baselineRef": "b43-lane4 baseline (read-per-round): node -e sha256-chain(rounds=40) over input.bin, 3 runs",
+        "candidateRef": "b43-lane4 candidate (read-per-round, unchanged workload): node -e sha256-chain(rounds=40) over input.bin, 3 runs",
+        "reasons": []
+      }
+    },
+    "measuredRow": {
+      "metric": "elapsed-ms",
+      "baseline": {
+        "value": 4.71,
+        "operationRef": "b43-lane4 baseline (read-per-round): node -e sha256-chain(rounds=40) over input.bin, 3 runs"
+      },
+      "candidate": {
+        "value": 4.65,
+        "operationRef": "b43-lane4 candidate (read-per-round, unchanged workload): node -e sha256-chain(rounds=40) over input.bin, 3 runs"
+      },
+      "status": "measured"
+    }
+  }
+}

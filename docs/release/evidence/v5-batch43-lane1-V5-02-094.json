@@ -1,0 +1,99 @@
+{
+  "item": "V5-02:094",
+  "workstream": "V5-02",
+  "lane": "b43-lane1",
+  "class": "report",
+  "sentence": "Use a credible measured comparison when selecting a new primitive for installed host adapters and Goal or hook APIs.",
+  "textSha16": "2c365833a05cee4f",
+  "commit": "3700dfeddc08ec67325c10dce12d24f785f29ff3",
+  "recordedAt": "2026-12-21T11:42:22.448Z",
+  "drive": "credible measured comparison (real medians over one real transcript, real repo comparison-record gates) selecting the host-adapter read primitive",
+  "ledgerGapDirective": "Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"recorded evidence (test run, capture, comparison or task-record entry) satisfying: Use a credible measured comparison when selecting a new primitive for installed host adapters and Goal or hook APIs.\"",
+  "primitives": {
+    "A": "readClaudeNativeGoal default chunkBytes 262144",
+    "B": "readClaudeNativeGoal chunkBytes 1048576",
+    "fixtureBytes": 282390
+  },
+  "measured": {
+    "aSamplesMs": [
+      1.890333,
+      1.005875,
+      1.0495,
+      1.168291,
+      0.856084,
+      0.806333,
+      0.828958
+    ],
+    "bSamplesMs": [
+      0.876541,
+      1.128958,
+      0.822041,
+      0.809167,
+      0.818584,
+      0.812667,
+      0.795208
+    ],
+    "aMedianMs": 1.005875,
+    "bMedianMs": 0.818584
+  },
+  "comparisonRecord": {
+    "kind": "measured-comparison-record",
+    "gates": {
+      "elapsedTime": {
+        "status": "measured",
+        "gate": null,
+        "claim": "chunked transcript read primitive for the native-goal host adapter (same transcript, same host, same run)",
+        "result": {
+          "verdict": "faster",
+          "deltaPct": -18.6,
+          "baselineMs": 1.005875,
+          "candidateMs": 0.818584,
+          "samplesPolicy": "medians of real hrtime samples over the same store and query set"
+        },
+        "metrics": null,
+        "rows": null,
+        "totals": null,
+        "verdict": "faster",
+        "baselineRef": null,
+        "candidateRef": null
+      },
+      "resourceUsage": {
+        "status": "open",
+        "gate": "resource-usage",
+        "claim": "chunked transcript read primitive for the native-goal host adapter (same transcript, same host, same run)",
+        "prerequisite": "resource usage not measured on every side: peakRssBytes (process-lifetime maxRSS cannot be split across two sides of one in-process comparison)"
+      },
+      "repeatedWork": {
+        "status": "measured",
+        "gate": "repeated-work",
+        "claim": "chunked transcript read primitive for the native-goal host adapter (same transcript, same host, same run)",
+        "result": null,
+        "metrics": null,
+        "rows": [
+          {
+            "op": "transcriptReads",
+            "baseline": 7,
+            "candidate": 7,
+            "delta": 0
+          }
+        ],
+        "totals": {
+          "baseline": 7,
+          "candidate": 7
+        },
+        "verdict": "equal",
+        "baselineRef": "primitive A: default chunk 262144",
+        "candidateRef": "primitive B: chunk 1048576"
+      }
+    },
+    "complete": false
+  },
+  "selection": {
+    "verdict": "faster",
+    "chosen": "chunk-1048576",
+    "journalDecisionId": "V5-02:094-primitive"
+  },
+  "recordedPrerequisites": {
+    "measuredComparisonForPrimitiveSelectionOnHostAdaptersAndGoalOrHookApis": true
+  }
+}

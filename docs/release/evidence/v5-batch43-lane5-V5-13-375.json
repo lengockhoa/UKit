@@ -1,0 +1,31 @@
+{
+  "row": "V5-13:375",
+  "batch": "b43",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Retain command, evidence owner, and exact resulting status for measured native candidate and superseded runtime in the existing task record.",
+  "textSha16": "30480130428716e4",
+  "evidenceRef": "tests/trace/b43/helpers-lane5.js",
+  "recordedAt": "2026-12-21T11:49:18.363Z",
+  "commands": {
+    "parityBench": "node scripts/bench/native-parity.mjs --runs 2 --out /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b43-lane5-OJrlFi/parity-run-Q3m71j/parity.json",
+    "jsResourceChild": "node -e 'captureResource over discoverProjectFiles with UKIT_NATIVE=off'",
+    "nativeResourceChild": "/usr/bin/time -l prebuilds/darwin-arm64/ukit-native discover",
+    "nativeWallChild": "prebuilds/darwin-arm64/ukit-native discover (protocol 1 request, 3 repeats)"
+  },
+  "evidenceOwner": {
+    "commit": "3700dfeddc08ec67325c10dce12d24f785f29ff3",
+    "helper": "tests/trace/b43/helpers-lane5.js",
+    "worktree": "b33/int @ 3700dfed"
+  },
+  "statuses": {
+    "parityBench": "ok",
+    "jsSide": "measured",
+    "nativeSide": "measured",
+    "prebuildInstall": "installed",
+    "decision": "keep-js",
+    "speedGate": "measured",
+    "resourceGate": "measured",
+    "comparisonRecord": "complete"
+  }
+}

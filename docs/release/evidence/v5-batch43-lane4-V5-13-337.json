@@ -1,0 +1,73 @@
+{
+  "writtenAt": "2026-12-21T11:40:56.128Z",
+  "lane": "lane4",
+  "batch": "b43",
+  "item": "V5-13:337",
+  "file": "tests/trace/b43/lane4-measure-a.test.js",
+  "master": "Reevaluate each removal has real equivalent or superseding proof if material inputs change before final integration.",
+  "title": "[V5-13:337] \"Reevaluate each removal has real equivalent or superseding proof if material inputs change before final integration.\" — driven: real test-batches runs over pytest fixtures — r1 PASS receipt, material input change (broken test added) r4 FAIL, restore r5 PASS — and sc.reconcileInventories over the per-file proof inventories",
+  "drive": "driven: real test-batches runs over pytest fixtures — r1 PASS receipt, material input change (broken test added) r4 FAIL, restore r5 PASS — and sc.reconcileInventories over the per-file proof inventories",
+  "ledgerStatus": "partial",
+  "measured": {
+    "exitCodes": {
+      "r1": 0,
+      "r4": 1,
+      "r5": 0
+    },
+    "r4FailedIds": [
+      "tests/test_unit_a.py::test_a3_broken"
+    ],
+    "reconcile": {
+      "afterChange": {
+        "parity": false,
+        "lost": [],
+        "added": [],
+        "changed": [
+          {
+            "id": "tests/api/test_api.py",
+            "before": "done",
+            "after": "done"
+          },
+          {
+            "id": "tests/test_unit_a.py",
+            "before": "done",
+            "after": "partial"
+          },
+          {
+            "id": "tests/test_unit_b.py",
+            "before": "done",
+            "after": "done"
+          }
+        ],
+        "regressed": [
+          "tests/test_unit_a.py"
+        ],
+        "unchanged": []
+      },
+      "afterRestore": {
+        "parity": true,
+        "lost": [],
+        "added": [],
+        "changed": [
+          {
+            "id": "tests/api/test_api.py",
+            "before": "done",
+            "after": "done"
+          },
+          {
+            "id": "tests/test_unit_a.py",
+            "before": "done",
+            "after": "done"
+          },
+          {
+            "id": "tests/test_unit_b.py",
+            "before": "done",
+            "after": "done"
+          }
+        ],
+        "regressed": [],
+        "unchanged": []
+      }
+    }
+  }
+}

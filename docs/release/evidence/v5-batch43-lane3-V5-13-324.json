@@ -1,0 +1,40 @@
+{
+  "item": "V5-13:324",
+  "batch": "b43",
+  "lane": 3,
+  "class": "measure",
+  "recordedAt": "2026-12-21T11:50:41.839Z",
+  "host": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v22.22.1",
+    "cpus": 10,
+    "osRelease": "24.2.0"
+  },
+  "file": "lane3-measure-a",
+  "master": "Verify the remaining suite covers the intended package and command paths.",
+  "drive": "test-batches inventory/plan/verify over lane files + packed package path checks",
+  "suite": {
+    "files": [
+      "tests/trace/b43/lane3-measure-a.test.js",
+      "tests/trace/b43/lane3-measure-b.test.js"
+    ],
+    "batches": 1,
+    "planCheck": {
+      "missing": [],
+      "duplicated": [],
+      "extra": []
+    }
+  },
+  "packagePaths": {
+    "coreShipped": true,
+    "prebuildsShipped": true,
+    "installedVersion": "5.2.81"
+  },
+  "commandPaths": [
+    "scripts/bench/speed-compare.mjs",
+    "scripts/bench/native-parity.mjs",
+    ".claude/ukit/index/test-batches.mjs",
+    "template_project/.claude/ukit/index/lib/index-core.mjs"
+  ]
+}

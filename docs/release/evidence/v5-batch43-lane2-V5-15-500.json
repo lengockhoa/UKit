@@ -1,0 +1,37 @@
+{
+  "item": "V5-15:500",
+  "workstream": "V5-15",
+  "lane": 2,
+  "class": "report",
+  "sentence": "Start now. Bind the exact authorized UKit checkout and show that a narrow change solves the real task before evaluating broader optimization opportunities.",
+  "commit": "3700dfeddc08ec67325c10dce12d24f785f29ff3",
+  "recordedAt": "2026-12-21T11:45:05.381Z",
+  "prerequisites": {
+    "realGitQueries": true,
+    "realCliWrite": true,
+    "installedConsumer": true
+  },
+  "checkoutIdentity": {
+    "commit": "3700dfeddc08ec67325c10dce12d24f785f29ff3",
+    "commitIs40Hex": true,
+    "branch": "b33/int",
+    "toplevelMatchesWorktree": true,
+    "packageVersion": "5.2.81"
+  },
+  "narrowChange": {
+    "realTask": "record a wrong-route correction label",
+    "solved": true,
+    "exitStatus": 0,
+    "addedPaths": [
+      ".ukit/storage/cache/feedback-manual.jsonl",
+      ".ukit/storage/observability/segments/_state.json",
+      ".ukit/storage/observability/segments/active.jsonl"
+    ],
+    "allAddedUnderUkitStore": true,
+    "changedPaths": [],
+    "storeLineCount": 1,
+    "wallMs": 117.634334
+  },
+  "broaderOptimizationEvaluated": false,
+  "scopeStatement": "the narrow change was proven sufficient first; no broader optimization opportunity was evaluated or needed for this task"
+}

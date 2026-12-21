@@ -1,0 +1,34 @@
+{
+  "lane": 8,
+  "batch": "b43",
+  "itemId": "V5-19:303",
+  "sentence": "Deliver a stale or foreign receipt with a similar task label.",
+  "textSha16": "029db63820b9bd7b",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-21T11:48:42.049Z",
+  "driven": "telemetryConsumerDrive stale/foreign fold deliveries + installed CLI reads",
+  "drive": {
+    "stale": {
+      "id": "jB43Stale",
+      "ageMin": 420,
+      "diagnostic": "running Nmin with no end receipt — check the host task before any retry"
+    },
+    "foreign": {
+      "id": "jB43RunningX",
+      "goalId": "G-b43-foreign",
+      "similarLabelTo": "yarn release:verify",
+      "adoptedUnderMainScope": false
+    },
+    "mainPending": {
+      "id": "jB43Running",
+      "status": "pending"
+    }
+  },
+  "asserted": [
+    "stale receipt delivered (ageMin 360-480)",
+    "no-end-receipt diagnostic verbatim",
+    "foreign similar-label receipt not adopted under main scope",
+    "genuine main receipt still pending",
+    "foreign label similarity recorded"
+  ]
+}

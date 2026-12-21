@@ -1,0 +1,70 @@
+{
+  "writtenAt": "2026-12-21T11:40:56.577Z",
+  "lane": "lane4",
+  "batch": "b43",
+  "item": "V5-13:339",
+  "file": "tests/trace/b43/lane4-measure-a.test.js",
+  "master": "Confirm the relevant user-facing result or supported diagnostic of existing regression, integration, migration, security, and release suites is usable in the normal workflow.",
+  "title": "[V5-13:339] \"Confirm the relevant user-facing result or supported diagnostic of existing regression, integration, migration, security, and release suites is usable in the normal workflow.\" — driven: real test-batches run of the fail fixture (r3) — verdict/exit/failedIds/counts/batchDetail/fileResults diagnostics from the actual receipt",
+  "drive": "driven: real test-batches run of the fail fixture (r3) — verdict/exit/failedIds/counts/batchDetail/fileResults diagnostics from the actual receipt",
+  "ledgerStatus": "partial",
+  "measured": {
+    "verdict": "FAIL",
+    "exitCode": 1,
+    "counts": {
+      "passed": 4,
+      "failed": 1,
+      "error": 0,
+      "skipped": 0,
+      "xfailed": 0,
+      "xpassed": 0
+    },
+    "failedIds": [
+      "tests/test_unit_b.py::test_b2_fail"
+    ],
+    "fileResults": {
+      "tests/api/test_api.py": {
+        "count": 1,
+        "passed": 1,
+        "failed": 0,
+        "collectionError": false,
+        "batchComplete": true,
+        "batchExit": 1,
+        "durationMs": null
+      },
+      "tests/test_unit_a.py": {
+        "count": 2,
+        "passed": 2,
+        "failed": 0,
+        "collectionError": false,
+        "batchComplete": true,
+        "batchExit": 1,
+        "durationMs": null
+      },
+      "tests/test_unit_b.py": {
+        "count": 2,
+        "passed": 1,
+        "failed": 1,
+        "collectionError": false,
+        "batchComplete": true,
+        "batchExit": 1,
+        "durationMs": null
+      }
+    },
+    "batchDetail": [
+      {
+        "index": 1,
+        "files": 3,
+        "cases": 5,
+        "reported": 5,
+        "durationMs": 196,
+        "msPerTest": 39,
+        "peakMb": 34,
+        "peakSource": "/usr/bin/time -l",
+        "complete": true,
+        "error": null,
+        "silentFiles": []
+      }
+    ]
+  }
+}

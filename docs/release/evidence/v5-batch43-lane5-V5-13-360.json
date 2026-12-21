@@ -1,0 +1,154 @@
+{
+  "row": "V5-13:360",
+  "batch": "b43",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Reevaluate equivalent full suite with lower overhead or sound resource use if material inputs change before final integration.",
+  "textSha16": "ff13b99502018a28",
+  "evidenceRef": "tests/trace/b43/helpers-lane5.js",
+  "recordedAt": "2026-12-21T11:49:18.282Z",
+  "reevaluation": {
+    "gate": {
+      "allowed": true,
+      "missing": []
+    },
+    "baselineSamples": [
+      38.02,
+      39.71,
+      39.4
+    ],
+    "taskEntry": "scripts/bench/native-parity.mjs"
+  },
+  "equivalentSuite": {
+    "complete": true,
+    "fair": {
+      "fair": true,
+      "reasons": []
+    },
+    "gates": {
+      "elapsedTime": {
+        "status": "measured",
+        "gate": null,
+        "claim": "native ukit-native discover vs superseded JS discoverProjectFiles at the identical fixture workload",
+        "result": {
+          "verdict": "faster",
+          "deltaPct": -45.9,
+          "baselineMs": 39.4,
+          "candidateMs": 21.33,
+          "baselineRef": "node scripts/bench/native-parity.mjs --runs 2 --out /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b43-lane5-17oYw9/parity-run-qYEYZl/parity.json + 3 fresh node discovery children (superseded runtime)",
+          "candidateRef": "node scripts/bench/native-parity.mjs --runs 2 --out /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b43-lane5-17oYw9/parity-run-qYEYZl/parity.json + 3 fresh prebuilds/darwin-arm64/ukit-native discover runs",
+          "reasons": []
+        },
+        "metrics": null,
+        "rows": null,
+        "totals": null,
+        "verdict": "faster",
+        "baselineRef": null,
+        "candidateRef": null
+      },
+      "resourceUsage": {
+        "status": "measured",
+        "gate": "resource-usage",
+        "claim": "native candidate vs superseded JS runtime resource usage at the identical discover workload",
+        "result": null,
+        "metrics": [
+          {
+            "metric": "peakRssBytes",
+            "baseline": 52822016,
+            "candidate": 5505024,
+            "deltaPct": -89.6,
+            "direction": "lower"
+          },
+          {
+            "metric": "cpuUserMs",
+            "baseline": 40.264,
+            "candidate": 0,
+            "deltaPct": -100,
+            "direction": "lower"
+          },
+          {
+            "metric": "cpuSystemMs",
+            "baseline": 7.872,
+            "candidate": 0,
+            "deltaPct": -100,
+            "direction": "lower"
+          }
+        ],
+        "rows": null,
+        "totals": null,
+        "verdict": null,
+        "baselineRef": "b43-lane5-js-discover-child",
+        "candidateRef": "b43-lane5-native-discover-child (fresh ukit-native process under /usr/bin/time -l)"
+      },
+      "repeatedWork": {
+        "status": "measured",
+        "gate": "repeated-work",
+        "claim": "redundant discovered-file work for the identical discover workload",
+        "result": null,
+        "metrics": null,
+        "rows": [
+          {
+            "op": "discoveredFiles",
+            "baseline": 9,
+            "candidate": 9,
+            "delta": 0
+          }
+        ],
+        "totals": {
+          "baseline": 9,
+          "candidate": 9
+        },
+        "verdict": "equal",
+        "baselineRef": "b43-lane5-js-discover-child (fresh node process, UKIT_NATIVE=off, discoverProjectFiles)",
+        "candidateRef": "b43-lane5-native-discover-child (fresh ukit-native process under /usr/bin/time -l)"
+      }
+    }
+  },
+  "resourceSoundness": {
+    "gate": {
+      "status": "measured",
+      "gate": "resource-usage",
+      "claim": "native candidate vs superseded JS runtime resource usage at the identical discover workload",
+      "metrics": [
+        {
+          "metric": "peakRssBytes",
+          "baseline": 52822016,
+          "candidate": 5505024,
+          "deltaPct": -89.6,
+          "direction": "lower"
+        },
+        {
+          "metric": "cpuUserMs",
+          "baseline": 40.264,
+          "candidate": 0,
+          "deltaPct": -100,
+          "direction": "lower"
+        },
+        {
+          "metric": "cpuSystemMs",
+          "baseline": 7.872,
+          "candidate": 0,
+          "deltaPct": -100,
+          "direction": "lower"
+        }
+      ],
+      "baselineRef": "b43-lane5-js-discover-child",
+      "candidateRef": "b43-lane5-native-discover-child (fresh ukit-native process under /usr/bin/time -l)"
+    },
+    "guardDiff": [
+      "./.claude/ukit/native/manifest.json created",
+      "./.claude/ukit/native/ukit-native created"
+    ]
+  },
+  "materialInputChange": {
+    "changed": true,
+    "changes": [
+      {
+        "what": "cache-state",
+        "before": "cold",
+        "after": "warm"
+      }
+    ]
+  },
+  "candidateCommit": "3700dfeddc08ec67325c10dce12d24f785f29ff3"
+}

@@ -1,0 +1,34 @@
+{
+  "item": "V5-17:434",
+  "workstream": "V5-17",
+  "lane": "b43-lane1",
+  "class": "report",
+  "sentence": "Distinguish supported live observation from controlled replay when reporting trustworthy current memory proves preserved scope and lower overhead where claimed.",
+  "textSha16": "b078e4a1bab8a8df",
+  "commit": "3700dfeddc08ec67325c10dce12d24f785f29ff3",
+  "recordedAt": "2026-12-21T11:42:22.476Z",
+  "drive": "live search over real storeV2 store vs controlled replay over byte-identical fixture copy",
+  "ledgerGapDirective": "Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"evidence report with live vs replay/fixture labels\"",
+  "live": {
+    "label": "live-observation",
+    "durationMs": 11.370042,
+    "hits": 2,
+    "scopedProjectId": "prj_e20eda625967845a"
+  },
+  "replay": {
+    "label": "controlled-replay-fixture",
+    "durationMs": 10.594375,
+    "hits": 2,
+    "fixtureRoot": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/b43l1-orx-fx-Tr1P1G/orx-fixture"
+  },
+  "overhead": {
+    "liveMs": 11.370042,
+    "replayMs": 10.594375,
+    "deltaPct": -6.8,
+    "claimChecked": "trustworthy current memory proves preserved scope and lower overhead where claimed"
+  },
+  "labelsDistinct": true,
+  "recordedPrerequisites": {
+    "evidenceReportWithLiveVsReplayLabels": true
+  }
+}

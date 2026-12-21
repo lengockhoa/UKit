@@ -1,0 +1,35 @@
+{
+  "lane": 8,
+  "batch": "b43",
+  "itemId": "V5-19:308",
+  "sentence": "Capture replay causes one effective diagnostic outcome and preserved history with a direct reference to the actual observed operation.",
+  "textSha16": "4e0d9ac6727e8280",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-21T11:48:41.460Z",
+  "driven": "telemetryConsumerDrive sol-span replay + retained-entry reference check",
+  "drive": {
+    "replay": {
+      "hooksBefore": 3,
+      "hooksAfterReplay": 3
+    },
+    "directReference": {
+      "spanId": "tr-b43-a2-s0",
+      "toolUseId": "tool-sol-1",
+      "hook": "sol:advise",
+      "elapsedMs": 21,
+      "outcome": "done",
+      "work": true
+    },
+    "history": {
+      "originalRowPreserved": true,
+      "failures": 0
+    }
+  },
+  "asserted": [
+    "replay collapsed to one entry",
+    "retained entry spanId/toolUseId/hook/elapsedMs/outcome match the actual operation",
+    "work classification retained",
+    "done terminal preserved (failures 0)",
+    "original row preserved on disk"
+  ]
+}

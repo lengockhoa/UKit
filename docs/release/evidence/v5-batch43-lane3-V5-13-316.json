@@ -1,0 +1,33 @@
+{
+  "item": "V5-13:316",
+  "batch": "b43",
+  "lane": 3,
+  "class": "measure",
+  "recordedAt": "2026-12-21T11:50:41.794Z",
+  "host": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v22.22.1",
+    "cpus": 10,
+    "osRelease": "24.2.0"
+  },
+  "file": "lane3-measure-a",
+  "master": "Confirm the relevant user-facing result or supported diagnostic of updater, managed provenance, and superseded live paths is usable in the normal workflow.",
+  "drive": "native-parity --runs 2 report from disk + bench child diagnostics",
+  "diagnostic": {
+    "schema": "ukit.native-parity/1",
+    "jsStatus": "measured",
+    "exactCorrect": 9,
+    "decision": {
+      "decision": "keep-js",
+      "reason": "parity holds but no material (>=2x) win on the fixture scale"
+    }
+  },
+  "usableResult": {
+    "commentsLeft": 0,
+    "codePreserved": 18,
+    "discovered": 18
+  },
+  "parityMs": 303.2054999999998,
+  "prebuildManifestSha256Match": true
+}

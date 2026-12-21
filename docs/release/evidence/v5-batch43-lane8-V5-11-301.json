@@ -1,0 +1,39 @@
+{
+  "lane": 8,
+  "batch": "b43",
+  "itemId": "V5-11:301",
+  "sentence": "[Verify Active tasks, jobs, and STOP] Prove original job and control state remain recoverable after update at the actual support level claimed by this workstream.",
+  "textSha16": "a8e35209497dcbe6",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-21T11:48:52.882Z",
+  "driven": "updateRouteDrive post-route read-backs + planted-ghost negative control",
+  "drive": {
+    "recoveredJob": {
+      "id": "jB43UpdRunning",
+      "stillPendingAfterUpdate": true
+    },
+    "controlState": {
+      "activeMissionId": "M-b43-upd",
+      "settingsMarkerSurvived": true
+    },
+    "supportLevel": {
+      "landed": "5.2.83",
+      "stamp": "5.2.83",
+      "atOrAhead": true
+    },
+    "negativeControl": {
+      "ghostMission": "M-b43-ghost",
+      "ghostSurfaced": false,
+      "fakeVersionClaim": "9.9.9",
+      "fakeReported": false
+    }
+  },
+  "asserted": [
+    "running job recoverable after update (pending receipt)",
+    "active-mission control state readable",
+    "settings byte-identical after update",
+    "support level: landed >= stamp (bump-tolerant)",
+    "ghost mission negative control: never surfaced",
+    "fake version negative control: never reported"
+  ]
+}

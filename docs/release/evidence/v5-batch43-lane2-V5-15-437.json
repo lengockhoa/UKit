@@ -1,0 +1,40 @@
+{
+  "item": "V5-15:437",
+  "workstream": "V5-15",
+  "lane": 2,
+  "class": "report",
+  "sentence": "Record the expected observation for final scope and speed audit before inspecting its output.",
+  "commit": "3700dfeddc08ec67325c10dce12d24f785f29ff3",
+  "recordedAt": "2026-12-21T11:45:05.126Z",
+  "prerequisites": {
+    "realParityRun": "scripts/bench/native-parity.mjs --runs 2"
+  },
+  "expectedObservation": {
+    "schema": "ukit.native-parity/1",
+    "minRuns": 2,
+    "jsStatus": "measured",
+    "nativeStatus": "measured",
+    "operationIncludes": "discover"
+  },
+  "observed": {
+    "schema": "ukit.native-parity/1",
+    "runs": 2,
+    "operation": "discover (enumerate+stat+sha256)",
+    "js": {
+      "status": "measured",
+      "discoverMedianMs": 7.53,
+      "discoverSamples": 2
+    },
+    "native": {
+      "status": "measured",
+      "coldMedianMs": 9.53,
+      "coldSamples": 2,
+      "platformKey": "darwin-arm64"
+    },
+    "decision": {
+      "decision": "keep-js",
+      "reason": "parity holds but no material (>=2x) win on the fixture scale"
+    }
+  },
+  "prerecorded": true
+}

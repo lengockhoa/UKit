@@ -1,0 +1,76 @@
+{
+  "item": "V5-16:439",
+  "workstream": "V5-16",
+  "lane": 2,
+  "class": "report",
+  "sentence": "Verify that the chosen implementation of integrated native delivery respects concrete project, owner, and operation limits.",
+  "commit": "3700dfeddc08ec67325c10dce12d24f785f29ff3",
+  "recordedAt": "2026-12-21T11:44:54.895Z",
+  "prerequisites": {
+    "npmPack": "ngockhoale-ukit-5.2.81.tgz",
+    "hostTarget": "darwin-arm64"
+  },
+  "verificationRecordCheckingTheLimits": true,
+  "limits": {
+    "project": [
+      "package-root-missing",
+      "project-root-missing"
+    ],
+    "owner": [
+      "unsupported-platform",
+      "disabled-via-UKIT_NATIVE=0"
+    ],
+    "operation": [
+      "protocol-mismatch",
+      "checksum-mismatch"
+    ]
+  },
+  "legs": [
+    {
+      "leg": "package-root-missing",
+      "limitClass": "project",
+      "evidenceOwner": "installNativePrebuild",
+      "resultingStatus": "skipped",
+      "reason": "package-root-invalid"
+    },
+    {
+      "leg": "project-root-missing",
+      "limitClass": "project",
+      "evidenceOwner": "installNativePrebuild",
+      "resultingStatus": "skipped",
+      "reason": "project-root-missing"
+    },
+    {
+      "leg": "unsupported-platform",
+      "limitClass": "owner",
+      "evidenceOwner": "installNativePrebuild",
+      "resultingStatus": "skipped",
+      "reason": "unsupported-platform"
+    },
+    {
+      "leg": "protocol-mismatch",
+      "limitClass": "operation",
+      "evidenceOwner": "installNativePrebuild",
+      "resultingStatus": "skipped",
+      "reason": "protocol-mismatch"
+    },
+    {
+      "leg": "checksum-mismatch",
+      "limitClass": "operation",
+      "evidenceOwner": "installNativePrebuild",
+      "resultingStatus": "skipped",
+      "reason": "checksum-mismatch"
+    },
+    {
+      "leg": "disabled-via-UKIT_NATIVE=0",
+      "limitClass": "owner",
+      "evidenceOwner": "installNativePrebuild",
+      "resultingStatus": "skipped",
+      "reason": "disabled"
+    }
+  ],
+  "happyPathControl": {
+    "status": "installed",
+    "reason": null
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "lane": 7,
+  "item": "V5-19:296",
+  "itemId": "V5-19:296",
+  "sentence": "Keep a missing authentic observation for observable state progression visible with an exact prerequisite rather than recording a pass.",
+  "textSha16": "2c14a134ad3f6914",
+  "publishedVersion": "5.2.83",
+  "poolStamp": "5.2.83",
+  "recordedAt": "2026-12-21T11:53:30.056Z",
+  "drive": "emptyConsumerDrive+telemetryConsumerDrive",
+  "missingObservation": {
+    "supportLagJson": null,
+    "textMarker": "support_lag: unknown",
+    "records": 0
+  },
+  "prerequisite": "ukit telemetry export-support",
+  "authoritative": {
+    "bundles": 1,
+    "supportLagMs": 125,
+    "records": 7
+  }
+}

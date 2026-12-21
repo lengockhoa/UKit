@@ -1,0 +1,49 @@
+{
+  "item": "V5-17:439",
+  "workstream": "V5-17",
+  "lane": "b43-lane1",
+  "class": "report",
+  "sentence": "Verify that the chosen implementation of integrated validation and report respects concrete project, owner, and operation limits.",
+  "textSha16": "75b03df69d739485",
+  "commit": "3700dfeddc08ec67325c10dce12d24f785f29ff3",
+  "recordedAt": "2026-12-21T11:42:26.798Z",
+  "drive": "verification record checking project-store confinement, owner project/task policy limits and mission job-attempt caps on real drives",
+  "ledgerGapDirective": "Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"verification record checking the limits\"",
+  "limits": [
+    {
+      "limit": "project store confined to the project root",
+      "observed": ".ukit/storage/memory/v2/records.json",
+      "pass": true
+    },
+    {
+      "limit": "owner/project binding enforced by policy",
+      "observed": {
+        "allowed": true,
+        "deniedProject": true,
+        "denialReason": "project-mismatch"
+      },
+      "pass": true
+    },
+    {
+      "limit": "owner/task scope binding enforced by policy",
+      "observed": {
+        "allowedTask": true,
+        "deniedTask": true,
+        "denialReason": "task-mismatch"
+      },
+      "pass": true
+    },
+    {
+      "limit": "mission job attempts capped",
+      "observed": {
+        "maxJobAttempts": 2,
+        "expected": 2
+      },
+      "pass": true
+    }
+  ],
+  "verifiedImplementation": "integrated validation and report (storeV2 write + policy eligibility + mission plan fold)",
+  "recordedPrerequisites": {
+    "verificationRecordCheckingTheLimits": true
+  }
+}

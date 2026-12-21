@@ -1,0 +1,93 @@
+{
+  "item": "V5-17:436",
+  "workstream": "V5-17",
+  "lane": "b43-lane1",
+  "class": "report",
+  "sentence": "Make the boundaries of platform, mode, configuration, and policy coverage explicit for trustworthy current memory proves preserved scope and lower overhead where claimed.",
+  "textSha16": "115b0c2509f4ed18",
+  "commit": "3700dfeddc08ec67325c10dce12d24f785f29ff3",
+  "recordedAt": "2026-12-21T11:42:26.733Z",
+  "drive": "platform/mode/configuration/policy coverage recorded from real in-proc retrieval, real CLI child, real consumer config and real policy verdicts",
+  "ledgerGapDirective": "Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"report section stating platform/mode/config/policy coverage\"",
+  "coverage": {
+    "platform": {
+      "observed": "darwin",
+      "covered": [
+        "darwin/arm64 node v22.22.1 (this real drive host)"
+      ],
+      "notCovered": [
+        "win32 (not exercised on this host)",
+        "linux (not exercised on this host)"
+      ]
+    },
+    "mode": {
+      "covered": [
+        "inproc (real storeV2+retrieval drive)",
+        "cli (real bin/ukit memory search child in a real installed consumer)"
+      ],
+      "notCovered": [
+        "host hook surfaces (driven by the b43 live lanes, not this report row)"
+      ]
+    },
+    "configuration": {
+      "covered": [
+        "consumer runtime config at .ukit/storage/config.json with 31 top-level keys (parsed from the real installed consumer)"
+      ],
+      "notCovered": [
+        "worktree runtime config not pinned here (recorded present, not asserted)"
+      ],
+      "observedKeys": [
+        "version",
+        "agent",
+        "autonomy",
+        "rescue",
+        "shellWatch",
+        "updateCheck",
+        "security",
+        "compact",
+        "tokenPipeline",
+        "router",
+        "routing",
+        "crossCheck",
+        "uve",
+        "decisionPlane",
+        "modelRoles",
+        "orchestration",
+        "codeIntel",
+        "memoryV2",
+        "index",
+        "memory",
+        "validation",
+        "learning",
+        "language",
+        "continuity",
+        "decisionRuntime",
+        "subagentOrchestrator",
+        "safePatch",
+        "handoff",
+        "subagents",
+        "_help",
+        "observability"
+      ]
+    },
+    "policy": {
+      "covered": [
+        "eligible() allows the owning project (true) and denies a foreign project (true, reason project-mismatch) — real verdicts"
+      ],
+      "notCovered": [
+        "owner-STOP and permission-hook policy planes (verified by the V5-09 rows of this lane, not here)"
+      ]
+    }
+  },
+  "drives": {
+    "inprocHits": 1,
+    "cliExit": 0,
+    "cliHit": true,
+    "consumerConfigKeys": 31,
+    "ownerProjectAllowed": true,
+    "foreignProjectDenied": true
+  },
+  "recordedPrerequisites": {
+    "reportSectionStatingPlatformModeConfigPolicyCoverage": true
+  }
+}

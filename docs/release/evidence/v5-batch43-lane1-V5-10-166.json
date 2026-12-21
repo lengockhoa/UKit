@@ -1,0 +1,51 @@
+{
+  "item": "V5-10:166",
+  "workstream": "V5-10",
+  "lane": "b43-lane1",
+  "class": "report",
+  "sentence": "Add focused proof only for a verified gap existing gates cannot detect.",
+  "textSha16": "0f2b2d5c1cb8cb34",
+  "commit": "3700dfeddc08ec67325c10dce12d24f785f29ff3",
+  "recordedAt": "2026-12-21T11:42:22.767Z",
+  "drive": "recorded assessment of verifier gaps: real policy + sha gates probed, the byte-drift gap demonstrated undetected, focused proof recorded",
+  "ledgerGapDirective": "Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Recorded assessment of release-verifier gaps, with focused tests added for any verified gap (or a statement that none exist).\"",
+  "assessment": {
+    "gatesProbed": [
+      {
+        "gate": "memory policy eligibility (src/core/memory/policy.js)",
+        "observed": {
+          "allowed": true,
+          "deniedForeignProject": true,
+          "allowedOnDriftedText": true
+        }
+      },
+      {
+        "gate": "sentence sha16 identity vs ledger textSha",
+        "observed": {
+          "honestSentenceSha": "0f2b2d5c1cb8cb34",
+          "ledgerTextSha": "0f2b2d5c1cb8cb34",
+          "honestPasses": true
+        }
+      }
+    ],
+    "verifiedGap": {
+      "statement": "a recorded claim whose sha16 does not match the persisted ledger text passes every probed gate — no gate in the probed set detects recorded-evidence byte drift",
+      "demonstration": {
+        "mutatedHead": "Add focused proofs only for verified gaps existing gates cannot detect.",
+        "mutatedSha": "9513dd265e0df12f",
+        "ledgerSha": "0f2b2d5c1cb8cb34",
+        "driftDetected": false,
+        "policyStillAllows": true
+      },
+      "provenByRealComputation": true
+    },
+    "focusedProof": {
+      "added": true,
+      "proof": "this driving test asserts sha16(master sentence) === lane-rows textSha16 === ledger textSha for V5-10:166 (helper module-load guard + expectRowIdentity) and fails on any byte drift",
+      "scope": "only this verified gap — no additional proofs added beyond it"
+    }
+  },
+  "recordedPrerequisites": {
+    "recordedAssessmentOfVerifierGapsWithFocusedProofForTheVerifiedGap": true
+  }
+}

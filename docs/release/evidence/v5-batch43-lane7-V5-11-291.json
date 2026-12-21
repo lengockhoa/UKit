@@ -1,0 +1,60 @@
+{
+  "lane": 7,
+  "item": "V5-11:291",
+  "itemId": "V5-11:291",
+  "sentence": "Reevaluate normal update can recover without double-applying or corrupting state if material inputs change before final integration.",
+  "textSha16": "4a9a8a4634d22517",
+  "publishedVersion": "5.2.83",
+  "poolStamp": "5.2.83",
+  "recordedAt": "2026-12-21T11:53:39.927Z",
+  "drive": "reevaluateDrive",
+  "predecessor": "5.2.82",
+  "landed1": "5.2.83",
+  "landed2": "5.2.83",
+  "materialInputChange": {
+    "mechanism": "npm i -g real registry downgrade",
+    "from": "5.2.83",
+    "to": "5.2.82",
+    "changed": true
+  },
+  "routes": [
+    {
+      "n": 1,
+      "from": "5.2.82",
+      "to": "5.2.83",
+      "updateMs": 1939,
+      "exitCode": 0
+    },
+    {
+      "n": 2,
+      "from": "5.2.82",
+      "to": "5.2.83",
+      "updateMs": 1187,
+      "exitCode": 0
+    }
+  ],
+  "checkpointsIdentical": true,
+  "preserved": {
+    "settings": true,
+    "skills": true,
+    "memory": true,
+    "records": true,
+    "acrossCheckpoints": 3,
+    "taskState": true,
+    "taskStatePendingPerCheckpoint": [
+      [
+        "jB43ReevRunning"
+      ],
+      [
+        "jB43ReevRunning"
+      ],
+      [
+        "jB43ReevRunning"
+      ]
+    ]
+  },
+  "updateMs": [
+    1939,
+    1187
+  ]
+}

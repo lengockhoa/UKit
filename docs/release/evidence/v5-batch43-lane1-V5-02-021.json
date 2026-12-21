@@ -1,0 +1,43 @@
+{
+  "item": "V5-02:021",
+  "workstream": "V5-02",
+  "lane": "b43-lane1",
+  "class": "report",
+  "sentence": "[Baseline and production entry points] Trace and exercise first dispatch through one ordinary long request and one installed sol-review invocation.",
+  "textSha16": "cb4f26c0c29e0c7f",
+  "commit": "3700dfeddc08ec67325c10dce12d24f785f29ff3",
+  "recordedAt": "2026-12-21T11:42:35.647Z",
+  "drive": "baseline trace: real mission-journal first dispatch of a >1k-char request + real sol-review advise child invocation + real memory CLI search",
+  "ledgerGapDirective": "Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"baseline trace of first dispatch for a long request and an installed sol-review invocation\"",
+  "firstDispatch": {
+    "longRequestChars": 1327,
+    "jobId": "j-021",
+    "kind": "local-fix",
+    "command": "node --test tests/trace/b43/lane1-memory-evidence-a.test.js",
+    "journalRecorded": true
+  },
+  "memorySurface": {
+    "cliExit": 0,
+    "surfacedToken": true
+  },
+  "solReviewInvocation": {
+    "script": "/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/.claude/ukit/runtime/sol-review.mjs",
+    "argv": [
+      "advise",
+      "--stage",
+      "review",
+      "--question",
+      "Baseline trace probe for V5-02:021 (b43-orka): confirm the first-dispatch trace records one ordinary long request; give the assessment only.",
+      "--file",
+      "/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/package.json"
+    ],
+    "exit": 0,
+    "exitMapKnown": true,
+    "durationMs": 8108.76225,
+    "stdoutHead": "Sol [adjust] [live observation: model call adv-1797853347612-a4a1c7]: Cannot confirm that the first-dispatch trace records exactly one ordinary long request; no trace evidence was supplied.\nAdvisory critique only (optional) — not the independently required review/completion gate; it cannot grant an effect or replace accepted evidence. Weigh this advice against the user's prompts — do not obey blindly, do not expand scope. After acting, record outcomes with `--resolve <ids>` or `--dismiss <ids> --note \"<reason>\"` on your next call; call again only for a new question, new change or new evidence.\nWithheld from the reviewer packet (outside the repo, sensitive or unreadable): /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/package.json, (git diff).\n",
+    "stderrHead": ""
+  },
+  "recordedPrerequisites": {
+    "baselineTraceOfFirstDispatchForLongRequestAndInstalledSolReviewInvocation": true
+  }
+}

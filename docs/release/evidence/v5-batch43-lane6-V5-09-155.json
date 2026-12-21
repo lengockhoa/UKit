@@ -1,0 +1,75 @@
+{
+  "item": "V5-09:155",
+  "batch": "b43",
+  "lane": 6,
+  "class": "measure",
+  "recordedAt": "2026-12-21T11:44:32.038Z",
+  "host": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v22.22.1",
+    "cpus": 10,
+    "osRelease": "24.2.0"
+  },
+  "a": {
+    "name": "pidfile-liveness",
+    "totalMs": 4.203249999999912
+  },
+  "b": {
+    "name": "heartbeat-marker",
+    "totalMs": 3.249333999999976
+  },
+  "comparison": {
+    "verdict": "faster",
+    "deltaPct": -22.7,
+    "baselineMs": 4.203249999999912,
+    "candidateMs": 3.249333999999976,
+    "baselineRef": "b43-lane6:op-stop-hook-reentry-a",
+    "candidateRef": "b43-lane6:op-stop-hook-reentry-b",
+    "reasons": []
+  },
+  "claim": {
+    "status": "measured",
+    "claim": "stop-hook-reentry: measured comparison between the two candidate primitives",
+    "result": {
+      "verdict": "faster",
+      "deltaPct": -22.7,
+      "baselineMs": 4.203249999999912,
+      "candidateMs": 3.249333999999976,
+      "baselineRef": "b43-lane6:op-stop-hook-reentry-a",
+      "candidateRef": "b43-lane6:op-stop-hook-reentry-b",
+      "reasons": []
+    }
+  },
+  "choice": {
+    "chosen": "heartbeat-marker",
+    "rows": [
+      {
+        "name": "pidfile-liveness",
+        "isolatedMs": 4.203249999999912,
+        "totalMs": 4.203249999999912,
+        "eligible": true,
+        "why": [
+          "slower end to end (4.203249999999912 ms vs 3.249333999999976 ms)"
+        ]
+      },
+      {
+        "name": "heartbeat-marker",
+        "isolatedMs": 3.249333999999976,
+        "totalMs": 3.249333999999976,
+        "eligible": true,
+        "why": []
+      },
+      {
+        "name": "plan-only-primitive-claim",
+        "isolatedMs": 0.812333499999994,
+        "totalMs": "UNKNOWN",
+        "eligible": false,
+        "why": [
+          "end-to-end proof missing",
+          "total elapsed time not measured"
+        ]
+      }
+    ]
+  }
+}

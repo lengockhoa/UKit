@@ -1,0 +1,43 @@
+{
+  "lane": 8,
+  "batch": "b43",
+  "itemId": "V5-19:307",
+  "sentence": "Trace a corrected receipt attribution to the actual source.",
+  "textSha16": "01108e271fbf2087",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-21T11:48:41.813Z",
+  "driven": "telemetryConsumerDrive attribution rewrite + fold/active.json source trace",
+  "drive": {
+    "before": {
+      "mainTraces": 5,
+      "foreignTraces": 2,
+      "rowGoalId": "G-b43-foreign"
+    },
+    "after": {
+      "mainTraces": 6,
+      "correctedGoalId": "G-b43-main",
+      "pendingReceipt": {
+        "id": "jB43Running",
+        "status": "pending"
+      }
+    },
+    "actualSource": {
+      "foldEntry": {
+        "id": "jB43Running",
+        "status": "running",
+        "goalId": "G-b43-main",
+        "command": "yarn release:verify"
+      },
+      "activeMissionId": "M-b43-obs"
+    }
+  },
+  "asserted": [
+    "before: mis-attributed invisible under main scope (5 traces)",
+    "foreign scope holds it (2 traces)",
+    "row rewritten to its real goal",
+    "after: main scope 6 traces incl. corrected",
+    "pending receipt admitted on corrected trace",
+    "fold entry id/status/goal/command match",
+    "missionId matches active.json"
+  ]
+}

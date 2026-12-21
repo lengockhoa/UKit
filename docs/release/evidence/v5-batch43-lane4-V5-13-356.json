@@ -1,0 +1,41 @@
+{
+  "writtenAt": "2026-12-21T11:40:55.394Z",
+  "lane": "lane4",
+  "batch": "b43",
+  "item": "V5-13:356",
+  "file": "tests/trace/b43/lane4-measure-b.test.js",
+  "master": "Match the behavior of actual runner, fixture allocation, and subprocess scheduling to its baseline where compatibility or measured improvement is claimed.",
+  "title": "[V5-13:356] \"Match the behavior of actual runner, fixture allocation, and subprocess scheduling to its baseline where compatibility or measured improvement is claimed.\" — driven: r1 vs r2 result parity (identical per-file outcomes), measured wall medians for both worker settings, same-config repeats gated measured, cross-config comparison correctly refused as not fair",
+  "drive": "driven: r1 vs r2 result parity (identical per-file outcomes), measured wall medians for both worker settings, same-config repeats gated measured, cross-config comparison correctly refused as not fair",
+  "ledgerStatus": "partial",
+  "measured": {
+    "countsParity": {
+      "r1": 4,
+      "r2": 4
+    },
+    "wallMedians": {
+      "w1": 638,
+      "w2": 652
+    },
+    "sameCfgClaim": {
+      "status": "measured",
+      "claim": "b43 lane4 full-suite same-configuration repeats",
+      "result": {
+        "verdict": "equal",
+        "deltaPct": 0,
+        "baselineMs": 638,
+        "candidateMs": 638,
+        "baselineRef": "timed-w1-a: /usr/bin/time -l /Users/lenk/.nvm/versions/node/v22.22.1/bin/node ../../../../../../../Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/.claude/ukit/index/test-batches.mjs run --framework pytest --workers 1 --timeout-ms 120000 --json (cwd fixture root)",
+        "candidateRef": "timed-w1-b: /usr/bin/time -l /Users/lenk/.nvm/versions/node/v22.22.1/bin/node ../../../../../../../Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/.claude/ukit/index/test-batches.mjs run --framework pytest --workers 1 --timeout-ms 120000 --json (cwd fixture root)",
+        "reasons": []
+      }
+    },
+    "crossCfgFairness": {
+      "fair": false,
+      "reasons": [
+        "workload differs",
+        "configuration differs"
+      ]
+    }
+  }
+}

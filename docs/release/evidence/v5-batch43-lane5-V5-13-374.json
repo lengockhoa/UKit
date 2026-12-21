@@ -1,0 +1,36 @@
+{
+  "row": "V5-13:374",
+  "batch": "b43",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Record any genuinely inapplicable case for rust and canonical native replacement with its actual scope condition.",
+  "textSha16": "a021f51466910cea",
+  "evidenceRef": "tests/trace/b43/helpers-lane5.js",
+  "recordedAt": "2026-12-21T11:49:18.362Z",
+  "inapplicable": {
+    "nativeIndexOps": "N/A (no index op)",
+    "nativeQueryOps": "N/A (no query op)",
+    "scopeCaveat": "Native binary exposes discover/hash/grep/strip/impact only: no outline/symbol/query op, so cold-index/incremental/query numbers exist for JS only.",
+    "unsupportedPlatform": {
+      "refusal": {
+        "status": "skipped",
+        "reason": "unsupported-platform"
+      },
+      "resolvedKey": null
+    }
+  },
+  "supportedScope": {
+    "hostKey": "darwin-arm64",
+    "targets": [
+      "darwin-arm64",
+      "darwin-x64",
+      "linux-x64-gnu",
+      "linux-arm64-gnu",
+      "linux-x64-musl",
+      "linux-arm64-musl",
+      "win32-x64",
+      "win32-arm64"
+    ],
+    "protocol": 1
+  }
+}

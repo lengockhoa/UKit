@@ -1,0 +1,33 @@
+{
+  "item": "V5-13:317",
+  "batch": "b43",
+  "lane": 3,
+  "class": "measure",
+  "recordedAt": "2026-12-21T11:50:41.837Z",
+  "host": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v22.22.1",
+    "cpus": 10,
+    "osRelease": "24.2.0"
+  },
+  "file": "lane3-measure-a",
+  "master": "Exercise updater, managed provenance, and superseded live paths through a supported runtime boundary with the intended fixture and policy.",
+  "drive": "six spawned bench children (own HOME/root each) + guard-scoped fixture policy",
+  "boundary": {
+    "distinctHomes": 4,
+    "distinctRoots": 4,
+    "node": "v22.22.1"
+  },
+  "fixture": {
+    "files": 18,
+    "discovered": 18
+  },
+  "policy": {
+    "guardCleanBeforeMutation": true,
+    "guardRoots": [
+      "data",
+      "other"
+    ]
+  }
+}

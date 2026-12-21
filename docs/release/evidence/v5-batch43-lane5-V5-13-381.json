@@ -1,0 +1,74 @@
+{
+  "row": "V5-13:381",
+  "batch": "b43",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "[Verify Generated and packaged fidelity] Prove no stale active copies survive user distribution at the actual support level claimed by this workstream.",
+  "textSha16": "588f610c1298ee07",
+  "evidenceRef": "tests/trace/b43/helpers-lane5.js",
+  "recordedAt": "2026-12-21T11:49:18.365Z",
+  "packagedFidelity": {
+    "tgz": "ngockhoale-ukit-5.2.81.tgz",
+    "manifestVersion": "5.2.81",
+    "pkgVersion": "5.2.81",
+    "protocol": 1,
+    "targets": [
+      {
+        "key": "darwin-arm64",
+        "shaMatch": true,
+        "shaInSums": true
+      },
+      {
+        "key": "darwin-x64",
+        "shaMatch": true,
+        "shaInSums": true
+      },
+      {
+        "key": "linux-x64-gnu",
+        "shaMatch": true,
+        "shaInSums": true
+      },
+      {
+        "key": "linux-arm64-gnu",
+        "shaMatch": true,
+        "shaInSums": true
+      },
+      {
+        "key": "linux-x64-musl",
+        "shaMatch": true,
+        "shaInSums": true
+      },
+      {
+        "key": "linux-arm64-musl",
+        "shaMatch": true,
+        "shaInSums": true
+      },
+      {
+        "key": "win32-x64",
+        "shaMatch": true,
+        "shaInSums": true
+      },
+      {
+        "key": "win32-arm64",
+        "shaMatch": true,
+        "shaInSums": true
+      }
+    ],
+    "allTargetsShaMatch": true,
+    "allTargetsInSums": true
+  },
+  "installedCopies": {
+    "staleReplaced": {
+      "status": "installed",
+      "staleShaBefore": "66d825dabdce34d9623e8fa4c37983c55f36a28e867e4bc737a69b2da0ce3528",
+      "shaAfter": "64b6221b033dec02d4596ab2d9b4754dacc3b8da0f82d0a9b30d18d5d6d2151c",
+      "staleGone": true,
+      "manifestAfterSha": "64b6221b033dec02d4596ab2d9b4754dacc3b8da0f82d0a9b30d18d5d6d2151c"
+    },
+    "installedShaMatchesManifest": true,
+    "tamperedRefusal": {
+      "status": "skipped",
+      "reason": "checksum-mismatch"
+    }
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "item": "V5-01:437",
+  "workstream": "V5-01",
+  "lane": 2,
+  "class": "report",
+  "sentence": "Record the expected observation for end-to-end closure before inspecting its output.",
+  "commit": "3700dfeddc08ec67325c10dce12d24f785f29ff3",
+  "recordedAt": "2026-12-21T11:44:59.284Z",
+  "prerequisites": {
+    "installedConsumer": true,
+    "realCliChain": true,
+    "expectedRecordedBeforeDrive": true
+  },
+  "expectedObservation": {
+    "version": {
+      "exitStatus": 0,
+      "stdoutEquals": "ukit 5.2.81"
+    },
+    "record": {
+      "exitStatus": 0,
+      "stdoutIncludes": "feedback recorded"
+    },
+    "list": {
+      "exitStatus": 0,
+      "stdoutIncludes": [
+        "feedback-events",
+        "user-correction: 1"
+      ]
+    }
+  },
+  "observed": {
+    "version": {
+      "exitStatus": 0,
+      "stdoutEquals": "ukit 5.2.81"
+    },
+    "record": {
+      "exitStatus": 0,
+      "stdoutIncludes": "feedback recorded"
+    },
+    "list": {
+      "exitStatus": 0,
+      "stdoutIncludes": [
+        "feedback-events",
+        "user-correction: 1"
+      ]
+    }
+  },
+  "prerecorded": true,
+  "matches": true
+}

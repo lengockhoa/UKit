@@ -1,0 +1,37 @@
+{
+  "writtenAt": "2026-12-21T11:40:55.395Z",
+  "lane": "lane4",
+  "batch": "b43",
+  "item": "V5-13:357",
+  "file": "tests/trace/b43/lane4-measure-b.test.js",
+  "master": "Capture actual error, wait, or recovery status if test resource controls cannot reach its passing outcome.",
+  "title": "[V5-13:357] \"Capture actual error, wait, or recovery status if test resource controls cannot reach its passing outcome.\" — driven: real error capture on the fail fixture (r3 verdict/exit/failedIds, every batch complete with error null) and real recovery after restore (r5 PASS)",
+  "drive": "driven: real error capture on the fail fixture (r3 verdict/exit/failedIds, every batch complete with error null) and real recovery after restore (r5 PASS)",
+  "ledgerStatus": "partial",
+  "measured": {
+    "error": {
+      "verdict": "FAIL",
+      "exitCode": 1,
+      "failedIds": [
+        "tests/test_unit_b.py::test_b2_fail"
+      ],
+      "batchComplete": [
+        true
+      ],
+      "fileErrors": 0,
+      "infraFailures": 0
+    },
+    "recovery": {
+      "verdict": "PASS",
+      "exitCode": 0,
+      "counts": {
+        "passed": 4,
+        "failed": 0,
+        "error": 0,
+        "skipped": 0,
+        "xfailed": 0,
+        "xpassed": 0
+      }
+    }
+  }
+}

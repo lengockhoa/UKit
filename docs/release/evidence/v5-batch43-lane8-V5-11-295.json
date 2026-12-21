@@ -1,0 +1,54 @@
+{
+  "lane": 8,
+  "batch": "b43",
+  "itemId": "V5-11:295",
+  "sentence": "Use authorized scoped test fixtures for mutation, failure injection, or recovery along transaction checkpoints, idempotence, and rollback.",
+  "textSha16": "afcd8d4b81ad7b04",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-21T11:48:40.274Z",
+  "driven": "faultSeamDrive (real installed CLI + shipped install journal + authorized fault seam)",
+  "drive": {
+    "faulted": {
+      "exitCode": 1,
+      "text": "[UKit] UKIT_TEST_FAULT: interrupted at intent\n",
+      "journal": {
+        "status": "in-progress",
+        "phase": "intent",
+        "version": "5.2.83",
+        "planned": 504
+      }
+    },
+    "observed": {
+      "interrupted": true,
+      "phase": "intent",
+      "startedAt": "2026-12-21T11:48:39.405Z",
+      "version": "5.2.83",
+      "plannedWrites": 504,
+      "prunedPaths": []
+    },
+    "recovery": {
+      "exitCode": 0,
+      "journalRemoved": true,
+      "note": "[UKit] Note: a previous install/update was interrupted (phase: intent). Resuming safely — owner files are never re-deleted."
+    },
+    "idempotence": {
+      "exitCode": 0,
+      "inventoryIdentical": true,
+      "managedFiles": 457
+    },
+    "scoping": {
+      "underTmp": true,
+      "outside": false
+    },
+    "hostHomeUntouched": true
+  },
+  "asserted": [
+    "fault exit!=0 + journal in-progress at intent",
+    "planned writes recorded",
+    "shipped probe interrupted:true",
+    "recovery exit 0 + note verbatim + journal removed",
+    "idempotent rerun inventory identical",
+    "isDisposableConsumer under-tmp true / outside false",
+    "host home untouched"
+  ]
+}

@@ -1,0 +1,50 @@
+{
+  "item": "V5-15:414",
+  "workstream": "V5-15",
+  "lane": 2,
+  "class": "report",
+  "sentence": "Record the expected observation for meaningful performance choice before inspecting its output.",
+  "commit": "3700dfeddc08ec67325c10dce12d24f785f29ff3",
+  "recordedAt": "2026-12-21T11:45:03.528Z",
+  "prerequisites": {
+    "corpusTier": "small",
+    "seed": 20260925,
+    "surfaces": [
+      "inproc",
+      "cli"
+    ]
+  },
+  "expectedObservation": {
+    "sameCorpus": true,
+    "surfacesCompared": [
+      "inproc",
+      "cli"
+    ],
+    "choiceRule": "lower measured p50 latency at equivalent correctness (precisionAt5 measured on both sides of the same seeded corpus)",
+    "reportShape": {
+      "complete": true,
+      "perSurfaceEntry": [
+        "correctness.precisionAt5",
+        "correctness.recallAt5",
+        "latency.p50"
+      ]
+    }
+  },
+  "observed": {
+    "inproc": {
+      "precisionAt5": 1,
+      "recallAt5": 1,
+      "p50Ms": 0.3025830000000056,
+      "verdict": "measured"
+    },
+    "cli": {
+      "precisionAt5": 1,
+      "recallAt5": 1,
+      "p50Ms": 0.3273749999999964,
+      "verdict": "measured"
+    },
+    "chosenSurface": "inproc",
+    "choiceBasis": "measured p50 comparison on the same seeded corpus (equivalent correctness measured on both sides)"
+  },
+  "prerecorded": true
+}

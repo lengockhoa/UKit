@@ -1,0 +1,41 @@
+{
+  "writtenAt": "2026-12-21T11:40:54.940Z",
+  "lane": "lane4",
+  "batch": "b43",
+  "item": "V5-13:350",
+  "file": "tests/trace/b43/lane4-measure-b.test.js",
+  "master": "Check the behavior of actual runner, fixture allocation, and subprocess scheduling for a material input or capability variation covered by its contract.",
+  "title": "[V5-13:350] \"Check the behavior of actual runner, fixture allocation, and subprocess scheduling for a material input or capability variation covered by its contract.\" — driven: real test-batches plan + run — pytest fixture allocation (unit vs app-heavy categories), material input variation (added app-heavy file changes the plan), capability variation (--workers 1 vs 2 honored)",
+  "drive": "driven: real test-batches plan + run — pytest fixture allocation (unit vs app-heavy categories), material input variation (added app-heavy file changes the plan), capability variation (--workers 1 vs 2 honored)",
+  "ledgerStatus": "partial",
+  "measured": {
+    "plan1": {
+      "files": 3,
+      "tests": 4,
+      "batches": [
+        {
+          "index": 1,
+          "files": [
+            "tests/api/test_api.py",
+            "tests/test_unit_a.py",
+            "tests/test_unit_b.py"
+          ],
+          "cases": 4,
+          "categories": [
+            "app-heavy",
+            "unit"
+          ],
+          "solo": false
+        }
+      ]
+    },
+    "plan2": {
+      "files": 4,
+      "tests": 5
+    },
+    "workersObserved": {
+      "r1": 1,
+      "r2": 2
+    }
+  }
+}

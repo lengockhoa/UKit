@@ -1,0 +1,30 @@
+{
+  "lane": 8,
+  "batch": "b43",
+  "itemId": "V5-19:304",
+  "sentence": "Repeat an unchanged no-progress callback.",
+  "textSha16": "8c1c9dd0e4912ca3",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-21T11:48:42.743Z",
+  "driven": "telemetryConsumerDrive repeated timeline callback reads over unchanged state",
+  "drive": {
+    "repeatScope": "trace tr-b43-mis2 (stable receipt scope; stale ageMin legitimately ticks so it is excluded from byte-compare)",
+    "textRepeatIdentical": true,
+    "jsonRepeatIdentical": true,
+    "mainGoalReceipt": {
+      "id": "jB43Running",
+      "identicallyReported": true
+    },
+    "sourcesUntouched": {
+      "latencyFile": true,
+      "foldFile": true
+    }
+  },
+  "asserted": [
+    "text repeat byte-identical",
+    "no-progress receipt identically reported (pending job)",
+    "JSON repeat identical",
+    "main-goal receipt identically reported across repeats",
+    "latency + fold files byte-unchanged (read never mutates)"
+  ]
+}

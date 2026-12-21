@@ -1,0 +1,28 @@
+{
+  "item": "V5-13:329",
+  "batch": "b43",
+  "lane": 3,
+  "class": "measure",
+  "recordedAt": "2026-12-21T11:50:41.522Z",
+  "host": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v22.22.1",
+    "cpus": 10,
+    "osRelease": "24.2.0"
+  },
+  "file": "lane3-measure-b",
+  "master": "Retain command, evidence owner, and exact resulting status for existing regression, integration, migration, security, and release suites in the existing task record.",
+  "drive": "real baselineRecord/comparisonRecord field retention",
+  "retained": {
+    "command": "discoverProjectFiles(root) + stripCommentsStringAware over an 18-file deterministic fixture",
+    "commit": "3700dfeddc08ec67325c10dce12d24f785f29ff3",
+    "candidate": "c08d25837f13c216ad5476cd32d7fd744c64de533fe5a17a58cca706dd5f3a2a",
+    "evidenceRef": "tests/trace/b43/helpers-lane3.js",
+    "gateStatuses": {
+      "elapsedTime": "measured",
+      "resourceUsage": "measured",
+      "repeatedWork": "measured"
+    }
+  }
+}

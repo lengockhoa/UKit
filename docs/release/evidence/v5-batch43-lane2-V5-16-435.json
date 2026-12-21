@@ -1,0 +1,75 @@
+{
+  "item": "V5-16:435",
+  "workstream": "V5-16",
+  "lane": 2,
+  "class": "report",
+  "sentence": "Compare any reported time or resource effect for integrated native delivery against an equivalent representative workload.",
+  "commit": "3700dfeddc08ec67325c10dce12d24f785f29ff3",
+  "recordedAt": "2026-12-21T11:44:54.455Z",
+  "prerequisites": {
+    "realParityRun": "scripts/bench/native-parity.mjs --runs 2",
+    "shippedFixture": "tests/fixtures/native-parity"
+  },
+  "comparisonRecord": {
+    "workload": {
+      "fixture": "tests/fixtures/native-parity",
+      "operation": "discover (enumerate+stat+sha256)",
+      "runs": 2,
+      "equivalentSides": "same fixture, same discover operation, same sample count on both sides"
+    },
+    "intended": "integrated native delivery should not lose classification correctness vs the JS baseline",
+    "baseline": {
+      "side": "js",
+      "discoverMedianMs": 7,
+      "discoverMinMs": 6.28,
+      "classification": {
+        "exactCorrect": 9,
+        "missing": 0,
+        "stale": 0,
+        "misplaced": 0
+      },
+      "peakRssKb": {
+        "inProcessMaxRSS": 60192,
+        "childProcess": 51936,
+        "emptyNodeBaseline": 37040,
+        "source": "/usr/bin/time -l",
+        "note": "child = fresh node doing discovery only; baseline = node -e 0"
+      }
+    },
+    "candidate": {
+      "side": "native",
+      "coldMedianMs": 9.16,
+      "coldMinMs": 9,
+      "innerDiscoverMs": {
+        "medianMs": 6.8,
+        "minMs": 6.6,
+        "samples": 2
+      },
+      "boundaryOverheadMs": 2.36,
+      "classification": {
+        "exactCorrect": 9,
+        "missing": 0,
+        "stale": 0,
+        "misplaced": 0
+      },
+      "peakRssKb": {
+        "value": 3264,
+        "source": "/usr/bin/time -l"
+      }
+    },
+    "parity": {
+      "identical": true
+    },
+    "decision": {
+      "decision": "keep-js",
+      "reason": "parity holds but no material (>=2x) win on the fixture scale"
+    },
+    "caveats": [
+      "Native binary exposes discover/hash/grep/strip/impact only: no outline/symbol/query op, so cold-index/incremental/query numbers exist for JS only.",
+      "Fixture is ~12 files: timings are dominated by process startup; they say nothing about large-repo scaling (see scaleRun when present).",
+      "JS candidate = discoverProjectFiles with UKIT_NATIVE=off; the JS reference has no AST/grammar transform to compare spans against.",
+      "Malformed files are discovered+hashed (not parsed) by both candidates: discovery has no parse step, so syntax errors surface only in the JS index parse, which this harness does not compare against native. A missing root is NOT at parity: native returns error root-unavailable, JS returns an empty list.",
+      "Peak RSS from /usr/bin/time on a fresh child (darwin: bytes->KB); in-process maxRSS includes the harness and index build."
+    ]
+  }
+}

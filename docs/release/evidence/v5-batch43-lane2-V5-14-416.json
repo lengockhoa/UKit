@@ -1,0 +1,77 @@
+{
+  "item": "V5-14:416",
+  "workstream": "V5-14",
+  "lane": 2,
+  "class": "report",
+  "sentence": "Verify that the chosen implementation of scope, performance, and evidence respects concrete project, owner, and operation limits.",
+  "commit": "3700dfeddc08ec67325c10dce12d24f785f29ff3",
+  "recordedAt": "2026-12-21T11:44:57.348Z",
+  "prerequisites": {
+    "installedConsumer": true,
+    "tempHome": true,
+    "realCliChild": true
+  },
+  "verificationRecordCheckingTheLimits": true,
+  "limits": {
+    "project": {
+      "store": ".ukit/storage/cache/feedback-manual.jsonl",
+      "lineCount": 1,
+      "allWritesUnderProjectRoot": true
+    },
+    "owner": {
+      "homeIsTempDir": true
+    },
+    "operation": [
+      {
+        "leg": "no-text usage gate",
+        "command": "ukit feedback",
+        "resultingStatus": 1,
+        "outcome": "Missing feedback text. + usage"
+      },
+      {
+        "leg": "unknown flag gate",
+        "command": "ukit feedback x --bogus",
+        "resultingStatus": 1,
+        "outcome": "Unknown flag: --bogus"
+      },
+      {
+        "leg": "missing --target value gate",
+        "command": "ukit feedback x --target",
+        "resultingStatus": 1,
+        "outcome": "Missing value for --target."
+      },
+      {
+        "leg": "valid write",
+        "command": "ukit feedback \"wrong route picked the wrong file\" --target src/a.js",
+        "resultingStatus": 0,
+        "outcome": "feedback recorded; store line count 1"
+      }
+    ]
+  },
+  "legs": [
+    {
+      "leg": "no-text usage gate",
+      "command": "ukit feedback",
+      "resultingStatus": 1,
+      "outcome": "Missing feedback text. + usage"
+    },
+    {
+      "leg": "unknown flag gate",
+      "command": "ukit feedback x --bogus",
+      "resultingStatus": 1,
+      "outcome": "Unknown flag: --bogus"
+    },
+    {
+      "leg": "missing --target value gate",
+      "command": "ukit feedback x --target",
+      "resultingStatus": 1,
+      "outcome": "Missing value for --target."
+    },
+    {
+      "leg": "valid write",
+      "command": "ukit feedback \"wrong route picked the wrong file\" --target src/a.js",
+      "resultingStatus": 0,
+      "outcome": "feedback recorded; store line count 1"
+    }
+  ]
+}

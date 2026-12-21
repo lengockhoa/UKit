@@ -1,0 +1,55 @@
+{
+  "item": "V5-04:084",
+  "batch": "b43",
+  "lane": 6,
+  "class": "measure",
+  "recordedAt": "2026-12-21T11:44:32.394Z",
+  "host": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v22.22.1",
+    "cpus": 10,
+    "osRelease": "24.2.0"
+  },
+  "inlineMs": 0.8689170000002377,
+  "delegateMs": 28.690417000000252,
+  "childWorkMs": 0.6642919999999997,
+  "overheadMs": 28.026125000000253,
+  "choice": {
+    "chosen": "direct-inline",
+    "rows": [
+      {
+        "name": "direct-inline",
+        "isolatedMs": 0.8689170000002377,
+        "totalMs": 0.8689170000002377,
+        "eligible": true,
+        "why": []
+      },
+      {
+        "name": "delegate-child",
+        "isolatedMs": 0.6642919999999997,
+        "totalMs": 28.690417000000252,
+        "eligible": true,
+        "why": [
+          "slower end to end (28.690417000000252 ms vs 0.8689170000002377 ms)"
+        ]
+      }
+    ],
+    "looksFasterButLost": [
+      "delegate-child"
+    ]
+  },
+  "claim": {
+    "status": "measured",
+    "claim": "direct inline work vs delegated child for the tiny strip job",
+    "result": {
+      "verdict": "slower",
+      "deltaPct": 3201.9,
+      "baselineMs": 0.8689170000002377,
+      "candidateMs": 28.690417000000252,
+      "baselineRef": "b43-lane6:op-direct-inline",
+      "candidateRef": "b43-lane6:op-delegate-child",
+      "reasons": []
+    }
+  }
+}

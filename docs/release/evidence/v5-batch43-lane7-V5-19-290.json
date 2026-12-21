@@ -1,0 +1,20 @@
+{
+  "lane": 7,
+  "item": "V5-19:290",
+  "itemId": "V5-19:290",
+  "sentence": "Use the ordinary installed path for observable state progression where source-level tests would miss packaging or adapter behavior.",
+  "textSha16": "a84a394579ee7b31",
+  "publishedVersion": "5.2.83",
+  "poolStamp": "5.2.83",
+  "recordedAt": "2026-12-21T11:53:24.953Z",
+  "drive": "telemetryConsumerDrive",
+  "installedBin": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b43-lane7-wWKn2O/b43-prefix-exact-b3RkSo/bin/ukit",
+  "installedVersion": "5.2.83",
+  "tracesTotal": 2,
+  "pendingJob": {
+    "kind": "job",
+    "id": "jB43Running",
+    "status": "pending"
+  },
+  "supportLagMs": 125
+}

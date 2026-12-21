@@ -1,0 +1,44 @@
+{
+  "item": "V5-14:418",
+  "workstream": "V5-14",
+  "lane": 2,
+  "class": "report",
+  "sentence": "Link observed reduction in routine questions with equivalent outcomes to the exact requirement it can establish and retain any genuine remaining dependency.",
+  "commit": "3700dfeddc08ec67325c10dce12d24f785f29ff3",
+  "recordedAt": "2026-12-21T11:45:02.758Z",
+  "prerequisites": {
+    "corpusTier": "small",
+    "seed": 20260925,
+    "surfaces": [
+      "inproc",
+      "cli"
+    ]
+  },
+  "link": {
+    "requirement": "V5-14:418",
+    "establishedBy": "memory-bench over the same seeded corpus for both surfaces (equivalent outcomes, same workload)",
+    "measured": {
+      "inproc": {
+        "precisionAt5": 1,
+        "recallAt5": 1,
+        "p50Ms": 0.3025830000000056,
+        "verdict": "measured"
+      },
+      "cli": {
+        "precisionAt5": 1,
+        "recallAt5": 1,
+        "p50Ms": 0.3273749999999964,
+        "verdict": "measured"
+      }
+    },
+    "liveLabelCapture": {
+      "exitStatus": 0,
+      "stdoutIncludes": "feedback recorded",
+      "store": ".ukit/storage/cache/feedback-manual.jsonl"
+    }
+  },
+  "genuineRemainingDependency": {
+    "retained": true,
+    "dependency": "the observed reduction in routine questions needs live label traffic from real sessions (ukit feedback writes); the corpus replay in this artifact measures retrieval equivalence only and cannot by itself prove user-question reduction"
+  }
+}

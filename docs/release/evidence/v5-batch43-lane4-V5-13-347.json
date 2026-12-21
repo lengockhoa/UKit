@@ -1,0 +1,74 @@
+{
+  "writtenAt": "2026-12-21T11:42:19.291Z",
+  "lane": "lane4",
+  "batch": "b43",
+  "item": "V5-13:347",
+  "file": "tests/trace/b43/lane4-measure-a.test.js",
+  "master": "Record A24 with real executed scope and relevant metrics.",
+  "title": "[V5-13:347] \"Record A24 with real executed scope and relevant metrics.\" — driven: scripts/bench/v5-a24-workers.mjs --repeats 1 — the real 24-file vitest fixture through the real scheduler at 1/4/8 workers incl. failing runs and interruption seams",
+  "drive": "driven: scripts/bench/v5-a24-workers.mjs --repeats 1 — the real 24-file vitest fixture through the real scheduler at 1/4/8 workers incl. failing runs and interruption seams",
+  "ledgerStatus": "partial",
+  "measured": {
+    "requirement": "V5-04 A24 (341-360) + 1/4/8 worker comparison (366-367)",
+    "expectedPassingCounts": {
+      "files": 24,
+      "cases": 54,
+      "skipped": 1,
+      "passed": 53,
+      "failed": 0
+    },
+    "summaryByWorkers": {
+      "1": {
+        "passingWallMs": [
+          15649
+        ],
+        "medianWallMs": 15649,
+        "peakMbMax": 383,
+        "allPass": true,
+        "failingVerdict": "FAIL",
+        "failingExit": 1,
+        "failingFailedIds": [
+          "tests/t01.test.js > controlled-real-failure"
+        ]
+      },
+      "4": {
+        "passingWallMs": [
+          4926
+        ],
+        "medianWallMs": 4926,
+        "peakMbMax": 387,
+        "allPass": true,
+        "failingVerdict": "FAIL",
+        "failingExit": 1,
+        "failingFailedIds": [
+          "tests/t01.test.js > controlled-real-failure"
+        ]
+      },
+      "8": {
+        "passingWallMs": [
+          3537
+        ],
+        "medianWallMs": 3537,
+        "peakMbMax": 387,
+        "allPass": true,
+        "failingVerdict": "FAIL",
+        "failingExit": 1,
+        "failingFailedIds": [
+          "tests/t01.test.js > controlled-real-failure"
+        ]
+      }
+    },
+    "runsRecorded": 6,
+    "interruptionRecorded": true,
+    "fixture": {
+      "dir": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-a24-5mUHgh",
+      "description": "24 vitest files; heavy files 3,9,15,21 alloc 150/300 MB for ~1.5 s; 1 it.skip (t05); 1 controlled real failing case (t01 'controlled-real-failure', toggled via tests/fail-toggle.json); node_modules symlinked from repo; git init + commit",
+      "expected": {
+        "files": 24,
+        "cases": 54,
+        "skipped": 1,
+        "failingToggle": "tests/fail-toggle.json"
+      }
+    }
+  }
+}

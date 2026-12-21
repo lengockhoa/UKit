@@ -1,0 +1,76 @@
+{
+  "writtenAt": "2026-12-21T11:40:55.393Z",
+  "lane": "lane4",
+  "batch": "b43",
+  "item": "V5-13:355",
+  "file": "tests/trace/b43/lane4-measure-b.test.js",
+  "master": "Inspect real case selection and result scope before calling test resource controls verified.",
+  "title": "[V5-13:355] \"Inspect real case selection and result scope before calling test resource controls verified.\" — driven: sc.partitionByWorkload over the real runs (same-workload included, materially different workload excluded with rationale) + plan vs executed case selection reconciliation",
+  "drive": "driven: sc.partitionByWorkload over the real runs (same-workload included, materially different workload excluded with rationale) + plan vs executed case selection reconciliation",
+  "ledgerStatus": "partial",
+  "measured": {
+    "partition": {
+      "included": [
+        {
+          "workload": {
+            "command": "node -e sha256-chain(rounds=40)",
+            "testScope": "b43 lane4 measured sides (sha256 chain over a re-read fixture file)",
+            "inputFixture": "input.bin 96KiB deterministic bytes, regenerated per run",
+            "outputObligations": [
+              "sha256 chain digest emitted by the measured side and reproduced in a second process"
+            ]
+          },
+          "selectedChecks": [
+            "sha-chain-digest"
+          ],
+          "acceptedEvidence": [
+            {
+              "check": "sha-chain-digest",
+              "ref": "b43-lane4 candidate (read-per-round, unchanged workload) run 1: node -e sha256-chain(rounds=40)",
+              "ok": true
+            },
+            {
+              "check": "sha-chain-digest",
+              "ref": "b43-lane4 candidate (read-per-round, unchanged workload) run 2: node -e sha256-chain(rounds=40)",
+              "ok": true
+            },
+            {
+              "check": "sha-chain-digest",
+              "ref": "b43-lane4 candidate (read-per-round, unchanged workload) run 3: node -e sha256-chain(rounds=40)",
+              "ok": true
+            }
+          ],
+          "provenance": {
+            "commit": "3700dfeddc08ec67325c10dce12d24f785f29ff3",
+            "candidate": "5dc7d9497865485ec51d1efb44c9e5bcabfbbe70cebb31f6fc7a296f76a25e1f"
+          },
+          "cacheState": "warm",
+          "host": "MacMini-2.local|darwin|node-22.22.1",
+          "config": "rounds=40",
+          "authorizations": [
+            "b43-lane4-measure"
+          ],
+          "releaseCriteria": [
+            "sha256 chain digest reproduced in a second process",
+            "measured side exit 0"
+          ],
+          "samplesMs": [
+            4.63,
+            4.85,
+            4.59
+          ],
+          "operationRef": "b43-lane4 candidate (read-per-round, unchanged workload): node -e sha256-chain(rounds=40) over input.bin, 3 runs"
+        }
+      ],
+      "excluded": [
+        {
+          "operationRef": "b43-lane4 heavy variant: node -e sha256-chain(rounds=120) over input.bin, 3 runs",
+          "rationale": "materially different workload: command"
+        }
+      ]
+    },
+    "planTests": 4,
+    "executedTests": 4,
+    "unaccounted": 0
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "item": "V5-13:322",
+  "batch": "b43",
+  "lane": 3,
+  "class": "measure",
+  "recordedAt": "2026-12-21T11:50:41.838Z",
+  "host": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v22.22.1",
+    "cpus": 10,
+    "osRelease": "24.2.0"
+  },
+  "file": "lane3-measure-a",
+  "master": "Show a duplicate fixture or case has equivalent covered behavior.",
+  "drive": "duplicate sample runs s0/s1 + i0/i1 through real children; repeatedWorkClaim",
+  "duplicate": {
+    "sourceDuplicateEqual": true,
+    "installedDuplicateEqual": true,
+    "crossSideParity": true
+  },
+  "repeatedWork": {
+    "status": "measured",
+    "totals": {
+      "baseline": 37,
+      "candidate": 37
+    },
+    "verdict": "equal"
+  }
+}

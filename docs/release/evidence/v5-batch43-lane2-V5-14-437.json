@@ -1,0 +1,44 @@
+{
+  "item": "V5-14:437",
+  "workstream": "V5-14",
+  "lane": 2,
+  "class": "report",
+  "sentence": "Record the expected observation for complete four-case acceptance before inspecting its output.",
+  "commit": "3700dfeddc08ec67325c10dce12d24f785f29ff3",
+  "recordedAt": "2026-12-21T11:45:03.393Z",
+  "prerequisites": {
+    "expectedRecordedBeforeDrive": true,
+    "seededRouteAudit": true,
+    "realCliWrite": true
+  },
+  "expectedObservation": {
+    "kinds": {
+      "rescue": 1,
+      "re-route": 1,
+      "repeat-stall": 1,
+      "user-correction": 1
+    },
+    "eventSources": {
+      "rescue": "derived",
+      "re-route": "derived",
+      "repeat-stall": "derived",
+      "user-correction": "manual"
+    }
+  },
+  "observed": {
+    "kinds": {
+      "rescue": 1,
+      "re-route": 1,
+      "repeat-stall": 1,
+      "user-correction": 1
+    },
+    "eventSources": {
+      "user-correction": "manual",
+      "rescue": "derived",
+      "re-route": "derived",
+      "repeat-stall": "derived"
+    }
+  },
+  "prerecorded": true,
+  "matches": true
+}

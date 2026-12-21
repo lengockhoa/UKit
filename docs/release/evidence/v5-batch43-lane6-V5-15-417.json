@@ -1,0 +1,25 @@
+{
+  "item": "V5-15:417",
+  "batch": "b43",
+  "lane": 6,
+  "class": "measure",
+  "recordedAt": "2026-12-21T11:44:31.598Z",
+  "host": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v22.22.1",
+    "cpus": 10,
+    "osRelease": "24.2.0"
+  },
+  "installed": {
+    "version": "5.2.81",
+    "packMs": 1139.270542,
+    "coreShipped": true,
+    "prebuildsShipped": true
+  },
+  "callerResolution": {
+    "installedCore": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b43-pkg-pVSFts/package/template_project/.claude/ukit/index/lib/index-core.mjs",
+    "sourceCore": "/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/template_project/.claude/ukit/index/lib/index-core.mjs"
+  },
+  "candidateRef": "b43-lane6:op-installed-cold"
+}

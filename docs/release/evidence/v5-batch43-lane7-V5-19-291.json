@@ -1,0 +1,30 @@
+{
+  "lane": 7,
+  "item": "V5-19:291",
+  "itemId": "V5-19:291",
+  "sentence": "Reevaluate material events identify where the task is and why it waits if material inputs change before final integration.",
+  "textSha16": "9f6adbce1f4473da",
+  "publishedVersion": "5.2.83",
+  "poolStamp": "5.2.83",
+  "recordedAt": "2026-12-21T11:53:29.571Z",
+  "drive": "updateRouteDrive",
+  "materialChange": {
+    "from": "5.2.82",
+    "to": "5.2.83"
+  },
+  "where": {
+    "jobId": "jB43UpdRunning",
+    "status": "pending",
+    "ageMin": null
+  },
+  "whyWait": {
+    "foldJob": "jB43UpdRunning",
+    "storeTraces": 2
+  },
+  "updateMs": 1481,
+  "registry": {
+    "latest": "5.2.83",
+    "versions": 410,
+    "source": "npm registry (read-only, real host home)"
+  }
+}

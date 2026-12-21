@@ -1,0 +1,38 @@
+{
+  "writtenAt": "2026-12-21T11:42:19.292Z",
+  "lane": "lane4",
+  "batch": "b43",
+  "item": "V5-13:348",
+  "file": "tests/trace/b43/lane4-measure-a.test.js",
+  "master": "Verify actual caller resolution and artifact version before treating equivalent full suite with lower overhead or sound resource use as installed-consumer evidence.",
+  "title": "[V5-13:348] \"Verify actual caller resolution and artifact version before treating equivalent full suite with lower overhead or sound resource use as installed-consumer evidence.\" — driven: npm pack → resolved installed module paths + versions (installed package.json, prebuilds manifest, loader manifest) + execution proof through the installed module",
+  "drive": "driven: npm pack → resolved installed module paths + versions (installed package.json, prebuilds manifest, loader manifest) + execution proof through the installed module",
+  "ledgerStatus": "partial",
+  "measured": {
+    "paths": {
+      "installedSpeedCompare": "/private/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/b43-lane4-pack-extract-szdLoP/package/scripts/bench/speed-compare.mjs",
+      "installedPrebuildsModule": "/private/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/b43-lane4-pack-extract-szdLoP/package/src/native/prebuilds.js"
+    },
+    "version": "5.2.81",
+    "sourceVersion": "5.2.81",
+    "loaderManifest": {
+      "protocol": 1,
+      "platform": "darwin-arm64",
+      "target": "darwin-arm64",
+      "sha256": "64b6221b033dec02d4596ab2d9b4754dacc3b8da0f82d0a9b30d18d5d6d2151c",
+      "size": 702720,
+      "version": "5.2.81",
+      "source": "ukit-prebuilds"
+    },
+    "installedGateRun": {
+      "status": "open",
+      "prerequisite": "capture a comparable baseline for the same workload"
+    },
+    "childCapture": {
+      "peakRssBytes": 38666240,
+      "cpuUserMs": 12.713,
+      "cpuSystemMs": 3.079,
+      "operationRef": "captureResource via installed scripts/bench/speed-compare.mjs (packed layout ngockhoale-ukit-5.2.81.tgz)"
+    }
+  }
+}

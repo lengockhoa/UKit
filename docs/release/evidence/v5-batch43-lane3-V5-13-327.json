@@ -1,0 +1,64 @@
+{
+  "item": "V5-13:327",
+  "batch": "b43",
+  "lane": 3,
+  "class": "measure",
+  "recordedAt": "2026-12-21T11:50:41.522Z",
+  "host": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v22.22.1",
+    "cpus": 10,
+    "osRelease": "24.2.0"
+  },
+  "file": "lane3-measure-b",
+  "master": "Record old and retained coverage with concrete checks.",
+  "drive": "real child digests before (old) and after (retained) the corrective change",
+  "old": {
+    "src/s000.js": "a22b31cd0b1a042d",
+    "src/s001.js": "520ecc378bf30623",
+    "src/s002.js": "a41632b1654bb351",
+    "src/s003.js": "93894f23f676bb97",
+    "src/s004.js": "84eba904f0a2da4c",
+    "src/s005.js": "845b7422fa63e160",
+    "src/s006.js": "673f1cb114dcd833",
+    "src/s007.js": "160bac7758843172",
+    "src/s008.js": "b0d7123cd93f2229",
+    "src/s009.js": "587267ee5b7c3633",
+    "src/s010.js": "bdc37724c995985a",
+    "src/s011.js": "20ea586f66030ae2",
+    "src/s012.js": "7a0f4c0b2a577a3c",
+    "src/s013.js": "7f1f239a014713c3",
+    "src/s014.js": "7ac059672fda60e3",
+    "src/s015.js": "400d39cf1181e317",
+    "src/s016.js": "ba1ad46126ebc8d2",
+    "src/s017.js": "3d844fb3e2b451bc"
+  },
+  "retained": {
+    "src/s000.js": "a22b31cd0b1a042d",
+    "src/s001.js": "520ecc378bf30623",
+    "src/s002.js": "a41632b1654bb351",
+    "src/s003.js": "6393208d76560650",
+    "src/s004.js": "84eba904f0a2da4c",
+    "src/s005.js": "845b7422fa63e160",
+    "src/s006.js": "673f1cb114dcd833",
+    "src/s007.js": "160bac7758843172",
+    "src/s008.js": "b0d7123cd93f2229",
+    "src/s009.js": "587267ee5b7c3633",
+    "src/s010.js": "bdc37724c995985a",
+    "src/s011.js": "20ea586f66030ae2",
+    "src/s012.js": "7a0f4c0b2a577a3c",
+    "src/s013.js": "7f1f239a014713c3",
+    "src/s014.js": "7ac059672fda60e3",
+    "src/s015.js": "400d39cf1181e317",
+    "src/s016.js": "ba1ad46126ebc8d2",
+    "src/s017.js": "3d844fb3e2b451bc"
+  },
+  "diff": {
+    "changedFiles": [
+      "src/s003.js"
+    ],
+    "oldS003": "93894f23f676bb97",
+    "retainedS003": "6393208d76560650"
+  }
+}

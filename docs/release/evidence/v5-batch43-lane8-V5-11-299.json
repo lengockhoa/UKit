@@ -1,0 +1,56 @@
+{
+  "lane": 8,
+  "batch": "b43",
+  "itemId": "V5-11:299",
+  "sentence": "Capture actual candidate, host or environment, inputs, and terminal result when they affect normal update can recover without double-applying or corrupting state.",
+  "textSha16": "049bdb80413dea80",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-21T11:48:47.118Z",
+  "driven": "updateRouteDrive capture + fresh post-recovery re-reads",
+  "drive": {
+    "candidate": {
+      "version": "5.2.83",
+      "atOrAheadOfStamp": true
+    },
+    "host": {
+      "node": "v22.22.1",
+      "platform": "darwin",
+      "arch": "arm64"
+    },
+    "environment": {
+      "registryUrl": "https://registry.npmjs.org/",
+      "registrySource": "npm registry (read-only, real host home)",
+      "homeIsolated": true,
+      "prefixIsolated": true
+    },
+    "inputs": {
+      "predecessor": "5.2.82",
+      "registryLatest": "5.2.83",
+      "registryVersions": 410,
+      "seededRecords": 4,
+      "seededLatencyRows": 4,
+      "settingsRel": ".ukit/storage/config.json",
+      "routeArgs": [
+        "update"
+      ]
+    },
+    "terminal": {
+      "exitCode": 0,
+      "updateMs": 1926,
+      "transition": "Updated: 5.2.82 -> 5.2.83"
+    },
+    "noDoubleApply": true,
+    "noCorruption": {
+      "digestTracesAfter": 2,
+      "settingsMarkerSurvived": true
+    }
+  },
+  "asserted": [
+    "candidate = landed version at/after stamp",
+    "host child facts observed",
+    "inputs: predecessor + registry latest + seed counts + route args",
+    "terminal: exit 0 + measured updateMs + single transition",
+    "no double-apply (inventory identical)",
+    "no corruption (digest + settings fresh re-reads)"
+  ]
+}
