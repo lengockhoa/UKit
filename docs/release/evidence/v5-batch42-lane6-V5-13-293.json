@@ -1,0 +1,32 @@
+{
+  "item": "V5-13:293",
+  "workstream": "V5-13",
+  "batch": "b42",
+  "lane": 6,
+  "class": "measure",
+  "sentenceSha16": "e93253f474e99f24",
+  "recordedAt": "2026-12-21T06:49:56.354Z",
+  "record": {
+    "drives": [
+      "cliDrive",
+      "parityDrive"
+    ],
+    "cli": {
+      "counts": {
+        "files": 307,
+        "symbols": 306,
+        "imports": 306
+      },
+      "artifactItems": 307,
+      "stdoutSample": "[ukit:index:build] completed | root: /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b42-lane6-5E3HMK/b42l6-cli-tree-5GjDTj | files: 307 | symbols: 306 | imports: 306 | tests-map: 305",
+      "nativeBackend": "UKIT_NATIVE_BIN=/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b42-lane6-Pp7sK3/b42l6-native-proj-WQsYtq/.claude/ukit/native/ukit-native"
+    },
+    "diagnostic": {
+      "decision": {
+        "decision": "keep-js",
+        "reason": "parity holds but no material (>=2x) win on the fixture scale"
+      },
+      "caveatsCount": 5
+    }
+  }
+}

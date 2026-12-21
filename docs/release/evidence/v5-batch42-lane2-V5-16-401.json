@@ -1,0 +1,88 @@
+{
+  "schemaVersion": 1,
+  "batch": "b42",
+  "lane": 2,
+  "workstream": "V5-16",
+  "requirement": "V5-16:401",
+  "sentence": "[Verify Test performance engineering] Prove equivalent required outcomes with lower time or resource cost at the actual support level claimed by this workstream.",
+  "sentenceSha16": "56b67d0f18277572",
+  "commit": "7af4344bbaa89aff200d0fa4f682e00236501f00",
+  "recordedAt": "2026-12-21T06:47:06.822Z",
+  "claimedLevel": {
+    "statement": "equivalent required outcomes (same index symbols/imports, identical discovery parity) with lower cold full-build wall time, on this host platform over this worktree repo, a real standalone crate fixture and the shipped labeled parity fixture",
+    "provenHere": [
+      "cold full-build wall clock (median of 3, this worktree repo, recorded by the trace run)",
+      "fixture index-build equivalence (standalone crate, both backends, real build-index drive)",
+      "discovery parity (shipped labeled parity fixture, real native-parity drive)"
+    ],
+    "notProvenHere": [
+      "other platforms/architectures (single host drive)",
+      "small-input crossover (the trace run records it UNKNOWN, not measured)",
+      "warm-cache behavior beyond the recorded runs"
+    ]
+  },
+  "runOutput": {
+    "kind": "run-output",
+    "indexEquivalence": {
+      "bothExitZero": true,
+      "symbolsEqual": true,
+      "importsEqual": true,
+      "symbols": 4,
+      "imports": 1
+    },
+    "lowerCost": {
+      "jsMedianMs": 4836,
+      "nativeMedianMs": 3728,
+      "speedup": 1.3,
+      "runs": 3
+    },
+    "parityIdentical": true
+  },
+  "verdict": {
+    "verified": true,
+    "why": "every run-output check green"
+  },
+  "negativeControl": {
+    "planOnly": {
+      "kind": "plan",
+      "verdict": {
+        "verified": false,
+        "why": "no real run output bound (plan-only claim)"
+      }
+    }
+  },
+  "trace": {
+    "artifact": "native-rust-trace.json",
+    "coldBuildWallMs": {
+      "runs": 3,
+      "jsMedianMs": 4836,
+      "nativeMedianMs": 3728,
+      "speedup": 1.3
+    },
+    "cargoFixtures": {
+      "standalone": {
+        "cargoBuildExit": 0,
+        "cargoTestExit": 0,
+        "cargoTestsPassed": 3,
+        "cargoLockPresent": true
+      },
+      "workspace": {
+        "cargoBuildExit": 0,
+        "cargoTestExit": 0,
+        "cargoTestsPassed": 1,
+        "cargoLockPresent": true
+      },
+      "mixed": {
+        "cargoBuildExit": 0,
+        "cargoTestExit": 0,
+        "cargoTestsPassed": 1,
+        "cargoLockPresent": true
+      }
+    }
+  },
+  "drives": [
+    "node scripts/bench/native-rust-trace.mjs --out <shared> --skip-bench --runs 3",
+    "node template_project/.claude/ukit/index/build-index.mjs --root <standalone crate fixture> (UKIT_NATIVE=0, then UKIT_NATIVE_BIN=<host prebuilt>)",
+    "node scripts/bench/native-parity.mjs --runs 2 --out <artifact>"
+  ]
+}

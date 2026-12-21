@@ -1,0 +1,47 @@
+{
+  "row": "V5-15:257",
+  "batch": "b42",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Compare the intended and observed operation counts or side effects for project and master binding where duplication is a meaningful risk.",
+  "textSha16": "7b1841e9a32c46db",
+  "evidenceRef": "tests/trace/b42/helpers-lane5.js",
+  "recordedAt": "2026-12-21T06:49:58.536Z",
+  "bindingCounts": {
+    "project": {
+      "invocations": 2,
+      "manual": 2,
+      "outcomes": 2
+    },
+    "home": {
+      "invocations": 1,
+      "outcomes": 1
+    },
+    "both": {
+      "invocations": 1,
+      "manual": 1,
+      "outcomes": 1
+    },
+    "noDuplication": true
+  },
+  "stageOff": {
+    "invocations": 2,
+    "manualCount": 2,
+    "outcomeCount": 0,
+    "wallMs": [
+      118.46974999999975,
+      117.49216700000034
+    ]
+  },
+  "stageOnProject": {
+    "invocations": 2,
+    "manualCount": 2,
+    "outcomeCount": 2,
+    "verdict": "rejected",
+    "source": "ukit-feedback",
+    "wallMs": [
+      121.32170799999994,
+      120.81012500000043
+    ]
+  }
+}

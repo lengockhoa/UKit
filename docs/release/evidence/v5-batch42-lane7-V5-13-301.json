@@ -1,0 +1,46 @@
+{
+  "item": "V5-13:301",
+  "batch": "b42",
+  "lane": 7,
+  "class": "measure",
+  "recordedAt": "2026-12-21T06:44:22.989Z",
+  "host": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v22.22.1",
+    "cpus": 10,
+    "osRelease": "24.2.0"
+  },
+  "gates": {
+    "noBaseline": {
+      "allowed": false,
+      "missing": [
+        "reproducible baseline (at least two recorded runs)"
+      ]
+    },
+    "noBottleneck": {
+      "allowed": false,
+      "missing": [
+        "bottleneck strip observed on the task trace"
+      ]
+    },
+    "allowed": {
+      "allowed": true,
+      "missing": []
+    }
+  },
+  "comparison": {
+    "verdict": "slower",
+    "deltaPct": 2.8,
+    "baselineMs": 11.908958000000002,
+    "candidateMs": 12.240979499999998,
+    "baselineRef": "b42-lane7:op-source-cold",
+    "candidateRef": "b42-lane7:op-installed-cold",
+    "reasons": []
+  },
+  "medians": {
+    "source": 11.908958000000002,
+    "installed": 12.240979499999998
+  },
+  "digestParity": true
+}

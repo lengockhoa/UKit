@@ -1,0 +1,34 @@
+{
+  "lane": 8,
+  "itemId": "V5-19:282",
+  "sentence": "Exercise a real background job followed by a supported terminal event.",
+  "textSha16": "c4bb0b64a29dabd5",
+  "recordedAt": "2026-12-21T06:47:12.810Z",
+  "kind": "background-job-terminal-record",
+  "realBackgroundJob": {
+    "command": "node -e console.log(\"B42JOB:RUNNING\")",
+    "exitCode": 0,
+    "stdoutMark": "B42JOB:RUNNING"
+  },
+  "liveReceipt": {
+    "pendingBefore": true,
+    "pendingIdsBefore": [
+      "jB42Running",
+      "jB42Running"
+    ]
+  },
+  "terminalEvent": {
+    "trace": "tr-b42-term",
+    "records": [
+      "rec-t0",
+      "rec-t1"
+    ],
+    "validatorGated": true,
+    "foldJobId": "jB42Running",
+    "foldJobFinalStatus": "completed"
+  },
+  "observed": {
+    "pendingIdsAfter": [],
+    "digestTracesAfter": 3
+  }
+}

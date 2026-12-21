@@ -1,0 +1,18 @@
+{
+  "row": "V5-15:094",
+  "batch": "b42",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Use a credible measured comparison when selecting a new primitive for actual defects, entry points, and canonical owner.",
+  "textSha16": "541535b1485b0420",
+  "evidenceRef": "tests/trace/b42/helpers-lane5.js",
+  "recordedAt": "2026-12-21T06:49:58.534Z",
+  "chosen": "repo-copy",
+  "repoMedianMs": 125.29556250000007,
+  "installedMedianMs": 130.00785400000007,
+  "canonicalOwner": "/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/bin/ukit",
+  "refusal": [
+    "end-to-end proof missing",
+    "total elapsed time not measured"
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "item": "V5-17:411",
+  "workstream": "V5-17",
+  "lane": "b42-lane1",
+  "class": "report",
+  "sentence": "Distinguish supported live observation from controlled replay when reporting actionable retrieval diagnosis without raw sensitive disclosure.",
+  "textSha16": "dad77ef562b10098",
+  "commit": "7af4344bbaa89aff200d0fa4f682e00236501f00",
+  "recordedAt": "2026-12-21T06:39:45.617Z",
+  "liveObservation": {
+    "label": "live-observation",
+    "surface": "ukit memory recall --explain --json (real CLI child process, installed consumer)",
+    "exitStatus": 0,
+    "returned": 1,
+    "topHitId": "mem_812f91e2a567",
+    "excluded": {
+      "byReason": {
+        "status": 1
+      },
+      "idsByReason": {},
+      "forgottenOrArchived": 1,
+      "supersededCount": 0,
+      "superseded": []
+    },
+    "noRawTmpPath": true,
+    "noPlantedSecret": true,
+    "forgottenIdAbsent": true,
+    "plantedSecretNote": "raw secret + absolute tmp path planted directly in records.json (write-guard bypass fixture); the diagnosis must sanitize them"
+  },
+  "controlledReplay": {
+    "label": "controlled-replay-fixture",
+    "surface": ".claude/ukit/runtime/memory-recall.mjs recallForHook over fixture docs/MEMORY.md",
+    "ranked": 1,
+    "topProvenance": "docs/MEMORY.md:1",
+    "abstained": false
+  },
+  "labels": [
+    "live-observation",
+    "controlled-replay-fixture"
+  ],
+  "distinctSurfaces": true
+}

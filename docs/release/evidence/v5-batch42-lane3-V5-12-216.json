@@ -1,0 +1,67 @@
+{
+  "item": "V5-12:216",
+  "workstream": "V5-12",
+  "sentence": "Use a credible measured comparison when selecting a new primitive for integrated candidate, release gate, and consumer steps.",
+  "surface": "generated sha256 worker driver in three real node child processes compared by scripts/bench/speed-compare.mjs chooseApproach",
+  "drove": {
+    "fixtureBytes": 1048576,
+    "passes": 20,
+    "expectedDigest": "9f28b8f03eb573560ef347b2695e0d944b0695229d1e18a24e77e9fbae564c69",
+    "brokenProofBasis": "the broken option runs the skipped-verification variant at passes=1: zero hash passes leave an empty output, so its end-to-end proof genuinely fails on the recorded result",
+    "options": [
+      {
+        "name": "per-call",
+        "isolatedMs": 8.73,
+        "totalMs": 29.287,
+        "endToEndProof": "pass"
+      },
+      {
+        "name": "batch",
+        "isolatedMs": 6.955,
+        "totalMs": 27.159,
+        "endToEndProof": "pass"
+      },
+      {
+        "name": "batch-broken",
+        "isolatedMs": 0.15,
+        "totalMs": 20.156,
+        "endToEndProof": "fail"
+      }
+    ],
+    "chosen": "batch",
+    "rows": [
+      {
+        "name": "per-call",
+        "isolatedMs": 8.73,
+        "totalMs": 29.286707999999976,
+        "eligible": true,
+        "why": [
+          "slower end to end (29.286707999999976 ms vs 27.159457999999972 ms)"
+        ]
+      },
+      {
+        "name": "batch",
+        "isolatedMs": 6.954875000000001,
+        "totalMs": 27.159457999999972,
+        "eligible": true,
+        "why": []
+      },
+      {
+        "name": "batch-broken",
+        "isolatedMs": 0.15016699999999972,
+        "totalMs": 20.155915999999934,
+        "eligible": false,
+        "why": [
+          "end-to-end proof fail"
+        ]
+      }
+    ],
+    "looksFasterButLost": [
+      "batch-broken"
+    ]
+  },
+  "prerequisites": [
+    "Recorded benchmark comparison."
+  ],
+  "recordedAt": "2026-12-21T06:44:29.490Z"
+}

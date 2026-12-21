@@ -1,0 +1,39 @@
+{
+  "item": "V5-13:272",
+  "workstream": "V5-13",
+  "batch": "b42",
+  "lane": 6,
+  "class": "measure",
+  "sentenceSha16": "8a3c72322866af53",
+  "recordedAt": "2026-12-21T06:49:56.641Z",
+  "record": {
+    "drives": [
+      "comparisonDrive",
+      "opsDrive"
+    ],
+    "corruptRecovery": {
+      "mode": "full",
+      "reason": "previous-artifacts-unusable"
+    },
+    "disabledRecovery": {
+      "env": "UKIT_NATIVE=0",
+      "nativeResult": "null",
+      "jsFallback": "index-core reference path"
+    },
+    "errors": {
+      "badJson": {
+        "code": "bad-request",
+        "failed": true
+      },
+      "unknownOp": {
+        "code": "unknown-op",
+        "failed": true
+      },
+      "missingRoot": {
+        "code": "root-unavailable",
+        "failed": true
+      }
+    },
+    "tmpScopeRoot": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b42-lane6-WQshv5"
+  }
+}

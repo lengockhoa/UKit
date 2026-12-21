@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "batch": "b42",
+  "lane": 2,
+  "workstream": "V5-16",
+  "requirement": "V5-16:410",
+  "sentence": "Verify that logs, plans, or unsupported predictions are not used in place of equivalent required outcomes with lower time or resource cost.",
+  "sentenceSha16": "bcf7f166d4132ca6",
+  "commit": "7af4344bbaa89aff200d0fa4f682e00236501f00",
+  "recordedAt": "2026-12-21T06:47:06.890Z",
+  "observedEvidence": {
+    "kind": "run-output",
+    "command": "node scripts/native/bench-hash.mjs <git-inited mixed fixture> --runs 3 (with UKIT_NATIVE_BIN=<host prebuilt>)",
+    "measured": {
+      "jsMedianMs": 0.2,
+      "nativeMedianMs": 1.5,
+      "speedup": 0.13,
+      "files": 6,
+      "nativeAnswered": 6,
+      "mismatches": 0
+    },
+    "observedAt": "2026-12-21T06:47:06.889Z"
+  },
+  "rejectedSubstitutes": [
+    {
+      "substitute": "plan",
+      "kind": "plan",
+      "accepted": false
+    },
+    {
+      "substitute": "prediction",
+      "kind": "prediction",
+      "accepted": false
+    },
+    {
+      "substitute": "logs",
+      "kind": "logs",
+      "accepted": false
+    }
+  ],
+  "measurementDiscipline": {
+    "smallInputCrossoverRecordedAs": "UNKNOWN",
+    "warmupNote": "first run of each op is discarded (OS file cache warm); cold-cache runs are UNKNOWN (not measured)",
+    "rationaleCitesMeasuredMs": true
+  },
+  "trace": {
+    "artifact": "native-rust-trace.json"
+  }
+}

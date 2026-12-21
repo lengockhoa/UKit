@@ -1,0 +1,45 @@
+{
+  "lane": 8,
+  "itemId": "V5-19:287",
+  "sentence": "Identify the concrete next action directly from trusted scope and state.",
+  "textSha16": "8481c50e793a4315",
+  "recordedAt": "2026-12-21T06:47:13.952Z",
+  "kind": "next-action-record",
+  "scope": {
+    "goal": "G-b42-obs",
+    "flag": "--goal"
+  },
+  "nextAction": {
+    "id": "jB42Fresh",
+    "status": "pending",
+    "source": "goal-fold running receipt (trusted state)"
+  },
+  "scopedEntries": [
+    {
+      "kind": "job",
+      "id": "jB42Fresh",
+      "status": "pending"
+    },
+    {
+      "kind": "job",
+      "id": "jB42Stale",
+      "status": "stale",
+      "ageMin": 420
+    },
+    {
+      "kind": "job",
+      "id": "jB42Fresh",
+      "status": "pending"
+    },
+    {
+      "kind": "job",
+      "id": "jB42Stale",
+      "status": "stale",
+      "ageMin": 420
+    }
+  ],
+  "plantedControl": {
+    "leakedGhost": false,
+    "leakedFakeVersion": false
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "lane": 8,
+  "itemId": "V5-19:283",
+  "sentence": "Exercise a legitimate review and inspect candidate-linked disposition.",
+  "textSha16": "f2c2ac69024f0deb",
+  "recordedAt": "2026-12-21T06:47:13.045Z",
+  "kind": "review-disposition-record",
+  "bundle": {
+    "dir": "proj-315fb8b336ad",
+    "digestNames": [
+      "digest-174950f87d0f5e27.md",
+      "digest-9a47c079ad404c32.md"
+    ],
+    "failedDigestNames": [
+      "digest-9a47c079ad404c32.md"
+    ],
+    "recordTraceRefs": 7,
+    "pseudonymousRefs": true,
+    "redactionVersion": "df-redact-7"
+  },
+  "review": {
+    "importPristine": {
+      "exitCode": 0,
+      "stdout": "import: ok files=5 records=7 untrusted_prose=true injection_signals=0"
+    },
+    "importTampered": {
+      "exitCode": 2,
+      "stdout": "import: checksum_mismatch",
+      "tampering": "extra record line appended — file hash no longer matches the manifest"
+    }
+  }
+}

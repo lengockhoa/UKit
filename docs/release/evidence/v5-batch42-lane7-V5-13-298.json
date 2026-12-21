@@ -1,0 +1,38 @@
+{
+  "item": "V5-13:298",
+  "batch": "b42",
+  "lane": 7,
+  "class": "measure",
+  "recordedAt": "2026-12-21T06:44:22.981Z",
+  "host": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v22.22.1",
+    "cpus": 10,
+    "osRelease": "24.2.0"
+  },
+  "mutation": {
+    "source": {
+      "changed": [
+        "src/s003.js"
+      ],
+      "unaffectedUnchanged": true
+    },
+    "installed": {
+      "changed": [
+        "src/s003.js"
+      ],
+      "unaffectedUnchanged": true
+    }
+  },
+  "reproduction": {
+    "reproduced": true,
+    "devPct": 1.4,
+    "reason": null
+  },
+  "recordComplete": true,
+  "medians": {
+    "source": 11.908958000000002,
+    "installed": 12.240979499999998
+  }
+}

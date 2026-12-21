@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "batch": "b42",
+  "lane": 2,
+  "workstream": "V5-16",
+  "requirement": "V5-16:411",
+  "sentence": "Distinguish supported live observation from controlled replay when reporting equivalent required outcomes with lower time or resource cost.",
+  "sentenceSha16": "8930d32ac701d102",
+  "commit": "7af4344bbaa89aff200d0fa4f682e00236501f00",
+  "recordedAt": "2026-12-21T06:47:06.892Z",
+  "report": [
+    {
+      "observation": "live",
+      "subject": "cold full-build wall clock over this worktree repo (the real source tree the drives ran on)",
+      "root": "/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21",
+      "measured": {
+        "runs": 3,
+        "jsMedianMs": 4836,
+        "nativeMedianMs": 3728,
+        "speedup": 1.3
+      },
+      "distinguishes": "the measured root is the actual worktree source tree, rebuilt from a removed cache; not a fixed fixture"
+    },
+    {
+      "observation": "controlled-replay-fixture",
+      "subject": "native vs JS discovery on the shipped labeled parity fixture",
+      "root": "/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/tests/fixtures/native-parity",
+      "measured": {
+        "jsExactCorrect": 9,
+        "nativeExactCorrect": 9,
+        "identical": true
+      },
+      "distinguishes": "the measured root is a fixed, labeled fixture replayed under the harness; its file set is pinned by labels.json"
+    }
+  ],
+  "labelVocabulary": [
+    "live",
+    "controlled-replay-fixture"
+  ],
+  "negativeControl": {
+    "unlabeledEntryRejected": true
+  },
+  "drives": [
+    "node scripts/bench/native-rust-trace.mjs --out <shared> --skip-bench --runs 3 (live: this worktree repo)",
+    "node scripts/bench/native-parity.mjs --runs 2 --out <artifact> (controlled replay: tests/fixtures/native-parity)"
+  ]
+}

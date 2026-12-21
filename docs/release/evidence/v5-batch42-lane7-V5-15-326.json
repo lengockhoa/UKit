@@ -1,0 +1,73 @@
+{
+  "item": "V5-15:326",
+  "batch": "b42",
+  "lane": 7,
+  "class": "measure",
+  "recordedAt": "2026-12-21T06:44:22.978Z",
+  "host": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v22.22.1",
+    "cpus": 10,
+    "osRelease": "24.2.0"
+  },
+  "record": {
+    "complete": true,
+    "elapsedTime": {
+      "verdict": "slower",
+      "deltaPct": 1.2,
+      "baselineMs": 11.8532705,
+      "candidateMs": 11.998374499999999,
+      "baselineRef": "b42-lane7:op-source-cold",
+      "candidateRef": "b42-lane7:op-installed-cold",
+      "reasons": []
+    },
+    "resourceMetrics": [
+      {
+        "metric": "peakRssBytes",
+        "baseline": 53608448,
+        "candidate": 54165504,
+        "deltaPct": 1,
+        "direction": "higher"
+      },
+      {
+        "metric": "cpuUserMs",
+        "baseline": 28.005,
+        "candidate": 28.074,
+        "deltaPct": 0.2,
+        "direction": "higher"
+      },
+      {
+        "metric": "cpuSystemMs",
+        "baseline": 7.433,
+        "candidate": 6.745,
+        "deltaPct": -9.3,
+        "direction": "lower"
+      }
+    ],
+    "repeatedWorkTotals": {
+      "baseline": 37,
+      "candidate": 37
+    }
+  },
+  "liveCapture": {
+    "kind": "resource-usage",
+    "peakRssBytes": 54181888,
+    "cpuUserMs": 27.511,
+    "cpuSystemMs": 6.865,
+    "operationRef": "b42-lane7:op-live-parent-capture"
+  },
+  "variabilitySource": {
+    "n": 2,
+    "median": 11.8532705,
+    "min": 11.788916,
+    "max": 11.917625000000001,
+    "spreadPct": 1.1,
+    "status": "stable",
+    "prerequisite": null
+  },
+  "medians": {
+    "source": 11.8532705,
+    "installed": 11.998374499999999
+  }
+}

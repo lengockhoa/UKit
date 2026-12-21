@@ -1,0 +1,27 @@
+{
+  "lane": 8,
+  "itemId": "V5-19:284",
+  "sentence": "Reproduce an eligible resource or quota delay.",
+  "textSha16": "93a5870bf9306b9c",
+  "recordedAt": "2026-12-21T06:47:13.394Z",
+  "kind": "delay-reproduction-record",
+  "supportLag": {
+    "backdatedTo": "2026-12-20T23:47:13.046Z",
+    "observedMs": 25200114,
+    "windowHours": [
+      6,
+      8
+    ]
+  },
+  "stalledReceipt": {
+    "id": "jB42Stale",
+    "status": "stale",
+    "ageMin": 420,
+    "horizonMs": 21600000
+  },
+  "control": {
+    "id": "jB42Fresh",
+    "status": "pending"
+  },
+  "textLine": "  stale job jB42Stale running 420min with no end receipt — check the host task before any retry"
+}

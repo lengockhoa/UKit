@@ -1,0 +1,24 @@
+{
+  "writtenAt": "2026-12-21T06:48:11.625Z",
+  "lane": "lane4",
+  "batch": "b42",
+  "item": "V5-08:132",
+  "file": "lane4-measure-b",
+  "master": "Use actual workflow impact to decide whether extra caching, configuration, or abstraction helps session takeover and fencing.",
+  "title": "V5-08:132 — Use actual workflow impact to decide whether extra caching, configuration, or abstraction helps session takeover and fencing. — driven: session takeover and fencing measured via real decision-lease held reuse vs re-decide continuations",
+  "drive": "real decision-lease takeover probe: five continuations with vs without the held lease + fencing refusal",
+  "takeover": {
+    "withLeaseRemote": 0,
+    "withoutLeaseRemote": 5,
+    "withLeaseWallMs": 0.002666000000004942,
+    "withoutLeaseWallMs": 19.589083,
+    "fencingThrows": true,
+    "verdict": "less-duplicate-work",
+    "chosen": "lease-held-reuse"
+  },
+  "environment": {
+    "host": "MacMini-2.local|darwin|node-22.22.1",
+    "commit": "7af4344bbaa89aff200d0fa4f682e00236501f00",
+    "node": "22.22.1"
+  }
+}

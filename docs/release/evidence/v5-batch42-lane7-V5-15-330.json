@@ -1,0 +1,45 @@
+{
+  "item": "V5-15:330",
+  "batch": "b42",
+  "lane": 7,
+  "class": "measure",
+  "recordedAt": "2026-12-21T06:44:22.978Z",
+  "host": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v22.22.1",
+    "cpus": 10,
+    "osRelease": "24.2.0"
+  },
+  "time": {
+    "status": "measured",
+    "claim": "packed installed copy vs source for the identical 18-file discover+strip workload",
+    "result": {
+      "verdict": "slower",
+      "deltaPct": 1.2,
+      "baselineMs": 11.8532705,
+      "candidateMs": 11.998374499999999,
+      "baselineRef": "b42-lane7:op-source-cold",
+      "candidateRef": "b42-lane7:op-installed-cold",
+      "reasons": []
+    }
+  },
+  "inventories": {
+    "parity": true,
+    "added": [],
+    "lost": []
+  },
+  "partition": {
+    "included": [
+      "b42-lane7:op-source-cold",
+      "b42-lane7:op-installed-cold"
+    ],
+    "excluded": [
+      {
+        "operationRef": "b42-lane7:op-other-workload",
+        "rationale": "materially different workload: command"
+      }
+    ]
+  },
+  "recordComplete": true
+}

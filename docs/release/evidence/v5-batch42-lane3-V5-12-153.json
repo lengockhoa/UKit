@@ -1,0 +1,58 @@
+{
+  "item": "V5-12:153",
+  "workstream": "V5-12",
+  "sentence": "Establish measured system improvement with equivalent behavior and failure semantics as observable proof for this workstream on the candidate it affects.",
+  "surface": "generated sha256 worker driver run in real node child processes (per-call and batch modes) compared through scripts/bench/speed-compare.mjs gates",
+  "drove": {
+    "fixtureBytes": 2097152,
+    "passes": 40,
+    "readCalls": {
+      "baseline": [
+        40,
+        40
+      ],
+      "candidate": [
+        1,
+        1
+      ]
+    },
+    "outputsEqual": true,
+    "digest": "c406296b30d433e27c08e2989ad557c7e9ae7825d1bea14c42aa4ef53c9e8a9d",
+    "failureSemantics": {
+      "exitCode": 2,
+      "marker": "b42-worker: missing input fixture",
+      "equalOnBothModes": true
+    }
+  },
+  "measured": {
+    "baselineSamplesMs": [
+      34.455,
+      34.174
+    ],
+    "candidateSamplesMs": [
+      25.65,
+      27.006
+    ],
+    "verdict": "faster",
+    "deltaPct": -23.3,
+    "baselineMs": 34.3145835,
+    "candidateMs": 26.328021,
+    "fair": true,
+    "speedClaim": {
+      "status": "measured",
+      "result": {
+        "verdict": "faster",
+        "deltaPct": -23.3,
+        "baselineMs": 34.3145835,
+        "candidateMs": 26.328021,
+        "baselineRef": "b42-lane3:153:per-call-baseline",
+        "candidateRef": "b42-lane3:153:batch-candidate",
+        "reasons": []
+      }
+    }
+  },
+  "prerequisites": [
+    "measured/verified proof record on the candidate"
+  ],
+  "recordedAt": "2026-12-21T06:44:29.029Z"
+}

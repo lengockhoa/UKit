@@ -1,0 +1,29 @@
+{
+  "lane": 8,
+  "itemId": "V5-11:272",
+  "sentence": "Use authorized scoped test fixtures for mutation, failure injection, or recovery along installed managed assets and user state.",
+  "textSha16": "85b9bedc4d4f8ced",
+  "recordedAt": "2026-12-21T06:56:17.283Z",
+  "kind": "mutation-recovery-record",
+  "fixture": {
+    "records": 2,
+    "validatorGated": true
+  },
+  "obsFile": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b42-lane8-MyFMv2/b42-project-mutation-U15yp1/.ukit/storage/observability/segments/active.jsonl",
+  "baseline": {
+    "recordsRead": 2,
+    "readGaps": 0
+  },
+  "injection": {
+    "corruptLine": "{\"corrupt-b42-truncated",
+    "readGapsAfter": 1
+  },
+  "recovery": {
+    "readGapsAfter": 0,
+    "recordsRead": 2
+  },
+  "memory": {
+    "addedVia": "ukit memory --user add",
+    "store": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b42-lane8-MyFMv2/b42-home-exact-SRVY4J/.ukit/storage/memory/v2/records.json"
+  }
+}

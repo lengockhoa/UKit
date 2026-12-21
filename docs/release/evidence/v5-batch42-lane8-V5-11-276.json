@@ -1,0 +1,39 @@
+{
+  "lane": 8,
+  "itemId": "V5-11:276",
+  "sentence": "Capture actual candidate, host or environment, inputs, and terminal result when they affect safe planned operations with user settings, Skills, memory, and task state preserved.",
+  "textSha16": "aa4dea4624411d3d",
+  "recordedAt": "2026-12-21T06:56:21.941Z",
+  "kind": "capture-record",
+  "candidate": "5.2.83",
+  "host": {
+    "node": "22.22.1",
+    "platform": "darwin",
+    "arch": "arm64",
+    "isolatedHome": true,
+    "isolatedPrefix": true,
+    "realHostHomeUntouched": true
+  },
+  "inputs": {
+    "predecessor": "5.2.82",
+    "registry": {
+      "latest": "5.2.83",
+      "versions": 410,
+      "source": "npm registry (read-only, real host home)"
+    },
+    "seededRecords": 4,
+    "settingsMarker": "b42-earlier-settings",
+    "route": "ukit update --no-install over the real npm registry"
+  },
+  "terminal": {
+    "exitCode": 0,
+    "updateMs": 1653,
+    "transition": "Updated: 5.2.82 -> 5.2.83",
+    "resumeTail": "o refresh (`ukit advisor install` adds it)\n[UKit] Update complete — UKit 5.2.83. Skipped project refresh (--no-install)."
+  },
+  "preserved": {
+    "settingsBytesIdentical": true,
+    "taskStatePending": true,
+    "skillsSeeded": true
+  }
+}

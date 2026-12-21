@@ -1,0 +1,66 @@
+{
+  "writtenAt": "2026-12-21T06:48:11.147Z",
+  "lane": "lane4",
+  "batch": "b42",
+  "item": "V5-14:419",
+  "file": "lane4-measure-b",
+  "master": "Check the behavior of decision timing and owner interaction counts for a material input or capability variation covered by its contract.",
+  "title": "V5-14:419 — Check the behavior of decision timing and owner interaction counts for a material input or capability variation covered by its contract. — driven: decision timing and owner interaction counts checked across real contract variations of the decision client",
+  "drive": "real decision client variations: state-too-large, no-transport, disabled, endpoint-unconfigured, empty-batch, max-batch-questions; timing medians",
+  "variation": {
+    "stateTooLarge": {
+      "status": "invalid",
+      "fallbackCode": "state-too-large"
+    },
+    "noTransport": {
+      "status": "unsupported",
+      "fallbackCode": "no-transport"
+    },
+    "disabled": {
+      "status": "unavailable",
+      "fallbackCode": "decision-plane-disabled"
+    },
+    "decisionKeyUnconfigured": {
+      "status": "unavailable",
+      "fallbackCode": "decision-key-unconfigured"
+    },
+    "emptyBatch": {
+      "status": "invalid",
+      "fallbackCode": "empty-batch"
+    },
+    "maxBatchQuestions": {
+      "status": "unsupported",
+      "fallbackCode": "max-batch-questions"
+    },
+    "timing": {
+      "modelMedianMs": 14.178625000000011,
+      "refusalMedianMs": 0.02018750000002001,
+      "modelSamples": [
+        13.500957999999969,
+        14.24899999999991,
+        12.81133299999999,
+        14.178625000000011,
+        13.911875000000009,
+        14.209125000000085,
+        14.215125000000057
+      ],
+      "refusalSamples": [
+        0.05475000000001273,
+        0.02158299999996416,
+        0.01879200000007586,
+        0.17037499999992178,
+        0.012000000000057298,
+        0.009084000000029846
+      ]
+    },
+    "gatewayTransports": {
+      "modelProbes": 7,
+      "refusalProbes": 0
+    }
+  },
+  "environment": {
+    "host": "MacMini-2.local|darwin|node-22.22.1",
+    "commit": "7af4344bbaa89aff200d0fa4f682e00236501f00",
+    "node": "22.22.1"
+  }
+}

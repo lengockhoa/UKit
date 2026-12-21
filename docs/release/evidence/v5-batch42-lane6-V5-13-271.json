@@ -1,0 +1,440 @@
+{
+  "item": "V5-13:271",
+  "workstream": "V5-13",
+  "batch": "b42",
+  "lane": 6,
+  "class": "measure",
+  "sentenceSha16": "a0e75c84805f3c96",
+  "recordedAt": "2026-12-21T06:49:56.640Z",
+  "record": {
+    "drives": [
+      "comparisonDrive",
+      "opsDrive",
+      "parityDrive"
+    ],
+    "comparison": {
+      "kind": "measured-comparison-record",
+      "domain": "native-replacement-performance-tradeoffs",
+      "workload": {
+        "command": "absorb a real 2-file source change into the code index of the identical fixture tree both ways: full-rebuild fallback (buildCodeIndex changedFiles=null) vs hinted incremental update (buildCodeIndex changedFiles=[the changed paths]); every run is a real build through template_project/.claude/ukit/index/lib/index-core.mjs in its own child process",
+        "testScope": "template_project/.claude/ukit/index/lib/index-core.mjs buildCodeIndex (incremental fast path vs bounded full path)",
+        "inputFixture": "temp fixture tree with 307 tracked files (fixed deterministic builder, builder digest db7ee714722d5eb3467f52b7b2077f69ef705a423b1239724a631b36cd44cae2); change set: the same 2 gen files content-advanced before every sample",
+        "outputObligations": [
+          "the small-change update overhead stays bounded: the hinted incremental update never exceeds the full-rebuild cost at the same change set",
+          "incremental output stays equivalent to a clean full rebuild (no stale hits, no unrelated rebuild)",
+          "elapsed time + resource usage measured per side in its own child process",
+          "requirement V5-13:280 intended vs observed operation counts recorded on both sides"
+        ]
+      },
+      "treeRels": 307,
+      "builderDigest": "db7ee714722d5eb3467f52b7b2077f69ef705a423b1239724a631b36cd44cae2",
+      "smallSet": [
+        "src/gen/f00.js",
+        "src/gen/f01.js"
+      ],
+      "coldFullMs": 336.813667,
+      "samplesMs": {
+        "full": [
+          117.60541599999999,
+          106.43983300000001
+        ],
+        "incremental": [
+          87.251416,
+          92.60041700000001
+        ]
+      },
+      "medians": {
+        "full": 112.0226245,
+        "incremental": 89.9259165,
+        "coldFull": 336.813667
+      },
+      "childCounts": {
+        "full": {
+          "buildInvocations": 1,
+          "discoveryRuns": 1,
+          "changedHints": 0
+        },
+        "incremental": {
+          "buildInvocations": 1,
+          "discoveryRuns": 0,
+          "changedHints": 2
+        }
+      },
+      "fair": true,
+      "fairReasons": [],
+      "time": {
+        "status": "measured",
+        "verdict": "faster",
+        "deltaPct": -19.7,
+        "baselineMs": 112.0226245,
+        "candidateMs": 89.9259165
+      },
+      "resource": {
+        "status": "measured",
+        "metrics": [
+          {
+            "metric": "peakRssBytes",
+            "baseline": 79118336,
+            "candidate": 79511552,
+            "deltaPct": 0.5,
+            "direction": "higher"
+          },
+          {
+            "metric": "cpuUserMs",
+            "baseline": 116.551,
+            "candidate": 112.701,
+            "deltaPct": -3.3,
+            "direction": "lower"
+          },
+          {
+            "metric": "cpuSystemMs",
+            "baseline": 19.099,
+            "candidate": 17.867,
+            "deltaPct": -6.5,
+            "direction": "lower"
+          }
+        ],
+        "baselineRef": "op:idx-full-rebuild",
+        "candidateRef": "op:idx-incremental"
+      },
+      "repeatedWork": {
+        "status": "measured",
+        "verdict": "less-duplicate-work",
+        "totals": {
+          "baseline": 307,
+          "candidate": 2
+        },
+        "rows": [
+          {
+            "op": "parsedCodeFiles",
+            "baseline": 307,
+            "candidate": 2,
+            "delta": -305
+          }
+        ]
+      },
+      "comparison": {
+        "kind": "measured-comparison-record",
+        "gates": {
+          "elapsedTime": {
+            "status": "measured",
+            "gate": null,
+            "claim": "the hinted incremental update of a 2-file source change is cheaper end to end than the full-rebuild fallback over the identical tree",
+            "result": {
+              "verdict": "faster",
+              "deltaPct": -19.7,
+              "baselineMs": 112.0226245,
+              "candidateMs": 89.9259165,
+              "baselineRef": "op:idx-full-rebuild",
+              "candidateRef": "op:idx-incremental",
+              "reasons": []
+            },
+            "metrics": null,
+            "rows": null,
+            "totals": null,
+            "verdict": "faster",
+            "baselineRef": null,
+            "candidateRef": null
+          },
+          "resourceUsage": {
+            "status": "measured",
+            "gate": "resource-usage",
+            "claim": "the hinted incremental update stays within a bounded resource envelope vs the full-rebuild fallback (peak RSS + CPU time from the children own process.resourceUsage())",
+            "result": null,
+            "metrics": [
+              {
+                "metric": "peakRssBytes",
+                "baseline": 79118336,
+                "candidate": 79511552,
+                "deltaPct": 0.5,
+                "direction": "higher"
+              },
+              {
+                "metric": "cpuUserMs",
+                "baseline": 116.551,
+                "candidate": 112.701,
+                "deltaPct": -3.3,
+                "direction": "lower"
+              },
+              {
+                "metric": "cpuSystemMs",
+                "baseline": 19.099,
+                "candidate": 17.867,
+                "deltaPct": -6.5,
+                "direction": "lower"
+              }
+            ],
+            "rows": null,
+            "totals": null,
+            "verdict": null,
+            "baselineRef": "op:idx-full-rebuild",
+            "candidateRef": "op:idx-incremental"
+          },
+          "repeatedWork": {
+            "status": "measured",
+            "gate": "repeated-work",
+            "claim": "the small-change path does strictly less duplicate re-parse work than the full-rebuild fallback (the cold rebuild, where no artifact is reusable) at the identical change set",
+            "result": null,
+            "metrics": null,
+            "rows": [
+              {
+                "op": "parsedCodeFiles",
+                "baseline": 307,
+                "candidate": 2,
+                "delta": -305
+              }
+            ],
+            "totals": {
+              "baseline": 307,
+              "candidate": 2
+            },
+            "verdict": "less-duplicate-work",
+            "baselineRef": "op:idx-full-rebuild",
+            "candidateRef": "op:idx-incremental"
+          }
+        },
+        "complete": true
+      },
+      "approach": {
+        "chosen": "incremental-update",
+        "rows": [
+          {
+            "name": "full-rebuild-fallback",
+            "isolatedMs": "UNKNOWN",
+            "totalMs": 112.0226245,
+            "eligible": true,
+            "why": [
+              "slower end to end (112.0226245 ms vs 89.9259165 ms)"
+            ]
+          },
+          {
+            "name": "incremental-update",
+            "isolatedMs": "UNKNOWN",
+            "totalMs": 89.9259165,
+            "eligible": true,
+            "why": []
+          },
+          {
+            "name": "native-discover-only",
+            "isolatedMs": 19.512583500000005,
+            "totalMs": "UNKNOWN",
+            "eligible": false,
+            "why": [
+              "end-to-end proof fail",
+              "total elapsed time not measured"
+            ]
+          }
+        ],
+        "looksFasterButLost": []
+      },
+      "indexAttemptRefusal": {
+        "ok": true,
+        "reason": "unknown-op"
+      },
+      "optimizationGate": {
+        "allowed": true,
+        "missing": []
+      },
+      "optimizationGateRefusals": {
+        "singleSample": {
+          "allowed": false,
+          "missing": [
+            "reproducible baseline (at least two recorded runs)"
+          ]
+        },
+        "unobservedBottleneck": {
+          "allowed": false,
+          "missing": [
+            "bottleneck parse-native observed on the task trace"
+          ]
+        }
+      },
+      "canonicalDiscover": {
+        "ok": true,
+        "fileCount": 307,
+        "wallMs": [
+          20.602792000000022,
+          18.422374999999988
+        ],
+        "medianMs": 19.512583500000005,
+        "policy": {
+          "protocol": 1,
+          "deadlineMs": 30000,
+          "extensions": [
+            ".js"
+          ]
+        }
+      },
+      "corruptRecovery": {
+        "mode": "full",
+        "reason": "previous-artifacts-unusable"
+      },
+      "unaffected": {
+        "staleHits": [],
+        "unrelatedChanges": [],
+        "itemCountBefore": 307,
+        "itemCountAfter": 307
+      },
+      "intendedVsObserved": {
+        "incremental": {
+          "intended": {
+            "buildInvocations": 1,
+            "discoveryRuns": 0,
+            "changedHints": 2
+          },
+          "observed": {
+            "buildInvocations": 1,
+            "discoveryRuns": 0,
+            "changedHints": 2
+          },
+          "match": true
+        },
+        "full": {
+          "intended": {
+            "buildInvocations": 1,
+            "discoveryRuns": 1,
+            "changedHints": 0
+          },
+          "observed": {
+            "buildInvocations": 1,
+            "discoveryRuns": 1,
+            "changedHints": 0
+          },
+          "match": true
+        }
+      },
+      "distinctions": {
+        "duplicateWork": {
+          "metric": "parsedCodeFiles",
+          "fullPath": 307,
+          "incrementalPath": 2,
+          "repeatedWorkVerdict": "less-duplicate-work"
+        },
+        "uniqueWork": {
+          "changedPaths": [
+            "src/gen/f00.js",
+            "src/gen/f01.js"
+          ],
+          "refreshedExactlyChanged": true
+        }
+      },
+      "captured": {
+        "candidate": "a742a2e015939118d86f2182d65ee63b9624df8728d27177b285aa9423152082",
+        "host": {
+          "platform": "darwin",
+          "arch": "arm64",
+          "node": "v22.22.1"
+        },
+        "environment": {
+          "node": "v22.22.1",
+          "platform": "darwin",
+          "nativeBackend": "UKIT_NATIVE_BIN=/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b42-lane6-zLTjYK/b42l6-native-proj-w8a4Tc/.claude/ukit/native/ukit-native",
+          "nativeDir": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b42-lane6-zLTjYK/b42l6-native-proj-w8a4Tc/.claude/ukit/native"
+        },
+        "inputs": {
+          "builderDigest": "db7ee714722d5eb3467f52b7b2077f69ef705a423b1239724a631b36cd44cae2",
+          "changedPaths": [
+            "src/gen/f00.js",
+            "src/gen/f01.js"
+          ],
+          "changeCount": 2,
+          "hintsPassedToBuild": [
+            "src/gen/f00.js",
+            "src/gen/f01.js"
+          ],
+          "sampleCount": {
+            "full": 2,
+            "incremental": 2
+          }
+        },
+        "terminalResult": {
+          "exitOk": true,
+          "mode": "incremental",
+          "fileCount": 307,
+          "reusedCodeFileCount": 305,
+          "removedFiles": [],
+          "staleHits": 0,
+          "unrelatedChangedEntries": 0,
+          "wallMs": 92.60041700000001
+        }
+      },
+      "variability": {
+        "full": "stable",
+        "incremental": "stable"
+      },
+      "commit": "7af4344bbaa89aff200d0fa4f682e00236501f00"
+    },
+    "ops": {
+      "kind": "native-ops-record",
+      "domain": "native-prebuilds-runtime-boundary",
+      "install": {
+        "first": "installed",
+        "second": "unchanged"
+      },
+      "manifest": {
+        "version": "5.2.81",
+        "platform": "darwin-arm64",
+        "key": "darwin-arm64"
+      },
+      "assetRouting": {
+        "packagePrebuildPath": "prebuilds/darwin-arm64/ukit-native",
+        "installedBin": ".claude/ukit/native/ukit-native",
+        "shaMatch": true,
+        "callerResolved": true,
+        "callerBinInsideProject": true,
+        "disabledRefused": true,
+        "disabledReason": "disabled"
+      },
+      "parity": {
+        "hashMatches": true,
+        "stripMatches": true
+      },
+      "treeRels": 307,
+      "boundaries": {
+        "tightMaxBytesNullSlots": [
+          "src/gen/f00.js",
+          "src/lib/core.js"
+        ],
+        "maxRequestBytes": 67108864,
+        "payloadTooLargeReason": "payload-too-large",
+        "deadline": {
+          "requestedMs": 1,
+          "resolvedMs": 4,
+          "ok": true,
+          "reason": "timeout"
+        },
+        "disabledRecovery": {
+          "env": "UKIT_NATIVE=0",
+          "nativeResult": "null",
+          "jsFallback": "index-core reference path"
+        }
+      },
+      "errors": {
+        "badJson": {
+          "code": "bad-request",
+          "failed": true
+        },
+        "unknownOp": {
+          "code": "unknown-op",
+          "failed": true
+        },
+        "missingRoot": {
+          "code": "root-unavailable",
+          "failed": true
+        }
+      },
+      "tmpScopeRoot": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b42-lane6-WQshv5",
+      "commit": "7af4344bbaa89aff200d0fa4f682e00236501f00"
+    },
+    "parityTimings": {
+      "jsDiscoverMedianMs": 9.33,
+      "jsColdIndexMedianMs": 43.89,
+      "jsIncrementalMedianMs": 20.8,
+      "jsQueryMedianMs": 2.62,
+      "nativeColdMedianMs": 12.93,
+      "nativeInnerDiscoverMedianMs": 10,
+      "boundaryOverheadMs": 2.93
+    },
+    "fixture": "tests/fixtures/native-parity"
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "batch": "b42",
+  "lane": 2,
+  "workstream": "V5-16",
+  "requirement": "V5-16:398",
+  "sentence": "Retain command, evidence owner, and exact resulting status for runtime packaging selector and operator recovery in the existing task record.",
+  "sentenceSha16": "5eadf95022557421",
+  "commit": "7af4344bbaa89aff200d0fa4f682e00236501f00",
+  "recordedAt": "2026-12-21T06:46:26.654Z",
+  "taskRecordEntries": [
+    {
+      "leg": "runtime packaging selector: normal npm consumption install",
+      "command": "installNativePrebuild({ packageRoot: <npm-pack extracted package>, projectRoot: <fresh consumer> })",
+      "evidenceOwner": "b42 lane-2 test worker via src/native/prebuilds.js installNativePrebuild (real drives)",
+      "resultingStatus": "installed",
+      "key": "darwin-arm64",
+      "installedSha256": "64b6221b033dec02d4596ab2d9b4754dacc3b8da0f82d0a9b30d18d5d6d2151c"
+    },
+    {
+      "leg": "runtime packaging selector: dryRun reports the placement without writing",
+      "command": "installNativePrebuild({ packageRoot: <npm-pack extracted package>, projectRoot: <fresh consumer>, dryRun: true })",
+      "evidenceOwner": "b42 lane-2 test worker via src/native/prebuilds.js installNativePrebuild (real drives)",
+      "resultingStatus": "installed",
+      "key": "darwin-arm64"
+    },
+    {
+      "leg": "operator recovery: corrupted installed bytes re-driven through the real selector",
+      "command": "installNativePrebuild({ packageRoot: <npm-pack extracted package>, projectRoot: <corrupted consumer> })",
+      "evidenceOwner": "b42 lane-2 test worker via src/native/prebuilds.js installNativePrebuild (real drives)",
+      "resultingStatus": "installed",
+      "key": "darwin-arm64",
+      "recoveredIdentical": true
+    },
+    {
+      "leg": "operator off-switch honoured (UKIT_NATIVE=0)",
+      "command": "installNativePrebuild({ packageRoot: <npm-pack extracted package>, projectRoot: <fresh consumer>, env: { UKIT_NATIVE: \"0\" } })",
+      "evidenceOwner": "b42 lane-2 test worker via src/native/prebuilds.js installNativePrebuild (real drives)",
+      "resultingStatus": "skipped",
+      "reason": "disabled"
+    }
+  ],
+  "missionRecord": {
+    "missionId": "M-1",
+    "decisionId": "runtime-packaging-selector-status",
+    "evidenceRef": "docs/release/evidence/v5-batch42-lane2-V5-16-398.json",
+    "reqId": "V5-16 #398"
+  }
+}

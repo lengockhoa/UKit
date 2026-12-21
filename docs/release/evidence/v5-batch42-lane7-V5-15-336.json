@@ -1,0 +1,39 @@
+{
+  "item": "V5-15:336",
+  "batch": "b42",
+  "lane": 7,
+  "class": "measure",
+  "recordedAt": "2026-12-21T06:44:23.292Z",
+  "host": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v22.22.1",
+    "cpus": 10,
+    "osRelease": "24.2.0"
+  },
+  "installed": {
+    "version": "5.2.81",
+    "packMs": 1263.6840829999999,
+    "coreShipped": true,
+    "prebuildsShipped": true
+  },
+  "installedChildCore": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b42-pkg-k7Hyy8/package/template_project/.claude/ukit/index/lib/index-core.mjs",
+  "install": {
+    "status": "installed",
+    "key": "darwin-arm64"
+  },
+  "installPkg": {
+    "status": "installed",
+    "key": "darwin-arm64"
+  },
+  "pkgManifest": {
+    "protocol": 1,
+    "platform": "darwin-arm64",
+    "target": "darwin-arm64",
+    "sha256": "64b6221b033dec02d4596ab2d9b4754dacc3b8da0f82d0a9b30d18d5d6d2151c",
+    "size": 702720,
+    "version": "5.2.81",
+    "source": "ukit-prebuilds"
+  },
+  "pkgBinSha": "64b6221b033dec02d4596ab2d9b4754dacc3b8da0f82d0a9b30d18d5d6d2151c"
+}

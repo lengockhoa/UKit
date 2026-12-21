@@ -1,0 +1,36 @@
+{
+  "row": "V5-15:216",
+  "batch": "b42",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Use a credible measured comparison when selecting a new primitive for measured bottleneck and full workflow.",
+  "textSha16": "34260dc89e1e8650",
+  "evidenceRef": "tests/trace/b42/helpers-lane5.js",
+  "recordedAt": "2026-12-21T06:49:58.534Z",
+  "gates": {
+    "allowed": {
+      "allowed": true,
+      "missing": []
+    },
+    "noBaseline": {
+      "allowed": false,
+      "missing": [
+        "reproducible baseline (at least two recorded runs)"
+      ]
+    },
+    "noBottleneck": {
+      "allowed": false,
+      "missing": [
+        "bottleneck delta-diff observed on the task trace"
+      ]
+    }
+  },
+  "warmSamples": [
+    1.0917920000000017,
+    1.1097079999999977
+  ],
+  "coldSamples": [
+    3.120916000000001,
+    3.0092500000000015
+  ]
+}

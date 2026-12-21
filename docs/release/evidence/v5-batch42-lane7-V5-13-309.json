@@ -1,0 +1,73 @@
+{
+  "item": "V5-13:309",
+  "batch": "b42",
+  "lane": 7,
+  "class": "measure",
+  "recordedAt": "2026-12-21T06:44:22.990Z",
+  "host": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v22.22.1",
+    "cpus": 10,
+    "osRelease": "24.2.0"
+  },
+  "choice": {
+    "chosen": "source",
+    "rows": [
+      {
+        "name": "source",
+        "isolatedMs": 11.908958000000002,
+        "totalMs": 11.908958000000002,
+        "eligible": true,
+        "why": []
+      },
+      {
+        "name": "installed",
+        "isolatedMs": 12.240979499999998,
+        "totalMs": 12.240979499999998,
+        "eligible": true,
+        "why": [
+          "slower end to end (12.240979499999998 ms vs 11.908958000000002 ms)"
+        ]
+      },
+      {
+        "name": "plan-only-unmeasured-rewrite",
+        "isolatedMs": 2.9772395000000005,
+        "totalMs": "UNKNOWN",
+        "eligible": false,
+        "why": [
+          "end-to-end proof missing",
+          "total elapsed time not measured"
+        ]
+      }
+    ],
+    "looksFasterButLost": [
+      "plan-only-unmeasured-rewrite"
+    ]
+  },
+  "partition": {
+    "included": [
+      "b42-lane7:op-source-cold",
+      "b42-lane7:op-installed-cold"
+    ],
+    "excluded": [
+      {
+        "operationRef": "b42-lane7:op-other-workload",
+        "rationale": "materially different workload: command"
+      }
+    ]
+  },
+  "variabilitySource": {
+    "n": 2,
+    "median": 11.908958000000002,
+    "min": 11.822583000000002,
+    "max": 11.995333000000002,
+    "spreadPct": 1.5,
+    "status": "stable",
+    "prerequisite": null
+  },
+  "medians": {
+    "source": 11.908958000000002,
+    "installed": 12.240979499999998
+  }
+}

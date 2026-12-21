@@ -1,0 +1,37 @@
+{
+  "item": "V5-17:414",
+  "workstream": "V5-17",
+  "lane": "b42-lane1",
+  "class": "report",
+  "sentence": "Record the expected observation for privacy and diagnosis before inspecting its output.",
+  "textSha16": "8efdd4cc26760d85",
+  "commit": "7af4344bbaa89aff200d0fa4f682e00236501f00",
+  "recordedAt": "2026-12-21T06:39:52.188Z",
+  "expectedEvent": {
+    "seq": 1,
+    "kind": "evidence.add",
+    "summary": "expect BEFORE inspect: hit=mem_6d6a9e3c279c returned>=1 forgottenOrArchived=1 no raw temp path in output"
+  },
+  "observedEvent": {
+    "seq": 2,
+    "kind": "evidence.add",
+    "summary": "observed: hit=mem_6d6a9e3c279c returned=1 forgottenOrArchived=1 matchesExpected=true"
+  },
+  "recordedBeforeInspection": true,
+  "expected": {
+    "hitId": "mem_6d6a9e3c279c",
+    "returnedAtLeast": 1,
+    "forgottenOrArchived": 1,
+    "noRawTempPathInOutput": true,
+    "everySnippetIsString": true
+  },
+  "observed": {
+    "hitId": "mem_6d6a9e3c279c",
+    "returned": 1,
+    "forgottenOrArchived": 1,
+    "noRawTempPathInOutput": true,
+    "everySnippetIsString": true
+  },
+  "matchesExpected": true,
+  "surface": "diagnoseRecall over a real store + mission journal events.jsonl"
+}

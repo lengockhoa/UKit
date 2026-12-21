@@ -4,18 +4,18 @@ Sinh bởi `node scripts/release/trace-classify.mjs` từ `docs/release/v5-trace
 Đây là phân loại để lập kế hoạch, KHÔNG phải bằng chứng: không mục nào đổi trạng thái vì file này. Mỗi mục chưa xong được xếp vào đúng một nhóm theo "gap" đã ghi trong ledger.
 Độ chính xác: quy tắc đọc chữ trong gap, không đọc code. Kiểm tay 60 mục ngẫu nhiên lúc tạo (5.2.61): khoảng 8% xếp nhóm còn tranh cãi. Gap viết trước một bản sửa có thể đã cũ (ví dụ V5-02 "no native adapter" viết trước adapter của batch 15) — trước khi đóng mục nào phải kiểm lại trên code hiện tại.
 
-Tổng mục chưa xong: **4117** (partial 4115, open 2).
+Tổng mục chưa xong: **3957** (partial 3955, open 2).
 
 ## Nhóm
 
 | Nhóm | Số mục | Ý nghĩa |
 |---|---:|---|
 | owner | 1 | Chỉ owner quyết: câu quy trình/ứng xử của agent, tiêu đề, bước báo cáo — không có sản phẩm nào chứng minh được; owner chốt n/a có lý do, hoặc chỉ định bằng chứng chấp nhận |
-| report | 303 | Báo cáo / bản ghi bằng chứng: báo cáo cuối tiếng Việt, tiêu chí hoàn thành, hoặc bản ghi "chạy gì, ở đâu, kết quả gì" cho từng câu — sinh được từ ledger + mission journal, owner xác nhận mẫu |
+| report | 243 | Báo cáo / bản ghi bằng chứng: báo cáo cuối tiếng Việt, tiêu chí hoàn thành, hoặc bản ghi "chạy gì, ở đâu, kết quả gì" cho từng câu — sinh được từ ledger + mission journal, owner xác nhận mẫu |
 | uve | 514 | UVE/UVE-P2 mới có bằng chứng theo chủ đề — cần test riêng cho từng dòng (kiểm chứng bằng test) |
 | test | 561 | Kiểm chứng được bằng test trong repo — thiếu test khẳng định đúng câu đó |
-| live | 1518 | Cần chạy thật: dự án cài thật, registry npm, host Claude Code/Codex/omp, CI nhiều hệ điều hành, hoặc một chu kỳ release thật |
-| measure | 573 | Cần đo đạc: hiệu năng, độ trễ, benchmark, eval độc lập — chạy nhiều lần, ghi số thật |
+| live | 1498 | Cần chạy thật: dự án cài thật, registry npm, host Claude Code/Codex/omp, CI nhiều hệ điều hành, hoặc một chu kỳ release thật |
+| measure | 493 | Cần đo đạc: hiệu năng, độ trễ, benchmark, eval độc lập — chạy nhiều lần, ghi số thật |
 | limit | 329 | Giới hạn kỹ thuật đã biết — cần làm thêm sản phẩm, hoặc owner chấp nhận giới hạn đó |
 | unclassified | 318 | Chưa phân loại được từ gap đã ghi — cần đọc tay |
 
@@ -25,25 +25,25 @@ Tổng mục chưa xong: **4117** (partial 4115, open 2).
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | UVE | 0 | 20 | 0 | 19 | 107 | 138 | 329 | 15 | 628 |
 | UVE-P2 | 1 | 0 | 514 | 2 | 7 | 0 | 0 | 0 | 524 |
-| V5-01 | 0 | 14 | 0 | 28 | 32 | 12 | 0 | 15 | 101 |
+| V5-01 | 0 | 8 | 0 | 28 | 32 | 12 | 0 | 15 | 95 |
 | V5-02 | 0 | 12 | 0 | 30 | 202 | 20 | 0 | 7 | 271 |
 | V5-03 | 0 | 10 | 0 | 32 | 18 | 35 | 0 | 18 | 113 |
-| V5-04 | 0 | 19 | 0 | 25 | 23 | 25 | 0 | 15 | 107 |
+| V5-04 | 0 | 13 | 0 | 25 | 23 | 25 | 0 | 15 | 101 |
 | V5-05 | 0 | 6 | 0 | 6 | 109 | 0 | 0 | 12 | 133 |
 | V5-06 | 0 | 11 | 0 | 19 | 126 | 1 | 0 | 17 | 174 |
 | V5-07 | 0 | 12 | 0 | 35 | 64 | 2 | 0 | 24 | 137 |
-| V5-08 | 0 | 10 | 0 | 26 | 65 | 15 | 0 | 16 | 132 |
+| V5-08 | 0 | 10 | 0 | 26 | 65 | 10 | 0 | 16 | 127 |
 | V5-09 | 0 | 13 | 0 | 54 | 36 | 20 | 0 | 20 | 143 |
 | V5-10 | 0 | 7 | 0 | 18 | 47 | 12 | 0 | 23 | 107 |
-| V5-11 | 0 | 1 | 0 | 30 | 172 | 0 | 0 | 20 | 223 |
-| V5-12 | 0 | 24 | 0 | 42 | 26 | 54 | 0 | 12 | 158 |
-| V5-13 | 0 | 2 | 0 | 30 | 31 | 136 | 0 | 19 | 218 |
-| V5-14 | 0 | 15 | 0 | 14 | 53 | 17 | 0 | 10 | 109 |
-| V5-15 | 0 | 15 | 0 | 24 | 38 | 39 | 0 | 15 | 131 |
-| V5-16 | 0 | 51 | 0 | 44 | 21 | 24 | 0 | 12 | 152 |
-| V5-17 | 0 | 39 | 0 | 43 | 12 | 10 | 0 | 8 | 112 |
+| V5-11 | 0 | 1 | 0 | 30 | 162 | 0 | 0 | 20 | 213 |
+| V5-12 | 0 | 16 | 0 | 42 | 26 | 54 | 0 | 12 | 150 |
+| V5-13 | 0 | 2 | 0 | 30 | 31 | 106 | 0 | 19 | 188 |
+| V5-14 | 0 | 15 | 0 | 14 | 53 | 2 | 0 | 10 | 94 |
+| V5-15 | 0 | 15 | 0 | 24 | 38 | 9 | 0 | 15 | 101 |
+| V5-16 | 0 | 31 | 0 | 44 | 21 | 24 | 0 | 12 | 132 |
+| V5-17 | 0 | 19 | 0 | 43 | 12 | 10 | 0 | 8 | 92 |
 | V5-18 | 0 | 6 | 0 | 6 | 51 | 9 | 0 | 26 | 98 |
-| V5-19 | 0 | 3 | 0 | 7 | 192 | 2 | 0 | 3 | 207 |
+| V5-19 | 0 | 3 | 0 | 7 | 182 | 2 | 0 | 3 | 197 |
 | V5-20 | 0 | 13 | 0 | 27 | 86 | 2 | 0 | 11 | 139 |
 
 ## Lý do lặp lại nhiều nhất trong từng nhóm
@@ -54,9 +54,9 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 
 - 1 · UVE-P2 · Batch N kept partial: checkAction/snapshot leak detection cannot be wired into the runner honestly: reused batches run in a vitest child, an
 
-### report — 303 mục, 67 lý do khác nhau
+### report — 243 mục, 67 lý do khác nhau
 
-- 172 · UVE, V5-01, V5-02, V5-03, V5-04, V5-05, V5-06, V5-07, V5-09, V5-10, V5-11, V5-12, V5-13, V5-14, V5-15, V5-16, V5-17, V5-18, V5-19, V5-20 · Batch N re-triage (artifact, not n/a): no recorded evidence artifact yet — needs "…"
+- 112 · UVE, V5-01, V5-02, V5-03, V5-04, V5-05, V5-06, V5-07, V5-09, V5-10, V5-11, V5-12, V5-13, V5-14, V5-15, V5-16, V5-17, V5-18, V5-19, V5-20 · Batch N re-triage (artifact, not n/a): no recorded evidence artifact yet — needs "…"
 - 12 · V5-05, V5-06 · Final-report step "…": process/report item, no product artifact proves it
 - 12 · V5-16 · Process/report/hand-off sentence about integrated native delivery (incl. Vietnamese report); no product artifact proves it
 - 10 · V5-12 · needs final Vietnamese report with current measured evidence per workstream on the integrated candidate; not produced
@@ -96,16 +96,16 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 3 · V5-13 · No test asserts: "…"; behavior parity for each duplicate not proven
 - … 212 lý do khác, 232 mục
 
-### live — 1518 mục, 516 lý do khác nhau
+### live — 1498 mục, 516 lý do khác nhau
 
-- 142 · V5-11 · No test asserts: "…"; live observation on real installed consumer / registry not available
+- 132 · V5-11 · No test asserts: "…"; live observation on real installed consumer / registry not available
 - 122 · V5-05, V5-06 · Needs authentic installed/live observation for "…"; only source or fixture tests exist
-- 109 · V5-19 · Verify step "…": needs a live installed-consumer or real stalled-run observation that no test or artifact
+- 105 · V5-19 · Verify step "…": needs a live installed-consumer or real stalled-run observation that no test or artifact
 - 53 · V5-18, V5-19 · Integrated-journey, delivery or report step "…": needs real installed-consumer/registry/owner-report evid
 - 50 · V5-05, V5-06 · Installed observation on N.N.N (docs/release/evidence/vN-N-N-installed-live-N-N-N.json) did not prove it: independent audit rejected the obs
-- 34 · V5-19 · Verify step "…": needs a live installed-consumer or real stalled-run observation that no test or artifact records
 - 33 · V5-11, V5-13 · No test asserts: "…"; integration/delivery/report step; needs the real release cycle
 - 29 · UVE · simulated restart only; no power-loss test; non-darwin unverified
+- 28 · V5-19 · Verify step "…": needs a live installed-consumer or real stalled-run observation that no test or artifact records
 - 19 · UVE · no contention benefit shown; cgroup/Windows paths injected only
 - 17 · V5-05, V5-06 · Installed observation on N.N.N (docs/release/evidence/vN-N-N-installed-live-N-N-N.json) did not prove it: wording demands real/live executio
 - 16 · UVE · no testmon evaluation; no non-JS graph; Windows/Linux execution host-limited
@@ -115,9 +115,9 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 14 · V5-12 · no equal-quality concurrency comparison: n=N/N runs not green, n=N timed out; no installed-path live N-subagent run
 - … 501 lý do khác, 836 mục
 
-### measure — 573 mục, 256 lý do khác nhau
+### measure — 493 mục, 207 lý do khác nhau
 
-- 134 · V5-13 · No test asserts: "…"; live measurement/consumer observation not available
+- 104 · V5-13 · No test asserts: "…"; live measurement/consumer observation not available
 - 30 · UVE · N requires a live independent eval: not run
 - 20 · UVE · only N/N shadow mutations caught by any test; N-mutation harness not run to criteria
 - 20 · UVE · shared-core Nk slowdown (N s vs N s) investigated and not reproduced (scale-shared-core-N-N-N.json: full N-N s, selected N-N s); Nk has only
@@ -132,7 +132,7 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 5 · V5-16 · No end-to-end profile (time/memory/repeated work) artifact for the hot paths exists; only matrix prose says hot path is JS I/O
 - 4 · V5-12 · test-suite improvement not proven: no baseline vs candidate measurement of same suite with cost comparison
 - 4 · V5-18 · Verify step "…": needs a live installed-consumer or measured run that no test or stored artifact records
-- … 241 lý do khác, 251 mục
+- … 192 lý do khác, 201 mục
 
 ### limit — 329 mục, 33 lý do khác nhau
 

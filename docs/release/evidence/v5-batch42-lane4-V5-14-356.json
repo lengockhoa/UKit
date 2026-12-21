@@ -1,0 +1,110 @@
+{
+  "writtenAt": "2026-12-21T06:48:12.563Z",
+  "lane": "lane4",
+  "batch": "b42",
+  "item": "V5-14:356",
+  "file": "lane4-measure-a",
+  "master": "Match the behavior of decision and grant applicability to its baseline where compatibility or measured improvement is claimed.",
+  "title": "V5-14:356 — Match the behavior of decision and grant applicability to its baseline where compatibility or measured improvement is claimed. — driven: decision and grant applicability matched to baseline via real decideAcceptance sequence parity",
+  "drive": "real decideAcceptance grant sequences (two independent runs) + refusal baseline-value parity",
+  "grantParity": {
+    "matched": true,
+    "baseline": [
+      {
+        "applied": true,
+        "reason": null,
+        "value": "docs"
+      },
+      {
+        "applied": false,
+        "reason": "equivalent-options",
+        "value": "code"
+      },
+      {
+        "applied": true,
+        "reason": "saved-preference",
+        "value": "code"
+      },
+      {
+        "applied": false,
+        "reason": "guard-blocked",
+        "value": "code"
+      },
+      {
+        "applied": false,
+        "reason": "accept-disabled",
+        "value": "code"
+      }
+    ],
+    "candidate": [
+      {
+        "applied": true,
+        "reason": null,
+        "value": "docs"
+      },
+      {
+        "applied": false,
+        "reason": "equivalent-options",
+        "value": "code"
+      },
+      {
+        "applied": true,
+        "reason": "saved-preference",
+        "value": "code"
+      },
+      {
+        "applied": false,
+        "reason": "guard-blocked",
+        "value": "code"
+      },
+      {
+        "applied": false,
+        "reason": "accept-disabled",
+        "value": "code"
+      }
+    ]
+  },
+  "refusals": [
+    {
+      "reason": "equivalent-options",
+      "value": "code",
+      "applied": false
+    },
+    {
+      "reason": "guard-blocked",
+      "value": "code",
+      "applied": false
+    },
+    {
+      "reason": "uncalibrated",
+      "value": "code",
+      "applied": false
+    },
+    {
+      "reason": "low-confidence",
+      "value": "code",
+      "applied": false
+    },
+    {
+      "reason": "off-candidate",
+      "value": "code",
+      "applied": false
+    },
+    {
+      "reason": "accept-disabled",
+      "value": "code",
+      "applied": false
+    },
+    {
+      "reason": "unavailable",
+      "value": "code",
+      "applied": false
+    }
+  ],
+  "accRowStatus": "measured",
+  "environment": {
+    "host": "MacMini-2.local|darwin|node-22.22.1",
+    "commit": "7af4344bbaa89aff200d0fa4f682e00236501f00",
+    "node": "22.22.1"
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "item": "V5-13:300",
+  "batch": "b42",
+  "lane": 7,
+  "class": "measure",
+  "recordedAt": "2026-12-21T06:44:22.988Z",
+  "host": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v22.22.1",
+    "cpus": 10,
+    "osRelease": "24.2.0"
+  },
+  "commit": "7af4344bbaa89aff200d0fa4f682e00236501f00",
+  "fingerprint": "26d7e44b502e4677364a7b077f5e2fb3a32205203bd4d60feec6138ca35a5974",
+  "installed": {
+    "version": "5.2.81",
+    "coreShipped": true,
+    "prebuildsShipped": true
+  },
+  "partition": {
+    "included": [
+      "b42-lane7:op-source-cold",
+      "b42-lane7:op-installed-cold"
+    ],
+    "excluded": [
+      {
+        "operationRef": "b42-lane7:op-other-workload",
+        "rationale": "materially different workload: command"
+      }
+    ]
+  }
+}

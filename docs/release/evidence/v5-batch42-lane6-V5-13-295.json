@@ -1,0 +1,58 @@
+{
+  "item": "V5-13:295",
+  "workstream": "V5-13",
+  "batch": "b42",
+  "lane": 6,
+  "class": "measure",
+  "sentenceSha16": "88e5fcfce3e5991f",
+  "recordedAt": "2026-12-21T06:49:56.355Z",
+  "record": {
+    "drives": [
+      "recheckDrive",
+      "opsDrive"
+    ],
+    "tmpScopeRoots": [
+      "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b42-lane6-Iyztpp",
+      "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b42-lane6-Ugs5Js"
+    ],
+    "corrective": {
+      "changedFiles": [
+        "src/gen/f00.js",
+        "src/gen/f01.js",
+        "src/variation/odd.js"
+      ],
+      "revs": [
+        "src/gen/f00.js@revfix-1",
+        "src/gen/f01.js@revfix-1",
+        "src/variation/odd.js@revfix-1"
+      ],
+      "failureInjected": "foreign schemaVersion in the recorded artifact",
+      "refusedMode": "full",
+      "refusedReason": "previous-artifacts-unusable"
+    },
+    "errors": {
+      "badJson": {
+        "code": "bad-request",
+        "failed": true
+      },
+      "unknownOp": {
+        "code": "unknown-op",
+        "failed": true
+      },
+      "missingRoot": {
+        "code": "root-unavailable",
+        "failed": true
+      }
+    },
+    "recovery": {
+      "refusedMode": "full",
+      "refusedReason": "previous-artifacts-unusable",
+      "disabled": {
+        "env": "UKIT_NATIVE=0",
+        "nativeResult": "null",
+        "jsFallback": "index-core reference path"
+      },
+      "callerParity": true
+    }
+  }
+}

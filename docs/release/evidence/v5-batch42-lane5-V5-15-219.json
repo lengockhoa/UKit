@@ -1,0 +1,34 @@
+{
+  "row": "V5-15:219",
+  "batch": "b42",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Reuse findings from unchanged evidence when they already establish the real behavior of measured bottleneck and full workflow.",
+  "textSha16": "c55d05c77d7d1392",
+  "evidenceRef": "tests/trace/b42/helpers-lane5.js",
+  "recordedAt": "2026-12-21T06:49:58.534Z",
+  "verifiedResult": {
+    "runMs": 120.77579100000003,
+    "compare": {
+      "verdict": "faster",
+      "deltaPct": -4.2,
+      "baselineMs": 126.026479,
+      "candidateMs": 120.77579100000003,
+      "baselineRef": "b42-lane5-speed-control:op-repo-cli",
+      "candidateRef": "b42-lane5-speed-control:op-verified-result",
+      "reasons": []
+    },
+    "reproduce": {
+      "reproduced": true,
+      "devPct": 4.2,
+      "reason": null
+    },
+    "verdict": "faster",
+    "deltaPct": -4.2
+  },
+  "list": {
+    "readOnly": true,
+    "printedRollup": true
+  },
+  "consumedReason": "no-backup"
+}

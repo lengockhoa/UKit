@@ -1,0 +1,32 @@
+{
+  "item": "V5-13:284",
+  "workstream": "V5-13",
+  "batch": "b42",
+  "lane": 6,
+  "class": "measure",
+  "sentenceSha16": "2163cda776f4a7f8",
+  "recordedAt": "2026-12-21T06:49:54.966Z",
+  "record": {
+    "drives": [
+      "opsDrive"
+    ],
+    "install": {
+      "first": "installed",
+      "second": "unchanged"
+    },
+    "assetRouting": {
+      "packagePrebuildPath": "prebuilds/darwin-arm64/ukit-native",
+      "installedBin": ".claude/ukit/native/ukit-native",
+      "shaMatch": true,
+      "callerResolved": true,
+      "callerBinInsideProject": true,
+      "disabledRefused": true,
+      "disabledReason": "disabled"
+    },
+    "manifest": {
+      "version": "5.2.81",
+      "platform": "darwin-arm64",
+      "key": "darwin-arm64"
+    }
+  }
+}

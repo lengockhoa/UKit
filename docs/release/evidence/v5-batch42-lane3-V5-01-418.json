@@ -1,0 +1,55 @@
+{
+  "item": "V5-01:418",
+  "workstream": "V5-01",
+  "sentence": "Link a material finding resolves against the actual final source to the exact requirement it can establish and retain any genuine remaining dependency.",
+  "surface": ".claude/ukit/runtime/sol-review.mjs runReview over a temp git root with a deterministic two-phase codex PATH shim (spawn-counting), rounds and owner counter recorded in the persisted sol state",
+  "drove": {
+    "reviewerSpawns": [
+      1,
+      1,
+      2
+    ],
+    "rounds": [
+      {
+        "round": 1,
+        "status": "done",
+        "verdict": "CẦN SỬA",
+        "findings": [
+          {
+            "ref": "R-5140f4ca",
+            "rootCause": "b42 finding: fixture loader re-reads the same fixture once per hash pass"
+          }
+        ]
+      },
+      {
+        "round": 1,
+        "status": "no-material-change",
+        "spawnsAfter": 2
+      },
+      {
+        "round": 2,
+        "status": "done",
+        "verdict": "ĐẠT",
+        "outcome": "APPROVED"
+      }
+    ],
+    "finding": {
+      "id": "R-5140f4ca",
+      "finalStatus": "VERIFIED",
+      "counterDecision": "ALREADY_RESOLVED",
+      "requirementLink": "V5-01:418"
+    },
+    "trackedDiffUnchanged": true,
+    "fingerprint": {
+      "before": {},
+      "after": {},
+      "movedByUntrackedLedgerState": true,
+      "note": "the review loop writes its ledger state inside the project root, so the untracked-content fingerprint moves while the tracked diff stays byte-identical"
+    },
+    "remainingDependency": "the verify clause closes through the recorded evidence artifact reference in the counter evidence"
+  },
+  "prerequisites": [
+    "a recorded advisor run with its rounds, the owner counter and the requirement link"
+  ],
+  "recordedAt": "2026-12-21T06:44:31.525Z"
+}

@@ -1,0 +1,28 @@
+{
+  "item": "V5-17:429",
+  "workstream": "V5-17",
+  "lane": "b42-lane1",
+  "class": "report",
+  "sentence": "Verify real user retrieval and measured workload uses the actual accepted master revision and compatible source or artifact scope where relevant.",
+  "textSha16": "90fe543e00a21d5b",
+  "commit": "7af4344bbaa89aff200d0fa4f682e00236501f00",
+  "recordedAt": "2026-12-21T06:39:50.389Z",
+  "masterRevision": {
+    "sha": "7af4344bbaa89aff200d0fa4f682e00236501f00",
+    "benchEnvShaMatches": true
+  },
+  "userRetrieval": {
+    "command": "ukit memory search b42-sealion",
+    "exitStatus": 0,
+    "servedRecordId": "mem_9e9ba7844e5b",
+    "surfaced": true,
+    "surface": "real CLI in a real installed consumer"
+  },
+  "compatibleScope": {
+    "consumerRuntimeByteIdentical": true,
+    "recordsSchemaVersion": 2,
+    "corpusManifestVersion": 1,
+    "recallEngineVersion": "bm25-1",
+    "packageVersion": "5.2.81"
+  }
+}

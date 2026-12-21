@@ -1,0 +1,53 @@
+{
+  "item": "V5-12:189",
+  "workstream": "V5-12",
+  "sentence": "Retain explicit requirement and scope references while changing benchmark fixtures, counters, and observed environment.",
+  "surface": "generated sha256 worker driver in real node child processes over two fixture variants, compared and recorded through scripts/bench/speed-compare.mjs records",
+  "drove": {
+    "variants": [
+      {
+        "operationRef": "b42-lane3:189:variant-a",
+        "inputFixture": "fixture-a.bin",
+        "bytes": 1048576,
+        "passes": 30,
+        "digest": "9ed3b916b5b6b1dbe61b8844c8130657b9bc4f7ff80a07c7835989c911ad430a",
+        "elapsedMs": 13.845,
+        "fixtureReads": 30,
+        "capacity": {
+          "changed": false,
+          "changes": []
+        }
+      },
+      {
+        "operationRef": "b42-lane3:189:variant-b",
+        "inputFixture": "fixture-b.bin",
+        "bytes": 3145728,
+        "passes": 50,
+        "digest": "390619e57c0f33b63cc1dd0bbc9a0be869a85bc0b7fcee874328b06e520b24b5",
+        "elapsedMs": 59.588,
+        "fixtureReads": 50,
+        "capacity": {
+          "changed": false,
+          "changes": []
+        }
+      }
+    ],
+    "sharedAuthorizations": [
+      "V5-12:189",
+      "b42 lane3 recorded-evidence scope"
+    ],
+    "sharedReleaseCriteria": [
+      "V5-12:189",
+      "requirement references attached to the change/evidence"
+    ],
+    "provenance": {
+      "commit": "7af4344bbaa89aff200d0fa4f682e00236501f00",
+      "candidatesDistinct": true,
+      "host": "MacMini-2.local darwin/arm64 node v22.22.1"
+    }
+  },
+  "prerequisites": [
+    "Requirement references attached to the change/evidence."
+  ],
+  "recordedAt": "2026-12-21T06:44:29.299Z"
+}

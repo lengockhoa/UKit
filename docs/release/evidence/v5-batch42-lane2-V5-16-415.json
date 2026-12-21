@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "batch": "b42",
+  "lane": 2,
+  "workstream": "V5-16",
+  "requirement": "V5-16:415",
+  "sentence": "Include preserved relevant behavior in the verification of test performance engineering.",
+  "sentenceSha16": "e2039b77e3ff6d2c",
+  "commit": "7af4344bbaa89aff200d0fa4f682e00236501f00",
+  "recordedAt": "2026-12-21T06:47:07.781Z",
+  "preservedBehaviorResults": [
+    {
+      "behavior": "index build output parity (same symbols and imports on both backends)",
+      "how": "real build-index drives over one git-inited standalone crate fixture with UKIT_NATIVE=0 and with UKIT_NATIVE_BIN",
+      "result": {
+        "exitJs": 0,
+        "exitNative": 0,
+        "symbolsEqual": true,
+        "importsEqual": true,
+        "symbols": 4
+      },
+      "preserved": true
+    },
+    {
+      "behavior": "discovery correctness parity on the shipped labeled fixture",
+      "how": "real native-parity drive over tests/fixtures/native-parity (labels.json contract)",
+      "result": {
+        "identical": true,
+        "jsExactCorrect": 9,
+        "nativeExactCorrect": 9
+      },
+      "preserved": true
+    },
+    {
+      "behavior": "hash byte fidelity through the installed native backend",
+      "how": "real nativeHashFiles drive over the mixed fixture via the npm-packed + installed backend, compared against node-side sha256",
+      "result": {
+        "hashed": 6,
+        "matchesNodeSideSha": true
+      },
+      "preserved": true
+    },
+    {
+      "behavior": "JS reference path still fully available (owner off-switch respected)",
+      "how": "real build-index drive with UKIT_NATIVE=0 after the native drives",
+      "result": {
+        "exitJs": 0
+      },
+      "preserved": true
+    }
+  ],
+  "drives": [
+    "node template_project/.claude/ukit/index/build-index.mjs --root <standalone fixture> (both backends + off-switch re-drive)",
+    "node scripts/bench/native-parity.mjs --runs 2 --out <artifact>",
+    "npm pack -> installNativePrebuild -> nativeHashFiles over the mixed fixture (node-side sha256 comparison)"
+  ]
+}

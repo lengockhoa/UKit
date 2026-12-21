@@ -1,0 +1,32 @@
+{
+  "lane": 8,
+  "itemId": "V5-19:286",
+  "sentence": "Verify ordinary dev-only completion has accurate applicability.",
+  "textSha16": "da9b3dfc2d7fc170",
+  "recordedAt": "2026-12-21T06:47:13.720Z",
+  "kind": "closure-applicability-record",
+  "installedClosure": "template_project/.claude/ukit/runtime/mission/closure.mjs",
+  "wantsPublish": {
+    "devOnly": {
+      "text": "fix the typo and update the docs",
+      "verdict": false
+    },
+    "publishAsk": {
+      "text": "run npm publish for the release",
+      "verdict": true
+    },
+    "negated": {
+      "text": "do not publish to npm yet",
+      "verdict": false
+    },
+    "historic": {
+      "text": "the last release was published to npm by CI",
+      "verdict": false
+    }
+  },
+  "noMission": {
+    "verdict": "not-closable",
+    "status": "no-mission"
+  },
+  "installedVersion": "5.2.83"
+}

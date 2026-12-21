@@ -1,0 +1,30 @@
+{
+  "row": "V5-15:132",
+  "batch": "b42",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Use actual workflow impact to decide whether extra caching, configuration, or abstraction helps resource and compute boundaries.",
+  "textSha16": "83df24328c47fd95",
+  "evidenceRef": "tests/trace/b42/helpers-lane5.js",
+  "recordedAt": "2026-12-21T06:49:58.535Z",
+  "reuse": {
+    "persistentReuse": true,
+    "bestBatchMs": 3.012416,
+    "bestReuseMs": 0.847958000000002,
+    "speedupVsBatch": 3.55,
+    "batchMsObservations": [
+      3.136833000000001,
+      3.012416
+    ],
+    "reason": "faster and order-independent in this sample",
+    "policy": "persistent reuse only if measurably faster AND no order dependence; manifest reuseSafe must also be true"
+  },
+  "coldSamples": [
+    3.136833000000001,
+    3.012416
+  ],
+  "warmSamples": [
+    1.0507080000000002,
+    0.847958000000002
+  ]
+}

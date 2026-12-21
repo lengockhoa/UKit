@@ -1,0 +1,33 @@
+{
+  "lane": 8,
+  "itemId": "V5-19:281",
+  "sentence": "[Verify Observable state progression] Prove material events identify where the task is and why it waits at the actual support level claimed by this workstream.",
+  "textSha16": "d749f182a311a051",
+  "recordedAt": "2026-12-21T06:47:12.399Z",
+  "kind": "observable-progression-record",
+  "supportLevel": {
+    "installed": "5.2.83",
+    "stamp": "5.2.83",
+    "atLeastStamp": true
+  },
+  "materialEvents": {
+    "tracesTotal": 2,
+    "pendingEntry": {
+      "kind": "job",
+      "id": "jB42Running",
+      "status": "pending",
+      "traceId": "tr-b42-clean"
+    },
+    "failedTracePresent": true,
+    "failedTraceId": "tr-b42-fail"
+  },
+  "whereAndWhy": {
+    "where": "jB42Running (running job receipt)",
+    "whyItWaits": "no end receipt yet — folded as pending from the goal-fold running job"
+  },
+  "plantedControl": {
+    "file": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b42-lane8-42GEP1/b42-project-telemetry-McYMdd/.ukit/storage/mission/plan-b42-fake.md",
+    "leakedGhost": false,
+    "leakedFakeVersion": false
+  }
+}

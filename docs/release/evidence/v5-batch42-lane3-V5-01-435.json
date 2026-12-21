@@ -1,0 +1,78 @@
+{
+  "item": "V5-01:435",
+  "workstream": "V5-01",
+  "sentence": "Compare any reported time or resource effect for end-to-end closure against an equivalent representative workload.",
+  "surface": "generated closure driver run in two real node child processes over the shipped mission runtime modules, gated through scripts/bench/speed-compare.mjs (time, resource, repeated work)",
+  "drove": {
+    "children": [
+      {
+        "label": "closure-a",
+        "steps": {
+          "promptRecorded": true,
+          "dispatchStarted": true,
+          "workRecorded": true,
+          "dispatchEnded": true,
+          "goalClosed": true
+        },
+        "elapsedMs": 96.9,
+        "peakRssBytes": 53985280,
+        "cpuUserMs": 35.601,
+        "cpuSystemMs": 10.919
+      },
+      {
+        "label": "closure-b",
+        "steps": {
+          "promptRecorded": true,
+          "dispatchStarted": true,
+          "workRecorded": true,
+          "dispatchEnded": true,
+          "goalClosed": true
+        },
+        "elapsedMs": 86.371,
+        "peakRssBytes": 53837824,
+        "cpuUserMs": 35.809,
+        "cpuSystemMs": 10.282
+      }
+    ],
+    "comparison": {
+      "time": {
+        "verdict": "faster",
+        "deltaPct": -10.9,
+        "baselineMs": 96.899625,
+        "candidateMs": 86.371291,
+        "baselineRef": "b42-lane3:435:closure-baseline",
+        "candidateRef": "b42-lane3:435:closure-candidate",
+        "reasons": []
+      },
+      "resource": [
+        {
+          "metric": "peakRssBytes",
+          "baseline": 53985280,
+          "candidate": 53837824,
+          "deltaPct": -0.3,
+          "direction": "lower"
+        },
+        {
+          "metric": "cpuUserMs",
+          "baseline": 35.601,
+          "candidate": 35.809,
+          "deltaPct": 0.6,
+          "direction": "higher"
+        },
+        {
+          "metric": "cpuSystemMs",
+          "baseline": 10.919,
+          "candidate": 10.282,
+          "deltaPct": -5.8,
+          "direction": "lower"
+        }
+      ],
+      "repeatedWork": "equal",
+      "complete": true
+    }
+  },
+  "prerequisites": [
+    "a recorded closure workload with measured time, resource and repeated-work gates"
+  ],
+  "recordedAt": "2026-12-21T06:44:29.747Z"
+}

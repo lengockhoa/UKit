@@ -1,0 +1,24 @@
+{
+  "writtenAt": "2026-12-21T06:48:11.627Z",
+  "lane": "lane4",
+  "batch": "b42",
+  "item": "V5-08:193",
+  "file": "lane4-measure-b",
+  "master": "Use actual workflow impact to decide whether extra caching, configuration, or abstraction helps project identity and handoff isolation.",
+  "title": "V5-08:193 — Use actual workflow impact to decide whether extra caching, configuration, or abstraction helps project identity and handoff isolation. — driven: project identity and handoff isolation measured via real per-root recommendation records vs shared root",
+  "drive": "real runFeedback per project root + collectFeedbackEvents; isolated roots vs shared root leak observation",
+  "isolation": {
+    "rootAEvents": 1,
+    "rootBEvents": 1,
+    "sharedEvents": 2,
+    "leakObserved": true,
+    "rootAMedianMs": 0.5380830000001424,
+    "sharedMedianMs": 1.133040999999821,
+    "chosen": "isolated-per-root"
+  },
+  "environment": {
+    "host": "MacMini-2.local|darwin|node-22.22.1",
+    "commit": "7af4344bbaa89aff200d0fa4f682e00236501f00",
+    "node": "22.22.1"
+  }
+}

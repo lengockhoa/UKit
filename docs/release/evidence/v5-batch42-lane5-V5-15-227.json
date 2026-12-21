@@ -1,0 +1,21 @@
+{
+  "row": "V5-15:227",
+  "batch": "b42",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Report the outcome, measured improvements, and precise open items in Vietnamese.",
+  "textSha16": "c236efb8e909d705",
+  "evidenceRef": "tests/trace/b42/helpers-lane5.js",
+  "recordedAt": "2026-12-21T06:49:58.536Z",
+  "reportVN": "Kết quả (V5-15, batch b42 lane 5 — recommendation/scope/speed control): CLI feedback qua bản cài đặt thật (npm pack) chạy hết vòng ghi bản ghi trong ~127.76614599999994ms (bản repo ~126.026479ms), mỗi lần gọi ghi đúng 1 dòng thủ công và (khi stage bật) đúng 1 outcome 'user-correction'/verdict 'rejected'. Cải thiện đã đo: post-edit-verify ấm (warm) chạy ~1.1007499999999997ms so với lạnh ~3.0650830000000013ms qua cùng baseline Safe Patch; LCS đo chính xác delta (changedLines 1/1) và bị chặn đúng ở 130/120 dòng. Đối chiếu phạm vi: guard chỉ thấy thay đổi trong .ukit/storage/; comparison record đầy đủ 3 gate (thời gian / tài nguyên / lặp việc). Việc còn mở: 20/20 dòng ledger V5-15 vẫn 'partial' — lane chỉ đo và lưu bằng chứng, không tự sửa ledger | reuse của Safe Patch baseline đã tiêu thụ: lượt verify thứ hai trên cùng file bị skip 'no-backup' (C92-D-03).",
+  "vietnamese": {
+    "input": "đường dẫn sai — nhặt nhầm router",
+    "stored": "đường dẫn sai — nhặt nhầm router",
+    "byteExact": true
+  },
+  "openItems": [
+    "20/20 dòng ledger V5-15 vẫn 'partial' — lane chỉ đo và lưu bằng chứng, không tự sửa ledger",
+    "reuse của Safe Patch baseline đã tiêu thụ: lượt verify thứ hai trên cùng file bị skip 'no-backup' (C92-D-03)"
+  ],
+  "instMedianMs": 127.76614599999994
+}

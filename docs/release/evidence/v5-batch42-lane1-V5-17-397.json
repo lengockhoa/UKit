@@ -1,0 +1,42 @@
+{
+  "item": "V5-17:397",
+  "workstream": "V5-17",
+  "lane": "b42-lane1",
+  "class": "report",
+  "sentence": "Record any genuinely inapplicable case for upgrade and backward compatibility with its actual scope condition.",
+  "textSha16": "ff20d80e11d7833f",
+  "commit": "7af4344bbaa89aff200d0fa4f682e00236501f00",
+  "recordedAt": "2026-12-21T06:39:43.464Z",
+  "actualScopeCondition": "The v1→v2 upgrade lane is inapplicable (i) when no legacy v1 store exists — no marker, nothing planned; (ii) when legacy files are corrupt — nothing migrates, the marker is withheld and needsMigration stays true so a repaired store is not silently stranded.",
+  "cases": {
+    "noLegacyStore": {
+      "needsMigration": false,
+      "migrated": 0,
+      "planLength": 0,
+      "corruptFiles": 0,
+      "markerWritten": false
+    },
+    "corruptLegacyFile": {
+      "needsMigrationBefore": true,
+      "needsMigrationAfter": true,
+      "migrated": 0,
+      "corruptFiles": 1,
+      "corruptList": [
+        "bad-397.json"
+      ],
+      "markerWritten": false,
+      "markerPath": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/b42l1-397b-GPXEKM/corrupt-397/.ukit/storage/memory/v2/migrated-from-v1.json"
+    }
+  },
+  "taskRecord": {
+    "missionDir": ".ukit/storage/mission/M-1",
+    "events": [
+      {
+        "ok": true
+      },
+      {
+        "ok": true
+      }
+    ]
+  }
+}

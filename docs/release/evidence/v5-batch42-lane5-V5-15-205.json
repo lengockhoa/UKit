@@ -1,0 +1,24 @@
+{
+  "row": "V5-15:205",
+  "batch": "b42",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Track actual change impact on developer feedback and final wall time.",
+  "textSha16": "f92bd685f8ab4542",
+  "evidenceRef": "tests/trace/b42/helpers-lane5.js",
+  "recordedAt": "2026-12-21T06:49:58.537Z",
+  "impact": {
+    "stageOffMedianMs": 117.98235399999999,
+    "stageOnMedianMs": 121.06522900000004,
+    "deltaPct": 2.6,
+    "uxLineAlwaysPrinted": true,
+    "capacityChangeFlagged": true,
+    "changes": [
+      {
+        "what": "cache-state",
+        "before": "off",
+        "after": "on"
+      }
+    ]
+  }
+}

@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 1,
+  "batch": "b42",
+  "lane": 2,
+  "workstream": "V5-16",
+  "requirement": "V5-16:429",
+  "sentence": "Verify installed UKit, Cargo workflow, and exact release candidate uses the actual accepted master revision and compatible source or artifact scope where relevant.",
+  "sentenceSha16": "f236255c3e101999",
+  "commit": "7af4344bbaa89aff200d0fa4f682e00236501f00",
+  "recordedAt": "2026-12-21T06:46:27.541Z",
+  "record": {
+    "masterRevision": {
+      "commit": "7af4344bbaa89aff200d0fa4f682e00236501f00",
+      "readVia": "git rev-parse HEAD on the worktree every drive ran in",
+      "drivesOnThisRevision": {
+        "npmPack": true,
+        "nativeRustTrace": "native-rust-trace.json",
+        "evidenceArtifactSet": "v5-batch42-lane2-*"
+      }
+    },
+    "cargoWorkflow": {
+      "cargoVersion": "cargo 1.100.1 (3acc79c0c 2026-11-05)",
+      "fixtureBuildExits": {
+        "standalone": 0,
+        "workspace": 0,
+        "mixed": 0
+      },
+      "fixtureTestExits": {
+        "standalone": 0,
+        "workspace": 0,
+        "mixed": 0
+      },
+      "testsPassed": 3
+    },
+    "releaseCandidate": {
+      "worktreePackageVersion": "5.2.81",
+      "packedPackageVersion": "5.2.81",
+      "packedManifestVersion": "5.2.81",
+      "sha256SumsShipped": true
+    },
+    "scopeCompatibility": {
+      "packageVersionMatchesPacked": true,
+      "traceRanSameCandidate": true
+    }
+  },
+  "validator": "scopeOk: worktree version === packed version, trace ran the same candidate, all cargo fixture build/test exits 0",
+  "negativeControl": {
+    "mismatchedCandidate": {
+      "version": "9.9.9-wrong-candidate",
+      "accepted": false
+    }
+  },
+  "missionRecord": {
+    "missionId": "M-1",
+    "evidenceRef": "docs/release/evidence/v5-batch42-lane2-V5-16-429.json",
+    "kind": "verification-record"
+  },
+  "drives": [
+    "git rev-parse HEAD (worktree)",
+    "npm pack --pack-destination <tmp> (package.json version recorded)",
+    "node scripts/bench/native-rust-trace.mjs --out <shared> --skip-bench --runs 3"
+  ]
+}

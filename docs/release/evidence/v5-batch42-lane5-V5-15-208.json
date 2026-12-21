@@ -1,0 +1,44 @@
+{
+  "row": "V5-15:208",
+  "batch": "b42",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Check whether earlier data, stored settings, or generated copies depend on the current behavior of measured bottleneck and full workflow.",
+  "textSha16": "83bcfcbd90df4e0a",
+  "evidenceRef": "tests/trace/b42/helpers-lane5.js",
+  "recordedAt": "2026-12-21T06:49:58.533Z",
+  "probes": {
+    "consumed": {
+      "status": "skipped",
+      "reason": "no-backup",
+      "file": "src/calc-a.js"
+    },
+    "corruptedBlob": {
+      "status": "skipped",
+      "reason": "no-backup",
+      "file": "src/calc-c.js"
+    },
+    "missingAfter": {
+      "status": "skipped",
+      "reason": "missing-after",
+      "file": "src/gone.js"
+    },
+    "blocked": {
+      "status": "blocked",
+      "delta": {
+        "changedLines": 130,
+        "hunkCount": 1,
+        "algorithm": "lcs",
+        "cellCount": 399
+      },
+      "message": "BLOCKED: 'scripts/gen.js' exceeded Safe Patch delta budget (changedLines=130/120, hunks=1/3). Review diff or restore from /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b42-lane5-IwhhW1/proj-XIBOVQ/.ukit/storage/backups/2026-01-01/gen.js.before."
+    }
+  },
+  "storedSettings": {
+    "algorithmWithTightCells": "bounded-fallback",
+    "cellCount": 90,
+    "changedLines": 1,
+    "status": "ok",
+    "elapsedMs": 3.0634169999999994
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "item": "V5-04:434",
+  "workstream": "V5-04",
+  "sentence": "Distinguish supported live observation from controlled replay when reporting actual overlap and total verified time under equivalent workload.",
+  "surface": "generated sha256 worker driver in real node child processes run solo-sequential and as a concurrent pair, walls replayed through scripts/bench/speed-compare.mjs compareRuns without re-running",
+  "drove": {
+    "fixtureBytes": 1048576,
+    "passes": 200,
+    "modes": {
+      "soloSequentialWallsMs": [
+        90.896,
+        90.36
+      ],
+      "concurrentPairWallMs": 92.07,
+      "overlapMs": 89.186,
+      "direction": "concurrent-pair-overlaps-the-sequential-sum"
+    },
+    "replayedComparison": {
+      "verdict": "slower",
+      "deltaPct": 1.6,
+      "baselineMs": 90.62785450000001,
+      "candidateMs": 92.06962500000009,
+      "rerunChildren": false
+    },
+    "digestsEqual": true
+  },
+  "prerequisites": [
+    "a recorded overlap measurement replayed through the comparison gate"
+  ],
+  "recordedAt": "2026-12-21T06:44:30.414Z"
+}

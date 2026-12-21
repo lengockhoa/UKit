@@ -1,0 +1,46 @@
+{
+  "item": "V5-17:420",
+  "workstream": "V5-17",
+  "lane": "b42-lane1",
+  "class": "report",
+  "sentence": "Record any genuinely inapplicable case for privacy and diagnosis with its actual scope condition.",
+  "textSha16": "489fcd367ce554b7",
+  "commit": "7af4344bbaa89aff200d0fa4f682e00236501f00",
+  "recordedAt": "2026-12-21T06:39:43.908Z",
+  "scopeConditions": {
+    "episodeAnchoring": {
+      "episodeAnchors": 0,
+      "positiveControlAnchors": 1,
+      "episodeUntouchedByValidity": true,
+      "fileValidated": "valid(no-marker)",
+      "condition": "captureAnchors/withValidity apply to markdown-lane docs naming real files only, never episode docs"
+    },
+    "cleanPayloadRedaction": {
+      "redacted": false,
+      "labels": [],
+      "condition": "the redaction lane is a no-op for payloads without secret-shaped values"
+    },
+    "emptyStoreDiagnosis": {
+      "returned": 0,
+      "hits": 0,
+      "excludedByReason": {},
+      "forgottenOrArchived": 0,
+      "supersededCount": 0,
+      "condition": "the diagnosis lane is a no-op on an empty store"
+    }
+  },
+  "taskRecord": {
+    "missionDir": ".ukit/storage/mission/M-1",
+    "events": [
+      {
+        "ok": true
+      },
+      {
+        "ok": true
+      },
+      {
+        "ok": true
+      }
+    ]
+  }
+}

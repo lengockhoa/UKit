@@ -1,0 +1,96 @@
+{
+  "item": "V5-13:273",
+  "workstream": "V5-13",
+  "batch": "b42",
+  "lane": 6,
+  "class": "measure",
+  "sentenceSha16": "dad653d368401148",
+  "recordedAt": "2026-12-21T06:49:56.662Z",
+  "record": {
+    "drives": [
+      "gateDisciplineDrive",
+      "parityDrive"
+    ],
+    "gates": {
+      "kind": "gate-discipline-record",
+      "domain": "open-gate-visibility",
+      "openRow": {
+        "status": "open",
+        "candidateValue": "UNKNOWN"
+      },
+      "openSpeedNoBaseline": {
+        "status": "open",
+        "prerequisite": "capture a comparable baseline for the same workload"
+      },
+      "openSpeedPlanOnly": {
+        "status": "open",
+        "prerequisite": "missing timing samples"
+      },
+      "openResource": {
+        "status": "open",
+        "prerequisite": "capture resource usage (peak RSS + CPU time via process.resourceUsage()) for BOTH sides"
+      },
+      "openRepeated": {
+        "status": "open",
+        "prerequisite": "count the repeated work (redundant re-reads / re-parses / rebuilds) on BOTH sides of the comparison"
+      },
+      "openVariabilityNone": {
+        "status": "unobserved",
+        "prerequisite": "record at least two runs"
+      },
+      "openVariabilitySingle": {
+        "status": "single-sample",
+        "prerequisite": "repeat the run to observe variability"
+      },
+      "openGate": {
+        "allowed": false,
+        "missing": [
+          "reproducible baseline (at least two recorded runs)",
+          "one ordinary end-to-end task (id + entry point)",
+          "bottleneck (none) observed on the task trace"
+        ]
+      },
+      "openRecord": {
+        "complete": false,
+        "gates": {
+          "elapsedTime": {
+            "status": "open",
+            "gate": null,
+            "claim": "the small-change path is cheaper (claimed from a plan, no run)",
+            "prerequisite": "missing timing samples"
+          },
+          "resourceUsage": {
+            "status": "open",
+            "gate": "resource-usage",
+            "claim": "bounded resource envelope (no capture)",
+            "prerequisite": "capture resource usage (peak RSS + CPU time via process.resourceUsage()) for BOTH sides"
+          },
+          "repeatedWork": {
+            "status": "open",
+            "gate": "repeated-work",
+            "claim": "duplicate work comparison (no counts)",
+            "prerequisite": "count the repeated work (redundant re-reads / re-parses / rebuilds) on BOTH sides of the comparison"
+          }
+        }
+      },
+      "commit": "7af4344bbaa89aff200d0fa4f682e00236501f00"
+    },
+    "malformed": {
+      "native": {
+        "badJson": "bad-request",
+        "unknownOp": "unknown-op",
+        "missingRoot": "root-unavailable"
+      },
+      "js": {
+        "missingRoot": "empty-result"
+      }
+    },
+    "caveats": [
+      "Native binary exposes discover/hash/grep/strip/impact only: no outline/symbol/query op, so cold-index/incremental/query numbers exist for JS only.",
+      "Fixture is ~12 files: timings are dominated by process startup; they say nothing about large-repo scaling (see scaleRun when present).",
+      "JS candidate = discoverProjectFiles with UKIT_NATIVE=off; the JS reference has no AST/grammar transform to compare spans against.",
+      "Malformed files are discovered+hashed (not parsed) by both candidates: discovery has no parse step, so syntax errors surface only in the JS index parse, which this harness does not compare against native. A missing root is NOT at parity: native returns error root-unavailable, JS returns an empty list.",
+      "Peak RSS from /usr/bin/time on a fresh child (darwin: bytes->KB); in-process maxRSS includes the harness and index build."
+    ]
+  }
+}

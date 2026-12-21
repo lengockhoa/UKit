@@ -1,0 +1,38 @@
+{
+  "item": "V5-13:299",
+  "batch": "b42",
+  "lane": 7,
+  "class": "measure",
+  "recordedAt": "2026-12-21T06:44:22.981Z",
+  "host": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v22.22.1",
+    "cpus": 10,
+    "osRelease": "24.2.0"
+  },
+  "provenance": {
+    "commit": "7af4344bbaa89aff200d0fa4f682e00236501f00",
+    "candidate": "26d7e44b502e4677364a7b077f5e2fb3a32205203bd4d60feec6138ca35a5974"
+  },
+  "workload": {
+    "command": "discoverProjectFiles(root) + stripCommentsStringAware over an 18-file deterministic fixture",
+    "testScope": "temp fixture tree in its own temp HOME, no repo state",
+    "inputFixture": "tests/trace/b42/helpers-lane7.js BENCH_DRIVER_SRC fixture (18 deterministic ES module files with comments)",
+    "outputObligations": [
+      "discovered file count equals the fixture size",
+      "stripped output keeps every code line",
+      "stripped output contains no comments",
+      "per-file stripped digests identical across repeated runs and both sides"
+    ]
+  },
+  "comparison": {
+    "verdict": "slower",
+    "deltaPct": 2.8,
+    "baselineMs": 11.908958000000002,
+    "candidateMs": 12.240979499999998,
+    "baselineRef": "b42-lane7:op-source-cold",
+    "candidateRef": "b42-lane7:op-installed-cold",
+    "reasons": []
+  }
+}

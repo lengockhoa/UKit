@@ -1,0 +1,28 @@
+{
+  "item": "V5-17:433",
+  "workstream": "V5-17",
+  "lane": "b42-lane1",
+  "class": "report",
+  "sentence": "Verify that logs, plans, or unsupported predictions are not used in place of trustworthy current memory proves preserved scope and lower overhead where claimed.",
+  "textSha16": "a680f6e7dc3b1507",
+  "commit": "7af4344bbaa89aff200d0fa4f682e00236501f00",
+  "recordedAt": "2026-12-21T06:39:54.374Z",
+  "observedRun": {
+    "command": "ukit memory recall --task t-1 b42-caprine marker (real CLI, installed consumer)",
+    "exitStatus": 0,
+    "stdoutExcerpt": "## Previous Context\n- project_rule=b42-caprine t1 deltaforce marker sentence for task scoped recall (task t-1)",
+    "t1Present": true,
+    "t2Absent": true,
+    "measuredBytes": 111,
+    "markerTokens": {
+      "served": "deltaforce",
+      "withheld": "nightveil"
+    }
+  },
+  "notSubstituted": {
+    "logOnlyRejected": false,
+    "planOnlyRejected": false,
+    "observedAccepted": true
+  },
+  "claim": "trustworthy current memory proves preserved scope and lower overhead where claimed — backed by this run's own recorded stdout, not by logs or plans"
+}

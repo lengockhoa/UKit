@@ -1,0 +1,66 @@
+{
+  "item": "V5-04:435",
+  "workstream": "V5-04",
+  "sentence": "Compare any reported time or resource effect for comparable concurrency measurement against an equivalent representative workload.",
+  "surface": "generated sha256 worker driver in six real node child processes (three sequential, three concurrent) over an equivalent workload, gated through scripts/bench/speed-compare.mjs resourceClaim",
+  "drove": {
+    "fixtureBytes": 1048576,
+    "passes": 120,
+    "workloadEquivalence": {
+      "digest": "af77eb2ad564223101872f41531ab93eeedf05cb02fcbb22076ff1bdd055579c",
+      "runsAgree": true,
+      "runsTotal": 6
+    },
+    "walls": {
+      "sequentialWallMs": 185.927,
+      "concurrentWallMs": 64.632,
+      "direction": "concurrent-faster-than-serial"
+    },
+    "resourceClaim": {
+      "status": "measured",
+      "metrics": [
+        {
+          "metric": "peakRssBytes",
+          "baseline": 42778624,
+          "candidate": 42631168,
+          "deltaPct": -0.3,
+          "direction": "lower"
+        },
+        {
+          "metric": "cpuUserMs",
+          "baseline": 55.002,
+          "candidate": 56.862,
+          "deltaPct": 3.4,
+          "direction": "higher"
+        },
+        {
+          "metric": "cpuSystemMs",
+          "baseline": 3.288,
+          "candidate": 2.987,
+          "deltaPct": -9.2,
+          "direction": "lower"
+        }
+      ],
+      "baselineRef": "b42-lane3:435:serial-child",
+      "candidateRef": "b42-lane3:435:concurrent-child"
+    },
+    "perChildRecords": [
+      {
+        "side": "serial",
+        "peakRssBytes": 42778624,
+        "cpuUserMs": 55.002,
+        "cpuSystemMs": 3.288
+      },
+      {
+        "side": "concurrent",
+        "peakRssBytes": 42631168,
+        "cpuUserMs": 56.862,
+        "cpuSystemMs": 2.987
+      }
+    ]
+  },
+  "prerequisites": [
+    "a recorded concurrency comparison with per-child resource records"
+  ],
+  "recordedAt": "2026-12-21T06:44:30.666Z"
+}

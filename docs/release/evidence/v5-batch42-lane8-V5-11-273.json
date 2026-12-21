@@ -1,0 +1,20 @@
+{
+  "lane": 8,
+  "itemId": "V5-11:273",
+  "sentence": "Keep a missing authentic observation for ownership inventory and preservation visible with an exact prerequisite rather than recording a pass.",
+  "textSha16": "858a9b661cbc612c",
+  "recordedAt": "2026-12-21T06:56:17.512Z",
+  "kind": "missing-observation-record",
+  "missing": {
+    "support_lag_ms": null,
+    "statusText": "support_lag: unknown",
+    "records": 0,
+    "recordedAsPass": false
+  },
+  "exactPrerequisite": "ukit telemetry export-support",
+  "authentic": {
+    "support_lag_ms": 124,
+    "bundles": 1,
+    "status": "observed after the prerequisite ran"
+  }
+}

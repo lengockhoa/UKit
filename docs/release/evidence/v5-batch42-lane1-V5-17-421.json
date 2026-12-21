@@ -1,0 +1,35 @@
+{
+  "item": "V5-17:421",
+  "workstream": "V5-17",
+  "lane": "b42-lane1",
+  "class": "report",
+  "sentence": "[Verify Integrated validation and report] Prove trustworthy current memory proves preserved scope and lower overhead where claimed at the actual support level claimed by this workstream.",
+  "textSha16": "78b4c9fd3fd2332b",
+  "commit": "7af4344bbaa89aff200d0fa4f682e00236501f00",
+  "recordedAt": "2026-12-21T06:39:44.065Z",
+  "preservedScope": {
+    "command": "ukit memory search --task t-1 b42-moose",
+    "exitStatus": 0,
+    "t1Served": true,
+    "t2Withheld": true,
+    "eligibilityDeny": {
+      "ok": false,
+      "reason": "task-mismatch",
+      "record": "t-2 record vs caller t-1"
+    },
+    "supportLevel": "observed real CLI + real eligible() verdict"
+  },
+  "lowerOverhead": {
+    "measured": true,
+    "maxTokens": 60,
+    "injectionBytes": 208,
+    "fullTextBytes": 1037,
+    "reductionPct": 80,
+    "note": "getContextInjection at maxTokens=60 vs the full record text — real measurement on the served output"
+  },
+  "negativeControl": {
+    "planOnlyClaimRejected": true,
+    "logOnlyClaimRejected": true,
+    "observedClaimAccepted": true
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "item": "V5-01:420",
+  "workstream": "V5-01",
+  "sentence": "Record any genuinely inapplicable case for sol and verification packets with its actual scope condition.",
+  "surface": ".claude/ukit/runtime/sol-review.mjs runReview driven at its four genuine boundaries over temp roots (one bound project, one bare root)",
+  "drove": {
+    "cases": [
+      {
+        "case": "no bound task on a fresh root",
+        "phase": "final",
+        "status": "failed",
+        "reason": "no-active-task"
+      },
+      {
+        "case": "phase the loop does not implement",
+        "phase": "verify",
+        "status": "failed",
+        "reason": "bad-phase"
+      },
+      {
+        "case": "counter naming a finding id that was never recorded",
+        "phase": "final",
+        "status": "usage",
+        "reason": "unknown finding id(s) in counter: R-00000000"
+      },
+      {
+        "case": "plan phase without plan text",
+        "phase": "plan",
+        "status": "failed",
+        "reason": "empty-plan"
+      }
+    ],
+    "scope": "these four drives are the inapplicable cases: each refuses before any reviewer runs and nothing is recorded as a review verdict"
+  },
+  "prerequisites": [
+    "recorded boundary behavior for the drives this lane must not run"
+  ],
+  "recordedAt": "2026-12-21T06:44:28.773Z"
+}

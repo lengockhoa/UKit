@@ -1,0 +1,36 @@
+{
+  "item": "V5-17:395",
+  "workstream": "V5-17",
+  "lane": "b42-lane1",
+  "class": "report",
+  "sentence": "Link preserved authorized knowledge and current retrieval after migration to the exact requirement it can establish and retain any genuine remaining dependency.",
+  "textSha16": "8910a892b6515bd6",
+  "commit": "7af4344bbaa89aff200d0fa4f682e00236501f00",
+  "recordedAt": "2026-12-21T06:39:43.436Z",
+  "requirement": {
+    "item": "V5-17:395",
+    "sentence": "Link preserved authorized knowledge and current retrieval after migration to the exact requirement it can establish and retain any genuine remaining dependency.",
+    "textSha16": "8910a892b6515bd6"
+  },
+  "proof": {
+    "drive": "runMigration + search (src/core/memory)",
+    "migrated": 6,
+    "skipped": 0,
+    "requestedLegacyItems": 6,
+    "retrievalHits": 3
+  },
+  "remainingDependency": {
+    "observed": true,
+    "kind": "episode-ttl",
+    "detail": "migrated episode valid_until=1721426000000 (TTL 90d, alreadyExpired=true) — retrieval of this record decays with episodeTtlDays"
+  },
+  "missionJournal": {
+    "decisionEvent": {
+      "ok": true
+    },
+    "evidenceEvent": {
+      "ok": true
+    },
+    "dir": ".ukit/storage/mission/M-1"
+  }
+}

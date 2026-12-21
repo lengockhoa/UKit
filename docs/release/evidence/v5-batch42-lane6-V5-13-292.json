@@ -1,0 +1,84 @@
+{
+  "item": "V5-13:292",
+  "workstream": "V5-13",
+  "batch": "b42",
+  "lane": 6,
+  "class": "measure",
+  "sentenceSha16": "21f0b21fbc31310e",
+  "recordedAt": "2026-12-21T06:49:56.354Z",
+  "record": {
+    "drives": [
+      "gateDisciplineDrive",
+      "parityDrive"
+    ],
+    "gates": {
+      "kind": "gate-discipline-record",
+      "domain": "open-gate-visibility",
+      "openRow": {
+        "status": "open",
+        "candidateValue": "UNKNOWN"
+      },
+      "openSpeedNoBaseline": {
+        "status": "open",
+        "prerequisite": "capture a comparable baseline for the same workload"
+      },
+      "openSpeedPlanOnly": {
+        "status": "open",
+        "prerequisite": "missing timing samples"
+      },
+      "openResource": {
+        "status": "open",
+        "prerequisite": "capture resource usage (peak RSS + CPU time via process.resourceUsage()) for BOTH sides"
+      },
+      "openRepeated": {
+        "status": "open",
+        "prerequisite": "count the repeated work (redundant re-reads / re-parses / rebuilds) on BOTH sides of the comparison"
+      },
+      "openVariabilityNone": {
+        "status": "unobserved",
+        "prerequisite": "record at least two runs"
+      },
+      "openVariabilitySingle": {
+        "status": "single-sample",
+        "prerequisite": "repeat the run to observe variability"
+      },
+      "openGate": {
+        "allowed": false,
+        "missing": [
+          "reproducible baseline (at least two recorded runs)",
+          "one ordinary end-to-end task (id + entry point)",
+          "bottleneck (none) observed on the task trace"
+        ]
+      },
+      "openRecord": {
+        "complete": false,
+        "gates": {
+          "elapsedTime": {
+            "status": "open",
+            "gate": null,
+            "claim": "the small-change path is cheaper (claimed from a plan, no run)",
+            "prerequisite": "missing timing samples"
+          },
+          "resourceUsage": {
+            "status": "open",
+            "gate": "resource-usage",
+            "claim": "bounded resource envelope (no capture)",
+            "prerequisite": "capture resource usage (peak RSS + CPU time via process.resourceUsage()) for BOTH sides"
+          },
+          "repeatedWork": {
+            "status": "open",
+            "gate": "repeated-work",
+            "claim": "duplicate work comparison (no counts)",
+            "prerequisite": "count the repeated work (redundant re-reads / re-parses / rebuilds) on BOTH sides of the comparison"
+          }
+        }
+      },
+      "commit": "7af4344bbaa89aff200d0fa4f682e00236501f00"
+    },
+    "measuredContrast": {
+      "jsStatus": "measured",
+      "nativeStatus": "measured",
+      "identical": true
+    }
+  }
+}

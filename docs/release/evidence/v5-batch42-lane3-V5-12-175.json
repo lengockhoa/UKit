@@ -1,0 +1,34 @@
+{
+  "item": "V5-12:175",
+  "workstream": "V5-12",
+  "sentence": "Identify the canonical evidence producer for owner turns and no-progress work and keep diagnostic observations linked to that producer.",
+  "surface": ".claude/ukit/runtime/mission/{journal,goal}.mjs recordPrompt + dispatchStart + recordGoalWork over a temp project root, read back from the journal on disk",
+  "drove": {
+    "missionId": "M-mxwwti3qc749",
+    "promptId": "P-1",
+    "goalId": "G-1f529eee6a",
+    "chain": {
+      "prompt": {
+        "origin": "user",
+        "textSha256": "298c12542aab081ab392e8caadadd9fb449fb86e82a9ff839214987fe7f152bf"
+      },
+      "dispatch": {
+        "toolUseId": "tu-l3-175-a",
+        "activated": true
+      },
+      "work": {
+        "kind": "diagnostic",
+        "ref": "prompt:P-1"
+      }
+    },
+    "canonicalProducer": "journal recordPrompt (the only writer of the prompt record and its textSha256)",
+    "eventsOnDisk": {
+      "goalActivate": 1,
+      "goalWork": 1
+    }
+  },
+  "prerequisites": [
+    "Evidence records linked to their canonical producer."
+  ],
+  "recordedAt": "2026-12-21T06:44:29.106Z"
+}

@@ -1,0 +1,30 @@
+{
+  "row": "V5-15:222",
+  "batch": "b42",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Reconcile the actual diff and resources with authorized scope.",
+  "textSha16": "e6b0773a048b3df4",
+  "evidenceRef": "tests/trace/b42/helpers-lane5.js",
+  "recordedAt": "2026-12-21T06:49:58.535Z",
+  "okDelta": {
+    "changedLines": 1,
+    "hunkCount": 1,
+    "algorithm": "lcs",
+    "cellCount": 20
+  },
+  "blocked": {
+    "status": "blocked",
+    "delta": {
+      "changedLines": 130,
+      "hunkCount": 1,
+      "algorithm": "lcs",
+      "cellCount": 399
+    },
+    "message": "BLOCKED: 'scripts/gen.js' exceeded Safe Patch delta budget (changedLines=130/120, hunks=1/3). Review diff or restore from /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b42-lane5-IwhhW1/proj-XIBOVQ/.ukit/storage/backups/2026-01-01/gen.js.before."
+  },
+  "guardScopedToManifest": [
+    "./.ukit/storage/backups/2026-01-01/manifest.jsonl modified"
+  ],
+  "warmMs2": 1.1097079999999977
+}

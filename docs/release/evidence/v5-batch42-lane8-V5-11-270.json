@@ -1,0 +1,26 @@
+{
+  "lane": 8,
+  "itemId": "V5-11:270",
+  "sentence": "Confirm the relevant user-facing result or supported diagnostic of installed managed assets and user state is usable in the normal workflow.",
+  "textSha16": "527d2acc66c80558",
+  "recordedAt": "2026-12-21T06:56:16.102Z",
+  "kind": "user-facing-record",
+  "installedVersion": "5.2.83",
+  "versionOutput": "ukit 5.2.83",
+  "statusText": "UKit v5.2.83 — Status | ───────────────────── | Project:        b42-project-facing-cIQGAz",
+  "telemetryDiagnostic": {
+    "stage": "default",
+    "segments": {
+      "active": 0,
+      "sealed": 0,
+      "bytes": 0,
+      "records": 0,
+      "read_gaps": 1
+    },
+    "support_lag_ms": null
+  },
+  "userState": {
+    "addedVia": "ukit memory --user add",
+    "confirmed": true
+  }
+}

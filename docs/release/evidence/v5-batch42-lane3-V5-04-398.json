@@ -1,0 +1,47 @@
+{
+  "item": "V5-04:398",
+  "workstream": "V5-04",
+  "sentence": "Retain command, evidence owner, and exact resulting status for supported test runner and result aggregation in the existing task record.",
+  "surface": "real node --test --test-reporter=tap child run over a lane fixture, aggregated by .claude/ukit/index/test-batches.mjs and recorded onto the session goal via .claude/ukit/runtime/mission/goal.mjs recordGoalWork",
+  "drove": {
+    "command": "node --test --test-reporter=tap /private/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/b42-l3-v04-398-CDDhvB/fixtures/b42-398-a.test.js",
+    "exitCode": 0,
+    "wallMs": 53.777,
+    "passedCases": [
+      "b42 398 fixture passes one",
+      "b42 398 fixture passes two"
+    ],
+    "aggregate": {
+      "verdict": "PASS",
+      "counts": {
+        "passed": 2,
+        "failed": 0,
+        "error": 0,
+        "skipped": 0,
+        "xfailed": 0,
+        "xpassed": 0
+      },
+      "exitCode": 0
+    },
+    "owner": {
+      "tool": "node test runner (node v22.22.1)",
+      "recordedVia": "recordGoalWork",
+      "historySchema": 1
+    },
+    "goalWork": {
+      "kind": "test-run",
+      "stage": "verify",
+      "outcome": "PASS",
+      "counts": {
+        "files": 1,
+        "passed": 2,
+        "failed": 0
+      },
+      "ref": "node --test --test-reporter=tap fixtures/b42-398-a.test.js"
+    }
+  },
+  "prerequisites": [
+    "a recorded test-run evidence entry naming its owner and counts"
+  ],
+  "recordedAt": "2026-12-21T06:44:29.970Z"
+}

@@ -1,0 +1,51 @@
+{
+  "item": "V5-04:378",
+  "workstream": "V5-04",
+  "sentence": "Inspect real case selection and result scope before calling heavy-job budgeting verified.",
+  "surface": ".claude/ukit/runtime/mission/{goal,schedule}.mjs dispatchStart/dispatchEnd with the heavy budget, plus .claude/ukit/index/test-batches.mjs buildInventory/planBatches/oversizedFiles over a temp root",
+  "drove": {
+    "heavySequence": [
+      {
+        "toolUseId": "tu-l3-378-suite",
+        "heavy": "test-suite",
+        "admitted": true
+      },
+      {
+        "toolUseId": "tu-l3-378-verify",
+        "heavy": "release-verify",
+        "denied": true,
+        "owner": "tu-l3-378-suite",
+        "heavyRunning": 1,
+        "heavyCap": 1,
+        "jobReason": "heavy-cap"
+      },
+      {
+        "toolUseId": "tu-l3-378-build",
+        "heavy": "build",
+        "admitted": true,
+        "afterOwnerEnded": true
+      }
+    ],
+    "heavyCapResolver": {
+      "default": 1,
+      "configured": 3
+    },
+    "heavyClasses": {
+      "yarnTest": "test-suite",
+      "releaseVerify": "release-verify",
+      "ordinary": null
+    },
+    "batchBudget": {
+      "fixtureRel": "tests/trace/b42/b42-oversize-fixture.test.js",
+      "collectedCases": 60,
+      "budget": 40,
+      "flagged": true,
+      "planBatches": 1,
+      "planCoveredExactly": true
+    }
+  },
+  "prerequisites": [
+    "recorded heavy-job budgeting with the admitted/denied sequence and the batch case budget"
+  ],
+  "recordedAt": "2026-12-21T06:44:29.862Z"
+}

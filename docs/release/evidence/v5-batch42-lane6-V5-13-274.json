@@ -1,0 +1,35 @@
+{
+  "item": "V5-13:274",
+  "workstream": "V5-13",
+  "batch": "b42",
+  "lane": 6,
+  "class": "measure",
+  "sentenceSha16": "2f092e2323a46486",
+  "recordedAt": "2026-12-21T06:49:56.662Z",
+  "record": {
+    "drives": [
+      "comparisonDrive"
+    ],
+    "unaffected": {
+      "staleHits": [],
+      "unrelatedChanges": [],
+      "itemCountBefore": 307,
+      "itemCountAfter": 307
+    },
+    "medians": {
+      "full": 112.0226245,
+      "incremental": 89.9259165,
+      "coldFull": 336.813667
+    },
+    "terminalResult": {
+      "exitOk": true,
+      "mode": "incremental",
+      "fileCount": 307,
+      "reusedCodeFileCount": 305,
+      "removedFiles": [],
+      "staleHits": 0,
+      "unrelatedChangedEntries": 0,
+      "wallMs": 92.60041700000001
+    }
+  }
+}

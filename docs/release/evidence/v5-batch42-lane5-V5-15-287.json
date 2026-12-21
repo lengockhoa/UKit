@@ -1,0 +1,29 @@
+{
+  "row": "V5-15:287",
+  "batch": "b42",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Compare time to verified result against a meaningful baseline.",
+  "textSha16": "8b775ac6cb8dc343",
+  "evidenceRef": "tests/trace/b42/helpers-lane5.js",
+  "recordedAt": "2026-12-21T06:49:58.537Z",
+  "verifiedResult": {
+    "runMs": 120.77579100000003,
+    "compare": {
+      "verdict": "faster",
+      "deltaPct": -4.2,
+      "baselineMs": 126.026479,
+      "candidateMs": 120.77579100000003,
+      "baselineRef": "b42-lane5-speed-control:op-repo-cli",
+      "candidateRef": "b42-lane5-speed-control:op-verified-result",
+      "reasons": []
+    },
+    "reproduce": {
+      "reproduced": true,
+      "devPct": 4.2,
+      "reason": null
+    },
+    "verdict": "faster",
+    "deltaPct": -4.2
+  }
+}

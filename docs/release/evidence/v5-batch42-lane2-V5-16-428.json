@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 1,
+  "batch": "b42",
+  "lane": 2,
+  "workstream": "V5-16",
+  "requirement": "V5-16:428",
+  "sentence": "Capture actual candidate, host or environment, inputs, and terminal result when they affect supported native use and scoped verified npm proof.",
+  "sentenceSha16": "7caecb0218563edb",
+  "commit": "7af4344bbaa89aff200d0fa4f682e00236501f00",
+  "recordedAt": "2026-12-21T06:46:27.529Z",
+  "capture": {
+    "candidate": {
+      "selectedKey": "darwin-arm64",
+      "installedSha256": "64b6221b033dec02d4596ab2d9b4754dacc3b8da0f82d0a9b30d18d5d6d2151c",
+      "tarball": "ngockhoale-ukit-5.2.81.tgz",
+      "tarballSha256": "a4e5358ec35e4236a4c4c42e2ce96eb6ecd2ae37df4bc95b61c938666a12d28f"
+    },
+    "environment": {
+      "platform": "darwin",
+      "arch": "arm64",
+      "node": "v22.22.1",
+      "prebuildKey": "darwin-arm64",
+      "packageVersion": "5.2.81"
+    },
+    "inputs": {
+      "root": "mixed js+rust fixture (real files on disk)",
+      "relPaths": [
+        "package.json",
+        "src/index.js",
+        "src/util.ts",
+        "native/Cargo.toml",
+        "native/src/lib.rs",
+        "native/src/hash.rs"
+      ],
+      "bytesSha256": {
+        "package.json": "28bdcca4a87b6cf3ce5acffe6750422b14ac84759760c9e5a78a5409c6d186de",
+        "src/index.js": "8d84199456c63428b1869979c439a56edeb440b734d1ca8bf70ac21d570772bf",
+        "src/util.ts": "930226e29b6a50f9394ab4ea99301b6363c3b0c5c9539ae50b896f5db9c145c9",
+        "native/Cargo.toml": "f43bcf656eb90c62e71d2df7ccf899b973ffea14c51265de191022636c25992e",
+        "native/src/lib.rs": "140e4c80d80f175cb29f3b14023cbea3ac3619815753bbb127f9210fc25fa500",
+        "native/src/hash.rs": "5d0f7a81b01ed4bfc803200754cff0b5f5638afaf7fa0ba165888629267808fe"
+      }
+    },
+    "terminalResult": {
+      "status": "ok",
+      "hashed": 6,
+      "matchesNodeSideSha": true
+    }
+  },
+  "drives": [
+    "npm pack --pack-destination <tmp> (tarball sha recorded)",
+    "installNativePrebuild over the packed package",
+    "buildMixedFixture -> nativeHashFiles via the installed backend (node-side sha256 comparison)"
+  ]
+}

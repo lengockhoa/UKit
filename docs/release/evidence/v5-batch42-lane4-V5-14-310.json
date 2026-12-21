@@ -1,0 +1,34 @@
+{
+  "writtenAt": "2026-12-21T06:48:12.136Z",
+  "lane": "lane4",
+  "batch": "b42",
+  "item": "V5-14:310",
+  "file": "lane4-measure-a",
+  "master": "Match the behavior of host choice or yes-or-no control to its baseline where compatibility or measured improvement is claimed.",
+  "title": "V5-14:310 — Match the behavior of host choice or yes-or-no control to its baseline where compatibility or measured improvement is claimed. — driven: host-choice/yes-or-no control behavior matched to fallback baseline on real runtime decider keys",
+  "drive": "real runtimeDecider parity probes: stall_action continue_observe, wake_needed escalate, divergence case",
+  "parity": {
+    "stall": {
+      "model": "continue_observe",
+      "fallback": "continue_observe",
+      "equal": true,
+      "modelMedianMs": 5.42358299999978,
+      "fallbackMedianMs": 0.2840000000001055
+    },
+    "wake": {
+      "model": "escalate",
+      "fallback": "escalate",
+      "equal": true
+    },
+    "stallMismatch": {
+      "modelAction": "escalate",
+      "fallbackAction": "continue_observe",
+      "bothInCandidates": true
+    }
+  },
+  "environment": {
+    "host": "MacMini-2.local|darwin|node-22.22.1",
+    "commit": "7af4344bbaa89aff200d0fa4f682e00236501f00",
+    "node": "22.22.1"
+  }
+}

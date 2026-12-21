@@ -1,0 +1,41 @@
+{
+  "item": "V5-04:432",
+  "workstream": "V5-04",
+  "sentence": "Compare the intended and observed operation counts or side effects for comparable concurrency measurement where duplication is a meaningful risk.",
+  "surface": ".claude/ukit/runtime/mission/{store,goal}.mjs dispatchStart dedupe under a concurrent pair, over-cap denial, and a direct appendEvent dedupe-key replay over a temp root",
+  "drove": {
+    "intendedVsObserved": {
+      "intendedDispatches": 3,
+      "observedDispatchEvents": {
+        "tu-l3-432-a": 1,
+        "tu-l3-432-c": 1,
+        "tu-l3-432-manual": 1
+      },
+      "duplication": {
+        "concurrentDuplicateEvents": 0,
+        "directReplayEvents": 0,
+        "deniedDispatchSlotsHeld": 0
+      }
+    },
+    "overCapProbe": {
+      "denied": true,
+      "jobReason": "over-cap",
+      "observedRunning": 2,
+      "cap": 1
+    },
+    "concurrentPairAnswers": [
+      {
+        "ok": true,
+        "activated": false
+      },
+      {
+        "ok": true,
+        "activated": false
+      }
+    ]
+  },
+  "prerequisites": [
+    "a recorded intended-vs-observed dedupe record with zero duplication"
+  ],
+  "recordedAt": "2026-12-21T06:44:30.131Z"
+}

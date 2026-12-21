@@ -1,0 +1,43 @@
+{
+  "lane": 8,
+  "itemId": "V5-19:279",
+  "sentence": "Use a discriminating condition that would fail if correlation and compact event schema were only partially implemented.",
+  "textSha16": "5e9efd03a0ec1a28",
+  "recordedAt": "2026-12-21T06:47:06.618Z",
+  "kind": "discriminating-condition-record",
+  "correlated": {
+    "records": 4,
+    "records_with_trace": 4,
+    "spans": 2,
+    "open_spans": 0,
+    "orphan_spans": 0,
+    "duplicate_ends": 0,
+    "trace_ids": 1
+  },
+  "broken": {
+    "records": 4,
+    "records_with_trace": 4,
+    "spans": 2,
+    "open_spans": 1,
+    "orphan_spans": 0,
+    "duplicate_ends": 1,
+    "trace_ids": 2
+  },
+  "discriminator": {
+    "correlatedClean": true,
+    "brokenFlags": {
+      "orphan_spans": 0,
+      "duplicate_ends": 1,
+      "open_spans": 1
+    },
+    "traceIdsCorrelated": 1,
+    "traceIdsBroken": 2,
+    "wouldFailIfPartiallyImplemented": "a partial correlation/schema implementation would summarize the broken fixture clean too — the typed gap flags + split trace ids only appear when correlation and the compact schema are fully wired"
+  },
+  "validatorRejected": {
+    "semantic_name": "not.a.real.event",
+    "errors": [
+      "unknown semantic name: not.a.real.event"
+    ]
+  }
+}

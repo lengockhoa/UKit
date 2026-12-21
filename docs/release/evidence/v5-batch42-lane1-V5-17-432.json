@@ -1,0 +1,32 @@
+{
+  "item": "V5-17:432",
+  "workstream": "V5-17",
+  "lane": "b42-lane1",
+  "class": "report",
+  "sentence": "Compare the intended and observed operation counts or side effects for integrated validation and report where duplication is a meaningful risk.",
+  "textSha16": "ec8d4069a78d6f83",
+  "commit": "7af4344bbaa89aff200d0fa4f682e00236501f00",
+  "recordedAt": "2026-12-21T06:39:54.169Z",
+  "migrationIdempotence": {
+    "intendedOperations": [
+      "migrate",
+      "migrate"
+    ],
+    "observedCounts": [
+      6,
+      0
+    ],
+    "requestedScope": 6,
+    "finalTokenRecords": 6,
+    "duplicateSideEffects": 0,
+    "markerTotal": 6
+  },
+  "writeBurst": {
+    "intended": 40,
+    "observedPersisted": 40,
+    "lostUpdates": 0,
+    "verdict": "not-reproduced",
+    "surface": "scripts/bench/memory-bench.mjs writeBurst (real run)"
+  },
+  "comparisonAtEquivalentWorkload": true
+}

@@ -1,0 +1,53 @@
+{
+  "item": "V5-13:297",
+  "batch": "b42",
+  "lane": 7,
+  "class": "measure",
+  "recordedAt": "2026-12-21T06:44:22.974Z",
+  "host": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v22.22.1",
+    "cpus": 10,
+    "osRelease": "24.2.0"
+  },
+  "surfaces": [
+    "scripts/bench/speed-compare.mjs",
+    ".claude/ukit/index/post-edit-verify.mjs"
+  ],
+  "mutation": {
+    "source": {
+      "changed": [
+        "src/s003.js"
+      ],
+      "unaffectedUnchanged": true
+    },
+    "installed": {
+      "changed": [
+        "src/s003.js"
+      ],
+      "unaffectedUnchanged": true
+    }
+  },
+  "digestParity": true,
+  "postEdit": {
+    "keepCold": {
+      "status": "ok",
+      "delta": {
+        "changedLines": 3,
+        "hunkCount": 1,
+        "algorithm": "lcs",
+        "cellCount": 12
+      }
+    },
+    "otherWarm": {
+      "status": "ok",
+      "delta": {
+        "changedLines": 0,
+        "hunkCount": 0,
+        "algorithm": "lcs",
+        "cellCount": 9
+      }
+    }
+  }
+}

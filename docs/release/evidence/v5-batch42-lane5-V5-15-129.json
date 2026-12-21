@@ -1,0 +1,33 @@
+{
+  "row": "V5-15:129",
+  "batch": "b42",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Keep the owner of resource and compute boundaries responsible for canonical state and permit other roles to contribute scoped evidence.",
+  "textSha16": "21af1ba19bfd58e1",
+  "evidenceRef": "tests/trace/b42/helpers-lane5.js",
+  "recordedAt": "2026-12-21T06:49:58.535Z",
+  "scopedEvidence": {
+    "changedUnderCache": 1,
+    "changedUnderSegments": 2,
+    "nothingOutsideUkitStorage": true,
+    "cli": "/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/bin/ukit"
+  },
+  "bindingCounts": {
+    "project": {
+      "invocations": 2,
+      "manual": 2,
+      "outcomes": 2
+    },
+    "home": {
+      "invocations": 1,
+      "outcomes": 1
+    },
+    "both": {
+      "invocations": 1,
+      "manual": 1,
+      "outcomes": 1
+    },
+    "noDuplication": true
+  }
+}

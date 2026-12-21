@@ -1,0 +1,40 @@
+{
+  "item": "V5-01:417",
+  "workstream": "V5-01",
+  "sentence": "Verify actual caller resolution and artifact version before treating a material finding resolves against the actual final source as installed-consumer evidence.",
+  "surface": "npm pack of this repo extracted into a temp dir; installed scripts/bench/speed-compare.mjs imported and compared against the worktree copy; .claude/ukit/runtime/sol-review.mjs runReview with a deterministic reviewer shim",
+  "drove": {
+    "packed": {
+      "name": "@ngockhoale/ukit",
+      "version": "5.2.81",
+      "worktreeVersion": "5.2.81",
+      "pkgDirOutsideWorktree": true
+    },
+    "parity": {
+      "identicalGateOutput": true,
+      "operationRef": "b42-lane3:417:parity",
+      "installedModuleUrl": "file:///private/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/b42-l3-pack-GdK3Yi/extract/package/scripts/bench/speed-compare.mjs"
+    },
+    "installedCallerResolution": {
+      "module": "scripts/bench/speed-compare.mjs",
+      "exportsFound": [
+        "baselineRecord",
+        "chooseApproach"
+      ]
+    },
+    "finding": {
+      "ref": "R-8500c9f4",
+      "verdict": "CẦN SỬA",
+      "rootCause": null,
+      "callerResolvedToRealModules": true,
+      "resolvedCallers": [
+        "scripts/bench/speed-compare.mjs",
+        "src/diagnostics/feedbackEvents.js"
+      ]
+    }
+  },
+  "prerequisites": [
+    "a recorded artifact with the caller resolution for the packed consumer surface"
+  ],
+  "recordedAt": "2026-12-21T06:44:30.955Z"
+}

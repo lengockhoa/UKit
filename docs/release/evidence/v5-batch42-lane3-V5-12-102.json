@@ -1,0 +1,51 @@
+{
+  "item": "V5-12:102",
+  "workstream": "V5-12",
+  "sentence": "Record collection, fixture setup, process creation, execution, and completion overhead.",
+  "surface": "node --test --test-reporter=tap child run over two fresh fixture files, collected and aggregated by .claude/ukit/index/test-batches.mjs",
+  "drove": {
+    "files": [
+      "test/b42-a.test.js",
+      "test/b42-b.test.js"
+    ],
+    "categories": [
+      "unit",
+      "unit"
+    ],
+    "tapPassed": [
+      "b42 fixture adds numbers",
+      "b42 fixture multiplies numbers",
+      "b42 fixture concatenates strings"
+    ],
+    "plannedBatches": 1,
+    "planCheck": {
+      "missing": [],
+      "duplicated": [],
+      "extra": []
+    }
+  },
+  "measuredOverheadMs": {
+    "fixtureSetup": 0.256,
+    "collection": 0.943,
+    "processCreation": 15.981,
+    "execution": 52.326,
+    "completion": 0.689
+  },
+  "aggregate": {
+    "verdict": "PASS",
+    "counts": {
+      "passed": 3,
+      "failed": 0,
+      "error": 0,
+      "skipped": 0,
+      "xfailed": 0,
+      "xpassed": 0
+    },
+    "exitCode": 0,
+    "durationMs": 52
+  },
+  "prerequisites": [
+    "measured/verified proof record on the candidate"
+  ],
+  "recordedAt": "2026-12-21T06:44:28.775Z"
+}

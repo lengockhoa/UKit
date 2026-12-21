@@ -1,0 +1,44 @@
+{
+  "item": "V5-13:311",
+  "batch": "b42",
+  "lane": 7,
+  "class": "measure",
+  "recordedAt": "2026-12-21T06:44:23.298Z",
+  "host": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v22.22.1",
+    "cpus": 10,
+    "osRelease": "24.2.0"
+  },
+  "openClaim": {
+    "status": "open",
+    "prerequisite": "capture a comparable baseline for the same workload",
+    "claim": "installed copy faster with no baseline captured"
+  },
+  "unfairConfig": {
+    "fair": false,
+    "reasons": [
+      "configuration differs"
+    ]
+  },
+  "malformedRequest": {
+    "native": {
+      "badJson": "bad-request",
+      "unknownOp": "unknown-op",
+      "missingRoot": "root-unavailable"
+    },
+    "js": {
+      "missingRoot": "empty-result"
+    }
+  },
+  "reproduction": {
+    "reproduced": true,
+    "devPct": 1.4,
+    "reason": null
+  },
+  "parityReportStatus": {
+    "js": "measured",
+    "native": "measured"
+  }
+}

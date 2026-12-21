@@ -1,0 +1,23 @@
+{
+  "writtenAt": "2026-12-21T06:48:11.626Z",
+  "lane": "lane4",
+  "batch": "b42",
+  "item": "V5-08:155",
+  "file": "lane4-measure-b",
+  "master": "Use a credible measured comparison when selecting a new primitive for current source and prompt revision reconciliation.",
+  "title": "V5-08:155 — Use a credible measured comparison when selecting a new primitive for current source and prompt revision reconciliation. — driven: new delta primitive selected via real verifyPostEdit lcs vs bounded-fallback measured comparison",
+  "drive": "real verifyPostEdit with default config vs deltaMaxDiffCells:1; speed-compare primitive selection gates",
+  "diffPrimitives": {
+    "lcsMedianMs": 3.279542000000001,
+    "boundedMedianMs": 3.0490829999999978,
+    "verdict": "faster",
+    "claimStatus": "measured",
+    "chosen": "bounded-fallback-delta",
+    "rowStatus": "measured"
+  },
+  "environment": {
+    "host": "MacMini-2.local|darwin|node-22.22.1",
+    "commit": "7af4344bbaa89aff200d0fa4f682e00236501f00",
+    "node": "22.22.1"
+  }
+}

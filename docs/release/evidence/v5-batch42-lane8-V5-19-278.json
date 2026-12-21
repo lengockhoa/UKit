@@ -1,0 +1,53 @@
+{
+  "lane": 8,
+  "itemId": "V5-19:278",
+  "sentence": "Confirm affected dependents are verified before accepting one task can be traced across events and actual receipts on the integrated result.",
+  "textSha16": "8106b0dbff4e159b",
+  "recordedAt": "2026-12-21T06:47:11.577Z",
+  "kind": "dependents-before-accept-record",
+  "order": [
+    {
+      "step": 1,
+      "name": "install published predecessor",
+      "version": "5.2.82"
+    },
+    {
+      "step": 2,
+      "name": "seed earlier data + stored settings",
+      "records": 4
+    },
+    {
+      "step": 3,
+      "name": "supported update route over the real registry",
+      "to": "5.2.83",
+      "updateMs": 1675
+    },
+    {
+      "step": 4,
+      "name": "affected dependents verified with the landed CLI BEFORE acceptance",
+      "status": {
+        "records": 4
+      },
+      "digest": {
+        "traces_total": 2
+      },
+      "timeline": {
+        "pendingJob": "jUpdB42Running"
+      },
+      "settingsBytesIdentical": true
+    },
+    {
+      "step": 5,
+      "name": "resume path",
+      "alreadyLatest": true
+    },
+    {
+      "step": 6,
+      "name": "actual receipts on the integrated result",
+      "bundleDigests": 2,
+      "recordReceipts": 7
+    }
+  ],
+  "dependentsVerifiedBeforeAccept": true,
+  "integratedVersion": "5.2.83"
+}

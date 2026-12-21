@@ -1,0 +1,29 @@
+{
+  "item": "V5-13:286",
+  "workstream": "V5-13",
+  "batch": "b42",
+  "lane": 6,
+  "class": "measure",
+  "sentenceSha16": "922f0a9271b0046c",
+  "recordedAt": "2026-12-21T06:49:55.383Z",
+  "record": {
+    "drives": [
+      "parityDrive",
+      "opsDrive"
+    ],
+    "timings": {
+      "jsDiscoverMedianMs": 9.65,
+      "jsColdIndexMedianMs": 54.76,
+      "jsIncrementalMedianMs": 25.01,
+      "jsQueryMedianMs": 3.01,
+      "nativeColdMedianMs": 13.89,
+      "nativeInnerDiscoverMedianMs": 10,
+      "boundaryOverheadMs": 3.89
+    },
+    "parityIdentical": true,
+    "opsParity": {
+      "hashMatches": true,
+      "stripMatches": true
+    }
+  }
+}

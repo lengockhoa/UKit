@@ -1,0 +1,75 @@
+{
+  "item": "V5-13:279",
+  "workstream": "V5-13",
+  "batch": "b42",
+  "lane": 6,
+  "class": "measure",
+  "sentenceSha16": "7592c0adb3dea90a",
+  "recordedAt": "2026-12-21T06:49:56.676Z",
+  "record": {
+    "drives": [
+      "parityDrive",
+      "comparisonDrive",
+      "gateDisciplineDrive"
+    ],
+    "doctored": {
+      "identical": false,
+      "decision": "keep-js",
+      "reason": "native result is not identical to JS on the labeled set"
+    },
+    "approach": {
+      "chosen": "incremental-update",
+      "rows": [
+        {
+          "name": "full-rebuild-fallback",
+          "isolatedMs": "UNKNOWN",
+          "totalMs": 112.0226245,
+          "eligible": true,
+          "why": [
+            "slower end to end (112.0226245 ms vs 89.9259165 ms)"
+          ]
+        },
+        {
+          "name": "incremental-update",
+          "isolatedMs": "UNKNOWN",
+          "totalMs": 89.9259165,
+          "eligible": true,
+          "why": []
+        },
+        {
+          "name": "native-discover-only",
+          "isolatedMs": 19.512583500000005,
+          "totalMs": "UNKNOWN",
+          "eligible": false,
+          "why": [
+            "end-to-end proof fail",
+            "total elapsed time not measured"
+          ]
+        }
+      ],
+      "looksFasterButLost": []
+    },
+    "indexAttemptRefusal": {
+      "ok": true,
+      "reason": "unknown-op"
+    },
+    "gateRefusals": {
+      "singleSample": {
+        "allowed": false,
+        "missing": [
+          "reproducible baseline (at least two recorded runs)"
+        ]
+      },
+      "unobservedBottleneck": {
+        "allowed": false,
+        "missing": [
+          "bottleneck parse-native observed on the task trace"
+        ]
+      }
+    },
+    "openSpeedPlanOnly": {
+      "status": "open",
+      "prerequisite": "missing timing samples"
+    }
+  }
+}

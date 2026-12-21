@@ -1,0 +1,131 @@
+{
+  "item": "V5-17:412",
+  "workstream": "V5-17",
+  "lane": "b42-lane1",
+  "class": "report",
+  "sentence": "Compare any reported time or resource effect for privacy and diagnosis against an equivalent representative workload.",
+  "textSha16": "9bcb5c1c48f34c94",
+  "commit": "7af4344bbaa89aff200d0fa4f682e00236501f00",
+  "recordedAt": "2026-12-21T06:39:51.756Z",
+  "baseline": {
+    "surface": "scripts/bench/memory-bench.mjs --surfaces inproc",
+    "correctness": {
+      "precisionAt5": 1,
+      "recallAt5": 1,
+      "scopeLeakRate": 0,
+      "falseAuthorityRate": 0,
+      "staleHitRate": 0
+    },
+    "latency": {
+      "n": 16,
+      "p50": 0.5101250000000022,
+      "p95": 1.145832999999996,
+      "p99": 1.145832999999996
+    },
+    "footprintBytes": 147177,
+    "verdict": "measured"
+  },
+  "candidate": {
+    "surface": "scripts/bench/memory-bench.mjs --surfaces cli",
+    "correctness": {
+      "precisionAt5": 1,
+      "recallAt5": 1,
+      "scopeLeakRate": 0,
+      "falseAuthorityRate": 0,
+      "staleHitRate": 0
+    },
+    "latency": {
+      "n": 16,
+      "p50": 0.321708000000001,
+      "p95": 0.549042,
+      "p99": 0.549042
+    },
+    "footprintBytes": 147177,
+    "verdict": "measured"
+  },
+  "workload": {
+    "corpusManifest": {
+      "version": 1,
+      "seed": 20260925,
+      "tier": "small",
+      "recordCount": 200
+    },
+    "queries": 8,
+    "equivalentAcrossLanes": true,
+    "corpusKind": "deterministic seeded corpus (memory-corpus.mjs)"
+  },
+  "directTiming": {
+    "perQuery": [
+      {
+        "id": "q-positive-0",
+        "kind": "positive",
+        "returned": 5,
+        "searchMs": 8.585,
+        "diagnoseMs": 5,
+        "identicalHits": true
+      },
+      {
+        "id": "q-positive-1",
+        "kind": "positive",
+        "returned": 5,
+        "searchMs": 3.223,
+        "diagnoseMs": 3.664,
+        "identicalHits": true
+      },
+      {
+        "id": "q-positive-2",
+        "kind": "positive",
+        "returned": 5,
+        "searchMs": 8.095,
+        "diagnoseMs": 3.662,
+        "identicalHits": true
+      },
+      {
+        "id": "q-negative-0",
+        "kind": "negative",
+        "returned": 0,
+        "searchMs": 2.38,
+        "diagnoseMs": 3.833,
+        "identicalHits": true
+      },
+      {
+        "id": "q-scope-boundary-0",
+        "kind": "scope-boundary",
+        "returned": 3,
+        "searchMs": 2.348,
+        "diagnoseMs": 4.072,
+        "identicalHits": true
+      },
+      {
+        "id": "q-stale-0",
+        "kind": "stale",
+        "returned": 0,
+        "searchMs": 2.164,
+        "diagnoseMs": 4.505,
+        "identicalHits": true
+      },
+      {
+        "id": "q-injection-0",
+        "kind": "injection",
+        "returned": 0,
+        "searchMs": 4.794,
+        "diagnoseMs": 2.861,
+        "identicalHits": true
+      },
+      {
+        "id": "q-multilingual-0",
+        "kind": "multilingual",
+        "returned": 5,
+        "searchMs": 2.123,
+        "diagnoseMs": 3.657,
+        "identicalHits": true
+      }
+    ],
+    "searchP50Ms": 2.38,
+    "searchP95Ms": 8.585,
+    "diagnoseP50Ms": 3.664,
+    "diagnoseP95Ms": 5,
+    "totalReturned": 23,
+    "lanesIdenticalHits": true
+  }
+}

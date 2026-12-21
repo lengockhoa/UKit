@@ -1,0 +1,45 @@
+{
+  "row": "V5-15:260",
+  "batch": "b42",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Compare any reported time or resource effect for project and master binding against an equivalent representative workload.",
+  "textSha16": "0e726f0013dd03f3",
+  "evidenceRef": "tests/trace/b42/helpers-lane5.js",
+  "recordedAt": "2026-12-21T06:49:58.536Z",
+  "fair": {
+    "fair": true,
+    "reasons": []
+  },
+  "repoMedianMs": 126.026479,
+  "instMedianMs": 127.76614599999994,
+  "childResources": {
+    "repo": {
+      "peakRssBytes": 86360064,
+      "cpuUserMs": 130,
+      "cpuSystemMs": 20
+    },
+    "installed": {
+      "peakRssBytes": 85032960,
+      "cpuUserMs": 140,
+      "cpuSystemMs": 20
+    }
+  },
+  "bindingCounts": {
+    "project": {
+      "invocations": 2,
+      "manual": 2,
+      "outcomes": 2
+    },
+    "home": {
+      "invocations": 1,
+      "outcomes": 1
+    },
+    "both": {
+      "invocations": 1,
+      "manual": 1,
+      "outcomes": 1
+    },
+    "noDuplication": true
+  }
+}

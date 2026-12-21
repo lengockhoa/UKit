@@ -1,0 +1,68 @@
+{
+  "item": "V5-15:333",
+  "batch": "b42",
+  "lane": 7,
+  "class": "measure",
+  "recordedAt": "2026-12-21T06:44:22.979Z",
+  "host": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v22.22.1",
+    "cpus": 10,
+    "osRelease": "24.2.0"
+  },
+  "planCheck": {
+    "missing": [],
+    "duplicated": [],
+    "extra": []
+  },
+  "categories": {
+    "tests/trace/b42/lane7-deeppool-measure-a.test.js": "unit",
+    "tests/trace/b42/lane7-deeppool-measure-b.test.js": "unit"
+  },
+  "batches": [
+    {
+      "index": 1,
+      "files": [
+        "tests/trace/b42/lane7-deeppool-measure-a.test.js",
+        "tests/trace/b42/lane7-deeppool-measure-b.test.js"
+      ],
+      "cases": null,
+      "categories": [
+        "unit"
+      ],
+      "memMb": null,
+      "solo": false
+    }
+  ],
+  "batchMs": [
+    11.917625000000001,
+    11.788916
+  ],
+  "reuseMeasured": {
+    "persistentReuse": false,
+    "bestBatchMs": 11.788916,
+    "bestReuseMs": 11.788916,
+    "speedupVsBatch": 1,
+    "batchMsObservations": [
+      11.917625000000001,
+      11.788916
+    ],
+    "reason": "best reuse 11.788916 ms is not >=20% faster than best per-batch 11.788916 ms",
+    "policy": "persistent reuse only if measurably faster AND no order dependence; manifest reuseSafe must also be true"
+  },
+  "reuseUnmeasured": {
+    "persistentReuse": false,
+    "bestBatchMs": null,
+    "bestReuseMs": null,
+    "speedupVsBatch": null,
+    "reason": "no comparable measurement for both modes (unverified)"
+  },
+  "rssKb": 37814272,
+  "memory": {
+    "ok": true,
+    "waitedMs": 1,
+    "freeMb": 10207
+  },
+  "freeMb": 10209
+}

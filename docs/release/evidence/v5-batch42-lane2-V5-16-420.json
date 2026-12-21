@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "batch": "b42",
+  "lane": 2,
+  "workstream": "V5-16",
+  "requirement": "V5-16:420",
+  "sentence": "Record any genuinely inapplicable case for test performance engineering with its actual scope condition.",
+  "sentenceSha16": "0f64a623e2d20084",
+  "commit": "7af4344bbaa89aff200d0fa4f682e00236501f00",
+  "recordedAt": "2026-12-21T06:46:27.089Z",
+  "inapplicableCases": [
+    {
+      "case": "cold-cache benchmark comparison for the hash/discover ops",
+      "scopeCondition": "these drives measure warm medians only (the first run of each op is discarded as OS-cache warmup); the trace run records cold-cache runs as UNKNOWN, not measured",
+      "evidence": {
+        "warmupNoteSaysUnknown": true,
+        "smallInputCrossoverRecordedAs": "UNKNOWN",
+        "traceArtifact": "native-rust-trace.json"
+      },
+      "inapplicable": true
+    },
+    {
+      "case": "the lower-cost comparison on a platform outside the shipped prebuild targets",
+      "scopeCondition": "prebuildKeyFor({platform:\"sunos\",arch:\"x86\"}) returns null because sunos/x86 is not among NATIVE_TARGETS, so no native artifact exists there to measure",
+      "evidence": {
+        "prebuildKeyForNull": true,
+        "selectorStatus": "skipped",
+        "selectorReason": "unsupported-platform",
+        "shippedTargets": [
+          "darwin-arm64",
+          "darwin-x64",
+          "linux-x64-gnu",
+          "linux-arm64-gnu",
+          "linux-x64-musl",
+          "linux-arm64-musl",
+          "win32-x64",
+          "win32-arm64"
+        ]
+      },
+      "inapplicable": true
+    }
+  ],
+  "missionRecord": {
+    "missionId": "M-1",
+    "decisionId": "inapplicable-cases-with-scope",
+    "evidenceRef": "docs/release/evidence/v5-batch42-lane2-V5-16-420.json",
+    "reqId": "V5-16 #420"
+  },
+  "drives": [
+    "node scripts/bench/native-rust-trace.mjs --out <shared> --skip-bench --runs 3 (bench.warmup discipline)",
+    "prebuildKeyFor({platform:\"sunos\",arch:\"x86\"})",
+    "installNativePrebuild({platform:\"sunos\",arch:\"x86\"}) over the npm-packed package"
+  ]
+}

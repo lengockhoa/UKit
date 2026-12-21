@@ -1,0 +1,23 @@
+{
+  "row": "V5-15:066",
+  "batch": "b42",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Evaluate time through review, integration, and required checks.",
+  "textSha16": "fdccd241c477710d",
+  "evidenceRef": "tests/trace/b42/helpers-lane5.js",
+  "recordedAt": "2026-12-21T06:49:58.533Z",
+  "reviewMs": {
+    "cold": 3.136833000000001,
+    "warm": 1.0507080000000002,
+    "algorithm": "lcs"
+  },
+  "integrationMs": {
+    "repoMedianMs": 125.29556250000007,
+    "installedMedianMs": 130.00785400000007
+  },
+  "requiredChecks": {
+    "verifierParity": true,
+    "recordComplete": true
+  }
+}

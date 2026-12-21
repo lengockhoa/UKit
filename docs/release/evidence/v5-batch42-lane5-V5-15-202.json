@@ -1,0 +1,41 @@
+{
+  "row": "V5-15:202",
+  "batch": "b42",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Measure baseline and candidate within identical authorized workload scope.",
+  "textSha16": "ce0f258913a27da1",
+  "evidenceRef": "tests/trace/b42/helpers-lane5.js",
+  "recordedAt": "2026-12-21T06:49:58.536Z",
+  "fair": {
+    "fair": true,
+    "reasons": []
+  },
+  "repoSamples": [
+    124.3152500000001,
+    126.27587500000004
+  ],
+  "instSamples": [
+    134.57420800000023,
+    125.4414999999999
+  ],
+  "timeGate": {
+    "status": "measured",
+    "claim": "the installed copy performs the identical feedback operation with comparable measured time",
+    "result": {
+      "verdict": "slower",
+      "deltaPct": 3.8,
+      "baselineMs": 125.29556250000007,
+      "candidateMs": 130.00785400000007,
+      "baselineRef": "b42-lane5-speed-control:op-repo-cli",
+      "candidateRef": "b42-lane5-speed-control:op-installed-cli",
+      "reasons": []
+    }
+  },
+  "partitionExcluded": [
+    {
+      "operationRef": "b42-lane5-speed-control:op-diff-scope",
+      "rationale": "materially different workload: command"
+    }
+  ]
+}

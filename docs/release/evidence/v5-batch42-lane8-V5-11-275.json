@@ -1,0 +1,22 @@
+{
+  "lane": 8,
+  "itemId": "V5-11:275",
+  "sentence": "When applicable, confirm ownership inventory and preservation behaves correctly after the supported update or resume path.",
+  "textSha16": "7e3ff95637c395ac",
+  "recordedAt": "2026-12-21T06:56:21.922Z",
+  "kind": "resume-inventory-record",
+  "resume": {
+    "output": "[UKit] Version before update: 5.2.83\n[UKit] Running: npm install -g @ngockhoale/ukit\n\nchanged 2 packages in 272ms\n[UKit] Installed version: 5.2.83 (already the latest)\n[UKit] Warning: no local tarball integrity recorded by npm — only name/version were verified\n[UKit] Codex advisor: not installed here — nothing to refresh (`ukit advisor install` adds it)\n[UKit] Update complete — UKit 5.2.83. Skipped project refresh (--no-install).",
+    "alreadyLatest": true,
+    "secondTransitionClaimed": false
+  },
+  "inventory": {
+    "binLink": true,
+    "landedVersion": "5.2.83",
+    "closureShipped": true,
+    "validatorShipped": true,
+    "managedFiles": 1168,
+    "settingsBytesIdentical": true,
+    "pendingJobStillFolded": true
+  }
+}

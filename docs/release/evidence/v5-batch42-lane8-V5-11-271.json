@@ -1,0 +1,37 @@
+{
+  "lane": 8,
+  "itemId": "V5-11:271",
+  "sentence": "Exercise installed managed assets and user state through a supported runtime boundary with the intended fixture and policy.",
+  "textSha16": "d0e227ad8558add9",
+  "recordedAt": "2026-12-21T06:56:16.568Z",
+  "kind": "policy-stage-record",
+  "configRel": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b42-lane8-MyFMv2/b42-project-policy-OfYYVq/.ukit/storage/config.json",
+  "stages": [
+    {
+      "configured": "default",
+      "reported": "default"
+    },
+    {
+      "configured": "off",
+      "reported": "off"
+    },
+    {
+      "configured": "bogus-stage-value",
+      "reported": "off"
+    }
+  ],
+  "validStages": [
+    "off",
+    "shadow",
+    "canary",
+    "default"
+  ],
+  "memory": {
+    "addedVia": "ukit memory --user add",
+    "store": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b42-lane8-MyFMv2/b42-home-exact-SRVY4J/.ukit/storage/memory/v2/records.json"
+  },
+  "fixture": {
+    "userStateAnchor": "b42 policy fixture user state anchor",
+    "readableBack": true
+  }
+}

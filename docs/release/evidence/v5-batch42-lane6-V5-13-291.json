@@ -1,0 +1,23 @@
+{
+  "item": "V5-13:291",
+  "workstream": "V5-13",
+  "batch": "b42",
+  "lane": 6,
+  "class": "measure",
+  "sentenceSha16": "6227d5b7ca02280b",
+  "recordedAt": "2026-12-21T06:49:56.333Z",
+  "record": {
+    "drives": [
+      "recheckDrive"
+    ],
+    "sharedOpsReeval": {
+      "materialInput": "src/variation/odd.js@fix-1",
+      "hashMatches": true,
+      "stripMatches": true
+    },
+    "callerParity": {
+      "match": true,
+      "symbolCount": 306
+    }
+  }
+}

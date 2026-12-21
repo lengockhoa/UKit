@@ -1,0 +1,46 @@
+{
+  "item": "V5-01:434",
+  "workstream": "V5-01",
+  "sentence": "Distinguish supported live observation from controlled replay when reporting authentic acceptance for every applicable binding requirement.",
+  "surface": ".claude/ukit/runtime/sol-review.mjs runReview with a deterministic codex PATH shim (spawn-counting) over a temp git root",
+  "drove": {
+    "liveVsReplay": {
+      "round1": {
+        "status": "done",
+        "verdict": "CẦN SỬA",
+        "round": 1,
+        "reviewerSpawns": 1,
+        "live": true
+      },
+      "round2": {
+        "status": "no-material-change",
+        "reviewerSpawns": 1,
+        "replay": true,
+        "reason": "no plan/diff change, no new question and no new counter-review since the last round — Sol would only repeat itself; decide by the evidence you have and continue"
+      },
+      "round3": {
+        "status": "done",
+        "round": 2,
+        "reviewerSpawns": 2,
+        "live": true,
+        "verdict": "CẦN SỬA"
+      }
+    },
+    "finding": {
+      "id": "R-8500c9f4",
+      "counterDecision": "ALREADY_RESOLVED"
+    },
+    "trackedDiffUnchanged": true,
+    "fingerprint": {
+      "before": {},
+      "after": {},
+      "movedByUntrackedLedgerState": true,
+      "note": "the review loop writes its ledger state inside the project root, so the untracked-content fingerprint moves while the tracked diff stays byte-identical"
+    },
+    "spawnCountsProveIt": "the unchanged round replays with the spawn count frozen at 1; the counter round is live and moves it to 2"
+  },
+  "prerequisites": [
+    "a recorded live-vs-replay distinction with real spawn counts"
+  ],
+  "recordedAt": "2026-12-21T06:44:29.501Z"
+}

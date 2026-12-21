@@ -1,0 +1,55 @@
+{
+  "item": "V5-17:417",
+  "workstream": "V5-17",
+  "lane": "b42-lane1",
+  "class": "report",
+  "sentence": "Verify actual caller resolution and artifact version before treating actionable retrieval diagnosis without raw sensitive disclosure as installed-consumer evidence.",
+  "textSha16": "479d92cdcf91b919",
+  "commit": "7af4344bbaa89aff200d0fa4f682e00236501f00",
+  "recordedAt": "2026-12-21T06:39:43.401Z",
+  "caller": {
+    "bin": "/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/bin/ukit",
+    "binIsFile": true,
+    "versionOutput": "ukit 5.2.81",
+    "homeIsTemp": true,
+    "registryIdentity": {
+      "projectId": "prj_3d5bc71507b902c5",
+      "source": "registry",
+      "unambiguous": true,
+      "aliases": [
+        "puffin-proj-417"
+      ]
+    },
+    "installJsonVersion": "5.2.81"
+  },
+  "artifactVersion": {
+    "package": "5.2.81",
+    "recordsSchemaVersion": 2,
+    "recallEngine": "bm25-1",
+    "mirrorsByteIdentical": true
+  },
+  "runtimeMirrorIdentity": {
+    ".claude/ukit/runtime/memory-recall.mjs": {
+      "consumer": "edd31ee192c41def18b85f511656d5c224d85fcae3fb61f270725ab3a8d7c0d6",
+      "dev": "edd31ee192c41def18b85f511656d5c224d85fcae3fb61f270725ab3a8d7c0d6",
+      "shipped": "edd31ee192c41def18b85f511656d5c224d85fcae3fb61f270725ab3a8d7c0d6",
+      "identical": true
+    },
+    ".claude/ukit/runtime/memory-validity.mjs": {
+      "consumer": "7b28603ffd1643a3f9bdc13caa174cb44c6ab5059c1a08fc2c1c21e637fbc7fe",
+      "dev": "7b28603ffd1643a3f9bdc13caa174cb44c6ab5059c1a08fc2c1c21e637fbc7fe",
+      "shipped": "7b28603ffd1643a3f9bdc13caa174cb44c6ab5059c1a08fc2c1c21e637fbc7fe",
+      "identical": true
+    }
+  },
+  "diagnosisNoLeak": {
+    "surface": "ukit memory recall --explain --json (real CLI, installed consumer)",
+    "exitStatus": 0,
+    "topHitId": "mem_614be82d5e34",
+    "returned": 1,
+    "noRawTmpPath": true,
+    "noPlantedSecret": true,
+    "forgottenIdAbsent": true,
+    "plantedSecretNote": "raw secret + absolute tmp path planted directly in records.json (write-guard bypass fixture)"
+  }
+}

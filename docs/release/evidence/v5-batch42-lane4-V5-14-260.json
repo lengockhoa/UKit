@@ -1,0 +1,23 @@
+{
+  "writtenAt": "2026-12-21T06:48:12.074Z",
+  "lane": "lane4",
+  "batch": "b42",
+  "item": "V5-14:260",
+  "file": "lane4-measure-a",
+  "master": "Compare any reported time or resource effect for decision precedence against an equivalent representative workload.",
+  "title": "V5-14:260 — Compare any reported time or resource effect for decision precedence against an equivalent representative workload. — driven: decision precedence time+resource effect measured on real createRuntimeDecider lanes at equivalent workload",
+  "drive": "real decision child sides (passthrough vs model, own processes) + speed-compare time/resource gates",
+  "precedence": {
+    "passthroughMedianMs": 0.0006669999999999732,
+    "modelMedianMs": 5.125396000000002,
+    "verdict": "slower",
+    "claimStatus": "measured",
+    "resourceStatus": "measured",
+    "chosen": "deterministic-precedence"
+  },
+  "environment": {
+    "host": "MacMini-2.local|darwin|node-22.22.1",
+    "commit": "7af4344bbaa89aff200d0fa4f682e00236501f00",
+    "node": "22.22.1"
+  }
+}

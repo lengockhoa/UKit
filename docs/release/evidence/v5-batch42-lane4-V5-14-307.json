@@ -1,0 +1,44 @@
+{
+  "writtenAt": "2026-12-21T06:48:12.134Z",
+  "lane": "lane4",
+  "batch": "b42",
+  "item": "V5-14:307",
+  "file": "lane4-measure-a",
+  "master": "Capture question count, steps, and time of a genuine owner preference case.",
+  "title": "V5-14:307 — Capture question count, steps, and time of a genuine owner preference case. — driven: question count, steps, and time captured from a real saved owner-preference case in decision-accept",
+  "drive": "real decision-accept: saved-preference tie case vs no-preference ask case; steps arrays; 200-rep medians",
+  "tieSaved": {
+    "applied": true,
+    "reason": "saved-preference",
+    "value": "code",
+    "questionCount": 0,
+    "medianMs": 0.002457999999933236,
+    "steps": [
+      "resolveAcceptPolicy(default-stage, accept.enabled)",
+      "answer-found(validationStatus=valid)",
+      "calibration-ok",
+      "tie-detected(margin=0.05)",
+      "saved-preference-matches-tied-options",
+      "applied(saved-preference)"
+    ]
+  },
+  "tieAsk": {
+    "reason": "equivalent-options",
+    "questionCount": 1,
+    "choiceKind": "simple-choice",
+    "medianMs": 0.0028125000001182343,
+    "steps": [
+      "resolveAcceptPolicy(default-stage, accept.enabled)",
+      "answer-found(validationStatus=valid)",
+      "calibration-ok",
+      "tie-detected(margin=0.05)",
+      "no-saved-preference",
+      "owner-simple-choice-requested"
+    ]
+  },
+  "environment": {
+    "host": "MacMini-2.local|darwin|node-22.22.1",
+    "commit": "7af4344bbaa89aff200d0fa4f682e00236501f00",
+    "node": "22.22.1"
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "item": "V5-17:418",
+  "workstream": "V5-17",
+  "lane": "b42-lane1",
+  "class": "report",
+  "sentence": "Link actionable retrieval diagnosis without raw sensitive disclosure to the exact requirement it can establish and retain any genuine remaining dependency.",
+  "textSha16": "86948545b6c777a1",
+  "commit": "7af4344bbaa89aff200d0fa4f682e00236501f00",
+  "recordedAt": "2026-12-21T06:39:43.837Z",
+  "requirement": {
+    "item": "V5-17:418",
+    "sentence": "Link actionable retrieval diagnosis without raw sensitive disclosure to the exact requirement it can establish and retain any genuine remaining dependency.",
+    "textSha16": "86948545b6c777a1"
+  },
+  "proof": {
+    "drive": "ukit memory recall --explain --json (real CLI, installed consumer)",
+    "exitStatus": 0,
+    "hitsReturned": 2,
+    "plantedSecretRedactedInDiagnosis": true,
+    "secretValueNotRecordedHere": true
+  },
+  "remainingDependency": {
+    "observed": true,
+    "kind": "markdown-read-path-not-secret-scanned",
+    "detail": "plain `ukit memory recall` injection prints markdown-lane bullets unredacted (observed raw fixture token in stdout); diagnosis sanitizes, injection does not",
+    "rawSecretPresentInInjection": true,
+    "rawValueRecordedHere": false
+  },
+  "missionJournal": {
+    "decisionEvent": {
+      "ok": true
+    },
+    "evidenceEvent": {
+      "ok": true
+    },
+    "dir": ".ukit/storage/mission/M-1"
+  }
+}

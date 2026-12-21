@@ -1,0 +1,55 @@
+{
+  "item": "V5-15:356",
+  "batch": "b42",
+  "lane": 7,
+  "class": "measure",
+  "recordedAt": "2026-12-21T06:44:23.326Z",
+  "host": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v22.22.1",
+    "cpus": 10,
+    "osRelease": "24.2.0"
+  },
+  "keepCold": {
+    "status": "ok",
+    "delta": {
+      "changedLines": 3,
+      "hunkCount": 1,
+      "algorithm": "lcs",
+      "cellCount": 12
+    },
+    "beforeHash": "813a051a03a8d64c6c2aba34ccbcc595988574fd7e7a0e550732f8c7aecad917",
+    "afterHash": "e836269becc74f125458dbe02cb428833fb3590c1239c77c746aa360038c38ea",
+    "message": "OK: 'src/keep.js' delta changedLines=3, hunks=1.",
+    "riskLabels": []
+  },
+  "keepColdMs": 5.159625,
+  "otherWarm": {
+    "status": "ok",
+    "delta": {
+      "changedLines": 0,
+      "hunkCount": 0,
+      "algorithm": "lcs",
+      "cellCount": 9
+    }
+  },
+  "otherWarmMs": 0.6845829999999999,
+  "time": {
+    "status": "measured",
+    "claim": "Safe Patch verify: changed file (fresh delta) vs untouched file (delta 0)",
+    "result": {
+      "verdict": "faster",
+      "deltaPct": -86.7,
+      "baselineMs": 5.159625,
+      "candidateMs": 0.6845829999999999,
+      "baselineRef": "b42-lane7:op-postedit-changed",
+      "candidateRef": "b42-lane7:op-postedit-untouched",
+      "reasons": []
+    }
+  },
+  "medians": {
+    "changed": 5.159625,
+    "untouched": 0.6845829999999999
+  }
+}

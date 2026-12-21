@@ -1,0 +1,19 @@
+{
+  "writtenAt": "2026-12-21T06:48:10.709Z",
+  "lane": "lane4",
+  "batch": "b42",
+  "item": "V5-14:407",
+  "file": "lane4-measure-b",
+  "master": "Report measured impact in Vietnamese with real scope.",
+  "title": "V5-14:407 — Report measured impact in Vietnamese with real scope. — driven: Vietnamese measured-impact report generated from real feedback-lane numbers and real root scope",
+  "drive": "vietnameseImpactReport over real feedback lanes",
+  "report": "BÁO CÁO TÁC ĐỘNG ĐO ĐƯỢC (b42 lane 4 — V5-14:407)\nPhạm vi thực: fb-off-record-9CfEg1, fb-default-record-gDzecM, fb-dup-single-D9Mnc4, fb-dup-double-bmp62Z, fb-iso-a-cy8KZv, fb-iso-b-7mmgUi, fb-iso-shared-yFTzXy — các project root tạm thời thật, mỗi root có feedback-manual.jsonl và segment JSONL thật, đã dọn sạch sau đo.\nSố liệu đo thực tế (không số nào bị bịa; mọi ms đến từ tiến trình con thật, mọi đếm đến từ file ghi thật):\n- Ghi khuyến nghị chỉ-sổ kế toán (stage off): median 2.4881670000000007 ms mỗi lần ghi (3 mẫu thật, mỗi mẫu một tiến trình con riêng).\n- Ghi kèm segment quan sát (stage default): median 6.552416999999998 ms mỗi lần ghi (3 mẫu thật).\n- Khuyến nghị → tác động ghi nhận (recommendationToActionMs): 3 ms, đo từ ts của bản ghi thủ công và wall_time_utc của segment thật.\n- Đường được chọn theo đo (chooseApproach trên cùng workload): ledger-only-recording.\n- So sánh công bằng trong cùng cấu hình (speedClaim): measured.\n- Từ chối thật: cờ lạ và thiếu văn bản đều không ghi gì (manualAfter=0) — đếm từ run thật.\n- Trùng lặp: 1 khuyến nghị logic ghi 2 lần tạo đúng 2 bản ghi + 2 segment (đếm từ file thật).",
+  "ledgerOnlyMedianMs": 2.4881670000000007,
+  "segmentEmittingMedianMs": 6.552416999999998,
+  "chosen": "ledger-only-recording",
+  "environment": {
+    "host": "MacMini-2.local|darwin|node-22.22.1",
+    "commit": "7af4344bbaa89aff200d0fa4f682e00236501f00",
+    "node": "22.22.1"
+  }
+}

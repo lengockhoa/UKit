@@ -1,0 +1,89 @@
+{
+  "item": "V5-13:278",
+  "workstream": "V5-13",
+  "batch": "b42",
+  "lane": 6,
+  "class": "measure",
+  "sentenceSha16": "68bdeb09e919f03c",
+  "recordedAt": "2026-12-21T06:49:56.676Z",
+  "record": {
+    "drives": [
+      "batchesDrive",
+      "comparisonDrive"
+    ],
+    "batches": {
+      "kind": "batches-record",
+      "domain": "dependent-verification",
+      "fileCount": 5,
+      "newDependent": "../../../../../../../../var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b42-lane6-4aYTZX/b42l6-batches-proj-kbGd2w/tests/new-dependent.test.js",
+      "verify": {
+        "first": true,
+        "rePlanned": true
+      },
+      "inventoryChanged": true,
+      "planChanged": true,
+      "plan1Summary": {
+        "batches": null
+      },
+      "plan2Summary": {
+        "batches": null
+      },
+      "tmpScopeRoot": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b42-lane6-4aYTZX",
+      "commit": "7af4344bbaa89aff200d0fa4f682e00236501f00"
+    },
+    "comparisonGates": {
+      "time": {
+        "status": "measured",
+        "verdict": "faster",
+        "deltaPct": -19.7,
+        "baselineMs": 112.0226245,
+        "candidateMs": 89.9259165
+      },
+      "resource": {
+        "status": "measured",
+        "metrics": [
+          {
+            "metric": "peakRssBytes",
+            "baseline": 79118336,
+            "candidate": 79511552,
+            "deltaPct": 0.5,
+            "direction": "higher"
+          },
+          {
+            "metric": "cpuUserMs",
+            "baseline": 116.551,
+            "candidate": 112.701,
+            "deltaPct": -3.3,
+            "direction": "lower"
+          },
+          {
+            "metric": "cpuSystemMs",
+            "baseline": 19.099,
+            "candidate": 17.867,
+            "deltaPct": -6.5,
+            "direction": "lower"
+          }
+        ],
+        "baselineRef": "op:idx-full-rebuild",
+        "candidateRef": "op:idx-incremental"
+      },
+      "repeatedWork": {
+        "status": "measured",
+        "verdict": "less-duplicate-work",
+        "totals": {
+          "baseline": 307,
+          "candidate": 2
+        },
+        "rows": [
+          {
+            "op": "parsedCodeFiles",
+            "baseline": 307,
+            "candidate": 2,
+            "delta": -305
+          }
+        ]
+      },
+      "complete": true
+    }
+  }
+}

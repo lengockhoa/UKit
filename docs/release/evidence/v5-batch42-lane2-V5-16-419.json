@@ -1,0 +1,116 @@
+{
+  "schemaVersion": 1,
+  "batch": "b42",
+  "lane": 2,
+  "workstream": "V5-16",
+  "requirement": "V5-16:419",
+  "sentence": "Check the behavior of deterministic native tests, harness, and measured resource scheduling for a material input or capability variation covered by its contract.",
+  "sentenceSha16": "57ac40a51a978b9a",
+  "commit": "7af4344bbaa89aff200d0fa4f682e00236501f00",
+  "recordedAt": "2026-12-21T06:46:27.064Z",
+  "materialVariation": [
+    {
+      "variation": "pure-rust-standalone-crate",
+      "composition": "pure cargo crate (rust sources only)",
+      "files": 5,
+      "relPaths": [
+        "Cargo.toml",
+        "src/lib.rs",
+        "src/parser.rs",
+        "src/main.rs",
+        "tests/api.rs"
+      ]
+    },
+    {
+      "variation": "mixed-js-rust-repo",
+      "composition": "npm package + rust crate (js, ts and rust sources)",
+      "files": 6,
+      "relPaths": [
+        "package.json",
+        "src/index.js",
+        "src/util.ts",
+        "native/Cargo.toml",
+        "native/src/lib.rs",
+        "native/src/hash.rs"
+      ]
+    }
+  ],
+  "variationResults": [
+    {
+      "variation": "pure-rust-standalone-crate",
+      "deterministic": true,
+      "matchesNodeSideSha": true,
+      "resourceCapture": {
+        "kind": "resource-usage",
+        "peakRssBytes": 64667648,
+        "cpuUserMs": 50.59,
+        "cpuSystemMs": 17.525,
+        "operationRef": "nativeHashFiles over pure-rust-standalone-crate"
+      }
+    },
+    {
+      "variation": "mixed-js-rust-repo",
+      "deterministic": true,
+      "matchesNodeSideSha": true,
+      "resourceCapture": {
+        "kind": "resource-usage",
+        "peakRssBytes": 64716800,
+        "cpuUserMs": 52.195,
+        "cpuSystemMs": 18.04,
+        "operationRef": "nativeHashFiles over mixed-js-rust-repo"
+      }
+    }
+  ],
+  "harnessResults": [
+    {
+      "variation": "pure-rust-standalone-crate",
+      "inventoryFiles": 5,
+      "batches": 1,
+      "workers": 2,
+      "planVerified": true
+    },
+    {
+      "variation": "mixed-js-rust-repo",
+      "inventoryFiles": 6,
+      "batches": 1,
+      "workers": 2,
+      "planVerified": true
+    }
+  ],
+  "resourceClaim": {
+    "status": "measured",
+    "gate": "resource-usage",
+    "claim": "measured resource scheduling of the native hash op across the material input variation",
+    "metrics": [
+      {
+        "metric": "peakRssBytes",
+        "baseline": 64667648,
+        "candidate": 64716800,
+        "deltaPct": 0.1,
+        "direction": "higher"
+      },
+      {
+        "metric": "cpuUserMs",
+        "baseline": 50.59,
+        "candidate": 52.195,
+        "deltaPct": 3.2,
+        "direction": "higher"
+      },
+      {
+        "metric": "cpuSystemMs",
+        "baseline": 17.525,
+        "candidate": 18.04,
+        "deltaPct": 2.9,
+        "direction": "higher"
+      }
+    ],
+    "baselineRef": "nativeHashFiles over pure-rust-standalone-crate",
+    "candidateRef": "nativeHashFiles over mixed-js-rust-repo"
+  },
+  "drives": [
+    "installNativePrebuild over the npm-packed package",
+    "nativeHashFiles twice per tree via the installed backend",
+    "buildInventory/planBatches/verifyPlan over each tree file set",
+    "captureResource + resourceClaim around the real drives"
+  ]
+}

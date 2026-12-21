@@ -1,0 +1,70 @@
+{
+  "item": "V5-04:411",
+  "workstream": "V5-04",
+  "sentence": "Distinguish supported live observation from controlled replay when reporting stale scheduling cannot overcount, restart, or affect unrelated work.",
+  "surface": ".claude/ukit/runtime/mission/{goal,schedule}.mjs dispatchStart file ownership, dispatchEnd, scheduleReport recomputation and staleDispatches over a temp root",
+  "drove": {
+    "ownership": {
+      "firstWriter": "tu-l3-411-a",
+      "overlappingWriter": "tu-l3-411-b",
+      "denial": {
+        "owner": "tu-l3-411-a",
+        "file": "src/lane3-fixture.js",
+        "jobReason": "file-conflict"
+      },
+      "ownerEnded": true,
+      "replayDeduped": true,
+      "dispatchEventsForDeniedId": 1
+    },
+    "scheduleReport": {
+      "dispatches": 2,
+      "admitted": 1,
+      "denied": {
+        "total": 1,
+        "byReason": {
+          "file-conflict": 1
+        }
+      },
+      "fileConflicts": {
+        "denied": 1,
+        "items": [
+          {
+            "toolUseId": "tu-l3-411-b",
+            "owner": "tu-l3-411-a",
+            "file": "src/lane3-fixture.js"
+          }
+        ]
+      },
+      "peakConcurrency": 1,
+      "waits": {
+        "samples": 1,
+        "totalMs": 7,
+        "maxMs": 7,
+        "items": [
+          {
+            "toolUseId": "tu-l3-411-b",
+            "owner": "tu-l3-411-a",
+            "reason": "file-conflict",
+            "waitMs": 7
+          }
+        ]
+      }
+    },
+    "recomputationIdentical": true,
+    "staleDispatches": {
+      "realRows": [],
+      "craftedFlagged": [
+        {
+          "toolUseId": "tu-stale-411",
+          "taskId": "T-b42-411",
+          "launchedRevision": 1,
+          "currentRevision": 2
+        }
+      ]
+    }
+  },
+  "prerequisites": [
+    "a recorded scheduling report with the file-ownership denial and the stale-dispatch check"
+  ],
+  "recordedAt": "2026-12-21T06:44:30.038Z"
+}

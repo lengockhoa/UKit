@@ -1,0 +1,46 @@
+{
+  "row": "V5-15:125",
+  "batch": "b42",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Use allowed host resources and measured concurrency.",
+  "textSha16": "d6d8fd3f96b7a1b8",
+  "evidenceRef": "tests/trace/b42/helpers-lane5.js",
+  "recordedAt": "2026-12-21T06:49:58.534Z",
+  "freeMb": 9967,
+  "memWait": {
+    "ok": true,
+    "waitedMs": 1,
+    "freeMb": 9966
+  },
+  "concurrency": {
+    "measuredChildren": 11,
+    "plannedConcurrency": 1,
+    "reason": "spawnSync children run one at a time — the lane measures sequentially",
+    "budgets": {
+      "unit": {
+        "file": 40,
+        "batch": 100
+      },
+      "integration": {
+        "file": 20,
+        "batch": 40
+      },
+      "app-heavy": {
+        "file": 10,
+        "batch": 20
+      },
+      "e2e": {
+        "file": 10,
+        "batch": 10
+      }
+    },
+    "batchFiles": 10,
+    "persistentWorkers": false,
+    "timeTolerance": {
+      "ratio": 0.5,
+      "absMs": 500,
+      "minRuns": 2
+    }
+  }
+}

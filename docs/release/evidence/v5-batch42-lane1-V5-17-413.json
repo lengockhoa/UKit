@@ -1,0 +1,65 @@
+{
+  "item": "V5-17:413",
+  "workstream": "V5-17",
+  "lane": "b42-lane1",
+  "class": "report",
+  "sentence": "Make the boundaries of platform, mode, configuration, and policy coverage explicit for actionable retrieval diagnosis without raw sensitive disclosure.",
+  "textSha16": "c01ad575dae8cd34",
+  "commit": "7af4344bbaa89aff200d0fa4f682e00236501f00",
+  "recordedAt": "2026-12-21T06:39:52.149Z",
+  "platform": {
+    "os": "darwin",
+    "node": "v22.22.1",
+    "observed": true
+  },
+  "modes": {
+    "cli": {
+      "driven": true,
+      "exitStatus": 0,
+      "hitsReturned": 1,
+      "surface": "ukit memory recall --explain --json"
+    },
+    "inproc": {
+      "driven": true,
+      "hitsReturned": 1,
+      "surface": "diagnoseRecall (src/core/memory/recallDiagnose.js)"
+    },
+    "hook": {
+      "driven": true,
+      "ranked": 1,
+      "topProvenance": "docs/MEMORY.md:1",
+      "surface": "recallForHook (.claude/ukit/runtime/memory-recall.mjs)"
+    }
+  },
+  "configuration": {
+    "memoryEnabledFalse": {
+      "driven": true,
+      "exitStatus": 1,
+      "observedError": "Memory recall is disabled"
+    },
+    "defaultEnabled": {
+      "driven": true,
+      "exitStatus": 0,
+      "hitsReturned": 1
+    }
+  },
+  "policy": {
+    "driven": true,
+    "legacyNullProjectIdDeny": {
+      "ok": false,
+      "reason": "null-project-id"
+    },
+    "compatAccepted": {
+      "ok": true,
+      "reason": "ok"
+    },
+    "surface": "eligible (src/core/memory/policy.js)"
+  },
+  "uncovered": [
+    "other OS platforms (windows/linux) — this drive ran on darwin only",
+    "memory.freshness / memory.writeGate config permutations",
+    "user-scope records with includeUser=true (diagnosis pins includeUser:false)",
+    "multi-project registry ambiguity (ambiguous alias deny)",
+    "hook annotate() callback overrides"
+  ]
+}

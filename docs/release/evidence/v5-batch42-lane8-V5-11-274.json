@@ -1,0 +1,29 @@
+{
+  "lane": 8,
+  "itemId": "V5-11:274",
+  "sentence": "Check that valid unaffected state remains usable when a material input to installed managed assets and user state changes.",
+  "textSha16": "95fe568787b11dff",
+  "recordedAt": "2026-12-21T06:56:21.912Z",
+  "kind": "unaffected-state-record",
+  "materialInput": {
+    "predecessor": "5.2.82",
+    "landed": "5.2.83"
+  },
+  "unaffectedState": {
+    "records": 4,
+    "traces": 2,
+    "pendingJob": "jUpdB42Running",
+    "settingsBytesIdentical": true
+  },
+  "readBacks": {
+    "statusSegments": {
+      "active": 1,
+      "sealed": 0,
+      "bytes": 1680,
+      "records": 4,
+      "read_gaps": 0
+    },
+    "digestTraces": 2
+  },
+  "dependentsVerifiedBeforeAccept": true
+}

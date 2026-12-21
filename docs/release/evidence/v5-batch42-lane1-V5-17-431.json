@@ -1,0 +1,61 @@
+{
+  "item": "V5-17:431",
+  "workstream": "V5-17",
+  "lane": "b42-lane1",
+  "class": "report",
+  "sentence": "Use a discriminating condition that would fail if integrated validation and report were only partially implemented.",
+  "textSha16": "26d57db73308aad0",
+  "commit": "7af4344bbaa89aff200d0fa4f682e00236501f00",
+  "recordedAt": "2026-12-21T06:39:54.157Z",
+  "discriminatingCondition": {
+    "code": "supersededCount==1 && forgottenOrArchived==1 && expired==1(named) && superseded[0].supersededBy==active && returned==1 && hits==[active] && no excluded id served",
+    "requiresBothHalves": true
+  },
+  "behaviorObserved": {
+    "returned": 1,
+    "topHitId": "mem_8af461179369",
+    "supersededCount": 1,
+    "forgottenOrArchived": 1,
+    "expiredCount": 1,
+    "noExcludedIdServed": true
+  },
+  "reportObserved": {
+    "supersededEntry": {
+      "id": "mem_fb3921029ce5",
+      "supersededBy": "mem_8af461179369",
+      "reason": "manual",
+      "replacedByCreator": "lane1-b42"
+    },
+    "expiredNamed": [
+      "mem_2f2de328a057"
+    ]
+  },
+  "partialVariantsRejected": {
+    "strippedReport": false,
+    "pollutedHits": false
+  },
+  "realDiagnosis": {
+    "excluded": {
+      "byReason": {
+        "status": 2,
+        "expired": 1
+      },
+      "idsByReason": {
+        "expired": [
+          "mem_2f2de328a057"
+        ]
+      },
+      "forgottenOrArchived": 1,
+      "supersededCount": 1,
+      "superseded": [
+        {
+          "id": "mem_fb3921029ce5",
+          "supersededBy": "mem_8af461179369",
+          "reason": "manual",
+          "replacedByCreator": "lane1-b42"
+        }
+      ]
+    },
+    "returned": 1
+  }
+}

@@ -1,0 +1,61 @@
+{
+  "item": "V5-12:191",
+  "workstream": "V5-12",
+  "sentence": "Retain distinct source, host, or artifact provenance for evidence produced by benchmark fixtures, counters, and observed environment.",
+  "surface": "generated sha256 worker driver in three real node child processes (per-call, batch, batch-broken) recorded through scripts/bench/speed-compare.mjs baselineRecord",
+  "drove": {
+    "fixtureBytes": 524288,
+    "passes": 20,
+    "brokenVariantProbe": {
+      "passes": 1,
+      "output": "",
+      "readCalls": 1,
+      "digestMatchesParent": false,
+      "proves": "zero hash passes leave an empty output on the real broken source"
+    },
+    "records": [
+      {
+        "operationRef": "b42-lane3:191:per-call",
+        "mode": "per-call",
+        "host": "MacMini-2.local darwin/arm64 node v22.22.1",
+        "provenance": {
+          "commit": "7af4344bbaa89aff200d0fa4f682e00236501f00",
+          "candidate": "04abd6388931f34df7e154700459eb445f5cc13331bbc42d3e8cddbe3d0e665d"
+        },
+        "elapsedMs": 4.493,
+        "readCalls": 20,
+        "digestMatchesParent": true
+      },
+      {
+        "operationRef": "b42-lane3:191:batch",
+        "mode": "batch",
+        "host": "MacMini-2.local darwin/arm64 node v22.22.1",
+        "provenance": {
+          "commit": "7af4344bbaa89aff200d0fa4f682e00236501f00",
+          "candidate": "ac5d3bbe38b66633e9ea9ddfcf2c60bd90dac6b8b4d948a95b00ed2b5645687c"
+        },
+        "elapsedMs": 3.522,
+        "readCalls": 1,
+        "digestMatchesParent": true
+      },
+      {
+        "operationRef": "b42-lane3:191:batch-broken",
+        "mode": "batch-broken",
+        "host": "MacMini-2.local darwin/arm64 node v22.22.1",
+        "provenance": {
+          "commit": "7af4344bbaa89aff200d0fa4f682e00236501f00",
+          "candidate": "728753042f7a55ac40629fe927c04f4e994286fdb33b18bad0ada1234a776100"
+        },
+        "elapsedMs": 3.393,
+        "readCalls": 1,
+        "digestMatchesParent": true
+      }
+    ],
+    "sharedCommit": "7af4344bbaa89aff200d0fa4f682e00236501f00",
+    "observedHost": "MacMini-2.local darwin/arm64 node v22.22.1"
+  },
+  "prerequisites": [
+    "Evidence records with source/host/artifact provenance fields."
+  ],
+  "recordedAt": "2026-12-21T06:44:29.400Z"
+}

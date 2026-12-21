@@ -1,0 +1,46 @@
+{
+  "writtenAt": "2026-12-21T06:48:11.146Z",
+  "lane": "lane4",
+  "batch": "b42",
+  "item": "V5-14:412",
+  "file": "lane4-measure-b",
+  "master": "Compare any reported time or resource effect for scope, performance, and evidence against an equivalent representative workload.",
+  "title": "V5-14:412 — Compare any reported time or resource effect for scope, performance, and evidence against an equivalent representative workload. — driven: scope/performance/evidence time+resource effect measured via real post-edit cold vs warm cache states",
+  "drive": "real verifyPostEdit cold fresh roots vs warm re-used root; designed refusal + within-state claims + resource gate",
+  "cache": {
+    "cold": [
+      {
+        "root": "b42-lane4-pe-cold-1-739pxd",
+        "wallMs": 3.0600000000000005,
+        "status": "ok"
+      },
+      {
+        "root": "b42-lane4-pe-cold-2-FlgHAB",
+        "wallMs": 3.3783749999999984,
+        "status": "ok"
+      }
+    ],
+    "warm": [
+      {
+        "root": "b42-lane4-pe-warm-JF3avo",
+        "wallMs": 3.470082999999999,
+        "status": "ok"
+      },
+      {
+        "root": "b42-lane4-pe-warm-JF3avo",
+        "wallMs": 3.0685410000000015,
+        "status": "ok"
+      }
+    ],
+    "designedRefusalVerdict": "not-comparable",
+    "fairColdClaim": "measured",
+    "warmClaim": "measured",
+    "resourceClaim": "measured",
+    "chosen": "cold-fresh-root"
+  },
+  "environment": {
+    "host": "MacMini-2.local|darwin|node-22.22.1",
+    "commit": "7af4344bbaa89aff200d0fa4f682e00236501f00",
+    "node": "22.22.1"
+  }
+}

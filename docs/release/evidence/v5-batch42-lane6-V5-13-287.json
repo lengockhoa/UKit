@@ -1,0 +1,47 @@
+{
+  "item": "V5-13:287",
+  "workstream": "V5-13",
+  "batch": "b42",
+  "lane": 6,
+  "class": "measure",
+  "sentenceSha16": "65e5fd739768baeb",
+  "recordedAt": "2026-12-21T06:49:55.684Z",
+  "record": {
+    "drives": [
+      "parityDrive",
+      "opsDrive",
+      "cliDrive"
+    ],
+    "decision": {
+      "decision": "keep-js",
+      "reason": "parity holds but no material (>=2x) win on the fixture scale"
+    },
+    "cli": {
+      "counts": {
+        "files": 307,
+        "symbols": 306,
+        "imports": 306
+      },
+      "artifactItems": 307
+    },
+    "boundaries": {
+      "tightMaxBytesNullSlots": [
+        "src/gen/f00.js",
+        "src/lib/core.js"
+      ],
+      "maxRequestBytes": 67108864,
+      "payloadTooLargeReason": "payload-too-large",
+      "deadline": {
+        "requestedMs": 1,
+        "resolvedMs": 2,
+        "ok": true,
+        "reason": "timeout"
+      },
+      "disabledRecovery": {
+        "env": "UKIT_NATIVE=0",
+        "nativeResult": "null",
+        "jsFallback": "index-core reference path"
+      }
+    }
+  }
+}

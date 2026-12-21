@@ -1,0 +1,74 @@
+{
+  "item": "V5-15:332",
+  "batch": "b42",
+  "lane": 7,
+  "class": "measure",
+  "recordedAt": "2026-12-21T06:44:22.979Z",
+  "host": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v22.22.1",
+    "cpus": 10,
+    "osRelease": "24.2.0"
+  },
+  "choice": {
+    "chosen": "source",
+    "rows": [
+      {
+        "name": "source",
+        "isolatedMs": 11.8532705,
+        "totalMs": 11.8532705,
+        "eligible": true,
+        "why": []
+      },
+      {
+        "name": "installed",
+        "isolatedMs": 11.998374499999999,
+        "totalMs": 11.998374499999999,
+        "eligible": true,
+        "why": [
+          "slower end to end (11.998374499999999 ms vs 11.8532705 ms)"
+        ]
+      },
+      {
+        "name": "plan-only-unmeasured-rewrite",
+        "isolatedMs": 2.963317625,
+        "totalMs": "UNKNOWN",
+        "eligible": false,
+        "why": [
+          "end-to-end proof missing",
+          "total elapsed time not measured"
+        ]
+      }
+    ],
+    "looksFasterButLost": [
+      "plan-only-unmeasured-rewrite"
+    ]
+  },
+  "partition": {
+    "included": [
+      "b42-lane7:op-source-cold",
+      "b42-lane7:op-installed-cold"
+    ],
+    "excluded": [
+      {
+        "operationRef": "b42-lane7:op-other-workload",
+        "rationale": "materially different workload: command"
+      }
+    ]
+  },
+  "variabilityInstalled": {
+    "n": 2,
+    "median": 11.998374499999999,
+    "min": 11.356707999999998,
+    "max": 12.640041,
+    "spreadPct": 10.7,
+    "status": "stable",
+    "prerequisite": null
+  },
+  "openClaim": {
+    "status": "open",
+    "prerequisite": "capture a comparable baseline for the same workload",
+    "claim": "installed copy faster with no baseline captured"
+  }
+}

@@ -1,0 +1,65 @@
+{
+  "item": "V5-15:379",
+  "batch": "b42",
+  "lane": 7,
+  "class": "measure",
+  "recordedAt": "2026-12-21T06:44:23.365Z",
+  "host": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v22.22.1",
+    "cpus": 10,
+    "osRelease": "24.2.0"
+  },
+  "rows": [
+    {
+      "ts": 1797835463353,
+      "text": "wrong route picked",
+      "targetFile": "src/a.js",
+      "sessionId": "sess-b42-lane7"
+    },
+    {
+      "ts": 1797835463359,
+      "text": "second label",
+      "sessionId": "sess-b42-lane7"
+    }
+  ],
+  "list": [
+    "feedback-events",
+    "  audit rows: 0  ledgers: 0",
+    "  rescue: 0",
+    "  re-route: 0",
+    "  repeat-stall: 0",
+    "  user-correction: 2",
+    "  - user-correction · second label",
+    "  - user-correction · wrong route picked"
+  ],
+  "usage": [
+    "Unknown flag: --bogus-flag",
+    "Usage: ukit feedback \"<text>\" [--target <file>]",
+    "       ukit feedback --list",
+    "",
+    "Record a manual wrong-route correction label, or inspect collected",
+    "feedback events (rescue / re-route / repeat-stall / user-correction)."
+  ],
+  "usageExitCode": 1,
+  "writeMs": 6.181874999999998,
+  "write2Ms": 1.3224589999999985,
+  "time": {
+    "status": "measured",
+    "claim": "first manual label write vs identical second write (same recipe, same ledger)",
+    "result": {
+      "verdict": "faster",
+      "deltaPct": -78.6,
+      "baselineMs": 6.181874999999998,
+      "candidateMs": 1.3224589999999985,
+      "baselineRef": "b42-lane7:op-feedback-write-1",
+      "candidateRef": "b42-lane7:op-feedback-write-2",
+      "reasons": []
+    }
+  },
+  "medians": {
+    "firstWrite": 6.181874999999998,
+    "secondWrite": 1.3224589999999985
+  }
+}

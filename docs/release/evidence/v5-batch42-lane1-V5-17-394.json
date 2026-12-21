@@ -1,0 +1,61 @@
+{
+  "item": "V5-17:394",
+  "workstream": "V5-17",
+  "lane": "b42-lane1",
+  "class": "report",
+  "sentence": "Verify actual caller resolution and artifact version before treating preserved authorized knowledge and current retrieval after migration as installed-consumer evidence.",
+  "textSha16": "aa2f65bb036465c5",
+  "commit": "7af4344bbaa89aff200d0fa4f682e00236501f00",
+  "recordedAt": "2026-12-21T06:39:43.394Z",
+  "caller": {
+    "bin": "/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/bin/ukit",
+    "binIsFile": true,
+    "versionOutput": "ukit 5.2.81",
+    "versionExit": 0,
+    "homeIsTemp": true,
+    "consumerRootName": "walrus-proj",
+    "registryIdentity": {
+      "projectId": "prj_ba1a0d6f40b4a058",
+      "source": "registry",
+      "unambiguous": true,
+      "aliases": [
+        "walrus-proj"
+      ]
+    },
+    "operatedStore": {
+      "storeRel": ".ukit/storage/memory/v2/records.json",
+      "underConsumerRoot": true,
+      "recordsWritten": 6,
+      "legacyProjectIdKept": "walrus-proj"
+    }
+  },
+  "artifactVersion": {
+    "package": "5.2.81",
+    "installJson": "5.2.81",
+    "recordsSchemaVersion": 2,
+    "recallEngine": "bm25-1"
+  },
+  "installedConsumer": {
+    "projectRoot": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/b42l1-consumer-Q0K5zK/walrus-proj",
+    "home": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/b42l1-consumer-Q0K5zK/home",
+    "installJsonPath": ".claude/ukit/.ukit/install.json",
+    "seededBy": "real `ukit install --tools=none` (per-process template)"
+  },
+  "migration": {
+    "command": "ukit memory v2 migrate",
+    "exitStatus": 0,
+    "receipt": [
+      "[UKit] Migrated 6 record(s) to v2.",
+      "[UKit] Backup: /private/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/b42l1-consumer-Q0K5zK/walrus-proj/.ukit/storage/memory/v1-backup-1797835183233 — marker: /private/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/b42l1-consumer-Q0K5zK/walrus-proj/.ukit/storage/memory/v2/migrated-from-v1.json"
+    ],
+    "requestedLegacyItems": 6,
+    "migrated": 6,
+    "recordsOnDisk": 6,
+    "legacyProjectIdKept": "walrus-proj"
+  },
+  "retrieval": {
+    "command": "ukit memory search b42-walrus",
+    "exitStatus": 0,
+    "surfaced": true
+  }
+}

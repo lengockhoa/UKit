@@ -1,0 +1,45 @@
+{
+  "item": "V5-17:416",
+  "workstream": "V5-17",
+  "lane": "b42-lane1",
+  "class": "report",
+  "sentence": "Verify that the chosen implementation of privacy and diagnosis respects concrete project, owner, and operation limits.",
+  "textSha16": "3ca4a2a7a99699a5",
+  "commit": "7af4344bbaa89aff200d0fa4f682e00236501f00",
+  "recordedAt": "2026-12-21T06:39:52.344Z",
+  "limits": {
+    "namedExclusionCap": {
+      "constant": 20,
+      "observedNamed": 20,
+      "expiredTotal": 25,
+      "allNamedIdsReal": true
+    },
+    "userScope": {
+      "excluded": true,
+      "named": false,
+      "reason": "user-scope-not-included"
+    },
+    "candidateTrustTier": {
+      "excluded": true,
+      "reasonCount": 1
+    },
+    "pathPrivacy": {
+      "rawTmpPathInOutput": false,
+      "projectRootScrubbed": true
+    },
+    "snippetCapObserved": 48
+  },
+  "storeCounts": {
+    "expired": 25,
+    "userScope": 1,
+    "candidate": 1,
+    "pathPlanted": 1
+  },
+  "returned": 1,
+  "taskRecord": {
+    "missionDir": ".ukit/storage/mission/M-1",
+    "event": {
+      "ok": true
+    }
+  }
+}

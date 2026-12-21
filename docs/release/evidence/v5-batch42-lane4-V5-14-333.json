@@ -1,0 +1,36 @@
+{
+  "writtenAt": "2026-12-21T06:48:12.562Z",
+  "lane": "lane4",
+  "batch": "b42",
+  "item": "V5-14:333",
+  "file": "lane4-measure-a",
+  "master": "Match the behavior of existing release and other operation guards to its baseline where compatibility or measured improvement is claimed.",
+  "title": "V5-14:333 — Match the behavior of existing release and other operation guards to its baseline where compatibility or measured improvement is claimed. — driven: existing operation guards matched to baseline via real verifyPostEdit ok/blocked/disabled/skipped runs",
+  "drive": "real verifyPostEdit: ok(lcs) vs blocked(240-line overwrite) vs disabled vs skipped; comparisonRow",
+  "guards": {
+    "ok": {
+      "status": "ok",
+      "delta": {
+        "algorithm": "lcs",
+        "changedLines": 3,
+        "hunkCount": 1,
+        "addedLines": null,
+        "removedLines": null
+      },
+      "wallMs": 3.3743750000000006
+    },
+    "blocked": {
+      "status": "blocked",
+      "message": "BLOCKED: 'src/app.js' exceeded Safe Patch delta budget (changedLines=940/120, hunks=1/3). Review diff or restore from .ukit/storage/backups/2026-12-21-b42-abefc431bdb58f63/before.js.",
+      "wallMs": 4.561124999999999
+    },
+    "disabled": "disabled",
+    "skipped": "skipped",
+    "guardRowStatus": "measured"
+  },
+  "environment": {
+    "host": "MacMini-2.local|darwin|node-22.22.1",
+    "commit": "7af4344bbaa89aff200d0fa4f682e00236501f00",
+    "node": "22.22.1"
+  }
+}

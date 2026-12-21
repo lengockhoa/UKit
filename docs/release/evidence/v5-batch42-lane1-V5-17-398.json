@@ -1,0 +1,64 @@
+{
+  "item": "V5-17:398",
+  "workstream": "V5-17",
+  "lane": "b42-lane1",
+  "class": "report",
+  "sentence": "Retain command, evidence owner, and exact resulting status for persistent memory formats and normal ukit update in the existing task record.",
+  "textSha16": "05c6d30c06a571f2",
+  "commit": "7af4344bbaa89aff200d0fa4f682e00236501f00",
+  "recordedAt": "2026-12-21T06:39:44.507Z",
+  "evidenceOwner": "lane1-b42-worker (V5-17, batch 42 lane 1)",
+  "entries": [
+    {
+      "command": "ukit memory doctor",
+      "status": "exit 0",
+      "observed": "[UKit] project: state=ok generation=2 records=1 tombstones=0 quarantine=0"
+    },
+    {
+      "command": "ukit memory backup",
+      "status": "exit 0",
+      "observed": "[UKit] Backup written: /private/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/b42l1-consumer-Q0K5zK/perry-proj-398/.ukit/storage/memory/backups/2026-12-21T06-39-43-773Z-8bf7b8"
+    },
+    {
+      "command": "ukit memory restore --dry-run",
+      "status": "exit 0",
+      "observed": "[UKit]   project: dry-run records=1"
+    },
+    {
+      "command": "src/core/updateSafety.js preflightUpdate(checkNpm:false)",
+      "status": "problems=[]",
+      "observed": "offline preflight ran with no problems"
+    },
+    {
+      "command": "src/core/updateSafety.js createUpdateSnapshot/restoreUpdateSnapshot",
+      "status": "restored=456 failures=0",
+      "observed": "snapshot covers config, not memory/v2/records.json"
+    }
+  ],
+  "snapshotBoundary": {
+    "configJsonInSnapshot": true,
+    "memoryRecordsInSnapshot": false,
+    "recordsSurviveRestore": true
+  },
+  "taskRecord": {
+    "missionDir": ".ukit/storage/mission/M-1",
+    "events": [
+      {
+        "ok": true
+      },
+      {
+        "ok": true
+      },
+      {
+        "ok": true
+      },
+      {
+        "ok": true
+      },
+      {
+        "ok": true
+      }
+    ]
+  },
+  "seededRecordId": "mem_3271b8e84b43"
+}

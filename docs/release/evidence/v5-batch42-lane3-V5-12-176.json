@@ -1,0 +1,35 @@
+{
+  "item": "V5-12:176",
+  "workstream": "V5-12",
+  "sentence": "Keep enough exact evidence for another authorized session to continue owner turns and no-progress work from current state.",
+  "surface": ".claude/ukit/runtime/mission/{journal,goal}.mjs with a two-session handoff over one temp project root, state read back from the journal files only",
+  "drove": {
+    "missionId": "M-mxwwti5wb88a",
+    "goalId": "G-d27867465e",
+    "promptId": "P-1",
+    "sessionOneLeft": {
+      "promptId": "P-1",
+      "goalId": "G-d27867465e",
+      "running": [
+        "tu-l3-176-a"
+      ]
+    },
+    "sessionTwoReconstructed": {
+      "promptId": "P-1",
+      "goalId": "G-d27867465e",
+      "running": [
+        "tu-l3-176-a"
+      ]
+    },
+    "resume": {
+      "endedOnce": true,
+      "duplicateEndRecognized": true,
+      "replayStartActivatedNothing": true,
+      "dispatchEventsOnDisk": 1
+    }
+  },
+  "prerequisites": [
+    "Persisted state/evidence enabling resume from another session."
+  ],
+  "recordedAt": "2026-12-21T06:44:29.168Z"
+}

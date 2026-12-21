@@ -1,0 +1,24 @@
+{
+  "writtenAt": "2026-12-21T06:48:10.184Z",
+  "lane": "lane4",
+  "batch": "b42",
+  "item": "V5-14:389",
+  "file": "lane4-measure-b",
+  "master": "Compare any reported time or resource effect for existing host and policy behavior against an equivalent representative workload.",
+  "title": "V5-14:389 — Compare any reported time or resource effect for existing host and policy behavior against an equivalent representative workload. — driven: existing host policy behavior time+resource effect measured via real circuit-open vs working plane",
+  "drive": "real decision child sides (outage circuit vs working plane, own processes) + speed-compare gates",
+  "policy": {
+    "circuitOpenCount": 3,
+    "openMedianMs": 0.08725000000000094,
+    "closedMedianMs": 2.948312999999997,
+    "verdict": "slower",
+    "claimStatus": "measured",
+    "resourceStatus": "measured",
+    "chosen": "outage-circuit-policy"
+  },
+  "environment": {
+    "host": "MacMini-2.local|darwin|node-22.22.1",
+    "commit": "7af4344bbaa89aff200d0fa4f682e00236501f00",
+    "node": "22.22.1"
+  }
+}

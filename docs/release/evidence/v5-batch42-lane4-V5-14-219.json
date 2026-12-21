@@ -1,0 +1,26 @@
+{
+  "writtenAt": "2026-12-21T06:48:12.064Z",
+  "lane": "lane4",
+  "batch": "b42",
+  "item": "V5-14:219",
+  "file": "lane4-measure-a",
+  "master": "Reuse findings from unchanged evidence when they already establish the real behavior of decision timing and owner interaction counts.",
+  "title": "V5-14:219 — Reuse findings from unchanged evidence when they already establish the real behavior of decision timing and owner interaction counts. — driven: unchanged-evidence reuse on the real decision plane (createRuntimeDecider + speed-compare reuse gates)",
+  "drive": "real createRuntimeDecider reuse probe: fingerprints, transport counts, reproduce(), partitionByWorkload",
+  "reuse": {
+    "fingerprint": "f18f25e637c877af",
+    "modelCallsReAsk": 2,
+    "modelCallsReuse": 1,
+    "reproduced": true,
+    "devPct": 0.3,
+    "changedHostReproduced": false,
+    "included": 1,
+    "excluded": 1,
+    "verdict": "less-duplicate-work"
+  },
+  "environment": {
+    "host": "MacMini-2.local|darwin|node-22.22.1",
+    "commit": "7af4344bbaa89aff200d0fa4f682e00236501f00",
+    "node": "22.22.1"
+  }
+}

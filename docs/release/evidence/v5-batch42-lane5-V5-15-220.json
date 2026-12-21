@@ -1,0 +1,22 @@
+{
+  "row": "V5-15:220",
+  "batch": "b42",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Retain explicit requirement and scope references while changing measured bottleneck and full workflow.",
+  "textSha16": "8f35ebdd35eccd3c",
+  "evidenceRef": "tests/trace/b42/helpers-lane5.js",
+  "recordedAt": "2026-12-21T06:49:58.535Z",
+  "scopeRetention": {
+    "outputObligationsRetained": true,
+    "authorizationsRetained": true,
+    "releaseCriteriaRetained": true,
+    "operationRefMoved": true,
+    "partitionExcluded": [
+      {
+        "operationRef": "b42-lane5-speed-control:op-diff-scope",
+        "rationale": "materially different workload: command"
+      }
+    ]
+  }
+}

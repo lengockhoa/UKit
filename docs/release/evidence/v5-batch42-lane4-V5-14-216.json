@@ -1,0 +1,28 @@
+{
+  "writtenAt": "2026-12-21T06:48:11.444Z",
+  "lane": "lane4",
+  "batch": "b42",
+  "item": "V5-14:216",
+  "file": "lane4-measure-a",
+  "master": "Use a credible measured comparison when selecting a new primitive for decision timing and owner interaction counts.",
+  "title": "V5-14:216 — Use a credible measured comparison when selecting a new primitive for decision timing and owner interaction counts. — driven: npm-pack installed CLI copy vs worktree source + feedback lanes measured through speed-compare gates",
+  "drive": "npm pack -> installed feedback.js vs source; feedback lanes; speed-compare gates",
+  "pack": {
+    "tgzName": "ngockhoale-ukit-5.2.81.tgz",
+    "sourceWallMs": 6.613375000000001,
+    "installedWallMs": 6.356959,
+    "verdict": "faster",
+    "chosen": "installed-pack-surface",
+    "comparisonRecordComplete": true
+  },
+  "feedback": {
+    "ledgerOnlyMedianMs": 2.3993329999999986,
+    "segmentEmittingMedianMs": 6.559832999999998,
+    "fairClaimStatus": "measured"
+  },
+  "environment": {
+    "host": "MacMini-2.local|darwin|node-22.22.1",
+    "commit": "7af4344bbaa89aff200d0fa4f682e00236501f00",
+    "node": "22.22.1"
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "row": "V5-15:155",
+  "batch": "b42",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Use a credible measured comparison when selecting a new primitive for precise source read and edit on current candidate.",
+  "textSha16": "e32018f02d39fa1b",
+  "evidenceRef": "tests/trace/b42/helpers-lane5.js",
+  "recordedAt": "2026-12-21T06:49:58.535Z",
+  "diffChoice": {
+    "chosen": "lcs-delta",
+    "lcsMedianMs": 0.9493330000000011,
+    "boundedMs": 3.073124999999999
+  },
+  "lcsDelta": {
+    "changedLines": 1,
+    "hunkCount": 1,
+    "algorithm": "lcs",
+    "cellCount": 20
+  },
+  "boundedDelta": {
+    "algorithmWithTightCells": "bounded-fallback",
+    "cellCount": 90,
+    "changedLines": 1,
+    "status": "ok",
+    "elapsedMs": 3.073124999999999
+  }
+}

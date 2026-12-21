@@ -1,0 +1,26 @@
+{
+  "lane": 8,
+  "itemId": "V5-19:285",
+  "sentence": "Trace a task waiting for actual authorization.",
+  "textSha16": "25dfbf2f7740b8b1",
+  "recordedAt": "2026-12-21T06:47:13.660Z",
+  "kind": "authorization-wait-record",
+  "redactionGate": {
+    "installed": "df-redact-7",
+    "foreign": "df-redact-FOREIGN-b42"
+  },
+  "waiting": {
+    "export": 1,
+    "rejected_records": 2,
+    "records_in": 11,
+    "projectedLines": 9
+  },
+  "authorized": {
+    "export": 2,
+    "rejected_records": 0,
+    "records_in": 11,
+    "projectedLines": 11,
+    "projectedDelta": 2
+  },
+  "taskWaitingOn": "actual authorization — the shipped support gate only projects records stamped with the installed REDACTION_VERSION"
+}

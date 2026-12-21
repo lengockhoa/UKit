@@ -1,0 +1,24 @@
+{
+  "item": "V5-13:277",
+  "workstream": "V5-13",
+  "batch": "b42",
+  "lane": 6,
+  "class": "measure",
+  "sentenceSha16": "510dc4fd06e0e7bf",
+  "recordedAt": "2026-12-21T06:49:56.663Z",
+  "record": {
+    "drives": [
+      "comparisonDrive",
+      "opsDrive",
+      "parityDrive"
+    ],
+    "commit": "7af4344bbaa89aff200d0fa4f682e00236501f00",
+    "manifest": {
+      "version": "5.2.81",
+      "platform": "darwin-arm64",
+      "key": "darwin-arm64"
+    },
+    "reportPlatform": "darwin-arm64",
+    "sourceScope": "template_project/.claude/ukit/index/lib/index-core.mjs"
+  }
+}

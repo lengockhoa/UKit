@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 1,
+  "batch": "b42",
+  "lane": 2,
+  "workstream": "V5-16",
+  "requirement": "V5-16:416",
+  "sentence": "Verify that the chosen implementation of test performance engineering respects concrete project, owner, and operation limits.",
+  "sentenceSha16": "c7cdddba644236aa",
+  "commit": "7af4344bbaa89aff200d0fa4f682e00236501f00",
+  "recordedAt": "2026-12-21T06:47:07.982Z",
+  "limits": [
+    {
+      "limit": "project: drives write only under their own fixture root (index cache)",
+      "evidence": {
+        "fixture": "b42r416-idx-drfl8e",
+        "changedEntries": 11,
+        "allInsideCache": true,
+        "sampleChanged": [
+          ".cache/index/analogs.json",
+          ".cache/index/archetypes.json",
+          ".cache/index/calls.json"
+        ]
+      },
+      "respected": true
+    },
+    {
+      "limit": "project: the measured bench op leaves its fixture root byte-identical",
+      "evidence": {
+        "fixture": "b42r416-bench-IrKgKx",
+        "unchanged": true
+      },
+      "respected": true
+    },
+    {
+      "limit": "owner: dryRun reports the placement without writing anything",
+      "evidence": {
+        "status": "installed",
+        "rootUnchanged": true
+      },
+      "respected": true
+    },
+    {
+      "limit": "owner: the off-switch is honoured with no owner prompt (plain skipped result)",
+      "evidence": {
+        "reason": "disabled"
+      },
+      "respected": true
+    },
+    {
+      "limit": "operation: bounded run count (3) and bounded real elapsed time",
+      "evidence": {
+        "runsRequested": 3,
+        "elapsedMs": 64,
+        "files": 6,
+        "mismatches": 0
+      },
+      "respected": true
+    }
+  ],
+  "elapsedMs": 64,
+  "drives": [
+    "node template_project/.claude/ukit/index/build-index.mjs --root <standalone fixture> (native backend, snapshot before/after)",
+    "node scripts/native/bench-hash.mjs <git-inited mixed fixture> --runs 3 (snapshot before/after)",
+    "installNativePrebuild dryRun + env UKIT_NATIVE=0 over the npm-packed package"
+  ]
+}

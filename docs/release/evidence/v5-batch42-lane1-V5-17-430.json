@@ -1,0 +1,29 @@
+{
+  "item": "V5-17:430",
+  "workstream": "V5-17",
+  "lane": "b42-lane1",
+  "class": "report",
+  "sentence": "Confirm affected dependents are verified before accepting trustworthy current memory proves preserved scope and lower overhead where claimed on the integrated result.",
+  "textSha16": "37c3eb146afefed9",
+  "commit": "7af4344bbaa89aff200d0fa4f682e00236501f00",
+  "recordedAt": "2026-12-21T06:39:54.085Z",
+  "dependents": {
+    "files": [
+      "tests/consistency/memoryRecallParity.test.js",
+      "tests/consistency/memoryFreshnessParity.test.js"
+    ],
+    "runner": "node_modules/.bin/vitest run (the project runner — these suites are vitest files)",
+    "exitStatus": 0
+  },
+  "parsedSummary": {
+    "testFiles": "2 passed (2)",
+    "tests": "20 passed (20)",
+    "testFilesPassed": true,
+    "testsPassed": true
+  },
+  "integratedCandidate": {
+    "sha": "7af4344bbaa89aff200d0fa4f682e00236501f00",
+    "package": "5.2.81"
+  },
+  "stdoutTail": " ✓ tests/consistency/memoryRecallParity.test.js (10 tests) 15ms\n ✓ tests/consistency/memoryFreshnessParity.test.js (10 tests) 615ms\n   ✓ shipped mirrors — record snippet freshness labels > 9a. route-task labels [stale] when evidence file deleted; unlabeled when fresh 538ms\n\n Test Files  2 passed (2)\n      Tests  20 passed (20)\n   Start at  13:39:50\n   Duration  3.39s (transform 272ms, setup 10ms, collect 46ms, tests 631ms, environment 0ms, prepare 51ms)"
+}

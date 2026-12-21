@@ -1,0 +1,82 @@
+{
+  "schemaVersion": 1,
+  "batch": "b42",
+  "lane": 2,
+  "workstream": "V5-16",
+  "requirement": "V5-16:418",
+  "sentence": "Link equivalent required outcomes with lower time or resource cost to the exact requirement it can establish and retain any genuine remaining dependency.",
+  "sentenceSha16": "2f53c2a7f9e981ae",
+  "commit": "7af4344bbaa89aff200d0fa4f682e00236501f00",
+  "recordedAt": "2026-12-21T06:46:26.948Z",
+  "proof": {
+    "measured": {
+      "jsMedianMs": 0.2,
+      "nativeMedianMs": 1.6,
+      "speedup": 0.13,
+      "files": 6,
+      "mismatches": 0
+    },
+    "coldBuild": {
+      "runs": 3,
+      "jsMedianMs": 4867,
+      "nativeMedianMs": 3649,
+      "speedup": 1.33
+    }
+  },
+  "establishes": [
+    {
+      "requirementId": "V5-16:418",
+      "ledgerTextSha": "2f53c2a7f9e981ae",
+      "establishedBy": "the recorded bench-hash comparison on this drive (identical bytes, measured medians)",
+      "established": true
+    },
+    {
+      "requirementId": "V5-16:401",
+      "ledgerTextSha": "56b67d0f18277572",
+      "establishedBy": "the trace run cold full-build medians (native below js) recorded for this same drive set",
+      "established": true
+    },
+    {
+      "requirementId": "V5-16:412",
+      "ledgerTextSha": "e2f79fd25ab5cadb",
+      "establishedBy": "the workload-equivalent bench-hash comparison recorded for this same drive set",
+      "established": true
+    }
+  ],
+  "remainingDependencies": [
+    {
+      "dependency": "small-input crossover (native vs JS on small trees) is not measured by these drives",
+      "genuinelyRemaining": true,
+      "proof": {
+        "traceRecordsItAs": "UNKNOWN"
+      }
+    },
+    {
+      "dependency": "runtime execution of the non-host prebuilt targets",
+      "genuinelyRemaining": true,
+      "proof": {
+        "hostPlatform": "darwin-arm64",
+        "hostKey": "darwin-arm64",
+        "otherTargetsCount": 7,
+        "otherTargets": [
+          "darwin-x64",
+          "linux-x64-gnu",
+          "linux-arm64-gnu",
+          "linux-x64-musl",
+          "linux-arm64-musl",
+          "win32-x64",
+          "win32-arm64"
+        ]
+      }
+    }
+  ],
+  "missionRecord": {
+    "missionId": "M-1",
+    "evidenceRef": "docs/release/evidence/v5-batch42-lane2-V5-16-418.json",
+    "kind": "evidence-record"
+  },
+  "drives": [
+    "node scripts/native/bench-hash.mjs <git-inited mixed fixture> --runs 3",
+    "node scripts/bench/native-rust-trace.mjs --out <shared> --skip-bench --runs 3"
+  ]
+}

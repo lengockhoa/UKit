@@ -1,0 +1,79 @@
+{
+  "writtenAt": "2026-12-21T06:48:09.564Z",
+  "lane": "lane4",
+  "batch": "b42",
+  "item": "V5-14:379",
+  "file": "lane4-measure-b",
+  "master": "Match the behavior of task state, queue, and continuation owner to its baseline where compatibility or measured improvement is claimed.",
+  "title": "V5-14:379 — Match the behavior of task state, queue, and continuation owner to its baseline where compatibility or measured improvement is claimed. — driven: task state, queue, and continuation owner matched to baseline via real decision-lease sequences",
+  "drive": "real decision-lease: 5-grant sequence, exhaustion/invalidation TypeErrors, epoch transitions, 200-rep timing",
+  "lease": {
+    "granted": 5,
+    "consumed": 5,
+    "sixthThrows": true,
+    "inactiveThrows": true,
+    "invalidateCodes": [
+      "manual-override"
+    ],
+    "matched": true,
+    "medianMs": 0.004791999999998353,
+    "trace": [
+      {
+        "granted": 5,
+        "remaining": 5,
+        "active": true
+      },
+      {
+        "remaining": 4,
+        "active": true
+      },
+      {
+        "remaining": 3,
+        "active": true
+      },
+      {
+        "remaining": 2,
+        "active": true
+      },
+      {
+        "remaining": 1,
+        "active": true
+      },
+      {
+        "remaining": 0,
+        "active": false
+      },
+      {
+        "remaining": 0,
+        "codes": [
+          "manual-override"
+        ],
+        "active": false
+      }
+    ]
+  },
+  "epoch": {
+    "nativeSafe": {
+      "changeMode": "native-cache-safe",
+      "requiresPreflight": false
+    },
+    "newEpoch": {
+      "changeMode": "new-epoch",
+      "requiresPreflight": true
+    },
+    "preLane": {
+      "changeMode": "pre-lane"
+    },
+    "sensitiveFields": [
+      "executionLane",
+      "executionModelRole",
+      "executionModelId",
+      "reasoningEffort"
+    ]
+  },
+  "environment": {
+    "host": "MacMini-2.local|darwin|node-22.22.1",
+    "commit": "7af4344bbaa89aff200d0fa4f682e00236501f00",
+    "node": "22.22.1"
+  }
+}

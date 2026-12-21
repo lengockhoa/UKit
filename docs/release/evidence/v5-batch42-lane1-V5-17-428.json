@@ -1,0 +1,118 @@
+{
+  "item": "V5-17:428",
+  "workstream": "V5-17",
+  "lane": "b42-lane1",
+  "class": "report",
+  "sentence": "Capture actual candidate, host or environment, inputs, and terminal result when they affect trustworthy current memory proves preserved scope and lower overhead where claimed.",
+  "textSha16": "2421006698b57b46",
+  "commit": "7af4344bbaa89aff200d0fa4f682e00236501f00",
+  "recordedAt": "2026-12-21T06:39:50.146Z",
+  "candidate": {
+    "variant": "lexical",
+    "module": "scripts/bench/memory-bench.mjs + memory-corpus.mjs",
+    "schemaVersion": 1,
+    "surface": "inproc",
+    "verdict": "measured"
+  },
+  "hostEnvironment": {
+    "sha": "7af4344bbaa89aff200d0fa4f682e00236501f00",
+    "shaMatchesWorktreeHead": true,
+    "package": "5.2.81",
+    "node": "v22.22.1",
+    "os": "darwin",
+    "arch": "arm64",
+    "fs": "local"
+  },
+  "inputs": {
+    "corpus": {
+      "version": 1,
+      "seed": 20260925,
+      "tier": "small",
+      "recordCount": 200,
+      "queryCount": 8
+    },
+    "runs": 2,
+    "deterministic": true
+  },
+  "terminalResult": {
+    "complete": true,
+    "correctness": {
+      "precisionAt5": 1,
+      "recallAt5": 1,
+      "scopeLeakRate": 0,
+      "falseAuthorityRate": 0,
+      "staleHitRate": 0
+    },
+    "latency": {
+      "n": 16,
+      "p50": 0.35875000000000057,
+      "p95": 0.5331660000000014,
+      "p99": 0.5331660000000014
+    },
+    "footprintBytes": 147177,
+    "writeBurst": {
+      "expected": 40,
+      "persisted": 40,
+      "lostUpdates": 0,
+      "spawnFailures": 0,
+      "verdict": "not-reproduced"
+    },
+    "verdicts": [
+      {
+        "id": "query:q-positive-0",
+        "variant": "lexical",
+        "verdict": "measured",
+        "hits": 5
+      },
+      {
+        "id": "query:q-positive-1",
+        "variant": "lexical",
+        "verdict": "measured",
+        "hits": 5
+      },
+      {
+        "id": "query:q-positive-2",
+        "variant": "lexical",
+        "verdict": "measured",
+        "hits": 5
+      },
+      {
+        "id": "query:q-negative-0",
+        "variant": "lexical",
+        "verdict": "measured",
+        "hits": 0
+      },
+      {
+        "id": "query:q-scope-boundary-0",
+        "variant": "lexical",
+        "verdict": "measured",
+        "hits": 0
+      },
+      {
+        "id": "query:q-stale-0",
+        "variant": "lexical",
+        "verdict": "measured",
+        "hits": 0
+      },
+      {
+        "id": "query:q-injection-0",
+        "variant": "lexical",
+        "verdict": "measured",
+        "hits": 0
+      },
+      {
+        "id": "query:q-multilingual-0",
+        "variant": "lexical",
+        "verdict": "measured",
+        "hits": 5
+      },
+      {
+        "id": "write-burst",
+        "cmd": "/Users/lenk/.nvm/versions/node/v22.22.1/bin/node bin/ukit memory --user add <query-id> ×40 (4×10)",
+        "exitCode": 0,
+        "durationMs": 1750,
+        "verdict": "not-reproduced"
+      }
+    ]
+  }
+}

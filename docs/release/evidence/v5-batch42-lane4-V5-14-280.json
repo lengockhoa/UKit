@@ -1,0 +1,24 @@
+{
+  "writtenAt": "2026-12-21T06:48:12.132Z",
+  "lane": "lane4",
+  "batch": "b42",
+  "item": "V5-14:280",
+  "file": "lane4-measure-a",
+  "master": "Compare the intended and observed operation counts or side effects for immediate eligible recommendation where duplication is a meaningful risk.",
+  "title": "V5-14:280 — Compare the intended and observed operation counts or side effects for immediate eligible recommendation where duplication is a meaningful risk. — driven: intended-vs-observed recommendation side effects measured on real runFeedback duplication probe",
+  "drive": "real runFeedback single vs duplicated recording; repeatedWorkClaim + comparisonRow + comparisonRecord",
+  "duplication": {
+    "intended": 1,
+    "observed": 2,
+    "singleManual": 1,
+    "dupManual": 2,
+    "verdict": "more-duplicate-work",
+    "rowStatus": "measured",
+    "comparisonRecordComplete": true
+  },
+  "environment": {
+    "host": "MacMini-2.local|darwin|node-22.22.1",
+    "commit": "7af4344bbaa89aff200d0fa4f682e00236501f00",
+    "node": "22.22.1"
+  }
+}

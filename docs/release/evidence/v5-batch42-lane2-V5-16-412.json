@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "batch": "b42",
+  "lane": 2,
+  "workstream": "V5-16",
+  "requirement": "V5-16:412",
+  "sentence": "Compare any reported time or resource effect for test performance engineering against an equivalent representative workload.",
+  "sentenceSha16": "e2f79fd25ab5cadb",
+  "commit": "7af4344bbaa89aff200d0fa4f682e00236501f00",
+  "recordedAt": "2026-12-21T06:47:06.957Z",
+  "comparisons": [
+    {
+      "label": "fixture hash op — same root, same file set, same runs",
+      "baseline": {
+        "lane": "js reference (streamed JS hashing)",
+        "medianMs": 0.2
+      },
+      "candidate": {
+        "lane": "native ukit-native hash op",
+        "medianMs": 1.6
+      },
+      "workload": {
+        "root": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/b42r412-fixture-dLZ3ER",
+        "files": 6,
+        "runs": 3,
+        "equivalentBecause": "both lanes hashed the identical git-tracked file set under the same runner, same run count, first run discarded as OS-cache warmup"
+      },
+      "speedup": 0.13,
+      "mismatches": 0
+    },
+    {
+      "label": "cold full index build over the same repo — median of 3",
+      "baseline": {
+        "lane": "js (UKIT_NATIVE=0)",
+        "medianMs": 4836
+      },
+      "candidate": {
+        "lane": "native (prebuilt ukit-native)",
+        "medianMs": 3728
+      },
+      "workload": {
+        "root": "/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21",
+        "runs": 3,
+        "equivalentBecause": "the same worktree repo rebuilt from a removed cache each run, same binary inputs, median of the same 3 runs for both lanes"
+      },
+      "speedup": 1.3
+    }
+  ],
+  "validator": "workloadEquivalent: finite medians on both sides, non-empty equivalentBecause, runs >= 1",
+  "negativeControl": {
+    "unbalancedWorkload": {
+      "label": "fixture hash op — same root, same file set, same runs",
+      "accepted": false
+    }
+  },
+  "drives": [
+    "node scripts/native/bench-hash.mjs <git-inited mixed fixture> --runs 3",
+    "node scripts/bench/native-rust-trace.mjs --out <shared> --skip-bench --runs 3 (coldBuildWallMs)"
+  ]
+}

@@ -1,0 +1,50 @@
+{
+  "item": "V5-17:399",
+  "workstream": "V5-17",
+  "lane": "b42-lane1",
+  "class": "report",
+  "sentence": "Reconcile receipt, actual result, and requested scope before finalizing upgrade and backward compatibility.",
+  "textSha16": "400e186f80901471",
+  "commit": "7af4344bbaa89aff200d0fa4f682e00236501f00",
+  "recordedAt": "2026-12-21T06:39:45.274Z",
+  "requestedScope": {
+    "legacyItems": 6,
+    "sources": [
+      ".ukit/storage/memory/projects/ibex-proj-399.json",
+      ".ukit/storage/memory/sessions/s1.json"
+    ]
+  },
+  "receipt": {
+    "dryRunStdout": "[UKit] migrate dry-run: add=6 (migrated=6 skipped=0 corrupt=0)\n[UKit]   add v1-a8f5791ce8e7849f6e2c45eabf8e7dab9119aaa3 (ibex-proj-399.json) — mapped\n[UKit]   add v1-33f1806ef4d9412746bfd491ff527baa0f8476dc (ibex-proj-399.json) — mapped\n[UKit]   add v1-f96bf6f47f6e964d1515896a51962deb6f80663a (ibex-proj-399.json) — mapped\n[UKit]   add v1-26291bbebfe0cebb028fd356bb3361640fef674d (ibex-proj-399.json) — mapped\n[UKit]   add v1-bc8c258ff41645e2b5e4a714fcbb8f2fdec7a11d (ibex-proj-399.json) — mapped\n[UKit]   add v1-71e69e08bcd2f9e46bfdf6c15a095900b7facd7c (s1.json) — mapped",
+    "planned": 6,
+    "skipped": 0,
+    "corrupt": 0,
+    "wroteNothing": true
+  },
+  "result": {
+    "realRunReceipt": "[UKit] Migrated 6 record(s) to v2.",
+    "migrated": 6,
+    "recordsOnDisk": 6,
+    "markerCounts": {
+      "total": 6,
+      "skipped": 0,
+      "byType": {
+        "project_rule": 2,
+        "derived_fact": 3,
+        "episode": 1
+      }
+    }
+  },
+  "reconciliation": {
+    "receiptEqualsResult": true,
+    "resultOnDiskEqualsResult": true,
+    "markerEqualsResult": true,
+    "scopeFullyAccounted": true
+  },
+  "rerun": {
+    "dryRunMigrated": 0,
+    "stdout": "[UKit] Nothing to migrate (marker present or no legacy memory).",
+    "recordsAfter": 6,
+    "duplicatedRecords": 0
+  }
+}

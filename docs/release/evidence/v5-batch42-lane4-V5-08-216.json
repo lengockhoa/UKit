@@ -1,0 +1,24 @@
+{
+  "writtenAt": "2026-12-21T06:48:11.628Z",
+  "lane": "lane4",
+  "batch": "b42",
+  "item": "V5-08:216",
+  "file": "lane4-measure-b",
+  "master": "Use a credible measured comparison when selecting a new primitive for ordinary predecessor update and state migration.",
+  "title": "V5-08:216 — Use a credible measured comparison when selecting a new primitive for ordinary predecessor update and state migration. — driven: predecessor history migration selected via real test-batches readHistory/updateHistory merge vs rebuild",
+  "drive": "real test-batches history: predecessor file -> readHistory -> updateHistory merge vs rebuild; 20-rep medians; chooseApproach",
+  "migration": {
+    "predecessorPreserved": true,
+    "schemaMigrated": true,
+    "mergedFileCount": 3,
+    "mergeMedianMs": 0.013167000000066764,
+    "rebuildMedianMs": 0.0016874999998890416,
+    "chosen": "merge-migration",
+    "rowStatus": "measured"
+  },
+  "environment": {
+    "host": "MacMini-2.local|darwin|node-22.22.1",
+    "commit": "7af4344bbaa89aff200d0fa4f682e00236501f00",
+    "node": "22.22.1"
+  }
+}

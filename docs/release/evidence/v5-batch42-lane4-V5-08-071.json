@@ -1,0 +1,29 @@
+{
+  "writtenAt": "2026-12-21T06:48:11.624Z",
+  "lane": "lane4",
+  "batch": "b42",
+  "item": "V5-08:071",
+  "file": "lane4-measure-b",
+  "master": "Use actual workflow impact to decide whether extra caching, configuration, or abstraction helps authentic host job recovery.",
+  "title": "V5-08:071 — Use actual workflow impact to decide whether extra caching, configuration, or abstraction helps authentic host job recovery. — driven: authentic host job recovery measured on real node --test fail->fix->rerun plus real test-batches reuse decision",
+  "drive": "real node --test recovery fixture + real benchReuseDecision/updateHistory; speed-compare gates",
+  "recovery": {
+    "failExit": 1,
+    "passExit": 0,
+    "failWallMs": 51.929792000000134,
+    "passWallMs": 51.291749999999865,
+    "batchMedianMs": 51.104750000000195,
+    "reuseMedianMs": 25.52783349999993,
+    "persistentReuse": true,
+    "historyAfterPass": {
+      "failed": false,
+      "ms": 51.291749999999865
+    },
+    "chosen": "one-process-reuse"
+  },
+  "environment": {
+    "host": "MacMini-2.local|darwin|node-22.22.1",
+    "commit": "7af4344bbaa89aff200d0fa4f682e00236501f00",
+    "node": "22.22.1"
+  }
+}

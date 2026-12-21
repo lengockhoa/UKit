@@ -1,0 +1,33 @@
+{
+  "row": "V5-15:201",
+  "batch": "b42",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "[Implement Meaningful performance choice] Establish the current implementation and expected effect of measured bottleneck and full workflow.",
+  "textSha16": "f7ed72577c9846a2",
+  "evidenceRef": "tests/trace/b42/helpers-lane5.js",
+  "recordedAt": "2026-12-21T06:49:58.536Z",
+  "plan": {
+    "planCapturedBeforeCandidateVerdict": true,
+    "currentImplementation": {
+      "feedbackSeam": "src/cli/commands/feedback.js runFeedback: appendManualLine (canonical record) + emitFeedbackOutcome (write-time outcome emit, stage-gated, flush deadline 1000ms, best-effort)",
+      "postEdit": ".claude/ukit/index/post-edit-verify.mjs verifyPostEdit: Safe Patch baseline lookup (order-scanned manifest), LCS deltaLineStats with 120-line/3-hunk/2M-cell budgets, self-validating beforeHash",
+      "gates": "scripts/bench/speed-compare.mjs (baselineRecord/fairComparison/speedClaim/resourceClaim/repeatedWorkClaim/comparisonRecord) + .claude/ukit/index/test-batches.mjs (benchReuseDecision/createGuard/parseTimeRss)",
+      "entryPoints": {
+        "repo": "/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/bin/ukit",
+        "installed": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b42-lane5-zG4cEY/b42l5-pkg-GRaV9f/package/bin/ukit"
+      }
+    },
+    "expectedEffect": {
+      "claim": "the outcome-emit seam adds bounded work to the feedback CLI wall time; the UX confirmation line always prints first; Safe Patch delta cost is dominated by the LCS diff",
+      "boundedBy": [
+        "OUTCOME_FLUSH_DEADLINE_MS=1000 (feedback.js)",
+        "deltaMaxChangedLines=120 / deltaMaxHunks=3 / deltaMaxDiffCells=2,000,000 (safe-patch defaults)"
+      ]
+    },
+    "candidate": {
+      "fingerprint": "ae2e64eaacbde0bbf21015fd0f08df6304137fe10f4295fcc031c185a2f9a18c",
+      "operationRef": "b42-lane5-speed-control:producer (src/cli/commands/feedback.js CLI drives + .claude/ukit/index/post-edit-verify.mjs + scripts/bench/speed-compare.mjs gates)"
+    }
+  }
+}

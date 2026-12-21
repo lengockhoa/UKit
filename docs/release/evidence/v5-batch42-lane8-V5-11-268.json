@@ -1,0 +1,85 @@
+{
+  "lane": 8,
+  "itemId": "V5-11:268",
+  "sentence": "Reevaluate safe planned operations with user settings, Skills, memory, and task state preserved if material inputs change before final integration.",
+  "textSha16": "39069e727b801ff2",
+  "recordedAt": "2026-12-21T06:56:13.422Z",
+  "kind": "reevaluate-record",
+  "registry": {
+    "latest": "5.2.83",
+    "source": "npm registry (read-only, real host home)"
+  },
+  "predecessor": "5.2.82",
+  "landed1": "5.2.83",
+  "landed2": "5.2.83",
+  "routes": [
+    {
+      "n": 1,
+      "from": "5.2.82",
+      "to": "5.2.83",
+      "updateMs": 1655,
+      "exitCode": 0
+    },
+    {
+      "n": 2,
+      "from": "5.2.82",
+      "to": "5.2.83",
+      "updateMs": 1213,
+      "exitCode": 0
+    }
+  ],
+  "materialInputChange": {
+    "mechanism": "npm i -g real registry downgrade",
+    "from": "5.2.83",
+    "to": "5.2.82",
+    "changed": true
+  },
+  "preserved": {
+    "settings": true,
+    "skills": true,
+    "memory": true,
+    "records": true,
+    "acrossCheckpoints": 3,
+    "taskState": true,
+    "taskStatePendingPerCheckpoint": [
+      [
+        "jB42ReevRunning"
+      ],
+      [
+        "jB42ReevRunning"
+      ],
+      [
+        "jB42ReevRunning"
+      ]
+    ]
+  },
+  "checkpoints": [
+    {
+      "settingsIdentical": true,
+      "memoryIdentical": true,
+      "skillsFiles": 20,
+      "taskStatePending": [
+        "jB42ReevRunning"
+      ],
+      "recordsCount": 2
+    },
+    {
+      "settingsIdentical": true,
+      "memoryIdentical": true,
+      "skillsFiles": 20,
+      "taskStatePending": [
+        "jB42ReevRunning"
+      ],
+      "recordsCount": 2
+    },
+    {
+      "settingsIdentical": true,
+      "memoryIdentical": true,
+      "skillsFiles": 20,
+      "taskStatePending": [
+        "jB42ReevRunning"
+      ],
+      "recordsCount": 2
+    }
+  ]
+}

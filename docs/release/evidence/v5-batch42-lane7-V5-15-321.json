@@ -1,0 +1,82 @@
+{
+  "item": "V5-15:321",
+  "batch": "b42",
+  "lane": 7,
+  "class": "measure",
+  "recordedAt": "2026-12-21T06:44:22.977Z",
+  "host": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v22.22.1",
+    "cpus": 10,
+    "osRelease": "24.2.0"
+  },
+  "resource": {
+    "status": "measured",
+    "gate": "resource-usage",
+    "claim": "peak RSS and CPU time of one full discover+strip child per side",
+    "metrics": [
+      {
+        "metric": "peakRssBytes",
+        "baseline": 53608448,
+        "candidate": 54165504,
+        "deltaPct": 1,
+        "direction": "higher"
+      },
+      {
+        "metric": "cpuUserMs",
+        "baseline": 28.005,
+        "candidate": 28.074,
+        "deltaPct": 0.2,
+        "direction": "higher"
+      },
+      {
+        "metric": "cpuSystemMs",
+        "baseline": 7.433,
+        "candidate": 6.745,
+        "deltaPct": -9.3,
+        "direction": "lower"
+      }
+    ],
+    "baselineRef": "b42-lane7:op-source-cold",
+    "candidateRef": "b42-lane7:op-installed-cold"
+  },
+  "resourceOpen": {
+    "status": "open",
+    "gate": "resource-usage",
+    "claim": "resource claim with no captured sides",
+    "prerequisite": "capture resource usage (peak RSS + CPU time via process.resourceUsage()) for BOTH sides"
+  },
+  "gates": {
+    "noBaseline": {
+      "allowed": false,
+      "missing": [
+        "reproducible baseline (at least two recorded runs)"
+      ]
+    },
+    "allowed": {
+      "allowed": true,
+      "missing": []
+    }
+  },
+  "guard": {
+    "check1": {
+      "roots": [
+        "data",
+        "other"
+      ],
+      "changed": [
+        "data/a.txt created"
+      ]
+    },
+    "check2": {
+      "roots": [
+        "data",
+        "other"
+      ],
+      "changed": [
+        "data/a.txt created"
+      ]
+    }
+  }
+}

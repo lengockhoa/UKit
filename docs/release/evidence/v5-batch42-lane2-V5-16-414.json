@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "batch": "b42",
+  "lane": 2,
+  "workstream": "V5-16",
+  "requirement": "V5-16:414",
+  "sentence": "Record the expected observation for test performance engineering before inspecting its output.",
+  "sentenceSha16": "226130f71a284cab",
+  "commit": "7af4344bbaa89aff200d0fa4f682e00236501f00",
+  "recordedAt": "2026-12-21T06:47:07.156Z",
+  "stage": "observed (compared against the expectation recorded before inspection)",
+  "expected": {
+    "parityDiscovery": {
+      "exactCorrect": 9,
+      "note": "both lanes must discover exactly the labeled expected set (labels.json — a contract source read before any drive output)"
+    },
+    "fixtureIndexBuild": {
+      "exitJs": 0,
+      "exitNative": 0,
+      "symbolsEqual": true,
+      "note": "both backends must build the standalone fixture index successfully and report the same symbol count (loader contract)"
+    },
+    "recordedBeforeInspection": true
+  },
+  "expectedRecordedAt": "2026-12-21T06:47:06.973Z",
+  "observed": {
+    "parityDiscovery": {
+      "jsExactCorrect": 9,
+      "nativeExactCorrect": 9,
+      "identical": true
+    },
+    "fixtureIndexBuild": {
+      "exitJs": 0,
+      "exitNative": 0,
+      "symbolsEqual": true,
+      "symbols": 4
+    },
+    "observedAt": "2026-12-21T06:47:07.156Z"
+  },
+  "matches": {
+    "parityExactCorrect": true,
+    "parityIdentical": true,
+    "indexBuildExits": true,
+    "symbolsEqual": true
+  }
+}

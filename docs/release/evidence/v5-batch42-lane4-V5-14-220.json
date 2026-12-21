@@ -1,0 +1,32 @@
+{
+  "writtenAt": "2026-12-21T06:48:12.070Z",
+  "lane": "lane4",
+  "batch": "b42",
+  "item": "V5-14:220",
+  "file": "lane4-measure-a",
+  "master": "Retain explicit requirement and scope references while changing decision timing and owner interaction counts.",
+  "title": "V5-14:220 — Retain explicit requirement and scope references while changing decision timing and owner interaction counts. — driven: requirement/scope references retained through real recommendation records and speed-compare provenance",
+  "drive": "real runFeedback records: session-scope evidence_refs, --target scope, per-root records",
+  "retained": {
+    "evidenceRefs": [
+      "session:b42-owner-session-2e2512ae"
+    ],
+    "source": "ukit-feedback",
+    "semanticName": "outcome.observed",
+    "targetFile": "scripts/bench/speed-compare.mjs",
+    "roots": [
+      "fb-off-record-jMF1rE",
+      "fb-default-record-CUOdnd",
+      "fb-dup-single-7Ngcsm",
+      "fb-dup-double-bz9nX6",
+      "fb-iso-a-S0Egmk",
+      "fb-iso-b-XxEiHe",
+      "fb-iso-shared-M63eRb"
+    ]
+  },
+  "environment": {
+    "host": "MacMini-2.local|darwin|node-22.22.1",
+    "commit": "7af4344bbaa89aff200d0fa4f682e00236501f00",
+    "node": "22.22.1"
+  }
+}

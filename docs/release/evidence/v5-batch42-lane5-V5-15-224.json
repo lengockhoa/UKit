@@ -1,0 +1,17 @@
+{
+  "row": "V5-15:224",
+  "batch": "b42",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Review proof parity and measured performance.",
+  "textSha16": "5ae1422d25e85349",
+  "evidenceRef": "tests/trace/b42/helpers-lane5.js",
+  "recordedAt": "2026-12-21T06:49:58.535Z",
+  "proofParity": {
+    "parity": true,
+    "reasons": [],
+    "lostProbeCaught": true
+  },
+  "timeGateStatus": "measured",
+  "deltaPct": 1.4
+}

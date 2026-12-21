@@ -1,0 +1,87 @@
+{
+  "schemaVersion": 1,
+  "batch": "b42",
+  "lane": 2,
+  "workstream": "V5-16",
+  "requirement": "V5-16:413",
+  "sentence": "Make the boundaries of platform, mode, configuration, and policy coverage explicit for equivalent required outcomes with lower time or resource cost.",
+  "sentenceSha16": "4c3ff13d301a8ecd",
+  "commit": "7af4344bbaa89aff200d0fa4f682e00236501f00",
+  "recordedAt": "2026-12-21T06:47:06.971Z",
+  "boundaries": {
+    "platform": {
+      "covered": [
+        "host platform darwin-arm64 (prebuild key darwin-arm64) measured end to end"
+      ],
+      "notCovered": [
+        "7 other shipped prebuild targets never executed on this host (the trace run records other_targets as UNKNOWN)"
+      ],
+      "statement": "every lower-cost measurement in this lane was taken on the host platform only"
+    },
+    "mode": {
+      "covered": [
+        "native-enabled mode resolves the installed backend live (ok=true, source=installed)",
+        "operator off-switch mode UKIT_NATIVE=0 resolves not-ok live (reason=disabled)"
+      ],
+      "notCovered": [
+        "override-bin mode (UKIT_NATIVE_BIN pointing at an external binary) is resolvable by the loader but was not performance-measured here"
+      ],
+      "statement": "both real modes were probed live against the installed backend; the override mode is outside these comparisons"
+    },
+    "configuration": {
+      "covered": [
+        "prebuilt binary configuration prebuilds/darwin-arm64/ukit-native (present on this worktree: true)"
+      ],
+      "notCovered": [
+        "locally-built release configuration native/target/release/ukit-native (present on this worktree: false)"
+      ],
+      "statement": "the shipped prebuilt configuration is the measured one; a locally built release binary would be a separate configuration"
+    },
+    "policy": {
+      "covered": [
+        "checksum policy: a manifest whose sha disagrees with the shipped bytes is refused live (checksum-mismatch)",
+        "off-switch policy: the owner toggle UKIT_NATIVE=0 is honoured live (install skipped/disabled and loader disabled)"
+      ],
+      "notCovered": [
+        "org-wide rollout policy decisions (owner-owned; outside any drive in this lane)"
+      ],
+      "statement": "the recorded comparisons apply only where these policies allow the native path to run at all"
+    }
+  },
+  "host": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "prebuildKey": "darwin-arm64",
+    "otherTargetsCount": 7,
+    "otherTargets": [
+      "darwin-x64",
+      "linux-x64-gnu",
+      "linux-arm64-gnu",
+      "linux-x64-musl",
+      "linux-arm64-musl",
+      "win32-x64",
+      "win32-arm64"
+    ]
+  },
+  "probes": {
+    "mode": {
+      "enabledOk": true,
+      "enabledSource": "installed",
+      "disabledOk": false,
+      "disabledReason": "disabled"
+    },
+    "configuration": {
+      "prebuildPresent": true,
+      "releaseBuildPresent": false
+    },
+    "policy": {
+      "checksumRefusalStatus": "skipped",
+      "checksumRefusalReason": "checksum-mismatch",
+      "offSwitchReason": "disabled"
+    }
+  },
+  "trace": {
+    "artifact": "native-rust-trace.json",
+    "otherTargetsRecordedAs": "UNKNOWN"
+  }
+}

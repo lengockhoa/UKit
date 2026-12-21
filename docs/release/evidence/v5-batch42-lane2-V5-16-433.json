@@ -1,0 +1,71 @@
+{
+  "schemaVersion": 1,
+  "batch": "b42",
+  "lane": 2,
+  "workstream": "V5-16",
+  "requirement": "V5-16:433",
+  "sentence": "Verify that logs, plans, or unsupported predictions are not used in place of supported native use and scoped verified npm proof.",
+  "sentenceSha16": "0cd2567a7c5aabe2",
+  "commit": "7af4344bbaa89aff200d0fa4f682e00236501f00",
+  "recordedAt": "2026-12-21T06:46:28.521Z",
+  "observedEvidence": {
+    "kind": "run-output",
+    "runs": [
+      {
+        "run": "npm pack over the worktree",
+        "result": "ngockhoale-ukit-5.2.81.tgz",
+        "sha256": "a4e5358ec35e4236a4c4c42e2ce96eb6ecd2ae37df4bc95b61c938666a12d28f"
+      },
+      {
+        "run": "installNativePrebuild consumption",
+        "result": "installed",
+        "key": "darwin-arm64"
+      },
+      {
+        "run": "getNativeCapabilities handshake",
+        "result": [
+          "discover",
+          "hash",
+          "grep",
+          "strip",
+          "impact"
+        ]
+      },
+      {
+        "run": "nativeHashFiles via the installed backend",
+        "result": {
+          "ok": true,
+          "hashed": 2
+        }
+      }
+    ],
+    "observedAt": "2026-12-21T06:46:28.520Z"
+  },
+  "rejectedSubstitutes": [
+    {
+      "substitute": "plan",
+      "kind": "plan",
+      "accepted": false
+    },
+    {
+      "substitute": "prediction",
+      "kind": "prediction",
+      "accepted": false
+    },
+    {
+      "substitute": "logs",
+      "kind": "logs",
+      "accepted": false
+    }
+  ],
+  "measurementDiscipline": {
+    "smallInputCrossoverRecordedAs": "UNKNOWN",
+    "traceArtifact": "native-rust-trace.json"
+  },
+  "drives": [
+    "npm pack --pack-destination <tmp>",
+    "installNativePrebuild over the packed package",
+    "getNativeCapabilities handshake",
+    "nativeHashFiles over the mixed fixture (node-side sha256 comparison)"
+  ]
+}
