@@ -1,7 +1,7 @@
 # Topic: template_project/.claude/ukit/index
-<!-- ukit-topic dir=template_project/.claude/ukit/index fingerprint=31cc784a37e7227fd953aa6d39edcdec183d8ff1 files=72 -->
+<!-- ukit-topic dir=template_project/.claude/ukit/index fingerprint=c5e59da461127aff13737f965b953c785349eafc files=72 -->
 
-Generated skeleton for `template_project/.claude/ukit/index` (72 files, built 2026-12-19). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build template_project/.claude/ukit/index`. If the module changed since the build the page is stale: verify before relying on it.
+Generated skeleton for `template_project/.claude/ukit/index` (72 files, built 2026-12-21). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build template_project/.claude/ukit/index`. If the module changed since the build the page is stale: verify before relying on it.
 
 ## What it is for
 - `template_project/.claude/ukit/index/test-batches.mjs`: Memory-safe test execution + test-design audit (UKit testing standard). node .claude/ukit/index/test-batches.mjs plan [opts] discover + print the batch plan (runs nothing)
@@ -16,13 +16,13 @@ Generated skeleton for `template_project/.claude/ukit/index` (72 files, built 20
 - `template_project/.claude/ukit/index/route-resolver.mjs` exports ROUTE_EFFORTS, applyTaskSemantics, buildCompletionState, buildExecutionContract, buildExecutionPlan, buildResolvedRouteFields; imported by 5+ file(s)
 - `template_project/.claude/ukit/index/lib/semantic-lane.mjs` exports acquireEmbedLock, buildDocumentText, buildSemanticVectors, descriptorHasSecret, embedConfig, embedConfigState; imported by 5+ file(s)
 - `template_project/.claude/ukit/index/ci-check.mjs` exports StateCorruptError, assertManualOnly, budgetGuard, buildReport, defaultDeps, failureEvidence; imported by 5+ file(s)
+- `template_project/.claude/ukit/index/project-intel.mjs` exports STATUS_MODEL_VERSION, collect, compareDocs, deriveComponents, extractDependencies, extractRefs; imported by 5+ file(s)
 - `template_project/.claude/ukit/index/uve-resources.mjs` exports acquireLease, budgetOf, cgroupCpuQuota, cgroupMemMaxMb, coordinatorEnabled, countCpuList; imported by 5+ file(s)
 - `template_project/.claude/ukit/index/uve-slots.mjs` exports acquireSlot, cancelQueued, cgroupAvailableMb, isPidDead, maxSlots, memoryAdmits; imported by 5+ file(s)
 - `template_project/.claude/ukit/index/publication-intent.mjs` exports analyzeTaskIntent, applyTaskSemantics, classifyOwnerControl, classifyTaskSemantics, compareSemanticContracts, declaredReadOnly; imported by 5+ file(s)
 - `template_project/.claude/ukit/index/lib/native.mjs` exports describeNativeCapability, getLastNativeStatus, getNativeCapabilities, nativeGrepFiles, nativeHashFiles, nativeImpact; imported by 5+ file(s)
 - `template_project/.claude/ukit/index/uve-worker-protocol.mjs` exports assembleResponse, buildEnv, chunkResults, encodeFrame, executeRequest, executeWithPolicy; imported by 5+ file(s)
 - `template_project/.claude/ukit/index/fix-loop-escalation.mjs` exports applyFixLoopEscalation, buildFixLoopStatePacket, consumeEscalationLease, deterministicEscalatedLane, expireEscalationLease, grantEscalationLease; imported by 5+ file(s)
-- `template_project/.claude/ukit/index/unic-decision.mjs` exports classifyLanguage, encodeBatch, encodeQuestion, isDecisionCircuitOpen, observedModelOf, parseBatchResponse; imported by 5+ file(s)
 - ... 57 more file(s) under `template_project/.claude/ukit/index`.
 
 ## Entry points (imported from outside the module)
@@ -32,8 +32,8 @@ Generated skeleton for `template_project/.claude/ukit/index` (72 files, built 20
 - `template_project/.claude/ukit/index/lib/index-core.mjs` used by `src/index/buildIndex.js`, `src/index/queryIndex.js`
 - `template_project/.claude/ukit/index/route-resolver.mjs` used by `src/index/routeResolver.js`
 - `template_project/.claude/ukit/index/ci-check.mjs` used by `tests/ci/ciCheck.test.js`, `tests/ci/ciCheckCli.test.js`, `tests/ci/w67ManualCiCompute.test.js` (+2)
+- `template_project/.claude/ukit/index/project-intel.mjs` used by `tests/index/projectIntel.test.js`, `tests/index/projectIntelExport.test.js`, `tests/index/projectIntelIdentity.test.js` (+2)
 - `template_project/.claude/ukit/index/uve-resources.mjs` used by `tests/ci/w91ResourceBoundaries.test.js`, `tests/index/uve/uveResources.test.js`, `tests/index/uve/w59WinCoordinator.test.js` (+1)
-- `template_project/.claude/ukit/index/uve-slots.mjs` used by `tests/index/uve/w182ResourceHygiene.test.js`, `tests/index/uve/w59WinCoordinator.test.js`, `tests/index/uveCoordinator.test.js` (+1)
 
 ## Mirrors and tests
 - mirror: `template_project/.claude/ukit/index/lib/index-core.mjs` -> `src/index/buildIndex.js`
@@ -43,7 +43,7 @@ Generated skeleton for `template_project/.claude/ukit/index` (72 files, built 20
 - mirror: `template_project/.claude/ukit/index/lib/semantic-lane.mjs` -> `src/index/semanticLane.js`
 - mirror: `template_project/.claude/ukit/index/route-catalog.mjs` -> `src/index/routeCatalog.js`
 - mirror: `template_project/.claude/ukit/index/route-task.mjs` -> `src/index/taskRouting.js`
-- tests (257): `tests/audit/deadModulesRepoGuard.test.js`, `tests/audit/handoffContracts.test.js`, `tests/audit/scriptsToolchain.test.js`, `tests/audit/testSpeedAuditPortable.test.js`, `tests/audit/uveUnusedExports.test.js`, `tests/audit/w133LeanDeletionProof.test.js`, `tests/audit/w34TwinErrorParity.test.js`, `tests/audit/w44TwinParity.test.js`, ...
+- tests (259): `tests/audit/deadModulesRepoGuard.test.js`, `tests/audit/handoffContracts.test.js`, `tests/audit/scriptsToolchain.test.js`, `tests/audit/testSpeedAuditPortable.test.js`, `tests/audit/uveUnusedExports.test.js`, `tests/audit/w133LeanDeletionProof.test.js`, `tests/audit/w34TwinErrorParity.test.js`, `tests/audit/w44TwinParity.test.js`, ...
 
 ## Notes naming this module
 - [docs/MEMORY.md:15] [2026-11-15] Index vector lane 3.5.6: src/index/semanticLane.js has a byte-identical mirror template_project/.claude/ukit/index/lib/semantic-lane.mjs; opt-in by UKIT_INDEX_EMBED_URL, built only by embed-index.mjs, reached only ...
