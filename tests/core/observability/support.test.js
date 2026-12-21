@@ -836,3 +836,63 @@ describe('TASK-011 — anomaly + crash surfacing in projection', () => {
     expect(fs.readdirSync(dir)).toContain('SUMMARY.md');
   });
 });
+
+describe('projectSupport — re-export into the same dir keeps manifest ⇔ disk consistent', () => {
+  function sha256Of(buf) {
+    return `sha256:${crypto.createHash('sha256').update(buf).digest('hex')}`;
+  }
+
+  it('re-export with zero kept records keeps the manifest-listed empty records.jsonl on disk', async () => {
+    const homeDir = fakeHome();
+    const dir = projDirOf(homeDir);
+    const first = await projectSupport({ records: cleanTrace('t') }, enabledOpts(homeDir));
+    expect(first.status).toBe('written');
+    const m1 = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8'));
+    expect(m1.files['records.jsonl'].bytes).toBeGreaterThan(0);
+
+    // Re-export into the SAME dir with a snapshot yielding zero records:
+    // keptLines === 0 ⇒ records.jsonl is legitimately empty but is still
+    // written and manifest-listed — stale-file cleanup must not reap it.
+    // (A tiny maxBytes would also trip pruneSupportView retention, which
+    // is a separate eviction mechanism, so we zero the records instead.)
+    const second = await projectSupport({ records: [] }, enabledOpts(homeDir));
+    expect(second.status).toBe('written');
+    const m2 = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8'));
+    expect(Object.hasOwn(m2.files, 'records.jsonl')).toBe(true);
+
+    const onDisk = fs.readFileSync(path.join(dir, 'records.jsonl'));
+    expect(onDisk.length).toBe(0);
+    expect(m2.files['records.jsonl'].bytes).toBe(0);
+    expect(m2.files['records.jsonl'].sha256).toBe(sha256Of(onDisk));
+  });
+
+  it('a digest genuinely dropped from the file set IS reaped on re-export', async () => {
+    const homeDir = fakeHome();
+    const dir = projDirOf(homeDir);
+    const records = [...cleanTrace('t-a'), ...failedTrace('t-b')];
+    const first = await projectSupport(
+      { records },
+      enabledOpts(homeDir, { caps: { maxDigests: 2 } }),
+    );
+    expect(first.status).toBe('written');
+    const m1 = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8'));
+    const digestNames = Object.keys(m1.files).filter((n) => n.startsWith('digest-'));
+    expect(digestNames.length).toBe(2);
+    for (const name of digestNames) {
+      expect(fs.existsSync(path.join(dir, name))).toBe(true);
+    }
+
+    // Second run with maxDigests: 0 ⇒ digests are deleted from `files`, so
+    // the stale-owned cleanup must remove them from disk.
+    const second = await projectSupport(
+      { records },
+      enabledOpts(homeDir, { caps: { maxDigests: 0 } }),
+    );
+    expect(second.status).toBe('written');
+    const m2 = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8'));
+    for (const name of digestNames) {
+      expect(Object.hasOwn(m2.files, name)).toBe(false);
+      expect(fs.existsSync(path.join(dir, name))).toBe(false);
+    }
+  });
+});

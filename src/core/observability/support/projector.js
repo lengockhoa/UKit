@@ -662,7 +662,7 @@ export async function projectSupport(snapshot = {}, options = {}) {
   if (prevFiles !== null) {
     const invalidated = prevRedaction !== REDACTION_VERSION;
     for (const name of prevFiles) {
-      if (files[name] && !invalidated) continue;
+      if (Object.hasOwn(files, name) && !invalidated) continue;
       if (!isOwnedName(name) && !/^digest-/.test(name)) continue;
       const target = path.join(dir, name);
       try {
