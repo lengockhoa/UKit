@@ -1,0 +1,158 @@
+{
+ "kind": "concurrency-record",
+ "domain": "suite-and-interactions",
+ "controller": "b40-lane6",
+ "hostPermits": {
+  "cpus": 10,
+  "availableMb": 9369,
+  "memorySource": "vm_stat",
+  "levels": {
+   "1": true,
+   "4": true,
+   "8": true
+  }
+ },
+ "levels": [
+  1,
+  4,
+  8
+ ],
+ "samplesMs": {
+  "1": [
+   206.593708,
+   209.877917
+  ],
+  "4": [
+   67.44616599999999,
+   68.60470799999999
+  ],
+  "8": [
+   51.273624999999996,
+   48.333125
+  ]
+ },
+ "levelMediansMs": {
+  "1": 208.2358125,
+  "4": 68.02543699999998,
+  "8": 49.803375
+ },
+ "counts": {
+  "1": {
+   "subprocessSpawns": 8,
+   "unitsProcessed": 8
+  },
+  "4": {
+   "subprocessSpawns": 8,
+   "unitsProcessed": 8
+  },
+  "8": {
+   "subprocessSpawns": 8,
+   "unitsProcessed": 8
+  }
+ },
+ "digestsEqualAcrossLevels": true,
+ "planning": {
+  "inventoryFiles": [
+   "tests/trace/b40/lane6-concurrency.test.js",
+   "tests/trace/b40/lane6-feedback-loop.test.js",
+   "tests/trace/b40/lane6-primitive-parity.test.js"
+  ],
+  "batches": 1,
+  "readinessMs": 0.8279159999999592,
+  "planVerified": true
+ },
+ "slotWait": {
+  "slotsDir": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-test-run-OLqWlj/tmp/ukit-b40-lane6-KUC3rD/slots-bWgJQD",
+  "queuedMs": 356,
+  "afterReleaseMs": 357,
+  "busyWaitedMs": 250,
+  "busyDetail": "UVE slots busy (1 max): all 1 slots held; held by 46052",
+  "busyHolders": 1,
+  "contentionSlots": 8
+ },
+ "capacity": {
+  "bottleneckLevel": 1,
+  "bottleneckMs": 208.2358125,
+  "fastestLevel": 8,
+  "fastestMs": 49.803375,
+  "choice": {
+   "chosen": "workers-8",
+   "rows": [
+    {
+     "name": "workers-1",
+     "totalMs": 208.2358125,
+     "eligible": true,
+     "why": [
+      "slower end to end (208.2358125 ms vs 49.803375 ms)"
+     ]
+    },
+    {
+     "name": "workers-4",
+     "totalMs": 68.02543699999998,
+     "eligible": true,
+     "why": [
+      "slower end to end (68.02543699999998 ms vs 49.803375 ms)"
+     ]
+    },
+    {
+     "name": "workers-8",
+     "totalMs": 49.803375,
+     "eligible": true,
+     "why": []
+    }
+   ]
+  },
+  "partitionIncluded": 1,
+  "partitionExcluded": [
+   {
+    "operationRef": "op:b40-conc-diff-scope",
+    "rationale": "materially different workload: inputFixture"
+   }
+  ]
+ },
+ "accumulation": {
+  "key": "b40-lane6-accumulation",
+  "samples": 5,
+  "psRows": 494,
+  "topHeavy": [
+   {
+    "pid": "46647",
+    "pcpu": 107.6,
+    "comm": "npm pack"
+   },
+   {
+    "pid": "46651",
+    "pcpu": 99.5,
+    "comm": "node (vitest)"
+   },
+   {
+    "pid": "46052",
+    "pcpu": 24.1,
+    "comm": "node (vitest 3)"
+   }
+  ],
+  "heavyChildObserved": true,
+  "capacityDelta": {
+   "changed": false,
+   "changes": []
+  }
+ },
+ "parityRecovery": {
+  "brokenReasons": [
+   "newly failing on candidate: conc-equivalence"
+  ],
+  "droppedReasons": [
+   "checks not run on candidate: conc-wall-clock"
+  ],
+  "recovered": true,
+  "recoveryCondition": "newly failing on candidate: <check> — re-run the verifier on the reconciled candidate until every check passes"
+ },
+ "omittedChecks": {
+  "verdict": "not-accepted",
+  "reasons": [
+   "check conc-wall-clock has no accepted evidence on the candidate"
+  ],
+  "measuredVerdict": "faster",
+  "measuredDeltaPct": -67.3
+ }
+}

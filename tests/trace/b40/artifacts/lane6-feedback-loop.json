@@ -1,0 +1,131 @@
+{
+ "kind": "feedback-loop-record",
+ "domain": "developer-feedback-loops",
+ "controller": "b40-lane6",
+ "coldSamplesMs": [
+  40.216290999999984,
+  41.65975
+ ],
+ "warmSamplesMs": [
+  36.815875000000005,
+  49.272875
+ ],
+ "coldMedianMs": 40.93802049999999,
+ "warmMedianMs": 43.044375,
+ "coldWarmFairRefusal": [
+  "workload differs",
+  "cache state differs (cold vs warm)"
+ ],
+ "warmFair": {
+  "fair": true,
+  "reasons": []
+ },
+ "claim": {
+  "noBaseline": {
+   "status": "open",
+   "prerequisite": "capture a comparable baseline for the same workload"
+  },
+  "measured": {
+   "status": "measured",
+   "verdict": "slower",
+   "deltaPct": 33.8
+  }
+ },
+ "coldWarmRow": {
+  "status": "measured",
+  "baselineMs": 40.93802049999999,
+  "candidateMs": 43.044375
+ },
+ "delegation": {
+  "samplesMs": [
+   64.50316599999996,
+   70.37904200000003
+  ],
+  "medianMs": 67.441104,
+  "last": {
+   "verifiedMs": 40.904917,
+   "parentWallMs": 70.37904200000003,
+   "clockAgree": true,
+   "operationRef": "op:b40-delegate-1",
+   "postEditRows": 1
+  }
+ },
+ "repetition": {
+  "samplesMs": [
+   43.96941599999997,
+   41.422833000000026,
+   40.22550000000001
+  ],
+  "refs": [
+   "op:b40-feedback-repeat-0",
+   "op:b40-feedback-repeat-1",
+   "op:b40-feedback-repeat-2"
+  ],
+  "variability": {
+   "n": 3,
+   "medianMs": 41.422833000000026,
+   "spreadPct": 9,
+   "status": "stable",
+   "prerequisite": null
+  },
+  "singleSamplePrerequisite": "repeat the run to observe variability"
+ },
+ "policy": {
+  "normalStatus": "ok",
+  "overBudgetStatus": "blocked",
+  "overBudgetMessage": "BLOCKED: 'scripts/app.js' exceeded Safe Patch delta budget (changedLines=150/120, hunks=1/3). Review diff or restore from /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-test-run-OLqWlj/tmp/ukit-b40-lane6-wuPYqZ/sp-k2u9es-TBJEv8/.ukit/storage/backups-store/before.js.",
+  "hookExitCode": 2,
+  "hookStderr": "[ukit-safe-patch] BLOCKED: 'scripts/app.js' exceeded Safe Patch delta budget (changedLines=150/120, hunks=1/3). Review diff or restore from /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-test-r",
+  "systemMessageEmitted": true
+ },
+ "diagnostics": {
+  "postEditOkMessage": "OK: 'scripts/app.js' delta changedLines=1, hunks=1.",
+  "feedbackConfirmed": "feedback recorded",
+  "manualLine": {
+   "ts": 1797783534862,
+   "text": "wrong route picked",
+   "targetFile": "scripts/app.js"
+  },
+  "listHead": "feedback-events |   audit rows: 0  ledgers: 0 |   rescue: 0"
+ },
+ "ownerTurns": {
+  "slot": {
+   "slotsDir": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-test-run-OLqWlj/tmp/ukit-b40-lane6-Fz7st0/slots-K9KsH9",
+   "queuedMs": 359,
+   "afterReleaseMs": 359,
+   "busyWaitedMs": 250,
+   "busyDetail": "UVE slots busy (1 max): all 1 slots held; held by 46046",
+   "busyHolders": 1,
+   "contentionSlots": 8
+  },
+  "reconciliation": {
+   "parity": true,
+   "unchanged": [
+    "V5-12:161"
+   ]
+  },
+  "noProgressReason": "event-derived time missing"
+ },
+ "baseline": {
+  "currentImplementation": {
+   "name": "Safe Patch post-edit delta check via the real hook CLI (.claude/ukit/index/post-edit-verify.mjs)",
+   "coldSamplesMs": [
+    40.216290999999984,
+    41.65975
+   ],
+   "coldMedianMs": 40.93802049999999,
+   "warmSamplesMs": [
+    36.815875000000005,
+    49.272875
+   ],
+   "warmMedianMs": 43.044375,
+   "diagnostic": "ok"
+  },
+  "expectedEffect": {
+   "normalEditStatus": "ok",
+   "deltaReported": true,
+   "verifiedOutcomeRecorded": true,
+   "overBudgetEditBlocked": true
+  }
+ }
+}

@@ -1,0 +1,102 @@
+{
+ "kind": "primitive-parity-record",
+ "domain": "primitive-selection-and-parity",
+ "controller": "b40-lane6",
+ "samplesMs": {
+  "js": [
+   7.148415999999997,
+   6.362250000000003
+  ],
+  "native": [
+   3.514083000000028,
+   3.2264589999999984
+  ]
+ },
+ "totalsMs": {
+  "js": 6.755333,
+  "native": 3.370271000000013
+ },
+ "profiledBoundary": "hash-file (index-core hashFileContent vs native.mjs nativeHashFiles)",
+ "behaviorParity": true,
+ "failureProbes": {
+  "bigJs": "js-digest",
+  "missingJs": "null-no-digest",
+  "nativeBig": "null-too-large",
+  "nativeMissing": "left-out"
+ },
+ "failureParity": true,
+ "coveredFiles": 12,
+ "comparison": {
+  "fair": true,
+  "time": {
+   "status": "measured",
+   "verdict": "faster",
+   "deltaPct": -50.1,
+   "baselineRef": "op:b40-prim-js-per-file",
+   "candidateRef": "op:b40-prim-native-batch"
+  }
+ },
+ "choice": {
+  "chosen": "native-batch",
+  "looksFasterButLost": [
+   "unproven-faster"
+  ],
+  "unprovenRow": {
+   "eligible": false,
+   "why": [
+    "end-to-end proof missing",
+    "total elapsed time not measured"
+   ]
+  }
+ },
+ "reconciliation": {
+  "parity": true,
+  "lostProofReasons": [
+   "proof lost: V5-12:352"
+  ],
+  "scope": {
+   "included": 2,
+   "excluded": [
+    {
+     "operationRef": "op:b40-prim-other-scope",
+     "rationale": "materially different workload: inputFixture"
+    }
+   ]
+  }
+ },
+ "measuredRow": {
+  "status": "measured",
+  "baselineMs": 6.755333,
+  "candidateMs": 3.370271000000013,
+  "refs": [
+   "op:b40-prim-js-per-file",
+   "op:b40-prim-native-batch"
+  ]
+ },
+ "delivery": {
+  "wallMs": 1827.707042,
+  "gateParity": true,
+  "consumer": {
+   "operationRef": "op:b40-consumer-capture",
+   "peakRssBytes": 95404032
+  },
+  "installedCopyExecuted": true,
+  "packMs": 1697.3754580000002
+ },
+ "taskRecord": {
+  "command": "hash a 12-file real tree at the profiled hash-file boundary: per-file hashFileContent (JS reference) vs one nativeHashFiles batch",
+  "evidenceOwner": {
+   "selectedCheck": "hash-primitive",
+   "ref": "tests/trace/b40/helpers-lane6.js",
+   "owner": "b40-lane6 (owner-minted record)"
+  },
+  "exactStatus": {
+   "timeGate": "measured",
+   "verdict": "faster",
+   "deltaPct": -50.1,
+   "recordComplete": true
+  },
+  "operationRef": "op:b40-prim-native-batch"
+ },
+ "manifestChecksumVerified": true
+}
