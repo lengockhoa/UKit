@@ -1,0 +1,41 @@
+{
+  "item": "V5-15:278",
+  "workstream": "V5-15",
+  "sentence": "Confirm affected dependents are verified before accepting faster option retains the same legitimate outcomes and controls on the integrated result.",
+  "recordedAt": "2026-12-21T02:07:46.658Z",
+  "surface": "src/diagnostics/feedbackEvents.js collectFeedbackEvents { limitLedgers: 0 } + dependent consumer src/cli/commands/feedback.js runFeedback --list",
+  "dependents": [
+    {
+      "dependent": "src/cli/commands/feedback.js runFeedback --list (reads the derived evidence and prints kind counts)",
+      "verified": true,
+      "observed": {
+        "firstLine": "feedback-events",
+        "summaryLine": "  audit rows: 1  ledgers: 0"
+      }
+    },
+    {
+      "dependent": "the derived artifact on disk (.ukit/storage/learning/feedback-events.json)",
+      "verified": true,
+      "observed": {
+        "byKind": {
+          "rescue": 1,
+          "re-route": 0,
+          "repeat-stall": 0,
+          "user-correction": 0
+        }
+      }
+    }
+  ],
+  "integratedResult": {
+    "byKind": {
+      "rescue": 1,
+      "re-route": 0,
+      "repeat-stall": 0,
+      "user-correction": 1
+    },
+    "parityWithFastBaseline": {
+      "rescueEqual": true,
+      "userCorrectionDelta": 1
+    }
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "workstream": "V5-16 canonical transition and cleanup",
+  "capturedStatuses": [
+    {
+      "leg": "canonical transition: package root without prebuilds manifest",
+      "status": "skipped",
+      "reason": "prebuild-missing",
+      "key": "darwin-arm64"
+    },
+    {
+      "leg": "canonical transition: manifest sha disagrees with bytes",
+      "status": "skipped",
+      "reason": "checksum-mismatch",
+      "key": "darwin-arm64",
+      "claimedSha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "actualSha256": "64b6221b033dec02d4596ab2d9b4754dacc3b8da0f82d0a9b30d18d5d6d2151c"
+    },
+    {
+      "leg": "canonical transition: unsupported platform sunos/x86",
+      "status": "skipped",
+      "reason": "unsupported-platform",
+      "key": null
+    },
+    {
+      "leg": "cleanup recovery: corrupted installed bytes re-driven through the real selector",
+      "status": "installed",
+      "reason": null,
+      "key": "darwin-arm64",
+      "recoveredIdentical": true
+    }
+  ],
+  "passingOutcome": {
+    "status": "installed",
+    "key": "darwin-arm64",
+    "installedSha256": "64b6221b033dec02d4596ab2d9b4754dacc3b8da0f82d0a9b30d18d5d6d2151c"
+  },
+  "commit": "8aab5f016db78a381113cad8efebd4d8dd980e93",
+  "recordedAt": "2026-12-21T02:08:30.160Z"
+}

@@ -1,0 +1,51 @@
+{
+  "workstream": "V5-16 missing target and failure diagnosis",
+  "proof": {
+    "truthfulError": {
+      "selectorSkip": {
+        "status": "skipped",
+        "reason": "unsupported-platform",
+        "key": null
+      },
+      "loaderRefusal": {
+        "ok": false,
+        "reason": "platform-mismatch"
+      }
+    }
+  },
+  "establishes": [
+    {
+      "requirementId": "V5-16:395",
+      "ledgerTextSha": "24eb0cd8fac9cc20",
+      "established": "the truthful support error exists with no silent wrong-platform path and is linked to the exact requirement (this record)",
+      "proof": {
+        "status": "skipped",
+        "reason": "unsupported-platform",
+        "reportedKey": null
+      }
+    },
+    {
+      "requirementId": "V5-16:388",
+      "ledgerTextSha": "622417280b96d0e2",
+      "established": "live vs replay/fixture distinction with the loader refusing wrong-platform artifacts",
+      "proof": {
+        "loaderReason": "platform-mismatch",
+        "loaderOk": false
+      }
+    }
+  ],
+  "remainingDependencies": [
+    {
+      "dependency": "real loader failure paths as experienced by non-host platform processes (win32/linux) are not exercised by this drive",
+      "genuinelyRemaining": true,
+      "proof": {
+        "hostPlatform": "darwin-arm64",
+        "hostKey": "darwin-arm64",
+        "otherTargetsCount": 7,
+        "hostIsAmongShipped": true
+      }
+    }
+  ],
+  "commit": "8aab5f016db78a381113cad8efebd4d8dd980e93",
+  "recordedAt": "2026-12-21T02:07:52.773Z"
+}

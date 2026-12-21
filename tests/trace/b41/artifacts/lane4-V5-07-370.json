@@ -1,0 +1,37 @@
+{
+  "item": "V5-07:370",
+  "cooldown": {
+    "wallMs": 30.317540999999437,
+    "retryAt": "2026-12-21T02:21:08.097Z",
+    "retryInMs": 599966,
+    "reason": "advisor failed 3 times in a row (last: auth) — paused for 10 min, new calls are admitted again at 2026-12-21T02:21:08.097Z; continue with your own verification"
+  },
+  "budget": {
+    "maxCallsPerTask": 2,
+    "acceptedCalls": [
+      168.5567919999994,
+      45.113374999999905
+    ],
+    "refusalWallMs": 30.121208999999908,
+    "refusalReason": "call budget reached (2 attempts per task, solReview.advisor.maxCallsPerTask) — proceed on your own judgment",
+    "replayAfterBudget": {
+      "wallMs": 29.593792000000576,
+      "cached": true
+    }
+  },
+  "timeout": {
+    "configuredMs": 2000,
+    "wallMs": 6157.007208999999,
+    "reason": "timeout after 2000ms",
+    "unavailableReason": "timeout"
+  },
+  "missingReviewer": {
+    "wallMs": 36.09454200000073,
+    "reason": "codex-unavailable (Codex CLI not found/spawn failed)",
+    "unavailableReason": "no-cli"
+  },
+  "malformed": {
+    "wallMs": 334.05004199999985,
+    "reason": "malformed advisor response (ignored, not approval)"
+  }
+}

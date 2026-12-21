@@ -1,0 +1,19 @@
+{
+  "item": "V5-14:094",
+  "commit": "8aab5f016db78a381113cad8efebd4d8dd980e93",
+  "lanes": {
+    "ledgerOnly": {
+      "medianMs": 2.5187920000000013,
+      "segmentCount": 0
+    },
+    "segmentEmitting": {
+      "medianMs": 6.504417,
+      "segmentCount": 1
+    }
+  },
+  "gates": {
+    "configRefusal": "not-comparable",
+    "timeClaim": "measured",
+    "decision": "ledger-only-lane"
+  }
+}

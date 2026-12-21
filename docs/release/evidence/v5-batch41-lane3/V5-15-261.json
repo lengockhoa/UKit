@@ -1,0 +1,42 @@
+{
+  "item": "V5-15:261",
+  "workstream": "V5-15",
+  "sentence": "[Verify Eligibility before speed] Prove faster option retains the same legitimate outcomes and controls at the actual support level claimed by this workstream.",
+  "recordedAt": "2026-12-21T02:07:46.648Z",
+  "surface": "src/diagnostics/feedbackEvents.js collectFeedbackEvents (default ledger scan vs { limitLedgers: 0 })",
+  "eligibilityBeforeSpeed": {
+    "eligibleScope": "candidates whose legitimate outcomes need no exec-ledger join (rescue, re-route, user-correction) are eligible for the faster option; repeat-stall is not, because its requirement side (writeSucceeded) lives in exec-ledger",
+    "ineligibleObserved": {
+      "repeatStallWithFast": 1,
+      "repeatStallWithFull": 0
+    }
+  },
+  "fasterOption": {
+    "input": "collectFeedbackEvents(projectRoot, { limitLedgers: 0 })",
+    "measured": {
+      "fullLedgersScanned": 2,
+      "fastLedgersScanned": 0,
+      "ioReduction": 2
+    }
+  },
+  "parity": {
+    "outcomesEqual": true,
+    "byKindFull": {
+      "rescue": 1,
+      "re-route": 0,
+      "repeat-stall": 0,
+      "user-correction": 0
+    },
+    "byKindFast": {
+      "rescue": 1,
+      "re-route": 0,
+      "repeat-stall": 0,
+      "user-correction": 0
+    }
+  },
+  "controlsRetained": {
+    "gateOffZeroesFastPath": true,
+    "writeOkLedgerStillGuardsFullScan": true
+  },
+  "supportLevel": "limitLedgers is a real supported per-call option of collectFeedbackEvents (destructured option in the collector signature), not a simulated fast path"
+}

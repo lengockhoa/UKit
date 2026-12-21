@@ -1,0 +1,49 @@
+{
+  "item": "V5-14:411",
+  "workstream": "V5-14",
+  "sentence": "Distinguish supported live observation from controlled replay when reporting observed reduction in routine questions with equivalent outcomes.",
+  "recordedAt": "2026-12-21T02:07:46.651Z",
+  "surface": "src/cli/commands/feedback.js runFeedback (--help usage answer + canonical correction append) + src/diagnostics/feedbackEvents.js collectFeedbackEvents",
+  "routineQuestions": {
+    "beforePolicyAnswer": 1,
+    "afterPolicyAnswer": 0
+  },
+  "observedReduction": {
+    "from": 2,
+    "to": 1,
+    "equivalentOutcome": true
+  },
+  "modes": [
+    {
+      "mode": "live",
+      "setup": "live temp project root, drives in sequence",
+      "observed": {
+        "driveCount": 3,
+        "helpDrives": 1,
+        "canonicalRows": 2,
+        "byKind": {
+          "rescue": 1,
+          "re-route": 0,
+          "repeat-stall": 0,
+          "user-correction": 2
+        }
+      }
+    },
+    {
+      "mode": "replay",
+      "setup": "fresh temp project root re-seeded with the identical audit fixture, same drive sequence",
+      "observed": {
+        "driveCount": 3,
+        "helpDrives": 1,
+        "canonicalRows": 2,
+        "byKind": {
+          "rescue": 1,
+          "re-route": 0,
+          "repeat-stall": 0,
+          "user-correction": 2
+        }
+      }
+    }
+  ],
+  "distinction": "live drives ran against the live root while its canonical rows accumulated (--help, correction, correction); replay drives ran the identical sequence against a fresh root re-seeded with the same audit fixture — both modes end with the same canonical row shape and the same derived byKind, so the observed reduction from two interactions to one is reported from the live drive and confirmed equivalent under replay"
+}

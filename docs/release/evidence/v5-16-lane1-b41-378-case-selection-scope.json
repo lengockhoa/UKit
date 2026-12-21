@@ -1,0 +1,71 @@
+{
+  "workstream": "V5-16 prebuilt npm matrix",
+  "cases": [
+    {
+      "case": "npm-consumption install selects the host artifact",
+      "selectionCriterion": "host target darwin-arm64 must be selectable from the packed package",
+      "recordedResult": {
+        "status": "installed",
+        "key": "darwin-arm64"
+      },
+      "resultScope": {
+        "surface": "normal npm consumption",
+        "platform": "darwin-arm64",
+        "env": "default"
+      }
+    },
+    {
+      "case": "manifest checksum verification of the selected artifact",
+      "selectionCriterion": "installed bytes must equal the packed manifest sha for the selected key",
+      "recordedResult": {
+        "checksumOk": true,
+        "sha": "64b6221b033dec02d4596ab2d9b4754dacc3b8da0f82d0a9b30d18d5d6d2151c"
+      },
+      "resultScope": {
+        "surface": "packed manifest vs installed bytes",
+        "targetKey": "darwin-arm64"
+      }
+    },
+    {
+      "case": "preserved off-switch stays available",
+      "selectionCriterion": "UKIT_NATIVE=0 must still skip the install (compatibility behaviour)",
+      "recordedResult": {
+        "status": "skipped",
+        "reason": "disabled"
+      },
+      "resultScope": {
+        "surface": "operator toggle",
+        "env": "UKIT_NATIVE=0"
+      }
+    },
+    {
+      "case": "out-of-scope platform truthfully rejected",
+      "selectionCriterion": "a platform outside NATIVE_TARGETS must be skipped, never silently mapped to another platform",
+      "recordedResult": {
+        "status": "skipped",
+        "reason": "unsupported-platform",
+        "key": null
+      },
+      "resultScope": {
+        "surface": "platform guard",
+        "platform": "sunos/x86"
+      }
+    }
+  ],
+  "verdict": {
+    "inspectedBeforeCallingVerified": true,
+    "caseCount": 4,
+    "allResultsRecorded": true,
+    "verified": true
+  },
+  "negativeControl": {
+    "withUndrivenCase": {
+      "inspectedBeforeCallingVerified": true,
+      "caseCount": 5,
+      "allResultsRecorded": false,
+      "verified": false
+    }
+  },
+  "commit": "8aab5f016db78a381113cad8efebd4d8dd980e93",
+  "recordedAt": "2026-12-21T02:07:53.617Z"
+}

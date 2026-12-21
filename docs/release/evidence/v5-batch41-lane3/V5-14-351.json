@@ -1,0 +1,36 @@
+{
+  "item": "V5-14:351",
+  "workstream": "V5-14",
+  "sentence": "Record any genuinely inapplicable case for candidate and policy changes with its actual scope condition.",
+  "recordedAt": "2026-12-21T02:07:46.677Z",
+  "surface": "src/diagnostics/feedbackEvents.js collectFeedbackEvents gate + src/cli/commands/feedback.js runFeedback appendManualLine",
+  "inapplicableCases": [
+    {
+      "case": "candidate and policy changes — owner policy flip with no candidates",
+      "scopeCondition": "route-audit.json and feedback-manual.jsonl both absent (auditRowsScanned=0, no canonical rows)",
+      "observed": {
+        "events": 0,
+        "auditRowsScanned": 0,
+        "byKind": {
+          "rescue": 0,
+          "re-route": 0,
+          "repeat-stall": 0,
+          "user-correction": 0
+        }
+      },
+      "verdict": "inapplicable"
+    }
+  ],
+  "applicableControl": {
+    "scopeCondition": "one rescue candidate present + one owner candidate row after the same policy flip",
+    "observed": {
+      "byKind": {
+        "rescue": 1,
+        "re-route": 0,
+        "repeat-stall": 0,
+        "user-correction": 1
+      }
+    },
+    "verdict": "recorded"
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "workstream": "V5-16 prebuilt npm matrix",
+  "stage": "observed (compared against the expectation recorded before the drive)",
+  "expected": {
+    "npmConsumptionInstall": {
+      "status": "installed",
+      "key": "darwin-arm64",
+      "installedSha256": "64b6221b033dec02d4596ab2d9b4754dacc3b8da0f82d0a9b30d18d5d6d2151c"
+    },
+    "unsupportedRequest": {
+      "status": "skipped",
+      "reason": "unsupported-platform",
+      "key": null
+    }
+  },
+  "observed": {
+    "npmConsumptionInstall": {
+      "status": "installed",
+      "key": "darwin-arm64",
+      "installedSha256": "64b6221b033dec02d4596ab2d9b4754dacc3b8da0f82d0a9b30d18d5d6d2151c"
+    },
+    "unsupportedRequest": {
+      "status": "skipped",
+      "reason": "unsupported-platform",
+      "key": null
+    },
+    "observedAt": "2026-12-21T02:07:53.266Z"
+  },
+  "basis": "prebuilds/manifest.json targets[hostKey] + src/native/prebuilds.js status contract — no drive output was inspected at recording time",
+  "commit": "8aab5f016db78a381113cad8efebd4d8dd980e93",
+  "recordedAt": "2026-12-21T02:07:53.266Z",
+  "matches": {
+    "npmStatus": true,
+    "npmKey": true,
+    "npmSha": true,
+    "unsupported": true
+  }
+}

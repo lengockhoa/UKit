@@ -1,0 +1,44 @@
+{
+  "item": "V5-15:259",
+  "workstream": "V5-15",
+  "sentence": "Distinguish supported live observation from controlled replay when reporting exact source and requirement boundaries for actual work.",
+  "recordedAt": "2026-12-21T02:07:46.642Z",
+  "surface": "src/diagnostics/feedbackEvents.js collectFeedbackEvents (.ukit/storage/cache/route-audit.json source side + .ukit/storage/cache/exec-ledger requirement side)",
+  "sourceBoundaries": {
+    "routeAudit": ".ukit/storage/cache/route-audit.json — rescue / re-route / repeat-stall candidate side (repeatCount, executionMode sequence)",
+    "execLedger": ".ukit/storage/cache/exec-ledger/*.json — writeSucceeded requirement side joined on requestKey",
+    "manual": ".ukit/storage/cache/feedback-manual.jsonl — owner correction side (no rows driven here)"
+  },
+  "requirementBoundaries": {
+    "writeSucceededTrueBlocksStall": true,
+    "writeSucceededFalseAdmitsStall": true
+  },
+  "modes": [
+    {
+      "mode": "live",
+      "setup": "live root with the exec-ledger requirement flipped in place between collects",
+      "observed": {
+        "byKind": {
+          "rescue": 0,
+          "re-route": 1,
+          "repeat-stall": 1,
+          "user-correction": 0
+        },
+        "repeatStallRequestKey": "rk-259s"
+      }
+    },
+    {
+      "mode": "replay",
+      "setup": "byte-frozen route-audit.json and exec-ledger copied into a fresh root before the replay collect",
+      "observed": {
+        "byKind": {
+          "rescue": 0,
+          "re-route": 1,
+          "repeat-stall": 1,
+          "user-correction": 0
+        }
+      }
+    }
+  ],
+  "distinction": "live drives flipped the exec-ledger requirement in place and re-collected; replay drives ran the identical flipped telemetry against a fresh root — both modes report the same byKind and the same events, so the reported source and requirement boundaries follow the sources and not the drive mode"
+}

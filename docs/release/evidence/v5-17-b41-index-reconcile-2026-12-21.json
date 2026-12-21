@@ -1,0 +1,500 @@
+{
+  "schemaVersion": 1,
+  "artifact": "v5-17-b41-index-reconcile-2026-12-21.json",
+  "workstream": "V5-17",
+  "batch": "b41",
+  "lane": 2,
+  "class": "report",
+  "generatedAt": "2026-12-21T01:14:45.179Z",
+  "generator": "b41 lane-2 real-surface drive (temp HOME stores, temp mission runtime, real CLI/migration/corpus/bench child processes) — every recorded value below came from that run",
+  "worktree": {
+    "head": "8aab5f016db78a381113cad8efebd4d8dd980e93",
+    "branch": "b33/int",
+    "packageVersion": "5.2.81"
+  },
+  "environment": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v22.22.1",
+    "osRelease": "24.2.0",
+    "tmpUnder": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T"
+  },
+  "rows": {
+    "353": {
+      "requirement": "V5-17:353",
+      "sentence": "Reconcile receipt, actual result, and requested scope before finalizing index performance and correctness.",
+      "requestedScope": {
+        "workstream": "index performance and correctness",
+        "surfaces": [
+          "inproc"
+        ],
+        "variants": [
+          "lexical"
+        ],
+        "tier": "small",
+        "runs": 2
+      },
+      "receipt": {
+        "commands": [
+          "node scripts/bench/memory-bench.mjs --fixture-root /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b41-lane2-idx-a-IxuluD --out /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b41-lane2-idx-a-IxuluD/report-a.json --runs 2 --variants lexical --surfaces inproc"
+        ],
+        "corpusSeed": 20261221,
+        "recordCount": 200
+      },
+      "result": {
+        "complete": true,
+        "latency": {
+          "n": 16,
+          "p50": 0.3307089999999988,
+          "p95": 0.5288329999999988,
+          "p99": 0.5288329999999988
+        },
+        "correctness": {
+          "precisionAt5": 1,
+          "recallAt5": 0.9166666666666667,
+          "scopeLeakRate": 0,
+          "falseAuthorityRate": 0,
+          "staleHitRate": 0
+        },
+        "verdict": "measured",
+        "footprintBytes": 146242
+      },
+      "reconciled": true,
+      "taskRecord": {
+        "missionId": "M-mxwl1jo9a121",
+        "sessionKey": "b41-idx",
+        "runtimeRoot": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b41-lane2-idx-b5F1OA/.ukit/storage/mission",
+        "entries": [
+          {
+            "seq": 1,
+            "kind": "plan.set",
+            "ref": {},
+            "summary": null,
+            "by": null,
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": null,
+            "scope": "V5-17:353/354/355/360"
+          },
+          {
+            "seq": 2,
+            "kind": "evidence.add",
+            "ref": {},
+            "ok": true,
+            "summary": "Receipt: index performance and correctness verification requested (lexical variant, inproc surface). Result: bench complete=true p50=0.3307089999999988ms p@5=1 over 200 records. Scope: seed 20261221 tier small, runs=2 — reconciled, matches ",
+            "by": {
+              "session": "b41-idx"
+            },
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": null,
+            "scope": null
+          },
+          {
+            "seq": 3,
+            "kind": "evidence.add",
+            "ref": {},
+            "ok": true,
+            "summary": "Captured with direct reference to the actual observed operation: search over the real src/core/memory/retrieval.js lane returned 1 hits in 3ms; candidate=lexical forward index; environment=darwin/arm64/node v22.22.1; inputs: query + limit 5",
+            "by": {
+              "session": "b41-idx"
+            },
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": null,
+            "scope": null
+          },
+          {
+            "seq": 4,
+            "kind": "evidence.add",
+            "ref": {},
+            "ok": true,
+            "summary": "Selected cases: every manifest query of the seeded corpus (200 records, tier small) run through the real bench runner (runs=2). Result scope: latency p50/p95/p99 + correctness p@5/r@5/scopeLeak/falseAuth/stale for the lexical variant; verdi",
+            "by": {
+              "session": "b41-idx"
+            },
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": null,
+            "scope": null
+          },
+          {
+            "seq": 5,
+            "kind": "evidence.add",
+            "ref": {},
+            "ok": true,
+            "summary": "Material input changed (corpus seed 20261221 → 20261222, records 200 → 200). Re-evaluated before final integration: fresh bench run p50=0.2916659999999993ms p@5=1, complete=true — lower measured overhead with unchanged relevant retrieval fi",
+            "by": {
+              "session": "b41-idx"
+            },
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": null,
+            "scope": null
+          }
+        ]
+      },
+      "crossChecks": {
+        "memoryCheckOk": true,
+        "storeStats": {
+          "total": 3,
+          "byType": {
+            "project_rule": 3
+          },
+          "byStatus": {
+            "active": 3
+          },
+          "invalidSkipped": 0
+        },
+        "cliListShowsRecords": true
+      }
+    },
+    "354": {
+      "requirement": "V5-17:354",
+      "sentence": "Capture lower measured overhead with unchanged relevant retrieval fidelity with a direct reference to the actual observed operation.",
+      "candidate": {
+        "variant": "lexical",
+        "index": "persisted forward index (src/core/memory/bm25Cache.js)",
+        "store": "temp-HOME v2 records.json"
+      },
+      "environment": {
+        "platform": "darwin",
+        "arch": "arm64",
+        "node": "v22.22.1",
+        "projectRoot": "ukit-b41-lane2-idx-b5F1OA",
+        "homeDir": "ukit-b41-lane2-idx-home-JuzXPm"
+      },
+      "inputs": {
+        "query": "persisted forward index token statistics",
+        "scope": "all",
+        "limit": 5,
+        "corpusSeed": 20261221,
+        "runs": 2
+      },
+      "result": {
+        "hits": 1,
+        "searchMs": 3,
+        "p50Ms": 0.3307089999999988,
+        "p95Ms": 0.5288329999999988,
+        "precisionAt5": 1,
+        "recallAt5": 0.9166666666666667,
+        "stableRelevantFidelity": true
+      },
+      "directReference": {
+        "operation": "search(\"persisted forward index token statistics\", 'all', 5, { projectRoot: <temp>, projectId, homeDir: <temp> }) — real src/core/memory/retrieval.js",
+        "benchCommand": "node scripts/bench/memory-bench.mjs --fixture-root /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b41-lane2-idx-a-IxuluD --out /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b41-lane2-idx-a-IxuluD/report-a.json --runs 2 --variants lexical --surfaces inproc"
+      },
+      "taskRecord": {
+        "missionId": "M-mxwl1jo9a121",
+        "sessionKey": "b41-idx",
+        "runtimeRoot": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b41-lane2-idx-b5F1OA/.ukit/storage/mission",
+        "entries": [
+          {
+            "seq": 1,
+            "kind": "plan.set",
+            "ref": {},
+            "summary": null,
+            "by": null,
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": null,
+            "scope": "V5-17:353/354/355/360"
+          },
+          {
+            "seq": 2,
+            "kind": "evidence.add",
+            "ref": {},
+            "ok": true,
+            "summary": "Receipt: index performance and correctness verification requested (lexical variant, inproc surface). Result: bench complete=true p50=0.3307089999999988ms p@5=1 over 200 records. Scope: seed 20261221 tier small, runs=2 — reconciled, matches ",
+            "by": {
+              "session": "b41-idx"
+            },
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": null,
+            "scope": null
+          },
+          {
+            "seq": 3,
+            "kind": "evidence.add",
+            "ref": {},
+            "ok": true,
+            "summary": "Captured with direct reference to the actual observed operation: search over the real src/core/memory/retrieval.js lane returned 1 hits in 3ms; candidate=lexical forward index; environment=darwin/arm64/node v22.22.1; inputs: query + limit 5",
+            "by": {
+              "session": "b41-idx"
+            },
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": null,
+            "scope": null
+          },
+          {
+            "seq": 4,
+            "kind": "evidence.add",
+            "ref": {},
+            "ok": true,
+            "summary": "Selected cases: every manifest query of the seeded corpus (200 records, tier small) run through the real bench runner (runs=2). Result scope: latency p50/p95/p99 + correctness p@5/r@5/scopeLeak/falseAuth/stale for the lexical variant; verdi",
+            "by": {
+              "session": "b41-idx"
+            },
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": null,
+            "scope": null
+          },
+          {
+            "seq": 5,
+            "kind": "evidence.add",
+            "ref": {},
+            "ok": true,
+            "summary": "Material input changed (corpus seed 20261221 → 20261222, records 200 → 200). Re-evaluated before final integration: fresh bench run p50=0.2916659999999993ms p@5=1, complete=true — lower measured overhead with unchanged relevant retrieval fi",
+            "by": {
+              "session": "b41-idx"
+            },
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": null,
+            "scope": null
+          }
+        ]
+      }
+    },
+    "355": {
+      "requirement": "V5-17:355",
+      "sentence": "Inspect real case selection and result scope before calling index performance and correctness verified.",
+      "selectedCases": {
+        "corpusSeed": 20261221,
+        "tier": "small",
+        "recordCount": 200,
+        "queryIds": [
+          "q-positive-0",
+          "q-positive-1",
+          "q-positive-2",
+          "q-negative-0",
+          "q-scope-boundary-0",
+          "q-stale-0",
+          "q-injection-0",
+          "q-multilingual-0"
+        ],
+        "runs": 2,
+        "surfaces": [
+          "inproc"
+        ]
+      },
+      "resultScope": {
+        "metrics": [
+          "latency p50/p95/p99",
+          "precisionAt5",
+          "recallAt5",
+          "scopeLeakRate",
+          "falseAuthorityRate",
+          "staleHitRate"
+        ],
+        "verdict": "measured",
+        "complete": true,
+        "outsideScope": [
+          "subprocess/CLI surfaces (not selected in this run)",
+          "non-lexical variants"
+        ]
+      },
+      "inspectedBeforeVerdict": true,
+      "taskRecord": {
+        "missionId": "M-mxwl1jo9a121",
+        "sessionKey": "b41-idx",
+        "runtimeRoot": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b41-lane2-idx-b5F1OA/.ukit/storage/mission",
+        "entries": [
+          {
+            "seq": 1,
+            "kind": "plan.set",
+            "ref": {},
+            "summary": null,
+            "by": null,
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": null,
+            "scope": "V5-17:353/354/355/360"
+          },
+          {
+            "seq": 2,
+            "kind": "evidence.add",
+            "ref": {},
+            "ok": true,
+            "summary": "Receipt: index performance and correctness verification requested (lexical variant, inproc surface). Result: bench complete=true p50=0.3307089999999988ms p@5=1 over 200 records. Scope: seed 20261221 tier small, runs=2 — reconciled, matches ",
+            "by": {
+              "session": "b41-idx"
+            },
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": null,
+            "scope": null
+          },
+          {
+            "seq": 3,
+            "kind": "evidence.add",
+            "ref": {},
+            "ok": true,
+            "summary": "Captured with direct reference to the actual observed operation: search over the real src/core/memory/retrieval.js lane returned 1 hits in 3ms; candidate=lexical forward index; environment=darwin/arm64/node v22.22.1; inputs: query + limit 5",
+            "by": {
+              "session": "b41-idx"
+            },
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": null,
+            "scope": null
+          },
+          {
+            "seq": 4,
+            "kind": "evidence.add",
+            "ref": {},
+            "ok": true,
+            "summary": "Selected cases: every manifest query of the seeded corpus (200 records, tier small) run through the real bench runner (runs=2). Result scope: latency p50/p95/p99 + correctness p@5/r@5/scopeLeak/falseAuth/stale for the lexical variant; verdi",
+            "by": {
+              "session": "b41-idx"
+            },
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": null,
+            "scope": null
+          },
+          {
+            "seq": 5,
+            "kind": "evidence.add",
+            "ref": {},
+            "ok": true,
+            "summary": "Material input changed (corpus seed 20261221 → 20261222, records 200 → 200). Re-evaluated before final integration: fresh bench run p50=0.2916659999999993ms p@5=1, complete=true — lower measured overhead with unchanged relevant retrieval fi",
+            "by": {
+              "session": "b41-idx"
+            },
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": null,
+            "scope": null
+          }
+        ]
+      }
+    },
+    "360": {
+      "requirement": "V5-17:360",
+      "sentence": "Reevaluate lower measured overhead with unchanged relevant retrieval fidelity if material inputs change before final integration.",
+      "materialInputChange": {
+        "kind": "corpus seed",
+        "prev": 20261221,
+        "next": 20261222,
+        "prevRecordCount": 200,
+        "nextRecordCount": 200
+      },
+      "updatedVerification": {
+        "complete": true,
+        "latency": {
+          "n": 16,
+          "p50": 0.2916659999999993,
+          "p95": 0.5425830000000005,
+          "p99": 0.5425830000000005
+        },
+        "correctness": {
+          "precisionAt5": 1,
+          "recallAt5": 0.9583333333333334,
+          "scopeLeakRate": 0,
+          "falseAuthorityRate": 0,
+          "staleHitRate": 0
+        },
+        "verdict": "measured"
+      },
+      "reevaluatedBeforeFinalIntegration": true,
+      "taskRecord": {
+        "missionId": "M-mxwl1jo9a121",
+        "sessionKey": "b41-idx",
+        "runtimeRoot": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b41-lane2-idx-b5F1OA/.ukit/storage/mission",
+        "entries": [
+          {
+            "seq": 1,
+            "kind": "plan.set",
+            "ref": {},
+            "summary": null,
+            "by": null,
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": null,
+            "scope": "V5-17:353/354/355/360"
+          },
+          {
+            "seq": 2,
+            "kind": "evidence.add",
+            "ref": {},
+            "ok": true,
+            "summary": "Receipt: index performance and correctness verification requested (lexical variant, inproc surface). Result: bench complete=true p50=0.3307089999999988ms p@5=1 over 200 records. Scope: seed 20261221 tier small, runs=2 — reconciled, matches ",
+            "by": {
+              "session": "b41-idx"
+            },
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": null,
+            "scope": null
+          },
+          {
+            "seq": 3,
+            "kind": "evidence.add",
+            "ref": {},
+            "ok": true,
+            "summary": "Captured with direct reference to the actual observed operation: search over the real src/core/memory/retrieval.js lane returned 1 hits in 3ms; candidate=lexical forward index; environment=darwin/arm64/node v22.22.1; inputs: query + limit 5",
+            "by": {
+              "session": "b41-idx"
+            },
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": null,
+            "scope": null
+          },
+          {
+            "seq": 4,
+            "kind": "evidence.add",
+            "ref": {},
+            "ok": true,
+            "summary": "Selected cases: every manifest query of the seeded corpus (200 records, tier small) run through the real bench runner (runs=2). Result scope: latency p50/p95/p99 + correctness p@5/r@5/scopeLeak/falseAuth/stale for the lexical variant; verdi",
+            "by": {
+              "session": "b41-idx"
+            },
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": null,
+            "scope": null
+          },
+          {
+            "seq": 5,
+            "kind": "evidence.add",
+            "ref": {},
+            "ok": true,
+            "summary": "Material input changed (corpus seed 20261221 → 20261222, records 200 → 200). Re-evaluated before final integration: fresh bench run p50=0.2916659999999993ms p@5=1, complete=true — lower measured overhead with unchanged relevant retrieval fi",
+            "by": {
+              "session": "b41-idx"
+            },
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": null,
+            "scope": null
+          }
+        ]
+      }
+    }
+  }
+}

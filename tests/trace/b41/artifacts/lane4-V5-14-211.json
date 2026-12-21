@@ -1,0 +1,41 @@
+{
+  "item": "V5-14:211",
+  "commit": "8aab5f016db78a381113cad8efebd4d8dd980e93",
+  "canary": {
+    "recommendationToActionMs": 1,
+    "effective": true
+  },
+  "ownership": {
+    "sessionId": "b41-owner-session-8b6d26a6",
+    "refusals": {
+      "unknownFlag": {
+        "argv": [
+          "x",
+          "--unknown-flag"
+        ],
+        "exitCode": 1,
+        "wallMs": 0.14829199999999787,
+        "out": ""
+      },
+      "missingText": {
+        "argv": [
+          "--target",
+          "scripts/app.js"
+        ],
+        "exitCode": 1,
+        "wallMs": 0.10512499999998681,
+        "out": ""
+      },
+      "missingTargetValue": {
+        "argv": [
+          "some text",
+          "--target"
+        ],
+        "exitCode": 1,
+        "wallMs": 0.08391700000001379,
+        "out": ""
+      }
+    },
+    "manualLinesAfterRefusals": 3
+  }
+}

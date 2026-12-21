@@ -1,0 +1,51 @@
+{
+  "item": "V5-14:415",
+  "workstream": "V5-14",
+  "sentence": "Include preserved relevant behavior in the verification of scope, performance, and evidence.",
+  "recordedAt": "2026-12-21T02:07:46.664Z",
+  "surface": "src/diagnostics/feedbackEvents.js collectFeedbackEvents (MAX_EVENTS slicing, legacy-key tolerance, non-fatal garbage handling, byte-stable canonical logs)",
+  "preservedBehavior": [
+    {
+      "behavior": "canonical rows beyond MAX_EVENTS are sliced newest-first",
+      "observed": {
+        "canonicalRows": 205,
+        "byKindUserCorrection": 205,
+        "events": 200,
+        "newestTs": 1763613600204
+      },
+      "verified": true
+    },
+    {
+      "behavior": "a legacy manual row with an extra context key is tolerated and the extra key is excluded from the derived event",
+      "observed": {
+        "contextKeyPresentInEvents": false,
+        "countedRows": 205
+      },
+      "verified": true
+    },
+    {
+      "behavior": "garbage route-audit.json, garbage ledger file and garbage manual lines are skipped without setting error",
+      "observed": {
+        "events": 0,
+        "auditRowsScanned": 0
+      },
+      "verified": true
+    },
+    {
+      "behavior": "the derived collect leaves canonical feedback-manual.jsonl and route-audit.json bytes byte-identical",
+      "observed": {
+        "canonicalBytesUnchanged": true
+      },
+      "verified": true
+    },
+    {
+      "behavior": "the learning directory holds exactly the derived artifact (tmp+rename leaves no strays)",
+      "observed": {
+        "learningDirEntries": [
+          "feedback-events.json"
+        ]
+      },
+      "verified": true
+    }
+  ]
+}

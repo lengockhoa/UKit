@@ -1,0 +1,29 @@
+{
+  "item": "V5-14:287",
+  "workstream": "V5-14",
+  "sentence": "Record A07 with the resulting decision and downstream effect.",
+  "recordedAt": "2026-12-21T02:07:46.656Z",
+  "surface": "src/cli/commands/feedback.js runFeedback → src/core/observability/evaluation/outcomes.js recordOutcome (semantic_name outcome.observed)",
+  "acceptanceRef": "A07",
+  "acceptanceRefContext": "v5-trace seeds gap text: 'A06/A07 tested (installed hook, stub)' — A07 is the installed-hook acceptance reference of the decision path; recorded here against the real recommendation-application surface of this workstream",
+  "decision": {
+    "what": "the manual wrong-route label is recorded as an outcome with verdict 'rejected' (the label rejects the routed pick)",
+    "observedVerdict": "rejected",
+    "observedKind": "user-correction",
+    "observedSource": "ukit-feedback",
+    "observedEvidenceRef": "session:b41-l3-session-287",
+    "sessionId": "b41-l3-session-287",
+    "outcomeRecords": 1
+  },
+  "downstreamEffect": {
+    "canonicalRowText": "A07 correction via the hook lane",
+    "derivedByKind": {
+      "rescue": 1,
+      "re-route": 0,
+      "repeat-stall": 0,
+      "user-correction": 1
+    },
+    "derivedArtifact": ".ukit/storage/learning/feedback-events.json",
+    "effect": "the recorded decision feeds the derived evidence lane: user-correction counted from the canonical row, rescue counted from the routed pick it rejected"
+  }
+}

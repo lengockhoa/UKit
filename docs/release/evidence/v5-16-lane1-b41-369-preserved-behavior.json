@@ -1,0 +1,32 @@
+{
+  "workstream": "V5-16 prebuilt npm matrix",
+  "preservedBehaviorResults": [
+    {
+      "behavior": "idempotent re-install keeps the installed state",
+      "command": "installNativePrebuild (second identical consumption of the packed package)",
+      "resultingStatus": "unchanged",
+      "bytesStillVerified": true
+    },
+    {
+      "behavior": "operator off-switch honoured (UKIT_NATIVE=0)",
+      "command": "installNativePrebuild with env UKIT_NATIVE=0",
+      "resultingStatus": "skipped",
+      "reason": "disabled"
+    },
+    {
+      "behavior": "manifest protocol guard (protocol must be 1)",
+      "command": "installNativePrebuild over a protocol-2 manifest",
+      "resultingStatus": "skipped",
+      "reason": "protocol-mismatch",
+      "key": "darwin-arm64"
+    }
+  ],
+  "baseline": {
+    "behavior": "normal npm consumption install",
+    "command": "installNativePrebuild over the packed package",
+    "resultingStatus": "installed",
+    "key": "darwin-arm64"
+  },
+  "commit": "8aab5f016db78a381113cad8efebd4d8dd980e93",
+  "recordedAt": "2026-12-21T02:07:53.379Z"
+}

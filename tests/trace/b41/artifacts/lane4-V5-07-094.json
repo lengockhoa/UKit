@@ -1,0 +1,13 @@
+{
+  "item": "V5-07:094",
+  "commit": "8aab5f016db78a381113cad8efebd4d8dd980e93",
+  "uncachedTotalWallMs": 304.610792,
+  "cachedTotalWallMs": 273.435542,
+  "gates": {
+    "resourceClaim": "measured",
+    "repeatedWork": "less-duplicate-work",
+    "row": "measured",
+    "decision": "one-live-plus-three-replays-child-lane",
+    "liveStability": "faster"
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "item": "V5-15:250",
+  "workstream": "V5-15",
+  "sentence": "Keep a missing authentic observation for project and master binding visible with an exact prerequisite rather than recording a pass.",
+  "recordedAt": "2026-12-21T02:07:46.681Z",
+  "surface": "src/diagnostics/feedbackEvents.js collectFeedbackEvents + src/cli/commands/feedback.js runFeedback canonical/session envelope",
+  "missingObservation": {
+    "observation": "project and master binding (canonical row + session envelope ref)",
+    "status": "missing-authentic-observation",
+    "pass": false,
+    "exactPrerequisites": [
+      "ukit feedback \"<text>\" has not run in this project: .ukit/storage/cache/feedback-manual.jsonl is absent",
+      "UKIT_SESSION_ID is unset: no session:<id> envelope ref can be recorded"
+    ]
+  },
+  "satisfiedAfter": {
+    "control": "positive control run after the missing-observation check: one canonical row plus one outcome envelope ref recorded under the real session id",
+    "canonicalRows": 1,
+    "canonicalRowSessionId": "b41-l3-session-250",
+    "outcomeRecords": 1,
+    "envelopeRef": "session:b41-l3-session-250",
+    "sessionId": "b41-l3-session-250"
+  }
+}

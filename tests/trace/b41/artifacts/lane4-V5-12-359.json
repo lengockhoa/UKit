@@ -1,0 +1,18 @@
+{
+  "item": "V5-12:359",
+  "commit": "8aab5f016db78a381113cad8efebd4d8dd980e93",
+  "installed": {
+    "packMs": 1057.95525,
+    "samplesMs": {
+      "js": [
+        3.443833999999999
+      ],
+      "native": [
+        5.6035
+      ]
+    },
+    "behaviorParityMismatches": 0,
+    "verdict": "slower",
+    "timeClaim": "measured"
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "item": "V5-12:358",
+  "commit": "8aab5f016db78a381113cad8efebd4d8dd980e93",
+  "corrective": {
+    "changedRel": "src/m0-03.js",
+    "unchangedRel": "src/m0-05.js",
+    "beforeChangeDigest": "00625e6e404659a31abda50d677b38ceeecf248261e3635de59bd008ca5cae3c",
+    "afterChangeDigest": "1a703c15b5c746b533620f6e9f47f5b8fd9485a47a61f1d16ff684549cb6a9e3",
+    "unchangedDigestStable": true,
+    "newFingerprint": "4eb32fc63a4f411456d664f34ebc5edfdc7dc217ea0ff017d59a47422bbe5f21",
+    "oldFingerprint": "d27dfbb688c0d55554414584fbfbafb56c586dc65fcf2929a612fc9bd5b8bb1d",
+    "stalePartition": {
+      "included": [],
+      "excluded": [
+        {
+          "operationRef": "b41-lane4:prim:m0:native:op=1",
+          "rationale": "materially different workload: inputFixture"
+        }
+      ]
+    },
+    "freshSamplesMs": {
+      "js": [
+        3.5575839999999985,
+        3.2927089999999986
+      ],
+      "native": [
+        5.523416000000001,
+        5.744624999999999
+      ]
+    },
+    "gates": {
+      "fair": true,
+      "compare": "slower",
+      "timeClaim": "measured"
+    }
+  }
+}

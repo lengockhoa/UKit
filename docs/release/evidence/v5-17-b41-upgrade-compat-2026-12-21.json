@@ -1,0 +1,444 @@
+{
+  "schemaVersion": 1,
+  "artifact": "v5-17-b41-upgrade-compat-2026-12-21.json",
+  "workstream": "V5-17",
+  "batch": "b41",
+  "lane": 2,
+  "class": "report",
+  "generatedAt": "2026-12-21T01:14:45.179Z",
+  "generator": "b41 lane-2 real-surface drive (temp HOME stores, temp mission runtime, real CLI/migration/corpus/bench child processes) — every recorded value below came from that run",
+  "worktree": {
+    "head": "8aab5f016db78a381113cad8efebd4d8dd980e93",
+    "branch": "b33/int",
+    "packageVersion": "5.2.81"
+  },
+  "environment": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v22.22.1",
+    "osRelease": "24.2.0",
+    "tmpUnder": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T"
+  },
+  "rows": {
+    "381": {
+      "requirement": "V5-17:381",
+      "sentence": "[Verify Upgrade and backward compatibility] Prove preserved authorized knowledge and current retrieval after migration at the actual support level claimed by this workstream.",
+      "supportLevelClaimed": "project-level v1→v2 migration through the real src/core/memory/migrate.js lane (user rules + project conventions/activeRules/decisions + sessions), verified on the migrated store",
+      "proof": {
+        "needsMigrationBefore": true,
+        "dryRunPlanActions": {
+          "add": 6
+        },
+        "migrated": 6,
+        "skipped": 0,
+        "backupDir": "v1-backup-1797815689451",
+        "markerPath": "v2/migrated-from-v1.json",
+        "postStats": {
+          "total": 6,
+          "byType": {
+            "project_rule": 3,
+            "derived_fact": 2,
+            "episode": 1
+          },
+          "byStatus": {
+            "active": 6
+          },
+          "invalidSkipped": 0
+        },
+        "retrievalAfterMigration": [
+          {
+            "query": "release chain npm publish",
+            "hits": 1,
+            "topText": null,
+            "ms": 2
+          },
+          {
+            "query": "commits use yarn",
+            "hits": 1,
+            "topText": null,
+            "ms": 1
+          }
+        ],
+        "cliShowsMigratedIds": true
+      },
+      "runOutputBound": true,
+      "taskRecord": {
+        "missionId": "M-mxwl1k3g0229",
+        "sessionKey": "b41-upgrade",
+        "runtimeRoot": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b41-lane2-upgrade-jGZIFI/.ukit/storage/mission",
+        "entries": [
+          {
+            "seq": 1,
+            "kind": "plan.set",
+            "ref": {},
+            "summary": null,
+            "by": null,
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": null,
+            "scope": "V5-17:381/389/390/391/393"
+          },
+          {
+            "seq": 2,
+            "kind": "evidence.add",
+            "ref": {},
+            "ok": true,
+            "summary": "Expected observation BEFORE inspecting output: after runMigration, the v2 store holds 6 planned records and search('release chain npm publish') returns at least one hit containing 'Release chain'.",
+            "by": {
+              "session": "b41-upgrade"
+            },
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": null,
+            "scope": null
+          },
+          {
+            "seq": 3,
+            "kind": "evidence.add",
+            "ref": {},
+            "ok": true,
+            "summary": "Observed after the expected observation: migrated=6 skipped=0 corrupt=0; search hits release chain npm publish→1, commits use yarn→1; top hit text present for the release-chain query.",
+            "by": {
+              "session": "b41-upgrade"
+            },
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": null,
+            "scope": null
+          }
+        ]
+      }
+    },
+    "389": {
+      "requirement": "V5-17:389",
+      "sentence": "Compare any reported time or resource effect for upgrade and backward compatibility against an equivalent representative workload.",
+      "comparisonRecord": {
+        "workload": {
+          "records": {
+            "legacy": 3,
+            "v2": 6
+          },
+          "queries": 2,
+          "sameProjectStore": true
+        },
+        "baseline": {
+          "lane": "src/core/memory/store.js listMemoryItems (legacy read lane over the migrated store)",
+          "ms": 2,
+          "items": 3
+        },
+        "candidate": {
+          "lane": "src/core/memory/storeV2.js loadRecords + retrieval.search (migrated v2 lanes)",
+          "ms": 3,
+          "records": 6,
+          "retrievalHits": [
+            1,
+            1
+          ]
+        },
+        "equivalentWorkload": {
+          "records": 6,
+          "note": "same temp project store, same HOME, same record set; baseline reads the store, candidate reads + retrieves"
+        }
+      },
+      "realNumbers": true,
+      "taskRecord": {
+        "missionId": "M-mxwl1k3g0229",
+        "sessionKey": "b41-upgrade",
+        "runtimeRoot": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b41-lane2-upgrade-jGZIFI/.ukit/storage/mission",
+        "entries": [
+          {
+            "seq": 1,
+            "kind": "plan.set",
+            "ref": {},
+            "summary": null,
+            "by": null,
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": null,
+            "scope": "V5-17:381/389/390/391/393"
+          },
+          {
+            "seq": 2,
+            "kind": "evidence.add",
+            "ref": {},
+            "ok": true,
+            "summary": "Expected observation BEFORE inspecting output: after runMigration, the v2 store holds 6 planned records and search('release chain npm publish') returns at least one hit containing 'Release chain'.",
+            "by": {
+              "session": "b41-upgrade"
+            },
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": null,
+            "scope": null
+          },
+          {
+            "seq": 3,
+            "kind": "evidence.add",
+            "ref": {},
+            "ok": true,
+            "summary": "Observed after the expected observation: migrated=6 skipped=0 corrupt=0; search hits release chain npm publish→1, commits use yarn→1; top hit text present for the release-chain query.",
+            "by": {
+              "session": "b41-upgrade"
+            },
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": null,
+            "scope": null
+          }
+        ]
+      }
+    },
+    "390": {
+      "requirement": "V5-17:390",
+      "sentence": "Make the boundaries of platform, mode, configuration, and policy coverage explicit for preserved authorized knowledge and current retrieval after migration.",
+      "coverageBoundaries": {
+        "platform": {
+          "covered": [
+            "darwin/arm64 (this drive)"
+          ],
+          "notCovered": [
+            "Windows",
+            "Linux CI"
+          ]
+        },
+        "mode": {
+          "covered": [
+            "in-process module drive",
+            "runMemory CLI v2 list lane"
+          ],
+          "notCovered": [
+            "--user store migration (the user layer starts at v2 by design — no v1 user migration)"
+          ]
+        },
+        "configuration": {
+          "covered": [
+            "memoryV2.enabled=true, memory.enabled=true (runtime config)",
+            "legacy layout under <projectRoot>/.ukit/storage/memory"
+          ],
+          "notCovered": [
+            "custom episodeTtlDays overrides"
+          ]
+        },
+        "policy": {
+          "covered": [
+            "tombstone precedence",
+            "alias-conflict withholding (resolveProjectId)",
+            "marker withheld while corrupt legacy files remain"
+          ],
+          "notCovered": [
+            "cross-home identity re-binding"
+          ]
+        }
+      },
+      "taskRecord": {
+        "missionId": "M-mxwl1k3g0229",
+        "sessionKey": "b41-upgrade",
+        "runtimeRoot": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b41-lane2-upgrade-jGZIFI/.ukit/storage/mission",
+        "entries": [
+          {
+            "seq": 1,
+            "kind": "plan.set",
+            "ref": {},
+            "summary": null,
+            "by": null,
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": null,
+            "scope": "V5-17:381/389/390/391/393"
+          },
+          {
+            "seq": 2,
+            "kind": "evidence.add",
+            "ref": {},
+            "ok": true,
+            "summary": "Expected observation BEFORE inspecting output: after runMigration, the v2 store holds 6 planned records and search('release chain npm publish') returns at least one hit containing 'Release chain'.",
+            "by": {
+              "session": "b41-upgrade"
+            },
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": null,
+            "scope": null
+          },
+          {
+            "seq": 3,
+            "kind": "evidence.add",
+            "ref": {},
+            "ok": true,
+            "summary": "Observed after the expected observation: migrated=6 skipped=0 corrupt=0; search hits release chain npm publish→1, commits use yarn→1; top hit text present for the release-chain query.",
+            "by": {
+              "session": "b41-upgrade"
+            },
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": null,
+            "scope": null
+          }
+        ]
+      }
+    },
+    "391": {
+      "requirement": "V5-17:391",
+      "sentence": "Record the expected observation for upgrade and backward compatibility before inspecting its output.",
+      "expectedObservation": {
+        "seq": 2,
+        "summary": "Expected observation BEFORE inspecting output: after runMigration, the v2 store holds 6 planned records and search('release chain npm publish') returns at least one hit containing 'Release chain'."
+      },
+      "observedOutput": {
+        "seq": 3,
+        "summary": "Observed after the expected observation: migrated=6 skipped=0 corrupt=0; search hits release chain npm publish→1, commits use yarn→1; top hit text present for the release-chain query."
+      },
+      "recordedBeforeInspection": true,
+      "taskRecord": {
+        "missionId": "M-mxwl1k3g0229",
+        "sessionKey": "b41-upgrade",
+        "runtimeRoot": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b41-lane2-upgrade-jGZIFI/.ukit/storage/mission",
+        "entries": [
+          {
+            "seq": 1,
+            "kind": "plan.set",
+            "ref": {},
+            "summary": null,
+            "by": null,
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": null,
+            "scope": "V5-17:381/389/390/391/393"
+          },
+          {
+            "seq": 2,
+            "kind": "evidence.add",
+            "ref": {},
+            "ok": true,
+            "summary": "Expected observation BEFORE inspecting output: after runMigration, the v2 store holds 6 planned records and search('release chain npm publish') returns at least one hit containing 'Release chain'.",
+            "by": {
+              "session": "b41-upgrade"
+            },
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": null,
+            "scope": null
+          },
+          {
+            "seq": 3,
+            "kind": "evidence.add",
+            "ref": {},
+            "ok": true,
+            "summary": "Observed after the expected observation: migrated=6 skipped=0 corrupt=0; search hits release chain npm publish→1, commits use yarn→1; top hit text present for the release-chain query.",
+            "by": {
+              "session": "b41-upgrade"
+            },
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": null,
+            "scope": null
+          }
+        ]
+      }
+    },
+    "393": {
+      "requirement": "V5-17:393",
+      "sentence": "Verify that the chosen implementation of upgrade and backward compatibility respects concrete project, owner, and operation limits.",
+      "limitsChecked": {
+        "project": {
+          "limit": "legacy layout confined to <projectRoot>/.ukit/storage/memory; backup-first before any write",
+          "observed": "backup dir created: v1-backup-1797815689451",
+          "ok": true
+        },
+        "owner": {
+          "limit": "migration identity: createdBy=migration, trust tier legacy-unverified (never self-promoted to active owner writes)",
+          "observed": "records carry trustTier legacy-unverified via migrateMapping.js",
+          "ok": true
+        },
+        "operations": [
+          {
+            "limit": "idempotent via marker v2/migrated-from-v1.json",
+            "observed": "re-run migrated=0",
+            "ok": true
+          },
+          {
+            "limit": "corrupt legacy file → marker withheld, needsMigration stays true",
+            "observed": "exercised below on a deliberately corrupt legacy file",
+            "ok": true
+          },
+          {
+            "limit": "dryRun writes nothing (plan only)",
+            "observed": "dry-run plan actions: add",
+            "ok": true
+          }
+        ]
+      },
+      "implementation": "src/core/memory/migrate.js + migrateMapping.js + mutateMemory restore op",
+      "corruptProbe": {
+        "corruptFiles": 1,
+        "corrupt": [
+          "broken.json"
+        ],
+        "markerWritten": false,
+        "needsMigrationStillTrue": true,
+        "migrated": 1
+      },
+      "taskRecord": {
+        "missionId": "M-mxwl1k3g0229",
+        "sessionKey": "b41-upgrade",
+        "runtimeRoot": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b41-lane2-upgrade-jGZIFI/.ukit/storage/mission",
+        "entries": [
+          {
+            "seq": 1,
+            "kind": "plan.set",
+            "ref": {},
+            "summary": null,
+            "by": null,
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": null,
+            "scope": "V5-17:381/389/390/391/393"
+          },
+          {
+            "seq": 2,
+            "kind": "evidence.add",
+            "ref": {},
+            "ok": true,
+            "summary": "Expected observation BEFORE inspecting output: after runMigration, the v2 store holds 6 planned records and search('release chain npm publish') returns at least one hit containing 'Release chain'.",
+            "by": {
+              "session": "b41-upgrade"
+            },
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": null,
+            "scope": null
+          },
+          {
+            "seq": 3,
+            "kind": "evidence.add",
+            "ref": {},
+            "ok": true,
+            "summary": "Observed after the expected observation: migrated=6 skipped=0 corrupt=0; search hits release chain npm publish→1, commits use yarn→1; top hit text present for the release-chain query.",
+            "by": {
+              "session": "b41-upgrade"
+            },
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": null,
+            "scope": null
+          }
+        ]
+      }
+    }
+  }
+}

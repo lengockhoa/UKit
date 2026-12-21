@@ -1,0 +1,41 @@
+{
+  "comparison": {
+    "verdict": "slower",
+    "deltaPct": 28,
+    "baselineMs": 54.343458999999996,
+    "candidateMs": 69.57004199999999,
+    "baselineRef": "op:b41-goal-cold-0",
+    "candidateRef": "op:b41-goal-cold-1",
+    "reasons": []
+  },
+  "coldWarmFair": {
+    "fair": false,
+    "reasons": [
+      "cache state differs (cold vs warm)"
+    ]
+  },
+  "medians": {
+    "coldMedian": 61.95675049999999,
+    "warmMedian": 22.736166999999966
+  },
+  "capacity": {
+    "changed": true,
+    "changes": [
+      {
+        "what": "cache-state",
+        "before": "cold",
+        "after": "warm"
+      }
+    ]
+  },
+  "clock": {
+    "agree": true,
+    "diffMs": 37.343458999999996,
+    "reason": null
+  },
+  "reproduction": {
+    "reproduced": true,
+    "devPct": 16.1,
+    "reason": null
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "item": "V5-07:310",
+  "commit": "8aab5f016db78a381113cad8efebd4d8dd980e93",
+  "findingModel": {
+    "responseKeySetsUniform": true,
+    "withheldShapes": [
+      "(git diff)",
+      ""
+    ],
+    "itemKeySetsUniform": true,
+    "assessment": "adjust",
+    "findingIdFormat": "F-4934f47c",
+    "ledgerFindingFieldsUniform": true,
+    "ledgerFindingLifecycleExtras": [
+      "at",
+      "note"
+    ],
+    "dedupe": {
+      "raises": 2,
+      "ledgerFindingsPerFixedTitle": 1,
+      "secondDropReason": "already-raised"
+    },
+    "closure": {
+      "raises": 2,
+      "ledgerFindingsPerFixedTitle": 1,
+      "recheckDropReason": "already-resolved"
+    }
+  },
+  "exactCandidate": {
+    "assessment": "adjust",
+    "summaryMatched": true,
+    "itemsMatched": true,
+    "callIdMatched": true
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "item": "V5-07:155",
+  "commit": "8aab5f016db78a381113cad8efebd4d8dd980e93",
+  "staleness": {
+    "mtimeBefore": 1797817673659.9783,
+    "mtimeAfter": 1797817674385.999,
+    "mtimeChanged": true,
+    "contentBefore": "04c04afad18df102b5e59c094199022b26a52d40b44dd7cbb4aad8d0b8c4fc56",
+    "contentAfterTouch": "04c04afad18df102b5e59c094199022b26a52d40b44dd7cbb4aad8d0b8c4fc56",
+    "contentAfterChange": "3df9262c5f0b120f9a30d51ed9c3d6e1dd08876d79414c0e26d1f0e95847b440",
+    "contentUnchangedOnTouch": true,
+    "touchReplayCached": true,
+    "contentChangeLive": true,
+    "mtimeDeltaMs": 726.020751953125
+  },
+  "touchReplayWallMs": 35.51604199999997,
+  "contentChangeLiveWallMs": 39.90929200000005,
+  "stalenessRow": "measured"
+}

@@ -1,0 +1,46 @@
+{
+  "workstream": "V5-16 prebuilt npm matrix",
+  "proof": {
+    "npmConsumption": {
+      "packageRoot": "package",
+      "status": "installed",
+      "key": "darwin-arm64",
+      "installedSha256": "64b6221b033dec02d4596ab2d9b4754dacc3b8da0f82d0a9b30d18d5d6d2151c"
+    }
+  },
+  "establishes": [
+    {
+      "requirementId": "V5-16:372",
+      "ledgerTextSha": "13f75acb79761700",
+      "established": "the npm-consumption proof exists and is linked to the exact requirement (this record)",
+      "proof": {
+        "status": "installed",
+        "key": "darwin-arm64",
+        "installedSha256": "64b6221b033dec02d4596ab2d9b4754dacc3b8da0f82d0a9b30d18d5d6d2151c"
+      }
+    },
+    {
+      "requirementId": "V5-16:361",
+      "ledgerTextSha": "7e05b8782093e670",
+      "established": "correct prebuilt artifact selected through normal npm consumption for the host target",
+      "proof": {
+        "selectedKey": "darwin-arm64",
+        "manifestShaMatches": true
+      }
+    }
+  ],
+  "remainingDependencies": [
+    {
+      "dependency": "runtime execution of the non-host prebuilt artifacts (win32/linux targets) is not exercised by this drive",
+      "genuinelyRemaining": true,
+      "proof": {
+        "hostPlatform": "darwin-arm64",
+        "hostKey": "darwin-arm64",
+        "otherTargetsCount": 7,
+        "executableHere": true
+      }
+    }
+  ],
+  "commit": "8aab5f016db78a381113cad8efebd4d8dd980e93",
+  "recordedAt": "2026-12-21T02:07:53.526Z"
+}

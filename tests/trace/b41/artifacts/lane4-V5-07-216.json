@@ -1,0 +1,39 @@
+{
+  "item": "V5-07:216",
+  "commit": "8aab5f016db78a381113cad8efebd4d8dd980e93",
+  "cli": {
+    "live": {
+      "wallMs": 190.83550000000014,
+      "eventMs": 116,
+      "callId": "adv-1797819067240-b10c36"
+    },
+    "warm": [
+      75.29899999999998,
+      71.99241700000039,
+      70.77408399999968
+    ],
+    "replayCallId": "adv-1797819067240-b10c36"
+  },
+  "module": {
+    "live": {
+      "wallMs": 36.33116700000028,
+      "eventMs": 5,
+      "callId": "adv-1797819067617-e3b95c"
+    },
+    "replay": {
+      "wallMs": 30.100249999999505,
+      "cached": true
+    }
+  },
+  "surfaces": {
+    "disjointCallRecords": true,
+    "cliLedgerCalls": 1,
+    "moduleLedgerCalls": 1
+  },
+  "gates": {
+    "surfaceRow": "measured",
+    "warmTimeClaim": "measured",
+    "decision": "in-process-module-surface",
+    "designedRefusal": "not-comparable"
+  }
+}

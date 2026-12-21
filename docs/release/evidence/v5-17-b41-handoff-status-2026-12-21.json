@@ -1,0 +1,168 @@
+{
+  "schemaVersion": 1,
+  "artifact": "v5-17-b41-handoff-status-2026-12-21.json",
+  "workstream": "V5-17",
+  "batch": "b41",
+  "lane": 2,
+  "class": "report",
+  "generatedAt": "2026-12-21T01:14:45.179Z",
+  "generator": "b41 lane-2 real-surface drive (temp HOME stores, temp mission runtime, real CLI/migration/corpus/bench child processes) — every recorded value below came from that run",
+  "worktree": {
+    "head": "8aab5f016db78a381113cad8efebd4d8dd980e93",
+    "branch": "b33/int",
+    "packageVersion": "5.2.81"
+  },
+  "environment": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v22.22.1",
+    "osRelease": "24.2.0",
+    "tmpUnder": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T"
+  },
+  "rows": {
+    "375": {
+      "requirement": "V5-17:375",
+      "sentence": "Retain command, evidence owner, and exact resulting status for handoff state and original master links in the existing task record.",
+      "sentenceSha16": "d44c55382dc537cf",
+      "handoffState": {
+        "entries": [
+          {
+            "seq": 2,
+            "kind": "job.start",
+            "jobId": "J-1",
+            "kind2": "corpus-fixture",
+            "command": "node scripts/bench/memory-corpus.mjs --out <tmp>/corpus --tier small --seed 20261221",
+            "owner": "b41-lane2",
+            "outcome": null
+          },
+          {
+            "seq": 3,
+            "kind": "job.end",
+            "jobId": "J-1",
+            "outcome": "success"
+          },
+          {
+            "seq": 4,
+            "kind": "job.start",
+            "jobId": "J-2",
+            "kind2": "bench-run",
+            "command": "node scripts/bench/memory-bench.mjs --fixture-root <tmp>/corpus --out <tmp>/report.json --runs 2 --variants lexical --surfaces inproc",
+            "owner": "b41-lane2",
+            "outcome": null
+          },
+          {
+            "seq": 5,
+            "kind": "job.end",
+            "jobId": "J-2",
+            "outcome": "success"
+          }
+        ],
+        "evidenceEntries": [
+          {
+            "seq": 6,
+            "kind": "verification-log",
+            "ref": "J-1+J-2",
+            "ok": true,
+            "summary": "Verification log recorded by session b41-375: corpus fixture + bench run both completed with outcome ok.",
+            "by": {
+              "session": "b41-375"
+            }
+          }
+        ],
+        "originalMasterLinks": [
+          {
+            "item": "V5-17:375",
+            "ledgerTextSha": "d44c55382dc537cf",
+            "masterSentence": "Retain command, evidence owner, and exact resulting status for handoff state and original master links in the existing task record."
+          }
+        ]
+      },
+      "taskRecord": {
+        "missionId": "M-mxwl1k0cf497",
+        "sessionKey": "b41-375",
+        "runtimeRoot": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b41-lane2-handoff-PU19R8/.ukit/storage/mission",
+        "entries": [
+          {
+            "seq": 1,
+            "kind": "plan.set",
+            "ref": {},
+            "summary": null,
+            "by": null,
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": null,
+            "scope": "V5-17:375"
+          },
+          {
+            "seq": 2,
+            "kind": "job.start",
+            "ref": {},
+            "summary": null,
+            "by": {
+              "session": "b41-375"
+            },
+            "command": "node scripts/bench/memory-corpus.mjs --out <tmp>/corpus --tier small --seed 20261221",
+            "owner": "b41-lane2",
+            "outcome": null,
+            "reqId": null,
+            "scope": null
+          },
+          {
+            "seq": 3,
+            "kind": "job.end",
+            "ref": {},
+            "summary": null,
+            "by": null,
+            "command": null,
+            "owner": null,
+            "outcome": "success",
+            "reqId": null,
+            "scope": null
+          },
+          {
+            "seq": 4,
+            "kind": "job.start",
+            "ref": {},
+            "summary": null,
+            "by": {
+              "session": "b41-375"
+            },
+            "command": "node scripts/bench/memory-bench.mjs --fixture-root <tmp>/corpus --out <tmp>/report.json --runs 2 --variants lexical --surfaces inproc",
+            "owner": "b41-lane2",
+            "outcome": null,
+            "reqId": null,
+            "scope": null
+          },
+          {
+            "seq": 5,
+            "kind": "job.end",
+            "ref": {},
+            "summary": null,
+            "by": null,
+            "command": null,
+            "owner": null,
+            "outcome": "success",
+            "reqId": null,
+            "scope": null
+          },
+          {
+            "seq": 6,
+            "kind": "evidence.add",
+            "ref": {},
+            "ok": true,
+            "summary": "Verification log recorded by session b41-375: corpus fixture + bench run both completed with outcome ok.",
+            "by": {
+              "session": "b41-375"
+            },
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": null,
+            "scope": null
+          }
+        ]
+      }
+    }
+  }
+}

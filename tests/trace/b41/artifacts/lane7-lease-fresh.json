@@ -1,0 +1,119 @@
+{
+  "fairness": {
+    "fair": true,
+    "reasons": []
+  },
+  "time": {
+    "status": "measured",
+    "claim": "re-serve the accepted intake decision K times: lease reuse vs fresh decide",
+    "result": {
+      "verdict": "faster",
+      "deltaPct": -80.6,
+      "baselineMs": 0.4996875000000003,
+      "candidateMs": 0.0970835000000001,
+      "baselineRef": "op:b41-lane7-fresh-decide",
+      "candidateRef": "op:b41-lane7-lease-reuse",
+      "reasons": []
+    }
+  },
+  "medians": {
+    "fresh": 0.4996875000000003,
+    "lease": 0.0970835000000001
+  },
+  "repeatedWork": {
+    "status": "measured",
+    "gate": "repeated-work",
+    "claim": "gateway + accept work per re-serve path",
+    "rows": [
+      {
+        "op": "applied",
+        "baseline": 400,
+        "candidate": 0,
+        "delta": -400
+      },
+      {
+        "op": "decideAcceptanceCalls",
+        "baseline": 400,
+        "candidate": 0,
+        "delta": -400
+      },
+      {
+        "op": "decideCalls",
+        "baseline": 0,
+        "candidate": 0,
+        "delta": 0
+      },
+      {
+        "op": "epochChanges",
+        "baseline": 0,
+        "candidate": 0,
+        "delta": 0
+      },
+      {
+        "op": "epochCreates",
+        "baseline": 0,
+        "candidate": 0,
+        "delta": 0
+      },
+      {
+        "op": "gatewayCalls",
+        "baseline": 400,
+        "candidate": 0,
+        "delta": -400
+      },
+      {
+        "op": "leaseConsumes",
+        "baseline": 0,
+        "candidate": 400,
+        "delta": 400
+      },
+      {
+        "op": "leaseCreates",
+        "baseline": 0,
+        "candidate": 2,
+        "delta": 2
+      },
+      {
+        "op": "leaseInvalidations",
+        "baseline": 0,
+        "candidate": 0,
+        "delta": 0
+      },
+      {
+        "op": "refused",
+        "baseline": 0,
+        "candidate": 0,
+        "delta": 0
+      }
+    ],
+    "totals": {
+      "baseline": 1200,
+      "candidate": 402
+    },
+    "verdict": "less-duplicate-work",
+    "baselineRef": "op:b41-lane7-fresh-decide",
+    "candidateRef": "op:b41-lane7-lease-reuse"
+  },
+  "choice": {
+    "chosen": "lease-reuse",
+    "rows": [
+      {
+        "name": "fresh-decide",
+        "isolatedMs": 0.4996875000000003,
+        "totalMs": 0.4996875000000003,
+        "eligible": true,
+        "why": [
+          "slower end to end (0.4996875000000003 ms vs 0.0970835000000001 ms)"
+        ]
+      },
+      {
+        "name": "lease-reuse",
+        "isolatedMs": 0.0970835000000001,
+        "totalMs": 0.0970835000000001,
+        "eligible": true,
+        "why": []
+      }
+    ],
+    "looksFasterButLost": []
+  }
+}

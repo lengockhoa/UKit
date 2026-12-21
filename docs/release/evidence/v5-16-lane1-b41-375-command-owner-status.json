@@ -1,0 +1,64 @@
+{
+  "workstream": "V5-16 prebuilt npm matrix",
+  "platformDistinctions": [
+    {
+      "distinction": "macOS/arm64",
+      "command": "installNativePrebuild({packageRoot: <packed>, projectRoot: <consumer>}) on the live host (darwin-arm64)",
+      "evidenceOwner": "b41 lane-1 test worker via src/native/prebuilds.js installNativePrebuild (real drives)",
+      "resultingStatus": "installed",
+      "reason": null,
+      "key": "darwin-arm64",
+      "executedHere": true,
+      "bytesVerified": true
+    },
+    {
+      "distinction": "Windows/x64",
+      "command": "installNativePrebuild({packageRoot: <packed>, projectRoot: <consumer>, platform: 'win32', arch: 'x64'})",
+      "evidenceOwner": "b41 lane-1 test worker via src/native/prebuilds.js installNativePrebuild (real drives)",
+      "resultingStatus": "installed",
+      "reason": null,
+      "key": "win32-x64",
+      "executedHere": false,
+      "artifactPlaced": "ukit-native.exe"
+    },
+    {
+      "distinction": "Windows/arm64",
+      "command": "installNativePrebuild({packageRoot: <packed>, projectRoot: <consumer>, platform: 'win32', arch: 'arm64'})",
+      "evidenceOwner": "b41 lane-1 test worker via src/native/prebuilds.js installNativePrebuild (real drives)",
+      "resultingStatus": "installed",
+      "reason": null,
+      "key": "win32-arm64",
+      "executedHere": false
+    },
+    {
+      "distinction": "Linux/x64/gnu",
+      "command": "installNativePrebuild({packageRoot: <packed>, projectRoot: <consumer>, platform: 'linux', arch: 'x64', libc: 'gnu'})",
+      "evidenceOwner": "b41 lane-1 test worker via src/native/prebuilds.js installNativePrebuild (real drives)",
+      "resultingStatus": "installed",
+      "reason": null,
+      "key": "linux-x64-gnu",
+      "executedHere": false
+    },
+    {
+      "distinction": "Linux/x64/musl",
+      "command": "installNativePrebuild({packageRoot: <packed>, projectRoot: <consumer>, platform: 'linux', arch: 'x64', libc: 'musl'})",
+      "evidenceOwner": "b41 lane-1 test worker via src/native/prebuilds.js installNativePrebuild (real drives)",
+      "resultingStatus": "installed",
+      "reason": null,
+      "key": "linux-x64-musl",
+      "executedHere": false
+    },
+    {
+      "distinction": "sunos/x86",
+      "command": "installNativePrebuild({packageRoot: <packed>, projectRoot: <consumer>, platform: 'sunos', arch: 'x86'})",
+      "evidenceOwner": "b41 lane-1 test worker via src/native/prebuilds.js installNativePrebuild (real drives)",
+      "resultingStatus": "skipped",
+      "reason": "unsupported-platform",
+      "key": null,
+      "executedHere": false,
+      "outOfScope": true
+    }
+  ],
+  "commit": "8aab5f016db78a381113cad8efebd4d8dd980e93",
+  "recordedAt": "2026-12-21T02:07:53.560Z"
+}

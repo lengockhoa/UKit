@@ -1,0 +1,45 @@
+{
+  "item": "V5-15:388",
+  "workstream": "V5-15",
+  "sentence": "Distinguish supported live observation from controlled replay when reporting appropriate outcome achieved without irrelevant gates.",
+  "recordedAt": "2026-12-21T02:07:46.674Z",
+  "surface": "src/cli/commands/feedback.js runFeedback over a bare project root + src/diagnostics/feedbackEvents.js collectFeedbackEvents",
+  "irrelevantGatesPresent": {
+    "routeAudit": false,
+    "execLedger": false,
+    "config": false
+  },
+  "outcomeAchieved": {
+    "stdout": "feedback recorded",
+    "exitCode": 0,
+    "canonicalRows": 1,
+    "canonicalRowText": "outcome without irrelevant gates",
+    "derivedByKind": {
+      "rescue": 0,
+      "re-route": 0,
+      "repeat-stall": 0,
+      "user-correction": 1
+    }
+  },
+  "modes": [
+    {
+      "mode": "live",
+      "setup": "bare root: no route-audit.json, no exec-ledger/, no config.json",
+      "observed": {
+        "stdout": "feedback recorded",
+        "exitCode": 0,
+        "canonicalRows": 1
+      }
+    },
+    {
+      "mode": "replay",
+      "setup": "second fresh bare root, identical argv",
+      "observed": {
+        "stdout": "feedback recorded",
+        "exitCode": 0,
+        "canonicalRows": 1
+      }
+    }
+  ],
+  "distinction": "live drove a bare root with none of the irrelevant gates present; replay drove a second fresh bare root with the identical argv — both achieve the same outcome (feedback recorded, exit 0, one canonical row, derived user-correction), so the outcome is achieved without the irrelevant gates and reproduces across modes"
+}

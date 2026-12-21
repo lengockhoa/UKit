@@ -1,0 +1,28 @@
+{
+  "item": "V5-07:132",
+  "commit": "8aab5f016db78a381113cad8efebd4d8dd980e93",
+  "closure": {
+    "raiseWallMs": 312.29041700000005,
+    "raiseEventMs": 276,
+    "raiseCallId": "adv-1797817674498-e46b61",
+    "resolveWallMs": 0.6620410000000447,
+    "resolveUpdated": [
+      "F-c12d1a01"
+    ],
+    "sameRecheckWallMs": 40.29879200000005,
+    "sameRecheckEventMs": 3,
+    "dropped": [
+      {
+        "id": "F-c12d1a01",
+        "reason": "already-resolved"
+      }
+    ],
+    "assessment": "on-track",
+    "cachedAfterResolve": false
+  },
+  "gates": {
+    "remediationRow": "measured",
+    "cacheRepeatedWork": "less-duplicate-work",
+    "cacheDecision": "cached-ledger-replay"
+  }
+}

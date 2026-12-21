@@ -1,0 +1,24 @@
+{
+  "item": "V5-12:357",
+  "commit": "8aab5f016db78a381113cad8efebd4d8dd980e93",
+  "errorCapture": {
+    "refusalReasons": [
+      "check failure-parity has no accepted evidence on the candidate",
+      "check process-isolation has no accepted evidence on the candidate"
+    ],
+    "cacheRefusalReasons": [
+      "cache state differs (cold vs warm)"
+    ],
+    "malformedError": {
+      "captured": "child-survived"
+    },
+    "recoveryMs": 5.546499999999998,
+    "reproduced": true,
+    "reproDevPct": 5.7,
+    "status": "recovered-measured"
+  },
+  "baseGates": {
+    "compare": "slower",
+    "timeClaim": "measured"
+  }
+}

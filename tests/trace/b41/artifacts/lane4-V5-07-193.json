@@ -1,0 +1,39 @@
+{
+  "item": "V5-07:193",
+  "commit": "8aab5f016db78a381113cad8efebd4d8dd980e93",
+  "busy": {
+    "refusalWallMs": 0.5226670000001832,
+    "refusalReason": "advisor call adv-1797819065033-018722 still running for this session — wait for it, do not start a duplicate",
+    "liveWallMs": 1743.6458340000004,
+    "liveEventMs": 1710,
+    "replayWallMs": 65.28704199999993,
+    "modelCallsForThreeAttempts": 1
+  },
+  "refusals": {
+    "disabled": {
+      "wallMs": 0.47704199999952834,
+      "reason": "disabled (solReview.enabled/advisor.enabled=false)"
+    },
+    "recursive": {
+      "wallMs": 0.5261249999994106,
+      "reason": "recursive-call-refused"
+    },
+    "ownerStop": {
+      "wallMs": 32.15770799999973,
+      "reason": "owner-stop: the user said STOP — no new advisor work"
+    }
+  },
+  "engineIsolation": {
+    "claudeCallId": "adv-1797819066955-573470",
+    "claudeWallMs": 163.85133300000052,
+    "codexCallId": "adv-1797819067128-a1403b",
+    "codexWallMs": 46.07875000000058,
+    "claudeFindings": 1,
+    "codexFindings": 1,
+    "distinctStateFiles": true
+  },
+  "gates": {
+    "decision": "enabled-advisor-call",
+    "authorityRow": "measured"
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "workstream": "V5-16 prebuilt npm matrix",
+  "candidate": {
+    "key": "darwin-arm64",
+    "installedSha256": "64b6221b033dec02d4596ab2d9b4754dacc3b8da0f82d0a9b30d18d5d6d2151c",
+    "files": [
+      "ukit-native",
+      "manifest.json"
+    ]
+  },
+  "environment": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v22.22.1",
+    "prebuildKey": "darwin-arm64",
+    "packageVersion": "5.2.81"
+  },
+  "inputs": {
+    "tarball": "ngockhoale-ukit-5.2.81.tgz",
+    "tarballSha256": "a4e5358ec35e4236a4c4c42e2ce96eb6ecd2ae37df4bc95b61c938666a12d28f",
+    "packageRoot": "package",
+    "manifestVersion": "5.2.81",
+    "hostTargetTriple": "aarch64-apple-darwin"
+  },
+  "result": {
+    "status": "installed",
+    "checksumVerified": true,
+    "manifestPlaced": true
+  },
+  "observedOperation": {
+    "operation": "installNativePrebuild({packageRoot: <npm-pack extracted package>, projectRoot: <consumer>}) selected darwin-arm64",
+    "directReference": {
+      "tarball": "ngockhoale-ukit-5.2.81.tgz",
+      "manifestChecked": "prebuilds/manifest.json",
+      "selector": "src/native/prebuilds.js"
+    }
+  },
+  "commit": "8aab5f016db78a381113cad8efebd4d8dd980e93",
+  "recordedAt": "2026-12-21T02:07:53.601Z"
+}

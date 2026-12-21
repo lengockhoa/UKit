@@ -1,0 +1,102 @@
+{
+  "speed": {
+    "status": "measured",
+    "claim": "end-to-end recovery-trace lifecycle cost on the same mission fixture",
+    "result": {
+      "verdict": "faster",
+      "deltaPct": -4.1,
+      "baselineMs": 553.6732910000001,
+      "candidateMs": 531.163959,
+      "baselineRef": "op:b41-goal-rec-0",
+      "candidateRef": "op:b41-goal-rec-1",
+      "reasons": []
+    }
+  },
+  "resource": {
+    "status": "measured",
+    "gate": "resource-usage",
+    "claim": "recovery-trace lifecycle process cost (peak RSS + CPU) per side",
+    "metrics": [
+      {
+        "metric": "peakRssBytes",
+        "baseline": 58818560,
+        "candidate": 59031552,
+        "deltaPct": 0.4,
+        "direction": "higher"
+      },
+      {
+        "metric": "cpuUserMs",
+        "baseline": 70.629,
+        "candidate": 100.675,
+        "deltaPct": 42.5,
+        "direction": "higher"
+      },
+      {
+        "metric": "cpuSystemMs",
+        "baseline": 56.724,
+        "candidate": 91.125,
+        "deltaPct": 60.6,
+        "direction": "higher"
+      }
+    ],
+    "baselineRef": "op:b41-goal-rec-0",
+    "candidateRef": "op:b41-goal-rec-1"
+  },
+  "repeatedWork": {
+    "status": "measured",
+    "gate": "repeated-work",
+    "claim": "recorded end reasons + refusal reconciliations on both samples",
+    "rows": [
+      {
+        "op": "foreignRefusals",
+        "baseline": 1,
+        "candidate": 1,
+        "delta": 0
+      },
+      {
+        "op": "preciseRefusals",
+        "baseline": 5,
+        "candidate": 5,
+        "delta": 0
+      },
+      {
+        "op": "recordedEndReasons",
+        "baseline": 8,
+        "candidate": 8,
+        "delta": 0
+      }
+    ],
+    "totals": {
+      "baseline": 14,
+      "candidate": 14
+    },
+    "verdict": "equal",
+    "baselineRef": "op:b41-goal-rec-0",
+    "candidateRef": "op:b41-goal-rec-1"
+  },
+  "inventories": {
+    "parity": true,
+    "lost": [],
+    "added": [],
+    "changed": [],
+    "regressed": [],
+    "unchanged": [
+      "end:none",
+      "end:heavy-cap",
+      "end:route-blocked",
+      "end:file-conflict",
+      "end:owner-stop",
+      "foreign:refused"
+    ]
+  },
+  "endReasons": [
+    null,
+    "heavy-cap",
+    "route-blocked",
+    null,
+    "file-conflict",
+    "owner-stop",
+    "owner-stop",
+    null
+  ]
+}

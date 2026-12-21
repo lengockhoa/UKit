@@ -1,0 +1,27 @@
+{
+  "item": "V5-14:201",
+  "commit": "8aab5f016db78a381113cad8efebd4d8dd980e93",
+  "behavior": {
+    "default": {
+      "runWallMs": 16.794749999999993,
+      "recommendationToActionMs": 4
+    }
+  },
+  "decisionTiming": {
+    "recommendationToActionMs": [
+      4,
+      1
+    ],
+    "childEmitRecommendationToActionMs": [
+      2,
+      2,
+      3
+    ],
+    "maxRecommendationToActionMs": 4
+  },
+  "interactionCounts": {
+    "behavioralCalls": 3,
+    "usageRefusalCalls": 3,
+    "childLaneSamples": 6
+  }
+}

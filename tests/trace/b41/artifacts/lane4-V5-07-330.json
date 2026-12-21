@@ -1,0 +1,51 @@
+{
+  "item": "V5-07:330",
+  "commit": "8aab5f016db78a381113cad8efebd4d8dd980e93",
+  "remediation": {
+    "resolveReceipt": {
+      "wallMs": 1.0106250000000045,
+      "updated": [
+        "F-4934f47c"
+      ],
+      "unchanged": [],
+      "unmatched": [],
+      "reason": "resolved F-4934f47c"
+    },
+    "closureResolveReceipt": {
+      "wallMs": 0.6620410000000447,
+      "updated": [
+        "F-c12d1a01"
+      ]
+    },
+    "unmatchedProbe": {
+      "wallMs": 0.5773330000001806,
+      "status": "unmatched",
+      "unmatched": [
+        "F-00000000"
+      ]
+    },
+    "dismissRefusal": {
+      "wallMs": 0.28483299999993505,
+      "status": "usage",
+      "reason": "dismiss-note-required: --dismiss F-4934f47c needs --note \"<why>\" — a dismissal without its reason is not recorded; nothing was changed"
+    },
+    "ledgerActual": {
+      "f1Status": "resolved",
+      "closureStatus": "resolved",
+      "history": [
+        "raised",
+        "resolved"
+      ]
+    },
+    "reconciliation": {
+      "requested": [
+        "F-4934f47c"
+      ],
+      "updated": [
+        "F-4934f47c"
+      ],
+      "actualStatus": "resolved",
+      "parity": true
+    }
+  }
+}

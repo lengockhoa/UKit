@@ -1,0 +1,57 @@
+{
+  "fairness": {
+    "fair": true,
+    "reasons": []
+  },
+  "time": {
+    "status": "measured",
+    "claim": "runtime.node_route.v1 decide loop: registry candidates vs node question-block candidates",
+    "result": {
+      "verdict": "slower",
+      "deltaPct": 28.5,
+      "baselineMs": 0.3541040000000013,
+      "candidateMs": 0.4549165000000013,
+      "baselineRef": "op:b41-lane7-registry-shortlist",
+      "candidateRef": "op:b41-lane7-node-shortlist",
+      "reasons": []
+    }
+  },
+  "medians": {
+    "registry": 0.3541040000000013,
+    "node": 0.4549165000000013
+  },
+  "questions": {
+    "registry": {
+      "decisionKey": "runtime.node_classify.v1",
+      "schemaVersion": 1,
+      "kind": "choice",
+      "instruction": "Classify this unclassifiable VM node event into exactly one of the node-declared candidates.",
+      "candidates": [
+        "completed",
+        "failed",
+        "escalate"
+      ]
+    },
+    "node": {
+      "decisionKey": "runtime.node_classify.v1",
+      "schemaVersion": 1,
+      "kind": "choice",
+      "instruction": "Classify the VM node outcome.",
+      "candidates": [
+        "completed",
+        "failed",
+        "cancelled",
+        "escalate"
+      ]
+    }
+  },
+  "scope": {
+    "included": 2,
+    "excluded": [
+      {
+        "operationRef": "op:b41-lane7-other-scope",
+        "rationale": "materially different workload: command"
+      }
+    ]
+  }
+}

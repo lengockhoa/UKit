@@ -1,0 +1,17 @@
+{
+  "item": "V5-14:208",
+  "commit": "8aab5f016db78a381113cad8efebd4d8dd980e93",
+  "offFlip": {
+    "runWallMs": 0.4979160000000036,
+    "manualLinesAfter": 3,
+    "segmentCountAfter": 2,
+    "segmentsBytesUnchanged": true,
+    "firstRecordUnchanged": true
+  },
+  "events": {
+    "count": 3,
+    "byKindUserCorrection": 3,
+    "auditRowsScanned": 0,
+    "ledgersScanned": 0
+  }
+}

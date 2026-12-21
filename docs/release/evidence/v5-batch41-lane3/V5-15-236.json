@@ -1,0 +1,148 @@
+{
+  "item": "V5-15:236",
+  "workstream": "V5-15",
+  "sentence": "Identify the canonical evidence producer for final scope and speed audit and keep diagnostic observations linked to that producer.",
+  "recordedAt": "2026-12-21T02:07:46.671Z",
+  "surface": "src/diagnostics/laneStats.js collectLaneStats over .ukit/storage/cache/retriever-lanes.jsonl",
+  "producer": {
+    "surface": "src/diagnostics/laneStats.js collectLaneStats",
+    "input": ".ukit/storage/cache/retriever-lanes.jsonl",
+    "runId": "2026-12-21T02:07:46.671Z",
+    "role": "canonical evidence producer for the final scope and speed audit"
+  },
+  "diagnosticObservations": [
+    {
+      "observation": "events rolled up from the lane log",
+      "value": 6,
+      "linkedTo": "2026-12-21T02:07:46.671Z",
+      "producer": {
+        "surface": "src/diagnostics/laneStats.js collectLaneStats",
+        "input": ".ukit/storage/cache/retriever-lanes.jsonl",
+        "runId": "2026-12-21T02:07:46.671Z",
+        "role": "canonical evidence producer for the final scope and speed audit"
+      }
+    },
+    {
+      "observation": "index retrievals",
+      "value": 4,
+      "linkedTo": "2026-12-21T02:07:46.671Z",
+      "producer": {
+        "surface": "src/diagnostics/laneStats.js collectLaneStats",
+        "input": ".ukit/storage/cache/retriever-lanes.jsonl",
+        "runId": "2026-12-21T02:07:46.671Z",
+        "role": "canonical evidence producer for the final scope and speed audit"
+      }
+    },
+    {
+      "observation": "index totalHits",
+      "value": 12,
+      "linkedTo": "2026-12-21T02:07:46.671Z",
+      "producer": {
+        "surface": "src/diagnostics/laneStats.js collectLaneStats",
+        "input": ".ukit/storage/cache/retriever-lanes.jsonl",
+        "runId": "2026-12-21T02:07:46.671Z",
+        "role": "canonical evidence producer for the final scope and speed audit"
+      }
+    },
+    {
+      "observation": "index exclusive",
+      "value": 4,
+      "linkedTo": "2026-12-21T02:07:46.671Z",
+      "producer": {
+        "surface": "src/diagnostics/laneStats.js collectLaneStats",
+        "input": ".ukit/storage/cache/retriever-lanes.jsonl",
+        "runId": "2026-12-21T02:07:46.671Z",
+        "role": "canonical evidence producer for the final scope and speed audit"
+      }
+    },
+    {
+      "observation": "index avgWeight",
+      "value": 0.8,
+      "linkedTo": "2026-12-21T02:07:46.671Z",
+      "producer": {
+        "surface": "src/diagnostics/laneStats.js collectLaneStats",
+        "input": ".ukit/storage/cache/retriever-lanes.jsonl",
+        "runId": "2026-12-21T02:07:46.671Z",
+        "role": "canonical evidence producer for the final scope and speed audit"
+      }
+    },
+    {
+      "observation": "index contribution",
+      "value": 0.6666666666666666,
+      "linkedTo": "2026-12-21T02:07:46.671Z",
+      "producer": {
+        "surface": "src/diagnostics/laneStats.js collectLaneStats",
+        "input": ".ukit/storage/cache/retriever-lanes.jsonl",
+        "runId": "2026-12-21T02:07:46.671Z",
+        "role": "canonical evidence producer for the final scope and speed audit"
+      }
+    },
+    {
+      "observation": "memory retrievals",
+      "value": 2,
+      "linkedTo": "2026-12-21T02:07:46.671Z",
+      "producer": {
+        "surface": "src/diagnostics/laneStats.js collectLaneStats",
+        "input": ".ukit/storage/cache/retriever-lanes.jsonl",
+        "runId": "2026-12-21T02:07:46.671Z",
+        "role": "canonical evidence producer for the final scope and speed audit"
+      }
+    },
+    {
+      "observation": "memory totalHits",
+      "value": 4,
+      "linkedTo": "2026-12-21T02:07:46.671Z",
+      "producer": {
+        "surface": "src/diagnostics/laneStats.js collectLaneStats",
+        "input": ".ukit/storage/cache/retriever-lanes.jsonl",
+        "runId": "2026-12-21T02:07:46.671Z",
+        "role": "canonical evidence producer for the final scope and speed audit"
+      }
+    },
+    {
+      "observation": "memory exclusive",
+      "value": 2,
+      "linkedTo": "2026-12-21T02:07:46.671Z",
+      "producer": {
+        "surface": "src/diagnostics/laneStats.js collectLaneStats",
+        "input": ".ukit/storage/cache/retriever-lanes.jsonl",
+        "runId": "2026-12-21T02:07:46.671Z",
+        "role": "canonical evidence producer for the final scope and speed audit"
+      }
+    },
+    {
+      "observation": "memory avgWeight",
+      "value": 0.4,
+      "linkedTo": "2026-12-21T02:07:46.671Z",
+      "producer": {
+        "surface": "src/diagnostics/laneStats.js collectLaneStats",
+        "input": ".ukit/storage/cache/retriever-lanes.jsonl",
+        "runId": "2026-12-21T02:07:46.671Z",
+        "role": "canonical evidence producer for the final scope and speed audit"
+      }
+    },
+    {
+      "observation": "memory contribution",
+      "value": 0.3333333333333333,
+      "linkedTo": "2026-12-21T02:07:46.671Z",
+      "producer": {
+        "surface": "src/diagnostics/laneStats.js collectLaneStats",
+        "input": ".ukit/storage/cache/retriever-lanes.jsonl",
+        "runId": "2026-12-21T02:07:46.671Z",
+        "role": "canonical evidence producer for the final scope and speed audit"
+      }
+    },
+    {
+      "observation": "lane log untouched by the read-only rollup",
+      "value": true,
+      "linkedTo": "2026-12-21T02:07:46.671Z",
+      "producer": {
+        "surface": "src/diagnostics/laneStats.js collectLaneStats",
+        "input": ".ukit/storage/cache/retriever-lanes.jsonl",
+        "runId": "2026-12-21T02:07:46.671Z",
+        "role": "canonical evidence producer for the final scope and speed audit"
+      }
+    }
+  ],
+  "allLinked": true
+}

@@ -1,0 +1,97 @@
+{
+  "fairness": {
+    "fair": false,
+    "reasons": [
+      "configuration differs"
+    ]
+  },
+  "time": {
+    "status": "open",
+    "prerequisite": "configuration differs",
+    "claim": "apply loop at configured threshold 0.95 vs 0.8"
+  },
+  "medians": {
+    "t080": 0.5117290000000008,
+    "t095": 0.5427710000000001
+  },
+  "receipts": {
+    "t080": {
+      "receiptVersion": 1,
+      "decisionKey": "route.intent-kind.v1",
+      "applied": true,
+      "reason": null,
+      "previousValue": "delivery",
+      "appliedValue": "mutation",
+      "confidence": 0.9,
+      "threshold": 0.8,
+      "contractVersion": "1.0.0",
+      "observedModel": "gpt-6-luna",
+      "eligibility": {
+        "source": "model",
+        "inCandidates": true,
+        "confidenceAtLeast": 0.8,
+        "guard": "none"
+      }
+    },
+    "t095": {
+      "receiptVersion": 1,
+      "decisionKey": "route.intent-kind.v1",
+      "applied": false,
+      "reason": "low-confidence",
+      "previousValue": "delivery",
+      "appliedValue": "delivery",
+      "confidence": 0.9,
+      "threshold": 0.95,
+      "contractVersion": "1.0.0",
+      "observedModel": "gpt-6-luna"
+    }
+  },
+  "counts": {
+    "t080": {
+      "gatewayCalls": 400,
+      "decideAcceptanceCalls": 400,
+      "decideCalls": 0,
+      "leaseConsumes": 0,
+      "leaseCreates": 0,
+      "leaseInvalidations": 0,
+      "epochCreates": 0,
+      "epochChanges": 0,
+      "applied": 400,
+      "refused": 0
+    },
+    "t095": {
+      "gatewayCalls": 400,
+      "decideAcceptanceCalls": 400,
+      "decideCalls": 0,
+      "leaseConsumes": 0,
+      "leaseCreates": 0,
+      "leaseInvalidations": 0,
+      "epochCreates": 0,
+      "epochChanges": 0,
+      "applied": 0,
+      "refused": 400
+    }
+  },
+  "choice": {
+    "chosen": "threshold-0.8",
+    "rows": [
+      {
+        "name": "threshold-0.8",
+        "isolatedMs": 0.5117290000000008,
+        "totalMs": 0.5117290000000008,
+        "eligible": true,
+        "why": []
+      },
+      {
+        "name": "threshold-0.95",
+        "isolatedMs": 0.5427710000000001,
+        "totalMs": 0.5427710000000001,
+        "eligible": true,
+        "why": [
+          "slower end to end (0.5427710000000001 ms vs 0.5117290000000008 ms)"
+        ]
+      }
+    ],
+    "looksFasterButLost": []
+  }
+}

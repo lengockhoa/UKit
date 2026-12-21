@@ -1,0 +1,30 @@
+{
+  "workstream": "V5-16 missing target and failure diagnosis",
+  "inapplicableCases": [
+    {
+      "case": "missing-target failure diagnosis for a request whose target is present and valid",
+      "scopeCondition": "the requested key is among NATIVE_TARGETS and the shipped manifest record sha256 matches the actual prebuild bytes, so the drive installs and there is no missing target or failure to diagnose",
+      "evidence": {
+        "driveStatus": "installed",
+        "driveKey": "darwin-arm64",
+        "manifestShaMatches": true,
+        "requestedKeyInShippedTargets": true
+      }
+    },
+    {
+      "case": "missing-target failure diagnosis for an owner-disabled runtime",
+      "scopeCondition": "env UKIT_NATIVE is one of 0/off/false, so the selector skips with reason \"disabled\" before any target lookup and failure diagnosis never starts",
+      "evidence": {
+        "driveStatus": "skipped",
+        "driveReason": "disabled",
+        "disabledValues": [
+          "0",
+          "off",
+          "false"
+        ]
+      }
+    }
+  ],
+  "commit": "8aab5f016db78a381113cad8efebd4d8dd980e93",
+  "recordedAt": "2026-12-21T02:07:52.808Z"
+}

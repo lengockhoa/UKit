@@ -1,0 +1,45 @@
+{
+  "item": "V5-15:247",
+  "workstream": "V5-15",
+  "sentence": "Record A25 with actual observed inputs and effects.",
+  "recordedAt": "2026-12-21T02:07:46.676Z",
+  "surface": "src/cli/commands/feedback.js runFeedback + src/diagnostics/feedbackEvents.js collectFeedbackEvents (A25 scope row)",
+  "acceptanceRef": "A25",
+  "acceptanceRefNote": "acceptance matrix row 'V5-15 worktree binding + scope' — 'Scope/speed enforced by this matrix and the plan'; the A25 scope claim is audited via v5ClosureClaimAudit; recorded here with the actual observed inputs and effects of this lane's drives",
+  "namedFields": {
+    "inputs": {
+      "argv": [
+        "a25 scope correction",
+        "--target",
+        "src/a25.js"
+      ],
+      "seededAuditEntry": {
+        "ts": 1763613600000,
+        "requestKey": "rk-247",
+        "routeFingerprint": "fp-247",
+        "targetFile": "src/a25.js",
+        "taskType": "feature",
+        "executionMode": "ask",
+        "rescueMode": "a25-scope"
+      },
+      "projectRoot": "per-test temp fixture root under the OS temp dir (not the real repo)",
+      "config": "default policy (no config file written; learning.feedback enabled by default)"
+    },
+    "effects": {
+      "canonicalRowAppended": true,
+      "canonicalRowText": "a25 scope correction",
+      "canonicalRowTargetFile": "src/a25.js",
+      "stdout": "feedback recorded",
+      "exitCode": 0,
+      "derivedByKind": {
+        "rescue": 1,
+        "re-route": 0,
+        "repeat-stall": 0,
+        "user-correction": 1
+      },
+      "artifactWritten": true,
+      "artifactPath": ".ukit/storage/learning/feedback-events.json"
+    }
+  },
+  "persistedRecordWithNamedFields": true
+}

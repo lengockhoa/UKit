@@ -1,0 +1,33 @@
+{
+  "item": "V5-14:328",
+  "workstream": "V5-14",
+  "sentence": "Record any genuinely inapplicable case for authentic effect authorization with its actual scope condition.",
+  "recordedAt": "2026-12-21T02:07:46.671Z",
+  "surface": "runFeedback emitFeedbackOutcome + src/core/observability/emit/config.js resolveStage",
+  "inapplicableCases": [
+    {
+      "case": "authentic effect authorization — write-time outcome emit",
+      "scopeCondition": "config observability.stage = off (resolveStage returns off)",
+      "observed": {
+        "canonicalRowWritten": true,
+        "outcomeRecords": 0
+      },
+      "verdict": "inapplicable"
+    },
+    {
+      "case": "authentic effect authorization — canonical write never succeeded",
+      "scopeCondition": "appendManualLine failed (.ukit/storage/cache exists as a file, not a directory)",
+      "observed": {
+        "exitCode": 1,
+        "canonicalRows": 0,
+        "outcomeRecords": 0
+      },
+      "verdict": "inapplicable"
+    }
+  ],
+  "applicableControl": {
+    "scopeCondition": "config observability.stage = default + a real canonical append",
+    "outcomeRecords": 1,
+    "verdict": "rejected"
+  }
+}

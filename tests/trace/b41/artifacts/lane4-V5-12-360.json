@@ -1,0 +1,21 @@
+{
+  "item": "V5-12:360",
+  "commit": "8aab5f016db78a381113cad8efebd4d8dd980e93",
+  "inputChange": {
+    "files": 20,
+    "added": 8,
+    "behaviorParityMismatches": 0,
+    "freshSamplesMs": {
+      "js": [
+        4.374917,
+        4.68975
+      ],
+      "native": [
+        6.2052499999999995,
+        6.099667
+      ]
+    },
+    "verdict": "slower",
+    "timeClaim": "measured"
+  }
+}

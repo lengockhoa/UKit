@@ -1,0 +1,17 @@
+{
+  "item": "V5-07:071",
+  "commit": "8aab5f016db78a381113cad8efebd4d8dd980e93",
+  "liveSeedWallMs": 503.23604200000005,
+  "cachedReplaysMs": [
+    52.853917000000024,
+    30.16904199999999,
+    30.079709000000094
+  ],
+  "gates": {
+    "advCacheRow": "measured",
+    "cacheRepeatedWork": "less-duplicate-work",
+    "cacheDecision": "cached-ledger-replay",
+    "warmTimeClaim": "measured",
+    "designedRefusal": "not-comparable"
+  }
+}

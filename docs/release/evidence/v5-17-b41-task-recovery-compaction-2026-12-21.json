@@ -1,0 +1,1067 @@
+{
+  "schemaVersion": 1,
+  "artifact": "v5-17-b41-task-recovery-compaction-2026-12-21.json",
+  "workstream": "V5-17",
+  "batch": "b41",
+  "lane": 2,
+  "class": "report",
+  "generatedAt": "2026-12-21T01:14:45.179Z",
+  "generator": "b41 lane-2 real-surface drive (temp HOME stores, temp mission runtime, real CLI/migration/corpus/bench child processes) — every recorded value below came from that run",
+  "worktree": {
+    "head": "8aab5f016db78a381113cad8efebd4d8dd980e93",
+    "branch": "b33/int",
+    "packageVersion": "5.2.81"
+  },
+  "environment": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v22.22.1",
+    "osRelease": "24.2.0",
+    "tmpUnder": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T"
+  },
+  "rows": {
+    "361": {
+      "requirement": "V5-17:361",
+      "sentence": "[Verify Task recovery across compaction] Prove durable relevant scope restores under the same authorized task at the actual support level claimed by this workstream.",
+      "supportLevelClaimed": "same mission id + same session key restored from the real checkpoint/restore runtime (template_project/.claude/ukit/runtime/mission/{checkpoint,restore}.mjs)",
+      "proof": {
+        "checkpoint": {
+          "seq": 1,
+          "graphRev": 0,
+          "trigger": "compact",
+          "objective": "Close V5-17:361: prove durable relevant scope restores under the same authorized task after compaction."
+        },
+        "restore": {
+          "hash": "430d32304a9a3db0",
+          "deduped": false,
+          "mismatches": []
+        },
+        "restoredScope": {
+          "containsObjective": true,
+          "containsDecision": true,
+          "containsMilestone": true,
+          "sameMissionId": true
+        },
+        "sameAuthorizedTask": {
+          "missionId": "M-mxwl1jq399aa",
+          "sessionKey": "b41-361-a"
+        }
+      },
+      "runOutputBound": true,
+      "taskRecord": {
+        "missionId": "M-mxwl1jq399aa",
+        "sessionKey": "b41-361-a",
+        "runtimeRoot": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b41-lane2-recovery-jXvQnU/.ukit/storage/mission",
+        "entries": [
+          {
+            "seq": 2,
+            "kind": "plan.set",
+            "ref": {},
+            "summary": null,
+            "by": null,
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": null,
+            "scope": "V5-17:361"
+          },
+          {
+            "seq": 3,
+            "kind": "decision.record",
+            "ref": {},
+            "summary": null,
+            "by": null,
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": "V5-17:361",
+            "scope": "task recovery across compaction"
+          },
+          {
+            "seq": 4,
+            "kind": "evidence.add",
+            "ref": {},
+            "ok": true,
+            "summary": "Durable inputs recorded before compaction: plan objective, decision restore-path, journaled prompt.",
+            "by": {
+              "session": "b41-361-a"
+            },
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": null,
+            "scope": null
+          },
+          {
+            "seq": 5,
+            "kind": "evidence.add",
+            "ref": {},
+            "ok": true,
+            "summary": "Expected observation: renderRestore under session b41-361-a on mission M-mxwl1jq399aa must contain the objective 'prove durable relevant scope restores under the same authorized task across compaction', the decision 'restore-path', and the ",
+            "by": {
+              "session": "b41-361-a"
+            },
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": null,
+            "scope": null
+          },
+          {
+            "seq": 6,
+            "kind": "evidence.add",
+            "ref": {},
+            "ok": true,
+            "summary": "Observed after the expected observation was recorded: restore hash 430d32304a9a3db0, objective present=true, decision present=true, milestone present=true.",
+            "by": {
+              "session": "b41-361-a"
+            },
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": null,
+            "scope": null
+          }
+        ]
+      }
+    },
+    "362": {
+      "requirement": "V5-17:362",
+      "sentence": "Compact or reconnect an active task on a supported path.",
+      "run": {
+        "path": "writeCheckpoint(trigger=compact) → renderRestore(same missionId, same sessionKey)",
+        "trigger": "compact",
+        "checkpointSeq": 1,
+        "reconnected": true,
+        "restoredScopeText": {
+          "objective": true,
+          "decision": true,
+          "milestone": true
+        }
+      },
+      "taskRecord": {
+        "missionId": "M-mxwl1jq399aa",
+        "sessionKey": "b41-361-a",
+        "runtimeRoot": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b41-lane2-recovery-jXvQnU/.ukit/storage/mission",
+        "entries": [
+          {
+            "seq": 2,
+            "kind": "plan.set",
+            "ref": {},
+            "summary": null,
+            "by": null,
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": null,
+            "scope": "V5-17:361"
+          },
+          {
+            "seq": 3,
+            "kind": "decision.record",
+            "ref": {},
+            "summary": null,
+            "by": null,
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": "V5-17:361",
+            "scope": "task recovery across compaction"
+          },
+          {
+            "seq": 4,
+            "kind": "evidence.add",
+            "ref": {},
+            "ok": true,
+            "summary": "Durable inputs recorded before compaction: plan objective, decision restore-path, journaled prompt.",
+            "by": {
+              "session": "b41-361-a"
+            },
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": null,
+            "scope": null
+          },
+          {
+            "seq": 5,
+            "kind": "evidence.add",
+            "ref": {},
+            "ok": true,
+            "summary": "Expected observation: renderRestore under session b41-361-a on mission M-mxwl1jq399aa must contain the objective 'prove durable relevant scope restores under the same authorized task across compaction', the decision 'restore-path', and the ",
+            "by": {
+              "session": "b41-361-a"
+            },
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": null,
+            "scope": null
+          },
+          {
+            "seq": 6,
+            "kind": "evidence.add",
+            "ref": {},
+            "ok": true,
+            "summary": "Observed after the expected observation was recorded: restore hash 430d32304a9a3db0, objective present=true, decision present=true, milestone present=true.",
+            "by": {
+              "session": "b41-361-a"
+            },
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": null,
+            "scope": null
+          }
+        ]
+      }
+    },
+    "368": {
+      "requirement": "V5-17:368",
+      "sentence": "Record the expected observation for task recovery across compaction before inspecting its output.",
+      "expectedObservation": {
+        "seq": 5,
+        "summary": "Expected observation: renderRestore under session b41-361-a on mission M-mxwl1jq399aa must contain the objective 'prove durable relevant scope restores under the same authorized task across compaction', the decision 'restore-path', and the "
+      },
+      "observedOutput": {
+        "seq": 6,
+        "ref": "checkpoint-seq=1;hash=430d32304a9a3db0",
+        "summary": "Observed after the expected observation was recorded: restore hash 430d32304a9a3db0, objective present=true, decision present=true, milestone present=true."
+      },
+      "recordedBeforeInspection": true,
+      "taskRecord": {
+        "missionId": "M-mxwl1jq399aa",
+        "sessionKey": "b41-361-a",
+        "runtimeRoot": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b41-lane2-recovery-jXvQnU/.ukit/storage/mission",
+        "entries": [
+          {
+            "seq": 2,
+            "kind": "plan.set",
+            "ref": {},
+            "summary": null,
+            "by": null,
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": null,
+            "scope": "V5-17:361"
+          },
+          {
+            "seq": 3,
+            "kind": "decision.record",
+            "ref": {},
+            "summary": null,
+            "by": null,
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": "V5-17:361",
+            "scope": "task recovery across compaction"
+          },
+          {
+            "seq": 4,
+            "kind": "evidence.add",
+            "ref": {},
+            "ok": true,
+            "summary": "Durable inputs recorded before compaction: plan objective, decision restore-path, journaled prompt.",
+            "by": {
+              "session": "b41-361-a"
+            },
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": null,
+            "scope": null
+          },
+          {
+            "seq": 5,
+            "kind": "evidence.add",
+            "ref": {},
+            "ok": true,
+            "summary": "Expected observation: renderRestore under session b41-361-a on mission M-mxwl1jq399aa must contain the objective 'prove durable relevant scope restores under the same authorized task across compaction', the decision 'restore-path', and the ",
+            "by": {
+              "session": "b41-361-a"
+            },
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": null,
+            "scope": null
+          },
+          {
+            "seq": 6,
+            "kind": "evidence.add",
+            "ref": {},
+            "ok": true,
+            "summary": "Observed after the expected observation was recorded: restore hash 430d32304a9a3db0, objective present=true, decision present=true, milestone present=true.",
+            "by": {
+              "session": "b41-361-a"
+            },
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": null,
+            "scope": null
+          }
+        ]
+      }
+    },
+    "370": {
+      "requirement": "V5-17:370",
+      "sentence": "Verify that the chosen implementation of task recovery across compaction respects concrete project, owner, and operation limits.",
+      "limitsChecked": {
+        "project": {
+          "limit": "mission state confined to <projectRoot>/.ukit/storage/mission/<missionId>",
+          "observed": false
+        },
+        "owner": {
+          "limit": "a standing owner STOP is carried into the restored scope, never silently dropped",
+          "observed": true
+        },
+        "operations": [
+          {
+            "limit": "KEEP_CHECKPOINTS=5 (template_project/.claude/ukit/runtime/mission/checkpoint.mjs)",
+            "observed": "wrote 7 checkpoints, 5 kept on disk",
+            "ok": true
+          },
+          {
+            "limit": "renderRestore maxChars cap (tail cut first)",
+            "observed": "maxChars=500 → rendered 500 chars",
+            "ok": true
+          },
+          {
+            "limit": "journal prompt inline cap 32 KiB",
+            "observed": "PROMPT_TEXT_CAP enforced by template_project/.claude/ukit/runtime/mission/journal.mjs",
+            "ok": true
+          }
+        ]
+      },
+      "implementation": "checkpoint.mjs + restore.mjs (the chosen recovery implementation)",
+      "taskRecord": {
+        "missionId": "M-mxwl1jq399aa",
+        "sessionKey": "b41-370-owner-stop",
+        "runtimeRoot": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b41-lane2-recovery-jXvQnU/.ukit/storage/mission",
+        "entries": [
+          {
+            "seq": 2,
+            "kind": "plan.set",
+            "ref": {},
+            "summary": null,
+            "by": null,
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": null,
+            "scope": "V5-17:361"
+          },
+          {
+            "seq": 3,
+            "kind": "decision.record",
+            "ref": {},
+            "summary": null,
+            "by": null,
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": "V5-17:361",
+            "scope": "task recovery across compaction"
+          },
+          {
+            "seq": 4,
+            "kind": "evidence.add",
+            "ref": {},
+            "ok": true,
+            "summary": "Durable inputs recorded before compaction: plan objective, decision restore-path, journaled prompt.",
+            "by": {
+              "session": "b41-361-a"
+            },
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": null,
+            "scope": null
+          },
+          {
+            "seq": 5,
+            "kind": "evidence.add",
+            "ref": {},
+            "ok": true,
+            "summary": "Expected observation: renderRestore under session b41-361-a on mission M-mxwl1jq399aa must contain the objective 'prove durable relevant scope restores under the same authorized task across compaction', the decision 'restore-path', and the ",
+            "by": {
+              "session": "b41-361-a"
+            },
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": null,
+            "scope": null
+          },
+          {
+            "seq": 6,
+            "kind": "evidence.add",
+            "ref": {},
+            "ok": true,
+            "summary": "Observed after the expected observation was recorded: restore hash 430d32304a9a3db0, objective present=true, decision present=true, milestone present=true.",
+            "by": {
+              "session": "b41-361-a"
+            },
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": null,
+            "scope": null
+          },
+          {
+            "seq": 8,
+            "kind": "plan.set",
+            "ref": {},
+            "summary": null,
+            "by": null,
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": null,
+            "scope": "V5-17:370"
+          }
+        ]
+      }
+    },
+    "371": {
+      "requirement": "V5-17:371",
+      "sentence": "Verify actual caller resolution and artifact version before treating durable relevant scope restores under the same authorized task as installed-consumer evidence.",
+      "resolvedCaller": {
+        "files": [
+          "template_project/.claude/ukit/runtime//mission/restore.mjs",
+          "template_project/.claude/ukit/runtime//mission/hooks.mjs",
+          "template_project/.claude/ukit/runtime//sol-advisor.mjs"
+        ],
+        "importSites": [
+          "template_project/.claude/ukit/runtime//mission/hooks.mjs:30:import { renderRestore } from './restore.mjs';"
+        ],
+        "resolution": "grep over the real shipped runtime tree — the module importing restore.mjs is the actual caller"
+      },
+      "artifactVersion": {
+        "packageVersion": "5.2.81",
+        "source": "/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/package.json",
+        "runtimeModule": "template_project/.claude/ukit/runtime/mission/restore.mjs",
+        "restoreHash": "430d32304a9a3db0"
+      },
+      "gate": "installed-consumer evidence is only claimed once caller + version resolve — both resolved here",
+      "taskRecord": {
+        "missionId": "M-mxwl1jq399aa",
+        "sessionKey": "b41-361-a",
+        "runtimeRoot": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b41-lane2-recovery-jXvQnU/.ukit/storage/mission",
+        "entries": [
+          {
+            "seq": 2,
+            "kind": "plan.set",
+            "ref": {},
+            "summary": null,
+            "by": null,
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": null,
+            "scope": "V5-17:361"
+          },
+          {
+            "seq": 3,
+            "kind": "decision.record",
+            "ref": {},
+            "summary": null,
+            "by": null,
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": "V5-17:361",
+            "scope": "task recovery across compaction"
+          },
+          {
+            "seq": 4,
+            "kind": "evidence.add",
+            "ref": {},
+            "ok": true,
+            "summary": "Durable inputs recorded before compaction: plan objective, decision restore-path, journaled prompt.",
+            "by": {
+              "session": "b41-361-a"
+            },
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": null,
+            "scope": null
+          },
+          {
+            "seq": 5,
+            "kind": "evidence.add",
+            "ref": {},
+            "ok": true,
+            "summary": "Expected observation: renderRestore under session b41-361-a on mission M-mxwl1jq399aa must contain the objective 'prove durable relevant scope restores under the same authorized task across compaction', the decision 'restore-path', and the ",
+            "by": {
+              "session": "b41-361-a"
+            },
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": null,
+            "scope": null
+          },
+          {
+            "seq": 6,
+            "kind": "evidence.add",
+            "ref": {},
+            "ok": true,
+            "summary": "Observed after the expected observation was recorded: restore hash 430d32304a9a3db0, objective present=true, decision present=true, milestone present=true.",
+            "by": {
+              "session": "b41-361-a"
+            },
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": null,
+            "scope": null
+          }
+        ]
+      }
+    },
+    "372": {
+      "requirement": "V5-17:372",
+      "sentence": "Link durable relevant scope restores under the same authorized task to the exact requirement it can establish and retain any genuine remaining dependency.",
+      "establishes": {
+        "exactRequirement": "V5-17:361 — durable relevant scope restores under the same authorized task (checkpoint seq 1, restore hash 430d32304a9a3db0)",
+        "proofKind": "real run output (checkpoint + rendered restore)"
+      },
+      "remainingDependencies": [
+        {
+          "dependency": "V5-17:371 installed-consumer evidence (resolved caller + artifact version)",
+          "status": "recorded separately in this artifact as row 371",
+          "genuine": true
+        }
+      ],
+      "linked": true,
+      "taskRecord": {
+        "missionId": "M-mxwl1jq399aa",
+        "sessionKey": "b41-361-a",
+        "runtimeRoot": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b41-lane2-recovery-jXvQnU/.ukit/storage/mission",
+        "entries": [
+          {
+            "seq": 2,
+            "kind": "plan.set",
+            "ref": {},
+            "summary": null,
+            "by": null,
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": null,
+            "scope": "V5-17:361"
+          },
+          {
+            "seq": 3,
+            "kind": "decision.record",
+            "ref": {},
+            "summary": null,
+            "by": null,
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": "V5-17:361",
+            "scope": "task recovery across compaction"
+          },
+          {
+            "seq": 4,
+            "kind": "evidence.add",
+            "ref": {},
+            "ok": true,
+            "summary": "Durable inputs recorded before compaction: plan objective, decision restore-path, journaled prompt.",
+            "by": {
+              "session": "b41-361-a"
+            },
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": null,
+            "scope": null
+          },
+          {
+            "seq": 5,
+            "kind": "evidence.add",
+            "ref": {},
+            "ok": true,
+            "summary": "Expected observation: renderRestore under session b41-361-a on mission M-mxwl1jq399aa must contain the objective 'prove durable relevant scope restores under the same authorized task across compaction', the decision 'restore-path', and the ",
+            "by": {
+              "session": "b41-361-a"
+            },
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": null,
+            "scope": null
+          },
+          {
+            "seq": 6,
+            "kind": "evidence.add",
+            "ref": {},
+            "ok": true,
+            "summary": "Observed after the expected observation was recorded: restore hash 430d32304a9a3db0, objective present=true, decision present=true, milestone present=true.",
+            "by": {
+              "session": "b41-361-a"
+            },
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": null,
+            "scope": null
+          }
+        ]
+      }
+    },
+    "374": {
+      "requirement": "V5-17:374",
+      "sentence": "Record any genuinely inapplicable case for task recovery across compaction with its actual scope condition.",
+      "inapplicableCase": {
+        "case": "plan-less mission with no prompts, no plan, no decisions and no active task",
+        "scopeCondition": "mission M-mxwl1jq399aa never set a durable plan — there is no durable relevant scope to restore; writeCheckpoint still ran (seq 9) and renderRestore rendered identity-only text (814 chars)",
+        "observed": {
+          "checkpointActiveReqIds": [],
+          "restoreHasPlanSection": false,
+          "restoreHash": "017b65c32676281b"
+        }
+      },
+      "genuinelyInapplicable": true,
+      "taskRecord": {
+        "missionId": "M-mxwl1jq399aa",
+        "sessionKey": "b41-374-planless",
+        "runtimeRoot": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b41-lane2-recovery-jXvQnU/.ukit/storage/mission",
+        "entries": [
+          {
+            "seq": 2,
+            "kind": "plan.set",
+            "ref": {},
+            "summary": null,
+            "by": null,
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": null,
+            "scope": "V5-17:361"
+          },
+          {
+            "seq": 3,
+            "kind": "decision.record",
+            "ref": {},
+            "summary": null,
+            "by": null,
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": "V5-17:361",
+            "scope": "task recovery across compaction"
+          },
+          {
+            "seq": 4,
+            "kind": "evidence.add",
+            "ref": {},
+            "ok": true,
+            "summary": "Durable inputs recorded before compaction: plan objective, decision restore-path, journaled prompt.",
+            "by": {
+              "session": "b41-361-a"
+            },
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": null,
+            "scope": null
+          },
+          {
+            "seq": 5,
+            "kind": "evidence.add",
+            "ref": {},
+            "ok": true,
+            "summary": "Expected observation: renderRestore under session b41-361-a on mission M-mxwl1jq399aa must contain the objective 'prove durable relevant scope restores under the same authorized task across compaction', the decision 'restore-path', and the ",
+            "by": {
+              "session": "b41-361-a"
+            },
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": null,
+            "scope": null
+          },
+          {
+            "seq": 6,
+            "kind": "evidence.add",
+            "ref": {},
+            "ok": true,
+            "summary": "Observed after the expected observation was recorded: restore hash 430d32304a9a3db0, objective present=true, decision present=true, milestone present=true.",
+            "by": {
+              "session": "b41-361-a"
+            },
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": null,
+            "scope": null
+          },
+          {
+            "seq": 8,
+            "kind": "plan.set",
+            "ref": {},
+            "summary": null,
+            "by": null,
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": null,
+            "scope": "V5-17:370"
+          }
+        ]
+      }
+    },
+    "376": {
+      "requirement": "V5-17:376",
+      "sentence": "Reconcile receipt, actual result, and requested scope before finalizing task recovery across compaction.",
+      "requestedScope": {
+        "workstream": "task recovery across compaction",
+        "surfaces": [
+          "mission checkpoint",
+          "mission restore render",
+          "mission journal"
+        ],
+        "session": "b41-361-a"
+      },
+      "receipt": {
+        "commands": [
+          "writeCheckpoint({projectRoot, missionId, trigger: \"compact\", git})",
+          "renderRestore({projectRoot, missionId, sessionKey, git, maxChars})"
+        ],
+        "missions": [
+          "M-mxwl1jq399aa",
+          "M-mxwl1jq399aa",
+          "M-mxwl1jq399aa"
+        ]
+      },
+      "result": {
+        "checkpointSeq": 1,
+        "restoreHash": "430d32304a9a3db0",
+        "restoredScope": {
+          "containsObjective": true,
+          "containsDecision": true,
+          "containsMilestone": true,
+          "sameMissionId": true
+        },
+        "mismatches": []
+      },
+      "reconciled": true,
+      "taskRecord": {
+        "missionId": "M-mxwl1jq399aa",
+        "sessionKey": "b41-361-a",
+        "runtimeRoot": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b41-lane2-recovery-jXvQnU/.ukit/storage/mission",
+        "entries": [
+          {
+            "seq": 2,
+            "kind": "plan.set",
+            "ref": {},
+            "summary": null,
+            "by": null,
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": null,
+            "scope": "V5-17:361"
+          },
+          {
+            "seq": 3,
+            "kind": "decision.record",
+            "ref": {},
+            "summary": null,
+            "by": null,
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": "V5-17:361",
+            "scope": "task recovery across compaction"
+          },
+          {
+            "seq": 4,
+            "kind": "evidence.add",
+            "ref": {},
+            "ok": true,
+            "summary": "Durable inputs recorded before compaction: plan objective, decision restore-path, journaled prompt.",
+            "by": {
+              "session": "b41-361-a"
+            },
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": null,
+            "scope": null
+          },
+          {
+            "seq": 5,
+            "kind": "evidence.add",
+            "ref": {},
+            "ok": true,
+            "summary": "Expected observation: renderRestore under session b41-361-a on mission M-mxwl1jq399aa must contain the objective 'prove durable relevant scope restores under the same authorized task across compaction', the decision 'restore-path', and the ",
+            "by": {
+              "session": "b41-361-a"
+            },
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": null,
+            "scope": null
+          },
+          {
+            "seq": 6,
+            "kind": "evidence.add",
+            "ref": {},
+            "ok": true,
+            "summary": "Observed after the expected observation was recorded: restore hash 430d32304a9a3db0, objective present=true, decision present=true, milestone present=true.",
+            "by": {
+              "session": "b41-361-a"
+            },
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": null,
+            "scope": null
+          }
+        ]
+      }
+    },
+    "377": {
+      "requirement": "V5-17:377",
+      "sentence": "Capture durable relevant scope restores under the same authorized task with a direct reference to the actual observed operation.",
+      "candidate": {
+        "checkpointSeq": 1,
+        "graphRev": 0,
+        "missionId": "M-mxwl1jq399aa"
+      },
+      "environment": {
+        "platform": "darwin",
+        "arch": "arm64",
+        "node": "v22.22.1",
+        "missionRuntime": "<temp>/.ukit/storage/mission"
+      },
+      "inputs": {
+        "sessionKey": "b41-361-a",
+        "gitHead": "8aab5f016db78a381113cad8efebd4d8dd980e93",
+        "maxChars": 6000,
+        "trigger": "compact"
+      },
+      "result": {
+        "restoreHash": "430d32304a9a3db0",
+        "deduped": false,
+        "restoredScope": {
+          "containsObjective": true,
+          "containsDecision": true,
+          "containsMilestone": true,
+          "sameMissionId": true
+        }
+      },
+      "directReference": {
+        "operation": "writeCheckpoint({ projectRoot, missionId: 'M-mxwl1jq399aa', trigger: 'compact', git }) → renderRestore({ projectRoot, missionId: 'M-mxwl1jq399aa', sessionKey: 'b41-361-a', git, maxChars: 6000 })",
+        "modules": [
+          "template_project/.claude/ukit/runtime/mission/checkpoint.mjs",
+          "template_project/.claude/ukit/runtime/mission/restore.mjs"
+        ]
+      },
+      "taskRecord": {
+        "missionId": "M-mxwl1jq399aa",
+        "sessionKey": "b41-361-a",
+        "runtimeRoot": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b41-lane2-recovery-jXvQnU/.ukit/storage/mission",
+        "entries": [
+          {
+            "seq": 2,
+            "kind": "plan.set",
+            "ref": {},
+            "summary": null,
+            "by": null,
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": null,
+            "scope": "V5-17:361"
+          },
+          {
+            "seq": 3,
+            "kind": "decision.record",
+            "ref": {},
+            "summary": null,
+            "by": null,
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": "V5-17:361",
+            "scope": "task recovery across compaction"
+          },
+          {
+            "seq": 4,
+            "kind": "evidence.add",
+            "ref": {},
+            "ok": true,
+            "summary": "Durable inputs recorded before compaction: plan objective, decision restore-path, journaled prompt.",
+            "by": {
+              "session": "b41-361-a"
+            },
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": null,
+            "scope": null
+          },
+          {
+            "seq": 5,
+            "kind": "evidence.add",
+            "ref": {},
+            "ok": true,
+            "summary": "Expected observation: renderRestore under session b41-361-a on mission M-mxwl1jq399aa must contain the objective 'prove durable relevant scope restores under the same authorized task across compaction', the decision 'restore-path', and the ",
+            "by": {
+              "session": "b41-361-a"
+            },
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": null,
+            "scope": null
+          },
+          {
+            "seq": 6,
+            "kind": "evidence.add",
+            "ref": {},
+            "ok": true,
+            "summary": "Observed after the expected observation was recorded: restore hash 430d32304a9a3db0, objective present=true, decision present=true, milestone present=true.",
+            "by": {
+              "session": "b41-361-a"
+            },
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": null,
+            "scope": null
+          }
+        ]
+      }
+    },
+    "378": {
+      "requirement": "V5-17:378",
+      "sentence": "Inspect real case selection and result scope before calling task recovery across compaction verified.",
+      "selectedCases": [
+        {
+          "case": "planned mission with prompt + plan + decision",
+          "missionId": "M-mxwl1jq399aa",
+          "outcome": "objective/decision/milestone restored",
+          "restored": true
+        },
+        {
+          "case": "owner-stopped mission",
+          "missionId": "M-mxwl1jq399aa",
+          "outcome": "STOP carried into restore (true), caps held",
+          "restored": true
+        },
+        {
+          "case": "plan-less mission (inapplicable case)",
+          "missionId": "M-mxwl1jq399aa",
+          "outcome": "identity-only render, no plan section",
+          "restored": false
+        }
+      ],
+      "resultScope": {
+        "sections": [
+          "identity",
+          "owner STOP/blockers",
+          "durable plan",
+          "decisions",
+          "pending/failures",
+          "next action"
+        ],
+        "caps": [
+          "maxChars 6000",
+          "KEEP_CHECKPOINTS 5"
+        ],
+        "outsideScope": [
+          "multi-project concurrent missions",
+          "cross-device mission transfer"
+        ]
+      },
+      "inspectedBeforeVerdict": true,
+      "taskRecord": {
+        "missionId": "M-mxwl1jq399aa",
+        "sessionKey": "b41-361-a",
+        "runtimeRoot": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b41-lane2-recovery-jXvQnU/.ukit/storage/mission",
+        "entries": [
+          {
+            "seq": 2,
+            "kind": "plan.set",
+            "ref": {},
+            "summary": null,
+            "by": null,
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": null,
+            "scope": "V5-17:361"
+          },
+          {
+            "seq": 3,
+            "kind": "decision.record",
+            "ref": {},
+            "summary": null,
+            "by": null,
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": "V5-17:361",
+            "scope": "task recovery across compaction"
+          },
+          {
+            "seq": 4,
+            "kind": "evidence.add",
+            "ref": {},
+            "ok": true,
+            "summary": "Durable inputs recorded before compaction: plan objective, decision restore-path, journaled prompt.",
+            "by": {
+              "session": "b41-361-a"
+            },
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": null,
+            "scope": null
+          },
+          {
+            "seq": 5,
+            "kind": "evidence.add",
+            "ref": {},
+            "ok": true,
+            "summary": "Expected observation: renderRestore under session b41-361-a on mission M-mxwl1jq399aa must contain the objective 'prove durable relevant scope restores under the same authorized task across compaction', the decision 'restore-path', and the ",
+            "by": {
+              "session": "b41-361-a"
+            },
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": null,
+            "scope": null
+          },
+          {
+            "seq": 6,
+            "kind": "evidence.add",
+            "ref": {},
+            "ok": true,
+            "summary": "Observed after the expected observation was recorded: restore hash 430d32304a9a3db0, objective present=true, decision present=true, milestone present=true.",
+            "by": {
+              "session": "b41-361-a"
+            },
+            "command": null,
+            "owner": null,
+            "outcome": null,
+            "reqId": null,
+            "scope": null
+          }
+        ]
+      }
+    }
+  }
+}

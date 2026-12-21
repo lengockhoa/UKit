@@ -1,0 +1,38 @@
+{
+  "item": "V5-14:308",
+  "workstream": "V5-14",
+  "sentence": "Capture owner can select in one simple interaction where supported with a direct reference to the actual observed operation.",
+  "recordedAt": "2026-12-21T02:07:46.665Z",
+  "surface": "src/cli/commands/feedback.js runFeedback (canonical manual append)",
+  "observedOperation": {
+    "requestKey": "rk-308",
+    "targetFile": "src/observed-op.js",
+    "taskType": "feature",
+    "executionMode": "ask",
+    "rescueMode": "manual-route-override"
+  },
+  "selection": {
+    "interactions": 1,
+    "supported": true,
+    "directReference": "src/observed-op.js",
+    "stdout": "feedback recorded",
+    "exitCode": 0,
+    "argv": [
+      "this pick was wrong",
+      "--target",
+      "src/observed-op.js"
+    ]
+  },
+  "unsupportedCase": {
+    "interactions": 1,
+    "observedOperationOnDisk": false,
+    "targetFileRecorded": null,
+    "stdout": "feedback recorded"
+  },
+  "derivedConfirmation": {
+    "rescue": 1,
+    "re-route": 0,
+    "repeat-stall": 0,
+    "user-correction": 1
+  }
+}

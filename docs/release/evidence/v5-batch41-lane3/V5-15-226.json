@@ -1,0 +1,21 @@
+{
+  "item": "V5-15:226",
+  "workstream": "V5-15",
+  "sentence": "Record external or other-project state only where relevant to a verified boundary.",
+  "recordedAt": "2026-12-21T02:07:46.669Z",
+  "surface": "src/diagnostics/feedbackEvents.js collectFeedbackEvents(projectRoot) scoping",
+  "verifiedBoundary": {
+    "name": "projectRoot scoping",
+    "observed": {
+      "ownRescueDetail": "own-project",
+      "otherProjectEventsInA": 0,
+      "otherProjectFingerprintInADerivedArtifact": 0,
+      "rootsDistinctRealPaths": true
+    }
+  },
+  "externalState": {
+    "otherProjectRootRecorded": false,
+    "otherProjectTelemetryInArtifact": 0
+  },
+  "relevanceRule": "the other-project root was driven only to verify the projectRoot boundary: its rescue event was counted in its own root, but its path and telemetry are excluded from this artifact because they are relevant only to the boundary claim, not to this project evidence"
+}

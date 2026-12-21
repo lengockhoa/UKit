@@ -1,0 +1,31 @@
+{
+  "item": "V5-14:374",
+  "workstream": "V5-14",
+  "sentence": "Record any genuinely inapplicable case for permission wait and independent progress with its actual scope condition.",
+  "recordedAt": "2026-12-21T02:07:46.682Z",
+  "surface": "src/cli/commands/feedback.js runFeedback + src/diagnostics/feedbackEvents.js collectFeedbackEvents",
+  "inapplicableCases": [
+    {
+      "case": "permission wait and independent progress — a permission-gated wait",
+      "scopeCondition": "runFeedback records the owner label directly from plain argv (no approval/permission gate exists in the driven path); the derived collector completes independently in the same drive",
+      "observed": {
+        "argv": [
+          "progress without waiting"
+        ],
+        "exitCode": 0,
+        "stdout": "feedback recorded",
+        "driveWallMs": 3,
+        "collectorCompletedWithoutWaiting": true,
+        "derivedByKind": {
+          "rescue": 1,
+          "re-route": 0,
+          "repeat-stall": 0,
+          "user-correction": 1
+        },
+        "canonicalRows": 1
+      },
+      "verdict": "inapplicable"
+    }
+  ],
+  "note": "recorded with its actual scope condition: this lane has no permission-wait surface, so the case is recorded as genuinely inapplicable rather than claimed as a pass"
+}

@@ -1,0 +1,30 @@
+{
+  "workstream": "V5-16 canonical transition and cleanup",
+  "materialInputChange": {
+    "what": "packaged manifest now pins different binary bytes for the host key (new candidate before final integration)",
+    "shaBefore": "64b6221b033dec02d4596ab2d9b4754dacc3b8da0f82d0a9b30d18d5d6d2151c",
+    "shaAfter": "ec5048ed8df7c98686c0e5571ec13179acfdf1df0e6dcde66fed84dabe1c26c8",
+    "shaEqualsChangedInput": true,
+    "packagedVersionAfter": "9.9.9-material-change"
+  },
+  "reevaluation": {
+    "reusedPreChangeResult": false,
+    "liveImplementationAfter": {
+      "source": "installed",
+      "ok": true,
+      "sha": "ec5048ed8df7c98686c0e5571ec13179acfdf1df0e6dcde66fed84dabe1c26c8"
+    },
+    "validatedAgainstChangedInputs": true
+  },
+  "noSupersededActiveFallbackAfterChange": {
+    "disabledEnvResolvesOk": false,
+    "singleResolvedSource": "installed"
+  },
+  "batchPlannerReevaluation": {
+    "inventoryFilesBefore": 1,
+    "inventoryFilesAfter": 2,
+    "rePlannedAndVerified": true
+  },
+  "commit": "8aab5f016db78a381113cad8efebd4d8dd980e93",
+  "recordedAt": "2026-12-21T02:08:30.448Z"
+}

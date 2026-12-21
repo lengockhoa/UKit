@@ -1,0 +1,46 @@
+{
+  "workstream": "V5-16 canonical transition and cleanup",
+  "candidate": {
+    "bin": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/b41r354-runtime-hFwRZo/.claude/ukit/native/ukit-native",
+    "source": "installed",
+    "prebuildKey": "darwin-arm64",
+    "version": "5.2.81"
+  },
+  "environment": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v22.22.1",
+    "prebuildKey": "darwin-arm64",
+    "nativeDir": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/b41r354-runtime-hFwRZo/.claude/ukit/native"
+  },
+  "inputs": {
+    "root": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/b41r354-fixture-s40I4h",
+    "relPaths": [
+      "src/lib.rs",
+      "src/parser.rs",
+      "tests/api.rs"
+    ]
+  },
+  "result": {
+    "ok": true,
+    "hashed": {
+      "src/lib.rs": "7f9f9a0bd3cca0e3e79d2e19fed4b4c64311f98b650c088f8ad484ff929c78cc",
+      "src/parser.rs": "a7f1d66fcb771104dfa0443d78b63c07b69a9f08f9dff7d7d6beb9ae13d3857e",
+      "tests/api.rs": "277adeda9c64e2691cc747fa151f6d67b4eba92040ad2f200c0fa771aa41faf4"
+    },
+    "matchesNodeSideSha": true
+  },
+  "noSupersededActiveFallback": {
+    "disabledEnvResolvesOk": false,
+    "singleResolvedSource": "installed",
+    "traceNewNativeReplacement": "none"
+  },
+  "observedOperation": {
+    "operation": "nativeHashFiles over 3 fixture files through resolveNativeBackend(source=installed)",
+    "reference": "src/native/prebuilds.js installNativePrebuild + template_project/.claude/ukit/index/lib/native.mjs",
+    "traceArtifact": "native-rust-trace.json",
+    "commandTrace": "node scripts/bench/native-rust-trace.mjs --skip-bench --runs 3"
+  },
+  "commit": "8aab5f016db78a381113cad8efebd4d8dd980e93",
+  "recordedAt": "2026-12-21T02:08:30.125Z"
+}

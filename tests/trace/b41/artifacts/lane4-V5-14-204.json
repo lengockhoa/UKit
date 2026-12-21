@@ -1,0 +1,14 @@
+{
+  "item": "V5-14:204",
+  "commit": "8aab5f016db78a381113cad8efebd4d8dd980e93",
+  "recommendationToActionMs": {
+    "default": 4,
+    "canary": 1,
+    "childEmit": [
+      2,
+      2,
+      3
+    ]
+  },
+  "actionRow": "measured"
+}

@@ -1,0 +1,70 @@
+{
+  "item": "V5-14:414",
+  "workstream": "V5-14",
+  "sentence": "Record the expected observation for scope, performance, and evidence before inspecting its output.",
+  "recordedAt": "2026-12-21T02:07:46.655Z",
+  "surface": "src/diagnostics/feedbackEvents.js collectFeedbackEvents over a seeded route-audit.json",
+  "expected": {
+    "item": "V5-14:414",
+    "workstream": "V5-14",
+    "sentence": "Record the expected observation for scope, performance, and evidence before inspecting its output.",
+    "recordedAt": "2026-12-21T02:07:46.654Z",
+    "surface": "pre-registered before inspecting output — src/diagnostics/feedbackEvents.js collectFeedbackEvents over a seeded route-audit.json",
+    "scope": {
+      "writable": [
+        ".ukit/storage/learning/feedback-events.json"
+      ],
+      "readOnly": [
+        ".ukit/storage/cache/route-audit.json"
+      ]
+    },
+    "performance": {
+      "ledgersScannedUpperBound": 0,
+      "byKindVocabulary": [
+        "re-route",
+        "repeat-stall",
+        "rescue",
+        "user-correction"
+      ]
+    },
+    "evidence": {
+      "artifact": ".ukit/storage/learning/feedback-events.json",
+      "expectedByKind": {
+        "rescue": 1,
+        "re-route": 0,
+        "repeat-stall": 0,
+        "user-correction": 0
+      }
+    },
+    "actual": null
+  },
+  "actual": {
+    "filesTouched": [
+      ".ukit/storage/learning",
+      ".ukit/storage/learning/feedback-events.json"
+    ],
+    "auditBytesUnchanged": true,
+    "wallMs": 1,
+    "ledgersScanned": 0,
+    "byKind": {
+      "rescue": 1,
+      "re-route": 0,
+      "repeat-stall": 0,
+      "user-correction": 0
+    },
+    "byKindVocabulary": [
+      "re-route",
+      "repeat-stall",
+      "rescue",
+      "user-correction"
+    ],
+    "artifactParsed": true
+  },
+  "inspectedAfterRegistration": true,
+  "match": {
+    "scope": true,
+    "performance": true,
+    "evidence": true,
+    "overall": true
+  }
+}

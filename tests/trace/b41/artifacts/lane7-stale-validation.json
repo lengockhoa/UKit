@@ -1,0 +1,152 @@
+{
+  "fairness": {
+    "fair": true,
+    "reasons": []
+  },
+  "time": {
+    "status": "measured",
+    "claim": "stale decision validation K times: lease invalidation vs cache-epoch close",
+    "result": {
+      "verdict": "faster",
+      "deltaPct": -85.4,
+      "baselineMs": 1.073354000000002,
+      "candidateMs": 0.1571669999999994,
+      "baselineRef": "op:b41-lane7-lease-invalidate",
+      "candidateRef": "op:b41-lane7-epoch-close",
+      "reasons": []
+    }
+  },
+  "medians": {
+    "invalidate": 1.073354000000002,
+    "epoch": 0.1571669999999994
+  },
+  "repeatedWork": {
+    "status": "measured",
+    "gate": "repeated-work",
+    "claim": "lease/epoch record work per stale-validation primitive",
+    "rows": [
+      {
+        "op": "applied",
+        "baseline": 0,
+        "candidate": 0,
+        "delta": 0
+      },
+      {
+        "op": "decideAcceptanceCalls",
+        "baseline": 0,
+        "candidate": 0,
+        "delta": 0
+      },
+      {
+        "op": "decideCalls",
+        "baseline": 0,
+        "candidate": 0,
+        "delta": 0
+      },
+      {
+        "op": "epochChanges",
+        "baseline": 0,
+        "candidate": 400,
+        "delta": 400
+      },
+      {
+        "op": "epochCreates",
+        "baseline": 0,
+        "candidate": 400,
+        "delta": 400
+      },
+      {
+        "op": "gatewayCalls",
+        "baseline": 0,
+        "candidate": 0,
+        "delta": 0
+      },
+      {
+        "op": "leaseConsumes",
+        "baseline": 0,
+        "candidate": 0,
+        "delta": 0
+      },
+      {
+        "op": "leaseCreates",
+        "baseline": 400,
+        "candidate": 0,
+        "delta": -400
+      },
+      {
+        "op": "leaseInvalidations",
+        "baseline": 400,
+        "candidate": 0,
+        "delta": -400
+      },
+      {
+        "op": "refused",
+        "baseline": 0,
+        "candidate": 0,
+        "delta": 0
+      }
+    ],
+    "totals": {
+      "baseline": 800,
+      "candidate": 800
+    },
+    "verdict": "equal",
+    "baselineRef": "op:b41-lane7-lease-invalidate",
+    "candidateRef": "op:b41-lane7-epoch-close"
+  },
+  "leaseUnits": {
+    "boundedChoicesThrew": "TypeError",
+    "badUnitThrew": "TypeError",
+    "consumeExhaustedThrew": "TypeError",
+    "consumeInactiveThrew": "TypeError",
+    "unknownCodeThrew": "TypeError",
+    "invalidationCodesCount": 10,
+    "invalidate": {
+      "remaining": 0,
+      "codes": [
+        "new-input"
+      ],
+      "idempotentSameCodes": true,
+      "activeAfter": false
+    },
+    "codesIncludePhaseBoundary": true,
+    "epoch": {
+      "modes": [
+        "pre-lane",
+        "native-cache-safe",
+        "new-epoch"
+      ],
+      "sensitiveFields": [
+        "executionLane",
+        "executionModelRole",
+        "executionModelId",
+        "reasoningEffort"
+      ],
+      "preLane": {
+        "changeMode": "pre-lane",
+        "requiresPreflight": true,
+        "epoch": null,
+        "closedEpoch": null
+      },
+      "insensitive": {
+        "changeMode": "native-cache-safe",
+        "requiresPreflight": false,
+        "epochStatus": "open",
+        "closedEpoch": null
+      },
+      "sensitiveWithProof": {
+        "changeMode": "native-cache-safe",
+        "requiresPreflight": false,
+        "evidence": "ev-1",
+        "closedEpoch": null
+      },
+      "sensitiveWithoutProof": {
+        "changeMode": "new-epoch",
+        "requiresPreflight": true,
+        "closedStatus": "closed",
+        "nextParent": "ep-c",
+        "nextId": "ep-c:next"
+      }
+    }
+  }
+}

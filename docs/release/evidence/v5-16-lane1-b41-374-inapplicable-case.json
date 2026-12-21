@@ -1,0 +1,35 @@
+{
+  "workstream": "V5-16 prebuilt npm matrix",
+  "inapplicableCases": [
+    {
+      "case": "prebuilt npm matrix selection for a platform outside the 8 shipped targets",
+      "scopeCondition": "requested platform/arch (sunos/x86) is not among NATIVE_TARGETS, so prebuildKeyFor() returns null and no prebuilt artifact can be selected through npm consumption",
+      "evidence": {
+        "prebuildKeyForNull": true,
+        "driveStatus": "skipped",
+        "driveReason": "unsupported-platform",
+        "shippedTargets": [
+          "darwin-arm64",
+          "darwin-x64",
+          "linux-x64-gnu",
+          "linux-arm64-gnu",
+          "linux-x64-musl",
+          "linux-arm64-musl",
+          "win32-x64",
+          "win32-arm64"
+        ]
+      }
+    },
+    {
+      "case": "prebuilt npm matrix selection against a package root that does not exist",
+      "scopeCondition": "packageRoot is not a directory, so there is no packed prebuilds/manifest.json for the matrix to consume (no npm-consumption surface applies)",
+      "evidence": {
+        "driveStatus": "skipped",
+        "driveReason": "package-root-invalid",
+        "packageRootExisted": false
+      }
+    }
+  ],
+  "commit": "8aab5f016db78a381113cad8efebd4d8dd980e93",
+  "recordedAt": "2026-12-21T02:07:53.541Z"
+}

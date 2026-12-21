@@ -1,0 +1,76 @@
+{
+  "workstream": "V5-16 missing target and failure diagnosis",
+  "workload": {
+    "files": 10,
+    "bytes": 6595,
+    "backend": "darwin-arm64",
+    "nativeDirRelative": ".claude/ukit/native"
+  },
+  "comparison": {
+    "kind": "baseline vs candidate at equivalent workload (same 10 files)",
+    "baseline": {
+      "operationRef": "js-reference-sha256-over-10-fixture-files",
+      "wallMs": 0,
+      "cpuUserMs": 0.125,
+      "cpuSystemMs": 0.089,
+      "peakRssBytes": 64651264
+    },
+    "candidate": {
+      "operationRef": "installed-native-hash-over-10-fixture-files",
+      "wallMs": 149,
+      "cpuUserMs": 1.809,
+      "cpuSystemMs": 0.658,
+      "peakRssBytes": 64733184
+    },
+    "resourceClaim": {
+      "status": "measured",
+      "gate": "resource-usage",
+      "claim": "hashing the same 10 fixture files",
+      "metrics": [
+        {
+          "metric": "peakRssBytes",
+          "baseline": 64651264,
+          "candidate": 64733184,
+          "deltaPct": 0.1,
+          "direction": "higher"
+        },
+        {
+          "metric": "cpuUserMs",
+          "baseline": 0.125,
+          "candidate": 1.809,
+          "deltaPct": 1347.2,
+          "direction": "higher"
+        },
+        {
+          "metric": "cpuSystemMs",
+          "baseline": 0.089,
+          "candidate": 0.658,
+          "deltaPct": 639.3,
+          "direction": "higher"
+        }
+      ],
+      "baselineRef": "js-reference-sha256-over-10-fixture-files",
+      "candidateRef": "installed-native-hash-over-10-fixture-files"
+    }
+  },
+  "intendedVsObserved": {
+    "kind": "failure-diagnosis skip path vs real install path over the same package shapes",
+    "skipPath": {
+      "reason": "prebuild-missing",
+      "wallMs": 1
+    },
+    "installPath": {
+      "status": "installed",
+      "wallMs": 2
+    }
+  },
+  "parityBench": {
+    "artifact": "native-parity-baseline.json",
+    "nativeStatus": "measured",
+    "parity": {
+      "identical": true
+    }
+  },
+  "commit": "8aab5f016db78a381113cad8efebd4d8dd980e93",
+  "recordedAt": "2026-12-21T02:07:52.622Z"
+}

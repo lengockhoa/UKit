@@ -1,0 +1,12 @@
+{
+  "item": "V5-14:155",
+  "commit": "8aab5f016db78a381113cad8efebd4d8dd980e93",
+  "decision": "ledger-only-lane",
+  "grantApplicability": {
+    "off": 0,
+    "default": 1,
+    "canary": 2
+  },
+  "resourceClaim": "measured",
+  "repeatedWork": "more-duplicate-work"
+}

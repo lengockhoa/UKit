@@ -1,0 +1,52 @@
+{
+  "item": "V5-14:259",
+  "workstream": "V5-14",
+  "sentence": "Distinguish supported live observation from controlled replay when reporting effective selection follows the actual governing source.",
+  "recordedAt": "2026-12-21T02:07:46.650Z",
+  "surface": "src/diagnostics/feedbackEvents.js collectFeedbackEvents (gate feedbackEnabled reads .ukit/storage/config.json)",
+  "governingSource": ".ukit/storage/config.json learning.feedback.enabled, read from disk at run time",
+  "observations": [
+    {
+      "mode": "live",
+      "setup": "live root, config learning.feedback.enabled=true",
+      "observed": {
+        "byKind": {
+          "rescue": 1,
+          "re-route": 0,
+          "repeat-stall": 0,
+          "user-correction": 0
+        },
+        "auditRowsScanned": 1
+      }
+    },
+    {
+      "mode": "live",
+      "setup": "live root, config learning.feedback.enabled=false (flipped on disk between runs)",
+      "observed": {
+        "events": 0,
+        "auditRowsScanned": 0
+      }
+    },
+    {
+      "mode": "replay",
+      "setup": "byte-frozen route-audit.json replayed into a fresh root, enabled=true",
+      "observed": {
+        "byKind": {
+          "rescue": 1,
+          "re-route": 0,
+          "repeat-stall": 0,
+          "user-correction": 0
+        }
+      }
+    },
+    {
+      "mode": "replay",
+      "setup": "same frozen telemetry, enabled=false",
+      "observed": {
+        "events": 0
+      }
+    }
+  ],
+  "distinction": "live drives ran against the live root while its config file was really flipped between runs; replay drives ran against a byte-frozen copy of the live telemetry in a different root — both modes select identically under the same governing source, so the selection follows the config source and not the drive mode",
+  "selectionFollowsGoverningSource": true
+}

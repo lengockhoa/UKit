@@ -1,0 +1,97 @@
+{
+  "item": "V5-15:368",
+  "workstream": "V5-15",
+  "sentence": "Record the expected observation for authorized alternatives and waits before inspecting its output.",
+  "recordedAt": "2026-12-21T02:07:46.668Z",
+  "surface": "src/cli/commands/feedback.js runFeedback (--help / direct record / --list alternatives + deadline-bounded inline outcome flush)",
+  "expected": {
+    "item": "V5-15:368",
+    "workstream": "V5-15",
+    "sentence": "Record the expected observation for authorized alternatives and waits before inspecting its output.",
+    "recordedAt": "2026-12-21T02:07:46.661Z",
+    "surface": "pre-registered before inspecting output — src/cli/commands/feedback.js runFeedback",
+    "authorizedAlternatives": [
+      {
+        "alternative": "usage answer",
+        "argv": [
+          "--help"
+        ],
+        "expected": {
+          "stdoutIncludes": "Usage: ukit feedback",
+          "exitCode": 0,
+          "canonicalRows": 0
+        }
+      },
+      {
+        "alternative": "direct record",
+        "argv": [
+          "authorized alternative label",
+          "--target",
+          "src/lane3-fixture.js"
+        ],
+        "expected": {
+          "stdout": "feedback recorded",
+          "exitCode": 0,
+          "canonicalRows": 1,
+          "outcomeRecords": 1
+        }
+      },
+      {
+        "alternative": "list read",
+        "argv": [
+          "--list"
+        ],
+        "expected": {
+          "stdoutIncludes": "feedback-events",
+          "exitCode": 0,
+          "canonicalRows": 0
+        }
+      }
+    ],
+    "waits": {
+      "outcomeFlush": "inline, deadline-bounded (OUTCOME_FLUSH_DEADLINE_MS = 1000)",
+      "expectedBoundMs": 1000
+    },
+    "actual": null
+  },
+  "actual": {
+    "alternatives": [
+      {
+        "alternative": "usage answer",
+        "observed": {
+          "stdoutIncludes": "Usage: ukit feedback",
+          "exitCode": 0
+        }
+      },
+      {
+        "alternative": "direct record",
+        "observed": {
+          "stdout": "feedback recorded",
+          "exitCode": 0,
+          "wallMs": 6
+        }
+      },
+      {
+        "alternative": "list read",
+        "observed": {
+          "stdoutIncludes": "feedback-events",
+          "exitCode": 0
+        }
+      }
+    ],
+    "waits": {
+      "outcomeFlushObservedMs": 6,
+      "inlineDeadlineMs": 1000
+    },
+    "canonicalRowsTotal": 1,
+    "outcomeRecords": 1
+  },
+  "inspectedAfterRegistration": true,
+  "match": {
+    "usageAnswer": true,
+    "directRecord": true,
+    "listRead": true,
+    "waits": true,
+    "overall": true
+  }
+}

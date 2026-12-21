@@ -1,0 +1,61 @@
+{
+  "item": "V5-14:237",
+  "workstream": "V5-14",
+  "sentence": "Keep enough exact evidence for another authorized session to continue complete four-case acceptance from current state.",
+  "recordedAt": "2026-12-21T02:07:46.645Z",
+  "surface": "src/cli/commands/feedback.js runFeedback + src/diagnostics/feedbackEvents.js collectFeedbackEvents",
+  "fourCases": [
+    {
+      "case": "rescue",
+      "input": "route-audit.json entry with rescueMode=fallback-lane",
+      "reproduce": "collectFeedbackEvents(projectRoot) over .ukit/storage/cache/route-audit.json",
+      "observed": "fallback-lane",
+      "verified": true
+    },
+    {
+      "case": "re-route",
+      "input": "consecutive same-fingerprint entries, executionMode bypass→ask",
+      "reproduce": "collectFeedbackEvents(projectRoot)",
+      "observed": "bypass→ask",
+      "verified": true
+    },
+    {
+      "case": "repeat-stall",
+      "input": "repeatCount=3 audit row + exec-ledger L-237-stall.json writeSucceeded=false",
+      "reproduce": "collectFeedbackEvents(projectRoot) over .ukit/storage/cache/exec-ledger/",
+      "observed": "repeatCount=3",
+      "verified": true
+    },
+    {
+      "case": "user-correction",
+      "input": "runFeedback argv ['route picked the wrong file', '--target', 'src/lane3-fixture.js']",
+      "reproduce": "ukit feedback \"<text>\" --target <file>",
+      "observed": "feedback recorded + canonical jsonl row",
+      "verified": true
+    }
+  ],
+  "currentState": {
+    "canonicalRows": 1,
+    "canonicalRowText": "route picked the wrong file",
+    "canonicalRowTarget": "src/lane3-fixture.js",
+    "byKind": {
+      "rescue": 1,
+      "re-route": 1,
+      "repeat-stall": 1,
+      "user-correction": 1
+    },
+    "derivedArtifact": ".ukit/storage/learning/feedback-events.json",
+    "exitCode": 0
+  },
+  "diskOnlyReproduction": {
+    "source": "unchanged temp project root on disk (no shared in-memory state)",
+    "byKind": {
+      "rescue": 1,
+      "re-route": 1,
+      "repeat-stall": 1,
+      "user-correction": 1
+    },
+    "eventsIdentical": true
+  },
+  "continuable": true
+}
