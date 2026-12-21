@@ -421,7 +421,10 @@
     "r406": "test:tests/trace/b43/lane1-memory-evidence-b.test.js#it(rowTitle('V5-10:166'",
     "r407": "doc:docs/release/evidence/v5-batch43-closures.json",
     "r408": "test:tests/trace/b43/lane1-memory-evidence-b.test.js#it(rowTitle('V5-10:241'",
-    "r409": "test:tests/trace/b43/lane1-memory-evidence-b.test.js#it(rowTitle('V5-10:381'"
+    "r409": "test:tests/trace/b43/lane1-memory-evidence-b.test.js#it(rowTitle('V5-10:381'",
+    "r410": "test:tests/trace/b44/lane1-evidence-b.test.js#it(rowTitle('V5-10:421'",
+    "r411": "doc:docs/release/evidence/v5-batch44-closures.json",
+    "r412": "test:tests/trace/b44/lane1-evidence-b.test.js#it(rowTitle('V5-10:441'"
   },
   "requirements": [
     {"id":"001","textSha":"33b1f854b9ba9200","status":"partial","evidence":["r294"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -844,7 +847,7 @@
     {"id":"418","textSha":"171b562871dca2bd","status":"done","evidence":["r159"],"gap":""},
     {"id":"419","textSha":"61b77c9eb36f6d1b","status":"partial","evidence":[],"gap":"no test labels live observation vs controlled replay for independent final claim audit"},
     {"id":"420","textSha":"656e6b05f7fe6889","status":"partial","evidence":[],"gap":"no benchmark compares time/resource effect for independent final claim audit against an equivalent workload"},
-    {"id":"421","textSha":"4d3209996d568dbe","status":"partial","evidence":["r294"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Verification evidence (test/run receipt) for the named property on the candidate.\""},
+    {"id":"421","textSha":"4d3209996d568dbe","status":"done","evidence":["r294","r410","r411"],"gap":""},
     {"id":"422","textSha":"9852f9f6c80d8126","status":"done","evidence":["r2","r12","r235"],"gap":""},
     {"id":"423","textSha":"6bf55e1c3287cb50","status":"partial","evidence":["r39","r161"],"gap":"no test runs worker/job evidence through the installed gate"},
     {"id":"424","textSha":"2631d75ba20d808f","status":"done","evidence":["r81","r199"],"gap":""},
@@ -864,7 +867,7 @@
     {"id":"438","textSha":"a4f4f912164bb835","status":"partial","evidence":[],"gap":"no test verifies logs/plans/predictions are not used in place of end-to-end installed evaluator evidence"},
     {"id":"439","textSha":"04a87af82bd1f3d9","status":"partial","evidence":[],"gap":"no test labels live observation vs controlled replay for end-to-end installed evaluator"},
     {"id":"440","textSha":"7574bd26b3036600","status":"partial","evidence":[],"gap":"no benchmark compares time/resource effect for end-to-end installed evaluator against an equivalent workload"},
-    {"id":"441","textSha":"f066dc562dd2feae","status":"partial","evidence":["r294"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Recorded end-to-end run through normal UKit entry points.\""},
+    {"id":"441","textSha":"f066dc562dd2feae","status":"done","evidence":["r294","r412","r411"],"gap":""},
     {"id":"442","textSha":"f91a5fc646fb714f","status":"partial","evidence":["r154","r229"],"gap":"no test binds each material V5-10 claim to evidence on the integrated result"},
     {"id":"443","textSha":"498d652e37c3a78f","status":"done","evidence":["r2","r81","r18","r277","r293","r291"],"gap":""},
     {"id":"444","textSha":"7bf5c31675bef2a1","status":"done","evidence":["r238","r300","r296"],"gap":""},

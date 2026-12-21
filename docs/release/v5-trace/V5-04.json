@@ -461,7 +461,11 @@
     "r446": "test:tests/trace/b43/lane6-measure-a.test.js#it(rowTitle('V5-04:084'",
     "r447": "test:tests/trace/b43/lane6-measure-b.test.js#it(rowTitle('V5-04:092'",
     "r448": "test:tests/trace/b43/lane6-measure-b.test.js#it(rowTitle('V5-04:161'",
-    "r449": "test:tests/trace/b43/lane6-measure-b.test.js#it(rowTitle('V5-04:256'"
+    "r449": "test:tests/trace/b43/lane6-measure-b.test.js#it(rowTitle('V5-04:256'",
+    "r450": "test:tests/trace/b44/lane1-evidence-a.test.js#it(rowTitle('V5-04:437'",
+    "r451": "doc:docs/release/evidence/v5-batch44-closures.json",
+    "r452": "test:tests/trace/b44/lane1-evidence-a.test.js#it(rowTitle('V5-04:438'",
+    "r453": "test:tests/trace/b44/lane1-evidence-a.test.js#it(rowTitle('V5-04:439'"
   },
   "requirements": [
     {"id":"001","textSha":"6d08341cfbd6e2c9","status":"partial","evidence":["r318"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -900,9 +904,9 @@
     {"id":"434","textSha":"03ae8bbec8550bb6","status":"done","evidence":["r318","r442","r438"],"gap":""},
     {"id":"435","textSha":"3e5ec72d5863ac1a","status":"done","evidence":["r318","r443","r438"],"gap":""},
     {"id":"436","textSha":"d8cb0719bf8a3033","status":"done","evidence":["r275"],"gap":""},
-    {"id":"437","textSha":"b495d3937538910b","status":"partial","evidence":["r318"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"recorded evidence (test run, capture, comparison or task-record entry) satisfying: Record the expected observation for comparable concurrency measurement before inspecting its output.\""},
-    {"id":"438","textSha":"34a01672c3432df8","status":"partial","evidence":["r318"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"recorded evidence (test run, capture, comparison or task-record entry) satisfying: Include preserved relevant behavior in the verification of comparable concurrency measurement.\""},
-    {"id":"439","textSha":"769f26c5ffe179f3","status":"partial","evidence":["r318"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"recorded evidence (test run, capture, comparison or task-record entry) satisfying: Verify that the chosen implementation of comparable concurrency measurement respects concrete project, owner, and operation limits.\""},
+    {"id":"437","textSha":"b495d3937538910b","status":"done","evidence":["r318","r450","r451"],"gap":""},
+    {"id":"438","textSha":"34a01672c3432df8","status":"done","evidence":["r318","r452","r451"],"gap":""},
+    {"id":"439","textSha":"769f26c5ffe179f3","status":"done","evidence":["r318","r453","r451"],"gap":""},
     {"id":"440","textSha":"72f706c647eb817d","status":"done","evidence":["r276"],"gap":""},
     {"id":"441","textSha":"627e42bc6a70d50d","status":"partial","evidence":["r2"],"gap":"A10 journey combines shared-contract/isolation/heavy; no single journey combining all V5-04 workstreams incl. cap/STOP/measurement"},
     {"id":"442","textSha":"147e86b19011dae8","status":"done","evidence":["r318","r411","r392"],"gap":""},

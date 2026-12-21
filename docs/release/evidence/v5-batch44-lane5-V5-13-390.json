@@ -1,0 +1,66 @@
+{
+  "row": "V5-13:390",
+  "batch": "b44",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Make the boundaries of platform, mode, configuration, and policy coverage explicit for no stale active copies survive user distribution.",
+  "textSha16": "e96b73ebb91d4a58",
+  "evidenceRef": "tests/trace/b44/helpers-lane5.js",
+  "recordedAt": "2026-12-21T14:30:30.620Z",
+  "boundaries": {
+    "platform": {
+      "supportedTargets": [
+        "darwin-arm64",
+        "darwin-x64",
+        "linux-x64-gnu",
+        "linux-arm64-gnu",
+        "linux-x64-musl",
+        "linux-arm64-musl",
+        "win32-x64",
+        "win32-arm64"
+      ],
+      "hostKey": "darwin-arm64",
+      "hostSupported": true,
+      "refusedPlatform": "unsupported-platform",
+      "refusedKey": null
+    },
+    "mode": {
+      "disabledReason": "disabled",
+      "loaderDisabledReason": "disabled",
+      "nativeOps": [
+        "discover",
+        "hash",
+        "grep",
+        "strip",
+        "impact"
+      ]
+    },
+    "configuration": {
+      "shippedProtocol": 1,
+      "requestedProtocol": 2,
+      "protocolRefusal": "protocol-mismatch",
+      "checksumRefusal": "checksum-mismatch"
+    },
+    "policy": {
+      "deadlineMs": 30000,
+      "extensions": 25,
+      "excludedDirs": 18,
+      "opsSurface": [
+        "discover",
+        "hash",
+        "grep",
+        "strip",
+        "impact"
+      ],
+      "unknownOpRefusal": "unknown-op"
+    },
+    "staleReplacement": {
+      "status": "installed",
+      "staleFilePath": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b44-lane5-OSBEPP/stale-consumer-Miwxux/.claude/ukit/native/ukit-native",
+      "staleShaBefore": "66d825dabdce34d9623e8fa4c37983c55f36a28e867e4bc737a69b2da0ce3528",
+      "shaAfter": "64b6221b033dec02d4596ab2d9b4754dacc3b8da0f82d0a9b30d18d5d6d2151c",
+      "staleGone": true,
+      "manifestAfterSha": "64b6221b033dec02d4596ab2d9b4754dacc3b8da0f82d0a9b30d18d5d6d2151c"
+    }
+  }
+}

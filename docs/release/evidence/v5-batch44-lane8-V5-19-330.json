@@ -1,0 +1,25 @@
+{
+  "lane": 8,
+  "batch": "b44",
+  "itemId": "V5-19:330",
+  "sentence": "Reconcile receipt, actual result, and requested scope before finalizing missing data and support truth.",
+  "textSha16": "efd0b28939ed740a",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-21T14:30:50.657Z",
+  "class": "live",
+  "drive": "usageProbeDrive (non-usage store reconcile)",
+  "receipt": {
+    "verdict": "no_data",
+    "verdict_reason": "no_usage_records"
+  },
+  "actualResult": {
+    "records_scanned": 7,
+    "seededRecords": 7
+  },
+  "requestedScope": {
+    "scan_limit": 200000,
+    "truncated": false
+  },
+  "reconciled": true,
+  "observedLatest": "5.2.83"
+}

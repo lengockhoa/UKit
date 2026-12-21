@@ -446,7 +446,9 @@
     "r431": "test:tests/trace/b42/lane4-measure-b.test.js#it(rowTitle('V5-08:132'",
     "r432": "test:tests/trace/b42/lane4-measure-b.test.js#it(rowTitle('V5-08:155'",
     "r433": "test:tests/trace/b42/lane4-measure-b.test.js#it(rowTitle('V5-08:193'",
-    "r434": "test:tests/trace/b42/lane4-measure-b.test.js#it(rowTitle('V5-08:216'"
+    "r434": "test:tests/trace/b42/lane4-measure-b.test.js#it(rowTitle('V5-08:216'",
+    "r435": "test:tests/trace/b44/lane4-lean-release-b.test.js#it(rowTitle('V5-08:121'",
+    "r436": "doc:docs/release/evidence/v5-batch44-closures.json"
   },
   "requirements": [
     {"id":"001","textSha":"ed0033fa3edf5dc6","status":"done","evidence":["r1","r426","r424"],"gap":""},
@@ -569,7 +571,7 @@
     {"id":"118","textSha":"0ce12d7a3d27129d","status":"done","evidence":["r98"],"gap":""},
     {"id":"119","textSha":"d98a2a2a6619eeac","status":"done","evidence":["r50"],"gap":""},
     {"id":"120","textSha":"511aef3bdbf093e0","status":"done","evidence":["r391","r389"],"gap":""},
-    {"id":"121","textSha":"8ea0ae2722498a9e","status":"partial","evidence":["r99","r8","r100"],"gap":"Lease and worktree claims are tested; validating owner, task, project and worktree together before acquiring control is not asserted"},
+    {"id":"121","textSha":"8ea0ae2722498a9e","status":"done","evidence":["r99","r8","r100","r435","r436"],"gap":""},
     {"id":"122","textSha":"00814a5df071aa5f","status":"done","evidence":["r99","r8","r18","r363","r358"],"gap":""},
     {"id":"123","textSha":"658901f783ed9888","status":"done","evidence":["r36","r28","r101"],"gap":""},
     {"id":"124","textSha":"2c473d2f51e98974","status":"done","evidence":["r102","r103","r14"],"gap":""},

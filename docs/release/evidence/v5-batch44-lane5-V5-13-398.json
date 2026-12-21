@@ -1,0 +1,58 @@
+{
+  "row": "V5-13:398",
+  "batch": "b44",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Retain command, evidence owner, and exact resulting status for actual build generation, pack, install, and update in the existing task record.",
+  "textSha16": "308271b658030f52",
+  "evidenceRef": "tests/trace/b44/helpers-lane5.js",
+  "recordedAt": "2026-12-21T14:30:30.626Z",
+  "ops": {
+    "buildGeneration": {
+      "command": "collectPrebuilds({ from: <staged dir>, root: <temp package root> }) via scripts/native/collect-prebuilds.mjs",
+      "owner": "tests/trace/b44/helpers-lane5.js (lane5Record)",
+      "status": "ok",
+      "detail": {
+        "placed": [
+          "darwin-arm64"
+        ],
+        "present": [
+          "darwin-arm64"
+        ],
+        "missing": [
+          "darwin-x64",
+          "linux-x64-gnu",
+          "linux-arm64-gnu",
+          "linux-x64-musl",
+          "linux-arm64-musl",
+          "win32-x64",
+          "win32-arm64"
+        ],
+        "problems": []
+      }
+    },
+    "pack": {
+      "command": "npm pack --pack-destination <temp>",
+      "owner": "tests/trace/b44/helpers-lane5.js (lane5Record)",
+      "status": "exit-0",
+      "tgz": "ngockhoale-ukit-5.2.83.tgz"
+    },
+    "install": {
+      "command": "installNativePrebuild({ packageRoot: <generated build root>, projectRoot: <temp consumer> })",
+      "owner": "tests/trace/b44/helpers-lane5.js (lane5Record)",
+      "status": "installed"
+    },
+    "updateUnchanged": {
+      "command": "installNativePrebuild re-run over identical bytes",
+      "owner": "tests/trace/b44/helpers-lane5.js (lane5Record)",
+      "status": "unchanged"
+    },
+    "updateReplace": {
+      "command": "installNativePrebuild re-run after the v2 material variation",
+      "owner": "tests/trace/b44/helpers-lane5.js (lane5Record)",
+      "status": "installed"
+    }
+  },
+  "evidenceOwner": "tests/trace/b44/helpers-lane5.js (lane5Record)",
+  "note": "the existing task record = this lane evidence artifact + tests/trace/b44/helpers-lane5.js lane5Record()"
+}

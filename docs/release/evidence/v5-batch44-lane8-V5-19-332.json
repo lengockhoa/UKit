@@ -1,0 +1,28 @@
+{
+  "lane": 8,
+  "batch": "b44",
+  "itemId": "V5-19:332",
+  "sentence": "Inspect real case selection and result scope before calling missing data and support truth verified.",
+  "textSha16": "e2e30358d62f2144",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-21T14:30:50.780Z",
+  "class": "live",
+  "drive": "telemetryConsumerDrive (scope inspection)",
+  "caseSelection": {
+    "seededRecords": 7,
+    "recordTraces": [
+      "tr-b44-clean",
+      "tr-b44-failed"
+    ],
+    "latencyTraces": 7,
+    "latencyRows": 15
+  },
+  "resultScope": {
+    "statusRecords": 7,
+    "digestTraces": 2,
+    "timelineTraces": 7,
+    "foreignGoalTraces": 2,
+    "scopesDistinct": true
+  },
+  "observedLatest": "5.2.83"
+}

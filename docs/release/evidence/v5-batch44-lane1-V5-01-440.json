@@ -1,0 +1,70 @@
+{
+  "item": "V5-01:440",
+  "workstream": "V5-01",
+  "lane": "b44-lane1",
+  "class": "report",
+  "sentence": "Verify actual caller resolution and artifact version before treating authentic acceptance for every applicable binding requirement as installed-consumer evidence.",
+  "textSha16": "79e3fd216c4542fc",
+  "commit": "901800826eb3425912d7d133226a23161a4b6bdd",
+  "recordedAt": "2026-12-21T14:24:55.257Z",
+  "drive": "real installed consumer: caller resolution and artifact version verified first, then authentic acceptance recorded for every applicable binding requirement on real run output",
+  "ledgerGapDirective": "Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"recorded evidence (test run, capture, comparison or task-record entry) satisfying: Verify actual caller resolution and artifact version before treating authentic acceptance for every applicable binding requirement as installed-consumer evidence.\"",
+  "callerResolution": {
+    "bin": "/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/bin/ukit",
+    "binIsFile": true,
+    "versionOutput": "ukit 5.2.83",
+    "versionExit": 0,
+    "consumerRootName": "auth-proj",
+    "homeIsTemp": true,
+    "registryIdentity": {
+      "projectId": "prj_b2a349cc079f4f5e",
+      "source": "registry",
+      "unambiguous": true
+    }
+  },
+  "artifactVersion": {
+    "package": "5.2.83",
+    "installJson": "5.2.83"
+  },
+  "authenticAcceptance": {
+    "orderVerifiedBeforeAcceptance": true,
+    "bindingRequirements": [
+      {
+        "requirement": "evaluator runs clean on the installed consumer",
+        "evidence": {
+          "kind": "run-output",
+          "observed": {
+            "exit": 0
+          }
+        },
+        "pass": true
+      },
+      {
+        "requirement": "memory CLI surfaces the accepted record through the installed lane",
+        "evidence": {
+          "kind": "run-output",
+          "observed": {
+            "exit": 0,
+            "surfaced": true
+          }
+        },
+        "pass": true
+      },
+      {
+        "requirement": "artifact version matches the candidate on the installed copy",
+        "evidence": {
+          "kind": "artifact",
+          "ref": ".claude/ukit/.ukit/install.json",
+          "observed": {
+            "version": "5.2.83"
+          }
+        },
+        "pass": true
+      }
+    ],
+    "allPassed": true
+  },
+  "recordedPrerequisites": {
+    "callerResolutionAndArtifactVersionBeforeAuthenticAcceptance": true
+  }
+}

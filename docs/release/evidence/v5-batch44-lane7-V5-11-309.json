@@ -1,0 +1,29 @@
+{
+  "lane": 7,
+  "item": "V5-11:309",
+  "itemId": "V5-11:309",
+  "sentence": "Inspect real case selection and result scope before calling active tasks, jobs, and STOP verified.",
+  "textSha16": "8c0c30774c02ba6d",
+  "publishedVersion": "5.2.83",
+  "poolStamp": "5.2.83",
+  "recordedAt": "2026-12-21T14:28:38.083Z",
+  "drive": "telemetryConsumerDrive",
+  "scope": {
+    "records": 7,
+    "traces": 2,
+    "timelineTraces": 2
+  },
+  "caseSelection": {
+    "freshPending": {
+      "id": "jB44Running",
+      "status": "pending"
+    },
+    "stale": {
+      "id": "jB44Stalled",
+      "status": "stale",
+      "ageMin": 420
+    }
+  },
+  "supportLagMs": 139,
+  "installedVersion": "5.2.83"
+}

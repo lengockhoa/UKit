@@ -1,0 +1,57 @@
+{
+  "row": "V5-13:433",
+  "batch": "b44",
+  "lane": 6,
+  "class": "measure",
+  "sentence": "Verify that logs, plans, or unsupported predictions are not used in place of canonical reuse, legitimate cleanup, and verified final quality.",
+  "textSha16": "0b3db5fc35bd97c2",
+  "evidenceRef": "tests/trace/b44/helpers-lane6.js",
+  "recordedAt": "2026-12-21T14:31:49.953Z",
+  "unsupportedSourcesRefused": {
+    "noBaselineClaim": {
+      "status": "open",
+      "prerequisite": "capture a comparable baseline for the same workload",
+      "claim": "prediction substitute: no baseline ever recorded"
+    },
+    "unobservedVariability": {
+      "n": 0,
+      "median": "UNKNOWN",
+      "spreadPct": "UNKNOWN",
+      "status": "unobserved",
+      "prerequisite": "record at least two runs"
+    },
+    "logOnlyResourceClaim": {
+      "status": "open",
+      "gate": "resource-usage",
+      "claim": "log substitute: resource numbers read from a log, never captured",
+      "prerequisite": "capture resource usage (peak RSS + CPU time via process.resourceUsage()) for BOTH sides"
+    },
+    "unmeasuredPlanGate": {
+      "allowed": false,
+      "missing": [
+        "reproducible baseline (at least two recorded runs)",
+        "bottleneck discover observed on the task trace"
+      ]
+    },
+    "unmeasuredOption": {
+      "name": "broad-unmeasured-rewrite",
+      "isolatedMs": 1,
+      "totalMs": "UNKNOWN",
+      "eligible": false,
+      "why": [
+        "end-to-end proof missing",
+        "total elapsed time not measured"
+      ]
+    }
+  },
+  "realObservationsUsed": {
+    "complete": true,
+    "gateStatuses": {
+      "elapsedTime": "measured",
+      "resourceUsage": "measured",
+      "repeatedWork": "measured"
+    },
+    "decision": "keep-js",
+    "decisionReason": "parity holds but no material (>=2x) win on the fixture scale"
+  }
+}

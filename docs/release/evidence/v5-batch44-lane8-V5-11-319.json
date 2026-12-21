@@ -1,0 +1,27 @@
+{
+  "lane": 8,
+  "batch": "b44",
+  "itemId": "V5-11:319",
+  "sentence": "Keep a missing authentic observation for active tasks, jobs, and STOP visible with an exact prerequisite rather than recording a pass.",
+  "textSha16": "68d63b9ef937ca89",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-21T14:30:50.437Z",
+  "class": "live",
+  "drive": "faultTaskStateDrive",
+  "missingObservation": {
+    "journalLeft": false,
+    "missingProbeNull": true,
+    "recordedAsPass": false,
+    "prerequisite": "UKIT_TEST_FAULT_AT=intent (authorized fault seam, disposable consumer under os.tmpdir())"
+  },
+  "activeTaskVisibility": {
+    "jobId": "jB44FaultRunning",
+    "pending": [
+      "jB44FaultRunning"
+    ],
+    "stopTaskId": "jB44FaultStopped",
+    "stopTaskNotPending": true,
+    "foldIntactAcrossRecovery": true
+  },
+  "observedLatest": "5.2.83"
+}

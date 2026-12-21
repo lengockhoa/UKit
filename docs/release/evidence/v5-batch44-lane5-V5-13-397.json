@@ -1,0 +1,29 @@
+{
+  "row": "V5-13:397",
+  "batch": "b44",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Record any genuinely inapplicable case for generated and packaged fidelity with its actual scope condition.",
+  "textSha16": "70a4404bc56fedf6",
+  "evidenceRef": "tests/trace/b44/helpers-lane5.js",
+  "recordedAt": "2026-12-21T14:30:30.625Z",
+  "inapplicable": {
+    "indexOp": "N/A (no index op)",
+    "indexOpScope": "the native binary implements discover/hash/grep/strip/impact only — no index op exists to measure",
+    "unsupportedPlatform": {
+      "requested": "sunos-x86",
+      "reason": "unsupported-platform",
+      "key": null,
+      "inTargets": false
+    },
+    "nativeStatusOnOtherPlatforms": "measured",
+    "scopeCondition": "Fixture is ~12 files: timings are dominated by process startup; they say nothing about large-repo scaling (see scaleRun when present)."
+  },
+  "caveats": [
+    "Native binary exposes discover/hash/grep/strip/impact only: no outline/symbol/query op, so cold-index/incremental/query numbers exist for JS only.",
+    "Fixture is ~12 files: timings are dominated by process startup; they say nothing about large-repo scaling (see scaleRun when present).",
+    "JS candidate = discoverProjectFiles with UKIT_NATIVE=off; the JS reference has no AST/grammar transform to compare spans against.",
+    "Malformed files are discovered+hashed (not parsed) by both candidates: discovery has no parse step, so syntax errors surface only in the JS index parse, which this harness does not compare against native. A missing root is NOT at parity: native returns error root-unavailable, JS returns an empty list.",
+    "Peak RSS from /usr/bin/time on a fresh child (darwin: bytes->KB); in-process maxRSS includes the harness and index build."
+  ]
+}

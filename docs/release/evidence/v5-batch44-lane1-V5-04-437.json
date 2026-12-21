@@ -1,0 +1,37 @@
+{
+  "item": "V5-04:437",
+  "workstream": "V5-04",
+  "lane": "b44-lane1",
+  "class": "report",
+  "sentence": "Record the expected observation for comparable concurrency measurement before inspecting its output.",
+  "textSha16": "b495d3937538910b",
+  "commit": "901800826eb3425912d7d133226a23161a4b6bdd",
+  "recordedAt": "2026-12-21T14:24:40.282Z",
+  "drive": "task-record entries in the real journal: expected-observation before the sequential-vs-concurrent measurement, observed-result after; measurement over the same corpus and query set",
+  "ledgerGapDirective": "Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"recorded evidence (test run, capture, comparison or task-record entry) satisfying: Record the expected observation for comparable concurrency measurement before inspecting its output.\"",
+  "expectedObservation": {
+    "summary": "comparable concurrency measurement: the same 4-query sweep over the same seeded corpus run concurrently completes with 4 result sets identical to the sequential sweep; the concurrent wall time and the sequential wall time are both real measured numbers",
+    "journalEventIndex": 0,
+    "kind": "expected-observation"
+  },
+  "measured": {
+    "sequentialMs": 4.60825,
+    "concurrentMs": 1.565458,
+    "queries": [
+      "b44-concurrent-compare rule 1",
+      "b44-concurrent-compare rule 5",
+      "b44-concurrent-compare rule 9",
+      "b44-concurrent-compare concurrency"
+    ],
+    "resultSetsIdentical": true
+  },
+  "observed": {
+    "summary": "concurrent sweep returned 4 result sets identical to the sequential sweep; seqMs=4.61 conMs=1.57",
+    "journalEventIndex": 1,
+    "kind": "observed-result"
+  },
+  "orderRecordedBeforeOutput": true,
+  "recordedPrerequisites": {
+    "recordedEvidenceExpectedObservationBeforeInspectingOutput": true
+  }
+}

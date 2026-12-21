@@ -1,0 +1,56 @@
+{
+  "item": "V5-06:021",
+  "workstream": "V5-06",
+  "lane": "b44-lane1",
+  "class": "report",
+  "sentence": "[Baseline and production entry points] Inventory the normal installed Playbook and Skill paths and trace one applicable rule to an actual operation or verification.",
+  "textSha16": "be569fc4dfd8de53",
+  "commit": "901800826eb3425912d7d133226a23161a4b6bdd",
+  "recordedAt": "2026-12-21T14:24:55.990Z",
+  "drive": "real installed consumer: Playbook and Skill path inventories + one applicable installed rule traced to a real verification operation (ukit doctor, plus the real index helper when the installed rule names it)",
+  "ledgerGapDirective": "Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Recorded trace/profile baseline.\"",
+  "inventory": {
+    "playbookPath": "~/../home/.ukit/playbooks",
+    "playbooks": [
+      "architecture-decision.md",
+      "autonomous-run.md",
+      "autopilot-full.md",
+      "bug-fix.md",
+      "feature-implementation.md",
+      "hillclimb.md",
+      "investigation.md",
+      "migration.md",
+      "performance.md",
+      "prototype.md",
+      "refactor.md",
+      "release.md",
+      "runtime-forensics.md",
+      "session-pickup.md",
+      "shipping.md",
+      "skill-evaluation.md",
+      "small-feature.md",
+      "verification.md",
+      "worktree-cleanup.md"
+    ],
+    "skillPath": ".claude/skills",
+    "skillsWithSkilLmd": 44
+  },
+  "tracedRule": {
+    "from": "bug-fix.md",
+    "ruleLine": "You own this bug. Reproduce, root-cause, fix, verify on the same surface.",
+    "installedClaudeMdIndexRule": "1. Check the index is fresh (`.cache/index/`); stale/missing → `node .claude/ukit/index/refresh-index.mjs`. Query: `query-index.mjs \"<error|symbol|path>\"`; bugs"
+  },
+  "tracedOperation": {
+    "operation": "ukit doctor (normal installed CLI)",
+    "exit": 0,
+    "checkMarksPresent": true,
+    "indexOperation": {
+      "ruleLine": "1. Check the index is fresh (`.cache/index/`); stale/missing → `node .claude/ukit/index/refresh-index.mjs`. Query: `query-index.mjs \"<error|symbol|path>\"`; bugs",
+      "exit": 0,
+      "outputRecorded": true
+    }
+  },
+  "recordedPrerequisites": {
+    "recordedTraceProfileBaseline": true
+  }
+}

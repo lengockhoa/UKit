@@ -1,0 +1,33 @@
+{
+  "lane": 8,
+  "batch": "b44",
+  "itemId": "V5-19:326",
+  "sentence": "Compare two different blockers with their actual recovery conditions.",
+  "textSha16": "7382045f832fad7c",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-21T14:30:50.655Z",
+  "class": "live",
+  "drive": "faultJournalDrive + telemetryConsumerDrive",
+  "blockerA": {
+    "kind": "interrupted-install-journal",
+    "phase": "intent",
+    "status": "in-progress",
+    "recovery": {
+      "note": "[UKit] Note: a previous install/update was interrupted (phase: intent). Resuming safely — owner files are never re-deleted.",
+      "journalRemoved": true,
+      "exitCode": 0
+    }
+  },
+  "blockerB": {
+    "kind": "stale running receipt (mission fold, no completion receipt)",
+    "jobId": "jB44Running",
+    "goalId": "G-b44-main",
+    "persistsAcrossReads": true,
+    "recovery": "owner receipt/STOP (semantic), not an install rerun"
+  },
+  "distinct": {
+    "artifactsDiffer": true,
+    "recoveryConditionsDiffer": true
+  },
+  "observedLatest": "5.2.83"
+}

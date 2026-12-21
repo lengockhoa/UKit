@@ -1,0 +1,61 @@
+{
+  "item": "V5-12:500",
+  "workstream": "V5-12",
+  "lane": "b44-lane1",
+  "class": "report",
+  "sentence": "Start now. Choose a reproducible baseline and one ordinary end-to-end task before optimizing a verified timing bottleneck.",
+  "textSha16": "f025d2291134f1be",
+  "commit": "901800826eb3425912d7d133226a23161a4b6bdd",
+  "recordedAt": "2026-12-21T14:24:40.199Z",
+  "drive": "reproducible baseline (6 real sweep samples, reproduced by a real rerun via the speed-compare reproduce gate) + one real end-to-end CLI task timing + real optimization gate verdicts",
+  "ledgerGapDirective": "Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Recorded reproducible baseline and end-to-end task timing.\"",
+  "baseline": {
+    "samplesMs": [
+      3.193,
+      2.183542,
+      2.930625,
+      2.041875,
+      2.030709,
+      1.904084
+    ],
+    "medianMs": 2.1127085,
+    "n": 6,
+    "spreadPct": 61,
+    "rerunSamplesMs": [
+      2.787292,
+      1.956958,
+      1.886667,
+      3.007042,
+      2.0275,
+      2.218291
+    ],
+    "reproduce": {
+      "reproduced": true,
+      "devPct": 0.5,
+      "reason": null
+    }
+  },
+  "observedStages": {
+    "stages": [
+      "store-load",
+      "retrieval-search"
+    ],
+    "storeLoadMedianMs": 0.329167
+  },
+  "endToEndTask": {
+    "id": "e2e-ukit-memory-search",
+    "entry": "bin/ukit memory search <token>",
+    "durationMs": 127.007959,
+    "exit": 0,
+    "surfacedToken": true
+  },
+  "optimizationGate": {
+    "allowed": true,
+    "refusedWithoutBaseline": true,
+    "refusedWithoutTask": true,
+    "refusedWithoutObservation": true
+  },
+  "recordedPrerequisites": {
+    "recordedReproducibleBaselineAndEndToEndTaskTiming": true
+  }
+}

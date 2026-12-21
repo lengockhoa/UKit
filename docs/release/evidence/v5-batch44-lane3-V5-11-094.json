@@ -1,0 +1,37 @@
+{
+  "item": "V5-11:094",
+  "batch": "b44",
+  "lane": 3,
+  "class": "test",
+  "sentence": "Use a credible measured comparison when selecting a new primitive for transaction checkpoints, idempotence, and rollback.",
+  "textSha16": "a61aef4417ac8643",
+  "commit": "901800826eb3425912d7d133226a23161a4b6bdd",
+  "recordedAt": "2026-12-21T14:26:45.374Z",
+  "host": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v22.22.1",
+    "cpus": 10,
+    "osRelease": "24.2.0"
+  },
+  "drive": "transaction primitive comparison",
+  "chosen": "backup-direct",
+  "corrupt": {
+    "journalRename": false,
+    "backupDirect": true
+  },
+  "idempotent": {
+    "journalRename": true,
+    "backupDirect": true
+  },
+  "opsMs": {
+    "journalRename": [
+      2.7449589999999997,
+      2.8019999999999996
+    ],
+    "backupDirect": [
+      2.337459000000001,
+      2.4435420000000008
+    ]
+  }
+}

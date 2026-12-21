@@ -1,0 +1,40 @@
+{
+  "lane": 8,
+  "batch": "b44",
+  "itemId": "V5-11:318",
+  "sentence": "Use authorized scoped test fixtures for mutation, failure injection, or recovery along task-state migration and adapter restoration.",
+  "textSha16": "161974941dfac1f1",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-21T14:30:50.436Z",
+  "class": "live",
+  "drive": "faultTaskStateDrive + adapterRestoreDrive",
+  "failureInjection": {
+    "exitCode": 1,
+    "phase": "intent",
+    "seam": "UKIT_TEST_FAULT_AT=intent (authorized)",
+    "scoped": {
+      "underTmp": true,
+      "outside": false
+    }
+  },
+  "mutationAndRecovery": {
+    "snapshotFiles": 479,
+    "mutatedFromSha": "22b7e31ccbb3df92c551203be26a83a3997f217c3d23147f2284f178a6de53e5",
+    "restoredSha": "22b7e31ccbb3df92c551203be26a83a3997f217c3d23147f2284f178a6de53e5",
+    "restore": {
+      "ok": true,
+      "restored": 479,
+      "failures": [],
+      "mismatches": []
+    },
+    "restore2": {
+      "ok": true,
+      "restored": 479,
+      "mismatches": []
+    },
+    "strayRemoved": true
+  },
+  "recoveryNote": "[UKit] Note: a previous install/update was interrupted (phase: intent). Resuming safely — owner files are never re-deleted.",
+  "journalRemoved": true,
+  "observedLatest": "5.2.83"
+}

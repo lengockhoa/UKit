@@ -1,0 +1,65 @@
+{
+  "lane": 7,
+  "item": "V5-11:314",
+  "itemId": "V5-11:314",
+  "sentence": "Reevaluate original job and control state remain recoverable after update if material inputs change before final integration.",
+  "textSha16": "0b102566fecb5df1",
+  "publishedVersion": "5.2.83",
+  "poolStamp": "5.2.83",
+  "recordedAt": "2026-12-21T14:28:44.333Z",
+  "drive": "reevaluateDrive",
+  "predecessor": "5.2.82",
+  "landed1": "5.2.83",
+  "landed2": "5.2.83",
+  "materialInputChange": {
+    "mechanism": "npm i -g real registry downgrade",
+    "from": "5.2.83",
+    "to": "5.2.82",
+    "changed": true
+  },
+  "routes": [
+    {
+      "n": 1,
+      "from": "5.2.82",
+      "to": "5.2.83",
+      "updateMs": 1490,
+      "exitCode": 0
+    },
+    {
+      "n": 2,
+      "from": "5.2.82",
+      "to": "5.2.83",
+      "updateMs": 1213,
+      "exitCode": 0
+    }
+  ],
+  "checkpointsIdentical": true,
+  "preserved": {
+    "settings": true,
+    "skills": true,
+    "memory": true,
+    "records": true,
+    "acrossCheckpoints": 3,
+    "taskState": true,
+    "taskStatePendingPerCheckpoint": [
+      [
+        "jB44ReevRunning"
+      ],
+      [
+        "jB44ReevRunning"
+      ],
+      [
+        "jB44ReevRunning"
+      ]
+    ],
+    "tracesPerCheckpoint": [
+      1,
+      1,
+      1
+    ]
+  },
+  "updateMs": [
+    1490,
+    1213
+  ]
+}

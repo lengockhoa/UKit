@@ -1,0 +1,23 @@
+{
+  "row": "V5-13:417",
+  "batch": "b44",
+  "lane": 6,
+  "class": "measure",
+  "sentence": "Verify actual caller resolution and artifact version before treating shorter verified developer or suite time without weakened coverage as installed-consumer evidence.",
+  "textSha16": "06be1d00946b8cad",
+  "evidenceRef": "tests/trace/b44/helpers-lane6.js",
+  "recordedAt": "2026-12-21T14:31:50.039Z",
+  "callerResolution": {
+    "ok": true,
+    "source": "installed",
+    "bin": "<tmp-consumer>/.claude/ukit/native/ukit-native",
+    "version": "5.2.83"
+  },
+  "artifactVersion": {
+    "manifestVersion": "5.2.83",
+    "pkgVersion": "5.2.83",
+    "protocol": 1,
+    "platform": "darwin-arm64",
+    "shaVerified": true
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "item": "V5-12:237",
+  "workstream": "V5-12",
+  "lane": "b44-lane1",
+  "class": "report",
+  "sentence": "Keep enough exact evidence for another authorized session to continue optimization choice and owner report from current state.",
+  "textSha16": "89559180826f5b67",
+  "commit": "901800826eb3425912d7d133226a23161a4b6bdd",
+  "recordedAt": "2026-12-21T14:24:36.050Z",
+  "drive": "real mission journal: s1 persists plan/job/decision/evidence to disk; authorized session s2 resumes from the persisted store and continues to the owner report",
+  "ledgerGapDirective": "Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Persisted state/evidence enabling resume from another session.\"",
+  "persistedState": {
+    "eventsFile": ".ukit/storage/mission/M-1/events.jsonl",
+    "activeFile": ".ukit/storage/mission/active.json",
+    "eventsOnDiskChars": 1560
+  },
+  "originalSession": {
+    "sessionKey": "s1",
+    "objectiveChars": 143,
+    "jobId": "j-237",
+    "decisionId": "d-237"
+  },
+  "resumingSession": {
+    "sessionKey": "s2",
+    "nextStepRecorded": true,
+    "continuedJobs": [
+      "j-237b"
+    ],
+    "eventsBefore": 4,
+    "eventsAfter": 8
+  },
+  "exactEvidenceRetained": {
+    "objectiveByteExact": true,
+    "decisionTextRetained": true,
+    "job237Retained": true
+  },
+  "recordedPrerequisites": {
+    "persistedStateEnablingResumeFromAnotherSession": true
+  }
+}

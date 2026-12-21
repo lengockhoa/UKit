@@ -1,0 +1,43 @@
+{
+  "lane": 8,
+  "batch": "b44",
+  "itemId": "V5-19:327",
+  "sentence": "Record A31 evidence from the support digest.",
+  "textSha16": "40028ed3a598dfc1",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-21T14:30:50.656Z",
+  "class": "live",
+  "drive": "telemetryConsumerDrive (digest)",
+  "a31Evidence": {
+    "digestVerbatim": {
+      "ok": true,
+      "coverage": {
+        "records_read": 7,
+        "untraced_records": 0,
+        "traces": 2,
+        "expired_segments": 0,
+        "quarantined_segments": 0,
+        "corrupt_lines": 0,
+        "partial_tail_bytes": 0,
+        "cursor_missed": false,
+        "degraded": []
+      },
+      "anomalies": [
+        {
+          "trace_id": "tr-b44-failed",
+          "kinds": [
+            "failed_spans=2",
+            "span_status_failed=2"
+          ]
+        }
+      ],
+      "traces_total": 2
+    },
+    "storeRecords": 7,
+    "recordTraces": [
+      "tr-b44-clean",
+      "tr-b44-failed"
+    ]
+  },
+  "observedLatest": "5.2.83"
+}

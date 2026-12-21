@@ -1,0 +1,44 @@
+{
+  "row": "V5-13:429",
+  "batch": "b44",
+  "lane": 6,
+  "class": "measure",
+  "sentence": "Verify repository changes, proof, and npm consumer scope uses the actual accepted master revision and compatible source or artifact scope where relevant.",
+  "textSha16": "779645d94458b6b3",
+  "evidenceRef": "tests/trace/b44/helpers-lane6.js",
+  "recordedAt": "2026-12-21T14:31:49.952Z",
+  "revision": {
+    "commit": "901800826eb3425912d7d133226a23161a4b6bdd",
+    "ledgerTextShaMatch": true,
+    "rowsLedger": "docs/release/v5-trace/V5-13.json"
+  },
+  "repositoryChanges": {
+    "guardDiff": [
+      "./.claude/ukit/native/manifest.json created",
+      "./.claude/ukit/native/ukit-native created"
+    ],
+    "stray": [],
+    "confined": true
+  },
+  "proof": {
+    "reportFile": "../../../../../../../../var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b44-lane6-c0dE6P/parity-run-LIu2do/parity.json",
+    "parityIdentical": true,
+    "jsExactCorrect": 9,
+    "nativeExactCorrect": 9
+  },
+  "npmConsumerScope": {
+    "manifestVersion": "5.2.83",
+    "pkgVersion": "5.2.83",
+    "packedPkgVersion": "5.2.83",
+    "protocol": 1,
+    "allTargetsShaMatch": true,
+    "packedLayoutStandalone": {
+      "openClaimStatus": "open",
+      "openClaimPrerequisite": "capture a comparable baseline for the same workload",
+      "openRecordComplete": false,
+      "variabilityUnobserved": "unobserved",
+      "captured": true
+    },
+    "tgz": "ngockhoale-ukit-5.2.83.tgz"
+  }
+}

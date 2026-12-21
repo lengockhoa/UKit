@@ -1,0 +1,28 @@
+{
+  "lane": 7,
+  "item": "V5-19:315",
+  "itemId": "V5-19:315",
+  "sentence": "Treat an effect claimed for replay, stale evidence, and no-progress as open until the actual authoritative result can be observed.",
+  "textSha16": "97087f961cf6eb82",
+  "publishedVersion": "5.2.83",
+  "poolStamp": "5.2.83",
+  "recordedAt": "2026-12-21T14:28:39.391Z",
+  "drive": "emptyConsumerDrive+telemetryConsumerDrive",
+  "openState": {
+    "storeAbsent": true,
+    "records": 0,
+    "receipts": 0
+  },
+  "authoritativeObservation": {
+    "stale": {
+      "id": "jB44Stalled",
+      "status": "stale",
+      "ageMin": 420
+    },
+    "pending": {
+      "id": "jB44Running",
+      "status": "pending"
+    },
+    "records": 7
+  }
+}

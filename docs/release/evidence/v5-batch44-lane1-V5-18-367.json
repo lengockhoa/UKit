@@ -1,0 +1,61 @@
+{
+  "item": "V5-18:367",
+  "workstream": "V5-18",
+  "lane": "b44-lane1",
+  "class": "report",
+  "sentence": "Record A27 only where native improvement is measured.",
+  "textSha16": "94a300f8b9e238a9",
+  "commit": "901800826eb3425912d7d133226a23161a4b6bdd",
+  "recordedAt": "2026-12-21T14:24:41.700Z",
+  "drive": "A27 task-record entry written only after the real time gate returned measured (real hrtime medians); the unmeasured claim records nothing",
+  "ledgerGapDirective": "Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"task-record entry with the listed fields (commits/environment/timing) for the candidate\"",
+  "measuredComparison": {
+    "baselineSamplesMs": [
+      2.318417,
+      1.254,
+      1.482125,
+      0.97875,
+      0.915334,
+      0.925875
+    ],
+    "candidateSamplesMs": [
+      1.557041,
+      0.570875,
+      0.575,
+      0.547209,
+      0.654375,
+      0.696458
+    ],
+    "baselineMs": 0.97875,
+    "candidateMs": 0.575,
+    "verdict": "faster",
+    "deltaPct": -41.3
+  },
+  "taskRecordEntry": {
+    "id": "A27",
+    "recorded": true,
+    "commits": [
+      "901800826eb3425912d7d133226a23161a4b6bdd"
+    ],
+    "environment": {
+      "platform": "darwin",
+      "arch": "arm64",
+      "node": "v22.22.1",
+      "packageVersion": "5.2.83"
+    },
+    "timing": {
+      "baselineMs": 0.97875,
+      "candidateMs": 0.575,
+      "samplesPolicy": "medians of 6 real hrtime samples per side"
+    },
+    "journalEvents": 1
+  },
+  "negativeControl": {
+    "unmeasuredStatus": "unobserved",
+    "wouldRecordUnmeasured": false,
+    "extraA27Entries": 0
+  },
+  "recordedPrerequisites": {
+    "a27RecordedOnlyWhereNativeImprovementMeasured": true
+  }
+}

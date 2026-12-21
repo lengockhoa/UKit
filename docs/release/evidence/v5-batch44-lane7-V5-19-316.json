@@ -1,0 +1,23 @@
+{
+  "lane": 7,
+  "item": "V5-19:316",
+  "itemId": "V5-19:316",
+  "sentence": "Confirm the relevant user-facing result or supported diagnostic of event identity and current operation provenance is usable in the normal workflow.",
+  "textSha16": "97190a555644d3b4",
+  "publishedVersion": "5.2.83",
+  "poolStamp": "5.2.83",
+  "recordedAt": "2026-12-21T14:28:39.391Z",
+  "drive": "telemetryConsumerDrive",
+  "humanDiagnostics": {
+    "digestChars": 1594,
+    "statusChars": 195,
+    "timelineChars": 778
+  },
+  "supportBundle": {
+    "manifests": 1,
+    "generatedAt": "2026-12-21T14:28:31.626Z",
+    "dir": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b44-lane7-cVZS3B/b44-home-exact-kMl2sd/Documents/UKit Support/proj-5a63f1e045c6"
+  },
+  "supportLagMs": 131,
+  "installedVersion": "5.2.83"
+}

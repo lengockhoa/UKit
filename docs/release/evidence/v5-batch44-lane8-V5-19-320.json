@@ -1,0 +1,25 @@
+{
+  "lane": 8,
+  "batch": "b44",
+  "itemId": "V5-19:320",
+  "sentence": "Check that valid unaffected state remains usable when a material input to event identity and current operation provenance changes.",
+  "textSha16": "338b2a6a9f2ed85d",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-21T14:30:48.920Z",
+  "class": "live",
+  "drive": "telemetryConsumerDrive (real trace_id mutation)",
+  "mutation": {
+    "storeFile": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b44-lane8-gAEHt5/b44-project-telemetry-jkYsMO/.ukit/storage/observability/segments/active.jsonl",
+    "changedTrace": "tr-b44-failed -> tr-b44-mutated-by-b44",
+    "recordsRewritten": 3
+  },
+  "unaffectedState": {
+    "cleanRecords": 4,
+    "cleanRecordsByteIdentical": true,
+    "statusRecords": 7,
+    "digestTraces": 2,
+    "timelineTraces": 7,
+    "foldIntact": true
+  },
+  "observedLatest": "5.2.83"
+}

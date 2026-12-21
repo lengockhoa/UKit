@@ -1,0 +1,28 @@
+{
+  "lane": 7,
+  "item": "V5-19:312",
+  "itemId": "V5-19:312",
+  "sentence": "Recheck accepted proof for event identity and current operation provenance after a corrective change instead of reusing a result invalidated by that change.",
+  "textSha16": "af66a19c841e1684",
+  "publishedVersion": "5.2.83",
+  "poolStamp": "5.2.83",
+  "recordedAt": "2026-12-21T14:28:33.164Z",
+  "drive": "mutationRecoveryDrive",
+  "snapshots": {
+    "accepted": {
+      "gaps": 0,
+      "recordsRead": 2
+    },
+    "invalidated": {
+      "gaps": 1
+    },
+    "rechecked": {
+      "gaps": 0,
+      "recordsRead": 2
+    }
+  },
+  "correctiveChange": {
+    "mechanism": "corrupt segment line injected",
+    "healed": true
+  }
+}

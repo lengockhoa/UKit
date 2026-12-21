@@ -1,0 +1,90 @@
+{
+  "row": "V5-13:435",
+  "batch": "b44",
+  "lane": 6,
+  "class": "measure",
+  "sentence": "Compare any reported time or resource effect for final Lean acceptance against an equivalent representative workload.",
+  "textSha16": "702317bdc6b191fb",
+  "evidenceRef": "tests/trace/b44/helpers-lane6.js",
+  "recordedAt": "2026-12-21T14:31:49.954Z",
+  "equivalentWorkload": {
+    "fair": {
+      "fair": true,
+      "reasons": []
+    },
+    "workload": {
+      "command": "node scripts/bench/native-parity.mjs --runs 2",
+      "testScope": "tests/fixtures/native-parity",
+      "inputFixture": "tests/fixtures/native-parity/project",
+      "outputObligations": [
+        "discover classification parity verdict",
+        "decision keep-js|consider-native"
+      ]
+    },
+    "baselineRef": "node scripts/bench/native-parity.mjs --runs 2 --out /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b44-lane6-c0dE6P/parity-run-LIu2do/parity.json + 3 fresh node discovery children (superseded runtime)",
+    "candidateRef": "node scripts/bench/native-parity.mjs --runs 2 --out /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b44-lane6-c0dE6P/parity-run-LIu2do/parity.json + 3 fresh prebuilds/darwin-arm64/ukit-native discover runs"
+  },
+  "timeEffect": {
+    "verdict": "faster",
+    "deltaPct": -45.9,
+    "recomputedDelta": -45.9,
+    "jsMedianMs": 37.62,
+    "nativeMedianMs": 20.37,
+    "samples": {
+      "js": [
+        37.51,
+        37.62,
+        37.67
+      ],
+      "native": [
+        21.09,
+        20.37,
+        17.94
+      ]
+    }
+  },
+  "resourceEffect": {
+    "metrics": [
+      {
+        "metric": "peakRssBytes",
+        "baseline": 52346880,
+        "candidate": 5603328,
+        "deltaPct": -89.3,
+        "direction": "lower"
+      },
+      {
+        "metric": "cpuUserMs",
+        "baseline": 26.763,
+        "candidate": 0,
+        "deltaPct": -100,
+        "direction": "lower"
+      },
+      {
+        "metric": "cpuSystemMs",
+        "baseline": 5.443,
+        "candidate": 0,
+        "deltaPct": -100,
+        "direction": "lower"
+      }
+    ],
+    "baselineRef": "b44-lane6-js-discover-child",
+    "candidateRef": "b44-lane6-native-discover-child (fresh ukit-native process under /usr/bin/time)"
+  },
+  "workloadPartition": {
+    "included": [
+      "node scripts/bench/native-parity.mjs --runs 2 --out /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b44-lane6-c0dE6P/parity-run-LIu2do/parity.json + 3 fresh node discovery children (superseded runtime)",
+      "node scripts/bench/native-parity.mjs --runs 2 --out /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b44-lane6-c0dE6P/parity-run-LIu2do/parity.json + 3 fresh prebuilds/darwin-arm64/ukit-native discover runs"
+    ],
+    "excluded": [
+      {
+        "operationRef": "b44-lane6-alt-fixture-child (real JS discovery over tests/fixtures/native-parity, the fixture root)",
+        "rationale": "materially different workload: inputFixture"
+      }
+    ],
+    "altFixture": {
+      "inputFixture": "tests/fixtures/native-parity",
+      "count": 10,
+      "wallMs": 11.33
+    }
+  }
+}

@@ -424,7 +424,11 @@
     "r409": "test:tests/trace/b42/lane3-suite-evidence-a.test.js#it(rowTitle('V5-12:189'",
     "r410": "test:tests/trace/b42/lane3-suite-evidence-a.test.js#it(rowTitle('V5-12:191'",
     "r411": "test:tests/trace/b42/lane3-suite-evidence-a.test.js#it(rowTitle('V5-12:195'",
-    "r412": "test:tests/trace/b42/lane3-suite-evidence-a.test.js#it(rowTitle('V5-12:216'"
+    "r412": "test:tests/trace/b42/lane3-suite-evidence-a.test.js#it(rowTitle('V5-12:216'",
+    "r413": "test:tests/trace/b44/lane1-evidence-a.test.js#it(rowTitle('V5-12:236'",
+    "r414": "doc:docs/release/evidence/v5-batch44-closures.json",
+    "r415": "test:tests/trace/b44/lane1-evidence-a.test.js#it(rowTitle('V5-12:237'",
+    "r416": "test:tests/trace/b44/lane1-evidence-a.test.js#it(rowTitle('V5-12:500'"
   },
   "requirements": [
     {"id":"001","textSha":"17739bda0cc7358e","status":"partial","evidence":["r282"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -662,8 +666,8 @@
     {"id":"233","textSha":"da49ee9ea7427feb","status":"done","evidence":["r163"],"gap":""},
     {"id":"234","textSha":"e26fbadabc40e6dc","status":"partial","evidence":["r282"],"gap":"Batch 23 re-triage (product, not n/a): no direct test yet — needs \"Diff/review evidence that the optimization choice and owner report change did not widen affected callers, supported behaviour or owner authority (or a recorded reassessment if it did).\""},
     {"id":"235","textSha":"afdbb4886f291969","status":"partial","evidence":["r282"],"gap":"Batch 23 re-triage (product, not n/a): no direct test yet — needs \"Diff review showing the optimization choice and owner report change is limited to the smallest code/config change that meets its acceptance contract.\""},
-    {"id":"236","textSha":"dab3b3f7a46ad6ba","status":"partial","evidence":["r282"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence records linked to their canonical producer.\""},
-    {"id":"237","textSha":"89559180826f5b67","status":"partial","evidence":["r282"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Persisted state/evidence enabling resume from another session.\""},
+    {"id":"236","textSha":"dab3b3f7a46ad6ba","status":"done","evidence":["r282","r413","r414"],"gap":""},
+    {"id":"237","textSha":"89559180826f5b67","status":"done","evidence":["r282","r415","r414"],"gap":""},
     {"id":"238","textSha":"ef497ab6a0d6c653","status":"partial","evidence":["r282"],"gap":"Batch 23 re-triage (product, not n/a): no direct test yet — needs \"Test of the ready condition gating the operation.\""},
     {"id":"239","textSha":"634f2dbf51292d5a","status":"done","evidence":["r164"],"gap":""},
     {"id":"240","textSha":"12c598f397e0f1c1","status":"partial","evidence":["r282"],"gap":"Batch 23 re-triage (product, not n/a): no direct test yet — needs \"Failure-injection test hitting the recovery/fallback path.\""},
@@ -926,6 +930,6 @@
     {"id":"497","textSha":"b700dd260704c180","status":"done","evidence":["r309","r302"],"gap":""},
     {"id":"498","textSha":"50c93dbe703774a0","status":"done","evidence":["r306","r302"],"gap":""},
     {"id":"499","textSha":"260f2489cd3e8c56","status":"done","evidence":["r308","r302"],"gap":""},
-    {"id":"500","textSha":"f025d2291134f1be","status":"partial","evidence":["r282"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Recorded reproducible baseline and end-to-end task timing.\""}
+    {"id":"500","textSha":"f025d2291134f1be","status":"done","evidence":["r282","r416","r414"],"gap":""}
   ]
 }

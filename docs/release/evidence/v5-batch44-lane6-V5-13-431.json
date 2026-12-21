@@ -1,0 +1,48 @@
+{
+  "row": "V5-13:431",
+  "batch": "b44",
+  "lane": 6,
+  "class": "measure",
+  "sentence": "Use a discriminating condition that would fail if final Lean acceptance were only partially implemented.",
+  "textSha16": "ac8e447feee26cdd",
+  "evidenceRef": "tests/trace/b44/helpers-lane6.js",
+  "recordedAt": "2026-12-21T14:31:49.953Z",
+  "discriminator": {
+    "partialRecord": {
+      "complete": false,
+      "openGate": {
+        "status": "open",
+        "prerequisite": "capture resource usage (peak RSS + CPU time via process.resourceUsage()) for BOTH sides"
+      }
+    },
+    "planOnlyClaim": {
+      "status": "open",
+      "prerequisite": "capture a comparable baseline for the same workload",
+      "claim": "discriminator: plan-only acceptance"
+    },
+    "unobservedBottleneck": {
+      "allowed": false,
+      "missing": [
+        "bottleneck query observed on the task trace"
+      ]
+    },
+    "unmeasuredOption": {
+      "name": "broad-unmeasured-rewrite",
+      "isolatedMs": 1,
+      "totalMs": "UNKNOWN",
+      "eligible": false,
+      "why": [
+        "end-to-end proof missing",
+        "total elapsed time not measured"
+      ]
+    },
+    "fullRecord": {
+      "complete": true,
+      "gates": {
+        "elapsedTime": "measured",
+        "resourceUsage": "measured",
+        "repeatedWork": "measured"
+      }
+    }
+  }
+}

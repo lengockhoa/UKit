@@ -1,0 +1,36 @@
+{
+  "lane": 8,
+  "batch": "b44",
+  "itemId": "V5-11:328",
+  "sentence": "Record any genuinely inapplicable case for clean managed runtime and prebuilt matrix with its actual scope condition.",
+  "textSha16": "76f95d807a264028",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-21T14:31:01.075Z",
+  "class": "live",
+  "drive": "nativeRuntimeDrive (inapplicable cells)",
+  "host": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "libc": null
+  },
+  "inapplicableCases": [
+    {
+      "case": "linux libc split (gnu vs musl target selection)",
+      "inapplicableOnThisHost": true,
+      "scopeCondition": "applies only when platform === \"linux\"; detectLibc resolves gnu/musl from the node glibc report",
+      "hostPlatform": "darwin"
+    },
+    {
+      "case": "win32 .exe native binary naming (ukit-native.exe)",
+      "inapplicableOnThisHost": true,
+      "scopeCondition": "applies only when platform === \"win32\"; binaryNameFor returns ukit-native.exe",
+      "hostPlatform": "darwin"
+    }
+  ],
+  "applicableCell": {
+    "key": "darwin-arm64",
+    "verified": true,
+    "sha": "64b6221b033dec02d4596ab2d9b4754dacc3b8da0f82d0a9b30d18d5d6d2151c"
+  },
+  "observedLatest": "5.2.83"
+}

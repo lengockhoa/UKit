@@ -1,0 +1,35 @@
+{
+  "row": "V5-13:392",
+  "batch": "b44",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Include preserved relevant behavior in the verification of generated and packaged fidelity.",
+  "textSha16": "f0228424bc99f02a",
+  "evidenceRef": "tests/trace/b44/helpers-lane5.js",
+  "recordedAt": "2026-12-21T14:30:30.621Z",
+  "preservedBehavior": {
+    "jsStatus": "measured",
+    "jsClassification": {
+      "exactCorrect": 9,
+      "missing": 0,
+      "stale": 0,
+      "misplaced": 0
+    },
+    "jsChildCount": 9,
+    "loaderFallback": {
+      "ok": false,
+      "reason": "disabled"
+    },
+    "jsWallSamples": [
+      37.77,
+      37.82,
+      37.89
+    ]
+  },
+  "verificationIncludes": {
+    "jsSide": "measured",
+    "nativeSide": "measured",
+    "parity": true,
+    "packagedDiscoverOk": true
+  }
+}

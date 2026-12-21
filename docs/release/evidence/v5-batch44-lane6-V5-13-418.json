@@ -1,0 +1,37 @@
+{
+  "row": "V5-13:418",
+  "batch": "b44",
+  "lane": 6,
+  "class": "measure",
+  "sentence": "Link shorter verified developer or suite time without weakened coverage to the exact requirement it can establish and retain any genuine remaining dependency.",
+  "textSha16": "417a8774729acbd1",
+  "evidenceRef": "tests/trace/b44/helpers-lane6.js",
+  "recordedAt": "2026-12-21T14:31:50.040Z",
+  "claimLinks": {
+    "shorterVerifiedTime": {
+      "requirement": "V5-13:413",
+      "basis": "speedClaim measured over real samples at the identical workload",
+      "ref": "../../../../../../../../var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b44-lane6-bmbqJS/parity-run-QZmFLn/parity.json#js.discoverMs|#native.coldMs"
+    },
+    "noWeakenedCoverage": {
+      "requirement": "V5-13:415",
+      "basis": "parity identical on the full labeled fixture (9/9 both sides)",
+      "ref": "../../../../../../../../var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b44-lane6-bmbqJS/parity-run-QZmFLn/parity.json#parity"
+    },
+    "installedConsumerEvidence": {
+      "requirement": "V5-13:417",
+      "basis": "loader resolveNativeBackend source=installed with manifest version parity",
+      "ref": "<tmp-consumer>/.claude/ukit/native"
+    },
+    "remainingDependency": {
+      "what": "fixture-scale timings are startup-dominated; the >=2x large-repo verification is still owed before moving the hot path",
+      "realBasis": "Fixture is ~12 files: timings are dominated by process startup; they say nothing about large-repo scaling (see scaleRun when present).",
+      "second": "the native backend depends on the recorded prebuilds/manifest.json sha256 (the loader refuses checksum-mismatch)"
+    }
+  },
+  "verifiedBases": {
+    "parityIdentical": true,
+    "speedStatus": "measured",
+    "loaderSource": "installed"
+  }
+}

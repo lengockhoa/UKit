@@ -1,0 +1,24 @@
+{
+  "lane": 7,
+  "item": "V5-19:319",
+  "itemId": "V5-19:319",
+  "sentence": "Keep a missing authentic observation for replay, stale evidence, and no-progress visible with an exact prerequisite rather than recording a pass.",
+  "textSha16": "33c5ceca34f572b8",
+  "publishedVersion": "5.2.83",
+  "poolStamp": "5.2.83",
+  "recordedAt": "2026-12-21T14:28:39.413Z",
+  "drive": "emptyConsumerDrive+telemetryConsumerDrive",
+  "missingObservation": {
+    "authenticStorePath": ".ukit/storage/observability/segments/active.jsonl",
+    "storeAbsent": true,
+    "records": 0,
+    "traces": 0,
+    "receipts": 0
+  },
+  "exactPrerequisite": {
+    "storePath": ".ukit/storage/observability/segments/active.jsonl",
+    "requires": "validator-gated records + goal-fold + hook-latency rows (the telemetry drive's fixture set)",
+    "provenBy": "telemetryConsumerDrive",
+    "recordsWhenPresent": 7
+  }
+}

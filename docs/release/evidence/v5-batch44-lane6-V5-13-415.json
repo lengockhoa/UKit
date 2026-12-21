@@ -1,0 +1,34 @@
+{
+  "row": "V5-13:415",
+  "batch": "b44",
+  "lane": 6,
+  "class": "measure",
+  "sentence": "Include preserved relevant behavior in the verification of performance and scope tradeoffs.",
+  "textSha16": "daa44a7d2343a534",
+  "evidenceRef": "tests/trace/b44/helpers-lane6.js",
+  "recordedAt": "2026-12-21T14:31:50.039Z",
+  "preservedBehavior": {
+    "jsStatus": "measured",
+    "jsClassification": {
+      "exactCorrect": 9,
+      "missing": 0,
+      "stale": 0,
+      "misplaced": 0
+    },
+    "jsChildCount": 9,
+    "loaderFallback": {
+      "ok": false,
+      "reason": "disabled"
+    },
+    "jsWallSamples": [
+      37.08,
+      37.7,
+      37.75
+    ]
+  },
+  "verificationIncludes": {
+    "jsSide": "measured",
+    "nativeSide": "measured",
+    "parity": true
+  }
+}

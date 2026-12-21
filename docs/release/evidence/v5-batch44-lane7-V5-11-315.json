@@ -1,0 +1,21 @@
+{
+  "lane": 7,
+  "item": "V5-11:315",
+  "itemId": "V5-11:315",
+  "sentence": "Treat an effect claimed for active tasks, jobs, and STOP as open until the actual authoritative result can be observed.",
+  "textSha16": "ba5d314cd1bc7b1d",
+  "publishedVersion": "5.2.83",
+  "poolStamp": "5.2.83",
+  "recordedAt": "2026-12-21T14:28:44.688Z",
+  "drive": "emptyConsumerDrive+telemetryConsumerDrive",
+  "openState": {
+    "storeAbsent": true,
+    "records": 0,
+    "receipts": 0
+  },
+  "authoritativeObservation": {
+    "pendingId": "jB44Running",
+    "status": "pending",
+    "records": 7
+  }
+}

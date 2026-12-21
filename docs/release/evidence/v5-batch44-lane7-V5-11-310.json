@@ -1,0 +1,209 @@
+{
+  "lane": 7,
+  "item": "V5-11:310",
+  "itemId": "V5-11:310",
+  "sentence": "Match the behavior of task-state migration and adapter restoration to its baseline where compatibility or measured improvement is claimed.",
+  "textSha16": "32aee7e7df110701",
+  "publishedVersion": "5.2.83",
+  "poolStamp": "5.2.83",
+  "recordedAt": "2026-12-21T14:28:38.084Z",
+  "drive": "updateRouteDrive",
+  "baselineMatch": true,
+  "baseline": {
+    "settingsBytes": "{\n  \"lane7SettingsMarker\": \"b44-lane7-earlier-settings\",\n  \"toggles\": {\n    \"compact\": true\n  }\n}\n",
+    "memoryBytes": "{\n  \"schemaVersion\": 2,\n  \"generation\": 1,\n  \"tombstones\": [],\n  \"records\": [\n    {\n      \"id\": \"mem_8aca69e0794c\",\n      \"type\": \"derived_fact\",\n      \"scope\": \"user\",\n      \"text\": \"b44 lane7 user memory anchor preserved across update\",\n      \"provenance\": \"cli\",\n      \"source_fingerprint\": null,\n      \"confidence\": 1,\n      \"created_by\": \"cli\",\n      \"created_at\": 1797863311681,\n      \"valid_until\": null,\n      \"status\": \"active\",\n      \"project_id\": null,\n      \"meta\": {},\n      \"schema_version\": 2,\n      \"evidence\": [],\n      \"valid_from\": null,\n      \"revision\": 1,\n      \"supersedes\": [],\n      \"superseded_by\": null,\n      \"trust_tier\": \"verified\",\n      \"reason\": \"manual\"\n    }\n  ]\n}\n",
+    "skillsFiles": [
+      [
+        "architecture-decision.md",
+        1880
+      ],
+      [
+        "autonomous-run.md",
+        2452
+      ],
+      [
+        "autopilot-full.md",
+        4517
+      ],
+      [
+        "bug-fix.md",
+        2398
+      ],
+      [
+        "feature-implementation.md",
+        2329
+      ],
+      [
+        "hillclimb.md",
+        2632
+      ],
+      [
+        "investigation.md",
+        1162
+      ],
+      [
+        "migration.md",
+        1433
+      ],
+      [
+        "performance.md",
+        2273
+      ],
+      [
+        "prototype.md",
+        1712
+      ],
+      [
+        "refactor.md",
+        1142
+      ],
+      [
+        "release.md",
+        2123
+      ],
+      [
+        "runtime-forensics.md",
+        1263
+      ],
+      [
+        "session-pickup.md",
+        1903
+      ],
+      [
+        "shipping.md",
+        4207
+      ],
+      [
+        "skill-evaluation.md",
+        2436
+      ],
+      [
+        "small-feature.md",
+        2109
+      ],
+      [
+        "verification-map.json",
+        6969
+      ],
+      [
+        "verification.md",
+        1267
+      ],
+      [
+        "worktree-cleanup.md",
+        2307
+      ]
+    ],
+    "taskStatePending": [
+      "jB44UpdRunning",
+      "jB44UpdRunning"
+    ],
+    "recordsCount": 4,
+    "tracesTotal": 2,
+    "receiptIds": [
+      "jB44UpdRunning",
+      "jB44UpdRunning"
+    ],
+    "traceIds": []
+  },
+  "afterCheckpoint": {
+    "settingsBytes": "{\n  \"lane7SettingsMarker\": \"b44-lane7-earlier-settings\",\n  \"toggles\": {\n    \"compact\": true\n  }\n}\n",
+    "memoryBytes": "{\n  \"schemaVersion\": 2,\n  \"generation\": 1,\n  \"tombstones\": [],\n  \"records\": [\n    {\n      \"id\": \"mem_8aca69e0794c\",\n      \"type\": \"derived_fact\",\n      \"scope\": \"user\",\n      \"text\": \"b44 lane7 user memory anchor preserved across update\",\n      \"provenance\": \"cli\",\n      \"source_fingerprint\": null,\n      \"confidence\": 1,\n      \"created_by\": \"cli\",\n      \"created_at\": 1797863311681,\n      \"valid_until\": null,\n      \"status\": \"active\",\n      \"project_id\": null,\n      \"meta\": {},\n      \"schema_version\": 2,\n      \"evidence\": [],\n      \"valid_from\": null,\n      \"revision\": 1,\n      \"supersedes\": [],\n      \"superseded_by\": null,\n      \"trust_tier\": \"verified\",\n      \"reason\": \"manual\"\n    }\n  ]\n}\n",
+    "skillsFiles": [
+      [
+        "architecture-decision.md",
+        1880
+      ],
+      [
+        "autonomous-run.md",
+        2452
+      ],
+      [
+        "autopilot-full.md",
+        4517
+      ],
+      [
+        "bug-fix.md",
+        2398
+      ],
+      [
+        "feature-implementation.md",
+        2329
+      ],
+      [
+        "hillclimb.md",
+        2632
+      ],
+      [
+        "investigation.md",
+        1162
+      ],
+      [
+        "migration.md",
+        1433
+      ],
+      [
+        "performance.md",
+        2273
+      ],
+      [
+        "prototype.md",
+        1712
+      ],
+      [
+        "refactor.md",
+        1142
+      ],
+      [
+        "release.md",
+        2123
+      ],
+      [
+        "runtime-forensics.md",
+        1263
+      ],
+      [
+        "session-pickup.md",
+        1903
+      ],
+      [
+        "shipping.md",
+        4207
+      ],
+      [
+        "skill-evaluation.md",
+        2436
+      ],
+      [
+        "small-feature.md",
+        2109
+      ],
+      [
+        "verification-map.json",
+        6969
+      ],
+      [
+        "verification.md",
+        1267
+      ],
+      [
+        "worktree-cleanup.md",
+        2307
+      ]
+    ],
+    "taskStatePending": [
+      "jB44UpdRunning",
+      "jB44UpdRunning"
+    ],
+    "recordsCount": 4,
+    "tracesTotal": 2,
+    "receiptIds": [
+      "jB44UpdRunning",
+      "jB44UpdRunning"
+    ],
+    "traceIds": []
+  },
+  "predecessor": "5.2.82",
+  "landed": "5.2.83",
+  "updateMs": 1590
+}

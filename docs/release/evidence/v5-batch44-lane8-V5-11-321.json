@@ -1,0 +1,59 @@
+{
+  "lane": 8,
+  "batch": "b44",
+  "itemId": "V5-11:321",
+  "sentence": "[Verify Clean managed runtime and prebuilt matrix] Prove one intended active runtime and correct native implementation at the actual support level claimed by this workstream.",
+  "textSha16": "75bfca3f82d38880",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-21T14:30:52.069Z",
+  "class": "live",
+  "drive": "nativeRuntimeDrive",
+  "runtime": {
+    "engines": ">=20",
+    "nodeVersion": "v22.22.1",
+    "nodeMajor": 22,
+    "platform": "darwin",
+    "arch": "arm64"
+  },
+  "nativeMatrix": {
+    "hostKey": "darwin-arm64",
+    "target": "darwin-arm64",
+    "protocol": 1,
+    "shaChain": {
+      "installedSha": "64b6221b033dec02d4596ab2d9b4754dacc3b8da0f82d0a9b30d18d5d6d2151c",
+      "packagedSha": "64b6221b033dec02d4596ab2d9b4754dacc3b8da0f82d0a9b30d18d5d6d2151c",
+      "sumsMatch": true
+    },
+    "binariesInstalled": [
+      "ukit-native"
+    ],
+    "targets": [
+      "darwin-arm64",
+      "darwin-x64",
+      "linux-x64-gnu",
+      "linux-arm64-gnu",
+      "linux-x64-musl",
+      "linux-arm64-musl",
+      "win32-x64",
+      "win32-arm64"
+    ]
+  },
+  "doctor": {
+    "exitCode": 0,
+    "hasReport": true,
+    "manifestName": "ukit-full-platform",
+    "manifestVersion": "1",
+    "runtimeConfigValid": true
+  },
+  "supportLevel": {
+    "installedVersion": "5.2.83",
+    "stampVersion": "5.2.83",
+    "observedLatest": "5.2.83",
+    "binding": "bump-tolerant (semverAtLeast)"
+  },
+  "negativeControl": {
+    "corruptedThenReplaced": true,
+    "repairStatus": "installed",
+    "repairedShaMatches": true
+  }
+}

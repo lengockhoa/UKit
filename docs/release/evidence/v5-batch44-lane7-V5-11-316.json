@@ -1,0 +1,20 @@
+{
+  "lane": 7,
+  "item": "V5-11:316",
+  "itemId": "V5-11:316",
+  "sentence": "Confirm the relevant user-facing result or supported diagnostic of task-state migration and adapter restoration is usable in the normal workflow.",
+  "textSha16": "bc19ceebf4335b09",
+  "publishedVersion": "5.2.83",
+  "poolStamp": "5.2.83",
+  "recordedAt": "2026-12-21T14:28:44.689Z",
+  "drive": "exactInstallDrive+updateRouteDrive",
+  "userFacingResult": "Updated: 5.2.82 -> 5.2.83",
+  "resumeDiagnostic": " advisor: not installed here — nothing to refresh (`ukit advisor install` adds it)\n[UKit] Update complete — UKit 5.2.83. Skipped project refresh (--no-install).",
+  "diagnosticsAvailable": [
+    "telemetry status",
+    "telemetry digest",
+    "telemetry timeline"
+  ],
+  "digestTraces": 2,
+  "installedVersion": "5.2.83"
+}

@@ -1,0 +1,36 @@
+{
+  "lane": 8,
+  "batch": "b44",
+  "itemId": "V5-11:320",
+  "sentence": "Check that valid unaffected state remains usable when a material input to task-state migration and adapter restoration changes.",
+  "textSha16": "5c3a9052a74fa74f",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-21T14:30:50.437Z",
+  "class": "live",
+  "drive": "adapterRestoreDrive",
+  "materialInput": {
+    "file": "CLAUDE.md",
+    "mutatedFromSha": "22b7e31ccbb3df92c551203be26a83a3997f217c3d23147f2284f178a6de53e5",
+    "restoredSha": "22b7e31ccbb3df92c551203be26a83a3997f217c3d23147f2284f178a6de53e5",
+    "restore": {
+      "ok": true,
+      "restored": 479,
+      "failures": [],
+      "mismatches": []
+    },
+    "restore2": {
+      "ok": true,
+      "restored": 479,
+      "mismatches": []
+    }
+  },
+  "unaffectedState": {
+    "settingsIdentical": true,
+    "gitignoreIdentical": true,
+    "foldIdentical": true,
+    "statusRecordsBefore": 0,
+    "statusRecordsAfter": 0,
+    "foldFile": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b44-lane8-tyv0UN/b44-project-restore-dJEDai/.ukit/storage/mission/M-b44-restore/goal-fold.json"
+  },
+  "observedLatest": "5.2.83"
+}

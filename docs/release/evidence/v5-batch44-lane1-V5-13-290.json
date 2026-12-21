@@ -1,0 +1,30 @@
+{
+  "item": "V5-13:290",
+  "workstream": "V5-13",
+  "lane": "b44-lane1",
+  "class": "report",
+  "sentence": "Use the ordinary installed path for canonical reuse and small change where source-level tests would miss packaging or adapter behavior.",
+  "textSha16": "27edc6503e7bf161",
+  "commit": "901800826eb3425912d7d133226a23161a4b6bdd",
+  "recordedAt": "2026-12-21T14:24:54.492Z",
+  "drive": "real npm pack -> extraction -> packed-CLI run -> real install from the packed copy; packaging and adapter behavior captured from the installed path",
+  "ledgerGapDirective": "Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Installed-path (packed/consumer) test evidence.\"",
+  "packaging": {
+    "tarball": "ngockhoale-ukit-5.2.83.tgz",
+    "bytes": 6860102,
+    "packedCliVersionOutput": "ukit 5.2.83",
+    "binShipped": true,
+    "adapterMirrorsInTarball": false,
+    "dependencyTreeMaterializedByNpmInstall": true
+  },
+  "installedPath": {
+    "consumer": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/b44l1-pack-pH7r11/packed-consumer",
+    "installedConfigValid": true,
+    "missionRuntimeMirrored": true,
+    "skillsInstalled": 45
+  },
+  "sourceTestWouldMiss": "the packed tarball and the packed-CLI run exercise the real packaged artifact (bin entry, packaged manifest, install from the packed copy), not the worktree source tree",
+  "recordedPrerequisites": {
+    "installedPathPackedConsumerTestEvidence": true
+  }
+}

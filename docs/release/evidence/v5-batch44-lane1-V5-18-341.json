@@ -1,0 +1,36 @@
+{
+  "item": "V5-18:341",
+  "workstream": "V5-18",
+  "lane": "b44-lane1",
+  "class": "report",
+  "sentence": "[Verify Concurrent reads and writes] Prove concurrent operation remains scoped and consistent at the actual support level claimed by this workstream.",
+  "textSha16": "acf4a10e0d953985",
+  "commit": "901800826eb3425912d7d133226a23161a4b6bdd",
+  "recordedAt": "2026-12-21T14:24:41.602Z",
+  "drive": "real concurrent writes/reads across two real stores; scope and consistency bound to the real run output; negative control rejects a plan-only claim",
+  "ledgerGapDirective": "Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Verification evidence (test/run output) proving concurrent operation remains scoped and consistent for Concurrent reads and writes, stated at the support level actually claimed.\"",
+  "concurrentOperation": {
+    "writesProjectA": 4,
+    "writesProjectB": 3,
+    "concurrentReads": 4
+  },
+  "scoped": {
+    "tokenAInA": true,
+    "tokenBInA": true,
+    "tokenBInB": true,
+    "tokenAInB": true,
+    "crossReadScoped": true
+  },
+  "consistent": {
+    "storeARecords": 4,
+    "storeBRecords": 3,
+    "everyRecordCarriesOwnToken": true
+  },
+  "negativeControl": {
+    "planOnlyClaimRejected": true,
+    "bindingCheck": "verdictNeedsRunOutput throws without storeARecords/storeBRecords/crossReadScoped run output"
+  },
+  "recordedPrerequisites": {
+    "verificationEvidenceConcurrentOperationScopedAndConsistent": true
+  }
+}

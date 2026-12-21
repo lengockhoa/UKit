@@ -1,0 +1,30 @@
+{
+  "row": "V5-13:407",
+  "batch": "b44",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Report measured benefit and compatibility scope in Vietnamese.",
+  "textSha16": "8d0d1652c1d123c1",
+  "evidenceRef": "tests/trace/b44/helpers-lane5.js",
+  "recordedAt": "2026-12-21T14:30:30.527Z",
+  "vietnameseReport": "# Báo cáo đo lường b44 lane 5 (V5-13)\nLợi ích đo được: ứng viên native 17.9ms so với baseline JS 37.95ms — kết luận faster (delta -52.8%), đo trên workload đại diện tests/fixtures/native-parity.\nPhạm vi tương thích: nền tảng darwin-arm64, giao thức 1, prebuild darwin-arm64, 8 mục tiêu đóng gói, bản phát hành 5.2.83.\nHiệu ứng tài nguyên đo được: peakRssBytes lower -89.4%, cpuUserMs lower -100%, cpuSystemMs lower -100%.",
+  "markers": [
+    "Lợi ích đo được",
+    "Phạm vi tương thích",
+    "Hiệu ứng tài nguyên đo được"
+  ],
+  "numbers": {
+    "jsMedianMs": 37.95,
+    "nativeMedianMs": 17.9,
+    "verdict": "faster",
+    "deltaPct": -52.8
+  },
+  "scope": {
+    "platformKey": "darwin-arm64",
+    "protocol": 1,
+    "prebuildKey": "darwin-arm64",
+    "targets": 8,
+    "fixture": "tests/fixtures/native-parity",
+    "version": "5.2.83"
+  }
+}

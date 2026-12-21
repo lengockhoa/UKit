@@ -1,0 +1,86 @@
+{
+  "item": "V5-13:109",
+  "batch": "b44",
+  "lane": 3,
+  "class": "test",
+  "sentence": "Follow updater, managed provenance, and superseded live paths from the package or installed entry point to the caller that actually owns the operation.",
+  "textSha16": "f5b2cd991af63bd6",
+  "commit": "901800826eb3425912d7d133226a23161a4b6bdd",
+  "recordedAt": "2026-12-21T14:26:46.730Z",
+  "host": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v22.22.1",
+    "cpus": 10,
+    "osRelease": "24.2.0"
+  },
+  "drive": "installed-copy + bench gates",
+  "record": {
+    "workload": {
+      "command": "discoverProjectFiles(root) + stripCommentsStringAware over an 18-file deterministic fixture",
+      "testScope": "temp fixture tree in its own temp HOME, no repo state",
+      "inputFixture": "tests/trace/b44/helpers-lane3.js BENCH_DRIVER_SRC fixture (18 deterministic ES module files with comments)",
+      "outputObligations": [
+        "discovered file count equals the fixture size",
+        "stripped output keeps every code line",
+        "stripped output contains no comments",
+        "per-file stripped digests identical across repeated runs and both sides"
+      ]
+    },
+    "selectedChecks": [
+      "b44-lane3-assert"
+    ],
+    "acceptedEvidence": [
+      {
+        "check": "b44-lane3-assert",
+        "ref": "tests/trace/b44/helpers-lane3.js"
+      }
+    ],
+    "provenance": {
+      "commit": "901800826eb3425912d7d133226a23161a4b6bdd",
+      "candidate": "31d89399fe81d74830ce0520b8c29f89368fbbd494e27154f36d932dd95a1c9a"
+    },
+    "cacheState": "cold",
+    "host": {
+      "platform": "darwin",
+      "arch": "arm64",
+      "node": "v22.22.1",
+      "cpus": 10,
+      "osRelease": "24.2.0"
+    },
+    "config": {
+      "lane": "b44-lane3",
+      "runner": "node-test",
+      "engine": "node",
+      "expectedVerdict": "measured comparison on the fair pair",
+      "expectedScope": "18-file discover+strip workload on both live paths (or the row-named surface)",
+      "expectedExitCodes": "0 on match, 3 on mismatch or tampered artifact"
+    },
+    "authorizations": [],
+    "releaseCriteria": [],
+    "samplesMs": [
+      12.016749999999998,
+      11.987791000000001
+    ],
+    "operationRef": "b44-lane3:op-installed-cold"
+  },
+  "callers": {
+    "source": {
+      "pid": 57561,
+      "corePath": "/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/template_project/.claude/ukit/index/lib/index-core.mjs",
+      "home": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b44-l3-home-A4tqgF"
+    },
+    "installed": {
+      "pid": 57587,
+      "corePath": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b44-l3-pkg-UTle1b/package/template_project/.claude/ukit/index/lib/index-core.mjs",
+      "home": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b44-l3-home-UnaMIB"
+    }
+  },
+  "superseded": {
+    "freshPostMutation": "measured",
+    "sameCandidateRerunRefused": [
+      "both runs are on the same candidate"
+    ]
+  },
+  "digestParity": true
+}

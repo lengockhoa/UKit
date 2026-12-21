@@ -1,0 +1,38 @@
+{
+  "row": "V5-13:410",
+  "batch": "b44",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Verify that logs, plans, or unsupported predictions are not used in place of shorter verified developer or suite time without weakened coverage.",
+  "textSha16": "f8a9f166f2bd48b7",
+  "evidenceRef": "tests/trace/b44/helpers-lane5.js",
+  "recordedAt": "2026-12-21T14:30:30.528Z",
+  "accepted": {
+    "verdict": "faster",
+    "deltaPct": -52.8,
+    "baselineRef": "node scripts/bench/native-parity.mjs --runs 2 --out parity.json + 3 fresh node discovery children (superseded runtime)",
+    "candidateRef": "node scripts/bench/native-parity.mjs --runs 2 --out parity.json + 3 fresh prebuilds/darwin-arm64/ukit-native discover runs",
+    "jsMedianMs": 37.95,
+    "nativeMedianMs": 17.9,
+    "n": [
+      3,
+      3
+    ]
+  },
+  "refusedSubstitutes": {
+    "logsOnly": {
+      "status": "open",
+      "prerequisite": "missing timing samples",
+      "claim": "log/plan-substituted speed claim"
+    },
+    "planOnly": {
+      "status": "open",
+      "prerequisite": "capture a comparable baseline for the same workload",
+      "claim": "plan-only speed claim without any recorded baseline"
+    }
+  },
+  "fingerprints": {
+    "js": "ec0202603a941a22101e177dd320c84a749198c089f6cc3ea0787f496cdf6f5b",
+    "native": "64b6221b033dec02d4596ab2d9b4754dacc3b8da0f82d0a9b30d18d5d6d2151c"
+  }
+}

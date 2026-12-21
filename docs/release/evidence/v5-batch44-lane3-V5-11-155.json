@@ -1,0 +1,24 @@
+{
+  "item": "V5-11:155",
+  "batch": "b44",
+  "lane": 3,
+  "class": "test",
+  "sentence": "Use a credible measured comparison when selecting a new primitive for applicable native-exit verifier, review, and package provenance.",
+  "textSha16": "b45b9eae4cdab252",
+  "commit": "901800826eb3425912d7d133226a23161a4b6bdd",
+  "recordedAt": "2026-12-21T14:26:48.049Z",
+  "host": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v22.22.1",
+    "cpus": 10,
+    "osRelease": "24.2.0"
+  },
+  "drive": "verifier primitive measured comparison",
+  "chosen": "chunked-read",
+  "verdict": "faster",
+  "samples": {
+    "fullRead": 20,
+    "chunkedRead": 20
+  }
+}

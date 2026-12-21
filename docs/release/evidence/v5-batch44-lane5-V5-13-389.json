@@ -1,0 +1,71 @@
+{
+  "row": "V5-13:389",
+  "batch": "b44",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Compare any reported time or resource effect for generated and packaged fidelity against an equivalent representative workload.",
+  "textSha16": "a3ea7e7e81c16978",
+  "evidenceRef": "tests/trace/b44/helpers-lane5.js",
+  "recordedAt": "2026-12-21T14:30:30.620Z",
+  "timeEffect": {
+    "verdict": "faster",
+    "deltaPct": -45.5,
+    "jsMedianMs": 37.82,
+    "nativeMedianMs": 20.62,
+    "parityReportMedians": {
+      "jsDiscoverMs": 7.69,
+      "nativeInnerDiscoverMs": 9.5,
+      "nativeColdMs": 12.32
+    }
+  },
+  "resourceEffect": {
+    "gate": {
+      "status": "measured",
+      "gate": "resource-usage",
+      "claim": "native candidate vs superseded JS runtime resource usage at the identical discover workload",
+      "metrics": [
+        {
+          "metric": "peakRssBytes",
+          "baseline": 52723712,
+          "candidate": 5603328,
+          "deltaPct": -89.4,
+          "direction": "lower"
+        },
+        {
+          "metric": "cpuUserMs",
+          "baseline": 26.734,
+          "candidate": 0,
+          "deltaPct": -100,
+          "direction": "lower"
+        },
+        {
+          "metric": "cpuSystemMs",
+          "baseline": 5.089,
+          "candidate": 0,
+          "deltaPct": -100,
+          "direction": "lower"
+        }
+      ],
+      "baselineRef": "b44-lane5-js-discover-child",
+      "candidateRef": "b44-lane5-native-discover-child (fresh ukit-native process under /usr/bin/time -l)"
+    },
+    "jsOperation": "b44-lane5-js-discover-child (fresh node process, UKIT_NATIVE=off, discoverProjectFiles)",
+    "nativeOperation": "b44-lane5-native-discover-child (fresh ukit-native process under /usr/bin/time -l)"
+  },
+  "packagedSide": {
+    "shaMatchesRepoBin": true,
+    "discoverRespOk": true,
+    "discoverCountMatchesNative": true,
+    "discoverWallMs": 136.55,
+    "operationRef": "b44-lane5-packed-binary-discover (fresh binary from the npm-packed distribution, identical request)"
+  },
+  "workload": {
+    "command": "node scripts/bench/native-parity.mjs --runs 2",
+    "testScope": "tests/fixtures/native-parity",
+    "inputFixture": "tests/fixtures/native-parity/project",
+    "outputObligations": [
+      "discover classification parity verdict",
+      "decision keep-js|consider-native"
+    ]
+  }
+}

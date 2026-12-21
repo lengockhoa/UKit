@@ -1,0 +1,40 @@
+{
+  "row": "V5-13:411",
+  "batch": "b44",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Distinguish supported live observation from controlled replay when reporting shorter verified developer or suite time without weakened coverage.",
+  "textSha16": "7d9222695bbaaefc",
+  "evidenceRef": "tests/trace/b44/helpers-lane5.js",
+  "recordedAt": "2026-12-21T14:30:30.528Z",
+  "sources": {
+    "parityRun": {
+      "kind": "live-measured",
+      "basis": "a real child this run spawned; the report file was written by it below",
+      "artifact": "../../../../../../../../var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b44-lane5-8jWpNa/parity-run-MeFTWp/parity.json",
+      "artifactIsFresh": true
+    },
+    "buildGeneration": {
+      "kind": "live-measured",
+      "basis": "collectPrebuilds wrote the generated manifest into this run's temp package root",
+      "artifact": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b44-lane5-8jWpNa/build-root-7HAZL8/prebuilds/manifest.json",
+      "artifactIsFresh": true
+    },
+    "packagedCheck": {
+      "kind": "controlled-replay",
+      "basis": "sha256 reconciliation over the recorded packed manifest bytes",
+      "artifact": "npm pack output (temp)",
+      "artifactIsFresh": null
+    },
+    "a33": {
+      "kind": "controlled-replay",
+      "basis": "a recorded evidence artifact persisted before this run",
+      "artifact": "docs/release/evidence/a33-cross-version-memory-2026-12-10.txt",
+      "artifactPredatesRun": true
+    }
+  },
+  "counts": {
+    "live": 2,
+    "replay": 2
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "row": "V5-13:394",
+  "batch": "b44",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Verify actual caller resolution and artifact version before treating no stale active copies survive user distribution as installed-consumer evidence.",
+  "textSha16": "bcd096d529513344",
+  "evidenceRef": "tests/trace/b44/helpers-lane5.js",
+  "recordedAt": "2026-12-21T14:30:30.622Z",
+  "callerResolution": {
+    "ok": true,
+    "source": "installed",
+    "bin": "<tmp>/.claude/ukit/native",
+    "version": "5.2.83"
+  },
+  "staleCheckFirst": {
+    "staleGone": true,
+    "staleShaBefore": "66d825dabdce34d9623e8fa4c37983c55f36a28e867e4bc737a69b2da0ce3528",
+    "shaAfter": "64b6221b033dec02d4596ab2d9b4754dacc3b8da0f82d0a9b30d18d5d6d2151c"
+  },
+  "artifactVersion": {
+    "manifestVersion": "5.2.83",
+    "pkgVersion": "5.2.83",
+    "protocol": 1,
+    "platform": "darwin-arm64",
+    "shaVerified": true
+  }
+}

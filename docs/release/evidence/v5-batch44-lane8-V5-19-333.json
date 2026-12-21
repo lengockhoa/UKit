@@ -1,0 +1,48 @@
+{
+  "lane": 8,
+  "batch": "b44",
+  "itemId": "V5-19:333",
+  "sentence": "Match the behavior of no_data and exact diagnostic causes to its baseline where compatibility or measured improvement is claimed.",
+  "textSha16": "3c27a2fb0017de4a",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-21T14:30:52.601Z",
+  "class": "live",
+  "drive": "baselineProbeDrive",
+  "baseline": {
+    "version": "5.2.82",
+    "verdict": "no_data",
+    "verdictReason": "no_usage_records",
+    "gaps": [
+      "no_model_records",
+      "no_provider_aggregate",
+      "no_provider_categories",
+      "subagent_usage_absent",
+      "provider_identity_not_recorded",
+      "prompt_cache_not_provider_reported",
+      "store_coverage_degraded"
+    ],
+    "recordsScanned": 0
+  },
+  "candidate": {
+    "version": "5.2.83",
+    "verdict": "no_data",
+    "verdictReason": "no_usage_records",
+    "gaps": [
+      "no_model_records",
+      "no_provider_aggregate",
+      "no_provider_categories",
+      "subagent_usage_absent",
+      "provider_identity_not_recorded",
+      "prompt_cache_not_provider_reported",
+      "store_coverage_degraded"
+    ],
+    "recordsScanned": 0
+  },
+  "match": {
+    "verdict": true,
+    "verdictReason": true,
+    "gaps": true,
+    "recordsScanned": true
+  },
+  "observedLatest": "5.2.83"
+}

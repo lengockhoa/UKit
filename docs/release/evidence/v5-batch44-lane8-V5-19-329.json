@@ -1,0 +1,32 @@
+{
+  "lane": 8,
+  "batch": "b44",
+  "itemId": "V5-19:329",
+  "sentence": "Retain command, evidence owner, and exact resulting status for no_data and exact diagnostic causes in the existing task record.",
+  "textSha16": "2534c356dbd0b120",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-21T14:30:50.657Z",
+  "class": "live",
+  "drive": "usageProbeDrive",
+  "command": [
+    "telemetry",
+    "usage",
+    "--json"
+  ],
+  "owner": "b44-lane8-worker (batch b44 lane 8 driving test)",
+  "status": {
+    "exitCode": 0,
+    "verdict": "no_data",
+    "verdict_reason": "no_usage_records"
+  },
+  "diagnosticCauses": [
+    "no_model_records",
+    "no_provider_aggregate",
+    "no_provider_categories",
+    "subagent_usage_absent",
+    "provider_identity_not_recorded",
+    "prompt_cache_not_provider_reported"
+  ],
+  "storeRel": ".ukit/storage/observability/segments",
+  "observedLatest": "5.2.83"
+}

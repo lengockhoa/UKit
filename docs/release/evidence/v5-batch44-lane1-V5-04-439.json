@@ -1,0 +1,49 @@
+{
+  "item": "V5-04:439",
+  "workstream": "V5-04",
+  "lane": "b44-lane1",
+  "class": "report",
+  "sentence": "Verify that the chosen implementation of comparable concurrency measurement respects concrete project, owner, and operation limits.",
+  "textSha16": "769f26c5ffe179f3",
+  "commit": "901800826eb3425912d7d133226a23161a4b6bdd",
+  "recordedAt": "2026-12-21T14:24:41.556Z",
+  "drive": "verification record: real concurrent add/search drive checked against project confinement, store consistency, real owner policy verdicts and mission job-attempt caps",
+  "ledgerGapDirective": "Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"recorded evidence (test run, capture, comparison or task-record entry) satisfying: Verify that the chosen implementation of comparable concurrency measurement respects concrete project, owner, and operation limits.\"",
+  "limits": [
+    {
+      "limit": "project store confined to the project root",
+      "observed": ".ukit/storage/memory/v2/records.json",
+      "pass": true
+    },
+    {
+      "limit": "concurrent operation consistent (6 records, no loss/duplication)",
+      "observed": {
+        "records": 6
+      },
+      "pass": true
+    },
+    {
+      "limit": "owner project/task binding enforced by policy",
+      "observed": {
+        "allowedProject": true,
+        "deniedProject": false,
+        "allowedTask": true,
+        "deniedTask": false
+      },
+      "pass": true
+    },
+    {
+      "limit": "mission job attempts capped / all concurrent ops completed",
+      "observed": {
+        "maxJobAttempts": 2,
+        "writes": 6,
+        "reads": 4
+      },
+      "pass": true
+    }
+  ],
+  "verifiedImplementation": "comparable concurrency measurement (storeV2 concurrent writes + retrieval reads + policy eligibility + mission plan fold)",
+  "recordedPrerequisites": {
+    "verificationRecordCheckingProjectOwnerOperationLimits": true
+  }
+}

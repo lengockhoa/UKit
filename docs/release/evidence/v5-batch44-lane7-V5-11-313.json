@@ -1,0 +1,20 @@
+{
+  "lane": 7,
+  "item": "V5-11:313",
+  "itemId": "V5-11:313",
+  "sentence": "Use the ordinary installed path for active tasks, jobs, and STOP where source-level tests would miss packaging or adapter behavior.",
+  "textSha16": "5f42c8274793628f",
+  "publishedVersion": "5.2.83",
+  "poolStamp": "5.2.83",
+  "recordedAt": "2026-12-21T14:28:44.333Z",
+  "drive": "exactInstallDrive+updateRouteDrive",
+  "installedBin": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b44-lane7-DvdKko/b44-prefix-exact-uwGSqP/bin/ukit",
+  "installedVersion": "5.2.83",
+  "pkgRoot": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b44-lane7-DvdKko/b44-prefix-exact-uwGSqP/lib/node_modules/@ngockhoale/ukit",
+  "routeLanded": "5.2.83",
+  "routeProject": "temp cwd (no repo source tree)",
+  "receipts": [
+    "jB44UpdRunning",
+    "jB44UpdRunning"
+  ]
+}

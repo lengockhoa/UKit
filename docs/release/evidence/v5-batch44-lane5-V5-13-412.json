@@ -1,0 +1,129 @@
+{
+  "row": "V5-13:412",
+  "batch": "b44",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Compare any reported time or resource effect for performance and scope tradeoffs against an equivalent representative workload.",
+  "textSha16": "197b3d9ca33aa48a",
+  "evidenceRef": "tests/trace/b44/helpers-lane5.js",
+  "recordedAt": "2026-12-21T14:30:30.529Z",
+  "comparisonRecord": {
+    "kind": "measured-comparison-record",
+    "gates": {
+      "elapsedTime": {
+        "status": "measured",
+        "gate": null,
+        "claim": "native ukit-native discover vs superseded JS discoverProjectFiles at the identical fixture workload",
+        "result": {
+          "verdict": "faster",
+          "deltaPct": -52.8,
+          "baselineMs": 37.95,
+          "candidateMs": 17.9,
+          "baselineRef": "node scripts/bench/native-parity.mjs --runs 2 --out parity.json + 3 fresh node discovery children (superseded runtime)",
+          "candidateRef": "node scripts/bench/native-parity.mjs --runs 2 --out parity.json + 3 fresh prebuilds/darwin-arm64/ukit-native discover runs",
+          "reasons": []
+        },
+        "metrics": null,
+        "rows": null,
+        "totals": null,
+        "verdict": "faster",
+        "baselineRef": null,
+        "candidateRef": null
+      },
+      "resourceUsage": {
+        "status": "measured",
+        "gate": "resource-usage",
+        "claim": "native candidate vs superseded JS runtime resource usage at the identical discover workload",
+        "result": null,
+        "metrics": [
+          {
+            "metric": "peakRssBytes",
+            "baseline": 52641792,
+            "candidate": 5603328,
+            "deltaPct": -89.4,
+            "direction": "lower"
+          },
+          {
+            "metric": "cpuUserMs",
+            "baseline": 31.105,
+            "candidate": 0,
+            "deltaPct": -100,
+            "direction": "lower"
+          },
+          {
+            "metric": "cpuSystemMs",
+            "baseline": 6.406,
+            "candidate": 0,
+            "deltaPct": -100,
+            "direction": "lower"
+          }
+        ],
+        "rows": null,
+        "totals": null,
+        "verdict": null,
+        "baselineRef": "b44-lane5-js-discover-child",
+        "candidateRef": "b44-lane5-native-discover-child (fresh ukit-native process under /usr/bin/time -l)"
+      },
+      "repeatedWork": {
+        "status": "measured",
+        "gate": "repeated-work",
+        "claim": "redundant discovered-file work for the identical discover workload",
+        "result": null,
+        "metrics": null,
+        "rows": [
+          {
+            "op": "discoveredFiles",
+            "baseline": 9,
+            "candidate": 9,
+            "delta": 0
+          }
+        ],
+        "totals": {
+          "baseline": 9,
+          "candidate": 9
+        },
+        "verdict": "equal",
+        "baselineRef": "b44-lane5-js-discover-child (fresh node process, UKIT_NATIVE=off, discoverProjectFiles)",
+        "candidateRef": "b44-lane5-native-discover-child (fresh ukit-native process under /usr/bin/time -l)"
+      }
+    },
+    "complete": true
+  },
+  "complete": true,
+  "fairness": {
+    "fair": true,
+    "reasons": []
+  },
+  "workload": {
+    "command": "node scripts/bench/native-parity.mjs --runs 2",
+    "testScope": "tests/fixtures/native-parity",
+    "inputFixture": "tests/fixtures/native-parity/project",
+    "outputObligations": [
+      "discover classification parity verdict",
+      "decision keep-js|consider-native"
+    ]
+  },
+  "realDeltas": {
+    "time": {
+      "verdict": "faster",
+      "deltaPct": -52.8
+    },
+    "resource": [
+      {
+        "metric": "peakRssBytes",
+        "deltaPct": -89.4,
+        "direction": "lower"
+      },
+      {
+        "metric": "cpuUserMs",
+        "deltaPct": -100,
+        "direction": "lower"
+      },
+      {
+        "metric": "cpuSystemMs",
+        "deltaPct": -100,
+        "direction": "lower"
+      }
+    ]
+  }
+}

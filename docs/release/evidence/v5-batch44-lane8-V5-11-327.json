@@ -1,0 +1,67 @@
+{
+  "lane": 8,
+  "batch": "b44",
+  "itemId": "V5-11:327",
+  "sentence": "Label untested matrix cells instead of extrapolating from another platform.",
+  "textSha16": "e29902fb811d176b",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-21T14:31:01.075Z",
+  "class": "live",
+  "drive": "nativeRuntimeDrive (matrix labeling)",
+  "testedCell": {
+    "key": "darwin-arm64",
+    "tested": true,
+    "evidence": "docs/release/evidence/v5-batch44-lane8-V5-11-327.json + tests/trace/b44/lane8-taskstate-a.test.js",
+    "sha": "64b6221b033dec02d4596ab2d9b4754dacc3b8da0f82d0a9b30d18d5d6d2151c"
+  },
+  "untestedCells": [
+    {
+      "key": "darwin-x64",
+      "tested": false,
+      "label": "not exercised on this host — no evidence recorded for this cell",
+      "scopeCondition": "requires platform/arch of darwin-x64"
+    },
+    {
+      "key": "linux-x64-gnu",
+      "tested": false,
+      "label": "not exercised on this host — no evidence recorded for this cell",
+      "scopeCondition": "requires platform/arch + libc match of linux-x64-gnu"
+    },
+    {
+      "key": "linux-arm64-gnu",
+      "tested": false,
+      "label": "not exercised on this host — no evidence recorded for this cell",
+      "scopeCondition": "requires platform/arch + libc match of linux-arm64-gnu"
+    },
+    {
+      "key": "linux-x64-musl",
+      "tested": false,
+      "label": "not exercised on this host — no evidence recorded for this cell",
+      "scopeCondition": "requires platform/arch + libc match of linux-x64-musl"
+    },
+    {
+      "key": "linux-arm64-musl",
+      "tested": false,
+      "label": "not exercised on this host — no evidence recorded for this cell",
+      "scopeCondition": "requires platform/arch + libc match of linux-arm64-musl"
+    },
+    {
+      "key": "win32-x64",
+      "tested": false,
+      "label": "not exercised on this host — no evidence recorded for this cell",
+      "scopeCondition": "requires platform/arch of win32-x64"
+    },
+    {
+      "key": "win32-arm64",
+      "tested": false,
+      "label": "not exercised on this host — no evidence recorded for this cell",
+      "scopeCondition": "requires platform/arch of win32-arm64"
+    }
+  ],
+  "host": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "nodeVersion": "v22.22.1"
+  },
+  "observedLatest": "5.2.83"
+}

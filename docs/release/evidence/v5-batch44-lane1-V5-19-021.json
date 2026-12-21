@@ -1,0 +1,65 @@
+{
+  "item": "V5-19:021",
+  "workstream": "V5-19",
+  "lane": "b44-lane1",
+  "class": "report",
+  "sentence": "[Baseline and production entry points] Reproduce one real hard-to-diagnose stalled task and identify the existing telemetry and authoritative state owners before adding any event fields.",
+  "textSha16": "d65970a16369e099",
+  "commit": "901800826eb3425912d7d133226a23161a4b6bdd",
+  "recordedAt": "2026-12-21T14:24:54.681Z",
+  "drive": "real stalled task reproduced through the real journal (dispatched, never ended, stable across fresh folds) + inventory of existing telemetry and state owners, captured before any new event fields",
+  "ledgerGapDirective": "Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"A recorded reproduction of a stalled task plus a list of the existing telemetry and state owners, captured before the new event fields were added.\"",
+  "stalledReproduction": {
+    "jobId": "j-stall",
+    "command": "ukit intel --slow",
+    "stableAcrossFreshFolds": true,
+    "jobRecoveryView": "retry",
+    "terminalOutcomeAbsent": true
+  },
+  "telemetryOwners": {
+    "observabilityDir": ".ukit/storage/observability",
+    "cacheDir": ".ukit/storage/cache",
+    "observabilityListing": [],
+    "cacheListing": [
+      "compact-history.json",
+      "compact-pressure.json",
+      "output-history.json",
+      "prompt-cache.json"
+    ]
+  },
+  "authoritativeStateOwners": {
+    "missionJournal": ".ukit/storage/mission/M-1/events.jsonl",
+    "missionActiveMap": ".ukit/storage/mission/active.json",
+    "runtimeConfig": ".ukit/storage/config.json",
+    "cliState": ".ukit/storage/cli.json",
+    "artifactVersion": ".claude/ukit/.ukit/install.json",
+    "allPresent": true
+  },
+  "noNewTelemetrySurfaces": {
+    "filesAddedByStall": 3,
+    "addedOutsideJournal": 0
+  },
+  "schemaBaseline": {
+    "eventKindsBeforeDrive": [
+      "plan.set",
+      "job.start"
+    ],
+    "stalledEventFields": [
+      "v",
+      "seq",
+      "id",
+      "ts",
+      "hostTs",
+      "missionId",
+      "sessionKey",
+      "engine",
+      "kind",
+      "ref",
+      "data"
+    ],
+    "note": "captured from the existing journal events; the reproduction added no new event fields"
+  },
+  "recordedPrerequisites": {
+    "recordedStalledReproductionAndTelemetryStateOwners": true
+  }
+}

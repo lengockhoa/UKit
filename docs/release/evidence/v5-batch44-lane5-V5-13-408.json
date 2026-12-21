@@ -1,0 +1,62 @@
+{
+  "row": "V5-13:408",
+  "batch": "b44",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Use a discriminating condition that would fail if performance and scope tradeoffs were only partially implemented.",
+  "textSha16": "51348d64323fecc5",
+  "evidenceRef": "tests/trace/b44/helpers-lane5.js",
+  "recordedAt": "2026-12-21T14:30:30.527Z",
+  "positive": {
+    "speedStatus": "measured",
+    "optimizationAllowed": true,
+    "chosen": "native-ukit-native-candidate"
+  },
+  "discriminatingNegatives": {
+    "noBaseline": {
+      "status": "open",
+      "prerequisite": "capture a comparable baseline for the same workload",
+      "claim": "plan-only speed claim without any recorded baseline"
+    },
+    "logsOnly": {
+      "status": "open",
+      "prerequisite": "missing timing samples",
+      "claim": "log/plan-substituted speed claim"
+    },
+    "partialCoverage": {
+      "status": "open",
+      "prerequisite": "check discover-parity has no accepted evidence on the candidate; check discover-count has no accepted evidence on the candidate",
+      "claim": "weakened-coverage speed claim"
+    },
+    "unobservedBottleneck": {
+      "allowed": false,
+      "missing": [
+        "bottleneck query observed on the task trace"
+      ]
+    },
+    "partialCoverageChoice": {
+      "chosen": "measured-candidate",
+      "rows": [
+        {
+          "name": "partial-implementation",
+          "isolatedMs": 1,
+          "totalMs": 1,
+          "eligible": false,
+          "why": [
+            "end-to-end proof missing"
+          ]
+        },
+        {
+          "name": "measured-candidate",
+          "isolatedMs": 10.2,
+          "totalMs": 17.9,
+          "eligible": true,
+          "why": []
+        }
+      ],
+      "looksFasterButLost": [
+        "partial-implementation"
+      ]
+    }
+  }
+}

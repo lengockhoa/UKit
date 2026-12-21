@@ -1,0 +1,46 @@
+{
+  "row": "V5-13:430",
+  "batch": "b44",
+  "lane": 6,
+  "class": "measure",
+  "sentence": "Confirm affected dependents are verified before accepting canonical reuse, legitimate cleanup, and verified final quality on the integrated result.",
+  "textSha16": "25fb7c6c38600d8d",
+  "evidenceRef": "tests/trace/b44/helpers-lane6.js",
+  "recordedAt": "2026-12-21T14:31:49.953Z",
+  "dependents": {
+    "runtimeLoader": {
+      "ok": true,
+      "source": "installed",
+      "version": "5.2.83"
+    },
+    "jsCorePath": {
+      "status": "measured",
+      "childCount": 9,
+      "wallSamples": 3
+    },
+    "packedConsumers": {
+      "openClaimStatus": "open",
+      "openClaimPrerequisite": "capture a comparable baseline for the same workload",
+      "openRecordComplete": false,
+      "variabilityUnobserved": "unobserved",
+      "captured": true
+    },
+    "consumerProjectTree": {
+      "guardDiff": [
+        "./.claude/ukit/native/manifest.json created",
+        "./.claude/ukit/native/ukit-native created"
+      ],
+      "strayWrites": []
+    },
+    "gateConsumers": {
+      "allowed": true,
+      "missing": [],
+      "baselineSamples": 3
+    }
+  },
+  "integratedResult": {
+    "parityIdentical": true,
+    "comparisonComplete": true,
+    "decision": "keep-js"
+  }
+}

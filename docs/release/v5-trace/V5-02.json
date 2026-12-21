@@ -323,7 +323,11 @@
     "r308": "test:tests/trace/b43/lane1-memory-evidence-a.test.js#it(rowTitle('V5-02:074'",
     "r309": "test:tests/trace/b43/lane1-memory-evidence-a.test.js#it(rowTitle('V5-02:091'",
     "r310": "test:tests/trace/b43/lane1-memory-evidence-b.test.js#it(rowTitle('V5-02:094'",
-    "r311": "test:tests/trace/b43/lane1-memory-evidence-b.test.js#it(rowTitle('V5-02:343'"
+    "r311": "test:tests/trace/b43/lane1-memory-evidence-b.test.js#it(rowTitle('V5-02:343'",
+    "r312": "test:tests/trace/b44/lane1-evidence-b.test.js#it(rowTitle('V5-02:018'",
+    "r313": "doc:docs/release/evidence/v5-batch44-closures.json",
+    "r314": "test:tests/trace/b44/lane1-evidence-b.test.js#it(rowTitle('V5-02:238'",
+    "r315": "test:tests/trace/b44/lane1-evidence-b.test.js#it(rowTitle('V5-02:239'"
   },
   "requirements": [
     {"id":"001","textSha":"77286c42d9c5b62e","status":"done","evidence":["r1","r2","r275","r273"],"gap":""},
@@ -343,7 +347,7 @@
     {"id":"015","textSha":"f21196c31e911ad6","status":"partial","evidence":["r15","r16"],"gap":"cap and config limit enforced; no proof of a lower host-reported effective limit being respected or of single integration owner"},
     {"id":"016","textSha":"4b5e82fcf3866930","status":"partial","evidence":["r17","r18"],"gap":"operating language bound to en and advisory issued, but nothing enforces English in actual implementation/review work"},
     {"id":"017","textSha":"b86517e6a5950f53","status":"done","evidence":["r19","r20","r239","r238"],"gap":""},
-    {"id":"018","textSha":"26d4556fc32a3986","status":"partial","evidence":["r267"],"gap":"Batch 33 kept partial — remaining gap: \"Row gap (own ledger text): no measured fast-path vs baseline comparison exists for V5-02 dispatch. The lane measured drive measures the native impact op vs its JS twin, not dispatch. Remaining gap: a measured fast-path vs baseline drive of dispatch at equal correctness, compatibility and verificatio\""},
+    {"id":"018","textSha":"26d4556fc32a3986","status":"done","evidence":["r267","r312","r313"],"gap":""},
     {"id":"019","textSha":"066ef74c67b01356","status":"done","evidence":["r242","r247","r248"],"gap":""},
     {"id":"020","textSha":"f6167ed6ec5596fc","status":"done","evidence":["r272","r273"],"gap":""},
     {"id":"021","textSha":"cb4f26c0c29e0c7f","status":"done","evidence":["r242","r306","r307"],"gap":""},
@@ -563,8 +567,8 @@
     {"id":"235","textSha":"5606ed93cfccb552","status":"done","evidence":["r303","r293"],"gap":""},
     {"id":"236","textSha":"6be5439de0ada5dd","status":"done","evidence":["r304","r293"],"gap":""},
     {"id":"237","textSha":"0ab02cdfbd8e5b86","status":"done","evidence":["r305","r293"],"gap":""},
-    {"id":"238","textSha":"7a180d0262b45ef1","status":"partial","evidence":[],"gap":"generic engineering-practice clause; no measured baseline-vs-candidate run on an installed consumer for this clause"},
-    {"id":"239","textSha":"decde3fad09e6993","status":"partial","evidence":[],"gap":"generic engineering-practice clause; no measured baseline-vs-candidate run on an installed consumer for this clause"},
+    {"id":"238","textSha":"7a180d0262b45ef1","status":"done","evidence":["r314","r313"],"gap":""},
+    {"id":"239","textSha":"decde3fad09e6993","status":"done","evidence":["r315","r313"],"gap":""},
     {"id":"240","textSha":"3cab21e5883433c9","status":"partial","evidence":[],"gap":"generic engineering-practice clause; no measured baseline-vs-candidate run on an installed consumer for this clause"},
     {"id":"241","textSha":"e440bb2fb3c7003c","status":"partial","evidence":["r242"],"gap":"Batch 23 re-triage (product, not n/a): no direct test yet — needs \"test/installed-consumer evidence proving the stated outcome at the claimed support level\""},
     {"id":"242","textSha":"3b364c096f5c0ab6","status":"partial","evidence":["r113"],"gap":"installed hooks driven with synthetic payloads; no real host run of an ordinary long request"},

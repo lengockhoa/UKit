@@ -1,0 +1,91 @@
+{
+  "row": "V5-13:413",
+  "batch": "b44",
+  "lane": 6,
+  "class": "measure",
+  "sentence": "Make the boundaries of platform, mode, configuration, and policy coverage explicit for shorter verified developer or suite time without weakened coverage.",
+  "textSha16": "5c3c50f46728c71d",
+  "evidenceRef": "tests/trace/b44/helpers-lane6.js",
+  "recordedAt": "2026-12-21T14:31:50.038Z",
+  "boundaries": {
+    "platform": {
+      "hostKey": "darwin-arm64",
+      "supportedTargets": [
+        "darwin-arm64",
+        "darwin-x64",
+        "linux-x64-gnu",
+        "linux-arm64-gnu",
+        "linux-x64-musl",
+        "linux-arm64-musl",
+        "win32-x64",
+        "win32-arm64"
+      ],
+      "hostSupported": true,
+      "installedPlatform": "darwin-arm64",
+      "protocol": 1,
+      "unsupportedRefusal": {
+        "status": "skipped",
+        "reason": "unsupported-platform"
+      },
+      "sunosResolvesNoKey": true
+    },
+    "mode": {
+      "nativeOn": {
+        "ok": true,
+        "source": "installed",
+        "version": "5.2.83"
+      },
+      "nativeOff": {
+        "ok": false,
+        "reason": "disabled"
+      },
+      "nativeOps": [
+        "discover",
+        "hash",
+        "grep",
+        "strip",
+        "impact"
+      ]
+    },
+    "configuration": {
+      "cacheStates": [
+        "cold",
+        "warm"
+      ],
+      "baselineCacheState": "cold",
+      "candidateConfig": {
+        "runs": 2
+      },
+      "cacheStateMismatch": {
+        "fair": false,
+        "reasons": [
+          "cache state differs (cold vs warm)"
+        ]
+      },
+      "configurationMismatch": {
+        "fair": false,
+        "reasons": [
+          "configuration differs"
+        ]
+      }
+    },
+    "policy": {
+      "deadlineMs": 30000,
+      "extensions": 25,
+      "excludedDirs": 18,
+      "requestExtensions": 25,
+      "writeScopeGuardRoots": [
+        "."
+      ],
+      "strayWrites": [],
+      "writeScopeConfined": true
+    }
+  },
+  "coverageNotWeakened": {
+    "parityIdentical": true,
+    "jsExactCorrect": 9,
+    "nativeExactCorrect": 9,
+    "speedClaimStatus": "measured",
+    "fixtureWinVsCold": 0.61
+  }
+}

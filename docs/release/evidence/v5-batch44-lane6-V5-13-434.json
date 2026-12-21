@@ -1,0 +1,46 @@
+{
+  "row": "V5-13:434",
+  "batch": "b44",
+  "lane": 6,
+  "class": "measure",
+  "sentence": "Distinguish supported live observation from controlled replay when reporting canonical reuse, legitimate cleanup, and verified final quality.",
+  "textSha16": "ce2719c8324f73d3",
+  "evidenceRef": "tests/trace/b44/helpers-lane6.js",
+  "recordedAt": "2026-12-21T14:31:49.954Z",
+  "sources": {
+    "parityRun": {
+      "kind": "live-measured",
+      "basis": "a real child this run spawned; the report file was written by it below",
+      "artifact": "../../../../../../../../var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b44-lane6-c0dE6P/parity-run-LIu2do/parity.json",
+      "artifactIsFresh": true
+    },
+    "packagedCheck": {
+      "kind": "controlled-replay",
+      "basis": "sha256 reconciliation over the recorded packed manifest bytes",
+      "artifact": "../../../../../../../../var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b44-lane6-c0dE6P/pack-42Y4fS/package"
+    },
+    "decideReplay": {
+      "kind": "controlled-replay",
+      "basis": "the shipped decide() re-run over the recorded report numbers",
+      "artifact": "report.decision"
+    },
+    "a33": {
+      "kind": "controlled-replay",
+      "basis": "a recorded evidence artifact persisted before this run",
+      "artifact": "docs/release/evidence/a33-cross-version-memory-2026-12-10.txt",
+      "artifactPredatesRun": true
+    }
+  },
+  "distinctKinds": {
+    "live": "live-measured",
+    "replay": [
+      "controlled-replay",
+      "controlled-replay",
+      "controlled-replay"
+    ]
+  },
+  "reportBasis": {
+    "liveArtifact": "../../../../../../../../var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b44-lane6-c0dE6P/parity-run-LIu2do/parity.json",
+    "replayBasis": "sha256 reconciliation over recorded packed bytes + the decide() replay + the A33 artifact predating the run"
+  }
+}

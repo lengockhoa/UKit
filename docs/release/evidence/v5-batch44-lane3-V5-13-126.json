@@ -1,0 +1,39 @@
+{
+  "item": "V5-13:126",
+  "batch": "b44",
+  "lane": 3,
+  "class": "test",
+  "sentence": "Replace narrow tests with native parity proof only when supported and measured.",
+  "textSha16": "3576d04c9dbeb3a3",
+  "commit": "901800826eb3425912d7d133226a23161a4b6bdd",
+  "recordedAt": "2026-12-21T14:26:47.355Z",
+  "host": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v22.22.1",
+    "cpus": 10,
+    "osRelease": "24.2.0"
+  },
+  "drive": "native-parity harness + prebuilt install",
+  "parity": {
+    "schema": "ukit.native-parity/1",
+    "jsStatus": "measured",
+    "exactCorrect": 9,
+    "decision": "keep-js"
+  },
+  "install": {
+    "first": "installed",
+    "second": "unchanged",
+    "ms1": 3.355790999999954,
+    "ms2": 1.6375419999999394,
+    "manifestKeys": [
+      "protocol",
+      "platform",
+      "target",
+      "sha256",
+      "size",
+      "version",
+      "source"
+    ]
+  }
+}

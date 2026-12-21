@@ -1,0 +1,27 @@
+{
+  "writtenAt": "2026-12-21T14:32:17.122Z",
+  "lane": "lane4",
+  "batch": "b44",
+  "item": "V5-08:121",
+  "master": "[Implement Session takeover and fencing] Establish the current implementation and expected effect of active controller lease or equivalent.",
+  "implementation": {
+    "lock": {
+      "takeoverOfDeadHolder": true,
+      "liveHolderNeverRobbed": true,
+      "fencedWaitMs": 297,
+      "timeoutCode": "SOL_LOCK_TIMEOUT"
+    },
+    "fencing": true,
+    "worktreeBound": true,
+    "claimSeq": 1,
+    "comparison": {
+      "commit": "4c74b6b17103a4bda2789a97145c0d276f36f9e0",
+      "candidateFp": "1d29d7c8251e0b99346f0f5811c7014cf4f85e0c3fbec520a5e40742603a1bdb",
+      "refs": [
+        "b44-lane4:side:read-each",
+        "b44-lane4:side:read-once"
+      ]
+    }
+  },
+  "expectedEffect": "a second controller waits UKIT_SOL_REVIEW_LOCK_WAIT_MS and fails with SOL_LOCK_TIMEOUT while the live holder keeps the lease; a provably dead holder is reclaimed; per-session state is fenced by sessionId and bound to the real worktree"
+}

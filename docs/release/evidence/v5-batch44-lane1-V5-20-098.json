@@ -1,0 +1,29 @@
+{
+  "item": "V5-20:098",
+  "workstream": "V5-20",
+  "lane": "b44-lane1",
+  "class": "report",
+  "sentence": "Retain explicit requirement and scope references while changing existing provider and logical intake operation.",
+  "textSha16": "34e6ddb2df6849d5",
+  "commit": "901800826eb3425912d7d133226a23161a4b6bdd",
+  "recordedAt": "2026-12-21T14:24:41.782Z",
+  "drive": "real provider intake change (repo-scoped -> task-scoped logical intake) with every change record retaining its requirement ID and scope references in store and journal",
+  "ledgerGapDirective": "Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"commits/task record linking each change to its requirement ID and scope\"",
+  "intakeChange": {
+    "beforeScope": "provider-intake:repo",
+    "afterScope": "logical-intake:task",
+    "requirementId": "V5-20:098",
+    "storeRecordsWithRequirement": 2
+  },
+  "journal": {
+    "decisionEvents": 2,
+    "changeRecordLinked": true
+  },
+  "referencesRetained": {
+    "requirementIdInAllStoreRecords": true,
+    "scopeInAllJournalDecisions": true
+  },
+  "recordedPrerequisites": {
+    "commitsTaskRecordLinkingEachChangeToRequirementIdAndScope": true
+  }
+}

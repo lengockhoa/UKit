@@ -1,0 +1,36 @@
+{
+  "row": "V5-13:420",
+  "batch": "b44",
+  "lane": 6,
+  "class": "measure",
+  "sentence": "Record any genuinely inapplicable case for performance and scope tradeoffs with its actual scope condition.",
+  "textSha16": "2333916c37899775",
+  "evidenceRef": "tests/trace/b44/helpers-lane6.js",
+  "recordedAt": "2026-12-21T14:31:50.040Z",
+  "inapplicable": {
+    "nativeIndexOps": "N/A (no index op)",
+    "nativeQueryOps": "N/A (no query op)",
+    "scopeCaveat": "Native binary exposes discover/hash/grep/strip/impact only: no outline/symbol/query op, so cold-index/incremental/query numbers exist for JS only.",
+    "unsupportedPlatform": {
+      "refusal": {
+        "status": "skipped",
+        "reason": "unsupported-platform"
+      },
+      "resolvedKey": null
+    }
+  },
+  "supportedScope": {
+    "hostKey": "darwin-arm64",
+    "targets": [
+      "darwin-arm64",
+      "darwin-x64",
+      "linux-x64-gnu",
+      "linux-arm64-gnu",
+      "linux-x64-musl",
+      "linux-arm64-musl",
+      "win32-x64",
+      "win32-arm64"
+    ],
+    "protocol": 1
+  }
+}

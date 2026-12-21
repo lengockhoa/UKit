@@ -1,0 +1,56 @@
+{
+  "row": "V5-13:424",
+  "batch": "b44",
+  "lane": 6,
+  "class": "measure",
+  "sentence": "Exercise A27 if a native owner was selected.",
+  "textSha16": "dc8f2b6e4989c9b2",
+  "evidenceRef": "tests/trace/b44/helpers-lane6.js",
+  "recordedAt": "2026-12-21T14:31:50.041Z",
+  "a27": {
+    "ownerSelected": "native-ukit-native-candidate",
+    "nativeOwnerSelected": true,
+    "applies": true,
+    "selectionBasis": {
+      "chosenTotalMs": 18.08,
+      "jsTotalMs": 37.7,
+      "nativeTotalMs": 18.08,
+      "chosenWhy": []
+    },
+    "quality": {
+      "identical": true,
+      "jsExactCorrect": 9,
+      "nativeExactCorrect": 9
+    },
+    "measuredEffect": {
+      "elapsed": {
+        "verdict": "faster",
+        "deltaPct": -52,
+        "jsMedianMs": 37.7,
+        "nativeMedianMs": 18.08
+      },
+      "resources": [
+        {
+          "metric": "peakRssBytes",
+          "deltaPct": -89.3,
+          "direction": "lower"
+        },
+        {
+          "metric": "cpuUserMs",
+          "deltaPct": -100,
+          "direction": "lower"
+        },
+        {
+          "metric": "cpuSystemMs",
+          "deltaPct": -100,
+          "direction": "lower"
+        }
+      ],
+      "refs": {
+        "report": "../../../../../../../../var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b44-lane6-bmbqJS/parity-run-QZmFLn/parity.json",
+        "baselineRef": "node scripts/bench/native-parity.mjs --runs 2 --out /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b44-lane6-bmbqJS/parity-run-QZmFLn/parity.json + 3 fresh node discovery children (superseded runtime)",
+        "candidateRef": "node scripts/bench/native-parity.mjs --runs 2 --out /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b44-lane6-bmbqJS/parity-run-QZmFLn/parity.json + 3 fresh prebuilds/darwin-arm64/ukit-native discover runs"
+      }
+    }
+  }
+}

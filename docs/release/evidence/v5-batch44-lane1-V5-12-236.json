@@ -1,0 +1,105 @@
+{
+  "item": "V5-12:236",
+  "workstream": "V5-12",
+  "lane": "b44-lane1",
+  "class": "report",
+  "sentence": "Identify the canonical evidence producer for optimization choice and owner report and keep diagnostic observations linked to that producer.",
+  "textSha16": "dab3b3f7a46ad6ba",
+  "commit": "901800826eb3425912d7d133226a23161a4b6bdd",
+  "recordedAt": "2026-12-21T14:24:35.943Z",
+  "drive": "canonical producer identified and driven: real speed-compare comparison record + real mission-journal owner report; 3 diagnostic observations linked to that producer",
+  "ledgerGapDirective": "Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence records linked to their canonical producer.\"",
+  "canonicalProducer": {
+    "optimizationChoice": "scripts/bench/speed-compare.mjs#comparisonRecord",
+    "ownerReport": ".claude/ukit/runtime/mission/plan.mjs#addEvidence",
+    "recordKind": "measured-comparison-record"
+  },
+  "measured": {
+    "baselineSamplesMs": [
+      16.76975,
+      10.234792,
+      12.199375,
+      9.455709,
+      8.804084,
+      8.375625
+    ],
+    "candidateSamplesMs": [
+      7.915917,
+      9.5615,
+      9.631292,
+      7.421375,
+      6.638583,
+      7.201625
+    ],
+    "baselineMs": 9.455709,
+    "candidateMs": 7.421375,
+    "preloadMs": 0.555625
+  },
+  "comparisonRecord": {
+    "kind": "measured-comparison-record",
+    "gates": {
+      "elapsedTime": {
+        "status": "measured",
+        "gate": null,
+        "claim": "V5-12:236 optimization choice comparison at the same corpus and query set",
+        "result": {
+          "verdict": "faster",
+          "deltaPct": -21.5,
+          "baselineMs": 9.455709,
+          "candidateMs": 7.421375,
+          "samplesPolicy": "medians of real hrtime samples over the same store and query set"
+        },
+        "metrics": null,
+        "rows": null,
+        "totals": null,
+        "verdict": "faster",
+        "baselineRef": null,
+        "candidateRef": null
+      },
+      "resourceUsage": {
+        "status": "open",
+        "gate": "resource-usage",
+        "claim": "V5-12:236 optimization choice comparison at the same corpus and query set",
+        "prerequisite": "resource usage not measured on every side: peakRssBytes (process-lifetime maxRSS cannot be split across two sides of one in-process comparison)"
+      },
+      "repeatedWork": {
+        "status": "measured",
+        "gate": "repeated-work",
+        "claim": "V5-12:236 optimization choice comparison at the same corpus and query set",
+        "result": null,
+        "metrics": null,
+        "rows": [
+          {
+            "op": "storeLoads",
+            "baseline": 6,
+            "candidate": 1,
+            "delta": -5
+          },
+          {
+            "op": "storeMutations",
+            "baseline": 0,
+            "candidate": 0,
+            "delta": 0
+          }
+        ],
+        "totals": {
+          "baseline": 6,
+          "candidate": 1
+        },
+        "verdict": "less-duplicate-work",
+        "baselineRef": "baseline: store re-loaded from disk per query",
+        "candidateRef": "candidate: store loaded once, then the same query set"
+      }
+    },
+    "complete": false
+  },
+  "linked": {
+    "diagnosticsLinked": true,
+    "ownerReportLinked": true,
+    "producer": "scripts/bench/speed-compare.mjs#comparisonRecord",
+    "preloadMs": 0.555625
+  },
+  "recordedPrerequisites": {
+    "evidenceRecordsLinkedToTheirCanonicalProducer": true
+  }
+}

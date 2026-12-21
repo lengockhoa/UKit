@@ -1,0 +1,28 @@
+{
+  "lane": 7,
+  "item": "V5-19:318",
+  "itemId": "V5-19:318",
+  "sentence": "Use authorized scoped test fixtures for mutation, failure injection, or recovery along event identity and current operation provenance.",
+  "textSha16": "4257bff26f36793e",
+  "publishedVersion": "5.2.83",
+  "poolStamp": "5.2.83",
+  "recordedAt": "2026-12-21T14:28:39.412Z",
+  "drive": "mutationRecoveryDrive",
+  "scopedFixture": {
+    "obsFile": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b44-lane7-cVZS3B/b44-project-mutation-7MXbgA/.ukit/storage/observability/segments/active.jsonl",
+    "projectIsolated": true,
+    "records": 2
+  },
+  "failureInjection": {
+    "corruptLine": "{\"corrupt-b44-truncated",
+    "readGapsAfter": 1
+  },
+  "recovery": {
+    "readGapsAfter": 0,
+    "recordsRead": 2
+  },
+  "authorizedMutation": {
+    "addedVia": "ukit memory --user add",
+    "store": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b44-lane7-cVZS3B/b44-home-exact-kMl2sd/.ukit/storage/memory/v2/records.json"
+  }
+}

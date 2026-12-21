@@ -1,0 +1,33 @@
+{
+  "lane": 8,
+  "batch": "b44",
+  "itemId": "V5-11:329",
+  "sentence": "Retain command, evidence owner, and exact resulting status for package contents and installed adapters in the existing task record.",
+  "textSha16": "50394d0b2751c38e",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-21T14:31:01.492Z",
+  "class": "live",
+  "drive": "installRecordDrive",
+  "command": [
+    "install"
+  ],
+  "owner": "b44-lane8-worker (batch b44 lane 8 driving test)",
+  "status": {
+    "exitCode": 0,
+    "version": "5.2.83",
+    "pinnedExact": true
+  },
+  "packageContents": {
+    "filesCount": 1168,
+    "hasManifest": true,
+    "hasBinUkit": true,
+    "hasPrebuilds": true
+  },
+  "installedAdapters": {
+    "managedFiles": 457,
+    "codexFiles": 6,
+    "agentsMd": true,
+    "registryFiles": 481
+  },
+  "observedLatest": "5.2.83"
+}

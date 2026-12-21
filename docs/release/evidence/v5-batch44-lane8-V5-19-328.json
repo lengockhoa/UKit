@@ -1,0 +1,31 @@
+{
+  "lane": 8,
+  "batch": "b44",
+  "itemId": "V5-19:328",
+  "sentence": "Record any genuinely inapplicable case for missing data and support truth with its actual scope condition.",
+  "textSha16": "53aa98f554d08c0b",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-21T14:30:50.657Z",
+  "class": "live",
+  "drive": "usageProbeDrive (non-usage store)",
+  "inapplicableCase": {
+    "case": "usage metrics over the observability event store",
+    "reason": "the store holds execution/tool events by design; no usage/model-records store exists in this shape",
+    "inapplicable": true
+  },
+  "scopeCondition": {
+    "store": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b44-lane8-gAEHt5/b44-project-telemetry-jkYsMO/.ukit/storage/observability/segments/active.jsonl",
+    "verdictComputedOver": "7 scanned records",
+    "verdict": "no_data",
+    "verdict_reason": "no_usage_records",
+    "gaps": [
+      "no_model_records",
+      "no_provider_aggregate",
+      "no_provider_categories",
+      "subagent_usage_absent",
+      "provider_identity_not_recorded",
+      "prompt_cache_not_provider_reported"
+    ]
+  },
+  "observedLatest": "5.2.83"
+}

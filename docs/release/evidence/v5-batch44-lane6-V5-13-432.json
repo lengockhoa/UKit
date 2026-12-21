@@ -1,0 +1,56 @@
+{
+  "row": "V5-13:432",
+  "batch": "b44",
+  "lane": 6,
+  "class": "measure",
+  "sentence": "Compare the intended and observed operation counts or side effects for final Lean acceptance where duplication is a meaningful risk.",
+  "textSha16": "dcfb2ce3e93c2d28",
+  "evidenceRef": "tests/trace/b44/helpers-lane6.js",
+  "recordedAt": "2026-12-21T14:31:49.953Z",
+  "intendedVsObserved": {
+    "intended": {
+      "labeledExpected": 9,
+      "installWrites": 2,
+      "nativeOps": 5,
+      "runsRequested": 2
+    },
+    "observed": {
+      "jsChildCount": 9,
+      "nativeCount": 9,
+      "guardDiffEntries": 2,
+      "loaderOps": 5,
+      "parityRuns": 2,
+      "repeatedWorkRows": 1
+    }
+  },
+  "repeatedWork": {
+    "rows": [
+      {
+        "op": "discoveredFiles",
+        "baseline": 9,
+        "candidate": 9,
+        "delta": 0
+      }
+    ],
+    "totals": {
+      "baseline": 9,
+      "candidate": 9
+    },
+    "verdict": "equal",
+    "baselineRef": "b44-lane6-js-discover-child (fresh node process, UKIT_NATIVE=off, discoverProjectFiles)",
+    "candidateRef": "b44-lane6-native-discover-child (fresh ukit-native process under /usr/bin/time)"
+  },
+  "sideEffects": {
+    "staleReplace": {
+      "status": "installed",
+      "staleShaBefore": "66d825dabdce34d9623e8fa4c37983c55f36a28e867e4bc737a69b2da0ce3528",
+      "shaAfter": "64b6221b033dec02d4596ab2d9b4754dacc3b8da0f82d0a9b30d18d5d6d2151c",
+      "staleGone": true,
+      "manifestAfterSha": "64b6221b033dec02d4596ab2d9b4754dacc3b8da0f82d0a9b30d18d5d6d2151c"
+    },
+    "guardDiff": [
+      "./.claude/ukit/native/manifest.json created",
+      "./.claude/ukit/native/ukit-native created"
+    ]
+  }
+}

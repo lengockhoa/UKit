@@ -1,0 +1,93 @@
+{
+  "item": "V5-11:141",
+  "batch": "b44",
+  "lane": 3,
+  "class": "test",
+  "sentence": "[Implement Exact release candidate] Establish the current implementation and expected effect of applicable native-exit verifier, review, and package provenance.",
+  "textSha16": "a70edeec81505a91",
+  "commit": "901800826eb3425912d7d133226a23161a4b6bdd",
+  "recordedAt": "2026-12-21T14:26:48.048Z",
+  "host": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v22.22.1",
+    "cpus": 10,
+    "osRelease": "24.2.0"
+  },
+  "drive": "native-exit verifier + provenance record",
+  "exitCodes": {
+    "match": 0,
+    "mismatch": 3,
+    "tampered": 3
+  },
+  "record": {
+    "workload": {
+      "command": "10 native-exit verifier runs per sample over the installed index-core (fingerprint match -> exit 0)",
+      "testScope": "installed packed copy fingerprinted by a real child process",
+      "inputFixture": "tests/trace/b44/helpers-lane3.js EXIT_SCRIPT over the npm-packed index-core.mjs",
+      "outputObligations": [
+        "exit 0 on match",
+        "exit 3 on mismatch or tampered artifact"
+      ]
+    },
+    "selectedChecks": [
+      "b44-lane3-assert"
+    ],
+    "acceptedEvidence": [
+      {
+        "check": "b44-lane3-assert",
+        "ref": "tests/trace/b44/helpers-lane3.js"
+      }
+    ],
+    "provenance": {
+      "commit": "901800826eb3425912d7d133226a23161a4b6bdd",
+      "candidate": "31d89399fe81d74830ce0520b8c29f89368fbbd494e27154f36d932dd95a1c9a"
+    },
+    "cacheState": "cold",
+    "host": {
+      "platform": "darwin",
+      "arch": "arm64",
+      "node": "v22.22.1",
+      "cpus": 10,
+      "osRelease": "24.2.0"
+    },
+    "config": {
+      "lane": "b44-lane3",
+      "runner": "node-test",
+      "engine": "node",
+      "expectedVerdict": "measured comparison on the fair pair",
+      "expectedScope": "18-file discover+strip workload on both live paths (or the row-named surface)",
+      "expectedExitCodes": "0 on match, 3 on mismatch or tampered artifact",
+      "primitive": "full-read"
+    },
+    "authorizations": [],
+    "releaseCriteria": [],
+    "samplesMs": [
+      17.51641699999982,
+      16.748791999999867,
+      16.21591699999999,
+      17.51758299999983,
+      17.639124999999694,
+      17.516915999999583,
+      17.548167000000376,
+      17.678333999999722,
+      17.07583300000033,
+      17.38274999999976,
+      17.379457999999886,
+      17.27866700000004,
+      17.932166999999936,
+      16.80987499999992,
+      16.424208000000363,
+      16.46679200000017,
+      16.25033399999984,
+      16.166541999999936,
+      16.238374999999905,
+      16.412541999999576
+    ],
+    "operationRef": "b44-lane3:op-exit-full-read"
+  },
+  "verdict": "faster",
+  "npmConsumer": {
+    "version": "5.2.83"
+  }
+}

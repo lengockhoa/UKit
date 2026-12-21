@@ -1,0 +1,32 @@
+{
+  "item": "V5-04:438",
+  "workstream": "V5-04",
+  "lane": "b44-lane1",
+  "class": "report",
+  "sentence": "Include preserved relevant behavior in the verification of comparable concurrency measurement.",
+  "textSha16": "34a01672c3432df8",
+  "commit": "901800826eb3425912d7d133226a23161a4b6bdd",
+  "recordedAt": "2026-12-21T14:24:41.482Z",
+  "drive": "real CLI migration of a real v1 predecessor store, then a real concurrent measurement that verifies the preserved migrated records and the preserved sequential behavior",
+  "ledgerGapDirective": "Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"recorded evidence (test run, capture, comparison or task-record entry) satisfying: Include preserved relevant behavior in the verification of comparable concurrency measurement.\"",
+  "preservedBehavior": {
+    "legacyItemsRequested": 6,
+    "migratedRecords": 6,
+    "migratedWithToken": 6,
+    "schemaVersion": 2
+  },
+  "concurrentVerification": {
+    "queries": [
+      "b44-preserved-behavior walrus",
+      "b44-preserved-behavior quokka",
+      "b44-preserved-behavior heron"
+    ],
+    "concurrentMs": 408.03375,
+    "resultSetsWithHits": 3,
+    "matchesPreservedSequentialBehavior": true,
+    "lane": "ukit memory search (real CLI child processes)"
+  },
+  "recordedPrerequisites": {
+    "preservedRelevantBehaviorIncludedInConcurrencyVerification": true
+  }
+}

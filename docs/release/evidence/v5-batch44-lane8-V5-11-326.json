@@ -1,0 +1,37 @@
+{
+  "lane": 8,
+  "batch": "b44",
+  "itemId": "V5-11:326",
+  "sentence": "Check active hook, registry, and adapter ownership after migration.",
+  "textSha16": "3c3b9f9390eae6c7",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-21T14:31:01.074Z",
+  "class": "live",
+  "drive": "updateRouteDrive (envA post-route ownership)",
+  "from": "5.2.82",
+  "to": "5.2.83",
+  "ownership": {
+    "hookEvents": [
+      "PreToolUse",
+      "PostToolUse",
+      "PostToolUseFailure",
+      "UserPromptExpansion",
+      "UserPromptSubmit",
+      "Notification",
+      "Stop",
+      "StopFailure",
+      "PostCompact",
+      "PreCompact",
+      "SessionStart",
+      "SubagentStart",
+      "SessionEnd"
+    ],
+    "hookEventsCount": 13,
+    "registryFiles": 481,
+    "codexReadme": true,
+    "codexSettings": true,
+    "agentsMd": true
+  },
+  "statusRecordsAfterRoute": 4,
+  "observedLatest": "5.2.83"
+}

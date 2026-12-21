@@ -1,0 +1,38 @@
+{
+  "item": "V5-20:041",
+  "workstream": "V5-20",
+  "lane": "b44-lane1",
+  "class": "report",
+  "sentence": "[Implement Language and origin admission] Establish the current implementation and expected effect of real owner task entry and exact original.",
+  "textSha16": "78e55142e4bcd560",
+  "commit": "901800826eb3425912d7d133226a23161a4b6bdd",
+  "recordedAt": "2026-12-21T14:24:41.736Z",
+  "drive": "baseline: real owner task entry (exact original byte-exact in the real journal) + real origin admission (store attribution + policy verdicts), plan/candidate fields recorded",
+  "ledgerGapDirective": "Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"A recorded baseline describing the current implementation and the expected effect for Language and origin admission (real owner task entry and exact original), linked to the workstream's evidence.\"",
+  "plan_currentImplementation": {
+    "ownerTaskEntry": "mission journal setPlan/startJob (plan.mjs) stores the exact original objective byte-exact plus owner attribution",
+    "originAdmission": "storeV2 addRecord attributes the record to its origin (projectId + createdBy); policy.eligible admits the owning project and denies a foreign one",
+    "languageHandling": "the original text is stored and retrieved verbatim (no rewrite on admission)"
+  },
+  "candidate_expectedEffect": {
+    "exactOriginalRetainedByteExact": true,
+    "ownerAttributionRecorded": true,
+    "foreignOriginDenied": true,
+    "ownedOriginAdmitted": true,
+    "originalTextRetrievable": true
+  },
+  "drives": {
+    "journalObjectiveByteExact": true,
+    "ownerRecorded": true,
+    "foreignDenied": true,
+    "ownedAdmitted": true,
+    "retrievalHits": 1,
+    "storedRecordOrigin": {
+      "projectId": "prj_70409b6f9b15ec17",
+      "createdBy": null
+    }
+  },
+  "recordedPrerequisites": {
+    "recordedBaselineCurrentImplementationAndExpectedEffect": true
+  }
+}

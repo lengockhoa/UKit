@@ -1,0 +1,42 @@
+{
+  "item": "V5-10:421",
+  "workstream": "V5-10",
+  "lane": "b44-lane1",
+  "class": "report",
+  "sentence": "[Verify End-to-end installed evaluator] Prove full master satisfied on exact final candidate at the actual support level claimed by this workstream.",
+  "textSha16": "4d3209996d568dbe",
+  "commit": "901800826eb3425912d7d133226a23161a4b6bdd",
+  "recordedAt": "2026-12-21T14:24:41.505Z",
+  "drive": "real installed evaluator (ukit doctor) run end to end on a real installed copy of the exact final candidate; receipt bound to the captured run output",
+  "ledgerGapDirective": "Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Verification evidence (test/run receipt) for the named property on the candidate.\"",
+  "candidate": {
+    "commit": "901800826eb3425912d7d133226a23161a4b6bdd",
+    "packageVersion": "5.2.83",
+    "installJsonVersion": "5.2.83",
+    "consumerRoot": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/b44l1-consumer-full-UKeLnc/eval-proj"
+  },
+  "evaluatorRun": {
+    "verifier": "ukit doctor",
+    "exit": 0,
+    "durationMs": 1520.732958,
+    "checksRun": 61,
+    "failedChecks": 0,
+    "warnings": 1
+  },
+  "receipt": {
+    "verifier": "ukit doctor",
+    "exit": 0,
+    "candidate": "ab8bcd289b6035c444e5fa8b370c5673a4900b800a95da2685768b467113e877",
+    "checksRun": 61,
+    "durationMs": 1520.732958,
+    "reportRef": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/b44l1-consumer-full-UKeLnc/eval-proj-doctor-receipt.txt",
+    "boundToRunOutput": true
+  },
+  "negativeControl": {
+    "planOnlyClaimRejected": true,
+    "bindingCheck": "receiptNeedsRunOutput throws without exit/reportRef on disk"
+  },
+  "recordedPrerequisites": {
+    "verificationReceiptForNamedPropertyOnExactFinalCandidate": true
+  }
+}

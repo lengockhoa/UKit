@@ -434,7 +434,10 @@
     "r419": "doc:docs/release/evidence/v5-batch43-closures.json",
     "r420": "test:tests/trace/b43/lane2-report-evidence-b.test.js#it(rowTitle('V5-18:261'",
     "r421": "test:tests/trace/b43/lane6-measure-b.test.js#it(rowTitle('V5-18:435'",
-    "r422": "test:tests/trace/b43/lane6-measure-b.test.js#it(rowTitle('V5-18:436'"
+    "r422": "test:tests/trace/b43/lane6-measure-b.test.js#it(rowTitle('V5-18:436'",
+    "r423": "test:tests/trace/b44/lane1-evidence-a.test.js#it(rowTitle('V5-18:341'",
+    "r424": "doc:docs/release/evidence/v5-batch44-closures.json",
+    "r425": "test:tests/trace/b44/lane1-evidence-a.test.js#it(rowTitle('V5-18:367'"
   },
   "requirements": [
     {"id":"001","textSha":"d48b37e40cc665ff","status":"partial","evidence":["r213"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -777,7 +780,7 @@
     {"id":"338","textSha":"e3da0a4bf2918bde","status":"done","evidence":["r262","r225"],"gap":""},
     {"id":"339","textSha":"4bd3fe70cb9c8be0","status":"done","evidence":["r264","r225"],"gap":""},
     {"id":"340","textSha":"b5aed748fce75e85","status":"partial","evidence":["r206"],"gap":"Installed scenario (docs/release/evidence/v5-18-index-installed-2026-12-16.json) marked it proved but the independent audit rejected it: Allowed-path policy (bound worktree) is not exercised; root containment only. Partial."},
-    {"id":"341","textSha":"acf4a10e0d953985","status":"partial","evidence":["r206","r213"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Verification evidence (test/run output) proving concurrent operation remains scoped and consistent for Concurrent reads and writes, stated at the support level actually claimed.\""},
+    {"id":"341","textSha":"acf4a10e0d953985","status":"done","evidence":["r206","r213","r423","r424"],"gap":""},
     {"id":"342","textSha":"65aaa7c4f16bb847","status":"done","evidence":["r34","r176"],"gap":""},
     {"id":"343","textSha":"47850606e7ad88fa","status":"done","evidence":["r57","r55","r56"],"gap":""},
     {"id":"344","textSha":"7207c67e6c69374c","status":"done","evidence":["r43","r37"],"gap":""},
@@ -803,7 +806,7 @@
     {"id":"364","textSha":"7b11b7bedefea746","status":"partial","evidence":["r59","r206"],"gap":"Installed scenario (docs/release/evidence/v5-18-index-installed-2026-12-16.json) marked it proved but the independent audit rejected it: Rust-inspector choice requires comparison; incremental and query latency measured for native only, no JS reference comparison (the record's own gap names this). Single-machine timing."},
     {"id":"365","textSha":"d5154a32c84c1623","status":"done","evidence":["r206","r207"],"gap":""},
     {"id":"366","textSha":"67358e7759e56456","status":"done","evidence":["r180","r181"],"gap":""},
-    {"id":"367","textSha":"94a300f8b9e238a9","status":"partial","evidence":["r64","r213"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"task-record entry with the listed fields (commits/environment/timing) for the candidate\""},
+    {"id":"367","textSha":"94a300f8b9e238a9","status":"done","evidence":["r64","r213","r425","r424"],"gap":""},
     {"id":"368","textSha":"e26a8c43c671740d","status":"done","evidence":["r390","r377"],"gap":""},
     {"id":"369","textSha":"69952ecb0e7fcb48","status":"done","evidence":["r391","r377"],"gap":""},
     {"id":"370","textSha":"62f6b62489466b14","status":"done","evidence":["r392","r377"],"gap":""},

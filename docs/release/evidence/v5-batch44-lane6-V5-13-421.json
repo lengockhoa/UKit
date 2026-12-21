@@ -1,0 +1,72 @@
+{
+  "row": "V5-13:421",
+  "batch": "b44",
+  "lane": 6,
+  "class": "measure",
+  "sentence": "[Verify Final Lean acceptance] Prove canonical reuse, legitimate cleanup, and verified final quality at the actual support level claimed by this workstream.",
+  "textSha16": "cb098a5cc065df1b",
+  "evidenceRef": "tests/trace/b44/helpers-lane6.js",
+  "recordedAt": "2026-12-21T14:31:50.041Z",
+  "finalLeanAcceptance": {
+    "canonicalReuse": {
+      "complete": true,
+      "gateRefs": {
+        "elapsedTime": {
+          "status": "measured",
+          "baselineRef": "node scripts/bench/native-parity.mjs --runs 2 --out /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b44-lane6-bmbqJS/parity-run-QZmFLn/parity.json + 3 fresh node discovery children (superseded runtime)",
+          "candidateRef": "node scripts/bench/native-parity.mjs --runs 2 --out /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b44-lane6-bmbqJS/parity-run-QZmFLn/parity.json + 3 fresh prebuilds/darwin-arm64/ukit-native discover runs"
+        },
+        "resourceUsage": {
+          "status": "measured",
+          "baselineRef": "b44-lane6-js-discover-child",
+          "candidateRef": "b44-lane6-native-discover-child (fresh ukit-native process under /usr/bin/time)"
+        },
+        "repeatedWork": {
+          "status": "measured",
+          "baselineRef": "b44-lane6-js-discover-child (fresh node process, UKIT_NATIVE=off, discoverProjectFiles)",
+          "candidateRef": "b44-lane6-native-discover-child (fresh ukit-native process under /usr/bin/time)"
+        }
+      },
+      "shippedGatesDriven": "tests/trace/b44/helpers-lane6.js imports scripts/bench/speed-compare.mjs"
+    },
+    "legitimateCleanup": {
+      "staleReplaced": {
+        "status": "installed",
+        "staleShaBefore": "66d825dabdce34d9623e8fa4c37983c55f36a28e867e4bc737a69b2da0ce3528",
+        "shaAfter": "64b6221b033dec02d4596ab2d9b4754dacc3b8da0f82d0a9b30d18d5d6d2151c",
+        "staleGone": true,
+        "manifestAfterSha": "64b6221b033dec02d4596ab2d9b4754dacc3b8da0f82d0a9b30d18d5d6d2151c"
+      },
+      "writeScopeConfined": true
+    },
+    "verifiedFinalQuality": {
+      "parityIdentical": true,
+      "speedVerdict": "faster",
+      "deltaPct": -52,
+      "loaderSource": "installed"
+    },
+    "supportLevel": {
+      "decision": "keep-js",
+      "decisionReason": "parity holds but no material (>=2x) win on the fixture scale",
+      "chosen": "native-ukit-native-candidate",
+      "fixtureWinVsCold": 0.61
+    }
+  },
+  "negativeControls": {
+    "planOnlyClaim": {
+      "status": "open",
+      "prerequisite": "capture a comparable baseline for the same workload",
+      "claim": "plan-only speed claim without any recorded baseline"
+    },
+    "unmeasuredOption": {
+      "name": "broad-unmeasured-rewrite",
+      "isolatedMs": 1,
+      "totalMs": "UNKNOWN",
+      "eligible": false,
+      "why": [
+        "end-to-end proof missing",
+        "total elapsed time not measured"
+      ]
+    }
+  }
+}

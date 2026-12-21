@@ -1,0 +1,26 @@
+{
+  "lane": 7,
+  "item": "V5-19:313",
+  "itemId": "V5-19:313",
+  "sentence": "Use the ordinary installed path for replay, stale evidence, and no-progress where source-level tests would miss packaging or adapter behavior.",
+  "textSha16": "415cb134c3df61ab",
+  "publishedVersion": "5.2.83",
+  "poolStamp": "5.2.83",
+  "recordedAt": "2026-12-21T14:28:33.164Z",
+  "drive": "exactInstallDrive+telemetryConsumerDrive",
+  "installedBin": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b44-lane7-cVZS3B/b44-prefix-exact-51IgZT/bin/ukit",
+  "installedVersion": "5.2.83",
+  "pkgRoot": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b44-lane7-cVZS3B/b44-prefix-exact-51IgZT/lib/node_modules/@ngockhoale/ukit",
+  "observation": {
+    "stale": {
+      "id": "jB44Stalled",
+      "status": "stale",
+      "ageMin": 420
+    },
+    "pending": {
+      "id": "jB44Running",
+      "status": "pending"
+    }
+  },
+  "project": "temp cwd (no repo source tree)"
+}

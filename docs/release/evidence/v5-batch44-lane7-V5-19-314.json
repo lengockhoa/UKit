@@ -1,0 +1,52 @@
+{
+  "lane": 7,
+  "item": "V5-19:314",
+  "itemId": "V5-19:314",
+  "sentence": "Reevaluate replay causes one effective diagnostic outcome and preserved history if material inputs change before final integration.",
+  "textSha16": "1e24a873d8725818",
+  "publishedVersion": "5.2.83",
+  "poolStamp": "5.2.83",
+  "recordedAt": "2026-12-21T14:28:39.019Z",
+  "drive": "reevaluateDrive",
+  "predecessor": "5.2.82",
+  "landed1": "5.2.83",
+  "landed2": "5.2.83",
+  "materialInputChange": {
+    "mechanism": "npm i -g real registry downgrade",
+    "from": "5.2.83",
+    "to": "5.2.82",
+    "changed": true
+  },
+  "routes": [
+    {
+      "n": 1,
+      "from": "5.2.82",
+      "to": "5.2.83",
+      "updateMs": 1483,
+      "exitCode": 0
+    },
+    {
+      "n": 2,
+      "from": "5.2.82",
+      "to": "5.2.83",
+      "updateMs": 1184,
+      "exitCode": 0
+    }
+  ],
+  "oneOutcomePerTrace": {
+    "perCheckpoint": [
+      1,
+      1,
+      1
+    ]
+  },
+  "preservedHistory": {
+    "recordCountsPerCheckpoint": [
+      2,
+      2,
+      2
+    ],
+    "taskState": true
+  },
+  "checkpointsIdentical": true
+}

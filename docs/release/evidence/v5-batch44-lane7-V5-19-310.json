@@ -1,0 +1,33 @@
+{
+  "lane": 7,
+  "item": "V5-19:310",
+  "itemId": "V5-19:310",
+  "sentence": "Match the behavior of event identity and current operation provenance to its baseline where compatibility or measured improvement is claimed.",
+  "textSha16": "e5ecd87bd5a330ab",
+  "publishedVersion": "5.2.83",
+  "poolStamp": "5.2.83",
+  "recordedAt": "2026-12-21T14:28:32.375Z",
+  "drive": "telemetryConsumerDrive",
+  "baseline": {
+    "records": 7,
+    "traces": [
+      "tr-b44-clean",
+      "tr-b44-fail"
+    ],
+    "writerId": "writer-b44",
+    "bootId": "boot-b44",
+    "sessionId": "sess-b44-obs"
+  },
+  "observed": {
+    "records": 7,
+    "tracesTotal": 2,
+    "timelineTraces": 2,
+    "receiptEntries": 4,
+    "receipts": [
+      "jB44Running",
+      "jB44Stalled"
+    ]
+  },
+  "matched": true,
+  "installedVersion": "5.2.83"
+}

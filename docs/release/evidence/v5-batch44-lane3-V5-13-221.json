@@ -1,0 +1,77 @@
+{
+  "item": "V5-13:221",
+  "batch": "b44",
+  "lane": 3,
+  "class": "test",
+  "sentence": "[Implement Final Lean acceptance] Establish the current implementation and expected effect of repository changes, proof, and npm consumer scope.",
+  "textSha16": "8d1a2666bec85bf8",
+  "commit": "901800826eb3425912d7d133226a23161a4b6bdd",
+  "recordedAt": "2026-12-21T14:26:47.356Z",
+  "host": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v22.22.1",
+    "cpus": 10,
+    "osRelease": "24.2.0"
+  },
+  "drive": "gates baseline record + npm consumer scope",
+  "record": {
+    "workload": {
+      "command": "discoverProjectFiles(root) + stripCommentsStringAware over an 18-file deterministic fixture",
+      "testScope": "temp fixture tree in its own temp HOME, no repo state",
+      "inputFixture": "tests/trace/b44/helpers-lane3.js BENCH_DRIVER_SRC fixture (18 deterministic ES module files with comments)",
+      "outputObligations": [
+        "discovered file count equals the fixture size",
+        "stripped output keeps every code line",
+        "stripped output contains no comments",
+        "per-file stripped digests identical across repeated runs and both sides"
+      ]
+    },
+    "selectedChecks": [
+      "b44-lane3-assert"
+    ],
+    "acceptedEvidence": [
+      {
+        "check": "b44-lane3-assert",
+        "ref": "tests/trace/b44/helpers-lane3.js"
+      }
+    ],
+    "provenance": {
+      "commit": "901800826eb3425912d7d133226a23161a4b6bdd",
+      "candidate": "31d89399fe81d74830ce0520b8c29f89368fbbd494e27154f36d932dd95a1c9a"
+    },
+    "cacheState": "cold",
+    "host": {
+      "platform": "darwin",
+      "arch": "arm64",
+      "node": "v22.22.1",
+      "cpus": 10,
+      "osRelease": "24.2.0"
+    },
+    "config": {
+      "lane": "b44-lane3",
+      "runner": "node-test",
+      "engine": "node",
+      "expectedVerdict": "measured comparison on the fair pair",
+      "expectedScope": "18-file discover+strip workload on both live paths (or the row-named surface)",
+      "expectedExitCodes": "0 on match, 3 on mismatch or tampered artifact"
+    },
+    "authorizations": [],
+    "releaseCriteria": [],
+    "samplesMs": [
+      12.274415999999999,
+      12.160209000000002
+    ],
+    "operationRef": "b44-lane3:op-source-cold"
+  },
+  "expectedEffect": {
+    "verdict": "faster",
+    "scope": "18-file discover+strip workload on both live paths"
+  },
+  "npmConsumer": {
+    "version": "5.2.83",
+    "coreShipped": true,
+    "prebuildsShipped": true,
+    "packMs": 1128.6381660000002
+  }
+}

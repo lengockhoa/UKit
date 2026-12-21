@@ -1,0 +1,62 @@
+{
+  "row": "V5-13:427",
+  "batch": "b44",
+  "lane": 6,
+  "class": "measure",
+  "sentence": "Close only after real behavior, distinct coverage, and authorized delivery are verified.",
+  "textSha16": "3d21a59ffdad06c2",
+  "evidenceRef": "tests/trace/b44/helpers-lane6.js",
+  "recordedAt": "2026-12-21T14:31:49.951Z",
+  "closure": {
+    "realBehavior": {
+      "jsStatus": "measured",
+      "nativeStatus": "measured",
+      "parityIdentical": true,
+      "loaderSource": "installed"
+    },
+    "distinctCoverage": {
+      "gateFamilies": [
+        "elapsedTime",
+        "resourceUsage",
+        "repeatedWork"
+      ],
+      "gateStatuses": [
+        "measured",
+        "measured",
+        "measured"
+      ],
+      "rowIds": [
+        "413",
+        "414",
+        "415",
+        "416",
+        "417",
+        "418",
+        "419",
+        "420",
+        "421",
+        "424",
+        "427",
+        "428",
+        "429",
+        "430",
+        "431",
+        "432",
+        "433",
+        "434",
+        "435",
+        "436"
+      ]
+    },
+    "authorizedDelivery": {
+      "tgz": "ngockhoale-ukit-5.2.83.tgz",
+      "exitReceipt": "npm pack exit 0",
+      "manifestVersion": "5.2.83",
+      "pkgVersion": "5.2.83",
+      "protocol": 1,
+      "allTargetsShaMatch": true,
+      "allTargetsInSums": true
+    },
+    "provenanceCommit": "901800826eb3425912d7d133226a23161a4b6bdd"
+  }
+}

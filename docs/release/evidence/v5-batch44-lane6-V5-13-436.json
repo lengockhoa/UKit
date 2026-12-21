@@ -1,0 +1,103 @@
+{
+  "row": "V5-13:436",
+  "batch": "b44",
+  "lane": 6,
+  "class": "measure",
+  "sentence": "Make the boundaries of platform, mode, configuration, and policy coverage explicit for canonical reuse, legitimate cleanup, and verified final quality.",
+  "textSha16": "15b56c74f487e742",
+  "evidenceRef": "tests/trace/b44/helpers-lane6.js",
+  "recordedAt": "2026-12-21T14:31:49.955Z",
+  "boundaries": {
+    "platform": {
+      "hostKey": "darwin-arm64",
+      "supportedTargets": [
+        "darwin-arm64",
+        "darwin-x64",
+        "linux-x64-gnu",
+        "linux-arm64-gnu",
+        "linux-x64-musl",
+        "linux-arm64-musl",
+        "win32-x64",
+        "win32-arm64"
+      ],
+      "hostSupported": true,
+      "installedPlatform": "darwin-arm64",
+      "protocol": 1,
+      "unsupportedRefusal": {
+        "status": "skipped",
+        "reason": "unsupported-platform"
+      },
+      "sunosResolvesNoKey": true
+    },
+    "mode": {
+      "nativeOn": {
+        "ok": true,
+        "source": "installed",
+        "version": "5.2.83"
+      },
+      "nativeOff": {
+        "ok": false,
+        "reason": "disabled"
+      },
+      "nativeOps": [
+        "discover",
+        "hash",
+        "grep",
+        "strip",
+        "impact"
+      ]
+    },
+    "configuration": {
+      "cacheStates": [
+        "cold",
+        "warm"
+      ],
+      "baselineCacheState": "cold",
+      "candidateConfig": {
+        "runs": 2
+      },
+      "cacheStateMismatch": {
+        "fair": false,
+        "reasons": [
+          "cache state differs (cold vs warm)"
+        ]
+      },
+      "configurationMismatch": {
+        "fair": false,
+        "reasons": [
+          "configuration differs"
+        ]
+      }
+    },
+    "policy": {
+      "deadlineMs": 30000,
+      "extensions": 25,
+      "excludedDirs": 18,
+      "requestExtensions": 25,
+      "writeScopeGuardRoots": [
+        "."
+      ],
+      "strayWrites": [],
+      "writeScopeConfined": true
+    }
+  },
+  "boundClaims": {
+    "canonicalReuse": {
+      "complete": true,
+      "gateStatuses": {
+        "elapsedTime": "measured",
+        "resourceUsage": "measured",
+        "repeatedWork": "measured"
+      }
+    },
+    "legitimateCleanup": {
+      "staleReplaced": true,
+      "writeScopeConfined": true
+    },
+    "verifiedFinalQuality": {
+      "parityIdentical": true,
+      "decision": "keep-js",
+      "speedGate": "measured"
+    }
+  }
+}

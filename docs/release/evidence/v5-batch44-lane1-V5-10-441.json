@@ -1,0 +1,42 @@
+{
+  "item": "V5-10:441",
+  "workstream": "V5-10",
+  "lane": "b44-lane1",
+  "class": "report",
+  "sentence": "[Integrated verification and recovery] Run an end-to-end journey that combines the applicable V5-10 workstreams through normal UKit entry points.",
+  "textSha16": "f066dc562dd2feae",
+  "commit": "901800826eb3425912d7d133226a23161a4b6bdd",
+  "recordedAt": "2026-12-21T14:24:45.759Z",
+  "drive": "end-to-end journey through normal UKit entry points: real install, real CLI verification, real journal dispatch, real suspend/recovery/resume to success",
+  "ledgerGapDirective": "Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Recorded end-to-end run through normal UKit entry points.\"",
+  "journey": {
+    "install": {
+      "entry": "ukit install (consumer template)",
+      "version": "5.2.83"
+    },
+    "cliVerification": {
+      "entry": "ukit memory search",
+      "exit": 0,
+      "surfacedToken": true
+    },
+    "dispatch": {
+      "entry": "mission journal startJob",
+      "jobId": "j-441",
+      "nextStepAtDispatch": true
+    },
+    "recovery": {
+      "suspendReasonRetained": true,
+      "jobRecovery": "retry",
+      "resumedBy": "s2",
+      "outcome": "success"
+    }
+  },
+  "entryPointsUsed": [
+    "ukit install",
+    "ukit memory search (CLI)",
+    "mission journal setPlan/startJob/suspend/setNext/endJob"
+  ],
+  "recordedPrerequisites": {
+    "recordedEndToEndRunThroughNormalUkitEntryPoints": true
+  }
+}

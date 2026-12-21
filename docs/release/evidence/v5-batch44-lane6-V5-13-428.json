@@ -1,0 +1,57 @@
+{
+  "row": "V5-13:428",
+  "batch": "b44",
+  "lane": 6,
+  "class": "measure",
+  "sentence": "Capture actual candidate, host or environment, inputs, and terminal result when they affect canonical reuse, legitimate cleanup, and verified final quality.",
+  "textSha16": "2da255fb6793dd25",
+  "evidenceRef": "tests/trace/b44/helpers-lane6.js",
+  "recordedAt": "2026-12-21T14:31:49.952Z",
+  "capture": {
+    "candidate": {
+      "jsFp": "ec0202603a941a22101e177dd320c84a749198c089f6cc3ea0787f496cdf6f5b",
+      "nativeFp": "64b6221b033dec02d4596ab2d9b4754dacc3b8da0f82d0a9b30d18d5d6d2151c",
+      "commit": "901800826eb3425912d7d133226a23161a4b6bdd"
+    },
+    "host": {
+      "platform": "darwin",
+      "arch": "arm64",
+      "node": "v22.22.1",
+      "platformKey": "darwin-arm64",
+      "freeMb": 9961
+    },
+    "inputs": {
+      "workload": {
+        "command": "node scripts/bench/native-parity.mjs --runs 2",
+        "testScope": "tests/fixtures/native-parity",
+        "inputFixture": "tests/fixtures/native-parity/project",
+        "outputObligations": [
+          "discover classification parity verdict",
+          "decision keep-js|consider-native"
+        ]
+      },
+      "runsRequested": 2,
+      "deadlineMs": 30000,
+      "extensions": 25,
+      "excludedDirs": 18,
+      "repeatedSamples": {
+        "js": 3,
+        "native": 3
+      }
+    },
+    "terminalResult": {
+      "parityExitCode": 0,
+      "installStatus": "installed",
+      "loaderResolved": true,
+      "decision": "keep-js",
+      "comparisonComplete": true,
+      "gateStatuses": [
+        "measured",
+        "measured",
+        "measured"
+      ],
+      "staleReplaced": true,
+      "tamperedRefused": "checksum-mismatch"
+    }
+  }
+}

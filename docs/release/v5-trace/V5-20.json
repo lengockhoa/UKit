@@ -316,7 +316,10 @@
     "r301": "test:tests/trace/b35/lane3-094-shipping.test.js#V5-20:094 — \"Use a credible measured comparison when selecting a new primitive for existing provider and logical intake operation.\"",
     "r302": "test:tests/trace/b35/lane4-installed-baselines.test.js#[V5-20:031] \"Add focused regression proof where existing checks miss a real risk introduced or repaired by the change.\" — a matched EN/VI run records the normalization traces across fan-out and resume",
     "r303": "test:tests/trace/b37/lane6-post-publish.test.js#[V5-20:462] Carry current candidate and proof forward to the v5 release when related required work is still being integrated. — driven: the same real determination record, the V5-20 slice carried forward with the shipped reason, its own :461 evidence item + driving test, the flip-time regeneration gate, and the registry at or above the recorded channel",
-    "r304": "doc:docs/release/evidence/v5-batch37-closures.json"
+    "r304": "doc:docs/release/evidence/v5-batch37-closures.json",
+    "r305": "test:tests/trace/b44/lane1-evidence-a.test.js#it(rowTitle('V5-20:041'",
+    "r306": "doc:docs/release/evidence/v5-batch44-closures.json",
+    "r307": "test:tests/trace/b44/lane1-evidence-a.test.js#it(rowTitle('V5-20:098'"
   },
   "requirements": [
     {"id":"001","textSha":"a3e7c593e41acc76","status":"partial","evidence":["r1","r250"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -359,7 +362,7 @@
     {"id":"038","textSha":"489de2f047c2a336","status":"done","evidence":["r1","r291","r286"],"gap":""},
     {"id":"039","textSha":"f650a3001bb3af72","status":"partial","evidence":["r1"],"gap":"No recorded matched EN/VI installed run with normalization traces across fan-out/resume; baseline step lacks artifact."},
     {"id":"040","textSha":"3de537380bd39a7d","status":"done","evidence":["r227","r228","r229","r230"],"gap":""},
-    {"id":"041","textSha":"78e55142e4bcd560","status":"partial","evidence":["r1","r250"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"A recorded baseline describing the current implementation and the expected effect for Language and origin admission (real owner task entry and exact original), linked to the workstream's evidence.\""},
+    {"id":"041","textSha":"78e55142e4bcd560","status":"done","evidence":["r1","r250","r305","r306"],"gap":""},
     {"id":"042","textSha":"6fea2af8f2996ab6","status":"done","evidence":["r5","r6"],"gap":""},
     {"id":"043","textSha":"f1b7cbcd3bead425","status":"done","evidence":["r7","r8"],"gap":""},
     {"id":"044","textSha":"9923b4f48331fc3a","status":"done","evidence":["r9"],"gap":""},
@@ -416,7 +419,7 @@
     {"id":"095","textSha":"aa584b1b9918748a","status":"done","evidence":["r44"],"gap":""},
     {"id":"096","textSha":"b98544103cc030d3","status":"done","evidence":["r45"],"gap":""},
     {"id":"097","textSha":"8be6e897ce0dddc2","status":"done","evidence":["r46"],"gap":""},
-    {"id":"098","textSha":"34e6ddb2df6849d5","status":"partial","evidence":["r1","r250"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"commits/task record linking each change to its requirement ID and scope\""},
+    {"id":"098","textSha":"34e6ddb2df6849d5","status":"done","evidence":["r1","r250","r307","r306"],"gap":""},
     {"id":"099","textSha":"61d72e8d5fe1e6cb","status":"partial","evidence":["r1","r250"],"gap":"Batch 23 re-triage (product, not n/a): no direct test yet — needs \"test that only the owner writes canonical state while others add scoped evidence\""},
     {"id":"100","textSha":"28fb52630b2b9ae2","status":"done","evidence":["r47"],"gap":""},
     {"id":"101","textSha":"6f263a9a810f1154","status":"done","evidence":["r48"],"gap":""},

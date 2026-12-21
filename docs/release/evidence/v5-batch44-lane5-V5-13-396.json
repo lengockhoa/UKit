@@ -1,0 +1,54 @@
+{
+  "row": "V5-13:396",
+  "batch": "b44",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Check the behavior of actual build generation, pack, install, and update for a material input or capability variation covered by its contract.",
+  "textSha16": "f5b313fa31d158f7",
+  "evidenceRef": "tests/trace/b44/helpers-lane5.js",
+  "recordedAt": "2026-12-21T14:30:30.625Z",
+  "buildGeneration": {
+    "result1": {
+      "placed": [
+        "darwin-arm64"
+      ],
+      "present": [
+        "darwin-arm64"
+      ],
+      "missing": [
+        "darwin-x64",
+        "linux-x64-gnu",
+        "linux-arm64-gnu",
+        "linux-x64-musl",
+        "linux-arm64-musl",
+        "win32-x64",
+        "win32-arm64"
+      ],
+      "problems": []
+    },
+    "manifestTieToRepo": true,
+    "sums1HasHostLine": true,
+    "manifest1HostSha": "64b6221b033dec02d4596ab2d9b4754dacc3b8da0f82d0a9b30d18d5d6d2151c"
+  },
+  "pack": {
+    "exitCode": 0,
+    "tgz": "ngockhoale-ukit-5.2.83.tgz",
+    "wallMs": 1098.97
+  },
+  "install": {
+    "status": "installed",
+    "matchesGenerated": true
+  },
+  "update": {
+    "unchanged": "unchanged",
+    "v2Status": "installed",
+    "manifest2Changed": true,
+    "shaBefore": "64b6221b033dec02d4596ab2d9b4754dacc3b8da0f82d0a9b30d18d5d6d2151c",
+    "shaAfter": "78dbab0037396627f59e831dae220126261277246b44f737c5301a88319e1bb6"
+  },
+  "capabilityRefusal": {
+    "status": "skipped",
+    "reason": "unsupported-platform",
+    "key": null
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "row": "V5-13:416",
+  "batch": "b44",
+  "lane": 6,
+  "class": "measure",
+  "sentence": "Verify that the chosen implementation of performance and scope tradeoffs respects concrete project, owner, and operation limits.",
+  "textSha16": "25a1a8e2b81736a5",
+  "evidenceRef": "tests/trace/b44/helpers-lane6.js",
+  "recordedAt": "2026-12-21T14:31:50.039Z",
+  "limits": {
+    "project": {
+      "deadlineMs": 30000,
+      "extensions": 25,
+      "excludedDirs": 18,
+      "fixture": "tests/fixtures/native-parity"
+    },
+    "owner": {
+      "guardRoots": [
+        "."
+      ],
+      "guardDiff": [
+        "./.claude/ukit/native/manifest.json created",
+        "./.claude/ukit/native/ukit-native created"
+      ],
+      "strayWrites": []
+    },
+    "operation": {
+      "ops": [
+        "discover",
+        "hash",
+        "grep",
+        "strip",
+        "impact"
+      ],
+      "unknownOpRefusal": "unknown-op"
+    }
+  }
+}
