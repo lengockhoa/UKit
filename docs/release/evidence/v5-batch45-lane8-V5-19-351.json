@@ -1,0 +1,25 @@
+{
+  "lane": 8,
+  "batch": "b45",
+  "itemId": "V5-19:351",
+  "sentence": "Record any genuinely inapplicable case for redaction and access with its actual scope condition.",
+  "textSha16": "32db3386a37e383f",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-21T16:32:45.170Z",
+  "class": "live",
+  "drive": "installed gate over non-string payload values + installed prune over a missing support dir (both live probes)",
+  "requirementEstablished": "the genuinely inapplicable cases are recorded with their actual scope condition",
+  "observed": {
+    "nonStringsPass": true,
+    "nonStringsPreserved": true,
+    "unknownPayloadKey": "payload_field_not_allowed",
+    "cleanUnchanged": true,
+    "missingPrune": {
+      "ok": true,
+      "removed": [],
+      "bytes": 0
+    }
+  },
+  "scopeCondition": "redaction applies to string content only: non-string payload values (number/boolean/null) under allowlisted keys carry nothing redactable and pass the gate verbatim, while an unknown payload key is a typed payload_field_not_allowed key-allowlist rejection (not a value-redaction case), and a missing support directory owns nothing (prune no-ops with bytes 0) — inapplicable by scope, not by pass/fail",
+  "remainingDependency": "none — both probes ran from the installed copy"
+}

@@ -1,0 +1,14 @@
+{
+  "writtenAt": "2026-12-21T16:29:34.593Z",
+  "lane": "lane4",
+  "batch": "b45",
+  "item": "V5-02:429",
+  "file": "tests/trace/b45/lane4-installed-delivery-a.test.js",
+  "commit": "af0530692eaceadc61d83593a2fbd80a5a2f3ddf",
+  "testScope": "tests/trace/b45 lane4 installed-vs-source gate delivery",
+  "bytesEqualGate": true,
+  "refs": [
+    "op:b45-lane4-gate-source",
+    "op:b45-lane4-gate-installed"
+  ]
+}

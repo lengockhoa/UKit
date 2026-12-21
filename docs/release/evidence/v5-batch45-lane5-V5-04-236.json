@@ -1,0 +1,54 @@
+{
+  "row": "V5-04:236",
+  "batch": "b45",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Identify the canonical evidence producer for comparable concurrency measurement and keep diagnostic observations linked to that producer.",
+  "textSha16": "0638e19312f154f0",
+  "evidenceRef": "tests/trace/b45/helpers-lane5.js",
+  "recordedAt": "2026-12-21T16:29:39.140Z",
+  "commit": "af0530692eaceadc61d83593a2fbd80a5a2f3ddf",
+  "provenance": {
+    "producer": {
+      "workerRuns": [
+        "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/tb-fixture-f4bVhe/.ukit/storage/test-batches/runs/run-2026-12-21T16-29-25-733Z/summary.json",
+        "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/tb-fixture-f4bVhe/.ukit/storage/test-batches/runs/run-2026-12-21T16-29-29-708Z/summary.json",
+        "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/tb-fixture-f4bVhe/.ukit/storage/test-batches/runs/run-2026-12-21T16-29-32-851Z/summary.json"
+      ],
+      "optReceipts": [
+        "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/opt-out-v1-R8aoYP/receipt.json",
+        "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/opt-out-v2-Nzmypc/receipt.json"
+      ],
+      "missionJournal": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/mission-proj-qjzlpA/.ukit/storage/mission/B45L5-MEASURE",
+      "allExist": true
+    },
+    "diagnostics": [
+      {
+        "what": "worker-run wall times",
+        "ref": "node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/.claude/ukit/index/test-batches.mjs run --root /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/tb-fixture-f4bVhe --framework pytest --workers 8 --batch-files 4 --json",
+        "resolvesToReceipt": true
+      },
+      {
+        "what": "classify child stage timings",
+        "ref": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/opt-out-v2-Nzmypc/receipt.json",
+        "resolvesToReceipt": true
+      },
+      {
+        "what": "dispatch lifecycle events",
+        "ref": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/mission-proj-qjzlpA/.ukit/storage/mission/B45L5-MEASURE",
+        "resolvesToReceipt": true
+      },
+      {
+        "what": "resource captures",
+        "ref": "node /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/opt-children-v7CwPo/classify-v2.mjs --impl v2 --fixture /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/opt-fixture-A5OsGp --out /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/opt-out-v2-Nzmypc/receipt.json",
+        "resolvesToReceipt": true
+      },
+      {
+        "what": "final integration guard check",
+        "ref": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/tb-fixture-f4bVhe/.ukit/storage/test-batches/runs/run-2026-12-21T16-29-32-851Z/manifest.json",
+        "resolvesToReceipt": true
+      }
+    ]
+  },
+  "drive": "[V5-b45-lane5:V5-04:236] \"Identify the canonical evidence producer for comparable concurrency measurement and keep diagnostic observations linked to that producer.\" — driven: identify the canonical evidence producer for the concurrency measurement — the on-disk receipts (the three worker-run summary.json files, the v1/v2 classify child receipts, the mission journal directory) all exist, and every diagnostic observation (worker wall times, child stage timings, dispatch lifecycle events, resource captures, the final-integration guard check) carries a direct reference that resolves to one of those producer artifacts"
+}

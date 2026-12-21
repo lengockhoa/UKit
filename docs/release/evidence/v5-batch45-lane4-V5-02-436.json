@@ -1,0 +1,25 @@
+{
+  "writtenAt": "2026-12-21T16:29:34.598Z",
+  "lane": "lane4",
+  "batch": "b45",
+  "item": "V5-02:436",
+  "file": "tests/trace/b45/lane4-installed-delivery-a.test.js",
+  "boundaries": {
+    "host": "MacMini-2.local|darwin|node-22.22.1",
+    "platform": "darwin",
+    "cacheState": "warm",
+    "config": "samples=3;fixture=32KiB;home=temp",
+    "authorizations": [
+      "b45-lane4-drive"
+    ],
+    "releaseCriteria": [
+      "measured-on-this-host"
+    ]
+  },
+  "unfairCache": {
+    "verdict": "not-comparable",
+    "reasons": [
+      "cache state differs (warm vs cold)"
+    ]
+  }
+}

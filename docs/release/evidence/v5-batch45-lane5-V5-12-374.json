@@ -1,0 +1,31 @@
+{
+  "row": "V5-12:374",
+  "batch": "b45",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Record any genuinely inapplicable case for owner turns and no-progress work with its actual scope condition.",
+  "textSha16": "dfc3972d6ef81e5f",
+  "evidenceRef": "tests/trace/b45/helpers-lane5.js",
+  "recordedAt": "2026-12-21T16:29:39.640Z",
+  "commit": "af0530692eaceadc61d83593a2fbd80a5a2f3ddf",
+  "inapplicable": {
+    "ownerTurnModelLatency": {
+      "case": "model-inference latency per owner turn",
+      "why": "no model/network call exists in this offline measurement",
+      "scopeCondition": "the equivalent workload is the real pytest child per dispatched subagent (one child process each, same fixture files the worker runs execute); model inference latency is NOT part of this measurement — it stays UNKNOWN with its named prerequisite",
+      "gateStatus": "open",
+      "gatePrerequisite": "capture a comparable baseline for the same workload"
+    },
+    "workersBeyond8": {
+      "case": "worker counts beyond the measured set (e.g. 16 workers)",
+      "scopeCondition": "worker count 16 is not among the measured 1/4/8 runs — reassess the chosen change for comparable concurrency before claiming its result",
+      "reassess": true
+    },
+    "crossConfigTimeVerdict": {
+      "case": "a time verdict across different worker-count configurations",
+      "gateStatus": "not-comparable"
+    }
+  },
+  "scopeCondition": "the equivalent workload is the real pytest child per dispatched subagent (one child process each, same fixture files the worker runs execute); model inference latency is NOT part of this measurement — it stays UNKNOWN with its named prerequisite",
+  "drive": "[V5-b45-lane5:V5-12:374] \"Record any genuinely inapplicable case for owner turns and no-progress work with its actual scope condition.\" — driven: record the three genuinely inapplicable cases with their actual scope conditions from the real gates — owner-turn model latency (no model call in this offline measurement, speedClaim stays open with the named prerequisite), worker counts beyond the measured 1/4/8 set (reassessCheck reassess=true with the why), and a time verdict across worker-count configurations (compareRuns not-comparable)"
+}

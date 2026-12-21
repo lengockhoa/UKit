@@ -1,0 +1,65 @@
+{
+  "row": "V5-12:315",
+  "batch": "b45",
+  "lane": 6,
+  "class": "measure",
+  "sentence": "Treat an effect claimed for test-suite and memory feedback as open until the actual authoritative result can be observed.",
+  "textSha16": "fce1414e6baab496",
+  "evidenceRef": "tests/trace/b45/helpers-lane6.js",
+  "recordedAt": "2026-12-21T16:26:35.422Z",
+  "suiteFeedback": {
+    "command": "yarn vitest run tests/mission/playbookAudit.test.js",
+    "timeWrapper": "/usr/bin/time -l",
+    "run1": {
+      "exitCode": 0,
+      "wallMs": 2719.2,
+      "peakRssBytes": 641826816,
+      "passReceipt": "Tests  19 passed (19)"
+    },
+    "run2": {
+      "exitCode": 0,
+      "wallMs": 2348.86,
+      "peakRssBytes": 666681344,
+      "passReceipt": "Tests  19 passed (19)"
+    },
+    "fairness": {
+      "fair": true,
+      "reasons": []
+    },
+    "measured": {
+      "verdict": "faster",
+      "deltaPct": -13.6,
+      "baselineRef": "b45-lane6 vitest run 1 over tests/mission/playbookAudit.test.js (fresh child under /usr/bin/time -l)",
+      "candidateRef": "b45-lane6 vitest re-run over tests/mission/playbookAudit.test.js (fresh child under /usr/bin/time -l)",
+      "memoryMetrics": [
+        {
+          "metric": "peakRssBytes",
+          "baseline": 641826816,
+          "candidate": 666681344,
+          "deltaPct": 3.9,
+          "direction": "higher"
+        },
+        {
+          "metric": "cpuUserMs",
+          "baseline": 2490,
+          "candidate": 2290,
+          "deltaPct": -8,
+          "direction": "lower"
+        },
+        {
+          "metric": "cpuSystemMs",
+          "baseline": 940,
+          "candidate": 770,
+          "deltaPct": -18.1,
+          "direction": "lower"
+        }
+      ],
+      "complete": true
+    }
+  },
+  "openBeforeAuthoritative": {
+    "status": "open",
+    "prerequisite": "capture a comparable baseline for the same workload",
+    "claim": "test-suite improvement claimed without a recorded baseline"
+  }
+}

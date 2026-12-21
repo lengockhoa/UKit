@@ -1,0 +1,24 @@
+{
+  "writtenAt": "2026-12-21T16:29:34.595Z",
+  "lane": "lane4",
+  "batch": "b45",
+  "item": "V5-02:431",
+  "file": "tests/trace/b45/lane4-installed-delivery-a.test.js",
+  "mangled": {
+    "status": 1,
+    "failed": true,
+    "stderr": "  code: 'ERR_MODULE_NOT_FOUND',\n  url: 'file:///private/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/b45-lane4-mangled-KHn3Cl/package/scripts/bench/speed-compare.mjs'\n}\nNode.js v22.22.1"
+  },
+  "notAccepted": {
+    "verdict": "not-accepted",
+    "reasons": [
+      "check gate-delivery has no accepted evidence on the candidate",
+      "check cli-delivery has no accepted evidence on the candidate"
+    ]
+  },
+  "unprovenWhy": [
+    "end-to-end proof missing",
+    "total elapsed time not measured"
+  ],
+  "chosen": "installed-copy"
+}

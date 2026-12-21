@@ -1,0 +1,25 @@
+{
+  "lane": 7,
+  "item": "V5-11:338",
+  "itemId": "V5-11:338",
+  "sentence": "Treat an effect claimed for clean managed runtime and prebuilt matrix as open until the actual authoritative result can be observed.",
+  "textSha16": "65ca94ec1e1727f8",
+  "publishedVersion": "5.2.83",
+  "poolStamp": "5.2.83",
+  "recordedAt": "2026-12-21T16:16:04.574Z",
+  "drive": "emptyConsumerDrive + telemetryConsumerDrive",
+  "missing": {
+    "humanTimelineLine": "timeline: no hook latency rows found",
+    "usageVerdict": "no_data",
+    "usageReason": "no_usage_records",
+    "fabricatedRecords": 0,
+    "bundleRedactionVersion": "df-redact-7"
+  },
+  "real": {
+    "records": 7,
+    "traces": 2,
+    "supportLagMs": 130
+  },
+  "sameInstalledCopy": true,
+  "installedVersion": "5.2.83"
+}

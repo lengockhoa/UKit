@@ -1,0 +1,32 @@
+{
+  "item": "V5-16:132",
+  "batch": "b45",
+  "lane": 3,
+  "class": "test",
+  "sentence": "Use actual workflow impact to decide whether extra caching, configuration, or abstraction helps native boundary and parity.",
+  "textSha16": "cacfcba650360ac7",
+  "commit": "af0530692eaceadc61d83593a2fbd80a5a2f3ddf",
+  "recordedAt": "2026-12-21T16:24:09.876Z",
+  "host": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v22.22.1",
+    "cpus": 10,
+    "osRelease": "24.2.0"
+  },
+  "drive": "parity measured win + profile inclusive cost + caching decision",
+  "parity": {
+    "win": 0.78,
+    "jsMedianMs": 7.66,
+    "nativeMedianMs": 9.76,
+    "decision": "keep-js"
+  },
+  "profile": {
+    "op": "strip",
+    "inclusiveMs": 1252.1,
+    "shareOfSampled": 0.223
+  },
+  "caching": {
+    "secondInstall": "unchanged"
+  }
+}

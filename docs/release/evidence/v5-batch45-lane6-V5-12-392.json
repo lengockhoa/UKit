@@ -1,0 +1,35 @@
+{
+  "row": "V5-12:392",
+  "batch": "b45",
+  "lane": 6,
+  "class": "measure",
+  "sentence": "Include preserved relevant behavior in the verification of measurement hygiene and variability.",
+  "textSha16": "7f404229dac4f4f0",
+  "evidenceRef": "tests/trace/b45/helpers-lane6.js",
+  "recordedAt": "2026-12-21T16:26:35.520Z",
+  "repeatability": {
+    "command1": "node scripts/bench/native-parity.mjs --runs 2 --out /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane6-vRlBMk/parity-run-1-5kXY91/parity.json",
+    "command2": "node scripts/bench/native-parity.mjs --runs 2 --out /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane6-vRlBMk/parity-run-2-JaBzuq/parity.json",
+    "commandsIdenticalModuloOut": true,
+    "wall1Ms": 331.67,
+    "wall2Ms": 306.9,
+    "devPct": 7.5,
+    "reproduced": true,
+    "decision1": "keep-js",
+    "decision2": "keep-js",
+    "decisionReproduces": true,
+    "parityBoth": true,
+    "fairness": {
+      "fair": true,
+      "reasons": []
+    },
+    "tolerancePct": 25
+  },
+  "preservedBehavior": {
+    "jsSideMeasured": true,
+    "parityIdenticalBoth": true,
+    "loaderDisabledFallback": true,
+    "jsWallSamplesFinite": true,
+    "suiteRunsPass": true
+  }
+}

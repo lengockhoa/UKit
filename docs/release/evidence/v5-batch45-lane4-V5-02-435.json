@@ -1,0 +1,44 @@
+{
+  "writtenAt": "2026-12-21T16:29:34.584Z",
+  "lane": "lane4",
+  "batch": "b45",
+  "item": "V5-02:435",
+  "file": "tests/trace/b45/lane4-owner-turns-b.test.js",
+  "medians": {
+    "installedMs": 1.77,
+    "sourceMs": 1.87
+  },
+  "claim": {
+    "status": "measured",
+    "verdict": "faster",
+    "deltaPct": -5.3,
+    "baselineRef": "op:b45-lane4-gate-source",
+    "candidateRef": "op:b45-lane4-gate-installed"
+  },
+  "resource": {
+    "status": "measured",
+    "metrics": [
+      {
+        "metric": "peakRssBytes",
+        "baseline": 42467328,
+        "candidate": 42369024,
+        "deltaPct": -0.2,
+        "direction": "lower"
+      },
+      {
+        "metric": "cpuUserMs",
+        "baseline": 16.49,
+        "candidate": 16.34,
+        "deltaPct": -0.9,
+        "direction": "lower"
+      },
+      {
+        "metric": "cpuSystemMs",
+        "baseline": 4.59,
+        "candidate": 4.18,
+        "deltaPct": -8.9,
+        "direction": "lower"
+      }
+    ]
+  }
+}

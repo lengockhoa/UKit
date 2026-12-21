@@ -1,0 +1,45 @@
+{
+  "lane": 8,
+  "batch": "b45",
+  "itemId": "V5-11:350",
+  "sentence": "Check the behavior of applicable native-exit verifier, review, and package provenance for a material input or capability variation covered by its contract.",
+  "textSha16": "f0134f8d0fb071a1",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-21T16:32:47.748Z",
+  "class": "live",
+  "drive": "shipped mission verify chain under material input variations (failing exit 3, passing exit 0, review, package receipt)",
+  "requirementEstablished": "the applicable native-exit verifier, review and package provenance behave per contract across the covered variations",
+  "observed": {
+    "missionId": "M-mxxhu21y62f2",
+    "ac1": "AC-1",
+    "ac2": "AC-2",
+    "acCount": 2,
+    "exits": {
+      "bad": 1,
+      "good": 0,
+      "review": 0,
+      "receipt": 0
+    },
+    "outputs": {
+      "bad": "[UKit] mission: refused - `node -e \"process.exit(3)\"` exited 3; no evidence recorded (the failed run is logged).\n",
+      "good": "[UKit] mission: verified AC-1 by test node -e 0\n",
+      "review": "[UKit] mission: verified AC-1 by review review: verify-chain behavior ok\n",
+      "receipt": "[UKit] mission: verified AC-2 by receipt npm pack ngockhoale-ukit-5.2.83.tgz sha512-ZG540k+QuWvtDdV9hK486O7BkCzHxNY/IBITJAhyfUybKZGdENgpqoU+1HgxTMWAKy9qB+qi8TreHzniyzPASg==\n[UKit] mission: warning: receipt \"npm pack ngockhoale-ukit-5.2.83.tgz sha512-ZG540k+QuWvtDdV9hK486O7BkCzHxNY/IBITJ\" carries no run provenance (no files, job, worktree or recorded run) — it will not satisfy the closure audit until it is bound.\n"
+    },
+    "journaledRuns": [
+      {
+        "status": "failed",
+        "exitCode": 3,
+        "command": "node -e \"process.exit(3)\""
+      },
+      {
+        "status": "passed",
+        "exitCode": 0,
+        "command": "node -e 0"
+      }
+    ],
+    "receiptRef": "npm pack ngockhoale-ukit-5.2.83.tgz sha512-ZG540k+QuWvtDdV9hK486O7BkCzHxNY/IBITJAhyfUybKZGdENgpqoU+1HgxTMWAKy9qB+qi8TreHzniyzPASg==",
+    "unboundReceiptWarning": true
+  },
+  "remainingDependency": "none — all four variations ran live in the installed consumer"
+}

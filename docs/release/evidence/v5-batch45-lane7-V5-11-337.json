@@ -1,0 +1,29 @@
+{
+  "lane": 7,
+  "item": "V5-11:337",
+  "itemId": "V5-11:337",
+  "sentence": "Reevaluate one intended active runtime and correct native implementation if material inputs change before final integration.",
+  "textSha16": "a2eea7e50ba0bb99",
+  "publishedVersion": "5.2.83",
+  "poolStamp": "5.2.83",
+  "recordedAt": "2026-12-21T16:16:03.774Z",
+  "drive": "reevaluateDrive + nativeSegmentDrive x2",
+  "copies": [
+    {
+      "label": "reev337",
+      "compression": "zst",
+      "zstdAvailable": true,
+      "sealedName": "seg-000001-boot-b45-native-reev337-writer-b45-native-reev337.jsonl.zst",
+      "sealedTextBytes": 904
+    },
+    {
+      "label": "exact337",
+      "compression": "zst",
+      "zstdAvailable": true,
+      "sealedName": "seg-000001-boot-b45-native-exact337-writer-b45-native-exact337.jsonl.zst",
+      "sealedTextBytes": 914
+    }
+  ],
+  "structuralAgreement": true,
+  "ledgerStatus": "partial"
+}

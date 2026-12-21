@@ -1,0 +1,71 @@
+{
+  "row": "V5-12:433",
+  "batch": "b45",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Verify that logs, plans, or unsupported predictions are not used in place of justified faster approach and clear open measurements.",
+  "textSha16": "a5b6ac35e3221f01",
+  "evidenceRef": "tests/trace/b45/helpers-lane5.js",
+  "recordedAt": "2026-12-21T16:29:39.181Z",
+  "commit": "af0530692eaceadc61d83593a2fbd80a5a2f3ddf",
+  "negatives": {
+    "noBaseline": {
+      "status": "open",
+      "prerequisite": "capture a comparable baseline for the same workload",
+      "claim": "plan-only speed claim without any recorded baseline"
+    },
+    "logsOnly": {
+      "status": "open",
+      "prerequisite": "missing timing samples",
+      "claim": "log/plan-substituted speed claim"
+    },
+    "partialCoverage": {
+      "verdict": "not-accepted",
+      "reasons": [
+        "check classify-receipt has no accepted evidence on the candidate",
+        "check no-input-mutation has no accepted evidence on the candidate"
+      ]
+    },
+    "unobservedBottleneck": {
+      "allowed": false,
+      "missing": [
+        "bottleneck network observed on the task trace"
+      ]
+    },
+    "stubChoiceEligible": false
+  },
+  "choice": {
+    "chosen": "v1-double-read",
+    "rows": [
+      {
+        "name": "v1-double-read",
+        "isolatedMs": 24.67,
+        "totalMs": 24.67,
+        "eligible": true,
+        "why": []
+      },
+      {
+        "name": "v2-read-once",
+        "isolatedMs": 28.96,
+        "totalMs": 28.96,
+        "eligible": true,
+        "why": [
+          "slower end to end (28.96 ms vs 24.67 ms)"
+        ]
+      },
+      {
+        "name": "stub-no-proof",
+        "isolatedMs": 37.23,
+        "totalMs": "UNKNOWN",
+        "eligible": false,
+        "why": [
+          "end-to-end proof missing",
+          "total elapsed time not measured"
+        ]
+      }
+    ],
+    "looksFasterButLost": []
+  },
+  "claimStatus": "measured",
+  "drive": "[V5-b45-lane5:V5-12:433] \"Verify that logs, plans, or unsupported predictions are not used in place of justified faster approach and clear open measurements.\" — driven: prove logs, plans and unsupported predictions never replace measurement — a speed claim with no baseline stays open with its named prerequisite, a log/plan-substituted baseline (no samples) stays open with the missing timing samples prerequisite, a weakened-proof candidate is rejected as not-accepted, and the faster-looking stub (no receipt, no measured total) is ineligible in the real chooseApproach rows while the measured alternative carries its real verdict"
+}

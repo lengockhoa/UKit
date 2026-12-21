@@ -1,0 +1,29 @@
+{
+  "lane": 7,
+  "item": "V5-11:332",
+  "itemId": "V5-11:332",
+  "sentence": "Inspect real case selection and result scope before calling clean managed runtime and prebuilt matrix verified.",
+  "textSha16": "78c6f3c76db4868c",
+  "publishedVersion": "5.2.83",
+  "poolStamp": "5.2.83",
+  "recordedAt": "2026-12-21T16:15:53.855Z",
+  "drive": "telemetryConsumerDrive",
+  "scope": {
+    "records": 7,
+    "traces": 2,
+    "timelineTraces": 2
+  },
+  "caseSelection": {
+    "freshPending": {
+      "id": "jB45Running",
+      "status": "pending"
+    },
+    "stale": {
+      "id": "jB45Stalled",
+      "status": "stale",
+      "ageMin": 420
+    }
+  },
+  "supportLagMs": 130,
+  "installedVersion": "5.2.83"
+}

@@ -1,0 +1,29 @@
+{
+  "lane": 7,
+  "item": "V5-19:340",
+  "itemId": "V5-19:340",
+  "sentence": "Exercise no_data and exact diagnostic causes through a supported runtime boundary with the intended fixture and policy.",
+  "textSha16": "3d718a9aa79371c6",
+  "publishedVersion": "5.2.83",
+  "poolStamp": "5.2.83",
+  "recordedAt": "2026-12-21T16:15:53.503Z",
+  "drive": "telemetryConsumerDrive + validatorNegativeControl + emptyConsumerDrive",
+  "negativeControl": {
+    "rejected": true,
+    "errorCount": 1,
+    "firstError": "wall_time_utc must be an ISO-8601 timestamp string"
+  },
+  "realScope": {
+    "records": 7,
+    "traces": 2,
+    "caseSelection": {
+      "fresh": "pending",
+      "stale": "stale"
+    }
+  },
+  "missingDataVerdict": {
+    "verdict": "no_data",
+    "reason": "no_usage_records"
+  },
+  "installedVersion": "5.2.83"
+}

@@ -1,0 +1,51 @@
+{
+  "row": "V5-16:309",
+  "batch": "b45",
+  "lane": 6,
+  "class": "measure",
+  "sentence": "Inspect real case selection and result scope before calling end-to-end hotspot profiling verified.",
+  "textSha16": "719c29696fd0bc50",
+  "evidenceRef": "tests/trace/b45/helpers-lane6.js",
+  "recordedAt": "2026-12-21T16:26:35.418Z",
+  "caseSelection": {
+    "labels": {
+      "expected": 9,
+      "absent": 3
+    },
+    "fixture": "tests/fixtures/native-parity/project",
+    "jsCount": 9,
+    "nativeCount": 9,
+    "caseSelectionText": "9 expected + 3 absent labeled files"
+  },
+  "resultScope": {
+    "selectedOps": [
+      "discover"
+    ],
+    "unobservedOps": [
+      {
+        "op": "hash",
+        "status": "unobserved",
+        "prerequisite": "no end-to-end child run recorded for op hash in this profile (only discover was driven end to end)"
+      },
+      {
+        "op": "grep",
+        "status": "unobserved",
+        "prerequisite": "no end-to-end child run recorded for op grep in this profile (only discover was driven end to end)"
+      },
+      {
+        "op": "strip",
+        "status": "unobserved",
+        "prerequisite": "no end-to-end child run recorded for op strip in this profile (only discover was driven end to end)"
+      },
+      {
+        "op": "impact",
+        "status": "unobserved",
+        "prerequisite": "no end-to-end child run recorded for op impact in this profile (only discover was driven end to end)"
+      }
+    ],
+    "gateRefs": {
+      "baseline": "node -e index-core.discoverProjectFiles(tests/fixtures/native-parity/project) (fresh child, UKIT_NATIVE=off, /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/tests/fixtures/native-parity/project)",
+      "candidate": "prebuilds/darwin-arm64/ukit-native discover stdin over tests/fixtures/native-parity/project (fresh child under /usr/bin/time -l)"
+    }
+  }
+}

@@ -1,0 +1,63 @@
+{
+  "row": "V5-13:439",
+  "batch": "b45",
+  "lane": 6,
+  "class": "measure",
+  "sentence": "Verify that the chosen implementation of final Lean acceptance respects concrete project, owner, and operation limits.",
+  "textSha16": "a7757c23c7504f4e",
+  "evidenceRef": "tests/trace/b45/helpers-lane6.js",
+  "recordedAt": "2026-12-21T16:26:35.421Z",
+  "limits": {
+    "project": {
+      "deadlineMs": 30000,
+      "extensions": 25,
+      "excludedDirs": 18,
+      "fixture": "tests/fixtures/native-parity"
+    },
+    "owner": {
+      "guardRoots": [
+        "."
+      ],
+      "guardDiff": [
+        "./.claude/ukit/native/manifest.json created",
+        "./.claude/ukit/native/ukit-native created"
+      ],
+      "strayWrites": []
+    },
+    "operation": {
+      "ops": [
+        "discover",
+        "hash",
+        "grep",
+        "strip",
+        "impact"
+      ],
+      "unknownOpRefusal": "unknown-op",
+      "nativeRespOk": true
+    }
+  },
+  "suiteLimits": {
+    "exitCodes": [
+      0,
+      0
+    ],
+    "walls": [
+      2719.2,
+      2348.86
+    ],
+    "timeWrapper": "/usr/bin/time -l",
+    "command": "yarn vitest run tests/mission/playbookAudit.test.js"
+  },
+  "gate": {
+    "gate": {
+      "allowed": true,
+      "missing": []
+    },
+    "negativeUnobserved": {
+      "allowed": false,
+      "missing": [
+        "bottleneck query observed on the task trace"
+      ]
+    }
+  }
+}

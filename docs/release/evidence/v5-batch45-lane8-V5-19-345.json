@@ -1,0 +1,74 @@
+{
+  "lane": 8,
+  "batch": "b45",
+  "itemId": "V5-19:345",
+  "sentence": "Verify actual cause and evidence remain discoverable after redaction.",
+  "textSha16": "e51f4b5dbd638851",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-21T16:32:44.359Z",
+  "class": "live",
+  "drive": "installed redaction gate (cause retained, tags typed) + installed CLI support projection with typed rejection coverage",
+  "requirementEstablished": "actual cause and evidence remain discoverable after redaction (cause codes kept, rejections typed, digests kept)",
+  "observed": {
+    "redaction": {
+      "mixedRedacted": "check failed exit_code=3 reason_code=timeout [REDACTED:secret] contact [REDACTED:pii] log [REDACTED:path]",
+      "causeRetained": true,
+      "noSecret": true,
+      "noPii": true,
+      "noPath": true,
+      "tagged": true,
+      "multiline": "[REDACTED:multiline]",
+      "cleanUnchanged": true,
+      "truncates": true,
+      "skRedacted": true,
+      "forbidden": {
+        "secret": true,
+        "email": true,
+        "clean": false,
+        "multiline": true
+      },
+      "cleanOk": true,
+      "poisonReason": "forbidden_content",
+      "poisonNeverEchoes": true,
+      "noVersion": "redaction_version_missing",
+      "unknownEnvelope": "envelope_field_not_allowed",
+      "deniedField": "payload_field_not_allowed",
+      "notObject": "record_not_object",
+      "nonStringsPass": true,
+      "nonStringsPreserved": true,
+      "unknownPayloadKey": "payload_field_not_allowed"
+    },
+    "coverage": {
+      "records_in": 10,
+      "records_projected": 7,
+      "rejected_records": 3,
+      "expired_records": 0,
+      "truncated_records": 0,
+      "digests_written": 2,
+      "digests_dropped_by_cap": 0,
+      "anomalies_detected": 0,
+      "crash_count": 0,
+      "skipped_files": [],
+      "store": {
+        "expired_segments": 0,
+        "quarantined_segments": 0,
+        "corrupt_lines": 0,
+        "partial_tail_bytes": 0,
+        "cursor_missed": false,
+        "degraded": []
+      }
+    },
+    "digestFiles": [
+      "digest-9445df23f0177b83.md",
+      "digest-a73740d6a4801d8a.md"
+    ],
+    "summaryRejectionLine": "rejected_records: 3",
+    "rejectionReasons": {
+      "poison": "forbidden_content",
+      "deniedField": "payload_field_not_allowed",
+      "unknownEnvelope": "envelope_field_not_allowed",
+      "noVersion": "redaction_version_missing"
+    }
+  },
+  "remainingDependency": "none — both gates ran from the installed copy"
+}

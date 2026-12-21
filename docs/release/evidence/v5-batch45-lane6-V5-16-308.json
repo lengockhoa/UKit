@@ -1,0 +1,77 @@
+{
+  "row": "V5-16:308",
+  "batch": "b45",
+  "lane": 6,
+  "class": "measure",
+  "sentence": "Capture measured bottleneck beyond isolated microbenchmark with a direct reference to the actual observed operation.",
+  "textSha16": "c563da3b432be0f9",
+  "evidenceRef": "tests/trace/b45/helpers-lane6.js",
+  "recordedAt": "2026-12-21T16:26:35.417Z",
+  "profile": {
+    "js": {
+      "count": 9,
+      "discoverMs": 13.38,
+      "procMs": 31.66,
+      "wallOuterMs": 39.24,
+      "crossCheckClock": {
+        "agree": true,
+        "diffMs": 8.950000000000003,
+        "reason": null
+      },
+      "peakRssBytes": 52838400,
+      "operationRef": "node -e index-core.discoverProjectFiles(tests/fixtures/native-parity/project) (fresh child, UKIT_NATIVE=off, /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/tests/fixtures/native-parity/project)"
+    },
+    "native": {
+      "count": 9,
+      "wallOuterMs": 22.11,
+      "peakRssBytes": 5636096,
+      "cpuUserMs": 0,
+      "cpuSystemMs": 0,
+      "operationRef": "prebuilds/darwin-arm64/ukit-native discover stdin over tests/fixtures/native-parity/project (fresh child under /usr/bin/time -l)",
+      "timeWrapper": "/usr/bin/time -l"
+    },
+    "bottleneck": {
+      "measuredVerdict": "faster",
+      "deltaPct": -43.7,
+      "slowerSide": "js",
+      "bottleneckRef": "node -e index-core.discoverProjectFiles(tests/fixtures/native-parity/project) (fresh child, UKIT_NATIVE=off, /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/tests/fixtures/native-parity/project)",
+      "basis": "speedClaim verdict over real end-to-end children at the identical workload"
+    },
+    "gates": {
+      "elapsed": {
+        "verdict": "faster",
+        "deltaPct": -43.7,
+        "baselineMs": 39.24,
+        "candidateMs": 22.11,
+        "baselineRef": "node -e index-core.discoverProjectFiles(tests/fixtures/native-parity/project) (fresh child, UKIT_NATIVE=off, /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/tests/fixtures/native-parity/project)",
+        "candidateRef": "prebuilds/darwin-arm64/ukit-native discover stdin over tests/fixtures/native-parity/project (fresh child under /usr/bin/time -l)",
+        "reasons": []
+      },
+      "resource": [
+        {
+          "metric": "peakRssBytes",
+          "baseline": 52838400,
+          "candidate": 5636096,
+          "deltaPct": -89.3,
+          "direction": "lower"
+        },
+        {
+          "metric": "cpuUserMs",
+          "baseline": 25.866,
+          "candidate": 0,
+          "deltaPct": -100,
+          "direction": "lower"
+        },
+        {
+          "metric": "cpuSystemMs",
+          "baseline": 6.079,
+          "candidate": 0,
+          "deltaPct": -100,
+          "direction": "lower"
+        }
+      ],
+      "repeated": "equal"
+    },
+    "endToEndBasis": "whole fresh child processes measured around the real spawn (not an in-process microbenchmark loop)"
+  }
+}

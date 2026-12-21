@@ -1,0 +1,78 @@
+{
+  "row": "V5-12:377",
+  "batch": "b45",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Capture fewer avoidable interactions and duplicate operations with a direct reference to the actual observed operation.",
+  "textSha16": "7983204ae9bff3a4",
+  "evidenceRef": "tests/trace/b45/helpers-lane5.js",
+  "recordedAt": "2026-12-21T16:29:39.663Z",
+  "commit": "af0530692eaceadc61d83593a2fbd80a5a2f3ddf",
+  "repeatedWorkGate": {
+    "status": "measured",
+    "gate": "repeated-work",
+    "claim": "duplicate file reads/parses for the identical 80-file workload",
+    "rows": [
+      {
+        "op": "fileReads",
+        "baseline": 160,
+        "candidate": 80,
+        "delta": -80
+      },
+      {
+        "op": "parseCalls",
+        "baseline": 80,
+        "candidate": 80,
+        "delta": 0
+      }
+    ],
+    "totals": {
+      "baseline": 240,
+      "candidate": 160
+    },
+    "verdict": "less-duplicate-work",
+    "baselineRef": "node /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/opt-children-sWWffO/classify-v1.mjs --impl v1 --fixture /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/opt-fixture-pCR4qv --out /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/opt-out-v1-7ghEUt/receipt.json",
+    "candidateRef": "node /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/opt-children-sWWffO/classify-v2.mjs --impl v2 --fixture /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/opt-fixture-pCR4qv --out /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/opt-out-v2-a6YnNN/receipt.json"
+  },
+  "operations": {
+    "classifyChild": {
+      "intended": {
+        "fixtureWrites": 0,
+        "receiptWrites": 7,
+        "fileReadsV1": 160,
+        "fileReadsV2": 80
+      },
+      "observed": {
+        "fixtureWrites": 0,
+        "receiptWrites": 7,
+        "fileReadsV1": 160,
+        "fileReadsV2": 80
+      }
+    },
+    "missionDispatch": {
+      "intended": {
+        "starts": 16,
+        "endsCompleted": 15,
+        "overCapDenials": 1
+      },
+      "observed": {
+        "starts": 16,
+        "endsCompleted": 15,
+        "overCapDenials": 1
+      },
+      "duplicateCheck": true
+    },
+    "workerRuns": {
+      "intended": {
+        "runs": 3,
+        "filesPerRun": 24
+      },
+      "observed": {
+        "runs": 3,
+        "filesPerRun": 24,
+        "fixtureMutations": 0
+      }
+    }
+  },
+  "drive": "[V5-b45-lane5:V5-12:377] \"Capture fewer avoidable interactions and duplicate operations with a direct reference to the actual observed operation.\" — driven: capture fewer duplicate operations through the shipped repeatedWorkClaim gate on real child receipts (double-read impl counts 160 file reads/160 parses vs read-once 80/80 at the identical 80-file workload, verdict less-duplicate-work) with each side referenced directly by its observed operation command, and compare intended vs observed dispatch counts from the real mission journal (one start per toolUseId, no duplicated slots)"
+}

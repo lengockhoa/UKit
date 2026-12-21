@@ -1,0 +1,56 @@
+{
+  "item": "V5-16:002",
+  "batch": "b45",
+  "lane": 3,
+  "class": "test",
+  "sentence": "Your task is to make real Cargo workflows first-class and ship verified prebuilt native hot paths only where end-to-end behavior and performance justify the selected boundary.",
+  "textSha16": "552d4c94a682c043",
+  "commit": "af0530692eaceadc61d83593a2fbd80a5a2f3ddf",
+  "recordedAt": "2026-12-21T16:24:12.667Z",
+  "host": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v22.22.1",
+    "cpus": 10,
+    "osRelease": "24.2.0"
+  },
+  "drive": "cargo fixture matrix + prebuild install + rust-trace decision + parity harness",
+  "cargo": {
+    "standalone": {
+      "testExit": 0,
+      "testsPassed": 2,
+      "checkExit": 0
+    },
+    "workspace": {
+      "testExit": 0,
+      "testsPassed": 1,
+      "checkExit": 0
+    },
+    "mixed": {
+      "testExit": 0,
+      "testsPassed": 1,
+      "checkExit": 0
+    }
+  },
+  "install": {
+    "status": "installed",
+    "key": "darwin-arm64",
+    "ms": 1.9525830000002316
+  },
+  "trace": {
+    "decision": "none",
+    "hotspot": {
+      "nativeOp": "strip",
+      "inclusiveMs": 1232.3,
+      "shareOfSampled": 0.224,
+      "isExistingNativeOp": true
+    },
+    "profiledAt": "2026-12-21T16:24:12.283Z",
+    "traceMs": 53926.417667
+  },
+  "parity": {
+    "identical": true,
+    "jsMedianMs": 7.1,
+    "nativeMedianMs": 9.53
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "lane": 8,
+  "batch": "b45",
+  "itemId": "V5-11:345",
+  "sentence": "Compare relevant source provenance and actual package contents.",
+  "textSha16": "67b0b804fc0ff9b5",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-21T16:32:46.291Z",
+  "class": "live",
+  "drive": "extracted npm pack tarball compared to the installed copy and the source tree (sha256 per relevant file + full inventory)",
+  "requirementEstablished": "relevant source provenance compared with actual package contents, verdicts recorded honestly (equal or diverged)",
+  "observed": {
+    "files": [
+      {
+        "rel": "package.json",
+        "sourceSha256": "fe4478aaf4cdcfe15e32a90f6e72c0e9abcb2ff4e33aac20b2c3f07a2a6012e2",
+        "tarballSha256": "fe4478aaf4cdcfe15e32a90f6e72c0e9abcb2ff4e33aac20b2c3f07a2a6012e2",
+        "installedSha256": "fe4478aaf4cdcfe15e32a90f6e72c0e9abcb2ff4e33aac20b2c3f07a2a6012e2",
+        "installedMatchesTarball": true,
+        "sourceMatchesArtifact": true
+      },
+      {
+        "rel": "src/core/observability/privacy/redaction.js",
+        "sourceSha256": "d4cfff907a85ff2bda03ae4e07f79877842c2adb129013bf1770f43809c907fa",
+        "tarballSha256": "d4cfff907a85ff2bda03ae4e07f79877842c2adb129013bf1770f43809c907fa",
+        "installedSha256": "d4cfff907a85ff2bda03ae4e07f79877842c2adb129013bf1770f43809c907fa",
+        "installedMatchesTarball": true,
+        "sourceMatchesArtifact": true
+      },
+      {
+        "rel": "src/cli/commands/telemetry.js",
+        "sourceSha256": "b8c9925c3d71c4da3a376b19c94886b193e88a48cb169d2f4ebfec2699948e49",
+        "tarballSha256": "b8c9925c3d71c4da3a376b19c94886b193e88a48cb169d2f4ebfec2699948e49",
+        "installedSha256": "b8c9925c3d71c4da3a376b19c94886b193e88a48cb169d2f4ebfec2699948e49",
+        "installedMatchesTarball": true,
+        "sourceMatchesArtifact": true
+      }
+    ],
+    "tarballFileCount": 934,
+    "installedFileCount": 1168,
+    "tarballUrl": "https://registry.npmjs.org/@ngockhoale/ukit/-/ukit-5.2.83.tgz",
+    "integrity": "sha512-ZG540k+QuWvtDdV9hK486O7BkCzHxNY/IBITJAhyfUybKZGdENgpqoU+1HgxTMWAKy9qB+qi8TreHzniyzPASg=="
+  },
+  "remainingDependency": "re-comparison needs registry reachability for npm pack"
+}

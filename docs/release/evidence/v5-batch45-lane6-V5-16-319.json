@@ -1,0 +1,72 @@
+{
+  "row": "V5-16:319",
+  "batch": "b45",
+  "lane": 6,
+  "class": "measure",
+  "sentence": "Keep a missing authentic observation for end-to-end hotspot profiling visible with an exact prerequisite rather than recording a pass.",
+  "textSha16": "16c4ff2861212483",
+  "evidenceRef": "tests/trace/b45/helpers-lane6.js",
+  "recordedAt": "2026-12-21T16:26:35.419Z",
+  "missingObservations": {
+    "partialComparison": {
+      "complete": false,
+      "openGates": [
+        {
+          "gate": "resource-usage",
+          "status": "open",
+          "prerequisite": "capture resource usage (peak RSS + CPU time via process.resourceUsage()) for BOTH sides"
+        }
+      ]
+    },
+    "unobservedOps": [
+      {
+        "op": "hash",
+        "status": "unobserved",
+        "prerequisite": "no end-to-end child run recorded for op hash in this profile (only discover was driven end to end)"
+      },
+      {
+        "op": "grep",
+        "status": "unobserved",
+        "prerequisite": "no end-to-end child run recorded for op grep in this profile (only discover was driven end to end)"
+      },
+      {
+        "op": "strip",
+        "status": "unobserved",
+        "prerequisite": "no end-to-end child run recorded for op strip in this profile (only discover was driven end to end)"
+      },
+      {
+        "op": "impact",
+        "status": "unobserved",
+        "prerequisite": "no end-to-end child run recorded for op impact in this profile (only discover was driven end to end)"
+      }
+    ],
+    "variability": {
+      "empty": {
+        "n": 0,
+        "median": "UNKNOWN",
+        "spreadPct": "UNKNOWN",
+        "status": "unobserved",
+        "prerequisite": "record at least two runs"
+      },
+      "singleSample": {
+        "n": 1,
+        "median": 328.91,
+        "spreadPct": "UNKNOWN",
+        "status": "single-sample",
+        "prerequisite": "repeat the run to observe variability"
+      }
+    },
+    "missingCountsPrerequisite": "repeated work not counted on every side: discoveredFiles, hashedBytes"
+  },
+  "noPassRecorded": {
+    "openGateVerdicts": [
+      null
+    ],
+    "unobservedStatuses": [
+      "unobserved",
+      "unobserved",
+      "unobserved",
+      "unobserved"
+    ]
+  }
+}

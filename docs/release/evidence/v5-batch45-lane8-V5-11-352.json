@@ -1,0 +1,113 @@
+{
+  "lane": 8,
+  "batch": "b45",
+  "itemId": "V5-11:352",
+  "sentence": "Retain command, evidence owner, and exact resulting status for applicable native-exit verifier, review, and package provenance in the existing task record.",
+  "textSha16": "9515d965473ba164",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-21T16:32:48.102Z",
+  "class": "live",
+  "drive": "mission events read back from the live consumer (ac.update evidence records + verify.run journal)",
+  "requirementEstablished": "command, evidence owner and exact resulting status are retained for the applicable verify kinds in the existing task record",
+  "observed": {
+    "missionId": "M-mxxhu21y62f2",
+    "test": {
+      "kind": "test",
+      "ref": "node -e 0",
+      "gitRev": null,
+      "ts": 1797870767358,
+      "taskId": "T-1",
+      "taskRevision": 1,
+      "reqId": "R-1",
+      "missionId": "M-mxxhu21y62f2",
+      "runBound": {
+        "exitCode": 0,
+        "via": "run",
+        "sha256": "e3b0c44298fc",
+        "ts": 1797870767358
+      },
+      "candidate": {
+        "head": null,
+        "dirtySha": null
+      },
+      "env": {
+        "platform": "darwin",
+        "arch": "arm64"
+      },
+      "producer": {
+        "engine": "unknown",
+        "session": "57de4cf40144"
+      },
+      "evidenceOwner": "57de4cf40144",
+      "command": "node -e 0",
+      "status": "passed",
+      "files": [
+        "src/app.js"
+      ],
+      "hashes": {
+        "src/app.js": null
+      }
+    },
+    "review": {
+      "kind": "review",
+      "ref": "review: verify-chain behavior ok",
+      "gitRev": null,
+      "ts": 1797870767519,
+      "taskId": "T-1",
+      "taskRevision": 1,
+      "reqId": "R-1",
+      "missionId": "M-mxxhu21y62f2",
+      "candidate": {
+        "head": null,
+        "dirtySha": null
+      },
+      "env": {
+        "platform": "darwin",
+        "arch": "arm64"
+      },
+      "producer": {
+        "engine": "unknown",
+        "session": "57de4cf40144"
+      },
+      "evidenceOwner": "57de4cf40144",
+      "command": "review: verify-chain behavior ok"
+    },
+    "receipt": {
+      "kind": "receipt",
+      "ref": "npm pack ngockhoale-ukit-5.2.83.tgz sha512-ZG540k+QuWvtDdV9hK486O7BkCzHxNY/IBITJAhyfUybKZGdENgpqoU+1HgxTMWAKy9qB+qi8TreHzniyzPASg==",
+      "gitRev": null,
+      "ts": 1797870767705,
+      "taskId": "T-2",
+      "taskRevision": 1,
+      "reqId": "R-2",
+      "missionId": "M-mxxhu21y62f2",
+      "candidate": {
+        "head": null,
+        "dirtySha": null
+      },
+      "env": {
+        "platform": "darwin",
+        "arch": "arm64"
+      },
+      "producer": {
+        "engine": "unknown",
+        "session": "57de4cf40144"
+      },
+      "evidenceOwner": "57de4cf40144",
+      "command": "npm pack ngockhoale-ukit-5.2.83.tgz sha512-ZG540k+QuWvtDdV9hK486O7BkCzHxNY/IBITJAhyfUybKZGdENgpqoU+1HgxTMWAKy9qB+qi8TreHzniyzPASg=="
+    },
+    "journaledRuns": [
+      {
+        "status": "failed",
+        "exitCode": 3,
+        "command": "node -e \"process.exit(3)\""
+      },
+      {
+        "status": "passed",
+        "exitCode": 0,
+        "command": "node -e 0"
+      }
+    ]
+  },
+  "remainingDependency": "none — retention observed in the shipped task record"
+}

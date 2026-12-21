@@ -1,0 +1,65 @@
+{
+  "lane": 7,
+  "item": "V5-11:335",
+  "itemId": "V5-11:335",
+  "sentence": "Recheck accepted proof for package contents and installed adapters after a corrective change instead of reusing a result invalidated by that change.",
+  "textSha16": "f0e14191d311de8c",
+  "publishedVersion": "5.2.83",
+  "poolStamp": "5.2.83",
+  "recordedAt": "2026-12-21T16:16:03.706Z",
+  "drive": "reevaluateDrive + contentsInventory + distMeta",
+  "routes": [
+    {
+      "n": 1,
+      "from": "5.2.82",
+      "to": "5.2.83",
+      "updateMs": 1522,
+      "exitCode": 0
+    },
+    {
+      "n": 2,
+      "from": "5.2.82",
+      "to": "5.2.83",
+      "updateMs": 1167,
+      "exitCode": 0
+    }
+  ],
+  "materialInputChange": {
+    "mechanism": "npm i -g real registry downgrade",
+    "from": "5.2.83",
+    "to": "5.2.82",
+    "changed": true
+  },
+  "checkpointsByteEqual": true,
+  "preserved": {
+    "settings": true,
+    "skills": true,
+    "memory": true,
+    "records": true,
+    "acrossCheckpoints": 3,
+    "taskState": true,
+    "taskStatePendingPerCheckpoint": [
+      [
+        "jB45ReevRunning"
+      ],
+      [
+        "jB45ReevRunning"
+      ],
+      [
+        "jB45ReevRunning"
+      ]
+    ],
+    "tracesPerCheckpoint": [
+      1,
+      1,
+      1
+    ]
+  },
+  "manifestBinding": {
+    "landed": "5.2.83",
+    "installedCount": 934,
+    "distFileCount": 934,
+    "depFiles": 234
+  },
+  "ledgerStatus": "partial"
+}

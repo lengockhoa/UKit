@@ -1,0 +1,12 @@
+{
+  "writtenAt": "2026-12-21T16:29:34.581Z",
+  "lane": "lane4",
+  "batch": "b45",
+  "item": "V5-02:440",
+  "file": "tests/trace/b45/lane4-owner-turns-b.test.js",
+  "loadedSha": "ee78159058b257600752fb4faf72bf44e47a526be4c65de75c2f4bc884d44af1",
+  "resolvedUrl": "file:///private/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/b45-lane4-pack-CyKtbw/ext/package/scripts/bench/speed-compare.mjs",
+  "installedVersion": "5.2.83",
+  "sourceVersion": "5.2.83",
+  "versionMatch": true
+}

@@ -1,0 +1,73 @@
+{
+  "row": "V5-04:238",
+  "batch": "b45",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Define the real ready condition for comparable concurrency measurement using observable policy, source, and execution state.",
+  "textSha16": "0cf796a59e2dc454",
+  "evidenceRef": "tests/trace/b45/helpers-lane5.js",
+  "recordedAt": "2026-12-21T16:29:39.155Z",
+  "commit": "af0530692eaceadc61d83593a2fbd80a5a2f3ddf",
+  "ready": {
+    "policy": {
+      "budgets": {
+        "unit": {
+          "file": 40,
+          "batch": 100
+        },
+        "integration": {
+          "file": 20,
+          "batch": 40
+        },
+        "app-heavy": {
+          "file": 10,
+          "batch": 20
+        },
+        "e2e": {
+          "file": 10,
+          "batch": 10
+        }
+      },
+      "timeBudgetsMs": {
+        "unit": 2000,
+        "integration": 10000,
+        "app-heavy": 30000,
+        "e2e": 30000
+      },
+      "exit": {
+        "PASS": 0,
+        "FAIL": 1,
+        "INCOMPLETE": 2,
+        "UNSAFE": 3
+      },
+      "historySchema": 1,
+      "adapters": [
+        "pytest",
+        "vitest",
+        "jest",
+        "cargo"
+      ],
+      "criticalFreeMbFloor": 200
+    },
+    "source": {
+      "commit": "af0530692eaceadc61d83593a2fbd80a5a2f3ddf",
+      "tbEntrySha256": "a32a2e26babdfe201a1c4cbb6b1c06959cbc426cc03b0273d9648ec5829268f2",
+      "tbEntryShippedSha256": "a32a2e26babdfe201a1c4cbb6b1c06959cbc426cc03b0273d9648ec5829268f2",
+      "speedEntrySha256": "ee78159058b257600752fb4faf72bf44e47a526be4c65de75c2f4bc884d44af1",
+      "goalEntrySha256": "ff52d37f1dd7898a9ae237e1f59cddc40093ffc12f5b1c0053f0ec5451401515"
+    },
+    "execution": {
+      "framework": "pytest",
+      "adapterImplemented": true,
+      "freeMbAtStart": 9575,
+      "memoryAboveFloor": true,
+      "nodeVersion": "v22.22.1"
+    }
+  },
+  "runVerdicts": {
+    "1": "PASS",
+    "4": "PASS",
+    "8": "PASS"
+  },
+  "drive": "[V5-b45-lane5:V5-04:238] \"Define the real ready condition for comparable concurrency measurement using observable policy, source, and execution state.\" — driven: define the ready condition from observable state — policy observables read from the shipped runner module (budgets, time budgets, exit codes with FAIL=1/PASS=0, implemented adapters including pytest), source observables (worktree commit, sha256 entry identities) and execution observables (real pytest adapter, free memory above the critical floor, all three real worker runs verdict PASS)"
+}

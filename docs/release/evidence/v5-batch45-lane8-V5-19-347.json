@@ -1,0 +1,57 @@
+{
+  "lane": 8,
+  "batch": "b45",
+  "itemId": "V5-19:347",
+  "sentence": "Record A32 privacy behavior and actual retention scope.",
+  "textSha16": "f1a2f4ca5c07af33",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-21T16:32:44.433Z",
+  "class": "live",
+  "drive": "installed consumer support projection (format/pseudonyms/checksums) + real support-view prune (cap order, age pass, survival rules)",
+  "requirementEstablished": "A32 privacy behavior recorded (format, redaction version, pseudonyms, checksums) with the actual retention scope (caps + prune behavior)",
+  "observed": {
+    "format": "ukit-support/1",
+    "redactionVersion": "df-redact-7",
+    "projectDir": "proj-918f8dd3e071",
+    "caps": {
+      "maxBytes": 8388608,
+      "maxAgeMs": 2592000000,
+      "maxDigests": 8,
+      "maxRecords": 2000
+    },
+    "bundleFiles": [
+      "digest-9445df23f0177b83.md",
+      "digest-a73740d6a4801d8a.md",
+      "manifest.json",
+      "README.md",
+      "records.jsonl",
+      "SUMMARY.md"
+    ],
+    "capPrune": {
+      "removed": [
+        "digest-9445df23f0177b83.md",
+        "digest-a73740d6a4801d8a.md",
+        "records.jsonl",
+        "SUMMARY.md",
+        "README.md"
+      ],
+      "bytes": 0
+    },
+    "agePruneRemoved": 5,
+    "missingPrune": {
+      "ok": true,
+      "removed": [],
+      "bytes": 0
+    },
+    "evictionOrder": [
+      "digest-9445df23f0177b83.md",
+      "digest-a73740d6a4801d8a.md",
+      "records.jsonl",
+      "SUMMARY.md",
+      "README.md"
+    ],
+    "foreignFileSurvived": true,
+    "symlinkSurvived": true
+  },
+  "remainingDependency": "none — projection and prune both ran from the installed copy"
+}

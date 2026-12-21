@@ -1,0 +1,22 @@
+{
+  "lane": 8,
+  "batch": "b45",
+  "itemId": "V5-11:353",
+  "sentence": "Reconcile receipt, actual result, and requested scope before finalizing exact release candidate.",
+  "textSha16": "d8aee4295d4ce035",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-21T16:32:48.112Z",
+  "class": "live",
+  "drive": "receipt vs recomputed artifact integrity vs actual installed version (three-way reconcile)",
+  "requirementEstablished": "receipt, actual result and requested scope reconcile before finalizing the exact release candidate",
+  "observed": {
+    "receiptRef": "npm pack ngockhoale-ukit-5.2.83.tgz sha512-ZG540k+QuWvtDdV9hK486O7BkCzHxNY/IBITJAhyfUybKZGdENgpqoU+1HgxTMWAKy9qB+qi8TreHzniyzPASg==",
+    "receiptSha": "ZG540k+QuWvtDdV9hK486O7BkCzHxNY/IBITJAhyfUybKZGdENgpqoU+1HgxTMWAKy9qB+qi8TreHzniyzPASg==",
+    "actualIntegrityB64": "ZG540k+QuWvtDdV9hK486O7BkCzHxNY/IBITJAhyfUybKZGdENgpqoU+1HgxTMWAKy9qB+qi8TreHzniyzPASg==",
+    "tgzName": "ngockhoale-ukit-5.2.83.tgz",
+    "tarballUrl": "https://registry.npmjs.org/@ngockhoale/ukit/-/ukit-5.2.83.tgz",
+    "installedVersion": "5.2.83",
+    "requestedVersion": "5.2.83"
+  },
+  "remainingDependency": "none — all three sides observed live"
+}

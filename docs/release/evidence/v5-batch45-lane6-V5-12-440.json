@@ -1,0 +1,42 @@
+{
+  "row": "V5-12:440",
+  "batch": "b45",
+  "lane": 6,
+  "class": "measure",
+  "sentence": "Verify actual caller resolution and artifact version before treating justified faster approach and clear open measurements as installed-consumer evidence.",
+  "textSha16": "eebd239404b81a24",
+  "evidenceRef": "tests/trace/b45/helpers-lane6.js",
+  "recordedAt": "2026-12-21T16:26:35.520Z",
+  "callerResolution": {
+    "ok": true,
+    "source": "installed",
+    "bin": "<tmp-consumer>/.claude/ukit/native/ukit-native",
+    "version": "5.2.83"
+  },
+  "artifactVersion": {
+    "manifestVersion": "5.2.83",
+    "pkgVersion": "5.2.83",
+    "protocol": 1,
+    "platform": "darwin-arm64",
+    "shaVerified": true
+  },
+  "justifiedFaster": {
+    "status": "measured",
+    "verdict": "faster",
+    "deltaPct": -51.3,
+    "baselineRef": "node -e index-core.discoverProjectFiles(tests/fixtures/native-parity/project) (fresh child, UKIT_NATIVE=off, /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/tests/fixtures/native-parity/project)",
+    "candidateRef": "prebuilds/darwin-arm64/ukit-native discover stdin over tests/fixtures/native-parity/project (fresh child under /usr/bin/time -l)"
+  },
+  "openMeasurements": {
+    "profileSpeedNoBaseline": {
+      "status": "open",
+      "prerequisite": "capture a comparable baseline for the same workload",
+      "claim": "hot-path effect claimed without a recorded baseline"
+    },
+    "suiteNoBaseline": {
+      "status": "open",
+      "prerequisite": "capture a comparable baseline for the same workload",
+      "claim": "test-suite improvement claimed without a recorded baseline"
+    }
+  }
+}

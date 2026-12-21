@@ -1,0 +1,62 @@
+{
+  "lane": 8,
+  "batch": "b45",
+  "itemId": "V5-19:353",
+  "sentence": "Reconcile receipt, actual result, and requested scope before finalizing redaction and access.",
+  "textSha16": "92dcee357a8b1886",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-21T16:32:45.171Z",
+  "class": "live",
+  "drive": "receipt line vs on-disk bundle vs seeded store scope (byte + checksum + coverage reconcile)",
+  "requirementEstablished": "receipt, actual result and requested scope reconcile before finalizing redaction and access",
+  "observed": {
+    "receiptLine": "export-support: written bytes=8690 dir=UKit Support/proj-918f8dd3e071",
+    "receiptBytes": 8690,
+    "actualBytes": 8690,
+    "coverage": {
+      "records_in": 10,
+      "records_projected": 7,
+      "rejected_records": 3,
+      "expired_records": 0,
+      "truncated_records": 0,
+      "digests_written": 2,
+      "digests_dropped_by_cap": 0,
+      "anomalies_detected": 0,
+      "crash_count": 0,
+      "skipped_files": [],
+      "store": {
+        "expired_segments": 0,
+        "quarantined_segments": 0,
+        "corrupt_lines": 0,
+        "partial_tail_bytes": 0,
+        "cursor_missed": false,
+        "degraded": []
+      }
+    },
+    "seededRecords": 10,
+    "manifestFiles": {
+      "README.md": {
+        "bytes": 1297,
+        "sha256": "sha256:f2f9ce2772a2f8a4ac6f6c73444e97696ddcb4221cfc262a46f9a13a5b369c0d"
+      },
+      "records.jsonl": {
+        "bytes": 3420,
+        "sha256": "sha256:25586b42aeb00af5a6d26597bf69fd06ceb05485ed714815539e2b5c0cebb08b"
+      },
+      "digest-9445df23f0177b83.md": {
+        "bytes": 898,
+        "sha256": "sha256:9f915f3e3267f7a0f9fe5631bfa644583f05400c06cb8f143a8990d2568ecd3d"
+      },
+      "digest-a73740d6a4801d8a.md": {
+        "bytes": 823,
+        "sha256": "sha256:7da5a96e1159fc6bdf3ccf127c773d6519901f33311338dc6f2c9eb377a0f889"
+      },
+      "SUMMARY.md": {
+        "bytes": 694,
+        "sha256": "sha256:262a8f38802ece3a2010d257599e1d171e7b06128527c19158f8347218aea961"
+      }
+    },
+    "projectDir": "proj-918f8dd3e071"
+  },
+  "remainingDependency": "none — all three sides observed live"
+}

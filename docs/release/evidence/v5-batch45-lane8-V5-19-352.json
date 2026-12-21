@@ -1,0 +1,23 @@
+{
+  "lane": 8,
+  "batch": "b45",
+  "itemId": "V5-19:352",
+  "sentence": "Retain command, evidence owner, and exact resulting status for supported local or authorized support output in the existing task record.",
+  "textSha16": "48c67161f363b29e",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-21T16:32:45.171Z",
+  "class": "live",
+  "drive": "exact support-output operation retained in the row task record (command argv, owner digest, status line)",
+  "requirementEstablished": "command, evidence owner and exact resulting status for the supported local support output are retained in the task record",
+  "observed": {
+    "command": "ukit telemetry export-support",
+    "evidenceOwner": "55958b017a83",
+    "status": "written",
+    "bytes": 8690,
+    "dir": "UKit Support/proj-918f8dd3e071",
+    "rawStatusLine": "export-support: written bytes=8690 dir=UKit Support/proj-918f8dd3e071",
+    "exitStatus": 0,
+    "bundleFileCount": 6
+  },
+  "remainingDependency": "none — the operation ran live in the installed consumer"
+}

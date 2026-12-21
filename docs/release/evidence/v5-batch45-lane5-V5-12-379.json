@@ -1,0 +1,134 @@
+{
+  "row": "V5-12:379",
+  "batch": "b45",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Match the behavior of recommendation, waiting, and evidence reconciliation to its baseline where compatibility or measured improvement is claimed.",
+  "textSha16": "98b1aaafcafa9732",
+  "evidenceRef": "tests/trace/b45/helpers-lane5.js",
+  "recordedAt": "2026-12-21T16:29:39.675Z",
+  "commit": "af0530692eaceadc61d83593a2fbd80a5a2f3ddf",
+  "fair": {
+    "fair": true,
+    "reasons": []
+  },
+  "claim": {
+    "status": "measured",
+    "claim": "read-once classify (v2) vs double-read classify (v1) at the identical 80-file workload",
+    "result": {
+      "verdict": "faster",
+      "deltaPct": -6.9,
+      "baselineMs": 24.3,
+      "candidateMs": 22.63,
+      "baselineRef": "node /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/opt-children-sWWffO/classify-v1.mjs --impl v1 --fixture /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/opt-fixture-pCR4qv --out /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/opt-out-v1-7ghEUt/receipt.json",
+      "candidateRef": "node /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/opt-children-sWWffO/classify-v2.mjs --impl v2 --fixture /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/opt-fixture-pCR4qv --out /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/opt-out-v2-a6YnNN/receipt.json",
+      "reasons": []
+    }
+  },
+  "proofs": {
+    "v1": {
+      "rowsMatch": true,
+      "filesMatch": true,
+      "countMatch": true
+    },
+    "v2": {
+      "rowsMatch": true,
+      "filesMatch": true,
+      "countMatch": true
+    },
+    "stubReceiptExists": false
+  },
+  "medians": {
+    "v1Ms": 24.3,
+    "v2Ms": 22.63,
+    "stubWallMs": 18.78
+  },
+  "comparison": {
+    "complete": true,
+    "gates": {
+      "elapsedTime": {
+        "status": "measured",
+        "gate": null,
+        "claim": "read-once classify (v2) vs double-read classify (v1) at the identical 80-file workload",
+        "result": {
+          "verdict": "faster",
+          "deltaPct": -6.9,
+          "baselineMs": 24.3,
+          "candidateMs": 22.63,
+          "baselineRef": "node /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/opt-children-sWWffO/classify-v1.mjs --impl v1 --fixture /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/opt-fixture-pCR4qv --out /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/opt-out-v1-7ghEUt/receipt.json",
+          "candidateRef": "node /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/opt-children-sWWffO/classify-v2.mjs --impl v2 --fixture /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/opt-fixture-pCR4qv --out /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/opt-out-v2-a6YnNN/receipt.json",
+          "reasons": []
+        },
+        "metrics": null,
+        "rows": null,
+        "totals": null,
+        "verdict": "faster",
+        "baselineRef": null,
+        "candidateRef": null
+      },
+      "resourceUsage": {
+        "status": "measured",
+        "gate": "resource-usage",
+        "claim": "read-once vs double-read classify resource usage captured in each side own process",
+        "result": null,
+        "metrics": [
+          {
+            "metric": "peakRssBytes",
+            "baseline": 46923776,
+            "candidate": 46907392,
+            "deltaPct": 0,
+            "direction": "lower"
+          },
+          {
+            "metric": "cpuUserMs",
+            "baseline": 17.993,
+            "candidate": 16.89,
+            "deltaPct": -6.1,
+            "direction": "lower"
+          },
+          {
+            "metric": "cpuSystemMs",
+            "baseline": 5.497,
+            "candidate": 4.148,
+            "deltaPct": -24.5,
+            "direction": "lower"
+          }
+        ],
+        "rows": null,
+        "totals": null,
+        "verdict": null,
+        "baselineRef": "node /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/opt-children-sWWffO/classify-v1.mjs --impl v1 --fixture /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/opt-fixture-pCR4qv --out /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/opt-out-v1-7ghEUt/receipt.json",
+        "candidateRef": "node /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/opt-children-sWWffO/classify-v2.mjs --impl v2 --fixture /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/opt-fixture-pCR4qv --out /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/opt-out-v2-a6YnNN/receipt.json"
+      },
+      "repeatedWork": {
+        "status": "measured",
+        "gate": "repeated-work",
+        "claim": "duplicate file reads/parses for the identical 80-file workload",
+        "result": null,
+        "metrics": null,
+        "rows": [
+          {
+            "op": "fileReads",
+            "baseline": 160,
+            "candidate": 80,
+            "delta": -80
+          },
+          {
+            "op": "parseCalls",
+            "baseline": 80,
+            "candidate": 80,
+            "delta": 0
+          }
+        ],
+        "totals": {
+          "baseline": 240,
+          "candidate": 160
+        },
+        "verdict": "less-duplicate-work",
+        "baselineRef": "node /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/opt-children-sWWffO/classify-v1.mjs --impl v1 --fixture /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/opt-fixture-pCR4qv --out /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/opt-out-v1-7ghEUt/receipt.json",
+        "candidateRef": "node /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/opt-children-sWWffO/classify-v2.mjs --impl v2 --fixture /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/opt-fixture-pCR4qv --out /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/opt-out-v2-a6YnNN/receipt.json"
+      }
+    }
+  },
+  "drive": "[V5-b45-lane5:V5-12:379] \"Match the behavior of recommendation, waiting, and evidence reconciliation to its baseline where compatibility or measured improvement is claimed.\" — driven: claim the read-once improvement over the double-read baseline where improvement is claimed — the shipped gates over 3+3 real child runs at the identical workload (fairComparison fair, speedClaim measured with a real deltaPct, comparisonRecord complete) while both impls must byte-match the independent expected classification of all 80 files (behavior matched to its baseline)"
+}

@@ -1,0 +1,37 @@
+{
+  "lane": 8,
+  "batch": "b45",
+  "itemId": "V5-19:354",
+  "sentence": "Capture useful diagnostics without exposing scoped secrets or user content with a direct reference to the actual observed operation.",
+  "textSha16": "63d844f50139a499",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-21T16:32:45.172Z",
+  "class": "live",
+  "drive": "diagnostics captured with direct references (bundle path, export line, digest files, checksum table) + bundle-wide no-exposure scan",
+  "requirementEstablished": "useful diagnostics without exposing scoped secrets or user content captured with a direct reference to the actual observed operation",
+  "observed": {
+    "bundlePath": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane8-VvSBIQ/b45-home-base-KRiJk6/Documents/UKit Support/proj-918f8dd3e071",
+    "exportLine": "export-support: written bytes=8690 dir=UKit Support/proj-918f8dd3e071",
+    "digestFiles": [
+      "digest-9445df23f0177b83.md",
+      "digest-a73740d6a4801d8a.md"
+    ],
+    "bundleFiles": [
+      "digest-9445df23f0177b83.md",
+      "digest-a73740d6a4801d8a.md",
+      "manifest.json",
+      "README.md",
+      "records.jsonl",
+      "SUMMARY.md"
+    ],
+    "checksums": {
+      "README.md": "sha256:f2f9ce2772a2f8a4ac6f6c73444e97696ddcb4221cfc262a46f9a13a5b369c0d",
+      "records.jsonl": "sha256:25586b42aeb00af5a6d26597bf69fd06ceb05485ed714815539e2b5c0cebb08b",
+      "digest-9445df23f0177b83.md": "sha256:9f915f3e3267f7a0f9fe5631bfa644583f05400c06cb8f143a8990d2568ecd3d",
+      "digest-a73740d6a4801d8a.md": "sha256:7da5a96e1159fc6bdf3ccf127c773d6519901f33311338dc6f2c9eb377a0f889",
+      "SUMMARY.md": "sha256:262a8f38802ece3a2010d257599e1d171e7b06128527c19158f8347218aea961"
+    },
+    "storeRecords": 10
+  },
+  "remainingDependency": "none — references point at the live-run artifacts"
+}

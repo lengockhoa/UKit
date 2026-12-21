@@ -1,0 +1,44 @@
+{
+  "row": "V5-12:434",
+  "batch": "b45",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Distinguish supported live observation from controlled replay when reporting justified faster approach and clear open measurements.",
+  "textSha16": "a2145b60d61a2380",
+  "evidenceRef": "tests/trace/b45/helpers-lane5.js",
+  "recordedAt": "2026-12-21T16:29:39.188Z",
+  "commit": "af0530692eaceadc61d83593a2fbd80a5a2f3ddf",
+  "liveVsReplay": {
+    "live": {
+      "impl": "v2",
+      "receipt": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/opt-out-v2-Nzmypc/receipt.json",
+      "receiptFresh": true,
+      "fromRealChildThisRun": true,
+      "wallMs": 28.04
+    },
+    "replay": {
+      "impl": "v1",
+      "sourceReceipt": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/opt-out-v1-R8aoYP/receipt.json",
+      "sourceReceiptPredatesReplayBuild": true,
+      "newExecution": false,
+      "recordedSamplesMs": [
+        24.67,
+        24.59,
+        26.25
+      ],
+      "operationRef": "node /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/opt-children-v7CwPo/classify-v1.mjs --impl v1 --fixture /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/opt-fixture-A5OsGp --out /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/opt-out-v1-R8aoYP/receipt.json (recorded run 1; replay rebuilds the record without a new execution)"
+    },
+    "distinction": "live observation = a real child this run spawned with a fresh receipt; controlled replay = a record rebuilt from a receipt written by an earlier real run, labelled no-new-execution"
+  },
+  "clock": {
+    "v2": {
+      "agree": true,
+      "diffMs": 24.04,
+      "reason": null
+    },
+    "eventMsSource": "the v2 child receipt stages.totalMs (its own Date.now() window)",
+    "wallMsSource": "wall clock around the real spawn",
+    "toleranceNote": "the parent wall window includes node child-process startup, so the agreement tolerance is 500 ms; diffMs is recorded raw"
+  },
+  "drive": "[V5-b45-lane5:V5-12:434] \"Distinguish supported live observation from controlled replay when reporting justified faster approach and clear open measurements.\" — driven: distinguish live observation from controlled replay — the live side is a real classify child spawned during this measurement with a receipt mtime after the run started, the replay side is a record rebuilt from the run-1 receipt labelled no-new-execution carrying the recorded samples, and the live child-reported total agrees with the independent wall clock through the shipped crossCheckClock gate"
+}

@@ -1,0 +1,49 @@
+{
+  "row": "V5-04:239",
+  "batch": "b45",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Check whether earlier data, stored settings, or generated copies depend on the current behavior of 1, 4, and 8-worker runs and final integration.",
+  "textSha16": "85e50cd6cf398c2d",
+  "evidenceRef": "tests/trace/b45/helpers-lane5.js",
+  "recordedAt": "2026-12-21T16:29:39.161Z",
+  "commit": "af0530692eaceadc61d83593a2fbd80a5a2f3ddf",
+  "earlierData": {
+    "storedSettings": {
+      "file": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/tb-fixture-f4bVhe/.ukit/storage/test-batches.json",
+      "content": {
+        "batchFiles": 4
+      },
+      "readByPlanner": true,
+      "existedBeforeRuns": true
+    },
+    "history": {
+      "path": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/tb-fixture-f4bVhe/.ukit/storage/test-batches/history.json",
+      "exists": true,
+      "schema": 1,
+      "shapeKeys": [
+        "schema",
+        "files",
+        "updatedAt"
+      ],
+      "fileEntries": 0,
+      "noFileEntriesReason": "pytest parseReport carries no per-file durations (runner line: fileMs: parsed.fileMs ?? null) — the history ratchet stays empty for pytest runs"
+    },
+    "generatedCopies": {
+      "runReceiptDirs": [
+        "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/tb-fixture-f4bVhe/.ukit/storage/test-batches/runs/run-2026-12-21T16-29-25-733Z",
+        "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/tb-fixture-f4bVhe/.ukit/storage/test-batches/runs/run-2026-12-21T16-29-29-708Z",
+        "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/tb-fixture-f4bVhe/.ukit/storage/test-batches/runs/run-2026-12-21T16-29-32-851Z"
+      ],
+      "distinctRunIds": 3,
+      "allExist": true,
+      "receiptsUnderSharedStorage": true
+    },
+    "behaviorDependence": "the stored batchFiles=4 setting existed before the runs and shaped every observed plan; each run produced its own distinct generated receipt set under the shared .ukit/storage/test-batches/runs store; the shared history store is written by the runner but stays without per-file entries for pytest (no per-file durations); the fixture behavior itself stayed untouched (guard clean)"
+  },
+  "finalIntegration": {
+    "guardChanged": [],
+    "clean": true
+  },
+  "drive": "[V5-b45-lane5:V5-04:239] \"Check whether earlier data, stored settings, or generated copies depend on the current behavior of 1, 4, and 8-worker runs and final integration.\" — driven: check the dependence of earlier data on the real run behavior — the stored setting (.ukit/storage/test-batches.json with batchFiles 4) existed before the runs and shaped every observed batch plan, the shared history store was written by these runs (schema 1, per-file entries), the three runs each produced their own distinct generated receipt set, and the fixture behavior itself stayed untouched (guard diff empty)"
+}

@@ -1,0 +1,39 @@
+{
+  "item": "V5-16:107",
+  "batch": "b45",
+  "lane": 3,
+  "class": "test",
+  "sentence": "Prefer smaller eligible improvements when a native move is unnecessary.",
+  "textSha16": "ee27567e950f180a",
+  "commit": "af0530692eaceadc61d83593a2fbd80a5a2f3ddf",
+  "recordedAt": "2026-12-21T16:24:12.833Z",
+  "host": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v22.22.1",
+    "cpus": 10,
+    "osRelease": "24.2.0"
+  },
+  "drive": "rust-trace decision leg + parity measured win",
+  "decision": {
+    "newNativeReplacement": "none",
+    "hotspot": {
+      "nativeOp": "strip",
+      "inclusiveMs": 1232.3,
+      "shareOfSampled": 0.224,
+      "isExistingNativeOp": true
+    },
+    "residual": {
+      "frame": "scoreTestMatch template_project/.claude/ukit/index/lib/index-core.mjs:5982",
+      "selfMs": 675.8,
+      "category": "js-cpu",
+      "shareOfSampled": 0.16
+    }
+  },
+  "parity": {
+    "win": 0.75,
+    "decision": "keep-js",
+    "jsMedianMs": 7.1,
+    "nativeMedianMs": 9.53
+  }
+}

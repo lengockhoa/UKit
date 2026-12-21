@@ -1,0 +1,25 @@
+{
+  "lane": 8,
+  "batch": "b45",
+  "itemId": "V5-19:350",
+  "sentence": "Check the behavior of supported local or authorized support output for a material input or capability variation covered by its contract.",
+  "textSha16": "f249fe801d3b76fa",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-21T16:32:45.170Z",
+  "class": "live",
+  "drive": "installed CLI export-support over clean vs poisoned input + installed sanitizer gate over five record variations",
+  "requirementEstablished": "the supported local support output behaves per contract across the covered material input variations (accept vs typed reject)",
+  "observed": {
+    "exportStatusLine": "export-support: written bytes=8690 dir=UKit Support/proj-918f8dd3e071",
+    "acceptedRecords": 7,
+    "rejectedRecords": 3,
+    "variationReasons": {
+      "poison": "forbidden_content",
+      "deniedField": "payload_field_not_allowed",
+      "unknownEnvelope": "envelope_field_not_allowed",
+      "noVersion": "redaction_version_missing",
+      "notObject": "record_not_object"
+    }
+  },
+  "remainingDependency": "none — all variations ran from the installed copy"
+}

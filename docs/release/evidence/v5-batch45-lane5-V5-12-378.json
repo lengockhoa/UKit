@@ -1,0 +1,66 @@
+{
+  "row": "V5-12:378",
+  "batch": "b45",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Inspect real case selection and result scope before calling owner turns and no-progress work verified.",
+  "textSha16": "82719bebc31a1491",
+  "evidenceRef": "tests/trace/b45/helpers-lane5.js",
+  "recordedAt": "2026-12-21T16:29:39.669Z",
+  "commit": "af0530692eaceadc61d83593a2fbd80a5a2f3ddf",
+  "inspection": {
+    "selection": {
+      "plannedFiles": 24,
+      "uniquePlanned": 24,
+      "batchFileLists": [
+        [
+          "tests/test_mod_00.py",
+          "tests/test_mod_01.py",
+          "tests/test_mod_02.py",
+          "tests/test_mod_03.py",
+          "tests/test_mod_04.py",
+          "tests/test_mod_05.py",
+          "tests/test_mod_06.py",
+          "tests/test_mod_07.py",
+          "tests/test_mod_08.py",
+          "tests/test_mod_09.py",
+          "tests/test_mod_10.py",
+          "tests/test_mod_11.py",
+          "tests/test_mod_12.py",
+          "tests/test_mod_13.py",
+          "tests/test_mod_14.py",
+          "tests/test_mod_15.py",
+          "tests/test_mod_16.py",
+          "tests/test_mod_17.py",
+          "tests/test_mod_18.py",
+          "tests/test_mod_19.py",
+          "tests/test_mod_20.py",
+          "tests/test_mod_21.py",
+          "tests/test_mod_22.py",
+          "tests/test_mod_23.py"
+        ]
+      ],
+      "matchesFixtureCount": true
+    },
+    "resultScope": {
+      "executedFiles": 24,
+      "allReported": true,
+      "verdict": "PASS"
+    },
+    "inspectedBeforeVerdict": {
+      "manifestMtimeMs": 1797870573862.0906,
+      "summaryMtimeMs": 1797870576407.8752,
+      "ordered": true
+    },
+    "optimizationChoice": {
+      "options": [
+        "v1-double-read",
+        "v2-read-once",
+        "stub-no-proof"
+      ],
+      "chosenFromMeasuredTotals": "v2-read-once",
+      "rowsCarryWhy": true
+    }
+  },
+  "drive": "[V5-b45-lane5:V5-12:378] \"Inspect real case selection and result scope before calling owner turns and no-progress work verified.\" — driven: inspect the real case selection (the 8-worker manifest batch plan covering all 24 fixture files in batches of at most 4, from the stored batchFiles=4 setting) and the real result scope (the summary fileResults reporting every planned file with verdict PASS) before calling the owner-turn work verified, with the plan receipt timestamped before the result receipt"
+}

@@ -1,0 +1,28 @@
+{
+  "lane": 8,
+  "batch": "b45",
+  "itemId": "V5-11:341",
+  "sentence": "[Verify Exact release candidate] Prove one verified artifact selected for publication at the actual support level claimed by this workstream.",
+  "textSha16": "667cb5a3e9abef85",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-21T16:32:46.290Z",
+  "class": "live",
+  "drive": "real npm pack @@ngockhoale/ukit@5.2.83 verified against the registry dist.integrity + tampered-integrity negative control",
+  "requirementEstablished": "one verified artifact selected for publication proven at the actual support level (integrity-verified tarball that installs and runs as the installed consumer)",
+  "observed": {
+    "registryIntegrity": "sha512-ZG540k+QuWvtDdV9hK486O7BkCzHxNY/IBITJAhyfUybKZGdENgpqoU+1HgxTMWAKy9qB+qi8TreHzniyzPASg==",
+    "servedIntegrity": "sha512-ZG540k+QuWvtDdV9hK486O7BkCzHxNY/IBITJAhyfUybKZGdENgpqoU+1HgxTMWAKy9qB+qi8TreHzniyzPASg==",
+    "tamperedIntegrity": "sha512-giz2LyAVdxmzNDFC0e9oNkRJ3/+1/gsUSd8b6l5YPxuI7P6qEExXGKUL1vUttQhvLVZtO6x7y5T0EhJA/ghtMg==",
+    "tarballUrl": "https://registry.npmjs.org/@ngockhoale/ukit/-/ukit-5.2.83.tgz",
+    "tarballFileCount": 934,
+    "installedFileCount": 1168,
+    "engines": {
+      "node": ">=20"
+    },
+    "binEntry": "bin/ukit",
+    "tarballVersion": "5.2.83",
+    "publishedHistoryContainsStamp": true,
+    "liveLatestAtRunTime": "5.2.83"
+  },
+  "remainingDependency": "none for the integrity proof itself; re-verification needs registry reachability"
+}

@@ -1,0 +1,36 @@
+{
+  "row": "V5-04:231",
+  "batch": "b45",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Follow 1, 4, and 8-worker runs and final integration from the package or installed entry point to the caller that actually owns the operation.",
+  "textSha16": "2c2c6495bb9f7c09",
+  "evidenceRef": "tests/trace/b45/helpers-lane5.js",
+  "recordedAt": "2026-12-21T16:29:39.687Z",
+  "commit": "af0530692eaceadc61d83593a2fbd80a5a2f3ddf",
+  "entries": {
+    "tbEntry": "/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/.claude/ukit/index/test-batches.mjs",
+    "tbEntrySha256": "a32a2e26babdfe201a1c4cbb6b1c06959cbc426cc03b0273d9648ec5829268f2",
+    "tbEntryShipped": "/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/template_project/.claude/ukit/index/test-batches.mjs",
+    "tbEntryShippedSha256": "a32a2e26babdfe201a1c4cbb6b1c06959cbc426cc03b0273d9648ec5829268f2",
+    "speedEntry": "/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/scripts/bench/speed-compare.mjs",
+    "speedEntrySha256": "ee78159058b257600752fb4faf72bf44e47a526be4c65de75c2f4bc884d44af1",
+    "goalEntry": "/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/.claude/ukit/runtime/mission/goal.mjs",
+    "goalEntrySha256": "ff52d37f1dd7898a9ae237e1f59cddc40093ffc12f5b1c0053f0ec5451401515"
+  },
+  "entryIdentity": {
+    "invokedEntrySha": "a32a2e26babdfe201a1c4cbb6b1c06959cbc426cc03b0273d9648ec5829268f2",
+    "shippedCopySha": "a32a2e26babdfe201a1c4cbb6b1c06959cbc426cc03b0273d9648ec5829268f2",
+    "shippedCopyPresent": true
+  },
+  "exactCommands": [
+    "node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/.claude/ukit/index/test-batches.mjs run --root /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/tb-fixture-wruwmT --framework pytest --workers 1 --batch-files 4 --json",
+    "node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/.claude/ukit/index/test-batches.mjs run --root /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/tb-fixture-wruwmT --framework pytest --workers 4 --batch-files 4 --json",
+    "node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/.claude/ukit/index/test-batches.mjs run --root /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/tb-fixture-wruwmT --framework pytest --workers 8 --batch-files 4 --json",
+    "node /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/opt-children-sWWffO/classify-v1.mjs --impl v1 --fixture /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/opt-fixture-pCR4qv --out /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/opt-out-v1-7ghEUt/receipt.json",
+    "node /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/opt-children-sWWffO/classify-v2.mjs --impl v2 --fixture /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/opt-fixture-pCR4qv --out /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/opt-out-v2-a6YnNN/receipt.json",
+    "node /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/opt-children-sWWffO/classify-stub.mjs --impl stub --fixture /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/opt-fixture-pCR4qv --out /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/opt-out-stub-yLxozv/receipt.json",
+    "node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/.claude/ukit/index/test-batches.mjs run --root /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/tb-fail-SuztJP --framework pytest --workers 1 --json"
+  ],
+  "drive": "[V5-b45-lane5:V5-04:231] \"Follow 1, 4, and 8-worker runs and final integration from the package or installed entry point to the caller that actually owns the operation.\" — driven: follow the real operations from the entry points to the callers that own them — every recorded worker-run command invokes the absolute shipped runner path whose sha256 is recorded, the shipped template copy identity is recorded beside the invoked copy, the mission dispatch surface (goal.mjs sha256-recorded) is the caller owning the subagent operations, and all exact commands are retained in the continuity record"
+}

@@ -1,0 +1,80 @@
+{
+  "row": "V5-12:396",
+  "batch": "b45",
+  "lane": 6,
+  "class": "measure",
+  "sentence": "Check the behavior of benchmark fixtures, counters, and observed environment for a material input or capability variation covered by its contract.",
+  "textSha16": "38f9b98c5bc4e53a",
+  "evidenceRef": "tests/trace/b45/helpers-lane6.js",
+  "recordedAt": "2026-12-21T16:26:35.521Z",
+  "fixture": {
+    "labels": {
+      "expected": 9,
+      "absent": 3
+    },
+    "fixturePath": "tests/fixtures/native-parity"
+  },
+  "counters": {
+    "intended": {
+      "runsRequested": 2,
+      "labeledExpected": 9,
+      "installWrites": 2,
+      "nativeOps": 5,
+      "suiteRunsRequested": 2
+    },
+    "observed": {
+      "report1Runs": 2,
+      "report2Runs": 2,
+      "jsChildCount": 9,
+      "hotPathJsCount": 9,
+      "hotPathNativeCount": 9,
+      "altCount": 10,
+      "guardDiffEntries": 2,
+      "suiteReceipts": [
+        "Tests  19 passed (19)",
+        "Tests  19 passed (19)"
+      ]
+    }
+  },
+  "environment": {
+    "before": {
+      "cpu": {
+        "loadavg": [
+          1.2763671875,
+          1.5947265625,
+          1.71630859375
+        ]
+      },
+      "ram": {
+        "freeMb": 9646
+      },
+      "cacheState": "cold"
+    },
+    "after": {
+      "cpu": {
+        "loadavg": [
+          1.2763671875,
+          1.5947265625,
+          1.71630859375
+        ]
+      },
+      "ram": {
+        "freeMb": 9645
+      },
+      "cacheState": "cold"
+    },
+    "change": {
+      "changed": false,
+      "changes": []
+    }
+  },
+  "materialVariation": {
+    "count": 10,
+    "discoverMs": 12.58,
+    "partitionExcluded": {
+      "operationRef": "b45-lane6-js-alt-fixture-child (real JS discovery over tests/fixtures/native-parity, the fixture root)",
+      "rationale": "materially different workload: inputFixture"
+    },
+    "reevaluatedClaimStatus": "open"
+  }
+}

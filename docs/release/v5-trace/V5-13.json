@@ -492,7 +492,12 @@
     "r477": "test:tests/trace/b44/lane6-tradeoffs-b.test.js#it(title('433'",
     "r478": "test:tests/trace/b44/lane6-tradeoffs-b.test.js#it(title('434'",
     "r479": "test:tests/trace/b44/lane6-tradeoffs-b.test.js#it(title('435'",
-    "r480": "test:tests/trace/b44/lane6-tradeoffs-b.test.js#it(title('436'"
+    "r480": "test:tests/trace/b44/lane6-tradeoffs-b.test.js#it(title('436'",
+    "r481": "test:tests/trace/b45/lane6-profile-lean-b.test.js#it(rowTitle('V5-13:437'",
+    "r482": "doc:docs/release/evidence/v5-batch45-closures.json",
+    "r483": "test:tests/trace/b45/lane6-profile-lean-b.test.js#it(rowTitle('V5-13:438'",
+    "r484": "test:tests/trace/b45/lane6-profile-lean-b.test.js#it(rowTitle('V5-13:439'",
+    "r485": "test:tests/trace/b45/lane6-profile-lean-b.test.js#it(rowTitle('V5-13:440'"
   },
   "requirements": [
     {"id":"001","textSha":"9deb7a858aaa4b7c","status":"partial","evidence":["r195"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -931,10 +936,10 @@
     {"id":"434","textSha":"ce2719c8324f73d3","status":"done","evidence":["r478","r414"],"gap":""},
     {"id":"435","textSha":"702317bdc6b191fb","status":"done","evidence":["r479","r414"],"gap":""},
     {"id":"436","textSha":"15b56c74f487e742","status":"done","evidence":["r480","r414"],"gap":""},
-    {"id":"437","textSha":"19940e2378d6e8cc","status":"partial","evidence":[],"gap":"No test asserts: \"Record the expected observation for final Lean acceptance before inspecting its output.\"; live measurement/consumer observation not available"},
-    {"id":"438","textSha":"3aa1018f0826f8ee","status":"partial","evidence":[],"gap":"No test asserts: \"Include preserved relevant behavior in the verification of final Lean acceptance.\"; live measurement/consumer observation not available"},
-    {"id":"439","textSha":"a7757c23c7504f4e","status":"partial","evidence":[],"gap":"No test asserts: \"Verify that the chosen implementation of final Lean acceptance respects concrete project, owner, and operation\"; live measurement/consumer observation not available"},
-    {"id":"440","textSha":"caffd236f0a92150","status":"partial","evidence":[],"gap":"No test asserts: \"Verify actual caller resolution and artifact version before treating canonical reuse, legitimate cleanup, and\"; live measurement/consumer observation not available"},
+    {"id":"437","textSha":"19940e2378d6e8cc","status":"done","evidence":["r481","r482"],"gap":""},
+    {"id":"438","textSha":"3aa1018f0826f8ee","status":"done","evidence":["r483","r482"],"gap":""},
+    {"id":"439","textSha":"a7757c23c7504f4e","status":"done","evidence":["r484","r482"],"gap":""},
+    {"id":"440","textSha":"caffd236f0a92150","status":"done","evidence":["r485","r482"],"gap":""},
     {"id":"441","textSha":"71ee8ab1a4c63eab","status":"partial","evidence":[],"gap":"No test asserts: \"Run an end-to-end journey that combines the applicable V5-13 workstreams through normal UKit entry points.\"; integration/delivery/report step; needs the real release cycle"},
     {"id":"442","textSha":"ac3d29f5c321f4b6","status":"done","evidence":["r234","r232"],"gap":""},
     {"id":"443","textSha":"498d652e37c3a78f","status":"done","evidence":["r235","r232"],"gap":""},

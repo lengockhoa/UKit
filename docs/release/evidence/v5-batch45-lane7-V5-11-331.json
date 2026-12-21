@@ -1,0 +1,39 @@
+{
+  "lane": 7,
+  "item": "V5-11:331",
+  "itemId": "V5-11:331",
+  "sentence": "Capture one intended active runtime and correct native implementation with a direct reference to the actual observed operation.",
+  "textSha16": "8e9822f019a73858",
+  "publishedVersion": "5.2.83",
+  "poolStamp": "5.2.83",
+  "recordedAt": "2026-12-21T16:15:51.420Z",
+  "drive": "updateRouteDrive + nativeSegmentDrive",
+  "route": {
+    "predecessor": "5.2.82",
+    "landed": "5.2.83"
+  },
+  "native": {
+    "zstdAvailable": true,
+    "compression": "zst",
+    "zstdConsistent": true,
+    "sealedName": "seg-000001-boot-b45-native-upd331-writer-b45-native-upd331.jsonl.zst",
+    "appends": 2,
+    "activeBeforeBytes": 894,
+    "sealedTextBytes": 894,
+    "meta": {
+      "sealed_seq": 1,
+      "boot_id": "boot-b45-native-upd331",
+      "writer_id": "writer-b45-native-upd331",
+      "sealed_at_ms": 1797869751417,
+      "record_count": 2,
+      "seq_min": 0,
+      "seq_max": 1,
+      "importance_max": "normal",
+      "corrupt_lines": 0,
+      "recovered": false,
+      "compression": "zst",
+      "checksum": "sha256:446e4abd99f06d39228c6e332fdef9ed9facd0a008f5d165c98c9495894e8711"
+    }
+  },
+  "ledgerStatus": "partial"
+}

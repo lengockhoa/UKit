@@ -1,0 +1,49 @@
+{
+  "writtenAt": "2026-12-21T16:29:34.549Z",
+  "lane": "lane4",
+  "batch": "b45",
+  "item": "V5-02:437",
+  "file": "tests/trace/b45/lane4-owner-turns-b.test.js",
+  "expectation": {
+    "recordedAt": "2026-12-21T16:29:32.087Z",
+    "entries": [
+      {
+        "what": "installed package version equals the packed source version",
+        "expect": "equal",
+        "value": "5.2.83"
+      },
+      {
+        "what": "installed copy ships the named lane entry points",
+        "expect": "present",
+        "value": [
+          "scripts/bench/speed-compare.mjs",
+          "src/cli/commands/feedback.js",
+          "src/diagnostics/feedbackEvents.js",
+          "src/diagnostics/routeOutcomes.js",
+          "bin/ukit"
+        ]
+      },
+      {
+        "what": "installed gate module is byte-identical to the source gate module",
+        "expect": "byte-equal"
+      },
+      {
+        "what": "gate delivery children produce identical module outputs on both copies",
+        "expect": "parity"
+      },
+      {
+        "what": "every delivery child finishes inside its 60s operation limit",
+        "expect": "under-limit"
+      }
+    ]
+  },
+  "firstChildAt": 1797870573399,
+  "observed": {
+    "versionMatch": true,
+    "shippedPresent": true,
+    "bytesEqualGate": true,
+    "parityOk": true,
+    "underLimit": true,
+    "expectationMatched": true
+  }
+}

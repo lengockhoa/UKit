@@ -1,0 +1,30 @@
+{
+  "lane": 7,
+  "item": "V5-19:339",
+  "itemId": "V5-19:339",
+  "sentence": "Confirm the relevant user-facing result or supported diagnostic of no_data and exact diagnostic causes is usable in the normal workflow.",
+  "textSha16": "fddef260f993af07",
+  "publishedVersion": "5.2.83",
+  "poolStamp": "5.2.83",
+  "recordedAt": "2026-12-21T16:15:53.482Z",
+  "drive": "noDataRecheckDrive",
+  "usage": {
+    "before": {
+      "verdict": "no_data",
+      "reason": "no_usage_records"
+    },
+    "after": {
+      "verdict": "no_data",
+      "reason": "no_usage_records"
+    }
+  },
+  "statusAfter": {
+    "records": 4
+  },
+  "timelineAfter": {
+    "realSteps": true,
+    "honestNoDataPerTrace": true
+  },
+  "recheckFresh": true,
+  "ledgerStatus": "partial"
+}

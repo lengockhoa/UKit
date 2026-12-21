@@ -1,0 +1,43 @@
+{
+  "row": "V5-16:315",
+  "batch": "b45",
+  "lane": 6,
+  "class": "measure",
+  "sentence": "Treat an effect claimed for end-to-end hotspot profiling as open until the actual authoritative result can be observed.",
+  "textSha16": "3621875bdfb01760",
+  "evidenceRef": "tests/trace/b45/helpers-lane6.js",
+  "recordedAt": "2026-12-21T16:26:35.419Z",
+  "openUntilAuthoritative": {
+    "negativeProbes": {
+      "noBaseline": {
+        "status": "open",
+        "prerequisite": "capture a comparable baseline for the same workload",
+        "claim": "hot-path effect claimed without a recorded baseline"
+      },
+      "missingSide": {
+        "status": "open",
+        "gate": "resource-usage",
+        "claim": "resource effect with the native side unmeasured",
+        "prerequisite": "capture resource usage (peak RSS + CPU time via process.resourceUsage()) for BOTH sides"
+      },
+      "missingCounts": {
+        "status": "open",
+        "gate": "repeated-work",
+        "claim": "repeated work with a missing counter on the candidate",
+        "prerequisite": "repeated work not counted on every side: discoveredFiles, hashedBytes"
+      }
+    },
+    "authoritativeResult": {
+      "speed": {
+        "status": "measured",
+        "verdict": "faster",
+        "deltaPct": -43.7,
+        "baselineRef": "node -e index-core.discoverProjectFiles(tests/fixtures/native-parity/project) (fresh child, UKIT_NATIVE=off, /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/tests/fixtures/native-parity/project)",
+        "candidateRef": "prebuilds/darwin-arm64/ukit-native discover stdin over tests/fixtures/native-parity/project (fresh child under /usr/bin/time -l)"
+      },
+      "resourceStatus": "measured",
+      "repeatedStatus": "measured",
+      "complete": true
+    }
+  }
+}

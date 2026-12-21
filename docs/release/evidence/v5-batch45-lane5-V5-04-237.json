@@ -1,0 +1,78 @@
+{
+  "row": "V5-04:237",
+  "batch": "b45",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Keep enough exact evidence for another authorized session to continue comparable concurrency measurement from current state.",
+  "textSha16": "cb60a8f36a980276",
+  "evidenceRef": "tests/trace/b45/helpers-lane5.js",
+  "recordedAt": "2026-12-21T16:29:39.148Z",
+  "commit": "af0530692eaceadc61d83593a2fbd80a5a2f3ddf",
+  "continuity": {
+    "commit": "af0530692eaceadc61d83593a2fbd80a5a2f3ddf",
+    "host": {
+      "platform": "darwin",
+      "arch": "arm64",
+      "node": "v22.22.1",
+      "cpus": 10
+    },
+    "entryShas": {
+      "tbEntry": "a32a2e26babdfe201a1c4cbb6b1c06959cbc426cc03b0273d9648ec5829268f2",
+      "speedEntry": "ee78159058b257600752fb4faf72bf44e47a526be4c65de75c2f4bc884d44af1",
+      "goalEntry": "ff52d37f1dd7898a9ae237e1f59cddc40093ffc12f5b1c0053f0ec5451401515"
+    },
+    "exactCommands": [
+      "node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/.claude/ukit/index/test-batches.mjs run --root /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/tb-fixture-f4bVhe --framework pytest --workers 1 --batch-files 4 --json",
+      "node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/.claude/ukit/index/test-batches.mjs run --root /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/tb-fixture-f4bVhe --framework pytest --workers 4 --batch-files 4 --json",
+      "node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/.claude/ukit/index/test-batches.mjs run --root /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/tb-fixture-f4bVhe --framework pytest --workers 8 --batch-files 4 --json",
+      "node /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/opt-children-v7CwPo/classify-v1.mjs --impl v1 --fixture /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/opt-fixture-A5OsGp --out /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/opt-out-v1-R8aoYP/receipt.json",
+      "node /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/opt-children-v7CwPo/classify-v2.mjs --impl v2 --fixture /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/opt-fixture-A5OsGp --out /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/opt-out-v2-Nzmypc/receipt.json",
+      "node /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/opt-children-v7CwPo/classify-stub.mjs --impl stub --fixture /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/opt-fixture-A5OsGp --out /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/opt-out-stub-1uDJQg/receipt.json",
+      "node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/.claude/ukit/index/test-batches.mjs run --root /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/tb-fail-zNGQr6 --framework pytest --workers 1 --json"
+    ],
+    "fixtureRecipes": {
+      "pytest": "24 files tests/test_mod_NN.py, each 2 tests, time.sleep(0.02 * (i % 8 + 1))s, pytest.ini '[pytest]', stored setting {\"batchFiles\": 4}",
+      "opt": "80 files grp<i%4>/doc_NNN<.js|.ts|.json|.md>, content 'b45-lane5-payload-<i>-<x*i%40>', classify children v1 double-read / v2 read-once / stub no-proof",
+      "mission": "missionId B45L5-MEASURE, sessionKey sess-b45-lane5, dispatch levels 1/4/8 over one pytest child per dispatched subagent, cap-2 policy probe"
+    },
+    "receiptPaths": [
+      "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/tb-fixture-f4bVhe/.ukit/storage/test-batches/runs/run-2026-12-21T16-29-25-733Z/summary.json",
+      "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/tb-fixture-f4bVhe/.ukit/storage/test-batches/runs/run-2026-12-21T16-29-29-708Z/summary.json",
+      "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/tb-fixture-f4bVhe/.ukit/storage/test-batches/runs/run-2026-12-21T16-29-32-851Z/summary.json",
+      "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/opt-out-v1-R8aoYP/receipt.json",
+      "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/opt-out-v2-Nzmypc/receipt.json",
+      "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/tb-fail-zNGQr6/.ukit/storage/test-batches/runs/run-2026-12-21T16-29-37-397Z/summary.json",
+      "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/mission-proj-qjzlpA/.ukit/storage/mission/B45L5-MEASURE"
+    ],
+    "samplesMs": {
+      "workers": {
+        "1": [
+          3974.8
+        ],
+        "4": [
+          3142.29
+        ],
+        "8": [
+          3062.42
+        ]
+      },
+      "v1": [
+        24.67,
+        24.59,
+        26.25
+      ],
+      "v2": [
+        28.04,
+        28.96,
+        37.95
+      ]
+    }
+  },
+  "host": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v22.22.1",
+    "cpus": 10
+  },
+  "drive": "[V5-b45-lane5:V5-04:237] \"Keep enough exact evidence for another authorized session to continue comparable concurrency measurement from current state.\" — driven: keep the exact continuation evidence — commit, host identity, sha256 entry identities, seven exact commands (three worker runs, three classify children, the failing-run command), the three fixture recipes (pytest file counts and shape, opt tree shape, mission ids), the samples (worker wall times and 3+3 impl runs) and every receipt path verified to exist so another authorized session can re-run from current state"
+}

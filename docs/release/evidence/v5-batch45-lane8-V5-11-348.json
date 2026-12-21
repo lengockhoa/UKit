@@ -1,0 +1,21 @@
+{
+  "lane": 8,
+  "batch": "b45",
+  "itemId": "V5-11:348",
+  "sentence": "Verify actual caller resolution and artifact version before treating one verified artifact selected for publication as installed-consumer evidence.",
+  "textSha16": "5e28e42ac1ab9a0e",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-21T16:32:46.291Z",
+  "class": "live",
+  "drive": "real caller resolution of the installed bin (realpath inside the installed package root) + three-way artifact version agreement",
+  "requirementEstablished": "actual caller resolution and artifact version verified before treating the verified artifact as installed-consumer evidence",
+  "observed": {
+    "binRealPath": "/private/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane8-ggigEg/b45-prefix-base-QZA1Sn/lib/node_modules/@ngockhoale/ukit/bin/ukit",
+    "pkgRootReal": "/private/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane8-ggigEg/b45-prefix-base-QZA1Sn/lib/node_modules/@ngockhoale/ukit",
+    "installedVersion": "5.2.83",
+    "registryManifestVersion": "5.2.83",
+    "tarballVersion": "5.2.83",
+    "liveLatestAtRunTime": "5.2.83"
+  },
+  "remainingDependency": "none — resolution and version agreement observed live"
+}

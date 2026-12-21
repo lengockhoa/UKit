@@ -1,0 +1,35 @@
+{
+  "lane": 7,
+  "item": "V5-19:334",
+  "itemId": "V5-19:334",
+  "sentence": "Capture actual error, wait, or recovery status if missing data and support truth cannot reach its passing outcome.",
+  "textSha16": "9c78cd95ac9126c8",
+  "publishedVersion": "5.2.83",
+  "poolStamp": "5.2.83",
+  "recordedAt": "2026-12-21T16:15:49.125Z",
+  "drive": "mutationRecoveryDrive + emptyConsumerDrive",
+  "failure": {
+    "injection": {
+      "corruptLine": "{\"corrupt-b45-truncated",
+      "readGapsAfter": 1
+    },
+    "recovery": {
+      "readGapsAfter": 0,
+      "recordsRead": 2
+    },
+    "healthyBaseline": {
+      "recordsRead": 2,
+      "readGaps": 0
+    }
+  },
+  "userState": {
+    "addedVia": "ukit memory --user add",
+    "anchorPresent": true
+  },
+  "emptyTruth": {
+    "storeAbsentBeforeProbe": true,
+    "fabricatedRecords": 0
+  },
+  "installedVersion": "5.2.83",
+  "ledgerStatus": "partial"
+}

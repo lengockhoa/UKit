@@ -1,0 +1,52 @@
+{
+  "row": "V5-12:432",
+  "batch": "b45",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Compare the intended and observed operation counts or side effects for optimization choice and owner report where duplication is a meaningful risk.",
+  "textSha16": "212f734628a9aeaa",
+  "evidenceRef": "tests/trace/b45/helpers-lane5.js",
+  "recordedAt": "2026-12-21T16:29:39.175Z",
+  "commit": "af0530692eaceadc61d83593a2fbd80a5a2f3ddf",
+  "operations": {
+    "classifyChild": {
+      "intended": {
+        "fixtureWrites": 0,
+        "receiptWrites": 7,
+        "fileReadsV1": 160,
+        "fileReadsV2": 80
+      },
+      "observed": {
+        "fixtureWrites": 0,
+        "receiptWrites": 7,
+        "fileReadsV1": 160,
+        "fileReadsV2": 80
+      }
+    },
+    "missionDispatch": {
+      "intended": {
+        "starts": 16,
+        "endsCompleted": 15,
+        "overCapDenials": 1
+      },
+      "observed": {
+        "starts": 16,
+        "endsCompleted": 15,
+        "overCapDenials": 1
+      },
+      "duplicateCheck": true
+    },
+    "workerRuns": {
+      "intended": {
+        "runs": 3,
+        "filesPerRun": 24
+      },
+      "observed": {
+        "runs": 3,
+        "filesPerRun": 24,
+        "fixtureMutations": 0
+      }
+    }
+  },
+  "drive": "[V5-b45-lane5:V5-12:432] \"Compare the intended and observed operation counts or side effects for optimization choice and owner report where duplication is a meaningful risk.\" — driven: compare intended and observed operation counts and side effects for the optimization choice — the classify children (0 fixture writes intended and observed, exactly the intended receipts written, 160/80 file reads matching the per-impl operation counts), the mission dispatch (exactly 16 starts, 15 completed ends, 1 over-cap denial, no duplicated toolUseId) and the worker runs (3 runs, 24 files each, 0 fixture mutations)"
+}

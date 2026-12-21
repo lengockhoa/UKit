@@ -1,0 +1,41 @@
+{
+  "row": "V5-12:393",
+  "batch": "b45",
+  "lane": 6,
+  "class": "measure",
+  "sentence": "Verify that the chosen implementation of measurement hygiene and variability respects concrete project, owner, and operation limits.",
+  "textSha16": "93f84e5610018671",
+  "evidenceRef": "tests/trace/b45/helpers-lane6.js",
+  "recordedAt": "2026-12-21T16:26:35.521Z",
+  "limitsRespected": {
+    "project": {
+      "deadlineMs": 30000,
+      "extensions": 25,
+      "excludedDirs": 18,
+      "fixture": "tests/fixtures/native-parity"
+    },
+    "owner": {
+      "receiptsUnderTmpScope": true,
+      "trackerRoot": "<tmp>",
+      "exitCodes": [
+        0,
+        0
+      ]
+    },
+    "operation": {
+      "runsRequested": 2,
+      "config": {
+        "runs": 2
+      },
+      "commandsCarryScope": true,
+      "walls": [
+        331.67,
+        306.9
+      ]
+    }
+  },
+  "fairness": {
+    "fair": true,
+    "reasons": []
+  }
+}

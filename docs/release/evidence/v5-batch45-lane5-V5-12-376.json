@@ -1,0 +1,42 @@
+{
+  "row": "V5-12:376",
+  "batch": "b45",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Reconcile receipt, actual result, and requested scope before finalizing owner turns and no-progress work.",
+  "textSha16": "4119a30109c4b8e9",
+  "evidenceRef": "tests/trace/b45/helpers-lane5.js",
+  "recordedAt": "2026-12-21T16:29:39.656Z",
+  "commit": "af0530692eaceadc61d83593a2fbd80a5a2f3ddf",
+  "reconcile": {
+    "requestedScope": {
+      "files": 24,
+      "batches": 1,
+      "outputObligation": "every planned batch executes and the run verdict is PASS"
+    },
+    "receipt": {
+      "summaryPath": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/tb-fixture-wruwmT/.ukit/storage/test-batches/runs/run-2026-12-21T16-29-33-379Z/summary.json",
+      "verdict": "PASS",
+      "files": 24
+    },
+    "parity": {
+      "parity": true,
+      "reasons": []
+    },
+    "parityNegative": {
+      "parity": false,
+      "reasons": [
+        "proof lost: test_mod_00.py"
+      ]
+    },
+    "finalized": {
+      "reconciled": true,
+      "receiptMatchesScope": true,
+      "basis": [
+        "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/tb-fixture-wruwmT/.ukit/storage/test-batches/runs/run-2026-12-21T16-29-33-379Z/manifest.json",
+        "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/tb-fixture-wruwmT/.ukit/storage/test-batches/runs/run-2026-12-21T16-29-33-379Z/summary.json"
+      ]
+    }
+  },
+  "drive": "[V5-b45-lane5:V5-12:376] \"Reconcile receipt, actual result, and requested scope before finalizing owner turns and no-progress work.\" — driven: reconcile the real 8-worker run receipt (manifest planned scope vs summary executed results vs the PASS verdict) through the shipped reconcileInventories/proofParity gates before finalizing, and prove the condition is real by deleting one proof and observing parity break with the lost proof named"
+}

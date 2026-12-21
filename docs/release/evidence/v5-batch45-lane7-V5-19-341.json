@@ -1,0 +1,45 @@
+{
+  "lane": 7,
+  "item": "V5-19:341",
+  "itemId": "V5-19:341",
+  "sentence": "[Verify Redaction and access] Prove useful diagnostics without exposing scoped secrets or user content at the actual support level claimed by this workstream.",
+  "textSha16": "c7bdcbda217734a4",
+  "publishedVersion": "5.2.83",
+  "poolStamp": "5.2.83",
+  "recordedAt": "2026-12-21T16:15:53.727Z",
+  "drive": "redactionDrive",
+  "secret": {
+    "patternClass": "synthetic scoped probe",
+    "length": 33,
+    "valueWithheld": true
+  },
+  "observedGate": {
+    "accepted": true,
+    "rawSecretRemovedBeforeWrite": true,
+    "redactionMarkerStamped": true
+  },
+  "writePath": {
+    "appends": 2,
+    "activeBeforeBytes": 920,
+    "normalLogClean": true
+  },
+  "rotation": {
+    "rotated": true,
+    "sealedName": "seg-000001-boot-b45-red-writer-b45-red.jsonl.zst",
+    "sealedCompression": "zst",
+    "rotatedLogClean": true
+  },
+  "supportBoundary": {
+    "bypassRejected": true,
+    "bypassReason": "forbidden_content",
+    "manifestRedactionVersion": "df-redact-7"
+  },
+  "bundle": {
+    "files": 5,
+    "leakFiles": [],
+    "recordsContentBytes": 1018,
+    "usefulDiagnosticKept": true
+  },
+  "valueWithheld": true,
+  "ledgerStatus": "partial"
+}

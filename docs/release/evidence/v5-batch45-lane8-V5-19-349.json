@@ -1,0 +1,47 @@
+{
+  "lane": 8,
+  "batch": "b45",
+  "itemId": "V5-19:349",
+  "sentence": "Link useful diagnostics without exposing scoped secrets or user content to the exact requirement it can establish and retain any genuine remaining dependency.",
+  "textSha16": "4c06bec9011dc1e8",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-21T16:32:45.170Z",
+  "class": "live",
+  "drive": "useful diagnostics linked to the exact requirement + remaining dependency recorded",
+  "requirementEstablished": "V5-19 redaction and access — the diagnostics clause: a real store is read by the installed CLI, failures stay discoverable as typed coverage, and no scoped secret, PII, raw id or user path reaches the support view",
+  "remainingDependency": "the support bundle lands under the user Documents folder (user-visible artifact); full no-leak assurance for other payload shapes depends on the shipped rule set at the current redaction version",
+  "observed": {
+    "storeRecords": 10,
+    "traces": 3,
+    "coverage": {
+      "records_in": 10,
+      "records_projected": 7,
+      "rejected_records": 3,
+      "expired_records": 0,
+      "truncated_records": 0,
+      "digests_written": 2,
+      "digests_dropped_by_cap": 0,
+      "anomalies_detected": 0,
+      "crash_count": 0,
+      "skipped_files": [],
+      "store": {
+        "expired_segments": 0,
+        "quarantined_segments": 0,
+        "corrupt_lines": 0,
+        "partial_tail_bytes": 0,
+        "cursor_missed": false,
+        "degraded": []
+      }
+    },
+    "digestFiles": [
+      "digest-9445df23f0177b83.md",
+      "digest-a73740d6a4801d8a.md"
+    ],
+    "redactionVersion": "df-redact-7",
+    "gateVerdicts": {
+      "secretFlagged": true,
+      "emailFlagged": true,
+      "cleanPassed": true
+    }
+  }
+}

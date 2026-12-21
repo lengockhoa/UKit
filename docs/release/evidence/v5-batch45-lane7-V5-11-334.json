@@ -1,0 +1,32 @@
+{
+  "lane": 7,
+  "item": "V5-11:334",
+  "itemId": "V5-11:334",
+  "sentence": "Capture actual error, wait, or recovery status if clean managed runtime and prebuilt matrix cannot reach its passing outcome.",
+  "textSha16": "b2a8ca5a930f23d7",
+  "publishedVersion": "5.2.83",
+  "poolStamp": "5.2.83",
+  "recordedAt": "2026-12-21T16:15:57.999Z",
+  "drive": "mutationRecoveryDrive + telemetryConsumerDrive",
+  "injection": {
+    "corruptLine": "{\"corrupt-b45-truncated",
+    "readGapsAfter": 1
+  },
+  "recovery": {
+    "readGapsAfter": 0,
+    "recordsRead": 2
+  },
+  "healthyBaseline": {
+    "recordsRead": 2,
+    "readGaps": 0
+  },
+  "memory": {
+    "addedVia": "ukit memory --user add",
+    "anchorPresent": true
+  },
+  "secondStoreScope": {
+    "records": 7,
+    "traces": 2
+  },
+  "installedVersion": "5.2.83"
+}

@@ -1,0 +1,35 @@
+{
+  "lane": 8,
+  "batch": "b45",
+  "itemId": "V5-19:348",
+  "sentence": "Verify actual caller resolution and artifact version before treating useful diagnostics without exposing scoped secrets or user content as installed-consumer evidence.",
+  "textSha16": "eeab11f8b88058a2",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-21T16:32:45.169Z",
+  "class": "live",
+  "drive": "caller resolution of the producing installed CLI + version agreement + bundle-wide no-leak scan",
+  "requirementEstablished": "actual caller resolution and artifact version verified before treating useful diagnostics without exposure as installed-consumer evidence",
+  "observed": {
+    "binRealPath": "/private/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane8-VvSBIQ/b45-prefix-base-BLx4I4/lib/node_modules/@ngockhoale/ukit/bin/ukit",
+    "pkgRootReal": "/private/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane8-VvSBIQ/b45-prefix-base-BLx4I4/lib/node_modules/@ngockhoale/ukit",
+    "installedVersion": "5.2.83",
+    "liveLatestAtRunTime": "5.2.83",
+    "bundleFiles": [
+      "digest-9445df23f0177b83.md",
+      "digest-a73740d6a4801d8a.md",
+      "manifest.json",
+      "README.md",
+      "records.jsonl",
+      "SUMMARY.md"
+    ],
+    "storeRecords": 10,
+    "traces": 3,
+    "leakProbeTargets": {
+      "secrets": 2,
+      "pii": 1,
+      "rawIds": 4,
+      "userPath": true
+    }
+  },
+  "remainingDependency": "none — resolution, version and scan all ran live"
+}

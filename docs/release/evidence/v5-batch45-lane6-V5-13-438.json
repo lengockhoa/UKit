@@ -1,0 +1,33 @@
+{
+  "row": "V5-13:438",
+  "batch": "b45",
+  "lane": 6,
+  "class": "measure",
+  "sentence": "Include preserved relevant behavior in the verification of final Lean acceptance.",
+  "textSha16": "3aa1018f0826f8ee",
+  "evidenceRef": "tests/trace/b45/helpers-lane6.js",
+  "recordedAt": "2026-12-21T16:26:35.420Z",
+  "preservedBehavior": {
+    "jsSideMeasured": true,
+    "parityIdenticalBoth": true,
+    "loaderDisabledFallback": true,
+    "jsWallSamplesFinite": true,
+    "suiteRunsPass": true,
+    "benchJsChildCount": 9,
+    "hotPathJsCount": 9,
+    "disabledResolution": {
+      "ok": false,
+      "reason": "disabled"
+    }
+  },
+  "verificationIncludes": {
+    "chosen": "native-ukit-native-discover",
+    "chosenEligible": true,
+    "profileComplete": true,
+    "suiteComplete": true,
+    "suiteReceipts": [
+      "Tests  19 passed (19)",
+      "Tests  19 passed (19)"
+    ]
+  }
+}

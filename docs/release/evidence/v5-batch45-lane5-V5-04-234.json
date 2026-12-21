@@ -1,0 +1,38 @@
+{
+  "row": "V5-04:234",
+  "batch": "b45",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Reassess the chosen change for comparable concurrency measurement if it expands affected callers, supported behavior, or owner authority.",
+  "textSha16": "f72bbee5f79fe6e2",
+  "evidenceRef": "tests/trace/b45/helpers-lane5.js",
+  "recordedAt": "2026-12-21T16:29:39.692Z",
+  "commit": "af0530692eaceadc61d83593a2fbd80a5a2f3ddf",
+  "workersBeyond8": {
+    "case": "worker counts beyond the measured set (e.g. 16 workers)",
+    "scopeCondition": "worker count 16 is not among the measured 1/4/8 runs — reassess the chosen change for comparable concurrency before claiming its result",
+    "reassess": true
+  },
+  "capPolicy": {
+    "cap": 2,
+    "admitted": 2,
+    "deniedThird": {
+      "overCap": true,
+      "running": 2,
+      "cap": 2
+    },
+    "endEventReason": "over-cap"
+  },
+  "events": {
+    "file": "events.jsonl",
+    "dispatchEvents": 16,
+    "endCompleted": 15,
+    "endOverCap": 1,
+    "goalIds": [
+      "G-49a1938b93"
+    ],
+    "expectedDispatchEvents": 16,
+    "expectedEndCompleted": 15
+  },
+  "drive": "[V5-b45-lane5:V5-04:234] \"Reassess the chosen change for comparable concurrency measurement if it expands affected callers, supported behavior, or owner authority.\" — driven: reassess the concurrency choice when the change would expand its scope — a worker count outside the measured 1/4/8 set (requested 16) triggers reassessCheck reassess=true with the concrete why, and the real owner-authority boundary is exercised: the cap-2 mission dispatch surface admits two live slots and denies a third with an over-cap dispatch.end event recorded in the journal"
+}

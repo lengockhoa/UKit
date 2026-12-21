@@ -1,0 +1,75 @@
+{
+  "row": "V5-12:436",
+  "batch": "b45",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Make the boundaries of platform, mode, configuration, and policy coverage explicit for justified faster approach and clear open measurements.",
+  "textSha16": "e497b7300fbc947d",
+  "evidenceRef": "tests/trace/b45/helpers-lane5.js",
+  "recordedAt": "2026-12-21T16:29:39.202Z",
+  "commit": "af0530692eaceadc61d83593a2fbd80a5a2f3ddf",
+  "boundaries": {
+    "platform": {
+      "platform": "darwin",
+      "arch": "arm64",
+      "node": "v22.22.1",
+      "cpus": 10,
+      "darwinLinuxOnly": true
+    },
+    "mode": {
+      "implementations": [
+        "v1-double-read",
+        "v2-read-once",
+        "stub-no-proof"
+      ],
+      "modelInference": "not included — offline measurement; owner-turn model latency stays UNKNOWN",
+      "scopeCondition": "the equivalent workload is the real pytest child per dispatched subagent (one child process each, same fixture files the worker runs execute); model inference latency is NOT part of this measurement — it stays UNKNOWN with its named prerequisite"
+    },
+    "configuration": {
+      "nodeVersion": "v22.22.1",
+      "pytestAdapter": "pytest",
+      "batchFiles": 4,
+      "workerLevels": [
+        1,
+        4,
+        8
+      ],
+      "optRuns": {
+        "v1": 3,
+        "v2": 3
+      },
+      "cacheStates": [
+        "cold",
+        "warm"
+      ]
+    },
+    "policy": {
+      "guardRoots": [
+        "tests",
+        "pytest.ini",
+        ".ukit/storage/test-batches.json"
+      ],
+      "dispatchCap": 2,
+      "overCapDenials": 1,
+      "exitCodes": {
+        "PASS": 0,
+        "FAIL": 1,
+        "INCOMPLETE": 2,
+        "UNSAFE": 3
+      },
+      "timeBudgetsMs": {
+        "unit": 2000,
+        "integration": 10000,
+        "app-heavy": 30000,
+        "e2e": 30000
+      }
+    }
+  },
+  "host": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v22.22.1",
+    "cpus": 10
+  },
+  "drive": "[V5-b45-lane5:V5-12:436] \"Make the boundaries of platform, mode, configuration, and policy coverage explicit for justified faster approach and clear open measurements.\" — driven: make every coverage boundary explicit for the measured claims — platform (darwin/linux, arch, node, cpus), mode (the three implementations and model-inference latency recorded UNKNOWN with its scope condition), configuration (node version, batchFiles, worker levels 1/4/8, run counts, cache states), policy (guard roots, dispatch cap with the real over-cap denial count, shipped exit codes and time budgets)"
+}

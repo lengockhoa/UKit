@@ -1,0 +1,16 @@
+{
+  "writtenAt": "2026-12-21T16:29:34.594Z",
+  "lane": "lane4",
+  "batch": "b45",
+  "item": "V5-02:430",
+  "file": "tests/trace/b45/lane4-installed-delivery-a.test.js",
+  "dependents": {
+    "shippedPresent": true,
+    "parityOk": true,
+    "verifier": 0,
+    "ownerTurns": 2
+  },
+  "rerunAt": 1797870573473,
+  "recordAt": "2026-12-21T16:29:34.581Z",
+  "complete": true
+}

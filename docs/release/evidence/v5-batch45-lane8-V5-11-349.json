@@ -1,0 +1,20 @@
+{
+  "lane": 8,
+  "batch": "b45",
+  "itemId": "V5-11:349",
+  "sentence": "Link one verified artifact selected for publication to the exact requirement it can establish and retain any genuine remaining dependency.",
+  "textSha16": "fb25cd5ec77242be",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-21T16:32:46.292Z",
+  "class": "live",
+  "drive": "integrity-verified artifact linked to the exact requirement + remaining dependency recorded",
+  "requirementEstablished": "V5-11 \"Deliver safe ukit update and verified npm release\" — the release-candidate clause: the published artifact is integrity-verifiable (sha512 vs registry dist.integrity), content-complete vs the installed copy, and installs+runs as a real consumer",
+  "remainingDependency": "re-verifying the same proof needs network reachability to the npm registry; the integrity itself is offline-checkable from the cached tarball",
+  "observed": {
+    "integrity": "sha512-ZG540k+QuWvtDdV9hK486O7BkCzHxNY/IBITJAhyfUybKZGdENgpqoU+1HgxTMWAKy9qB+qi8TreHzniyzPASg==",
+    "registryIntegrity": "sha512-ZG540k+QuWvtDdV9hK486O7BkCzHxNY/IBITJAhyfUybKZGdENgpqoU+1HgxTMWAKy9qB+qi8TreHzniyzPASg==",
+    "tarballUrl": "https://registry.npmjs.org/@ngockhoale/ukit/-/ukit-5.2.83.tgz",
+    "installedVersion": "5.2.83",
+    "registryLatestAtRunTime": "5.2.83"
+  }
+}

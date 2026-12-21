@@ -1,0 +1,48 @@
+{
+  "row": "V5-12:399",
+  "batch": "b45",
+  "lane": 6,
+  "class": "measure",
+  "sentence": "Reconcile receipt, actual result, and requested scope before finalizing measurement hygiene and variability.",
+  "textSha16": "b615e4398ddecccc",
+  "evidenceRef": "tests/trace/b45/helpers-lane6.js",
+  "recordedAt": "2026-12-21T16:26:35.523Z",
+  "reconcile": {
+    "requested": {
+      "runs": 2,
+      "inputFixture": "tests/fixtures/native-parity/project",
+      "receipts": [
+        "<tmp>/parity-run-1/parity.json",
+        "<tmp>/parity-run-2/parity.json"
+      ]
+    },
+    "actual": {
+      "runs": [
+        2,
+        2
+      ],
+      "exactCorrect": [
+        9,
+        9
+      ],
+      "receiptsExist": true,
+      "receiptsFresh": [
+        true,
+        true
+      ]
+    },
+    "matched": true
+  },
+  "finalized": {
+    "reproduce": {
+      "reproduced": true,
+      "devPct": 7.5,
+      "reason": null
+    },
+    "fairness": {
+      "fair": true,
+      "reasons": []
+    },
+    "decisionReproduces": true
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "writtenAt": "2026-12-21T16:29:34.580Z",
+  "lane": "lane4",
+  "batch": "b45",
+  "item": "V5-02:439",
+  "file": "tests/trace/b45/lane4-owner-turns-b.test.js",
+  "childMsMax": 126.1,
+  "packMs": 1151.71,
+  "limits": {
+    "retryCap": 3,
+    "turnMarkerTtlMs": 120000,
+    "retryCapped": true,
+    "ttlExpired": true
+  },
+  "marker": {
+    "recordedTurns": 2,
+    "proceedsWithMarker": 1,
+    "oneShot": true
+  }
+}

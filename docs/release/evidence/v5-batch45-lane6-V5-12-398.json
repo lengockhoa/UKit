@@ -1,0 +1,48 @@
+{
+  "row": "V5-12:398",
+  "batch": "b45",
+  "lane": 6,
+  "class": "measure",
+  "sentence": "Retain command, evidence owner, and exact resulting status for benchmark fixtures, counters, and observed environment in the existing task record.",
+  "textSha16": "b04faa10d8625d76",
+  "evidenceRef": "tests/trace/b45/helpers-lane6.js",
+  "recordedAt": "2026-12-21T16:26:35.522Z",
+  "retained": {
+    "commands": [
+      "node scripts/bench/native-parity.mjs --runs 2 --out <tmp>/parity-run-1-5kXY91/parity.json",
+      "node scripts/bench/native-parity.mjs --runs 2 --out <tmp>/parity-run-2-JaBzuq/parity.json"
+    ],
+    "evidenceOwner": {
+      "commit": "af0530692eaceadc61d83593a2fbd80a5a2f3ddf",
+      "candidateFingerprint": "ec0202603a941a22101e177dd320c84a749198c089f6cc3ea0787f496cdf6f5b",
+      "operationRefs": [
+        "b45-lane6 native-parity run 1 (fresh child, recorded inputs: fixture + --runs 2)",
+        "b45-lane6 native-parity re-run (fresh child, same host/config/recorded inputs)"
+      ],
+      "receipts": [
+        "<tmp>/parity-run-1/parity.json",
+        "<tmp>/parity-run-2/parity.json"
+      ]
+    },
+    "resultingStatus": {
+      "exitCodes": [
+        0,
+        0
+      ],
+      "parityBoth": true,
+      "decisions": [
+        "keep-js",
+        "keep-js"
+      ],
+      "reproduce": {
+        "reproduced": true,
+        "devPct": 7.5,
+        "reason": null
+      },
+      "environmentCaptured": {
+        "changed": false,
+        "changes": []
+      }
+    }
+  }
+}

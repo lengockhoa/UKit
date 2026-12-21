@@ -1,0 +1,24 @@
+{
+  "lane": 7,
+  "item": "V5-19:343",
+  "itemId": "V5-19:343",
+  "sentence": "Verify normal logs, rotated logs, and support digest redact the values.",
+  "textSha16": "7274aba8c5432d7a",
+  "publishedVersion": "5.2.83",
+  "poolStamp": "5.2.83",
+  "recordedAt": "2026-12-21T16:15:53.728Z",
+  "drive": "redactionDrive",
+  "manifestRedactionVersion": "df-redact-7",
+  "bundle": {
+    "files": 5,
+    "recordsContentBytes": 1018,
+    "leakFiles": [],
+    "usefulDiagnosticKept": true
+  },
+  "rotatedCompression": "zst",
+  "bypassNegativeControl": {
+    "rejected": true,
+    "reason": "forbidden_content"
+  },
+  "valueWithheld": true
+}

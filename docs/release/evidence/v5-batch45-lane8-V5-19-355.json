@@ -1,0 +1,62 @@
+{
+  "lane": 8,
+  "batch": "b45",
+  "itemId": "V5-19:355",
+  "sentence": "Inspect real case selection and result scope before calling redaction and access verified.",
+  "textSha16": "e42d01343afd20d8",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-21T16:32:45.173Z",
+  "class": "live",
+  "drive": "real case selection inspected (kept/rejected/no-digest/promotion) + real result scope (caps, eviction, survival)",
+  "requirementEstablished": "real case selection and result scope inspected before calling redaction and access verified",
+  "observed": {
+    "caseSelection": {
+      "recordsIn": 10,
+      "projected": 7,
+      "rejected": 3,
+      "traces": 3,
+      "digests": 2
+    },
+    "failurePromotedFirst": true,
+    "caps": {
+      "maxBytes": 8388608,
+      "maxAgeMs": 2592000000,
+      "maxDigests": 8,
+      "maxRecords": 2000
+    },
+    "evictionOrder": [
+      "digest-9445df23f0177b83.md",
+      "digest-a73740d6a4801d8a.md",
+      "records.jsonl",
+      "SUMMARY.md",
+      "README.md"
+    ],
+    "foreignSurvived": true,
+    "missingDirNoop": {
+      "ok": true,
+      "removed": [],
+      "bytes": 0
+    },
+    "coverage": {
+      "records_in": 10,
+      "records_projected": 7,
+      "rejected_records": 3,
+      "expired_records": 0,
+      "truncated_records": 0,
+      "digests_written": 2,
+      "digests_dropped_by_cap": 0,
+      "anomalies_detected": 0,
+      "crash_count": 0,
+      "skipped_files": [],
+      "store": {
+        "expired_segments": 0,
+        "quarantined_segments": 0,
+        "corrupt_lines": 0,
+        "partial_tail_bytes": 0,
+        "cursor_missed": false,
+        "degraded": []
+      }
+    }
+  },
+  "remainingDependency": "none — selection and scope both observed live"
+}

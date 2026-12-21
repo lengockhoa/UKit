@@ -1,0 +1,44 @@
+{
+  "writtenAt": "2026-12-21T16:29:34.596Z",
+  "lane": "lane4",
+  "batch": "b45",
+  "item": "V5-02:433",
+  "file": "tests/trace/b45/lane4-installed-delivery-a.test.js",
+  "open": {
+    "claim": {
+      "status": "open",
+      "prerequisite": "capture a comparable baseline for the same workload"
+    },
+    "row": {
+      "status": "open",
+      "baseline": {
+        "value": 1.87,
+        "operationRef": "op:b45-lane4-gate-source"
+      },
+      "candidate": {
+        "value": "UNKNOWN",
+        "operationRef": null
+      }
+    }
+  },
+  "refusals": {
+    "unmeasuredVerdict": "unmeasured",
+    "unmeasuredReasons": [
+      "missing timing samples"
+    ],
+    "unprovenWhy": [
+      "end-to-end proof missing",
+      "total elapsed time not measured"
+    ],
+    "looksFasterButLost": [
+      "modeled-faster"
+    ],
+    "varUnobserved": {
+      "n": 0,
+      "median": "UNKNOWN",
+      "spreadPct": "UNKNOWN",
+      "status": "unobserved",
+      "prerequisite": "record at least two runs"
+    }
+  }
+}

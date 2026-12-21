@@ -1,0 +1,31 @@
+{
+  "writtenAt": "2026-12-21T16:29:34.587Z",
+  "lane": "lane4",
+  "batch": "b45",
+  "item": "V5-12:371",
+  "file": "tests/trace/b45/lane4-owner-turns-b.test.js",
+  "instCounts": {
+    "loadedSha": "94743d31ee5489a4c513eadb112b2ca243414e380822e16f6a786db96c09bc6a",
+    "byKind": {
+      "rescue": 0,
+      "re-route": 0,
+      "repeat-stall": 0,
+      "user-correction": 2
+    },
+    "auditRowsScanned": 0,
+    "ledgersScanned": 0,
+    "events": 2
+  },
+  "srcCounts": {
+    "byKind": {
+      "rescue": 0,
+      "re-route": 0,
+      "repeat-stall": 0,
+      "user-correction": 2
+    },
+    "auditRowsScanned": 0,
+    "events": 2
+  },
+  "installedVersion": "5.2.83",
+  "cliWriteRuns": 2
+}

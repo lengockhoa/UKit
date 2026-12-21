@@ -1,0 +1,68 @@
+{
+  "row": "V5-12:437",
+  "batch": "b45",
+  "lane": 6,
+  "class": "measure",
+  "sentence": "Record the expected observation for optimization choice and owner report before inspecting its output.",
+  "textSha16": "d7376e5779622fc3",
+  "evidenceRef": "tests/trace/b45/helpers-lane6.js",
+  "recordedAt": "2026-12-21T16:26:35.519Z",
+  "expectedObservation": {
+    "parity": {
+      "exitCode": 0,
+      "parityIdentical": true,
+      "jsStatus": "measured",
+      "nativeStatus": "measured",
+      "jsExactCorrect": 9,
+      "nativeExactCorrect": 9,
+      "runsRequested": 2
+    },
+    "decisionIn": [
+      "keep-js",
+      "consider-native"
+    ],
+    "repeatability": {
+      "sameCommandInputs": true,
+      "reproduceTolerancePct": 25
+    },
+    "profile": {
+      "opsMeasured": [
+        "discover"
+      ],
+      "gates": [
+        "elapsed-time",
+        "resource-usage",
+        "repeated-work"
+      ],
+      "complete": true
+    },
+    "suite": {
+      "exitCode": 0,
+      "runner": "vitest"
+    }
+  },
+  "observed": {
+    "run1ExitCode": 0,
+    "run2ExitCode": 0,
+    "parityIdentical1": true,
+    "parityIdentical2": true,
+    "jsStatus": "measured",
+    "nativeStatus": "measured",
+    "jsExactCorrect": 9,
+    "nativeExactCorrect": 9,
+    "runs1": 2,
+    "runs2": 2,
+    "decision": "keep-js",
+    "decisionReproduces": true,
+    "reproReproduced": true,
+    "profileComplete": true,
+    "suite1ExitCode": 0,
+    "suite2ExitCode": 0,
+    "expectationWrittenBeforeOutput": true
+  },
+  "order": {
+    "expectationWrittenBeforeOutput": true,
+    "expectedFile": "<tmp>/expectations/expected.json",
+    "firstOutput": "<tmp>/parity-run-1/parity.json"
+  }
+}

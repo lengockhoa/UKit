@@ -1,0 +1,1498 @@
+{
+  "kind": "ukit-v5-batch-closures",
+  "batch": "45",
+  "auditedBy": "auditor-b45-lanes-1-8",
+  "rule": "An item closes only when its cited test drives the real entry point, asserts every clause of the exact master sentence, and an independent read-only audit ACCEPTs it; otherwise it stays partial with the precise remaining gap.",
+  "stats": {
+    "items": 160,
+    "accepted": 160,
+    "rejected": 0,
+    "keepPartial": 0,
+    "lanes": {
+      "lane1": {
+        "items": 20,
+        "accepted": 20,
+        "rejected": 0,
+        "keepPartial": 0
+      },
+      "lane2": {
+        "items": 20,
+        "accepted": 20,
+        "rejected": 0,
+        "keepPartial": 0
+      },
+      "lane3": {
+        "items": 20,
+        "accepted": 20,
+        "rejected": 0,
+        "keepPartial": 0
+      },
+      "lane4": {
+        "items": 20,
+        "accepted": 20,
+        "rejected": 0,
+        "keepPartial": 0
+      },
+      "lane5": {
+        "items": 20,
+        "accepted": 20,
+        "rejected": 0,
+        "keepPartial": 0
+      },
+      "lane6": {
+        "items": 20,
+        "accepted": 20,
+        "rejected": 0,
+        "keepPartial": 0
+      },
+      "lane7": {
+        "items": 20,
+        "accepted": 20,
+        "rejected": 0,
+        "keepPartial": 0
+      },
+      "lane8": {
+        "items": 20,
+        "accepted": 20,
+        "rejected": 0,
+        "keepPartial": 0
+      }
+    }
+  },
+  "audits": [
+    {
+      "file": "audit-b45.json",
+      "lane": "lane1",
+      "accepted": 20,
+      "acceptedItems": [
+        "V5-17:002",
+        "V5-17:049",
+        "V5-17:051",
+        "V5-17:052",
+        "V5-17:055",
+        "V5-17:068",
+        "V5-17:070",
+        "V5-17:071",
+        "V5-17:078",
+        "V5-17:096",
+        "V5-17:097",
+        "V5-17:099",
+        "V5-17:108",
+        "V5-17:110",
+        "V5-17:111",
+        "V5-17:112",
+        "V5-17:113",
+        "V5-17:116",
+        "V5-17:129",
+        "V5-17:157"
+      ],
+      "rejected": 0,
+      "fixVerdict": "APPROVED"
+    },
+    {
+      "file": "audit-b45.json",
+      "lane": "lane2",
+      "accepted": 20,
+      "acceptedItems": [
+        "V5-12:051",
+        "V5-12:059",
+        "V5-12:068",
+        "V5-12:099",
+        "V5-12:108",
+        "V5-12:109",
+        "V5-12:111",
+        "V5-12:112",
+        "V5-12:117",
+        "V5-12:129",
+        "V5-12:132",
+        "V5-12:150",
+        "V5-12:160",
+        "V5-12:169",
+        "V5-12:170",
+        "V5-12:171",
+        "V5-12:172",
+        "V5-12:173",
+        "V5-12:174",
+        "V5-12:177"
+      ],
+      "rejected": 0,
+      "fixVerdict": "APPROVED"
+    },
+    {
+      "file": "audit-b45.json",
+      "lane": "lane3",
+      "accepted": 20,
+      "acceptedItems": [
+        "V5-16:002",
+        "V5-16:068",
+        "V5-16:071",
+        "V5-16:074",
+        "V5-16:076",
+        "V5-16:078",
+        "V5-16:096",
+        "V5-16:097",
+        "V5-16:099",
+        "V5-16:107",
+        "V5-16:112",
+        "V5-16:113",
+        "V5-16:116",
+        "V5-16:129",
+        "V5-16:131",
+        "V5-16:132",
+        "V5-16:137",
+        "V5-16:139",
+        "V5-16:157",
+        "V5-16:158"
+      ],
+      "rejected": 0,
+      "fixVerdict": "APPROVED"
+    },
+    {
+      "file": "audit-b45.json",
+      "lane": "lane4",
+      "accepted": 20,
+      "acceptedItems": [
+        "V5-02:423",
+        "V5-02:426",
+        "V5-02:427",
+        "V5-02:428",
+        "V5-02:429",
+        "V5-02:430",
+        "V5-02:431",
+        "V5-02:433",
+        "V5-02:434",
+        "V5-02:436",
+        "V5-02:437",
+        "V5-02:438",
+        "V5-02:439",
+        "V5-02:440",
+        "V5-02:432",
+        "V5-02:435",
+        "V5-12:370",
+        "V5-12:371",
+        "V5-12:372",
+        "V5-12:373"
+      ],
+      "rejected": 0,
+      "fixVerdict": "APPROVED"
+    },
+    {
+      "file": "audit-b45.json",
+      "lane": "lane5",
+      "accepted": 20,
+      "acceptedItems": [
+        "V5-12:374",
+        "V5-12:375",
+        "V5-12:376",
+        "V5-12:377",
+        "V5-12:378",
+        "V5-12:379",
+        "V5-04:229",
+        "V5-04:231",
+        "V5-04:234",
+        "V5-04:235",
+        "V5-04:236",
+        "V5-04:237",
+        "V5-04:238",
+        "V5-04:239",
+        "V5-04:240",
+        "V5-12:432",
+        "V5-12:433",
+        "V5-12:434",
+        "V5-12:435",
+        "V5-12:436"
+      ],
+      "rejected": 0,
+      "fixVerdict": "APPROVED"
+    },
+    {
+      "file": "audit-b45.json",
+      "lane": "lane6",
+      "accepted": 20,
+      "acceptedItems": [
+        "V5-12:437",
+        "V5-12:438",
+        "V5-12:439",
+        "V5-12:440",
+        "V5-12:392",
+        "V5-12:393",
+        "V5-12:396",
+        "V5-12:397",
+        "V5-12:398",
+        "V5-12:399",
+        "V5-16:308",
+        "V5-16:309",
+        "V5-16:314",
+        "V5-16:315",
+        "V5-16:319",
+        "V5-13:437",
+        "V5-13:438",
+        "V5-13:439",
+        "V5-13:440",
+        "V5-12:315"
+      ],
+      "rejected": 0,
+      "fixVerdict": "APPROVED"
+    },
+    {
+      "file": "audit-b45.json",
+      "lane": "lane7",
+      "accepted": 20,
+      "acceptedItems": [
+        "V5-11:330",
+        "V5-11:331",
+        "V5-11:332",
+        "V5-11:333",
+        "V5-11:334",
+        "V5-11:335",
+        "V5-11:336",
+        "V5-11:337",
+        "V5-11:338",
+        "V5-11:339",
+        "V5-19:334",
+        "V5-19:335",
+        "V5-19:336",
+        "V5-19:337",
+        "V5-19:338",
+        "V5-19:339",
+        "V5-19:340",
+        "V5-19:341",
+        "V5-19:343",
+        "V5-19:344"
+      ],
+      "rejected": 0,
+      "fixVerdict": "APPROVED"
+    },
+    {
+      "file": "audit-b45.json",
+      "lane": "lane8",
+      "accepted": 20,
+      "acceptedItems": [
+        "V5-11:340",
+        "V5-11:341",
+        "V5-11:345",
+        "V5-11:348",
+        "V5-11:349",
+        "V5-11:350",
+        "V5-11:351",
+        "V5-11:352",
+        "V5-11:353",
+        "V5-11:354",
+        "V5-19:345",
+        "V5-19:347",
+        "V5-19:348",
+        "V5-19:349",
+        "V5-19:350",
+        "V5-19:351",
+        "V5-19:352",
+        "V5-19:353",
+        "V5-19:354",
+        "V5-19:355"
+      ],
+      "rejected": 0,
+      "fixVerdict": "APPROVED-WITH-MINOR"
+    }
+  ],
+  "entries": [
+    {
+      "item": "V5-17:002",
+      "lane": "lane1",
+      "textSha": "0067b865d40b1578",
+      "ref": "test:tests/trace/b45/lane1-memory-ownership-a.test.js#it(title('002', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-17]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:049",
+      "lane": "lane1",
+      "textSha": "100baf280c9bc4b8",
+      "ref": "test:tests/trace/b45/lane1-memory-ownership-a.test.js#it(title('049', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-17]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:051",
+      "lane": "lane1",
+      "textSha": "18454ace862b703b",
+      "ref": "test:tests/trace/b45/lane1-memory-ownership-a.test.js#it(title('051', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-17]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:052",
+      "lane": "lane1",
+      "textSha": "5d3662a0b7ff5267",
+      "ref": "test:tests/trace/b45/lane1-memory-ownership-a.test.js#it(title('052', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-17]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:055",
+      "lane": "lane1",
+      "textSha": "cc805fa499d6d62e",
+      "ref": "test:tests/trace/b45/lane1-memory-ownership-a.test.js#it(title('055', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-17]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:068",
+      "lane": "lane1",
+      "textSha": "019534cdf986e4c5",
+      "ref": "test:tests/trace/b45/lane1-memory-ownership-a.test.js#it(title('068', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-17]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:070",
+      "lane": "lane1",
+      "textSha": "ec65151dfe11dc0d",
+      "ref": "test:tests/trace/b45/lane1-memory-ownership-a.test.js#it(title('070', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-17]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:071",
+      "lane": "lane1",
+      "textSha": "d05e76293ae85983",
+      "ref": "test:tests/trace/b45/lane1-memory-ownership-a.test.js#it(title('071', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-17]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:078",
+      "lane": "lane1",
+      "textSha": "64472edf45c2e6e0",
+      "ref": "test:tests/trace/b45/lane1-memory-ownership-a.test.js#it(title('078', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-17]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:096",
+      "lane": "lane1",
+      "textSha": "ab7249ab224b4824",
+      "ref": "test:tests/trace/b45/lane1-memory-ownership-a.test.js#it(title('096', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-17]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:097",
+      "lane": "lane1",
+      "textSha": "60182f02724ea57b",
+      "ref": "test:tests/trace/b45/lane1-memory-retrieval-b.test.js#it(title('097', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-17]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:099",
+      "lane": "lane1",
+      "textSha": "9856575a981704fd",
+      "ref": "test:tests/trace/b45/lane1-memory-retrieval-b.test.js#it(title('099', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-17]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:108",
+      "lane": "lane1",
+      "textSha": "21b815dcb84eff4d",
+      "ref": "test:tests/trace/b45/lane1-memory-retrieval-b.test.js#it(title('108', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-17]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:110",
+      "lane": "lane1",
+      "textSha": "3c9ad8ccda77c4c0",
+      "ref": "test:tests/trace/b45/lane1-memory-retrieval-b.test.js#it(title('110', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-17]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:111",
+      "lane": "lane1",
+      "textSha": "50d4d50249a3bc90",
+      "ref": "test:tests/trace/b45/lane1-memory-retrieval-b.test.js#it(title('111', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-17]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:112",
+      "lane": "lane1",
+      "textSha": "b61d46a249f083de",
+      "ref": "test:tests/trace/b45/lane1-memory-retrieval-b.test.js#it(title('112', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-17]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:113",
+      "lane": "lane1",
+      "textSha": "bd8fae98319d1bbe",
+      "ref": "test:tests/trace/b45/lane1-memory-retrieval-b.test.js#it(title('113', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-17]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:116",
+      "lane": "lane1",
+      "textSha": "2cf1c2a741aa92e4",
+      "ref": "test:tests/trace/b45/lane1-memory-retrieval-b.test.js#it(title('116', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-17]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:129",
+      "lane": "lane1",
+      "textSha": "8bedb317c32c8cbc",
+      "ref": "test:tests/trace/b45/lane1-memory-retrieval-b.test.js#it(title('129', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-17]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-17:157",
+      "lane": "lane1",
+      "textSha": "e8132c8c2758a5e3",
+      "ref": "test:tests/trace/b45/lane1-memory-retrieval-b.test.js#it(title('157', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-17]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:051",
+      "lane": "lane2",
+      "textSha": "2eb411edafde7743",
+      "ref": "test:tests/trace/b45/lane2-velocity-assert-a.test.js#it(title('051', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-12]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:059",
+      "lane": "lane2",
+      "textSha": "68cd05c318b93ae7",
+      "ref": "test:tests/trace/b45/lane2-velocity-assert-a.test.js#it(title('059', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-12]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:068",
+      "lane": "lane2",
+      "textSha": "c719b0d5f0b527a4",
+      "ref": "test:tests/trace/b45/lane2-velocity-assert-a.test.js#it(title('068', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-12]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:099",
+      "lane": "lane2",
+      "textSha": "b3e7893cdb46c7e5",
+      "ref": "test:tests/trace/b45/lane2-velocity-assert-a.test.js#it(title('099', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-12]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:108",
+      "lane": "lane2",
+      "textSha": "9f0af10153b7e4cf",
+      "ref": "test:tests/trace/b45/lane2-velocity-assert-a.test.js#it(title('108', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-12]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:109",
+      "lane": "lane2",
+      "textSha": "d9737bf2410644f8",
+      "ref": "test:tests/trace/b45/lane2-velocity-assert-a.test.js#it(title('109', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-12]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:111",
+      "lane": "lane2",
+      "textSha": "6a8f1aa5742feaf0",
+      "ref": "test:tests/trace/b45/lane2-velocity-assert-a.test.js#it(title('111', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-12]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:112",
+      "lane": "lane2",
+      "textSha": "0f2b31be68c68feb",
+      "ref": "test:tests/trace/b45/lane2-velocity-assert-a.test.js#it(title('112', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-12]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:117",
+      "lane": "lane2",
+      "textSha": "c5694ad38e802924",
+      "ref": "test:tests/trace/b45/lane2-velocity-assert-a.test.js#it(title('117', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-12]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:129",
+      "lane": "lane2",
+      "textSha": "51e7f0de48697ce7",
+      "ref": "test:tests/trace/b45/lane2-velocity-assert-a.test.js#it(title('129', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-12]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:132",
+      "lane": "lane2",
+      "textSha": "6b76cfd43d9a13fd",
+      "ref": "test:tests/trace/b45/lane2-velocity-assert-b.test.js#it(title('132', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-12]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:150",
+      "lane": "lane2",
+      "textSha": "14011165117efddc",
+      "ref": "test:tests/trace/b45/lane2-velocity-assert-b.test.js#it(title('150', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-12]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:160",
+      "lane": "lane2",
+      "textSha": "18af2739847b4008",
+      "ref": "test:tests/trace/b45/lane2-velocity-assert-b.test.js#it(title('160', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-12]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:169",
+      "lane": "lane2",
+      "textSha": "6bf5e2c6ef5f9feb",
+      "ref": "test:tests/trace/b45/lane2-velocity-assert-b.test.js#it(title('169', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-12]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:170",
+      "lane": "lane2",
+      "textSha": "6f282a5a50cc6355",
+      "ref": "test:tests/trace/b45/lane2-velocity-assert-b.test.js#it(title('170', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-12]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:171",
+      "lane": "lane2",
+      "textSha": "30531d74beed3483",
+      "ref": "test:tests/trace/b45/lane2-velocity-assert-b.test.js#it(title('171', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-12]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:172",
+      "lane": "lane2",
+      "textSha": "8a6b8cec4178c8ef",
+      "ref": "test:tests/trace/b45/lane2-velocity-assert-b.test.js#it(title('172', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-12]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:173",
+      "lane": "lane2",
+      "textSha": "cb261212a68c03cc",
+      "ref": "test:tests/trace/b45/lane2-velocity-assert-b.test.js#it(title('173', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-12]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:174",
+      "lane": "lane2",
+      "textSha": "607685ec213c22c3",
+      "ref": "test:tests/trace/b45/lane2-velocity-assert-b.test.js#it(title('174', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-12]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:177",
+      "lane": "lane2",
+      "textSha": "22f8bbb3c718baf7",
+      "ref": "test:tests/trace/b45/lane2-velocity-assert-b.test.js#it(title('177', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-12]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:002",
+      "lane": "lane3",
+      "textSha": "552d4c94a682c043",
+      "ref": "test:tests/trace/b45/lane3-cargo-native-a.test.js#it(title('002', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-16]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:068",
+      "lane": "lane3",
+      "textSha": "19974ec5f9fc50ee",
+      "ref": "test:tests/trace/b45/lane3-cargo-native-a.test.js#it(title('068', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-16]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:071",
+      "lane": "lane3",
+      "textSha": "a5f6f8862bbbd906",
+      "ref": "test:tests/trace/b45/lane3-cargo-native-a.test.js#it(title('071', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-16]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:074",
+      "lane": "lane3",
+      "textSha": "23a4faed2cd9e281",
+      "ref": "test:tests/trace/b45/lane3-cargo-native-a.test.js#it(title('074', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-16]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:076",
+      "lane": "lane3",
+      "textSha": "e46d6bf4bb43dea2",
+      "ref": "test:tests/trace/b45/lane3-cargo-native-a.test.js#it(title('076', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-16]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:078",
+      "lane": "lane3",
+      "textSha": "ef422898d78d0fb4",
+      "ref": "test:tests/trace/b45/lane3-cargo-native-a.test.js#it(title('078', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-16]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:096",
+      "lane": "lane3",
+      "textSha": "ae634f2bf1510721",
+      "ref": "test:tests/trace/b45/lane3-cargo-native-a.test.js#it(title('096', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-16]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:097",
+      "lane": "lane3",
+      "textSha": "2fb7aa5765094caa",
+      "ref": "test:tests/trace/b45/lane3-cargo-native-a.test.js#it(title('097', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-16]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:099",
+      "lane": "lane3",
+      "textSha": "145d248210cd0aba",
+      "ref": "test:tests/trace/b45/lane3-cargo-native-a.test.js#it(title('099', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-16]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:107",
+      "lane": "lane3",
+      "textSha": "ee27567e950f180a",
+      "ref": "test:tests/trace/b45/lane3-cargo-native-a.test.js#it(title('107', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-16]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:112",
+      "lane": "lane3",
+      "textSha": "1a7f92400f07d937",
+      "ref": "test:tests/trace/b45/lane3-cargo-native-b.test.js#it(title('112', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-16]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:113",
+      "lane": "lane3",
+      "textSha": "08112b8936b96bd3",
+      "ref": "test:tests/trace/b45/lane3-cargo-native-b.test.js#it(title('113', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-16]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:116",
+      "lane": "lane3",
+      "textSha": "7ae362ae32c3e4ac",
+      "ref": "test:tests/trace/b45/lane3-cargo-native-b.test.js#it(title('116', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-16]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:129",
+      "lane": "lane3",
+      "textSha": "3c393d2e368a8682",
+      "ref": "test:tests/trace/b45/lane3-cargo-native-b.test.js#it(title('129', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-16]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:131",
+      "lane": "lane3",
+      "textSha": "0773dca654d5b778",
+      "ref": "test:tests/trace/b45/lane3-cargo-native-b.test.js#it(title('131', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-16]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:132",
+      "lane": "lane3",
+      "textSha": "cacfcba650360ac7",
+      "ref": "test:tests/trace/b45/lane3-cargo-native-b.test.js#it(title('132', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-16]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:137",
+      "lane": "lane3",
+      "textSha": "07db0765454e9fbd",
+      "ref": "test:tests/trace/b45/lane3-cargo-native-b.test.js#it(title('137', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-16]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:139",
+      "lane": "lane3",
+      "textSha": "80febeff61b39b94",
+      "ref": "test:tests/trace/b45/lane3-cargo-native-b.test.js#it(title('139', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-16]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:157",
+      "lane": "lane3",
+      "textSha": "a78c9e0eaa9ad873",
+      "ref": "test:tests/trace/b45/lane3-cargo-native-b.test.js#it(title('157', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-16]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:158",
+      "lane": "lane3",
+      "textSha": "67b84a0daa296f94",
+      "ref": "test:tests/trace/b45/lane3-cargo-native-b.test.js#it(title('158', …)) [helper-built, SENTENCES byte-checked — table keyed 'NNN', single workstream V5-16]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-02:423",
+      "lane": "lane4",
+      "textSha": "294941eab5569f82",
+      "ref": "test:tests/trace/b45/lane4-installed-delivery-a.test.js#it(rowTitle('V5-02:423', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-02:426",
+      "lane": "lane4",
+      "textSha": "085a4843ea6be14e",
+      "ref": "test:tests/trace/b45/lane4-installed-delivery-a.test.js#it(rowTitle('V5-02:426', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-02:427",
+      "lane": "lane4",
+      "textSha": "0c653e804fa0995f",
+      "ref": "test:tests/trace/b45/lane4-installed-delivery-a.test.js#it(rowTitle('V5-02:427', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-02:428",
+      "lane": "lane4",
+      "textSha": "50b764f9d348b67e",
+      "ref": "test:tests/trace/b45/lane4-installed-delivery-a.test.js#it(rowTitle('V5-02:428', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-02:429",
+      "lane": "lane4",
+      "textSha": "337bb9465d45f680",
+      "ref": "test:tests/trace/b45/lane4-installed-delivery-a.test.js#it(rowTitle('V5-02:429', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-02:430",
+      "lane": "lane4",
+      "textSha": "23e636cf7d06c256",
+      "ref": "test:tests/trace/b45/lane4-installed-delivery-a.test.js#it(rowTitle('V5-02:430', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-02:431",
+      "lane": "lane4",
+      "textSha": "0bf86b4b04163ce8",
+      "ref": "test:tests/trace/b45/lane4-installed-delivery-a.test.js#it(rowTitle('V5-02:431', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-02:433",
+      "lane": "lane4",
+      "textSha": "f37290e18863cf90",
+      "ref": "test:tests/trace/b45/lane4-installed-delivery-a.test.js#it(rowTitle('V5-02:433', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-02:434",
+      "lane": "lane4",
+      "textSha": "ad5684b14af2e371",
+      "ref": "test:tests/trace/b45/lane4-installed-delivery-a.test.js#it(rowTitle('V5-02:434', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-02:436",
+      "lane": "lane4",
+      "textSha": "08adf40a025ba6be",
+      "ref": "test:tests/trace/b45/lane4-installed-delivery-a.test.js#it(rowTitle('V5-02:436', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-02:437",
+      "lane": "lane4",
+      "textSha": "52a3633a7491c620",
+      "ref": "test:tests/trace/b45/lane4-owner-turns-b.test.js#it(rowTitle('V5-02:437', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-02:438",
+      "lane": "lane4",
+      "textSha": "42c99f1d602b91f9",
+      "ref": "test:tests/trace/b45/lane4-owner-turns-b.test.js#it(rowTitle('V5-02:438', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-02:439",
+      "lane": "lane4",
+      "textSha": "60e3e23e05681f94",
+      "ref": "test:tests/trace/b45/lane4-owner-turns-b.test.js#it(rowTitle('V5-02:439', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-02:440",
+      "lane": "lane4",
+      "textSha": "7f12b4281508e611",
+      "ref": "test:tests/trace/b45/lane4-owner-turns-b.test.js#it(rowTitle('V5-02:440', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-02:432",
+      "lane": "lane4",
+      "textSha": "8f8b49efe9adcfeb",
+      "ref": "test:tests/trace/b45/lane4-owner-turns-b.test.js#it(rowTitle('V5-02:432', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-02:435",
+      "lane": "lane4",
+      "textSha": "db957cb62e463eda",
+      "ref": "test:tests/trace/b45/lane4-owner-turns-b.test.js#it(rowTitle('V5-02:435', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:370",
+      "lane": "lane4",
+      "textSha": "d80d331d2f12df84",
+      "ref": "test:tests/trace/b45/lane4-owner-turns-b.test.js#it(rowTitle('V5-12:370', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:371",
+      "lane": "lane4",
+      "textSha": "1a69afd981a7a343",
+      "ref": "test:tests/trace/b45/lane4-owner-turns-b.test.js#it(rowTitle('V5-12:371', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:372",
+      "lane": "lane4",
+      "textSha": "7d4fecd3ed800647",
+      "ref": "test:tests/trace/b45/lane4-owner-turns-b.test.js#it(rowTitle('V5-12:372', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:373",
+      "lane": "lane4",
+      "textSha": "c0b65722af16ce4e",
+      "ref": "test:tests/trace/b45/lane4-owner-turns-b.test.js#it(rowTitle('V5-12:373', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:374",
+      "lane": "lane5",
+      "textSha": "dfc3972d6ef81e5f",
+      "ref": "test:tests/trace/b45/lane5-concurrency-choice-a.test.js#it(rowTitle('V5-12:374', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:375",
+      "lane": "lane5",
+      "textSha": "935ece2c12d7e0e6",
+      "ref": "test:tests/trace/b45/lane5-concurrency-choice-a.test.js#it(rowTitle('V5-12:375', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:376",
+      "lane": "lane5",
+      "textSha": "4119a30109c4b8e9",
+      "ref": "test:tests/trace/b45/lane5-concurrency-choice-a.test.js#it(rowTitle('V5-12:376', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:377",
+      "lane": "lane5",
+      "textSha": "7983204ae9bff3a4",
+      "ref": "test:tests/trace/b45/lane5-concurrency-choice-a.test.js#it(rowTitle('V5-12:377', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:378",
+      "lane": "lane5",
+      "textSha": "82719bebc31a1491",
+      "ref": "test:tests/trace/b45/lane5-concurrency-choice-a.test.js#it(rowTitle('V5-12:378', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:379",
+      "lane": "lane5",
+      "textSha": "98b1aaafcafa9732",
+      "ref": "test:tests/trace/b45/lane5-concurrency-choice-a.test.js#it(rowTitle('V5-12:379', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-04:229",
+      "lane": "lane5",
+      "textSha": "eb487b0860e5ae68",
+      "ref": "test:tests/trace/b45/lane5-concurrency-choice-a.test.js#it(rowTitle('V5-04:229', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-04:231",
+      "lane": "lane5",
+      "textSha": "2c2c6495bb9f7c09",
+      "ref": "test:tests/trace/b45/lane5-concurrency-choice-a.test.js#it(rowTitle('V5-04:231', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-04:234",
+      "lane": "lane5",
+      "textSha": "f72bbee5f79fe6e2",
+      "ref": "test:tests/trace/b45/lane5-concurrency-choice-a.test.js#it(rowTitle('V5-04:234', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-04:235",
+      "lane": "lane5",
+      "textSha": "1599fd4382c458aa",
+      "ref": "test:tests/trace/b45/lane5-concurrency-choice-a.test.js#it(rowTitle('V5-04:235', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-04:236",
+      "lane": "lane5",
+      "textSha": "0638e19312f154f0",
+      "ref": "test:tests/trace/b45/lane5-concurrency-choice-b.test.js#it(rowTitle('V5-04:236', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-04:237",
+      "lane": "lane5",
+      "textSha": "cb60a8f36a980276",
+      "ref": "test:tests/trace/b45/lane5-concurrency-choice-b.test.js#it(rowTitle('V5-04:237', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-04:238",
+      "lane": "lane5",
+      "textSha": "0cf796a59e2dc454",
+      "ref": "test:tests/trace/b45/lane5-concurrency-choice-b.test.js#it(rowTitle('V5-04:238', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-04:239",
+      "lane": "lane5",
+      "textSha": "85e50cd6cf398c2d",
+      "ref": "test:tests/trace/b45/lane5-concurrency-choice-b.test.js#it(rowTitle('V5-04:239', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-04:240",
+      "lane": "lane5",
+      "textSha": "e19b8e15dbb9a782",
+      "ref": "test:tests/trace/b45/lane5-concurrency-choice-b.test.js#it(rowTitle('V5-04:240', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:432",
+      "lane": "lane5",
+      "textSha": "212f734628a9aeaa",
+      "ref": "test:tests/trace/b45/lane5-concurrency-choice-b.test.js#it(rowTitle('V5-12:432', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:433",
+      "lane": "lane5",
+      "textSha": "a5b6ac35e3221f01",
+      "ref": "test:tests/trace/b45/lane5-concurrency-choice-b.test.js#it(rowTitle('V5-12:433', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:434",
+      "lane": "lane5",
+      "textSha": "a2145b60d61a2380",
+      "ref": "test:tests/trace/b45/lane5-concurrency-choice-b.test.js#it(rowTitle('V5-12:434', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:435",
+      "lane": "lane5",
+      "textSha": "1f76fd4b9595c61f",
+      "ref": "test:tests/trace/b45/lane5-concurrency-choice-b.test.js#it(rowTitle('V5-12:435', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:436",
+      "lane": "lane5",
+      "textSha": "e497b7300fbc947d",
+      "ref": "test:tests/trace/b45/lane5-concurrency-choice-b.test.js#it(rowTitle('V5-12:436', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:437",
+      "lane": "lane6",
+      "textSha": "d7376e5779622fc3",
+      "ref": "test:tests/trace/b45/lane6-choice-repeat-a.test.js#it(rowTitle('V5-12:437', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:438",
+      "lane": "lane6",
+      "textSha": "272f258f4bc68fb8",
+      "ref": "test:tests/trace/b45/lane6-choice-repeat-a.test.js#it(rowTitle('V5-12:438', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:439",
+      "lane": "lane6",
+      "textSha": "c23e59ab330907ab",
+      "ref": "test:tests/trace/b45/lane6-choice-repeat-a.test.js#it(rowTitle('V5-12:439', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:440",
+      "lane": "lane6",
+      "textSha": "eebd239404b81a24",
+      "ref": "test:tests/trace/b45/lane6-choice-repeat-a.test.js#it(rowTitle('V5-12:440', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:392",
+      "lane": "lane6",
+      "textSha": "7f404229dac4f4f0",
+      "ref": "test:tests/trace/b45/lane6-choice-repeat-a.test.js#it(rowTitle('V5-12:392', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:393",
+      "lane": "lane6",
+      "textSha": "93f84e5610018671",
+      "ref": "test:tests/trace/b45/lane6-choice-repeat-a.test.js#it(rowTitle('V5-12:393', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:396",
+      "lane": "lane6",
+      "textSha": "38f9b98c5bc4e53a",
+      "ref": "test:tests/trace/b45/lane6-choice-repeat-a.test.js#it(rowTitle('V5-12:396', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:397",
+      "lane": "lane6",
+      "textSha": "850b6872d5afbd8a",
+      "ref": "test:tests/trace/b45/lane6-choice-repeat-a.test.js#it(rowTitle('V5-12:397', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:398",
+      "lane": "lane6",
+      "textSha": "b04faa10d8625d76",
+      "ref": "test:tests/trace/b45/lane6-choice-repeat-a.test.js#it(rowTitle('V5-12:398', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:399",
+      "lane": "lane6",
+      "textSha": "b615e4398ddecccc",
+      "ref": "test:tests/trace/b45/lane6-choice-repeat-a.test.js#it(rowTitle('V5-12:399', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:308",
+      "lane": "lane6",
+      "textSha": "c563da3b432be0f9",
+      "ref": "test:tests/trace/b45/lane6-profile-lean-b.test.js#it(rowTitle('V5-16:308', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:309",
+      "lane": "lane6",
+      "textSha": "719c29696fd0bc50",
+      "ref": "test:tests/trace/b45/lane6-profile-lean-b.test.js#it(rowTitle('V5-16:309', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:314",
+      "lane": "lane6",
+      "textSha": "dbef0122edd4fd50",
+      "ref": "test:tests/trace/b45/lane6-profile-lean-b.test.js#it(rowTitle('V5-16:314', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:315",
+      "lane": "lane6",
+      "textSha": "3621875bdfb01760",
+      "ref": "test:tests/trace/b45/lane6-profile-lean-b.test.js#it(rowTitle('V5-16:315', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-16:319",
+      "lane": "lane6",
+      "textSha": "16c4ff2861212483",
+      "ref": "test:tests/trace/b45/lane6-profile-lean-b.test.js#it(rowTitle('V5-16:319', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-13:437",
+      "lane": "lane6",
+      "textSha": "19940e2378d6e8cc",
+      "ref": "test:tests/trace/b45/lane6-profile-lean-b.test.js#it(rowTitle('V5-13:437', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-13:438",
+      "lane": "lane6",
+      "textSha": "3aa1018f0826f8ee",
+      "ref": "test:tests/trace/b45/lane6-profile-lean-b.test.js#it(rowTitle('V5-13:438', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-13:439",
+      "lane": "lane6",
+      "textSha": "a7757c23c7504f4e",
+      "ref": "test:tests/trace/b45/lane6-profile-lean-b.test.js#it(rowTitle('V5-13:439', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-13:440",
+      "lane": "lane6",
+      "textSha": "caffd236f0a92150",
+      "ref": "test:tests/trace/b45/lane6-profile-lean-b.test.js#it(rowTitle('V5-13:440', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-12:315",
+      "lane": "lane6",
+      "textSha": "fce1414e6baab496",
+      "ref": "test:tests/trace/b45/lane6-profile-lean-b.test.js#it(rowTitle('V5-12:315', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "outcome": "accepted"
+    },
+    {
+      "item": "V5-11:330",
+      "lane": "lane7",
+      "textSha": "12f21d3cec11115c",
+      "ref": "test:tests/trace/b45/lane7-runtime-update-a.test.js#it(rowTitle('V5-11:330', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "basis": "Published candidate: 5.2.83.",
+      "outcome": "accepted",
+      "publishedVersion": "5.2.83"
+    },
+    {
+      "item": "V5-11:331",
+      "lane": "lane7",
+      "textSha": "8e9822f019a73858",
+      "ref": "test:tests/trace/b45/lane7-runtime-update-a.test.js#it(rowTitle('V5-11:331', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "basis": "Published candidate: 5.2.83.",
+      "outcome": "accepted",
+      "publishedVersion": "5.2.83"
+    },
+    {
+      "item": "V5-11:332",
+      "lane": "lane7",
+      "textSha": "78c6f3c76db4868c",
+      "ref": "test:tests/trace/b45/lane7-runtime-update-a.test.js#it(rowTitle('V5-11:332', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "basis": "Published candidate: 5.2.83.",
+      "outcome": "accepted",
+      "publishedVersion": "5.2.83"
+    },
+    {
+      "item": "V5-11:333",
+      "lane": "lane7",
+      "textSha": "db788b15276d7d03",
+      "ref": "test:tests/trace/b45/lane7-runtime-update-a.test.js#it(rowTitle('V5-11:333', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "basis": "Published candidate: 5.2.83.",
+      "outcome": "accepted",
+      "publishedVersion": "5.2.83"
+    },
+    {
+      "item": "V5-11:334",
+      "lane": "lane7",
+      "textSha": "b2a8ca5a930f23d7",
+      "ref": "test:tests/trace/b45/lane7-runtime-update-a.test.js#it(rowTitle('V5-11:334', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "basis": "Published candidate: 5.2.83.",
+      "outcome": "accepted",
+      "publishedVersion": "5.2.83"
+    },
+    {
+      "item": "V5-11:335",
+      "lane": "lane7",
+      "textSha": "f0e14191d311de8c",
+      "ref": "test:tests/trace/b45/lane7-runtime-update-a.test.js#it(rowTitle('V5-11:335', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "basis": "Published candidate: 5.2.83.",
+      "outcome": "accepted",
+      "publishedVersion": "5.2.83"
+    },
+    {
+      "item": "V5-11:336",
+      "lane": "lane7",
+      "textSha": "0be1cc4cfddf35f8",
+      "ref": "test:tests/trace/b45/lane7-runtime-update-a.test.js#it(rowTitle('V5-11:336', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "basis": "Published candidate: 5.2.83.",
+      "outcome": "accepted",
+      "publishedVersion": "5.2.83"
+    },
+    {
+      "item": "V5-11:337",
+      "lane": "lane7",
+      "textSha": "a2eea7e50ba0bb99",
+      "ref": "test:tests/trace/b45/lane7-runtime-update-a.test.js#it(rowTitle('V5-11:337', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "basis": "Published candidate: 5.2.83.",
+      "outcome": "accepted",
+      "publishedVersion": "5.2.83"
+    },
+    {
+      "item": "V5-11:338",
+      "lane": "lane7",
+      "textSha": "65ca94ec1e1727f8",
+      "ref": "test:tests/trace/b45/lane7-runtime-update-a.test.js#it(rowTitle('V5-11:338', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "basis": "Published candidate: 5.2.83.",
+      "outcome": "accepted",
+      "publishedVersion": "5.2.83"
+    },
+    {
+      "item": "V5-11:339",
+      "lane": "lane7",
+      "textSha": "26ba119efda0e88a",
+      "ref": "test:tests/trace/b45/lane7-runtime-update-a.test.js#it(rowTitle('V5-11:339', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "basis": "Published candidate: 5.2.83.",
+      "outcome": "accepted",
+      "publishedVersion": "5.2.83"
+    },
+    {
+      "item": "V5-19:334",
+      "lane": "lane7",
+      "textSha": "9c78cd95ac9126c8",
+      "ref": "test:tests/trace/b45/lane7-support-truth-b.test.js#it(rowTitle('V5-19:334', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "basis": "Published candidate: 5.2.83.",
+      "outcome": "accepted",
+      "publishedVersion": "5.2.83"
+    },
+    {
+      "item": "V5-19:335",
+      "lane": "lane7",
+      "textSha": "ab1d80f305fc4a66",
+      "ref": "test:tests/trace/b45/lane7-support-truth-b.test.js#it(rowTitle('V5-19:335', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "basis": "Published candidate: 5.2.83.",
+      "outcome": "accepted",
+      "publishedVersion": "5.2.83"
+    },
+    {
+      "item": "V5-19:336",
+      "lane": "lane7",
+      "textSha": "36f215eab4fa9a92",
+      "ref": "test:tests/trace/b45/lane7-support-truth-b.test.js#it(rowTitle('V5-19:336', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "basis": "Published candidate: 5.2.83.",
+      "outcome": "accepted",
+      "publishedVersion": "5.2.83"
+    },
+    {
+      "item": "V5-19:337",
+      "lane": "lane7",
+      "textSha": "f6550255077a3c90",
+      "ref": "test:tests/trace/b45/lane7-support-truth-b.test.js#it(rowTitle('V5-19:337', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "basis": "Published candidate: 5.2.83.",
+      "outcome": "accepted",
+      "publishedVersion": "5.2.83"
+    },
+    {
+      "item": "V5-19:338",
+      "lane": "lane7",
+      "textSha": "17f7f5c6e4fff45a",
+      "ref": "test:tests/trace/b45/lane7-support-truth-b.test.js#it(rowTitle('V5-19:338', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "basis": "Published candidate: 5.2.83.",
+      "outcome": "accepted",
+      "publishedVersion": "5.2.83"
+    },
+    {
+      "item": "V5-19:339",
+      "lane": "lane7",
+      "textSha": "fddef260f993af07",
+      "ref": "test:tests/trace/b45/lane7-support-truth-b.test.js#it(rowTitle('V5-19:339', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "basis": "Published candidate: 5.2.83.",
+      "outcome": "accepted",
+      "publishedVersion": "5.2.83"
+    },
+    {
+      "item": "V5-19:340",
+      "lane": "lane7",
+      "textSha": "3d718a9aa79371c6",
+      "ref": "test:tests/trace/b45/lane7-support-truth-b.test.js#it(rowTitle('V5-19:340', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "basis": "Published candidate: 5.2.83.",
+      "outcome": "accepted",
+      "publishedVersion": "5.2.83"
+    },
+    {
+      "item": "V5-19:341",
+      "lane": "lane7",
+      "textSha": "c7bdcbda217734a4",
+      "ref": "test:tests/trace/b45/lane7-support-truth-b.test.js#it(rowTitle('V5-19:341', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "basis": "Published candidate: 5.2.83.",
+      "outcome": "accepted",
+      "publishedVersion": "5.2.83"
+    },
+    {
+      "item": "V5-19:343",
+      "lane": "lane7",
+      "textSha": "7274aba8c5432d7a",
+      "ref": "test:tests/trace/b45/lane7-support-truth-b.test.js#it(rowTitle('V5-19:343', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "basis": "Published candidate: 5.2.83.",
+      "outcome": "accepted",
+      "publishedVersion": "5.2.83"
+    },
+    {
+      "item": "V5-19:344",
+      "lane": "lane7",
+      "textSha": "303451577106cef3",
+      "ref": "test:tests/trace/b45/lane7-support-truth-b.test.js#it(rowTitle('V5-19:344', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "basis": "Published candidate: 5.2.83.",
+      "outcome": "accepted",
+      "publishedVersion": "5.2.83"
+    },
+    {
+      "item": "V5-11:340",
+      "lane": "lane8",
+      "textSha": "6f8289f1a2f3933d",
+      "ref": "test:tests/trace/b45/lane8-provenance-a.test.js#it(rowTitle('V5-11:340', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "basis": "Published candidate: 5.2.83.",
+      "outcome": "accepted",
+      "publishedVersion": "5.2.83"
+    },
+    {
+      "item": "V5-11:341",
+      "lane": "lane8",
+      "textSha": "667cb5a3e9abef85",
+      "ref": "test:tests/trace/b45/lane8-provenance-a.test.js#it(rowTitle('V5-11:341', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "basis": "Published candidate: 5.2.83.",
+      "outcome": "accepted",
+      "publishedVersion": "5.2.83"
+    },
+    {
+      "item": "V5-11:345",
+      "lane": "lane8",
+      "textSha": "67b0b804fc0ff9b5",
+      "ref": "test:tests/trace/b45/lane8-provenance-a.test.js#it(rowTitle('V5-11:345', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "basis": "Published candidate: 5.2.83.",
+      "outcome": "accepted",
+      "publishedVersion": "5.2.83"
+    },
+    {
+      "item": "V5-11:348",
+      "lane": "lane8",
+      "textSha": "5e28e42ac1ab9a0e",
+      "ref": "test:tests/trace/b45/lane8-provenance-a.test.js#it(rowTitle('V5-11:348', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "basis": "Published candidate: 5.2.83.",
+      "outcome": "accepted",
+      "publishedVersion": "5.2.83"
+    },
+    {
+      "item": "V5-11:349",
+      "lane": "lane8",
+      "textSha": "fb25cd5ec77242be",
+      "ref": "test:tests/trace/b45/lane8-provenance-a.test.js#it(rowTitle('V5-11:349', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "basis": "Published candidate: 5.2.83.",
+      "outcome": "accepted",
+      "publishedVersion": "5.2.83"
+    },
+    {
+      "item": "V5-11:350",
+      "lane": "lane8",
+      "textSha": "f0134f8d0fb071a1",
+      "ref": "test:tests/trace/b45/lane8-provenance-a.test.js#it(rowTitle('V5-11:350', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "basis": "Published candidate: 5.2.83.",
+      "outcome": "accepted",
+      "publishedVersion": "5.2.83"
+    },
+    {
+      "item": "V5-11:351",
+      "lane": "lane8",
+      "textSha": "eff0a297bdd453d2",
+      "ref": "test:tests/trace/b45/lane8-provenance-a.test.js#it(rowTitle('V5-11:351', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "basis": "Published candidate: 5.2.83.",
+      "outcome": "accepted",
+      "publishedVersion": "5.2.83"
+    },
+    {
+      "item": "V5-11:352",
+      "lane": "lane8",
+      "textSha": "9515d965473ba164",
+      "ref": "test:tests/trace/b45/lane8-provenance-a.test.js#it(rowTitle('V5-11:352', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "basis": "Published candidate: 5.2.83.",
+      "outcome": "accepted",
+      "publishedVersion": "5.2.83"
+    },
+    {
+      "item": "V5-11:353",
+      "lane": "lane8",
+      "textSha": "d8aee4295d4ce035",
+      "ref": "test:tests/trace/b45/lane8-provenance-a.test.js#it(rowTitle('V5-11:353', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "basis": "Published candidate: 5.2.83.",
+      "outcome": "accepted",
+      "publishedVersion": "5.2.83"
+    },
+    {
+      "item": "V5-11:354",
+      "lane": "lane8",
+      "textSha": "16892269178ad42e",
+      "ref": "test:tests/trace/b45/lane8-provenance-a.test.js#it(rowTitle('V5-11:354', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "basis": "Published candidate: 5.2.83.",
+      "outcome": "accepted",
+      "publishedVersion": "5.2.83"
+    },
+    {
+      "item": "V5-19:345",
+      "lane": "lane8",
+      "textSha": "e51f4b5dbd638851",
+      "ref": "test:tests/trace/b45/lane8-support-redaction-b.test.js#it(rowTitle('V5-19:345', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "basis": "Published candidate: 5.2.83.",
+      "outcome": "accepted",
+      "publishedVersion": "5.2.83"
+    },
+    {
+      "item": "V5-19:347",
+      "lane": "lane8",
+      "textSha": "f1a2f4ca5c07af33",
+      "ref": "test:tests/trace/b45/lane8-support-redaction-b.test.js#it(rowTitle('V5-19:347', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "basis": "Published candidate: 5.2.83.",
+      "outcome": "accepted",
+      "publishedVersion": "5.2.83"
+    },
+    {
+      "item": "V5-19:348",
+      "lane": "lane8",
+      "textSha": "eeab11f8b88058a2",
+      "ref": "test:tests/trace/b45/lane8-support-redaction-b.test.js#it(rowTitle('V5-19:348', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "basis": "Published candidate: 5.2.83.",
+      "outcome": "accepted",
+      "publishedVersion": "5.2.83"
+    },
+    {
+      "item": "V5-19:349",
+      "lane": "lane8",
+      "textSha": "4c06bec9011dc1e8",
+      "ref": "test:tests/trace/b45/lane8-support-redaction-b.test.js#it(rowTitle('V5-19:349', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "basis": "Published candidate: 5.2.83.",
+      "outcome": "accepted",
+      "publishedVersion": "5.2.83"
+    },
+    {
+      "item": "V5-19:350",
+      "lane": "lane8",
+      "textSha": "f249fe801d3b76fa",
+      "ref": "test:tests/trace/b45/lane8-support-redaction-b.test.js#it(rowTitle('V5-19:350', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "basis": "Published candidate: 5.2.83.",
+      "outcome": "accepted",
+      "publishedVersion": "5.2.83"
+    },
+    {
+      "item": "V5-19:351",
+      "lane": "lane8",
+      "textSha": "32db3386a37e383f",
+      "ref": "test:tests/trace/b45/lane8-support-redaction-b.test.js#it(rowTitle('V5-19:351', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "basis": "Published candidate: 5.2.83.",
+      "outcome": "accepted",
+      "publishedVersion": "5.2.83"
+    },
+    {
+      "item": "V5-19:352",
+      "lane": "lane8",
+      "textSha": "48c67161f363b29e",
+      "ref": "test:tests/trace/b45/lane8-support-redaction-b.test.js#it(rowTitle('V5-19:352', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "basis": "Published candidate: 5.2.83.",
+      "outcome": "accepted",
+      "publishedVersion": "5.2.83"
+    },
+    {
+      "item": "V5-19:353",
+      "lane": "lane8",
+      "textSha": "92dcee357a8b1886",
+      "ref": "test:tests/trace/b45/lane8-support-redaction-b.test.js#it(rowTitle('V5-19:353', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "basis": "Published candidate: 5.2.83.",
+      "outcome": "accepted",
+      "publishedVersion": "5.2.83"
+    },
+    {
+      "item": "V5-19:354",
+      "lane": "lane8",
+      "textSha": "63d844f50139a499",
+      "ref": "test:tests/trace/b45/lane8-support-redaction-b.test.js#it(rowTitle('V5-19:354', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "basis": "Published candidate: 5.2.83.",
+      "outcome": "accepted",
+      "publishedVersion": "5.2.83"
+    },
+    {
+      "item": "V5-19:355",
+      "lane": "lane8",
+      "textSha": "e42d01343afd20d8",
+      "ref": "test:tests/trace/b45/lane8-support-redaction-b.test.js#it(rowTitle('V5-19:355', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]",
+      "basis": "Published candidate: 5.2.83.",
+      "outcome": "accepted",
+      "publishedVersion": "5.2.83"
+    }
+  ]
+}

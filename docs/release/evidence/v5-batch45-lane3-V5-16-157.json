@@ -1,0 +1,35 @@
+{
+  "item": "V5-16:157",
+  "batch": "b45",
+  "lane": 3,
+  "class": "test",
+  "sentence": "Resolve exactly where required validation for canonical transition and cleanup should happen before a downstream effect.",
+  "textSha16": "a78c9e0eaa9ad873",
+  "commit": "af0530692eaceadc61d83593a2fbd80a5a2f3ddf",
+  "recordedAt": "2026-12-21T16:24:11.402Z",
+  "host": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v22.22.1",
+    "cpus": 10,
+    "osRelease": "24.2.0"
+  },
+  "drive": "validation-before-transition + concurrent install cleanup",
+  "skips": {
+    "proto": "protocol-mismatch",
+    "checksum": "checksum-mismatch",
+    "missingKey": "prebuild-missing",
+    "disabled": "disabled",
+    "invalidRoot": "package-root-invalid",
+    "missingRoot": "package-root-missing",
+    "unsupported": "unsupported-platform"
+  },
+  "concurrent": {
+    "statuses": [
+      "installed",
+      "installed"
+    ],
+    "leftovers": 0
+  },
+  "finalShaMatch": true
+}

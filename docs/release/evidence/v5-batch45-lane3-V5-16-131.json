@@ -1,0 +1,34 @@
+{
+  "item": "V5-16:131",
+  "batch": "b45",
+  "lane": 3,
+  "class": "test",
+  "sentence": "Identify dependencies that must be resolved before existing native topology, prebuilt CLI, and Node-API can safely perform the intended effect.",
+  "textSha16": "0773dca654d5b778",
+  "commit": "af0530692eaceadc61d83593a2fbd80a5a2f3ddf",
+  "recordedAt": "2026-12-21T16:24:09.875Z",
+  "host": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v22.22.1",
+    "cpus": 10,
+    "osRelease": "24.2.0"
+  },
+  "drive": "installNativePrebuild dependency gate matrix",
+  "gates": {
+    "proto": "protocol-mismatch",
+    "checksum": "checksum-mismatch",
+    "missingKey": "prebuild-missing",
+    "disabled": "disabled",
+    "invalidRoot": "package-root-invalid",
+    "missingRoot": "package-root-missing",
+    "unsupported": "unsupported-platform"
+  },
+  "install": {
+    "status": "installed",
+    "key": "darwin-arm64",
+    "ms1": 1.8,
+    "ms2": 0.8
+  },
+  "hostKey": "darwin-arm64"
+}

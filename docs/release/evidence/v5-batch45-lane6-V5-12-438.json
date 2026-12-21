@@ -1,0 +1,29 @@
+{
+  "row": "V5-12:438",
+  "batch": "b45",
+  "lane": 6,
+  "class": "measure",
+  "sentence": "Include preserved relevant behavior in the verification of optimization choice and owner report.",
+  "textSha16": "272f258f4bc68fb8",
+  "evidenceRef": "tests/trace/b45/helpers-lane6.js",
+  "recordedAt": "2026-12-21T16:26:35.520Z",
+  "preservedBehavior": {
+    "jsSideMeasured": true,
+    "parityIdenticalBoth": true,
+    "loaderDisabledFallback": true,
+    "jsWallSamplesFinite": true,
+    "suiteRunsPass": true,
+    "benchJsChildCount": 9,
+    "hotPathJsCount": 9,
+    "disabledResolution": {
+      "ok": false,
+      "reason": "disabled"
+    }
+  },
+  "verificationIncludes": {
+    "chosen": "native-ukit-native-discover",
+    "chosenEligible": true,
+    "chosenTotalMs": 19.11,
+    "parityIdenticalBoth": true
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "row": "V5-16:314",
+  "batch": "b45",
+  "lane": 6,
+  "class": "measure",
+  "sentence": "Reevaluate measured bottleneck beyond isolated microbenchmark if material inputs change before final integration.",
+  "textSha16": "dbef0122edd4fd50",
+  "evidenceRef": "tests/trace/b45/helpers-lane6.js",
+  "recordedAt": "2026-12-21T16:26:35.418Z",
+  "reevaluation": {
+    "inputFixture": "tests/fixtures/native-parity",
+    "count": 10,
+    "discoverMs": 10.92,
+    "peakRssBytes": 53133312,
+    "materiallyDifferent": true
+  },
+  "partition": {
+    "excluded": {
+      "operationRef": "b45-lane6-js-alt-fixture-child (real JS discovery over tests/fixtures/native-parity, the fixture root)",
+      "rationale": "materially different workload: inputFixture"
+    },
+    "reevaluatedClaim": {
+      "status": "open",
+      "prerequisite": "workload differs"
+    }
+  },
+  "environment": {
+    "beforeFreeMb": 9646,
+    "afterFreeMb": 9645,
+    "changes": []
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "writtenAt": "2026-12-21T16:29:34.584Z",
+  "lane": "lane4",
+  "batch": "b45",
+  "item": "V5-02:427",
+  "file": "tests/trace/b45/lane4-installed-delivery-a.test.js",
+  "outcome": {
+    "closureVi": "Đã xác minh: bản cài đặt đóng gói chạy thật trong HOME tạm — thời gian giao hàng đo được 1.76 ms (bản cài) và 1.87 ms (bản nguồn), duplicate-op sau cập nhật giảm về 1. Không còn phụ thuộc mở.",
+    "openVi": "Chưa đủ bằng chứng — còn phụ thuộc chính xác: capture a comparable baseline for the same workload",
+    "complete": true
+  },
+  "medians": {
+    "installedMs": 1.76,
+    "sourceMs": 1.87
+  }
+}

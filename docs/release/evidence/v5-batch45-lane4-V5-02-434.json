@@ -1,0 +1,15 @@
+{
+  "writtenAt": "2026-12-21T16:29:34.597Z",
+  "lane": "lane4",
+  "batch": "b45",
+  "item": "V5-02:434",
+  "file": "tests/trace/b45/lane4-installed-delivery-a.test.js",
+  "reproduce": {
+    "devPct": 3.4,
+    "reproduced": true,
+    "recordedAt": 1797870573399,
+    "rerunAt": 1797870573473,
+    "replayMs": 1.82
+  },
+  "wrongHostReason": "rerun is not on the same host and configuration"
+}

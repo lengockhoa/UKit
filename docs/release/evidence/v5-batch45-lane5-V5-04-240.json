@@ -1,0 +1,30 @@
+{
+  "row": "V5-04:240",
+  "batch": "b45",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Keep an exact recovery or fallback condition for a material failure of comparable concurrency measurement.",
+  "textSha16": "e19b8e15dbb9a782",
+  "evidenceRef": "tests/trace/b45/helpers-lane5.js",
+  "recordedAt": "2026-12-21T16:29:39.168Z",
+  "commit": "af0530692eaceadc61d83593a2fbd80a5a2f3ddf",
+  "recovery": {
+    "materialFailure": {
+      "cmd": "node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/.claude/ukit/index/test-batches.mjs run --root /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/tb-fail-zNGQr6 --framework pytest --workers 1 --json",
+      "exitCode": 1,
+      "expectedExit": 1,
+      "verdict": "FAIL",
+      "namedFailingFile": "tests/test_mod_broken.py",
+      "receipt": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/tb-fail-zNGQr6/.ukit/storage/test-batches/runs/run-2026-12-21T16-29-37-397Z/summary.json"
+    },
+    "fallbackCondition": "repair the named failing file, then re-run the suite through the same entry point; a repaired rerun must exit PASS before the measurement may be used again",
+    "recovery": {
+      "cmd": "node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/.claude/ukit/index/test-batches.mjs run --root /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/tb-fail-zNGQr6 --framework pytest --workers 1 --json",
+      "exitCode": 0,
+      "expectedExit": 0,
+      "verdict": "PASS",
+      "repairedFileReran": true
+    }
+  },
+  "drive": "[V5-b45-lane5:V5-04:240] \"Keep an exact recovery or fallback condition for a material failure of comparable concurrency measurement.\" — driven: exercise the exact recovery condition for a material failure — a real run with a genuinely failing pytest file exits with the shipped FAIL exit code, names the broken file in its receipt, the file is repaired, the rerun through the same entry point exits with the shipped PASS exit code and the repaired file re-ran and passed, with the fallback condition recorded verbatim"
+}

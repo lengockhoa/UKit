@@ -1,0 +1,16 @@
+{
+  "writtenAt": "2026-12-21T16:29:34.551Z",
+  "lane": "lane4",
+  "batch": "b45",
+  "item": "V5-02:438",
+  "file": "tests/trace/b45/lane4-owner-turns-b.test.js",
+  "bytesEqual": {
+    "gate": true,
+    "feedback": true
+  },
+  "gateParity": {
+    "digest": "b6632efab76bbbe40023033367e68b39282a25c36784abed5f6156ee4c9eaadc",
+    "median": 11
+  },
+  "counterParity": 2
+}

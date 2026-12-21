@@ -1,0 +1,42 @@
+{
+  "lane": 7,
+  "item": "V5-11:333",
+  "itemId": "V5-11:333",
+  "sentence": "Match the behavior of package contents and installed adapters to its baseline where compatibility or measured improvement is claimed.",
+  "textSha16": "db788b15276d7d03",
+  "publishedVersion": "5.2.83",
+  "poolStamp": "5.2.83",
+  "recordedAt": "2026-12-21T16:15:57.266Z",
+  "drive": "contentsBaselineDrive",
+  "pinned": "5.2.83",
+  "inventoryMatch": true,
+  "installedCount": 934,
+  "distFileCount": 934,
+  "adaptersPresent": [
+    "routeAdapter.js",
+    "contextAdapter.js",
+    "decisionAdapter.js",
+    "hookTelemetryAdapter.js",
+    "common.js",
+    "ingest.js"
+  ],
+  "behaviorMatch": true,
+  "behaviors": [
+    {
+      "records": 4,
+      "readGaps": 0,
+      "tracesTotal": 2,
+      "timelineTraces": 2,
+      "traceIds": [],
+      "receipts": []
+    },
+    {
+      "records": 4,
+      "readGaps": 0,
+      "tracesTotal": 2,
+      "timelineTraces": 2,
+      "traceIds": [],
+      "receipts": []
+    }
+  ]
+}

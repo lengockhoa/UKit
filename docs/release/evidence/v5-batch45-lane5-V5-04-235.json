@@ -1,0 +1,49 @@
+{
+  "row": "V5-04:235",
+  "batch": "b45",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Scope comparable concurrency measurement to the smallest actual code or configuration change that fulfills its acceptance contract.",
+  "textSha16": "1599fd4382c458aa",
+  "evidenceRef": "tests/trace/b45/helpers-lane5.js",
+  "recordedAt": "2026-12-21T16:29:39.698Z",
+  "commit": "af0530692eaceadc61d83593a2fbd80a5a2f3ddf",
+  "workload": {
+    "command": "node classify-<impl>.mjs --fixture <80-file tree> --out <receipt>",
+    "testScope": "temp fixture tree (80 files, 4 groups)",
+    "inputFixture": "../../../../../../../../var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/opt-fixture-pCR4qv (80 generated files)",
+    "outputObligations": [
+      "classification receipt identical to the independent expectation"
+    ]
+  },
+  "fair": {
+    "fair": true,
+    "reasons": []
+  },
+  "medians": {
+    "v1Ms": 24.3,
+    "v2Ms": 22.63,
+    "stubWallMs": 18.78
+  },
+  "variability": {
+    "v1": {
+      "n": 3,
+      "median": 24.3,
+      "min": 23.77,
+      "max": 24.63,
+      "spreadPct": 3.5,
+      "status": "stable",
+      "prerequisite": null
+    },
+    "v2": {
+      "n": 3,
+      "median": 22.63,
+      "min": 21.98,
+      "max": 22.69,
+      "spreadPct": 3.1,
+      "status": "stable",
+      "prerequisite": null
+    }
+  },
+  "drive": "[V5-b45-lane5:V5-04:235] \"Scope comparable concurrency measurement to the smallest actual code or configuration change that fulfills its acceptance contract.\" — driven: scope the concurrency comparison to the smallest actual change that fulfills the acceptance contract — both sides run the identical fixture, command shape, selected checks (classify-receipt + no-input-mutation) and host, and differ only in the classify impl script (distinct sha256 fingerprints), which fairComparison accepts as fair while the recorded fingerprints keep the change minimal and auditable"
+}

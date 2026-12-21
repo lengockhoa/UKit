@@ -1,0 +1,50 @@
+{
+  "row": "V5-12:397",
+  "batch": "b45",
+  "lane": 6,
+  "class": "measure",
+  "sentence": "Record any genuinely inapplicable case for measurement hygiene and variability with its actual scope condition.",
+  "textSha16": "850b6872d5afbd8a",
+  "evidenceRef": "tests/trace/b45/helpers-lane6.js",
+  "recordedAt": "2026-12-21T16:26:35.521Z",
+  "inapplicable": {
+    "emptyVariability": {
+      "n": 0,
+      "median": "UNKNOWN",
+      "spreadPct": "UNKNOWN",
+      "status": "unobserved",
+      "prerequisite": "record at least two runs"
+    },
+    "singleSampleVariability": {
+      "n": 1,
+      "median": 331.67,
+      "spreadPct": "UNKNOWN",
+      "status": "single-sample",
+      "prerequisite": "repeat the run to observe variability"
+    },
+    "nativeIndexOps": "N/A (no index op)",
+    "nativeQueryOps": "N/A (no query op)",
+    "scopeCaveat": "Native binary exposes discover/hash/grep/strip/impact only: no outline/symbol/query op, so cold-index/incremental/query numbers exist for JS only.",
+    "unsupportedPlatform": {
+      "refusal": {
+        "status": "skipped",
+        "reason": "unsupported-platform"
+      },
+      "resolvedKey": null
+    }
+  },
+  "supportedScope": {
+    "hostKey": "darwin-arm64",
+    "targets": [
+      "darwin-arm64",
+      "darwin-x64",
+      "linux-x64-gnu",
+      "linux-arm64-gnu",
+      "linux-x64-musl",
+      "linux-arm64-musl",
+      "win32-x64",
+      "win32-arm64"
+    ],
+    "protocol": 1
+  }
+}

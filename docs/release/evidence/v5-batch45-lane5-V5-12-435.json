@@ -1,0 +1,79 @@
+{
+  "row": "V5-12:435",
+  "batch": "b45",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Compare any reported time or resource effect for optimization choice and owner report against an equivalent representative workload.",
+  "textSha16": "1f76fd4b9595c61f",
+  "evidenceRef": "tests/trace/b45/helpers-lane5.js",
+  "recordedAt": "2026-12-21T16:29:39.194Z",
+  "commit": "af0530692eaceadc61d83593a2fbd80a5a2f3ddf",
+  "fair": {
+    "fair": true,
+    "reasons": []
+  },
+  "medians": {
+    "v1Ms": 24.67,
+    "v2Ms": 28.96,
+    "stubWallMs": 37.23
+  },
+  "variability": {
+    "v1": {
+      "n": 3,
+      "median": 24.67,
+      "min": 24.59,
+      "max": 26.25,
+      "spreadPct": 6.7,
+      "status": "stable",
+      "prerequisite": null
+    },
+    "v2": {
+      "n": 3,
+      "median": 28.96,
+      "min": 28.04,
+      "max": 37.95,
+      "spreadPct": 34.2,
+      "status": "noisy",
+      "prerequisite": null
+    }
+  },
+  "resourceGate": {
+    "status": "measured",
+    "gate": "resource-usage",
+    "claim": "read-once vs double-read classify resource usage captured in each side own process",
+    "metrics": [
+      {
+        "metric": "peakRssBytes",
+        "baseline": 47104000,
+        "candidate": 47677440,
+        "deltaPct": 1.2,
+        "direction": "higher"
+      },
+      {
+        "metric": "cpuUserMs",
+        "baseline": 17.744,
+        "candidate": 19.97,
+        "deltaPct": 12.5,
+        "direction": "higher"
+      },
+      {
+        "metric": "cpuSystemMs",
+        "baseline": 5.387,
+        "candidate": 6.136,
+        "deltaPct": 13.9,
+        "direction": "higher"
+      }
+    ],
+    "baselineRef": "node /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/opt-children-v7CwPo/classify-v1.mjs --impl v1 --fixture /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/opt-fixture-A5OsGp --out /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/opt-out-v1-R8aoYP/receipt.json",
+    "candidateRef": "node /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/opt-children-v7CwPo/classify-v2.mjs --impl v2 --fixture /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/opt-fixture-A5OsGp --out /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/opt-out-v2-Nzmypc/receipt.json"
+  },
+  "selfCapture": {
+    "kind": "resource-usage",
+    "peakRssBytes": 68534272,
+    "cpuUserMs": 139.019,
+    "cpuSystemMs": 94.207,
+    "operationRef": "b45 lane5 test-worker process (node v22.22.1, pid 37739)"
+  },
+  "comparisonComplete": true,
+  "drive": "[V5-b45-lane5:V5-12:435] \"Compare any reported time or resource effect for optimization choice and owner report against an equivalent representative workload.\" — driven: compare the reported time and resource effects against an equivalent representative workload — fairComparison accepts the 3+3 real child runs at the identical 80-file workload, the medians are real measured numbers, the resource-usage gate is measured on both sides from each child own process.resourceUsage() (peak RSS + CPU times) with operation refs, the shipped captureResource is driven on the measuring process itself, and the comparison record is complete"
+}

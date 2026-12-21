@@ -1,0 +1,24 @@
+{
+  "lane": 7,
+  "item": "V5-11:336",
+  "itemId": "V5-11:336",
+  "sentence": "Use the ordinary installed path for clean managed runtime and prebuilt matrix where source-level tests would miss packaging or adapter behavior.",
+  "textSha16": "0be1cc4cfddf35f8",
+  "publishedVersion": "5.2.83",
+  "poolStamp": "5.2.83",
+  "recordedAt": "2026-12-21T16:16:03.707Z",
+  "drive": "exactInstallDrive + updateRouteDrive",
+  "pinned": {
+    "installed": "5.2.83",
+    "registry": "5.2.83",
+    "exact": true
+  },
+  "route": {
+    "predecessor": "5.2.82",
+    "landed": "5.2.83",
+    "updateMs": 1577,
+    "baselineMatch": true,
+    "resumeTail": "name/version were verified\n[UKit] Codex advisor: not installed here — nothing to refresh (`ukit advisor install` adds it)\n[UKit] Update complete — UKit 5.2.83. Skipped project refresh (--no-install).\n"
+  },
+  "ledgerStatus": "partial"
+}

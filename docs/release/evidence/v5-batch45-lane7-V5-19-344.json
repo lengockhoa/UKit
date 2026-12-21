@@ -1,0 +1,77 @@
+{
+  "lane": 7,
+  "item": "V5-19:344",
+  "itemId": "V5-19:344",
+  "sentence": "Exercise an unauthorized cross-task lookup.",
+  "textSha16": "303451577106cef3",
+  "publishedVersion": "5.2.83",
+  "poolStamp": "5.2.83",
+  "recordedAt": "2026-12-21T16:15:53.754Z",
+  "drive": "crossTaskDrive",
+  "typedDenials": {
+    "unauthorized": true,
+    "cross_run": true,
+    "redacted": true,
+    "path_escape": true,
+    "missing": true
+  },
+  "authorized": {
+    "ok": true,
+    "sha256": "74178a386f861d8760d2e0c7ce8006ff8f15ae11850f053e2bd8e9880fcde4a7",
+    "bytesMatch": true
+  },
+  "probes": [
+    {
+      "name": "no-caller-identity",
+      "verdict": {
+        "status": "unavailable",
+        "reason": "unauthorized"
+      }
+    },
+    {
+      "name": "cross-run-ref",
+      "verdict": {
+        "status": "unavailable",
+        "reason": "cross_run"
+      }
+    },
+    {
+      "name": "sensitive-for-non-owner",
+      "verdict": {
+        "status": "unavailable",
+        "reason": "redacted"
+      }
+    },
+    {
+      "name": "path-escape",
+      "verdict": {
+        "status": "unavailable",
+        "reason": "path_escape"
+      }
+    },
+    {
+      "name": "missing-artifact",
+      "verdict": {
+        "status": "unavailable",
+        "reason": "missing"
+      }
+    },
+    {
+      "name": "authorized-owner",
+      "verdict": {
+        "ok": true,
+        "sha256": "74178a386f861d8760d2e0c7ce8006ff8f15ae11850f053e2bd8e9880fcde4a7",
+        "bytes": "b45 lane7 cross-run probe payload\n"
+      }
+    },
+    {
+      "name": "sensitive-for-owner",
+      "verdict": {
+        "ok": true,
+        "sha256": "74178a386f861d8760d2e0c7ce8006ff8f15ae11850f053e2bd8e9880fcde4a7",
+        "bytes": "b45 lane7 cross-run probe payload\n"
+      }
+    }
+  ],
+  "ledgerStatus": "partial"
+}

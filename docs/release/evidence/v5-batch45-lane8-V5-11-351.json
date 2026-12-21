@@ -1,0 +1,20 @@
+{
+  "lane": 8,
+  "batch": "b45",
+  "itemId": "V5-11:351",
+  "sentence": "Record any genuinely inapplicable case for exact release candidate with its actual scope condition.",
+  "textSha16": "eff0a297bdd453d2",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-21T16:32:48.101Z",
+  "class": "live",
+  "drive": "live registry probe of an unpublished version (real E404 recorded)",
+  "requirementEstablished": "the genuinely inapplicable case is recorded with its actual scope condition",
+  "observed": {
+    "probeVersion": "999.0.0-b45-inapplicable-probe",
+    "exitStatus": 1,
+    "errorSignal": {},
+    "publishedComparison": "5.2.83"
+  },
+  "scopeCondition": "no published artifact exists for @ngockhoale/ukit@999.0.0-b45-inapplicable-probe (registry E404) — exact-candidate verification applies only to published registry versions, so this case is inapplicable by absence, not by pass/fail",
+  "remainingDependency": "none — the probe ran against the live registry"
+}
