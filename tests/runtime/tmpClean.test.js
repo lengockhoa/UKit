@@ -1,5 +1,5 @@
 // UKit leaves nothing in the OS temp folder: ownership, idle time, live use, links, read-only trees, the guard's allowance
-// and the hook that drives them. Plan: 32 cases, one fake temp folder per case (never the real one), removed in afterEach.
+// and the hook that drives them. Plan: 33 cases, one fake temp folder per case (never the real one), removed in afterEach.
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -121,6 +121,9 @@ describe('what is cleaned', () => {
     put('m/deep/vol/data'); const p = path.join(base, 'm');
     expect(tmp.holds(p, base, [base], [path.join(p, 'deep/vol')])).toBe('keep'); expect(tmp.holds(p, base, [base], [p])).toBe('keep'); expect(tmp.holds(p, base, [base], [`${p}x`, base])).toBe(null);
     if (!WIN && fs.lstatSync('/dev').dev !== fs.lstatSync('/').dev) expect(tmp.holds('/dev', '/', ['/'], [])).toBe('keep'); // a real other device
+  });
+  it('a process id is read from a name only where a program would write one', () => {
+    expect(['uve-req-Ab12Cd', 'claude-d50d-cwd', 'job-1766000000000', 'probe-9.log', 'x-12.sock', 'vim4321', 'a.77.b'].map(tmp.pidsIn)).toEqual([[], [], [], [], [12], [4321], [77]]);
   });
   it('a process list cut short by a timeout or by its size counts as missing; an exit code alone does not', async () => {
     const node = (code, ms = 20_000) => tmp.run(process.execPath, ['-e', code], ms);

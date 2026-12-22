@@ -174,8 +174,10 @@ function lastTouched(p, floor) {
 }
 
 const alive = (pid) => { if (!(pid > 1)) return false; try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
+/** Process ids in a name: 4 to 7 digits, or 2 and 3 when they stand alone. The 12 in a random `Ab12Cd` is none (low ids always run on Linux). */
+export const pidsIn = (name) => (name.match(/(?<!\d)\d{4,7}(?!\d)|(?<![A-Za-z0-9])\d{2,3}(?![A-Za-z0-9])/g) ?? []).map(Number);
 /** Programs often put their process id in the name: such an entry stays as long as that program runs. */
-const namesLivePid = (p) => (path.basename(p).match(/(?<!\d)\d{2,7}(?!\d)/g) ?? []).some((n) => alive(Number(n)));
+const namesLivePid = (p) => pidsIn(path.basename(p)).some(alive);
 /**
  * May an entry of unknown origin go? It must be this user's, on this volume and idle: `ms` normally, 3 days when it holds
  * no data, 10 days when there is a git repository in it. A worktree of a repository outside the temp folder never goes.
