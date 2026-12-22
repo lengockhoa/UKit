@@ -1,0 +1,231 @@
+{
+ "kind": "uve-rollback-installed",
+ "schema": 1,
+ "date": "2026-12-22T15:09:36.272Z",
+ "command": "node scripts/e2e/v5-uve-rollback-installed.mjs --previous latest",
+ "platform": "darwin-arm64",
+ "node": "v22.22.1",
+ "candidate": {
+  "commit": "31237beda4c5ab5c77d8cdbe6cf0c28bd8535294",
+  "version": "ukit 5.2.84",
+  "integrity": "sha512-U/bonkE/QWYQl0bPGmDPJd+/bG3dkIfXK0sVPTuSNwG1ABWMvS3I0fECpcTsRSQboUIMB/RscLErIbvVAfP8Ow=="
+ },
+ "previous": {
+  "version": "ukit 5.2.83",
+  "source": "npm registry"
+ },
+ "steps": [
+  {
+   "step": 1,
+   "side": "previous",
+   "version": "ukit 5.2.83",
+   "install": {
+    "exit": 0,
+    "tail": "\u001b[1;31m[UKit] The typed-decision features will report 'unavailable' and fall back to deterministic rules (no request is sent; Claude credentials are never reused).\u001b[0m\n\u001b[1;31m[UKit] Set it with:  ukit decision --base-url https://openai.unicjsc.com --key <YOUR_KEY>\u001b[0m\n\u001b[1;31m[UKit] Or edit ~/.ukit/storage/gatewayDecision.json -> UKIT_DECISION_API_KEY, or export UKIT_DECISION_API_KEY=<key>.\u001b[0m"
+   },
+   "engineIsThisVersion": true,
+   "engineSha256": "a32a2e26babdfe201a1c4cbb6b1c06959cbc426cc03b0273d9648ec5829268f2",
+   "stateFilesBefore": 0,
+   "stateFilesAfter": 17,
+   "green": {
+    "exit": 0,
+    "verdict": "PASS",
+    "failed": null,
+    "reused": "Valid reusable evidence: 0",
+    "namesDefect": false,
+    "crashed": false,
+    "ms": 6081,
+    "tail": "Gate closed: running the full set; would have skipped 0 unaffected test(s)\n[test-batches] PASS\n[test-batches] batch 1/1: 10 results, 3 s"
+   },
+   "again": {
+    "exit": 0,
+    "verdict": "PASS",
+    "failed": null,
+    "reused": "Valid reusable evidence: 0",
+    "namesDefect": false,
+    "crashed": false,
+    "ms": 3309,
+    "tail": "Gate closed: running the full set; would have skipped 10 unaffected test(s)\n[test-batches] PASS\n[test-batches] batch 1/1: 10 results, 2 s"
+   },
+   "red": {
+    "exit": 1,
+    "verdict": "FAIL",
+    "failed": null,
+    "reused": "Valid reusable evidence: 0",
+    "namesDefect": true,
+    "crashed": false,
+    "ms": 4507,
+    "tail": "Gate closed: running the full set; would have skipped 0 unaffected test(s)\n[test-batches] FAIL: 10 problem(s): tests/manday.test.js (failed), tests/capacity.test.js (failed), tests/invoice.test.js (failed), tests/payroll.test.js (failed), tests/colour.test.js (invalid-batch-exit)\n[test-batches] batch 1/1: 10 results, 3 s"
+   },
+   "back": {
+    "exit": 0,
+    "verdict": "PASS",
+    "failed": null,
+    "reused": "Valid reusable evidence: 0",
+    "namesDefect": false,
+    "crashed": false,
+    "ms": 4282,
+    "tail": "Gate closed: running the full set; would have skipped 10 unaffected test(s)\n[test-batches] PASS\n[test-batches] batch 1/1: 10 results, 2 s"
+   }
+  },
+  {
+   "step": 2,
+   "side": "candidate",
+   "version": "ukit 5.2.84",
+   "install": {
+    "exit": 0,
+    "tail": "\u001b[1;31m[UKit] The typed-decision features will report 'unavailable' and fall back to deterministic rules (no request is sent; Claude credentials are never reused).\u001b[0m\n\u001b[1;31m[UKit] Set it with:  ukit decision --base-url https://openai.unicjsc.com --key <YOUR_KEY>\u001b[0m\n\u001b[1;31m[UKit] Or edit ~/.ukit/storage/gatewayDecision.json -> UKIT_DECISION_API_KEY, or export UKIT_DECISION_API_KEY=<key>.\u001b[0m"
+   },
+   "engineIsThisVersion": true,
+   "engineSha256": "64ea67d08e1dff26f4020d49951ac1160cd6a1b9798669ffd4c24458bebdc32b",
+   "stateFilesBefore": 17,
+   "stateFilesAfter": 21,
+   "green": {
+    "exit": 0,
+    "verdict": "PASS",
+    "failed": "Failed: 0",
+    "reused": "Valid reusable evidence: 0",
+    "namesDefect": false,
+    "crashed": false,
+    "ms": 4495,
+    "tail": "Savings: not measured\n[test-batches] PASS\n[test-batches] batch 1/1: 10 results, 2 s"
+   },
+   "again": {
+    "exit": 0,
+    "verdict": "PASS",
+    "failed": "Failed: 0",
+    "reused": "Valid reusable evidence: 0",
+    "namesDefect": false,
+    "crashed": false,
+    "ms": 3230,
+    "tail": "Savings: not measured\n[test-batches] PASS\n[test-batches] batch 1/1: 10 results, 2 s"
+   },
+   "red": {
+    "exit": 1,
+    "verdict": "FAIL",
+    "failed": "Failed: 4",
+    "reused": "Valid reusable evidence: 0",
+    "namesDefect": true,
+    "crashed": false,
+    "ms": 3673,
+    "tail": "Savings: not measured\n[test-batches] FAIL: 10 problem(s): tests/manday.test.js (failed), tests/capacity.test.js (failed), tests/invoice.test.js (failed), tests/payroll.test.js (failed), tests/colour.test.js (invalid-batch-exit)\n[test-batches] batch 1/1: 10 results, 2 s"
+   },
+   "back": {
+    "exit": 0,
+    "verdict": "PASS",
+    "failed": "Failed: 0",
+    "reused": "Valid reusable evidence: 0",
+    "namesDefect": false,
+    "crashed": false,
+    "ms": 4167,
+    "tail": "Savings: not measured\n[test-batches] PASS\n[test-batches] batch 1/1: 10 results, 2 s"
+   }
+  },
+  {
+   "step": 3,
+   "side": "previous",
+   "version": "ukit 5.2.83",
+   "install": {
+    "exit": 0,
+    "tail": "\u001b[1;31m[UKit] The typed-decision features will report 'unavailable' and fall back to deterministic rules (no request is sent; Claude credentials are never reused).\u001b[0m\n\u001b[1;31m[UKit] Set it with:  ukit decision --base-url https://openai.unicjsc.com --key <YOUR_KEY>\u001b[0m\n\u001b[1;31m[UKit] Or edit ~/.ukit/storage/gatewayDecision.json -> UKIT_DECISION_API_KEY, or export UKIT_DECISION_API_KEY=<key>.\u001b[0m"
+   },
+   "engineIsThisVersion": true,
+   "engineSha256": "a32a2e26babdfe201a1c4cbb6b1c06959cbc426cc03b0273d9648ec5829268f2",
+   "stateFilesBefore": 21,
+   "stateFilesAfter": 21,
+   "green": {
+    "exit": 0,
+    "verdict": "PASS",
+    "failed": null,
+    "reused": "Valid reusable evidence: 0",
+    "namesDefect": false,
+    "crashed": false,
+    "ms": 5429,
+    "tail": "Gate closed: running the full set; would have skipped 10 unaffected test(s)\n[test-batches] PASS\n[test-batches] batch 1/1: 10 results, 3 s"
+   },
+   "again": {
+    "exit": 0,
+    "verdict": "PASS",
+    "failed": null,
+    "reused": "Valid reusable evidence: 0",
+    "namesDefect": false,
+    "crashed": false,
+    "ms": 5720,
+    "tail": "Gate closed: running the full set; would have skipped 10 unaffected test(s)\n[test-batches] PASS\n[test-batches] batch 1/1: 10 results, 3 s"
+   },
+   "red": {
+    "exit": 1,
+    "verdict": "FAIL",
+    "failed": null,
+    "reused": "Valid reusable evidence: 0",
+    "namesDefect": true,
+    "crashed": false,
+    "ms": 6375,
+    "tail": "Gate closed: running the full set; would have skipped 0 unaffected test(s)\n[test-batches] FAIL: 10 problem(s): tests/manday.test.js (failed), tests/capacity.test.js (failed), tests/invoice.test.js (failed), tests/payroll.test.js (failed), tests/colour.test.js (invalid-batch-exit)\n[test-batches] batch 1/1: 10 results, 3 s"
+   },
+   "back": {
+    "exit": 0,
+    "verdict": "PASS",
+    "failed": null,
+    "reused": "Valid reusable evidence: 0",
+    "namesDefect": false,
+    "crashed": false,
+    "ms": 4833,
+    "tail": "Gate closed: running the full set; would have skipped 10 unaffected test(s)\n[test-batches] PASS\n[test-batches] batch 1/1: 10 results, 3 s"
+   }
+  },
+  {
+   "step": 4,
+   "side": "candidate",
+   "version": "ukit 5.2.84",
+   "install": {
+    "exit": 0,
+    "tail": "\u001b[1;31m[UKit] The typed-decision features will report 'unavailable' and fall back to deterministic rules (no request is sent; Claude credentials are never reused).\u001b[0m\n\u001b[1;31m[UKit] Set it with:  ukit decision --base-url https://openai.unicjsc.com --key <YOUR_KEY>\u001b[0m\n\u001b[1;31m[UKit] Or edit ~/.ukit/storage/gatewayDecision.json -> UKIT_DECISION_API_KEY, or export UKIT_DECISION_API_KEY=<key>.\u001b[0m"
+   },
+   "engineIsThisVersion": true,
+   "engineSha256": "64ea67d08e1dff26f4020d49951ac1160cd6a1b9798669ffd4c24458bebdc32b",
+   "stateFilesBefore": 21,
+   "stateFilesAfter": 21,
+   "green": {
+    "exit": 0,
+    "verdict": "PASS",
+    "failed": "Failed: 0",
+    "reused": "Valid reusable evidence: 0",
+    "namesDefect": false,
+    "crashed": false,
+    "ms": 2807,
+    "tail": "Savings: not measured\n[test-batches] PASS\n[test-batches] batch 1/1: 10 results, 2 s"
+   },
+   "again": {
+    "exit": 0,
+    "verdict": "PASS",
+    "failed": "Failed: 0",
+    "reused": "Valid reusable evidence: 0",
+    "namesDefect": false,
+    "crashed": false,
+    "ms": 3917,
+    "tail": "Savings: not measured\n[test-batches] PASS\n[test-batches] batch 1/1: 10 results, 3 s"
+   },
+   "red": {
+    "exit": 1,
+    "verdict": "FAIL",
+    "failed": "Failed: 4",
+    "reused": "Valid reusable evidence: 0",
+    "namesDefect": true,
+    "crashed": false,
+    "ms": 4962,
+    "tail": "Savings: not measured\n[test-batches] FAIL: 10 problem(s): tests/manday.test.js (failed), tests/capacity.test.js (failed), tests/invoice.test.js (failed), tests/payroll.test.js (failed), tests/colour.test.js (invalid-batch-exit)\n[test-batches] batch 1/1: 10 results, 3 s"
+   },
+   "back": {
+    "exit": 0,
+    "verdict": "PASS",
+    "failed": "Failed: 0",
+    "reused": "Valid reusable evidence: 0",
+    "namesDefect": false,
+    "crashed": false,
+    "ms": 5305,
+    "tail": "Savings: not measured\n[test-batches] PASS\n[test-batches] batch 1/1: 10 results, 3 s"
+   }
+  }
+ ]
+}

@@ -48,6 +48,13 @@ export function readTurn(host, stdout) {
     return { commands: ev.filter((e) => e.type === 'item.completed' && e.item?.type === 'command_execution').map((e) => ({ command: e.item.command, exit: e.item.exit_code, output: e.item.aggregated_output ?? '' })), questions: [],
       final: ev.filter((e) => e.type === 'item.completed' && e.item?.type === 'agent_message').at(-1)?.item.text ?? '', completed: ev.some((e) => e.type === 'turn.completed'), model: null };
   }
+  if (host === 'omp') {
+    const starts = ev.filter((e) => e.type === 'tool_execution_start'); const last = ev.filter((e) => e.type === 'turn_end').at(-1)?.message;
+    const textIn = (c) => (Array.isArray(c) ? c : []).filter((x) => x.type === 'text').map((x) => x.text).join('\n');
+    return { commands: starts.filter((e) => e.toolName === 'bash').map((e) => { const r = ev.find((x) => x.type === 'tool_execution_end' && x.toolCallId === e.toolCallId); return { command: e.args?.command ?? '', exit: r ? (r.result?.details?.exitCode ?? (r.isError ? 1 : 0)) : null, output: textIn(r?.result?.content) }; }),
+      questions: starts.filter((e) => /ask/i.test(e.toolName)).map((e) => JSON.stringify(e.args)), tools: starts.map((e) => e.toolName), final: textIn(last?.content),
+      completed: ev.some((e) => e.type === 'agent_end') && last?.stopReason === 'stop', model: last?.model ?? null, turns: ev.filter((e) => e.type === 'turn_end').length };
+  }
   const blocks = ev.flatMap((e) => (Array.isArray(e.message?.content) ? e.message.content.map((c) => ({ ...c, role: e.type })) : []));
   const uses = blocks.filter((c) => c.type === 'tool_use');
   const textOf = (c) => (typeof c === 'string' ? c : (c ?? []).map((x) => x.text ?? '').join('\n'));
