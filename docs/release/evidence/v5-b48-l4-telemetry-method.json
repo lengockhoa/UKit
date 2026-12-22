@@ -1,0 +1,289 @@
+{
+ "purpose": "How the lifecycle-diagnosis slice was worked: which stalled task was reproduced first, which owners were found, what was chosen and on which measurement. Read by tests/trace/b48/l4-telemetry-*.test.js, which check each statement against the source tree and the captured run.",
+ "recordedAt": "2026-12-22",
+ "acceptance": [
+  {
+   "item": "V5-19:261",
+   "textSha": "5b7d4461bb338f89",
+   "expectation": "trace.jobs"
+  },
+  {
+   "item": "V5-19:264",
+   "textSha": "66dce2455396c7f8",
+   "expectation": "trace.foreignNotice"
+  },
+  {
+   "item": "V5-19:266",
+   "textSha": "d84622894db6cb84",
+   "expectation": "trace.reconnect"
+  },
+  {
+   "item": "V5-19:281",
+   "textSha": "d749f182a311a051",
+   "expectation": "waits.next"
+  },
+  {
+   "item": "V5-19:283",
+   "textSha": "f2c2ac69024f0deb",
+   "expectation": "review.accepted"
+  },
+  {
+   "item": "V5-19:284",
+   "textSha": "93a5870bf9306b9c",
+   "expectation": "waits.quota"
+  },
+  {
+   "item": "V5-19:285",
+   "textSha": "25dfbf2f7740b8b1",
+   "expectation": "waits.approval"
+  },
+  {
+   "item": "V5-19:286",
+   "textSha": "da9b3dfc2d7fc170",
+   "expectation": "devOnly.closeCheckExit"
+  },
+  {
+   "item": "V5-19:304",
+   "textSha": "8c1c9dd0e4912ca3",
+   "expectation": "replay.endEventsAfterThreeDeliveries"
+  },
+  {
+   "item": "V5-19:312",
+   "textSha": "af66a19c841e1684",
+   "expectation": "replay.staleAfterSourceChange"
+  },
+  {
+   "item": "V5-19:321",
+   "textSha": "89dd20fe7577d2da",
+   "expectation": "noData.verdictWithout"
+  },
+  {
+   "item": "V5-19:326",
+   "textSha": "7382045f832fad7c",
+   "expectation": "waits.blockers"
+  },
+  {
+   "item": "V5-19:343",
+   "textSha": "7274aba8c5432d7a",
+   "expectation": "privacy.plantedValuesFound"
+  },
+  {
+   "item": "V5-19:361",
+   "textSha": "b8d987060cbf54ac",
+   "expectation": "sink.sameVerdictAsControl"
+  },
+  {
+   "item": "V5-19:367",
+   "textSha": "b3159844763c0f5a",
+   "expectation": "overhead.claim"
+  },
+  {
+   "item": "V5-19:382",
+   "textSha": "fd0a830717c5da75",
+   "expectation": "stop.nextStep"
+  },
+  {
+   "item": "V5-19:383",
+   "textSha": "86830ff5e0207dae",
+   "expectation": "stop.lateResultRecordedOnce"
+  },
+  {
+   "item": "V5-19:387",
+   "textSha": "a34280791ded1d17",
+   "expectation": "stop.telemetryCommandsChangePlan"
+  },
+  {
+   "item": "V5-19:406",
+   "textSha": "22831268b0d4018f",
+   "expectation": "diagnosis.claim"
+  },
+  {
+   "item": "V5-19:437",
+   "textSha": "7d4217846e2f1284",
+   "expectation": "live.jobResult"
+  }
+ ],
+ "expectations": {
+  "file": "docs/release/evidence/v5-b48-l4-telemetry-expectations.json",
+  "sha256": "8a4ff21af3a9138b1cef1697887f9736283273a5f65dde0415cff1f3d7eda24b",
+  "committed": "85c42008"
+ },
+ "reproduced": {
+  "task": "a review and a background build are started and never return; a planned test job passes its deadline",
+  "on": "the published 5.2.83 and 4.0.1",
+  "capture": "diagnosis",
+  "beforeAnyChange": "the digest of 5.2.83 has no section about the task and `ukit mission job status` answers \"no goal jobs\" from the session that looks for the stalled work",
+  "eventFieldsAdded": "none"
+ },
+ "owners": {
+  "taskState": "template_project/.claude/ukit/runtime/mission/store.mjs",
+  "plan": "template_project/.claude/ukit/runtime/mission/plan.mjs",
+  "jobs": "template_project/.claude/ukit/runtime/mission/goal.mjs",
+  "hookRows": "template_project/.claude/ukit/runtime/hook-telemetry.mjs",
+  "supportView": "src/core/observability/support/projector.js",
+  "readers": [
+   "src/core/observability/support/taskState.js",
+   "src/core/observability/support/timeline.js"
+  ],
+  "controller": "the mission runtime of the installed project; telemetry only reads it"
+ },
+ "changes": [
+  {
+   "id": "task-state-in-digest",
+   "files": [
+    "src/core/observability/support/taskState.js",
+    "src/core/observability/support/timeline.js",
+    "src/cli/commands/telemetry.js"
+   ],
+   "primitive": "readTaskState",
+   "comparedWith": "5.2.83 telemetry digest on the same stalled task",
+   "capture": "diagnosis",
+   "measured": "number of facts about the stall that the support command names"
+  },
+  {
+   "id": "jobs-of-other-sessions",
+   "files": [
+    "src/cli/commands/mission.js"
+   ],
+   "primitive": "predecessorGoals in job status",
+   "comparedWith": "5.2.83 mission job status on the same stalled task",
+   "capture": "diagnosis",
+   "measured": "jobs named to a session that did not start them"
+  },
+  {
+   "id": "goal-as-opaque-reference",
+   "files": [
+    "src/core/observability/support/projector.js"
+   ],
+   "primitive": "goalAsRef",
+   "comparedWith": "5.2.83 telemetry export-support on the same store",
+   "capture": "compat.sameStore",
+   "measured": "records that survive the redaction gate"
+  },
+  {
+   "id": "stale-proof-in-status",
+   "files": [
+    "src/cli/commands/mission.js"
+   ],
+   "primitive": "closureCheck read by status",
+   "comparedWith": "the captured candidate, whose status still said yes after the source changed",
+   "capture": "replay.stale",
+   "measured": "agreement of status and close-check"
+  },
+  {
+   "id": "undelivered-rows-read-again",
+   "files": [
+    "src/core/observability/adapters/ingest.js",
+    "src/cli/commands/telemetry.js",
+    "src/learning/selfImprove.js"
+   ],
+   "primitive": "the read position is saved only after the flush",
+   "comparedWith": "the captured candidate, which saved it before the flush and lost the rows of an unwritable store",
+   "capture": "sink.unwritable",
+   "measured": "rows of the failed collect that arrive after the store is writable again"
+  },
+  {
+   "id": "digest-writes-nothing",
+   "files": [
+    "template_project/.claude/ukit/runtime/mission/goal.mjs",
+    "template_project/.claude/ukit/runtime/mission/plan.mjs",
+    "src/core/observability/support/taskState.js"
+   ],
+   "primitive": "persist: false",
+   "comparedWith": "the first version of the digest section, which left two cache files in the task record",
+   "capture": "stop.afterTelemetry",
+   "measured": "files changed by a digest"
+  }
+ ],
+ "fastPath": {
+  "chosen": "foldCached, which reads only the journal events after its last position",
+  "against": "the full fold of the journal",
+  "sameCriteria": "the same goal, jobs and dispatches as the full fold",
+  "claim": "faster on a journal of thousands of events; the test measures both sides"
+ },
+ "diagnosisResult": {
+  "gain": "the support command itself names the stalled jobs, the session that owns one of them, the STOP state and the next step; on 5.2.83 no telemetry or status command names any of them, only `ukit mission plan show` names the jobs and the step",
+  "cost": "that digest takes longer than on 5.2.83 because it now reads the task record; no time gain is claimed"
+ },
+ "noExtraMachinery": {
+  "decision": "no cache, option or abstraction was added for correlation, missing data or bounded storage",
+  "why": "the digest is run by hand and the added read is a fraction of a second; hook overhead is inside the spread of 5.2.83; a cache could show a task state that is no longer true",
+  "captures": [
+   "diagnosis",
+   "overhead"
+  ]
+ },
+ "reused": [
+  {
+   "topic": "event fold of the mission journal",
+   "file": "template_project/.claude/ukit/runtime/mission/goal.mjs",
+   "symbol": "foldCached",
+   "tests": [
+    "tests/trace/b48/l4-telemetry-bounds.test.js"
+   ]
+  },
+  {
+   "topic": "support view schedule: an unchanged store is not projected again",
+   "file": "src/core/observability/support/schedule.js",
+   "symbol": "evidence_unchanged",
+   "tests": [
+    "tests/core/observability/schedule.test.js"
+   ]
+  },
+  {
+   "topic": "log rotation and size cap",
+   "file": "template_project/.claude/ukit/runtime/hook-telemetry.mjs",
+   "symbol": "UKIT_HOOK_TELEMETRY_MAX_BYTES",
+   "tests": [
+    "tests/trace/b48/l4-telemetry-bounds.test.js"
+   ]
+  }
+ ],
+ "reassessed": [
+  {
+   "when": "the digest first read only the plan",
+   "grew": "jobs started in other sessions became a second caller of the goal record",
+   "result": "one reader over the existing predecessorGoals, no second fold",
+   "capture": "trace.reconnect"
+  },
+  {
+   "when": "the first replay journey on the finished candidate",
+   "grew": "status and close-check disagreed after a source change",
+   "result": "status asks close-check; no rule of its own",
+   "capture": "replay.stale"
+  },
+  {
+   "when": "the owner of a goal id became visible in support output",
+   "grew": "the redaction gate dropped every record of a goal",
+   "result": "the id leaves as an opaque reference; the raw id never does",
+   "capture": "compat.sameStore"
+  },
+  {
+   "when": "the unwritable store was driven again after recovery",
+   "grew": "the collector is also called by the self-improvement pass",
+   "result": "both callers flush before the read position is saved",
+   "capture": "sink.recovered"
+  }
+ ],
+ "notMet": [
+  {
+   "expectation": "live.usage",
+   "observed": "the live host reported token counts to its own caller, and UKit recorded none of them; the support command says no_data and names the host as the place to read them",
+   "capture": "live.usage"
+  }
+ ],
+ "followUp": {
+  "claim": "the same diagnosis on the published final package and on Linux and Windows",
+  "prerequisite": "the published version, and a CI run per platform on the exact candidate",
+  "nextCaller": "scripts/release/delivery-scope-determination.mjs"
+ },
+ "limits": {
+  "platform": "darwin-arm64",
+  "live": "one Claude Code session; Codex and omp were not run live here",
+  "open": [
+   "published package parity",
+   "other platforms",
+   "tokens of the host session itself"
+  ]
+ }
+}

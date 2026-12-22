@@ -152,7 +152,8 @@ const foldFile = (projectRoot, missionId) => path.join(missionDir(projectRoot, m
 const thaw = (o) => ({ goal: o.goal, dispatches: new Map(o.dispatches), jobs: new Map(o.jobs), work: o.work || [], workTotal: o.workTotal || 0 });
 const freeze = (st) => ({ goal: st.goal, dispatches: [...st.dispatches], jobs: [...st.jobs], work: st.work, workTotal: st.workTotal });
 
-export function foldCached(projectRoot, missionId, sessionKey) {
+// persist:false answers without writing the snapshot (read-only callers such as the support digest).
+export function foldCached(projectRoot, missionId, sessionKey, { persist = true } = {}) {
   if (sessionKey == null) return fold(readEventsOfKinds(projectRoot, missionId, GOAL_KIND_LIST), null);
   const file = foldFile(projectRoot, missionId);
   let snap = null;
@@ -169,7 +170,7 @@ export function foldCached(projectRoot, missionId, sessionKey) {
     }
     seq = e.seq; anchorId = e.id;
   }
-  if (tail.events.length) {
+  if (persist && tail.events.length) {
     try { writeJsonAtomicFile(file, { v: FOLD_VERSION, seq, anchorId, sessions: Object.fromEntries([...states].map(([k, st]) => [k, freeze(st)])) }); } catch { /* cache is best effort */ }
   }
   return toView(states.get(sessionKey) || newState());
@@ -177,9 +178,9 @@ export function foldCached(projectRoot, missionId, sessionKey) {
 
 export const _foldFullForTest = fold;
 
-export function goalStatus(projectRoot, missionId, sessionKey) {
+export function goalStatus(projectRoot, missionId, sessionKey, { persist = true } = {}) {
   try {
-    const { goal, dispatches, jobs, work, workTotal } = foldCached(projectRoot, missionId, sessionKey);
+    const { goal, dispatches, jobs, work, workTotal } = foldCached(projectRoot, missionId, sessionKey, { persist });
     if (!goal) return null;
     return { goalId: goal.goalId, promptId: goal.promptId, support: goal.support || null, stopped: goal.stopped || null, dispatches, jobs, work, workTotal, openJobs: [...dispatches.filter((x) => x.background && x.status === 'running'), ...jobs.filter((x) => x.status === 'running')] };
   } catch { return null; }
@@ -187,11 +188,11 @@ export function goalStatus(projectRoot, missionId, sessionKey) {
 
 // V5-08: every session's own goal (per-session fold), open work first, then newest. A merged fold (sessionKey null) lets a
 // later goal.activate in one session hide another session's still-running children; a resuming session must see them all.
-export function predecessorGoals(projectRoot, missionId, { exclude = null } = {}) {
+export function predecessorGoals(projectRoot, missionId, { exclude = null, persist = true } = {}) {
   try {
     // newest-active session first (reverse event order), then sessions with open work ahead of idle ones (stable sort)
     const keys = [...new Set(readEventsOfKinds(projectRoot, missionId, GOAL_KIND_LIST).map((e) => e.sessionKey).filter((k) => k != null && k !== exclude).reverse())];
-    return keys.map((sessionKey) => ({ sessionKey, goal: goalStatus(projectRoot, missionId, sessionKey) })).filter((x) => x.goal)
+    return keys.map((sessionKey) => ({ sessionKey, goal: goalStatus(projectRoot, missionId, sessionKey, { persist }) })).filter((x) => x.goal)
       .sort((a, b) => Number(b.goal.openJobs.length > 0) - Number(a.goal.openJobs.length > 0));
   } catch { return []; }
 }

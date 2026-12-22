@@ -227,6 +227,7 @@ async function collectCommand({ projectRoot, config, homeDir }) {
     projectRoot,
     recorder,
     deadlineMs: COLLECT_DEADLINE_MS,
+    flush: () => recorder.flush({ deadlineMs: FLUSH_DEADLINE_MS }),
   });
   if (!ingest || ingest.ok !== true) {
     console.log(`collect: failed reason=${ingest && ingest.reason ? ingest.reason : 'unknown'}`);
@@ -241,7 +242,7 @@ async function collectCommand({ projectRoot, config, homeDir }) {
     );
   }
 
-  const flushRes = await recorder.flush({ deadlineMs: FLUSH_DEADLINE_MS });
+  const flushRes = ingest.flush;
   const flushReason = flushRes.reason ? ` reason=${flushRes.reason}` : '';
   console.log(
     `  flush: ${flushRes.status} written=${flushRes.written ?? 0} ` +

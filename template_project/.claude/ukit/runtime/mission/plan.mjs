@@ -551,7 +551,7 @@ function contiguousAfter(events, fromSeq) {
   return true;
 }
 
-function rawPlanCached(projectRoot, missionId) {
+function rawPlanCached(projectRoot, missionId, { persist = true } = {}) {
   const file = planFoldFile(projectRoot, missionId);
   let snap = null;
   try { snap = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { /* none */ }
@@ -577,7 +577,7 @@ function rawPlanCached(projectRoot, missionId) {
   // Persist only when no segment rotated during the read (otherwise a missed segment could be cached forever).
   const sigAfter = segmentSig(projectRoot, missionId);
   if (seq > 0 && typeof anchorId === 'string' && sigBefore !== null && sigBefore === sigAfter) {
-    try { writeJsonAtomicFile(file, { v: PLAN_FOLD_VERSION, seq, anchorId, state: st }); } catch { /* cache is best effort */ }
+    if (persist) try { writeJsonAtomicFile(file, { v: PLAN_FOLD_VERSION, seq, anchorId, state: st }); } catch { /* cache is best effort */ }
   } else if (trusted && sigBefore !== sigAfter) {
     // The warm read raced a rotation: answer from a full fold instead of a possibly incomplete tail.
     return applyPlanEvents(null, readEventsOfKinds(projectRoot, missionId, PLAN_KIND_LIST));
@@ -587,9 +587,9 @@ function rawPlanCached(projectRoot, missionId) {
 
 export const _planFoldFile = planFoldFile;
 
-export function readPlan(projectRoot, missionId, { now = Date.now() } = {}) {
+export function readPlan(projectRoot, missionId, { now = Date.now(), persist = true } = {}) {
   try {
-    const st = finalizePlan(rawPlanCached(projectRoot, missionId), now);
+    const st = finalizePlan(rawPlanCached(projectRoot, missionId, { persist }), now);
     if (!st) return null;
     st.ownerStop = lastOwnerStop(projectRoot, missionId);
     return st;

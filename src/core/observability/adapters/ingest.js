@@ -21,7 +21,7 @@
 //                   each event's mergedPaths become injected context items
 //                   → adaptContextItems
 //
-//   ingestStoredTelemetry({ projectRoot, recorder, deadlineMs?, sources?, now? })
+//   ingestStoredTelemetry({ projectRoot, recorder, deadlineMs?, sources?, now?, flush? })
 //     → Promise<{ ok:true, status:'complete'|'partial'|'degraded',
 //                  coverage: { <source>: { read, emitted, rejected, skipped, reason? } },
 //                  last_cursors }
@@ -409,6 +409,7 @@ export async function ingestStoredTelemetry({
   sources,
   now,
   limitLedgers,
+  flush,
 } = {}) {
   if (
     typeof projectRoot !== 'string' ||
@@ -428,7 +429,7 @@ export async function ingestStoredTelemetry({
   let result;
   try {
     result = await withFileLock(cursorFile, () =>
-      ingestOnce({ projectRoot, recorder, deadlineMs, sources, now, limitLedgers }));
+      ingestOnce({ projectRoot, recorder, deadlineMs, sources, now, limitLedgers, flush }));
   } catch (error) {
     // Lock protocol itself failed (e.g. EACCES making the lock dir) —
     // typed failure, never an unlocked run.
@@ -444,6 +445,7 @@ async function ingestOnce({
   sources,
   now,
   limitLedgers,
+  flush,
 }) {
   const nowFn = typeof now === 'function' ? now : () => Date.now();
   const start = nowFn();
@@ -671,8 +673,13 @@ async function ingestOnce({
   // Cursor persist is the atomic commit point (tmp+rename). A failed write
   // leaves the LAST good cursor on disk — the next collect re-emits those
   // rows as bounded duplicates rather than claiming delivery it never made.
+  // The caller's `flush` runs before that point: when the store took nothing
+  // (unwritable or unsafe root), the cursors stay where they were, so the
+  // same rows are read again once it can be written instead of being lost.
+  const flushed = typeof flush === 'function' ? await flush() : null;
+  const undelivered = flushed?.status === 'error' && !(flushed.written > 0);
   let cursorError = null;
-  try {
+  if (!undelivered) try {
     await saveCursors(projectRoot, cursors);
   } catch (error) {
     cursorError = error?.code ?? 'cursor_persist_failed';
@@ -684,6 +691,7 @@ async function ingestOnce({
     status: degraded ? 'degraded' : partial ? 'partial' : 'complete',
     coverage,
     last_cursors: cursors,
+    ...(flushed ? { flush: flushed } : {}),
     ...(cursorReset ? { cursor_reset: true } : {}),
     ...(cursorError ? { cursor_error: cursorError } : {}),
   };

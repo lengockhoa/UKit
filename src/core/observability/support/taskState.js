@@ -1,6 +1,6 @@
 // taskState.js (V5-19) — the state of the task itself for `ukit telemetry digest`: owner STOP, plan and next step, goal jobs with
 // their real result and session, open waits. Read from the canonical mission record through the installed runtime; it never decides
-// anything and never fails the digest. The record is shared by Claude Code, Codex and omp, so the answer does not depend on the engine.
+// anything, writes nothing (persist: false) and never fails the digest. The record is shared by Claude Code, Codex and omp, so the answer does not depend on the engine.
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -29,9 +29,9 @@ export async function readTaskState(projectRoot, { now = Date.now() } = {}) {
     const missionId = store.readActive(projectRoot)?.activeMissionId;
     if (!missionId) return none('no_mission_recorded');
     const safe = (t, n = 300) => redact.redactText(String(t ?? '')).text.slice(0, n);
-    const st = plan.readPlan(projectRoot, missionId);
+    const st = plan.readPlan(projectRoot, missionId, { now, persist: false });
     const next = st ? plan.nextStep(st) : null;
-    const goals = goal?.predecessorGoals ? goal.predecessorGoals(projectRoot, missionId) : [];
+    const goals = goal?.predecessorGoals ? goal.predecessorGoals(projectRoot, missionId, { persist: false }) : [];
     // Open jobs first: a bound must never hide the job that still needs an action.
     const jobs = goals.flatMap((g) => (g.goal.jobs ?? []).map((j) => ({ id: safe(j.taskId, 80), status: String(j.status), session: safe(g.sessionKey, 80), command: safe(j.command, 120) })))
       .sort((a, b) => Number(b.status === 'running') - Number(a.status === 'running'));
