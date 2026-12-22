@@ -2,6 +2,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
+import { evaluateGate } from '../../../template_project/.claude/ukit/index/uve.mjs';
+import { goodResults, writeShadow } from '../../helpers/uveGateLedger.mjs';
+import { resolveHostBinary } from '../../native/helpers/hostBinary.js';
 import { CLI, repo } from '../b27/_uve-fixture.js';
 
 export async function project(files, opts) {
@@ -32,4 +35,29 @@ export async function until(fn, ms = 60_000) {
 /** Every regular file below dir, as [path, text]. */
 export function texts(dir) {
   return fs.readdirSync(dir, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => { const f = path.join(e.parentPath ?? e.path, e.name); return [f, fs.readFileSync(f, 'utf8')]; });
+}
+
+export const t = (imports, value) => `import { it, expect } from 'vitest';\n${imports}\nit('holds', async () => { expect(${value}).toBeTruthy(); });\n`;
+export const A = 'tests/subject.test.js'; export const O = 'tests/aside.test.js'; // both have a source of the same name, so the native op knows them
+export const BASE = { 'src/subject.js': 'export const subject = 1;\n', 'src/aside.js': 'export const aside = 1;\n', [O]: t("import { aside } from '../src/aside.js';", 'aside'), 'src/v.js': 'export const v = 1;\n' };
+
+/** A project whose tests all passed once, so that its checkpoint describes this very tree. */
+export async function passed(files, prepare = () => {}, open = []) {
+  const p = await project({ ...BASE, ...files }, { index: false }); open.push(p); p.env.UKIT_NATIVE_BIN = resolveHostBinary(); await prepare(p);
+  p.pass = async () => { const { body } = await p.json(['run', '--changed']); if (body.verdict !== 'PASS' || body.uve?.checkpoint?.committed === false) throw new Error(`setup run: ${JSON.stringify(body).slice(0, 2000)}`); return body; };
+  p.edit = async (edits) => { for (const [f, s] of Object.entries(edits)) p.write(f, s); return p.refresh(); };
+  p.plan = async () => (await p.json(['plan', '--changed'])).body.plan;
+  p.status = async (edits) => { await p.edit(edits); const plan = await p.plan(); return { plan, a: plan.files[A].status, o: plan.files[O].status, why: plan.files[A].reasons.join('; ') }; };
+  await p.refresh(); await p.pass();
+  const before = await p.plan(); const start = [before.files[A].status, before.files[O].status].join();
+  if (start !== 'unaffected,unaffected') throw new Error(`the starting point is not "nothing moved": ${start}`);
+  return p;
+}
+
+/** Opens the reuse gate of a fixture project the way the maintainers do: recorded good comparisons, evaluated and committed. */
+export async function openGate(p) {
+  writeShadow(p.root, goodResults());
+  const names = ['HOME', 'USERPROFILE']; const had = names.map((k) => process.env[k]); for (const k of names) process.env[k] = p.env[k];
+  try { await evaluateGate(p.root, { nativeProbe: async () => true }); } finally { names.forEach((k, i) => { if (had[i] === undefined) delete process.env[k]; else process.env[k] = had[i]; }); }
+  p.git('add', '-A'); p.git('commit', '-qm', 'gate');
 }

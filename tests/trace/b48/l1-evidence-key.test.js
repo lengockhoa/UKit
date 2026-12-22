@@ -45,7 +45,7 @@ describe('fingerprint inputs', () => {
     // An alias import has no file edge: the closure is unknown, so nothing is reused.
     q.write(T, `import '#internal/leaf';\n${FILES[T]}`);
     expect(pass(q).written).toBe(0);
-    expect(plan(q).files[T].evidence).toBe('not reusable: import "#internal/leaf" goes through an alias the index does not resolve (tests/a.test.js)');
+    expect(plan(q).files[T].evidence).toBe('not reusable: import "#internal/leaf" in tests/a.test.js is no known file or package');
   });
   it.each([['Python', 'pkg/calc.py', 'tests/test_calc.py', 'pyproject.toml'], ['Rust', 'src/lib.rs', 'tests/calc.rs', 'Cargo.toml']])('UVE:243 %s sources have no import edge, so every one of them is an input', (_n, source, file, manifest) => {
     const p = mk({ [manifest]: '\n', [source]: '# one\n', [file]: '# a test\n' });

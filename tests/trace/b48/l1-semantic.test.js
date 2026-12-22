@@ -64,7 +64,8 @@ describe('model suggestions around a deterministic plan', () => {
     expect(statuses(helped)).toEqual({ ...BASE, [HIDDEN]: 'required' });
     expect(helped.files[HIDDEN].reasons[0]).toBe('ranker added (was unaffected)');
     for (const f of [AUTH, DEEP, PLAIN]) expect(helped.files[f]).toEqual(alone.files[f]);
-    expect([helped.authority, helped.native]).toEqual([alone.authority, alone.native]); // the proof stays the graph's
+    const proof = (plan) => ({ authority: plan.authority, ...plan.native, metrics: null }); // metrics holds measured times
+    expect(proof(helped)).toEqual(proof(alone)); // the proof stays the graph's
     expect(g.seen.map((r) => r.asked)).toEqual([[PLAIN, HIDDEN]]); // a required test is not up for a vote
     expect(helped.semantic).toMatchObject({ status: 'applied', added: [HIDDEN], cached: false });
   }, 120_000);
