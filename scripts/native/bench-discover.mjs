@@ -24,20 +24,34 @@ async function time(label, env) {
   process.env.UKIT_NATIVE_BIN = env.UKIT_NATIVE_BIN ?? '';
   native.resetNativeBackendCache();
   const samples = [];
-  let count = 0;
+  let last = [];
   for (let i = 0; i < runs + 1; i += 1) {
     const t = performance.now();
     const files = await core.discoverProjectFiles(root);
     const ms = performance.now() - t;
-    count = files.length;
+    last = files;
     if (i > 0) samples.push(ms); // first run warms the OS file cache
   }
   process.env.UKIT_NATIVE = saved.a ?? ''; process.env.UKIT_NATIVE_BIN = saved.b ?? '';
   samples.sort((a, b) => a - b);
   const backend = native.getLastNativeStatus?.()?.backend ?? 'js';
-  return { label, backend, files: count, medianMs: +samples[Math.floor(samples.length / 2)].toFixed(1), minMs: +samples[0].toFixed(1) };
+  return { last, label, backend, files: last.length, medianMs: +samples[Math.floor(samples.length / 2)].toFixed(1), minMs: +samples[0].toFixed(1) };
 }
 
 const js = await time('js', { UKIT_NATIVE: '0' });
 const nat = await time('native', { UKIT_NATIVE_BIN: bin });
-console.log(JSON.stringify({ root, runs, js, native: nat, speedup: +(js.medianMs / nat.medianMs).toFixed(2) }, null, 2));
+// Parity of the two result sets: files present on one side only, or with another size/hash/mtime. Node reads mtimes as
+// doubles, so a time within ~120 ns of the next millisecond rounds up there and not in Rust: that 1 ms is reported apart.
+const byPath = (list) => new Map(list.map((f) => [f.absolutePath, f]));
+const a = byPath(js.last); const b = byPath(nat.last);
+const rest = ({ mtimeMs, ...f }) => JSON.stringify(f);
+let mismatches = [...b.keys()].filter((p) => !a.has(p)).length;
+let mtimeRoundingOnly = 0;
+for (const [p, f] of a) {
+  const g = b.get(p);
+  const drift = g ? Math.abs(f.mtimeMs - g.mtimeMs) : NaN;
+  if (!g || rest(f) !== rest(g) || !(drift <= 1)) mismatches += 1;
+  else if (drift === 1) mtimeRoundingOnly += 1;
+}
+delete js.last; delete nat.last;
+console.log(JSON.stringify({ root, runs, mismatches, mtimeRoundingOnly, js, native: nat, speedup: +(js.medianMs / nat.medianMs).toFixed(2) }, null, 2));
