@@ -616,7 +616,8 @@
     "r601": "test:tests/trace/b48/l3-first-correction.test.js#V5-02:500",
     "r602": "doc:docs/release/evidence/v5-b48-l3-playbook-rules.json",
     "r603": "test:tests/trace/b48/l3-first-correction.test.js#V5-02:036",
-    "r604": "test:tests/trace/b48/l3-first-correction.test.js#V5-02:037"
+    "r604": "test:tests/trace/b48/l3-first-correction.test.js#V5-02:037",
+    "r605": "test:tests/trace/b48/l3-reconcile.test.js#V5-02:077"
   },
   "requirements": [
     {"id":"001","textSha":"77286c42d9c5b62e","status":"done","evidence":["r1","r2","r275","r273"],"gap":""},
@@ -695,7 +696,7 @@
     {"id":"074","textSha":"03825b5c98ebda7b","status":"done","evidence":["r242","r308","r307"],"gap":""},
     {"id":"075","textSha":"23002ce72f79eddc","status":"done","evidence":["r38","r31","r241","r238"],"gap":""},
     {"id":"076","textSha":"e59083f9f002bb48","status":"done","evidence":["r39"],"gap":""},
-    {"id":"077","textSha":"c9f720e0f2d3ed9d","status":"partial","evidence":["r40"],"gap":"foreign-mission receipts refused; no candidate-scope mismatch check at Goal binding/reservation"},
+    {"id":"077","textSha":"c9f720e0f2d3ed9d","status":"done","evidence":["r605","r40"],"gap":""},
     {"id":"078","textSha":"303466598bf32659","status":"done","evidence":["r242","r340","r334"],"gap":""},
     {"id":"079","textSha":"cd3f6ca766908c93","status":"done","evidence":["r242","r341","r334"],"gap":""},
     {"id":"080","textSha":"c232c248cc12bb41","status":"done","evidence":["r242","r342","r334"],"gap":""},

@@ -97,9 +97,12 @@ async function planFence(a = {}) {
   return gate.ok ? null : { ok: false, reason: gate.reason, controllerHeld: true };
 }
 
+// Written only by an explicit command, never inside a hook deadline: they wait out other sessions' writes instead of
+// reporting a failure for a record that is then applied later from the spool.
+const COMMAND_KINDS = new Set(['plan.set', 'milestone.update', 'candidate.set', 'mutation.intent', 'mutation.receipt']);
 async function emit(projectRoot, missionId, kind, data) {
   if (!projectRoot || !missionId) return { ok: false, reason: 'invalid' };
-  const r = await appendEvent(projectRoot, missionId, { kind, dedupeKey: `${kind}:${nonce()}`, data });
+  const r = await appendEvent(projectRoot, missionId, { kind, dedupeKey: `${kind}:${nonce()}`, data }, COMMAND_KINDS.has(kind) ? { deadlineMs: 5000 } : {});
   return { ok: Boolean(r?.ok), reason: r?.reason };
 }
 

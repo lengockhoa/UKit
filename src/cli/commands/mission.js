@@ -668,6 +668,9 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
         if (r?.reason === 'foreign-dispatch') { fail(`${sub} ${id} end refused (foreign-dispatch): it belongs to session ${r.ownerSession}; only that session may end it.`); return; }
         if (!r?.ok) { fail(`${sub} ${id} end failed (${r?.reason || 'error'}).`); return; }
         log(`[UKit] mission: ${sub} ${id} ${r.skipped ? `not open (${r.skipped})` : r.duplicate ? 'already ended' : status}.`);
+        const graphMod = sub === 'dispatch' && !r.skipped ? await load(projectRoot, 'graph.mjs') : null;
+        const note = graphMod ? goalMod.resultMismatch?.({ projectRoot, missionId, sessionKey, toolUseId: id, graph: await graphMod.loadGraph({ projectRoot, missionId }) }) : '';
+        if (note) log(safe(note));
         return;
       }
       const text = words.join(' ').trim();

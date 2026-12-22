@@ -24,7 +24,7 @@ import { detectDrift } from './drift.mjs';
 import { activeTaskOf, buildWorkingMemory } from './working.mjs';
 import { classifyHeavy, resolveHeavyCap, declaredFiles, isReadOnlyBrief, withoutWriteBan } from './schedule.mjs';
 import { readClaudeNativeGoal, ompNativeGoal, toNativeSupport } from './native-goal.mjs';
-import { goalStatus, dispatchStart, dispatchEnd, dispatchAsync, resolveEffectiveCap, stopGoal, resumeGoal, jobStart, jobEnd } from './goal.mjs';
+import { goalStatus, dispatchStart, dispatchEnd, dispatchAsync, resultMismatch, resolveEffectiveCap, stopGoal, resumeGoal, jobStart, jobEnd } from './goal.mjs';
 import { keepsOwnerStop } from './plan.mjs';
 import { resolveWorkerRoute, resolveDirectorBinding, planModelApplication, planEffortApplication, dispatchConfigProblems, observedUnavailable, routeCooldownMs, nextRouteCondition } from './route-fallback.mjs';
 import { renderRestore } from './restore.mjs';
@@ -149,9 +149,9 @@ export async function captureStep({ projectRoot, payload, config } = {}) {
     const system = payload?.ukit_prompt_origin === 'system' || SYSTEM_PROMPT_RE.test(text);
     const ownerStop = system ? false : await ownerStopOf(payload, text);
     const rawSid = [payload?.session_id, payload?.sessionId].find((v) => typeof v === 'string' && v) || null;
-    if (system && /<task-notification>/.test(text)) await notificationStep({ projectRoot, sessionKey, text });
+    const resultNote = system && /<task-notification>/.test(text) ? await notificationStep({ projectRoot, sessionKey, text }) : '';
     const r = await recordPrompt({ projectRoot, sessionKey, sessionId: rawSid, text, origin: system ? 'system' : 'user', engine, ownerStop, masterRef: payload?.master_ref });
-    if (!r?.ok || system) return '';
+    if (!r?.ok || system) return resultNote || '';
     if (isMainCheckout(projectRoot, payload?.cwd)) recordSessionBase(projectRoot, sessionKey); // V5-15 A25 provenance base
     const playbookNote = ownerStop ? '' : await checkPendingPlaybook({ projectRoot, missionId: r.missionId, payload });
     if (ownerStop) return await stopStep({ projectRoot, missionId: r.missionId, sessionKey, transcriptPath: payload?.transcript_path });
@@ -579,7 +579,9 @@ export async function dispatchStep({ projectRoot, payload, config, managedSettin
       if (isAsyncLaunch(r)) { for (const id of ids) last = await dispatchAsync({ projectRoot, missionId, toolUseId: id, sessionKey }); return last; }
       const resultText = endStatus === 'failed' ? failureText(payload, r) : '';
       for (const id of ids) last = await dispatchEnd({ projectRoot, missionId, toolUseId: id, sessionKey, status: endStatus, observedModel, resultText, cooldownMs: routeCooldownMs(cfg) });
-      return last;
+      const graph = last?.ok && !last.skipped ? await loadGraph({ projectRoot, missionId }) : null;
+      const note = graph ? ids.map((id) => resultMismatch({ projectRoot, missionId, sessionKey, toolUseId: id, graph })).filter(Boolean).join('\n') : '';
+      return note ? { ...last, note } : last;
     }
     const { cap, bound: capBound } = resolveEffectiveCap(cfg, engine);
     const parts = shape.items.map((it) => it.raw);
@@ -930,7 +932,8 @@ export async function approvalDelayStep({ projectRoot, payload, config } = {}) {
 async function notificationStep({ projectRoot, sessionKey, text }) {
   try {
     const missionId = existingMissionId(projectRoot, sessionKey);
-    if (!missionId) return;
+    if (!missionId) return '';
+    const ended = [];
     for (const b of text.matchAll(/<task-notification>([\s\S]*?)<\/task-notification>/g)) {
       const toolUseId = b[1].match(/<tool-use-id>([^<>]+)<\/tool-use-id>/)?.[1]?.trim();
       const status = b[1].match(/<status>(completed|failed|killed|stopped)<\/status>/)?.[1]?.replace('stopped', 'killed');
@@ -940,11 +943,15 @@ async function notificationStep({ projectRoot, sessionKey, text }) {
         if (r?.reason === 'unknown-dispatch' || r?.reason === 'foreign-dispatch') { // omp batch: ids are toolUseId:index (a bare id may belong to another session)
           const ids = new Set(readKeyedEvents(projectRoot, missionId, `${toolUseId}:`, { prefix: true, kinds: /^dispatch$/ }).map((e) => e.data.toolUseId));
           for (const id of ids) await dispatchEnd({ projectRoot, missionId, toolUseId: id, status, sessionKey, force: true });
-        }
+          ended.push(...ids);
+        } else ended.push(toolUseId);
       }
       if (taskId && status) await jobEnd({ projectRoot, missionId, sessionKey, taskId, status });
     }
-  } catch { /* advisory */ }
+    if (!ended.length) return '';
+    const graph = await loadGraph({ projectRoot, missionId });
+    return ended.map((id) => resultMismatch({ projectRoot, missionId, sessionKey, toolUseId: id, graph })).filter(Boolean).join('\n');
+  } catch { return ''; /* advisory */ }
 }
 
 // Claude Code sends no <task-notification> for a background shell the agent itself stops, so the TaskStop result is the only

@@ -45,4 +45,11 @@ describe('workflow impact decides on extra caching', () => {
     expect(worth(median(r.afterManifestChangeMs), saved)).toBe(true); expect(worth(median(r.afterManifestChangeMs), median(r.cargoDerivationMs))).toBe(false);
     expect(X.rust.first).toContain('cargo test -p a,'); expect(X.rust.again).toBe(X.rust.first); expect(X.rust.renamed).toContain('cargo test -p adder,'); expect(X.rust.renamed).not.toContain('-p a,');
   });
+  it('V5-06:018 the measured faster path, the cached Cargo plan, is taken while its inputs are unchanged and gives the same checks; a crate or lock change goes back to the full derivation', () => {
+    const r = REC.rust; expect(median(r.unchangedMs)).toBeLessThan(median(r.afterManifestChangeMs) / 2);
+    // same correctness and verification criteria: every command of the full derivation, in the same order
+    expect(X.rust.first).toMatch(/cargo .*cargo /); expect(X.rust.again).toBe(X.rust.first); expect(X.rust.lockedAgain).toBe(X.rust.locked);
+    // compatibility: the crate name and the locked dependency policy are honoured at once, not served from the older plan
+    expect(X.rust.renamed).toContain('cargo test -p adder'); expect(X.rust.renamed).not.toContain('--locked'); expect(X.rust.locked).toMatch(/cargo test .*-p adder.*--locked|cargo test .*--locked.*-p adder/);
+  });
 });

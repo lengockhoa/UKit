@@ -49,7 +49,7 @@ export function bindDelivery({ projectRoot, missionId, config }) {
         try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5); }
       }
     }
-    return b;
+    return resolveLanguagePolicy(config); // a stored binding nobody can read: left untouched, and this call is not bound
   } catch { return resolveLanguagePolicy(config); }
 }
 

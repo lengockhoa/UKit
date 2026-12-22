@@ -52,7 +52,8 @@ export async function runHook(ctx = {}) {
       if (['SessionEnd', 'Stop'].includes(payload.hook_event_name)) { await mod.sessionEndPlaybookStep({ projectRoot, payload }); return ''; }
       if (['Agent', 'Task'].includes(payload.tool_name)) {
         const r = await mod.dispatchStep({ projectRoot, payload });
-        return payload.hook_event_name === 'PreToolUse' && r?.verdict ? { verdict: r.verdict } : '';
+        if (payload.hook_event_name !== 'PreToolUse') return r?.note || '';
+        return r?.verdict ? { verdict: r.verdict } : '';
       }
       if (payload.tool_name === 'Bash') { await mod.bashJobStep({ projectRoot, payload }); return ''; }
       if (payload.tool_name === 'TaskStop') { await mod.taskStopStep({ projectRoot, payload }); return ''; }
@@ -70,7 +71,7 @@ export async function runHook(ctx = {}) {
     }
     const omp = payload.ukit_harness === 'omp' || env.UKIT_HARNESS === 'omp';
     const stdout = omp ? `${text}\n`
-      : `${JSON.stringify({ hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext: text } })}\n`;
+      : `${JSON.stringify({ hookSpecificOutput: { hookEventName: ['PostToolUse', 'PostToolUseFailure'].includes(payload.hook_event_name) ? payload.hook_event_name : 'UserPromptSubmit', additionalContext: text } })}\n`;
     return { code: 0, stdout, stderr: '' };
   } catch {
     return NONE;

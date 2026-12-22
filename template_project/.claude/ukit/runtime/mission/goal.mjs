@@ -510,6 +510,19 @@ export function staleDispatches(graph, dispatches = []) {
   } catch { return []; }
 }
 
+// V5-02 (77): a finished worker whose task revision or plan candidate moved on while it ran worked from another source or
+// candidate. Its result stays recorded; the one line returned tells the caller what to reconcile before using it.
+export function resultMismatch({ projectRoot, missionId, sessionKey, toolUseId, graph }) {
+  try {
+    const d = goalStatus(projectRoot, missionId, sessionKey)?.dispatches.find((x) => x.toolUseId === clean(toolUseId, 80));
+    if (!d || d.status === 'running') return '';
+    const moved = staleDispatches(graph, [{ ...d, status: 'running' }]).map((x) => `${x.taskId} was r${x.launchedRevision} at launch and is r${x.currentRevision} now`);
+    const now = readPlan(projectRoot, missionId)?.candidate?.id || '';
+    if (now !== (d.candidate || '')) moved.push(`the plan candidate was ${d.candidate || 'not set'} at launch and is ${clean(now, 80) || 'not set'} now`);
+    return moved.length ? `[mission] Reconcile before using the result of worker ${d.toolUseId}: ${moved.join('; ')}. Check it against the current requirements and candidate; rerun only what no longer fits.` : '';
+  } catch { return ''; }
+}
+
 export function renderGoal(g) {
   if (!g) return '';
   const run = g.dispatches.filter((d) => d.status === 'running').length;

@@ -515,7 +515,9 @@
     "r500": "doc:docs/release/evidence/v5-b48-l3-workflow-impact.json",
     "r501": "test:tests/trace/b48/l3-workflow-impact.test.js#V5-06:132",
     "r502": "test:tests/trace/b48/l3-workflow-impact.test.js#V5-06:193",
-    "r503": "test:tests/trace/b48/l3-carry-forward.test.js#%s:462 the current candidate and its proof"
+    "r503": "test:tests/trace/b48/l3-carry-forward.test.js#%s:462 the current candidate and its proof",
+    "r504": "test:tests/trace/b48/l3-authority.test.js#V5-06:035",
+    "r505": "test:tests/trace/b48/l3-workflow-impact.test.js#V5-06:018"
   },
   "requirements": [
     {"id":"001","textSha":"7c1cd5ff5f0dc2b2","status":"done","evidence":["r375","r376","r377","r224"],"gap":""},
@@ -535,7 +537,7 @@
     {"id":"015","textSha":"f21196c31e911ad6","status":"done","evidence":["r224","r229","r226"],"gap":""},
     {"id":"016","textSha":"4b5e82fcf3866930","status":"done","evidence":["r224","r230","r226"],"gap":""},
     {"id":"017","textSha":"b86517e6a5950f53","status":"done","evidence":["r224","r231","r226"],"gap":""},
-    {"id":"018","textSha":"26d4556fc32a3986","status":"partial","evidence":["r224","r236","r274"],"gap":"Batch 33 kept partial — remaining gap: \"Row gap (own ledger text, batch 25): the only comparator proof available is scripts/bench/speed-compare.mjs, which is not shipped (package.json files excludes scripts/bench/**) and is called by no shipped src/bin/template_project code, and no installed instruction/router/runtime mechanism selects a \""},
+    {"id":"018","textSha":"26d4556fc32a3986","status":"done","evidence":["r505","r224","r236","r274"],"gap":""},
     {"id":"019","textSha":"066ef74c67b01356","status":"done","evidence":["r224","r235","r236"],"gap":""},
     {"id":"020","textSha":"f6167ed6ec5596fc","status":"partial","evidence":["r224","r236"],"gap":"Integration into the release branch, release verification and delivery happen outside this lane. Needs the V5-06 files compared byte for byte between the integrated candidate and the published npm package, with the checks that ran on it."},
     {"id":"021","textSha":"be569fc4dfd8de53","status":"done","evidence":["r379","r376","r377","r224","r316","r317"],"gap":""},
@@ -552,7 +554,7 @@
     {"id":"032","textSha":"e4f5cdbcba959038","status":"done","evidence":["r224","r269","r266"],"gap":""},
     {"id":"033","textSha":"3d07f8a2b303b654","status":"done","evidence":["r224","r270","r266"],"gap":""},
     {"id":"034","textSha":"8a33d9ed64867170","status":"done","evidence":["r380","r376","r377","r224"],"gap":""},
-    {"id":"035","textSha":"ac555530df205e35","status":"partial","evidence":["r224","r226"],"gap":"Batch 24 kept partial — remaining gap: \"Permission: guardCommand/publishDecision enforce a matching release-grant for 'npm publish' only when the plan releaseGates name it (opt-in), and intendMutation (plan.mjs) never checks a grant; a global grant requirement would break ~66 existing test files and non-release effects have no permission \""},
+    {"id":"035","textSha":"ac555530df205e35","status":"done","evidence":["r504","r224","r226"],"gap":""},
     {"id":"036","textSha":"1717594c7b354bf1","status":"done","evidence":["r224","r272","r273","r274"],"gap":""},
     {"id":"037","textSha":"d3d7b8100609a745","status":"done","evidence":["r224","r275","r276","r274"],"gap":""},
     {"id":"038","textSha":"489de2f047c2a336","status":"done","evidence":["r224","r271","r266"],"gap":""},

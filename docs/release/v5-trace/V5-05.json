@@ -513,7 +513,9 @@
     "r498": "doc:docs/release/evidence/v5-b48-l3-workflow-impact.json",
     "r499": "test:tests/trace/b48/l3-first-correction.test.js#V5-05:034",
     "r500": "doc:docs/release/evidence/v5-b48-l3-playbook-rules.json",
-    "r501": "test:tests/trace/b48/l3-carry-forward.test.js#%s:462 the current candidate and its proof"
+    "r501": "test:tests/trace/b48/l3-carry-forward.test.js#%s:462 the current candidate and its proof",
+    "r502": "test:tests/trace/b48/l3-authority.test.js#V5-05:035",
+    "r503": "test:tests/trace/b48/l3-delivery.test.js#V5-05:223"
   },
   "requirements": [
     {"id":"001","textSha":"8bd0e15888cd240b","status":"partial","evidence":["r268"],"gap":"V5-05 was built and checked in this worktree and driven through installed packages, but some V5-05 rows are open and the integrated candidate has not been verified through the normal installed workflow. Needs those rows closed and that run."},
@@ -550,7 +552,7 @@
     {"id":"032","textSha":"e4f5cdbcba959038","status":"done","evidence":["r268","r302","r301"],"gap":""},
     {"id":"033","textSha":"3d07f8a2b303b654","status":"done","evidence":["r12"],"gap":""},
     {"id":"034","textSha":"8a33d9ed64867170","status":"done","evidence":["r499","r500","r268"],"gap":""},
-    {"id":"035","textSha":"ac555530df205e35","status":"partial","evidence":["r268","r270"],"gap":"Batch 24 kept partial — remaining gap: \"Permission: guardCommand/publishDecision enforce a matching release-grant for 'npm publish' only when the plan releaseGates name it (opt-in), and intendMutation (plan.mjs) never checks a grant; a global grant requirement would break ~66 existing test files and non-release effects have no permission \""},
+    {"id":"035","textSha":"ac555530df205e35","status":"done","evidence":["r502","r268","r270"],"gap":""},
     {"id":"036","textSha":"1717594c7b354bf1","status":"done","evidence":["r268","r304","r305","r306"],"gap":""},
     {"id":"037","textSha":"d3d7b8100609a745","status":"done","evidence":["r268","r307","r308","r306"],"gap":""},
     {"id":"038","textSha":"489de2f047c2a336","status":"done","evidence":["r268","r303","r301"],"gap":""},
@@ -738,7 +740,7 @@
     {"id":"220","textSha":"37a43c96f12c1787","status":"done","evidence":["r493","r280"],"gap":""},
     {"id":"221","textSha":"778eb30b9887dc62","status":"done","evidence":["r345","r338"],"gap":""},
     {"id":"222","textSha":"6c0f96ecd0f7ee20","status":"done","evidence":["r78"],"gap":""},
-    {"id":"223","textSha":"3d5fd913e9c8d2e8","status":"partial","evidence":["r336","r327"],"gap":"Strict re-audit (b48) reopened: Compare two distinct routes on the same real tasks and requirements, observing route quality, wait time, reruns and actual task completion from the product."},
+    {"id":"223","textSha":"3d5fd913e9c8d2e8","status":"done","evidence":["r503","r336","r327"],"gap":""},
     {"id":"224","textSha":"87a63c53771ee1e2","status":"done","evidence":["r496","r346","r338"],"gap":""},
     {"id":"225","textSha":"1aa88de279bc6a90","status":"done","evidence":["r178"],"gap":""},
     {"id":"226","textSha":"14157c873ae25c59","status":"done","evidence":["r179"],"gap":""},

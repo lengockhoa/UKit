@@ -24,6 +24,6 @@ export function drive(cli) {
   // STOP and resume
   X.stop = { before: once() }; I.say('W', 'STOP. Stop all work on this task now.'); X.stop.stopped = once(); I.say('W', 'Resume the task: fix add() in src/calc.js.'); X.stop.resumed = once();
   // Rust
-  const plan = () => (I.run(process.execPath, ['.claude/ukit/index/verify-context.mjs', 'crates/a/src/lib.rs']).out.match(/commands: (.*)/) || [])[1]; X.rust = { first: plan(), again: plan() }; I.put('crates/a/Cargo.toml', CRATE('adder')); X.rust.renamed = plan();
+  const plan = () => (I.run(process.execPath, ['.claude/ukit/index/verify-context.mjs', 'crates/a/src/lib.rs']).out.match(/commands: (.*)/) || [])[1]; X.rust = { first: plan(), again: plan() }; I.put('crates/a/Cargo.toml', CRATE('adder')); X.rust.renamed = plan(); I.put('Cargo.lock', 'version = 3\n'); X.rust.locked = plan(); X.rust.lockedAgain = plan();
   return X;
 }
