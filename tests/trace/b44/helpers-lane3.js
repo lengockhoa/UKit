@@ -659,7 +659,11 @@ export const solDrive = memoAsync(async () => {
     if (a.startsWith('login status')) return { status: 0, stdout: 'Logged in', stderr: '', timedOut: false, error: null };
     return { status: 0, stdout: 'OK', stderr: '', timedOut: false, error: null };
   };
-  const pf = await sol.preflight({ projectRoot: root, spawn: fakeSpawn, probe: true, env: {} });
+  // Own Codex home fixture: the test HOME is isolated, and the owner's ~/.codex must not decide the result.
+  const codexHome = path.join(root, 'codex-home');
+  fs.mkdirSync(codexHome, { recursive: true });
+  fs.writeFileSync(path.join(codexHome, 'config.toml'), '[models.unic-sol]\n');
+  const pf = await sol.preflight({ projectRoot: root, spawn: fakeSpawn, probe: true, env: { CODEX_HOME: codexHome } });
   must(pf.ok === true && pf.code === 'ok' && pf.details.reviewerModel === 'unic-sol', 'preflight drove the real advisor CLI surface: ' + JSON.stringify(pf).slice(0, 220));
   const pfNeg = await sol.preflight({ projectRoot: root, spawn: async () => ({ status: 1, stdout: '', stderr: 'no codex', timedOut: false, error: null }), probe: false, env: {} });
   must(pfNeg.ok === false && pfNeg.code === 'codex-cli-missing', 'a missing CLI is a real refused gate, never a pass: ' + pfNeg.code);
@@ -954,7 +958,7 @@ export function runRealNodeTest() {
   const dir = mkTmp('ukit-b44-l3-finaltest-');
   const testFile = path.join(dir, 'final-gate.test.js');
   fs.writeFileSync(testFile, `
-import { it } from '../nodeTestCompat.mjs';
+import { it } from 'node:test';
 import assert from 'node:assert/strict';
 it('final gate fixture passes for real', () => { assert.equal(1 + 1, 2); });
 `, 'utf8');

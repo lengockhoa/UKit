@@ -13,6 +13,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { evidenceOut } from '../evidenceOut.mjs';
 import {
   ROOT, MID, SENTENCES, title, assertSentence, expectRowIdentity, mkTmp, teardownSharedDrives,
   seedMission, addEvidenceOf, readMissionEvents,
@@ -98,7 +99,7 @@ describe('b41 lane1 native-evidence A (V5-16 canonical transition and cleanup re
     };
     const p = writeEvidence('354', 'canonical-capture', record);
     const { artifact } = readEvidence('354', 'canonical-capture'); // exists + parses
-    assert.equal(p, path.join(ROOT, 'docs', 'release', 'evidence', 'v5-16-lane1-b41-354-canonical-capture.json'));
+    assert.equal(p, evidenceOut(path.join(ROOT, 'docs', 'release', 'evidence', 'v5-16-lane1-b41-354-canonical-capture.json')));
     assert.equal(artifact.candidate.source, 'installed'); // one validated live implementation
     assert.equal(artifact.candidate.prebuildKey, hostKey);
     assert.equal(artifact.result.matchesNodeSideSha, true); // validated by real output
