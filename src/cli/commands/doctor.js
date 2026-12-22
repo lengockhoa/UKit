@@ -4,6 +4,8 @@ import os from 'node:os';
 import { parse } from 'yaml';
 import { pathExists } from '../../core/fileOps.js';
 import { readInstallMetadata } from '../../core/metadata.js';
+import { readJournal } from '../../core/installJournal.js';
+import { binaryNameFor, sha256File } from '../../native/prebuilds.js';
 import { buildPathConfig } from '../../core/paths.js';
 import { buildRuntimePaths } from '../../core/runtimePaths.js';
 import { inspectRuntimeConfig } from '../../core/runtimeConfig.js';
@@ -673,6 +675,29 @@ export async function runDoctor({ packageRoot, projectRoot, argv = [], homeDir =
       remedy: INSTALL_REPAIR,
     },
   ];
+  // An interrupted install and a damaged native binary are only listed when they exist; the next install repairs both.
+  const journal = await readJournal(pathConfig.installMetaPath);
+  if (journal?.status === 'in-progress') {
+    projectChecks.push({
+      label: `Last install or update finished (it stopped in phase "${journal.phase ?? 'unknown'}"${journal.operation?.id ? `, ${journal.operation.id}` : ''})`,
+      passed: false,
+      failed: true,
+      remediationClass: 'install-repairable',
+      remedy: `${INSTALL_REPAIR} to resume it, unless one is running right now`,
+    });
+  }
+  const nativeDir = path.join(projectRoot, '.claude', 'ukit', 'native');
+  const nativeManifest = await fs.readFile(path.join(nativeDir, 'manifest.json'), 'utf8').then(JSON.parse).catch(() => null);
+  const nativeSha = nativeManifest?.sha256 ? await sha256File(path.join(nativeDir, binaryNameFor(process.platform))).catch(() => null) : null;
+  if (nativeSha && nativeSha !== nativeManifest.sha256) {
+    projectChecks.push({
+      label: 'Native binary matches its recorded digest (checksum-mismatch: it is not used, the JavaScript fallback runs)',
+      passed: false,
+      failed: true,
+      remediationClass: 'install-repairable',
+      remedy: `${INSTALL_REPAIR} to put the packaged binary back`,
+    });
+  }
   if (piWiring.omp.installed) {
     projectChecks.push({
       label: 'omp bridge session_start order (project-important.sh first)',
