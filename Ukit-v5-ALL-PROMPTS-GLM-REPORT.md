@@ -3937,6 +3937,22 @@ Pool plan complete (`/Volumes/KHOA_EXTENAL/ukit-release-tmp/b36/pool-plan.md`, m
 - **Post-flip chain**: trace-classify rebuild EXIT=0 (3957 not-done = report 243 · uve 514 · test 561 · live 1498 · measure 493 · limit 329 · owner 1 · unclassified 318, 1121 groups) → trace-master summary regenerated → **verify PASS 0 errors: 11789 requirements, done 7763 · partial 3955 · open 2 · n/a 69**.
 - **Ledger after batch 42:** 11789 requirements = **7763 done · 3955 partial · 2 open (UVE:500/UVE:800, owner-gated) · 69 n/a**. Per-row deltas (true pre-b42 baselines): V5-01 +6 (396→402) · V5-04 +6 (390→396) · V5-08 +5 (368→373) · V5-11 +10 (259→269) · V5-12 +8 (339→347) · V5-13 +30 (280→310) · V5-14 +15 (388→403) · V5-15 +30 (366→396) · V5-16 +20 (346→366) · V5-17 +20 (385→405) · V5-19 +10 (290→300) = 160. **Reviewer note:** the §1 trace-status table cells for V5-01/V5-04 (and the Total row + both classification tables) had drifted stale in earlier snapshots (e.g. V5-01 showed 342 pre-b42 vs the true 396); all §1 tables are recomputed current as of this batch. Grind progress: **b38+b39+b40+b41+b42 committed — 5 of the 10-batch grind (b38..b47) done**; remaining pools b43..b47, then ONE ship cycle (**5.2.84** — 5.2.83 was taken by teammate session ukit-63) with the export-support re-export defect fix; rebase onto 883dc784 before any push.
 
+## 5b. Remaining partial/open inventory at the 5.2.84 ship candidate (gathered 2026-12-22, one-shot)
+
+Real inventory from `docs/release/v5-trace/*.json` at the pre-ship commit 9b33d843 (gather script `/Volumes/KHOA_EXTENAL/ukit-release-tmp/b47/gather-owner-gated.mjs`, full data `owner-gated-inventory.json`): **11789 requirements = 8565 done · 3153 partial · 2 open · 69 n/a** (trace verify PASS, 0 errors).
+
+**The 2 open rows — UVE:500 + UVE:800 (Capability 21, test-batching completion), owner-facing asks:**
+- `UVE:500` — "gate.json OPEN on all 5 platforms (run 48463443761, 24 comparisons each, 0 misses) and measured 2026-12-10: a leaf edit skipped 325/1242 test files, 1829s → 1464s (−19.9%), both PASS, but 771-800 partials remain (warm-cache reuse, multi-platform timing, single all-gates record)". Closes when: gate.json GREEN on all 5 platforms (macOS 5th platform CI run dispatched this cycle, owner-authorized `/ukit:ci-check`), multi-platform timing measured, warm-cache reuse verified, one single all-gates record.
+- `UVE:800` — same capability, one-host-only measured leg; closes with the same multi-platform record.
+
+**Named families (documented, still grind-remaining — not owner decisions):**
+- **`:034` family — 22 rows, 21 partial** (UVE:034 + one per V5 workstream): "no recorded evidence artifact yet" — each names its exact missing artifact (catalogue of known failure modes from mis-built verification environments, observed normal-subset behavior, live baseline trace of an ordinary long request + installed sol-review invocation, …). Closable by artifact-recording batches; no owner decision needed.
+- **`:481-:495` family — 315 rows, 178 partial** (id 481..495 across workstreams): UVE rows need multi-platform cold/warm + small/broad timings (darwin-arm64-only today); V5-01 rows are DoD/final-report items whose product artifacts are not yet recorded; several name their missing artifact precisely (A01-A38 theme-level links, per-run RSS + ranking-overhead record).
+- **gate.json-OPEN group — 28 partials** (UVE:001-028…): platform-completion legs of the same Capability-21 gate chain.
+- **batch-N re-triage group — 128 partials**: rows re-triaged from `n/a` to partial across batches 23+ that still lack their recorded evidence artifacts.
+
+**The remaining ~2940 partials** carry free-form recorded gap text per row (real names, exact missing evidence) — grind-remaining for future batches, no owner decision embedded. None of the 3153 partials claims done; nothing false is promoted. **Owner-decision subset = the 2 open rows only** (plus any owner-side choice to continue grinding further batches after 5.2.84 ships).
+
 ## 6. Footer
 
 

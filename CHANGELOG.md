@@ -2,6 +2,16 @@
 
 All notable changes to UKit are documented here.
 
+## 5.2.84 - 2026-12-22
+
+### Fixes
+- **Support re-export**: `support export` no longer keeps the manifest-listed empty `records.jsonl` on disk — the re-export path removes the empty file the manifest still lists, so a later import does not resurrect a stale empty store (`d7a23187`).
+- **Backup pruning**: same-run backups are never pruned — the real v3-upgrade regression caught by the cross-platform CI run (a same-run `.bak` was deleted while its prune-safe window was still open) now has an explicit protect-set for backups created by the run currently in flight (`90180082`).
+
+### Verification ledger (b38–b47 grind, 1600 rows closed)
+- Ten 160-row batches (b38–b47) closed under 8-lane worker + independent adversarial audit cycles: ledger now **11789 requirements = 8565 done · 3153 partial · 2 open (owner-gated) · 69 n/a**, `trace-master verify` PASS 0 errors. Every closed row carries driving tests under `tests/trace/b38…b47/` plus recorded evidence artifacts under `docs/release/evidence/`; per-batch audit verdicts (6-7 APPROVED + 1-2 APPROVED-WITH-MINOR each), fix rounds and the full narrative live in `Ukit-v5-ALL-PROMPTS-GLM-REPORT.md` §5.
+- Pre-ship repairs on the shipped batch artifacts: V5-12:405/406 recycled to done at version alignment (repaired gap-text + recycle evidence), V5-17:374 prose re-attributed to the plan-less session with a recorded correction, and the V5-17:371 test's brittle live-version pin replaced with a provenance binding (package.json at the artifact's recorded worktree head) plus a bump-tolerant live check.
+
 ## 5.2.83 - 2026-12-20
 
 ### Security: a plain scan request now scans and fixes
