@@ -1,13 +1,14 @@
 // Part 2 section 2: behaviour the import graph cannot express must stay conservatively covered. Each case edits one
 // production file of a real project, asks the shipped selector for its plan, then runs the FULL suite and requires that
 // every test that really failed was in the selection. Nothing here knows how the selector decides.
+import fs from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { failingFiles, makeRepo, PRODUCT, required } from './l2-project.mjs';
 
 const T = (imports, name, body) => `import { it, expect } from 'vitest';\n${imports}\nit('${name}', async () => { ${body} });\n`;
 const FILES = {
   ...PRODUCT,
-  'vitest.config.js': "import path from 'node:path';\nexport default { resolve: { alias: { '@pay': path.resolve('src/pay'), '@acme/rates': path.resolve('packages/rates/index.js') } }, test: { include: ['tests/**/*.test.js'], cache: false } };\n",
+  'vitest.config.js': "import path from 'node:path';\nexport default { resolve: { alias: { '@pay': path.resolve('src/pay') } }, test: { include: ['tests/**/*.test.js'], cache: false } };\n",
   'src/plugins/tax.js': 'export default { name: "tax", rate: 0.1 };\n',
   'src/core/registry.js': "import fs from 'node:fs';\nexport async function loadPlugins(dir) { const out = {}; for (const f of fs.readdirSync(dir)) { const m = await import(new URL(f, 'file://' + dir + '/').href); out[m.default.name] = m.default; } return out; }\n",
   'tests/plugins.test.js': T("import path from 'node:path';\nimport { loadPlugins } from '../src/core/registry.js';", 'plugins', "const p = await loadPlugins(path.resolve('src', 'plugins')); expect(p.tax.rate).toBe(0.1);"),
@@ -54,6 +55,8 @@ describe('UVE part 2: dynamic behaviour stays conservatively covered', () => {
   let p; const R = {};
   beforeAll(async () => {
     p = await makeRepo(FILES);
+    // the link a workspace install makes; nothing in the runner configuration names the package
+    fs.mkdirSync(p.abs('node_modules/@acme'), { recursive: true }); fs.symlinkSync(p.abs('packages/rates'), p.abs('node_modules/@acme/rates'), process.platform === 'win32' ? 'junction' : undefined);
     const base = await p.cli(['run', '--changed']); // commits the native checkpoint
     if (base.json?.verdict !== 'PASS') throw new Error(`base suite: ${base.stdout.slice(-800)}${base.stderr.slice(-800)}`);
     for (const [k, [file, from, to]] of Object.entries(EDITS)) {

@@ -391,7 +391,8 @@
     "r377": "doc:docs/release/evidence/v5-b48-l2-platform-darwin-arm64.json",
     "r378": "test:tests/trace/b48/l2-startup.test.js#UVE-P2:L025 a test that ran is accounted as executed, for this candidate only",
     "r379": "test:tests/trace/b48/l2-startup.test.js#UVE-P2:L229 case lists are kept while the runner configuration and its local plugins are unchanged, and dropped with either",
-    "r380": "test:tests/trace/b48/l2-startup.test.js#UVE-P2:L230 one start of the framework serves many files, and that is measurably cheaper than one start per file"
+    "r380": "test:tests/trace/b48/l2-startup.test.js#UVE-P2:L230 one start of the framework serves many files, and that is measurably cheaper than one start per file",
+    "r381": "test:tests/trace/b48/l2-startup.test.js#UVE-P2:L231 every end-to-end time contains the time spent finding the tests, which is also reported by itself"
   },
   "requirements": [
     {"id":"L001","textSha":"260a98bfd8226521","status":"partial","evidence":["r1"],"gap":"Theme-level UVE coverage only; no line-specific proof recorded for this entry."},
@@ -624,7 +625,7 @@
     {"id":"L228","textSha":"bd95809bc4145437","status":"done","evidence":["r224","r1"],"gap":""},
     {"id":"L229","textSha":"50989be1c4ed572b","status":"done","evidence":["r379","r1"],"gap":""},
     {"id":"L230","textSha":"95dfad44f3537da5","status":"done","evidence":["r380","r1"],"gap":""},
-    {"id":"L231","textSha":"178113640dc34d82","status":"partial","evidence":["r1"],"gap":"Theme-level UVE coverage only; no line-specific proof recorded for this entry."},
+    {"id":"L231","textSha":"178113640dc34d82","status":"done","evidence":["r381","r1"],"gap":""},
     {"id":"L232","textSha":"d31e57c04265e357","status":"done","evidence":["r1","r41","r15"],"gap":""},
     {"id":"L233","textSha":"d905b1dc586e314b","status":"partial","evidence":["r1"],"gap":"Theme-level UVE coverage only; no line-specific proof recorded for this entry."},
     {"id":"L234","textSha":"f74cbb486abfb6da","status":"partial","evidence":["r1"],"gap":"Theme-level UVE coverage only; no line-specific proof recorded for this entry."},

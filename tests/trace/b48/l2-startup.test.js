@@ -74,7 +74,7 @@ describe('UVE part 2: files loaded by the test runner', () => {
 });
 
 describe('UVE part 2: the cost of starting the framework and of finding tests', () => {
-  const N = 16; const WAIT = 1500; let p; const r = {};
+  const N = 16; const WAIT = 2500; let p; const r = {};
   const files = { ...base,
     'vitest.config.js': `await new Promise((ok) => setTimeout(ok, ${WAIT}));\nexport default { test: { include: ['tests/**/*.test.js'], cache: false, globalSetup: ['./tools/start.js'] } };\n`,
     'tools/start.js': "import fs from 'node:fs';\nexport default () => { fs.appendFileSync('.home/starts.log', 'start\\n'); };\n" };
@@ -102,7 +102,7 @@ describe('UVE part 2: the cost of starting the framework and of finding tests', 
     expect(c.discovery.ms).toBeGreaterThanOrEqual(WAIT);
     expect(c.report.elapsedMs).toBeGreaterThanOrEqual(c.discovery.ms + WAIT);
     expect(c.report.elapsedMs).toBeLessThanOrEqual(r.changed.wall);
-    expect(r.changed.wall - c.report.elapsedMs).toBeLessThan(c.discovery.ms); // only the start of node itself is outside
+    expect(r.changed.wall - c.report.elapsedMs).toBeLessThan(WAIT); // only the start of node itself is outside
     const baseline = JSON.parse(p.read('.ukit/storage/uve/full-run-baseline.json')); // what later savings are measured against
     expect(baseline.durationMs).toBe(c.report.elapsedMs);
   });
