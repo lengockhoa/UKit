@@ -64,6 +64,7 @@
     "!scripts/e2e/v5-director-playbook-live.mjs",
     "!scripts/e2e/v5-director-playbook-itemmap.json",
     "!scripts/e2e/v5-*-installed.mjs",
+    "!scripts/e2e/v5-*-journey.mjs",
     "!scripts/release/migration-check.mjs",
     "!scripts/release/owner-report-from-proof.mjs",
     "!scripts/release/audit-template-skills.mjs",

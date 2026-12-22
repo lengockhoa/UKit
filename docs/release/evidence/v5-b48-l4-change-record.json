@@ -139,7 +139,7 @@
      "?.isFile() === false) return false"
     ],
     "src/core/observability/support/timeline.js": [
-     "e.isFile() && e.name.endsWith('.jsonl')"
+     "export function readWaits"
     ]
    },
    "callers": [
@@ -214,7 +214,118 @@
     "was": "a missing ledger gave \"All checks passed.\"",
     "now": "the finding, its remedy and exit 1"
    }
+  },
+  {
+   "slice": "job-status-and-usage-scope",
+   "files": [
+    "src/cli/commands/mission.js",
+    "src/core/observability/analytics/usageReadiness.js"
+   ],
+   "requirements": [
+    "V5-19:266",
+    "V5-19:321",
+    "V5-19:316"
+   ],
+   "scope": "Reporting only: job status also names jobs other sessions started, status asks close-check before it says complete, usage says which calls its store can hold. A session with its own jobs and a fresh receipt prints what it printed before.",
+   "symbols": {
+    "src/cli/commands/mission.js": [
+     "started by other sessions:",
+     "same judgement as close-check"
+    ],
+    "src/core/observability/analytics/usageReadiness.js": [
+     "this store holds only model calls UKit itself routed"
+    ]
+   },
+   "callers": [
+    "bin/ukit",
+    "src/cli/commands/telemetry.js"
+   ]
+  },
+  {
+   "slice": "goal-as-reference",
+   "files": [
+    "src/core/observability/support/projector.js"
+   ],
+   "requirements": [
+    "V5-19:343",
+    "V5-19:360"
+   ],
+   "scope": "Records of a goal pass the redaction gate with an opaque reference in place of the goal id. Schema, keys, caps and every other redaction rule stay as before.",
+   "symbols": {
+    "src/core/observability/support/projector.js": [
+     "goalAsRef"
+    ]
+   },
+   "callers": [
+    "src/core/observability/support/schedule.js",
+    "src/cli/commands/telemetry.js"
+   ]
+  },
+  {
+   "slice": "task-state-in-digest",
+   "files": [
+    "src/core/observability/support/taskState.js",
+    "src/core/observability/support/timeline.js",
+    "src/cli/commands/telemetry.js",
+    "template_project/.claude/ukit/runtime/mission/goal.mjs",
+    "template_project/.claude/ukit/runtime/mission/plan.mjs"
+   ],
+   "requirements": [
+    "V5-19:243",
+    "V5-19:327",
+    "V5-19:384",
+    "V5-19:219"
+   ],
+   "scope": "The digest gains one section read from the mission record; it writes nothing. The two folds take an option that keeps their cache unwritten; their default is unchanged.",
+   "symbols": {
+    "src/core/observability/support/taskState.js": [
+     "readTaskState",
+     "renderTaskState"
+    ],
+    "src/core/observability/support/timeline.js": [
+     "export function readWaits"
+    ],
+    "src/cli/commands/telemetry.js": [
+     "renderTaskState"
+    ],
+    "template_project/.claude/ukit/runtime/mission/goal.mjs": [
+     "persist"
+    ],
+    "template_project/.claude/ukit/runtime/mission/plan.mjs": [
+     "persist"
+    ]
+   },
+   "callers": [
+    "bin/ukit"
+   ]
+  },
+  {
+   "slice": "undelivered-rows-read-again",
+   "files": [
+    "src/core/observability/adapters/ingest.js",
+    "src/cli/commands/telemetry.js",
+    "src/learning/selfImprove.js"
+   ],
+   "requirements": [
+    "V5-19:361",
+    "V5-19:425"
+   ],
+   "scope": "The read position is saved after the flush instead of before it, so rows of an unwritable store are read again. On a writable store the rows, their count and their order are unchanged.",
+   "symbols": {
+    "src/core/observability/adapters/ingest.js": [
+     "undelivered"
+    ],
+    "src/cli/commands/telemetry.js": [
+     "flush: () => recorder.flush"
+    ],
+    "src/learning/selfImprove.js": [
+     "flush: store"
+    ]
+   },
+   "callers": [
+    "bin/ukit"
+   ]
   }
  ],
- "headCommit": "1bab02c6"
+ "headCommit": "21af57fe"
 }

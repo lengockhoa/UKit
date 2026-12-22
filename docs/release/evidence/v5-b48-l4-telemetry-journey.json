@@ -1198,25 +1198,25 @@
     "out": "[UKit] mission: verified AC-1 by review looked fine to me\n"
    },
    "rejected": {
-    "command": "ukit mission --session s-review verify AC-1 review /Volumes/KHOA_EXTENAL/ukit-release-tmp/op48/lanes/tmp4/ukit-l4-review-s9wa1F/receipt.json",
+    "command": "ukit mission --session s-review verify AC-1 review <T>/ukit-l4-review-s9wa1F/receipt.json",
     "mode": "live-cli",
     "exit": 1,
     "ms": 607,
-    "out": "[UKit] mission: refused: /Volumes/KHOA_EXTENAL/ukit-release-tmp/op48/lanes/tmp4/ukit-l4-review-s9wa1F/receipt.json reports \"CHANGES-REQUESTED\" - that is not proof of a passing result; no evidence recorded.\n"
+    "out": "[UKit] mission: refused: <T>/ukit-l4-review-s9wa1F/receipt.json reports \"CHANGES-REQUESTED\" - that is not proof of a passing result; no evidence recorded.\n"
    },
    "accepted": {
-    "command": "ukit mission --session s-review verify AC-1 review /Volumes/KHOA_EXTENAL/ukit-release-tmp/op48/lanes/tmp4/ukit-l4-review-CFSdiY/receipt.json",
+    "command": "ukit mission --session s-review verify AC-1 review <T>/ukit-l4-review-CFSdiY/receipt.json",
     "mode": "live-cli",
     "exit": 0,
     "ms": 242,
-    "out": "[UKit] mission: verified AC-1 by review /Volumes/KHOA_EXTENAL/ukit-release-tmp/op48/lanes/tmp4/ukit-l4-review-CFSdiY/receipt.json\n"
+    "out": "[UKit] mission: verified AC-1 by review <T>/ukit-l4-review-CFSdiY/receipt.json\n"
    },
    "detail": {
     "command": "ukit mission --session s-review detail AC-1",
     "mode": "live-cli",
     "exit": 0,
     "ms": 191,
-    "out": "{\n  \"kind\": \"ac\",\n  \"id\": \"AC-1\",\n  \"taskId\": \"T-1\",\n  \"status\": \"verified\",\n  \"evidence\": [\n    {\n      \"kind\": \"review\",\n      \"ref\": \"looked fine to me\",\n      \"gitRev\": null,\n      \"ts\": 1797938950781,\n      \"taskId\": \"T-1\",\n      \"taskRevision\": 1,\n      \"reqId\": \"R-1\",\n      \"missionId\": \"M-mxymfga975d9\",\n      \"candidate\": {\n        \"head\": \"89e8738b042f20821d3c31dc61171dfba62e7e0a\",\n        \"dirtySha\": \"da39a3ee5e6b\"\n      },\n      \"env\": {\n        \"platform\": \"darwin\",\n        \"arch\": \"arm64\"\n      },\n      \"producer\": {\n        \"engine\": \"unknown\",\n        \"session\": \"471578ff8696\"\n      },\n      \"evidenceOwner\": \"471578ff8696\",\n      \"command\": \"looked fine to me\",\n      \"status\": \"claimed\"\n    },\n    {\n      \"kind\": \"review\",\n      \"ref\": \"/Volumes/KHOA_EXTENAL/ukit-release-tmp/op48/lanes/tmp4/ukit-l4-review-CFSdiY/receipt.json\",\n      \"gitRev\": null,\n      \"ts\": 1797938951750,\n      \"taskId\": \"T-1\",\n      \"taskRevision\": 1,\n      \"reqId\": \"R-1\",\n      \"missionId\": \"M-mxymfga975d9\",\n      \"candidate\": {\n        \"head\": \"89e8738b042f20821d3c31dc61171dfba62e7e0a\",\n        \"dirtySha\": \"da39a3ee5e6b\"\n      },\n      \"env\": {\n        \"platform\": \"darwin\",\n        \"arch\": \"arm64\"\n      },\n      \"producer\": {\n        \"engine\": \"unknown\",\n        \"session\": \"471578ff8696\"\n      },\n      \"evidenceOwner\": \"471578ff8696\",\n      \"command\": \"/Volumes/KHOA_EXTENAL/ukit-release-tmp/op48/lanes/tmp4/ukit-l4-review-CFSdiY/receipt.json\",\n      \"status\": \"APPROVED\",\n      \"statusSourc...[+237]"
+    "out": "{\n  \"kind\": \"ac\",\n  \"id\": \"AC-1\",\n  \"taskId\": \"T-1\",\n  \"status\": \"verified\",\n  \"evidence\": [\n    {\n      \"kind\": \"review\",\n      \"ref\": \"looked fine to me\",\n      \"gitRev\": null,\n      \"ts\": 1797938950781,\n      \"taskId\": \"T-1\",\n      \"taskRevision\": 1,\n      \"reqId\": \"R-1\",\n      \"missionId\": \"M-mxymfga975d9\",\n      \"candidate\": {\n        \"head\": \"89e8738b042f20821d3c31dc61171dfba62e7e0a\",\n        \"dirtySha\": \"da39a3ee5e6b\"\n      },\n      \"env\": {\n        \"platform\": \"darwin\",\n        \"arch\": \"arm64\"\n      },\n      \"producer\": {\n        \"engine\": \"unknown\",\n        \"session\": \"471578ff8696\"\n      },\n      \"evidenceOwner\": \"471578ff8696\",\n      \"command\": \"looked fine to me\",\n      \"status\": \"claimed\"\n    },\n    {\n      \"kind\": \"review\",\n      \"ref\": \"<T>/ukit-l4-review-CFSdiY/receipt.json\",\n      \"gitRev\": null,\n      \"ts\": 1797938951750,\n      \"taskId\": \"T-1\",\n      \"taskRevision\": 1,\n      \"reqId\": \"R-1\",\n      \"missionId\": \"M-mxymfga975d9\",\n      \"candidate\": {\n        \"head\": \"89e8738b042f20821d3c31dc61171dfba62e7e0a\",\n        \"dirtySha\": \"da39a3ee5e6b\"\n      },\n      \"env\": {\n        \"platform\": \"darwin\",\n        \"arch\": \"arm64\"\n      },\n      \"producer\": {\n        \"engine\": \"unknown\",\n        \"session\": \"471578ff8696\"\n      },\n      \"evidenceOwner\": \"471578ff8696\",\n      \"command\": \"<T>/ukit-l4-review-CFSdiY/receipt.json\",\n      \"status\": \"APPROVED\",\n      \"statusSourc...[+237]"
    },
    "events": [],
    "afterChange": {
@@ -1225,7 +1225,7 @@
      "mode": "live-cli",
      "exit": 0,
      "ms": 199,
-     "out": "{\n  \"kind\": \"ac\",\n  \"id\": \"AC-1\",\n  \"taskId\": \"T-1\",\n  \"status\": \"verified\",\n  \"evidence\": [\n    {\n      \"kind\": \"review\",\n      \"ref\": \"looked fine to me\",\n      \"gitRev\": null,\n      \"ts\": 1797938950781,\n      \"taskId\": \"T-1\",\n      \"taskRevision\": 1,\n      \"reqId\": \"R-1\",\n      \"missionId\": \"M-mxymfga975d9\",\n      \"candidate\": {\n        \"head\": \"89e8738b042f20821d3c31dc61171dfba62e7e0a\",\n        \"dirtySha\": \"da39a3ee5e6b\"\n      },\n      \"env\": {\n        \"platform\": \"darwin\",\n        \"arch\": \"arm64\"\n      },\n      \"producer\": {\n        \"engine\": \"unknown\",\n        \"session\": \"471578ff8696\"\n      },\n      \"evidenceOwner\": \"471578ff8696\",\n      \"command\": \"looked fine to me\",\n      \"status\": \"claimed\"\n    },\n    {\n      \"kind\": \"review\",\n      \"ref\": \"/Volumes/KHOA_EXTENAL/ukit-release-tmp/op48/lanes/tmp4/ukit-l4-review-CFSdiY/receipt.json\",\n      \"gitRev\": null,\n      \"ts\": 1797938951750,\n      \"taskId\": \"T-1\",\n      \"taskRevision\": 1,\n      \"reqId\": \"R-1\",\n      \"missionId\": \"M-mxymfga975d9\",\n      \"candidate\": {\n        \"head\": \"89e8738b042f20821d3c31dc61171dfba62e7e0a\",\n        \"dirtySha\": \"da39a3ee5e6b\"\n      },\n      \"env\": {\n        \"platform\": \"darwin\",\n        \"arch\": \"arm64\"\n      },\n      \"producer\": {\n        \"engine\": \"unknown\",\n        \"session\": \"471578ff8696\"\n      },\n      \"evidenceOwner\": \"471578ff8696\",\n      \"command\": \"/Volumes/KHOA_EXTENAL/ukit-release-tmp/op48/lanes/tmp4/ukit-l4-review-CFSdiY/receipt.json\",\n      \"status\": \"APPROVED\",\n      \"statusSourc...[+237]"
+     "out": "{\n  \"kind\": \"ac\",\n  \"id\": \"AC-1\",\n  \"taskId\": \"T-1\",\n  \"status\": \"verified\",\n  \"evidence\": [\n    {\n      \"kind\": \"review\",\n      \"ref\": \"looked fine to me\",\n      \"gitRev\": null,\n      \"ts\": 1797938950781,\n      \"taskId\": \"T-1\",\n      \"taskRevision\": 1,\n      \"reqId\": \"R-1\",\n      \"missionId\": \"M-mxymfga975d9\",\n      \"candidate\": {\n        \"head\": \"89e8738b042f20821d3c31dc61171dfba62e7e0a\",\n        \"dirtySha\": \"da39a3ee5e6b\"\n      },\n      \"env\": {\n        \"platform\": \"darwin\",\n        \"arch\": \"arm64\"\n      },\n      \"producer\": {\n        \"engine\": \"unknown\",\n        \"session\": \"471578ff8696\"\n      },\n      \"evidenceOwner\": \"471578ff8696\",\n      \"command\": \"looked fine to me\",\n      \"status\": \"claimed\"\n    },\n    {\n      \"kind\": \"review\",\n      \"ref\": \"<T>/ukit-l4-review-CFSdiY/receipt.json\",\n      \"gitRev\": null,\n      \"ts\": 1797938951750,\n      \"taskId\": \"T-1\",\n      \"taskRevision\": 1,\n      \"reqId\": \"R-1\",\n      \"missionId\": \"M-mxymfga975d9\",\n      \"candidate\": {\n        \"head\": \"89e8738b042f20821d3c31dc61171dfba62e7e0a\",\n        \"dirtySha\": \"da39a3ee5e6b\"\n      },\n      \"env\": {\n        \"platform\": \"darwin\",\n        \"arch\": \"arm64\"\n      },\n      \"producer\": {\n        \"engine\": \"unknown\",\n        \"session\": \"471578ff8696\"\n      },\n      \"evidenceOwner\": \"471578ff8696\",\n      \"command\": \"<T>/ukit-l4-review-CFSdiY/receipt.json\",\n      \"status\": \"APPROVED\",\n      \"statusSourc...[+237]"
     },
     "close": {
      "command": "ukit mission --session s-review close-check",
@@ -1235,7 +1235,7 @@
      "out": "[UKit] mission close-check: not-closable (0/1 requirement(s) satisfied)\n[UKit]   - R-1: stale evidence (candidate-changed)\n"
     },
     "again": {
-     "command": "ukit mission --session s-review verify AC-1 review /Volumes/KHOA_EXTENAL/ukit-release-tmp/op48/lanes/tmp4/ukit-l4-review-CFSdiY/receipt.json",
+     "command": "ukit mission --session s-review verify AC-1 review <T>/ukit-l4-review-CFSdiY/receipt.json",
      "mode": "live-cli",
      "exit": 1,
      "ms": 320,
@@ -5121,7 +5121,7 @@
       {
        "id": "toolu_01AMAa2C2cDuQwS1hh88Kkfe",
        "name": "Read",
-       "input": "{\"file_path\":\"/private/tmp/claude-<uid>/-Volumes-KHOA-EXTENAL-ukit-release-tmp-op48-lanes-tmp4-tj-mH64no-cand-live/94709421-f8de-44ea-884f-47e2582f7a9b/tasks/bkvjhqtdw.output\"}"
+       "input": "{\"file_path\":\"<T>/claude-tj-mH64no-cand-live/94709421-f8de-44ea-884f-47e2582f7a9b/tasks/bkvjhqtdw.output\"}"
       },
       {
        "id": "toolu_01FHoejzfZgYJVA38xTcC8yV",
