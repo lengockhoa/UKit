@@ -78,7 +78,7 @@ describe('UVE part 2: test discovery', () => {
     expect(r.forged.ran).toBe(N);
     expect(r.corrupt).toMatchObject({ verdict: 'PASS', discovery: { collected: N, reused: 0 } });
   });
-  it('UVE-P2:L225 asks the framework only for the selected files, never for the whole suite', () => {
+  it('UVE-P2:L227 asks the framework only for the selected files, never for the whole suite', () => {
     expect(r.subset.listed).toEqual(['t0', 't7']);
     expect(r.subset.cases).toHaveLength(4); // three parameter rows and one plain case
     expect([...new Set(r.subset.cases.map((c) => c.file))].sort()).toEqual(['tests/param.test.js', 'tests/t7.test.js']);

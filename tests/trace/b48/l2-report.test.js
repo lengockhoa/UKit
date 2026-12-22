@@ -41,14 +41,18 @@ describe('UVE part 2: verification report', () => {
     expect(line(first.text, 'Verification candidate')).not.toBe(line(explained.text, 'Verification candidate'));
   });
   it.each([
-    ['UVE-P2:L407', 'Discovered tests', (r) => r.json.plan.universe],
-    ['UVE-P2:L408', 'Required fresh execution', (r) => r.json.plan.counts.required + r.json.plan.counts.executed],
-    ['UVE-P2:L409', 'Valid reusable evidence', (r) => r.json.plan.counts.cached],
-    ['UVE-P2:L410', 'Proven unaffected', (r) => r.json.plan.counts.unaffected],
+    ['total', 'Discovered tests', (r) => r.json.plan.universe],
+    ['fresh', 'Required fresh execution', (r) => r.json.plan.counts.required + r.json.plan.counts.executed],
+    ['reused', 'Valid reusable evidence', (r) => r.json.plan.counts.cached],
+    ['unaffected', 'Proven unaffected', (r) => r.json.plan.counts.unaffected],
   ])('%s reports "%s" equal to the plan it was computed from', (_id, label, want) => {
     expect(Number(/[\d,]+/.exec(line(explained.text, label))[0].replace(/,/g, ''))).toBe(want(explained));
   });
-  it('UVE-P2:L411 reports Unknown', () => expect(line(explained.text, 'Unknown')).toMatch(/^\d+/));
+  it('UVE-P2:L411 reports no unknown file because every file it cannot judge is counted as required', () => {
+    expect(line(first.text, 'Unknown')).toBe('0 (unprovable files are counted as required)');
+    expect(first.json.plan.authority).toBe('conservative-fallback'); // nothing could be proven on the first run
+    expect(line(first.text, 'Required fresh execution')).toBe(String(first.json.plan.universe));
+  });
   it('UVE-P2:L412 counts the failed test, and zero when none failed', () => {
     expect(line(explained.text, 'Failed')).toBe('0');
     expect(line(failed.text, 'Failed')).toBe('1');
@@ -76,7 +80,7 @@ describe('UVE part 2: verification report', () => {
     expect(line(stale, 'Independent review')).toMatch(/^STALE/);
     expect(line(first.text, 'Independent review')).toMatch(/^not recorded/);
   });
-  it('UVE-P2:L418 UVE-P2:L647 UVE-P2:L649 compares the packed files with the tested tree and reports a mismatch', () => {
+  it('UVE-P2:L418 compares the packed files with the tested tree and reports a mismatch', () => {
     expect(line(explained.text, 'Release artifact')).toEqual(expect.stringMatching(/^VERIFIED \(\d{2} packed file\(s\) equal this tree\)$/));
     expect(line(wrong, 'Release artifact')).toMatch(/^MISMATCH \(1 of \d{2} packed file\(s\) differ from this tree: src\/ui\/title\.js\)$/);
     expect(line(first.text, 'Release artifact')).toMatch(/^not checked/);

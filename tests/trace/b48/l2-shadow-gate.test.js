@@ -40,7 +40,7 @@ describe('UVE part 2: a project calibrates once and then skips only proven work'
     await p.edit('src/shared/round.js', 'export const round2 = (n) => Math.round(Number(n) * 100) / 100;\n');
     core = (await p.cli(['run', '--changed'])).json; await p.restore('src/shared/round.js');
     for (const d of ['evidence', 'impact']) fs.rmSync(p.abs(`.ukit/storage/uve/${d}`), { recursive: true, force: true });
-    await edit(2); rebuilt = [(await p.cli(['run', '--changed'])).json, (await p.cli(['plan', '--changed'])).json.plan];
+    await edit(2); rebuilt = [(await p.cli(['run', '--changed'])).json, (await p.cli(['plan', '--changed'])).json.plan, (await p.cli(['plan', '--changed'])).json];
   }, 900_000);
   afterAll(() => p?.cleanup());
 
@@ -76,6 +76,13 @@ describe('UVE part 2: a project calibrates once and then skips only proven work'
     expect(line(small.uvePlanText, 'Mandatory execution')).toBe('PASS (1 file(s) executed)');
     expect(line(small.uvePlanText, 'Proven unaffected')).toBe('9');
     expect(small.uvePlanText).toMatch(/Skipping 9 proven-unaffected/);
+  });
+  it('UVE-P2:L407 UVE-P2:L408 UVE-P2:L409 UVE-P2:L410 the report prints the real totals when work is skipped and when it is reused', () => {
+    const read = (r) => ['Discovered tests', 'Required fresh execution', 'Valid reusable evidence', 'Proven unaffected'].map((l) => Number(line(r.uvePlanText, l)));
+    expect(read(small)).toEqual([10, 1, 0, 9]);
+    const [total, fresh, reused, unaffected] = read(rebuilt[2]);
+    expect(total).toBe(10); expect(reused).toBeGreaterThan(0); expect(fresh + reused + unaffected).toBe(10);
+    expect(reused).toBe(Object.values(rebuilt[2].plan.files).filter((x) => x.status === 'cached').length);
   });
   it('a shared-core change executes every test above it', () => {
     expect(core.verdict).toBe('PASS');
