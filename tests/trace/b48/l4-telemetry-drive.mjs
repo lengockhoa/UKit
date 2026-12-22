@@ -8,6 +8,8 @@ import { exists, hook, killTree, mission, mkProject, mkWorld, planOf, prompt, re
 export const REPO = path.resolve(import.meta.dirname, '../../..');
 const ev = (n) => readJson(path.join(REPO, 'docs/release/evidence', n));
 export const CAP = ev('v5-b48-l4-telemetry-journey.json');
+/** The same journey on the package made after the corrective changes the first run led to. */
+export const R2 = ev('v5-b48-l4-telemetry-journey-r2.json');
 export const EXP = ev('v5-b48-l4-telemetry-expectations.json');
 export const METHOD = ev('v5-b48-l4-telemetry-method.json');
 export const CHANGE = ev('v5-b48-l4-change-record.json');
@@ -52,8 +54,11 @@ export function drive() {
   prompt(w, p, T, 'tiếp tục làm milestone M1'); o.resumed = { next: next(T), dispatch: mis(T, 'dispatch', 'start', 'd-3', 'more'), alive: alive(o.pid) };
   // Evidence of a real run, a source change under it, and the rerun, on a second project of the same world.
   const q = mkProject(w, 'proof'); fs.mkdirSync(path.join(q, 'test')); fs.writeFileSync(path.join(q, 'test/a.test.js'), "const t = require('node:test'); t('adds', () => require('node:assert').equal(require('../a.js').add(1, 2), 3));\n"); ukit(w, q, ['install']);
-  const V = 's-proof'; const mq = (...a) => mission(w, q, V, a); prompt(w, q, V, 'fix the totals bug in a.js'); const run = ['verify', 'all', 'test', 'node', '--test', 'test/a.test.js', '--run', '--files', 'a.js,test/a.test.js']; const look = () => ({ close: mq('close-check'), status: mq('status').out, detail: JSON.parse(mq('detail', 'AC-1').stdout ?? mq('detail', 'AC-1').out) });
-  o.proof = { typed: mq('verify', 'AC-1', 'test', 'npm test passed'), afterTyped: look(), run: mq(...run), accepted: look() }; o.proof.receipt = walk(path.join(q, '.ukit/storage/mission')).filter((f) => f.endsWith('events.jsonl')).flatMap((f) => readText(f).split('\n').filter(Boolean).map((l) => JSON.parse(l))).filter((e) => e.kind === 'verify.run');
+  const V = 's-proof'; const mq = (...a) => mission(w, q, V, a); o.q = q; o.mq = mq; prompt(w, q, V, 'fix the totals bug in a.js'); const run = ['verify', 'all', 'test', 'node', '--test', 'test/a.test.js', '--run', '--files', 'a.js,test/a.test.js']; const look = () => ({ close: mq('close-check'), status: mq('status').out, detail: JSON.parse(mq('detail', 'AC-1').stdout ?? mq('detail', 'AC-1').out) });
+  o.run = run; o.look = look; o.proof = { typed: mq('verify', 'AC-1', 'test', 'npm test passed'), afterTyped: look(), run: mq(...run), accepted: look() }; o.proof.receipt = walk(path.join(q, '.ukit/storage/mission')).filter((f) => f.endsWith('events.jsonl')).flatMap((f) => readText(f).split('\n').filter(Boolean).map((l) => JSON.parse(l))).filter((e) => e.kind === 'verify.run');
   fs.appendFileSync(path.join(q, 'a.js'), '// changed\n'); o.proof.stale = look(); o.proof.rerun = mq(...run); o.proof.fresh = look();
+  // A test job of the second project passes its deadline: found, refused a second start, reconciled with its host.
+  const qd = () => section(ukit(w, q, ['telemetry', 'digest']).stdout); const f2 = path.join(base, 'plan2.json'); fs.writeFileSync(f2, JSON.stringify({ objective: 'finish the proof', milestones: [{ id: 'M1', title: 'run it' }] })); mq('plan', 'set', f2); mq('plan', 'job', 'start', 'z1', 'test', '--host-id', 'host-78', '--deadline-min', '0.001'); wait(1300);
+  o.late = { next: planOf(w, q, V)?.nextStep, digest: qd(), second: mq('plan', 'job', 'start', 'z2', 'test', '--host-id', 'host-79') }; mq('plan', 'job', 'end', 'z1', 'success', 'exit 0'); o.late.settled = planOf(w, q, V)?.nextStep; o.late.after = qd();
   o.hasRows = exists(path.join(p, '.ukit/storage/cache/hook-latency', `${T}.jsonl`)); return (made = o);
 }
