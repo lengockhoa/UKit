@@ -47,7 +47,7 @@ describe('V5-17 a moved project against its copies', () => {
     expect((await resolveProjectIdentity(copy, { homeDir })).projectId).toBeNull();
   });
 
-  it('V5-17:267 an inode match without the stamp of that project is never enough', async () => {
+  it('V5-17:066 an inode match without the stamp of that project is never enough', async () => {
     const orig = mk('a/shop');
     const { projectId } = await resolveProjectIdentity(orig, { homeDir });
     const copy = at('b/shop'); fs.cpSync(orig, copy, { recursive: true });
@@ -61,7 +61,7 @@ describe('V5-17 a moved project against its copies', () => {
     expect(reg().projects[projectId].roots).not.toContain(moved);
   });
 
-  it('V5-17:277 a registry written before inodes were kept learns them on the next write and then survives a move', async () => {
+  it('V5-17:261 a registry written before inodes were kept learns them on the next write and then survives a move', async () => {
     const orig = mk('a/shop');
     const { projectId } = await resolveProjectIdentity(orig, { homeDir });
     const old = reg(); delete old.projects[projectId].rootIds; fs.writeFileSync(regFile(), JSON.stringify(old));

@@ -325,7 +325,95 @@
    "callers": [
     "bin/ukit"
    ]
+  },
+  {
+   "slice": "memory-owner-note",
+   "files": [
+    "src/core/memory/memoryCheck.js",
+    "src/core/memory/recallDiagnose.js",
+    "template_project/.claude/ukit/runtime/memory-check.mjs",
+    "template_project/.claude/ukit/runtime/memory-recall.mjs",
+    "template_project/docs/MEMORY.md"
+   ],
+   "requirements": [
+    "V5-17:083",
+    "V5-17:089"
+   ],
+   "scope": "A note in docs/MEMORY.md that names a stored record as superseded retires it from every lookup. Notes without that marker, stored records and their file are unchanged.",
+   "symbols": {
+    "src/core/memory/recallDiagnose.js": [
+     "'project-note'"
+    ]
+   },
+   "callers": [
+    "src/cli/commands/memory.js",
+    "template_project/.claude/ukit/index/route-task.mjs"
+   ]
+  },
+  {
+   "slice": "memory-moved-project",
+   "files": [
+    "src/core/memory/projectIdentity.js",
+    "template_project/.claude/ukit/runtime/memory-policy.mjs"
+   ],
+   "requirements": [
+    "V5-17:066",
+    "V5-17:261"
+   ],
+   "scope": "Which directory counts as a project that moved. Order of resolution, denial of copies while the original is on disk, minting and the read-only rule for readers are unchanged.",
+   "symbols": {
+    "src/core/memory/projectIdentity.js": [
+     "async function isMovedRoot",
+     "rootIds"
+    ],
+    "template_project/.claude/ukit/runtime/memory-policy.mjs": [
+     "async function isMovedRoot"
+    ]
+   },
+   "callers": [
+    "src/context/detectProjectContext.js",
+    "src/cli/commands/memory.js"
+   ]
+  },
+  {
+   "slice": "memory-term-index",
+   "files": [
+    "src/core/memory/bm25Cache.js",
+    "template_project/.claude/ukit/runtime/memory-recall.mjs"
+   ],
+   "requirements": [],
+   "scope": "How saved term counts are stored and read. Scores, order and answers are unchanged; an index of the old format is rebuilt.",
+   "symbols": {
+    "src/core/memory/bm25Cache.js": [
+     "termView",
+     "packTerms"
+    ]
+   },
+   "callers": [
+    "src/core/memory/retrieval.js"
+   ]
+  },
+  {
+   "slice": "harness-codex-home",
+   "files": [
+    "scripts/release/migration-check.mjs",
+    "scripts/release/migration-e2e.mjs",
+    "scripts/release/staged-release.mjs"
+   ],
+   "requirements": [],
+   "scope": "Environment of isolated install runs in release tooling. What those runs check is unchanged.",
+   "symbols": {
+    "scripts/release/migration-check.mjs": [
+     "CODEX_HOME"
+    ],
+    "scripts/release/migration-e2e.mjs": [
+     "CODEX_HOME"
+    ]
+   },
+   "callers": [
+    "package.json"
+   ]
   }
  ],
- "headCommit": "21af57fe"
+ "headCommit": "e98a0ffa"
 }
