@@ -445,9 +445,8 @@
     "r418": "test:tests/trace/b48/l1-test-index-frameworks.test.js#UVE:175 text a test file prints while it is collected is never taken f",
     "r419": "test:tests/trace/b48/l1-test-index.test.js#UVE:176 only a file that spells out every case is exempt from listing",
     "r420": "test:tests/trace/b48/l1-test-index.test.js#UVE:177 UVE:178 discovery never counts as a pass, and the time it take",
-    "r421": "test:tests/trace/b48/l1-test-index-scale.test.js#UVE:180 100 files of 100 tests",
     "r422": "doc:docs/release/evidence/v5-b48-l1-incremental-discovery.json",
-    "r423": "test:tests/trace/b48/l1-test-index-scale.test.js#UVE:180 UVE:464 100 files of 500 tests"
+    "r423": "test:tests/trace/b48/l1-test-index-scale.test.js#UVE:180 UVE:464"
   },
   "requirements": [
     {"id":"001","textSha":"08bb453b0e133848","status":"partial","evidence":["r1","r195","r196"],"gap":"gate.json OPEN on all 5 platforms (run 48463443761, 24 comparisons each, 0 misses); measured 2026-12-10: a leaf edit skipped 325/1242 test files, 1829 s -> 1464 s (-19.9%), both PASS; one sample on one darwin host, per-requirement evidence still theme-level"},
@@ -629,7 +628,7 @@
     {"id":"177","textSha":"316de0f0fa7ab900","status":"done","evidence":["r420"],"gap":""},
     {"id":"178","textSha":"5e048328057faa98","status":"done","evidence":["r420"],"gap":""},
     {"id":"179","textSha":"a47815a73dd0301a","status":"done","evidence":["r413"],"gap":""},
-    {"id":"180","textSha":"fc14b57a0b2a5451","status":"done","evidence":["r421","r422"],"gap":""},
+    {"id":"180","textSha":"fc14b57a0b2a5451","status":"done","evidence":["r423","r422"],"gap":""},
     {"id":"181","textSha":"ab3eb21afc4a4176","status":"partial","evidence":["r8"],"gap":"no live eval; default off"},
     {"id":"182","textSha":"e60e8ed227e3a4a9","status":"done","evidence":["r231","r232"],"gap":""},
     {"id":"183","textSha":"49927b257ef493b8","status":"partial","evidence":["r8"],"gap":"no live eval; default off"},

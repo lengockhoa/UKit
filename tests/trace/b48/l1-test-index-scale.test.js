@@ -13,7 +13,7 @@ const body = (titles) => `import { it } from 'vitest';\n${titles.map((t) => `it(
 const titles = (n, per) => Array.from({ length: per }, (_, i) => `f${n} case ${i}`);
 
 describe('incremental discovery at size', () => {
-  it.each([['UVE:180', 100, 100], ['UVE:180 UVE:464', 100, 500]])('%s %i files of %i tests: a small change lists the changed files only and loses no identity', async (_id, files, per) => {
+  it.each([[100, 100], [100, 500]])('UVE:180 UVE:464 %i files of %i tests: a small change lists the changed files only and loses no identity', async (files, per) => {
     p = await project(Object.fromEntries(Array.from({ length: files }, (_, n) => [file(n), body(titles(n, per))])));
     const index = () => JSON.parse(fs.readFileSync(path.join(p.storage, 'test-index-vitest.json'), 'utf8'));
     const sids = () => new Map(Object.values(index().files).flatMap((e) => e.tests.map((t) => [t.id, t.sid])));
