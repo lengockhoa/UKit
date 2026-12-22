@@ -135,6 +135,21 @@ export function readMasterFile(projectRoot, ref) {
   } catch (e) { return { ok: false, reason: e.code || 'unreadable' }; }
 }
 
+// V5-05 (277): a revision of an accepted master that arrived (another session, or `mission capture --master`) after this
+// session's previous prompt is named once, so a resumed session does not keep working on the rules it read earlier.
+function newerMasters(projectRoot, missionId, prompt) {
+  if (prompt.masterRef) return '';
+  const before = listPrompts(projectRoot, missionId, { origin: 'user' }).filter((p) => p.seq < prompt.seq);
+  const last = before.filter((p) => p.sessionKey === prompt.sessionKey && !p.masterRef).at(-1);
+  if (!last) return '';
+  const out = new Map();
+  for (const p of before.filter((x) => x.masterRef)) {
+    const known = before.filter((x) => x.masterRef === p.masterRef && x.seq < last.seq).at(-1);
+    if (p.seq > last.seq && known && known.textSha256 !== p.textSha256) out.set(p.masterRef, p.promptId);
+  }
+  return clip([...out].map(([ref, id]) => `[mission] ${ref} has a newer accepted revision (${id}) than the one this session last worked with; read the file again before you use or pass on its rules.`).join('\n'), 600);
+}
+
 export async function captureStep({ projectRoot, payload, config } = {}) {
   try {
     if (!missionEnabled(config ?? readConfig(projectRoot))) return '';
@@ -200,7 +215,9 @@ export async function captureStep({ projectRoot, payload, config } = {}) {
       const b = bindDelivery({ projectRoot, missionId: r.missionId, config: config ?? readConfig(projectRoot) });
       lang = languageInstruction({ lang: r.prompt.lang, cached: Boolean(getNormalized(projectRoot, r.missionId, r.prompt.textSha256)), promptId: r.prompt.promptId, delivery: b.delivery, short: whole.complete && isShortPrompt(whole.text) });
     } catch { /* advisory */ }
-    return [playbookNote, revLine, driftLine, lang].filter(Boolean).join('\n');
+    let newer = '';
+    try { newer = newerMasters(projectRoot, r.missionId, r.prompt); } catch { /* advisory */ }
+    return [playbookNote, revLine, newer, driftLine, lang].filter(Boolean).join('\n');
   } catch { return ''; }
 }
 
