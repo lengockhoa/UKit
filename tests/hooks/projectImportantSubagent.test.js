@@ -50,8 +50,10 @@ describe('project-important-subagent.mjs — SubagentStart owner-rules injection
     expect(missing.code).toBe(0);
     expect(JSON.parse(missing.stdout).hookSpecificOutput.additionalContext)
       .toContain('PROJECT_IMPORTANT.md was not injected: file is missing');
-    fs.rmSync(path.join(tmp, '.claude'), { recursive: true, force: true });
-    expect(await runHook({ projectRoot: tmp })).toEqual({ code: 0, stdout: '', stderr: '' });
+    // A project that never had the runtime (deleting it here would still hit the module cache).
+    const bare = path.join(tmp, 'bare');
+    fs.mkdirSync(bare);
+    expect(await runHook({ projectRoot: bare })).toEqual({ code: 0, stdout: '', stderr: '' });
   });
 
   it('runs end to end through the chain runner as one valid JSON document', () => {

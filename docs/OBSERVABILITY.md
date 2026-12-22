@@ -90,6 +90,8 @@ Honesty rules the report enforces:
 - `cache.hit`/`cache.miss` counts are UKit's own internal lookup cache, not a provider prompt cache.
 - Estimated or tokenizer-derived values never upgrade the verdict.
 
+The JSON report also includes `next_actions`: one entry per reported gap, with the observed evidence and a suggested action. These are diagnostic suggestions, not actions executed by the command.
+
 `usage` is strictly read-only: it does not configure, collect, flush, or quarantine — a corrupt sealed segment is skipped and reported (`unquarantined_segments` plus a degraded reason) and remains on disk untouched. Exit codes: `0` (including an empty store and segment-level corruption), `2` when the segments root itself cannot be read, `1` for usage errors.
 
 ## Configuration reference
