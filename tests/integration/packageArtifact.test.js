@@ -528,15 +528,8 @@ describe('release artifact smoke', { timeout: process.platform === 'win32' ? 180
     // 2026-12-18 5.2.74 batch 30: receipt hardening in the shipped mission runtime (closure-audit receipt binding:
     //   origin existence checks + candidate-scoped run resolution) and the injectable-platform worktree branch.
     //   Measured 12,567,680. Raised once 12,560,000 -> 12,600,000; packed ceiling unchanged.
-    // 2026-12-19 batch 35 lane 3 (V5-11:040 audited cure): the measured-comparison comparator ships.
-    //   scripts/bench/speed-compare.mjs is re-included (ordered reinclusion, see
-    //   APPROVED_PACK_REINCLUSIONS) and trimmed in-repo (22,684 -> 21,655 bytes; its
-    //   speed-evidence.mjs dependency inlined so the packed module loads standalone), but the full
-    //   comparator API is pinned by the repo's own comparator tests (w94/w133/b25/b33/b34) — the
-    //   file has no further honest trim, so the ~21.7 KB delta cannot come out of the file.
-    //   Measured 12,622,298 at the ship tree (pack unpacked 18,744,066 - 6,121,768 prebuild
-    //   binaries). Raised once 12,600,000 -> 12,700,000 (measured + ~0.6%, room for this
-    //   release's CHANGELOG entry); packed ceiling unchanged (gzipped comparator ~5.9 KB).
+    // 2026-12-22: the repo-only measured comparator stopped shipping (no installed module loads it). Raised once
+    //   12,600,000 -> 12,700,000 with 5.2.79; packed ceiling unchanged.
     expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(12_700_000);
 
     const canvasFontFiles = (packMeta.files || [])
@@ -705,16 +698,6 @@ describe('release artifact smoke', { timeout: process.platform === 'win32' ? 180
     // loads; reorder it above the negation and the leak check rejects the
     // declaration order.
     'scripts/bench/decision-runtime-metrics.mjs',
-    // batch-35 lane 3 (V5-11:040 audited cure): the measured-comparison claim gates
-    // (resourceRecord/captureResource/resourceClaim/repeatedWorkRecord/repeatedWorkClaim/
-    // comparisonRecord) live in scripts/bench/speed-compare.mjs and the lane's driving tests
-    // (tests/trace/b35/lane3-*) import the comparator FROM THE PACK (packed-layout load check:
-    // npm pack -> the module is imported from the extracted artifact root). The module is
-    // import-standalone in the packed layout — its only relative dependency (speed-evidence.mjs,
-    // which is NOT packed) is inlined as UNKNOWN/validateWorkload — so an installed copy can load
-    // and run the real claim gates. The interim b34 re-inclusion was withdrawn (commit 217c0cbb)
-    // precisely because it shipped an unloadable module; this entry ships WITH that fix.
-    'scripts/bench/speed-compare.mjs',
   ]);
 
   it('includes every non-excluded file from package.json publish directories in npm pack output', async () => {

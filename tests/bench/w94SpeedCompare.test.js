@@ -174,10 +174,10 @@ describe('V5-12 optimization choice', () => {
 });
 
 describe('V5-12 #388 live and controlled-replay numbers stay apart', () => {
-  it('names how a record was observed, defaults to UNKNOWN and refuses any other label', () => {
+  it('names how a record was observed, leaves an undeclared one unlabelled and refuses any other label', () => {
     expect(rec({ observation: 'live' }).observation).toBe('live');
     expect(rec({ observation: 'controlled-replay' }).observation).toBe('controlled-replay');
-    expect(rec().observation).toBe(UNKNOWN);
+    expect(rec()).not.toHaveProperty('observation');
     expect(() => rec({ observation: 'simulated' })).toThrow(/observation must be one of/);
   });
 

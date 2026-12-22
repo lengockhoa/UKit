@@ -43,7 +43,7 @@ export function baselineRecord({ workload, selectedChecks, acceptedEvidence, pro
     workload: { ...workload }, selectedChecks: [...selectedChecks], acceptedEvidence: acceptedEvidence.map((e) => ({ ...e })),
     provenance: { commit: provenance.commit, candidate: provenance.candidate }, cacheState,
     host: host ?? UNKNOWN, config: config ?? UNKNOWN, authorizations: [...authorizations], releaseCriteria: [...releaseCriteria],
-    samplesMs: [...samplesMs], operationRef, observation: observation ?? UNKNOWN,
+    samplesMs: [...samplesMs], operationRef, ...(observation === undefined ? {} : { observation }), // undeclared stays absent, never guessed
   };
 }
 
@@ -79,7 +79,7 @@ export function fairComparison(baseline, candidate) {
   if (stable(baseline.host) !== stable(candidate.host)) reasons.push('host differs');
   if (stable(baseline.config) !== stable(candidate.config)) reasons.push('configuration differs');
   if (baseline.cacheState !== candidate.cacheState) reasons.push(`cache state differs (${baseline.cacheState} vs ${candidate.cacheState})`);
-  const [bo, co] = [baseline.observation ?? UNKNOWN, candidate.observation ?? UNKNOWN];
+  const [bo, co] = [baseline.observation ?? 'undeclared', candidate.observation ?? 'undeclared'];
   if (bo !== co) reasons.push(`observation differs (${bo} vs ${co})`);
   return { fair: reasons.length === 0, reasons };
 }
@@ -95,7 +95,7 @@ export function compareRuns(baseline, candidate) {
   const b = variability(baseline.samplesMs); const c = variability(candidate.samplesMs);
   if (b.median === UNKNOWN || c.median === UNKNOWN) return { verdict: 'unmeasured', reasons: ['missing timing samples'], baselineMs: b.median, candidateMs: c.median };
   const deltaPct = Math.round(((c.median - b.median) / b.median) * 1000) / 10;
-  return { verdict: c.median < b.median ? 'faster' : c.median > b.median ? 'slower' : 'equal', deltaPct, baselineMs: b.median, candidateMs: c.median, baselineRef: baseline.operationRef, candidateRef: candidate.operationRef, observation: baseline.observation ?? UNKNOWN, reasons: [] };
+  return { verdict: c.median < b.median ? 'faster' : c.median > b.median ? 'slower' : 'equal', deltaPct, baselineMs: b.median, candidateMs: c.median, baselineRef: baseline.operationRef, candidateRef: candidate.operationRef, ...(baseline.observation === undefined ? {} : { observation: baseline.observation }), reasons: [] };
 }
 
 // A re-run must use the same host and configuration and reproduce within tolerance.

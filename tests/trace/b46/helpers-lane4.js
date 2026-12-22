@@ -550,6 +550,7 @@ export const seamDrive = memoizeAsync(async () => {
     config: { decisionPlane: { stage: 'canary', enabled: true } },
     transport: async () => { shadowTransportCalls += 1; return { status: 200, ok: true, text: async () => JSON.stringify(okResponse) }; },
     hostCapabilities: hostCaps,
+    env: { UKIT_DECISION_API_KEY: 'fixture', UKIT_DECISION_BASE_URL: 'https://decision.invalid' }, // never the developer's own gateway config
   });
   must(okShadow && okShadow.receipt.outcomeClass === 'accepted' && okShadow.receipt.stage === 'canary' && okShadow.receipt.checkpoint === 'unic-decision', 'accepted shadow receipt recorded at canary');
   must(okShadow.receipt.agreement.agree === 6 && okShadow.receipt.agreement.differ === 0 && okShadow.receipt.agreement.noAnswer === 0 && okShadow.receipt.agreement.differingKeys.length === 0, 'candidate answers match the deterministic baseline (agree 6 / differ 0)');
