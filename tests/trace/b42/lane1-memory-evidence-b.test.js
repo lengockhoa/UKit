@@ -132,7 +132,7 @@ it(title('418', SENTENCES['418'], 'driven: diagnosis proof linked to V5-17:418 v
   seedMission(c.root);
   // Record-lane data is clean; the markdown bullet carries a planted fake secret.
   await addRecord(c.root, { type: 'project_rule', scope: 'repo', projectId: identity.projectId, createdBy: 'lane1-b42', text: 'b42-narwhal config lives in src/narwhal.ts' });
-  put(c.root, 'docs/MEMORY.md', '- b42-narwhal config token is sk-narwhal-418fakekey0000000000 (fixture value, not a real credential)\n');
+  put(c.root, 'docs/MEMORY.md', '- b42-narwhal config token is sk-narwhal-418fakekey0000000000 (fixture value, not a real credential)\n- b42-narwhal config spoken phrase is plum orchard seven\n');
 
   // Observed: the diagnosis lane redacts the markdown-lane secret...
   const explain = runUkit(['memory', 'recall', '--explain', '--json', 'b42-narwhal config'], { cwd: c.root, home: c.home });
@@ -141,23 +141,28 @@ it(title('418', SENTENCES['418'], 'driven: diagnosis proof linked to V5-17:418 v
   assert.ok(diag.hits.length >= 1, 'diagnosis must return hits from the markdown lane');
   assert.equal(explain.stdout.includes('sk-narwhal'), false, 'diagnosis output must not carry the planted secret');
 
-  // ...while the plain injection path (the actual recalled-context surface) prints the markdown
-  // bullet unredacted. That is a GENUINE remaining dependency, observed on the real output.
+  // ...and so does the plain injection path (the actual recalled-context surface).
   const plain = runUkit(['memory', 'recall', 'b42-narwhal config'], { cwd: c.root, home: c.home });
   assert.equal(plain.status, 0);
-  const rawSecretInInjection = plain.stdout.includes('sk-narwhal');
-  assert.equal(rawSecretInInjection, true, 'observed dependency: plain recall prints the markdown-lane secret unredacted');
+  assert.match(plain.stdout, /b42-narwhal config token is/, 'the bullet itself must still be recalled');
+  assert.match(plain.stdout, /\[REDACTED:/, 'plain recall must show that a value was masked');
+  assert.equal(plain.stdout.includes('sk-narwhal'), false, 'plain recall must not print the planted secret');
+
+  // GENUINE remaining dependency, observed on the real output: masking recognises known secret
+  // shapes, so a secret written as ordinary words is recalled as written.
+  const shapeless = plain.stdout.includes('plum orchard seven');
+  assert.equal(shapeless, true, 'observed dependency: a secret with no recognisable shape is not masked');
 
   // Link the proof to the exact requirement, dependency included, in the real mission journal.
   const decision = await recordDecision({
     projectRoot: c.root, missionId: MID, id: 'b42-418-dependency', taskId: 'V5-17:418', reqId: 'V5-17:418',
-    decision: `V5-17:418 established: diagnosis (recall --explain) redacts planted secrets in record AND markdown lanes (observed). Remaining dependency (observed, real): the plain recall injection prints markdown-lane text unredacted — the markdown read path is not secret-scanned; treat markdown sources as owner-controlled input.`,
+    decision: `V5-17:418 established: diagnosis (recall --explain) redacts planted secrets in record AND markdown lanes (observed). The plain recall injection masks them too. Remaining dependency (observed, real): masking recognises known secret shapes only — a secret written as ordinary words is recalled as written, so memory sources must not hold such phrases.`,
   });
   assert.equal(decision.ok, true);
   const ev = await addEvidenceOf({
     projectRoot: c.root, missionId: MID, kind: 'recorded-evidence',
     ref: 'docs/release/evidence/v5-batch42-lane1-V5-17-418.json', ok: true, candidate: 'b42-lane1',
-    summary: `V5-17:418 — diagnosis redaction observed (no planted token in explain output); dependency: plain injection prints markdown lane unredacted (${rawSecretInInjection}).`,
+    summary: `V5-17:418 — redaction observed in diagnosis and plain injection; dependency: shapeless secrets are not recognised (${shapeless}).`,
   });
   assert.equal(ev.ok, true);
 
@@ -174,9 +179,10 @@ it(title('418', SENTENCES['418'], 'driven: diagnosis proof linked to V5-17:418 v
     },
     remainingDependency: {
       observed: true,
-      kind: 'markdown-read-path-not-secret-scanned',
-      detail: 'plain `ukit memory recall` injection prints markdown-lane bullets unredacted (observed raw fixture token in stdout); diagnosis sanitizes, injection does not',
-      rawSecretPresentInInjection: rawSecretInInjection,
+      kind: 'shapeless-secret-not-recognised',
+      detail: 'recall masks values with a known secret shape; a phrase of ordinary words is printed as written (observed)',
+      keyShapedSecretPresentInInjection: plain.stdout.includes('sk-narwhal'),
+      shapelessPhrasePresentInInjection: shapeless,
       rawValueRecordedHere: false,
     },
     missionJournal: { decisionEvent: decision, evidenceEvent: ev, dir: '.ukit/storage/mission/M-1' },
@@ -187,7 +193,8 @@ it(title('418', SENTENCES['418'], 'driven: diagnosis proof linked to V5-17:418 v
   assert.equal(artifact.proof.plantedSecretRedactedInDiagnosis, true);
   assert.equal(artifact.proof.secretValueNotRecordedHere, true);
   assert.equal(artifact.remainingDependency.observed, true);
-  assert.equal(artifact.remainingDependency.rawSecretPresentInInjection, true);
+  assert.equal(artifact.remainingDependency.keyShapedSecretPresentInInjection, false);
+  assert.equal(artifact.remainingDependency.shapelessPhrasePresentInInjection, true);
   assert.equal(artifact.missionJournal.decisionEvent.ok, true);
   const events = missionEventsOf(c.root);
   assert.ok(events.some((e) => e.kind === 'decision.record' && e.data?.id === 'b42-418-dependency'));
