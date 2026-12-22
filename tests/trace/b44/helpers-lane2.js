@@ -41,11 +41,11 @@ import {
   speedClaim, resourceRecord, captureResource, resourceClaim, repeatedWorkRecord,
   repeatedWorkClaim, comparisonRecord,
 } from '../../../scripts/bench/speed-compare.mjs';
-import { verifyPostEdit } from '../../../.claude/ukit/index/post-edit-verify.mjs';
+import { verifyPostEdit } from '../../../template_project/.claude/ukit/index/post-edit-verify.mjs';
 import {
   buildInventory, planBatches, verifyPlan, buildAffinity, fileAffinity, priorityTiers,
   changedStems, oversizedFiles,
-} from '../../../.claude/ukit/index/test-batches.mjs';
+} from '../../../template_project/.claude/ukit/index/test-batches.mjs';
 import {
   UKIT_PACKAGE_NAME, hasUkitInstalled, resolveGlobalUkitBin, readInstalledGlobalVersion,
   runInstallAfterUpdate, updateUkit, verifyInstalledPackage, isPublishedVersion,
@@ -87,7 +87,7 @@ export const BATCH = 'b44';
 export const LANE = 2;
 export const BIN = path.join(ROOT, 'bin', 'ukit');
 export const PKG_VERSION = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
-export const POST_EDIT = path.join(ROOT, '.claude', 'ukit', 'index', 'post-edit-verify.mjs');
+export const POST_EDIT = path.join(ROOT, 'template_project', '.claude', 'ukit', 'index', 'post-edit-verify.mjs');
 export const TEMPLATE_CLAUDE_MD = path.join(ROOT, 'template_project', 'CLAUDE.md');
 
 export const sha16 = (s) => createHash('sha256').update(String(s), 'utf8').digest('hex').slice(0, 16);

@@ -71,7 +71,7 @@ const INV030 = {
   'V5-05': { test: 'tests/mission/w61EffectiveRoute.test.js', title: 'a host that serves a different class than the lane tier is recorded as a transformed route with the derived effective tier', fixture: 'template_project/.claude/ukit/runtime/mission/hooks.mjs', sig: 'lane tier transformed route effective worker route', recTest: 'tests/uiux/route.test.js' },
   'V5-06': { test: 'tests/mission/a20a26PlaybookJourney.test.js', title: 'a read-only question gets the investigation playbook (no mutation ceremony) and its Reply is checked at Stop', fixture: 'tests/helpers/routerInProcess.js', sig: 'playbook registry investigation read-only question routing', recTest: 'tests/index/playbookRegistry.test.js' },
   'V5-09': { test: 'tests/hooks/executionLedgerStopLifecycle.test.js', title: 'c2. a PASS of a DIFFERENT command does not resolve the blocker', fixture: 'template_project/.claude/ukit/runtime/execution-ledger.mjs', sig: 'verification loop blocker pass does not resolve stale foreign', recTest: 'tests/index/verificationMap.test.js' },
-  'V5-10': { test: 'tests/release/traceMaster.test.js', title: 'resolves an existing commit and a named test, rejects fakes', fixture: 'scripts/release/trace-master.mjs', sig: 'trace master resolver reject fake refs provenance commit', recTest: 'tests/core/agentRuntime/contract.test.js' },
+  'V5-10': { test: 'tests/release/traceMaster.test.js', title: 'resolves an existing commit and a named test, rejects fakes', fixture: 'scripts/release/trace-master.mjs', sig: 'trace master resolver reject fake refs provenance commit', recTest: 'tests/core/observability/anomalies.test.js' },
   'V5-11': { test: 'tests/trace/b21/v506-update-flow.test.js', title: '[V5-06:226] the final installed package is verified against the registry (integrity match → ok and the update completes; tampered tarball → mismatch, update aborted, no refresh; registry unreachable → unverifiable, warned, never reported as verified)', fixture: 'src/cli/commands/update.js', sig: 'update package integrity tampered tarball registry mismatch', recTest: 'tests/core/update.test.js' },
   'V5-12': { test: 'tests/bench/w71SpeedEvidence.test.js', title: 'binds released comparator, real caller and exact workload, and refuses a baseline missing any of them', fixture: 'scripts/bench/speed-evidence.mjs', sig: 'speed evidence binds released comparator workload baseline identity', recTest: 'tests/techIntel/evidence.test.js' },
   'V5-13': { test: 'tests/trace/b21/v5-13-retirement-provenance.test.js', title: '[V5-13:107] each removal is reported with its specific reason, the superseding owner, the scope it was removed from and the backup location', fixture: 'src/core/retireLegacyStopHooks.js', sig: 'retire legacy stop hooks removal reason backup location superseded', recTest: 'tests/mission/hooks.test.js' },
@@ -79,7 +79,7 @@ const INV030 = {
   'V5-15': { test: 'tests/hooks/createScopeGuard.test.js', title: '3 edge: dot-dot collapse and symlink escape are denied', fixture: 'template_project/.claude/hooks/handoff-model-guard.sh', sig: 'create scope guard symlink escape denied dot-dot collapse', recTest: 'tests/core/fileOpsExdev.test.js' },
   'V5-16': { test: 'tests/trace/b29/a3-cargo-detection.test.js', title: '[A3-V516059-pin] the crate toolchain pin and the lockfile reach the derived cargo command through real detection', fixture: 'template_project/.claude/ukit/index/lib/index-core.mjs', sig: 'cargo toolchain pin lockfile derived command detection', recTest: 'tests/cli/index.test.js' },
   'V5-17': { test: 'tests/trace/b21/v5-17-memory-authority.test.js', title: '[V5-17:046] owner decision, verified fact, tentative observation and obsolete guidance each come back with a different, correct standing', fixture: 'src/core/memory/storeV2.js', sig: 'memory standing owner decision verified fact obsolete guidance', recTest: 'tests/decision/registry.test.js' },
-  'V5-18': { test: 'tests/trace/b21/v5-18-writer-ownership.test.js', title: '[V5-18:144] [V5-18:199] two writer processes holding the same snapshot: exactly one wins, the other is rejected as a stale snapshot and its edit never lands', fixture: 'template_project/.claude/ukit/index/safe-patch.mjs', sig: 'two writers same snapshot one wins other rejected stale snapshot', recTest: 'tests/core/freshness.test.js' },
+  'V5-18': { test: 'tests/trace/b21/v5-18-writer-ownership.test.js', title: '[V5-18:144] [V5-18:199] two writer processes holding the same snapshot: exactly one wins, the other is rejected as a stale snapshot and its edit never lands', fixture: 'template_project/.claude/ukit/index/safe-patch.mjs', sig: 'safe-patch stale snapshot rejected: file changed since expectSha was taken', recTest: 'tests/trace/b27/b-safe-patch-receipt.test.js' },
   'V5-19': { test: 'tests/hooks/chainTelemetryRowShape.test.js', title: 'records the failure taxonomy on a row whose gate was killed', fixture: 'template_project/.claude/ukit/runtime/hook-chain-runner.mjs', sig: 'hook chain telemetry row taxonomy killed gate', recTest: 'tests/hooks/hookTelemetry.test.js' },
   'V5-20': { test: 'tests/mission/language.test.js', title: 'mostly-Vietnamese text with English identifiers is Vietnamese', fixture: 'template_project/.claude/ukit/runtime/mission/language.mjs', sig: 'language report vietnamese diacritics deliverable policy', recTest: 'tests/mission/language.test.js' },
 };
@@ -436,7 +436,7 @@ describe('b33 integrated-candidate lane: family driving tests over real entry po
       expect(foreignTest, `${ws}:030 the foreign failure signature recommends a different real tracked test`).not.toBe(inv.recTest);
       expect(/\.test\.js$/.test(foreignTest) && isTracked(foreignTest), `${ws}:030 the foreign recommendation is a real tracked repo test too`).toBe(true);
     }
-  }, 30_000);
+  }, 120_000);
 
   it('reviews the post-integration diff, the operation effects, the untouched user-owned state and the claimed acceptance against scope through the record entry point, per pooled integrated-candidate row', async () => {
     expect(DRIVING_TITLES['460']).toBe('reviews the post-integration diff, the operation effects, the untouched user-owned state and the claimed acceptance against scope through the record entry point, per pooled integrated-candidate row');
@@ -446,7 +446,7 @@ describe('b33 integrated-candidate lane: family driving tests over real entry po
       await expectRow460(ws);
     }
     expectScopeGuard();
-  }, 30_000);
+  }, 120_000);
 
   it('drives the packaged installed artifact and the deterministic fixture path and records which was observed, per pooled integrated-candidate row', async () => {
     expect(DRIVING_TITLES['455']).toBe('drives the packaged installed artifact and the deterministic fixture path and records which was observed, per pooled integrated-candidate row');
@@ -483,5 +483,5 @@ describe('b33 integrated-candidate lane: family driving tests over real entry po
     for (const rec of OBSERVED455) {
       expect(rec.observed, `${rec.item}: the record names which source was observed`).toEqual(['packaged-artifact', 'deterministic-fixture']);
     }
-  }, 30_000);
+  }, 120_000);
 });

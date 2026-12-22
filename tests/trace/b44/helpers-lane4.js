@@ -25,10 +25,10 @@ export const ARTIFACT_DIR = path.join(ROOT, 'docs', 'release', 'evidence');
 export const HOST_ID = `${os.hostname()}|${process.platform}|node-${process.versions.node}`;
 
 // Real entry points the lane drives (pool-plan-b44.md lane 4 surfaces).
-export const SOL_ENTRY = '.claude/ukit/runtime/sol-review.mjs';
+export const SOL_ENTRY = 'template_project/.claude/ukit/runtime/sol-review.mjs';
 export const GATES_ENTRY = 'scripts/bench/speed-compare.mjs';
-export const POST_EDIT_ENTRY = '.claude/ukit/index/post-edit-verify.mjs';
-export const TEST_BATCHES_ENTRY = '.claude/ukit/index/test-batches.mjs';
+export const POST_EDIT_ENTRY = 'template_project/.claude/ukit/index/post-edit-verify.mjs';
+export const TEST_BATCHES_ENTRY = 'template_project/.claude/ukit/index/test-batches.mjs';
 export const PREBUILDS_ENTRY = 'src/native/prebuilds.js';
 
 // --- core utilities ---------------------------------------------------------------------------

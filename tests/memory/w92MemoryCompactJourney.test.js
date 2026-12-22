@@ -22,9 +22,18 @@ describe('w92 memory compaction journey', () => {
     await sb.add(root, RULE);
     const moved = sb.relocate(root, 'b');
     expect(fs.existsSync(root)).toBe(false);
+    const stamp = path.join(moved, '.ukit', 'storage', 'project-identity.json');
+    const attested = fs.readFileSync(stamp, 'utf8');
+    // name alone (no identity stamp, or the stamp of another project): nothing is disclosed
+    fs.rmSync(stamp);
     const hook = sb.precompact(moved, 'zebra pipeline rollout');
     expect(hook.status).toBe(0);
     expect(hook.previous).toBe('');
+    fs.writeFileSync(stamp, JSON.stringify({ ...JSON.parse(attested), projectId: 'p_foreign' }));
+    expect(sb.precompact(moved, 'zebra pipeline rollout').previous).toBe('');
+    // the project's own stamp attests the move: the hook reads what the CLI already reads
+    fs.writeFileSync(stamp, attested);
+    expect(sb.precompact(moved, 'zebra pipeline rollout').previous).toContain('blue green');
   });
 
   // V5-17 #261
@@ -113,7 +122,7 @@ describe('w92 memory compaction journey', () => {
     const forgotten = await sb.add(root, 'zebra lint ignores vendor folder');
     // move
     root = sb.relocate(root, 'b');
-    expect(sb.precompact(root, 'zebra lint').previous).toBe('');
+    expect(sb.precompact(root, 'zebra lint').previous).toContain('eslint strict');
     expect(memIds(await sb.cli(root, ['search', 'zebra', 'lint']))).toContain(old.id);
     // supersession (a write at the new root registers it), then a separate copy stays separate
     const fresh = await sb.add(root, 'zebra lint runs biome strict', { supersedes: [old.id] });

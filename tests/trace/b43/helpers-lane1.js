@@ -38,13 +38,13 @@ import { resolveProjectIdentity as resolveIdentityRaw } from '../../../src/core/
 import {
   readClaudeNativeGoal, toNativeSupport, buildGoalCondition, recordStopContinuation,
   decideContinuationOwner, NATIVE_GOAL_MAX_CONDITION, NATIVE_GOAL_ADAPTER_VERSION,
-} from '../../../.claude/ukit/runtime/mission/native-goal.mjs';
+} from '../../../template_project/.claude/ukit/runtime/mission/native-goal.mjs';
 import {
   setPlan, startJob, endJob, suspend, setNext, setPlanBlocker, clearPlanBlocker,
   addEvidence, recordDecision, grantRelease, readPlan, nextStep, jobRecovery, guardCommand,
   standingOwnerStop, keepsOwnerStop, isBareAcknowledgement, missionOwnerStopFor,
   DEFAULT_MAX_JOB_ATTEMPTS,
-} from '../../../.claude/ukit/runtime/mission/plan.mjs';
+} from '../../../template_project/.claude/ukit/runtime/mission/plan.mjs';
 import {
   comparisonRecord, resourceClaim, repeatedWorkClaim, repeatedWorkRecord, captureResource,
 } from '../../../scripts/bench/speed-compare.mjs';
