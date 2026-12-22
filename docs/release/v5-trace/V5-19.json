@@ -578,7 +578,8 @@
     "r563": "test:tests/trace/b48/l4-telemetry-bounds.test.js#V5-19:158 V5-19:219 the support view is not projected again while the store is the same, and is projected again when it changed",
     "r564": "test:tests/trace/b48/l4-telemetry-bounds.test.js#V5-19:219 the digest answers twice from the same store with the same bytes and leaves every file as it was",
     "r565": "test:tests/trace/b48/l4-telemetry-bounds.test.js#V5-19:188 V5-19:018 the fold reads only what is new, gives the view of the full fold, and is faster on a journal of thousands of events",
-    "r566": "test:tests/trace/b48/l4-telemetry-bounds.test.js#V5-19:396 a capability the store does not have changes the observation, not the owner events"
+    "r566": "test:tests/trace/b48/l4-telemetry-bounds.test.js#V5-19:396 a capability the store does not have changes the observation, not the owner events",
+    "r567": "test:tests/trace/b48/l4-telemetry-journey-d.test.js#V5-19:460"
   },
   "requirements": [
     {"id":"001","textSha":"dfbe694e2947e75e","status":"partial","evidence":["r173"],"gap":"Umbrella sentence of the whole workstream: it follows from the other V5-19 rows. Still open among them: 020, 254, 277, 422, 429, 447 and the final-report rows 481-499."},
@@ -1040,7 +1041,7 @@
     {"id":"457","textSha":"f65892a28eb51a3a","status":"done","evidence":["r532"],"gap":""},
     {"id":"458","textSha":"82b9f2ed94459324","status":"done","evidence":["r551"],"gap":""},
     {"id":"459","textSha":"e4548f630406e32c","status":"done","evidence":["r552"],"gap":""},
-    {"id":"460","textSha":"3bd76d7ec4e31dcd","status":"partial","evidence":["r211"],"gap":"Batch 33 kept partial — remaining gap: \"The four sentence clauses are driven for real over the fixture (real tracked diff path template_project/.claude/ukit/runtime/hook-chain-runner.mjs, banked receipts, the out-of-projectRoot user-owned Edit refused by the shipped scope guard with zero receipts and byte-untouched assertion, scope-checke\""},
+    {"id":"460","textSha":"3bd76d7ec4e31dcd","status":"done","evidence":["r567","r211"],"gap":""},
     {"id":"461","textSha":"f8605e2fb4f6ed1a","status":"done","evidence":["r553","r225","r226"],"gap":""},
     {"id":"462","textSha":"cb840ff2c5a5d109","status":"done","evidence":["r225","r227"],"gap":""},
     {"id":"463","textSha":"0ff3b5df77769bfd","status":"done","evidence":["r151","r152","r153","r154"],"gap":""},

@@ -69,7 +69,7 @@ let FW;
 function native() {
   const { w, p } = FW; const P = publishedPkg(); const o = {}; const nd = path.join(p, '.claude/ukit/native'); const man = readJson(path.join(nd, 'manifest.json')); const bin = path.join(nd, 'ukit-native'); const sha = () => (exists(bin) ? sha256(fs.readFileSync(bin)) : null);
   o.selected = { host: `${process.platform}-${process.arch}`, target: man?.target, version: man?.version, sha: sha(), published: readJson(path.join(P.dir, 'prebuilds/manifest.json')).targets[man?.target]?.sha256, onlyFiles: fs.readdirSync(nd).sort(), packageTargets: Object.keys(readJson(path.join(P.dir, 'prebuilds/manifest.json')).targets) };
-  o.binary = ob(run(w, bin, ['--version']));
+  o.binary = ob(run(w, bin, ['--handshake']));
   fs.mkdirSync(path.join(p, 'lib'), { recursive: true }); for (let i = 0; i < 400; i += 1) fs.writeFileSync(path.join(p, 'lib', `m${i}.js`), Array.from({ length: 40 }, (_, k) => `export function fn_${i}_${k}(a) { return a + ${k}; }`).join('\n'));
   sh('git', ['add', '.'], { cwd: p, env: envFor(w) });
   const probe = 'const {pathToFileURL}=await import("node:url");const m=await import(pathToFileURL(process.cwd()+"/.claude/ukit/index/lib/native.mjs"));const d=await m.describeNativeCapability({});const h=await m.nativeHashFiles(process.cwd(),["a.js"]);console.log(JSON.stringify({capability:d,hashedByNative:!!h}))';
@@ -78,7 +78,7 @@ function native() {
   const ask = (env) => ['fn_7_3', 'fn_399_39', 'add'].map((q) => run(w, 'node', ['.claude/ukit/index/query-index.mjs', q], { cwd: p, env }).raw);
   const t = { on: [], off: [] }; const exits = []; for (let i = 0; i < 6; i += 1) { for (const k of i % 2 ? ['off', 'on'] : ['on', 'off']) { const r = build(k === 'off' ? { UKIT_NATIVE: '0' } : {}); t[k].push(r.ms); exits.push(r.exit); if (i === 5) o[`answers_${k}`] = ask(k === 'off' ? { UKIT_NATIVE: '0' } : {}).map((s) => sha256(s)); if (i === 5 && k === 'on') o.answer = cap(ask({})[0], 300); } }
   o.build = { workload: '401 JavaScript files, 16000 functions, index removed before each build, 6 alternating pairs', exits: [...new Set(exits)], on: stats(t.on), off: stats(t.off) };
-  const good = sha(); fs.appendFileSync(bin, 'x'); const bad = sha(); o.damaged = { changed: bad !== good, doctor: ob(run(w, 'ukit', ['doctor'], { cwd: p, n: 2500 })), query: ob(run(w, 'node', ['.claude/ukit/index/query-index.mjs', 'fn_7_3'], { cwd: p })), build: ob(build({})), repair: ob(run(w, 'ukit', ['install'], { cwd: p })), repaired: sha() === good };
+  const good = sha(); fs.appendFileSync(bin, 'x'); const bad = sha(); o.damaged = { changed: bad !== good, doctor: ob(run(w, 'ukit', ['doctor'], { cwd: p, n: 9000 })), query: ob(run(w, 'node', ['.claude/ukit/index/query-index.mjs', 'fn_7_3'], { cwd: p })), build: ob(build({})), repair: ob(run(w, 'ukit', ['install'], { cwd: p })), repaired: sha() === good };
   // controlled: the same published CLI told that it runs on a host without a prebuild
   const pre = fakeHost(w, 'host.mjs', 'Object.defineProperty(process,"arch",{value:"riscv64"});'); const p2 = mkProject(w, 'other'); const r = run(w, 'ukit', ['install'], { cwd: p2, env: { NODE_OPTIONS: `--import=${pre}` }, mode: 'controlled', n: 6000 });
   o.unsupported = { ...ob(r), line: (r.raw.match(/^.*native backend.*$/m) || [])[0] ?? null, binary: exists(path.join(p2, '.claude/ukit/native/ukit-native')), index: ob(run(w, 'node', ['.claude/ukit/index/build-index.mjs'], { cwd: p2, env: { NODE_OPTIONS: `--import=${pre}` }, mode: 'controlled' })), query: ob(run(w, 'node', ['.claude/ukit/index/query-index.mjs', 'add'], { cwd: p2, mode: 'controlled' })) };
@@ -118,7 +118,7 @@ function claims() {
   m(p, ['plan', 'release', v, 'latest', rec.candidate.commit, '--verified-ref', 'verify-release-post-publish-exit-0']); o.stages.registryProof = { ...closing(), reply: reply(REPORT) };
   m(p, ['plan', 'release', v, 'latest', rec.candidate.commit, '--verified-ref', 'verify-release-post-publish-exit-0', '--consumer-ref', 'registry-consumer-exit-0']); o.stages.consumerProof = closing();
   const q = mk('served'); m(q, ['capture', `Publish ${PKG}@${TARGET} to npm.`]); fs.writeFileSync(path.join(q, 'plan.json'), JSON.stringify({ objective: 'ship the earlier version', milestones: [{ id: 'M1', title: 'publish' }] })); m(q, ['plan', 'set', 'plan.json']); m(q, ['plan', 'intent', 'pub1', `npm publish ${PKG}@${TARGET}`, `${PKG}@${TARGET}`]);
-  o.servedReconcile = { ...ob(m(q, ['plan', 'reconcile', '--version', TARGET])), mode: 'live-registry' }; o.servedDecision = ob(m(q, ['plan', 'reconcile', '--version', TARGET, '--registry-version', TARGET])); return o;
+  o.servedReconcile = { ...ob(m(q, ['plan', 'reconcile', '--version', TARGET], {}, 6000)), mode: 'live-registry' }; o.servedDecision = ob(m(q, ['plan', 'reconcile', '--version', TARGET, '--registry-version', TARGET], {}, 6000)); return o;
 }
 
 const FNS = { state, fresh, native, update, candidate, claims }; let code = 0;

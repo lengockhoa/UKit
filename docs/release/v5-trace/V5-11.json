@@ -551,7 +551,8 @@
     "r540": "test:tests/trace/b48/l4-update-journey-c.test.js#V5-11:332 the claim is this platform only; every other packaged target is compared by digest, not run",
     "r541": "test:tests/trace/b48/l4-update-journey-c.test.js#V5-11:334 V5-11:338 an unusable binary is named by its reason and nothing of it runs, whether it is damaged in the project, in the package or switched off",
     "r542": "test:tests/trace/b48/l4-update-journey-c.test.js#V5-11:335 V5-11:337 after the damage the ordinary install puts the packaged binary back and it is checked again by running it",
-    "r543": "test:tests/trace/b48/l4-update-journey-c.test.js#V5-11:336 binary, adapters and hooks were taken from the packed candidate installed with npm, not from the source tree"
+    "r543": "test:tests/trace/b48/l4-update-journey-c.test.js#V5-11:336 binary, adapters and hooks were taken from the packed candidate installed with npm, not from the source tree",
+    "r544": "test:tests/trace/b48/l4-update-journey-b.test.js#V5-11:460"
   },
   "requirements": [
     {"id":"001","textSha":"5a2c122713e54b1c","status":"partial","evidence":["r171"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -1013,7 +1014,7 @@
     {"id":"457","textSha":"f65892a28eb51a3a","status":"done","evidence":["r497","r225"],"gap":""},
     {"id":"458","textSha":"82b9f2ed94459324","status":"done","evidence":["r532"],"gap":""},
     {"id":"459","textSha":"e4548f630406e32c","status":"done","evidence":["r136"],"gap":""},
-    {"id":"460","textSha":"3bd76d7ec4e31dcd","status":"partial","evidence":["r220","r225"],"gap":"Needs the real integrated diff of this slice reviewed against scope together with operation effects, owner files and claimed acceptance from the installed update journey; the earlier test built its own diff and was removed."},
+    {"id":"460","textSha":"3bd76d7ec4e31dcd","status":"done","evidence":["r544","r220","r225"],"gap":""},
     {"id":"461","textSha":"f8605e2fb4f6ed1a","status":"done","evidence":["r234","r235"],"gap":""},
     {"id":"462","textSha":"cb840ff2c5a5d109","status":"done","evidence":["r137","r138"],"gap":""},
     {"id":"463","textSha":"0ff3b5df77769bfd","status":"done","evidence":["r153","r154","r155","r156"],"gap":""},

@@ -413,7 +413,43 @@
    "callers": [
     "package.json"
    ]
+  },
+  {
+   "slice": "memory-reaches-router",
+   "files": [
+    "template_project/.claude/ukit/index/route-task.mjs"
+   ],
+   "requirements": [
+    "V5-17:109"
+   ],
+   "scope": "Which approved records and notes the task route shows, and when a cached route is used again. Ranking, project scope and the cached route of an unchanged prompt and memory are unchanged.",
+   "symbols": {
+    "template_project/.claude/ukit/index/route-task.mjs": [
+     "function hasLegacyTwin",
+     "The rendered line is part of the key"
+    ]
+   },
+   "callers": [
+    "template_project/.claude/ukit/runtime/skill-router-core.mjs",
+    "src/cli/commands/indexTools.js"
+   ]
+  },
+  {
+   "slice": "index-short-names",
+   "files": [
+    "template_project/.claude/ukit/index/lib/index-core.mjs"
+   ],
+   "requirements": [],
+   "scope": "A query that is a whole file name with one-character parts. Scores of every other query are unchanged.",
+   "symbols": {
+    "template_project/.claude/ukit/index/lib/index-core.mjs": [
+     "function scoreDirectFileMatch"
+    ]
+   },
+   "callers": [
+    "src/index/queryIndex.js"
+   ]
   }
  ],
- "headCommit": "e98a0ffa"
+ "headCommit": "bc8e25eb"
 }
