@@ -795,7 +795,12 @@ export function probeRegistryDestination(spec, { spawnSync = defaultSpawnSync, t
   if (r.error) return { consulted: false, why: r.error.message };
   const out = String(r.stdout || '').trim();
   if (r.status === 0 && out) return { consulted: true, exists: true, detail: `registry serves ${s} @ ${out.split('\n')[0].trim()}` };
-  return { consulted: true, exists: false, detail: `registry does not serve ${s}` };
+  // Absent only when the registry itself says so (npm E404, or a clean exit with no such version). Offline, auth,
+  // timeout and 5xx failures leave the state UNKNOWN: reading them as absent would advise republishing a live version.
+  const err = String(r.stderr || '');
+  if (r.status === 0 || /\bE404\b/.test(err)) return { consulted: true, exists: false, detail: `registry does not serve ${s}` };
+  const code = /\bcode\s+([A-Z][A-Z0-9_]+)/.exec(err)?.[1];
+  return { consulted: false, why: `registry state unknown (${code || (r.signal ? `npm killed by ${r.signal}` : `npm exit ${r.status}`)})` };
 }
 
 /** Bind the real probes to one checkout: cwd for git, the package name for registry specs. `registry` may be

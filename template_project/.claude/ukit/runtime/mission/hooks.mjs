@@ -835,7 +835,7 @@ export async function approvalDelayStep({ projectRoot, payload, config } = {}) {
     fs.rmSync(m, { force: true });
     if (!missionId) return { ok: true };
     const { autoDelayEnd } = await import('./delay.mjs');
-    return await autoDelayEnd({ projectRoot, missionId, kind: 'approval' });
+    return await autoDelayEnd({ projectRoot, missionId, kind: 'approval', toolUseId: sessionKey });
   } catch { return { ok: false }; }
 }
 

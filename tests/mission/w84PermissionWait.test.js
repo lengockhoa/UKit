@@ -10,6 +10,7 @@ import {
   proposeConfirmation, resolveConfirmation, cancelConfirmation, renderProposal, readPendingConfirmation, classifyConfirmationReply,
   confirmationFile,
 } from '../../template_project/.claude/ukit/runtime/pending-confirmation.mjs';
+import { ensureMission } from '../../template_project/.claude/ukit/runtime/mission/store.mjs';
 import { autoDelayStart, autoDelayEnd, openAutoDelays, summarizeDelays, summarizeMissionDelays } from '../../template_project/.claude/ukit/runtime/mission/delay.mjs';
 import { approvalDelayStep, approvalMarker } from '../../template_project/.claude/ukit/runtime/mission/hooks.mjs';
 import {
@@ -175,6 +176,17 @@ describe('V5-14 permission wait and independent progress', () => {
     expect(await approvalDelayStep({ projectRoot: c.projectRoot, payload: { hook_event_name: 'PreToolUse', session_id: 'pw1' } })).toEqual({ ok: true, closed: 1 });
     expect(fs.existsSync(approvalMarker(c.projectRoot, 'pw1'))).toBe(false);
     expect(summarizeMissionDelays(c.projectRoot, c.missionId).delayMs.byReason).toEqual({ approval: 30000 });
+  });
+
+  it('resolving one session leaves another session\'s approval wait open on the shared mission', async () => {
+    const c = await setup('pwA');
+    ensureMission({ projectRoot: c.projectRoot, sessionKey: 'pwB' });
+    const step = (hook, session) => approvalDelayStep({ projectRoot: c.projectRoot, payload: { hook_event_name: hook, session_id: session, notification_type: 'permission_prompt' } });
+    await step('Notification', 'pwA'); await step('Notification', 'pwB');
+    expect(await step('PreToolUse', 'pwB')).toEqual({ ok: true, closed: 1 });
+    expect(openAutoDelays(c.projectRoot, c.missionId, 'approval')).toEqual(['auto-approval:pwA']);
+    expect(await step('PreToolUse', 'pwA')).toEqual({ ok: true, closed: 1 });
+    expect(openAutoDelays(c.projectRoot, c.missionId, 'approval')).toEqual([]);
   });
 
   // V5-14 #177

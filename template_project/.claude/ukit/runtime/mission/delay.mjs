@@ -52,8 +52,10 @@ export async function autoDelayStart({ projectRoot, missionId, toolUseId, reason
   const note = kind === 'approval' ? `auto: ${clean(reason, 60)}` : `auto: ${clean(reason, 20)} failure on dispatch`;
   return recordDelayStart({ projectRoot, missionId, id, reason: kind === 'approval' ? 'approval' : 'quota', note });
 }
-export async function autoDelayEnd({ projectRoot, missionId, kind = 'quota' } = {}) {
-  const open = openAutoDelays(projectRoot, missionId, kind);
+// `toolUseId` limits the close to that one interval: sessions sharing a mission each own their approval wait.
+export async function autoDelayEnd({ projectRoot, missionId, kind = 'quota', toolUseId } = {}) {
+  const own = toolUseId === undefined ? null : `${AUTO[kind] || AUTO.quota}${clean(toolUseId, 50)}`;
+  const open = openAutoDelays(projectRoot, missionId, kind).filter((id) => own === null || id === own);
   for (const id of open) await recordDelayEnd({ projectRoot, missionId, id, note: kind === 'approval' ? 'auto: approval resolved' : 'auto: next dispatch completed' });
   return { ok: true, closed: open.length };
 }

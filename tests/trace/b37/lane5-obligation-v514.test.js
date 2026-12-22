@@ -281,14 +281,15 @@ describe('b37 lane 5 — decision precedence + dispatch + effect authorization +
       expect(fs.existsSync(hooks.approvalMarker(ctx.projectRoot, 's1'))).toBe(true);
       expect(fs.existsSync(hooks.approvalMarker(ctx.projectRoot, 's2'))).toBe(true);
       expect(delay.openAutoDelays(ctx.projectRoot, ctx.missionId, 'approval')).toEqual(['auto-approval:s1', 'auto-approval:s2']);
-      // resolving s2 reassesses only s2's marker; the mission queue closes the resolved approval intervals
+      // resolving s2 closes only s2's wait; s1's stays open in the shared queue
       await hooks.approvalDelayStep({ projectRoot: ctx.projectRoot, config: {}, payload: { hook_event_name: 'PreToolUse', session_id: 's2' } });
       expect(fs.existsSync(hooks.approvalMarker(ctx.projectRoot, 's2'))).toBe(false);
       expect(fs.existsSync(hooks.approvalMarker(ctx.projectRoot, 's1'))).toBe(true);
-      expect(delay.openAutoDelays(ctx.projectRoot, ctx.missionId, 'approval')).toEqual([]);
+      expect(delay.openAutoDelays(ctx.projectRoot, ctx.missionId, 'approval')).toEqual(['auto-approval:s1']);
       // the remaining caller's own event clears its own marker
       await hooks.approvalDelayStep({ projectRoot: ctx.projectRoot, config: {}, payload: { hook_event_name: 'PreToolUse', session_id: 's1' } });
       expect(fs.existsSync(hooks.approvalMarker(ctx.projectRoot, 's1'))).toBe(false);
+      expect(delay.openAutoDelays(ctx.projectRoot, ctx.missionId, 'approval')).toEqual([]);
       kill('a wait gate without per-session markers would have closed s1 when s2 resolved', () => {
         if (!fs.existsSync(hooks.approvalMarker(ctx.projectRoot, 's1'))) throw new Error('s1 marker missing after s2 resolved');
       });
