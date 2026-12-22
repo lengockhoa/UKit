@@ -798,10 +798,14 @@ export function probeGitRemoteDestination(tag, { cwd = process.cwd(), remote = '
   return sha ? { consulted: true, exists: true, detail: `${remote} has refs/tags/${name} -> ${sha.slice(0, 12)}` } : { consulted: true, exists: false, detail: `${remote} has no refs/tags/${name}` };
 }
 
-export function probeRegistryDestination(spec, { spawnSync = defaultSpawnSync, timeout = 60_000 } = {}) {
+export function probeRegistryDestination(spec, { spawnSync = defaultSpawnSync, timeout = 60_000, platform = process.platform, env = process.env } = {}) {
   const s = String(spec ?? '').trim();
-  if (!s || /\s/.test(s)) return { consulted: false, why: 'not a literal package spec' };
-  const r = spawnSync('npm', ['view', s, 'version'], { encoding: 'utf8', timeout, windowsHide: true });
+  // Only package-spec characters: on Windows npm is npm.cmd, which has to run through cmd.exe (as in src/core/npmCommand.js).
+  if (!/^[A-Za-z0-9@._/+~-]+$/.test(s)) return { consulted: false, why: 'not a literal package spec' };
+  const opts = { encoding: 'utf8', timeout, windowsHide: true };
+  const r = platform === 'win32'
+    ? spawnSync(env.ComSpec || env.COMSPEC || 'cmd.exe', ['/d', '/s', '/c', `npm view ${s} version`], { ...opts, windowsVerbatimArguments: true })
+    : spawnSync('npm', ['view', s, 'version'], opts);
   if (r.error) return { consulted: false, why: r.error.message };
   const out = String(r.stdout || '').trim();
   if (r.status === 0 && out) return { consulted: true, exists: true, detail: `registry serves ${s} @ ${out.split('\n')[0].trim()}` };

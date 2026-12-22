@@ -1,0 +1,721 @@
+{
+ "kind": "ukit-v5-b48-registry-journey",
+ "startedAt": "2026-12-22T13:55:03.864Z",
+ "scenarios": {
+  "state": {
+   "distTags": {
+    "command": "npm view @ngockhoale/ukit dist-tags --json",
+    "mode": "live-registry",
+    "exit": 0,
+    "ms": 488,
+    "out": "{\n  \"next\": \"5.2.71\",\n  \"latest\": \"5.2.83\"\n}\n",
+    "value": {
+     "next": "5.2.71",
+     "latest": "5.2.83"
+    }
+   },
+   "served": {
+    "command": "npm view @ngockhoale/ukit@5.2.83 dist version gitHead --json",
+    "mode": "live-registry",
+    "exit": 0,
+    "version": "5.2.83",
+    "integrity": "sha512-ZG540k+QuWvtDdV9hK486O7BkCzHxNY/IBITJAhyfUybKZGdENgpqoU+1HgxTMWAKy9qB+qi8TreHzniyzPASg==",
+    "fileCount": 934,
+    "gitHeadPublished": null
+   },
+   "candidate": {
+    "version": "5.2.84",
+    "command": "npm view @ngockhoale/ukit@5.2.84 version",
+    "mode": "live-registry",
+    "exit": 1,
+    "ms": 552,
+    "out": "npm error code E404\nnpm error 404 No match found for version 5.2.84\nnpm error 404\nnpm error 404  '@ngockhoale/ukit@5.2.84' is not in this registry.\nnpm error 404\nnpm error 404 Note that you can also install from a\nnpm error 404 tarball, folder, http url, or git url.\nnpm error A complete log of this run can be found in: <BASE>/state/cache/_logs/2026-12-22T13_55_05_082Z-debug-0.log\n",
+    "code": "E404"
+   },
+   "tarball": {
+    "command": "npm pack @ngockhoale/ukit@5.2.83 --json --pack-destination <BASE>/pull",
+    "mode": "live-registry",
+    "exit": 0,
+    "ms": 981,
+    "out": "[\n  {\n    \"id\": \"@ngockhoale/ukit@5.2.83\",\n    \"name\": \"@ngo...[+652]",
+    "sri": "sha512-ZG540k+QuWvtDdV9hK486O7BkCzHxNY/IBITJAhyfUybKZGdENgpqoU+1HgxTMWAKy9qB+qi8TreHzniyzPASg==",
+    "bytes": 6859742,
+    "equalsRegistry": true
+   },
+   "provenance": {
+    "tag": "v5.2.83",
+    "commit": "883dc784836ce462b6ec64795a94aefeb4498eea",
+    "tarballFiles": 934,
+    "differentFromTag": []
+   },
+   "targets": {
+    "darwin-arm64": {
+     "file": "prebuilds/darwin-arm64/ukit-native",
+     "kind": "Mach-O arm64",
+     "bytes": 702720,
+     "digestMatchesManifest": true,
+     "executable": true
+    },
+    "darwin-x64": {
+     "file": "prebuilds/darwin-x64/ukit-native",
+     "kind": "Mach-O x86_64",
+     "bytes": 791392,
+     "digestMatchesManifest": true,
+     "executable": true
+    },
+    "linux-x64-gnu": {
+     "file": "prebuilds/linux-x64-gnu/ukit-native",
+     "kind": "ELF x86_64",
+     "bytes": 884936,
+     "digestMatchesManifest": true,
+     "executable": true
+    },
+    "linux-arm64-gnu": {
+     "file": "prebuilds/linux-arm64-gnu/ukit-native",
+     "kind": "ELF aarch64",
+     "bytes": 760304,
+     "digestMatchesManifest": true,
+     "executable": true
+    },
+    "linux-x64-musl": {
+     "file": "prebuilds/linux-x64-musl/ukit-native",
+     "kind": "ELF x86_64",
+     "bytes": 910576,
+     "digestMatchesManifest": true,
+     "executable": true
+    },
+    "linux-arm64-musl": {
+     "file": "prebuilds/linux-arm64-musl/ukit-native",
+     "kind": "ELF aarch64",
+     "bytes": 791328,
+     "digestMatchesManifest": true,
+     "executable": true
+    },
+    "win32-x64": {
+     "file": "prebuilds/win32-x64/ukit-native.exe",
+     "kind": "PE x86_64",
+     "bytes": 690688,
+     "digestMatchesManifest": true,
+     "executable": true
+    },
+    "win32-arm64": {
+     "file": "prebuilds/win32-arm64/ukit-native.exe",
+     "kind": "PE arm64",
+     "bytes": 589824,
+     "digestMatchesManifest": true,
+     "executable": true
+    }
+   }
+  },
+  "fresh": {
+   "path": "node, npm, git and base system tools only",
+   "compilers": {
+    "cc": false,
+    "gcc": false,
+    "clang": false,
+    "c++": false,
+    "make": false,
+    "cargo": false,
+    "rustc": false,
+    "cmake": false,
+    "python3": false,
+    "xcrun": false
+   },
+   "install": {
+    "command": "npm install -g @ngockhoale/ukit@5.2.83 --no-audit --no-fund",
+    "mode": "live-registry",
+    "exit": 0,
+    "ms": 1608,
+    "out": "\nadded 2 packages in 2s\n"
+   },
+   "version": {
+    "command": "ukit --version",
+    "mode": "live-cli",
+    "exit": 0,
+    "ms": 256,
+    "out": "ukit 5.2.83\n"
+   },
+   "package": {
+    "files": 934,
+    "differentFromTarball": [
+     "template_project/.gitignore",
+     "template_project/.npmignore"
+    ],
+    "lockIntegrity": null
+   },
+   "projectInstall": {
+    "command": "ukit install",
+    "mode": "live-cli",
+    "exit": 0,
+    "ms": 652,
+    "out": "[UKit] Project: app\n[UKit] Manifest: ukit-full-platform (v1)\n[UKit] Detected packs: core\n[UKit] Tools selected: Claude Code, OpenAI Codex, Oh My Pi (omp)\n[UKit] Summary: create=503, update=0, unchanged=0, skip=1 (user files, not overwritten)\n[UKit] User layer: seeded=23 kept=0 (<BASE>/fresh/home/<user>\n[UKit] Codex advisor: skill installed at <BASE>/fresh/home/<user>/skills/ukit-advisor — use `ukit:advisor` / `$ukit-advisor` in Codex (reads the latest Claude Code session; or append pasted output)\n[UKit] Codex advisor: `ukit:advisor` alias pending — /Volumes/KHOA_EXTENAL/ukit-r...[+1647]"
+   },
+   "projectVersion": "5.2.83",
+   "doctor": {
+    "command": "ukit doctor",
+    "mode": "live-cli",
+    "exit": 0,
+    "ms": 233,
+    "out": "[UKit] Doctor report\n[UKit] Manifest: ukit-full-platform (v1)\n[UKit] Stack: frontend=✗, backendApi=✗, postgres=✗, typescript=✗\n[UKit] Providers: unic=✓, all=✓\n[UKit] Checks:\n[UKit]   ✓  Manifest loaded\n[UKit]   ✓  Templates directory\n[UKit]   ✓  UKit state directory\n[UKit]   ✓  .ukit/\n[UKit]   ✓  .ukit/README.md\n[UKit]   ✓  .ukit/storage/config.json\n[UKit]   ✓  Runtime config valid\n[UKit]   ✓  .ukit/storage/cache/prompt-cache.json\n[UKit]   ✓  .ukit/storage/cache/compact-history.json\n[UKit]   ✓  .ukit/storage/cache/compact-pressure.json\n[UKit]   ✓  .ukit/storage/cache/output-history.json\n[UKit]   ✓  .ukit/storage/memory/user.json\n[UKit]   ✓  .ukit/storage/memory/projects/\n[UKit]   ✓  .ukit/st...[+5277]"
+   },
+   "index": {
+    "command": "node .claude/ukit/index/build-index.mjs",
+    "mode": "live-cli",
+    "exit": 0,
+    "ms": 201,
+    "out": "[ukit:index:build] completed\nroot: <BASE>/fresh/app\nfiles: 21\nsymbols: 0\nimports: 0\ntests-map: 1\nhotspots: 3\nindexDir: <BASE>/fresh/app/.cache/index\n"
+   },
+   "query": {
+    "command": "node .claude/ukit/index/query-index.mjs add",
+    "mode": "live-cli",
+    "exit": 0,
+    "ms": 78,
+    "out": "[ukit:index:query] no matches\n"
+   },
+   "route": {
+    "command": "node .claude/ukit/index/route-task.mjs fix the failing add test in a.js",
+    "mode": "live-cli",
+    "exit": 0,
+    "ms": 304,
+    "out": "[ukit:route]\nskills: testing-quality, debugging-toolkit\nhistory: prior=0 loop=0 reask=no corrections=0 degraded=missing-transcript-path\nsummary: task=simple | targets=docs/memory/testing.md,a.js,+1 | docs=[MEMORY.md] | policy=recommend-only\nmodelTier: code\ntierLane: Hand the implementation to a code-tier worker (bug-debugger) instead of doing it inline; this session runs on the smart tier. Give the worker scope, dependencies, acceptance criteria and the verification to run; verify its diff yourself after it returns, then run the project's bare test runner yourself (e.g. `npm test`, no pipe/tail/grep/compound command) and read its exit status — that status is the verification evidence. A full...[+4428]"
+   },
+   "hook": [
+    {
+     "exit": 0,
+     "out": "{\"hookSpecificOutput\":{\"hookEventName\":\"UserPromptSubmit\",\"additionalContext\":\"[ukit-skill-router] Read skills: .claude/skills/testing-quality/SKILL.md, .claude/skills/debugging-toolkit/SKILL.md\\n[ukit-skill-router] Route: task=simple | targets=docs/memory/testing.md,a.js,+1 | policy=recommend-only\\...[+1756]"
+    }
+   ],
+   "second": {
+    "command": "ukit install",
+    "mode": "live-cli",
+    "exit": 0,
+    "ms": 541,
+    "out": "[UKit] Project: app\n[UKit] Manifest: ukit-full-platform (v1)\n[UKit] Detected packs: core\n[UKit] Tools selected: Claude Code, OpenAI Codex, Oh My Pi (omp)\n[UKit] Already up to date. (unchanged=502, skip=2)\n[UKit] User layer: seeded=0 kept=23 (<BASE>/fresh/home/<user>\n[UKit] Codex advisor: skill unchanged at <BASE>/fresh/home/<user>/skills/ukit-advisor — use `ukit:advisor` / `$ukit-advisor` in Codex (reads the latest Claude Code session; or append pasted output)\n[UKit] Codex advisor: `ukit:advisor` alias pending — <BASE>/...[+1503]",
+    "changed": []
+   },
+   "checkoutPathSeen": [],
+   "actualCaller": {
+    "ukit": "prefix/lib/node_modules/@ngockhoale/ukit/bin/ukit",
+    "packageVersion": "5.2.83"
+   }
+  },
+  "native": {
+   "selected": {
+    "host": "darwin-arm64",
+    "target": "darwin-arm64",
+    "version": "5.2.83",
+    "sha": "64b6221b033dec02d4596ab2d9b4754dacc3b8da0f82d0a9b30d18d5d6d2151c",
+    "published": "64b6221b033dec02d4596ab2d9b4754dacc3b8da0f82d0a9b30d18d5d6d2151c",
+    "onlyFiles": [
+     "manifest.json",
+     "ukit-native"
+    ],
+    "packageTargets": [
+     "darwin-arm64",
+     "darwin-x64",
+     "linux-x64-gnu",
+     "linux-arm64-gnu",
+     "linux-x64-musl",
+     "linux-arm64-musl",
+     "win32-x64",
+     "win32-arm64"
+    ]
+   },
+   "binary": {
+    "command": "<BASE>/fresh/app/.claude/ukit/native/ukit-native --handshake",
+    "mode": "live-cli",
+    "exit": 0,
+    "ms": 4,
+    "out": "{\"capabilities\":[\"discover\",\"hash\",\"grep\",\"strip\",\"impact\"],\"errorCodes\":[\"startup\",\"bad-request\",\"unknown-op\",\"graph\",\"schedule\",\"worker\",\"evidence\",\"version-mismatch\",\"payload-too-large\"],\"maxRequestBytes\":67108864,\"name\":\"ukit-native\",\"ok\":true,\"progress\":true,\"protocol\":1,\"protocols\":[1,2],\"statuses\":[\"ok\",\"incomplete\",\"infra-failure\",\"test-failure\",\"cancelled\",\"timeout\"],\"target\":\"aarch64-macos-none\",\"version\":\"0.1.0\"}\n"
+   },
+   "backend": {
+    "on": {
+     "capability": {
+      "backend": "native",
+      "reason": "installed",
+      "ops": [
+       "discover",
+       "hash",
+       "grep",
+       "strip",
+       "impact"
+      ],
+      "handshake": false
+     },
+     "hashedByNative": true
+    },
+    "off": {
+     "capability": {
+      "backend": "js-fallback",
+      "reason": "disabled",
+      "ops": [],
+      "handshake": false
+     },
+     "hashedByNative": false
+    }
+   },
+   "answers_off": [
+    "3612ad41595e072eb3cd22f873efc86e7cc930e845d7813ca69832c2fa052cd6",
+    "e7bd7a79bfe11d4415816546649443372f5503366a92f259a5e25ac9c85d811f",
+    "9d6b9974df773e2d0cc9005c17e37083ba5f3362743530ac90d3a28ce2750783"
+   ],
+   "answers_on": [
+    "3612ad41595e072eb3cd22f873efc86e7cc930e845d7813ca69832c2fa052cd6",
+    "e7bd7a79bfe11d4415816546649443372f5503366a92f259a5e25ac9c85d811f",
+    "9d6b9974df773e2d0cc9005c17e37083ba5f3362743530ac90d3a28ce2750783"
+   ],
+   "answer": "[ukit:index:query] top 5 matches for: fn_7_3\n1. lib/m0.js (score=0.55)\n   reasons: symbol_token:fn_0_0:fn, symbol_token:fn_0_1:fn, symbol_token:fn_0_2:fn\n   outline:\n      1: export function fn_0_0(a)\n      2: export function fn_0_1(a)\n      3: export function fn_0_2(a)\n      4: export function fn_0...[+1687]",
+   "build": {
+    "workload": "401 JavaScript files, 16000 functions, index removed before each build, 6 alternating pairs",
+    "exits": [
+     0
+    ],
+    "on": {
+     "n": 6,
+     "median": 210,
+     "min": 185,
+     "max": 255
+    },
+    "off": {
+     "n": 6,
+     "median": 227,
+     "min": 191,
+     "max": 260
+    }
+   },
+   "damaged": {
+    "changed": true,
+    "doctor": {
+     "command": "ukit doctor",
+     "mode": "live-cli",
+     "exit": 0,
+     "ms": 199,
+     "out": "[UKit] Doctor report\n[UKit] Manifest: ukit-full-platform (v1)\n[UKit] Stack: frontend=✗, backendApi=✗, postgres=✗, typescript=✗\n[UKit] Providers: unic=✓, all=✓\n[UKit] Checks:\n[UKit]   ✓  Manifest loaded\n[UKit]   ✓  Templates directory\n[UKit]   ✓  UKit state directory\n[UKit]   ✓  .ukit/\n[UKit]   ✓  .ukit/README.md\n[UKit]   ✓  .ukit/storage/config.json\n[UKit]   ✓  Runtime config valid\n[UKit]   ✓  .ukit/storage/cache/prompt-cache.json\n[UKit]   ✓  .ukit/storage/cache/compact-history.json\n[UKit]   ✓  .ukit/storage/cache/compact-pressure.json\n[UKit]   ✓  .ukit/storage/cache/output-history.json\n[UKit]   ✓  .ukit/storage/memory/user.json\n[UKit]   ✓  .ukit/storage/memory/projects/\n[UKit]   ✓  .ukit/storage/memory/sessions/\n[UKit]   ✓  docs/PROJECT.md\n[UKit]   ✓  docs/MEMORY.md\n[UKit]   ✓  docs/AI_HANDOFF/\n[UKit]   ✓  docs/WORKLOG.md\n[UKit]   ✓  docs/WORKLOG.md under budget (21/600 lines)\n[UKit]   ✓  .codex/README.md\n[UKit]   ✓  .codex/settings.json\n[UKit]   ✓  .codex/settings.local.json\n[UKit]   ✓  All providers configured\n[UKit] User layer: present (<BASE>/fresh/home/<user> | config: ok | playbooks: 19 | memory records: 0\n[UKit] Flight recorder: stage: default | seams: recorder=default analytics=default projector=default evaluation=default\n[UKit]   segments: active=1 sealed=0 bytes=8912\n[UKit]   queue: depth=unknown dropped=unknown\n[UKit]   last_projection: unknown\n[UKit]   crashes: 0\n[UKit] Project rules checks:\n[UKit]   ✓  PROJECT_IMPORTANT.md exists\n[UKit]   ✓  PROJECT_IMPORTANT.md is a regular non-symlink file\n[UKit]   ✓  PROJECT_IMPORTANT.md is readable\n[UKit]   ✓  PROJECT_IMPORTANT.md is valid UTF-8\n[UKit]   ✓  PROJECT_IMPORTANT.md free of unsupported control characters\n[UKit]   ✓  PROJECT_IMPORTANT.md is not empty\n[UKit]   ✓  PROJECT_IMPORTANT.md within 6,000 code points\n[UKit]   ✓  PROJECT_IMPORTANT.md free of unallowlisted secrets\n[UKit]   ✓  Runtime module .claude/ukit/runtime/project-important.mjs\n[UKit]   ✓  Hook wrapper .claude/hooks/project-important.sh installed and executable\n[UKit]   ✓  Claude settings SessionStart order (project-important.sh first)\n[UKit]   ✓  omp bridge session_start order (project-important.sh first)\n[UKit]   ✓  Codex fallback present (AGENTS.md owner-instructions section)\n[UKit] Unattended-mode checks:\n[UKit]   ✓  runtime config.json parses\n[UKit]      detail: parsed\n[UKit]   ✓  `permissionMode` declared\n[UKit]   ✓  effective approvalMode is `yolo`\n[UKit]      detail: value: yolo (source: .omp/config.yml (omp binary unavailable))\n[UKit]   ✓  eval/bash policy matches compiled posture\n[UKit]      detail: eval expected deny (allowUnsafeEval=false), got deny\n[UKit]   ✓  zero `prompt` policies\n[UKit]      detail: 0 prompt/ask policy(ies)\n[UKit]   ✓  project override active\n[UKit]   ✓  completion loop guidance installed\n[UKit]   ✓  safety guard enabled\n[UKit]      detail: guard state: enabled\n[UKit] Permission report:\n[UKit]   declared: unattended → effective: unattended (allowUnsafeEval=false)\n[UKit]   claude: enforced | prompts=0 | deny=18 (missing 0) | eval=deny\n[UKit]   omp: enforced | prompts=0 | deny=15 (missing 0) | eval=deny\n[UKit]   codex: report-only | prompts=0 | deny=0 (missing 15) | eval=deny\n[UKit]   ✓  runtime config.json parses\n[UKit]      detail: parsed\n[UKit]   ✓  permission mode declared and valid\n[UKit]      detail: declared: unattended → effective: unattended\n[UKit]   ✓  no prompts reachable under unattended mode\n[UKit]      detail: 0 reachable prompt/ask entr(ies)\n[UKit]   ✓  omp approvalMode pinned under unattended\n[UKit]      detail: tools.approvalMode=yolo (required: yolo)\n[UKit]   ✓  preserved omp bash.patterns audit\n[UKit]      detail: no non-canonical bash.patterns entries preserved\n[UKit]   ✓  deny coverage vs canonical set\n[UKit]      detail: all canonical deny entries present\n[UKit]   ✓  claude settings.json parses\n[UKit]      detail: parsed\n[UKit]   ✓  eval posture matches allowUnsafeEval\n[UKit]      detail: knob=false → expected deny, surface eval=deny\n[UKit]   ✓  no unresolved {{token}} in rendered artifacts\n[UKit]      detail: no {{...}} literals in managed artifacts\n[UKit]   ✓  no drift vs compiled policy\n[UKit]      detail: surfaces consistent with compiled policy\n[UKit] Hook-chain checks:\n[UKit]   ✓  hook-chain health (info)\n[UKit]      detail: 1 chain row(s) scanned across 1 file(s) — all outcome:ok\n[UKit] Codex surface checks (advisory — never affects exit code):\n[UKit]   ✓  .codex/README.md\n[UKit]   ✓  .codex/settings.json\n[UKit]   ✓  .codex/settings.local.json\n[UKit]   ✓  .codex/agents: resolves (7 .md)\n[UKit]   ✓  .codex/ukit: resolves (0 .md)\n[UKit]   -  codex.subagents capability: observed — c84 probe: .codex/agents symlink ships and resolves to the 6 .claude/agents defs; host consumption unverifiable — no codex CLI on host (docs/pstack/c84/codex-capability-probe.md)\n[UKit]   -  hook surface: absent — Codex exposes no hook surface; routing is instruction-mediated via route-task.mjs\n[UKit]   -  enforcement ceiling: advisory — codex outcome records carry enforcement: advisory\n[UKit] episode start trigger: last run ok (recorded=0 skipped=1 failed=0) at 2026-12-22T13:55:11.315Z\n[UKit] OK lean intelligence 1.0.0 ready (pure Node; trusted tools: otool, nm, objdump, sqlite3, go)\n[UKit] Verification-map checks (advisory — does not affect exit code):\n[UKit]   ✗  verification-map recipes: 2 harness script(s) absent from package.json (warning)\n[UKit]      missing: ui → package.json script 'test:ui'\n[UKit]      fallback: receipt class `render-observation` — attest the observed render/interaction via UKIT_EVIDENCE (class=render-observation;surface=<how observed>)\n[UKit]      missing: cli → package.json script 'test:cli'\n[UKit]      fallback: receipt class `io-case` — attest one input/output case via UKIT_EVIDENCE (class=io-case;surface=<command>)\n[UKit]      remedy: add the named script(s) to package.json, or rely on the fallback receipt attestation — no substitute command is fabricated.\n[UKit] All checks passed.\n"
+    },
+    "query": {
+     "command": "node .claude/ukit/index/query-index.mjs fn_7_3",
+     "mode": "live-cli",
+     "exit": 0,
+     "ms": 210,
+     "out": "[ukit:index:query] stale index refreshed (last=2026-12-22T13:55:16.118Z)\n[ukit:index:query] top 5 matches for: fn_7_3\n1. lib/m0.js (score=0.55)\n   reasons: symbol_token:fn_0_0:fn, symbol_token:fn_0_1:fn, symbol_token:fn_0_2:fn\n   outline:\n      1: export function fn_0_0(a)\n      2: export function fn_0_1(a)\n      3: export function fn_0_2(a)\n      4: export function fn_0_3(a)\n      5: export function fn_0_4(a)\n      6: export function fn_0_5(a)\n      7: export function fn_0_6(a)\n      8: export function fn_0_7(a)\n      9: export function fn_0_8(a)\n     10: export function fn_0_9(a)\n     11: export function fn_0_10(a)\n     12: export function fn_0_11(a)\n    +28 more symbols\n2. lib/m1.js (scor...[+1360]"
+    },
+    "build": {
+     "command": "node .claude/ukit/index/build-index.mjs",
+     "mode": "live-cli",
+     "exit": 0,
+     "ms": 171,
+     "out": "[ukit:index:build] completed\nroot: <BASE>/fresh/app\nfiles: 421\nsymbols: 16000\nimports: 0\ntests-map: 401\nhotspots: 3\nindexDir: <BASE>/fresh/app/.cache/index\n"
+    },
+    "repair": {
+     "command": "ukit install",
+     "mode": "live-cli",
+     "exit": 0,
+     "ms": 401,
+     "out": "[UKit] Project: app\n[UKit] Manifest: ukit-full-platform (v1)\n[UKit] Detected packs: core\n[UKit] Tools selected: Claude Code, OpenAI Codex, Oh My Pi (omp)\n[UKit] Already up to date. (unchanged=502, skip=2)\n[UKit] User layer: seeded=0 kept=23 (<BASE>/fresh/home/<user>\n[UKit] Codex advisor: skill unchanged at <BASE>/fresh/home/<user>/skills/ukit-advisor — use `ukit:advisor` / `$ukit-advisor` in Codex (reads the latest Claude Code session; or append pasted output)\n[UKit] Codex advisor: `ukit:advisor` alias pending — <BASE>/...[+1508]"
+    },
+    "repaired": true
+   },
+   "unsupported": {
+    "command": "ukit install",
+    "mode": "controlled",
+    "exit": 0,
+    "ms": 446,
+    "out": "[UKit] native backend: skipped (unsupported-platform); JavaScript fallback in use.\n[UKit] Project: other\n[UKit] Manifest: ukit-full-platform (v1)\n[UKit] Detected packs: core\n[UKit] Tools selected: Claude Code, OpenAI Codex, Oh My Pi (omp)\n[UKit] Summary: create=503, update=0, unchanged=0, skip=1 (user files, not overwritten)\n[UKit] User layer: seeded=0 kept=23 (<BASE>/fresh/home/<user>\n[UKit] Codex advisor: skill unchanged at <BASE>/fresh/home/<user>/skills/ukit-advisor — use `ukit:advisor` / `$ukit-advisor` in Codex (reads the latest Claude Code session; or append pasted output)\n[UKit] Codex advisor: `ukit:advisor` alias pending — <BASE>/fresh/home/<user> not found (run Codex once, then `ukit advisor install`)\n[UKit] Providers: unic=true, all=true\n[UKit] No custom gateway detected (ANTHROPIC_BASE_URL unset in env, project, and home settings).\n[UKit] Codex plugin: skipped (disabled by config / UKIT_CODEX_PLUGIN=off)\n[UKit] Codex plugin step covers the plugin only; Codex CLI / reviewer readiness is checked at /ukit:sol-review time.\n[UKit] Docs baseline ready: docs/PROJECT.md, docs/MEMORY.md, docs/AI_HANDOFF/, docs/WORKLOG.md\n[UKit] Fill them once with real project context for the best results.\n[UKit] Index cache ready: files=21, symbols=0, cache=<BASE>/fresh/other/.cache/index\n[UKit] Index auto-refresh hooks: installed=3, unchanged=0\n[UKit] Install completed.\n[UKit] Team rule: remember only `ukit install`.\n[UKit] Next: if this is the first install, fill the docs baseline once. Then open your AI tool and give a natural-language task.\n[UKit] Support folder: deferred (documents_not_found)\n\u001b[1;31m[UKit] WARNING — decision lane (unic-decision) has NO API key configured.\u001b[0m\n\u001b[1;31m[UKit] The typed-decision features will report 'unavailable' and fall back to deterministic rules (no request is sent; Claude credentials are never reused).\u001b[0m\n\u001b[1;31m[UKit] Set it with:  ukit decision --base-url https://openai.unicjsc.com --key <YOUR_KEY>\u001b[0m\n\u001b[1;31m[UKit] Or edit ~/.ukit/storage/gatewayDecision.json -> UKIT_DECISION_API_KEY, or export UKIT_DECISION_API_KEY=<key>.\u001b[0m\n",
+    "line": "[UKit] native backend: skipped (unsupported-platform); JavaScript fallback in use.",
+    "binary": false,
+    "index": {
+     "command": "node .claude/ukit/index/build-index.mjs",
+     "mode": "controlled",
+     "exit": 0,
+     "ms": 55,
+     "out": "[ukit:index:build] completed\nroot: <BASE>/fresh/other\nfiles: 21\nsymbols: 0\nimports: 0\ntests-map: 1\nhotspots: 3\nindexDir: <BASE>/fresh/other/.cache/index\n"
+    },
+    "query": {
+     "command": "node .claude/ukit/index/query-index.mjs add",
+     "mode": "controlled",
+     "exit": 0,
+     "ms": 51,
+     "out": "[ukit:index:query] no matches\n"
+    }
+   }
+  },
+  "update": {
+   "install": {
+    "command": "npm install -g @ngockhoale/ukit@5.2.81 --no-audit --no-fund",
+    "mode": "live-registry",
+    "exit": 0,
+    "ms": 976,
+    "out": "\nadded 2 packages in 935ms\n"
+   },
+   "projectInstall": {
+    "command": "ukit install",
+    "mode": "live-cli",
+    "exit": 0,
+    "ms": 582,
+    "out": "[UKit] Project: app\n[UKit] Manifest: ukit-full-platform (v1)\n[UKit] Detected packs: core\n[UKit] Tools selected: Claude Code, OpenAI Codex, Oh My Pi (omp)\n[UKit] Summary: create=501, update=0, unchanged=0, skip=1 (user files, not overwritten)\n[UKit] User layer: seeded=23 kept=0 (<BASE>/update/home/<user>\n[UKit] Codex advisor: skill installed at <BASE>/update/home/<user>/skills/ukit-advisor — use `ukit:advisor` / `$ukit-advisor` in Codex (reads the latest Claude Code session; or append pasted output)\n[UKit] Codex advisor: `ukit:advisor` alias pending — /Volumes/KHOA_EXTENAL/ukit...[+1651]"
+   },
+   "before": {
+    "global": "5.2.81",
+    "project": "5.2.81"
+   },
+   "dead": {
+    "command": "ukit update",
+    "mode": "controlled",
+    "exit": 1,
+    "ms": 459,
+    "out": "[UKit] Version before update: 5.2.81\n[UKit] Project snapshot saved: .claude/ukit/.ukit/update-snapshots/1797947720120\n[UKit] Running: npm install -g @ngockhoale/ukit\n[UKit] npm update failed: npm install -g @ngockhoale/ukit exited with code 1\n[UKit] The project was not touched. The global package may be partially installed — run `ukit --version` to check, then retry `ukit update`.\nnpm error code ECONNREFUSED\nnpm error syscall connect\nnpm error errno ECONNREFUSED\nnpm error FetchError: request to http://127.0.0.1:9/@ngockhoale%2fukit failed, reason: connect ECONNREFUSED 127.0.0.1:9\nnpm error     at ClientRequest.<anonymous> (/Users/<user>/.nvm/versions/node/v22.22.1/lib/node_modules/npm/node_mod...[+896]",
+    "global": "5.2.81",
+    "project": "5.2.81",
+    "stillRuns": 0
+   },
+   "update": {
+    "command": "ukit update",
+    "mode": "live-registry",
+    "exit": 0,
+    "ms": 2570,
+    "out": "[UKit] Version before update: 5.2.81\n[UKit] Project snapshot saved: .claude/ukit/.ukit/update-snapshots/1797947720766\n[UKit] Running: npm install -g @ngockhoale/ukit\n\nchanged 2 packages in 987ms\n[UKit] Updated: 5.2.81 -> 5.2.83\n[UKit] Warning: no local tarball integrity recorded by npm — only name/version were verified\n[UKit] Refreshing this project: ukit install\n[UKit] Project: app\n[UKit] Manifest: ukit-full-platform (v1)\n[UKit] Detected packs: core\n[UKit] Tools selected: Claude Code, OpenAI Codex, Oh My Pi (omp)\n[UKit] Summary: create=2, update=13, unchanged=488, skip=1 (user files, not overwritten)\n[UKit] Replaced managed file(s) you edited, previous content kept in backups: .ukit/storage/config.json, CLAUDE.md — backups under .claude/ukit/.ukit/backups/ (restore by copying the .bak back).\n[UKit] Updated managed file(s) you had not edited, previous content kept in backups: AGENTS.md, .claude/skills/discover-security/SKILL.md, .claude/skills/discover-security/references/remediation-patterns.md, .claude/ukit/security/batch.mjs, .claude/ukit/security/findings.mjs, .claude/ukit/security/import.mjs, .claude/ukit/security/providers.mjs, .claude/ukit/security/runtime-probe.mjs, .claude/ukit/security/security.mjs, .claude/commands/ukit/security.md, .claude/ukit/index/route-catalog.mjs — backups under .claude/ukit/.ukit/backups/\n[UKit] User layer: seeded=0 kept=23 (<BASE>/update/home/<user>\n[UKit] Codex advisor: skill update...[+1915]",
+    "global": "5.2.83",
+    "project": "5.2.83",
+    "changedFiles": 15,
+    "ownerFilesChanged": [],
+    "note": true,
+    "setting": "owner-model-x",
+    "doctor": 0,
+    "native": "5.2.83"
+   },
+   "again": {
+    "command": "ukit update",
+    "mode": "live-registry",
+    "exit": 0,
+    "ms": 1670,
+    "out": "[UKit] Version before update: 5.2.83\n[UKit] Project snapshot saved: .claude/ukit/.ukit/update-snapshots/1797947723614\n[UKit] Running: npm install -g @ngockhoale/ukit\n\nchanged 2 packages in 370ms\n[UKit] Installed version: 5.2.83 (already the latest)\n[UKit] Warning: no local tarball integrity recorded by npm — only name/version were verified\n[UKit] Refreshing this project: ukit install\n[UKit] Project: app\n[UKit] Manifest: ukit-full-platform (v1)\n[UKit] Detected packs: core\n[UKit] Tools selected: Claude Code, OpenAI Codex, Oh My Pi (omp)\n[UKit] Already up to date. (unchanged=503, skip=1)\n[UKit] User layer: seeded=0 kept=23 (<BASE>/update/home/<user>\n[UKit] Codex advisor: skill unchanged at <BASE>/update/home/<user>/skills/ukit-advisor — use `ukit:advisor` / `$ukit-advisor` in...[+1764]",
+    "global": "5.2.83",
+    "project": "5.2.83",
+    "changed": []
+   },
+   "sameAsFresh": [
+    "template_project/.gitignore",
+    "template_project/.npmignore"
+   ]
+  },
+  "candidate": {
+   "packed": {
+    "commit": "f1e2758369d78988e280019f48298cd652dd617a",
+    "version": "5.2.84",
+    "exit": 0,
+    "sri": "sha512-7PyMMWtQtQvehjxAlg7C/+4KycetWO1CHEDP9opCbDCaEZnQ9qfOYGnJ2QdAKXXfzBb4ZTov0T3A6XA3QuszSw==",
+    "bytes": 6866830
+   },
+   "fromRegistry": {
+    "command": "npm install -g @ngockhoale/ukit@5.2.84 --no-audit --no-fund",
+    "mode": "live-registry",
+    "exit": 1,
+    "ms": 461,
+    "out": "npm error code ETARGET\nnpm error notarget No matching version found for @ngockhoale/ukit@5.2.84.\nnpm error notarget In most cases you or one of your dependencies are requesting\nnpm error notarget a package version that doesn't exist.\nnpm error A complete log of this run can be found in: <BASE>/cand-reg/cache/_logs/2026-12-22T13_55_27_143Z-debug-0.log\n",
+    "code": "ETARGET"
+   },
+   "installedFromRegistry": null,
+   "fromTarball": {
+    "command": "npm install -g <BASE>/cand/ngockhoale-ukit-5.2.84.tgz --no-audit --no-fund",
+    "mode": "live-registry",
+    "exit": 0,
+    "ms": 1055,
+    "out": "\nadded 2 packages in 1s\n"
+   },
+   "version": {
+    "command": "ukit --version",
+    "mode": "live-cli",
+    "exit": 0,
+    "ms": 234,
+    "out": "ukit 5.2.84\n"
+   },
+   "projectInstall": {
+    "command": "ukit install",
+    "mode": "live-cli",
+    "exit": 0,
+    "ms": 491,
+    "out": "[UKit] Project: app\n[UKit] Manifest: ukit-full-platform (v1)\n[UKit] Detected packs: core\n[UKit] Tools selected: Claude Code, OpenAI Codex, Oh My Pi (omp)\n[UKit] Summary: create=503, update=0, unchanged=0, skip=1 (user files, not overwritten)\n[UKit] User layer: seeded=23 kept=0 (<BASE>/cand/home/<user>\n[UKit] Codex advisor: skill installed at <BASE>/cand/home/<user>/skills/ukit-advisor — use `ukit:advisor` / `$ukit-advisor` in Codex (reads the latest Claude Code session; or append pasted output)\n[UKit] Codex advisor: `ukit:advisor` alias pending — /Volumes/KHOA_EXTENAL/ukit-rel...[+1643]"
+   },
+   "doctor": 0,
+   "damaged": {
+    "doctor": {
+     "command": "ukit doctor",
+     "mode": "live-cli",
+     "exit": 1,
+     "line": "[UKit]   ✗  Native binary matches its recorded digest (checksum-mismatch: it is not used, the JavaScript fallback runs)"
+    },
+    "repair": {
+     "command": "ukit install",
+     "mode": "live-cli",
+     "exit": 0,
+     "ms": 382,
+     "out": "[UKit] Project: app\n[UKit] Manifest: ukit-full-platform (v1)\n[UKit] Detected packs: core\n[UKit] Tools selected: Claude Code, OpenAI Codex, Oh My Pi (omp)\n[UKit] Already up to date. (unchanged=503, skip=1)\n[UKit] User layer: seeded=0 kept=23 (<BASE>/cand/home/<user>\n[UKit] Codex advisor: skill unchanged at <BASE>/cand/home/<user>/skills/ukit-advisor — use `ukit:advisor` / `$ukit-advisor` in Codex (reads the latest Claude Code session; or append pasted output)\n[UKit] Codex advisor: `ukit:advisor` alias pending — <BASE>/ca...[+1499]"
+    },
+    "repaired": true,
+    "doctorAfter": 0
+   }
+  },
+  "claims": {
+   "setup": [
+    {
+     "command": "ukit mission --session s1 plan set plan.json",
+     "mode": "live-cli",
+     "exit": 0,
+     "ms": 159,
+     "out": "[UKit] mission plan: set.\n"
+    },
+    {
+     "command": "ukit mission --session s1 plan candidate f1e2758369d78988e280019f48298cd652dd617a 5.2.84",
+     "mode": "live-cli",
+     "exit": 0,
+     "ms": 176,
+     "out": "[UKit] mission plan: candidate f1e2758369d7.\n"
+    }
+   ],
+   "stages": {
+    "packagedOnly": {
+     "exit": 1,
+     "codes": [
+      "release-receipt-missing"
+     ],
+     "out": "[UKit] mission close-check: not-closable (0/1 requirement(s) satisfied)\n[UKit]   - release-receipt-missing: R-1 asks to publish; no publish receipt recorded\n[UKit]   - R-1: no verified AC evidence\n",
+     "reply": {
+      "exit": 1,
+      "flagged": true,
+      "out": "[UKit] mission reply-check: owner report unobserved-release-claim: report claims an npm release but no post-publish verified release is recorded\n[UKit] mission reply-check: owner report open-items-hidden: ledger is unverified; 2 item(s) must stay under Cần làm thêm\n"
+     }
+    },
+    "intentOnly": {
+     "exit": 1,
+     "codes": [
+      "release-receipt-missing"
+     ],
+     "out": "[UKit] mission close-check: not-closable (0/1 requirement(s) satisfied)\n[UKit]   - release-receipt-missing: publish intent pub1 is unreceipted (outcome unknown); reconcile the registry (npm view), then confirmMutation pub1 success|absent before any retry\n[UKit]   - R-1: no verified AC evidence\n",
+     "reconcile": {
+      "command": "ukit mission --session s1 plan reconcile",
+      "mode": "live-cli",
+      "exit": 0,
+      "ms": 1017,
+      "out": "[UKit] mission plan mismatch: mutation pub1 (npm publish @ngockhoale/ukit@5.2.84) has an intent but no receipt; destination consulted: it does NOT show the effect (registry does not serve @ngockhoale/ukit@5.2.84) -> check @ngockhoale/ukit@5.2.84 for npm publish @ngockhoale/ukit@5.2.84; the destination lacks the effect — confirmMutation pub1 absent, then a retry may run after this reconcile; never replay blindly\n"
+     },
+     "next": {
+      "command": "ukit mission --session s1 plan show",
+      "mode": "live-cli",
+      "exit": 0,
+      "ms": 137,
+      "out": "PLAN r1: ship it — milestones 0/1 done (parent active)\n- M1:pending\n- candidate f1e2758369d78988 (5.2.84)\n- next (reconcile-mutation): reconcile pub1 (npm publish @ngockhoale/ukit@5.2.84) against the real target; never replay\n"
+     }
+    },
+    "receiptOnly": {
+     "exit": 1,
+     "codes": [
+      "release-registry-proof-missing"
+     ],
+     "out": "[UKit] mission close-check: not-closable (0/1 requirement(s) satisfied)\n[UKit]   - release-registry-proof-missing: R-1: publish receipt is package proof only; record registry proof (post-publish verify ref) via recordRelease\n[UKit]   - R-1: no verified AC evidence\n",
+     "reply": {
+      "exit": 1,
+      "flagged": true,
+      "out": "[UKit] mission reply-check: owner report unobserved-release-claim: report claims an npm release but no post-publish verified release is recorded\n[UKit] mission reply-check: owner report open-items-hidden: ledger is unverified; 2 item(s) must stay under Cần làm thêm\n"
+     }
+    },
+    "recordUnverified": {
+     "exit": 1,
+     "codes": [
+      "release-registry-proof-missing"
+     ],
+     "out": "[UKit] mission close-check: not-closable (0/1 requirement(s) satisfied)\n[UKit]   - release-registry-proof-missing: R-1: publish receipt is package proof only; record registry proof (post-publish verify ref) via recordRelease\n[UKit]   - R-1: no verified AC evidence\n"
+    },
+    "registryProof": {
+     "exit": 1,
+     "codes": [
+      "release-consumer-proof-missing"
+     ],
+     "out": "[UKit] mission close-check: not-closable (0/1 requirement(s) satisfied)\n[UKit]   - release-consumer-proof-missing: R-1: registry proof recorded but no consumer install/update proof; record consumerRef via recordRelease\n[UKit]   - R-1: no verified AC evidence\n",
+     "reply": {
+      "exit": 1,
+      "flagged": false,
+      "out": "[UKit] mission reply-check: owner report open-items-hidden: ledger is unverified; 2 item(s) must stay under Cần làm thêm\n"
+     }
+    },
+    "consumerProof": {
+     "exit": 1,
+     "codes": [],
+     "out": "[UKit] mission close-check: not-closable (0/1 requirement(s) satisfied)\n[UKit]   - R-1: no verified AC evidence\n"
+    }
+   },
+   "offline": {
+    "command": "ukit mission --session s1 plan reconcile --version 5.2.84",
+    "mode": "live-cli",
+    "exit": 0,
+    "ms": 278,
+    "out": "[UKit] mission plan mismatch: mutation pub1 (npm publish @ngockhoale/ukit@5.2.84) has an intent but no receipt -> check @ngockhoale/ukit@5.2.84 for npm publish @ngockhoale/ukit@5.2.84; confirmMutation pub1 success|absent — never replay blindly\n[UKit] mission plan publish: not-eligible\n"
+   },
+   "recordWithoutRegistry": {
+    "command": "ukit mission --session s1 plan reconcile --version 5.2.84",
+    "mode": "live-cli",
+    "exit": 0,
+    "ms": 489,
+    "out": "[UKit] mission plan mismatch: plan records release 5.2.84 but the consulted registry does not serve it -> the destination lacks the release — re-verify before any republish; correct or retire the release record\n[UKit] mission plan publish: published-unverified\n"
+   },
+   "servedReconcile": {
+    "command": "ukit mission --session s1 plan reconcile --version 5.2.83",
+    "mode": "live-registry",
+    "exit": 0,
+    "ms": 513,
+    "out": "[UKit] mission plan mismatch: registry already serves 5.2.83 but the plan has no release record -> recordRelease 5.2.83 after post-publish verification; never republish\n[UKit] mission plan mismatch: mutation pub1 (npm publish @ngockhoale/ukit@5.2.83) has an intent but no receipt; destination consulted: it SHOWS the effect (registry serves @ngockhoale/ukit@5.2.83 @ 5.2.83) -> check @ngockhoale/ukit@5.2.83 for npm publish @ngockhoale/ukit@5.2.83; the destination already carries the effect — confirmMutation pub1 success; never replay blindly\n[UKit] mission plan publish: not-eligible\n"
+   },
+   "servedDecision": {
+    "command": "ukit mission --session s1 plan reconcile --version 5.2.83 --registry-version 5.2.83",
+    "mode": "live-cli",
+    "exit": 0,
+    "ms": 498,
+    "out": "[UKit] mission plan mismatch: registry already serves 5.2.83 but the plan has no release record -> recordRelease 5.2.83 after post-publish verification; never republish\n[UKit] mission plan mismatch: mutation pub1 (npm publish @ngockhoale/ukit@5.2.83) has an intent but no receipt; destination consulted: it SHOWS the effect (registry serves @ngockhoale/ukit@5.2.83 @ 5.2.83) -> check @ngockhoale/ukit@5.2.83 for npm publish @ngockhoale/ukit@5.2.83; the destination already carries the effect — confirmMutation pub1 success; never replay blindly\n[UKit] mission plan publish: published-unverified\n"
+   }
+  },
+  "cost": {
+   "samples": 6,
+   "order": "alternating",
+   "reconcile": {
+    "published": {
+     "n": 6,
+     "median": 827,
+     "min": 768,
+     "max": 852,
+     "exits": [
+      0
+     ]
+    },
+    "candidate": {
+     "n": 6,
+     "median": 507,
+     "min": 475,
+     "max": 537,
+     "exits": [
+      0
+     ]
+    },
+    "answers": {
+     "published": "[UKit] mission plan mismatch: registry already serves 5.2.83 but the plan has no release record -> recordRelease 5.2.83 after post-publish verification; never republish\n[UKit] mission plan mismatch: mutation pub1 (npm publish @ngockhoale/ukit@5.2.83) has an intent but no receipt; destination consulted: it SHOWS the effect (registry serves @ngockhoale/ukit@5.2.83 @ 5.2.83) -> check @ngockhoale/ukit@5.2.83 for npm publish @ngockhoale/ukit@5.2.83; the destination already carries the effect — confirmMutation pub1 success; never replay blindly\n[UKit] mission plan publish: not-eligible\n",
+     "candidate": "[UKit] mission plan mismatch: registry already serves 5.2.83 but the plan has no release record -> recordRelease 5.2.83 after post-publish verification; never republish\n[UKit] mission plan mismatch: mutation pub1 (npm publish @ngockhoale/ukit@5.2.83) has an intent but no receipt; destination consulted: it SHOWS the effect (registry serves @ngockhoale/ukit@5.2.83 @ 5.2.83) -> check @ngockhoale/ukit@5.2.83 for npm publish @ngockhoale/ukit@5.2.83; the destination already carries the effect — confirmMutation pub1 success; never replay blindly\n[UKit] mission plan publish: not-eligible\n"
+    }
+   },
+   "closeCheck": {
+    "published": {
+     "n": 6,
+     "median": 174,
+     "min": 165,
+     "max": 199,
+     "exits": [
+      1
+     ]
+    },
+    "candidate": {
+     "n": 6,
+     "median": 173,
+     "min": 166,
+     "max": 177,
+     "exits": [
+      1
+     ]
+    },
+    "answers": {
+     "published": "[UKit] mission close-check: not-closable (0/1 requirement(s) satisfied)\n[UKit]   - release-receipt-missing: publish intent pub1 is unreceipted (outcome unknown); reconcile the registry (npm view), then confirmMutation pub1 success|absent before any retry\n[UKit]   - R-1: no verified AC evidence\n",
+     "candidate": "[UKit] mission close-check: not-closable (0/1 requirement(s) satisfied)\n[UKit]   - release-receipt-missing: publish intent pub1 is unreceipted (outcome unknown); reconcile the registry (npm view), then confirmMutation pub1 success|absent before any retry\n[UKit]   - R-1: no verified AC evidence\n"
+    }
+   },
+   "showPlan": {
+    "published": {
+     "n": 6,
+     "median": 144,
+     "min": 137,
+     "max": 162,
+     "exits": [
+      0
+     ]
+    },
+    "candidate": {
+     "n": 6,
+     "median": 147,
+     "min": 139,
+     "max": 163,
+     "exits": [
+      0
+     ]
+    }
+   },
+   "repeatedInstall": {
+    "published": {
+     "n": 6,
+     "median": 467,
+     "min": 401,
+     "max": 624,
+     "exits": [
+      0
+     ]
+    },
+    "candidate": {
+     "n": 6,
+     "median": 550,
+     "min": 389,
+     "max": 645,
+     "exits": [
+      0
+     ]
+    }
+   },
+   "firstInstall": {
+    "n": 6,
+    "median": 569,
+    "min": 507,
+    "max": 576
+   },
+   "registryQuestion": {
+    "command": "npm view @ngockhoale/ukit@5.2.83 version",
+    "n": 6,
+    "median": 394,
+    "min": 305,
+    "max": 532
+   },
+   "nativeStep": {
+    "copy": {
+     "n": 6,
+     "median": 2.7,
+     "min": 1.8,
+     "max": 5.1,
+     "status": [
+      "installed"
+     ]
+    },
+    "again": {
+     "n": 6,
+     "median": 2.1,
+     "min": 1.3,
+     "max": 2.6,
+     "status": [
+      "unchanged"
+     ]
+    }
+   },
+   "packageBytes": {
+    "all": 18798249,
+    "prebuilds": 6123990
+   }
+  }
+ },
+ "host": {
+  "platform": "darwin-arm64",
+  "node": "v22.22.1",
+  "npm": "10.9.4",
+  "registry": "https://registry.npmjs.org/",
+  "load": 10.7392578125
+ },
+ "headCommit": "f1e2758369d78988e280019f48298cd652dd617a",
+ "candidate": {
+  "commit": "f1e2758369d78988e280019f48298cd652dd617a",
+  "version": "5.2.84",
+  "exit": 0,
+  "sri": "sha512-7PyMMWtQtQvehjxAlg7C/+4KycetWO1CHEDP9opCbDCaEZnQ9qfOYGnJ2QdAKXXfzBb4ZTov0T3A6XA3QuszSw==",
+  "bytes": 6866830
+ },
+ "finishedAt": "2026-12-22T13:56:04.092Z"
+}
