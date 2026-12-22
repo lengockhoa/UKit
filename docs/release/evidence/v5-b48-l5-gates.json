@@ -1,0 +1,137 @@
+{
+  "schema": "ukit-b48-l5-gates/1",
+  "date": "2026-12-22",
+  "baseline": {
+    "version": "5.2.39",
+    "commit": "1527763cf0063525d25830d75ced69b1cb4af8c3",
+    "why": "the last release before the Lean deletions and the shared reviewer source"
+  },
+  "command": "git show v5.2.39:<file> for scripts/release/release-steps.mjs and the three workflows, read by tests/trace/b48/l5-gates.js",
+  "gates": {
+    "steps": [
+      {
+        "label": "Test design audit (files changed since last tag)",
+        "run": "yarn test:audit-cycle"
+      },
+      {
+        "label": "Dead-code check (no orphan src modules)",
+        "run": "yarn dead-code:strict"
+      },
+      {
+        "label": "Rendered instructions up to date (fix: yarn docs:render)",
+        "run": "yarn docs:render:check"
+      },
+      {
+        "label": "Live documentation preflight (headers, budgets, current status)",
+        "run": "yarn vitest run tests/consistency/liveStateDocs.test.js tests/consistency/advisorStatusDocs.test.js"
+      },
+      {
+        "label": "Skill audit (template skills: frontmatter, names, triggers, references)",
+        "run": "yarn skill:audit:template"
+      },
+      {
+        "label": "Consistency suite (template<->active sync, watchdog coverage, render parity)",
+        "run": "yarn vitest run tests/consistency"
+      },
+      {
+        "label": "Artifact smoke",
+        "run": "yarn test:artifact"
+      },
+      {
+        "label": "Doc contracts",
+        "run": "yarn vitest run tests/consistency/docContracts.test.js"
+      },
+      {
+        "label": "Handoff isolated lane",
+        "run": "yarn test:handoff"
+      },
+      {
+        "label": "Core test suite (lane 1/5)",
+        "run": "yarn test:release-core-batch 1 5"
+      },
+      {
+        "label": "Core test suite (lane 2/5)",
+        "run": "yarn test:release-core-batch 2 5"
+      },
+      {
+        "label": "Core test suite (lane 3/5)",
+        "run": "yarn test:release-core-batch 3 5"
+      },
+      {
+        "label": "Core test suite (lane 4/5)",
+        "run": "yarn test:release-core-batch 4 5"
+      },
+      {
+        "label": "Core test suite (lane 5/5)",
+        "run": "yarn test:release-core-batch 5 5"
+      },
+      {
+        "label": "Local package dry-run",
+        "run": "npm pack --dry-run --json --cache <cache>"
+      }
+    ],
+    "platforms": {
+      "cross-platform-ci": {
+        "cells": [
+          "macos-latest",
+          "ubuntu-24.04-arm",
+          "ubuntu-latest",
+          "windows-11-arm",
+          "windows-latest"
+        ],
+        "checks": [
+          "node .github/ci/assert-native-ran.mjs \"$RUNNER_TEMP/native-report.json\"",
+          "node .github/ci/user-layer-guard.mjs snapshot \"$RUNNER_TEMP/user-layer-before.txt\"",
+          "node .github/ci/user-layer-guard.mjs verify \"$RUNNER_TEMP/user-layer-before.txt\"",
+          "node scripts/e2e/real-v3-upgrade.mjs",
+          "npm pack --dry-run --json --cache \"$RUNNER_TEMP/npm-cache\" > \"$RUNNER_TEMP/pack.json\"",
+          "tests/consistency/testHomeIsolation.test.js \\",
+          "tests/consistency/testHomeIsolationCrossPlatform.test.js \\",
+          "tests/hooks/blockDangerous.test.js \\",
+          "tests/hooks/hookProcessWindowsBash.test.js \\",
+          "tests/hooks/sensitiveDataGuard.test.js \\",
+          "tests/index/uve/uveNativeReal.test.js \\",
+          "tests/index/uve/w59WinCoordinator.test.js \\",
+          "tests/native \\",
+          "tests/native/w59WinPersistence.test.js \\",
+          "tests/scripts/c91ThumbnailArgs.test.js \\",
+          "tests/scripts/testPythonSite.test.js \\",
+          "tests/scripts/w59WinAdapters.test.js \\",
+          "yarn docs:render:check",
+          "yarn test:artifact",
+          "yarn vitest run \\",
+          "yarn vitest run tests/consistency/docRegistry.test.js tests/manifest/shellLfAttributes.test.js"
+        ]
+      },
+      "native-prebuilds": {
+        "cells": [
+          "darwin-arm64",
+          "darwin-x64",
+          "linux-arm64-gnu",
+          "linux-arm64-musl",
+          "linux-x64-gnu",
+          "linux-x64-musl",
+          "win32-arm64",
+          "win32-x64"
+        ],
+        "checks": [
+          "*) echo \"cross target: handshake not run on this runner\" ;;",
+          "cargo build --release --locked -p ukit-native --target \"$TRIPLE\"",
+          "cargo zigbuild --release --locked -p ukit-native --target \"$T\"",
+          "darwin-arm64|darwin-x64|linux-x64-gnu|linux-x64-musl|win32-x64) \"out/${{ matrix.key }}/ukit-native$EXT\" --handshake ;;"
+        ]
+      },
+      "native-rust-ci": {
+        "cells": [
+          "macos-latest",
+          "ubuntu-latest"
+        ],
+        "checks": [
+          "cargo clippy --workspace --all-targets -- -D warnings",
+          "cargo fmt --all -- --check",
+          "cargo test --workspace"
+        ]
+      }
+    }
+  }
+}

@@ -603,7 +603,12 @@
     "r589": "doc:docs/release/evidence/v5-b48-l5-lean-candidates.json",
     "r590": "test:tests/trace/b48/l5-lean-candidates.test.js#V5-13:221 the baseline names every lean repository change, its proof a",
     "r591": "test:tests/trace/b48/l5-lean-candidates.test.js#V5-13:422 a rarely used live caller and a unique older regression both",
-    "r592": "test:tests/trace/b48/l5-lean-candidates.test.js#V5-13:422 removing a kept old regression from the repository is named "
+    "r592": "test:tests/trace/b48/l5-lean-candidates.test.js#V5-13:422 removing a kept old regression from the repository is named ",
+    "r593": "test:tests/trace/b48/l5-gates-retained.test.js#V5-13:207 every release step, platform cell and platform check of 5.2.",
+    "r594": "doc:docs/release/evidence/v5-b48-l5-gates.json",
+    "r595": "test:tests/trace/b48/l5-gates-retained.test.js#V5-13:207 the real verifier refuses a candidate for each gate that bre",
+    "r596": "test:tests/trace/b48/l5-gates-retained.test.js#V5-13:207 the cheap gates catch a real fault of the kind they exist fo",
+    "r597": "test:tests/trace/b48/l5-gates-retained.test.js#V5-13:207 the package and platform gates catch a lost platform binary"
   },
   "requirements": [
     {"id":"001","textSha":"9deb7a858aaa4b7c","status":"partial","evidence":["r195"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -812,7 +817,7 @@
     {"id":"204","textSha":"3470757a5cfbbf8a","status":"done","evidence":["r269","r252"],"gap":""},
     {"id":"205","textSha":"549849caa1657724","status":"done","evidence":["r578","r576","r240","r238"],"gap":""},
     {"id":"206","textSha":"1dbd4eda31367918","status":"done","evidence":["r270","r252"],"gap":""},
-    {"id":"207","textSha":"820b0f6bc987487b","status":"partial","evidence":["r271","r252"],"gap":"Strict re-audit (b48) reopened: Show release verifier test and platform gates (scripts/release/verify-release.mjs) still run and fail the candidate when a gate breaks or is removed."},
+    {"id":"207","textSha":"820b0f6bc987487b","status":"done","evidence":["r597","r594","r596","r595","r593","r271","r252"],"gap":""},
     {"id":"208","textSha":"4da9dbc05a6d2b26","status":"done","evidence":["r288","r280"],"gap":""},
     {"id":"209","textSha":"f951a43003c9d2d0","status":"done","evidence":["r536","r289","r280"],"gap":""},
     {"id":"210","textSha":"09d049985d5258dc","status":"done","evidence":["r290","r280"],"gap":""},
