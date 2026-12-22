@@ -766,27 +766,13 @@ async function buildCodeIndexInner({ rootDir = process.cwd(), changedFiles = nul
 }
 
 // ── Incremental refresh (TASK-023) ──
-//
-// `changedFiles` hints let refresh skip repository discovery entirely: the
-// caller (a watcher or git-status driven hook) asserts which paths changed and
-// the update merges exactly those paths into the existing artifacts. The path
-// is taken only when EVERY gate holds:
-//   - every hint is a safe project-relative path (no absolute form, no `..`
-//     segment, no NUL byte), deduplicated and normalized;
-//   - the previous meta/files/symbols/imports/calls/relations artifacts all
-//     carry the current schema version and a source fingerprint to refresh;
-//   - every stat and read resolves unambiguously (ENOENT means deletion,
-//     anything else means "unknown" and falls back to full discovery);
-//   - every existing hint still resolves (through `realpath`) to a target
-//     inside the resolved root, so a symlink cannot pull external content into
-//     the index that a clean discovery would have excluded;
-//   - every reused artifact is a well-formed item array whose entries stay
-//     contained in the files artifact, so a truncated artifact cannot make the
-//     merge publish a partial artifact.
-// Style files need one extra gate: discovery lists them but files.json never
-// tracks them, so the previous style list only survives inside the relations
-// artifact's source snapshot — without it the refreshed fingerprint could not
-// match a clean rebuild.
+// `changedFiles` hints merge exactly those paths into the existing artifacts, without
+// discovery, only when EVERY gate holds: each hint is a safe relative path; the previous
+// artifacts carry the current schema and a source fingerprint; every stat/read resolves
+// (ENOENT = deletion, else full discovery); every hint's realpath stays inside the root;
+// every reused artifact is a well-formed, contained item array.
+// Style files are not in files.json, so the previous style list must survive in the
+// relations artifact's source snapshot, or the fingerprint could not match a clean rebuild.
 
 function normalizeChangedFileHints(changedFiles) {
   if (!Array.isArray(changedFiles) || changedFiles.length === 0) {
@@ -885,14 +871,9 @@ function isValidCoveredItems(items, fileRecords, keyFn) {
 // torn or corrupted artifact set lands on the build summary as
 // incrementalFallbackReason rather than silently forcing 'full' forever.
 
-// Stat every hinted path and classify it as an upsert, a removal, or — for
-// extensions discovery never indexes — a no-op. Returns null when a hint
-// cannot be resolved unambiguously so the caller falls back to full discovery.
-//
-// Containment is re-checked against the RESOLVED root for every hint that still
-// exists: `fs.stat` and `fs.readFile` both follow symlinks, so the lexical check
-// alone would let `src/escape.js -> /outside/secret.js` pull external content
-// into an incremental update that a clean discovery excludes.
+// Stat every hinted path: upsert, removal, or no-op for extensions discovery never indexes.
+// Returns null when a hint is ambiguous (the caller runs full discovery). Containment is
+// re-checked on the RESOLVED path: stat and readFile follow symlinks out of the root.
 async function resolveChangedHintUpdates(rootDir, changedPaths, previousRecordsByPath) {
   const upserts = new Map();
   const removals = new Set();
@@ -1900,12 +1881,7 @@ function safeSchemaArtifact(artifact) {
   return normalized.schemaVersion === INDEX_SCHEMA_VERSION ? normalized : { items: [] };
 }
 
-// The cache keys matched against this escaped value are produced by
-// JSON.stringify, which escapes control characters (\n, \b, \u00XX, lone
-// surrogates) on top of backslash/quote. Hand-escaping only \\ and \" means a
-// rootDir containing control characters never matches its own cache keys, so
-// clearIndexArtifactCache leaves stale results behind. Reuse JSON.stringify
-// itself and strip the surrounding quotes to stay in lockstep.
+// Cache keys come from JSON.stringify, so escape with it too (control characters included).
 function escapeJsonString(value) {
   return JSON.stringify(String(value)).slice(1, -1);
 }
@@ -4700,7 +4676,11 @@ export async function querySymbolCandidates({ rootDir = process.cwd(), query, li
   const absoluteRoot = path.resolve(rootDir);
   const symbolsArtifact = await readArtifact(absoluteRoot, INDEX_ARTIFACTS.symbols);
   const safeSymbolsArtifact = safeSchemaArtifact(symbolsArtifact);
-  return resolveSymbolCandidates(normalizedQuery, safeItems(safeSymbolsArtifact), { limit, scoreMargin });
+  const symbols = safeItems(safeSymbolsArtifact);
+  // `Owner.member` or `path/file.js:name`: the owner narrows same-named symbols; an owner that matches nothing is ignored.
+  const [, owner, name] = /^(.+?)(?:[.#]|::?)([\w$]+)$/.exec(normalizedQuery) ?? [];
+  const owned = owner ? symbols.filter((s) => s?.name === name && (s.parent === owner || `/${s.filePath}`.endsWith(`/${owner}`))) : [];
+  return resolveSymbolCandidates(owned.length ? name : normalizedQuery, owned.length ? owned : symbols, { limit, scoreMargin });
 }
 
 // ── Fallback source search (index unavailable) ──
@@ -4718,6 +4698,7 @@ const FALLBACK_SEARCH_IGNORE_DIR_SET = new Set(FALLBACK_SEARCH_IGNORE_DIRS);
 const FALLBACK_SEARCH_EXTENSIONS = new Set([
   '.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx', '.vue', '.sql', '.json',
   '.md', '.yaml', '.yml', '.sh', '.css', '.scss', '.sass', '.less', '.html',
+  '.py', '.rb', '.rs', '.go', '.java', '.kt', '.swift', '.php', '.cs', '.c', '.h', '.cpp', '.lua',
 ]);
 const FALLBACK_SEARCH_DEFAULTS = {
   maxFiles: 2000,
@@ -5001,13 +4982,9 @@ function areFileRecordSnapshotsEqual(previousRecords, nextRecords) {
   });
 }
 
-// Content identity for parse reuse. With a content hash on both sides the
-// bytes decide (a touch or checkout that keeps content keeps the parse; an
-// edit that keeps size+mtime is re-parsed). Files over MAX_CONTENT_HASH_BYTES
-// carry no hash and fall back to size+mtime.
-// V5-18:267 — name the basis a reuse decision actually used, matching
-// isSameFileContent: the digest decides when this record carries one; only
-// digest-less (over-cap) files fall back to size+mtime.
+// Parse reuse: the content digest decides when a record carries one; files over
+// MAX_CONTENT_HASH_BYTES carry none and fall back to size+mtime.
+// V5-18:267 — name the basis the reuse decision used.
 function reuseBasisFor(next) {
   return typeof next?.sha256 === 'string' && next.sha256
     ? 'file-digest-unchanged'
@@ -6027,15 +6004,10 @@ function normalizeTestStem(testBase) {
  * is self-tuning per layout and needs no configuration. Non-git projects fall
  * back to walking the root with the same exclusion rules.
  */
-// Discover project files under ONE top-level wall-clock deadline. `deadlineMs`
-// is a single ceiling divided across both git enumerations and the non-git
-// fallback walk — not a per-call timeout. `signal` cancels early and surfaces
-// through the same typed error. Throws IndexDiscoveryTimeoutError on expiry.
-// One batch: enumerate (git ls-files, else the contained walk), stat, and
-// content-hash every discovered file. The native backend does the whole batch
-// in one process; when it is unavailable the JS path below produces the same
-// records ({absolutePath, mtimeMs, size, sha256}). Discovery policy (extensions,
-// excluded dirs, hash cap) lives only here and is passed to the native side.
+// Discover project files under ONE wall-clock deadline (`deadlineMs` covers both git
+// enumerations and the fallback walk) and hash them. `signal` cancels early. Throws
+// IndexDiscoveryTimeoutError on expiry. Native and JS return the same records; the
+// discovery policy lives only here.
 export async function discoverProjectFiles(rootDir, { signal = null, deadlineMs = DEFAULT_DISCOVERY_DEADLINE_MS } = {}) {
   const budget = createDiscoveryBudget({ signal, deadlineMs });
   assertDiscoveryAlive(budget, 'start');

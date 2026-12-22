@@ -440,7 +440,10 @@
     "r425": "test:tests/trace/b44/lane1-evidence-a.test.js#it(rowTitle('V5-18:367'",
     "r426": "test:tests/trace/b46/lane6-profile-baseline-b.test.js#it(rowTitle('V5-18:161'",
     "r427": "doc:docs/release/evidence/v5-batch46-closures.json",
-    "r428": "test:tests/trace/b46/lane6-profile-baseline-b.test.js#it(rowTitle('V5-18:164'"
+    "r428": "test:tests/trace/b46/lane6-profile-baseline-b.test.js#it(rowTitle('V5-18:164'",
+    "r429": "test:tests/trace/b48/l4-source-lookup.test.js#it('[V5-18:103] a member of one class",
+    "r430": "test:tests/trace/b48/l4-source-lookup.test.js#it('[V5-18:301] a definition in a language without a parser",
+    "r431": "test:tests/trace/b48/l4-source-lookup.test.js#it('[V5-18:243] an exact literal that is no symbol"
   },
   "requirements": [
     {"id":"001","textSha":"d48b37e40cc665ff","status":"partial","evidence":["r213"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -545,7 +548,7 @@
     {"id":"100","textSha":"7d7861ceb18a61b3","status":"done","evidence":["r52"],"gap":""},
     {"id":"101","textSha":"798dd31874ebaf2c","status":"done","evidence":["r65","r66"],"gap":""},
     {"id":"102","textSha":"9e4d09b5fd178e77","status":"done","evidence":["r67","r68","r69"],"gap":""},
-    {"id":"103","textSha":"23d5bc8b703249ea","status":"partial","evidence":["r70","r206"],"gap":"Installed scenario (docs/release/evidence/v5-18-index-installed-2026-12-16.json) marked it proved but the independent audit rejected it: Requires disambiguation of same-named members; the installed qualified lookup 'Foo.run' returns 0 rows (record limits admit this). Parent rows exist but duplicates are only flagged, not disambiguated through the product query path."},
+    {"id":"103","textSha":"23d5bc8b703249ea","status":"done","evidence":["r429","r70","r206"],"gap":""},
     {"id":"104","textSha":"01a6a4b65454e86d","status":"done","evidence":["r206","r207"],"gap":""},
     {"id":"105","textSha":"6e271235b7f01ef6","status":"done","evidence":["r71","r72"],"gap":""},
     {"id":"106","textSha":"d1a024869c8c2a95","status":"done","evidence":["r73","r74","r75"],"gap":""},
@@ -685,7 +688,7 @@
     {"id":"240","textSha":"c235b4c04ceb655a","status":"done","evidence":["r164"],"gap":""},
     {"id":"241","textSha":"93e202c3686ae7d3","status":"partial","evidence":["r225"],"gap":"Batch 27 kept partial — remaining gap: \"'Actual user path reaches the correct source owner' needs a live installed-consumer or measured run; lane G is a reserve lane and no honest discriminating proof of the full user path to the source owner is producible from tests alone — the sentence's support level (live consumer evidence) is by defi\""},
     {"id":"242","textSha":"5daf953146246b49","status":"done","evidence":["r206","r207"],"gap":""},
-    {"id":"243","textSha":"dfb24cd9c122307e","status":"partial","evidence":["r165","r206"],"gap":"Installed scenario (docs/release/evidence/v5-18-index-installed-2026-12-16.json) marked it proved but the independent audit rejected it: Literal comparison covers only new Error('...') message literals; the record admits other literals return no matches. Partial coverage of the sentence."},
+    {"id":"243","textSha":"dfb24cd9c122307e","status":"done","evidence":["r431","r165","r206"],"gap":""},
     {"id":"244","textSha":"0cc84260b59af983","status":"done","evidence":["r166","r37"],"gap":""},
     {"id":"245","textSha":"1e7a0fa1e2a2eaa7","status":"done","evidence":["r206","r207"],"gap":""},
     {"id":"246","textSha":"7bfd9fc3226f741e","status":"done","evidence":["r206","r213","r418","r419"],"gap":""},
@@ -743,7 +746,7 @@
     {"id":"298","textSha":"d3dbe5d6905c6fc5","status":"done","evidence":["r253","r225"],"gap":""},
     {"id":"299","textSha":"5fc54f31d963752b","status":"partial","evidence":["r385","r377"],"gap":"Strict re-audit (b48) reopened: Capture the actual candidate (commit plus digest of the index-core.mjs executed) with host, inputs and terminal incremental result, and check it."},
     {"id":"300","textSha":"1a86337e845fa79a","status":"done","evidence":["r254","r225"],"gap":""},
-    {"id":"301","textSha":"968f0e5ac31b42bd","status":"partial","evidence":["r206"],"gap":"Installed scenario (docs/release/evidence/v5-18-index-installed-2026-12-16.json) marked it proved but the independent audit rejected it: For unparsed Lua the installed symbol query answers 'no matches'; the fallback shown is the harness calling anchor-search on a file it already knows, i.e. simulated, not the product fallback path."},
+    {"id":"301","textSha":"968f0e5ac31b42bd","status":"done","evidence":["r430","r206"],"gap":""},
     {"id":"302","textSha":"a8caf0dd4be661fd","status":"done","evidence":["r70","r169"],"gap":""},
     {"id":"303","textSha":"e5241affd0586b7d","status":"done","evidence":["r67","r170"],"gap":""},
     {"id":"304","textSha":"0a10df9f76120f9d","status":"done","evidence":["r73","r75"],"gap":""},

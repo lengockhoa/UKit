@@ -81,6 +81,7 @@ if (!query && !symbolQuery) {
   if (existingResults.length === 0) {
     console.log('[ukit:index:query] no matches');
     printContentLaneNotice(contentLaneTruncated);
+    await printTextMatches(query);
   } else {
     console.log(`[ukit:index:query] top ${existingResults.length} matches for: ${query}`);
     for (const [idx, item] of existingResults.entries()) {
@@ -127,12 +128,25 @@ async function runSymbolMode(symbolQuery) {
     }
     const candidates = await resolveSymbolCandidates({ rootDir, query: symbolQuery, limit: effectiveLimit });
     printSymbolCandidates(candidates, 'index');
+    if (!candidates?.length) await printTextMatches(symbolQuery);
   } catch (error) {
     const fallbackRows = await runFallbackSearch(symbolQuery);
     if (fallbackRows === null) {
       console.error(error && error.message ? error.message : error);
       process.exit(1);
     }
+  }
+}
+
+// Nothing in the index: point at lines that hold the exact text (a language without a parser, a config key).
+async function printTextMatches(name) {
+  const word = new RegExp(`(?<![\\w$])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w$])`);
+  let n = 0;
+  for (const row of await indexCore.boundedSourceSearch?.({ rootDir, query: name, limit: 40 }).catch(() => []) ?? []) {
+    const line = (await fs.readFile(path.join(rootDir, row.filePath), 'utf8').catch(() => '')).split('\n').findIndex((l) => word.test(l)) + 1;
+    if (!line || n >= 5) continue;
+    if (!n) console.log('source: text-search (not an index entry)');
+    console.log(`${n += 1}. ${row.filePath}:${line} needs-confirmation: true`);
   }
 }
 
