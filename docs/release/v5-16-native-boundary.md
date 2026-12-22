@@ -19,3 +19,27 @@ there is I/O and subprocess cost, not compute).
 
 Not measured here (kept honest): a head-to-head Node-API benchmark. The decision rests on the failure-isolation and
 compatibility criteria above, not on a speed claim.
+
+## What native support was checked on, and what it was not
+
+From `docs/release/evidence/v5-b48-l5-platform-cells.json` (package 5.2.84 built from commit 44ca2953, installed by npm from a
+local tarball) and GitHub Actions run 49291246555 for Windows (commit 81cdce9c, same binaries).
+
+| Platform | Node versions run | How |
+|---|---|---|
+| darwin-arm64 | 20.18.3, 22.22.1, 24.24.0 | live |
+| darwin-x64 | 22.22.1 | live, emulated by Rosetta |
+| linux-arm64-gnu | 22.23.5 | live, container |
+| linux-x64-gnu | 22.22.1 | live, emulated container |
+| linux-arm64-musl | 22.23.5 | live, container, with and without bash |
+| linux-x64-musl | 22.23.5 | live, emulated container |
+| win32-x64 | 22 | CI job |
+| win32-arm64 | 22 | CI job |
+
+- Mode: the native path and the JavaScript path (`UKIT_NATIVE=0`) gave the same index on every macOS and Linux row. The case of a
+  binary for another platform was injected by editing the installed manifest; it takes the JavaScript path.
+- Configuration: Node 20 and 24 were run on darwin-arm64 only. `engines` allows any later Node; those are not checked.
+- Policy: installs ran with npm `--ignore-scripts`. Hosts that forbid running unsigned executables were not tried.
+- Without bash (stock Alpine) the Claude Code shell hooks do not run; `ukit doctor` says so.
+- Not covered: a download from the npm registry, real x64 hardware for darwin-x64 and linux-x64, a model session on these platforms,
+  whole-index parity on Windows (its CI job skips the cases that need `/bin/sh`), and speed.
