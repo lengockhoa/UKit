@@ -363,7 +363,7 @@
     "r348": "test:tests/trace/b37/lane6-post-publish.test.js#[V5-05:462] Carry current candidate and proof forward to the v5 release when related required work is still being integrated. — driven: the delivery-scope determination generated against the REAL publish record (version + candidate), the V5-05 slice carried forward with the shipped reason, its own :461 evidence item + driving test, the flip-time regeneration gate, and the registry at or above the recorded channel",
     "r349": "test:tests/trace/b48/l3-role-evidence.test.js#V5-05:190 every team role contributes",
     "r350": "test:tests/trace/b48/l3-role-evidence.test.js#V5-05:190 live installed run",
-    "r351": "evidence:docs/release/evidence/v5-b48-l3-role-evidence.json"
+    "r351": "doc:docs/release/evidence/v5-b48-l3-role-evidence.json"
   },
   "requirements": [
     {"id":"001","textSha":"8bd0e15888cd240b","status":"partial","evidence":["r268"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
