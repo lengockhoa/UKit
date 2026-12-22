@@ -69,6 +69,8 @@ describe.skipIf(process.platform === 'win32')('UVE part 2: director and reviewer
 
   it('UVE-P2:L364 review rounds are bounded: after the third answer an unchanged candidate starts no further review', () => {
     expect([s.r1.round, s.r2.round, s.r3.round]).toEqual([1, 2, 3]);
+    // The reviewer never agreed, yet the third round is the last one: the cap turns it into the main agent's decision.
+    expect([s.r1.outcome, s.r2.outcome, s.r3.outcome]).toEqual(['CHANGES_REQUESTED', 'CHANGES_REQUESTED', 'PRIMARY_DECISION']);
     expect(s.callsAtCap).toBe(3);
     expect(s.callsAfterCap).toBe(3);
   });

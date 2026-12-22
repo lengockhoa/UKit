@@ -1,6 +1,6 @@
 // Part 2 section 10: several agents work while one candidate is verified. Real git repository and worktrees (created by the
 // shipped prepare-release-worktree code), the real verify-release and publish-guard processes. Only the phase commands
-// (yarn, npm) are stand-ins, and one of them holds the verification open until this test has made every other move.
+// (yarn, npm) and the reviewer's `codex` binary are stand-ins, and one of them holds the verification open until this test has made every other move.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { fakeCoreLaneShell } from '../../helpers/fakeCoreLanes.mjs';
 import { ensureWorktree } from '../../../scripts/release/prepare-release-worktree.mjs';
 import { candidateFingerprint } from '../../../scripts/release/candidate-state.mjs';
+import * as sol from '../../../template_project/.claude/ukit/runtime/sol-review.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const VERIFIER = path.join(REPO, 'scripts/release/verify-release.mjs');
@@ -41,6 +42,11 @@ describe.skipIf(process.platform === 'win32')('UVE part 2: agents working while 
     const hold = 'if [ -n "$L2_GATE" ]; then : > "$L2_GATE.started"; while [ ! -e "$L2_GATE" ]; do sleep 0.1; done; fi';
     for (const [n, body] of [['yarn', `${hold}\n${fakeCoreLaneShell()}\nexit 0`], ['npm', 'exit 0']]) { fs.writeFileSync(path.join(bin, n), `#!/bin/sh\n${body}\n`); fs.chmodSync(path.join(bin, n), 0o755); }
 
+    fs.writeFileSync(path.join(bin, 'codex'), `#!/usr/bin/env node
+const fs = require('fs'); const a = process.argv.slice(2); if (a[0] !== 'exec') process.exit(0);
+fs.readFileSync(0); fs.writeFileSync(a[a.indexOf('-o') + 1], JSON.stringify({ verdict: 'ĐẠT', grounds: ['g'], findings: [] }));
+`, { mode: 0o755 });
+
     const w1 = path.join(base, 'cand-1'); s.w1 = w1;
     s.sha1 = ensureWorktree({ source: main, dir: w1, ref: 'HEAD' });
     s.fp1 = candidateFingerprint(w1); s.bytes1 = bytes(w1);
@@ -49,8 +55,16 @@ describe.skipIf(process.platform === 'win32')('UVE part 2: agents working while 
     s.running = await until(() => fs.existsSync(`${gate}.started`) && c.file());
     fs.writeFileSync(path.join(main, 'src/a.js'), 'export const a = 2;\n'); // agent A edits source
     fs.writeFileSync(path.join(main, 'tests/a.test.js'), '// b\n'); // agent B edits tests
-    s.reviewed = { fingerprint: candidateFingerprint(w1), source: fs.readFileSync(path.join(w1, 'src/a.js'), 'utf8'), diffBase: git(w1, 'rev-parse', 'HEAD') }; // agent D reads the candidate
-    fs.rmSync(path.join(main, 'src/b.js')); fs.writeFileSync(path.join(main, 'scratch.txt'), 'x'); // another process
+    const outerPath = process.env.PATH; process.env.PATH = `${bin}${path.delimiter}${outerPath}`; // agent D reviews the candidate
+    try {
+      sol.writeActivation(w1, { sessionId: 'l2-d', goal: 'review the candidate', details: {} }); sol.bindActivation(w1, { sessionId: 'l2-d', taskInstanceId: 'T1' });
+      const rs = path.join(w1, '.ukit/storage/cache/route-state'); fs.mkdirSync(rs, { recursive: true });
+      fs.writeFileSync(path.join(rs, 'l2-d.json'), JSON.stringify({ sessionId: 'l2-d', engine: 'claude', taskInstanceId: 'T1' }));
+      s.reviewFp = await sol.currentFingerprint(w1);
+      s.review = await sol.runReview({ projectRoot: w1, sessionId: 'l2-d', phase: 'final', fingerprint: s.reviewFp });
+    } finally { process.env.PATH = outerPath; }
+    s.reviewedWhileVerifying = c.child.exitCode === null && c.record().result === 'running';
+    fs.writeFileSync(path.join(main, 'src/b.js'), 'export const b = 9;\n'); fs.writeFileSync(path.join(main, 'scratch.txt'), 'x'); // another process
     s.stillRunning = c.child.exitCode === null && c.record().result === 'running';
     git(main, 'add', 'src', 'tests'); git(main, 'commit', '-qm', 'c2');
     const w2 = path.join(base, 'cand-2'); s.w2 = w2; // a second candidate, verified while the first is still open
@@ -64,6 +78,7 @@ describe.skipIf(process.platform === 'win32')('UVE part 2: agents working while 
     third.child.kill('SIGTERM'); s.code3 = await third.done; s.rec3 = third.record(); s.file3 = third.file();
     fs.writeFileSync(gate3, ''); // lets orphaned stand-ins end
     s.mainStatus = git(main, 'status', '--porcelain');
+    s.fpEnd = await sol.currentFingerprint(w1); s.fpMain = await sol.currentFingerprint(main);
     fs.writeFileSync(gate, ''); s.code1 = await c.done; s.rec1 = c.record(); s.file1 = c.file();
     const again = verify(w3); s.code3b = await again.done; s.rec3b = again.record(); // same worktree, nothing repaired by hand
   }, 240_000);
@@ -83,19 +98,24 @@ describe.skipIf(process.platform === 'win32')('UVE part 2: agents working while 
     expect([s.code1, s.rec1.result, s.rec1.candidate, s.rec1.invocation.gitHead]).toEqual([0, 'passed', s.fp1, s.sha1]);
     expect(new Set(s.rec1.phases.flatMap((x) => [x.candidateBefore, x.candidateAfter]))).toEqual(new Set([s.fp1]));
   });
-  it('UVE-P2:L291 agent D reviews the same bytes that are being verified, without waiting for the verification', () => {
-    expect(s.reviewed).toEqual({ fingerprint: s.rec1.candidate, source: FILES['src/a.js'], diffBase: s.sha1 });
+  it('UVE-P2:L291 UVE-P2:L354 agent D reviews the same bytes that are being verified, without waiting for the verification', () => {
+    expect(s.reviewedWhileVerifying).toBe(true);
+    expect(s.review).toMatchObject({ status: 'done', verdict: 'ĐẠT' });
+    // The receipt names the candidate's content: still true for the candidate at the end, never true for the edited main worktree.
+    expect(sol.readSolState(s.w1, 'l2-d').tasks.T1.final.fingerprint).toBe(s.reviewFp);
+    expect([s.reviewFp === s.fpEnd, s.reviewFp === s.fpMain]).toEqual([true, false]);
+    expect(s.rec1.candidate).toBe(s.fp1); // and the review did not disturb the candidate under verification
   });
   it('UVE-P2:L292 UVE-P2:L635 UVE-P2:L637 another process changes the main worktree and the active candidate stays byte-identical', () => {
-    expect(s.mainStatus).toBe('?? scratch.txt'); // the deletion of src/b.js went into c2
-    expect(fs.existsSync(path.join(main, 'src/b.js'))).toBe(false);
+    expect(s.mainStatus).toBe('?? scratch.txt'); // the edit of src/b.js went into c2
+    expect(fs.readFileSync(path.join(main, 'src/b.js'), 'utf8')).toContain('b = 9');
     expect(bytes(s.w1)).toEqual(s.bytes1);
     expect([candidateFingerprint(s.w1), git(s.w1, 'status', '--porcelain')]).toEqual([s.fp1, '']);
   });
   it('UVE-P2:L293 a second candidate is created and verified while the first is still open', () => {
     expect(s.firstOpenWhileSecondFinished).toBe(true);
     expect([s.code2, s.rec2.result, s.rec2.candidate]).toEqual([0, 'passed', s.fp2]);
-    expect(s.fp2).not.toBe(s.fp1);
+    expect(s.fp2).not.toBe(s.fp1); // same paths, so only the contents tell the two apart
   });
   it('UVE-P2:L294 a cancelled candidate is recorded as refused and can never gate a release', () => {
     expect(s.code3).not.toBe(0);

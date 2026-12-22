@@ -51,6 +51,13 @@ describe('what the evaluation reports', () => {
     const want = { 'calculation-multiple-workflows': ['src/checkout.js', 'src/refund.js'], 'permission-rule': ['src/admin-panel.js'], 'cross-package-compatibility': ['packages/web/label.js'], 'security-input-validation': ['src/comments.js'] };
     for (const [id, files] of Object.entries(want)) for (const x of ev.rows.find((r) => r.id === id).runs) { const seen = Object.entries(x.links).filter(([t]) => x.added.includes(t)).flatMap(([, l]) => l.map((y) => y.file)); for (const f of files) expect(seen, id).toContain(f); }
   });
+  it('UVE-P2:L631 the live model found an indirect business dependency, and the breaking test behind it really was not in the deterministic plan', () => {
+    for (const x of ev.rows.find((r) => r.id === 'calculation-multiple-workflows').runs) {
+      expect(x.missingBefore).toEqual(['tests/checkout.test.js', 'tests/refund.test.js']);
+      expect(x.links['tests/refund.test.js'].map((l) => l.file)).toContain('src/refund.js'); // refund reaches the discount rule only by a computed path
+      expect(x.modelId).toMatch(/\S/); expect(x.added).toEqual(expect.arrayContaining(x.missingBefore));
+    }
+  });
   it('UVE-P2:L087 missing dependency relationships discovered', () => { const missing = runs.flatMap((x) => x.truth.filter((f) => !x.deterministic.includes(f))); expect(missing).toHaveLength(ev.summary.missingBeforeSemantic); expect(ev.summary.discovered).toBe(missing.length); });
   it('UVE-P2:L088 false positives are counted, and there were some', () => { const n = runs.flatMap((x) => x.added.filter((f) => !x.truth.includes(f))).length; expect(ev.summary.falsePositives).toBe(n); expect(n).toBeGreaterThan(0); expect(ev.summary.precision).toBeCloseTo(1 - n / runs.flatMap((x) => x.added).length, 10); });
   it('UVE-P2:L089 false negatives are counted over the final selection', () => { expect(ev.summary.falseNegatives).toBe(runs.flatMap((x) => x.truth.filter((f) => !x.deterministic.includes(f) && !x.added.includes(f))).length); });

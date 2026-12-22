@@ -22,7 +22,7 @@ describe('UVE part 2: test discovery', () => {
   // `vitest list` imports a file without running its case, a run does both: more imports than runs = the file was listed
   const log = () => { const f = p.abs('.home/imports.log'); const s = fs.existsSync(f) ? fs.readFileSync(f, 'utf8').trim().split('\n').filter(Boolean) : []; fs.rmSync(f, { force: true }); const n = (t, k) => s.filter((x) => x === `${t} ${k}`).length; const all = [...new Set(s.map((x) => x.split(' ')[0]))].sort(); return { listed: all.filter((t) => n(t, 'import') > n(t, 'run')), ran: s.filter((x) => x.endsWith('run')).length }; };
   const run = async (name, args = ['run']) => { const x = (await p.cli(args)).json; r[name] = { ...x, ...log() }; return r[name]; };
-  const index = () => JSON.parse(p.read('.ukit/storage/uve/cases.json')).files;
+  const index = () => (fs.existsSync(p.abs('.ukit/storage/uve/cases.json')) ? JSON.parse(p.read('.ukit/storage/uve/cases.json')).files : {});
   beforeAll(async () => {
     p = await makeRepo(files); log();
     await run('cold'); r.coldIndex = index();
@@ -34,7 +34,7 @@ describe('UVE part 2: test discovery', () => {
     await run('back');
     await p.edit('tests/extra.test.js', T(3).replace('case 3', 'extra')); await run('added'); await p.edit('tests/extra.test.js', null);
     await p.edit('vitest.config.js', "export default { test: { include: ['tests/t*.test.js'], cache: false } };\n"); await run('config'); await p.restore('vitest.config.js'); await run('reset');
-    const idx = JSON.parse(p.read('.ukit/storage/uve/cases.json')); idx.files['tests/t4.test.js'].ids = ['tests/t4.test.js > never existed']; p.write('.ukit/storage/uve/cases.json', JSON.stringify(idx)); await run('forged');
+    const idx = { schema: 1, files: {}, ...JSON.parse(fs.existsSync(p.abs('.ukit/storage/uve/cases.json')) ? p.read('.ukit/storage/uve/cases.json') : '{}') }; if (idx.files['tests/t4.test.js']) idx.files['tests/t4.test.js'].ids = ['tests/t4.test.js > never existed']; p.write('.ukit/storage/uve/cases.json', JSON.stringify(idx)); await run('forged');
     p.write('.ukit/storage/uve/cases.json', '{"schema":1,"files":'); await run('corrupt');
     r.manifests = fs.readdirSync(p.abs('.ukit/storage/test-batches/runs')).length;
     // what a selection asks the framework to list: two files of the suite, and only those are imported
