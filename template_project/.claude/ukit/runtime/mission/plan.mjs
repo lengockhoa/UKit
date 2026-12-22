@@ -133,19 +133,19 @@ export async function updateMilestone({ projectRoot, missionId, id, status, note
   }
   return emit(projectRoot, missionId, 'milestone.update', { id: clean(id, 40), status, note: clean(note || '', 300), evidenceRefs: (evidenceRefs || []).slice(0, 8).map((r) => clean(r, 200)) });
 }
-export async function setCandidate({ projectRoot, missionId, id, version = '', ref = '', sessionKey = null, controllerGeneration = null } = {}) {
+export async function setCandidate({ projectRoot, missionId, id, version = '', ref = '', sessionKey = null, actor = null, controllerGeneration = null } = {}) {
   { const fenced = await planFence(arguments[0]); if (fenced) return fenced; }
   if (!id) return { ok: false, reason: 'invalid' };
   // `by` names the session that set the candidate (its evidence owner), like evidence/intent/receipt records.
-  return emit(projectRoot, missionId, 'candidate.set', { id: clean(id, 80), version: clean(version, 40), ref: clean(ref, 200), ...byOf(projectRoot, missionId, sessionKey) });
+  return emit(projectRoot, missionId, 'candidate.set', { id: clean(id, 80), version: clean(version, 40), ref: clean(ref, 200), ...byOf(projectRoot, missionId, sessionKey, actor) });
 }
-export async function addEvidence({ projectRoot, missionId, kind, ref, ok = true, summary = '', candidate, sessionKey = null, controllerGeneration = null } = {}) {
+export async function addEvidence({ projectRoot, missionId, kind, ref, ok = true, summary = '', candidate, sessionKey = null, actor = null, controllerGeneration = null } = {}) {
   { const fenced = await planFence(arguments[0]); if (fenced) return fenced; }
   if (!kind || !ref) return { ok: false, reason: 'invalid' };
   // V5-08: evidence written by a session keeps its producer (session + controller generation when a lease is held), so
   // results of a prior controller stay distinguishable from the current one's after a takeover.
   const lease = sessionKey ? controllerStatus(projectRoot, missionId) : null;
-  const by = sessionKey ? { session: clean(sessionKey, 80), ...(lease?.held && lease.owner === sessionKey ? { generation: lease.generation } : {}) } : null;
+  const by = sessionKey ? { session: clean(actor || sessionKey, 80), ...(lease?.held && lease.owner === sessionKey ? { generation: lease.generation } : {}) } : null;
   return emit(projectRoot, missionId, 'evidence.add', { kind: clean(kind, 40), ref: clean(ref, 200), ok: ok !== false, summary: clean(summary, 240), candidate: candidate === undefined ? null : clean(candidate, 80), ...(by ? { by } : {}) });
 }
 // V5-05 #190: a team role (BA/Tester/Implement/QC) contributes evidence for its own scope. It lands in st.roleEvidence only:
@@ -162,7 +162,7 @@ export async function addRoleEvidence({ projectRoot, missionId, role, scope = ''
 // V5-09: a STOP stands on the journal whether or not a plan exists (a plan-less mission, e.g. a Codex CLI intent, must refuse too).
 const stopStands = (projectRoot, missionId, st) => Boolean(st ? st.ownerStop : (projectRoot && missionId && lastOwnerStop(projectRoot, missionId)));
 const sameJob = (j, kind, cand, key) => j.kind === kind && j.candidate === cand && (j.key || '') === key;
-export async function startJob({ projectRoot, missionId, jobId, kind, candidate, key = '', hostId = '', blocks = '', scope = '', deadlineMs = DEFAULT_JOB_DEADLINE_MS, owner = '', command = '', now = Date.now(), sessionKey = null, controllerGeneration = null } = {}) {
+export async function startJob({ projectRoot, missionId, jobId, kind, candidate, key = '', hostId = '', blocks = '', scope = '', deadlineMs = DEFAULT_JOB_DEADLINE_MS, owner = '', command = '', now = Date.now(), sessionKey = null, actor = null, controllerGeneration = null } = {}) {
   { const fenced = await planFence(arguments[0]); if (fenced) return fenced; }
   if (!jobId || !kind) return { ok: false, reason: 'invalid' };
   const st = readPlan(projectRoot, missionId, { now });
@@ -179,7 +179,7 @@ export async function startJob({ projectRoot, missionId, jobId, kind, candidate,
   // V5-07 #151: a job started by a session keeps its producing session and controller generation, so in-flight work stays
   // attributable to the controller that launched it after a takeover or a candidate change.
   const lease = sessionKey ? controllerStatus(projectRoot, missionId) : null;
-  const by = sessionKey ? { session: clean(sessionKey, 80), ...(lease?.held && lease.owner === sessionKey ? { generation: lease.generation } : {}) } : null;
+  const by = sessionKey ? { session: clean(actor || sessionKey, 80), ...(lease?.held && lease.owner === sessionKey ? { generation: lease.generation } : {}) } : null;
   // A job id is started at most once: the start is keyed on the job id so racing replays that all passed the checks above
   // collapse in the store's locked dedupe (one job.start); the losers see duplicate-job-id like a sequential replay would.
   const r0 = await appendEvent(projectRoot, missionId, { kind: 'job.start', dedupeKey: `job.start:${clean(jobId, 80)}`, data: { jobId: clean(jobId, 80), kind: clean(kind, 40), key: k, candidate: cand, hostId: clean(hostId, 80), blocks: clean(blocks, 200), ...(scope ? { scope: clean(scope, 200) } : {}), startedAt: now, deadlineAt: now + Math.max(1000, deadlineMs), owner: clean(owner, 80), ...(command ? { command: clean(command, 160) } : {}), attempt, ...(by ? { by } : {}) } });
@@ -246,7 +246,7 @@ export async function recordRelease({ projectRoot, missionId, version, tag = 'la
   if (prev && (prev.verifiedRef || !verifiedRef) && (prev.consumerRef || !consumerRef)) return { ok: true, duplicate: true };
   return emit(projectRoot, missionId, 'release.record', { version: clean(version, 40), tag: clean(tag, 20), gitHead: clean(gitHead || prev?.gitHead || '', 64), gitTags: (Array.isArray(gitTags) && gitTags.length ? gitTags : (prev?.gitTags || [])).map((t) => clean(t, 80)).filter(Boolean).slice(0, 8), integrity: clean(integrity || prev?.integrity || '', 120), candidate: candidate === undefined ? (prev?.candidate ?? st?.candidate?.id ?? '') : clean(candidate, 80), verifiedRef: clean(verifiedRef || prev?.verifiedRef || '', 200), consumerRef: clean(consumerRef || prev?.consumerRef || '', 200) });
 }
-export async function intendMutation({ projectRoot, missionId, id, action, target = '', head = '', sessionKey = null, controllerGeneration = null } = {}) {
+export async function intendMutation({ projectRoot, missionId, id, action, target = '', head = '', sessionKey = null, actor = null, controllerGeneration = null } = {}) {
   { const fenced = await planFence(arguments[0]); if (fenced) return fenced; }
   if (!id || !action) return { ok: false, reason: 'invalid' };
   const st = readPlan(projectRoot, missionId);
@@ -258,17 +258,18 @@ export async function intendMutation({ projectRoot, missionId, id, action, targe
   // (one intent, never two replays); it names the candidate it was made on and the session/controller that owns it.
   const mid = clean(id, 80);
   const attempt = (Number(prev?.attempt) || (prev ? 1 : 0)) + 1;
-  const r = await appendEvent(projectRoot, missionId, { kind: 'mutation.intent', dedupeKey: `mutation.intent:${mid}:${attempt}`, data: { id: mid, action: clean(action, 200), target: clean(target, 200), head: clean(head, 64), attempt, candidate: st?.candidate?.id || '', ...byOf(projectRoot, missionId, sessionKey) } });
+  const r = await appendEvent(projectRoot, missionId, { kind: 'mutation.intent', dedupeKey: `mutation.intent:${mid}:${attempt}`, data: { id: mid, action: clean(action, 200), target: clean(target, 200), head: clean(head, 64), attempt, candidate: st?.candidate?.id || '', ...byOf(projectRoot, missionId, sessionKey, actor) } });
   if (r?.duplicate) return { ok: false, reason: 'unreconciled-intent' };
   return { ok: Boolean(r?.ok), reason: r?.reason, attempt };
 }
 // Producer attribution for plan writes made by a session: session + controller generation when it holds the lease.
-function byOf(projectRoot, missionId, sessionKey) {
+// `actor` is the host session behind a call that addressed no session (Claude Code exports its id to the shell).
+function byOf(projectRoot, missionId, sessionKey, actor = null) {
   if (!sessionKey) return {};
   const lease = controllerStatus(projectRoot, missionId);
-  return { by: { session: clean(sessionKey, 80), ...(lease?.held && lease.owner === sessionKey ? { generation: lease.generation } : {}) } };
+  return { by: { session: clean(actor || sessionKey, 80), ...(lease?.held && lease.owner === sessionKey ? { generation: lease.generation } : {}) } };
 }
-export async function confirmMutation({ projectRoot, missionId, id, outcome, ref = '', sessionKey = null, controllerGeneration = null } = {}) {
+export async function confirmMutation({ projectRoot, missionId, id, outcome, ref = '', sessionKey = null, actor = null, controllerGeneration = null } = {}) {
   { const fenced = await planFence(arguments[0]); if (fenced) return fenced; }
   if (!id || !MUTATION_OUTCOMES.has(outcome)) return { ok: false, reason: 'invalid' };
   // A receipt confirms a recorded intent. No intent → explicit error (never a fabricated success event); an
@@ -280,7 +281,7 @@ export async function confirmMutation({ projectRoot, missionId, id, outcome, ref
     return prev.status === outcome ? { ok: true, duplicate: true } : { ok: false, reason: `already-${prev.status}` };
   }
   // Keyed on id+attempt: of two racing receipts for one intent exactly one is applied; the loser sees the settled status.
-  const r = await appendEvent(projectRoot, missionId, { kind: 'mutation.receipt', dedupeKey: `mutation.receipt:${prev.id}:${Number(prev.attempt) || 1}`, data: { id: prev.id, outcome, ref: clean(ref, 200), ...byOf(projectRoot, missionId, sessionKey) } });
+  const r = await appendEvent(projectRoot, missionId, { kind: 'mutation.receipt', dedupeKey: `mutation.receipt:${prev.id}:${Number(prev.attempt) || 1}`, data: { id: prev.id, outcome, ref: clean(ref, 200), ...byOf(projectRoot, missionId, sessionKey, actor) } });
   if (r?.duplicate) {
     const now = readPlan(projectRoot, missionId)?.mutations.find((m) => m.id === prev.id);
     return now?.status === outcome ? { ok: true, duplicate: true } : { ok: false, reason: `already-${now?.status || 'unknown'}` };

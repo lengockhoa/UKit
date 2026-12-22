@@ -209,9 +209,9 @@ function gitTagsAt(cwd, head) {
   try { return execFileSync('git', ['tag', '--points-at', head], { cwd, encoding: 'utf8', timeout: 2000, stdio: ['ignore', 'pipe', 'ignore'] }).split('\n').map((t) => t.trim()).filter(Boolean); } catch { return []; }
 }
 
-async function runPlan({ projectRoot, missionId, args, log, fail, plan, safe, sessionKey = null }) {
+async function runPlan({ projectRoot, missionId, args, log, fail, plan, safe, sessionKey = null, actor = null }) {
   const sub = (args.shift() || 'show').toLowerCase();
-  const ctx = { projectRoot, missionId, sessionKey };
+  const ctx = { projectRoot, missionId, sessionKey, actor };
   const done = (r, what) => {
     if (r?.ok) { log(`[UKit] mission plan: ${what}.`); return; }
     // V5-09 (Codex has no PreToolUse gate): a standing owner STOP refuses new jobs and side-effect intents here.
@@ -1055,7 +1055,7 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
     if (sub === 'plan') {
       const plan = await load(projectRoot, 'plan.mjs');
       if (!plan) { fail('plan runtime unavailable (run `ukit install`).'); return; }
-      await runPlan({ projectRoot, missionId, args: argv.slice(1), log, fail, plan, safe, sessionKey });
+      await runPlan({ projectRoot, missionId, args: argv.slice(1), log, fail, plan, safe, sessionKey, actor: rawArgv.includes('--session') ? null : String(process.env.CLAUDE_CODE_SESSION_ID || '').replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 80) || null });
       return;
     }
     if (sub === 'checkpoint') {
