@@ -37,6 +37,7 @@ import {
   prebuildKeyFor,
 } from '../../../src/native/prebuilds.js';
 import { verifyPostEdit, selectTestsForEdit } from '../../../.claude/ukit/index/post-edit-verify.mjs';
+import { evidenceOut } from '../evidenceOut.mjs';
 
 export const ROOT = path.resolve(import.meta.dirname, '../../..');
 export const TRACE_DIR = 'docs/release/v5-trace';
@@ -829,7 +830,7 @@ export const persistRowEvidence = (item, slice) => {
   const [doc, id] = String(item).split(':');
   const dir = path.join(ROOT, EVIDENCE_DIR);
   fs.mkdirSync(dir, { recursive: true });
-  const file = path.join(dir, `v5-batch47-lane6-${doc}-${id}.json`);
+  const file = evidenceOut(path.join(dir, `v5-batch47-lane6-${doc}-${id}.json`));
   const body = {
     row: item, batch: 'b47', lane: 6, class: 'measure',
     sentence: SENTENCES[item], textSha16: SHAS[item],

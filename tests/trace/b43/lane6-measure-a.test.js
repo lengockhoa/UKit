@@ -5,7 +5,7 @@
 // copy, the real Safe Patch post-edit gate, the real native-parity harness, the real
 // test-batches planner, the real dispatch-overlap journal + CLI, and real git worktree
 // ownership queries. node:test (not vitest) — runs under `node --test`.
-import { describe, it, after } from 'node:test';
+import { describe, it, after } from '../nodeTestCompat.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';

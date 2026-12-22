@@ -9,7 +9,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, after, it } from 'node:test';
+import { afterEach, after, it } from '../nodeTestCompat.mjs';
 
 import * as H from './helpers-lane1.js';
 

@@ -8,7 +8,7 @@
 // closes by persisting one evidence artifact
 // (docs/release/evidence/v5-batch46-lane8-V5-19-<NNN>.json) stamped with the observed published
 // version and reading it back byte-identical.
-import { after, it } from 'node:test';
+import { after, it } from '../nodeTestCompat.mjs';
 
 import {
   SENTENCES, rowTitle, assertSentence, expectRowIdentity, expectGapTie,

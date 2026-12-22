@@ -4,7 +4,7 @@
 // a real drive executed by tests/trace/b42/helpers-lane6.js: the real src/native/prebuilds.js
 // install, the real native-parity harness, the real recheck/CLI child-process drives, and the
 // shipped speed-compare open-gate discipline. node:test (not vitest) — runs under `node --test`.
-import { describe, it, after } from 'node:test';
+import { describe, it, after } from '../nodeTestCompat.mjs';
 import assert from 'node:assert/strict';
 import os from 'node:os';
 import {

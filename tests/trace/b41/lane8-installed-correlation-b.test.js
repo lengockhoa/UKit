@@ -14,7 +14,7 @@
 //   V5-19:270 — user-facing results/diagnostics of the identifiers usable in the normal workflow.
 //   V5-19:271 — identifiers exercised through the supported runtime boundary (fixture + policy).
 //   V5-19:272 — authorized scoped fixtures for mutation / failure injection / recovery.
-import { after, describe, it } from 'node:test';
+import { after, describe, it } from '../nodeTestCompat.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';

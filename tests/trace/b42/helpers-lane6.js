@@ -48,6 +48,7 @@ import {
   speedClaim, variability, compareVerifierRuns, chooseApproach, optimizationGate,
   captureResource,
 } from '../../../scripts/bench/speed-compare.mjs';
+import { evidenceOut } from '../evidenceOut.mjs';
 
 export {
   baselineRecord, comparisonRecord, comparisonRow, fairComparison, repeatedWorkClaim,
@@ -157,7 +158,7 @@ export const sentenceOf = (id) => { must(SENTENCES[id], `master sentence registe
 export const EVIDENCE_DIR = path.join(ROOT, 'docs', 'release', 'evidence');
 export const writeRowEvidence = (item, record) => {
   const id = String(item).split(':')[1];
-  const file = path.join(EVIDENCE_DIR, `v5-batch42-lane6-V5-13-${id}.json`);
+  const file = evidenceOut(path.join(EVIDENCE_DIR, `v5-batch42-lane6-V5-13-${id}.json`));
   fs.mkdirSync(EVIDENCE_DIR, { recursive: true });
   fs.writeFileSync(file, JSON.stringify({
     item, workstream: 'V5-13', batch: 'b42', lane: 6, class: 'measure',

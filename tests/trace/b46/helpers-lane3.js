@@ -14,6 +14,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { evidenceOut } from '../evidenceOut.mjs';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const MISSION = '.claude/ukit/runtime/mission';
@@ -204,7 +205,7 @@ export function gitFixture(root, files = { 'README.md': 'base\n' }) {
 export const EVIDENCE_DIR = path.join(ROOT, 'docs', 'release', 'evidence');
 export function writeRowArtifact(key, obj) {
   fs.mkdirSync(EVIDENCE_DIR, { recursive: true });
-  const file = path.join(EVIDENCE_DIR, 'v5-batch46-lane3-' + WORKSTREAM + '-' + key + '.json');
+  const file = evidenceOut(path.join(EVIDENCE_DIR, 'v5-batch46-lane3-' + WORKSTREAM + '-' + key + '.json'));
   fs.writeFileSync(file, JSON.stringify({ item: itemOf(key), batch: 'b46', lane: 3, class: 'test', sentence: SENTENCES[key], textSha16: SHAS[key], commit: gitCommit(), recordedAt: new Date().toISOString(), host: HOST(), ...obj }, null, 2) + '\n', 'utf8');
   return file;
 }

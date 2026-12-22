@@ -40,6 +40,7 @@ import { closureCheck } from '../../../.claude/ukit/runtime/mission/closure.mjs'
 import { renderRestore } from '../../../.claude/ukit/runtime/mission/restore.mjs';
 import { runShadowDecisions } from '../../../src/decision/shadow.js';
 import { RUNTIME_DECISIONS } from '../../../src/decision/runtimeDecide.js';
+import { evidenceOut } from '../evidenceOut.mjs';
 
 export const ROOT = path.resolve(import.meta.dirname, '../../..');
 export const TRACE_DIR = 'docs/release/v5-trace';
@@ -1015,7 +1016,7 @@ export const persistRowEvidence = (item, slice) => {
   assertSentence(item, SENTENCES[item]);
   const dir = path.join(ROOT, EVIDENCE_DIR);
   fs.mkdirSync(dir, { recursive: true });
-  const file = path.join(dir, `v5-batch47-lane5-${item.replace(':', '-')}.json`);
+  const file = evidenceOut(path.join(dir, `v5-batch47-lane5-${item.replace(':', '-')}.json`));
   const body = {
     row: item, batch: 'b47', lane: 5, class: 'measure',
     sentence: SENTENCES[item], textSha16: SHAS[item],

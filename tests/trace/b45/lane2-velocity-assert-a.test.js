@@ -5,7 +5,7 @@
 // post-edit-verify over a real installed consumer, real `ukit install` runs, real InstallJournal
 // checkpoints, real node --test fixture runs) and asserts every operative clause of the master
 // sentence. No registry/publish dependence anywhere.
-import { it, afterEach, after } from 'node:test';
+import { it, afterEach, after } from '../nodeTestCompat.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';

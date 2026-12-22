@@ -4,7 +4,7 @@
 // design names (src/cli/commands/memory.js memory v2 lanes — including one real installed-runtime
 // child drive — and the memory cores over temp project roots + temp HOMEs) and asserts every
 // operative clause of the master sentence on the real run output. No registry/publish dependence.
-import { it, afterEach } from 'node:test';
+import { it, afterEach } from '../nodeTestCompat.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';

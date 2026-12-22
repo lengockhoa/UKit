@@ -3,7 +3,7 @@
 // machinery lives in ./helpers-lane6.js; each it() drives the real surfaces through the memoized
 // serialized records, asserts every operative clause on the measured output, persists the row
 // evidence artifact, and re-reads it. NOT vi-discoverable (b45 pattern).
-import { describe, it, after } from 'node:test';
+import { describe, it, after, registering } from '../nodeTestCompat.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
@@ -11,9 +11,10 @@ import {
   must, isSaneMs, traceRun, benchRun, lifecycleRun, planRun, intelRun, goldRun, persistRowEvidence,
   teardownLane6Drives, decideOp,
 } from './helpers-lane6.js';
+import { evidenceOut } from '../evidenceOut.mjs';
 
 const readArtifact = (item) => {
-  const file = path.join(ROOT, EVIDENCE_DIR, `v5-batch46-lane6-${item.replace(':', '-')}.json`);
+  const file = evidenceOut(path.join(ROOT, EVIDENCE_DIR, `v5-batch46-lane6-${item.replace(':', '-')}.json`));
   must(fs.existsSync(file), `row evidence artifact exists (${file})`);
   const art = JSON.parse(fs.readFileSync(file, 'utf8'));
   must(art.row === item && art.batch === 'b46' && art.lane === 6 && art.class === 'measure', `artifact identity matches row ${item}`);
@@ -21,7 +22,7 @@ const readArtifact = (item) => {
   return art;
 };
 
-if (process.env.NODE_TEST_CONTEXT === undefined) {} else {
+if (!registering) {} else {
   // Fire the shared drive chain eagerly (no await): this file runs in its own node --test
   // process, so starting the drives at load overlaps their cost with the runner's startup and
   // keeps every it() inside its 300s window. The catch marks the promise handled so an early

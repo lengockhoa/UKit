@@ -2,7 +2,7 @@
 // Every row drives src/cli/commands/feedback.js recommendation lanes end to end — manual record
 // ledger, outcome-segment emission, stage gates, ownership attribution — and asserts every clause
 // of the master sentence on measured before/after numbers at equivalent workload.
-import { it } from 'node:test';
+import { it } from '../nodeTestCompat.mjs';
 import assert from 'node:assert/strict';
 import {
   SENTENCES, rowTitle, assertSentence, expectRowIdentity, expectGapTie, writeArtifact,

@@ -34,6 +34,7 @@ import {
   availableMemoryMb, benchReuseDecision, BUDGETS, createGuard, DEFAULTS, parseTimeRss, resolveBudgets,
   TIME_TOLERANCE, waitForMemory,
 } from '../../../.claude/ukit/index/test-batches.mjs';
+import { evidenceOut } from '../evidenceOut.mjs';
 
 export const ROOT = path.resolve(import.meta.dirname, '../../..');
 export const TRACE_DIR = 'docs/release/v5-trace';
@@ -833,7 +834,7 @@ export const persistRowEvidence = (id, slice) => {
   assertSha16(id);
   const dir = path.join(ROOT, EVIDENCE_DIR);
   fs.mkdirSync(dir, { recursive: true });
-  const file = path.join(dir, `v5-batch42-lane5-V5-15-${id}.json`);
+  const file = evidenceOut(path.join(dir, `v5-batch42-lane5-V5-15-${id}.json`));
   const body = {
     row: `V5-15:${id}`, batch: 'b42', lane: 5, class: 'measure',
     sentence: SENTENCES[id], textSha16: TEXT_SHA16[id],

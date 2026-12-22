@@ -4,8 +4,8 @@
 // real npm installs into isolated temp consumers, the installed CLI's telemetry/validator/support
 // boundary) and persists one evidence artifact per row stamped with the observed published version.
 // V5-11 rows live in lane7-update-state-a.test.js.
-import { after } from 'node:test';
-import { it } from 'node:test';
+import { after } from '../nodeTestCompat.mjs';
+import { it } from '../nodeTestCompat.mjs';
 import fs from 'node:fs';
 import {
   SENTENCES, assertSentence, expectGapTie, expectRowIdentity, readEvidence, rowTitle,

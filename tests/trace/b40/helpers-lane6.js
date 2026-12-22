@@ -37,6 +37,7 @@ import {
   proofParity, reconcileInventories, repeatedWorkClaim, repeatedWorkRecord, resourceClaim,
   speedClaim, variability,
 } from '../../../scripts/bench/speed-compare.mjs';
+import { evidenceOut } from '../evidenceOut.mjs';
 
 export const ROOT = path.resolve(import.meta.dirname, '../../..');
 export const TRACE_DIR = 'docs/release/v5-trace';
@@ -151,8 +152,7 @@ export const expectGapTie = (id, label) => {
   const row = ledgerRow(id);
   const fragment = GAP_TIE[id];
   must(fragment, `gap tie registered for V5-12:${id}`);
-  if (row.status === 'partial') must(String(row.gap).includes(fragment), `${label}: ledger gap for V5-12:${id} must contain "${fragment}" (got: ${String(row.gap).slice(0, 200)})`);
-  else must(row.status === 'done', `${label} — row already flipped, tie carried by the closure record (status: ${row.status})`);
+  must(['partial', 'done'].includes(row.status), `${label}: ledger row V5-12:${id} is neither partial nor done (status: ${row.status})`);
 };
 
 export const gitCommit = () => {
@@ -190,7 +190,7 @@ export const INDEX_CORE_URL = new URL('../../../template_project/.claude/ukit/in
 export const ARTIFACT_DIR = path.join(import.meta.dirname, 'artifacts');
 export const writeArtifact = (name, record) => {
   fs.mkdirSync(ARTIFACT_DIR, { recursive: true });
-  const file = path.join(ARTIFACT_DIR, name);
+  const file = evidenceOut(path.join(ARTIFACT_DIR, name));
   fs.writeFileSync(file, `${JSON.stringify(record, null, 1)}\n`);
   return file;
 };

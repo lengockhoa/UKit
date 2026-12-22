@@ -2,7 +2,7 @@
 // Drives real entry points (speed-compare gates, feedback CLI, prebuilds install, native-parity
 // harness, test-batches gates); every measured number comes from the real runs in helpers-lane7.js.
 // One it(rowTitle(...)) prefix per row, keyed by the FULL item id.
-import { describe, it, afterEach } from 'node:test';
+import { describe, it, afterEach } from '../nodeTestCompat.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';

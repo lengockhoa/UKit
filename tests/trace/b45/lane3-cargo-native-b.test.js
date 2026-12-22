@@ -2,7 +2,7 @@
 // SENTENCES/SHAS tables. Every drive is real (cargo build/test/check on fixture crates, the shipped
 // prebuilds registry, the native loader, real scripts, local npm pack) — nothing here can pass with
 // the implementation deleted.
-import { after, it } from 'node:test';
+import { after, it } from '../nodeTestCompat.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import {

@@ -9,9 +9,8 @@
 // material variation · 397 inapplicable cases recorded · 398 command/owner/status retained.
 // Numbers come from helpers-lane5.js (real child processes, real scripts, no invented metrics).
 //
-// Runner-detection guard: under vitest discovery (`vitest list`) this module registers nothing;
-// `node --test` sets NODE_TEST_CONTEXT and registers everything below.
-import { after, describe, it } from 'node:test';
+// Suites register only under a test runner (../nodeTestCompat.mjs).
+import { after, describe, it, registering } from '../nodeTestCompat.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
@@ -27,11 +26,12 @@ import {
   teardownLane5Drives,
   underNativeDir,
 } from './helpers-lane5.js';
+import { evidenceOut } from '../evidenceOut.mjs';
 
-const readArtifact = (id) => JSON.parse(fs.readFileSync(path.join(ROOT, EVIDENCE_DIR, `v5-batch44-lane5-V5-13-${id}.json`), 'utf8'));
+const readArtifact = (id) => JSON.parse(fs.readFileSync(evidenceOut(path.join(ROOT, EVIDENCE_DIR, `v5-batch44-lane5-V5-13-${id}.json`)), 'utf8'));
 
-if (process.env.NODE_TEST_CONTEXT === undefined) {
-  // collection-only import (vitest list during audit discovery) — register nothing here
+if (!registering) {
+  // not running under a test runner — register nothing here
 } else {
   describe('b44 lane5 A — V5-13 measured generated/packaged fidelity (effect vs workload, boundaries, expectation, preserved behavior, limits, resolution, links, build/pack/install/update, inapplicable, record)', () => {
     after(() => { teardownLane5Drives(); });

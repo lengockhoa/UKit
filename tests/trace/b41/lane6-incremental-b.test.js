@@ -4,7 +4,7 @@
 // the buildCodeIndex incremental-vs-full timing drive (per-sample child processes over a fixture
 // tree), the native ops probe (boundaries), the installed npm-pack copy (caller resolution), and
 // the whole-workflow parity drive. node:test (not vitest) — these files run under `node --test`.
-import { describe, it, after } from 'node:test';
+import { describe, it, after } from '../nodeTestCompat.mjs';
 import assert from 'node:assert/strict';
 import {
   SENTENCES, assertSentence, title, idxIncrementalDrive, nativeOpsDrive, installedCopyDrive,

@@ -13,7 +13,7 @@
 // artifact" gap by CREATING the long-lived artifact under docs/release/evidence/v5-batch41-lane3/
 // with REAL recorded content, then asserting the persisted content. Part a is
 // lane3-recommendation-a.test.js; part c is lane3-verify-speed-c.test.js.
-import { afterEach, describe, it } from 'node:test';
+import { afterEach, describe, it } from '../nodeTestCompat.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';

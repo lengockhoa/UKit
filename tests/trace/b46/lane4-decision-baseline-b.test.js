@@ -1,7 +1,7 @@
 // tests/trace/b46/lane4-decision-baseline-b.test.js — batch b46 lane 4, file B
 // Rows: V5-03:226, 227, 228, 230, 231, 232, 233, 234, 235, 236
 // In-process + CLI children only (no bench children — file A owns those).
-import { describe, it, after } from 'node:test';
+import { describe, it, after, registering } from '../nodeTestCompat.mjs';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 
@@ -11,7 +11,7 @@ import {
   corpusInfo, HOST_ID, ARTIFACT_DIR, OWNED_PATHS, READ_ONLY_PATHS, gitCommit, SEAM,
 } from './helpers-lane4.js';
 
-const IN_TEST = typeof process.env.NODE_TEST_CONTEXT === 'string';
+const IN_TEST = registering;
 
 function registerSuite() {
   describe('b46 lane4 file B — decision seam ownership, handoff, guards (in-process)', () => {

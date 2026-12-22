@@ -4,16 +4,17 @@
 // the real surfaces through the memoized serialized records and asserts every operative clause of
 // its row's master sentence on the measured output, then persists the row evidence artifact.
 // NOT vi-discoverable: registers only under the node:test runner (b46 pattern).
-import { describe, it, after } from 'node:test';
+import { describe, it, after, registering } from '../nodeTestCompat.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
   ROOT, EVIDENCE_DIR, SENTENCES, rowTitle, rowIdentityTitle, assertSentence, assertRowIdentity, must,
   isSaneMs, workloadRun, prebuildRun, failRun, batchesRun, persistRowEvidence, teardownLane6Drives,
 } from './helpers-lane6.js';
+import { evidenceOut } from '../evidenceOut.mjs';
 
 const readArtifact = (item) => {
-  const file = path.join(ROOT, EVIDENCE_DIR, `v5-batch47-lane6-${item.replace(':', '-')}.json`);
+  const file = evidenceOut(path.join(ROOT, EVIDENCE_DIR, `v5-batch47-lane6-${item.replace(':', '-')}.json`));
   must(fs.existsSync(file), `row evidence artifact exists (${file})`);
   const art = JSON.parse(fs.readFileSync(file, 'utf8'));
   must(art.row === item && art.batch === 'b47' && art.lane === 6 && art.class === 'measure', `artifact identity matches row ${item}`);
@@ -21,7 +22,7 @@ const readArtifact = (item) => {
   return art;
 };
 
-if (process.env.NODE_TEST_CONTEXT === undefined) {} else {
+if (!registering) {} else {
   // Fire the shared drive chain eagerly (no await): the memoized records are awaited by the its
   // below; the catch marks the promise handled so an early rejection surfaces in the owning row.
   workloadRun().catch(() => {});

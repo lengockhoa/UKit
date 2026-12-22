@@ -15,6 +15,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { evidenceOut } from '../evidenceOut.mjs';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 
@@ -196,7 +197,7 @@ export function teardownLane3Drives() {
 export const EVIDENCE_DIR = path.join(ROOT, 'docs', 'release', 'evidence');
 export function writeRowArtifact(item, obj) {
   fs.mkdirSync(EVIDENCE_DIR, { recursive: true });
-  const file = path.join(EVIDENCE_DIR, 'v5-batch44-lane3-' + String(item).replace(':', '-') + '.json');
+  const file = evidenceOut(path.join(EVIDENCE_DIR, 'v5-batch44-lane3-' + String(item).replace(':', '-') + '.json'));
   fs.writeFileSync(file, JSON.stringify({ item, batch: 'b44', lane: 3, class: 'test', sentence: SENTENCES[item], textSha16: SHAS[item], commit: gitCommit(), recordedAt: new Date().toISOString(), host: HOST(), ...obj }, null, 2) + '\n', 'utf8');
   return file;
 }
@@ -953,7 +954,7 @@ export function runRealNodeTest() {
   const dir = mkTmp('ukit-b44-l3-finaltest-');
   const testFile = path.join(dir, 'final-gate.test.js');
   fs.writeFileSync(testFile, `
-import { it } from 'node:test';
+import { it } from '../nodeTestCompat.mjs';
 import assert from 'node:assert/strict';
 it('final gate fixture passes for real', () => { assert.equal(1 + 1, 2); });
 `, 'utf8');

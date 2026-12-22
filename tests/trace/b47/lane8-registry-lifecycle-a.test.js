@@ -10,7 +10,7 @@
 // (docs/release/evidence/v5-batch47-lane8-V5-11-<NNN>.json) stamped with the observed published
 // version and reading it back byte-identical.
 import fs from 'node:fs';
-import { after, it } from 'node:test';
+import { after, it } from '../nodeTestCompat.mjs';
 
 import {
   SENTENCES, rowTitle, assertSentence, expectRowIdentity, expectGapTie,

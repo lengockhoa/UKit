@@ -1,7 +1,7 @@
 // b44 LANE 3 — rows 1-10 (workstream V5-13, class=test): one driving it() per row, keyed to the
 // helper's SENTENCES/SHAS tables. Every drive is real (child processes, temp roots, real scripts,
 // local npm pack) — nothing here can pass with the implementation deleted.
-import { after, it } from 'node:test';
+import { after, it } from '../nodeTestCompat.mjs';
 import {
   ROW_ITEMS, SENTENCES, assertSentence, rowTitle, must, benchDrive, batchDrive, verifyDrive,
   planDrive, nativeDrive, prebuildDrive, installedPackageRoot, writeRowArtifact, sha256Hex,

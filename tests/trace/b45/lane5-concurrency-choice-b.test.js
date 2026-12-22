@@ -9,9 +9,8 @@
 // surface, and the shipped scripts/bench/speed-compare.mjs gates over those samples — and asserts
 // the measured outcomes its master sentence names, then persists the row evidence artifact.
 //
-// Runner-detection guard: under vitest discovery (`vitest list`) this module registers nothing;
-// `node --test` sets NODE_TEST_CONTEXT and registers everything below.
-import { after, describe, it } from 'node:test';
+// Suites register only under a test runner (../nodeTestCompat.mjs).
+import { after, describe, it, registering } from '../nodeTestCompat.mjs';
 import fs from 'node:fs';
 import {
   HISTORY_SCHEMA,
@@ -26,8 +25,8 @@ import {
   teardownLane5Drives,
 } from './helpers-lane5.js';
 
-if (process.env.NODE_TEST_CONTEXT === undefined) {
-  // collection-only import (vitest list during audit discovery) — register nothing here
+if (!registering) {
+  // not running under a test runner — register nothing here
 } else {
   describe('b45 lane5 B — V5-04 concurrency 236-240 + V5-12 optimization choice 432-436 (measured)', () => {
     after(() => { teardownLane5Drives(); });

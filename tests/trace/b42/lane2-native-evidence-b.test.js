@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { it } from 'node:test';
+import { it } from '../nodeTestCompat.mjs';
 import {
   ROOT, MID, HOST_EXE, SENTENCES, SHAS,
   assertSentence, expectRowIdentity, title, ledgerRow, worktreeCommit,

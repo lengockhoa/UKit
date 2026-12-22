@@ -31,6 +31,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { evidenceOut } from '../evidenceOut.mjs';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 export const EVIDENCE_DIR_REL = path.join('docs', 'release', 'evidence');
@@ -539,7 +540,7 @@ export const packedCopy = () => {
 // satisfies the sentence's clauses. recordEvidence refuses placeholder facts (UNKNOWN/UNRECORDED/
 // PLACEHOLDER/TBD/TODO), a missing item identity, a missing real timestamp, or an unnamed surface
 // — a record that cannot show where its facts came from is not evidence.
-export const evidencePathOf = (fullId) => path.join(ROOT, EVIDENCE_DIR_REL, `v5-batch42-lane3-${wsOf(fullId)}-${idOf(fullId)}.json`);
+export const evidencePathOf = (fullId) => evidenceOut(path.join(ROOT, EVIDENCE_DIR_REL, `v5-batch42-lane3-${wsOf(fullId)}-${idOf(fullId)}.json`));
 
 export const recordEvidence = (fullId, doc) => {
   if (!doc || typeof doc !== 'object') throw new Error(`evidence record for ${fullId} must be an object`);

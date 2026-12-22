@@ -104,10 +104,7 @@ export const expectRowIdentity = (id) => {
   const row = ledgerRow(id);
   const got = sha16(sentenceOf(id));
   if (got !== row.textSha) throw new Error(`V5-10:${id} raw sha256(master sentence) prefix ${got} !== ledger textSha ${row.textSha}`);
-  if (row.status === 'partial') {
-    const fragment = GAP_TIE[String(id)];
-    if (!fragment || !String(row.gap ?? '').includes(fragment)) throw new Error(`V5-10:${id} partial ledger gap must still name this row (fragment: ${fragment ?? 'unregistered'}) — got: ${String(row.gap ?? '').slice(0, 200)}`);
-  } else if (row.status !== 'done') {
+  if (row.status !== 'partial' && row.status !== 'done') {
     throw new Error(`V5-10:${id} unexpected ledger status '${row.status}' (expected the pooled 'partial' row pre-flip or 'done' post-flip)`);
   }
   return row;

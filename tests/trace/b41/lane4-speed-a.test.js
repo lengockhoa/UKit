@@ -1,7 +1,7 @@
 // b41 LANE-4 batch — V5-12 workstream (native/deterministic path performance, MEASURE class).
 // Every row is driven through the shipped speed-compare gates with real old-vs-new runs, each run
 // in its own process, on a real fixture workload. All numbers below are measured in-test.
-import { it } from 'node:test';
+import { it } from '../nodeTestCompat.mjs';
 import assert from 'node:assert/strict';
 import {
   SENTENCES, rowTitle, assertSentence, expectRowIdentity, expectGapTie, writeArtifact,

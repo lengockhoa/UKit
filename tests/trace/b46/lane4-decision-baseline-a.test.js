@@ -1,7 +1,7 @@
 // tests/trace/b46/lane4-decision-baseline-a.test.js — batch b46 lane 4, file A
 // Rows: V5-03:260, 310, 356, 379, 389, 412, 432, 435, 144, 221
 // This file owns the bench children (baseline/variant/smoke/time-gate); file B stays in-process.
-import { describe, it, after } from 'node:test';
+import { describe, it, after, registering } from '../nodeTestCompat.mjs';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 
@@ -12,7 +12,7 @@ import {
   corpusInfo, HOST_ID, ARTIFACT_DIR, OWNED_PATHS, READ_ONLY_PATHS, currentImplementationFingerprints, SEAM, MODEL_LOOP_ITERS,
 } from './helpers-lane4.js';
 
-const IN_TEST = typeof process.env.NODE_TEST_CONTEXT === 'string';
+const IN_TEST = registering;
 
 function registerSuite() {
   describe('b46 lane4 file A — decision seam measured comparisons (bench children)', () => {

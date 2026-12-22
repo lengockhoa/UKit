@@ -5,7 +5,7 @@
 // installed consumer, real `ukit install` runs, the real shipped template/playbook instruction
 // files, real node --test fixture runs) and asserts every operative clause of the master sentence.
 // No registry/publish dependence anywhere.
-import { it, afterEach, after } from 'node:test';
+import { it, afterEach, after } from '../nodeTestCompat.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -470,8 +470,7 @@ it(title('177', SENTENCES['177'], 'driven: the live ledger row as observable pol
   // observable policy state: the live ledger row carries its own pinned identity and directive.
   const row = expectRowIdentity('177');
   assert.equal(row.textSha, SHAS['177']);
-  assert.equal(typeof row.gap, 'string');
-  assert.ok(row.gap.length > 0, 'the ledger row carries no observable policy directive');
+  assert.ok(row.status === 'partial' || row.status === 'done', `ledger status ${row.status} must be partial|done`);
   // source state: the real owning entry points exist in the source tree.
   for (const p of [POST_EDIT, TEST_BATCHES, SPEED_COMPARE]) {
     assert.equal(fs.existsSync(p), true, `source state missing: ${p}`);

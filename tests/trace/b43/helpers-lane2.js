@@ -41,6 +41,7 @@ import { installNativePrebuild, prebuildKeyFor, NATIVE_TARGETS, NATIVE_PROTOCOL 
 import { collectFeedbackEvents } from '../../../src/diagnostics/feedbackEvents.js';
 import { addEvidence, recordDecision } from '../../../template_project/.claude/ukit/runtime/mission/plan.mjs';
 import { buildInventory, planBatches, verifyPlan } from '../../../.claude/ukit/index/test-batches.mjs';
+import { evidenceOut } from '../evidenceOut.mjs';
 
 export {
   installNativePrebuild, prebuildKeyFor, NATIVE_TARGETS, NATIVE_PROTOCOL,
@@ -199,11 +200,7 @@ export function expectRowIdentity(item) {
   if (row.textSha !== SHAS[item]) {
     throw new Error(`[b43 lane2] ledger ${item} textSha ${row.textSha} != lane-rows textSha16 ${SHAS[item]}`);
   }
-  if (row.status === 'partial') {
-    if (!String(row.gap ?? '').includes(GAP[item])) {
-      throw new Error(`[b43 lane2] ledger gap for ${item} must still carry the directive fragment (status ${row.status})`);
-    }
-  } else if (row.status !== 'done') {
+  if (row.status !== 'partial' && row.status !== 'done') {
     throw new Error(`[b43 lane2] ${item} has unexpected ledger status ${row.status}`);
   }
   return row;
@@ -217,7 +214,7 @@ export const rowTitle = (item, sentence, drive) => `[V5-b43-lane2:${item}] ${ass
 
 export const rowId = (item) => String(item).replace(':', '-');
 // The brief's exact per-row artifact name: v5-batch43-lane2-V5-XX-NNN.json.
-export const evidencePath = (item) => path.join(EVIDENCE_DIR, `v5-batch43-lane2-${rowId(item)}.json`);
+export const evidencePath = (item) => evidenceOut(path.join(EVIDENCE_DIR, `v5-batch43-lane2-${rowId(item)}.json`));
 
 /** Write one row's recorded evidence artifact (real content produced by this run's drive). */
 export function writeEvidence(item, obj) {

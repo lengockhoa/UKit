@@ -2,7 +2,7 @@
 // + measured-baseline rows). MEASURE class: every it() drives the real surfaces through the shared
 // record (helpers-lane5.js) and asserts the measured/logged slice its master sentence names.
 // SELF-CONTAINED: imports only helpers-lane5.js.
-import { it } from 'node:test';
+import { it } from '../nodeTestCompat.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import {

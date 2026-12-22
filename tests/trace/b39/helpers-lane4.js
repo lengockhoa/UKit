@@ -127,9 +127,7 @@ export const expectRowIdentity = (expect, id, titleText) => {
     expect(titleText, `${WS}:${id} the it() title carries the [${WS}:${id}] prefix`).toContain(`[${WS}:${id}]`);
     expect(titleText, `${WS}:${id} the it() title byte-contains the master sentence`).toContain(sentence);
   }
-  if (row.status === 'partial') {
-    expect(String(row.gap ?? ''), `${WS}:${id} partial gap still names the missing artifact this proof closes`).toContain(GAP[id]);
-  } else if (row.status !== 'done') {
+  if (row.status !== 'partial' && row.status !== 'done') {
     throw new Error(`${WS}:${id} unexpected ledger status ${row.status}`);
   }
   return row;

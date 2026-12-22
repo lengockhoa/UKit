@@ -8,9 +8,8 @@
 // 424 A27 when a native owner was selected.
 // Numbers come from helpers-lane6.js (real child processes, real scripts, no invented metrics).
 //
-// Runner-detection guard: under vitest discovery (`vitest list`) this module registers nothing;
-// `node --test` sets NODE_TEST_CONTEXT and registers everything below.
-import { after, describe, it } from 'node:test';
+// Suites register only under a test runner (../nodeTestCompat.mjs).
+import { after, describe, it, registering } from '../nodeTestCompat.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
@@ -24,12 +23,13 @@ import {
   teardownLane6Drives,
   title,
 } from './helpers-lane6.js';
+import { evidenceOut } from '../evidenceOut.mjs';
 
-const readArtifact = (id) => JSON.parse(fs.readFileSync(path.join(ROOT, EVIDENCE_DIR, `v5-batch44-lane6-V5-13-${id}.json`), 'utf8'));
+const readArtifact = (id) => JSON.parse(fs.readFileSync(evidenceOut(path.join(ROOT, EVIDENCE_DIR, `v5-batch44-lane6-V5-13-${id}.json`)), 'utf8'));
 const underNativeDir = (p) => String(p).includes('.claude/ukit/native');
 
-if (process.env.NODE_TEST_CONTEXT === undefined) {
-  // collection-only import (vitest list during audit discovery) — register nothing here
+if (!registering) {
+  // not running under a test runner — register nothing here
 } else {
   describe('b44 lane6 A — V5-13 measured comparisons (boundaries, expectation, preserved behavior, limits, resolution, links, variation, inapplicable, Lean acceptance, A27)', () => {
     after(() => { teardownLane6Drives(); });

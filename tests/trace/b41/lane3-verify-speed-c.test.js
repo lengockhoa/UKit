@@ -14,7 +14,7 @@
 // docs/release/evidence/v5-batch41-lane3/ with REAL recorded content, then asserting the
 // persisted content. Parts a/b are lane3-recommendation-a.test.js and
 // lane3-recorded-observations-b.test.js.
-import { afterEach, describe, it } from 'node:test';
+import { afterEach, describe, it } from '../nodeTestCompat.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';

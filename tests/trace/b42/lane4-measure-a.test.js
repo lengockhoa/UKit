@@ -1,7 +1,7 @@
 // lane4-measure-a.test.js — b42 LANE 4 (class=measure), rows 1-10 in lane order.
 // Every driving it() runs the real entry points for its row (feedback CLI, src/decision/*,
 // npm pack installed copy, post-edit guards) and asserts the measured/logged outcomes.
-import { it } from 'node:test';
+import { it } from '../nodeTestCompat.mjs';
 import assert from 'node:assert/strict';
 import {
   SENTENCES, assertSentence, rowTitle, expectRowIdentity, expectGapTie, must, writeArtifact, gitCommit, HOST_ID,

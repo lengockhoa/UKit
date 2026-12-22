@@ -14,7 +14,7 @@
 // read-back. The title prefix of each row occurs exactly once across BOTH lane-8 test files.
 import fs from 'node:fs';
 import path from 'node:path';
-import { it, after } from 'node:test';
+import { it, after } from '../nodeTestCompat.mjs';
 import {
   SENTENCES, STAMP, PKG, must, semverAtLeast, assertSentence, rowTitle, expectRowIdentity,
   expectGapTie, writeEvidence, readEvidence, teardownLane8Drives, OBS_SEGMENTS,

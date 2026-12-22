@@ -7,7 +7,7 @@
 // `ukit update` route from a real published predecessor, the shipped publish-guard/staged-release
 // scripts, and the real npm manifest — no tautologies, no invented numbers. One driving case per
 // row; each persists docs/release/evidence/v5-batch43-lane8-<V5-XX>-<NNN>.json and validates it back.
-import { after, it } from 'node:test';
+import { after, it } from '../nodeTestCompat.mjs';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';

@@ -14,7 +14,7 @@
 //   V5-19:275 — correlation + compact schema behave correctly after the supported update/resume.
 //   V5-19:276 — actual candidate / host / inputs / terminal result captured across events + receipts.
 //   V5-19:277 — identifiers run on the actual accepted master revision + compatible artifact scope.
-import { after, describe, it } from 'node:test';
+import { after, describe, it } from '../nodeTestCompat.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';

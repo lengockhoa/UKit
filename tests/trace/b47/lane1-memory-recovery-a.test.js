@@ -5,7 +5,7 @@
 // memory cores, src/core/memory/{migrate,storeBackup}.js recovery lanes, temp project roots +
 // temp HOMEs) and asserts every operative clause of the master sentence on the real run output.
 // No registry/publish dependence, no network.
-import { it, afterEach } from 'node:test';
+import { it, afterEach } from '../nodeTestCompat.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';

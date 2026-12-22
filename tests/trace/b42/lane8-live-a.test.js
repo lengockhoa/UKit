@@ -8,7 +8,7 @@
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { after, describe, it } from 'node:test';
+import { after, describe, it } from '../nodeTestCompat.mjs';
 import {
   SENTENCES, STAMP, PKG, rowTitle, assertSentence, expectRowIdentity, expectGapTie,
   teardownLane8Drives, writeEvidence, readEvidence, must,

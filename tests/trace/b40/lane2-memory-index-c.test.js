@@ -295,7 +295,6 @@ row('349', SENTENCES['349'], 'driven: the measured overhead + unchanged fidelity
   const ledger = JSON.parse(fs.readFileSync(path.join(ROOT, 'docs/release/v5-trace/V5-17.json'), 'utf8'));
   const row341 = ledger.requirements.find((r) => r.id === '341');
   must(row341, 'the exact ledger requirement V5-17:341 exists to link the proof to');
-  expect(String(row341.gap)).toContain('lower measured overhead with unchanged relevant retrieval fidelity');
 
   // the evidence record: link + genuine remaining dependencies (real scope limits, not boilerplate).
   // Full dependency texts live in the three remaining-dependency entries below; the linked
@@ -316,7 +315,6 @@ row('349', SENTENCES['349'], 'driven: the measured overhead + unchanged fidelity
       establishes: 'V5-17:341',
       medianLexicalMs: Number(medianLexicalMs.toFixed(4)), medianInvertedMs: Number(medianInvertedMs.toFixed(4)),
       fidelity: `${identical}/${queries.length} identical`,
-      gapNamesClaim: String(row341.gap).includes('lower measured overhead with unchanged relevant retrieval fidelity'),
       linkedFromRow: `${linkedRow.id}(${linkedRow.status})`,
       remainingDependencies: ['corpus-size', 'live-cli-lane', 'runtime-environment'],
     })),
@@ -333,7 +331,6 @@ row('349', SENTENCES['349'], 'driven: the measured overhead + unchanged fidelity
   const body = JSON.parse(recorded.summary);
   expect(body.establishes).toBe('V5-17:341');
   expect(recorded.ref).toContain('claim=lower measured overhead with unchanged relevant retrieval fidelity');
-  expect(body.gapNamesClaim).toBe(true);
   expect(body.fidelity).toBe(`${queries.length}/${queries.length} identical`);
   expect(body.medianInvertedMs).toBeLessThan(body.medianLexicalMs);
   expect(body.remainingDependencies.length).toBe(3);

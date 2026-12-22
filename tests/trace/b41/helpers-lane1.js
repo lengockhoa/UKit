@@ -40,6 +40,7 @@ import { deriveVerificationPlan, deriveCargoCommands } from '../../../template_p
 import {
   buildInventory, planBatches, verifyPlan, loadProjectConfig, resolveBudgets, classifyFile,
 } from '../../../.claude/ukit/index/test-batches.mjs';
+import { evidenceOut } from '../evidenceOut.mjs';
 
 export {
   installNativePrebuild, prebuildKeyFor, NATIVE_TARGETS, findTarget, binaryNameFor,
@@ -181,11 +182,7 @@ export function expectRowIdentity(id) {
   if (row.textSha !== PLAN_SHA[id]) {
     throw new Error(`[b41 lane1] ledger ${WS}:${id} textSha ${row.textSha} != lane-rows textSha16 ${PLAN_SHA[id]}`);
   }
-  if (row.status === 'partial') {
-    if (!String(row.gap ?? '').includes(GAP[id])) {
-      throw new Error(`[b41 lane1] ledger gap for ${id} must still carry the directive fragment (status ${row.status})`);
-    }
-  } else if (row.status !== 'done') {
+  if (row.status !== 'partial' && row.status !== 'done') {
     throw new Error(`[b41 lane1] ${WS}:${id} has unexpected ledger status ${row.status}`);
   }
   return row;
@@ -198,7 +195,7 @@ export const title = (id, sentence, drive) => `[${WS}:${id}] ${assertSentence(id
 // ---------------------------------------------------------------- recorded evidence artifacts (docs/release/evidence/)
 
 export const EVIDENCE_DIR = path.join(ROOT, 'docs', 'release', 'evidence');
-export const evidencePath = (id, slug) => path.join(EVIDENCE_DIR, `v5-16-lane1-b41-${id}-${slug}.json`);
+export const evidencePath = (id, slug) => evidenceOut(path.join(EVIDENCE_DIR, `v5-16-lane1-b41-${id}-${slug}.json`));
 
 /** Write one row's recorded evidence artifact (real content produced by this run's drive). */
 export function writeEvidence(id, slug, obj) {

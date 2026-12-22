@@ -5,7 +5,7 @@
 // harness, the real src/native/prebuilds.js install + contract error paths, the real test-batches
 // planner machinery, and the shipped open-gate discipline. node:test (not vitest) — these files run
 // under `node --test`.
-import { describe, it, after } from 'node:test';
+import { describe, it, after } from '../nodeTestCompat.mjs';
 import assert from 'node:assert/strict';
 import os from 'node:os';
 import {

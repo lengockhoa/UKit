@@ -34,6 +34,7 @@ import {
 } from '../../../scripts/bench/speed-compare.mjs';
 import { availableMemoryMb, createGuard, parseTimeRss, timeWrapper } from '../../../.claude/ukit/index/test-batches.mjs';
 import { NATIVE_PROTOCOL, NATIVE_TARGETS, installNativePrebuild, prebuildKeyFor } from '../../../src/native/prebuilds.js';
+import { evidenceOut } from '../evidenceOut.mjs';
 
 export const ROOT = path.resolve(import.meta.dirname, '../../..');
 export const TRACE_DIR = 'docs/release/v5-trace';
@@ -692,7 +693,7 @@ export const persistRowEvidence = (id, slice) => {
   assertSha16(id);
   const dir = path.join(ROOT, EVIDENCE_DIR);
   fs.mkdirSync(dir, { recursive: true });
-  const file = path.join(dir, `v5-batch44-lane6-V5-13-${id}.json`);
+  const file = evidenceOut(path.join(dir, `v5-batch44-lane6-V5-13-${id}.json`));
   const body = {
     row: `V5-13:${id}`, batch: 'b44', lane: 6, class: 'measure',
     sentence: SENTENCES[id], textSha16: TEXT_SHA16[id],

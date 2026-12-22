@@ -4,7 +4,7 @@
 // packed-tarball install over a temp HOME, real comparison records) and asserts every operative
 // clause of its master sentence. Grammar: it(rowTitle('<V5-XX:NNN>', SENTENCES['<V5-XX:NNN>'], …)).
 import fs from 'node:fs';
-import { it } from 'node:test';
+import { it } from '../nodeTestCompat.mjs';
 import assert from 'node:assert/strict';
 import * as H from './helpers-lane4.js';
 

@@ -2,7 +2,7 @@
 // Grammar (batch brief): exactly one driving it() per row, keyed by full item id through rowTitle;
 // every it() drives the real entry points named in the pool plan and records a long-lived evidence
 // artifact under docs/release/evidence/ as v5-batch42-lane3-<V5-XX>-<NNN>.json. node:test only.
-import { describe, it, afterEach } from 'node:test';
+import { describe, it, afterEach } from '../nodeTestCompat.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';

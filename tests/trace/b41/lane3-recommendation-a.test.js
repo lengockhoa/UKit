@@ -15,7 +15,7 @@
 // docs/release/evidence/v5-batch41-lane3/ with REAL recorded content from the real flow, then
 // asserting the persisted RECORDED content — never fabricated. Parts b/c live in
 // lane3-recorded-observations-b.test.js and lane3-verify-speed-c.test.js.
-import { afterEach, describe, it } from 'node:test';
+import { afterEach, describe, it } from '../nodeTestCompat.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';

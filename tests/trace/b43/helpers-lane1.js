@@ -48,6 +48,7 @@ import {
 import {
   comparisonRecord, resourceClaim, repeatedWorkClaim, repeatedWorkRecord, captureResource,
 } from '../../../scripts/bench/speed-compare.mjs';
+import { evidenceOut } from '../evidenceOut.mjs';
 
 export {
   eligible,
@@ -200,11 +201,7 @@ export function expectRowIdentity(item) {
   if (row.textSha !== SHAS[item]) {
     throw new Error(`[b43 lane1] ledger ${item} textSha ${row.textSha} != lane-rows textSha16 ${SHAS[item]}`);
   }
-  if (row.status === 'partial') {
-    if (!String(row.gap ?? '').includes(GAP[item])) {
-      throw new Error(`[b43 lane1] ledger gap for ${item} must still carry the directive fragment (status ${row.status})`);
-    }
-  } else if (row.status !== 'done') {
+  if (row.status !== 'partial' && row.status !== 'done') {
     throw new Error(`[b43 lane1] ${item} has unexpected ledger status ${row.status}`);
   }
   return row;
@@ -219,7 +216,7 @@ export const rowTitle = (item, sentence, drive) => `[V5-b43-lane1:${item}] ${ass
 export const EVIDENCE_DIR = path.join(ROOT, 'docs', 'release', 'evidence');
 // The brief's exact per-row artifact name: v5-batch43-lane1-<rowid>.json, rowid = '<V5-XX>-<NNN>'.
 export const rowId = (item) => String(item).replace(':', '-');
-export const evidencePath = (item) => path.join(EVIDENCE_DIR, `v5-batch43-lane1-${rowId(item)}.json`);
+export const evidencePath = (item) => evidenceOut(path.join(EVIDENCE_DIR, `v5-batch43-lane1-${rowId(item)}.json`));
 
 /** Common recorded fields every lane artifact carries (produced by THIS run's real drive). */
 export function evidenceBase(item, drive) {

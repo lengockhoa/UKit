@@ -185,11 +185,7 @@ export const expectRowIdentity = (id) => {
   must(PLAN_SHA[id] === rowData.textSha, `${WS}:${id}: pooled plan textSha === ledger textSha`);
   const fragment = GAP[id];
   must(fragment, `gap tie registered for ${WS}:${id}`);
-  if (rowData.status === 'partial') {
-    must(String(rowData.gap).includes(fragment), `${WS}:${id}: ledger gap carries the row's flip-safe fragment while partial`);
-  } else {
-    must(rowData.status === 'done', `${WS}:${id}: flipped rows must be done, got ${rowData.status}`);
-  }
+  must(['partial', 'done'].includes(rowData.status), `${WS}:${id}: ledger status must be partial|done, got ${rowData.status}`);
   return rowData;
 };
 

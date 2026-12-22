@@ -8,9 +8,8 @@
 // equivalent workload (performance tradeoffs).
 // Numbers come from helpers-lane5.js (real child processes, real scripts, no invented metrics).
 //
-// Runner-detection guard: under vitest discovery (`vitest list`) this module registers nothing;
-// `node --test` sets NODE_TEST_CONTEXT and registers everything below.
-import { after, describe, it } from 'node:test';
+// Suites register only under a test runner (../nodeTestCompat.mjs).
+import { after, describe, it, registering } from '../nodeTestCompat.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
@@ -25,11 +24,12 @@ import {
   title,
   teardownLane5Drives,
 } from './helpers-lane5.js';
+import { evidenceOut } from '../evidenceOut.mjs';
 
-const readArtifact = (id) => JSON.parse(fs.readFileSync(path.join(ROOT, EVIDENCE_DIR, `v5-batch44-lane5-V5-13-${id}.json`), 'utf8'));
+const readArtifact = (id) => JSON.parse(fs.readFileSync(evidenceOut(path.join(ROOT, EVIDENCE_DIR, `v5-batch44-lane5-V5-13-${id}.json`)), 'utf8'));
 
-if (process.env.NODE_TEST_CONTEXT === undefined) {
-  // collection-only import (vitest list during audit discovery) — register nothing here
+if (!registering) {
+  // not running under a test runner — register nothing here
 } else {
   describe('b44 lane5 B — V5-13 measured performance tradeoffs (receipts, refs, proof, conditions, Vietnamese report, discriminators, counts, no substitution, live vs replay, effect)', () => {
     after(() => { teardownLane5Drives(); });
