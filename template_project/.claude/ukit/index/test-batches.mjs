@@ -1116,6 +1116,12 @@ export async function runSuite(ctx, framework, deps = {}) {
 // cleaner than the reused one the worker is retired (`dirty`) so every later batch runs fresh too (shouldRecycle).
 const batchClean = (r) => r.complete && r.fileErrors.length === 0 && r.silentFiles.length === 0 && r.results.every((x) => x.outcome !== 'failed' && x.outcome !== 'error');
 const failCount = (r) => r.results.filter((x) => x.outcome === 'failed' || x.outcome === 'error').length + r.fileErrors.length + (r.complete ? 0 : 1);
+/** Progress of one finished batch. What failed is named now, not after the last batch: the rest of the run can take minutes. */
+export function batchProgress(b, n) {
+  const bad = [...new Set([...b.results.filter((x) => x.outcome === 'failed' || x.outcome === 'error').map((x) => x.id), ...b.fileErrors.map((e) => `${e.file}: ${String(e.message).split('\n')[0].slice(0, 200)}`)])];
+  return [`[test-batches] batch ${b.index}/${n}: ${b.results.length} results, ${toMb(b.peakRss) ?? '?'} MB, ${Math.round(b.durationMs / 1000)} s${b.complete ? '' : ` INCOMPLETE (${b.error})`}`,
+    ...bad.slice(0, 10).map((x) => `[test-batches]   FAILED ${x}`), ...(bad.length > 10 ? [`[test-batches]   … ${bad.length - 10} more failed in this batch`] : [])].map((l) => `${l}\n`).join('');
+}
 export async function runWithReuseGate(ctx, adapter, batch, worker, deps = {}) {
   const run = deps.runBatch ?? runBatch;
   const decl = reuseDeclaration((deps.manifestFor ?? adapterManifest)(adapter.name));
@@ -1732,7 +1738,7 @@ export async function uveChanged(ctx, args, framework, root) {
   if (!selection.execute.length) { out.verdict = 'PASS'; out.exitCode = EXIT.PASS; out.note = 'nothing required: every test is cached or proven unaffected'; out.uvePlanText = report({ verdict: 'PASS', executed: [], failedIds: [], fileErrors: [], stable: changedSetStable(root, args, plan) && uve.planStillCurrent(root, plan) }); return out; }
   const keys = Object.fromEntries(selection.execute.map((f) => [f, plan.files[f]?.key]));
   const runCtx = { ...ctx, onlyFiles: selection.execute, known: { version: disc.version, files: universe, ms: discoverMs }, ...(adapter.listCases && !ctx.extra.length ? { caseIndex: openCaseIndex(root, keys) } : {}) };
-  const summary = await runSuite(runCtx, framework, { onBatch: (b, n) => process.stderr.write(`[test-batches] batch ${b.index}/${n}: ${b.results.length} results, ${Math.round(b.durationMs / 1000)} s${b.complete ? '' : ` INCOMPLETE (${b.error})`}\n`) });
+  const summary = await runSuite(runCtx, framework, { onBatch: (b, n) => process.stderr.write(batchProgress(b, n)) });
   if (summary.error) return { ...out, ...summary, uvePlanText: text };
   const rec = uve.reconcileReceipt(selection.execute, summary);
   for (const f of selection.execute) plan.files[f] = { ...plan.files[f], status: 'executed' };
@@ -1793,7 +1799,7 @@ export async function main(argv = process.argv.slice(2), cwd = process.cwd()) {
       const frozen = args.mode === 'run' ? freezeFullRunKeys(ctx, chosen.framework, root) : null;
       const cases = frozen && ADAPTERS[chosen.framework].listCases && !ctx.extra.length ? { known: { version: frozen.runner.version, files: frozen.universe }, caseIndex: openCaseIndex(root, Object.fromEntries(frozen.universe.map((f) => [f, frozen.plan.files[f].key]))) } : {};
       result = await runSuite({ ...ctx, ...cases }, chosen.framework, {
-        onBatch: (b, n) => process.stderr.write(`[test-batches] batch ${b.index}/${n}: ${b.results.length} results, ${toMb(b.peakRss) ?? '?'} MB, ${Math.round(b.durationMs / 1000)} s${b.complete ? '' : ` INCOMPLETE (${b.error})`}\n`),
+        onBatch: (b, n) => process.stderr.write(batchProgress(b, n)),
       });
       result.runDir = toPosix(path.relative(root, ctx.runDir));
       // Never record pass evidence from an UNSAFE run (review F3).
