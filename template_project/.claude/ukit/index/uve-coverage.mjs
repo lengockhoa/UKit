@@ -210,25 +210,21 @@ export function hiddenLinkNodes({ root, index, reverseReach }) {
   return out;
 }
 
-// Modules that let code read project files or run programs without an import edge that says which.
-const READS_FILES = new Set(['fs', 'fs/promises', 'child_process', 'worker_threads', 'vm', 'bun', 'fs-extra', 'graceful-fs', 'glob', 'globby', 'fast-glob', 'tinyglobby', 'chokidar', 'execa', 'jiti', 'cosmiconfig', 'eslint', 'typescript', 'vite', 'esbuild', 'rollup', 'webpack', 'sass', 'postcss']);
-
 /**
  * Tests the tests map does not list under a source whose code can read files or run programs: Map(test -> reason).
- * Their import closure alone does not prove them unaffected. Other languages are treated as able to, since only
+ * Their import closure alone does not prove them unaffected; a file whose every read is a literal path is left
+ * to the plan, which selects whatever names a changed file in its text. Other languages are treated as able to, since only
  * JavaScript imports are judged here.
  */
-function fileReaders(tests, { index, graph }) {
-  const mapped = new Set((index.testsMap ?? []).flatMap((m) => m.tests ?? []));
-  const readers = new Map();
-  for (const e of index.imports) if (typeof e.to === 'string' && READS_FILES.has(e.to.replace(/^node:/, ''))) readers.set(e.from, e.to);
+function fileReaders(tests, { graph }) {
   const out = new Map();
   for (const t of tests) {
-    if (mapped.has(t)) continue;
+    if (graph.mapped.has(t)) continue;
     const seen = new Set([t]);
     for (const f of seen) {
       if (/\.json$/.test(f)) continue;
-      if (readers.has(f) || !JS_FILE.test(f)) { out.set(t, `${f} ${readers.has(f) ? `uses "${readers.get(f)}"` : 'is not JavaScript'}, so it can depend on files no import names`); break; }
+      const r = graph.reader(f);
+      if (r?.opaque || !JS_FILE.test(f)) { out.set(t, `${f} ${r ? `uses "${r.opaque}"` : 'is not JavaScript'}, so it can depend on files no import names`); break; }
       for (const n of graph.fwd.get(f) ?? []) seen.add(n);
     }
   }
@@ -256,7 +252,7 @@ export function applyHiddenLinks(plan, { root, index, graph }) {
     plan.files[f] = { ...e, status: 'required', reasons: [`hidden link in ${via}: ${nodes.get(via)} (was ${e.status})`, ...e.reasons] };
     promoted.push(f);
   }
-  for (const [f, why] of fileReaders(Object.keys(plan.files).filter((x) => plan.files[x].status === 'unaffected'), { index, graph })) {
+  for (const [f, why] of fileReaders(Object.keys(plan.files).filter((x) => plan.files[x].status === 'unaffected'), { graph })) {
     plan.files[f] = { ...plan.files[f], status: 'required', reasons: [`not provable: ${why} (was unaffected)`, ...plan.files[f].reasons] };
     promoted.push(f);
   }

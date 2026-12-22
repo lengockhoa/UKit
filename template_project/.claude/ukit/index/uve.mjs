@@ -73,6 +73,39 @@ export function loadIndex(root) {
   return { ok: true, meta, generatedAtMs, imports: imports.items, files: files.items, testsMap: testsMap?.items ?? [] };
 }
 
+// Modules that let code read project files or run programs without an import edge that says which.
+const READS_FILES = new Set(['fs', 'fs/promises', 'child_process', 'worker_threads', 'vm', 'bun', 'fs-extra', 'graceful-fs', 'glob', 'globby', 'fast-glob', 'tinyglobby', 'chokidar', 'execa', 'jiti', 'cosmiconfig', 'eslint', 'typescript', 'vite', 'esbuild', 'rollup', 'webpack', 'sass', 'postcss']);
+const LIT = String.raw`(['"])[\w.@/ -]+\1`;
+const FS_IMPORT = /^[ \t]*import\s+(?:(?:\*\s*as\s+)?([\w$]+)|\{([\w$,\s]+)\})\s+from\s+(['"])(?:node:)?fs\3[ \t]*;?/gm;
+
+/**
+ * The project files a module reads through `fs`, when its text names every one of them: each use of the import is
+ * readFileSync/existsSync on `new URL('<literal>', import.meta.url)` or `path.join(<own directory>, '<literal>'...)`.
+ * Null when any use is something else; the caller must then assume it can read anything.
+ */
+export function literalReads(text, file) {
+  const imports = [...text.matchAll(FS_IMPORT)];
+  if (imports.length !== 1 || (text.match(/['"`](?:node:)?fs['"`]/g) ?? []).length !== 1) return null;
+  const [whole, ns, named] = imports[0];
+  const names = ns ? [ns] : named.split(',').map((x) => x.trim()).filter(Boolean);
+  if (names.some((n) => !/^[\w$]+$/.test(n) || (!ns && !/^(readFileSync|existsSync)$/.test(n)))) return null; // `a as b`
+  const callee = ns ? `${ns.replace(/\$/g, '\\$')}\\.(?:readFileSync|existsSync)` : `(?:${names.join('|')})`;
+  const at = `(?:new\\s+URL\\(\\s*(?<url>${LIT.replace('\\1', '\\k<q>').replace('([', '(?<q>[')})\\s*,\\s*import\\.meta\\.url\\s*\\)`
+    + `|path\\.(?:join|resolve)\\(\\s*(?:__dirname|import\\.meta\\.dirname)(?<parts>(?:\\s*,\\s*(?:'[\\w.@/ -]+'|"[\\w.@/ -]+"))+)\\s*\\))`;
+  const reads = new Set();
+  let bad = false;
+  const rest = text.replace(whole, '').replace(new RegExp(`(?<![\\w$.])${callee}\\(\\s*${at}(?=\\s*[,)])`, 'g'), (...m) => {
+    const g = m.at(-1);
+    const parts = g.url ? [g.url.slice(1, -1)] : [...g.parts.matchAll(/'([^']+)'|"([^"]+)"/g)].map((x) => x[1] ?? x[2]);
+    const rel = path.posix.normalize(path.posix.join(path.posix.dirname(file), ...parts));
+    if (parts.some((x) => x.startsWith('/')) || rel.startsWith('..')) bad = true;
+    reads.add(rel);
+    return '';
+  });
+  if (bad || names.some((n) => new RegExp(`(?<![\\w$])${n.replace(/\$/g, '\\$')}(?![\\w$])`).test(rest))) return null;
+  return [...reads].sort();
+}
+
 export function buildGraph(root, index) {
   const known = new Set(index.files.map((f) => f.filePath));
   const isFile = (rel) => known.has(rel) || (() => { try { return fs.statSync(path.join(root, rel)).isFile(); } catch { return false; } })();
@@ -103,7 +136,23 @@ export function buildGraph(root, index) {
     add(rev, to, e.from);
   }
   for (const f of index.files) if (CODE_EXT.has(path.extname(f.filePath))) nodes.add(f.filePath);
-  return { fwd, rev, unresolved, nodes, known };
+  const loads = new Map();
+  for (const e of index.imports) if (typeof e.to === 'string' && READS_FILES.has(e.to.replace(/^node:/, ''))) add(loads, e.from, e.to);
+  const readers = new Map();
+  // null: reads no file. { reads }: reads exactly these. { opaque }: can read files its text does not name.
+  const reader = (f) => {
+    if (!loads.has(f)) return null;
+    if (readers.has(f)) return readers.get(f);
+    const all = [...loads.get(f)].sort();
+    let reads = null;
+    if (all.every((m) => /^(node:)?fs$/.test(m))) try { reads = literalReads(fs.readFileSync(path.join(root, f), 'utf8'), f); } catch { /* opaque */ }
+    if (reads?.some((r) => { try { return !fs.statSync(path.join(root, r)).isFile(); } catch { return false; } })) reads = null; // a directory
+    const r = reads ? { reads } : { opaque: all.find((m) => !/^(node:)?fs$/.test(m)) ?? all[0] };
+    readers.set(f, r);
+    return r;
+  };
+  const mapped = new Set((index.testsMap ?? []).flatMap((m) => m.tests ?? [])); // tied to their sources by the tests map
+  return { fwd, rev, unresolved, nodes, known, reader, mapped };
 }
 
 export function forwardClosure(graph, start) {
@@ -206,6 +255,7 @@ export function evidenceKey(testFile, graph, hasher, shared) {
     const h = hasher.file(n);
     if (h == null) return null;
     hashes.push([n === testFile ? '' : n, h]); // with its path: two files that trade their contents are a different input
+    for (const f of graph.reader?.(n)?.reads ?? []) hashes.push([`read:${f}`, hasher.file(f) ?? 'absent']);
   }
   if (!closure.has(testFile)) hashes.push(['', hasher.file(testFile) ?? '']);
   const own = hasher.file(testFile);
@@ -751,6 +801,8 @@ export function buildPlan({ root, universe, changed, base = 'HEAD', head = null,
       const nonClosure = [...forwardClosure(graph, f)].find((n) => seeds.has(n) && !seedsReal.includes(n)
         && !(seeds.get(n).startsWith('references "') && ![...bases.values()].some((b) => stripSpec(text(n)).includes(b)))); // a basename seen only inside import specifiers is a plain closure edge
       if (nonClosure) { files[f] = { status: 'required', reasons: [`${why}; not cacheable: linked via non-import-closure seed (${seeds.get(nonClosure)})`], key }; continue; }
+      const opaque = graph.mapped.has(f) ? null : [...forwardClosure(graph, f)].find((n) => graph.reader(n)?.opaque);
+      if (opaque) { files[f] = { status: 'required', reasons: [`${why}; not cacheable: ${opaque} uses "${graph.reader(opaque).opaque}" on files its text does not name`], key }; continue; }
       const ev = key ? readEvidence(root, key, { log: evidenceLog }) : { ok: false };
       files[f] = ev.ok ? { status: 'cached', reasons: [`valid evidence ${key.slice(0, 12)} (run ${ev.record.receipt.runId})`, why], key } : { status: 'required', reasons: [why], key };
       continue;

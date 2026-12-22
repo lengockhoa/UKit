@@ -1671,6 +1671,22 @@ export function renderReport(r) {
   ].join('\n');
 }
 
+// Shell edits, git operations and hosts without an edit hook leave the index behind the tree, and a stale index can only
+// answer "run everything". Bring it up to date first: a whole staleness pass, not a hint for the changed files, because a
+// hint would stamp the index fresh while other files are still old. Any failure keeps the old index, which the plan rules reject.
+function refreshStaleIndex(root, changed) {
+  const idx = uve.loadIndex(root);
+  if (!idx.ok) return false; // no index: the plan says so and requires everything
+  const known = new Set(idx.files.map((f) => f.filePath));
+  const stale = changed.some((f) => {
+    if (!/\.(?:[cm]?[jt]sx?|vue|svelte|py|json)$/.test(f) || uve.isGeneratedPath(f)) return false;
+    try { return fs.statSync(path.join(root, f)).mtimeMs > idx.generatedAtMs || !known.has(f); } catch { return known.has(f); }
+  });
+  if (!stale) return false;
+  const r = spawnSync(process.execPath, [fileURLToPath(new URL('./refresh-index.mjs', import.meta.url)), '--root', root], { cwd: root, encoding: 'utf8', timeout: 120_000, windowsHide: true, env: { ...process.env, UKIT_INDEX_EMBED_AUTO: '0', UKIT_MEMORY_TOPICS: '0' } });
+  return r.status === 0;
+}
+
 // `plan|run --changed`: UVE selection on top of the same discovery/batching/runner as the full modes.
 export async function uveChanged(ctx, args, framework, root) {
   const startedMs = Date.now();
@@ -1681,6 +1697,7 @@ export async function uveChanged(ctx, args, framework, root) {
   const universe = (disc.files ?? []).map(toPosix);
   const ch = uve.gitChangedFiles(root, { since: args.since });
   const runner = { name: framework, version: disc.version };
+  if (ch.ok) refreshStaleIndex(root, ch.files.map(toPosix));
   let plan;
   if (!ch.ok) plan = await uve.planWithUve({ root, universe, changed: [], runner, index: { ok: false, reason: ch.reason } });
   else plan = await uve.planWithUve({ root, universe, changed: ch.files, base: ch.base, head: ch.head, runner });
