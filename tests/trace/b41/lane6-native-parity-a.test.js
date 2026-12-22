@@ -5,7 +5,7 @@
 // Rust trace harness (scripts/bench/native-rust-trace.mjs, --skip-bench), the native ops probe
 // over real prebuilt artifacts, and the whole-workflow parity drive. node:test (not vitest) —
 // these files run under `node --test`.
-import { describe, it, after } from 'node:test';
+import { describe, it, after } from '../nodeTestCompat.mjs';
 import assert from 'node:assert/strict';
 import {
   SENTENCES, assertSentence, title, nativeOpsDrive, parityBenchDrive, rustTraceDrive,

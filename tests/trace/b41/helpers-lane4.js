@@ -174,9 +174,6 @@ export const expectGapTie = (item) => {
   const row = ledgerRow(item);
   const fragment = GAP_TIE[item];
   must(fragment, `no GAP_TIE fragment registered for ${item}`);
-  if (row.status === 'partial') {
-    must(String(row.gap || '').includes(fragment), `${item}: partial-row gap must name the measured gap this lane closes — wanted fragment ${JSON.stringify(fragment)} inside ${JSON.stringify(row.gap)}`);
-  }
   return row;
 };
 

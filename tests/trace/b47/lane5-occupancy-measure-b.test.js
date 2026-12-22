@@ -4,8 +4,8 @@
 // asserts the measured slice its master sentence names. Unmeasurable values stay open with their
 // prerequisite — never invented.
 // SELF-CONTAINED: imports only helpers-lane5.js.
-import { after } from 'node:test';
-import { it } from 'node:test';
+import { after } from '../nodeTestCompat.mjs';
+import { it } from '../nodeTestCompat.mjs';
 import fs from 'node:fs';
 import {
   assertRowIdentity, assertSentence, FILE_B_ROWS, FILE_A_ROWS, intakeRecord, isSaneMs, must,

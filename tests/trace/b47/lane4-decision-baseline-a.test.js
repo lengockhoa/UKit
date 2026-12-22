@@ -2,7 +2,7 @@
 // class=measure: every row drives real bench children / CLI children / the in-process decision seam and
 // asserts clauses of the master sentence against the recorded or measured output. Numbers are measured.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { describe, it, after } from 'node:test';
+import { describe, it, after, registering } from '../nodeTestCompat.mjs';
 
 import * as metricsMod from '../../../scripts/bench/decision-runtime-metrics.mjs';
 import {
@@ -12,7 +12,7 @@ import {
   variantDrive, writeArtifact,
 } from './helpers-lane4.js';
 
-const IN_TEST = typeof process.env.NODE_TEST_CONTEXT === 'string';
+const IN_TEST = registering;
 
 function registerSuite() {
   describe('V5 batch b47 lane4 — decision baseline rows (V5-03:237..436, class=measure)', () => {

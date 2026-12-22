@@ -9,9 +9,8 @@
 // master sentence names, then persists the row evidence artifact. Numbers come from the real runs;
 // gates/bounds only, never an invented metric.
 //
-// Runner-detection guard: under vitest discovery (`vitest list`) this module registers nothing;
-// `node --test` sets NODE_TEST_CONTEXT and registers everything below.
-import { after, describe, it } from 'node:test';
+// Suites register only under a test runner (../nodeTestCompat.mjs).
+import { after, describe, it, registering } from '../nodeTestCompat.mjs';
 import fs from 'node:fs';
 import {
   SENTENCES,
@@ -25,8 +24,8 @@ import {
   teardownLane5Drives,
 } from './helpers-lane5.js';
 
-if (process.env.NODE_TEST_CONTEXT === undefined) {
-  // collection-only import (vitest list during audit discovery) — register nothing here
+if (!registering) {
+  // not running under a test runner — register nothing here
 } else {
   describe('b45 lane5 A — V5-12 fewer 374-379 + V5-04 concurrency 229/231/234/235 (measured)', () => {
     after(() => { teardownLane5Drives(); });

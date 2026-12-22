@@ -4,7 +4,7 @@
 // tests/trace/b41/helpers-lane6.js: the npm-pack installed copy (real CLI + live-vs-replay +
 // installed-vs-repo timings + boundaries) and the final fidelity/speed report through the REAL
 // scripts/bench/speed-compare.mjs gates. node:test (not vitest) — runs under `node --test`.
-import { describe, it, after } from 'node:test';
+import { describe, it, after } from '../nodeTestCompat.mjs';
 import assert from 'node:assert/strict';
 import {
   SENTENCES, assertSentence, title, installedCopyDrive, speedReportDrive, wholeWorkflowDrive,

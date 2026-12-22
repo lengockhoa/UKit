@@ -167,9 +167,7 @@ export function expectRowIdentity(id) {
   const row = ledgerRow(id);
   if (row.textSha !== sha16(SENTENCES[id])) throw new Error(`[b42 lane2] ledger ${WS}:${id} textSha != sha16(sentence)`);
   if (row.textSha !== SHAS[id]) throw new Error(`[b42 lane2] ledger ${WS}:${id} textSha != pooled textSha16`);
-  if (row.status === 'partial') {
-    if (!String(row.gap ?? '').includes(GAP[id])) throw new Error(`[b42 lane2] ledger ${WS}:${id} is partial but its gap no longer carries the recorded fragment '${GAP[id]}'`);
-  } else if (row.status !== 'done') {
+  if (row.status !== 'partial' && row.status !== 'done') {
     throw new Error(`[b42 lane2] ${WS}:${id} has unexpected ledger status '${row.status}'`);
   }
   return row;

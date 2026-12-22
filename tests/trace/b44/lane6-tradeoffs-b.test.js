@@ -7,9 +7,8 @@
 // 435 time/resource effect vs equivalent workload · 436 boundaries for reuse/cleanup/quality.
 // Numbers come from helpers-lane6.js (real child processes, real scripts, no invented metrics).
 //
-// Runner-detection guard: under vitest discovery (`vitest list`) this module registers nothing;
-// `node --test` sets NODE_TEST_CONTEXT and registers everything below.
-import { after, describe, it } from 'node:test';
+// Suites register only under a test runner (../nodeTestCompat.mjs).
+import { after, describe, it, registering } from '../nodeTestCompat.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
@@ -36,8 +35,8 @@ import { evidenceOut } from '../evidenceOut.mjs';
 const readArtifact = (id) => JSON.parse(fs.readFileSync(evidenceOut(path.join(ROOT, EVIDENCE_DIR, `v5-batch44-lane6-V5-13-${id}.json`)), 'utf8'));
 const FP64 = /^[0-9a-f]{64}$/;
 
-if (process.env.NODE_TEST_CONTEXT === undefined) {
-  // collection-only import (vitest list during audit discovery) — register nothing here
+if (!registering) {
+  // not running under a test runner — register nothing here
 } else {
   describe('b44 lane6 B — V5-13 measured comparisons (closure, capture, npm scope, dependents, discriminator, counts, unsupported sources, replay, workload equivalence, boundaries)', () => {
     after(() => { teardownLane6Drives(); });

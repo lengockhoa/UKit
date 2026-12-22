@@ -4,7 +4,7 @@
 // scripts/bench/decision-prompt-eval.mjs, .claude/ukit/runtime/sol-advisor.mjs renderPrompts /
 // ownerAnswers / computeSolTiming), asserting every operative clause of the master sentence on real
 // run output. No registry/publish dependence, no network (the eval drive is the offline refusal).
-import { it, afterEach } from 'node:test';
+import { it, afterEach } from '../nodeTestCompat.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';

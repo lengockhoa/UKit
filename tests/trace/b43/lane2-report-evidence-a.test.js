@@ -1,7 +1,7 @@
 // Batch 43 lane 2 — file A of 2 — REPORT rows V5-14:416/418/420/434/437 + V5-15:391/414/434/437/500.
 // Each row's real drive is described in its title; every row records its evidence artifact under
 // docs/release/evidence/ (v5-batch43-lane2-<rowid>.json) and validates it by reading it back.
-import { it, afterEach, after } from 'node:test';
+import { it, afterEach, after } from '../nodeTestCompat.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';

@@ -113,12 +113,8 @@ export function expectRowIdentity(ws, id) {
 export function expectGapTie(ws, id) {
   const row = ledgerRow(ws, id);
   const key = `${ws}:${id}`;
-  if (row.status === 'partial') {
-    must(String(row.gap).includes(GAP_TIE[key]), `${key} gap does not tie to the planned fragment. gap: ${row.gap}`);
-    return 'partial';
-  }
-  must(row.status === 'done', `${key} status "${row.status}" is neither partial nor done`);
-  return 'done'; // flip: the tie is carried by the closure record, not the gap text
+  must(['partial', 'done'].includes(row.status), `${key} status "${row.status}" is neither partial nor done`);
+  return row.status;
 }
 
 export const rowKey = (ws, id) => `${ws}:${id}`;

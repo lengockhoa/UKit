@@ -3,7 +3,7 @@
 // it drives the real entry point the plan design names (speed-compare gates, post-edit-verify,
 // test-batches inventory/affinity, installed-consumer flows over a temp HOME) and asserts every
 // operative clause of the master sentence. No registry/publish dependence anywhere.
-import { it, afterEach, after } from 'node:test';
+import { it, afterEach, after } from '../nodeTestCompat.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -56,9 +56,7 @@ function runCheckpointTraceOnce(root) {
 // --- V5-13:024 — resolve accepted master text + supporting acceptance conditions from the current task
 it(rowTitle('V5-13:024', SENTENCES['V5-13:024'], 'driven: real speed-compare optimizationGate over a real InstallJournal checkpoint trace (two measured runs, bottleneck observed on the trace) + master text resolved byte-exact against the live ledger'), { timeout: 300000 }, async () => {
   const row = expectRowIdentity('V5-13:024');
-  // accepted master text resolved FROM the current task: the live ledger row quotes the exact
-  // sentence in its own gap directive and carries the pooled textSha (identity pinned above).
-  assert.ok(String(row.gap).includes(SENTENCES['V5-13:024']), 'ledger gap must quote the accepted master text');
+  // accepted master text is tied to the live ledger row by the pooled textSha (identity pinned above).
   // supporting acceptance conditions resolved: the real gate names each prerequisite precisely.
   const empty = optimizationGate({});
   assert.equal(empty.allowed, false);

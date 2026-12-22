@@ -3,7 +3,7 @@
 // it() below drives the real surfaces through the memoized serialized records and asserts every
 // operative clause of its row's master sentence on the measured output, then persists the row
 // evidence artifact. NOT vi-discoverable: registers only under the node:test runner (b46 pattern).
-import { describe, it, after } from 'node:test';
+import { describe, it, after, registering } from '../nodeTestCompat.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
@@ -21,7 +21,7 @@ const readArtifact = (item) => {
   return art;
 };
 
-if (process.env.NODE_TEST_CONTEXT === undefined) {} else {
+if (!registering) {} else {
   // Fire the shared drive chain eagerly (no await): node --test runs this file in its own
   // process, so starting the drives at load overlaps their cost with the runner's startup and
   // keeps every it() inside its 300s window. The memoized records are awaited by the its below;

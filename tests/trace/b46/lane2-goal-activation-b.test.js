@@ -4,7 +4,7 @@
 // (.claude/ukit/runtime/mission/{goal,controller,checkpoint,plan,evidence}.mjs,
 // plan-dispatch.mjs + resumable-run.mjs, src/cli/commands/{mission,memory}.js through real bin/ukit
 // child drives over temp project roots + temp HOMEs) and asserts every operative clause on real output.
-import { it, afterEach } from 'node:test';
+import { it, afterEach } from '../nodeTestCompat.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';

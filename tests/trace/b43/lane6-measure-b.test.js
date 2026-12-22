@@ -6,7 +6,7 @@
 // the real Safe Patch consumed-row cache decision, the real native-parity decide gate, and the
 // real fidelity/speed report over source vs the npm-packed installed copy. node:test — runs
 // under `node --test`.
-import { describe, it, after } from 'node:test';
+import { describe, it, after } from '../nodeTestCompat.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {

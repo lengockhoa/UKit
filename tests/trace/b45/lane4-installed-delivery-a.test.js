@@ -4,7 +4,7 @@
 // operative clause of its master sentence on the recorded/measured output. Numbers come from the
 // real runs on this host; nothing is invented and unmeasured values stay open with prerequisites.
 // Grammar: exactly one driving it() per row.
-import { it, after } from 'node:test';
+import { it, after } from '../nodeTestCompat.mjs';
 import * as H from './helpers-lane4.js';
 
 const { must, assertSentence, rowTitle, SENTENCES, expectRowIdentity, expectGapTie } = H;

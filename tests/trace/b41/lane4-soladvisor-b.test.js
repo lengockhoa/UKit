@@ -2,7 +2,7 @@
 // Every row drives the shipped advisor runtime (.claude/ukit/runtime/sol-advisor.mjs and the
 // installed sol-review.mjs CLI) with a real counter-based codex shim, and asserts every clause of
 // the master sentence on measured wall-clock numbers, gate verdicts, and ledger ground truth.
-import { it } from 'node:test';
+import { it } from '../nodeTestCompat.mjs';
 import assert from 'node:assert/strict';
 import {
   SENTENCES, rowTitle, assertSentence, expectRowIdentity, expectGapTie, writeArtifact,

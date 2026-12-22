@@ -1,6 +1,6 @@
 // b47 lane3 — rows 1-10 (V5-03 decision seam: runtimeDecide, preflight, shadow, gateway, dispatch guard).
 // Drives the real production entry points in temp dirs/HOMEs; each row asserts measured production behavior.
-import { it, after } from 'node:test';
+import { it, after } from '../nodeTestCompat.mjs';
 import {
   SENTENCES, rowTitle, must, teardownLane3Drives, writeRowArtifact, fsArtifactCheck,
   decideDrive, preflightDrive, gatewayDrive, guardDrive, clsMod,

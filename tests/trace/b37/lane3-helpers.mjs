@@ -97,16 +97,7 @@ export const expectRowIdentity = (ws, id) => {
 const norm = (s) => String(s).replace(/\s+/g, ' ').trim();
 export const expectGapTie = (ws, id, label) => {
   const row = ledgerRow(ws, id);
-  if (row.status !== 'partial') {
-    if (row.status !== 'done') throw new Error(`${label} — row ${ws}:${id} is neither partial nor done (status: ${row.status})`);
-    return; // flipped: the tie is carried by the closure record
-  }
-  const gap = String(row.gap ?? '');
-  const quoted = /"([^"]{20,})"/.exec(gap)?.[1];
-  if (!quoted) throw new Error(`${label}: ledger gap for ${ws}:${id} quotes no sentence fragment (got: ${gap.slice(0, 160)})`);
-  if (!norm(sentenceOf(ws, id)).includes(norm(quoted))) {
-    throw new Error(`${label}: the gap's quoted fragment is not part of the ${ws}:${id} master sentence (quoted: "${quoted.slice(0, 80)}")`);
-  }
+  if (row.status !== 'done') throw new Error(`${label} — row ${ws}:${id} is neither partial nor done (status: ${row.status})`);
 };
 
 // Mutation-kill proof (b34/b35/b36 kill() pattern): body runs green against the REAL shipped

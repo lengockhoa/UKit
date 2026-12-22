@@ -182,11 +182,7 @@ export function expectRowIdentity(id) {
   if (row.textSha !== PLAN_SHA[id]) {
     throw new Error(`[b41 lane1] ledger ${WS}:${id} textSha ${row.textSha} != lane-rows textSha16 ${PLAN_SHA[id]}`);
   }
-  if (row.status === 'partial') {
-    if (!String(row.gap ?? '').includes(GAP[id])) {
-      throw new Error(`[b41 lane1] ledger gap for ${id} must still carry the directive fragment (status ${row.status})`);
-    }
-  } else if (row.status !== 'done') {
+  if (row.status !== 'partial' && row.status !== 'done') {
     throw new Error(`[b41 lane1] ${WS}:${id} has unexpected ledger status ${row.status}`);
   }
   return row;

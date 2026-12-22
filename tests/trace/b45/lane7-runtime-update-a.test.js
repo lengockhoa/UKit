@@ -5,8 +5,8 @@
 // CLI's telemetry/validator/doctor boundaries, the installed copy's own segment writer) and
 // persists one evidence artifact per row stamped with the observed published version.
 // V5-19 rows live in lane7-support-truth-b.test.js.
-import { after } from 'node:test';
-import { it } from 'node:test';
+import { after } from '../nodeTestCompat.mjs';
+import { it } from '../nodeTestCompat.mjs';
 import {
   POOL_STAMP, SENTENCES, assertSentence, expectGapTie, expectRowIdentity, readEvidence, rowTitle,
   writeEvidence, must, semverAtLeast, teardownLane7Drives, contentsInventory, distMeta, pkgRootIn,

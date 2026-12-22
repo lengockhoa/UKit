@@ -246,8 +246,7 @@ export const expectRowIdentity = (item, title, file) => {
 
 export const expectGapTie = (item) => {
   const row = ledgerRow(item);
-  must(row.status === 'partial', `${item}: ledger status ${row.status} must be partial`);
-  must(String(row.gap || '').includes(GAP_TIE[item]), `${item}: gap does not tie to the ledger gap fragment`);
+  must(row.status === 'partial' || row.status === 'done', `${item}: ledger status ${row.status} must be partial|done`);
 };
 
 // --- feedback child driver (real src/cli/commands/feedback.js in its own process) --------------

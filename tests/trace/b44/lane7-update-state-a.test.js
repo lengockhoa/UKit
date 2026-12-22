@@ -4,8 +4,8 @@
 // real npm installs into isolated temp consumers, the real `ukit update` route, the installed CLI's
 // telemetry/validator boundary) and persists one evidence artifact per row stamped with the observed
 // published version. V5-19 rows live in lane7-provenance-b.test.js.
-import { after } from 'node:test';
-import { it } from 'node:test';
+import { after } from '../nodeTestCompat.mjs';
+import { it } from '../nodeTestCompat.mjs';
 import {
   POOL_STAMP, SENTENCES, assertSentence, expectGapTie, expectRowIdentity, readEvidence, rowTitle,
   writeEvidence, must, semverAtLeast, teardownLane7Drives,

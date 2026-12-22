@@ -4,7 +4,7 @@
 // the real surfaces through the memoized serialized records and asserts every operative clause of
 // its row's master sentence on the measured output, then persists the row evidence artifact.
 // NOT vi-discoverable: registers only under the node:test runner (b46 pattern).
-import { describe, it, after } from 'node:test';
+import { describe, it, after, registering } from '../nodeTestCompat.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
@@ -22,7 +22,7 @@ const readArtifact = (item) => {
   return art;
 };
 
-if (process.env.NODE_TEST_CONTEXT === undefined) {} else {
+if (!registering) {} else {
   // Fire the shared drive chain eagerly (no await): the memoized records are awaited by the its
   // below; the catch marks the promise handled so an early rejection surfaces in the owning row.
   workloadRun().catch(() => {});

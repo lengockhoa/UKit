@@ -4,7 +4,7 @@
 // pack, the real owner-turn / duplicate-operation counters, the real speed-compare gates) and
 // asserts every operative clause of its master sentence on the recorded/measured output.
 // Grammar: exactly one driving it() per row.
-import { it, after } from 'node:test';
+import { it, after } from '../nodeTestCompat.mjs';
 import * as H from './helpers-lane4.js';
 
 const { must, assertSentence, rowTitle, SENTENCES, expectRowIdentity, expectGapTie } = H;

@@ -1,7 +1,7 @@
 // lane3-measure-a.test.js — b43 LANE 3 (class=measure), deep-pool rows 1-10 in lane order.
 // Every driving it() runs the real entry points for its row (speed-compare gates, native prebuilds
 // + parity harness, test-batches machinery) and asserts the measured/logged outcomes.
-import { it, after } from 'node:test';
+import { it, after } from '../nodeTestCompat.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';

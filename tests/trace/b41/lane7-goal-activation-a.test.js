@@ -3,7 +3,7 @@
 // Each row drives the REAL mission goal runtime in its own child process (temp project root +
 // temp HOME), then asserts every clause of the master sentence on the measured/recorded output.
 // Runs under the plain node test runner (node --test); not vitest.
-import { describe, it, afterEach } from 'node:test';
+import { describe, it, afterEach } from '../nodeTestCompat.mjs';
 import assert from 'node:assert/strict';
 import {
   SENTENCES, rowTitle, assertSentence, teardownLane7Drives, writeArtifact,

@@ -5,9 +5,8 @@
 // runner as the measured suite under /usr/bin/time.
 // Numbers come from helpers-lane6.js (real child processes, real scripts, no invented metrics).
 //
-// Runner-detection guard: under vitest discovery (`vitest list`) this module registers nothing;
-// `node --test` sets NODE_TEST_CONTEXT and registers everything below.
-import { after, describe, it } from 'node:test';
+// Suites register only under a test runner (../nodeTestCompat.mjs).
+import { after, describe, it, registering } from '../nodeTestCompat.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
@@ -26,8 +25,8 @@ import { evidenceOut } from '../evidenceOut.mjs';
 
 const readArtifact = (item) => JSON.parse(fs.readFileSync(evidenceOut(path.join(ROOT, EVIDENCE_DIR, `v5-batch45-lane6-${item.replace(':', '-')}.json`)), 'utf8'));
 
-if (process.env.NODE_TEST_CONTEXT === undefined) {
-  // collection-only import (vitest list during audit discovery) — register nothing here
+if (!registering) {
+  // not running under a test runner — register nothing here
 } else {
   describe('b45 lane6 B — hot-path profile + final Lean acceptance + test-suite/memory feedback', () => {
     after(() => { teardownLane6Drives(); });

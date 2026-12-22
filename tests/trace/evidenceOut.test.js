@@ -94,3 +94,18 @@ describe('trace tests do not write tracked evidence directly', () => {
     expect(found).toEqual([]);
   });
 });
+
+// The suite runs on vitest, which reports "No test suite found" for a node:test file.
+// tests/handoff is excluded from vitest (own node --test runner); tests/fixtures are inputs.
+describe('test files do not import node:test', () => {
+  it('finds none in tests/**/*.test.js', () => {
+    const imports = /^import\b[^\n]*['"]node:test['"]|^const\b[^\n]*require\(['"]node:test['"]\)/m;
+    const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+      const p = path.join(dir, e.name);
+      const rel = path.relative(REPO_ROOT, p).split(path.sep).join('/');
+      if (e.isDirectory()) return ['node_modules', 'tests/fixtures', 'tests/handoff'].includes(rel) || e.name === 'node_modules' ? [] : walk(p);
+      return rel.endsWith('.test.js') && imports.test(fs.readFileSync(p, 'utf8')) ? [rel] : [];
+    });
+    expect(walk(path.join(REPO_ROOT, 'tests'))).toEqual([]);
+  });
+});

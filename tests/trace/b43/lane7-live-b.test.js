@@ -4,8 +4,8 @@
 // isolated temp HOME/PREFIX (telemetry status/digest/timeline/export-support over a real store +
 // goal fold, the real update route, authorized scoped fixture stores with failure injection and
 // recovery). V5-11 rows live in lane7-live-a.test.js.
-import { after } from 'node:test';
-import { it } from 'node:test';
+import { after } from '../nodeTestCompat.mjs';
+import { it } from '../nodeTestCompat.mjs';
 import {
   POOL_STAMP, SENTENCES, assertSentence, expectGapTie, expectRowIdentity, readEvidence, rowTitle,
   writeEvidence, must, semverAtLeast, teardownLane7Drives, runUkit, supportBundleManifests, validatedFixture,

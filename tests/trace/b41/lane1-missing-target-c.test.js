@@ -8,7 +8,7 @@
 // Every row writes its recorded evidence artifact into the worktree docs/release/evidence/ tree
 // (writeEvidence, content produced by THIS run's drive), re-reads it (readEvidence: exists + parses)
 // and asserts every clause of the master sentence on that recorded content.
-import { describe, it, afterEach } from 'node:test';
+import { describe, it, afterEach } from '../nodeTestCompat.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';

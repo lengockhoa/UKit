@@ -3,7 +3,7 @@
 // speed-compare gates, the npm-pack installed copy, the native-parity bench, the real
 // test-batches scheduler over pytest fixtures and the A24 worker bench — and asserts the
 // measured outcomes. No invented metrics.
-import { it } from 'node:test';
+import { it } from '../nodeTestCompat.mjs';
 import {
   SENTENCES, title, assertSentence, expectRowIdentity, expectGapTie, must, HOST_ID, sha256Hex,
   gatesDrive, packDrive, nativeDrive, batchesDrive, a24Drive, writeArtifact, sc,

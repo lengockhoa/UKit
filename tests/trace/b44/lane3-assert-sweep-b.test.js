@@ -2,7 +2,7 @@
 // keyed to the helper's SENTENCES/SHAS tables. Every drive is real — real child processes with
 // native exit codes, real mission-plan/journal state machines, real prebuilt installs, real
 // advisor surfaces, the local npm pack — never a tautology.
-import { after, it } from 'node:test';
+import { after, it } from '../nodeTestCompat.mjs';
 import {
   ROW_ITEMS, SENTENCES, rowTitle, must, ROOT, SURFACES, planDrive, solDrive, txnDrive, exitDrive,
   prebuildDrive, nativeDrive, installedPackageRoot, writeRowArtifact, sha256Hex, gitCommit,

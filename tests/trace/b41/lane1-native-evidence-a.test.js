@@ -8,7 +8,7 @@
 // fixture crates, the shipped test-batches machinery, the real mission store — WRITES the row's
 // recorded evidence artifact into the worktree docs/release/evidence/ tree with content produced by
 // THIS run's drive, and asserts every clause of the master sentence on that recorded content.
-import { describe, it, afterEach } from 'node:test';
+import { describe, it, afterEach } from '../nodeTestCompat.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';

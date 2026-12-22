@@ -7,9 +7,8 @@
 // 20 across the three lane files. 261 additionally drives the shipped native-parity harness
 // directly (comparePair + decide) on classifications derived from the real measured bench.
 //
-// Runner-detection guard: under vitest discovery (`vitest list`) this module registers nothing;
-// `node --test` sets NODE_TEST_CONTEXT and registers everything below.
-import { after, describe, it } from 'node:test';
+// Suites register only under a test runner (../nodeTestCompat.mjs).
+import { after, describe, it, registering } from '../nodeTestCompat.mjs';
 import {
   NATIVE_PARITY_URL,
   SENTENCES,
@@ -30,8 +29,8 @@ const T = {
   '270': title('270', SENTENCES['270'], 'driven: apply the cleanup to real files on disk and require the rewritten results, comparison record, manifest and continuation package to be readable and usable'),
 };
 
-if (process.env.NODE_TEST_CONTEXT === undefined) {
-  // collection-only import (vitest list during audit discovery) — register nothing here
+if (!registering) {
+  // not running under a test runner — register nothing here
 } else {
   describe('b41 lane5 C — V5-13 parity distinctions, rare config, evidence-first, re-evaluation, honesty, usability', () => {
     after(() => { teardownLane5Drives(); });

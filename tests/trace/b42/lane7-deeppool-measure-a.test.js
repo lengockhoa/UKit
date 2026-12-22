@@ -2,7 +2,7 @@
 // Drives real entry points (speed-compare gates, npm pack → installed copy children, Safe Patch
 // post-edit gate, native-parity harness); every measured number comes from the real runs in
 // helpers-lane7.js. One it(rowTitle(...)) prefix per row, keyed by the FULL item id.
-import { describe, it, afterEach } from 'node:test';
+import { describe, it, afterEach } from '../nodeTestCompat.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';

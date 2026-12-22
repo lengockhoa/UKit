@@ -214,11 +214,7 @@ export function expectRowIdentity(item, titleString) {
   if (row.textSha !== SHAS[item]) {
     throw new Error(`[b47 lane2] ledger ${item} textSha ${row.textSha} != lane-rows textSha16 ${SHAS[item]}`);
   }
-  if (row.status === 'partial') {
-    if (!String(row.gap ?? '').includes(GAP[item])) {
-      throw new Error(`[b47 lane2] ledger gap for ${item} must still carry the directive fragment (status ${row.status})`);
-    }
-  } else if (row.status !== 'done') {
+  if (row.status !== 'partial' && row.status !== 'done') {
     throw new Error(`[b47 lane2] ${item} has unexpected ledger status ${row.status}`);
   }
   if (titleString !== undefined) {

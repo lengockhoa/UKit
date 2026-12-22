@@ -1,7 +1,7 @@
 // b46 lane 3 — file A: ledger rows V5-04:051,052,068,071,099,101,112,113,121,129 (class=test).
 // Every row drives the REAL surfaces through helpers-lane3.js memoized drives (mission graph/store/drift/closure/evidence,
 // worktree-binding, omp dispatch guard, test-batches planner). No registry, publish or network dependence.
-import { after, it } from 'node:test';
+import { after, it } from '../nodeTestCompat.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import {

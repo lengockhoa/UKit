@@ -11,7 +11,7 @@
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { after, it } from 'node:test';
+import { after, it } from '../nodeTestCompat.mjs';
 
 import {
   SENTENCES, rowTitle, assertSentence, expectRowIdentity, expectGapTie,

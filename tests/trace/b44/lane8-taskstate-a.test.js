@@ -12,7 +12,7 @@
 // { timeout: 300_000 }; every operative clause asserted from the real run; one evidence artifact
 // per row (docs/release/evidence/v5-batch44-lane8-V5-11-<NNN>.json) validated byte-identical on
 // read-back. The title prefix of each row occurs exactly once across BOTH lane-8 test files.
-import { it, after } from 'node:test';
+import { it, after } from '../nodeTestCompat.mjs';
 import {
   SENTENCES, STAMP, PKG, must, sha16, semverAtLeast, assertSentence, rowTitle, expectRowIdentity,
   expectGapTie, writeEvidence, readEvidence, teardownLane8Drives,

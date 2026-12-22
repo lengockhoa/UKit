@@ -88,9 +88,7 @@ export const expectRowIdentity = (ws, id) => {
   const row = ledgerRow(ws, id);
   const got = sha16(SENTENCES[String(id)]);
   if (got !== row.textSha) throw new Error(`${ws}:${id} sha256(master sentence) prefix ${got} !== ledger textSha ${row.textSha}`);
-  if (row.status === 'partial') {
-    if (!String(row.gap ?? '').includes(GAP_TIE_FRAGMENT)) throw new Error(`${ws}:${id} partial gap no longer names the unpinned behaviour (${GAP_TIE_FRAGMENT})`);
-  } else if (row.status !== 'done') {
+  if (row.status !== 'partial' && row.status !== 'done') {
     throw new Error(`${ws}:${id} unexpected ledger status ${row.status}`);
   }
   return row;

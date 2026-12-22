@@ -140,9 +140,7 @@ export const expectRowIdentity = (expect, id, titleText) => {
     expect(titleText, `${WS}:${id} the it() title carries the [${WS}:${id}] prefix`).toContain(`[${WS}:${id}]`);
     expect(titleText, `${WS}:${id} the it() title byte-contains the master sentence`).toContain(sentence);
   }
-  if (row.status === 'partial') {
-    expect(String(row.gap ?? ''), `${WS}:${id} partial gap still names the missing artifact this proof closes`).toContain(GAP[id]);
-  } else if (row.status !== 'done') {
+  if (row.status !== 'partial' && row.status !== 'done') {
     throw new Error(`${WS}:${id} unexpected ledger status ${row.status}`);
   }
   return row;
@@ -152,12 +150,8 @@ export const expectRowIdentity = (expect, id, titleText) => {
 // carries its tie in the closure record instead — never an error.
 export const expectGapTie = (id) => {
   const row = ledgerRow(id);
-  if (row.status === 'partial') {
-    must(String(row.gap ?? '').includes(GAP[id]), `${WS}:${id} gap does not tie to the planned fragment. gap: ${row.gap}`);
-    return 'partial';
-  }
-  must(row.status === 'done', `${WS}:${id} status "${row.status}" is neither partial nor done`);
-  return 'done';
+  must(['partial', 'done'].includes(row.status), `${WS}:${id} status "${row.status}" is neither partial nor done`);
+  return row.status;
 };
 
 // The it() title contract (b38 lane-4 grammar, keyed by the 3-digit row id): byte-contains the

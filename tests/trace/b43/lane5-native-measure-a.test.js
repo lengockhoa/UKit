@@ -8,9 +8,8 @@
 // dependency · 373 material input/capability variation.
 // Numbers come from helpers-lane5.js (real child processes, real scripts, no invented metrics).
 //
-// Runner-detection guard: under vitest discovery (`vitest list`) this module registers nothing;
-// `node --test` sets NODE_TEST_CONTEXT and registers everything below.
-import { after, describe, it } from 'node:test';
+// Suites register only under a test runner (../nodeTestCompat.mjs).
+import { after, describe, it, registering } from '../nodeTestCompat.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
@@ -30,8 +29,8 @@ import { evidenceOut } from '../evidenceOut.mjs';
 const readArtifact = (id) => JSON.parse(fs.readFileSync(evidenceOut(path.join(ROOT, EVIDENCE_DIR, `v5-batch43-lane5-V5-13-${id}.json`)), 'utf8'));
 const underNativeDir = (p) => String(p).includes('.claude/ukit/native');
 
-if (process.env.NODE_TEST_CONTEXT === undefined) {
-  // collection-only import (vitest list during audit discovery) — register nothing here
+if (!registering) {
+  // not running under a test runner — register nothing here
 } else {
   describe('b43 lane5 A — V5-13 measured native replacement (reevaluation, proof, errors, A27, expectation, preserved behavior, limits, resolution, links, variation)', () => {
     after(() => { teardownLane5Drives(); });

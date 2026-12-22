@@ -4,7 +4,7 @@
 // root + temp HOME), the real canonical event/fold/journal files, the real npm pack installed
 // copy and the real mission CLI entry point, then asserts every clause on the recorded output.
 // Runs under the plain node test runner (node --test); not vitest.
-import { describe, it, afterEach } from 'node:test';
+import { describe, it, afterEach } from '../nodeTestCompat.mjs';
 import assert from 'node:assert/strict';
 import {
   SENTENCES, rowTitle, assertSentence, teardownLane7Drives, writeArtifact,

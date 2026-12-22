@@ -3,7 +3,7 @@
 // machinery lives in ./helpers-lane6.js; each it() drives the real surfaces through the memoized
 // serialized records, asserts every operative clause on the measured output, persists the row
 // evidence artifact, and re-reads it. NOT vi-discoverable (b45 pattern).
-import { describe, it, after } from 'node:test';
+import { describe, it, after, registering } from '../nodeTestCompat.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
@@ -22,7 +22,7 @@ const readArtifact = (item) => {
   return art;
 };
 
-if (process.env.NODE_TEST_CONTEXT === undefined) {} else {
+if (!registering) {} else {
   // Fire the shared drive chain eagerly (no await): this file runs in its own node --test
   // process, so starting the drives at load overlaps their cost with the runner's startup and
   // keeps every it() inside its 300s window. The catch marks the promise handled so an early

@@ -4,8 +4,8 @@
 // temp prefixes/homes, the installed CLI's telemetry/support gates, the real redaction chain, the
 // installed copy's own run-artifact resolver) and persists one evidence artifact per row stamped
 // with the observed published version. V5-11 rows live in lane7-runtime-update-a.test.js.
-import { after } from 'node:test';
-import { it } from 'node:test';
+import { after } from '../nodeTestCompat.mjs';
+import { it } from '../nodeTestCompat.mjs';
 import {
   SENTENCES, assertSentence, expectGapTie, expectRowIdentity, readEvidence, rowTitle, writeEvidence,
   must, teardownLane7Drives, emptyConsumerDrive, mutationRecoveryDrive, noDataRecheckDrive,

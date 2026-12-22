@@ -2,7 +2,7 @@
 // late results/resume/dev-only applicability/no-progress recovery + dispatch records).
 // Drives the real mission runtime (goals, controller leases, owner STOP, closure) and the
 // real dispatch-record JSONL store in temp dirs/HOMEs.
-import { it, after } from 'node:test';
+import { it, after } from '../nodeTestCompat.mjs';
 import {
   SENTENCES, rowTitle, must, teardownLane3Drives, writeRowArtifact, fsArtifactCheck,
   goalMod, stopDrive, closureDrive, recordDrive, decideDrive, gatewayDrive,

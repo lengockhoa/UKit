@@ -6,7 +6,7 @@
  * shared across rows.
  */
 
-import { it, after } from 'node:test';
+import { it, after } from '../nodeTestCompat.mjs';
 import assert from 'node:assert/strict';
 import {
   SENTENCES,

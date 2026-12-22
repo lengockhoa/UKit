@@ -9,7 +9,7 @@
  * artifacts v5-batch47-lane7-<rowid>.json.
  */
 
-import { it, after } from 'node:test';
+import { it, after } from '../nodeTestCompat.mjs';
 
 import {
   SENTENCES,

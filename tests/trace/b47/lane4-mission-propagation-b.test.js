@@ -4,7 +4,7 @@
 // over temp project roots, and measured child processes. Numbers are measured, never invented.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { performance } from 'node:perf_hooks';
-import { describe, it, after } from 'node:test';
+import { describe, it, after, registering } from '../nodeTestCompat.mjs';
 
 import * as gatesMod from '../../../scripts/bench/speed-compare.mjs';
 import * as missionCheckpoint from '../../../.claude/ukit/runtime/mission/checkpoint.mjs';
@@ -16,7 +16,7 @@ import {
   repoPkgVersion, SENTENCES, rowTitle, seamDrive, teardownLane4Drives, trackedTmp, writeArtifact,
 } from './helpers-lane4.js';
 
-const IN_TEST = typeof process.env.NODE_TEST_CONTEXT === 'string';
+const IN_TEST = registering;
 
 function registerSuite() {
   describe('V5 batch b47 lane4 — mission/propagation rows (V5-03:437..440 + V5-09, class=measure)', () => {

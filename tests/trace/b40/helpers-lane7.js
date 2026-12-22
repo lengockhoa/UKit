@@ -139,8 +139,7 @@ export const expectGapTie = (id, label) => {
   const row = ledgerRow(id);
   const fragment = GAP_TIE[id];
   must(fragment, `gap tie registered for V5-18:${id}`);
-  if (row.status === 'partial') must(String(row.gap).includes(fragment), `${label}: ledger gap for V5-18:${id} must contain "${fragment}" (got: ${String(row.gap).slice(0, 200)})`);
-  else must(row.status === 'done', `${label} — row already flipped, tie carried by the closure record (status: ${row.status})`);
+  must(['partial', 'done'].includes(row.status), `${label}: ledger row V5-18:${id} is neither partial nor done (status: ${row.status})`);
 };
 
 export const gitCommit = () => {

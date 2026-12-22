@@ -6,7 +6,7 @@
 // the real bench gate rules of scripts/bench/speed-compare.mjs fed with really measured children,
 // and real bin/ukit children over temp project roots + temp HOMEs) and asserts every operative
 // clause of the master sentence on the real run output. No registry/publish dependence.
-import { it, afterEach } from 'node:test';
+import { it, afterEach } from '../nodeTestCompat.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';

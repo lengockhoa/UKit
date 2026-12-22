@@ -6,7 +6,7 @@
  * owns EXACTLY ONE driving it(); drives are memoized and shared.
  */
 
-import { it, after } from 'node:test';
+import { it, after } from '../nodeTestCompat.mjs';
 import assert from 'node:assert/strict';
 import {
   SENTENCES,

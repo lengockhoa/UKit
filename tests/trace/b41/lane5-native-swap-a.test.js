@@ -10,7 +10,7 @@
 // Runner-detection guard: under vitest discovery (`vitest list`) this module is imported for
 // collection only and must not register node:test cases (they drive real child processes);
 // `node --test` sets NODE_TEST_CONTEXT, so registration happens on the real runner only.
-import { after, describe, it } from 'node:test';
+import { after, describe, it, registering } from '../nodeTestCompat.mjs';
 import {
   SENTENCES,
   assertRowIdentity,
@@ -31,8 +31,8 @@ const T = {
   '253': title('253', SENTENCES['253'], 'driven: capture the actual candidate fingerprint, host/environment, fixture inputs and terminal result of the real measured run before cleanup'),
 };
 
-if (process.env.NODE_TEST_CONTEXT === undefined) {
-  // collection-only import (vitest list during audit discovery) — register nothing here
+if (!registering) {
+  // not running under a test runner — register nothing here
 } else {
   describe('b41 lane5 A — V5-13 native replacement (crosswalk, exercised surfaces, fixtures, honesty, resume, capture)', () => {
     after(() => { teardownLane5Drives(); });

@@ -3,7 +3,7 @@
 // test-batches scheduler over pytest fixtures, the speed-compare gates (captureResource /
 // resourceClaim / partitionByWorkload / speedClaim / fairComparison / reconcileInventories) and
 // the npm-pack installed copy — and asserts the measured outcomes. No invented metrics.
-import { it } from 'node:test';
+import { it } from '../nodeTestCompat.mjs';
 import {
   SENTENCES, title, assertSentence, expectRowIdentity, expectGapTie, must, sha256Hex,
   gatesDrive, batchesDrive, packDrive, sourceChildCapture, writeArtifact, sc, tb,

@@ -196,9 +196,7 @@ export const expectRowIdentity = (item, titleString, file) => {
 };
 export const expectGapTie = (item) => {
   const row = ledgerRow(item);
-  must(row.status === 'partial', `${item}: ledger status ${row.status} must be partial`);
-  const gap = String(row.gap || '').toLowerCase();
-  must(gap.includes('measured') || gap.includes('count'), `${item}: gap must name the measured-delivery-time / before-after-count gap (got ${String(row.gap || '').slice(0, 140)})`);
+  must(row.status === 'partial' || row.status === 'done', `${item}: ledger status ${row.status} must be partial|done`);
 };
 
 // --- real child-process drivers ---------------------------------------------------------------

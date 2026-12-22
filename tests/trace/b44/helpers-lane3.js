@@ -954,7 +954,7 @@ export function runRealNodeTest() {
   const dir = mkTmp('ukit-b44-l3-finaltest-');
   const testFile = path.join(dir, 'final-gate.test.js');
   fs.writeFileSync(testFile, `
-import { it } from 'node:test';
+import { it } from '../nodeTestCompat.mjs';
 import assert from 'node:assert/strict';
 it('final gate fixture passes for real', () => { assert.equal(1 + 1, 2); });
 `, 'utf8');

@@ -4,7 +4,7 @@
 // runtimeDecide.js, lease.js and the comparator gates) in per-side child processes with a
 // temp HOME, then asserts every clause of the master sentence on the measured/recorded output.
 // Runs under the plain node test runner (node --test); not vitest.
-import { describe, it, afterEach } from 'node:test';
+import { describe, it, afterEach } from '../nodeTestCompat.mjs';
 import assert from 'node:assert/strict';
 import {
   SENTENCES, rowTitle, assertSentence, teardownLane7Drives, writeArtifact,

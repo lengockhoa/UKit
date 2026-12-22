@@ -5,7 +5,7 @@
 // loader + real native binary ops, real temp package roots built through the repo's own schema)
 // and asserts every operative clause of the master sentence on the real run output.
 // No registry/publish dependence.
-import { it, afterEach } from 'node:test';
+import { it, afterEach } from '../nodeTestCompat.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';

@@ -7,9 +7,8 @@
 // workload · 287 time to verified result vs meaningful baseline.
 // Numbers come from helpers-lane5.js (real child processes, real scripts, no invented metrics).
 //
-// Runner-detection guard: under vitest discovery (`vitest list`) this module registers nothing;
-// `node --test` sets NODE_TEST_CONTEXT and registers everything below.
-import { after, describe, it } from 'node:test';
+// Suites register only under a test runner (../nodeTestCompat.mjs).
+import { after, describe, it, registering } from '../nodeTestCompat.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
@@ -28,8 +27,8 @@ import { evidenceOut } from '../evidenceOut.mjs';
 
 const readArtifact = (id) => JSON.parse(fs.readFileSync(evidenceOut(path.join(ROOT, EVIDENCE_DIR, `v5-batch42-lane5-V5-15-${id}.json`)), 'utf8'));
 
-if (process.env.NODE_TEST_CONTEXT === undefined) {
-  // collection-only import (vitest list during audit discovery) — register nothing here
+if (!registering) {
+  // not running under a test runner — register nothing here
 } else {
   describe('b42 lane5 B — V5-15 measured speed control (dependencies, selection, reuse, scope, parity, VN report, binding counts, verified result)', () => {
     after(() => { teardownLane5Drives(); });
