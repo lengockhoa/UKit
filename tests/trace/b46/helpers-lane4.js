@@ -788,9 +788,9 @@ export const seamDrive = memoizeAsync(async () => {
   must(optGateBlocked.allowed === false && optGateBlocked.missing.join(' ').includes('decide-model-path'), 'gate refuses an unobserved bottleneck');
 
   // intended vs observed gateway requests. Sites: 1 initial model decide + 1 warm-up loop +
-  // 3 model sample loops + 3 rerun loops + 1 integrated loop + 1 targeted decide + 2 x 200 counted passes.
+  // 3 model sample loops + 3 loops per rerun attempt + 1 integrated loop + 1 targeted decide + 2 x 200 counted passes.
   // Zero requests from: known pass-through, unregistered keys, null items (probe-verified).
-  const intendedModelItems = 2 + 8 * MODEL_LOOP_ITERS + 2 * 200;
+  const intendedModelItems = 2 + (5 + 3 * rep.attempts) * MODEL_LOOP_ITERS + 2 * 200;
   must(counters.requestBatch === intendedModelItems, `intended vs observed gateway requests: intended ${intendedModelItems}, observed ${counters.requestBatch}`);
   must(counters.duplicateKeyViolations === 0 && counters.payloads.every((p) => new Set(p.decisionKeys).size === p.decisionKeys.length), 'no duplicate decision keys within any sampled request');
   must(counters.payloads.length === counters.payloadSampleCap && counters.payloadBytes.every((n) => n > 0), 'gateway payload sizes measured across a bounded 64-request sample');

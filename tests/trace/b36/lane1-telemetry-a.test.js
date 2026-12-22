@@ -1,3 +1,4 @@
+// @test-serial: it asserts a wall-clock limit of a few hundred ms
 // @test-size small
 // Batch 36 lane 1, file A — in-process mission/timeline rows (V5-19): 002, 044, 049, 181, 190.
 // All drives hit the real runtime entry points (goal.mjs, plan.mjs, journal.mjs, hook-span.mjs,

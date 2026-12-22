@@ -57,6 +57,23 @@ describe('safe-patch concurrent writers', () => {
     expect(fs.readFileSync(f, 'utf8')).toBe('alpha B\ngamma delta\n');
   }, 30000);
 
+  it('independent patches on one file in one process take turns, also when one starts while another is writing', async () => {
+    const { applySafePatch } = await import(SCRIPT);
+    const d = mk();
+    const f = path.join(d, 'p.txt');
+    fs.writeFileSync(f, 'k0 old\nk1 old\nk2 old\nk3 old\n');
+    let inside; const entered = new Promise((r) => { inside = r; });
+    let release; const gate = new Promise((r) => { release = r; });
+    const patch = (i, extra = {}) => applySafePatch({ projectRoot: d, filePath: 'p.txt', anchor: `k${i}`, oldString: `k${i} old`, newString: `k${i} new`, ...extra });
+    const first = patch(0, { beforeCommit: async () => { inside(); await gate; } });
+    await entered; // the first patch now holds the file
+    const rest = [1, 2, 3].map((i) => patch(i));
+    setTimeout(release, 50);
+    const done = await Promise.all([first, ...rest]);
+    expect(done.map((r) => r.status)).toEqual(Array(4).fill('patched'));
+    expect(fs.readFileSync(f, 'utf8')).toBe('k0 new\nk1 new\nk2 new\nk3 new\n');
+  }, 30000);
+
   it('a refused patch leaves the file byte-identical and releases the lock', async () => {
     const d = mk();
     const f = path.join(d, 'a.txt');
