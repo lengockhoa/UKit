@@ -14,7 +14,7 @@ const KEY = ['sk', 'ant', 'api03', 'Q7'.repeat(16)].join('-'); // a known key fo
 const PLAIN = ['hunter', 'canary', '"91"'].join('-'); // no format at all: only its variable name says it is a secret
 const LOCALE = ['locale', 'canary', '4711'].join('-'); // LANG takes part in the cache key
 const mark = (f) => `node -e "require('fs').writeFileSync('.home/${f}','1')"`;
-const T = (i, name, body) => `import { it, expect } from 'vitest';\nimport fs from 'node:fs';\n${i}\nit(${JSON.stringify(name)}, () => { ${body} });\n`;
+const T = (i, name, body) => `import { it, expect } from 'vitest';\nimport fs from 'node:fs';\n${i}\nit(${JSON.stringify(name)}, async () => { ${body} });\n`;
 const FILES = {
   'package.json': `${JSON.stringify({ name: 'hostile', version: '1.0.0', type: 'module', scripts: Object.fromEntries(['pretest', 'test', 'posttest', 'prepare', 'preinstall', 'postinstall'].map((s) => [s, mark(`script-${s}`)])) }, null, 2)}\n`,
   '.gitignore': 'node_modules\n.cache\n.ukit\n.home\n', 'vitest.config.js': "export default { test: { include: ['tests/**/*.test.js'], cache: false } };\n",
@@ -117,12 +117,14 @@ describe('UVE part 2: hostile project, tampered cache, secrets', () => {
     const leak = "const m = 'login refused for ' + process.env.SHOP_PASSWORD + ' and ' + process.env.DEPLOY_ID; console.log(m); console.error(m);";
     p.write('tests/leak.test.js', T('', 'login', `${leak} throw new Error(m);`));
     p.write('tests/load.test.js', `import { it } from 'vitest';\n${leak}\nit('never', () => {});\nthrow new Error(m);\n`);
-    p.write('tests/crash.test.js', T('', 'crash', `${leak} process.kill(process.ppid, 'SIGKILL');`));
+    p.write('tests/crash.test.js', T('', 'crash', `${leak} fs.writeSync(2, m); await new Promise((r) => setTimeout(r, 1500)); process.kill(process.ppid, 'SIGKILL');`));
     const x = await p.cli(['run', '--batch-files', '1'], { SHOP_PASSWORD: PLAIN, DEPLOY_ID: KEY });
     expect(x.json.verdict).not.toBe('PASS');
     expect(x.json.failedIds.join()).toContain('tests/leak.test.js');
     for (const v of [KEY, PLAIN, LOCALE]) { expect(holding(v)).toEqual([]); expect(x.stdout + x.stderr).not.toContain(v); }
     const runs = p.abs('.ukit/storage/test-batches/runs');
+    const logs = fs.readdirSync(runs, { recursive: true }).filter((f) => /output\.log$/.test(String(f))).map((f) => fs.readFileSync(path.join(runs, String(f)), 'utf8'));
+    expect(logs.filter((t) => t.includes('login refused for [REDACTED:SHOP_PASSWORD]')).length).toBeGreaterThan(0); // the crashed batch leaves only its log
     const kept = fs.readdirSync(runs, { recursive: true }).filter((f) => /report\.json$/.test(String(f))).map((f) => fs.readFileSync(path.join(runs, String(f)), 'utf8'));
     for (const text of kept) expect(() => JSON.parse(text)).not.toThrow();
     expect(kept.join()).toContain('login refused for [REDACTED:SHOP_PASSWORD] and [REDACTED'); // the message itself was kept
