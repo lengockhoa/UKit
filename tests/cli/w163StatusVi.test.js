@@ -41,6 +41,7 @@ describe('V5-05 Vietnamese routing report', () => {
     expect(p).toEqual({ expected: 7, valid: 7, missing: [], invalid: [], duplicates: [] });
     expect(CANONICAL_PRESETS).toHaveLength(7);
     expect(await vi_()).toContain('Preset: 7/7 hợp lệ, không trùng lặp');
+    expect(formatStatusReport(await buildStatusReport(tmp)).join('\n')).not.toMatch(/^Presets/m);
   });
 
   // V5-05 #489
@@ -56,6 +57,8 @@ describe('V5-05 Vietnamese routing report', () => {
     expect(p.valid).toBe(5);
     const text = await vi_();
     expect(text).toContain('Preset: 5/7 hợp lệ; thiếu bug-debugger, sai định dạng feature-implementer, trùng code-reviewer');
+    // The ordinary English report names the same problems and the files that compete for the name.
+    expect(formatStatusReport(await buildStatusReport(tmp)).join('\n')).toContain('5/7 valid; missing bug-debugger; invalid feature-implementer; duplicate code-reviewer (code-reviewer.md, feature-implementer.md)');
   });
 
   it('custom agents are ignored and quoted names are accepted', async () => {
