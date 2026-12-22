@@ -102,6 +102,7 @@ describe('UVE part 2: the cost of starting the framework and of finding tests', 
     expect(c.discovery.ms).toBeGreaterThanOrEqual(WAIT);
     expect(c.report.elapsedMs).toBeGreaterThanOrEqual(c.discovery.ms + WAIT);
     expect(c.report.elapsedMs).toBeLessThanOrEqual(r.changed.wall);
+    expect(r.changed.wall - c.report.elapsedMs).toBeLessThan(c.discovery.ms); // only the start of node itself is outside
     const baseline = JSON.parse(p.read('.ukit/storage/uve/full-run-baseline.json')); // what later savings are measured against
     expect(baseline.durationMs).toBe(c.report.elapsedMs);
   });
