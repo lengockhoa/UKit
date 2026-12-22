@@ -15,6 +15,8 @@ import { fileURLToPath } from 'node:url';
 import { rank } from './uve-rank.mjs';
 import { nativeImpact } from './lib/native.mjs';
 import { SPAWN_SPECS, isTestPath } from './lib/impact.mjs';
+import { projectFiles } from './uve-candidate.mjs';
+import { commonInputs, evidenceContracts, externalInputs } from './uve-evidence-inputs.mjs';
 
 export const UVE_SCHEMA = 1;
 export const STATUSES = Object.freeze(['executed', 'cached', 'unaffected', 'required']);
@@ -23,6 +25,7 @@ const RESOLVE_EXT = ['.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx', '.json'];
 // Env NAMES (never values) that may influence a test result; only allow-listed names that are set enter the key.
 export const ENV_ALLOWLIST = Object.freeze(['CI', 'NODE_ENV', 'NODE_OPTIONS', 'TZ', 'LANG', 'LC_ALL', 'UKIT_BLOCK_BREAKER']);
 export const DEFAULT_EVIDENCE_MAX = 20000;
+export const EVIDENCE_MAX_AGE_MS = 30 * 86_400_000; // what no fingerprint sees (OS patches, drift) bounds how long a pass may be reused
 const SELF = fileURLToPath(import.meta.url);
 
 const toPosix = (p) => String(p).split(path.sep).join('/').replace(/\\/g, '/');
@@ -80,6 +83,7 @@ export function buildGraph(root, index) {
   const rev = new Map();
   const unresolved = new Map();
   const nodes = new Set();
+  const packages = new Map(); // file -> its non-relative import specifiers
   const add = (m, k, v) => { let s = m.get(k); if (!s) m.set(k, s = new Set()); s.add(v); };
   const memo = new Map();
   const resolve = (from, spec) => {
@@ -95,6 +99,7 @@ export function buildGraph(root, index) {
   };
   for (const e of index.imports) {
     nodes.add(e.from);
+    if (typeof e.to === 'string' && !e.to.startsWith('.')) add(packages, e.from, e.to);
     if (typeof e.to !== 'string' || !e.to.startsWith('.')) continue; // builtins / packages: covered by lockfile + node-version inputs
     const to = resolve(e.from, e.to);
     if (!to) { add(unresolved, e.from, e.to); continue; }
@@ -103,7 +108,8 @@ export function buildGraph(root, index) {
     add(rev, to, e.from);
   }
   for (const f of index.files) if (CODE_EXT.has(path.extname(f.filePath))) nodes.add(f.filePath);
-  return { fwd, rev, unresolved, nodes, known };
+  const indexedSha = new Map(index.files.map((f) => [f.filePath, f.sha256]));
+  return { fwd, rev, unresolved, nodes, known, packages, indexedSha };
 }
 
 export function forwardClosure(graph, start) {
@@ -173,7 +179,11 @@ export function createHasher(root) {
     memo.set(key, h);
     return h;
   };
-  return { file, dir };
+  const texts = new Map();
+  const text = (rel) => { if (!texts.has(rel)) texts.set(rel, readText(path.join(root, rel))); return texts.get(rel); };
+  let files = null;
+  const list = () => (files ??= projectFiles(root));
+  return { root, file, dir, text, list };
 }
 
 export function sharedInputs(root, hasher, runner = {}) {
@@ -181,7 +191,7 @@ export function sharedInputs(root, hasher, runner = {}) {
   const lock = ['yarn.lock', 'package-lock.json', 'pnpm-lock.yaml'].map((f) => `${f}:${hasher.file(f)}`);
   const pkg = readJson(path.join(root, 'package.json'));
   return {
-    schema: UVE_SCHEMA, runner: `${runner.name ?? 'vitest'}@${runner.version ?? 'unknown'}`,
+    schema: UVE_SCHEMA, common: commonInputs(root, hasher, runner), target: prebuildKey(), contracts: evidenceContracts(root), runner: `${runner.name ?? 'vitest'}@${runner.version ?? 'unknown'}`,
     config: sha256(cfg.join('|')), lockfile: sha256(lock.join('|')), packageJson: hasher.file('package.json'), packageName: pkg?.name ?? null,
     fixtures: sha256([hasher.dir('tests/fixtures'), hasher.dir('tests/helpers'), hasher.file('tests/helpers.js')].join('|')),
     env: envFingerprint(), envNames: ENV_ALLOWLIST.filter((n) => process.env[n] !== undefined).sort(),
@@ -196,22 +206,44 @@ export function projectId(root) {
   return sha256(`${toPosix(real)}\0${readJson(path.join(root, 'package.json'))?.name ?? ''}`).slice(0, 24);
 }
 
-// Null when the test's closure cannot be hashed completely (unresolved import or unreadable file): never cached.
-export function evidenceKey(testFile, graph, hasher, shared) {
-  if (!graph.nodes.has(testFile) && !hasher.file(testFile)) return null;
+/**
+ * The exact fingerprint of one test: { key, reason, parts }. A non-null reason means its passes are never reused: the closure
+ * cannot be hashed completely (then key is null too), or the test depends on state no fingerprint covers. parts holds digests only (environment values as keyed digests), to explain hits and misses.
+ */
+export function evidenceFingerprint(testFile, graph, hasher, shared) {
+  const none = (reason) => ({ key: null, reason, parts: null });
+  if (!graph.nodes.has(testFile) && !hasher.file(testFile)) return none('the test file cannot be read');
   const closure = forwardClosure(graph, testFile);
-  const hashes = [];
+  const files = {};
+  let reason = null;
   for (const n of closure) {
-    if (graph.unresolved.has(n)) return null;
+    if (graph.unresolved.has(n)) return none(`unresolved import in ${n}: ${[...graph.unresolved.get(n)][0]}`);
     const h = hasher.file(n);
-    if (h == null) return null;
-    hashes.push(h);
+    if (h == null) return none(`${n} cannot be read`);
+    // Edges came from the indexed text: a file edited since then may import something the closure does not know about.
+    if (graph.indexedSha?.get(n) && graph.indexedSha.get(n) !== h) reason ??= `${n} changed after it was indexed`;
+    if (hasNonLiteralLoad(hasher.text(n) ?? '')) reason ??= `non-literal dynamic load in ${n}`;
+    files[n] = h;
   }
-  if (!closure.has(testFile)) hashes.push(hasher.file(testFile) ?? '');
   const own = hasher.file(testFile);
-  if (own == null) return null;
-  return sha256(canonical({ test: own, closure: hashes.sort(), shared }));
+  if (own == null) return none('the test file cannot be read');
+  const contract = shared.contracts?.[testFile] ?? null;
+  const ext = externalInputs(hasher.root, testFile, closure, { hasher, packages: graph.packages, contract });
+  if (!ext.ok) reason ??= ext.reason;
+  const { contracts, common, envValues, ...rest } = shared; // eslint-disable-line no-unused-vars
+  const env = Object.fromEntries([...new Set([...Object.keys(envValues ?? {}), ...ext.env])].sort().map((n) => [n, process.env[n] === undefined ? null : sha256(`${n}\0${process.env[n]}`)]));
+  const sources = { ...ext.sources, ...files };
+  const key = sha256(canonical({ test: testFile, own, sources, packages: ext.packages, inputs: ext.inputs, contract, env, common, shared: rest }));
+  const secret = readIntegrityKey();
+  const short = (v) => sha256(canonical(v ?? null)).slice(0, 16);
+  const each = (label, m) => Object.fromEntries(Object.entries(m ?? {}).map(([k, v]) => [`${label} ${k}`, short(v)]));
+  const parts = { ...each('source', sources), ...each('package', ext.packages), ...each('declared input', ext.inputs), 'external contract': short(contract),
+    ...(secret ? Object.fromEntries(Object.entries(env).map(([n, v]) => [`environment ${n}`, v === null ? 'unset' : crypto.createHmac('sha256', secret).update(v).digest('hex').slice(0, 16)])) : {}),
+    ...each('config', common?.config), ...each('dependency manifest', common?.manifests), 'shared fixtures': short([common?.fixtures, rest.fixtures]), 'generated data': short(common?.generated),
+    ...each('toolchain', common?.toolchain), platform: short([common?.platform, rest.target, rest.env]), 'verification policy': short(common?.policy), runner: short(rest.runner) };
+  return { key, reason, parts };
 }
+export const evidenceKey = (testFile, graph, hasher, shared) => evidenceFingerprint(testFile, graph, hasher, shared).key;
 
 // ---------------------------------------------------------------- content-addressed evidence store
 
@@ -266,15 +298,40 @@ export function stateDirSafe(root, dir) {
   } catch { return false; }
 }
 
+// Whole-file replacement: a reader sees the old text or the new one, and an interrupted write leaves only a temp file.
+function writeAtomic(target, text) {
+  const tmp = `${target}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`;
+  try { fs.writeFileSync(tmp, text); fs.renameSync(tmp, target); } catch (e) { try { fs.rmSync(tmp, { force: true }); } catch { /* swept later */ } throw e; }
+}
+
+// Last recorded pass per test file. Explains a miss ("these inputs changed"); it is never a reason to reuse anything.
+const latestDir = (root) => path.join(root, '.ukit', 'storage', 'uve', 'latest');
+const latestPath = (root, testFile) => path.join(latestDir(root), `${sha256(testFile).slice(0, 32)}.json`);
+
+/** Why a test has no reusable evidence: the inputs that changed since its last recorded pass, or what is wrong with the evidence. */
+export function explainMiss(root, testFile, fingerprint, reason = 'absent') {
+  if (!fingerprint?.key || fingerprint.reason) return `not reusable: ${fingerprint?.reason ?? 'its inputs cannot be fingerprinted'}`;
+  if (reason === 'expired') return `evidence expired: older than ${Math.round(EVIDENCE_MAX_AGE_MS / 86_400_000)} days`;
+  if (reason !== 'absent') return `evidence rejected: ${reason}`;
+  const last = stateDirSafe(root, latestDir(root)) ? readJson(latestPath(root, testFile)) : null;
+  if (last?.testFile !== testFile || !last.parts || typeof last.parts !== 'object') return 'no evidence: no earlier pass of this test is recorded';
+  if (last.key === fingerprint.key) return `evidence missing: the record of run ${last.runId} was deleted or pruned`;
+  const names = [...new Set([...Object.keys(last.parts), ...Object.keys(fingerprint.parts)])].filter((k) => last.parts[k] !== fingerprint.parts[k]).sort();
+  return `inputs changed since run ${last.runId}: ${names.slice(0, 8).join(', ') || 'unlisted input'}${names.length > 8 ? ` and ${names.length - 8} more` : ''}`;
+}
+
+/** The exact match and every validity requirement the reused record met. */
+export function explainHit(record, parts) {
+  const kinds = {}; for (const k of Object.keys(parts ?? {})) { const c = k.replace(/ [^ ]*$/, (m) => (/^(?:source|package|declared input|environment|config|dependency manifest|toolchain) /.test(k) ? '' : m)); kinds[c] = (kinds[c] ?? 0) + 1; }
+  return `fingerprint ${record.key} matches run ${record.receipt.runId} (${record.receipt.resultCount} result(s), recorded ${record.createdAt}) on ${Object.entries(kinds).map(([k, n]) => (n > 1 ? `${n} x ${k}` : k)).join(', ')}; valid: signed by this install, schema ${record.schema}, this project, passing complete receipt, exit 0, not older than ${Math.round(EVIDENCE_MAX_AGE_MS / 86_400_000)} days`;
+}
+
 export function writeEvidence(root, rec) {
   const dir = evidenceDir(root);
   if (!KEY_RE.test(String(rec?.key ?? '')) || !stateDirSafe(root, dir)) throw new Error('uve evidence: unsafe key or store location');
   fs.mkdirSync(dir, { recursive: true });
   const full = { ...rec, integrity: integrityOf(rec) };
-  const target = path.join(dir, `${rec.key}.json`);
-  const tmp = `${target}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`;
-  fs.writeFileSync(tmp, `${JSON.stringify(full)}\n`);
-  fs.renameSync(tmp, target);
+  writeAtomic(path.join(dir, `${rec.key}.json`), `${JSON.stringify(full)}\n`);
   return full;
 }
 
@@ -296,6 +353,7 @@ export function readEvidence(root, key, { log = null } = {}) {
   const r = rec.receipt;
   if (!r || typeof r !== 'object' || !r.runId || r.exitCode !== 0 || !(r.resultCount >= 1) || r.partial === true) return reject('receipt-missing-or-partial');
   if (r.projectId !== projectId(root)) return reject('other-project');
+  if (Date.now() - Date.parse(rec.createdAt) > EVIDENCE_MAX_AGE_MS) return reject('expired');
   try { const now = new Date(); fs.utimesSync(file, now, now); } catch { /* LRU touch is best effort */ }
   return { ok: true, record: rec };
 }
@@ -304,7 +362,10 @@ export function pruneEvidence(root, max = DEFAULT_EVIDENCE_MAX) {
   const dir = evidenceDir(root);
   if (!stateDirSafe(root, dir)) return 0;
   let names = [];
-  try { names = fs.readdirSync(dir).filter((n) => n.endsWith('.json')); } catch { return 0; }
+  try { names = fs.readdirSync(dir); } catch { return 0; }
+  // Temp files of writers that died mid-write; a live writer renames its own within moments.
+  for (const n of names) if (n.endsWith('.tmp')) { try { if (Date.now() - fs.statSync(path.join(dir, n)).mtimeMs > 3_600_000) fs.unlinkSync(path.join(dir, n)); } catch { /* gone */ } }
+  names = names.filter((n) => n.endsWith('.json'));
   if (names.length <= max) return 0;
   const aged = names.map((n) => { let m = 0; try { m = fs.statSync(path.join(dir, n)).mtimeMs; } catch { /* gone */ } return [n, m]; }).sort((a, b) => a[1] - b[1]);
   const drop = aged.slice(0, names.length - max);
@@ -737,20 +798,21 @@ export function buildPlan({ root, universe, changed, base = 'HEAD', head = null,
   const shared = sharedInputs(root, hasher, runner);
   const files = {};
   for (const f of universe) {
-    if (!indexed.has(f)) { files[f] = { status: 'required', reasons: ['not-in-index (discovered by runner, unknown to the index)'] }; continue; }
-    if (directTests.has(f)) { files[f] = { status: 'required', reasons: [directTests.get(f)] }; continue; }
+    if (!indexed.has(f)) { files[f] = { status: 'required', reasons: ['not-in-index (discovered by runner, unknown to the index)'], evidence: 'not reusable: its imports are unknown until the index covers it' }; continue; }
+    if (directTests.has(f)) { files[f] = { status: 'required', reasons: [directTests.get(f)], evidence: `not reusable: ${directTests.get(f)}` }; continue; }
     if (parent.has(f)) {
       const chain = chainOf(f);
       const seed = chain[chain.length - 1];
       const why = chain.length === 1 ? `is itself: ${seeds.get(seed)}` : `imports (transitively) ${seed}: ${chain.join(' -> ')}; ${seeds.get(seed)}`;
-      const key = evidenceKey(f, graph, hasher, shared);
+      const print = evidenceFingerprint(f, graph, hasher, shared);
+      const { key } = print;
       // The evidence key hashes only the import closure: a link through text/dynamic/unresolved/tests-map seeds is invisible to it.
       const stripSpec = (t) => t.replace(/(from\s*|import\s*\(?\s*|require\s*\(\s*)(['"`])[^'"`\n]*\2/g, '');
       const nonClosure = [...forwardClosure(graph, f)].find((n) => seeds.has(n) && !seedsReal.includes(n)
         && !(seeds.get(n).startsWith('references "') && ![...bases.values()].some((b) => stripSpec(text(n)).includes(b)))); // a basename seen only inside import specifiers is a plain closure edge
-      if (nonClosure) { files[f] = { status: 'required', reasons: [`${why}; not cacheable: linked via non-import-closure seed (${seeds.get(nonClosure)})`], key }; continue; }
-      const ev = key ? readEvidence(root, key, { log: evidenceLog }) : { ok: false };
-      files[f] = ev.ok ? { status: 'cached', reasons: [`valid evidence ${key.slice(0, 12)} (run ${ev.record.receipt.runId})`, why], key } : { status: 'required', reasons: [why], key };
+      if (nonClosure) { files[f] = { status: 'required', reasons: [`${why}; not cacheable: linked via non-import-closure seed (${seeds.get(nonClosure)})`], key, evidence: `not reusable: ${seeds.get(nonClosure)}` }; continue; }
+      const ev = key && !print.reason ? readEvidence(root, key, { log: evidenceLog }) : { ok: false, reason: 'absent' };
+      files[f] = ev.ok ? { status: 'cached', reasons: [`valid evidence ${key.slice(0, 12)} (run ${ev.record.receipt.runId})`, why], key, evidence: explainHit(ev.record, print.parts) } : { status: 'required', reasons: [why], key, evidence: explainMiss(root, f, print, ev.reason) };
       continue;
     }
     files[f] = unaffected(f, `no import path to changed file(s) ${seedsReal.join(', ') || '(only leaf tests changed)'}; no text/dynamic/unresolved link`);
@@ -912,20 +974,23 @@ export function recordEvidence(root, plan, summary, passedFiles, { runner = {}, 
   const hasher = createHasher(root);
   const shared = sharedInputs(root, hasher, runner);
   const pid = projectId(root);
+  try { ensureIntegrityKey(); } catch { /* an unwritable home records nothing below */ }
   let written = 0;
   const invalidated = [];
   for (const f of passedFiles) {
     const fr = summary.fileResults?.[f];
     if (!fileOk(fr)) continue; // only a complete, passing, non-empty result is ever evidence
-    const key = evidenceKey(f, graph, hasher, shared);
+    const { key, parts, reason } = evidenceFingerprint(f, graph, hasher, shared);
     if (!key) continue;
     // Mid-run invalidation: inputs re-hashed now must equal the plan-time key, else the tree moved under the run.
     const planned = plan?.files?.[f]?.key;
     if (planned !== undefined && planned !== key) { invalidated.push(f); continue; }
     if (plan?.keysFrozen && planned === undefined && plan.files?.[f]) { invalidated.push(f); continue; }
+    if (reason) continue; // a pass that proves nothing about the next run is not evidence
     try {
       writeEvidence(root, { schema: UVE_SCHEMA, key, testFile: f, result: 'pass', durationMs: fr.durationMs ?? null, candidate: plan?.candidate ?? null, createdAt: new Date().toISOString(),
       receipt: { runId: summary.runId, exitCode: fr.batchExit, resultCount: fr.count, projectId: pid, partial: false } });
+      if (stateDirSafe(root, latestDir(root))) { fs.mkdirSync(latestDir(root), { recursive: true }); writeAtomic(latestPath(root, f), `${JSON.stringify({ testFile: f, key, runId: summary.runId, parts })}\n`); }
     } catch { continue; } // unsafe store: record nothing, the file simply stays un-cached
     written += 1;
   }
@@ -934,7 +999,7 @@ export function recordEvidence(root, plan, summary, passedFiles, { runner = {}, 
     const dir = path.join(root, '.ukit', 'storage', 'uve');
     if (!stateDirSafe(root, dir)) throw new Error('unsafe');
     fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(path.join(dir, 'env.json'), `${JSON.stringify({ schema: UVE_STATE_SCHEMA, env: envFingerprint() })}\n`);
+    writeAtomic(path.join(dir, 'env.json'), `${JSON.stringify({ schema: UVE_STATE_SCHEMA, env: envFingerprint() })}\n`);
   } catch { /* best effort */ }
   return { written, skipped: passedFiles.length - written, invalidated };
 }
@@ -944,7 +1009,7 @@ export function recordEvidence(root, plan, summary, passedFiles, { runner = {}, 
 export function explainFile(plan, file) {
   const e = plan.files[file];
   if (!e) return `${file}: NOT in the discovered universe (${plan.universe} test files)`;
-  return [`${file}: ${e.status}`, ...e.reasons.map((r) => `  - ${r}`)].join('\n');
+  return [`${file}: ${e.status}`, ...e.reasons.map((r) => `  - ${r}`), ...(e.evidence ? [`  - evidence: ${e.evidence}`] : [])].join('\n');
 }
 
 export function renderPlan(plan, selection = null, { explain = null } = {}) {
@@ -964,6 +1029,6 @@ export function renderPlan(plan, selection = null, { explain = null } = {}) {
   }
   if (plan.ranker.added.length) L.push(`Ranker added ${plan.ranker.added.length} test(s)`);
   if (explain && explain !== true) L.push('', explainFile(plan, explain));
-  else if (explain === true) { L.push('', 'Per-file reasons (required/cached):'); for (const [f, v] of Object.entries(plan.files)) if (v.status !== 'unaffected') L.push(`  ${v.status} ${f}: ${v.reasons[v.reasons.length - 1]}`); }
+  else if (explain === true) { L.push('', 'Per-file reasons (required/cached):'); for (const [f, v] of Object.entries(plan.files)) if (v.status !== 'unaffected') L.push(`  ${v.status} ${f}: ${v.reasons[v.reasons.length - 1]}${v.evidence ? ` [${v.evidence}]` : ''}`); }
   return L.join('\n');
 }

@@ -1,0 +1,146 @@
+// What a stored PASS depends on, beyond the relative-import closure: outside state a test may touch, project files it reaches
+// without an import edge, the toolchain, and the verification policy itself. Pure readers: nothing here writes or runs a test.
+//
+// A test whose sources touch state UVE cannot fingerprint (network, child processes, the filesystem, clock, randomness, host)
+// is never reusable, unless the project declares why reuse is safe in .ukit/storage/test-batches.json:
+//   "evidenceContracts": { "tests/x.test.js": { "allow": { "network": "talks to the pinned stub only" },
+//                                              "externals": { "billing-api": "v3" }, "inputs": ["data/prices.json"] } }
+// The whole contract enters the fingerprint; "network" also needs a versioned `externals` entry and "filesystem" needs `inputs`.
+import fs from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+import crypto from 'node:crypto';
+import { isBuiltin } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import { DISCOVERY_RE, FIXTURE_RE, GENERATED_RE, isManifestPath, toolchainOf } from './uve-candidate.mjs';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const sha = (x) => crypto.createHash('sha256').update(x).digest('hex');
+const readJson = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } };
+
+const PROCESS_PKG = /^(?:child_process|worker_threads|cluster|execa|cross-spawn|node-pty|zx)$/;
+const NETWORK_PKG = /^(?:net|tls|dns|dns\/promises|http|https|http2|dgram|axios|undici|node-fetch|got|ky|superagent|supertest|ws|socket\.io-client|pg|mysql2?|redis|ioredis|mongodb|mongoose|kafkajs|amqplib|nodemailer|@prisma\/client|@aws-sdk\/.+|playwright|@playwright\/test|puppeteer)$/;
+const FILES_PKG = /^(?:fs|fs\/promises|fs-extra|graceful-fs|sqlite|better-sqlite3|glob|fast-glob|globby|chokidar)$/;
+const TEXT_RULES = {
+  js: [
+    ['network', /\bfetch\s*\(|\bnew\s+(?:WebSocket|EventSource|XMLHttpRequest)\b/],
+    ['clock', /\bDate\.now\b|\bnew\s+Date\s*(?:\(\s*\)|(?![\s\w(]))|\bperformance\.now\b|\bprocess\.(?:hrtime|uptime)\b/],
+    ['randomness', /\bMath\.random\b|\brandom(?:UUID|Bytes|Int)\b|\bgetRandomValues\b/],
+    ['host', /\bos\.(?:hostname|cpus|loadavg|freemem|totalmem|userInfo|homedir|networkInterfaces|uptime)\b|\bprocess\.(?:pid|ppid|memoryUsage|getuid)\b/],
+  ],
+  py: [
+    ['process', /\b(?:subprocess|multiprocessing|os\.(?:system|popen|exec\w*|spawn\w*|fork))\b/],
+    ['network', /^\s*(?:import|from)\s+(?:socket|ssl|http|urllib|requests|httpx|aiohttp|smtplib|ftplib|psycopg2?|pymysql|redis|pymongo|boto3)\b/m],
+    ['filesystem', /\bopen\s*\(|\.(?:read_text|read_bytes|iterdir|glob|rglob)\s*\(|^\s*(?:import|from)\s+(?:sqlite3|shutil|glob)\b/m],
+    ['clock', /\btime\.(?:time|monotonic|perf_counter)\w*\s*\(|\b(?:datetime|date)\.(?:now|today|utcnow)\s*\(/],
+    ['randomness', /^\s*(?:import|from)\s+(?:random|secrets|uuid)\b|\bos\.urandom\b/m],
+    ['environment', /\bos\.(?:environ|getenv)\b/],
+  ],
+  rs: [
+    ['process', /\bstd::process\b|\bCommand::new\b/],
+    ['network', /\bstd::net\b|\b(?:reqwest|hyper|tokio::net|ureq|sqlx|redis)::/],
+    ['filesystem', /\bstd::fs\b|\bfs::|\bFile::open\b/],
+    ['clock', /\b(?:SystemTime|Instant)::now\b/],
+    ['randomness', /\brand::|\bUuid::new_v4\b/],
+    ['environment', /\b(?:std::)?env::vars?\b/],
+  ],
+};
+const langOf = (f) => (/\.py$/.test(f) ? 'py' : /\.rs$/.test(f) ? 'rs' : /\.[cm]?[jt]sx?$/.test(f) ? 'js' : null);
+// Component formats carry imports the index does not follow, so their closure is not known.
+const OPAQUE_RE = /\.(?:vue|svelte|astro|mdx)$/;
+
+/** { states: [[class, detail]], envNames: [], dynamicEnv: bool } for one source text. */
+export function externalStateOf(rel, text, packages = []) {
+  const lang = langOf(rel);
+  const states = new Map(); const envNames = new Set();
+  if (!lang || text == null) return { states: [], envNames: [] };
+  for (const [cls, re] of TEXT_RULES[lang]) { const m = text.match(re); if (m && !states.has(cls)) states.set(cls, m[0].trim()); }
+  if (lang === 'js') {
+    for (const spec of packages) {
+      const name = spec.replace(/^node:/, '');
+      for (const [cls, re] of [['process', PROCESS_PKG], ['network', NETWORK_PKG], ['filesystem', FILES_PKG]]) if (re.test(name) && !states.has(cls)) states.set(cls, `imports ${spec}`);
+    }
+    // A literal environment read is an input like any other; anything else done with process.env cannot be enumerated.
+    const rest = text.replace(/\b(?:process|import\.meta)\.env(?:\.([A-Za-z_]\w*)|\[\s*(['"])([^'"]+)\2\s*\])/g, (_m, a, _q, b) => { envNames.add(a ?? b); return ''; });
+    if (/\b(?:process|import\.meta)\.env\b/.test(rest)) states.set('environment', 'reads process.env dynamically');
+    if (/\bimport\.meta\.glob\b|\bnew\s+URL\s*\([^)]*import\.meta\.url/.test(text)) states.set('filesystem', states.get('filesystem') ?? 'loads files relative to import.meta.url');
+  }
+  return { states: [...states], envNames: [...envNames].sort() };
+}
+
+const splitPackage = (spec) => (spec.startsWith('@') ? spec.split('/').slice(0, 2).join('/') : spec.split('/')[0]);
+
+/** The installed identity of a non-relative import, or why it has none. */
+export function packageInput(root, spec) {
+  if (isBuiltin(spec)) return { ok: true };
+  const name = splitPackage(spec);
+  const dir = path.join(root, 'node_modules', name);
+  if (spec.startsWith('#') || spec.startsWith('/')) return { ok: false, reason: `import "${spec}" goes through an alias the index does not resolve` };
+  let real = null; try { real = fs.realpathSync(dir); } catch { /* not installed */ }
+  if (real == null) {
+    const pkg = readJson(path.join(root, 'package.json')) ?? {};
+    const listed = ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies'].some((k) => pkg[k]?.[name]);
+    return listed ? { ok: true, name, version: 'declared' } : { ok: false, reason: `import "${spec}" is neither a project file nor an installed package` };
+  }
+  if (!real.split(path.sep).includes('node_modules')) return { ok: false, reason: `import "${spec}" is a linked workspace package` };
+  return { ok: true, name, version: readJson(path.join(real, 'package.json'))?.version ?? 'unknown' };
+}
+
+export const evidenceContracts = (root) => { const c = readJson(path.join(root, '.ukit', 'storage', 'test-batches.json'))?.evidenceContracts; return c && typeof c === 'object' && !Array.isArray(c) ? c : {}; };
+
+const POLICY_FILES = ['uve.mjs', 'uve-evidence-inputs.mjs', 'uve-candidate.mjs', 'uve-worker-protocol.mjs', 'uve-resources.mjs', 'test-batches.mjs', 'test-batches-adapters.mjs'];
+let policyMemo = null;
+/** Digest of the shipped code that selects, runs and judges tests: evidence made under other rules is not comparable. */
+export const policyFingerprint = () => (policyMemo ??= sha(POLICY_FILES.map((f) => { try { return `${f}:${sha(fs.readFileSync(path.join(HERE, f)))}`; } catch { return `${f}:missing`; } }).join('\n')));
+
+const SETUP_RE = /(?:^|\/)(?:setup|globalSetup|global-setup|test-setup|setupTests|vitest\.setup|jest\.setup)[^/]*\.[cm]?[jt]sx?$/;
+
+/** Inputs every test of the project shares, by section: { config, manifests, fixtures, generated, toolchain, platform, policy }. */
+export function commonInputs(root, hasher, runner = {}) {
+  const files = hasher.list();
+  const map = (test) => Object.fromEntries(files.filter(test).map((f) => [f, hasher.file(f)]));
+  const digest = (m) => sha(JSON.stringify(m));
+  return {
+    config: map((f) => DISCOVERY_RE.test(f) || SETUP_RE.test(f)),
+    manifests: map((f) => isManifestPath(f)),
+    fixtures: digest(map((f) => FIXTURE_RE.test(f))),
+    generated: digest(map((f) => GENERATED_RE.test(f))),
+    toolchain: toolchainOf(root, runner),
+    platform: { os: `${os.type()} ${os.release()}`, endianness: os.endianness() },
+    policy: policyFingerprint(),
+  };
+}
+
+/** Extra inputs of one test: { ok, reason?, packages, env: names, contract, inputs, sources }. */
+export function externalInputs(root, testFile, closure, { hasher, packages = new Map(), contract = null }) {
+  const out = { ok: true, packages: {}, env: [], contract: contract ?? null, inputs: {}, sources: {} };
+  const refuse = (reason) => { if (out.ok) Object.assign(out, { ok: false, reason }); }; // the first reason is reported; hashing still completes
+  const lang = langOf(testFile);
+  const scan = new Set(closure);
+  // Python and Rust imports are module paths the index does not turn into file edges: every source file of the language counts.
+  if (lang === 'py' || lang === 'rs') for (const f of hasher.list()) if (langOf(f) === lang) { scan.add(f); out.sources[f] = hasher.file(f); }
+  const env = new Set(); const states = new Map();
+  for (const f of [...scan].sort()) {
+    if (OPAQUE_RE.test(f)) refuse(`${f} is a component file whose own imports are not indexed`);
+    const specs = [...(packages.get(f) ?? [])];
+    const s = externalStateOf(f, hasher.text(f), specs);
+    for (const [cls, what] of s.states) if (!states.has(cls)) states.set(cls, `${what} in ${f}`);
+    for (const n of s.envNames) env.add(n);
+    if (langOf(f) !== 'js') continue;
+    for (const spec of specs) {
+      const p = packageInput(root, spec);
+      if (!p.ok) refuse(`${p.reason} (${f})`);
+      if (p.name) out.packages[p.name] = p.version;
+    }
+  }
+  out.env = [...env].sort();
+  for (const f of Array.isArray(contract?.inputs) ? contract.inputs : []) out.inputs[f] = hasher.file(f) ?? hasher.dir(f);
+  const versioned = contract?.externals && typeof contract.externals === 'object' && Object.values(contract.externals).some((v) => typeof v === 'string' && v.trim());
+  for (const [cls, where] of states) {
+    const why = contract?.allow?.[cls];
+    if (typeof why !== 'string' || !why.trim()) refuse(`depends on ${cls} (${where})`);
+    else if (cls === 'network' && !versioned) refuse(`network is allowed but no versioned external contract is declared (${where})`);
+    else if (cls === 'filesystem' && !Object.keys(out.inputs).length) refuse(`filesystem is allowed but no inputs are declared (${where})`);
+  }
+  return out;
+}

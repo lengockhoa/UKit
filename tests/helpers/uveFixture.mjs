@@ -15,7 +15,7 @@ function walk(root, dir = '', out = []) {
   for (const e of fs.readdirSync(path.join(root, dir), { withFileTypes: true })) {
     const rel = dir ? `${dir}/${e.name}` : e.name;
     if (e.name === '.ukit' || e.name === '.git') continue;
-    if (e.isDirectory()) walk(root, rel, out); else out.push(rel);
+    if (e.isDirectory()) walk(root, rel, out); else if (e.isFile()) out.push(rel); // links are not indexed
   }
   return out;
 }

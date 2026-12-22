@@ -27,10 +27,11 @@ const git = (root, args) => { try { return execFileSync('git', args, { cwd: root
 const nul = (s) => (s ?? '').split('\0').filter(Boolean);
 
 const MANIFEST_NAMES = new Set(['package.json', 'package-lock.json', 'npm-shrinkwrap.json', 'yarn.lock', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', 'bun.lockb', 'bun.lock', 'Cargo.toml', 'Cargo.lock', 'rust-toolchain', 'rust-toolchain.toml', 'pyproject.toml', 'poetry.lock', 'uv.lock', 'Pipfile', 'Pipfile.lock', 'setup.py', 'setup.cfg', 'go.mod', 'go.sum']);
-const DISCOVERY_RE = /(?:^|\/)(?:(?:vitest|vite|jest|playwright)\.config\.[cm]?[jt]s|vitest\.workspace\.[cm]?[jt]s|jest\.config\.json|pytest\.ini|tox\.ini|conftest\.py|tsconfig[^/]*\.json|\.mocharc\.[a-z]+|nextest\.toml)$/;
-const FIXTURE_RE = /(?:^|\/)(?:__fixtures__|fixtures|testdata|__snapshots__)\//;
+export const DISCOVERY_RE = /(?:^|\/)(?:(?:vitest|vite|jest|playwright)\.config\.[cm]?[jt]s|vitest\.workspace\.[cm]?[jt]s|jest\.config\.json|pytest\.ini|tox\.ini|conftest\.py|tsconfig[^/]*\.json|\.mocharc\.[a-z]+|nextest\.toml)$/;
+export const FIXTURE_RE = /(?:^|\/)(?:__fixtures__|fixtures|testdata|__snapshots__)\//;
 const REQUIREMENTS_RE = /(?:^|\/)requirements[^/]*\.txt$/;
-const GENERATED_RE = /(?:^|\/)(?:generated|__generated__|gen)\/|\.(?:generated|gen|pb)\.[a-z]+$|(?:_pb2|_pb2_grpc)\.py$/;
+export const isManifestPath = (f) => MANIFEST_NAMES.has(f.slice(f.lastIndexOf('/') + 1)) || REQUIREMENTS_RE.test(f);
+export const GENERATED_RE = /(?:^|\/)(?:generated|__generated__|gen)\/|\.(?:generated|gen|pb)\.[a-z]+$|(?:_pb2|_pb2_grpc)\.py$/;
 // Runtime state UKit itself writes while verifying: outputs, never inputs of the candidate.
 const OUTPUT_RE = /^(?:\.ukit\/|\.cache\/|node_modules\/|coverage\/|\.git\/)|(?:^|\/)target\/(?:debug|release|doc|tmp|CACHEDIR\.TAG|\.rustc_info\.json)/;
 const SECRET_RE = /(?:TOKEN|SECRET|PASS(?:WORD|WD)?|KEY|CREDENTIAL|AUTH|COOKIE|DSN|_URL$|CONNECTION)/i;
@@ -63,7 +64,7 @@ function versionOf(cmd, args, cwd) {
   try { return execFileSync(cmd, args, { cwd, encoding: 'utf8', timeout: 5000, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true }).trim().split('\n')[0]; } catch { return null; }
 }
 const toolMemo = new Map();
-function toolchainOf(root, runner) {
+export function toolchainOf(root, runner) {
   const memo = (k, f) => { const id = `${root}\0${k}`; if (!toolMemo.has(id)) toolMemo.set(id, f()); return toolMemo.get(id); };
   const has = (f) => fs.existsSync(path.join(root, f));
   const python = runner?.name === 'pytest' || has('pyproject.toml') || has('pytest.ini');
@@ -116,7 +117,7 @@ export function candidateManifest(root, { runner = null, envNames = [], extraInp
       commit, tree: commit ? (git(root, ['rev-parse', 'HEAD^{tree}']) ?? '').trim() : null, dirty,
       ...(isRepo && commit ? {} : { files: Object.fromEntries(files.map((f) => [f, hashInput(root, f)])) }),
     },
-    inputs: pick((f) => MANIFEST_NAMES.has(base(f)) || REQUIREMENTS_RE.test(f)),
+    inputs: pick(isManifestPath),
     discovery: { config: pick((f) => DISCOVERY_RE.test(f)), fixtures: sha(canonical(pick((f) => FIXTURE_RE.test(f)))), fixtureFiles: files.filter((f) => FIXTURE_RE.test(f)).length, fixtureRoots: [...new Set(files.filter((f) => FIXTURE_RE.test(f)).map((f) => f.match(/^.*?(?:^|\/)(?:__fixtures__|fixtures|testdata|__snapshots__)(?=\/)/)[0]))].sort() },
     generated,
     toolchain: toolchainOf(root, runner),
@@ -134,6 +135,13 @@ function listFiles(root, from = '') {
   };
   walk(from);
   return out;
+}
+
+/** Every project file that can be an input: tracked, untracked, and ignored generated data; never UKit's own runtime output. */
+export function projectFiles(root) {
+  const listed = nul(git(root, ['ls-files', '--cached', '--others', '--exclude-standard', '-z']));
+  const ignored = listed.length ? nul(git(root, ['ls-files', '--others', '--ignored', '--exclude-standard', '-z', '--', ':(exclude)node_modules', ':(exclude).cache', ':(exclude).ukit'])).filter((f) => GENERATED_RE.test(f)) : [];
+  return [...new Set(listed.length ? [...listed, ...ignored] : listFiles(root))].filter((f) => !OUTPUT_RE.test(f) && !f.includes('node_modules/')).sort();
 }
 
 export function writeCandidate(file, manifest) {
