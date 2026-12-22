@@ -1919,6 +1919,18 @@ items:
     packs:
       - core
 
+  - id: hook-tmp-clean-module
+    type: hook
+    sourceTemplate: .claude/hooks/tmp-clean.mjs
+    targetPath: .claude/hooks/tmp-clean.mjs
+    requires:
+      - ukit-runtime-scripts
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: hook-stop-failure-rescue-module
     type: hook
     sourceTemplate: .claude/hooks/stop-failure-rescue.mjs

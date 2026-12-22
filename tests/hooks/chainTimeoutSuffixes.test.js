@@ -17,6 +17,7 @@ const SETTINGS_INSTALLED = path.join(ROOT, '.claude/settings.json');
 // Deliberately keyed on ORIGINAL timeouts: a legit future change must update
 // this map on purpose — silent drift is exactly what this guard exists for.
 const SCRIPT_TIMEOUTS = {
+  'tmp-clean.mjs': 5,
   'skill-router.sh': 20,
   'auto-allow-bash.mjs': 15,
   'stale-spec-guard.sh': 11,

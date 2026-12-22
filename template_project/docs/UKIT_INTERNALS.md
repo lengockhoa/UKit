@@ -272,14 +272,21 @@ Internals: `src/core/permissionPolicy.js` compiles the semantic policy (preceden
   else 1) — the name-based `FAIL_CLOSED_SCRIPTS` list covers
   `sensitive-data-guard.mjs` + `block-dangerous.mjs`. `isDirectRun()` gates a CLI
   mode so the same file stays directly invocable; `UKIT_HOOK_DEADLINE_MS` is
-  scrubbed from `process.env`/`ctx.env` around import. The 13 shipped `.mjs` hooks
+  scrubbed from `process.env`/`ctx.env` around import. The 14 shipped `.mjs` hooks
   (`ls template_project/.claude/hooks/*.mjs`): `block-dangerous`, `delegation-gate`,
   `edit-hint`, `mission-capture`, `observability-emit`, `owner-stop-gate`,
   `post-compact-observe`, `record-execution`, `sensitive-data-guard`,
-  `session-episode-start`, `shell-watch`, `sol-review-gate`, `stop-failure-rescue`.
+  `session-episode-start`, `shell-watch`, `sol-review-gate`, `stop-failure-rescue`, `tmp-clean`.
   Example: `record-execution.mjs`
   (`hookFailClosed = false`; uses `setLedgerMessageEmitter` on
   `execution-ledger.mjs` for the `noteSweepFailure` systemMessage).
+- **Temp folder hygiene (`tmp-clean`).** Every session gets its own temp root `<os tmp>/uk-<8 hex>` (Claude Code: env file;
+  omp: process environment; subagents inherit it). Session end deletes the root; turn end and session start sweep what nobody
+  used for `tmpCleanup.idleMinutes` (default 180), including roots of killed sessions, `ukit-*` and yarn's `yarn--*` shims.
+  Names put directly in `/tmp` are recorded and go after a day. Whatever a live process has open, runs in or names is kept.
+  Codex has no hooks: `ukit mission capture|restore` starts the same sweep. By hand:
+  `node .claude/ukit/runtime/tmp-clean.mjs status | clean [--idle <min>] | rm <path>`. `block-dangerous` lets plain
+  deletes of temp-folder entries through, never the folder itself, host folders or a linked worktree.
 - **Failure taxonomy + `--emit-verdict` mapping.** Every `results[]` entry carries a
   `failureKind` from one closed set — `ok` (child exited 0), `exit-code` (child exited
   non-zero on its own), `output-overflow` (capture exceeded the 2 MiB maxBuffer and the

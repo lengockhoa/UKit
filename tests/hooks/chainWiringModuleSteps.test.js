@@ -64,6 +64,7 @@ const EXPECTED = {
     ['delegation-gate.mjs', 10],
     ['handoff-model-guard.mjs', 8],
     ['context-hardcap-gate.mjs', 8],
+    ['tmp-clean.mjs', 5],
   ],
   'PreToolUse/Bash': [
     ['auto-allow-bash.mjs', 15],
@@ -74,6 +75,7 @@ const EXPECTED = {
     ['handoff-model-guard.mjs', 8],
     ['context-hardcap-gate.mjs', 8],
     ['verification-guard.mjs', 8],
+    ['tmp-clean.mjs', 5],
   ],
   'PostToolUse/Read|Grep|Glob': [['record-execution.mjs', 8]],
   'PostToolUse/Edit|Write': [
