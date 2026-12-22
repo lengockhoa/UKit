@@ -12,15 +12,15 @@
   "requirementEstablished": "caller resolution and artifact version precede the diagnosis distinction; the diagnosis output is bound to the resolved artifact",
   "observed": {
     "callerResolution": {
-      "binRealPath": "/private/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b47-lane8-QsTDRt/b47-prefix-base-mAvrdv/lib/node_modules/@ngockhoale/ukit/bin/ukit",
-      "pkgRealPath": "/private/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b47-lane8-QsTDRt/b47-prefix-base-mAvrdv/lib/node_modules/@ngockhoale/ukit",
+      "binRealPath": "$TMPDIR/ukit-b47-lane8-QsTDRt/b47-prefix-base-mAvrdv/lib/node_modules/@ngockhoale/ukit/bin/ukit",
+      "pkgRealPath": "$TMPDIR/ukit-b47-lane8-QsTDRt/b47-prefix-base-mAvrdv/lib/node_modules/@ngockhoale/ukit",
       "installedVersion": "5.2.83",
       "manifestVersion": "5.2.83"
     },
     "diagnosisEvidence": {
       "stage": "default",
       "records": 0,
-      "storeRoot": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b47-lane8-QsTDRt/b47-project-diag-WAyAvD/.ukit/storage/observability/segments"
+      "storeRoot": "$TMPDIR/ukit-b47-lane8-QsTDRt/b47-project-diag-WAyAvD/.ukit/storage/observability/segments"
     }
   },
   "remainingDependency": "none — resolution ran first and the diagnosis ran through the resolved artifact"

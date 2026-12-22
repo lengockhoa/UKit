@@ -11,8 +11,8 @@
   "drive": "real npm i -g @@ngockhoale/ukit@5.2.83 into a clean temp prefix (hermetic HOME) + real caller resolution of the installed bin",
   "requirementEstablished": "caller resolution and artifact version are verified against the real registry before the installed consumer counts as evidence",
   "observed": {
-    "binRealPath": "/private/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane8-fXF2EE/b46-prefix-base-F6LjjW/lib/node_modules/@ngockhoale/ukit/bin/ukit",
-    "pkgRealPath": "/private/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane8-fXF2EE/b46-prefix-base-F6LjjW/lib/node_modules/@ngockhoale/ukit",
+    "binRealPath": "$TMPDIR/ukit-b46-lane8-fXF2EE/b46-prefix-base-F6LjjW/lib/node_modules/@ngockhoale/ukit/bin/ukit",
+    "pkgRealPath": "$TMPDIR/ukit-b46-lane8-fXF2EE/b46-prefix-base-F6LjjW/lib/node_modules/@ngockhoale/ukit",
     "installedVersion": "5.2.83",
     "manifestVersion": "5.2.83",
     "registryUrl": "https://registry.npmjs.org/"

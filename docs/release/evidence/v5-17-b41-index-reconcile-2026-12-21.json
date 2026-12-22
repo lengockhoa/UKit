@@ -17,7 +17,7 @@
     "arch": "arm64",
     "node": "v22.22.1",
     "osRelease": "24.2.0",
-    "tmpUnder": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T"
+    "tmpUnder": "$TMPDIR"
   },
   "rows": {
     "353": {
@@ -36,7 +36,7 @@
       },
       "receipt": {
         "commands": [
-          "node scripts/bench/memory-bench.mjs --fixture-root /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b41-lane2-idx-a-IxuluD --out /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b41-lane2-idx-a-IxuluD/report-a.json --runs 2 --variants lexical --surfaces inproc"
+          "node scripts/bench/memory-bench.mjs --fixture-root $TMPDIR/ukit-b41-lane2-idx-a-IxuluD --out $TMPDIR/ukit-b41-lane2-idx-a-IxuluD/report-a.json --runs 2 --variants lexical --surfaces inproc"
         ],
         "corpusSeed": 20261221,
         "recordCount": 200
@@ -63,7 +63,7 @@
       "taskRecord": {
         "missionId": "M-mxwl1jo9a121",
         "sessionKey": "b41-idx",
-        "runtimeRoot": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b41-lane2-idx-b5F1OA/.ukit/storage/mission",
+        "runtimeRoot": "$TMPDIR/ukit-b41-lane2-idx-b5F1OA/.ukit/storage/mission",
         "entries": [
           {
             "seq": 1,
@@ -187,12 +187,12 @@
       },
       "directReference": {
         "operation": "search(\"persisted forward index token statistics\", 'all', 5, { projectRoot: <temp>, projectId, homeDir: <temp> }) — real src/core/memory/retrieval.js",
-        "benchCommand": "node scripts/bench/memory-bench.mjs --fixture-root /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b41-lane2-idx-a-IxuluD --out /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b41-lane2-idx-a-IxuluD/report-a.json --runs 2 --variants lexical --surfaces inproc"
+        "benchCommand": "node scripts/bench/memory-bench.mjs --fixture-root $TMPDIR/ukit-b41-lane2-idx-a-IxuluD --out $TMPDIR/ukit-b41-lane2-idx-a-IxuluD/report-a.json --runs 2 --variants lexical --surfaces inproc"
       },
       "taskRecord": {
         "missionId": "M-mxwl1jo9a121",
         "sessionKey": "b41-idx",
-        "runtimeRoot": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b41-lane2-idx-b5F1OA/.ukit/storage/mission",
+        "runtimeRoot": "$TMPDIR/ukit-b41-lane2-idx-b5F1OA/.ukit/storage/mission",
         "entries": [
           {
             "seq": 1,
@@ -311,7 +311,7 @@
       "taskRecord": {
         "missionId": "M-mxwl1jo9a121",
         "sessionKey": "b41-idx",
-        "runtimeRoot": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b41-lane2-idx-b5F1OA/.ukit/storage/mission",
+        "runtimeRoot": "$TMPDIR/ukit-b41-lane2-idx-b5F1OA/.ukit/storage/mission",
         "entries": [
           {
             "seq": 1,
@@ -419,7 +419,7 @@
       "taskRecord": {
         "missionId": "M-mxwl1jo9a121",
         "sessionKey": "b41-idx",
-        "runtimeRoot": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b41-lane2-idx-b5F1OA/.ukit/storage/mission",
+        "runtimeRoot": "$TMPDIR/ukit-b41-lane2-idx-b5F1OA/.ukit/storage/mission",
         "entries": [
           {
             "seq": 1,

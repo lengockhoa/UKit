@@ -36,7 +36,7 @@
       "installedVersion": "5.2.83",
       "pinnedExact": true
     },
-    "storeScope": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b43-lane8-wDgNww/b43-project-telemetry-GzPYnx/.ukit/storage/observability/segments/active.jsonl"
+    "storeScope": "$TMPDIR/ukit-b43-lane8-wDgNww/b43-project-telemetry-GzPYnx/.ukit/storage/observability/segments/active.jsonl"
   },
   "asserted": [
     "dispatch span work:true + identity + completed terminal",

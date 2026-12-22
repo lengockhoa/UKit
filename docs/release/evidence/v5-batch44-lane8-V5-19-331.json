@@ -28,7 +28,7 @@
   "directReference": {
     "records_scanned": 7,
     "realStoreRecords": 7,
-    "storeFile": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b44-lane8-gAEHt5/b44-project-telemetry-jkYsMO/.ukit/storage/observability/segments/active.jsonl",
+    "storeFile": "$TMPDIR/ukit-b44-lane8-gAEHt5/b44-project-telemetry-jkYsMO/.ukit/storage/observability/segments/active.jsonl",
     "operation": "installed CLI telemetry usage --json over the seeded store"
   },
   "observedLatest": "5.2.83"

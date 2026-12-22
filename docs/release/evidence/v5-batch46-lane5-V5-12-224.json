@@ -11,12 +11,12 @@
   "minutes": {
     "builtAt": "2026-12-22T00:51:00.545Z",
     "fixture": {
-      "dir": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane5-YEYQFl/minutes-fixture-AXXl6S",
+      "dir": "$TMPDIR/ukit-b46-lane5-YEYQFl/minutes-fixture-AXXl6S",
       "files": 20,
       "sleepPerTestS": 3.4,
       "batches": 5
     },
-    "cmd": "node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/.claude/ukit/index/test-batches.mjs run --root /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane5-YEYQFl/minutes-fixture-AXXl6S --framework pytest --workers 1 --batch-files 4 --json",
+    "cmd": "node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/.claude/ukit/index/test-batches.mjs run --root $TMPDIR/ukit-b46-lane5-YEYQFl/minutes-fixture-AXXl6S --framework pytest --workers 1 --batch-files 4 --json",
     "wallMs": 69498.94,
     "durationMs": 69263,
     "verdict": "PASS",
@@ -25,7 +25,7 @@
       "runnerMinutes": 1.15,
       "exceedsOneMinute": true
     },
-    "summaryPath": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane5-YEYQFl/minutes-fixture-AXXl6S/.ukit/storage/test-batches/runs/run-2026-12-22T00-49-51-069Z/summary.json",
+    "summaryPath": "$TMPDIR/ukit-b46-lane5-YEYQFl/minutes-fixture-AXXl6S/.ukit/storage/test-batches/runs/run-2026-12-22T00-49-51-069Z/summary.json",
     "guardClean": true
   },
   "drive": "[V5-b46-lane5:V5-12:224] \"Give practical minutes-scale outcomes where measured suitable work permits.\" — driven: give a practical minutes-scale outcome — a real 20-file pytest project (one 3.4s sleep test per file) run through the shipped test-batches runner at 1 worker / batchFiles 4 measures a wall time over one minute with a PASS verdict and a clean guarded fixture"

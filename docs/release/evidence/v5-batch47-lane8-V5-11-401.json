@@ -19,7 +19,7 @@
     },
     "usability": {
       "installedVersion": "5.2.83",
-      "binPath": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b47-lane8-1qlIzP/b47-prefix-base-NZHnnF/bin/ukit",
+      "binPath": "$TMPDIR/ukit-b47-lane8-1qlIzP/b47-prefix-base-NZHnnF/bin/ukit",
       "doctorExit": 0,
       "ledgerVersion": "5.2.83"
     }

@@ -31,8 +31,8 @@
     "recordsSchemaVersion": 2
   },
   "installedConsumer": {
-    "projectRoot": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/b43l1-consumer-MwWKEr/narval-proj",
-    "home": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/b43l1-consumer-MwWKEr/home",
+    "projectRoot": "$TMPDIR/b43l1-consumer-MwWKEr/narval-proj",
+    "home": "$TMPDIR/b43l1-consumer-MwWKEr/home",
     "installJsonPath": ".claude/ukit/.ukit/install.json",
     "seededBy": "real `ukit install --tools=none` (per-process template)"
   },

@@ -30,7 +30,7 @@
     "foldIdentical": true,
     "statusRecordsBefore": 0,
     "statusRecordsAfter": 0,
-    "foldFile": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b44-lane8-tyv0UN/b44-project-restore-dJEDai/.ukit/storage/mission/M-b44-restore/goal-fold.json"
+    "foldFile": "$TMPDIR/ukit-b44-lane8-tyv0UN/b44-project-restore-dJEDai/.ukit/storage/mission/M-b44-restore/goal-fold.json"
   },
   "observedLatest": "5.2.83"
 }

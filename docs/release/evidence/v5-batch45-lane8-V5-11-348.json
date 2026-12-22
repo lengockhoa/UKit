@@ -10,8 +10,8 @@
   "drive": "real caller resolution of the installed bin (realpath inside the installed package root) + three-way artifact version agreement",
   "requirementEstablished": "actual caller resolution and artifact version verified before treating the verified artifact as installed-consumer evidence",
   "observed": {
-    "binRealPath": "/private/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane8-ggigEg/b45-prefix-base-QZA1Sn/lib/node_modules/@ngockhoale/ukit/bin/ukit",
-    "pkgRootReal": "/private/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane8-ggigEg/b45-prefix-base-QZA1Sn/lib/node_modules/@ngockhoale/ukit",
+    "binRealPath": "$TMPDIR/ukit-b45-lane8-ggigEg/b45-prefix-base-QZA1Sn/lib/node_modules/@ngockhoale/ukit/bin/ukit",
+    "pkgRootReal": "$TMPDIR/ukit-b45-lane8-ggigEg/b45-prefix-base-QZA1Sn/lib/node_modules/@ngockhoale/ukit",
     "installedVersion": "5.2.83",
     "registryManifestVersion": "5.2.83",
     "tarballVersion": "5.2.83",

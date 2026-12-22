@@ -12,8 +12,8 @@
       "opsDrive"
     ],
     "tmpScopeRoots": [
-      "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b42-lane6-Iyztpp",
-      "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b42-lane6-Ugs5Js"
+      "$TMPDIR/ukit-b42-lane6-Iyztpp",
+      "$TMPDIR/ukit-b42-lane6-Ugs5Js"
     ],
     "corrective": {
       "changedFiles": [

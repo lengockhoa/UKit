@@ -11,13 +11,13 @@
     "parityRun": {
       "kind": "live-measured",
       "basis": "a real child this run spawned; the report file was written by it below",
-      "artifact": "../../../../../../../../var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b44-lane6-c0dE6P/parity-run-LIu2do/parity.json",
+      "artifact": "../../../../../../../..$TMPDIR/ukit-b44-lane6-c0dE6P/parity-run-LIu2do/parity.json",
       "artifactIsFresh": true
     },
     "packagedCheck": {
       "kind": "controlled-replay",
       "basis": "sha256 reconciliation over the recorded packed manifest bytes",
-      "artifact": "../../../../../../../../var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b44-lane6-c0dE6P/pack-42Y4fS/package"
+      "artifact": "../../../../../../../..$TMPDIR/ukit-b44-lane6-c0dE6P/pack-42Y4fS/package"
     },
     "decideReplay": {
       "kind": "controlled-replay",
@@ -40,7 +40,7 @@
     ]
   },
   "reportBasis": {
-    "liveArtifact": "../../../../../../../../var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b44-lane6-c0dE6P/parity-run-LIu2do/parity.json",
+    "liveArtifact": "../../../../../../../..$TMPDIR/ukit-b44-lane6-c0dE6P/parity-run-LIu2do/parity.json",
     "replayBasis": "sha256 reconciliation over recorded packed bytes + the decide() replay + the A33 artifact predating the run"
   }
 }

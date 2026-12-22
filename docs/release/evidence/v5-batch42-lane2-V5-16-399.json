@@ -26,11 +26,11 @@
     "missingOverride": {
       "ok": false,
       "reason": "not-installed",
-      "detail": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/b42r399-override-8G8LTe/absent/ukit-native"
+      "detail": "$TMPDIR/b42r399-override-8G8LTe/absent/ukit-native"
     },
     "benchMissingBinary": {
       "exitCode": 1,
-      "diagnosis": "no native binary at /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/b42r399-bench-oGiTGM/absent-native"
+      "diagnosis": "no native binary at $TMPDIR/b42r399-bench-oGiTGM/absent-native"
     },
     "noPrebuildPackage": {
       "status": "skipped",

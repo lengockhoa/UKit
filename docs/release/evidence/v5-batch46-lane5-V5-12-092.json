@@ -25,7 +25,7 @@
     "maximum": {
       "levelMeasured": 8,
       "elapsedMs": 2993.89,
-      "operationRef": "node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/.claude/ukit/index/test-batches.mjs run --root /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane5-XveRAB/tb-fixture-QaW0PC --framework pytest --workers 8 --batch-files 4 --json",
+      "operationRef": "node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/.claude/ukit/index/test-batches.mjs run --root $TMPDIR/ukit-b46-lane5-XveRAB/tb-fixture-QaW0PC --framework pytest --workers 8 --batch-files 4 --json",
       "levels": [
         1,
         4,
@@ -42,8 +42,8 @@
       "deltaPct": 0.5,
       "baselineMs": 3174.29,
       "candidateMs": 3191.67,
-      "baselineRef": "node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/.claude/ukit/index/test-batches.mjs run --root /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane5-XveRAB/tb-fixture-QaW0PC --framework pytest --workers 4 --batch-files 4 --json",
-      "candidateRef": "node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/.claude/ukit/index/test-batches.mjs run --root /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane5-XveRAB/tb-fixture-QaW0PC --framework pytest --workers 4 --batch-files 4 --json",
+      "baselineRef": "node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/.claude/ukit/index/test-batches.mjs run --root $TMPDIR/ukit-b46-lane5-XveRAB/tb-fixture-QaW0PC --framework pytest --workers 4 --batch-files 4 --json",
+      "candidateRef": "node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/.claude/ukit/index/test-batches.mjs run --root $TMPDIR/ukit-b46-lane5-XveRAB/tb-fixture-QaW0PC --framework pytest --workers 4 --batch-files 4 --json",
       "reasons": []
     },
     "crossConfig": {
@@ -67,8 +67,8 @@
         "deltaPct": 0.5,
         "baselineMs": 3174.29,
         "candidateMs": 3191.67,
-        "baselineRef": "node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/.claude/ukit/index/test-batches.mjs run --root /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane5-XveRAB/tb-fixture-QaW0PC --framework pytest --workers 4 --batch-files 4 --json",
-        "candidateRef": "node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/.claude/ukit/index/test-batches.mjs run --root /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane5-XveRAB/tb-fixture-QaW0PC --framework pytest --workers 4 --batch-files 4 --json",
+        "baselineRef": "node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/.claude/ukit/index/test-batches.mjs run --root $TMPDIR/ukit-b46-lane5-XveRAB/tb-fixture-QaW0PC --framework pytest --workers 4 --batch-files 4 --json",
+        "candidateRef": "node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/.claude/ukit/index/test-batches.mjs run --root $TMPDIR/ukit-b46-lane5-XveRAB/tb-fixture-QaW0PC --framework pytest --workers 4 --batch-files 4 --json",
         "reasons": []
       },
       "weakenedCandidate": {

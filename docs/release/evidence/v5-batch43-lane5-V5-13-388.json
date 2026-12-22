@@ -11,13 +11,13 @@
     "parityRun": {
       "kind": "live-measured",
       "basis": "a real child this run spawned; the report file was written by it below",
-      "artifact": "../../../../../../../../var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b43-lane5-OJrlFi/parity-run-Q3m71j/parity.json",
+      "artifact": "../../../../../../../..$TMPDIR/ukit-b43-lane5-OJrlFi/parity-run-Q3m71j/parity.json",
       "artifactIsFresh": true
     },
     "packagedCheck": {
       "kind": "controlled-replay",
       "basis": "sha256 reconciliation over the recorded packed manifest bytes",
-      "artifact": "../../../../../../../../var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b43-lane5-OJrlFi/pack-RkEoX4/package"
+      "artifact": "../../../../../../../..$TMPDIR/ukit-b43-lane5-OJrlFi/pack-RkEoX4/package"
     },
     "decideReplay": {
       "kind": "controlled-replay",

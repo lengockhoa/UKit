@@ -17,7 +17,7 @@
     ]
   },
   "boundary": {
-    "installedBin": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b43-lane7-wWKn2O/b43-prefix-exact-b3RkSo/bin/ukit",
+    "installedBin": "$TMPDIR/ukit-b43-lane7-wWKn2O/b43-prefix-exact-b3RkSo/bin/ukit",
     "statusRecords": 7,
     "digestTraces": 2,
     "timelineTraces": 2

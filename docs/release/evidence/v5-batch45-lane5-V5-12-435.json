@@ -64,8 +64,8 @@
         "direction": "higher"
       }
     ],
-    "baselineRef": "node /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/opt-children-v7CwPo/classify-v1.mjs --impl v1 --fixture /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/opt-fixture-A5OsGp --out /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/opt-out-v1-R8aoYP/receipt.json",
-    "candidateRef": "node /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/opt-children-v7CwPo/classify-v2.mjs --impl v2 --fixture /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/opt-fixture-A5OsGp --out /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/opt-out-v2-Nzmypc/receipt.json"
+    "baselineRef": "node $TMPDIR/ukit-b45-lane5-xJ6E2B/opt-children-v7CwPo/classify-v1.mjs --impl v1 --fixture $TMPDIR/ukit-b45-lane5-xJ6E2B/opt-fixture-A5OsGp --out $TMPDIR/ukit-b45-lane5-xJ6E2B/opt-out-v1-R8aoYP/receipt.json",
+    "candidateRef": "node $TMPDIR/ukit-b45-lane5-xJ6E2B/opt-children-v7CwPo/classify-v2.mjs --impl v2 --fixture $TMPDIR/ukit-b45-lane5-xJ6E2B/opt-fixture-A5OsGp --out $TMPDIR/ukit-b45-lane5-xJ6E2B/opt-out-v2-Nzmypc/receipt.json"
   },
   "selfCapture": {
     "kind": "resource-usage",

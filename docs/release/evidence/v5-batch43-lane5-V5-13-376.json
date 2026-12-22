@@ -9,7 +9,7 @@
   "recordedAt": "2026-12-21T11:49:18.363Z",
   "receipt": {
     "exitCode": 0,
-    "reportFile": "../../../../../../../../var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b43-lane5-OJrlFi/parity-run-Q3m71j/parity.json",
+    "reportFile": "../../../../../../../..$TMPDIR/ukit-b43-lane5-OJrlFi/parity-run-Q3m71j/parity.json",
     "requestedRuns": 2
   },
   "actualResult": {

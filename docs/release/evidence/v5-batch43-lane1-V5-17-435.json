@@ -16,7 +16,7 @@
       "b43-lumen-compare rounding"
     ],
     "iterations": 6,
-    "storeRoot": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/b43l1-lumen-qStAzQ/lumen-proj",
+    "storeRoot": "$TMPDIR/b43l1-lumen-qStAzQ/lumen-proj",
     "corpusToken": "b43-lumen-compare",
     "sameCorpusBothSides": true
   },

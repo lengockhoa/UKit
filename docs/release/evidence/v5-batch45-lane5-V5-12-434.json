@@ -11,14 +11,14 @@
   "liveVsReplay": {
     "live": {
       "impl": "v2",
-      "receipt": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/opt-out-v2-Nzmypc/receipt.json",
+      "receipt": "$TMPDIR/ukit-b45-lane5-xJ6E2B/opt-out-v2-Nzmypc/receipt.json",
       "receiptFresh": true,
       "fromRealChildThisRun": true,
       "wallMs": 28.04
     },
     "replay": {
       "impl": "v1",
-      "sourceReceipt": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/opt-out-v1-R8aoYP/receipt.json",
+      "sourceReceipt": "$TMPDIR/ukit-b45-lane5-xJ6E2B/opt-out-v1-R8aoYP/receipt.json",
       "sourceReceiptPredatesReplayBuild": true,
       "newExecution": false,
       "recordedSamplesMs": [
@@ -26,7 +26,7 @@
         24.59,
         26.25
       ],
-      "operationRef": "node /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/opt-children-v7CwPo/classify-v1.mjs --impl v1 --fixture /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/opt-fixture-A5OsGp --out /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/opt-out-v1-R8aoYP/receipt.json (recorded run 1; replay rebuilds the record without a new execution)"
+      "operationRef": "node $TMPDIR/ukit-b45-lane5-xJ6E2B/opt-children-v7CwPo/classify-v1.mjs --impl v1 --fixture $TMPDIR/ukit-b45-lane5-xJ6E2B/opt-fixture-A5OsGp --out $TMPDIR/ukit-b45-lane5-xJ6E2B/opt-out-v1-R8aoYP/receipt.json (recorded run 1; replay rebuilds the record without a new execution)"
     },
     "distinction": "live observation = a real child this run spawned with a fresh receipt; controlled replay = a record rebuilt from a receipt written by an earlier real run, labelled no-new-execution"
   },

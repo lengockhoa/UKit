@@ -11,7 +11,7 @@
   "ledgerGapDirective": "Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"recorded evidence (test run, capture, comparison or task-record entry) satisfying: Record the actual trigger, input representation, return value, and side effects that affect native Goal capability.\"",
   "trigger": {
     "surface": "Stop-hook native-goal read (readClaudeNativeGoal)",
-    "transcriptPath": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/b43l1-finn-3PRtYs/finn-proj/transcript.jsonl",
+    "transcriptPath": "$TMPDIR/b43l1-finn-3PRtYs/finn-proj/transcript.jsonl",
     "adapterVersion": 1,
     "parseError": null
   },

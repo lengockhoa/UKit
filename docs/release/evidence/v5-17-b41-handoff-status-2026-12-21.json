@@ -17,7 +17,7 @@
     "arch": "arm64",
     "node": "v22.22.1",
     "osRelease": "24.2.0",
-    "tmpUnder": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T"
+    "tmpUnder": "$TMPDIR"
   },
   "rows": {
     "375": {
@@ -80,7 +80,7 @@
       "taskRecord": {
         "missionId": "M-mxwl1k0cf497",
         "sessionKey": "b41-375",
-        "runtimeRoot": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b41-lane2-handoff-PU19R8/.ukit/storage/mission",
+        "runtimeRoot": "$TMPDIR/ukit-b41-lane2-handoff-PU19R8/.ukit/storage/mission",
         "entries": [
           {
             "seq": 1,

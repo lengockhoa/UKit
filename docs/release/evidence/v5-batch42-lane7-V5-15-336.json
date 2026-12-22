@@ -17,7 +17,7 @@
     "coreShipped": true,
     "prebuildsShipped": true
   },
-  "installedChildCore": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b42-pkg-k7Hyy8/package/template_project/.claude/ukit/index/lib/index-core.mjs",
+  "installedChildCore": "$TMPDIR/ukit-b42-pkg-k7Hyy8/package/template_project/.claude/ukit/index/lib/index-core.mjs",
   "install": {
     "status": "installed",
     "key": "darwin-arm64"

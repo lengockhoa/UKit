@@ -11,17 +11,17 @@
     "equivalentOutputs": {
       "requirement": "V5-13:361",
       "basis": "parity.identical",
-      "ref": "../../../../../../../../var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b43-lane5-17oYw9/parity-run-qYEYZl/parity.json#parity"
+      "ref": "../../../../../../../..$TMPDIR/ukit-b43-lane5-17oYw9/parity-run-qYEYZl/parity.json#parity"
     },
     "realSpeedGain": {
       "requirement": "V5-13:361",
       "basis": "speedClaim measured",
-      "ref": "../../../../../../../../var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b43-lane5-17oYw9/parity-run-qYEYZl/parity.json#js.discoverMs|#native.coldMs"
+      "ref": "../../../../../../../..$TMPDIR/ukit-b43-lane5-17oYw9/parity-run-qYEYZl/parity.json#js.discoverMs|#native.coldMs"
     },
     "oneActiveImplementation": {
       "requirement": "V5-13:361",
       "basis": "loader resolveNativeBackend source=installed",
-      "ref": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b43-lane5-17oYw9/consumer-OrxpX2/.claude/ukit/native"
+      "ref": "$TMPDIR/ukit-b43-lane5-17oYw9/consumer-OrxpX2/.claude/ukit/native"
     },
     "remainingDependency": {
       "what": "fixture-scale timings are startup-dominated; the >=2x large-repo verification is still owed before moving the hot path",

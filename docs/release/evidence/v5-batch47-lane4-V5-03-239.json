@@ -10,7 +10,7 @@
   "storedSettings": {
     "baseUrlSource": "gatewayDecision-json",
     "baseUrl": "https://openai.unicjsc.com",
-    "overrideFile": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/b47-cli-te1WJU/home/.ukit/storage/gatewayDecision.json"
+    "overrideFile": "$TMPDIR/b47-cli-te1WJU/home/<user>/storage/gatewayDecision.json"
   },
   "generatedCopy": {
     "variantConsumedBaseline": true,

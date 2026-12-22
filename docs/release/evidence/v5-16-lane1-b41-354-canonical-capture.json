@@ -1,7 +1,7 @@
 {
   "workstream": "V5-16 canonical transition and cleanup",
   "candidate": {
-    "bin": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/b41r354-runtime-hFwRZo/.claude/ukit/native/ukit-native",
+    "bin": "$TMPDIR/b41r354-runtime-hFwRZo/.claude/ukit/native/ukit-native",
     "source": "installed",
     "prebuildKey": "darwin-arm64",
     "version": "5.2.81"
@@ -11,10 +11,10 @@
     "arch": "arm64",
     "node": "v22.22.1",
     "prebuildKey": "darwin-arm64",
-    "nativeDir": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/b41r354-runtime-hFwRZo/.claude/ukit/native"
+    "nativeDir": "$TMPDIR/b41r354-runtime-hFwRZo/.claude/ukit/native"
   },
   "inputs": {
-    "root": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/b41r354-fixture-s40I4h",
+    "root": "$TMPDIR/b41r354-fixture-s40I4h",
     "relPaths": [
       "src/lib.rs",
       "src/parser.rs",

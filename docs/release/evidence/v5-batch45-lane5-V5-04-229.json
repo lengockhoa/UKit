@@ -40,7 +40,7 @@
           "workload": {
             "command": "node test-batches.mjs run --framework pytest --workers 1 --batch-files 4",
             "testScope": "tests/ (24 pytest unit files)",
-            "inputFixture": "../../../../../../../../var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/tb-fixture-wruwmT — fresh temp pytest project",
+            "inputFixture": "../../../../../../../..$TMPDIR/ukit-b45-lane5-AEq9jT/tb-fixture-wruwmT — fresh temp pytest project",
             "outputObligations": [
               "every planned batch executes and the run verdict is PASS"
             ]
@@ -51,7 +51,7 @@
           "acceptedEvidence": [
             {
               "check": "suite-pass",
-              "ref": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/tb-fixture-wruwmT/.ukit/storage/test-batches/runs/run-2026-12-21T16-29-25-733Z/summary.json",
+              "ref": "$TMPDIR/ukit-b45-lane5-AEq9jT/tb-fixture-wruwmT/.ukit/storage/test-batches/runs/run-2026-12-21T16-29-25-733Z/summary.json",
               "ok": true
             }
           ],
@@ -75,16 +75,16 @@
           "samplesMs": [
             4497.44
           ],
-          "operationRef": "node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/.claude/ukit/index/test-batches.mjs run --root /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/tb-fixture-wruwmT --framework pytest --workers 1 --batch-files 4 --json"
+          "operationRef": "node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/.claude/ukit/index/test-batches.mjs run --root $TMPDIR/ukit-b45-lane5-AEq9jT/tb-fixture-wruwmT --framework pytest --workers 1 --batch-files 4 --json"
         }
       ],
       "excluded": [
         {
-          "operationRef": "node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/.claude/ukit/index/test-batches.mjs run --root /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/tb-fixture-wruwmT --framework pytest --workers 4 --batch-files 4 --json",
+          "operationRef": "node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/.claude/ukit/index/test-batches.mjs run --root $TMPDIR/ukit-b45-lane5-AEq9jT/tb-fixture-wruwmT --framework pytest --workers 4 --batch-files 4 --json",
           "rationale": "materially different workload: command"
         },
         {
-          "operationRef": "node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/.claude/ukit/index/test-batches.mjs run --root /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/tb-fixture-wruwmT --framework pytest --workers 8 --batch-files 4 --json",
+          "operationRef": "node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/.claude/ukit/index/test-batches.mjs run --root $TMPDIR/ukit-b45-lane5-AEq9jT/tb-fixture-wruwmT --framework pytest --workers 8 --batch-files 4 --json",
           "rationale": "materially different workload: command"
         }
       ]
@@ -109,11 +109,11 @@
       "metric": "wall-ms-at-8-workers-vs-1-worker",
       "baseline": {
         "value": 4497.44,
-        "operationRef": "node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/.claude/ukit/index/test-batches.mjs run --root /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/tb-fixture-wruwmT --framework pytest --workers 1 --batch-files 4 --json"
+        "operationRef": "node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/.claude/ukit/index/test-batches.mjs run --root $TMPDIR/ukit-b45-lane5-AEq9jT/tb-fixture-wruwmT --framework pytest --workers 1 --batch-files 4 --json"
       },
       "candidate": {
         "value": 3058.24,
-        "operationRef": "node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/.claude/ukit/index/test-batches.mjs run --root /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/tb-fixture-wruwmT --framework pytest --workers 8 --batch-files 4 --json"
+        "operationRef": "node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/.claude/ukit/index/test-batches.mjs run --root $TMPDIR/ukit-b45-lane5-AEq9jT/tb-fixture-wruwmT --framework pytest --workers 8 --batch-files 4 --json"
       },
       "status": "measured"
     },
@@ -126,15 +126,15 @@
   "workers": {
     "1": {
       "wallMs": 4497.44,
-      "cmd": "node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/.claude/ukit/index/test-batches.mjs run --root /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/tb-fixture-wruwmT --framework pytest --workers 1 --batch-files 4 --json"
+      "cmd": "node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/.claude/ukit/index/test-batches.mjs run --root $TMPDIR/ukit-b45-lane5-AEq9jT/tb-fixture-wruwmT --framework pytest --workers 1 --batch-files 4 --json"
     },
     "4": {
       "wallMs": 3146.44,
-      "cmd": "node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/.claude/ukit/index/test-batches.mjs run --root /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/tb-fixture-wruwmT --framework pytest --workers 4 --batch-files 4 --json"
+      "cmd": "node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/.claude/ukit/index/test-batches.mjs run --root $TMPDIR/ukit-b45-lane5-AEq9jT/tb-fixture-wruwmT --framework pytest --workers 4 --batch-files 4 --json"
     },
     "8": {
       "wallMs": 3058.24,
-      "cmd": "node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/.claude/ukit/index/test-batches.mjs run --root /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/tb-fixture-wruwmT --framework pytest --workers 8 --batch-files 4 --json"
+      "cmd": "node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/.claude/ukit/index/test-batches.mjs run --root $TMPDIR/ukit-b45-lane5-AEq9jT/tb-fixture-wruwmT --framework pytest --workers 8 --batch-files 4 --json"
     }
   },
   "drive": "[V5-b45-lane5:V5-04:229] \"Treat mismatched source identity or candidate scope at 1, 4, and 8-worker runs and final integration as a condition to reconcile before using the result.\" — driven: run the shipped runner for real at 1, 4 and 8 workers and treat the mismatched conditions as reconcile-before-use — fairComparison refuses the 1-vs-8 pair (configuration differs, workload command differs), compareRuns stays not-comparable, a mismatched candidate scope (extra check without evidence) is refused, a mismatched source fingerprint fails the source-identity check, and the cross-config row is recorded with real values and operation refs instead of an invented verdict"

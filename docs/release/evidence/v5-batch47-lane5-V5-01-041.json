@@ -11,13 +11,13 @@
   "slice": {
     "advisor": {
       "env": {
-        "HOME": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b47-lane5-esA5bT/adv-home-JceoP6",
-        "CODEX_HOME": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b47-lane5-esA5bT/adv-codex-vznkgv"
+        "HOME": "$TMPDIR/ukit-b47-lane5-esA5bT/adv-home-JceoP6",
+        "CODEX_HOME": "$TMPDIR/ukit-b47-lane5-esA5bT/adv-codex-vznkgv"
       },
       "statusPre": {
         "exit": 0,
         "wallMs": 115.53,
-        "stdout": "[UKit] Advisor skill: missing — /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b47-lane5-esA5bT/adv-home-JceoP6/.agents/skills/ukit-advisor\n[UKit] Advisor alias: missing — /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b47-lane5-esA5bT/adv-codex-vznkgv/AGENTS.md"
+        "stdout": "[UKit] Advisor skill: missing — $TMPDIR/ukit-b47-lane5-esA5bT/adv-home-JceoP6/.agents/skills/ukit-advisor\n[UKit] Advisor alias: missing — $TMPDIR/ukit-b47-lane5-esA5bT/adv-codex-vznkgv/AGENTS.md"
       },
       "installDry": {
         "exit": 0,
@@ -28,12 +28,12 @@
         "exit": 0,
         "wallMs": 118.04,
         "userMsDelta": 0.35,
-        "stdout": "[UKit] Codex advisor: skill unchanged at /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b47-lane5-esA5bT/adv-home-JceoP6/.agents/skills/ukit-advisor — use `ukit:advisor` / `$ukit-advisor` in Codex (reads the latest Claude Code session; or append pasted output)\n[UKit] Codex advisor: `ukit:advisor` alias unchanged in /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b47-lane5-esA5bT/adv-codex-vznkgv/AGENTS.md. Restart Codex if the skill does not appear."
+        "stdout": "[UKit] Codex advisor: skill unchanged at $TMPDIR/ukit-b47-lane5-esA5bT/adv-home-JceoP6/.agents/skills/ukit-advisor — use `ukit:advisor` / `$ukit-advisor` in Codex (reads the latest Claude Code session; or append pasted output)\n[UKit] Codex advisor: `ukit:advisor` alias unchanged in $TMPDIR/ukit-b47-lane5-esA5bT/adv-codex-vznkgv/AGENTS.md. Restart Codex if the skill does not appear."
       },
       "statusPost": {
         "exit": 0,
         "wallMs": 114.37,
-        "stdout": "[UKit] Advisor skill: managed (v5.2.83) — /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b47-lane5-esA5bT/adv-home-JceoP6/.agents/skills/ukit-advisor\n[UKit] Advisor alias: installed — /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b47-lane5-esA5bT/adv-codex-vznkgv/AGENTS.md\n[UKit] If Codex does not list it, restart Codex (skills are detected at session start)."
+        "stdout": "[UKit] Advisor skill: managed (v5.2.83) — $TMPDIR/ukit-b47-lane5-esA5bT/adv-home-JceoP6/.agents/skills/ukit-advisor\n[UKit] Advisor alias: installed — $TMPDIR/ukit-b47-lane5-esA5bT/adv-codex-vznkgv/AGENTS.md\n[UKit] If Codex does not list it, restart Codex (skills are detected at session start)."
       },
       "contextEmpty": {
         "exit": 0,

@@ -18,7 +18,7 @@
     "dependencyTreeMaterializedByNpmInstall": true
   },
   "installedPath": {
-    "consumer": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/b44l1-pack-pH7r11/packed-consumer",
+    "consumer": "$TMPDIR/b44l1-pack-pH7r11/packed-consumer",
     "installedConfigValid": true,
     "missionRuntimeMirrored": true,
     "skillsInstalled": 45

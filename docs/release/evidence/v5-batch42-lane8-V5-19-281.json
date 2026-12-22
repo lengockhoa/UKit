@@ -26,7 +26,7 @@
     "whyItWaits": "no end receipt yet — folded as pending from the goal-fold running job"
   },
   "plantedControl": {
-    "file": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b42-lane8-42GEP1/b42-project-telemetry-McYMdd/.ukit/storage/mission/plan-b42-fake.md",
+    "file": "$TMPDIR/ukit-b42-lane8-42GEP1/b42-project-telemetry-McYMdd/.ukit/storage/mission/plan-b42-fake.md",
     "leakedGhost": false,
     "leakedFakeVersion": false
   }

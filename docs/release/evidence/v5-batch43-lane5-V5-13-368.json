@@ -44,7 +44,7 @@
   },
   "order": {
     "expectationWrittenBeforeOutput": true,
-    "expectedFile": "../../../../../../../../var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b43-lane5-17oYw9/expectations-kAqHGg",
-    "reportFile": "../../../../../../../../var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b43-lane5-17oYw9/parity-run-qYEYZl/parity.json"
+    "expectedFile": "../../../../../../../..$TMPDIR/ukit-b43-lane5-17oYw9/expectations-kAqHGg",
+    "reportFile": "../../../../../../../..$TMPDIR/ukit-b43-lane5-17oYw9/parity-run-qYEYZl/parity.json"
   }
 }

@@ -31,7 +31,7 @@
         "algorithm": "lcs",
         "cellCount": 399
       },
-      "message": "BLOCKED: 'scripts/gen.js' exceeded Safe Patch delta budget (changedLines=130/120, hunks=1/3). Review diff or restore from /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b42-lane5-IwhhW1/proj-XIBOVQ/.ukit/storage/backups/2026-01-01/gen.js.before."
+      "message": "BLOCKED: 'scripts/gen.js' exceeded Safe Patch delta budget (changedLines=130/120, hunks=1/3). Review diff or restore from $TMPDIR/ukit-b42-lane5-IwhhW1/proj-XIBOVQ/.ukit/storage/backups/2026-01-01/gen.js.before."
     }
   },
   "storedSettings": {

@@ -9,7 +9,7 @@
   "recordedAt": "2026-12-22T04:16:21.025Z",
   "drive": {
     "observedVersion": "5.2.83",
-    "resolvedCaller": "/private/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/b47l7-prefixA-r4nZ2P/lib/node_modules/@ngockhoale/ukit/bin/ukit",
+    "resolvedCaller": "$TMPDIR/b47l7-prefixA-r4nZ2P/lib/node_modules/@ngockhoale/ukit/bin/ukit",
     "callerInsidePkgRoot": true,
     "artifactVersion": "5.2.83",
     "cliVersion": "5.2.83"

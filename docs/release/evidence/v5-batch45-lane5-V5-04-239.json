@@ -10,7 +10,7 @@
   "commit": "af0530692eaceadc61d83593a2fbd80a5a2f3ddf",
   "earlierData": {
     "storedSettings": {
-      "file": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/tb-fixture-f4bVhe/.ukit/storage/test-batches.json",
+      "file": "$TMPDIR/ukit-b45-lane5-xJ6E2B/tb-fixture-f4bVhe/.ukit/storage/test-batches.json",
       "content": {
         "batchFiles": 4
       },
@@ -18,7 +18,7 @@
       "existedBeforeRuns": true
     },
     "history": {
-      "path": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/tb-fixture-f4bVhe/.ukit/storage/test-batches/history.json",
+      "path": "$TMPDIR/ukit-b45-lane5-xJ6E2B/tb-fixture-f4bVhe/.ukit/storage/test-batches/history.json",
       "exists": true,
       "schema": 1,
       "shapeKeys": [
@@ -31,9 +31,9 @@
     },
     "generatedCopies": {
       "runReceiptDirs": [
-        "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/tb-fixture-f4bVhe/.ukit/storage/test-batches/runs/run-2026-12-21T16-29-25-733Z",
-        "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/tb-fixture-f4bVhe/.ukit/storage/test-batches/runs/run-2026-12-21T16-29-29-708Z",
-        "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/tb-fixture-f4bVhe/.ukit/storage/test-batches/runs/run-2026-12-21T16-29-32-851Z"
+        "$TMPDIR/ukit-b45-lane5-xJ6E2B/tb-fixture-f4bVhe/.ukit/storage/test-batches/runs/run-2026-12-21T16-29-25-733Z",
+        "$TMPDIR/ukit-b45-lane5-xJ6E2B/tb-fixture-f4bVhe/.ukit/storage/test-batches/runs/run-2026-12-21T16-29-29-708Z",
+        "$TMPDIR/ukit-b45-lane5-xJ6E2B/tb-fixture-f4bVhe/.ukit/storage/test-batches/runs/run-2026-12-21T16-29-32-851Z"
       ],
       "distinctRunIds": 3,
       "allExist": true,

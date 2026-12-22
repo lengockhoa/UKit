@@ -52,8 +52,8 @@
       "status": "unchanged"
     },
     "paths": {
-      "installedSpeedCompare": "/private/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/b43-lane4-pack-extract-szdLoP/package/scripts/bench/speed-compare.mjs",
-      "installedPrebuildsModule": "/private/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/b43-lane4-pack-extract-szdLoP/package/src/native/prebuilds.js"
+      "installedSpeedCompare": "$TMPDIR/b43-lane4-pack-extract-szdLoP/package/scripts/bench/speed-compare.mjs",
+      "installedPrebuildsModule": "$TMPDIR/b43-lane4-pack-extract-szdLoP/package/src/native/prebuilds.js"
     },
     "environment": {
       "host": "MacMini-2.local|darwin|node-22.22.1",

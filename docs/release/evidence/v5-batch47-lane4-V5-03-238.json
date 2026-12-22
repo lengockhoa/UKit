@@ -25,7 +25,7 @@
     },
     "missingCorpus": {
       "exit": 2,
-      "stderrHead": "[decision-runtime-baseline] corpus not found: /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/b47-ready-dD9XqK/missing.yaml\n",
+      "stderrHead": "[decision-runtime-baseline] corpus not found: $TMPDIR/b47-ready-dD9XqK/missing.yaml\n",
       "ready": false
     },
     "truncatedReport": {

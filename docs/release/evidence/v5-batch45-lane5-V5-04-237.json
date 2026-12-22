@@ -22,13 +22,13 @@
       "goalEntry": "ff52d37f1dd7898a9ae237e1f59cddc40093ffc12f5b1c0053f0ec5451401515"
     },
     "exactCommands": [
-      "node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/.claude/ukit/index/test-batches.mjs run --root /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/tb-fixture-f4bVhe --framework pytest --workers 1 --batch-files 4 --json",
-      "node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/.claude/ukit/index/test-batches.mjs run --root /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/tb-fixture-f4bVhe --framework pytest --workers 4 --batch-files 4 --json",
-      "node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/.claude/ukit/index/test-batches.mjs run --root /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/tb-fixture-f4bVhe --framework pytest --workers 8 --batch-files 4 --json",
-      "node /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/opt-children-v7CwPo/classify-v1.mjs --impl v1 --fixture /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/opt-fixture-A5OsGp --out /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/opt-out-v1-R8aoYP/receipt.json",
-      "node /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/opt-children-v7CwPo/classify-v2.mjs --impl v2 --fixture /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/opt-fixture-A5OsGp --out /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/opt-out-v2-Nzmypc/receipt.json",
-      "node /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/opt-children-v7CwPo/classify-stub.mjs --impl stub --fixture /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/opt-fixture-A5OsGp --out /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/opt-out-stub-1uDJQg/receipt.json",
-      "node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/.claude/ukit/index/test-batches.mjs run --root /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/tb-fail-zNGQr6 --framework pytest --workers 1 --json"
+      "node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/.claude/ukit/index/test-batches.mjs run --root $TMPDIR/ukit-b45-lane5-xJ6E2B/tb-fixture-f4bVhe --framework pytest --workers 1 --batch-files 4 --json",
+      "node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/.claude/ukit/index/test-batches.mjs run --root $TMPDIR/ukit-b45-lane5-xJ6E2B/tb-fixture-f4bVhe --framework pytest --workers 4 --batch-files 4 --json",
+      "node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/.claude/ukit/index/test-batches.mjs run --root $TMPDIR/ukit-b45-lane5-xJ6E2B/tb-fixture-f4bVhe --framework pytest --workers 8 --batch-files 4 --json",
+      "node $TMPDIR/ukit-b45-lane5-xJ6E2B/opt-children-v7CwPo/classify-v1.mjs --impl v1 --fixture $TMPDIR/ukit-b45-lane5-xJ6E2B/opt-fixture-A5OsGp --out $TMPDIR/ukit-b45-lane5-xJ6E2B/opt-out-v1-R8aoYP/receipt.json",
+      "node $TMPDIR/ukit-b45-lane5-xJ6E2B/opt-children-v7CwPo/classify-v2.mjs --impl v2 --fixture $TMPDIR/ukit-b45-lane5-xJ6E2B/opt-fixture-A5OsGp --out $TMPDIR/ukit-b45-lane5-xJ6E2B/opt-out-v2-Nzmypc/receipt.json",
+      "node $TMPDIR/ukit-b45-lane5-xJ6E2B/opt-children-v7CwPo/classify-stub.mjs --impl stub --fixture $TMPDIR/ukit-b45-lane5-xJ6E2B/opt-fixture-A5OsGp --out $TMPDIR/ukit-b45-lane5-xJ6E2B/opt-out-stub-1uDJQg/receipt.json",
+      "node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/.claude/ukit/index/test-batches.mjs run --root $TMPDIR/ukit-b45-lane5-xJ6E2B/tb-fail-zNGQr6 --framework pytest --workers 1 --json"
     ],
     "fixtureRecipes": {
       "pytest": "24 files tests/test_mod_NN.py, each 2 tests, time.sleep(0.02 * (i % 8 + 1))s, pytest.ini '[pytest]', stored setting {\"batchFiles\": 4}",
@@ -36,13 +36,13 @@
       "mission": "missionId B45L5-MEASURE, sessionKey sess-b45-lane5, dispatch levels 1/4/8 over one pytest child per dispatched subagent, cap-2 policy probe"
     },
     "receiptPaths": [
-      "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/tb-fixture-f4bVhe/.ukit/storage/test-batches/runs/run-2026-12-21T16-29-25-733Z/summary.json",
-      "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/tb-fixture-f4bVhe/.ukit/storage/test-batches/runs/run-2026-12-21T16-29-29-708Z/summary.json",
-      "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/tb-fixture-f4bVhe/.ukit/storage/test-batches/runs/run-2026-12-21T16-29-32-851Z/summary.json",
-      "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/opt-out-v1-R8aoYP/receipt.json",
-      "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/opt-out-v2-Nzmypc/receipt.json",
-      "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/tb-fail-zNGQr6/.ukit/storage/test-batches/runs/run-2026-12-21T16-29-37-397Z/summary.json",
-      "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/mission-proj-qjzlpA/.ukit/storage/mission/B45L5-MEASURE"
+      "$TMPDIR/ukit-b45-lane5-xJ6E2B/tb-fixture-f4bVhe/.ukit/storage/test-batches/runs/run-2026-12-21T16-29-25-733Z/summary.json",
+      "$TMPDIR/ukit-b45-lane5-xJ6E2B/tb-fixture-f4bVhe/.ukit/storage/test-batches/runs/run-2026-12-21T16-29-29-708Z/summary.json",
+      "$TMPDIR/ukit-b45-lane5-xJ6E2B/tb-fixture-f4bVhe/.ukit/storage/test-batches/runs/run-2026-12-21T16-29-32-851Z/summary.json",
+      "$TMPDIR/ukit-b45-lane5-xJ6E2B/opt-out-v1-R8aoYP/receipt.json",
+      "$TMPDIR/ukit-b45-lane5-xJ6E2B/opt-out-v2-Nzmypc/receipt.json",
+      "$TMPDIR/ukit-b45-lane5-xJ6E2B/tb-fail-zNGQr6/.ukit/storage/test-batches/runs/run-2026-12-21T16-29-37-397Z/summary.json",
+      "$TMPDIR/ukit-b45-lane5-xJ6E2B/mission-proj-qjzlpA/.ukit/storage/mission/B45L5-MEASURE"
     ],
     "samplesMs": {
       "workers": {

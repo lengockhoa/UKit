@@ -68,7 +68,7 @@
   },
   "compileCache": {
     "auto": {
-      "NODE_COMPILE_CACHE": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-l3-dataguard-05x2c2/.ukit/storage/cache/node-compile"
+      "NODE_COMPILE_CACHE": "$TMPDIR/ukit-b46-l3-dataguard-05x2c2/.ukit/storage/cache/node-compile"
     },
     "userOverrideEmpty": true,
     "offEmpty": true,

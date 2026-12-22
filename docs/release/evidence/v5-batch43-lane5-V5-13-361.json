@@ -34,7 +34,7 @@
   "oneActiveImplementation": {
     "loader": {
       "ok": true,
-      "bin": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b43-lane5-17oYw9/consumer-OrxpX2/.claude/ukit/native/ukit-native",
+      "bin": "$TMPDIR/ukit-b43-lane5-17oYw9/consumer-OrxpX2/.claude/ukit/native/ukit-native",
       "source": "installed",
       "version": "5.2.81"
     },

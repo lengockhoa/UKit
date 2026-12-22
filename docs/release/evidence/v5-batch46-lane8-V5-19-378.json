@@ -37,7 +37,7 @@
     },
     "cleanRecords": 3,
     "cleanOk": true,
-    "storePath": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane8-REBisy/b46-prefix-base-pErBzJ/lib/node_modules/@ngockhoale/ukit/src/core/observability/segments/retention.js"
+    "storePath": "$TMPDIR/ukit-b46-lane8-REBisy/b46-prefix-base-pErBzJ/lib/node_modules/@ngockhoale/ukit/src/core/observability/segments/retention.js"
   },
   "remainingDependency": "none — the inventory and outcomes come from the same live drive"
 }

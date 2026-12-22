@@ -8,22 +8,22 @@
   "evidenceRef": "tests/trace/b44/helpers-lane5.js",
   "recordedAt": "2026-12-21T14:30:30.525Z",
   "directRefs": {
-    "staleFilePath": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b44-lane5-8jWpNa/stale-consumer-tUMh7N/.claude/ukit/native/ukit-native",
+    "staleFilePath": "$TMPDIR/ukit-b44-lane5-8jWpNa/stale-consumer-tUMh7N/.claude/ukit/native/ukit-native",
     "staleShaBefore": "66d825dabdce34d9623e8fa4c37983c55f36a28e867e4bc737a69b2da0ce3528",
     "staleShaAfter": "64b6221b033dec02d4596ab2d9b4754dacc3b8da0f82d0a9b30d18d5d6d2151c",
-    "installedBinPath": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b44-lane5-8jWpNa/consumer-WgAI8S/.claude/ukit/native/ukit-native",
+    "installedBinPath": "$TMPDIR/ukit-b44-lane5-8jWpNa/consumer-WgAI8S/.claude/ukit/native/ukit-native",
     "installedBinSha": "64b6221b033dec02d4596ab2d9b4754dacc3b8da0f82d0a9b30d18d5d6d2151c",
     "repoBinPath": "/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/prebuilds/darwin-arm64/ukit-native",
     "repoBinSha": "64b6221b033dec02d4596ab2d9b4754dacc3b8da0f82d0a9b30d18d5d6d2151c",
-    "packedBinPath": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b44-lane5-8jWpNa/pack-KZoIfD/package/prebuilds/darwin-arm64/ukit-native",
+    "packedBinPath": "$TMPDIR/ukit-b44-lane5-8jWpNa/pack-KZoIfD/package/prebuilds/darwin-arm64/ukit-native",
     "packedBinSha": "64b6221b033dec02d4596ab2d9b4754dacc3b8da0f82d0a9b30d18d5d6d2151c",
     "manifestTargetSha": "64b6221b033dec02d4596ab2d9b4754dacc3b8da0f82d0a9b30d18d5d6d2151c",
-    "receiptPath": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b44-lane5-8jWpNa/parity-run-MeFTWp/parity.json",
-    "generatedManifestPath": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b44-lane5-8jWpNa/build-root-7HAZL8/prebuilds/manifest.json"
+    "receiptPath": "$TMPDIR/ukit-b44-lane5-8jWpNa/parity-run-MeFTWp/parity.json",
+    "generatedManifestPath": "$TMPDIR/ukit-b44-lane5-8jWpNa/build-root-7HAZL8/prebuilds/manifest.json"
   },
   "staleReplacement": {
     "status": "installed",
-    "staleFilePath": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b44-lane5-8jWpNa/stale-consumer-tUMh7N/.claude/ukit/native/ukit-native",
+    "staleFilePath": "$TMPDIR/ukit-b44-lane5-8jWpNa/stale-consumer-tUMh7N/.claude/ukit/native/ukit-native",
     "staleShaBefore": "66d825dabdce34d9623e8fa4c37983c55f36a28e867e4bc737a69b2da0ce3528",
     "shaAfter": "64b6221b033dec02d4596ab2d9b4754dacc3b8da0f82d0a9b30d18d5d6d2151c",
     "staleGone": true,

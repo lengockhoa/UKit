@@ -13,7 +13,7 @@
       "backup": {
         "exit": 0,
         "wallMs": 122.47,
-        "dir": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b47-lane5-esA5bT/mem-backup-lTFn0z",
+        "dir": "$TMPDIR/ukit-b47-lane5-esA5bT/mem-backup-lTFn0z",
         "stores": [
           {
             "kind": "project",
@@ -23,7 +23,7 @@
             "file": null
           }
         ],
-        "stdout": "[UKit] Backup written: /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b47-lane5-esA5bT/mem-backup-lTFn0z\n[UKit]   project: state=missing records=0 tombstones=0 file=none"
+        "stdout": "[UKit] Backup written: $TMPDIR/ukit-b47-lane5-esA5bT/mem-backup-lTFn0z\n[UKit]   project: state=missing records=0 tombstones=0 file=none"
       },
       "restoreDry": {
         "exit": 0,

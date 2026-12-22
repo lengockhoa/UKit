@@ -61,7 +61,7 @@
     "runsRecorded": 6,
     "interruptionRecorded": true,
     "fixture": {
-      "dir": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-a24-5mUHgh",
+      "dir": "$TMPDIR/ukit-a24-5mUHgh",
       "description": "24 vitest files; heavy files 3,9,15,21 alloc 150/300 MB for ~1.5 s; 1 it.skip (t05); 1 controlled real failing case (t01 'controlled-real-failure', toggled via tests/fail-toggle.json); node_modules symlinked from repo; git init + commit",
       "expected": {
         "files": 24,

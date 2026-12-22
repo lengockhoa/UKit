@@ -10,7 +10,7 @@
   "commit": "d7a231872465031cf02b1b8fd5a3e9669cac22aa",
   "change": {
     "fixture": {
-      "dir": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane5-WaxKqj/big-fixture-7bfpqP",
+      "dir": "$TMPDIR/ukit-b46-lane5-WaxKqj/big-fixture-7bfpqP",
       "files": 200,
       "bytes": 51202800
     },
@@ -133,8 +133,8 @@
           "candidate": 400
         },
         "verdict": "less-duplicate-work",
-        "baselineRef": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane5-WaxKqj/big-v0-WxyXjQ/r0.json",
-        "candidateRef": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane5-WaxKqj/big-v1-VSbIHr/r0.json"
+        "baselineRef": "$TMPDIR/ukit-b46-lane5-WaxKqj/big-v0-WxyXjQ/r0.json",
+        "candidateRef": "$TMPDIR/ukit-b46-lane5-WaxKqj/big-v1-VSbIHr/r0.json"
       },
       "v2": {
         "status": "measured",
@@ -159,8 +159,8 @@
           "candidate": 600
         },
         "verdict": "less-duplicate-work",
-        "baselineRef": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane5-WaxKqj/big-v0-WxyXjQ/r0.json",
-        "candidateRef": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane5-WaxKqj/big-v2-X4hH5I/r0.json"
+        "baselineRef": "$TMPDIR/ukit-b46-lane5-WaxKqj/big-v0-WxyXjQ/r0.json",
+        "candidateRef": "$TMPDIR/ukit-b46-lane5-WaxKqj/big-v2-X4hH5I/r0.json"
       }
     },
     "smallestWithStrongest": {

@@ -7,7 +7,7 @@
   "mangled": {
     "status": 1,
     "failed": true,
-    "stderr": "  code: 'ERR_MODULE_NOT_FOUND',\n  url: 'file:///private/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/b45-lane4-mangled-KHn3Cl/package/scripts/bench/speed-compare.mjs'\n}\nNode.js v22.22.1"
+    "stderr": "  code: 'ERR_MODULE_NOT_FOUND',\n  url: 'file://$TMPDIR/b45-lane4-mangled-KHn3Cl/package/scripts/bench/speed-compare.mjs'\n}\nNode.js v22.22.1"
   },
   "notAccepted": {
     "verdict": "not-accepted",

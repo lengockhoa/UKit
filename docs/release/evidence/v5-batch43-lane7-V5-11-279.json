@@ -10,7 +10,7 @@
   "drive": "stagedAckDrive+guardProvenanceDrive",
   "ownership": {
     "refused": true,
-    "message": "ledger /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b43-lane7-MNyt9I/b43-staged-SubIIu/foreign-ledger.json belongs to @ngockhoale/ukit@0.0.3, not @ngockhoale/ukit@5.2.83"
+    "message": "ledger $TMPDIR/ukit-b43-lane7-MNyt9I/b43-staged-SubIIu/foreign-ledger.json belongs to @ngockhoale/ukit@0.0.3, not @ngockhoale/ukit@5.2.83"
   },
   "conflict": {
     "ok": false,

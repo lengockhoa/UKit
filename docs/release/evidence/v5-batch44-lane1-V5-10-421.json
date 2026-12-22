@@ -13,7 +13,7 @@
     "commit": "901800826eb3425912d7d133226a23161a4b6bdd",
     "packageVersion": "5.2.83",
     "installJsonVersion": "5.2.83",
-    "consumerRoot": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/b44l1-consumer-full-UKeLnc/eval-proj"
+    "consumerRoot": "$TMPDIR/b44l1-consumer-full-UKeLnc/eval-proj"
   },
   "evaluatorRun": {
     "verifier": "ukit doctor",
@@ -29,7 +29,7 @@
     "candidate": "ab8bcd289b6035c444e5fa8b370c5673a4900b800a95da2685768b467113e877",
     "checksRun": 61,
     "durationMs": 1520.732958,
-    "reportRef": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/b44l1-consumer-full-UKeLnc/eval-proj-doctor-receipt.txt",
+    "reportRef": "$TMPDIR/b44l1-consumer-full-UKeLnc/eval-proj-doctor-receipt.txt",
     "boundToRunOutput": true
   },
   "negativeControl": {

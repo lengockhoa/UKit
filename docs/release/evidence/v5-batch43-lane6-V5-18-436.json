@@ -13,7 +13,7 @@
   },
   "snapshot": {
     "platform": "darwin-arm64",
-    "snapshotPath": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b43-parity-he4DjA/native-parity.json",
+    "snapshotPath": "$TMPDIR/ukit-b43-parity-he4DjA/native-parity.json",
     "guard": {
       "roots": [
         "data",

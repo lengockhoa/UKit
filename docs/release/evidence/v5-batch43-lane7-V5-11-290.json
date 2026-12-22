@@ -8,9 +8,9 @@
   "poolStamp": "5.2.83",
   "recordedAt": "2026-12-21T11:53:34.498Z",
   "drive": "exactInstallDrive+updateRouteDrive+stagedAckDrive",
-  "installedBin": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b43-lane7-sqiOnx/b43-prefix-exact-McSr9K/bin/ukit",
+  "installedBin": "$TMPDIR/ukit-b43-lane7-sqiOnx/b43-prefix-exact-McSr9K/bin/ukit",
   "installedVersion": "5.2.83",
-  "pkgRoot": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b43-lane7-sqiOnx/b43-prefix-exact-McSr9K/lib/node_modules/@ngockhoale/ukit",
+  "pkgRoot": "$TMPDIR/ukit-b43-lane7-sqiOnx/b43-prefix-exact-McSr9K/lib/node_modules/@ngockhoale/ukit",
   "routeResume": " advisor: not installed here — nothing to refresh (`ukit advisor install` adds it)\n[UKit] Update complete — UKit 5.2.83. Skipped project refresh (--no-install).",
   "recoveryState": "usable"
 }

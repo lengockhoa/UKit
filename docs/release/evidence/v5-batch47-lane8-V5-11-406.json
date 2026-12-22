@@ -14,14 +14,14 @@
     "kind": "compiler-free-platform-record",
     "inst": {
       "tracker": {
-        "root": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b47-lane8-1qlIzP"
+        "root": "$TMPDIR/ukit-b47-lane8-1qlIzP"
       },
-      "prefix": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b47-lane8-1qlIzP/b47-prefix-base-NZHnnF",
-      "home": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b47-lane8-1qlIzP/b47-home-base-C6WOPC",
-      "binPath": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b47-lane8-1qlIzP/b47-prefix-base-NZHnnF/bin/ukit",
-      "binRealPath": "/private/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b47-lane8-1qlIzP/b47-prefix-base-NZHnnF/lib/node_modules/@ngockhoale/ukit/bin/ukit",
-      "pkgRoot": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b47-lane8-1qlIzP/b47-prefix-base-NZHnnF/lib/node_modules/@ngockhoale/ukit",
-      "pkgRealPath": "/private/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b47-lane8-1qlIzP/b47-prefix-base-NZHnnF/lib/node_modules/@ngockhoale/ukit",
+      "prefix": "$TMPDIR/ukit-b47-lane8-1qlIzP/b47-prefix-base-NZHnnF",
+      "home": "$TMPDIR/ukit-b47-lane8-1qlIzP/b47-home-base-C6WOPC",
+      "binPath": "$TMPDIR/ukit-b47-lane8-1qlIzP/b47-prefix-base-NZHnnF/bin/ukit",
+      "binRealPath": "$TMPDIR/ukit-b47-lane8-1qlIzP/b47-prefix-base-NZHnnF/lib/node_modules/@ngockhoale/ukit/bin/ukit",
+      "pkgRoot": "$TMPDIR/ukit-b47-lane8-1qlIzP/b47-prefix-base-NZHnnF/lib/node_modules/@ngockhoale/ukit",
+      "pkgRealPath": "$TMPDIR/ukit-b47-lane8-1qlIzP/b47-prefix-base-NZHnnF/lib/node_modules/@ngockhoale/ukit",
       "installedPkg": {
         "name": "@ngockhoale/ukit",
         "version": "5.2.83",
@@ -192,12 +192,12 @@
         "dist.tarball": "https://registry.npmjs.org/@ngockhoale/ukit/-/ukit-5.2.83.tgz"
       },
       "isoEnv": {
-        "TMPDIR": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/",
-        "PATH": "/Applications/Orca.app/Contents/Resources/bin:/opt/homebrew/opt/libpq/bin:/Users/lenk/.local/bin:/Users/lenk/.nvm/versions/node/v22.22.1/bin:/Users/lenk/.console-ninja/.bin:/opt/homebrew/opt/python@3.12/libexec/bin:/opt/homebrew/opt/rustup/bin:/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:/System/Cryptexes/App/usr/bin:/usr/bin:/bin:/usr/sbin:/sbin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/local/bin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/bin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/appleinternal/bin:/Applications/VMware Fusion.app/Contents/Public:/Applications/Orca.app/Contents/Resources/bin:/opt/homebrew/opt/libpq/bin:/Users/lenk/.local/bin:/Users/lenk/.nvm/versions/node/v22.22.1/bin:/Users/lenk/.console-ninja/.bin:/opt/homebrew/opt/python@3.12/libexec/bin:/opt/homebrew/opt/rustup/bin:/opt/homebrew/bin:/opt/homebrew/sbin:/Users/lenk/.cargo/bin:/Users/lenk/.orbstack/bin:/Users/lenk/.volta/bin:/Users/lenk/.asdf/shims:/Users/lenk/.fnm/aliases/default/bin:/Users/lenk/.local/share/mise/shims:/Users/lenk/Library/pnpm:/Users/lenk/.yarn/bin:/Users/lenk/.bun/bin:/usr/local/sbin:/nix/var/nix/profiles/default/bin:/Users/lenk/bin:/Users/lenk/.nix-profile/bin:/Users/lenk/.opencode/bin:/Users/lenk/.vite-plus/bin:/Users/lenk/.grok/bin:/Users/lenk/.minimax-code/bin:/Users/lenk/.orbstack/bin",
+        "TMPDIR": "$TMPDIR/",
+        "PATH": "/Applications/Orca.app/Contents/Resources/bin:/opt/homebrew/opt/libpq/bin:/Users/<user>/.local/bin:/Users/<user>/.nvm/versions/node/v22.22.1/bin:/Users/<user>/.console-ninja/.bin:/opt/homebrew/opt/python@3.12/libexec/bin:/opt/homebrew/opt/rustup/bin:/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:/System/Cryptexes/App/usr/bin:/usr/bin:/bin:/usr/sbin:/sbin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/local/bin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/bin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/appleinternal/bin:/Applications/VMware Fusion.app/Contents/Public:/Applications/Orca.app/Contents/Resources/bin:/opt/homebrew/opt/libpq/bin:/Users/<user>/.local/bin:/Users/<user>/.nvm/versions/node/v22.22.1/bin:/Users/<user>/.console-ninja/.bin:/opt/homebrew/opt/python@3.12/libexec/bin:/opt/homebrew/opt/rustup/bin:/opt/homebrew/bin:/opt/homebrew/sbin:/Users/<user>/.cargo/bin:/Users/<user>/.orbstack/bin:/Users/<user>/.volta/bin:/Users/<user>/.asdf/shims:/Users/<user>/.fnm/aliases/default/bin:/Users/<user>/.local/share/mise/shims:/Users/<user>/Library/pnpm:/Users/<user>/.yarn/bin:/Users/<user>/.bun/bin:/usr/local/sbin:/nix/var/nix/profiles/default/bin:/Users/<user>/bin:/Users/<user>/.nix-profile/bin:/Users/<user>/.opencode/bin:/Users/<user>/.vite-plus/bin:/Users/<user>/.grok/bin:/Users/<user>/.minimax-code/bin:/Users/<user>/.orbstack/bin",
         "LANG": "en_US.UTF-8",
-        "HOME": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b47-lane8-1qlIzP/b47-home-base-C6WOPC",
-        "PREFIX": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b47-lane8-1qlIzP/b47-prefix-base-NZHnnF",
-        "npm_config_prefix": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b47-lane8-1qlIzP/b47-prefix-base-NZHnnF",
+        "HOME": "$TMPDIR/ukit-b47-lane8-1qlIzP/b47-home-base-C6WOPC",
+        "PREFIX": "$TMPDIR/ukit-b47-lane8-1qlIzP/b47-prefix-base-NZHnnF",
+        "npm_config_prefix": "$TMPDIR/ukit-b47-lane8-1qlIzP/b47-prefix-base-NZHnnF",
         "npm_config_update_notifier": "false",
         "npm_config_fund": "false",
         "npm_config_audit": "false",

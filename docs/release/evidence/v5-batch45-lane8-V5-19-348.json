@@ -10,8 +10,8 @@
   "drive": "caller resolution of the producing installed CLI + version agreement + bundle-wide no-leak scan",
   "requirementEstablished": "actual caller resolution and artifact version verified before treating useful diagnostics without exposure as installed-consumer evidence",
   "observed": {
-    "binRealPath": "/private/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane8-VvSBIQ/b45-prefix-base-BLx4I4/lib/node_modules/@ngockhoale/ukit/bin/ukit",
-    "pkgRootReal": "/private/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane8-VvSBIQ/b45-prefix-base-BLx4I4/lib/node_modules/@ngockhoale/ukit",
+    "binRealPath": "$TMPDIR/ukit-b45-lane8-VvSBIQ/b45-prefix-base-BLx4I4/lib/node_modules/@ngockhoale/ukit/bin/ukit",
+    "pkgRootReal": "$TMPDIR/ukit-b45-lane8-VvSBIQ/b45-prefix-base-BLx4I4/lib/node_modules/@ngockhoale/ukit",
     "installedVersion": "5.2.83",
     "liveLatestAtRunTime": "5.2.83",
     "bundleFiles": [

@@ -11,7 +11,7 @@
   "slice": {
     "scopeCompare": {
       "fixture": {
-        "dir": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b47-lane5-peuqrS/scope-fixture-bX5u82",
+        "dir": "$TMPDIR/ukit-b47-lane5-peuqrS/scope-fixture-bX5u82",
         "files": 12,
         "cases": 24
       },
@@ -38,12 +38,12 @@
           {
             "wallMs": 1607.61,
             "exit": 0,
-            "summaryPath": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b47-lane5-peuqrS/scope-fixture-bX5u82/.ukit/storage/test-batches/runs/run-2026-12-22T03-59-19-504Z/summary.json"
+            "summaryPath": "$TMPDIR/ukit-b47-lane5-peuqrS/scope-fixture-bX5u82/.ukit/storage/test-batches/runs/run-2026-12-22T03-59-19-504Z/summary.json"
           },
           {
             "wallMs": 1541.33,
             "exit": 0,
-            "summaryPath": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b47-lane5-peuqrS/scope-fixture-bX5u82/.ukit/storage/test-batches/runs/run-2026-12-22T03-59-21-108Z/summary.json"
+            "summaryPath": "$TMPDIR/ukit-b47-lane5-peuqrS/scope-fixture-bX5u82/.ukit/storage/test-batches/runs/run-2026-12-22T03-59-21-108Z/summary.json"
           }
         ],
         "passed": 24,

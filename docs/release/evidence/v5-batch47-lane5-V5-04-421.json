@@ -11,7 +11,7 @@
   "slice": {
     "overlap": {
       "workload": {
-        "file": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b47-lane5-peuqrS/verify-in-IPySyn/input.bin",
+        "file": "$TMPDIR/ukit-b47-lane5-peuqrS/verify-in-IPySyn/input.bin",
         "bytes": 1048576,
         "expectedSha16": "a3f1b4f1e7ccf5eb",
         "identicalForAll": true

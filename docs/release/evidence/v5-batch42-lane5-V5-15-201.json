@@ -15,7 +15,7 @@
       "gates": "scripts/bench/speed-compare.mjs (baselineRecord/fairComparison/speedClaim/resourceClaim/repeatedWorkClaim/comparisonRecord) + .claude/ukit/index/test-batches.mjs (benchReuseDecision/createGuard/parseTimeRss)",
       "entryPoints": {
         "repo": "/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/bin/ukit",
-        "installed": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b42-lane5-zG4cEY/b42l5-pkg-GRaV9f/package/bin/ukit"
+        "installed": "$TMPDIR/ukit-b42-lane5-zG4cEY/b42l5-pkg-GRaV9f/package/bin/ukit"
       }
     },
     "expectedEffect": {

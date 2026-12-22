@@ -9,7 +9,7 @@
   "recordedAt": "2026-12-22T00:49:51.476Z",
   "commit": "d7a231872465031cf02b1b8fd5a3e9669cac22aa",
   "integration": {
-    "project": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane5-XveRAB/merge-proj-6gKJbc",
+    "project": "$TMPDIR/ukit-b46-lane5-XveRAB/merge-proj-6gKJbc",
     "writers": {
       "bothExit0": true,
       "base": "659aa1eccc112ebf",
@@ -33,7 +33,7 @@
         "algorithm": "lcs",
         "cellCount": 63
       },
-      "backupManifest": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane5-XveRAB/merge-proj-6gKJbc/.ukit/storage/backups/2026-12-22/manifest.jsonl"
+      "backupManifest": "$TMPDIR/ukit-b46-lane5-XveRAB/merge-proj-6gKJbc/.ukit/storage/backups/2026-12-22/manifest.jsonl"
     },
     "revalidate": {
       "cmd": "python3 -m pytest test_feature.py -q",

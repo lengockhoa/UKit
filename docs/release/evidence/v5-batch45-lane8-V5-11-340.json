@@ -48,7 +48,7 @@
       "[UKit]   ✓  .codex/settings.json",
       "[UKit]   ✓  .codex/settings.local.json",
       "[UKit]   ✓  All providers configured",
-      "[UKit] User layer: present (/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane8-ggigEg/b45-home-base-FMS5Ji/.ukit) | config: ok | playbooks: 19 | memory records: 0",
+      "[UKit] User layer: present ($TMPDIR/ukit-b45-lane8-ggigEg/b45-home-base-FMS5Ji/.ukit) | config: ok | playbooks: 19 | memory records: 0",
       "[UKit] Flight recorder: stage: default | seams: recorder=default analytics=default projector=default evaluation=default",
       "[UKit]   segments: active=0 sealed=0 bytes=0",
       "[UKit]   queue: depth=unknown dropped=unknown",
@@ -129,7 +129,7 @@
       "[UKit]      remedy: add the named script(s) to package.json, or rely on the fallback receipt attestation — no substitute command is fabricated.",
       "[UKit] All checks passed."
     ],
-    "installedBinRealPath": "/private/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane8-ggigEg/b45-prefix-base-QZA1Sn/lib/node_modules/@ngockhoale/ukit/bin/ukit"
+    "installedBinRealPath": "$TMPDIR/ukit-b45-lane8-ggigEg/b45-prefix-base-QZA1Sn/lib/node_modules/@ngockhoale/ukit/bin/ukit"
   },
   "remainingDependency": "none — registry install, adapter materialization and doctor all ran live"
 }

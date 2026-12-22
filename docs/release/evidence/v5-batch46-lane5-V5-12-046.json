@@ -10,10 +10,10 @@
   "commit": "d7a231872465031cf02b1b8fd5a3e9669cac22aa",
   "cache": {
     "fixture": {
-      "dir": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane5-XveRAB/cache-fixture-CNbpxF",
+      "dir": "$TMPDIR/ukit-b46-lane5-XveRAB/cache-fixture-CNbpxF",
       "files": 240,
       "bytes": 3844800,
-      "indexFile": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane5-XveRAB/cache-fixture-CNbpxF/build/index.json",
+      "indexFile": "$TMPDIR/ukit-b46-lane5-XveRAB/cache-fixture-CNbpxF/build/index.json",
       "indexEntries": 240,
       "sampleVerified": 12
     },

@@ -8,8 +8,8 @@
   "evidenceRef": "tests/trace/b45/helpers-lane6.js",
   "recordedAt": "2026-12-21T16:26:35.520Z",
   "repeatability": {
-    "command1": "node scripts/bench/native-parity.mjs --runs 2 --out /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane6-vRlBMk/parity-run-1-5kXY91/parity.json",
-    "command2": "node scripts/bench/native-parity.mjs --runs 2 --out /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane6-vRlBMk/parity-run-2-JaBzuq/parity.json",
+    "command1": "node scripts/bench/native-parity.mjs --runs 2 --out $TMPDIR/ukit-b45-lane6-vRlBMk/parity-run-1-5kXY91/parity.json",
+    "command2": "node scripts/bench/native-parity.mjs --runs 2 --out $TMPDIR/ukit-b45-lane6-vRlBMk/parity-run-2-JaBzuq/parity.json",
     "commandsIdenticalModuloOut": true,
     "wall1Ms": 331.67,
     "wall2Ms": 306.9,

@@ -8,14 +8,14 @@
   "evidenceRef": "tests/trace/b43/helpers-lane5.js",
   "recordedAt": "2026-12-21T11:49:18.364Z",
   "directReferences": {
-    "reportFile": "../../../../../../../../var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b43-lane5-OJrlFi/parity-run-Q3m71j/parity.json",
+    "reportFile": "../../../../../../../..$TMPDIR/ukit-b43-lane5-OJrlFi/parity-run-Q3m71j/parity.json",
     "candidateBinary": "prebuilds/darwin-arm64/ukit-native",
-    "baselineOperationRef": "node scripts/bench/native-parity.mjs --runs 2 --out /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b43-lane5-OJrlFi/parity-run-Q3m71j/parity.json + 3 fresh node discovery children (superseded runtime)",
-    "candidateOperationRef": "node scripts/bench/native-parity.mjs --runs 2 --out /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b43-lane5-OJrlFi/parity-run-Q3m71j/parity.json + 3 fresh prebuilds/darwin-arm64/ukit-native discover runs",
+    "baselineOperationRef": "node scripts/bench/native-parity.mjs --runs 2 --out $TMPDIR/ukit-b43-lane5-OJrlFi/parity-run-Q3m71j/parity.json + 3 fresh node discovery children (superseded runtime)",
+    "candidateOperationRef": "node scripts/bench/native-parity.mjs --runs 2 --out $TMPDIR/ukit-b43-lane5-OJrlFi/parity-run-Q3m71j/parity.json + 3 fresh prebuilds/darwin-arm64/ukit-native discover runs",
     "gateRefs": {
       "elapsedTime": {
-        "baselineRef": "node scripts/bench/native-parity.mjs --runs 2 --out /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b43-lane5-OJrlFi/parity-run-Q3m71j/parity.json + 3 fresh node discovery children (superseded runtime)",
-        "candidateRef": "node scripts/bench/native-parity.mjs --runs 2 --out /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b43-lane5-OJrlFi/parity-run-Q3m71j/parity.json + 3 fresh prebuilds/darwin-arm64/ukit-native discover runs"
+        "baselineRef": "node scripts/bench/native-parity.mjs --runs 2 --out $TMPDIR/ukit-b43-lane5-OJrlFi/parity-run-Q3m71j/parity.json + 3 fresh node discovery children (superseded runtime)",
+        "candidateRef": "node scripts/bench/native-parity.mjs --runs 2 --out $TMPDIR/ukit-b43-lane5-OJrlFi/parity-run-Q3m71j/parity.json + 3 fresh prebuilds/darwin-arm64/ukit-native discover runs"
       },
       "resourceUsage": {
         "baselineRef": "b43-lane5-js-discover-child",

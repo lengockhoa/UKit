@@ -19,7 +19,7 @@
     "label": "controlled-replay-fixture",
     "durationMs": 10.594375,
     "hits": 2,
-    "fixtureRoot": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/b43l1-orx-fx-Tr1P1G/orx-fixture"
+    "fixtureRoot": "$TMPDIR/b43l1-orx-fx-Tr1P1G/orx-fixture"
   },
   "overhead": {
     "liveMs": 11.370042,

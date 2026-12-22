@@ -29,7 +29,7 @@
       "operationRef": "prebuilds/manifest.json registry state"
     },
     "consumer": {
-      "ref": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b47-lane6-wi4Usa/consumer-dZzOqT/proj/.claude/ukit/native/manifest.json",
+      "ref": "$TMPDIR/ukit-b47-lane6-wi4Usa/consumer-dZzOqT/proj/.claude/ukit/native/manifest.json",
       "sha256": "64b6221b033dec02d4596ab2d9b4754dacc3b8da0f82d0a9b30d18d5d6d2151c",
       "version": "5.2.83",
       "target": "darwin-arm64",

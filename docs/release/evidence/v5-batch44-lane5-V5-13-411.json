@@ -11,13 +11,13 @@
     "parityRun": {
       "kind": "live-measured",
       "basis": "a real child this run spawned; the report file was written by it below",
-      "artifact": "../../../../../../../../var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b44-lane5-8jWpNa/parity-run-MeFTWp/parity.json",
+      "artifact": "../../../../../../../..$TMPDIR/ukit-b44-lane5-8jWpNa/parity-run-MeFTWp/parity.json",
       "artifactIsFresh": true
     },
     "buildGeneration": {
       "kind": "live-measured",
       "basis": "collectPrebuilds wrote the generated manifest into this run's temp package root",
-      "artifact": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b44-lane5-8jWpNa/build-root-7HAZL8/prebuilds/manifest.json",
+      "artifact": "$TMPDIR/ukit-b44-lane5-8jWpNa/build-root-7HAZL8/prebuilds/manifest.json",
       "artifactIsFresh": true
     },
     "packagedCheck": {

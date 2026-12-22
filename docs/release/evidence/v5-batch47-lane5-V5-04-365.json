@@ -30,7 +30,7 @@
         "source": "sysctl vm.swapusage"
       },
       "disk": {
-        "dir": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b47-lane5-peuqrS/obs-out-WuhSKq",
+        "dir": "$TMPDIR/ukit-b47-lane5-peuqrS/obs-out-WuhSKq",
         "kb": 12288,
         "writtenMb": 12
       },

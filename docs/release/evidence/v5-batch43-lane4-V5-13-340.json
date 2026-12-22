@@ -18,7 +18,7 @@
       ]
     },
     "workers": 1,
-    "command": "/Users/lenk/.nvm/versions/node/v22.22.1/bin/node ../../../../../../../Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/.claude/ukit/index/test-batches.mjs run --framework pytest --workers 1 --timeout-ms 120000 --json (cwd fixture root)",
+    "command": "/Users/<user>/.nvm/versions/node/v22.22.1/bin/node ../../../../../../../Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/.claude/ukit/index/test-batches.mjs run --framework pytest --workers 1 --timeout-ms 120000 --json (cwd fixture root)",
     "batchDetail": [
       {
         "index": 1,

@@ -33,7 +33,7 @@
     },
     "candidate": {
       "sha256": "cd9dcf68a0cdfba80d2b0645ce1d28c31e639d9980d2a09284c75e17118e8c6a",
-      "entry": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane5-XveRAB/children-7brQvb/stage-child.mjs"
+      "entry": "$TMPDIR/ukit-b46-lane5-XveRAB/children-7brQvb/stage-child.mjs"
     }
   },
   "drive": "[V5-b46-lane5:V5-12:141] \"[Implement Native and deterministic path performance] Establish the current implementation and expected effect of profiled code boundary and real workload.\" — driven: establish the native/deterministic boundary baseline — a real child-process boundary (spawn → ready → 2MB JSON payload over stdin → parse → sha256 workload → echo serialize → measured receipt) is profiled as separate stages, and the record carries the plan (current implementation + expected effect) plus the real candidate sha256 of the boundary child"

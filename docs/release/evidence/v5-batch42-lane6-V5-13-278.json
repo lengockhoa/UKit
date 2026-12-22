@@ -15,7 +15,7 @@
       "kind": "batches-record",
       "domain": "dependent-verification",
       "fileCount": 5,
-      "newDependent": "../../../../../../../../var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b42-lane6-4aYTZX/b42l6-batches-proj-kbGd2w/tests/new-dependent.test.js",
+      "newDependent": "../../../../../../../..$TMPDIR/ukit-b42-lane6-4aYTZX/b42l6-batches-proj-kbGd2w/tests/new-dependent.test.js",
       "verify": {
         "first": true,
         "rePlanned": true
@@ -28,7 +28,7 @@
       "plan2Summary": {
         "batches": null
       },
-      "tmpScopeRoot": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b42-lane6-4aYTZX",
+      "tmpScopeRoot": "$TMPDIR/ukit-b42-lane6-4aYTZX",
       "commit": "7af4344bbaa89aff200d0fa4f682e00236501f00"
     },
     "comparisonGates": {

@@ -8,7 +8,7 @@
   "evidenceRef": "tests/trace/b44/helpers-lane5.js",
   "recordedAt": "2026-12-21T14:30:30.524Z",
   "receipt": {
-    "path": "../../../../../../../../var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b44-lane5-8jWpNa/parity-run-MeFTWp/parity.json",
+    "path": "../../../../../../../..$TMPDIR/ukit-b44-lane5-8jWpNa/parity-run-MeFTWp/parity.json",
     "runs": 2,
     "runsRequested": 2,
     "fixture": "tests/fixtures/native-parity",

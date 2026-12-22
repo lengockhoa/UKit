@@ -13,7 +13,7 @@
     "parity": {
       "identicalGateOutput": true,
       "operationRef": "b42-lane3:417:parity",
-      "installedModuleUrl": "file:///private/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/b42-l3-pack-GdK3Yi/extract/package/scripts/bench/speed-compare.mjs"
+      "installedModuleUrl": "file://$TMPDIR/b42-l3-pack-GdK3Yi/extract/package/scripts/bench/speed-compare.mjs"
     },
     "installedCallerResolution": {
       "module": "scripts/bench/speed-compare.mjs",

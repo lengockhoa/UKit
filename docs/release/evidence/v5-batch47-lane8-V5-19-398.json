@@ -69,7 +69,7 @@
           "semantic": "execution.completed"
         }
       ],
-      "storeRoot": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b47-lane8-QsTDRt/b47-project-diag-WAyAvD/.ukit/storage/observability/segments"
+      "storeRoot": "$TMPDIR/ukit-b47-lane8-QsTDRt/b47-project-diag-WAyAvD/.ukit/storage/observability/segments"
     }
   },
   "remainingDependency": "none — both records were read back from the shipped surfaces"

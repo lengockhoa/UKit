@@ -10,16 +10,16 @@
   "commit": "af0530692eaceadc61d83593a2fbd80a5a2f3ddf",
   "recovery": {
     "materialFailure": {
-      "cmd": "node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/.claude/ukit/index/test-batches.mjs run --root /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/tb-fail-zNGQr6 --framework pytest --workers 1 --json",
+      "cmd": "node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/.claude/ukit/index/test-batches.mjs run --root $TMPDIR/ukit-b45-lane5-xJ6E2B/tb-fail-zNGQr6 --framework pytest --workers 1 --json",
       "exitCode": 1,
       "expectedExit": 1,
       "verdict": "FAIL",
       "namedFailingFile": "tests/test_mod_broken.py",
-      "receipt": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/tb-fail-zNGQr6/.ukit/storage/test-batches/runs/run-2026-12-21T16-29-37-397Z/summary.json"
+      "receipt": "$TMPDIR/ukit-b45-lane5-xJ6E2B/tb-fail-zNGQr6/.ukit/storage/test-batches/runs/run-2026-12-21T16-29-37-397Z/summary.json"
     },
     "fallbackCondition": "repair the named failing file, then re-run the suite through the same entry point; a repaired rerun must exit PASS before the measurement may be used again",
     "recovery": {
-      "cmd": "node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/.claude/ukit/index/test-batches.mjs run --root /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/tb-fail-zNGQr6 --framework pytest --workers 1 --json",
+      "cmd": "node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/.claude/ukit/index/test-batches.mjs run --root $TMPDIR/ukit-b45-lane5-xJ6E2B/tb-fail-zNGQr6 --framework pytest --workers 1 --json",
       "exitCode": 0,
       "expectedExit": 0,
       "verdict": "PASS",

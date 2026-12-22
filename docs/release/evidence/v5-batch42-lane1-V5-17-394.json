@@ -36,8 +36,8 @@
     "recallEngine": "bm25-1"
   },
   "installedConsumer": {
-    "projectRoot": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/b42l1-consumer-Q0K5zK/walrus-proj",
-    "home": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/b42l1-consumer-Q0K5zK/home",
+    "projectRoot": "$TMPDIR/b42l1-consumer-Q0K5zK/walrus-proj",
+    "home": "$TMPDIR/b42l1-consumer-Q0K5zK/home",
     "installJsonPath": ".claude/ukit/.ukit/install.json",
     "seededBy": "real `ukit install --tools=none` (per-process template)"
   },
@@ -46,7 +46,7 @@
     "exitStatus": 0,
     "receipt": [
       "[UKit] Migrated 6 record(s) to v2.",
-      "[UKit] Backup: /private/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/b42l1-consumer-Q0K5zK/walrus-proj/.ukit/storage/memory/v1-backup-1797835183233 — marker: /private/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/b42l1-consumer-Q0K5zK/walrus-proj/.ukit/storage/memory/v2/migrated-from-v1.json"
+      "[UKit] Backup: $TMPDIR/b42l1-consumer-Q0K5zK/walrus-proj/.ukit/storage/memory/v1-backup-1797835183233 — marker: $TMPDIR/b42l1-consumer-Q0K5zK/walrus-proj/.ukit/storage/memory/v2/migrated-from-v1.json"
     ],
     "requestedLegacyItems": 6,
     "migrated": 6,

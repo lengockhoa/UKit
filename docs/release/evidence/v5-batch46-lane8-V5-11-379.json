@@ -99,7 +99,7 @@
       ],
       "alreadyLatest": true,
       "updatedTo": null,
-      "outputTail": "pport/orca/codex-accounts/003dd94b-e2ba-4f7b-be4b-52bca19694e5/home/AGENTS.md is not a regular file (symlink or directory). Add the block to the link target yourself or replace the link, then rerun `ukit advisor install`.\n[UKit] Update complete — UKit 5.2.83. Skipped project refresh (--no-install).\n"
+      "outputTail": "pport/orca/codex-accounts/003dd94b-e2ba-4f7b-be4b-52bca19694e5/home/<user> is not a regular file (symlink or directory). Add the block to the link target yourself or replace the link, then rerun `ukit advisor install`.\n[UKit] Update complete — UKit 5.2.83. Skipped project refresh (--no-install).\n"
     }
   },
   "remainingDependency": "none — the baseline comparison ran on live drives"

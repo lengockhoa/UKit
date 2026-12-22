@@ -20,8 +20,8 @@
       "deltaPct": -6.9,
       "baselineMs": 24.3,
       "candidateMs": 22.63,
-      "baselineRef": "node /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/opt-children-sWWffO/classify-v1.mjs --impl v1 --fixture /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/opt-fixture-pCR4qv --out /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/opt-out-v1-7ghEUt/receipt.json",
-      "candidateRef": "node /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/opt-children-sWWffO/classify-v2.mjs --impl v2 --fixture /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/opt-fixture-pCR4qv --out /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/opt-out-v2-a6YnNN/receipt.json",
+      "baselineRef": "node $TMPDIR/ukit-b45-lane5-AEq9jT/opt-children-sWWffO/classify-v1.mjs --impl v1 --fixture $TMPDIR/ukit-b45-lane5-AEq9jT/opt-fixture-pCR4qv --out $TMPDIR/ukit-b45-lane5-AEq9jT/opt-out-v1-7ghEUt/receipt.json",
+      "candidateRef": "node $TMPDIR/ukit-b45-lane5-AEq9jT/opt-children-sWWffO/classify-v2.mjs --impl v2 --fixture $TMPDIR/ukit-b45-lane5-AEq9jT/opt-fixture-pCR4qv --out $TMPDIR/ukit-b45-lane5-AEq9jT/opt-out-v2-a6YnNN/receipt.json",
       "reasons": []
     }
   },
@@ -55,8 +55,8 @@
           "deltaPct": -6.9,
           "baselineMs": 24.3,
           "candidateMs": 22.63,
-          "baselineRef": "node /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/opt-children-sWWffO/classify-v1.mjs --impl v1 --fixture /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/opt-fixture-pCR4qv --out /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/opt-out-v1-7ghEUt/receipt.json",
-          "candidateRef": "node /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/opt-children-sWWffO/classify-v2.mjs --impl v2 --fixture /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/opt-fixture-pCR4qv --out /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/opt-out-v2-a6YnNN/receipt.json",
+          "baselineRef": "node $TMPDIR/ukit-b45-lane5-AEq9jT/opt-children-sWWffO/classify-v1.mjs --impl v1 --fixture $TMPDIR/ukit-b45-lane5-AEq9jT/opt-fixture-pCR4qv --out $TMPDIR/ukit-b45-lane5-AEq9jT/opt-out-v1-7ghEUt/receipt.json",
+          "candidateRef": "node $TMPDIR/ukit-b45-lane5-AEq9jT/opt-children-sWWffO/classify-v2.mjs --impl v2 --fixture $TMPDIR/ukit-b45-lane5-AEq9jT/opt-fixture-pCR4qv --out $TMPDIR/ukit-b45-lane5-AEq9jT/opt-out-v2-a6YnNN/receipt.json",
           "reasons": []
         },
         "metrics": null,
@@ -97,8 +97,8 @@
         "rows": null,
         "totals": null,
         "verdict": null,
-        "baselineRef": "node /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/opt-children-sWWffO/classify-v1.mjs --impl v1 --fixture /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/opt-fixture-pCR4qv --out /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/opt-out-v1-7ghEUt/receipt.json",
-        "candidateRef": "node /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/opt-children-sWWffO/classify-v2.mjs --impl v2 --fixture /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/opt-fixture-pCR4qv --out /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/opt-out-v2-a6YnNN/receipt.json"
+        "baselineRef": "node $TMPDIR/ukit-b45-lane5-AEq9jT/opt-children-sWWffO/classify-v1.mjs --impl v1 --fixture $TMPDIR/ukit-b45-lane5-AEq9jT/opt-fixture-pCR4qv --out $TMPDIR/ukit-b45-lane5-AEq9jT/opt-out-v1-7ghEUt/receipt.json",
+        "candidateRef": "node $TMPDIR/ukit-b45-lane5-AEq9jT/opt-children-sWWffO/classify-v2.mjs --impl v2 --fixture $TMPDIR/ukit-b45-lane5-AEq9jT/opt-fixture-pCR4qv --out $TMPDIR/ukit-b45-lane5-AEq9jT/opt-out-v2-a6YnNN/receipt.json"
       },
       "repeatedWork": {
         "status": "measured",
@@ -125,8 +125,8 @@
           "candidate": 160
         },
         "verdict": "less-duplicate-work",
-        "baselineRef": "node /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/opt-children-sWWffO/classify-v1.mjs --impl v1 --fixture /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/opt-fixture-pCR4qv --out /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/opt-out-v1-7ghEUt/receipt.json",
-        "candidateRef": "node /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/opt-children-sWWffO/classify-v2.mjs --impl v2 --fixture /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/opt-fixture-pCR4qv --out /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/opt-out-v2-a6YnNN/receipt.json"
+        "baselineRef": "node $TMPDIR/ukit-b45-lane5-AEq9jT/opt-children-sWWffO/classify-v1.mjs --impl v1 --fixture $TMPDIR/ukit-b45-lane5-AEq9jT/opt-fixture-pCR4qv --out $TMPDIR/ukit-b45-lane5-AEq9jT/opt-out-v1-7ghEUt/receipt.json",
+        "candidateRef": "node $TMPDIR/ukit-b45-lane5-AEq9jT/opt-children-sWWffO/classify-v2.mjs --impl v2 --fixture $TMPDIR/ukit-b45-lane5-AEq9jT/opt-fixture-pCR4qv --out $TMPDIR/ukit-b45-lane5-AEq9jT/opt-out-v2-a6YnNN/receipt.json"
       }
     }
   },

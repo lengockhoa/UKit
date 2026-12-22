@@ -17,7 +17,7 @@
     {
       "command": "ukit memory backup",
       "status": "exit 0",
-      "observed": "[UKit] Backup written: /private/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/b42l1-consumer-Q0K5zK/perry-proj-398/.ukit/storage/memory/backups/2026-12-21T06-39-43-773Z-8bf7b8"
+      "observed": "[UKit] Backup written: $TMPDIR/b42l1-consumer-Q0K5zK/perry-proj-398/.ukit/storage/memory/backups/2026-12-21T06-39-43-773Z-8bf7b8"
     },
     {
       "command": "ukit memory restore --dry-run",

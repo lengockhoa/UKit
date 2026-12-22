@@ -10,7 +10,7 @@
   "drive": "diagnostics captured with direct references (bundle path, export line, digest files, checksum table) + bundle-wide no-exposure scan",
   "requirementEstablished": "useful diagnostics without exposing scoped secrets or user content captured with a direct reference to the actual observed operation",
   "observed": {
-    "bundlePath": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane8-VvSBIQ/b45-home-base-KRiJk6/Documents/UKit Support/proj-918f8dd3e071",
+    "bundlePath": "$TMPDIR/ukit-b45-lane8-VvSBIQ/b45-home-base-KRiJk6/Documents/UKit Support/proj-918f8dd3e071",
     "exportLine": "export-support: written bytes=8690 dir=UKit Support/proj-918f8dd3e071",
     "digestFiles": [
       "digest-9445df23f0177b83.md",

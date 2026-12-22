@@ -13,8 +13,8 @@
       "gateRefs": {
         "elapsedTime": {
           "status": "measured",
-          "baselineRef": "node scripts/bench/native-parity.mjs --runs 2 --out /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b44-lane6-bmbqJS/parity-run-QZmFLn/parity.json + 3 fresh node discovery children (superseded runtime)",
-          "candidateRef": "node scripts/bench/native-parity.mjs --runs 2 --out /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b44-lane6-bmbqJS/parity-run-QZmFLn/parity.json + 3 fresh prebuilds/darwin-arm64/ukit-native discover runs"
+          "baselineRef": "node scripts/bench/native-parity.mjs --runs 2 --out $TMPDIR/ukit-b44-lane6-bmbqJS/parity-run-QZmFLn/parity.json + 3 fresh node discovery children (superseded runtime)",
+          "candidateRef": "node scripts/bench/native-parity.mjs --runs 2 --out $TMPDIR/ukit-b44-lane6-bmbqJS/parity-run-QZmFLn/parity.json + 3 fresh prebuilds/darwin-arm64/ukit-native discover runs"
         },
         "resourceUsage": {
           "status": "measured",

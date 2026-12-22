@@ -17,7 +17,7 @@
     "arch": "arm64",
     "node": "v22.22.1",
     "osRelease": "24.2.0",
-    "tmpUnder": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T"
+    "tmpUnder": "$TMPDIR"
   },
   "rows": {
     "381": {
@@ -65,7 +65,7 @@
       "taskRecord": {
         "missionId": "M-mxwl1k3g0229",
         "sessionKey": "b41-upgrade",
-        "runtimeRoot": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b41-lane2-upgrade-jGZIFI/.ukit/storage/mission",
+        "runtimeRoot": "$TMPDIR/ukit-b41-lane2-upgrade-jGZIFI/.ukit/storage/mission",
         "entries": [
           {
             "seq": 1,
@@ -147,7 +147,7 @@
       "taskRecord": {
         "missionId": "M-mxwl1k3g0229",
         "sessionKey": "b41-upgrade",
-        "runtimeRoot": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b41-lane2-upgrade-jGZIFI/.ukit/storage/mission",
+        "runtimeRoot": "$TMPDIR/ukit-b41-lane2-upgrade-jGZIFI/.ukit/storage/mission",
         "entries": [
           {
             "seq": 1,
@@ -239,7 +239,7 @@
       "taskRecord": {
         "missionId": "M-mxwl1k3g0229",
         "sessionKey": "b41-upgrade",
-        "runtimeRoot": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b41-lane2-upgrade-jGZIFI/.ukit/storage/mission",
+        "runtimeRoot": "$TMPDIR/ukit-b41-lane2-upgrade-jGZIFI/.ukit/storage/mission",
         "entries": [
           {
             "seq": 1,
@@ -301,7 +301,7 @@
       "taskRecord": {
         "missionId": "M-mxwl1k3g0229",
         "sessionKey": "b41-upgrade",
-        "runtimeRoot": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b41-lane2-upgrade-jGZIFI/.ukit/storage/mission",
+        "runtimeRoot": "$TMPDIR/ukit-b41-lane2-upgrade-jGZIFI/.ukit/storage/mission",
         "entries": [
           {
             "seq": 1,
@@ -393,7 +393,7 @@
       "taskRecord": {
         "missionId": "M-mxwl1k3g0229",
         "sessionKey": "b41-upgrade",
-        "runtimeRoot": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b41-lane2-upgrade-jGZIFI/.ukit/storage/mission",
+        "runtimeRoot": "$TMPDIR/ukit-b41-lane2-upgrade-jGZIFI/.ukit/storage/mission",
         "entries": [
           {
             "seq": 1,

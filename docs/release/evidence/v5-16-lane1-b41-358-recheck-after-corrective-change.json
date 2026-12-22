@@ -5,7 +5,7 @@
       "proof": "native caller resolution at the original install",
       "observedAt": "2026-12-21T02:08:30.181Z",
       "source": "installed",
-      "bin": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/b41r358-old-pKySLi/.claude/ukit/native/ukit-native"
+      "bin": "$TMPDIR/b41r358-old-pKySLi/.claude/ukit/native/ukit-native"
     },
     {
       "proof": "cargo check clean on fixture crate solo",
@@ -27,14 +27,14 @@
     {
       "invalidated": "pre-change native caller resolution (bin under the retired directory)",
       "reason": "the corrective change removed the install it pointed at",
-      "staleBin": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/b41r358-old-pKySLi/.claude/ukit/native/ukit-native",
+      "staleBin": "$TMPDIR/b41r358-old-pKySLi/.claude/ukit/native/ukit-native",
       "stillExists": false
     },
     {
       "invalidated": "pre-change cargo check result",
       "reason": "the corrective source edit broke the crate",
       "exitCodeAfterChange": 101,
-      "stderrHead": "    Checking solo v0.1.0 (/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/b41r358-crate-DKtb95)\nerror: expected one of `!` or `::`, found `is`\n --> src/parser."
+      "stderrHead": "    Checking solo v0.1.0 ($TMPDIR/b41r358-crate-DKtb95)\nerror: expected one of `!` or `::`, found `is`\n --> src/parser."
     }
   ],
   "reRunVerificationLogs": [
@@ -42,7 +42,7 @@
       "stage": "after corrective change 1",
       "target": "rewired native caller",
       "command": "resolveNativeBackend over the new install dir",
-      "bin": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/b41r358-new-bA19jo/.claude/ukit/native/ukit-native",
+      "bin": "$TMPDIR/b41r358-new-bA19jo/.claude/ukit/native/ukit-native",
       "source": "installed",
       "ok": true,
       "observedAt": "2026-12-21T02:08:30.423Z"

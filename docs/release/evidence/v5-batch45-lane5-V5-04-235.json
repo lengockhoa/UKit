@@ -11,7 +11,7 @@
   "workload": {
     "command": "node classify-<impl>.mjs --fixture <80-file tree> --out <receipt>",
     "testScope": "temp fixture tree (80 files, 4 groups)",
-    "inputFixture": "../../../../../../../../var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/opt-fixture-pCR4qv (80 generated files)",
+    "inputFixture": "../../../../../../../..$TMPDIR/ukit-b45-lane5-AEq9jT/opt-fixture-pCR4qv (80 generated files)",
     "outputObligations": [
       "classification receipt identical to the independent expectation"
     ]

@@ -11,7 +11,7 @@
   "slice": {
     "wholeRun": {
       "fixture": {
-        "dir": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b47-lane5-peuqrS/whole-fixture-SDXZL9",
+        "dir": "$TMPDIR/ukit-b47-lane5-peuqrS/whole-fixture-SDXZL9",
         "files": 8
       },
       "setupMs": 0.49,

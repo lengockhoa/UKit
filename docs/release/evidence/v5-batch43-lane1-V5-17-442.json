@@ -23,7 +23,7 @@
         "claim": "current retrieval on the integrated result surfaces the seeded rule, scoped to the owning project",
         "evidence": {
           "kind": "run-output",
-          "ref": "retrieval.search over /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/b43l1-ibex-zzUNI2/ibex-proj",
+          "ref": "retrieval.search over $TMPDIR/b43l1-ibex-zzUNI2/ibex-proj",
           "observed": {
             "hits": 1,
             "tokenInHits": true,
@@ -35,7 +35,7 @@
         "claim": "preserved scope: the mission journal retains the completed integrated dispatch",
         "evidence": {
           "kind": "journal-artifact",
-          "ref": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/b43l1-ibex-zzUNI2/ibex-proj/.ukit/storage/mission/M-1/events.jsonl",
+          "ref": "$TMPDIR/b43l1-ibex-zzUNI2/ibex-proj/.ukit/storage/mission/M-1/events.jsonl",
           "observed": {
             "exists": true,
             "foldRetainsJob": true

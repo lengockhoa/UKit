@@ -10,7 +10,7 @@
   "drive": "real installed consumer: Playbook and Skill path inventories + one applicable installed rule traced to a real verification operation (ukit doctor, plus the real index helper when the installed rule names it)",
   "ledgerGapDirective": "Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Recorded trace/profile baseline.\"",
   "inventory": {
-    "playbookPath": "~/../home/.ukit/playbooks",
+    "playbookPath": "~/../home/<user>/playbooks",
     "playbooks": [
       "architecture-decision.md",
       "autonomous-run.md",

@@ -11,41 +11,41 @@
   "provenance": {
     "producer": {
       "workerRuns": [
-        "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/tb-fixture-f4bVhe/.ukit/storage/test-batches/runs/run-2026-12-21T16-29-25-733Z/summary.json",
-        "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/tb-fixture-f4bVhe/.ukit/storage/test-batches/runs/run-2026-12-21T16-29-29-708Z/summary.json",
-        "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/tb-fixture-f4bVhe/.ukit/storage/test-batches/runs/run-2026-12-21T16-29-32-851Z/summary.json"
+        "$TMPDIR/ukit-b45-lane5-xJ6E2B/tb-fixture-f4bVhe/.ukit/storage/test-batches/runs/run-2026-12-21T16-29-25-733Z/summary.json",
+        "$TMPDIR/ukit-b45-lane5-xJ6E2B/tb-fixture-f4bVhe/.ukit/storage/test-batches/runs/run-2026-12-21T16-29-29-708Z/summary.json",
+        "$TMPDIR/ukit-b45-lane5-xJ6E2B/tb-fixture-f4bVhe/.ukit/storage/test-batches/runs/run-2026-12-21T16-29-32-851Z/summary.json"
       ],
       "optReceipts": [
-        "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/opt-out-v1-R8aoYP/receipt.json",
-        "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/opt-out-v2-Nzmypc/receipt.json"
+        "$TMPDIR/ukit-b45-lane5-xJ6E2B/opt-out-v1-R8aoYP/receipt.json",
+        "$TMPDIR/ukit-b45-lane5-xJ6E2B/opt-out-v2-Nzmypc/receipt.json"
       ],
-      "missionJournal": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/mission-proj-qjzlpA/.ukit/storage/mission/B45L5-MEASURE",
+      "missionJournal": "$TMPDIR/ukit-b45-lane5-xJ6E2B/mission-proj-qjzlpA/.ukit/storage/mission/B45L5-MEASURE",
       "allExist": true
     },
     "diagnostics": [
       {
         "what": "worker-run wall times",
-        "ref": "node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/.claude/ukit/index/test-batches.mjs run --root /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/tb-fixture-f4bVhe --framework pytest --workers 8 --batch-files 4 --json",
+        "ref": "node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/.claude/ukit/index/test-batches.mjs run --root $TMPDIR/ukit-b45-lane5-xJ6E2B/tb-fixture-f4bVhe --framework pytest --workers 8 --batch-files 4 --json",
         "resolvesToReceipt": true
       },
       {
         "what": "classify child stage timings",
-        "ref": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/opt-out-v2-Nzmypc/receipt.json",
+        "ref": "$TMPDIR/ukit-b45-lane5-xJ6E2B/opt-out-v2-Nzmypc/receipt.json",
         "resolvesToReceipt": true
       },
       {
         "what": "dispatch lifecycle events",
-        "ref": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/mission-proj-qjzlpA/.ukit/storage/mission/B45L5-MEASURE",
+        "ref": "$TMPDIR/ukit-b45-lane5-xJ6E2B/mission-proj-qjzlpA/.ukit/storage/mission/B45L5-MEASURE",
         "resolvesToReceipt": true
       },
       {
         "what": "resource captures",
-        "ref": "node /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/opt-children-v7CwPo/classify-v2.mjs --impl v2 --fixture /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/opt-fixture-A5OsGp --out /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/opt-out-v2-Nzmypc/receipt.json",
+        "ref": "node $TMPDIR/ukit-b45-lane5-xJ6E2B/opt-children-v7CwPo/classify-v2.mjs --impl v2 --fixture $TMPDIR/ukit-b45-lane5-xJ6E2B/opt-fixture-A5OsGp --out $TMPDIR/ukit-b45-lane5-xJ6E2B/opt-out-v2-Nzmypc/receipt.json",
         "resolvesToReceipt": true
       },
       {
         "what": "final integration guard check",
-        "ref": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-xJ6E2B/tb-fixture-f4bVhe/.ukit/storage/test-batches/runs/run-2026-12-21T16-29-32-851Z/manifest.json",
+        "ref": "$TMPDIR/ukit-b45-lane5-xJ6E2B/tb-fixture-f4bVhe/.ukit/storage/test-batches/runs/run-2026-12-21T16-29-32-851Z/manifest.json",
         "resolvesToReceipt": true
       }
     ]

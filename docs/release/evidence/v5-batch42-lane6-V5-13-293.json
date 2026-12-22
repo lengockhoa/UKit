@@ -18,8 +18,8 @@
         "imports": 306
       },
       "artifactItems": 307,
-      "stdoutSample": "[ukit:index:build] completed | root: /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b42-lane6-5E3HMK/b42l6-cli-tree-5GjDTj | files: 307 | symbols: 306 | imports: 306 | tests-map: 305",
-      "nativeBackend": "UKIT_NATIVE_BIN=/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b42-lane6-Pp7sK3/b42l6-native-proj-WQsYtq/.claude/ukit/native/ukit-native"
+      "stdoutSample": "[ukit:index:build] completed | root: $TMPDIR/ukit-b42-lane6-5E3HMK/b42l6-cli-tree-5GjDTj | files: 307 | symbols: 306 | imports: 306 | tests-map: 305",
+      "nativeBackend": "UKIT_NATIVE_BIN=$TMPDIR/ukit-b42-lane6-Pp7sK3/b42l6-native-proj-WQsYtq/.claude/ukit/native/ukit-native"
     },
     "diagnostic": {
       "decision": {

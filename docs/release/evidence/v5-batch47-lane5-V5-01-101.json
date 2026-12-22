@@ -23,7 +23,7 @@
             "quarantine": 0
           }
         ],
-        "stdout": "[UKit] project: state=missing generation=0 records=0 tombstones=0 quarantine=0\n[UKit]   quarantine-dir: /private/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b47-lane5-esA5bT/mem-proj-bmW6wi/.ukit/storage/memory/v2/quarantine\n[UKit]   hint: no v2 store yet — records appear after the first memory write or migration"
+        "stdout": "[UKit] project: state=missing generation=0 records=0 tombstones=0 quarantine=0\n[UKit]   quarantine-dir: $TMPDIR/ukit-b47-lane5-esA5bT/mem-proj-bmW6wi/.ukit/storage/memory/v2/quarantine\n[UKit]   hint: no v2 store yet — records appear after the first memory write or migration"
       },
       "listRefusal": {
         "exit": 1,

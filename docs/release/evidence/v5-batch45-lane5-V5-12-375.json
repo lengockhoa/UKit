@@ -10,7 +10,7 @@
   "commit": "af0530692eaceadc61d83593a2fbd80a5a2f3ddf",
   "taskRecord": {
     "recommendation": {
-      "command": "node /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/opt-children-sWWffO/classify-v1.mjs --impl v1 --fixture /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/opt-fixture-pCR4qv --out /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/opt-out-v1-7ghEUt/receipt.json ; node /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/opt-children-sWWffO/classify-v2.mjs --impl v2 --fixture /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/opt-fixture-pCR4qv --out /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/opt-out-v2-a6YnNN/receipt.json ; node /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/opt-children-sWWffO/classify-stub.mjs --impl stub --fixture /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/opt-fixture-pCR4qv --out /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/opt-out-stub-yLxozv/receipt.json",
+      "command": "node $TMPDIR/ukit-b45-lane5-AEq9jT/opt-children-sWWffO/classify-v1.mjs --impl v1 --fixture $TMPDIR/ukit-b45-lane5-AEq9jT/opt-fixture-pCR4qv --out $TMPDIR/ukit-b45-lane5-AEq9jT/opt-out-v1-7ghEUt/receipt.json ; node $TMPDIR/ukit-b45-lane5-AEq9jT/opt-children-sWWffO/classify-v2.mjs --impl v2 --fixture $TMPDIR/ukit-b45-lane5-AEq9jT/opt-fixture-pCR4qv --out $TMPDIR/ukit-b45-lane5-AEq9jT/opt-out-v2-a6YnNN/receipt.json ; node $TMPDIR/ukit-b45-lane5-AEq9jT/opt-children-sWWffO/classify-stub.mjs --impl stub --fixture $TMPDIR/ukit-b45-lane5-AEq9jT/opt-fixture-pCR4qv --out $TMPDIR/ukit-b45-lane5-AEq9jT/opt-out-stub-yLxozv/receipt.json",
       "evidenceOwner": "b45 lane5 evidence artifacts (v5-batch45-lane5-*.json) at commit af0530692eac — produced by tests/trace/b45/helpers-lane5.js real drives",
       "resultingStatus": "chosen=v2-read-once; eligible=v1-double-read|v2-read-once; stub ineligible=true"
     },
@@ -20,7 +20,7 @@
       "resultingStatus": "immediate ok=true; exceeded ok=false waitedMs=96 (defer, never silently run)"
     },
     "reconciliation": {
-      "command": "proofParity({ inventories: { before, after } from /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/tb-fixture-wruwmT/.ukit/storage/test-batches/runs/run-2026-12-21T16-29-33-379Z/manifest.json + /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b45-lane5-AEq9jT/tb-fixture-wruwmT/.ukit/storage/test-batches/runs/run-2026-12-21T16-29-33-379Z/summary.json, verifierRuns: { before, after } })",
+      "command": "proofParity({ inventories: { before, after } from $TMPDIR/ukit-b45-lane5-AEq9jT/tb-fixture-wruwmT/.ukit/storage/test-batches/runs/run-2026-12-21T16-29-33-379Z/manifest.json + $TMPDIR/ukit-b45-lane5-AEq9jT/tb-fixture-wruwmT/.ukit/storage/test-batches/runs/run-2026-12-21T16-29-33-379Z/summary.json, verifierRuns: { before, after } })",
       "evidenceOwner": "b45 lane5 evidence artifacts (v5-batch45-lane5-*.json) at commit af0530692eac — produced by tests/trace/b45/helpers-lane5.js real drives",
       "resultingStatus": "parity=true; negative parity=false (proof lost: test_mod_00.py)"
     }

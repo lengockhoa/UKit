@@ -10,7 +10,7 @@
   "drive": "verification receipt: real grantRelease authorization on mission A vs the identical mission B without a grant (negative control)",
   "ledgerGapDirective": "Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Verification evidence (test/run receipt) for the named property on the candidate.\"",
   "authorized": {
-    "mission": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/b43l1-oco-a-cidoRT/oco-proj-authorized",
+    "mission": "$TMPDIR/b43l1-oco-a-cidoRT/oco-proj-authorized",
     "grantAction": "publish",
     "grantVersion": "5.2.81",
     "grantedBy": "owner",
@@ -18,7 +18,7 @@
     "effectRecorded": true
   },
   "unauthorized": {
-    "mission": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/b43l1-oco-b-z0VJsg/oco-proj-unauthorized",
+    "mission": "$TMPDIR/b43l1-oco-b-z0VJsg/oco-proj-unauthorized",
     "grantPresent": false,
     "effectRecorded": "DENIED — no matching authorization",
     "rejected": true

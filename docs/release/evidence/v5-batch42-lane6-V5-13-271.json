@@ -328,8 +328,8 @@
         "environment": {
           "node": "v22.22.1",
           "platform": "darwin",
-          "nativeBackend": "UKIT_NATIVE_BIN=/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b42-lane6-zLTjYK/b42l6-native-proj-w8a4Tc/.claude/ukit/native/ukit-native",
-          "nativeDir": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b42-lane6-zLTjYK/b42l6-native-proj-w8a4Tc/.claude/ukit/native"
+          "nativeBackend": "UKIT_NATIVE_BIN=$TMPDIR/ukit-b42-lane6-zLTjYK/b42l6-native-proj-w8a4Tc/.claude/ukit/native/ukit-native",
+          "nativeDir": "$TMPDIR/ukit-b42-lane6-zLTjYK/b42l6-native-proj-w8a4Tc/.claude/ukit/native"
         },
         "inputs": {
           "builderDigest": "db7ee714722d5eb3467f52b7b2077f69ef705a423b1239724a631b36cd44cae2",
@@ -423,7 +423,7 @@
           "failed": true
         }
       },
-      "tmpScopeRoot": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b42-lane6-WQshv5",
+      "tmpScopeRoot": "$TMPDIR/ukit-b42-lane6-WQshv5",
       "commit": "7af4344bbaa89aff200d0fa4f682e00236501f00"
     },
     "parityTimings": {

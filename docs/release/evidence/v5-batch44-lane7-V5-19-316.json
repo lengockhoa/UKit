@@ -16,7 +16,7 @@
   "supportBundle": {
     "manifests": 1,
     "generatedAt": "2026-12-21T14:28:31.626Z",
-    "dir": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b44-lane7-cVZS3B/b44-home-exact-kMl2sd/Documents/UKit Support/proj-5a63f1e045c6"
+    "dir": "$TMPDIR/ukit-b44-lane7-cVZS3B/b44-home-exact-kMl2sd/Documents/UKit Support/proj-5a63f1e045c6"
   },
   "supportLagMs": 131,
   "installedVersion": "5.2.83"

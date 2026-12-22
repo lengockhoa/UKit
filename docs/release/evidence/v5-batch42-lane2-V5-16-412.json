@@ -20,7 +20,7 @@
         "medianMs": 1.6
       },
       "workload": {
-        "root": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/b42r412-fixture-dLZ3ER",
+        "root": "$TMPDIR/b42r412-fixture-dLZ3ER",
         "files": 6,
         "runs": 3,
         "equivalentBecause": "both lanes hashed the identical git-tracked file set under the same runner, same run count, first run discarded as OS-cache warmup"

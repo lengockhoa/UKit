@@ -68,12 +68,12 @@
     "source": {
       "pid": 57561,
       "corePath": "/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/template_project/.claude/ukit/index/lib/index-core.mjs",
-      "home": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b44-l3-home-A4tqgF"
+      "home": "$TMPDIR/ukit-b44-l3-home-A4tqgF"
     },
     "installed": {
       "pid": 57587,
-      "corePath": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b44-l3-pkg-UTle1b/package/template_project/.claude/ukit/index/lib/index-core.mjs",
-      "home": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b44-l3-home-UnaMIB"
+      "corePath": "$TMPDIR/ukit-b44-l3-pkg-UTle1b/package/template_project/.claude/ukit/index/lib/index-core.mjs",
+      "home": "$TMPDIR/ukit-b44-l3-home-UnaMIB"
     }
   },
   "superseded": {

@@ -4,20 +4,20 @@ Sinh bởi `node scripts/release/trace-classify.mjs` từ `docs/release/v5-trace
 Đây là phân loại để lập kế hoạch, KHÔNG phải bằng chứng: không mục nào đổi trạng thái vì file này. Mỗi mục chưa xong được xếp vào đúng một nhóm theo "gap" đã ghi trong ledger.
 Độ chính xác: quy tắc đọc chữ trong gap, không đọc code. Kiểm tay 60 mục ngẫu nhiên lúc tạo (5.2.61): khoảng 8% xếp nhóm còn tranh cãi. Gap viết trước một bản sửa có thể đã cũ (ví dụ V5-02 "no native adapter" viết trước adapter của batch 15) — trước khi đóng mục nào phải kiểm lại trên code hiện tại.
 
-Tổng mục chưa xong: **3155** (partial 3153, open 2).
+Tổng mục chưa xong: **4279** (partial 4277, open 2).
 
 ## Nhóm
 
 | Nhóm | Số mục | Ý nghĩa |
 |---|---:|---|
-| owner | 1 | Chỉ owner quyết: câu quy trình/ứng xử của agent, tiêu đề, bước báo cáo — không có sản phẩm nào chứng minh được; owner chốt n/a có lý do, hoặc chỉ định bằng chứng chấp nhận |
-| report | 187 | Báo cáo / bản ghi bằng chứng: báo cáo cuối tiếng Việt, tiêu chí hoàn thành, hoặc bản ghi "chạy gì, ở đâu, kết quả gì" cho từng câu — sinh được từ ledger + mission journal, owner xác nhận mẫu |
+| owner | 22 | Chỉ owner quyết: câu quy trình/ứng xử của agent, tiêu đề, bước báo cáo — không có sản phẩm nào chứng minh được; owner chốt n/a có lý do, hoặc chỉ định bằng chứng chấp nhận |
+| report | 192 | Báo cáo / bản ghi bằng chứng: báo cáo cuối tiếng Việt, tiêu chí hoàn thành, hoặc bản ghi "chạy gì, ở đâu, kết quả gì" cho từng câu — sinh được từ ledger + mission journal, owner xác nhận mẫu |
 | uve | 514 | UVE/UVE-P2 mới có bằng chứng theo chủ đề — cần test riêng cho từng dòng (kiểm chứng bằng test) |
-| test | 321 | Kiểm chứng được bằng test trong repo — thiếu test khẳng định đúng câu đó |
-| live | 1298 | Cần chạy thật: dự án cài thật, registry npm, host Claude Code/Codex/omp, CI nhiều hệ điều hành, hoặc một chu kỳ release thật |
-| measure | 190 | Cần đo đạc: hiệu năng, độ trễ, benchmark, eval độc lập — chạy nhiều lần, ghi số thật |
+| test | 325 | Kiểm chứng được bằng test trong repo — thiếu test khẳng định đúng câu đó |
+| live | 1523 | Cần chạy thật: dự án cài thật, registry npm, host Claude Code/Codex/omp, CI nhiều hệ điều hành, hoặc một chu kỳ release thật |
+| measure | 383 | Cần đo đạc: hiệu năng, độ trễ, benchmark, eval độc lập — chạy nhiều lần, ghi số thật |
 | limit | 329 | Giới hạn kỹ thuật đã biết — cần làm thêm sản phẩm, hoặc owner chấp nhận giới hạn đó |
-| unclassified | 315 | Chưa phân loại được từ gap đã ghi — cần đọc tay |
+| unclassified | 991 | Chưa phân loại được từ gap đã ghi — cần đọc tay |
 
 ## Theo dòng
 
@@ -25,36 +25,51 @@ Tổng mục chưa xong: **3155** (partial 3153, open 2).
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | UVE | 0 | 20 | 0 | 19 | 107 | 138 | 329 | 15 | 628 |
 | UVE-P2 | 1 | 0 | 514 | 2 | 7 | 0 | 0 | 0 | 524 |
-| V5-01 | 0 | 4 | 0 | 8 | 32 | 0 | 0 | 15 | 59 |
-| V5-02 | 0 | 7 | 0 | 10 | 202 | 2 | 0 | 6 | 227 |
-| V5-03 | 0 | 10 | 0 | 18 | 18 | 1 | 0 | 18 | 65 |
-| V5-04 | 0 | 10 | 0 | 5 | 23 | 2 | 0 | 15 | 55 |
-| V5-05 | 0 | 6 | 0 | 6 | 109 | 0 | 0 | 12 | 133 |
-| V5-06 | 0 | 10 | 0 | 19 | 126 | 1 | 0 | 17 | 173 |
-| V5-07 | 0 | 12 | 0 | 21 | 64 | 2 | 0 | 24 | 123 |
-| V5-08 | 0 | 10 | 0 | 25 | 65 | 2 | 0 | 16 | 118 |
-| V5-09 | 0 | 8 | 0 | 48 | 36 | 9 | 0 | 20 | 121 |
-| V5-10 | 0 | 2 | 0 | 18 | 47 | 2 | 0 | 23 | 92 |
-| V5-11 | 0 | 1 | 0 | 11 | 62 | 0 | 0 | 20 | 94 |
-| V5-12 | 0 | 13 | 0 | 17 | 26 | 6 | 0 | 10 | 72 |
-| V5-13 | 0 | 1 | 0 | 4 | 31 | 2 | 0 | 19 | 57 |
-| V5-14 | 0 | 10 | 0 | 14 | 53 | 2 | 0 | 10 | 89 |
-| V5-15 | 0 | 10 | 0 | 24 | 38 | 1 | 0 | 15 | 88 |
-| V5-16 | 0 | 26 | 0 | 9 | 21 | 1 | 0 | 12 | 69 |
-| V5-17 | 0 | 12 | 0 | 3 | 12 | 10 | 0 | 8 | 45 |
-| V5-18 | 0 | 2 | 0 | 6 | 51 | 5 | 0 | 26 | 90 |
-| V5-19 | 0 | 2 | 0 | 7 | 82 | 2 | 0 | 3 | 96 |
-| V5-20 | 0 | 11 | 0 | 27 | 86 | 2 | 0 | 11 | 137 |
+| V5-01 | 8 | 4 | 0 | 8 | 45 | 5 | 0 | 54 | 124 |
+| V5-02 | 0 | 7 | 0 | 10 | 211 | 5 | 0 | 22 | 255 |
+| V5-03 | 4 | 10 | 0 | 18 | 25 | 9 | 0 | 50 | 116 |
+| V5-04 | 1 | 10 | 0 | 6 | 31 | 21 | 0 | 60 | 129 |
+| V5-05 | 0 | 6 | 0 | 6 | 116 | 2 | 0 | 22 | 152 |
+| V5-06 | 0 | 10 | 0 | 19 | 134 | 3 | 0 | 23 | 189 |
+| V5-07 | 0 | 12 | 0 | 21 | 66 | 5 | 0 | 33 | 137 |
+| V5-08 | 0 | 10 | 0 | 25 | 66 | 13 | 0 | 19 | 133 |
+| V5-09 | 0 | 8 | 0 | 48 | 36 | 14 | 0 | 37 | 143 |
+| V5-10 | 0 | 2 | 0 | 18 | 54 | 8 | 0 | 37 | 119 |
+| V5-11 | 0 | 2 | 0 | 12 | 102 | 6 | 0 | 95 | 217 |
+| V5-12 | 2 | 13 | 0 | 18 | 40 | 38 | 0 | 65 | 176 |
+| V5-13 | 0 | 2 | 0 | 4 | 65 | 26 | 0 | 106 | 203 |
+| V5-14 | 1 | 11 | 0 | 14 | 59 | 10 | 0 | 48 | 143 |
+| V5-15 | 1 | 11 | 0 | 25 | 41 | 14 | 0 | 58 | 150 |
+| V5-16 | 0 | 26 | 0 | 9 | 43 | 21 | 0 | 73 | 172 |
+| V5-17 | 2 | 13 | 0 | 3 | 19 | 19 | 0 | 56 | 112 |
+| V5-18 | 0 | 2 | 0 | 6 | 59 | 13 | 0 | 47 | 127 |
+| V5-19 | 0 | 2 | 0 | 7 | 110 | 10 | 0 | 58 | 187 |
+| V5-20 | 2 | 11 | 0 | 27 | 87 | 3 | 0 | 13 | 143 |
 
 ## Lý do lặp lại nhiều nhất trong từng nhóm
 
 Các mục cùng một lý do thường đóng được bằng CÙNG một lần chạy hoặc CÙNG một quyết định của owner.
 
-### owner — 1 mục, 1 lý do khác nhau
+### owner — 22 mục, 22 lý do khác nhau
 
 - 1 · UVE-P2 · Batch N kept partial: checkAction/snapshot leak detection cannot be wired into the runner honestly: reused batches run in a vitest child, an
+- 1 · V5-12 · Strict re-audit (bN) reopened: A second session or process continuing owner-turn and no-progress work from persisted state through the shipp
+- 1 · V5-01 · Strict re-audit (bN) reopened: Admit a selected owner master through real intake and show existing policy and STOP limits still bind it.
+- 1 · V5-20 · Strict re-audit (bN) reopened: Baseline the shipped prompt intake (`ukit mission capture` or UserPromptSubmit hook) with real owner prompts,
+- 1 · V5-01 · Strict re-audit (bN) reopened: Capture a master through mission intake and prove task persistence plus source refs from the journal.
+- 1 · V5-20 · Strict re-audit (bN) reopened: Change an actual provider/logical-intake operation and show shipped code retains requirement and scope refere
+- 1 · V5-01 · Strict re-audit (bN) reopened: Compare the actual trust/partial-intake change set with its acceptance contract, failing on unrelated files.
+- 1 · V5-01 · Strict re-audit (bN) reopened: Drive installed `/ukit:sol-review` command resolution and task intake, asserting the persisted schema they wr
+- 1 · V5-03 · Strict re-audit (bN) reopened: Drive route-task.mjs playbook selection beside intake and compare output with what its callers consume: hook 
+- 1 · V5-17 · Strict re-audit (bN) reopened: Drive shipped mission/hooks.mjs PreCompact, then SessionStart compact/resume in a fresh process, restoring an
+- 1 · V5-17 · Strict re-audit (bN) reopened: Drive the shipped compaction path: mission plan/checkpoint, compact event, then `ukit mission restore` in a f
+- 1 · V5-01 · Strict re-audit (bN) reopened: Drive the shipped sol-review preflight/plan command and its recorded task intake on a temp project.
+- 1 · V5-01 · Strict re-audit (bN) reopened: Expand a trust/partial-intake change to more callers or authority and show it is reassessed or refused.
+- 1 · V5-15 · Strict re-audit (bN) reopened: helpers-laneN.js:N-N: one feedback CLI process writes both files. No resource/compute-boundary owner and no s
+- 1 · V5-04 · Strict re-audit (bN) reopened: helpers-laneN.js:N-N: the helper times its own loop against its own child process; no shipped UKit routing or
+- … 7 lý do khác, 7 mục
 
-### report — 187 mục, 58 lý do khác nhau
+### report — 192 mục, 63 lý do khác nhau
 
 - 65 · UVE, V5-01, V5-03, V5-04, V5-05, V5-06, V5-07, V5-09, V5-10, V5-11, V5-12, V5-13, V5-14, V5-15, V5-16, V5-17, V5-18, V5-19, V5-20 · Batch N re-triage (artifact, not n/a): no recorded evidence artifact yet — needs "…"
 - 12 · V5-05, V5-06 · Final-report step "…": process/report item, no product artifact proves it
@@ -71,13 +86,13 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 1 · V5-09 · agent step (confirm repo/worktree/branch/candidate state); no product artifact proves it
 - 1 · V5-09 · agent step (observe a supported caller before consolidation); no artifact proves it
 - 1 · V5-09 · agent step; no artifact proves inspecting task/source state before an effectful change
-- … 43 lý do khác, 43 mục
+- … 48 lý do khác, 48 mục
 
 ### uve — 514 mục, 1 lý do khác nhau
 
 - 514 · UVE-P2 · Theme-level UVE coverage only; no line-specific proof recorded for this entry.
 
-### test — 321 mục, 197 lý do khác nhau
+### test — 325 mục, 201 lý do khác nhau
 
 - 63 · UVE, V5-01, V5-02, V5-03, V5-07, V5-08, V5-09, V5-10, V5-11, V5-12, V5-13, V5-15, V5-16, V5-17, V5-18, V5-20 · Batch N re-triage (product, not n/a): no direct test yet — needs "…"
 - 25 · V5-05, V5-06 · No test shows this sentence: "…"; needs a test of the named behaviour, not found in tests/
@@ -94,9 +109,9 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 2 · UVE-P2 · File receipts reject skip-only and invalid exits; individual test completeness within a passing file is not established.
 - 2 · V5-20 · Generic English fast-path obligation; no direct test beyond capture-level zero-normalization.
 - 2 · V5-20 · No failure-injection/recovery test for normalization beyond input rejection.
-- … 182 lý do khác, 184 mục
+- … 186 lý do khác, 188 mục
 
-### live — 1298 mục, 515 lý do khác nhau
+### live — 1523 mục, 735 lý do khác nhau
 
 - 122 · V5-05, V5-06 · Needs authentic installed/live observation for "…"; only source or fixture tests exist
 - 53 · V5-18, V5-19 · Integrated-journey, delivery or report step "…": needs real installed-consumer/registry/owner-report evid
@@ -113,9 +128,9 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 14 · V5-05, V5-06 · Integrated journey step "…": release-gate evidence on the exact candidate, no standing test
 - 14 · V5-12 · no equal-quality concurrency comparison: n=N/N runs not green, n=N timed out; no installed-path live N-subagent run
 - 14 · UVE · no live eval; default off
-- … 500 lý do khác, 831 mục
+- … 720 lý do khác, 1056 mục
 
-### measure — 190 mục, 63 lý do khác nhau
+### measure — 383 mục, 256 lý do khác nhau
 
 - 30 · UVE · N requires a live independent eval: not run
 - 20 · UVE · only N/N shadow mutations caught by any test; N-mutation harness not run to criteria
@@ -132,7 +147,7 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 1 · V5-17 · AN measured recovery latency not recorded; (e) only compares cold/warm
 - 1 · V5-19 · audit downgrade: Only post-change span cost measured; no before baseline.
 - 1 · UVE · Capability N not complete: measured N-N-N: a leaf edit skipped N/N test files, N s -> N s (-N.N%), both PASS on one host only; N-N partials 
-- … 48 lý do khác, 48 mục
+- … 241 lý do khác, 241 mục
 
 ### limit — 329 mục, 33 lý do khác nhau
 
@@ -153,22 +168,22 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 7 · UVE · Worker protocol contract tested in isolation; no production runner invokes uve-worker-protocol.mjs to establish this behavior. Native impact
 - … 18 lý do khác, 19 mục
 
-### unclassified — 315 mục, 71 lý do khác nhau
+### unclassified — 991 mục, 725 lý do khác nhau
 
 - 237 · UVE, V5-01, V5-02, V5-03, V5-04, V5-05, V5-06, V5-07, V5-08, V5-09, V5-10, V5-11, V5-12, V5-13, V5-14, V5-15, V5-16, V5-17, V5-18, V5-19, V5-20 · Batch N kept partial — remaining gap: "…"
 - 6 · V5-10, V5-13, V5-15 · Batch N proof rejected by the independent audit — remaining gap: "…"
+- 6 · V5-01, V5-12, V5-14, V5-15, V5-18, V5-19 · Strict re-audit (bN) reopened: PRODUCT: scripts/release/delivery-scope-determination.mjs must derive VN-N scope from its open ledger rows an
+- 5 · V5-01, V5-12, V5-14, V5-15, V5-18 · Strict re-audit (bN) reopened: PRODUCT: delivery-scope-determination.mjs must detect real open related work and carry VN-N-specific proof wi
+- 4 · V5-02, V5-18, V5-19, V5-20 · Strict re-audit (bN) reopened: Name the shipped files implementing VN-N and show those exact files in the verified candidate and in the publ
+- 4 · V5-05, V5-06, V5-11, V5-13 · Strict re-audit (bN) reopened: Real `yarn release:verify` re-run after VN-N integration, after a source change and after an owner steering c
+- 3 · V5-05, V5-06, V5-08 · Strict re-audit (bN) reopened: PRODUCT: delivery-scope-determination.mjs must read VN-N's open related work and verify its current proof bef
 - 2 · V5-01, V5-09 · Batch N kept partial: The product binds one owner STOP to one mission, and all sessions of a root share that mission (existing contract test
 - 2 · V5-07, V5-08 · No final tests/review/package conditions record at the required level for VN-N
 - 2 · V5-07, V5-08 · No identification of canonical source and real user-facing caller recorded for VN-N
-- 1 · V5-13 · aN flags test-only modules; no per-removal proof of equivalent superseding coverage
-- 1 · V5-04 · AN run via real runner but without independent light work running concurrently
-- 1 · V5-16 · AN/AN are memory/update cases; no native packaging update run for native artifact
-- 1 · V5-17 · AN/AN/AN/AN coverage is claimed in the acceptance matrix, closure of all is pending
-- 1 · V5-13 · aN/deadModules tests prove tooling distinguishes callers; no pre-cleanup crosswalk of real supported usage is asserted
-- 1 · V5-11 · approval source is verification + independent APPROVED review (owner grant removed by policy); guard tests cover it but master asks for a re
-- 1 · V5-01 · attribution tested for dispatches, not for admission work in flight
-- 1 · V5-01 · Batch N kept partial: Binding half is proven (stored English view keyed by original sha with prompt id, owner session and mission; failed at
-- 1 · V5-14 · Batch N kept partial: checkOwnerReport enforces the three Vietnamese sections (done / verified / remaining) but the product has no delivery-
-- 1 · V5-20 · Batch N kept partial: Normalization records carry no candidate and the path has no workstream/candidate binding; reuse of the master record 
-- … 56 lý do khác, 56 mục
+- 2 · V5-11, V5-19 · Strict re-audit (bN) reopened: Compare the same shipped operation before and after under equal conditions.
+- 2 · V5-01, V5-16 · Strict re-audit (bN) reopened: Drive scripts/release/publish-guard.mjs through a real source change, version change and channel change, show
+- 2 · V5-01, V5-16 · Strict re-audit (bN) reopened: PRODUCT: read a recorded authority, reuse it when action, version, candidate and channel match exactly, and r
+- 2 · V5-13, V5-16 · Strict re-audit (bN) reopened: PRODUCT: scripts/bench/native-rust-trace.mjs evidence must itself name its producer and link each diagnostic 
+- 2 · V5-11, V5-19 · Strict re-audit (bN) reopened: Record expectations before a dedicated drive runs.
+- … 710 lý do khác, 710 mục
 

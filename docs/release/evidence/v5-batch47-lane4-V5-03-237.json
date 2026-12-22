@@ -9,7 +9,7 @@
   "recordedAt": "2026-12-22T03:36:38.401Z",
   "drive": {
     "entry": "node scripts/bench/decision-runtime-baseline.mjs --corpus docs/AI_HANDOFF/benchmark/corpus.yaml --runs 9",
-    "reportPath": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/b47-baseline-uWr2NK/baseline-report.json",
+    "reportPath": "$TMPDIR/b47-baseline-uWr2NK/baseline-report.json",
     "wallMs": 1704.34
   },
   "evidence": {

@@ -4,7 +4,7 @@
   "sentence": "Retain command, evidence owner, and exact resulting status for supported test runner and result aggregation in the existing task record.",
   "surface": "real node --test --test-reporter=tap child run over a lane fixture, aggregated by .claude/ukit/index/test-batches.mjs and recorded onto the session goal via .claude/ukit/runtime/mission/goal.mjs recordGoalWork",
   "drove": {
-    "command": "node --test --test-reporter=tap /private/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/b42-l3-v04-398-CDDhvB/fixtures/b42-398-a.test.js",
+    "command": "node --test --test-reporter=tap $TMPDIR/b42-l3-v04-398-CDDhvB/fixtures/b42-398-a.test.js",
     "exitCode": 0,
     "wallMs": 53.777,
     "passedCases": [

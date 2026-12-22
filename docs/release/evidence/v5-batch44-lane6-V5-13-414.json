@@ -45,6 +45,6 @@
   "order": {
     "expectationWrittenBeforeOutput": true,
     "expectedFile": "<tmp>/expectations/expected.json",
-    "reportFile": "../../../../../../../../var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b44-lane6-bmbqJS/parity-run-QZmFLn/parity.json"
+    "reportFile": "../../../../../../../..$TMPDIR/ukit-b44-lane6-bmbqJS/parity-run-QZmFLn/parity.json"
   }
 }

@@ -11,12 +11,12 @@
     "shorterVerifiedTime": {
       "requirement": "V5-13:413",
       "basis": "speedClaim measured over real samples at the identical workload",
-      "ref": "../../../../../../../../var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b44-lane6-bmbqJS/parity-run-QZmFLn/parity.json#js.discoverMs|#native.coldMs"
+      "ref": "../../../../../../../..$TMPDIR/ukit-b44-lane6-bmbqJS/parity-run-QZmFLn/parity.json#js.discoverMs|#native.coldMs"
     },
     "noWeakenedCoverage": {
       "requirement": "V5-13:415",
       "basis": "parity identical on the full labeled fixture (9/9 both sides)",
-      "ref": "../../../../../../../../var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b44-lane6-bmbqJS/parity-run-QZmFLn/parity.json#parity"
+      "ref": "../../../../../../../..$TMPDIR/ukit-b44-lane6-bmbqJS/parity-run-QZmFLn/parity.json#parity"
     },
     "installedConsumerEvidence": {
       "requirement": "V5-13:417",

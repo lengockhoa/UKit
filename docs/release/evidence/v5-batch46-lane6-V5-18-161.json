@@ -19,7 +19,7 @@
   "currentImplementation": {
     "loader": {
       "ok": true,
-      "bin": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane6-qLdZpl/consumer-P9rt3G/.claude/ukit/native/ukit-native",
+      "bin": "$TMPDIR/ukit-b46-lane6-qLdZpl/consumer-P9rt3G/.claude/ukit/native/ukit-native",
       "source": "installed",
       "version": "5.2.83"
     },

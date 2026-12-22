@@ -8,9 +8,9 @@
   "poolStamp": "5.2.83",
   "recordedAt": "2026-12-21T14:28:33.164Z",
   "drive": "exactInstallDrive+telemetryConsumerDrive",
-  "installedBin": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b44-lane7-cVZS3B/b44-prefix-exact-51IgZT/bin/ukit",
+  "installedBin": "$TMPDIR/ukit-b44-lane7-cVZS3B/b44-prefix-exact-51IgZT/bin/ukit",
   "installedVersion": "5.2.83",
-  "pkgRoot": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b44-lane7-cVZS3B/b44-prefix-exact-51IgZT/lib/node_modules/@ngockhoale/ukit",
+  "pkgRoot": "$TMPDIR/ukit-b44-lane7-cVZS3B/b44-prefix-exact-51IgZT/lib/node_modules/@ngockhoale/ukit",
   "observation": {
     "stale": {
       "id": "jB44Stalled",

@@ -9,7 +9,7 @@
   "recordedAt": "2026-12-21T14:28:39.412Z",
   "drive": "mutationRecoveryDrive",
   "scopedFixture": {
-    "obsFile": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b44-lane7-cVZS3B/b44-project-mutation-7MXbgA/.ukit/storage/observability/segments/active.jsonl",
+    "obsFile": "$TMPDIR/ukit-b44-lane7-cVZS3B/b44-project-mutation-7MXbgA/.ukit/storage/observability/segments/active.jsonl",
     "projectIsolated": true,
     "records": 2
   },
@@ -23,6 +23,6 @@
   },
   "authorizedMutation": {
     "addedVia": "ukit memory --user add",
-    "store": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b44-lane7-cVZS3B/b44-home-exact-kMl2sd/.ukit/storage/memory/v2/records.json"
+    "store": "$TMPDIR/ukit-b44-lane7-cVZS3B/b44-home-exact-kMl2sd/.ukit/storage/memory/v2/records.json"
   }
 }

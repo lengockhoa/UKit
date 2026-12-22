@@ -34,6 +34,6 @@
         "failed": true
       }
     },
-    "tmpScopeRoot": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b42-lane6-WQshv5"
+    "tmpScopeRoot": "$TMPDIR/ukit-b42-lane6-WQshv5"
   }
 }

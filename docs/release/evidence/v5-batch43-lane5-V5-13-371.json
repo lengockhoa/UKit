@@ -10,7 +10,7 @@
   "callerResolution": {
     "ok": true,
     "source": "installed",
-    "bin": "<tmp>/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b43-lane5-17oYw9/consumer-OrxpX2/.claude/ukit/native/ukit-native",
+    "bin": "<tmp>$TMPDIR/ukit-b43-lane5-17oYw9/consumer-OrxpX2/.claude/ukit/native/ukit-native",
     "version": "5.2.81"
   },
   "artifactVersion": {

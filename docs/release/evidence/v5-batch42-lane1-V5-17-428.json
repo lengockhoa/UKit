@@ -108,7 +108,7 @@
       },
       {
         "id": "write-burst",
-        "cmd": "/Users/lenk/.nvm/versions/node/v22.22.1/bin/node bin/ukit memory --user add <query-id> ×40 (4×10)",
+        "cmd": "/Users/<user>/.nvm/versions/node/v22.22.1/bin/node bin/ukit memory --user add <query-id> ×40 (4×10)",
         "exitCode": 0,
         "durationMs": 1750,
         "verdict": "not-reproduced"

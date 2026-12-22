@@ -25,8 +25,8 @@
           "deltaPct": -32.8,
           "baselineMs": 69.88,
           "candidateMs": 46.93,
-          "baselineRef": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane5-WaxKqj/big-v0-WxyXjQ/r0.json",
-          "candidateRef": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane5-WaxKqj/big-v1-VSbIHr/r0.json",
+          "baselineRef": "$TMPDIR/ukit-b46-lane5-WaxKqj/big-v0-WxyXjQ/r0.json",
+          "candidateRef": "$TMPDIR/ukit-b46-lane5-WaxKqj/big-v1-VSbIHr/r0.json",
           "reasons": []
         }
       },
@@ -57,8 +57,8 @@
             "direction": "lower"
           }
         ],
-        "baselineRef": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane5-WaxKqj/big-v0-WxyXjQ/r0.json",
-        "candidateRef": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane5-WaxKqj/big-v1-VSbIHr/r0.json"
+        "baselineRef": "$TMPDIR/ukit-b46-lane5-WaxKqj/big-v0-WxyXjQ/r0.json",
+        "candidateRef": "$TMPDIR/ukit-b46-lane5-WaxKqj/big-v1-VSbIHr/r0.json"
       },
       "throughput": {
         "v0MBps": 1397.56,
@@ -89,8 +89,8 @@
             "deltaPct": -32.8,
             "baselineMs": 69.88,
             "candidateMs": 46.93,
-            "baselineRef": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane5-WaxKqj/big-v0-WxyXjQ/r0.json",
-            "candidateRef": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane5-WaxKqj/big-v1-VSbIHr/r0.json",
+            "baselineRef": "$TMPDIR/ukit-b46-lane5-WaxKqj/big-v0-WxyXjQ/r0.json",
+            "candidateRef": "$TMPDIR/ukit-b46-lane5-WaxKqj/big-v1-VSbIHr/r0.json",
             "reasons": []
           },
           "metrics": null,
@@ -131,8 +131,8 @@
           "rows": null,
           "totals": null,
           "verdict": null,
-          "baselineRef": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane5-WaxKqj/big-v0-WxyXjQ/r0.json",
-          "candidateRef": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane5-WaxKqj/big-v1-VSbIHr/r0.json"
+          "baselineRef": "$TMPDIR/ukit-b46-lane5-WaxKqj/big-v0-WxyXjQ/r0.json",
+          "candidateRef": "$TMPDIR/ukit-b46-lane5-WaxKqj/big-v1-VSbIHr/r0.json"
         },
         "repeatedWork": {
           "status": "measured",
@@ -159,8 +159,8 @@
             "candidate": 400
           },
           "verdict": "less-duplicate-work",
-          "baselineRef": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane5-WaxKqj/big-v0-WxyXjQ/r0.json",
-          "candidateRef": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane5-WaxKqj/big-v1-VSbIHr/r0.json"
+          "baselineRef": "$TMPDIR/ukit-b46-lane5-WaxKqj/big-v0-WxyXjQ/r0.json",
+          "candidateRef": "$TMPDIR/ukit-b46-lane5-WaxKqj/big-v1-VSbIHr/r0.json"
         }
       },
       "complete": true

@@ -86,7 +86,7 @@
           "devPct": 56.8
         }
       },
-      "tmpScopeRoot": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b42-lane6-Iyztpp",
+      "tmpScopeRoot": "$TMPDIR/ukit-b42-lane6-Iyztpp",
       "commit": "7af4344bbaa89aff200d0fa4f682e00236501f00"
     }
   }

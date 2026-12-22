@@ -17,7 +17,7 @@
   "arch": "arm64",
   "node": "v22.22.1",
   "osRelease": "24.2.0",
-  "tmpUnder": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T"
+  "tmpUnder": "$TMPDIR"
  },
  "rows": {
   "361": {
@@ -51,7 +51,7 @@
    "taskRecord": {
     "missionId": "M-mxwl1jq399aa",
     "sessionKey": "b41-361-a",
-    "runtimeRoot": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b41-lane2-recovery-jXvQnU/.ukit/storage/mission",
+    "runtimeRoot": "$TMPDIR/ukit-b41-lane2-recovery-jXvQnU/.ukit/storage/mission",
     "entries": [
      {
       "seq": 2,
@@ -142,7 +142,7 @@
    "taskRecord": {
     "missionId": "M-mxwl1jq399aa",
     "sessionKey": "b41-361-a",
-    "runtimeRoot": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b41-lane2-recovery-jXvQnU/.ukit/storage/mission",
+    "runtimeRoot": "$TMPDIR/ukit-b41-lane2-recovery-jXvQnU/.ukit/storage/mission",
     "entries": [
      {
       "seq": 2,
@@ -232,7 +232,7 @@
    "taskRecord": {
     "missionId": "M-mxwl1jq399aa",
     "sessionKey": "b41-361-a",
-    "runtimeRoot": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b41-lane2-recovery-jXvQnU/.ukit/storage/mission",
+    "runtimeRoot": "$TMPDIR/ukit-b41-lane2-recovery-jXvQnU/.ukit/storage/mission",
     "entries": [
      {
       "seq": 2,
@@ -340,7 +340,7 @@
    "taskRecord": {
     "missionId": "M-mxwl1jq399aa",
     "sessionKey": "b41-370-owner-stop",
-    "runtimeRoot": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b41-lane2-recovery-jXvQnU/.ukit/storage/mission",
+    "runtimeRoot": "$TMPDIR/ukit-b41-lane2-recovery-jXvQnU/.ukit/storage/mission",
     "entries": [
      {
       "seq": 2,
@@ -450,7 +450,7 @@
    "taskRecord": {
     "missionId": "M-mxwl1jq399aa",
     "sessionKey": "b41-361-a",
-    "runtimeRoot": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b41-lane2-recovery-jXvQnU/.ukit/storage/mission",
+    "runtimeRoot": "$TMPDIR/ukit-b41-lane2-recovery-jXvQnU/.ukit/storage/mission",
     "entries": [
      {
       "seq": 2,
@@ -542,7 +542,7 @@
    "taskRecord": {
     "missionId": "M-mxwl1jq399aa",
     "sessionKey": "b41-361-a",
-    "runtimeRoot": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b41-lane2-recovery-jXvQnU/.ukit/storage/mission",
+    "runtimeRoot": "$TMPDIR/ukit-b41-lane2-recovery-jXvQnU/.ukit/storage/mission",
     "entries": [
      {
       "seq": 2,
@@ -632,7 +632,7 @@
    "taskRecord": {
     "missionId": "M-mxwl1jq399aa",
     "sessionKey": "b41-374-planless",
-    "runtimeRoot": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b41-lane2-recovery-jXvQnU/.ukit/storage/mission",
+    "runtimeRoot": "$TMPDIR/ukit-b41-lane2-recovery-jXvQnU/.ukit/storage/mission",
     "entries": [
      {
       "seq": 2,
@@ -756,7 +756,7 @@
    "taskRecord": {
     "missionId": "M-mxwl1jq399aa",
     "sessionKey": "b41-361-a",
-    "runtimeRoot": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b41-lane2-recovery-jXvQnU/.ukit/storage/mission",
+    "runtimeRoot": "$TMPDIR/ukit-b41-lane2-recovery-jXvQnU/.ukit/storage/mission",
     "entries": [
      {
       "seq": 2,
@@ -870,7 +870,7 @@
    "taskRecord": {
     "missionId": "M-mxwl1jq399aa",
     "sessionKey": "b41-361-a",
-    "runtimeRoot": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b41-lane2-recovery-jXvQnU/.ukit/storage/mission",
+    "runtimeRoot": "$TMPDIR/ukit-b41-lane2-recovery-jXvQnU/.ukit/storage/mission",
     "entries": [
      {
       "seq": 2,
@@ -989,7 +989,7 @@
    "taskRecord": {
     "missionId": "M-mxwl1jq399aa",
     "sessionKey": "b41-361-a",
-    "runtimeRoot": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b41-lane2-recovery-jXvQnU/.ukit/storage/mission",
+    "runtimeRoot": "$TMPDIR/ukit-b41-lane2-recovery-jXvQnU/.ukit/storage/mission",
     "entries": [
      {
       "seq": 2,

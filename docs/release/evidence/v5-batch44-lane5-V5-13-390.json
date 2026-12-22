@@ -56,7 +56,7 @@
     },
     "staleReplacement": {
       "status": "installed",
-      "staleFilePath": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b44-lane5-OSBEPP/stale-consumer-Miwxux/.claude/ukit/native/ukit-native",
+      "staleFilePath": "$TMPDIR/ukit-b44-lane5-OSBEPP/stale-consumer-Miwxux/.claude/ukit/native/ukit-native",
       "staleShaBefore": "66d825dabdce34d9623e8fa4c37983c55f36a28e867e4bc737a69b2da0ce3528",
       "shaAfter": "64b6221b033dec02d4596ab2d9b4754dacc3b8da0f82d0a9b30d18d5d6d2151c",
       "staleGone": true,

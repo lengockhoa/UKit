@@ -10,7 +10,7 @@
   "commit": "d7a231872465031cf02b1b8fd5a3e9669cac22aa",
   "dispatch": {
     "fixture": {
-      "dir": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane5-XveRAB/dispatch-fixture-ucljmd",
+      "dir": "$TMPDIR/ukit-b46-lane5-XveRAB/dispatch-fixture-ucljmd",
       "files": 60,
       "sleepPerChildMs": 60
     },

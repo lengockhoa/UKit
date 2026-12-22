@@ -9,7 +9,7 @@
     "records": 2,
     "validatorGated": true
   },
-  "obsFile": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b42-lane8-MyFMv2/b42-project-mutation-U15yp1/.ukit/storage/observability/segments/active.jsonl",
+  "obsFile": "$TMPDIR/ukit-b42-lane8-MyFMv2/b42-project-mutation-U15yp1/.ukit/storage/observability/segments/active.jsonl",
   "baseline": {
     "recordsRead": 2,
     "readGaps": 0
@@ -24,6 +24,6 @@
   },
   "memory": {
     "addedVia": "ukit memory --user add",
-    "store": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b42-lane8-MyFMv2/b42-home-exact-SRVY4J/.ukit/storage/memory/v2/records.json"
+    "store": "$TMPDIR/ukit-b42-lane8-MyFMv2/b42-home-exact-SRVY4J/.ukit/storage/memory/v2/records.json"
   }
 }
