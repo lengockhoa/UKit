@@ -970,6 +970,20 @@ describe('doctor flight recorder', () => {
     expect(combined).toContain('crashes: 2');
   });
 
+  it('uses the latest confirmation when reporting projection freshness', async () => {
+    const projectedAt = Date.now() - 3_600_000;
+    const { obsRoot } = await seedObservability({ projectedAt });
+    const confirmedAt = Date.now() - 1_000;
+    await fs.writeFile(path.join(obsRoot, 'last-projection.json'), JSON.stringify({
+      format: 'ukit-last-projection/1', projected_at: projectedAt, confirmed_at: confirmedAt,
+    }));
+    const combined = await captureDoctor();
+    const lag = Number(/last_projection: lag=(\d+)ms/.exec(combined)?.[1]);
+    expect(Number.isFinite(lag)).toBe(true);
+    expect(lag).toBeGreaterThanOrEqual(0);
+    expect(lag).toBeLessThan(60_000);
+  });
+
   it('reports every disk-derived field unknown when the observability dir is absent', async () => {
     await seedRuntime();
 
