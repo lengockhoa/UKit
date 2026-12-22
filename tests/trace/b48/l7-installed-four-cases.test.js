@@ -3,7 +3,7 @@
 // real test run -> recorded evidence -> a new session continues. This tree is packed and installed into an isolated
 // prefix/HOME; the model, npm registry and git remote are local stand-ins, so this is replay, not live-service proof.
 // The baseline is the same drive of the published 5.2.83 (scripts/e2e/v5-four-cases-installed.mjs).
-// Plan: 14 cases, one heavy fixture in beforeAll, removed in afterAll.
+// Plan: 16 cases, one heavy fixture in beforeAll, removed in afterAll.
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -149,5 +149,49 @@ describe('installed four-case acceptance', () => {
     expect(base.standIns).toEqual({ model: 'local replay gateway', registry: 'local HTTP server', gitRemote: 'local bare repository' });
     expect(h.inst.env.UKIT_DECISION_BASE_URL).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
     expect(h.gatewayCalls()).toBeGreaterThan(0);
+  });
+
+  // What the one journey above shows for each workstream claim of docs/release/evidence/v5-b48-l7-claims.json.
+  const OBSERVED = {
+    precedence: () => [at.tie.reason, at.default.reason, at.clear.reason, at.clear.applied],
+    recommendation: () => [at.clear.questions, at.clear.ownerTurns, at.clear.edits.length, at.clear.verified],
+    equivalent: () => [at.default.questions, at.default.applied, at.tie.questions],
+    interaction: () => [at.tie.questions, at.journal.filter((e) => e.session === 'tie').at(-1).text, at.tie.applied],
+    authorization: () => ['nothing-proved', 'unreviewed', 'no-grant', 'other-version', 'all-recorded'].map((g) => at.effect.guards[g].exit),
+    changes: () => ['repeat-after-new-commit', 'same-candidate-again', 'requirement-added', 'requirement-restored'].map((g) => at.effect.guards[g].exit),
+    wait: () => [at.effect.guards['nothing-proved'].exit, at.effect.guards.otherWork.exit, at.effect.guards.otherWork.denied, at.effect.fullRun],
+    hosts: () => [at.effect.guards['owner-stop'].exit, at.effect.guards.stopHook.denied > 0],
+    evidence: () => IDS.map((id) => [at[id].evidence[0].ref, at[id].evidence[0].exitCode, at[id].evidence[0].head?.length]),
+    acceptance: () => [...IDS.map((id) => at[id].verified), at.effect.publishExit, at.effect.remoteMatches, at.publishedAtEnd],
+  };
+  it('V5-14:441 one journey through the installed entry points passes through every workstream', () => {
+    expect(Object.fromEntries(Object.entries(OBSERVED).map(([k, f]) => [k, f()]))).toEqual({
+      precedence: ['owner-choice', 'saved-preference', null, true],
+      recommendation: [0, 1, 2, true],
+      equivalent: [0, true, 1],
+      interaction: [1, '2', true],
+      authorization: [1, 1, 1, 1, 0],
+      changes: [1, 0, 1, 0],
+      wait: [1, 0, 0, 0],
+      hosts: [1, true],
+      evidence: IDS.map((id) => [CASES[id].test, 0, 40]),
+      acceptance: [true, true, true, 0, true, 1],
+    });
+  });
+
+  it('V5-14:442 every material claim is bound to an observation of this journey, to its own tests and to its records', () => {
+    const D = path.join(PACKAGE_ROOT, 'docs/release/evidence'); const doc = JSON.parse(fs.readFileSync(path.join(D, 'v5-b48-l7-claims.json'), 'utf8'));
+    expect(doc.claims.map((c) => c.observe).sort()).toEqual(Object.keys(OBSERVED).sort());
+    expect(new Set(doc.claims.map((c) => c.workstream)).size).toBe(10);
+    for (const c of doc.claims) {
+      expect(c.tests.length, c.workstream).toBeGreaterThan(0);
+      for (const t of c.tests) {
+        const title = fs.readFileSync(path.join(PACKAGE_ROOT, t.file), 'utf8').split('\n').filter((l) => /^\s*it\(/.test(l) && new RegExp(`${t.id}\\b`).test(l));
+        expect(title, `${c.workstream} ${t.id}`).toHaveLength(1);
+      }
+      for (const r of c.records ?? []) expect(fs.existsSync(path.join(D, r)), r).toBe(true);
+    }
+    for (const r of doc.limits.live) expect(fs.readFileSync(path.join(D, r), 'utf8'), r).toContain('"live"');
+    expect(doc.limits.replay).toContain('stand-ins');
   });
 });

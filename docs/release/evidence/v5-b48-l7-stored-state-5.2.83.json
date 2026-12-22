@@ -1,0 +1,18 @@
+{
+ "version": "5.2.83",
+ "files": {
+  "decisions.tsv": "ts\tphase\tdecision\twhy\tevidence\tresult\n2026-12-22T14:40:38.209Z\tdecision-plane\troute-applied\tstage=default\treason=confident-in-candidate prev=investigation new=mutation conf=0.93 model=replay-model fast keys=route.intent-kind.v1\taccept-applied agree=disagree\n2026-12-22T14:40:40.490Z\tdecision-plane\troute-fallback\tstage=default\treason=equivalent-options recommended=investigation options=investigation|mutation fast keys=route.intent-kind.v1\tchoice-offered agree=unknown fallback=equivalent-options\n",
+  "cache/accept-decisions.json": "{\"entries\":{\"e919852ed38e74a4eb6ba862e8203262\":{\"status\":\"accepted\",\"contractVersion\":\"decision-contract-1\",\"observedModel\":\"replay-model\",\"answers\":[{\"decisionKey\":\"route.intent-kind.v1\",\"schemaVersion\":1,\"kind\":\"choice\",\"value\":\"mutation\",\"probabilities\":{\"mutation\":0.93,\"investigation\":0.04,\"review\":0.01,\"informational\":0.01,\"delivery\":0.01},\"confidence\":null,\"actProbability\":null,\"calibration\":\"eligible\",\"validationStatus\":\"valid\",\"fallbackCode\":null}],\"controller\":null},\"9438ecf3fa3f146ee1d0aa69f7434a99\":{\"status\":\"accepted\",\"contractVersion\":\"decision-contract-1\",\"observedModel\":\"replay-model\",\"answers\":[{\"decisionKey\":\"route.intent-kind.v1\",\"schemaVersion\":1,\"kind\":\"choice\",\"value\":\"investigation\",\"probabilities\":{\"investigation\":0.46,\"mutation\":0.44,\"review\":0.06,\"informational\":0.02,\"delivery\":0.02},\"confidence\":null,\"actProbability\":null,\"calibration\":\"eligible\",\"validationStatus\":\"valid\",\"fallbackCode\":null}],\"controller\":null}}}"
+ },
+ "accept": {
+  "enabled": true,
+  "confidenceThreshold": 0.9,
+  "equivalenceMargin": 0.05,
+  "inline": true,
+  "hookInline": false,
+  "preferences": {
+   "route.intent-kind.v1": "mutation"
+  }
+ },
+ "source": "scripts/e2e/v5-recommend-installed.mjs openRecommend on @ngockhoale/ukit@5.2.83 (local replay gateway): clear request, open tie answered \"2\", then a saved default and threshold 0.9"
+}

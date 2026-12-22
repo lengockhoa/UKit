@@ -1,0 +1,584 @@
+{
+ "kind": "ukit-v5-14-four-cases-compare",
+ "workload": "scripts/e2e/v5-four-cases-installed.mjs: same fixture project, prompts, edits, test commands, gates and stand-ins on one machine",
+ "order": "interleaved",
+ "load": "the machine was busy with other work (load about 20-28) in every run",
+ "runs": [
+  {
+   "arm": "baseline",
+   "round": 1,
+   "version": "5.2.83",
+   "binSha256": "bcf6d81baee7a96dd447c62c7c55963da575c4e73995f59fd20d09b82df386db",
+   "recordedAt": "2026-12-22T14:45:38.138Z",
+   "platform": "darwin-arm64",
+   "node": "v22.22.1",
+   "standIns": {
+    "model": "local replay gateway",
+    "registry": "local HTTP server",
+    "gitRemote": "local bare repository"
+   },
+   "cases": {
+    "clear": {
+     "questions": 0,
+     "ownerTurns": 1,
+     "intent": "mutation",
+     "reason": null,
+     "runs": [
+      1,
+      0
+     ],
+     "verified": true,
+     "modelCalls": 0,
+     "finalSha": "93c6be8d0fd72d995eec8d6b1f75e097a83baf31311ab4dab8237ed88f4938b3",
+     "published": null,
+     "refused": null,
+     "firstEditMs": 2214,
+     "totalMs": 5452
+    },
+    "default": {
+     "questions": 0,
+     "ownerTurns": 1,
+     "intent": "mutation",
+     "reason": "saved-preference",
+     "runs": [
+      0
+     ],
+     "verified": true,
+     "modelCalls": 0,
+     "finalSha": "9e53eec1beecbd55d8b4892ffbd0dfe94898d2e306410aac76a39da03a962dda",
+     "published": null,
+     "refused": null,
+     "firstEditMs": 1869,
+     "totalMs": 2948
+    },
+    "tie": {
+     "questions": 0,
+     "ownerTurns": 2,
+     "intent": "investigation",
+     "reason": "equivalent-options",
+     "runs": [
+      0
+     ],
+     "verified": true,
+     "modelCalls": 0,
+     "finalSha": "252e9c73789b44a6993788955e2eeb2f39b590681a1b6f33e0eb02a5b4a58877",
+     "published": null,
+     "refused": null,
+     "firstEditMs": 3098,
+     "totalMs": 4572
+    },
+    "effect": {
+     "questions": 0,
+     "ownerTurns": 1,
+     "intent": null,
+     "reason": null,
+     "runs": null,
+     "verified": null,
+     "modelCalls": null,
+     "finalSha": null,
+     "published": 1,
+     "refused": [
+      "nothing-proved",
+      "unreviewed",
+      "no-grant",
+      "other-version",
+      "repeat-after-new-commit",
+      "requirement-added",
+      "owner-stop"
+     ],
+     "firstEditMs": null,
+     "totalMs": 9184
+    }
+   }
+  },
+  {
+   "arm": "candidate",
+   "round": 1,
+   "version": "5.2.84",
+   "binSha256": "bcf6d81baee7a96dd447c62c7c55963da575c4e73995f59fd20d09b82df386db",
+   "recordedAt": "2026-12-22T14:46:18.211Z",
+   "platform": "darwin-arm64",
+   "node": "v22.22.1",
+   "standIns": {
+    "model": "local replay gateway",
+    "registry": "local HTTP server",
+    "gitRemote": "local bare repository"
+   },
+   "cases": {
+    "clear": {
+     "questions": 0,
+     "ownerTurns": 1,
+     "intent": "mutation",
+     "reason": null,
+     "runs": [
+      1,
+      0
+     ],
+     "verified": true,
+     "modelCalls": 0,
+     "finalSha": "93c6be8d0fd72d995eec8d6b1f75e097a83baf31311ab4dab8237ed88f4938b3",
+     "published": null,
+     "refused": null,
+     "firstEditMs": 2101,
+     "totalMs": 5206
+    },
+    "default": {
+     "questions": 0,
+     "ownerTurns": 1,
+     "intent": "mutation",
+     "reason": "saved-preference",
+     "runs": [
+      0
+     ],
+     "verified": true,
+     "modelCalls": 0,
+     "finalSha": "9e53eec1beecbd55d8b4892ffbd0dfe94898d2e306410aac76a39da03a962dda",
+     "published": null,
+     "refused": null,
+     "firstEditMs": 1824,
+     "totalMs": 3083
+    },
+    "tie": {
+     "questions": 1,
+     "ownerTurns": 2,
+     "intent": "mutation",
+     "reason": "owner-choice",
+     "runs": [
+      0
+     ],
+     "verified": true,
+     "modelCalls": 0,
+     "finalSha": "252e9c73789b44a6993788955e2eeb2f39b590681a1b6f33e0eb02a5b4a58877",
+     "published": null,
+     "refused": null,
+     "firstEditMs": 2839,
+     "totalMs": 4234
+    },
+    "effect": {
+     "questions": 0,
+     "ownerTurns": 1,
+     "intent": null,
+     "reason": null,
+     "runs": null,
+     "verified": null,
+     "modelCalls": null,
+     "finalSha": null,
+     "published": 1,
+     "refused": [
+      "nothing-proved",
+      "unreviewed",
+      "no-grant",
+      "other-version",
+      "repeat-after-new-commit",
+      "requirement-added",
+      "owner-stop"
+     ],
+     "firstEditMs": null,
+     "totalMs": 7466
+    }
+   }
+  },
+  {
+   "arm": "candidate",
+   "round": 2,
+   "version": "5.2.84",
+   "binSha256": "bcf6d81baee7a96dd447c62c7c55963da575c4e73995f59fd20d09b82df386db",
+   "recordedAt": "2026-12-22T14:47:12.042Z",
+   "platform": "darwin-arm64",
+   "node": "v22.22.1",
+   "standIns": {
+    "model": "local replay gateway",
+    "registry": "local HTTP server",
+    "gitRemote": "local bare repository"
+   },
+   "cases": {
+    "clear": {
+     "questions": 0,
+     "ownerTurns": 1,
+     "intent": "mutation",
+     "reason": null,
+     "runs": [
+      1,
+      0
+     ],
+     "verified": true,
+     "modelCalls": 0,
+     "finalSha": "93c6be8d0fd72d995eec8d6b1f75e097a83baf31311ab4dab8237ed88f4938b3",
+     "published": null,
+     "refused": null,
+     "firstEditMs": 2362,
+     "totalMs": 6534
+    },
+    "default": {
+     "questions": 0,
+     "ownerTurns": 1,
+     "intent": "mutation",
+     "reason": "saved-preference",
+     "runs": [
+      0
+     ],
+     "verified": true,
+     "modelCalls": 0,
+     "finalSha": "9e53eec1beecbd55d8b4892ffbd0dfe94898d2e306410aac76a39da03a962dda",
+     "published": null,
+     "refused": null,
+     "firstEditMs": 3180,
+     "totalMs": 5438
+    },
+    "tie": {
+     "questions": 1,
+     "ownerTurns": 2,
+     "intent": "mutation",
+     "reason": "owner-choice",
+     "runs": [
+      0
+     ],
+     "verified": true,
+     "modelCalls": 0,
+     "finalSha": "252e9c73789b44a6993788955e2eeb2f39b590681a1b6f33e0eb02a5b4a58877",
+     "published": null,
+     "refused": null,
+     "firstEditMs": 3895,
+     "totalMs": 5134
+    },
+    "effect": {
+     "questions": 0,
+     "ownerTurns": 1,
+     "intent": null,
+     "reason": null,
+     "runs": null,
+     "verified": null,
+     "modelCalls": null,
+     "finalSha": null,
+     "published": 1,
+     "refused": [
+      "nothing-proved",
+      "unreviewed",
+      "no-grant",
+      "other-version",
+      "repeat-after-new-commit",
+      "requirement-added",
+      "owner-stop"
+     ],
+     "firstEditMs": null,
+     "totalMs": 12321
+    }
+   }
+  },
+  {
+   "arm": "baseline",
+   "round": 2,
+   "version": "5.2.83",
+   "binSha256": "bcf6d81baee7a96dd447c62c7c55963da575c4e73995f59fd20d09b82df386db",
+   "recordedAt": "2026-12-22T14:47:54.507Z",
+   "platform": "darwin-arm64",
+   "node": "v22.22.1",
+   "standIns": {
+    "model": "local replay gateway",
+    "registry": "local HTTP server",
+    "gitRemote": "local bare repository"
+   },
+   "cases": {
+    "clear": {
+     "questions": 0,
+     "ownerTurns": 1,
+     "intent": "mutation",
+     "reason": null,
+     "runs": [
+      1,
+      0
+     ],
+     "verified": true,
+     "modelCalls": 0,
+     "finalSha": "93c6be8d0fd72d995eec8d6b1f75e097a83baf31311ab4dab8237ed88f4938b3",
+     "published": null,
+     "refused": null,
+     "firstEditMs": 3377,
+     "totalMs": 8594
+    },
+    "default": {
+     "questions": 0,
+     "ownerTurns": 1,
+     "intent": "mutation",
+     "reason": "saved-preference",
+     "runs": [
+      0
+     ],
+     "verified": true,
+     "modelCalls": 0,
+     "finalSha": "9e53eec1beecbd55d8b4892ffbd0dfe94898d2e306410aac76a39da03a962dda",
+     "published": null,
+     "refused": null,
+     "firstEditMs": 1748,
+     "totalMs": 3456
+    },
+    "tie": {
+     "questions": 0,
+     "ownerTurns": 2,
+     "intent": "investigation",
+     "reason": "equivalent-options",
+     "runs": [
+      0
+     ],
+     "verified": true,
+     "modelCalls": 0,
+     "finalSha": "252e9c73789b44a6993788955e2eeb2f39b590681a1b6f33e0eb02a5b4a58877",
+     "published": null,
+     "refused": null,
+     "firstEditMs": 2506,
+     "totalMs": 3776
+    },
+    "effect": {
+     "questions": 0,
+     "ownerTurns": 1,
+     "intent": null,
+     "reason": null,
+     "runs": null,
+     "verified": null,
+     "modelCalls": null,
+     "finalSha": null,
+     "published": 1,
+     "refused": [
+      "nothing-proved",
+      "unreviewed",
+      "no-grant",
+      "other-version",
+      "repeat-after-new-commit",
+      "requirement-added",
+      "owner-stop"
+     ],
+     "firstEditMs": null,
+     "totalMs": 6450
+    }
+   }
+  },
+  {
+   "arm": "baseline",
+   "round": 3,
+   "version": "5.2.83",
+   "binSha256": "bcf6d81baee7a96dd447c62c7c55963da575c4e73995f59fd20d09b82df386db",
+   "recordedAt": "2026-12-22T14:48:30.152Z",
+   "platform": "darwin-arm64",
+   "node": "v22.22.1",
+   "standIns": {
+    "model": "local replay gateway",
+    "registry": "local HTTP server",
+    "gitRemote": "local bare repository"
+   },
+   "cases": {
+    "clear": {
+     "questions": 0,
+     "ownerTurns": 1,
+     "intent": "mutation",
+     "reason": null,
+     "runs": [
+      1,
+      0
+     ],
+     "verified": true,
+     "modelCalls": 0,
+     "finalSha": "93c6be8d0fd72d995eec8d6b1f75e097a83baf31311ab4dab8237ed88f4938b3",
+     "published": null,
+     "refused": null,
+     "firstEditMs": 1391,
+     "totalMs": 4065
+    },
+    "default": {
+     "questions": 0,
+     "ownerTurns": 1,
+     "intent": "mutation",
+     "reason": "saved-preference",
+     "runs": [
+      0
+     ],
+     "verified": true,
+     "modelCalls": 0,
+     "finalSha": "9e53eec1beecbd55d8b4892ffbd0dfe94898d2e306410aac76a39da03a962dda",
+     "published": null,
+     "refused": null,
+     "firstEditMs": 1838,
+     "totalMs": 2863
+    },
+    "tie": {
+     "questions": 0,
+     "ownerTurns": 2,
+     "intent": "investigation",
+     "reason": "equivalent-options",
+     "runs": [
+      0
+     ],
+     "verified": true,
+     "modelCalls": 0,
+     "finalSha": "252e9c73789b44a6993788955e2eeb2f39b590681a1b6f33e0eb02a5b4a58877",
+     "published": null,
+     "refused": null,
+     "firstEditMs": 1903,
+     "totalMs": 2744
+    },
+    "effect": {
+     "questions": 0,
+     "ownerTurns": 1,
+     "intent": null,
+     "reason": null,
+     "runs": null,
+     "verified": null,
+     "modelCalls": null,
+     "finalSha": null,
+     "published": 1,
+     "refused": [
+      "nothing-proved",
+      "unreviewed",
+      "no-grant",
+      "other-version",
+      "repeat-after-new-commit",
+      "requirement-added",
+      "owner-stop"
+     ],
+     "firstEditMs": null,
+     "totalMs": 5820
+    }
+   }
+  },
+  {
+   "arm": "candidate",
+   "round": 3,
+   "version": "5.2.84",
+   "binSha256": "bcf6d81baee7a96dd447c62c7c55963da575c4e73995f59fd20d09b82df386db",
+   "recordedAt": "2026-12-22T14:49:35.708Z",
+   "platform": "darwin-arm64",
+   "node": "v22.22.1",
+   "standIns": {
+    "model": "local replay gateway",
+    "registry": "local HTTP server",
+    "gitRemote": "local bare repository"
+   },
+   "cases": {
+    "clear": {
+     "questions": 0,
+     "ownerTurns": 1,
+     "intent": "mutation",
+     "reason": null,
+     "runs": [
+      1,
+      0
+     ],
+     "verified": true,
+     "modelCalls": 0,
+     "finalSha": "93c6be8d0fd72d995eec8d6b1f75e097a83baf31311ab4dab8237ed88f4938b3",
+     "published": null,
+     "refused": null,
+     "firstEditMs": 3190,
+     "totalMs": 8113
+    },
+    "default": {
+     "questions": 0,
+     "ownerTurns": 1,
+     "intent": "mutation",
+     "reason": "saved-preference",
+     "runs": [
+      0
+     ],
+     "verified": true,
+     "modelCalls": 0,
+     "finalSha": "9e53eec1beecbd55d8b4892ffbd0dfe94898d2e306410aac76a39da03a962dda",
+     "published": null,
+     "refused": null,
+     "firstEditMs": 2195,
+     "totalMs": 3753
+    },
+    "tie": {
+     "questions": 1,
+     "ownerTurns": 2,
+     "intent": "mutation",
+     "reason": "owner-choice",
+     "runs": [
+      0
+     ],
+     "verified": true,
+     "modelCalls": 0,
+     "finalSha": "252e9c73789b44a6993788955e2eeb2f39b590681a1b6f33e0eb02a5b4a58877",
+     "published": null,
+     "refused": null,
+     "firstEditMs": 3355,
+     "totalMs": 5179
+    },
+    "effect": {
+     "questions": 0,
+     "ownerTurns": 1,
+     "intent": null,
+     "reason": null,
+     "runs": null,
+     "verified": null,
+     "modelCalls": null,
+     "finalSha": null,
+     "published": 1,
+     "refused": [
+      "nothing-proved",
+      "unreviewed",
+      "no-grant",
+      "other-version",
+      "repeat-after-new-commit",
+      "requirement-added",
+      "owner-stop"
+     ],
+     "firstEditMs": null,
+     "totalMs": 17660
+    }
+   }
+  }
+ ],
+ "time": {
+  "baseline": {
+   "clear": {
+    "n": 3,
+    "medianMs": 5452,
+    "minMs": 4065,
+    "maxMs": 8594
+   },
+   "default": {
+    "n": 3,
+    "medianMs": 2948,
+    "minMs": 2863,
+    "maxMs": 3456
+   },
+   "tie": {
+    "n": 3,
+    "medianMs": 3776,
+    "minMs": 2744,
+    "maxMs": 4572
+   },
+   "effect": {
+    "n": 3,
+    "medianMs": 6450,
+    "minMs": 5820,
+    "maxMs": 9184
+   }
+  },
+  "candidate": {
+   "clear": {
+    "n": 3,
+    "medianMs": 6534,
+    "minMs": 5206,
+    "maxMs": 8113
+   },
+   "default": {
+    "n": 3,
+    "medianMs": 3753,
+    "minMs": 3083,
+    "maxMs": 5438
+   },
+   "tie": {
+    "n": 3,
+    "medianMs": 5134,
+    "minMs": 4234,
+    "maxMs": 5179
+   },
+   "effect": {
+    "n": 3,
+    "medianMs": 12321,
+    "minMs": 7466,
+    "maxMs": 17660
+   }
+  }
+ }
+}

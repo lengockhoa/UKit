@@ -40,11 +40,17 @@ function acceptCacheKey(promptText) {
 // only 'accepted' entries are applied. Timeouts / 'unavailable' / 'invalid' are never cached (a later pass may retry).
 const DEFINITIVE_STATUSES = new Set(['accepted', 'abstained']);
 
+// V5-14: an answer counts only for the question it was given. When the handled options (or who they apply to) change, the
+// stored answer - and an owner choice kept on it - is reassessed by asking again. Entries from before this field still count.
+const questionDigest = () => crypto.createHash('sha256')
+  .update(JSON.stringify(ROUTE_SHADOW_QUESTIONS.find((q) => q.decisionKey === ACCEPT_KEY) ?? null)).digest('hex').slice(0, 16);
+const sameQuestion = (entry) => !entry?.question || entry.question === questionDigest();
+
 function readAcceptCacheEntry(rootDir, promptText) {
   try {
     const cache = JSON.parse(fs.readFileSync(acceptCachePath(rootDir), 'utf8'));
     const entry = cache?.entries?.[acceptCacheKey(promptText)];
-    return entry && typeof entry === 'object' && DEFINITIVE_STATUSES.has(entry.status) ? entry : null;
+    return entry && typeof entry === 'object' && DEFINITIVE_STATUSES.has(entry.status) && sameQuestion(entry) ? entry : null;
   } catch {
     return null;
   }
@@ -93,6 +99,7 @@ export function writeAcceptCachedResult(rootDir, promptText, result, controller 
     entries[key] = {
       status: result.status,
       contractVersion: result.contractVersion ?? null,
+      question: questionDigest(),
       observedModel: result.observedModel ?? null,
       answers: (Array.isArray(result.answers) ? result.answers : []).filter((a) => a?.decisionKey === ACCEPT_KEY),
       controller: controller === undefined ? observeAcceptController(rootDir) : controller,
@@ -122,7 +129,7 @@ export function offerRouteChoice({ rootDir, sessionId, engine = 'claude', taskIn
     const scores = choice.difference?.scores ?? {};
     return renderProposal(proposeConfirmation({
       projectRoot: rootDir, sessionId, engine, taskInstanceId, kind: 'route-choice',
-      action: { decisionKey: ACCEPT_KEY, promptKey: acceptCacheKey(promptText) },
+      action: { decisionKey: ACCEPT_KEY, promptKey: acceptCacheKey(promptText), question: questionDigest() },
       summary: 'Chọn cách xử lý yêu cầu này', impact: 'chỉ áp dụng cho yêu cầu hiện tại',
       options: choice.options.map(({ value }) => ({ id: value, label: INTENT_LABELS[value] ?? value, difference: Number.isFinite(scores[value]) ? `điểm ${scores[value]}` : '' })),
     }));
@@ -136,11 +143,11 @@ export function hasRouteOwnerChoice(rootDir, promptText, sessionId) {
 }
 export function recordRouteOwnerChoice(rootDir, action, value, sessionId) {
   try {
-    if (action?.decisionKey !== ACCEPT_KEY) return false;
+    if (action?.decisionKey !== ACCEPT_KEY || !sameQuestion(action)) return false; // asked with other options
     const file = acceptCachePath(rootDir);
     const cache = JSON.parse(fs.readFileSync(file, 'utf8'));
     const entry = cache?.entries?.[action.promptKey];
-    if (entry?.status !== 'accepted' || !sessionId) return false;
+    if (entry?.status !== 'accepted' || !sameQuestion(entry) || !sessionId) return false;
     entry.ownerChoice = { value, sessionId };
     const tmp = `${file}.${process.pid}.tmp`;
     fs.writeFileSync(tmp, JSON.stringify(cache));

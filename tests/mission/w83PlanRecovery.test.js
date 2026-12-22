@@ -77,12 +77,13 @@ describe('durable task identity: exact recovery conditions', () => {
     const warm = readPlan(c.projectRoot, c.missionId);
     const pick = (s) => ({ jobs: s.jobs.map((j) => [j.jobId, j.status, j.hostId, j.candidate]), cand: s.candidate.id, ms: s.milestones.map((m) => [m.id, m.status]) });
     const file = _planFoldFile(c.projectRoot, c.missionId);
-    expect(fs.existsSync(file)).toBe(true);
+    const { v: version } = JSON.parse(fs.readFileSync(file, 'utf8'));
+    expect(version).toBeGreaterThan(1);
     fs.rmSync(file);
     expect(pick(readPlan(c.projectRoot, c.missionId))).toEqual(pick(warm));
     fs.writeFileSync(file, JSON.stringify({ v: 1, seq: 1, anchorId: 'x', state: { milestones: [], jobs: [] } }));
     expect(pick(readPlan(c.projectRoot, c.missionId))).toEqual(pick(warm));
-    expect(JSON.parse(fs.readFileSync(file, 'utf8')).v).toBe(2);
+    expect(JSON.parse(fs.readFileSync(file, 'utf8')).v).toBe(version);
   });
 
   // V5-08 #53

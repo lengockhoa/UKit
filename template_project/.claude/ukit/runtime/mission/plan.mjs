@@ -419,6 +419,17 @@ function keepAccepted(ms, prev) {
   return [...ms, ...kept];
 }
 
+// The evidence list is bounded, but a long run of unrelated results must not push out proof that still counts (V5-14):
+// a row goes first when a later row says the same (kind, candidate, outcome - and ref for a grant); only then the oldest.
+const EVIDENCE_CAP = 60;
+const evidenceKey = (x) => JSON.stringify([x.kind, x.candidate, x.ok, x.kind === 'release-grant' ? x.ref : '']);
+function capEvidence(rows) {
+  if (rows.length <= EVIDENCE_CAP) return rows;
+  const last = new Map(rows.map((x, i) => [evidenceKey(x), i]));
+  const drop = rows.findIndex((x, i) => last.get(evidenceKey(x)) !== i);
+  return rows.filter((_, i) => i !== Math.max(drop, 0));
+}
+
 // Raw (time-independent, serializable) fold step: applies events in seq order to `st` (null = no plan yet) and returns it.
 // Pure and incremental: applying events to a state equals folding the whole log (the cached plan fold relies on this).
 function applyPlanEvents(st, events) {
@@ -453,7 +464,7 @@ function applyPlanEvents(st, events) {
         else if ((d.version && d.version !== st.candidate.version) || (d.ref && d.ref !== st.candidate.ref)) st.candidate = { ...st.candidate, version: d.version || st.candidate.version, ref: d.ref || st.candidate.ref };
         break;
       case 'evidence.add':
-        st.evidence = [...st.evidence, { kind: d.kind, ref: d.ref, ok: d.ok, summary: d.summary, candidate: d.candidate === null ? (st.candidate?.id || '') : d.candidate, ...(d.by ? { by: d.by } : {}), ts: e.ts }].slice(-60);
+        st.evidence = capEvidence([...st.evidence, { kind: d.kind, ref: d.ref, ok: d.ok, summary: d.summary, candidate: d.candidate === null ? (st.candidate?.id || '') : d.candidate, ...(d.by ? { by: d.by } : {}), ts: e.ts }]);
         break;
       case 'job.start': st.jobs = [...st.jobs, { ...d, status: 'running' }].slice(-40); break;
       case 'job.end': { const j = st.jobs.find((x) => x.jobId === d.jobId); if (j && j.status === 'running') { j.status = d.outcome; j.ref = d.ref; j.endedAt = e.ts; if (d.reported) j.reported = d.reported; if (d.scope) j.executedScope = d.scope; if (d.scopeMismatch) j.scopeMismatch = d.scopeMismatch; if (d.scopeUnverified) j.executedScope = 'unknown'; if (d.candidateMismatch) j.candidateMismatch = d.candidateMismatch; if (d.ownerMismatch) j.ownerMismatch = d.ownerMismatch; if (d.commandMismatch) j.commandMismatch = d.commandMismatch; } break; }
@@ -542,7 +553,7 @@ export function foldPlan(events, { now = Date.now() } = {}) {
 // Cached raw fold (plan-fold.json = {v, seq, anchorId, state}): only events after `seq` are read (bounded tail read).
 // Valid only when the event at `seq` is still the one the snapshot was built from; anything doubtful rebuilds from the
 // log. Written without the mission lock (atomic tmp+rename): a racing writer can only leave an older, still-valid snapshot.
-const PLAN_FOLD_VERSION = 2; // 2: st.trace (cold rebuild so older snapshots gain the full trace)
+const PLAN_FOLD_VERSION = 3; // 2: st.trace (cold rebuild so older snapshots gain the full trace) · 3: capEvidence keeps gate proof
 const PLAN_KINDS = new Set(PLAN_KIND_LIST);
 const RECEIPT_TAIL_MAX = 64;
 const planFoldFile = (projectRoot, missionId) => path.join(missionDir(projectRoot, missionId), 'plan-fold.json');

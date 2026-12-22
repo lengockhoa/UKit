@@ -93,7 +93,7 @@ describe('installed scan request and the routine approval question', () => {
     expect(rec.timing).toMatch(/^no speed claim/);
   });
 
-  it('V5-14:500 the routine question is reproduced on 5.2.82 and the installed policy line that resolves it is printed', () => {
+  it('V5-14:500 V5-14:021 the routine question is reproduced on 5.2.82 and the installed policy line that resolves it is printed', () => {
     expect(base['safe-batch'][0].next).toMatch(/^Next: .*\(1 batch\(es\) need one simple approval each/);
     expect(now['safe-batch'].next).toContain('0 batch(es) need an owner yes/no; the class A batch follows Scan-and-fix');
     expect([base['safe-batch'][0].batches[0].by, now['safe-batch'].batches[0].by]).toEqual(['owner', 'owner-request']);

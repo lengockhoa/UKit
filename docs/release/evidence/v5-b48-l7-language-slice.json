@@ -1,0 +1,210 @@
+{
+ "kind": "ukit-v5-20-language-slice",
+ "recordedAt": "2026-12-22",
+ "slice": "V5-20 language intake to owner report",
+ "checkout": {
+  "repository": "@ngockhoale/ukit development checkout (git worktree)",
+  "branch": "opus/l7",
+  "startedFrom": "7854be3c",
+  "baselineRelease": "5.2.83",
+  "baselineCommit": "883dc784836ce462b6ec64795a94aefeb4498eea",
+  "candidateVersion": "5.2.84",
+  "workingState": "the product files of this slice are committed; only the maintainer harness, tests and records are new"
+ },
+ "instructionsRead": [
+  {
+   "file": "CLAUDE.md",
+   "rule": "Never stop after read-only steps"
+  },
+  {
+   "file": "AGENTS.md",
+   "rule": "npm and git always hold the same latest version"
+  },
+  {
+   "file": "PROJECT_IMPORTANT.md",
+   "rule": "Every change (skill, agent, hook, runtime, script, config) must work on all 3 engines"
+  },
+  {
+   "file": "template_user/playbooks/feature-implementation.md",
+   "rule": "Verify against the predicate on the real artifact"
+  }
+ ],
+ "master": {
+  "row": "V5-20",
+  "source": "UKit-v5-ALL-PROMPTS.txt#L9584-10083",
+  "sha256": "49d845aa7c96a0812e0b0833b14a61ef17a9a09a8a6d8b4773f97ddf49387362",
+  "requirements": 500
+ },
+ "owner": "template_project/.claude/ukit/runtime/mission/language.mjs",
+ "callers": {
+  "src/cli/commands/mission.js": "mission normalize, goal condition, reply-check --owner-report",
+  "template_project/.claude/ukit/runtime/mission/hooks.mjs": "prompt instruction, worker guidance, brief advice",
+  "template_project/.claude/ukit/runtime/mission/journal.mjs": "language detection at owner entry",
+  "template_project/.claude/ukit/runtime/mission/native-goal.mjs": "Goal condition text",
+  "template_project/.claude/ukit/runtime/mission/restore.mjs": "LANGUAGE line after a reset",
+  "template_project/.claude/ukit/runtime/sol-advisor.mjs": "advisor packet"
+ },
+ "copies": {
+  "source": "template_project/.claude/ukit/runtime/mission",
+  "packaged": "same path inside the npm package",
+  "installed": "<project>/.claude/ukit/runtime/mission"
+ },
+ "hosts": [
+  {
+   "host": "Claude Code",
+   "capability": "prompt, PreToolUse, SubagentStart and SessionStart hooks",
+   "observed": "live and replay"
+  },
+  {
+   "host": "omp",
+   "capability": "the same hook steps through the UKit bridge",
+   "observed": "existing tests only"
+  },
+  {
+   "host": "Codex",
+   "capability": "no hooks; the capture, normalize, restore and reply-check commands",
+   "observed": "CLI in replay; live only as the reviewer"
+  }
+ ],
+ "baselineGap": {
+  "what": "a starting worker received neither its task, the owner's exact words nor the English view",
+  "release": "5.2.83",
+  "record": "v5-b48-l7-language-baseline-5.2.83.json"
+ },
+ "firstCorrection": {
+  "commit": "035f74586adbff7f8dc955f3fe7ebf72e0c48fe9",
+  "file": "template_project/.claude/ukit/runtime/mission/hooks.mjs",
+  "symbol": "workerGuidanceStep",
+  "entry": "template_project/.claude/hooks/project-important-subagent.mjs",
+  "observedNormalCallerFirst": "5.2.83 journey: prompt hook, normalize, Goal and advisor"
+ },
+ "scope": {
+  "languageOwnerChanged": false,
+  "callersChanged": false,
+  "newPrimitive": false,
+  "newCache": false,
+  "newConfiguration": false,
+  "why": "The digest store already gives one text per master and is read in about the time of any mission command; a second cache, option or abstraction would add state without removing a step."
+ },
+ "authority": {
+  "writes": "this worktree only",
+  "externalEffects": [],
+  "live": "isolated HOME, npm prefix and project; no publish, push or account change",
+  "controller": "one main session; other lanes own other worktrees"
+ },
+ "controlsKept": {
+  "manualCi": ".github/workflows/cross-platform-ci.yml",
+  "releaseVerify": "release:verify"
+ },
+ "playbookObligations": [
+  {
+   "rule": "State the done condition as a checkable predicate before writing code",
+   "proof": "EXPECTED in scripts/e2e/v5-language-journey-installed.mjs, written to disk before the first step"
+  },
+  {
+   "rule": "Implement the smallest change satisfying the predicate",
+   "proof": "template_project/.claude/ukit/runtime/mission/language.mjs is byte-identical to 5.2.83"
+  },
+  {
+   "rule": "Verify against the predicate on the real artifact",
+   "proof": "tests/trace/b48/l7-installed-language.test.js installs the packed tree"
+  },
+  {
+   "rule": "Widen once: check the impact surface the route named",
+   "proof": "tests/trace/b48/l7-language-slice.test.js compares every caller with this map"
+  }
+ ],
+ "notApplicable": [
+  {
+   "area": "English fast path",
+   "case": "normalization of an English master",
+   "condition": "the detected language is English, so the election answers direct and a store is refused"
+  },
+  {
+   "area": "Propagation across roles",
+   "case": "automatic worker guidance on Codex",
+   "condition": "Codex has no SubagentStart hook; the brief itself must carry the text"
+  },
+  {
+   "area": "New owner steering",
+   "case": "forced normalization of a short Vietnamese amendment",
+   "condition": "the amendment is classed short and is read directly"
+  },
+  {
+   "area": "Failure and continuation",
+   "case": "provider retry inside UKit",
+   "condition": "UKit never calls a translation provider; the agent produces the text and gives the election back when it fails"
+  },
+  {
+   "area": "Durable reuse",
+   "case": "data migration of stored texts",
+   "condition": "the record writer is byte-identical to 5.2.83"
+  }
+ ],
+ "open": [
+  {
+   "what": "a real model translating the Vietnamese master once",
+   "state": "not observed",
+   "seen": "the live Vietnamese session read the original and stored no English text",
+   "prerequisite": "a live session that takes the election and stores its own English text"
+  },
+  {
+   "what": "this journey on Windows and Linux",
+   "state": "not observed",
+   "seen": "macOS arm64 only",
+   "prerequisite": "the same test on those systems, started by the owner's manual CI check"
+  },
+  {
+   "what": "live omp session on both masters",
+   "state": "not observed",
+   "seen": "existing omp tests only",
+   "prerequisite": "a live omp run of the harness"
+  }
+ ],
+ "reuse": {
+  "kept": "evidence bound to language.mjs stays valid because the file is unchanged",
+  "digest": "34844eb27b75d329b06dd5ce8bc461475ea991c11cfba03620803faba2ed8397",
+  "redone": "the installed journey, after the worker guidance change"
+ },
+ "keptCoverage": [
+  "tests/mission/w68LanguageBinding.test.js",
+  "tests/mission/w82LanguageRecovery.test.js",
+  "tests/mission/w84LanguageIntake.test.js",
+  "tests/mission/w93EnglishFastPath.test.js",
+  "tests/mission/w93FidelityChecks.test.js",
+  "tests/mission/w93LanguagePropagation.test.js",
+  "tests/mission/w93MatchedJourney.test.js",
+  "tests/mission/w93NormalizeRecovery.test.js",
+  "tests/trace/b31/vi-owner-report-contract.test.js"
+ ],
+ "runs": [
+  {
+   "area": "propagation",
+   "command": "npm test",
+   "owner": "mission verify --run",
+   "status": "exit 0",
+   "record": "replay.vi.evidence"
+  },
+  {
+   "area": "failure",
+   "command": "npm test",
+   "owner": "mission verify --run",
+   "status": "exit 0",
+   "record": "replay.en.evidence"
+  },
+  {
+   "area": "reuse",
+   "command": "ukit install",
+   "owner": "ukit",
+   "status": "exit 0",
+   "record": "replay.vi.resume.updateExit"
+  },
+  {
+   "area": "live",
+   "command": "claude -p",
+   "owner": "Claude Code",
+   "status": "exit 0",
+   "record": "live.vi.exit"
+  }
+ ]
+}
