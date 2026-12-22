@@ -91,6 +91,15 @@ export function buildIsolatedEnv(home, platform = process.platform) {
   return vars;
 }
 
+// The rustup `cargo`/`rustc` proxies resolve toolchains from $HOME/.rustup and, when it is missing, download a
+// whole toolchain (~1.3 GB) into it. Point them at the toolchains already installed; cargo's own config,
+// credentials and registry ($CARGO_HOME) stay isolated.
+export function reuseRustToolchains(env, realHome) {
+  if (env.RUSTUP_HOME || !realHome) return;
+  const rustupHome = path.join(realHome, '.rustup');
+  if (fs.existsSync(path.join(rustupHome, 'toolchains'))) env.RUSTUP_HOME = rustupHome;
+}
+
 function applyIsolatedEnv(env, home, platform) {
   const vars = buildIsolatedEnv(home, platform);
   for (const [key, value] of Object.entries(vars)) env[key] = value;
@@ -108,6 +117,7 @@ export function ensureIsolatedTestHome({
   platform = process.platform,
 } = {}) {
   const realHome = env[TEST_HOME_REAL_ENV] || homedir();
+  reuseRustToolchains(env, realHome);
   const existing = env[TEST_HOME_ENV];
   if (existing && looksIsolated(existing)) {
     applyIsolatedEnv(env, existing, platform);
