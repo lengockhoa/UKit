@@ -508,7 +508,9 @@
     "r493": "test:tests/trace/b48/l3-lane-facts.test.js#V5-05:220",
     "r494": "test:tests/trace/b48/l3-lane-facts.test.js#V5-05:100",
     "r495": "test:tests/trace/b48/l3-lane-facts.test.js#V5-05:070",
-    "r496": "test:tests/trace/b48/l3-lane-facts.test.js#V5-05:224"
+    "r496": "test:tests/trace/b48/l3-lane-facts.test.js#V5-05:224",
+    "r497": "test:tests/trace/b48/l3-workflow-impact.test.js#V5-05:071",
+    "r498": "doc:docs/release/evidence/v5-b48-l3-workflow-impact.json"
   },
   "requirements": [
     {"id":"001","textSha":"8bd0e15888cd240b","status":"partial","evidence":["r268"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -581,7 +583,7 @@
     {"id":"068","textSha":"47a7e0b5d3ea9c10","status":"done","evidence":["r478","r399","r330","r327"],"gap":""},
     {"id":"069","textSha":"77bf7995611c8c46","status":"done","evidence":["r42"],"gap":""},
     {"id":"070","textSha":"abfe94e21aafbdbe","status":"done","evidence":["r495","r280"],"gap":""},
-    {"id":"071","textSha":"b56fb06d53c74244","status":"partial","evidence":["r337","r338"],"gap":"Strict re-audit (b48) reopened: lane3-director-v505:166-180 the cache layer exists only in the test driver; decision record (251-258) is test-built, varies per run and is never bound to shipped code."},
+    {"id":"071","textSha":"b56fb06d53c74244","status":"done","evidence":["r497","r498","r337","r338"],"gap":""},
     {"id":"072","textSha":"d8ba849f1fc4135a","status":"done","evidence":["r43"],"gap":""},
     {"id":"073","textSha":"b508dd0ef6dd42e7","status":"done","evidence":["r44"],"gap":""},
     {"id":"074","textSha":"c5488bd671f0b25e","status":"done","evidence":["r45"],"gap":""},

@@ -609,7 +609,10 @@
     "r594": "test:tests/trace/b48/l3-reassess.test.js#V5-02:052",
     "r595": "test:tests/trace/b48/l3-reassess.test.js#V5-02:234",
     "r596": "test:tests/trace/b48/l3-reassess.test.js#V5-02:235",
-    "r597": "test:tests/trace/b48/l3-lane-facts.test.js#V5-02:240"
+    "r597": "test:tests/trace/b48/l3-lane-facts.test.js#V5-02:240",
+    "r598": "test:tests/trace/b48/l3-workflow-impact.test.js#V5-02:132",
+    "r599": "doc:docs/release/evidence/v5-b48-l3-workflow-impact.json",
+    "r600": "test:tests/trace/b48/l3-workflow-impact.test.js#V5-02:193"
   },
   "requirements": [
     {"id":"001","textSha":"77286c42d9c5b62e","status":"done","evidence":["r1","r2","r275","r273"],"gap":""},
@@ -743,7 +746,7 @@
     {"id":"129","textSha":"9f783d536dddfc7e","status":"done","evidence":["r511","r452"],"gap":""},
     {"id":"130","textSha":"744b6e941c622e2f","status":"done","evidence":["r60","r61"],"gap":""},
     {"id":"131","textSha":"e3499c5eb64baa69","status":"done","evidence":["r62"],"gap":""},
-    {"id":"132","textSha":"bb2d10586cd98473","status":"partial","evidence":[],"gap":"generic engineering-practice clause; no single-task journey with worker + real test job + nested Sol review evidencing this clause"},
+    {"id":"132","textSha":"bb2d10586cd98473","status":"done","evidence":["r598","r599"],"gap":""},
     {"id":"133","textSha":"f3825d41dba7debf","status":"done","evidence":["r63"],"gap":""},
     {"id":"134","textSha":"9160c370587ab755","status":"done","evidence":["r512","r452"],"gap":""},
     {"id":"135","textSha":"3fd786bd9d5cf8b2","status":"done","evidence":["r513","r452"],"gap":""},
@@ -804,7 +807,7 @@
     {"id":"190","textSha":"64d98d2d8ea21f2d","status":"done","evidence":["r403","r381","r355"],"gap":""},
     {"id":"191","textSha":"6c1e3a9dfd0dfaf6","status":"done","evidence":["r404","r381","r355"],"gap":""},
     {"id":"192","textSha":"ba0a1c8e8e4a5874","status":"done","evidence":["r405","r381","r355"],"gap":""},
-    {"id":"193","textSha":"94938a5026c33dde","status":"partial","evidence":["r407","r381"],"gap":"STOP and resume are observed live, but no record exists in which observed workflow impact decided for or against extra caching, configuration or abstraction in this scope; needs such a decision with its measured impact."},
+    {"id":"193","textSha":"94938a5026c33dde","status":"done","evidence":["r600","r599","r407","r381"],"gap":""},
     {"id":"194","textSha":"2113cf502a09249c","status":"done","evidence":["r406","r381","r355","r96","r97","r98"],"gap":""},
     {"id":"195","textSha":"28983b31fbc82f3e","status":"done","evidence":["r407","r381","r355"],"gap":""},
     {"id":"196","textSha":"e09c09dc962fd2a3","status":"done","evidence":["r408","r381","r355"],"gap":""},
