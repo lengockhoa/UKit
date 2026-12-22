@@ -6,6 +6,9 @@
 // mandatory rules. This step hands the same deterministic envelope to each
 // subagent through SubagentStart `hookSpecificOutput.additionalContext`.
 //
+// It also hands over the scoped guidance of the worker's own dispatch (mission/hooks.mjs workerGuidanceStep: bound
+// requirements, owner limits, Playbook, proof). Either part may be absent; a fault in one never drops the other.
+//
 // Same renderer as the SessionStart hook (no duplicated logic): ready/oversized
 // states inject the envelope; invalid states inject their frozen warning line so
 // the worker knows the owner file is unavailable. Fail-open: any fault emits
@@ -32,6 +35,15 @@ export async function runHook(ctx = {}) {
   }
 }
 
+async function guidance(projectRoot, payload) {
+  try {
+    const mod = await import(pathToFileURL(path.join(projectRoot, '.claude', 'ukit', 'runtime', 'mission', 'hooks.mjs')).href);
+    return await mod.workerGuidanceStep({ projectRoot, payload });
+  } catch {
+    return '';
+  }
+}
+
 async function render(ctx) {
   try {
     const projectRoot = ctx.projectRoot
@@ -41,7 +53,7 @@ async function render(ctx) {
     const runtime = path.join(projectRoot, '.claude', 'ukit', 'runtime', 'project-important.mjs');
     const mod = await import(pathToFileURL(runtime).href);
     const inspection = await mod.renderProjectImportantForProject(projectRoot);
-    const text = typeof inspection?.rendered === 'string' ? inspection.rendered : '';
+    const text = [typeof inspection?.rendered === 'string' ? inspection.rendered : '', await guidance(projectRoot, ctx.payload)].filter(Boolean).join('\n');
     if (!text) return NONE;
     return {
       code: 0,
