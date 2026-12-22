@@ -1,0 +1,359 @@
+{
+ "topic": "Reassessment of the product changes made for V5-02, V5-05 and V5-06",
+ "date": "2026-12-22",
+ "method": "Each change was looked at again after it was committed: its callers were searched in the shipped tree, the behaviour before and after was compared, and the owner settings it can touch were listed. This was done after the change, not before it.",
+ "candidate": "3f05deec",
+ "changes": [
+  {
+   "id": "session-bound-worker",
+   "rows": [
+    "V5-02:051",
+    "V5-02:052"
+   ],
+   "topic": "eligibility and normal entry",
+   "commit": "f2cf9b42",
+   "symbol": "activeTaskOf",
+   "marks": {
+    "template_project/.claude/ukit/runtime/mission/working.mjs": "activeTaskOf(graph, foreign = null)",
+    "template_project/.claude/ukit/runtime/mission/hooks.mjs": "activeTaskOf(gr, otherSessionReqs("
+   },
+   "widened": {
+    "callers": "none added; hooks.mjs passes the new argument, the restore, checkpoint and working-memory callers do not",
+    "behavior": "an unnamed worker is bound to its own session's task instead of the first active task of the mission",
+    "authority": "none; a session whose owner says to continue the earlier work still takes that task over"
+   },
+   "decision": "kept as an optional argument. The three callers without it keep their behaviour, so restore and checkpoint can still name another session's task; that is left as is because they describe the whole mission.",
+   "files": [
+    "template_project/.claude/ukit/runtime/mission/hooks.mjs",
+    "template_project/.claude/ukit/runtime/mission/working.mjs"
+   ],
+   "size": {
+    "added": 8,
+    "removed": 5
+   },
+   "callers": [
+    "template_project/.claude/ukit/runtime/mission/checkpoint.mjs",
+    "template_project/.claude/ukit/runtime/mission/hooks.mjs",
+    "template_project/.claude/ukit/runtime/mission/restore.mjs",
+    "template_project/.claude/ukit/runtime/mission/working.mjs"
+   ]
+  },
+  {
+   "id": "evidence-owner",
+   "rows": [
+    "V5-02:234",
+    "V5-02:235"
+   ],
+   "topic": "installed verification and efficiency",
+   "commit": "00d936e9",
+   "symbol": "hostSession",
+   "marks": {
+    "src/cli/commands/mission.js": "process.env.CLAUDE_CODE_SESSION_ID"
+   },
+   "widened": {
+    "callers": "none; the value is local to `mission verify`",
+    "behavior": "evidence recorded inside a Claude Code session without --session names that session as its owner",
+    "authority": "none; a named --session wins, Codex and omp keep the default key"
+   },
+   "decision": "kept in the CLI. The producer function was not changed, so the evidence format and its readers stay the same.",
+   "files": [
+    "src/cli/commands/mission.js"
+   ],
+   "size": {
+    "added": 3,
+    "removed": 1
+   },
+   "callers": [
+    "src/cli/commands/mission.js"
+   ]
+  },
+  {
+   "id": "one-director-resolver",
+   "rows": [
+    "V5-05:051"
+   ],
+   "topic": "director engine and default model",
+   "commit": "b4339883",
+   "symbol": "resolveDirector",
+   "marks": {
+    "src/core/runtimeConfig.js": "export { resolveDirectorBinding as resolveDirector }"
+   },
+   "widened": {
+    "callers": "status now runs the function that dispatch uses",
+    "behavior": "none intended; both copies returned claude-code with model null by default",
+    "authority": "none; an engine or model that the owner sets is still read from config and never written"
+   },
+   "decision": "the second copy was removed instead of being kept in step.",
+   "files": [
+    "src/core/runtimeConfig.js",
+    "template_project/.claude/ukit/runtime/mission/goal.mjs",
+    "template_project/.claude/ukit/runtime/mission/hooks.mjs",
+    "template_project/.claude/ukit/runtime/mission/route-fallback.mjs"
+   ],
+   "size": {
+    "added": 54,
+    "removed": 14
+   },
+   "callers": [
+    "src/core/runtimeConfig.js",
+    "src/core/status.js",
+    "template_project/.claude/ukit/runtime/mission/route-fallback.mjs"
+   ]
+  },
+  {
+   "id": "high-effort",
+   "rows": [
+    "V5-05:173"
+   ],
+   "topic": "effort and justified escalation",
+   "commit": "b4339883",
+   "symbol": "planEffortApplication",
+   "marks": {
+    "template_project/.claude/ukit/runtime/mission/route-fallback.mjs": "export function planEffortApplication",
+    "template_project/.claude/ukit/runtime/mission/hooks.mjs": "planEffortApplication({"
+   },
+   "widened": {
+    "callers": "the dispatch hook is the only caller",
+    "behavior": "an uncertain or risky assignment is started at high effort on Claude Code 2.1.332 or later",
+    "authority": "the hook rewrites a tool input, so it could have skipped an owner permission rule"
+   },
+   "decision": "narrowed: the input is rewritten only when no deny or ask rule covers the Agent tool, the permission mode is known, the caller set no effort and the host version is verified. Every other case, and omp and Codex, stays advisory with a named reason.",
+   "files": [
+    "src/core/runtimeConfig.js",
+    "template_project/.claude/ukit/runtime/mission/goal.mjs",
+    "template_project/.claude/ukit/runtime/mission/hooks.mjs",
+    "template_project/.claude/ukit/runtime/mission/route-fallback.mjs"
+   ],
+   "size": {
+    "added": 54,
+    "removed": 14
+   },
+   "callers": [
+    "template_project/.claude/ukit/runtime/mission/hooks.mjs",
+    "template_project/.claude/ukit/runtime/mission/route-fallback.mjs"
+   ]
+  },
+  {
+   "id": "reconcile-candidate",
+   "rows": [
+    "V5-05:234",
+    "V5-05:235"
+   ],
+   "topic": "normal installed and upgraded proof",
+   "commit": "985ec717",
+   "symbol": "publishDecision",
+   "marks": {
+    "src/cli/commands/mission.js": "not-eligible (evidence belongs to another candidate)"
+   },
+   "widened": {
+    "callers": "none; only the text line of `plan reconcile`",
+    "behavior": "results of another candidate are no longer printed as eligible for the asked one",
+    "authority": "none; publishDecision and the release guard were not changed"
+   },
+   "decision": "kept in the text line. The shared decision function has other callers and already refuses by candidate in the guard.",
+   "files": [
+    "src/cli/commands/mission.js"
+   ],
+   "size": {
+    "added": 3,
+    "removed": 1
+   },
+   "callers": [
+    "src/cli/commands/mission.js",
+    "template_project/.claude/ukit/runtime/mission/plan.mjs",
+    "template_project/.claude/ukit/runtime/mission/restore.mjs"
+   ]
+  },
+  {
+   "id": "owner-skill-route",
+   "rows": [
+    "V5-06:051"
+   ],
+   "topic": "catalog and source ownership",
+   "commit": "5f275c36",
+   "symbol": "loadCustomSkillEntries",
+   "marks": {
+    "src/index/routeCatalog.js": "function derivedSkillSignals(id, head)",
+    "template_project/.claude/ukit/index/route-catalog.mjs": "function derivedSkillSignals(id, head)"
+   },
+   "widened": {
+    "callers": "none added; both routers already loaded custom Skills through this function",
+    "behavior": "an owner Skill without triggers can now be routed",
+    "authority": "a Skill of the owner could have taken the place of a managed one"
+   },
+   "decision": "narrowed: only a compound name or a file path from the description routes, single-word names do not, and an id in the managed catalog is never loaded as custom.",
+   "files": [
+    "src/cli/commands/mission.js",
+    "src/index/routeCatalog.js",
+    "template_project/.claude/ukit/index/route-catalog.mjs",
+    "template_project/.claude/ukit/runtime/mission/classify.mjs",
+    "template_project/.claude/ukit/runtime/mission/closure.mjs",
+    "template_project/.claude/ukit/runtime/mission/graph.mjs",
+    "template_project/.claude/ukit/runtime/mission/route-fallback.mjs",
+    "template_project/.claude/ukit/runtime/skill-router-core.mjs",
+    "template_project/.claude/ukit/runtime/stop-coordinator.mjs"
+   ],
+   "size": {
+    "added": 94,
+    "removed": 32
+   },
+   "callers": [
+    "src/index/routeCatalog.js",
+    "template_project/.claude/ukit/index/route-catalog.mjs",
+    "template_project/.claude/ukit/index/route-task.mjs",
+    "template_project/.claude/ukit/runtime/skill-router-core.mjs"
+   ]
+  },
+  {
+   "id": "worker-playbook-path",
+   "rows": [
+    "V5-06:112"
+   ],
+   "topic": "scoped working guidance",
+   "commit": "6894ddcc",
+   "symbol": "playbookPath",
+   "marks": {
+    "template_project/.claude/ukit/runtime/mission/hooks.mjs": "const playbookPath = (root, id)"
+   },
+   "widened": {
+    "callers": "none; one line of the worker guidance",
+    "behavior": "a worker is told to read the project's own Playbook file when there is one",
+    "authority": "none; the guidance still limits the worker to its own part"
+   },
+   "decision": "kept. The guidance cap still applies; without a project file it names the same path as before.",
+   "files": [
+    "template_project/.claude/ukit/index/playbook-registry.mjs",
+    "template_project/.claude/ukit/index/route-task.mjs",
+    "template_project/.claude/ukit/runtime/mission/hooks.mjs",
+    "template_project/.claude/ukit/runtime/skill-router-core.mjs"
+   ],
+   "size": {
+    "added": 35,
+    "removed": 9
+   },
+   "callers": [
+    "template_project/.claude/ukit/runtime/mission/hooks.mjs"
+   ]
+  },
+  {
+   "id": "owner-playbook-note",
+   "rows": [
+    "V5-06:173"
+   ],
+   "topic": "user customization and migration",
+   "commit": "6894ddcc",
+   "symbol": "projectPlaybookNote",
+   "marks": {
+    "template_project/.claude/ukit/index/playbook-registry.mjs": "export async function projectPlaybookNote",
+    "template_project/.claude/ukit/index/route-task.mjs": "projectPlaybookNote({ projectRoot",
+    "template_project/.claude/ukit/runtime/skill-router-core.mjs": "registry.projectPlaybookNote({ projectRoot, skip })"
+   },
+   "widened": {
+    "callers": "both routers print the note",
+    "behavior": "an agent that picks a Playbook itself is told which ones the project has of its own",
+    "authority": "none; the owner's file is only read"
+   },
+   "decision": "kept, limited to six valid files, without the one already injected, and empty on any failure.",
+   "files": [
+    "template_project/.claude/ukit/index/playbook-registry.mjs",
+    "template_project/.claude/ukit/index/route-task.mjs",
+    "template_project/.claude/ukit/runtime/mission/hooks.mjs",
+    "template_project/.claude/ukit/runtime/skill-router-core.mjs"
+   ],
+   "size": {
+    "added": 35,
+    "removed": 9
+   },
+   "callers": [
+    "template_project/.claude/ukit/index/playbook-registry.mjs",
+    "template_project/.claude/ukit/index/route-task.mjs",
+    "template_project/.claude/ukit/runtime/skill-router-core.mjs"
+   ]
+  },
+  {
+   "id": "report-only-metric",
+   "rows": [
+    "V5-06:234",
+    "V5-06:235"
+   ],
+   "topic": "catalog adoption and outcome measurement",
+   "commit": "48ddc3c5",
+   "symbol": "collectSkillAccuracy",
+   "marks": {
+    "src/diagnostics/skillAccuracy.js": "entry.taskKind === 'READ_ONLY' && ledger.writeAttempted !== true"
+   },
+   "widened": {
+    "callers": "none added; `ukit metrics` prints the accuracy, the learning pass only counts the Skills",
+    "behavior": "a report-only route without a write is counted apart and no longer lowers the accuracy",
+    "authority": "none; nothing is tuned from this number automatically"
+   },
+   "decision": "kept. A write route without a write is still a miss, and a report-only route that tried to write is still scored.",
+   "files": [
+    "src/diagnostics/skillAccuracy.js"
+   ],
+   "size": {
+    "added": 5,
+    "removed": 2
+   },
+   "callers": [
+    "src/cli/commands/metrics.js",
+    "src/diagnostics/skillAccuracy.js",
+    "src/learning/selfImprove.js"
+   ]
+  }
+ ],
+ "catalog": {
+  "rows": [
+   "V5-06:047"
+  ],
+  "baseline": {
+   "tag": "v5.0.0",
+   "commit": "152e5260",
+   "ids": [
+    "duraone",
+    "frontend-vue",
+    "docker-packaging",
+    "frontend",
+    "uiux",
+    "backend-api",
+    "postgres",
+    "sql-optimization-patterns",
+    "discover-security",
+    "code-review",
+    "debugging-toolkit",
+    "testing-quality",
+    "webapp-testing",
+    "systematic-debugging",
+    "research",
+    "executing-plans",
+    "file-organizer",
+    "pdf",
+    "pdf-processing-pro",
+    "pptx",
+    "sharing-skills",
+    "docs-quality",
+    "next-step",
+    "advisor-plan",
+    "update-status",
+    "repo-maintenance",
+    "delivery",
+    "project-intelligence",
+    "technical-intelligence",
+    "canvas-design"
+   ]
+  },
+  "added": [
+   {
+    "id": "rust",
+    "commit": "d4815902",
+    "approvedBy": [
+     "V5-16:081",
+     "V5-16:082",
+     "V5-16:083"
+    ],
+    "reason": "V5-16 asks for managed Rust guidance through the canonical Skill owner, with the Cargo workflow and target discovery."
+   }
+  ],
+  "removed": []
+ }
+}
