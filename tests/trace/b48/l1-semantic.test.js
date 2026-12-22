@@ -69,7 +69,7 @@ describe('model suggestions around a deterministic plan', () => {
     expect(helped.semantic).toMatchObject({ status: 'applied', added: [HIDDEN], cached: false });
   }, 120_000);
 
-  it('UVE:719 UVE:720 UVE:721 invented tests and symbols are refused and what the model said stays on record with its model and context', async () => {
+  it('UVE:719 UVE:720 UVE:721 UVE:190 UVE:197 invented tests and symbols are refused and what the model said stays on record with its model and context', async () => {
     const g = await gateway((fields) => ({ ...add(HIDDEN)(fields), [`${KEY}tests/ghost.test.js`]: 'add' }));
     const p = await scene(); const records = p.evidence(); const plan = await p.plan(g);
     expect(plan.files).not.toHaveProperty(['tests/ghost.test.js']); expect(plan.universe).toBe(4);
@@ -89,18 +89,18 @@ describe('model suggestions around a deterministic plan', () => {
     expect(asked).toEqual(['tests/zz-billing-refund.test.js', 'tests/zz-refund.test.js', ...many.slice(0, 6)]);
   });
 
-  it('UVE:722 UVE:723 UVE:728 one request to the configured gateway names project files only, without contents, credentials files or places outside the project', async () => {
+  it('UVE:722 UVE:723 UVE:728 UVE:181 UVE:183 UVE:184 UVE:187 UVE:188 one request to the configured gateway names project files only, without contents, credentials files or places outside the project', async () => {
     const secret = ['AKIA', 'IOSFODNN7', 'EXAMPLE'].join('');
     const g = await gateway(add());
-    const p = await scene({ 'src/credentials.js': src('k') }, { edit: { 'src/session.js': src('session', secret), 'src/credentials.js': src('k', secret) } });
-    const plan = await p.plan(g); expect(plan.changed).toEqual(['src/credentials.js', 'src/session.js']);
+    const p = await scene({ 'src/credentials.js': src('k'), 'src/open.js': src('open') }, { edit: { 'src/session.js': src('session', secret), 'src/credentials.js': src('k', secret), 'src/open.js': src('open', 'edited') } });
+    const plan = await p.plan(g); expect(plan.changed).toEqual(['src/credentials.js', 'src/open.js', 'src/session.js']);
     expect(g.seen).toHaveLength(1); const [r] = g.seen;
-    expect([r.url, r.body.model, r.state.paths, [...r.state.tests].sort()]).toEqual(['/v1/chat/completions', 'unic-decision', ['src/session.js'], Object.keys(plan.files).filter((f) => plan.files[f].status !== 'required').sort()]);
+    expect([r.url, r.body.model, r.state.paths, [...r.state.tests].sort()]).toEqual(['/v1/chat/completions', 'unic-decision', ['src/open.js', 'src/session.js'], Object.keys(plan.files).filter((f) => plan.files[f].status !== 'required').sort()]);
     for (const hidden of [secret, 'credentials', p.root, p.home, GATEWAY_KEY, 'edited']) expect(r.text).not.toContain(hidden);
     expect(Object.keys(r.state).sort()).toEqual(['boundary', 'excerpts', 'paths', 'stateVersion', 'symbols', 'tests']); expect(r.state.excerpts).toEqual({});
   }, 120_000);
 
-  it('UVE:724 an answer is reused while the changed content is the same and asked again when it is not', async () => {
+  it('UVE:724 UVE:198 an answer is reused while the changed content is the same and asked again when it is not', async () => {
     const g = await gateway(add(HIDDEN)); const p = await scene();
     const first = await p.plan(g); const again = await p.plan(g);
     expect([g.seen.length, first.semantic.cached, again.semantic.cached]).toEqual([1, false, true]);
@@ -124,7 +124,7 @@ describe('model suggestions around a deterministic plan', () => {
     expect([r.status, r.reasons]).toEqual(['ok', ['uncertain-or-dynamic-edges']]);
   }, 240_000);
 
-  it('UVE:727 UVE:733 UVE:734 a gateway that fails, answers nonsense, hangs or abstains leaves the plan as it was; without proof everything is required', async () => {
+  it('UVE:727 UVE:733 UVE:734 UVE:199 a gateway that fails, answers nonsense, hangs or abstains leaves the plan as it was; without proof everything is required', async () => {
     let mode; const g = await gateway(() => ({ error: { status: 500 }, nonsense: 'not json', hang: 'hang', abstain: '{"model":"judge-7","choices":[{"message":{"tool_calls":[]}}]}' })[mode]);
     const p = await scene();
     for (mode of ['error', 'nonsense', 'abstain', 'hang']) {
