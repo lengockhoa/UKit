@@ -56,7 +56,7 @@ describe('durable STOP across update, compaction and session transfer', () => {
     expect(plan(c)).toMatchObject({ objective: 'csv export', ownerStop: { promptId: 'P-2' } });
     expect(nextStep(plan(c)).kind).toBe('stopped');
     expect(denied(await agent(c, 'w2'))).toBe(true);
-    expect(JSON.parse(fs.readFileSync(path.join(dir(c), 'plan-fold.json'), 'utf8')).v).toBe(2);
+    expect(JSON.parse(fs.readFileSync(path.join(dir(c), 'plan-fold.json'), 'utf8')).v).toBe(3);
   });
 
   // V5-09 #102
