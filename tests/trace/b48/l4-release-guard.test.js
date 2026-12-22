@@ -118,6 +118,17 @@ describe('release guard: publication authority', () => {
     expect(Object.keys(got).sort()).toEqual(Object.keys(expected).sort());
     for (const [k, e] of Object.entries(expected)) { expect({ k, status: got[k].status, decision: got[k].decision }).toEqual({ k, status: e.status, decision: e.decision }); expect(got[k].out, k).toContain(e.says); }
   });
+  it('V5-11:158 a review that arrives later reuses the unchanged verification with its candidate; its provenance is kept, not remade', () => {
+    const root = repo(); const v = verify(root); const digest = sha(fs.readFileSync(v.file, 'utf8')); const run = readJson(v.file); const seen = [];
+    for (const verdict of ['CHANGES_REQUESTED', 'APPROVED']) seen.push(guard(root, { result: v.file, receipt: review(root, { verdict }) }).status);
+    expect(seen).toEqual([1, 0]); const rec = readJson(decisionPath(root)); expect(rec.verified).toMatchObject({ resultSha256: digest, candidate: run.candidate, finishedAt: run.finishedAt }); expect(sha(fs.readFileSync(v.file, 'utf8'))).toBe(digest);
+    change(root); expect(guard(root, { result: v.file, receipt: review(root) }).status).toBe(1); // changed evidence is not reused
+  });
+  it('V5-11:360 after a change the old result is refused and only a new verification of the integrated candidate is accepted', () => {
+    const root = repo(); const a = verify(root); const ra = review(root); expect(guard(root, { result: a.file, receipt: ra }).status).toBe(0); const before = readJson(decisionPath(root)).candidate;
+    change(root); fs.rmSync(decisionPath(root)); expect(guard(root, { result: a.file, receipt: ra }).status).toBe(1); const rb = review(root); expect(guard(root, { result: a.file, receipt: rb }).status).toBe(1); expect(fs.existsSync(decisionPath(root))).toBe(false);
+    const b = verify(root); expect(guard(root, { result: b.file, receipt: ra }).status).toBe(1); expect(guard(root, { result: b.file, receipt: rb }).status).toBe(0); const now = readJson(decisionPath(root)); expect(now.candidate).not.toBe(before); expect(now.candidate).toBe(candidateFingerprint(root)); expect(now.verified.candidate).toBe(now.candidate);
+  });
   it('V5-11:366 a verified candidate waiting for its review stays readable and its proof is reused once the review arrives', () => {
     const root = repo(); const v = verify(root); const bytes = fs.readFileSync(v.file, 'utf8'); const src = fs.readFileSync(path.join(root, 'src/a.js'), 'utf8');
     expect(guard(root, { result: v.file, receipt: path.join(root, '../none.json') }).status).toBe(1);

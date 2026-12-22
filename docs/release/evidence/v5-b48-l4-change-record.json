@@ -391,7 +391,8 @@
    },
    "callers": [
     "src/core/memory/retrieval.js"
-   ]
+   ],
+   "basis": "The cost measurement of V5-17:341 and V5-17:344 showed the higher peak memory of the first lookup; those rows are proven by the capture, this change only lowers the number."
   },
   {
    "slice": "harness-codex-home",
@@ -412,7 +413,8 @@
    },
    "callers": [
     "package.json"
-   ]
+   ],
+   "basis": "Release tooling only: a run with an isolated HOME still wrote to the real CODEX_HOME of the machine, so the harness has to isolate both."
   },
   {
    "slice": "memory-reaches-router",
@@ -448,8 +450,45 @@
    },
    "callers": [
     "src/index/queryIndex.js"
+   ],
+   "basis": "Found by the telemetry journey: a query for the file a.js returned nothing, so an installed project with short names got no index answer."
+  },
+  {
+   "slice": "registry-asked-once",
+   "files": [
+    "template_project/.claude/ukit/runtime/mission/plan.mjs"
+   ],
+   "requirements": [
+    "V5-11:193",
+    "V5-11:389"
+   ],
+   "scope": "How often one reconcile run asks the registry about the same version. The answer, its wording and the unknown state are unchanged and nothing is kept for a later run.",
+   "symbols": {
+    "template_project/.claude/ukit/runtime/mission/plan.mjs": [
+     "const seen = new Map()"
+    ]
+   },
+   "callers": [
+    "src/cli/commands/mission.js"
+   ]
+  },
+  {
+   "slice": "registry-question-on-windows",
+   "files": [
+    "template_project/.claude/ukit/runtime/mission/plan.mjs"
+   ],
+   "requirements": [],
+   "basis": "npm is npm.cmd on Windows and cannot be started by its bare name there, so the registry question always ended as unknown; found while closing V5-11:194, which still needs its run on that platform.",
+   "scope": "How npm is started for the registry question on Windows, and which characters a package spec may have. Other platforms are unchanged.",
+   "symbols": {
+    "template_project/.claude/ukit/runtime/mission/plan.mjs": [
+     "platform === 'win32'"
+    ]
+   },
+   "callers": [
+    "src/cli/commands/mission.js"
    ]
   }
  ],
- "headCommit": "bc8e25eb"
+ "headCommit": "b5e644cb"
 }

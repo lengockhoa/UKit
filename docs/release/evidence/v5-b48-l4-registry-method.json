@@ -1,0 +1,215 @@
+{
+ "purpose": "How the registry and consumer slice was worked: which requirement each scenario serves, what was compared, what was chosen on which measurement, where the claim ends and what is still open. tests/trace/b48/l4-registry-journey*.test.js check each statement against the source tree, the capture and a new drive.",
+ "recordedAt": "2026-12-22",
+ "acceptance": [
+  {
+   "item": "V5-11:122",
+   "textSha": "c112965594e5af3e",
+   "expectation": "addedBeforeFinalRun.targets"
+  },
+  {
+   "item": "V5-11:346",
+   "textSha": "c661ea933729d97c",
+   "expectation": "candidate"
+  },
+  {
+   "item": "V5-11:389",
+   "textSha": "7065b3a0bac103aa",
+   "expectation": "addedBeforeFinalRun.costAfterFinding"
+  },
+  {
+   "item": "V5-11:403",
+   "textSha": "666210f74b3738b4",
+   "expectation": "fresh"
+  },
+  {
+   "item": "V5-11:406",
+   "textSha": "956c9fb77bc6c01d",
+   "expectation": "native"
+  },
+  {
+   "item": "V5-11:407",
+   "textSha": "f92585204b3748bb",
+   "expectation": "fresh"
+  },
+  {
+   "item": "V5-11:409",
+   "textSha": "eabc5858aaa7eb47",
+   "expectation": "update.effects"
+  },
+  {
+   "item": "V5-11:410",
+   "textSha": "933e289d1302ec07",
+   "expectation": "claims"
+  },
+  {
+   "item": "V5-11:412",
+   "textSha": "0f4b2a36c0c149e4",
+   "expectation": "addedBeforeFinalRun.cost"
+  },
+  {
+   "item": "V5-11:418",
+   "textSha": "cae37f8b1ff58334",
+   "expectation": "claims"
+  },
+  {
+   "item": "V5-11:419",
+   "textSha": "07c934385c4520eb",
+   "expectation": "native.unsupportedHost"
+  },
+  {
+   "item": "V5-11:423",
+   "textSha": "aeb4212c55a9d26f",
+   "expectation": "native"
+  },
+  {
+   "item": "V5-11:424",
+   "textSha": "816614cc3bf9fd82",
+   "expectation": "claims"
+  },
+  {
+   "item": "V5-11:426",
+   "textSha": "d9ee8c1257a3ffbc",
+   "expectation": "candidate"
+  },
+  {
+   "item": "V5-11:441",
+   "textSha": "26d20165a905170d",
+   "expectation": "claims"
+  }
+ ],
+ "expectations": {
+  "file": "docs/release/evidence/v5-b48-l4-registry-expectations.json",
+  "sha256": "12d2eb12a5f145bbd9c5e3aa210ceaab7f0bda073562636d65d5788bb0e7d081",
+  "unmet": [
+   {
+    "version": "5.2.83",
+    "expectation": "native.damagedBinary",
+    "observed": "doctor of the published 5.2.83 exits 0 and does not name the damaged binary; queries still answer and the next install repairs it",
+    "resolvedIn": "the candidate names it and exits 1 (scenario candidate.damaged)"
+   }
+  ]
+ },
+ "coverage": {
+  "A33": {
+   "meaning": "predecessor update",
+   "scenario": "update",
+   "modes": [
+    "live-registry",
+    "controlled (unreachable registry)"
+   ]
+  },
+  "A34": {
+   "meaning": "native prebuilt consumer",
+   "scenario": "native",
+   "modes": [
+    "live-registry package",
+    "controlled (host without a prebuild)"
+   ]
+  },
+  "A35": {
+   "meaning": "registry state and uncertain outcome",
+   "scenario": "claims",
+   "modes": [
+    "live-registry",
+    "controlled (unreachable registry)"
+   ]
+  },
+  "A12": {
+   "meaning": null,
+   "note": "the repository defines no A12 case; V5-11:422 stays open for that part"
+  }
+ },
+ "provenance": {
+  "registry": "dist.integrity of the served version",
+  "package": "SRI of the downloaded tarball",
+  "source": "every tarball file against the tag v5.2.83",
+  "authority": "docs/release/evidence/release-guard-records/publish-5.2.83.json",
+  "link": "the fingerprint in the decision is the fingerprint of the tag tree"
+ },
+ "choices": [
+  {
+   "id": "registry answer kept for one reconcile run",
+   "against": "5.2.83, which asked the same question twice",
+   "capture": "cost.reconcile",
+   "gain": "median 507 ms against 827 ms with the same answer",
+   "limit": "nothing is kept for a later run: a version that appears afterwards must be seen"
+  },
+  {
+   "id": "no cache for the native copy",
+   "against": "keeping the copy or its digest somewhere else",
+   "capture": "cost.nativeStep",
+   "gain": "none worth it: the copy takes 2.7 ms and the check of an unchanged one 2.1 ms of a 569 ms first install"
+  },
+  {
+   "id": "no speed claim for the native index build",
+   "against": "the JavaScript implementation on the same 401 files",
+   "capture": "native.build",
+   "gain": "210 ms against 227 ms, the ranges overlap"
+  }
+ ],
+ "cost": {
+  "workload": "the same operation on 5.2.83 and on the candidate, 6 alternating runs on one machine under load",
+  "equal": [
+   "closeCheck",
+   "showPlan",
+   "repeatedInstall"
+  ],
+  "note": "close check, showing the plan and a repeated install show no difference beyond their spread"
+ },
+ "inapplicable": [
+  {
+   "case": "an interrupted delete, unpublish, deprecation or retraction",
+   "condition": "the registry only answers whether a version is served, so its answer does not say whether the removal took effect",
+   "answer": "the destination is not consulted and the state stays unknown"
+  },
+  {
+   "case": "a publish intent in a project without a package name",
+   "condition": "no package spec can be formed from the version alone",
+   "answer": "the destination is not consulted"
+  },
+  {
+   "case": "native selection on a host without a prebuild",
+   "condition": "process.platform and process.arch match no entry of the package manifest",
+   "answer": "skipped (unsupported-platform); JavaScript fallback in use"
+  }
+ ],
+ "boundaries": {
+  "platform": "darwin-arm64",
+  "mode": "global npm install in an isolated prefix and HOME, without a compiler or a source checkout on the path",
+  "configuration": "default registry https://registry.npmjs.org/, default UKit settings",
+  "policy": "read-only questions to the registry; nothing was published, tagged or deprecated by this slice"
+ },
+ "owners": {
+  "canonical": {
+   ".claude/ukit/native": "src/native/prebuilds.js"
+  },
+  "readers": [
+   "template_project/.claude/ukit/index/lib/native.mjs",
+   "src/cli/commands/doctor.js"
+  ],
+  "caller": "src/core/runInstallPipeline.js"
+ },
+ "callers": {
+  "template_project/.claude/ukit/runtime/mission/plan.mjs": [
+   "src/cli/commands/mission.js"
+  ],
+  "src/native/prebuilds.js": [
+   "src/core/runInstallPipeline.js",
+   "src/cli/commands/doctor.js"
+  ]
+ },
+ "limits": {
+  "platform": "darwin-arm64",
+  "open": [
+   "the other seven targets: their files were inspected, not run",
+   "the published release of the final version",
+   "A12"
+  ]
+ },
+ "followUp": {
+  "resume": "node scripts/e2e/v5-b48-registry-journey.mjs --out <json>",
+  "nextCaller": "scripts/release/staged-release.mjs",
+  "prerequisite": "the exact candidate of the release has to be published and installed from the registry"
+ }
+}
