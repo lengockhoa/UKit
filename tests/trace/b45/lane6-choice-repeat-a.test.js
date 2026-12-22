@@ -22,8 +22,9 @@ import {
   rowTitle,
   teardownLane6Drives,
 } from './helpers-lane6.js';
+import { evidenceOut } from '../evidenceOut.mjs';
 
-const readArtifact = (item) => JSON.parse(fs.readFileSync(path.join(ROOT, EVIDENCE_DIR, `v5-batch45-lane6-${item.replace(':', '-')}.json`), 'utf8'));
+const readArtifact = (item) => JSON.parse(fs.readFileSync(evidenceOut(path.join(ROOT, EVIDENCE_DIR, `v5-batch45-lane6-${item.replace(':', '-')}.json`)), 'utf8'));
 
 if (process.env.NODE_TEST_CONTEXT === undefined) {
   // collection-only import (vitest list during audit discovery) — register nothing here

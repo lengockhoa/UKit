@@ -34,6 +34,7 @@ import {
   chooseApproach, variability, partitionByWorkload, crossCheckClock, capacityChanges,
   reproduce, reconcileInventories, resourceRecord, comparisonRow, validateWorkload, UNKNOWN,
 } from '../../../scripts/bench/speed-compare.mjs';
+import { evidenceOut } from '../evidenceOut.mjs';
 
 export {
   baselineRecord, fairComparison, compareRuns, speedClaim, comparisonRecord,
@@ -310,7 +311,7 @@ export const ARTIFACT_DIR = path.join(ROOT, 'tests', 'trace', 'b41', 'artifacts'
 
 /** Write one drive's recorded artifact (real content produced by this run's children). */
 export function writeArtifact(name, obj) {
-  const p = path.join(ARTIFACT_DIR, name);
+  const p = evidenceOut(path.join(ARTIFACT_DIR, name));
   fs.mkdirSync(ARTIFACT_DIR, { recursive: true });
   fs.writeFileSync(p, `${JSON.stringify(obj, null, 2)}\n`);
   return p;

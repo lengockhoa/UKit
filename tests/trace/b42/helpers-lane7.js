@@ -15,6 +15,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { evidenceOut } from '../evidenceOut.mjs';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 
@@ -164,7 +165,7 @@ export function teardownLane7Drives() {
 export const ARTIFACT_DIR = path.join(ROOT, 'docs', 'release', 'evidence');
 export function writeRowArtifact(item, obj) {
   fs.mkdirSync(ARTIFACT_DIR, { recursive: true });
-  const file = path.join(ARTIFACT_DIR, 'v5-batch42-lane7-' + String(item).replace(/:/g, '-') + '.json');
+  const file = evidenceOut(path.join(ARTIFACT_DIR, 'v5-batch42-lane7-' + String(item).replace(/:/g, '-') + '.json'));
   fs.writeFileSync(file, JSON.stringify({ item, batch: 'b42', lane: 7, class: 'measure', recordedAt: new Date().toISOString(), host: HOST(), ...obj }, null, 2) + '\n', 'utf8');
   return file;
 }

@@ -31,8 +31,9 @@ import {
   title,
   variability,
 } from './helpers-lane6.js';
+import { evidenceOut } from '../evidenceOut.mjs';
 
-const readArtifact = (id) => JSON.parse(fs.readFileSync(path.join(ROOT, EVIDENCE_DIR, `v5-batch44-lane6-V5-13-${id}.json`), 'utf8'));
+const readArtifact = (id) => JSON.parse(fs.readFileSync(evidenceOut(path.join(ROOT, EVIDENCE_DIR, `v5-batch44-lane6-V5-13-${id}.json`)), 'utf8'));
 const FP64 = /^[0-9a-f]{64}$/;
 
 if (process.env.NODE_TEST_CONTEXT === undefined) {

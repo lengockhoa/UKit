@@ -32,6 +32,7 @@ import {
   availableMemoryMb, createGuard, waitForMemory,
 } from '../../../.claude/ukit/index/test-batches.mjs';
 import { dispatchEnd, dispatchStart } from '../../../.claude/ukit/runtime/mission/goal.mjs';
+import { evidenceOut } from '../evidenceOut.mjs';
 
 export const ROOT = path.resolve(import.meta.dirname, '../../..');
 export const TRACE_DIR = 'docs/release/v5-trace';
@@ -847,7 +848,7 @@ export const persistRowEvidence = (item, slice) => {
   assertSentence(item, SENTENCES[item]);
   const dir = path.join(ROOT, EVIDENCE_DIR);
   fs.mkdirSync(dir, { recursive: true });
-  const file = path.join(dir, `v5-batch45-lane5-${item.replace(':', '-')}.json`);
+  const file = evidenceOut(path.join(dir, `v5-batch45-lane5-${item.replace(':', '-')}.json`));
   const body = {
     row: item, batch: 'b45', lane: 5, class: 'measure',
     sentence: SENTENCES[item], textSha16: SHAS[item],

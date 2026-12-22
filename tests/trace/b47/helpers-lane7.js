@@ -21,6 +21,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { evidenceOut } from '../evidenceOut.mjs';
 
 export const POOL_STAMP = '5.2.83';
 export const BATCH = 'b47';
@@ -198,7 +199,7 @@ export function observedVersion() {
 
 export function writeEvidence(item, data) {
   fs.mkdirSync(EVIDENCE_DIR, { recursive: true });
-  const file = path.join(EVIDENCE_DIR, 'v5-batch47-lane7-' + rowFileId(item) + '.json');
+  const file = evidenceOut(path.join(EVIDENCE_DIR, 'v5-batch47-lane7-' + rowFileId(item) + '.json'));
   const payload = {
     batch: BATCH,
     lane: LANE,
@@ -215,7 +216,7 @@ export function writeEvidence(item, data) {
 }
 
 export function readEvidence(item) {
-  const file = path.join(EVIDENCE_DIR, 'v5-batch47-lane7-' + rowFileId(item) + '.json');
+  const file = evidenceOut(path.join(EVIDENCE_DIR, 'v5-batch47-lane7-' + rowFileId(item) + '.json'));
   const parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
   must(parsed.rowId === item, 'evidence rowId mismatch in ' + file);
   must(parsed.textSha16 === SHAS[item], 'evidence textSha16 mismatch in ' + file);

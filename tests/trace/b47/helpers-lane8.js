@@ -45,6 +45,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { evidenceOut } from '../evidenceOut.mjs';
 
 export const ROOT = path.resolve(import.meta.dirname, '../../..');
 export const TRACE_DIR = 'docs/release/v5-trace';
@@ -249,7 +250,7 @@ export const expectGapTie = (itemId, label) => {
 export const EVIDENCE_DIR = path.join(ROOT, 'docs', 'release', 'evidence');
 export const evidenceFileFor = (itemId) => {
   const [ws, id] = parseItem(itemId);
-  return path.join(EVIDENCE_DIR, `v5-batch47-lane8-${ws}-${id}.json`);
+  return evidenceOut(path.join(EVIDENCE_DIR, `v5-batch47-lane8-${ws}-${id}.json`));
 };
 // Secrets never reach an artifact. The recorded env is an ALLOWLIST of the few vars the evidence
 // needs to identify its runtime (PATH/HOME/PREFIX/tmp/UKIT_*/npm_config_*) — the parent env is

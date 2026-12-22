@@ -25,8 +25,9 @@ import {
   title,
   teardownLane5Drives,
 } from './helpers-lane5.js';
+import { evidenceOut } from '../evidenceOut.mjs';
 
-const readArtifact = (id) => JSON.parse(fs.readFileSync(path.join(ROOT, EVIDENCE_DIR, `v5-batch43-lane5-V5-13-${id}.json`), 'utf8'));
+const readArtifact = (id) => JSON.parse(fs.readFileSync(evidenceOut(path.join(ROOT, EVIDENCE_DIR, `v5-batch43-lane5-V5-13-${id}.json`)), 'utf8'));
 const underNativeDir = (p) => String(p).includes('.claude/ukit/native');
 
 if (process.env.NODE_TEST_CONTEXT === undefined) {

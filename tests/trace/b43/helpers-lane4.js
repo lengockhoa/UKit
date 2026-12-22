@@ -14,6 +14,7 @@ import { pathToFileURL } from 'node:url';
 import * as sc from '../../../scripts/bench/speed-compare.mjs';
 import { installNativePrebuild, prebuildKeyFor, NATIVE_PROTOCOL } from '../../../src/native/prebuilds.js';
 import * as tb from '../../../.claude/ukit/index/test-batches.mjs';
+import { evidenceOut } from '../evidenceOut.mjs';
 
 export { sc, tb };
 export const ROOT = path.resolve(import.meta.dirname, '..', '..', '..');
@@ -63,7 +64,7 @@ export const tmpTracker = () => {
 };
 export const writeArtifact = (name, data) => {
   fs.mkdirSync(ARTIFACT_DIR, { recursive: true });
-  const p = path.join(ARTIFACT_DIR, name);
+  const p = evidenceOut(path.join(ARTIFACT_DIR, name));
   fs.writeFileSync(p, JSON.stringify({ writtenAt: new Date().toISOString(), lane: 'lane4', batch: 'b43', ...data }, null, 2));
   return p;
 };

@@ -17,6 +17,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
+import { evidenceOut } from '../evidenceOut.mjs';
 
 export const ROOT = path.resolve(import.meta.dirname, '..', '..', '..');
 export { pathToFileURL };
@@ -78,7 +79,7 @@ const trackedTmp = () => {
 export const teardownLane4Drives = () => { for (const t of LANE_TMP) t.clear(); LANE_TMP.length = 0; };
 export const writeArtifact = (name, data) => {
   fs.mkdirSync(ARTIFACT_DIR, { recursive: true });
-  const p = path.join(ARTIFACT_DIR, name);
+  const p = evidenceOut(path.join(ARTIFACT_DIR, name));
   fs.writeFileSync(p, JSON.stringify({ writtenAt: new Date().toISOString(), lane: 'lane4', batch: 'b45', ...data }, null, 2));
   return p;
 };

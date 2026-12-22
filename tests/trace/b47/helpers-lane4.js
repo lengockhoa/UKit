@@ -27,6 +27,7 @@ import * as missionController from '../../../.claude/ukit/runtime/mission/contro
 import * as missionGraph from '../../../.claude/ukit/runtime/mission/graph.mjs';
 import * as missionCheckpoint from '../../../.claude/ukit/runtime/mission/checkpoint.mjs';
 import * as missionStore from '../../../.claude/ukit/runtime/mission/store.mjs';
+import { evidenceOut } from '../evidenceOut.mjs';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 export const BATCH_DIR = '/Volumes/KHOA_EXTENAL/ukit-release-tmp/b47';
@@ -236,7 +237,7 @@ export function artifactName(item) {
 }
 export function writeArtifact(item, extra) {
   mkdirSync(ARTIFACT_DIR, { recursive: true });
-  const p = path.join(ARTIFACT_DIR, artifactName(item));
+  const p = evidenceOut(path.join(ARTIFACT_DIR, artifactName(item)));
   const payload = {
     batch: 'b47',
     lane: 'lane4',
@@ -249,7 +250,7 @@ export function writeArtifact(item, extra) {
     ...extra,
   };
   writeFileSync(p, `${JSON.stringify(payload, null, 2)}\n`);
-  must(p.startsWith(ARTIFACT_DIR), `${item}: artifact escaped the evidence directory`);
+  must(p.startsWith(evidenceOut(ARTIFACT_DIR)), `${item}: artifact escaped the evidence directory`);
   return p;
 }
 

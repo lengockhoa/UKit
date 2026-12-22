@@ -23,6 +23,7 @@ import * as promotionMod from '../../../src/core/agentRuntime/promotion.js';
 import * as gatesMod from '../../../scripts/bench/speed-compare.mjs';
 import * as metricsMod from '../../../scripts/bench/decision-runtime-metrics.mjs';
 import * as unicDecisionMod from '../../../template_project/.claude/ukit/index/unic-decision.mjs';
+import { evidenceOut } from '../evidenceOut.mjs';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 export const BATCH_DIR = '/Volumes/KHOA_EXTENAL/ukit-release-tmp/b46';
@@ -230,7 +231,7 @@ export function artifactName(item) {
 }
 export function writeArtifact(item, extra) {
   mkdirSync(ARTIFACT_DIR, { recursive: true });
-  const p = path.join(ARTIFACT_DIR, artifactName(item));
+  const p = evidenceOut(path.join(ARTIFACT_DIR, artifactName(item)));
   const payload = {
     batch: 'b46',
     lane: 'lane4',
@@ -242,7 +243,7 @@ export function writeArtifact(item, extra) {
     ...extra,
   };
   writeFileSync(p, `${JSON.stringify(payload, null, 2)}\n`);
-  must(p.startsWith(ARTIFACT_DIR), `${item}: artifact escaped the evidence directory`);
+  must(p.startsWith(evidenceOut(ARTIFACT_DIR)), `${item}: artifact escaped the evidence directory`);
   return p;
 }
 

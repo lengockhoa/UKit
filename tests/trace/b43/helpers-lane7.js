@@ -48,6 +48,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { evidenceOut } from '../evidenceOut.mjs';
 
 export const ROOT = path.resolve(import.meta.dirname, '../../..');
 export const TRACE_DIR = 'docs/release/v5-trace';
@@ -256,7 +257,7 @@ export const noteObservedPublished = (v) => { if (v && !observedPublished) obser
 export const observedPublishedVersion = () => observedPublished;
 export const evidenceFileFor = (itemId) => {
   const [ws, id] = parseItem(itemId);
-  return path.join(EVIDENCE_DIR, `v5-batch43-lane7-${ws}-${id}.json`);
+  return evidenceOut(path.join(EVIDENCE_DIR, `v5-batch43-lane7-${ws}-${id}.json`));
 };
 export const writeEvidence = (itemId, payload) => {
   const file = evidenceFileFor(itemId);

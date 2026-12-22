@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { evidenceOut } from '../evidenceOut.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const ROOT = path.resolve(HERE, '..', '..', '..');
@@ -198,7 +199,7 @@ const HELPER_REF = 'tests/trace/b47/helpers-lane3.js';
 
 export function writeRowArtifact(item, obj) {
   fs.mkdirSync(EVIDENCE_DIR, { recursive: true });
-  const file = path.join(EVIDENCE_DIR, `v5-batch47-lane3-${item.replace(':', '-')}.json`);
+  const file = evidenceOut(path.join(EVIDENCE_DIR, `v5-batch47-lane3-${item.replace(':', '-')}.json`));
   const doc = {
     item, batch: 'b47', lane: 3, class: 'test',
     sentence: SENTENCES[item], textSha16: sha16(SENTENCES[item]),

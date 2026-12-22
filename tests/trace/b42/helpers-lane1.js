@@ -49,6 +49,7 @@ import {
   rankDocs, recallForHook, loadMarkdownDocs, normalizeMemorySources, RECALL_ENGINE_VERSION,
 } from '../../../.claude/ukit/runtime/memory-recall.mjs';
 import { captureAnchors, withValidity } from '../../../.claude/ukit/runtime/memory-validity.mjs';
+import { evidenceOut } from '../evidenceOut.mjs';
 
 export {
   addRecord, getRecord, loadRecords, queryRecords, v2Stats, updateRecord,
@@ -211,7 +212,7 @@ export const title = (id, sentence, drive) => `[V5-b42-lane1:${id}] ${assertSent
 
 export const EVIDENCE_DIR = path.join(ROOT, 'docs', 'release', 'evidence');
 // The brief's exact per-row artifact name: v5-batch42-lane1-V5-17-<NNN>.json.
-export const evidencePath = (id) => path.join(EVIDENCE_DIR, `v5-batch42-lane1-V5-17-${id}.json`);
+export const evidencePath = (id) => evidenceOut(path.join(EVIDENCE_DIR, `v5-batch42-lane1-V5-17-${id}.json`));
 
 /** Write one row's recorded evidence artifact (real content produced by this run's drive). */
 export function writeEvidence(id, obj) {

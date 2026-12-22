@@ -40,6 +40,7 @@ import { deriveVerificationPlan, deriveCargoCommands } from '../../../template_p
 import {
   buildInventory, planBatches, verifyPlan, loadProjectConfig, resolveBudgets, classifyFile,
 } from '../../../.claude/ukit/index/test-batches.mjs';
+import { evidenceOut } from '../evidenceOut.mjs';
 
 export {
   installNativePrebuild, prebuildKeyFor, NATIVE_TARGETS, findTarget, binaryNameFor,
@@ -198,7 +199,7 @@ export const title = (id, sentence, drive) => `[${WS}:${id}] ${assertSentence(id
 // ---------------------------------------------------------------- recorded evidence artifacts (docs/release/evidence/)
 
 export const EVIDENCE_DIR = path.join(ROOT, 'docs', 'release', 'evidence');
-export const evidencePath = (id, slug) => path.join(EVIDENCE_DIR, `v5-16-lane1-b41-${id}-${slug}.json`);
+export const evidencePath = (id, slug) => evidenceOut(path.join(EVIDENCE_DIR, `v5-16-lane1-b41-${id}-${slug}.json`));
 
 /** Write one row's recorded evidence artifact (real content produced by this run's drive). */
 export function writeEvidence(id, slug, obj) {

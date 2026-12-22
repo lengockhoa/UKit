@@ -11,9 +11,10 @@ import {
   ROOT, EVIDENCE_DIR, SENTENCES, rowTitle, rowIdentityTitle, assertSentence, assertRowIdentity, must,
   isSaneMs, workloadRun, prebuildRun, failRun, batchesRun, persistRowEvidence, teardownLane6Drives,
 } from './helpers-lane6.js';
+import { evidenceOut } from '../evidenceOut.mjs';
 
 const readArtifact = (item) => {
-  const file = path.join(ROOT, EVIDENCE_DIR, `v5-batch47-lane6-${item.replace(':', '-')}.json`);
+  const file = evidenceOut(path.join(ROOT, EVIDENCE_DIR, `v5-batch47-lane6-${item.replace(':', '-')}.json`));
   must(fs.existsSync(file), `row evidence artifact exists (${file})`);
   const art = JSON.parse(fs.readFileSync(file, 'utf8'));
   must(art.row === item && art.batch === 'b47' && art.lane === 6 && art.class === 'measure', `artifact identity matches row ${item}`);

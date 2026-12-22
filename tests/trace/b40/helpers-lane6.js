@@ -37,6 +37,7 @@ import {
   proofParity, reconcileInventories, repeatedWorkClaim, repeatedWorkRecord, resourceClaim,
   speedClaim, variability,
 } from '../../../scripts/bench/speed-compare.mjs';
+import { evidenceOut } from '../evidenceOut.mjs';
 
 export const ROOT = path.resolve(import.meta.dirname, '../../..');
 export const TRACE_DIR = 'docs/release/v5-trace';
@@ -190,7 +191,7 @@ export const INDEX_CORE_URL = new URL('../../../template_project/.claude/ukit/in
 export const ARTIFACT_DIR = path.join(import.meta.dirname, 'artifacts');
 export const writeArtifact = (name, record) => {
   fs.mkdirSync(ARTIFACT_DIR, { recursive: true });
-  const file = path.join(ARTIFACT_DIR, name);
+  const file = evidenceOut(path.join(ARTIFACT_DIR, name));
   fs.writeFileSync(file, `${JSON.stringify(record, null, 1)}\n`);
   return file;
 };
