@@ -19,6 +19,7 @@ All notable changes to UKit are documented here.
 
 ### Tests
 - A killed test run no longer leaves its temp tree behind: the next run removes trees whose owner process is gone.
+- Isolated test homes reuse the installed Rust toolchains; before, `rustup` downloaded a full toolchain (~1.3 GB) into each test home.
 
 ### Verification ledger
 - An independent audit re-read the 1873 rows closed in the b35-b47 batches: 749 met the closure bar and 1124 were reopened with a precise gap. A full trace run then reopened the rows whose proof needed a tool that is not shipped or a release that had not happened yet. The current count is in `docs/release/v5-trace-summary.md`.
