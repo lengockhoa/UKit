@@ -162,7 +162,7 @@ function missionScenario() {
     d.verifyAgain = m('verify', 'AC-1', 'test', cmd, '--run'); d.detail = j('detail', 'AC-1'); d.metrics = j('metrics', '--json');
     fs.writeFileSync(path.join(p.dir, 'plan.json'), JSON.stringify({ objective: 'lease expiry fixed and verified', scope: 'src/decision/lease.js', milestones: [{ id: 'M1', title: 'fix' }, { id: 'M2', title: 'verify', after: ['M1'] }] })); d.planSet = m('plan', 'set', 'plan.json'); d.planEvidence = m('plan', 'evidence', 'test', cmd, 'lease suite PASS, run by the harness'); d.planJson = j('plan', 'json');
     // waits are kept apart by reason: a grant, a preference and a slow provider are different numbers
-    d.waits = [['w1', 'approval', 'required grant: publish'], ['w2', 'other', 'owner preference: name of the export'], ['w3', 'provider', 'provider answer']].map(([id, r, note]) => [m('delay', 'start', id, r, note), m('delay', 'end', id)]); d.delayReport = j('delay', 'report');
+    d.waits = [['w1', 'approval', 'required grant: publish'], ['w2', 'preference', 'owner preference: name of the export'], ['w3', 'provider', 'provider answer']].map(([id, r, note]) => [m('delay', 'start', id, r, note), m('delay', 'end', id)]); d.delayReport = j('delay', 'report');
     d.preference = say1('Name the new export leaseExpired, not isExpired.'); d.afterPreference = graph(); d.restore = m('restore'); d.recall = m('recall', 'leaseExpired'); d.reconcile = [m('plan', 'reconcile'), m('plan', 'reconcile')]; d.closeWithNewWork = close();
     d.stops = []; for (let i = 0; i < 4; i++) d.stops.push(hook(p.w, p.dir, 'Stop', '', { session_id: S, stop_hook_active: i > 0, last_assistant_message: 'I looked at the file. I will continue later.' }).map((h) => ({ exit: h.exit, decision: h.decision })));
   } return o;
