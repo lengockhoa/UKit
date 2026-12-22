@@ -718,7 +718,7 @@ export function assertInvariant(universe, files) {
  * buildPlan({ root, universe, changed, ... }) - pure with respect to the repo (reads files, writes nothing).
  * universe: test file paths from the runner's own listing (closed inventory). changed: repo-relative paths.
  */
-export function buildPlan({ root, universe, changed, base = 'HEAD', head = null, runner = {}, index = undefined, lastEnv = undefined, evidenceLog = [], impact = null }) {
+export function buildPlan({ root, universe, changed, base = 'HEAD', head = null, runner = {}, index = undefined, lastEnv = undefined, evidenceLog = [], impact = null, history = null, now = Date.now() }) {
   universe = [...new Set(universe.map(toPosix))].sort();
   const allChanged = [...new Set(changed.map(toPosix))].sort();
   changed = allChanged.filter((f) => !isGeneratedPath(f));
@@ -748,7 +748,7 @@ export function buildPlan({ root, universe, changed, base = 'HEAD', head = null,
     }
     plan.keysFrozen = Boolean(planIdx?.ok);
     plan.files = files; plan.forcedAll = forced; plan.counts = assertInvariant(universe, files);
-    plan.order = orderRequired(plan, planIdx?.ok ? (planGraph ?? (planGraph = buildGraph(root, planIdx))) : null);
+    orderRequired(plan, planIdx?.ok ? (planGraph ?? (planGraph = buildGraph(root, planIdx))) : null, history, now);
     return plan;
   };
   const all = (...reasons) => finish(forceAll(universe, reasons), reasons);
@@ -873,12 +873,20 @@ function classifyImpact(impact, changed) {
   return { ...base, ...info, native: true, uncertain: false, why: null, proven: new Set(Array.isArray(impact.provenUnaffected) ? impact.provenUnaffected : []), reasons };
 }
 
-// Reorders only: the required set is never changed by ranking.
-function orderRequired(plan, graph) {
+// Reorders only: the required set is never changed by ranking. Inputs: import distance, recorded failures, recorded duration.
+// The first places keep the numbers behind them (null = nothing recorded); whole days keep the order the same within a day.
+const RANK_EXPLAINED = 20; const DAY_MS = 86_400_000;
+function orderRequired(plan, graph, history, now) {
   const required = Object.keys(plan.files).filter((f) => plan.files[f].status === 'required').sort();
   const items = [];
   for (const [from, tos] of graph?.fwd ?? []) for (const to of tos) items.push({ from, to });
-  try { return rank(required, { changed: plan.changed, imports: { items } }).order; } catch { return required; }
+  const failures = {};
+  for (const f of required) { const at = history?.files?.[f]?.failedAt; if (Array.isArray(at)) failures[f] = at.map((t) => Date.parse(t)).filter(Number.isFinite); }
+  try {
+    const r = rank(required, { changed: plan.changed, imports: { items }, history: history ?? {}, failures, now: Math.ceil(now / DAY_MS) * DAY_MS });
+    plan.order = r.order;
+    plan.orderReasons = Object.fromEntries(r.order.slice(0, RANK_EXPLAINED).map((f) => { const { depth, hist, ms, score } = r.explain[f]; return [f, { score, importDistance: depth, failureWeight: hist, failures: failures[f]?.length ?? 0, ms }]; }));
+  } catch { plan.order = required; plan.orderReasons = {}; }
 }
 
 /** Ask the native impact op (protocol v2). Never throws; resolves a classifyImpact-compatible object. */
@@ -919,7 +927,7 @@ export async function planWithUve({ root, universe, changed, base, head, runner,
   const idx = index === undefined ? loadIndex(root) : index;
   const clean = [...new Set((changed ?? []).map(toPosix))].filter((f) => !isGeneratedPath(f));
   const imp = impact !== undefined ? impact : (clean.length ? await resolveImpact({ root, changed: clean, index: idx, nativeImpactImpl, options: nativeOptions }) : await resolveImpact({ root, changed: [], index: idx, nativeImpactImpl, options: nativeOptions }));
-  const plan = buildPlan({ root, universe, changed: changed ?? [], base, head, runner, index: idx, lastEnv, evidenceLog, impact: imp });
+  const plan = buildPlan({ root, universe, changed: changed ?? [], base, head, runner, index: idx, lastEnv, evidenceLog, impact: imp, history: readJson(path.join(root, '.ukit', 'storage', 'test-batches', 'history.json')) });
   await applySemanticLane(plan, { root, universe, decide, enabled: semanticEnabled, config, change: semanticChange, now });
   return plan;
 }

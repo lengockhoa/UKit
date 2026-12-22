@@ -63,6 +63,7 @@ export const BUDGETS = Object.freeze({
 export const TIME_BUDGETS_MS = Object.freeze({ unit: 2000, integration: 10_000, 'app-heavy': 30_000, e2e: 30_000 });
 export const TIME_TOLERANCE = Object.freeze({ ratio: 0.5, absMs: 500, minRuns: 2 }); // load noise allowance
 const HIST_RUNS = 7;
+const HIST_FAILURES = 10; // failure times kept per file: the plan's ranking weighs how often and how recently
 // Persisted history schema. A file without `schema` is the legacy v1 layout (still read); a different schema is from an
 // incompatible UKit, so it is discarded as cold (empty history: planning falls back to estimates) and rewritten on the next run.
 export const HISTORY_SCHEMA = 1;
@@ -959,8 +960,8 @@ export function updateHistory(history, batchResults) {
     const bad = new Set((b.results ?? []).filter((r) => r.outcome === 'failed' || r.outcome === 'error').map((r) => r.file ?? String(r.id).split('::')[0])); // jest/vitest ids are `file > suite > test`
     for (const fe of b.fileErrors ?? []) if (fe.file) bad.add(fe.file);
     for (const file of b.files) {
-      if (b.split || b.selectors) { if (bad.has(file)) next.files[file] = { ...(next.files[file] ?? {}), failed: true }; continue; }
-      if (bad.has(file)) next.files[file] = { ...(next.files[file] ?? {}), failed: true };
+      if (bad.has(file)) next.files[file] = { ...(next.files[file] ?? {}), failed: true, failedAt: [...new Set([...(next.files[file]?.failedAt ?? []), next.updatedAt])].slice(-HIST_FAILURES) };
+      else if (b.split || b.selectors) continue;
       else if (next.files[file]?.failed) next.files[file] = { ...next.files[file], failed: false }; // clear only; never create entries
     }
   }
