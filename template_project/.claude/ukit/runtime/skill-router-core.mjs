@@ -509,7 +509,7 @@ function planRequiredEvidence(plan, routeSummary = {}) {
       const modulePath = path.join(projectRoot, '.claude', 'ukit', 'index', 'decision-accept-route.mjs');
       if (!(await pathExists(modulePath))) return;
       const mod = await import(pathToFileURL(modulePath).href);
-      if (!mod.hasAcceptCachedResult(projectRoot, promptText)) return;
+      if (!mod.hasAcceptCachedResult(projectRoot, promptText, { includeStale: true })) return;
       // a prompt event changes the carried route only when it is the owner's own answer to that route's tie
       if (!payload.tool_name && !mod.hasRouteOwnerChoice?.(projectRoot, promptText, payload.session_id)) return;
       mod.applyRouteDecisionAccept({ rootDir: projectRoot, config: runtimeConfig, routeSummary, promptText, sessionId: payload.session_id });

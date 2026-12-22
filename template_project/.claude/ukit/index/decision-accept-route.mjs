@@ -55,9 +55,12 @@ function readAcceptCachedResult(rootDir, promptText) {
   return entry?.status === 'accepted' ? entry : null;
 }
 
-// true once the gateway gave a definitive answer for this prompt -> no second gateway call.
-export function hasAcceptCachedResult(rootDir, promptText) {
-  return readAcceptCacheEntry(rootDir, promptText) !== null;
+// true once the gateway gave a definitive answer for this prompt -> no second gateway call. An answer that belongs to
+// another controller generation can never be applied again, so it does not count: the next pass asks once more.
+// `includeStale` keeps the late-apply path able to record the refusal (`controller-changed`) of such an answer.
+export function hasAcceptCachedResult(rootDir, promptText, { includeStale = false } = {}) {
+  const entry = readAcceptCacheEntry(rootDir, promptText);
+  return entry !== null && (includeStale || !controllerChanged(entry.controller, rootDir));
 }
 
 // V5-03 fence: active mission controller lease, or null (no lease -> unchanged).
