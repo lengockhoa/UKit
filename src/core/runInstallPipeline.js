@@ -39,6 +39,9 @@ const AUTO_PRUNE_OBSOLETE_PREFIXES = [
   // leaves its .antigravity/ links dangling forever, since nothing else ever revisits
   // them. Only paths UKit itself recorded in install.json are considered here.
   '.antigravity/',
+  // A runtime module a release no longer ships must not stay beside its successor.
+  '.claude/ukit/index/',
+  '.claude/ukit/runtime/',
 ];
 
 const AUTO_PRUNE_OBSOLETE_PATHS = new Set([

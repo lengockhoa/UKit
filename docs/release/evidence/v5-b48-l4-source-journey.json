@@ -1,0 +1,5942 @@
+{
+ "kind": "ukit-v5-b48-source-journey",
+ "startedAt": "2026-12-22T17:03:05.225Z",
+ "scenarios": {
+  "lab": {
+   "startedAt": "2026-12-22T17:03:32.090Z",
+   "prev": {
+    "projectVersion": "5.2.83",
+    "modules": {
+     "index/lib/index-core.mjs": "ec0202603a941a22101e177dd320c84a749198c089f6cc3ea0787f496cdf6f5b",
+     "index/lib/impact.mjs": "2ec50ee99cadff12520f391a6c7322171ab9a2b7b0e614c737028eaaf5989dd9",
+     "index/lib/native.mjs": "3b9df262d2f873b3fe30dbc81628cd12fe05783433ce29a6ea248c3297503bda",
+     "index/query-index.mjs": "4c1f591174a387ba3c39210c8a1e5dac14dcce8f9a0a73db86652d536a977a95",
+     "index/safe-patch.mjs": "5ffb5c62b3019d5674827f15d8b9f9ba647413b5cf5d6726c3633850a28e65c9",
+     "index/refresh-index.mjs": "d60d73d1008c21515cbc2567ed13f66950d0f9e43a76bdbb0c841ad0e5e6e188",
+     "index/pre-edit-backup.mjs": "9f1373f5bfc63091822d1d47a406d66b802eacbb078ec76085e170ef2b9feb16",
+     "index/post-edit-verify.mjs": "4d4644a19109ba5b8795b81439db7ffd25c2686d7b2a0f242622b0a4ed25d8bb"
+    },
+    "symbols": [
+     {
+      "q": "priceWithTax",
+      "kind": "function",
+      "want": {
+       "file": "src/price.js",
+       "line": 2
+      },
+      "got": {
+       "command": "node .claude/ukit/index/query-index.mjs \"--symbol\" \"priceWithTax\"",
+       "exit": 0,
+       "ms": 99,
+       "hits": [
+        {
+         "file": "src/price.js",
+         "line": 2
+        }
+       ],
+       "text": false,
+       "none": false,
+       "confirm": false,
+       "outline": 0
+      }
+     },
+     {
+      "q": "round",
+      "kind": "arrow",
+      "want": {
+       "file": "src/round.js",
+       "line": 1
+      },
+      "got": {
+       "command": "node .claude/ukit/index/query-index.mjs \"--symbol\" \"round\"",
+       "exit": 0,
+       "ms": 116,
+       "hits": [
+        {
+         "file": "src/round.js",
+         "line": 1
+        }
+       ],
+       "text": false,
+       "none": false,
+       "confirm": false,
+       "outline": 0
+      }
+     },
+     {
+      "q": "Cart",
+      "kind": "class",
+      "want": {
+       "file": "src/cart.js",
+       "line": 2
+      },
+      "got": {
+       "command": "node .claude/ukit/index/query-index.mjs \"--symbol\" \"Cart\"",
+       "exit": 0,
+       "ms": 117,
+       "hits": [
+        {
+         "file": "src/cart.js",
+         "line": 2
+        },
+        {
+         "file": "src/cart.js",
+         "line": 7
+        }
+       ],
+       "text": false,
+       "none": false,
+       "confirm": true,
+       "outline": 0
+      }
+     },
+     {
+      "q": "saveCart",
+      "kind": "async function",
+      "want": {
+       "file": "src/cart.js",
+       "line": 7
+      },
+      "got": {
+       "command": "node .claude/ukit/index/query-index.mjs \"--symbol\" \"saveCart\"",
+       "exit": 0,
+       "ms": 98,
+       "hits": [
+        {
+         "file": "src/cart.js",
+         "line": 7
+        }
+       ],
+       "text": false,
+       "none": false,
+       "confirm": false,
+       "outline": 0
+      }
+     },
+     {
+      "q": "Cart.total",
+      "kind": "method",
+      "want": {
+       "file": "src/cart.js",
+       "line": 5
+      },
+      "got": {
+       "command": "node .claude/ukit/index/query-index.mjs \"--symbol\" \"Cart.total\"",
+       "exit": 0,
+       "ms": 109,
+       "hits": [],
+       "text": false,
+       "none": true,
+       "confirm": false,
+       "outline": 0
+      }
+     },
+     {
+      "q": "Order.total",
+      "kind": "method",
+      "want": {
+       "file": "src/order.js",
+       "line": 4
+      },
+      "got": {
+       "command": "node .claude/ukit/index/query-index.mjs \"--symbol\" \"Order.total\"",
+       "exit": 0,
+       "ms": 214,
+       "hits": [],
+       "text": false,
+       "none": true,
+       "confirm": false,
+       "outline": 0
+      }
+     },
+     {
+      "q": "src/a/open.js:openDoor",
+      "kind": "duplicate, named by file",
+      "want": {
+       "file": "src/a/open.js",
+       "line": 1
+      },
+      "got": {
+       "command": "node .claude/ukit/index/query-index.mjs \"--symbol\" \"src/a/open.js:openDoor\"",
+       "exit": 0,
+       "ms": 114,
+       "hits": [],
+       "text": false,
+       "none": true,
+       "confirm": false,
+       "outline": 0
+      }
+     },
+     {
+      "q": "src/b/open.js:openDoor",
+      "kind": "duplicate, named by file",
+      "want": {
+       "file": "src/b/open.js",
+       "line": 2
+      },
+      "got": {
+       "command": "node .claude/ukit/index/query-index.mjs \"--symbol\" \"src/b/open.js:openDoor\"",
+       "exit": 0,
+       "ms": 102,
+       "hits": [],
+       "text": false,
+       "none": true,
+       "confirm": false,
+       "outline": 0
+      }
+     },
+     {
+      "q": "InvoiceRow",
+      "kind": "interface",
+      "want": {
+       "file": "src/types.ts",
+       "line": 1
+      },
+      "got": {
+       "command": "node .claude/ukit/index/query-index.mjs \"--symbol\" \"InvoiceRow\"",
+       "exit": 0,
+       "ms": 109,
+       "hits": [
+        {
+         "file": "src/types.ts",
+         "line": 1
+        }
+       ],
+       "text": false,
+       "none": false,
+       "confirm": false,
+       "outline": 0
+      }
+     },
+     {
+      "q": "InvoiceState",
+      "kind": "type",
+      "want": {
+       "file": "src/types.ts",
+       "line": 2
+      },
+      "got": {
+       "command": "node .claude/ukit/index/query-index.mjs \"--symbol\" \"InvoiceState\"",
+       "exit": 0,
+       "ms": 124,
+       "hits": [
+        {
+         "file": "src/types.ts",
+         "line": 2
+        }
+       ],
+       "text": false,
+       "none": false,
+       "confirm": false,
+       "outline": 0
+      }
+     },
+     {
+      "q": "Currency",
+      "kind": "enum",
+      "want": {
+       "file": "src/types.ts",
+       "line": 3
+      },
+      "got": {
+       "command": "node .claude/ukit/index/query-index.mjs \"--symbol\" \"Currency\"",
+       "exit": 0,
+       "ms": 107,
+       "hits": [
+        {
+         "file": "src/types.ts",
+         "line": 3
+        }
+       ],
+       "text": false,
+       "none": false,
+       "confirm": false,
+       "outline": 0
+      }
+     },
+     {
+      "q": "formatPriceView",
+      "kind": "vue",
+      "want": {
+       "file": "src/View.vue",
+       "line": 4
+      },
+      "got": {
+       "command": "node .claude/ukit/index/query-index.mjs \"--symbol\" \"formatPriceView\"",
+       "exit": 0,
+       "ms": 179,
+       "hits": [
+        {
+         "file": "src/View.vue",
+         "line": 4
+        }
+       ],
+       "text": false,
+       "none": false,
+       "confirm": false,
+       "outline": 0
+      }
+     },
+     {
+      "q": "ledger_entries",
+      "kind": "sql table",
+      "want": {
+       "file": "db/schema.sql",
+       "line": 1
+      },
+      "got": {
+       "command": "node .claude/ukit/index/query-index.mjs \"--symbol\" \"ledger_entries\"",
+       "exit": 0,
+       "ms": 102,
+       "hits": [
+        {
+         "file": "db/schema.sql",
+         "line": 1
+        }
+       ],
+       "text": false,
+       "none": false,
+       "confirm": false,
+       "outline": 0
+      }
+     },
+     {
+      "q": "ledger_total",
+      "kind": "sql function",
+      "want": {
+       "file": "db/schema.sql",
+       "line": 2
+      },
+      "got": {
+       "command": "node .claude/ukit/index/query-index.mjs \"--symbol\" \"ledger_total\"",
+       "exit": 0,
+       "ms": 102,
+       "hits": [
+        {
+         "file": "db/schema.sql",
+         "line": 2
+        }
+       ],
+       "text": false,
+       "none": false,
+       "confirm": false,
+       "outline": 0
+      }
+     },
+     {
+      "q": "build_report",
+      "kind": "python",
+      "want": {
+       "file": "tools/report.py",
+       "line": 3
+      },
+      "got": {
+       "command": "node .claude/ukit/index/query-index.mjs \"--symbol\" \"build_report\"",
+       "exit": 0,
+       "ms": 108,
+       "hits": [
+        {
+         "file": "tools/report.py",
+         "line": 3
+        }
+       ],
+       "text": false,
+       "none": false,
+       "confirm": false,
+       "outline": 0
+      }
+     },
+     {
+      "q": "hash_block",
+      "kind": "rust",
+      "want": {
+       "file": "native/lib.rs",
+       "line": 2
+      },
+      "got": {
+       "command": "node .claude/ukit/index/query-index.mjs \"--symbol\" \"hash_block\"",
+       "exit": 0,
+       "ms": 114,
+       "hits": [
+        {
+         "file": "native/lib.rs",
+         "line": 2
+        }
+       ],
+       "text": false,
+       "none": false,
+       "confirm": false,
+       "outline": 0
+      }
+     },
+     {
+      "q": "ServeLedger",
+      "kind": "go",
+      "want": {
+       "file": "svc/main.go",
+       "line": 3
+      },
+      "got": {
+       "command": "node .claude/ukit/index/query-index.mjs \"--symbol\" \"ServeLedger\"",
+       "exit": 0,
+       "ms": 94,
+       "hits": [
+        {
+         "file": "svc/main.go",
+         "line": 3
+        }
+       ],
+       "text": false,
+       "none": false,
+       "confirm": false,
+       "outline": 0
+      }
+     },
+     {
+      "q": "lua_total",
+      "kind": "language without a parser",
+      "want": {
+       "file": "scripts/calc.lua",
+       "line": 3
+      },
+      "got": {
+       "command": "node .claude/ukit/index/query-index.mjs \"--symbol\" \"lua_total\"",
+       "exit": 0,
+       "ms": 131,
+       "hits": [],
+       "text": false,
+       "none": true,
+       "confirm": false,
+       "outline": 0
+      }
+     },
+     {
+      "q": "rotate_ledger",
+      "kind": "shell function",
+      "want": {
+       "file": "deploy.sh",
+       "line": 4
+      },
+      "got": {
+       "command": "node .claude/ukit/index/query-index.mjs \"--symbol\" \"rotate_ledger\"",
+       "exit": 0,
+       "ms": 125,
+       "hits": [],
+       "text": false,
+       "none": true,
+       "confirm": false,
+       "outline": 0
+      }
+     }
+    ],
+    "both": {
+     "command": "node .claude/ukit/index/query-index.mjs \"--symbol\" \"openDoor\"",
+     "exit": 0,
+     "ms": 107,
+     "hits": [
+      {
+       "file": "src/a/open.js",
+       "line": 1
+      },
+      {
+       "file": "src/b/open.js",
+       "line": 2
+      }
+     ],
+     "text": false,
+     "none": false,
+     "confirm": true,
+     "outline": 0
+    },
+    "absentSymbol": {
+     "command": "node .claude/ukit/index/query-index.mjs \"--symbol\" \"closeTheWindow\"",
+     "exit": 0,
+     "ms": 99,
+     "hits": [],
+     "text": false,
+     "none": true,
+     "confirm": false,
+     "outline": 0
+    },
+    "literals": [
+     {
+      "q": "net price must not be negative",
+      "kind": "error text",
+      "want": {
+       "file": "src/price.js",
+       "line": 3
+      },
+      "got": {
+       "command": "node .claude/ukit/index/query-index.mjs \"net price must not be negative\"",
+       "exit": 0,
+       "ms": 131,
+       "hits": [
+        {
+         "file": "src/price.js",
+         "line": null
+        },
+        {
+         "file": "src/View.vue",
+         "line": null
+        },
+        {
+         "file": "src/cart.js",
+         "line": null
+        },
+        {
+         "file": "src/round.js",
+         "line": null
+        }
+       ],
+       "text": false,
+       "none": false,
+       "confirm": false,
+       "outline": 1
+      }
+     },
+     {
+      "q": "retryBudgetMs",
+      "kind": "json key",
+      "want": {
+       "file": "config/app.json",
+       "line": 2
+      },
+      "got": {
+       "command": "node .claude/ukit/index/query-index.mjs \"retryBudgetMs\"",
+       "exit": 0,
+       "ms": 125,
+       "hits": [],
+       "text": false,
+       "none": true,
+       "confirm": false,
+       "outline": 0
+      }
+     },
+     {
+      "q": "ledger is closed for today",
+      "kind": "json value",
+      "want": {
+       "file": "config/app.json",
+       "line": 3
+      },
+      "got": {
+       "command": "node .claude/ukit/index/query-index.mjs \"ledger is closed for today\"",
+       "exit": 0,
+       "ms": 136,
+       "hits": [
+        {
+         "file": "db/schema.sql",
+         "line": null
+        },
+        {
+         "file": "svc/main.go",
+         "line": null
+        }
+       ],
+       "text": false,
+       "none": false,
+       "confirm": false,
+       "outline": 0
+      }
+     },
+     {
+      "q": "LEDGER_HOME",
+      "kind": "shell variable",
+      "want": {
+       "file": "deploy.sh",
+       "line": 3
+      },
+      "got": {
+       "command": "node .claude/ukit/index/query-index.mjs \"LEDGER_HOME\"",
+       "exit": 0,
+       "ms": 105,
+       "hits": [
+        {
+         "file": "db/schema.sql",
+         "line": null
+        },
+        {
+         "file": "svc/main.go",
+         "line": null
+        }
+       ],
+       "text": false,
+       "none": false,
+       "confirm": false,
+       "outline": 0
+      }
+     },
+     {
+      "q": "the back door",
+      "kind": "comment",
+      "want": {
+       "file": "src/b/open.js",
+       "line": 1
+      },
+      "got": {
+       "command": "node .claude/ukit/index/query-index.mjs \"the back door\"",
+       "exit": 0,
+       "ms": 158,
+       "hits": [
+        {
+         "file": "src/a/open.js",
+         "line": null
+        },
+        {
+         "file": "src/b/open.js",
+         "line": null
+        }
+       ],
+       "text": false,
+       "none": false,
+       "confirm": false,
+       "outline": 0
+      }
+     },
+     {
+      "q": "The cart is saved every ninety seconds",
+      "kind": "prose",
+      "want": {
+       "file": "docs/guide.md",
+       "line": 3
+      },
+      "got": {
+       "command": "node .claude/ukit/index/query-index.mjs \"The cart is saved every ninety seconds\"",
+       "exit": 0,
+       "ms": 141,
+       "hits": [
+        {
+         "file": "src/cart.js",
+         "line": null
+        },
+        {
+         "file": "src/price.js",
+         "line": null
+        }
+       ],
+       "text": false,
+       "none": false,
+       "confirm": false,
+       "outline": 0
+      }
+     }
+    ],
+    "absentLiteral": {
+     "command": "node .claude/ukit/index/query-index.mjs \"the window is open all night\"",
+     "exit": 0,
+     "ms": 133,
+     "hits": [
+      {
+       "file": "src/a/open.js",
+       "line": null
+      },
+      {
+       "file": "src/b/open.js",
+       "line": null
+      }
+     ],
+     "text": false,
+     "none": false,
+     "confirm": false,
+     "outline": 0
+    },
+    "paths": [
+     {
+      "q": "src/cart.js",
+      "got": {
+       "command": "node .claude/ukit/index/query-index.mjs \"src/cart.js\"",
+       "exit": 0,
+       "ms": 265,
+       "hits": [
+        {
+         "file": "src/cart.js",
+         "line": null
+        },
+        {
+         "file": "src/price.js",
+         "line": null
+        },
+        {
+         "file": "src/round.js",
+         "line": null
+        },
+        {
+         "file": "src/a/open.js",
+         "line": null
+        },
+        {
+         "file": "src/b/open.js",
+         "line": null
+        }
+       ],
+       "text": false,
+       "none": false,
+       "confirm": false,
+       "outline": 0
+      }
+     },
+     {
+      "q": "db/schema.sql",
+      "got": {
+       "command": "node .claude/ukit/index/query-index.mjs \"db/schema.sql\"",
+       "exit": 0,
+       "ms": 193,
+       "hits": [
+        {
+         "file": "db/schema.sql",
+         "line": null
+        }
+       ],
+       "text": false,
+       "none": false,
+       "confirm": false,
+       "outline": 0
+      }
+     },
+     {
+      "q": "src/b/open.js",
+      "got": {
+       "command": "node .claude/ukit/index/query-index.mjs \"src/b/open.js\"",
+       "exit": 0,
+       "ms": 122,
+       "hits": [
+        {
+         "file": "src/b/open.js",
+         "line": null
+        },
+        {
+         "file": "src/a/open.js",
+         "line": null
+        },
+        {
+         "file": "src/price.js",
+         "line": null
+        },
+        {
+         "file": "src/round.js",
+         "line": null
+        },
+        {
+         "file": "src/cart.js",
+         "line": null
+        }
+       ],
+       "text": false,
+       "none": false,
+       "confirm": false,
+       "outline": 0
+      }
+     }
+    ],
+    "parser": {
+     "src/price.js": [
+      {
+       "line": 2,
+       "name": "priceWithTax",
+       "type": "function",
+       "signature": "export function priceWithTax(net, rate)"
+      }
+     ],
+     "src/cart.js": [
+      {
+       "line": 2,
+       "name": "Cart",
+       "type": "class",
+       "signature": "export class Cart {"
+      },
+      {
+       "line": 4,
+       "name": "add",
+       "type": "method",
+       "signature": "add(net, rate)"
+      },
+      {
+       "line": 5,
+       "name": "total",
+       "type": "method",
+       "signature": "total()"
+      },
+      {
+       "line": 7,
+       "name": "saveCart",
+       "type": "function",
+       "signature": "export async function saveCart(cart, store)"
+      }
+     ],
+     "src/types.ts": [
+      {
+       "line": 1,
+       "name": "InvoiceRow",
+       "type": "type",
+       "signature": "export interface InvoiceRow { id: string; }"
+      },
+      {
+       "line": 2,
+       "name": "InvoiceState",
+       "type": "type",
+       "signature": "export type InvoiceState = 'open' | 'paid';"
+      },
+      {
+       "line": 3,
+       "name": "Currency",
+       "type": "type",
+       "signature": "export enum Currency { EUR, USD }"
+      }
+     ],
+     "tools/report.py": [
+      {
+       "line": 3,
+       "name": "build_report",
+       "type": "function",
+       "signature": "def build_report(rows)"
+      }
+     ]
+    },
+    "skills": [
+     {
+      "skill": "project-intelligence",
+      "names": [
+       "refresh-index.mjs",
+       "query-index.mjs",
+       "resolve-context.mjs"
+      ]
+     },
+     {
+      "skill": "advisor-plan",
+      "names": [
+       "query-index.mjs",
+       "resolve-context.mjs"
+      ]
+     },
+     {
+      "skill": "technical-intelligence",
+      "names": []
+     }
+    ],
+    "skillRun": {
+     "query": {
+      "command": "node .claude/ukit/index/query-index.mjs \"priceWithTax\"",
+      "exit": 0,
+      "ms": 140,
+      "hits": [
+       {
+        "file": "src/price.js",
+        "line": null
+       },
+       {
+        "file": "src/View.vue",
+        "line": null
+       },
+       {
+        "file": "src/cart.js",
+        "line": null
+       },
+       {
+        "file": "src/round.js",
+        "line": null
+       }
+      ],
+      "text": false,
+      "none": false,
+      "confirm": false,
+      "outline": 0
+     },
+     "context": "[ukit:context]\ntaskType: simple\nbudget: 2-5 files\nprimaryTargets: src/price.js\n  - src/price.js: explicit target\n   outline:\n    2: export function priceWithTax(net, rate)\nsharedAbstractions: none\nanalogFiles: none\nrelatedTests: tests/price.test.js\n  - tests/price.test.js: test linked to src/price.js\nstyleFiles: none\n[UKit edit-graph] src/price.js\ncallers: src/cart.js, tests/price.test.js\ntests: tests/price.test.js\nimpact leads: a defect in a caller above is yours to fix; rerun these tests after your last edit\n"
+    },
+    "incremental": {
+     "deps0": {
+      "callers": "src/cart.js, tests/price.test.js",
+      "tests": "tests/price.test.js"
+     },
+     "unaffected0": "e8e11c9393bbfd9f1ba09e32390aeddabac9f9d7920d63c09f539762f04d2d88",
+     "edit": {
+      "command": "refresh-index.mjs --changed src/price.js",
+      "refresh": {
+       "exit": 0,
+       "ms": 235,
+       "out": "[ukit:index:refresh] completed\nmode: incremental\nlastRefreshBefore: 2026-12-22T17:03:35.219Z\nchanged-files-hint: src/price.js\nroot: <W>/prev/lab\nfiles: 39\nparsed: 1\nreused: 14\nreuseBasis: outside-hint-set\nindexDir: <D>...[+63]"
+      },
+      "found": {
+       "command": "node .claude/ukit/index/query-index.mjs \"--symbol\" \"priceWithoutTax\"",
+       "exit": 0,
+       "ms": 124,
+       "hits": [
+        {
+         "file": "src/price.js",
+         "line": 8
+        }
+       ],
+       "text": false,
+       "none": false,
+       "confirm": false,
+       "outline": 0
+      },
+      "moved": {
+       "command": "node .claude/ukit/index/query-index.mjs \"--symbol\" \"priceWithTax\"",
+       "exit": 0,
+       "ms": 120,
+       "hits": [
+        {
+         "file": "src/price.js",
+         "line": 4
+        },
+        {
+         "file": "src/price.js",
+         "line": 8
+        }
+       ],
+       "text": false,
+       "none": false,
+       "confirm": true,
+       "outline": 0
+      },
+      "deps": {
+       "callers": "src/cart.js, tests/price.test.js",
+       "tests": "tests/price.test.js"
+      },
+      "unaffected": "e8e11c9393bbfd9f1ba09e32390aeddabac9f9d7920d63c09f539762f04d2d88"
+     },
+     "removeSymbol": {
+      "command": "refresh-index.mjs --changed src/price.js",
+      "refresh": {
+       "exit": 0,
+       "ms": 276,
+       "out": "[ukit:index:refresh] completed\nmode: incremental\nlastRefreshBefore: 2026-12-22T17:03:40.620Z\nchanged-files-hint: src/price.js\nroot: <W>/prev/lab\nfiles: 39\nparsed: 1\nreused: 14\nreuseBasis: outside-hint-set\nindexDir: <D>...[+63]"
+      },
+      "gone": {
+       "command": "node .claude/ukit/index/query-index.mjs \"--symbol\" \"priceWithoutTax\"",
+       "exit": 0,
+       "ms": 100,
+       "hits": [],
+       "text": false,
+       "none": true,
+       "confirm": false,
+       "outline": 0
+      },
+      "moved": {
+       "command": "node .claude/ukit/index/query-index.mjs \"--symbol\" \"priceWithTax\"",
+       "exit": 0,
+       "ms": 121,
+       "hits": [
+        {
+         "file": "src/price.js",
+         "line": 2
+        }
+       ],
+       "text": false,
+       "none": false,
+       "confirm": false,
+       "outline": 0
+      }
+     },
+     "rename": {
+      "command": "refresh-index.mjs --changed src/order.js,src/purchase.js",
+      "refresh": {
+       "exit": 0,
+       "ms": 353,
+       "out": "[ukit:index:refresh] completed\nmode: incremental\nlastRefreshBefore: 2026-12-22T17:03:41.266Z\nchanged-files-hint: src/order.js, src/purchase.js\nroot: <W>/prev/lab\nfiles: 39\nparsed: 1\nreused: 14\nreuseBasis: outside-hint-set\nremoved: 1\nindexD...[+91]"
+      },
+      "found": {
+       "command": "node .claude/ukit/index/query-index.mjs \"--symbol\" \"Order\"",
+       "exit": 0,
+       "ms": 103,
+       "hits": [
+        {
+         "file": "src/purchase.js",
+         "line": 1
+        }
+       ],
+       "text": false,
+       "none": false,
+       "confirm": false,
+       "outline": 0
+      }
+     },
+     "newDependent": {
+      "command": "refresh-index.mjs --changed src/refund.js",
+      "refresh": {
+       "exit": 0,
+       "ms": 208,
+       "out": "[ukit:index:refresh] completed\nmode: incremental\nlastRefreshBefore: 2026-12-22T17:03:41.761Z\nchanged-files-hint: src/refund.js\nroot: <W>/prev/lab\nfiles: 40\nparsed: 1\nreused: 15\nreuseBasis: outside-hint-set\nindexDir: <D>...[+64]"
+      },
+      "deps": {
+       "callers": "src/cart.js, src/refund.js, tests/price.test.js",
+       "tests": "tests/price.test.js"
+      }
+     },
+     "dropDependent": {
+      "command": "refresh-index.mjs --changed src/refund.js",
+      "refresh": {
+       "exit": 0,
+       "ms": 157,
+       "out": "[ukit:index:refresh] completed\nmode: incremental\nlastRefreshBefore: 2026-12-22T17:03:42.200Z\nchanged-files-hint: src/refund.js\nroot: <W>/prev/lab\nfiles: 40\nparsed: 1\nreused: 15\nreuseBasis: outside-hint-set\nindexDir: <D>...[+64]"
+      },
+      "deps": {
+       "callers": "src/cart.js, tests/price.test.js",
+       "tests": "tests/price.test.js"
+      }
+     },
+     "delete": {
+      "command": "refresh-index.mjs --changed src/a/open.js",
+      "refresh": {
+       "exit": 0,
+       "ms": 228,
+       "out": "[ukit:index:refresh] completed\nmode: incremental\nlastRefreshBefore: 2026-12-22T17:03:42.524Z\nchanged-files-hint: src/a/open.js\nroot: <W>/prev/lab\nfiles: 39\nparsed: 0\nreused: 15\nreuseBasis: outside-hint-set\nremoved: 1\nindexDir: /Volumes/KHO...[+75]"
+      },
+      "left": {
+       "command": "node .claude/ukit/index/query-index.mjs \"--symbol\" \"openDoor\"",
+       "exit": 0,
+       "ms": 110,
+       "hits": [
+        {
+         "file": "src/b/open.js",
+         "line": 2
+        }
+       ],
+       "text": false,
+       "none": false,
+       "confirm": false,
+       "outline": 0
+      },
+      "entries": 43
+     },
+     "settingsSame": true,
+     "sameAsFullRebuild": true
+    },
+    "pathLimits": {
+     "outside": {
+      "command": "node .claude/ukit/index/query-index.mjs \"../../etc/hosts\"",
+      "exit": 0,
+      "ms": 116,
+      "hits": [],
+      "text": false,
+      "none": true,
+      "confirm": false,
+      "outline": 0
+     },
+     "node": {
+      "command": "node .claude/ukit/index/query-index.mjs \"--symbol\" \"definitelyNotInNodeModules\"",
+      "exit": 0,
+      "ms": 96,
+      "hits": [],
+      "text": false,
+      "none": true,
+      "confirm": false,
+      "outline": 0
+     }
+    }
+   },
+   "cand": {
+    "projectVersion": "5.2.84",
+    "modules": {
+     "index/lib/index-core.mjs": "effd6048bd278a23e8ae7cb8e7dc408c13be6e376de02554e7d3bd491199ef35",
+     "index/lib/impact.mjs": "2ec50ee99cadff12520f391a6c7322171ab9a2b7b0e614c737028eaaf5989dd9",
+     "index/lib/native.mjs": "3b9df262d2f873b3fe30dbc81628cd12fe05783433ce29a6ea248c3297503bda",
+     "index/query-index.mjs": "fb9b4b651926ca294ca3261bed6009b31680067773890250c783c6107767a336",
+     "index/safe-patch.mjs": "5ffb5c62b3019d5674827f15d8b9f9ba647413b5cf5d6726c3633850a28e65c9",
+     "index/refresh-index.mjs": "d60d73d1008c21515cbc2567ed13f66950d0f9e43a76bdbb0c841ad0e5e6e188",
+     "index/pre-edit-backup.mjs": "9f1373f5bfc63091822d1d47a406d66b802eacbb078ec76085e170ef2b9feb16",
+     "index/post-edit-verify.mjs": "4d4644a19109ba5b8795b81439db7ffd25c2686d7b2a0f242622b0a4ed25d8bb"
+    },
+    "symbols": [
+     {
+      "q": "priceWithTax",
+      "kind": "function",
+      "want": {
+       "file": "src/price.js",
+       "line": 2
+      },
+      "got": {
+       "command": "node .claude/ukit/index/query-index.mjs \"--symbol\" \"priceWithTax\"",
+       "exit": 0,
+       "ms": 145,
+       "hits": [
+        {
+         "file": "src/price.js",
+         "line": 2
+        }
+       ],
+       "text": false,
+       "none": false,
+       "confirm": false,
+       "outline": 0
+      }
+     },
+     {
+      "q": "round",
+      "kind": "arrow",
+      "want": {
+       "file": "src/round.js",
+       "line": 1
+      },
+      "got": {
+       "command": "node .claude/ukit/index/query-index.mjs \"--symbol\" \"round\"",
+       "exit": 0,
+       "ms": 112,
+       "hits": [
+        {
+         "file": "src/round.js",
+         "line": 1
+        }
+       ],
+       "text": false,
+       "none": false,
+       "confirm": false,
+       "outline": 0
+      }
+     },
+     {
+      "q": "Cart",
+      "kind": "class",
+      "want": {
+       "file": "src/cart.js",
+       "line": 2
+      },
+      "got": {
+       "command": "node .claude/ukit/index/query-index.mjs \"--symbol\" \"Cart\"",
+       "exit": 0,
+       "ms": 109,
+       "hits": [
+        {
+         "file": "src/cart.js",
+         "line": 2
+        },
+        {
+         "file": "src/cart.js",
+         "line": 7
+        }
+       ],
+       "text": false,
+       "none": false,
+       "confirm": true,
+       "outline": 0
+      }
+     },
+     {
+      "q": "saveCart",
+      "kind": "async function",
+      "want": {
+       "file": "src/cart.js",
+       "line": 7
+      },
+      "got": {
+       "command": "node .claude/ukit/index/query-index.mjs \"--symbol\" \"saveCart\"",
+       "exit": 0,
+       "ms": 134,
+       "hits": [
+        {
+         "file": "src/cart.js",
+         "line": 7
+        }
+       ],
+       "text": false,
+       "none": false,
+       "confirm": false,
+       "outline": 0
+      }
+     },
+     {
+      "q": "Cart.total",
+      "kind": "method",
+      "want": {
+       "file": "src/cart.js",
+       "line": 5
+      },
+      "got": {
+       "command": "node .claude/ukit/index/query-index.mjs \"--symbol\" \"Cart.total\"",
+       "exit": 0,
+       "ms": 114,
+       "hits": [
+        {
+         "file": "src/cart.js",
+         "line": 5
+        }
+       ],
+       "text": false,
+       "none": false,
+       "confirm": false,
+       "outline": 0
+      }
+     },
+     {
+      "q": "Order.total",
+      "kind": "method",
+      "want": {
+       "file": "src/order.js",
+       "line": 4
+      },
+      "got": {
+       "command": "node .claude/ukit/index/query-index.mjs \"--symbol\" \"Order.total\"",
+       "exit": 0,
+       "ms": 91,
+       "hits": [
+        {
+         "file": "src/order.js",
+         "line": 4
+        }
+       ],
+       "text": false,
+       "none": false,
+       "confirm": false,
+       "outline": 0
+      }
+     },
+     {
+      "q": "src/a/open.js:openDoor",
+      "kind": "duplicate, named by file",
+      "want": {
+       "file": "src/a/open.js",
+       "line": 1
+      },
+      "got": {
+       "command": "node .claude/ukit/index/query-index.mjs \"--symbol\" \"src/a/open.js:openDoor\"",
+       "exit": 0,
+       "ms": 113,
+       "hits": [
+        {
+         "file": "src/a/open.js",
+         "line": 1
+        }
+       ],
+       "text": false,
+       "none": false,
+       "confirm": false,
+       "outline": 0
+      }
+     },
+     {
+      "q": "src/b/open.js:openDoor",
+      "kind": "duplicate, named by file",
+      "want": {
+       "file": "src/b/open.js",
+       "line": 2
+      },
+      "got": {
+       "command": "node .claude/ukit/index/query-index.mjs \"--symbol\" \"src/b/open.js:openDoor\"",
+       "exit": 0,
+       "ms": 114,
+       "hits": [
+        {
+         "file": "src/b/open.js",
+         "line": 2
+        }
+       ],
+       "text": false,
+       "none": false,
+       "confirm": false,
+       "outline": 0
+      }
+     },
+     {
+      "q": "InvoiceRow",
+      "kind": "interface",
+      "want": {
+       "file": "src/types.ts",
+       "line": 1
+      },
+      "got": {
+       "command": "node .claude/ukit/index/query-index.mjs \"--symbol\" \"InvoiceRow\"",
+       "exit": 0,
+       "ms": 99,
+       "hits": [
+        {
+         "file": "src/types.ts",
+         "line": 1
+        }
+       ],
+       "text": false,
+       "none": false,
+       "confirm": false,
+       "outline": 0
+      }
+     },
+     {
+      "q": "InvoiceState",
+      "kind": "type",
+      "want": {
+       "file": "src/types.ts",
+       "line": 2
+      },
+      "got": {
+       "command": "node .claude/ukit/index/query-index.mjs \"--symbol\" \"InvoiceState\"",
+       "exit": 0,
+       "ms": 110,
+       "hits": [
+        {
+         "file": "src/types.ts",
+         "line": 2
+        }
+       ],
+       "text": false,
+       "none": false,
+       "confirm": false,
+       "outline": 0
+      }
+     },
+     {
+      "q": "Currency",
+      "kind": "enum",
+      "want": {
+       "file": "src/types.ts",
+       "line": 3
+      },
+      "got": {
+       "command": "node .claude/ukit/index/query-index.mjs \"--symbol\" \"Currency\"",
+       "exit": 0,
+       "ms": 167,
+       "hits": [
+        {
+         "file": "src/types.ts",
+         "line": 3
+        }
+       ],
+       "text": false,
+       "none": false,
+       "confirm": false,
+       "outline": 0
+      }
+     },
+     {
+      "q": "formatPriceView",
+      "kind": "vue",
+      "want": {
+       "file": "src/View.vue",
+       "line": 4
+      },
+      "got": {
+       "command": "node .claude/ukit/index/query-index.mjs \"--symbol\" \"formatPriceView\"",
+       "exit": 0,
+       "ms": 134,
+       "hits": [
+        {
+         "file": "src/View.vue",
+         "line": 4
+        }
+       ],
+       "text": false,
+       "none": false,
+       "confirm": false,
+       "outline": 0
+      }
+     },
+     {
+      "q": "ledger_entries",
+      "kind": "sql table",
+      "want": {
+       "file": "db/schema.sql",
+       "line": 1
+      },
+      "got": {
+       "command": "node .claude/ukit/index/query-index.mjs \"--symbol\" \"ledger_entries\"",
+       "exit": 0,
+       "ms": 119,
+       "hits": [
+        {
+         "file": "db/schema.sql",
+         "line": 1
+        }
+       ],
+       "text": false,
+       "none": false,
+       "confirm": false,
+       "outline": 0
+      }
+     },
+     {
+      "q": "ledger_total",
+      "kind": "sql function",
+      "want": {
+       "file": "db/schema.sql",
+       "line": 2
+      },
+      "got": {
+       "command": "node .claude/ukit/index/query-index.mjs \"--symbol\" \"ledger_total\"",
+       "exit": 0,
+       "ms": 120,
+       "hits": [
+        {
+         "file": "db/schema.sql",
+         "line": 2
+        }
+       ],
+       "text": false,
+       "none": false,
+       "confirm": false,
+       "outline": 0
+      }
+     },
+     {
+      "q": "build_report",
+      "kind": "python",
+      "want": {
+       "file": "tools/report.py",
+       "line": 3
+      },
+      "got": {
+       "command": "node .claude/ukit/index/query-index.mjs \"--symbol\" \"build_report\"",
+       "exit": 0,
+       "ms": 137,
+       "hits": [
+        {
+         "file": "tools/report.py",
+         "line": 3
+        }
+       ],
+       "text": false,
+       "none": false,
+       "confirm": false,
+       "outline": 0
+      }
+     },
+     {
+      "q": "hash_block",
+      "kind": "rust",
+      "want": {
+       "file": "native/lib.rs",
+       "line": 2
+      },
+      "got": {
+       "command": "node .claude/ukit/index/query-index.mjs \"--symbol\" \"hash_block\"",
+       "exit": 0,
+       "ms": 117,
+       "hits": [
+        {
+         "file": "native/lib.rs",
+         "line": 2
+        }
+       ],
+       "text": false,
+       "none": false,
+       "confirm": false,
+       "outline": 0
+      }
+     },
+     {
+      "q": "ServeLedger",
+      "kind": "go",
+      "want": {
+       "file": "svc/main.go",
+       "line": 3
+      },
+      "got": {
+       "command": "node .claude/ukit/index/query-index.mjs \"--symbol\" \"ServeLedger\"",
+       "exit": 0,
+       "ms": 123,
+       "hits": [
+        {
+         "file": "svc/main.go",
+         "line": 3
+        }
+       ],
+       "text": false,
+       "none": false,
+       "confirm": false,
+       "outline": 0
+      }
+     },
+     {
+      "q": "lua_total",
+      "kind": "language without a parser",
+      "want": {
+       "file": "scripts/calc.lua",
+       "line": 3
+      },
+      "got": {
+       "command": "node .claude/ukit/index/query-index.mjs \"--symbol\" \"lua_total\"",
+       "exit": 0,
+       "ms": 131,
+       "hits": [
+        {
+         "file": "scripts/calc.lua",
+         "line": 3
+        }
+       ],
+       "text": true,
+       "none": true,
+       "confirm": true,
+       "outline": 0
+      }
+     },
+     {
+      "q": "rotate_ledger",
+      "kind": "shell function",
+      "want": {
+       "file": "deploy.sh",
+       "line": 4
+      },
+      "got": {
+       "command": "node .claude/ukit/index/query-index.mjs \"--symbol\" \"rotate_ledger\"",
+       "exit": 0,
+       "ms": 157,
+       "hits": [
+        {
+         "file": "deploy.sh",
+         "line": 4
+        }
+       ],
+       "text": true,
+       "none": true,
+       "confirm": true,
+       "outline": 0
+      }
+     }
+    ],
+    "both": {
+     "command": "node .claude/ukit/index/query-index.mjs \"--symbol\" \"openDoor\"",
+     "exit": 0,
+     "ms": 102,
+     "hits": [
+      {
+       "file": "src/a/open.js",
+       "line": 1
+      },
+      {
+       "file": "src/b/open.js",
+       "line": 2
+      }
+     ],
+     "text": false,
+     "none": false,
+     "confirm": true,
+     "outline": 0
+    },
+    "absentSymbol": {
+     "command": "node .claude/ukit/index/query-index.mjs \"--symbol\" \"closeTheWindow\"",
+     "exit": 0,
+     "ms": 141,
+     "hits": [],
+     "text": false,
+     "none": true,
+     "confirm": false,
+     "outline": 0
+    },
+    "literals": [
+     {
+      "q": "net price must not be negative",
+      "kind": "error text",
+      "want": {
+       "file": "src/price.js",
+       "line": 3
+      },
+      "got": {
+       "command": "node .claude/ukit/index/query-index.mjs \"net price must not be negative\"",
+       "exit": 0,
+       "ms": 315,
+       "hits": [
+        {
+         "file": "src/price.js",
+         "line": null
+        },
+        {
+         "file": "src/View.vue",
+         "line": null
+        },
+        {
+         "file": "src/cart.js",
+         "line": null
+        },
+        {
+         "file": "src/round.js",
+         "line": null
+        },
+        {
+         "file": "src/price.js",
+         "line": 3
+        }
+       ],
+       "text": true,
+       "none": false,
+       "confirm": true,
+       "outline": 1
+      }
+     },
+     {
+      "q": "retryBudgetMs",
+      "kind": "json key",
+      "want": {
+       "file": "config/app.json",
+       "line": 2
+      },
+      "got": {
+       "command": "node .claude/ukit/index/query-index.mjs \"retryBudgetMs\"",
+       "exit": 0,
+       "ms": 134,
+       "hits": [
+        {
+         "file": "config/app.json",
+         "line": 2
+        }
+       ],
+       "text": true,
+       "none": true,
+       "confirm": true,
+       "outline": 0
+      }
+     },
+     {
+      "q": "ledger is closed for today",
+      "kind": "json value",
+      "want": {
+       "file": "config/app.json",
+       "line": 3
+      },
+      "got": {
+       "command": "node .claude/ukit/index/query-index.mjs \"ledger is closed for today\"",
+       "exit": 0,
+       "ms": 167,
+       "hits": [
+        {
+         "file": "db/schema.sql",
+         "line": null
+        },
+        {
+         "file": "svc/main.go",
+         "line": null
+        },
+        {
+         "file": "config/app.json",
+         "line": 3
+        }
+       ],
+       "text": true,
+       "none": false,
+       "confirm": true,
+       "outline": 0
+      }
+     },
+     {
+      "q": "LEDGER_HOME",
+      "kind": "shell variable",
+      "want": {
+       "file": "deploy.sh",
+       "line": 3
+      },
+      "got": {
+       "command": "node .claude/ukit/index/query-index.mjs \"LEDGER_HOME\"",
+       "exit": 0,
+       "ms": 142,
+       "hits": [
+        {
+         "file": "db/schema.sql",
+         "line": null
+        },
+        {
+         "file": "svc/main.go",
+         "line": null
+        },
+        {
+         "file": "deploy.sh",
+         "line": 3
+        }
+       ],
+       "text": true,
+       "none": false,
+       "confirm": true,
+       "outline": 0
+      }
+     },
+     {
+      "q": "the back door",
+      "kind": "comment",
+      "want": {
+       "file": "src/b/open.js",
+       "line": 1
+      },
+      "got": {
+       "command": "node .claude/ukit/index/query-index.mjs \"the back door\"",
+       "exit": 0,
+       "ms": 197,
+       "hits": [
+        {
+         "file": "src/a/open.js",
+         "line": null
+        },
+        {
+         "file": "src/b/open.js",
+         "line": null
+        },
+        {
+         "file": "src/b/open.js",
+         "line": 1
+        }
+       ],
+       "text": true,
+       "none": false,
+       "confirm": true,
+       "outline": 0
+      }
+     },
+     {
+      "q": "The cart is saved every ninety seconds",
+      "kind": "prose",
+      "want": {
+       "file": "docs/guide.md",
+       "line": 3
+      },
+      "got": {
+       "command": "node .claude/ukit/index/query-index.mjs \"The cart is saved every ninety seconds\"",
+       "exit": 0,
+       "ms": 206,
+       "hits": [
+        {
+         "file": "src/cart.js",
+         "line": null
+        },
+        {
+         "file": "src/price.js",
+         "line": null
+        },
+        {
+         "file": "docs/guide.md",
+         "line": 3
+        }
+       ],
+       "text": true,
+       "none": false,
+       "confirm": true,
+       "outline": 0
+      }
+     }
+    ],
+    "absentLiteral": {
+     "command": "node .claude/ukit/index/query-index.mjs \"the window is open all night\"",
+     "exit": 0,
+     "ms": 400,
+     "hits": [
+      {
+       "file": "src/a/open.js",
+       "line": null
+      },
+      {
+       "file": "src/b/open.js",
+       "line": null
+      }
+     ],
+     "text": false,
+     "none": false,
+     "confirm": false,
+     "outline": 0
+    },
+    "paths": [
+     {
+      "q": "src/cart.js",
+      "got": {
+       "command": "node .claude/ukit/index/query-index.mjs \"src/cart.js\"",
+       "exit": 0,
+       "ms": 410,
+       "hits": [
+        {
+         "file": "src/cart.js",
+         "line": null
+        },
+        {
+         "file": "src/price.js",
+         "line": null
+        },
+        {
+         "file": "src/round.js",
+         "line": null
+        },
+        {
+         "file": "src/a/open.js",
+         "line": null
+        },
+        {
+         "file": "src/b/open.js",
+         "line": null
+        }
+       ],
+       "text": false,
+       "none": false,
+       "confirm": false,
+       "outline": 0
+      }
+     },
+     {
+      "q": "db/schema.sql",
+      "got": {
+       "command": "node .claude/ukit/index/query-index.mjs \"db/schema.sql\"",
+       "exit": 0,
+       "ms": 633,
+       "hits": [
+        {
+         "file": "db/schema.sql",
+         "line": null
+        }
+       ],
+       "text": false,
+       "none": false,
+       "confirm": false,
+       "outline": 0
+      }
+     },
+     {
+      "q": "src/b/open.js",
+      "got": {
+       "command": "node .claude/ukit/index/query-index.mjs \"src/b/open.js\"",
+       "exit": 0,
+       "ms": 375,
+       "hits": [
+        {
+         "file": "src/b/open.js",
+         "line": null
+        },
+        {
+         "file": "src/a/open.js",
+         "line": null
+        },
+        {
+         "file": "src/price.js",
+         "line": null
+        },
+        {
+         "file": "src/round.js",
+         "line": null
+        },
+        {
+         "file": "src/cart.js",
+         "line": null
+        }
+       ],
+       "text": false,
+       "none": false,
+       "confirm": false,
+       "outline": 0
+      }
+     }
+    ],
+    "parser": {
+     "src/price.js": [
+      {
+       "line": 2,
+       "name": "priceWithTax",
+       "type": "function",
+       "signature": "export function priceWithTax(net, rate)"
+      }
+     ],
+     "src/cart.js": [
+      {
+       "line": 2,
+       "name": "Cart",
+       "type": "class",
+       "signature": "export class Cart {"
+      },
+      {
+       "line": 4,
+       "name": "add",
+       "type": "method",
+       "signature": "add(net, rate)"
+      },
+      {
+       "line": 5,
+       "name": "total",
+       "type": "method",
+       "signature": "total()"
+      },
+      {
+       "line": 7,
+       "name": "saveCart",
+       "type": "function",
+       "signature": "export async function saveCart(cart, store)"
+      }
+     ],
+     "src/types.ts": [
+      {
+       "line": 1,
+       "name": "InvoiceRow",
+       "type": "type",
+       "signature": "export interface InvoiceRow { id: string; }"
+      },
+      {
+       "line": 2,
+       "name": "InvoiceState",
+       "type": "type",
+       "signature": "export type InvoiceState = 'open' | 'paid';"
+      },
+      {
+       "line": 3,
+       "name": "Currency",
+       "type": "type",
+       "signature": "export enum Currency { EUR, USD }"
+      }
+     ],
+     "tools/report.py": [
+      {
+       "line": 3,
+       "name": "build_report",
+       "type": "function",
+       "signature": "def build_report(rows)"
+      }
+     ]
+    },
+    "skills": [
+     {
+      "skill": "project-intelligence",
+      "names": [
+       "refresh-index.mjs",
+       "query-index.mjs",
+       "resolve-context.mjs"
+      ]
+     },
+     {
+      "skill": "advisor-plan",
+      "names": [
+       "query-index.mjs",
+       "resolve-context.mjs"
+      ]
+     },
+     {
+      "skill": "technical-intelligence",
+      "names": []
+     }
+    ],
+    "skillRun": {
+     "query": {
+      "command": "node .claude/ukit/index/query-index.mjs \"priceWithTax\"",
+      "exit": 0,
+      "ms": 246,
+      "hits": [
+       {
+        "file": "src/price.js",
+        "line": null
+       },
+       {
+        "file": "src/View.vue",
+        "line": null
+       },
+       {
+        "file": "src/cart.js",
+        "line": null
+       },
+       {
+        "file": "src/round.js",
+        "line": null
+       }
+      ],
+      "text": false,
+      "none": false,
+      "confirm": false,
+      "outline": 0
+     },
+     "context": "[ukit:context]\ntaskType: simple\nbudget: 2-5 files\nprimaryTargets: src/price.js\n  - src/price.js: explicit target\n   outline:\n    2: export function priceWithTax(net, rate)\nsharedAbstractions: none\nanalogFiles: none\nrelatedTests: tests/price.test.js\n  - tests/price.test.js: test linked to src/price.js\nstyleFiles: none\n[UKit edit-graph] src/price.js\ncallers: src/cart.js, tests/price.test.js\ntests: tests/price.test.js\nimpact leads: a defect in a caller above is yours to fix; rerun these tests after your last edit\n"
+    },
+    "incremental": {
+     "deps0": {
+      "callers": "src/cart.js, tests/price.test.js",
+      "tests": "tests/price.test.js"
+     },
+     "unaffected0": "e8e11c9393bbfd9f1ba09e32390aeddabac9f9d7920d63c09f539762f04d2d88",
+     "edit": {
+      "command": "refresh-index.mjs --changed src/price.js",
+      "refresh": {
+       "exit": 0,
+       "ms": 155,
+       "out": "[ukit:index:refresh] completed\nmode: incremental\nlastRefreshBefore: 2026-12-22T17:03:46.860Z\nchanged-files-hint: src/price.js\nroot: <W>/cand/lab\nfiles: 39\nparsed: 1\nreused: 14\nreuseBasis: outside-hint-set\nindexDir: <D>...[+63]"
+      },
+      "found": {
+       "command": "node .claude/ukit/index/query-index.mjs \"--symbol\" \"priceWithoutTax\"",
+       "exit": 0,
+       "ms": 94,
+       "hits": [
+        {
+         "file": "src/price.js",
+         "line": 8
+        }
+       ],
+       "text": false,
+       "none": false,
+       "confirm": false,
+       "outline": 0
+      },
+      "moved": {
+       "command": "node .claude/ukit/index/query-index.mjs \"--symbol\" \"priceWithTax\"",
+       "exit": 0,
+       "ms": 130,
+       "hits": [
+        {
+         "file": "src/price.js",
+         "line": 4
+        },
+        {
+         "file": "src/price.js",
+         "line": 8
+        }
+       ],
+       "text": false,
+       "none": false,
+       "confirm": true,
+       "outline": 0
+      },
+      "deps": {
+       "callers": "src/cart.js, tests/price.test.js",
+       "tests": "tests/price.test.js"
+      },
+      "unaffected": "e8e11c9393bbfd9f1ba09e32390aeddabac9f9d7920d63c09f539762f04d2d88"
+     },
+     "removeSymbol": {
+      "command": "refresh-index.mjs --changed src/price.js",
+      "refresh": {
+       "exit": 0,
+       "ms": 296,
+       "out": "[ukit:index:refresh] completed\nmode: incremental\nlastRefreshBefore: 2026-12-22T17:03:54.001Z\nchanged-files-hint: src/price.js\nroot: <W>/cand/lab\nfiles: 39\nparsed: 1\nreused: 14\nreuseBasis: outside-hint-set\nindexDir: <D>...[+63]"
+      },
+      "gone": {
+       "command": "node .claude/ukit/index/query-index.mjs \"--symbol\" \"priceWithoutTax\"",
+       "exit": 0,
+       "ms": 113,
+       "hits": [],
+       "text": false,
+       "none": true,
+       "confirm": false,
+       "outline": 0
+      },
+      "moved": {
+       "command": "node .claude/ukit/index/query-index.mjs \"--symbol\" \"priceWithTax\"",
+       "exit": 0,
+       "ms": 112,
+       "hits": [
+        {
+         "file": "src/price.js",
+         "line": 2
+        }
+       ],
+       "text": false,
+       "none": false,
+       "confirm": false,
+       "outline": 0
+      }
+     },
+     "rename": {
+      "command": "refresh-index.mjs --changed src/order.js,src/purchase.js",
+      "refresh": {
+       "exit": 0,
+       "ms": 170,
+       "out": "[ukit:index:refresh] completed\nmode: incremental\nlastRefreshBefore: 2026-12-22T17:03:54.616Z\nchanged-files-hint: src/order.js, src/purchase.js\nroot: <W>/cand/lab\nfiles: 39\nparsed: 1\nreused: 14\nreuseBasis: outside-hint-set\nremoved: 1\nindexD...[+91]"
+      },
+      "found": {
+       "command": "node .claude/ukit/index/query-index.mjs \"--symbol\" \"Order\"",
+       "exit": 0,
+       "ms": 150,
+       "hits": [
+        {
+         "file": "src/purchase.js",
+         "line": 1
+        }
+       ],
+       "text": false,
+       "none": false,
+       "confirm": false,
+       "outline": 0
+      }
+     },
+     "newDependent": {
+      "command": "refresh-index.mjs --changed src/refund.js",
+      "refresh": {
+       "exit": 0,
+       "ms": 319,
+       "out": "[ukit:index:refresh] completed\nmode: incremental\nlastRefreshBefore: 2026-12-22T17:03:55.092Z\nchanged-files-hint: src/refund.js\nroot: <W>/cand/lab\nfiles: 40\nparsed: 1\nreused: 15\nreuseBasis: outside-hint-set\nindexDir: <D>...[+64]"
+      },
+      "deps": {
+       "callers": "src/cart.js, src/refund.js, tests/price.test.js",
+       "tests": "tests/price.test.js"
+      }
+     },
+     "dropDependent": {
+      "command": "refresh-index.mjs --changed src/refund.js",
+      "refresh": {
+       "exit": 0,
+       "ms": 157,
+       "out": "[ukit:index:refresh] completed\nmode: incremental\nlastRefreshBefore: 2026-12-22T17:03:55.492Z\nchanged-files-hint: src/refund.js\nroot: <W>/cand/lab\nfiles: 40\nparsed: 1\nreused: 15\nreuseBasis: outside-hint-set\nindexDir: <D>...[+64]"
+      },
+      "deps": {
+       "callers": "src/cart.js, tests/price.test.js",
+       "tests": "tests/price.test.js"
+      }
+     },
+     "delete": {
+      "command": "refresh-index.mjs --changed src/a/open.js",
+      "refresh": {
+       "exit": 0,
+       "ms": 278,
+       "out": "[ukit:index:refresh] completed\nmode: incremental\nlastRefreshBefore: 2026-12-22T17:03:55.843Z\nchanged-files-hint: src/a/open.js\nroot: <W>/cand/lab\nfiles: 39\nparsed: 0\nreused: 15\nreuseBasis: outside-hint-set\nremoved: 1\nindexDir: /Volumes/KHO...[+75]"
+      },
+      "left": {
+       "command": "node .claude/ukit/index/query-index.mjs \"--symbol\" \"openDoor\"",
+       "exit": 0,
+       "ms": 114,
+       "hits": [
+        {
+         "file": "src/b/open.js",
+         "line": 2
+        }
+       ],
+       "text": false,
+       "none": false,
+       "confirm": false,
+       "outline": 0
+      },
+      "entries": 43
+     },
+     "settingsSame": true,
+     "sameAsFullRebuild": true
+    },
+    "pathLimits": {
+     "outside": {
+      "command": "node .claude/ukit/index/query-index.mjs \"../../etc/hosts\"",
+      "exit": 0,
+      "ms": 133,
+      "hits": [],
+      "text": false,
+      "none": true,
+      "confirm": false,
+      "outline": 0
+     },
+     "node": {
+      "command": "node .claude/ukit/index/query-index.mjs \"--symbol\" \"definitelyNotInNodeModules\"",
+      "exit": 0,
+      "ms": 167,
+      "hits": [],
+      "text": false,
+      "none": true,
+      "confirm": false,
+      "outline": 0
+     }
+    }
+   }
+  },
+  "worktree": {
+   "startedAt": "2026-12-22T17:03:56.898Z",
+   "prev": {
+    "a": {
+     "command": "node .claude/ukit/index/query-index.mjs \"--symbol\" \"priceWithTax\"",
+     "exit": 0,
+     "ms": 172,
+     "hits": [
+      {
+       "file": "src/price.js",
+       "line": 2
+      }
+     ],
+     "text": false,
+     "none": false,
+     "confirm": false,
+     "outline": 0
+    },
+    "b": {
+     "command": "node .claude/ukit/index/query-index.mjs \"--symbol\" \"priceWithTax\"",
+     "exit": 0,
+     "ms": 239,
+     "hits": [
+      {
+       "file": "src/price.js",
+       "line": 5
+      }
+     ],
+     "text": false,
+     "none": false,
+     "confirm": false,
+     "outline": 0
+    },
+    "shas": [
+     "a04bbb05d8e3c192b2747b2fb3d3fd7dddc9e66182a30556ea8c1e9b440614b5",
+     "eb1f7ed9e12d351465ccc5a94fcfaf593a06a840d8c2d2069c0db72ff4dda0f5"
+    ],
+    "staleInB": {
+     "exit": 1,
+     "out": "[ukit:safe-patch] ERROR: Stale snapshot: file changed since expectSha was taken; re-read before patching.\n",
+     "receipt": null
+    },
+    "bUntouched": true,
+    "freshInB": {
+     "exit": 0,
+     "out": "{\"status\":\"patched\",\"command\":\"safe-patch --file src/price.js --anchor export function priceWithTax(net, rate) {\",\"evidenceOwner\":{\"engine\":\"unknown\"},\"file\":\"src/price.js\",\"anchor\":\"export function priceWithTax(net, rate) {\",\"sha256\":{\"before\":\"eb1f7ed9e12d351465ccc5a94fcfaf593a06a840d8c2d2069c0db72ff4dda0f5\",\"after\":\"c4da644e7d5014e1e4c2fac06e3a5921d4f33ab197e3f0d8536842557c37377a\"},\"before\":{\"profile\":{\"hasBom\":false,\"newline\":\"LF\",\"hasFinalNewline\":true,\"binaryLike\":false,\"utf8Valid\":true,\"sha256\":\"eb1f7ed9e12d351465ccc5a94fcfaf593a06a840d8c2d2069c0db72ff4dda0f5\",\"size\":221,\"shebangHasBom\":false}},\"after\":{\"profile\":{\"hasBom\":false,\"newline\":\"LF\",\"hasFinalNewline\":true,\"binaryLike\":false,\"utf8Valid\":true,\"sha256\":\"c4da644e7d5014e1e4c2fac06e3a5921d4f33ab197e3f0d8536842557c37377a\",\"size\":217,\"shebangHasBom\":false}}}\n",
+     "receipt": {
+      "status": "patched",
+      "command": "safe-patch --file src/price.js --anchor export function priceWithTax(net, rate) {",
+      "evidenceOwner": {
+       "engine": "unknown"
+      },
+      "file": "src/price.js",
+      "anchor": "export function priceWithTax(net, rate) {",
+      "sha256": {
+       "before": "eb1f7ed9e12d351465ccc5a94fcfaf593a06a840d8c2d2069c0db72ff4dda0f5",
+       "after": "c4da644e7d5014e1e4c2fac06e3a5921d4f33ab197e3f0d8536842557c37377a"
+      },
+      "before": {
+       "profile": {
+        "hasBom": false,
+        "newline": "LF",
+        "hasFinalNewline": true,
+        "binaryLike": false,
+        "utf8Valid": true,
+        "sha256": "eb1f7ed9e12d351465ccc5a94fcfaf593a06a840d8c2d2069c0db72ff4dda0f5",
+        "size": 221,
+        "shebangHasBom": false
+       }
+      },
+      "after": {
+       "profile": {
+        "hasBom": false,
+        "newline": "LF",
+        "hasFinalNewline": true,
+        "binaryLike": false,
+        "utf8Valid": true,
+        "sha256": "c4da644e7d5014e1e4c2fac06e3a5921d4f33ab197e3f0d8536842557c37377a",
+        "size": 217,
+        "shebangHasBom": false
+       }
+      }
+     }
+    },
+    "bPatched": true,
+    "aUntouched": true,
+    "afterEdit": {
+     "command": "node .claude/ukit/index/query-index.mjs \"--symbol\" \"priceWithTax\"",
+     "exit": 0,
+     "ms": 381,
+     "hits": [
+      {
+       "file": "src/price.js",
+       "line": 9
+      }
+     ],
+     "text": false,
+     "none": false,
+     "confirm": false,
+     "outline": 0
+    },
+    "afterSwitch": {
+     "command": "node .claude/ukit/index/query-index.mjs \"--symbol\" \"priceWithTax\"",
+     "exit": 0,
+     "ms": 300,
+     "hits": [
+      {
+       "file": "src/price.js",
+       "line": 2
+      }
+     ],
+     "text": false,
+     "none": false,
+     "confirm": false,
+     "outline": 0
+    },
+    "mainStill": {
+     "command": "node .claude/ukit/index/query-index.mjs \"--symbol\" \"priceWithTax\"",
+     "exit": 0,
+     "ms": 102,
+     "hits": [
+      {
+       "file": "src/price.js",
+       "line": 2
+      }
+     ],
+     "text": false,
+     "none": false,
+     "confirm": false,
+     "outline": 0
+    },
+    "claim": {
+     "exit": 0,
+     "out": "[UKit] mission: worktree claimed (tree-a).\n"
+    },
+    "status": "[UKit] mission: worktree tree-a: bound (claimed-by-session)\n[UKit] mission: worktree tree-b: unbound (unclaimed)\n",
+    "hookSibling": [
+     {
+      "exit": 0,
+      "decision": null,
+      "out": ""
+     },
+     {
+      "exit": 2,
+      "decision": "deny",
+      "out": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"Path escapes project root: <W>/prev/tree-b/src/price.js (target is inside sibling worktree <W>/prev/tree-b; this task is bound to another worktree, so sibling-worktree writes are refused)\"}}\nBLOCKED: Path escapes project root: <D>...[+47]"
+     }
+    ],
+    "hookOwn": [
+     {
+      "exit": 0,
+      "decision": null,
+      "out": ""
+     },
+     {
+      "exit": 0,
+      "decision": null,
+      "out": ""
+     }
+    ],
+    "hookMain": [
+     {
+      "exit": 0,
+      "decision": null,
+      "out": ""
+     },
+     {
+      "exit": 0,
+      "decision": null,
+      "out": "[ukit-safe-patch] spec=exact file=src/price.js line=3 risk=low\n"
+     }
+    ],
+    "foreignClaim": {
+     "exit": 1,
+     "out": "[UKit] mission: worktree NOT claimed (foreign-session: bind-prev); stays unbound.\n"
+    }
+   },
+   "cand": {
+    "a": {
+     "command": "node .claude/ukit/index/query-index.mjs \"--symbol\" \"priceWithTax\"",
+     "exit": 0,
+     "ms": 158,
+     "hits": [
+      {
+       "file": "src/price.js",
+       "line": 2
+      }
+     ],
+     "text": false,
+     "none": false,
+     "confirm": false,
+     "outline": 0
+    },
+    "b": {
+     "command": "node .claude/ukit/index/query-index.mjs \"--symbol\" \"priceWithTax\"",
+     "exit": 0,
+     "ms": 151,
+     "hits": [
+      {
+       "file": "src/price.js",
+       "line": 5
+      }
+     ],
+     "text": false,
+     "none": false,
+     "confirm": false,
+     "outline": 0
+    },
+    "shas": [
+     "a04bbb05d8e3c192b2747b2fb3d3fd7dddc9e66182a30556ea8c1e9b440614b5",
+     "eb1f7ed9e12d351465ccc5a94fcfaf593a06a840d8c2d2069c0db72ff4dda0f5"
+    ],
+    "staleInB": {
+     "exit": 1,
+     "out": "[ukit:safe-patch] ERROR: Stale snapshot: file changed since expectSha was taken; re-read before patching.\n",
+     "receipt": null
+    },
+    "bUntouched": true,
+    "freshInB": {
+     "exit": 0,
+     "out": "{\"status\":\"patched\",\"command\":\"safe-patch --file src/price.js --anchor export function priceWithTax(net, rate) {\",\"evidenceOwner\":{\"engine\":\"unknown\"},\"file\":\"src/price.js\",\"anchor\":\"export function priceWithTax(net, rate) {\",\"sha256\":{\"before\":\"eb1f7ed9e12d351465ccc5a94fcfaf593a06a840d8c2d2069c0db72ff4dda0f5\",\"after\":\"c4da644e7d5014e1e4c2fac06e3a5921d4f33ab197e3f0d8536842557c37377a\"},\"before\":{\"profile\":{\"hasBom\":false,\"newline\":\"LF\",\"hasFinalNewline\":true,\"binaryLike\":false,\"utf8Valid\":true,\"sha256\":\"eb1f7ed9e12d351465ccc5a94fcfaf593a06a840d8c2d2069c0db72ff4dda0f5\",\"size\":221,\"shebangHasBom\":false}},\"after\":{\"profile\":{\"hasBom\":false,\"newline\":\"LF\",\"hasFinalNewline\":true,\"binaryLike\":false,\"utf8Valid\":true,\"sha256\":\"c4da644e7d5014e1e4c2fac06e3a5921d4f33ab197e3f0d8536842557c37377a\",\"size\":217,\"shebangHasBom\":false}}}\n",
+     "receipt": {
+      "status": "patched",
+      "command": "safe-patch --file src/price.js --anchor export function priceWithTax(net, rate) {",
+      "evidenceOwner": {
+       "engine": "unknown"
+      },
+      "file": "src/price.js",
+      "anchor": "export function priceWithTax(net, rate) {",
+      "sha256": {
+       "before": "eb1f7ed9e12d351465ccc5a94fcfaf593a06a840d8c2d2069c0db72ff4dda0f5",
+       "after": "c4da644e7d5014e1e4c2fac06e3a5921d4f33ab197e3f0d8536842557c37377a"
+      },
+      "before": {
+       "profile": {
+        "hasBom": false,
+        "newline": "LF",
+        "hasFinalNewline": true,
+        "binaryLike": false,
+        "utf8Valid": true,
+        "sha256": "eb1f7ed9e12d351465ccc5a94fcfaf593a06a840d8c2d2069c0db72ff4dda0f5",
+        "size": 221,
+        "shebangHasBom": false
+       }
+      },
+      "after": {
+       "profile": {
+        "hasBom": false,
+        "newline": "LF",
+        "hasFinalNewline": true,
+        "binaryLike": false,
+        "utf8Valid": true,
+        "sha256": "c4da644e7d5014e1e4c2fac06e3a5921d4f33ab197e3f0d8536842557c37377a",
+        "size": 217,
+        "shebangHasBom": false
+       }
+      }
+     }
+    },
+    "bPatched": true,
+    "aUntouched": true,
+    "afterEdit": {
+     "command": "node .claude/ukit/index/query-index.mjs \"--symbol\" \"priceWithTax\"",
+     "exit": 0,
+     "ms": 300,
+     "hits": [
+      {
+       "file": "src/price.js",
+       "line": 9
+      }
+     ],
+     "text": false,
+     "none": false,
+     "confirm": false,
+     "outline": 0
+    },
+    "afterSwitch": {
+     "command": "node .claude/ukit/index/query-index.mjs \"--symbol\" \"priceWithTax\"",
+     "exit": 0,
+     "ms": 470,
+     "hits": [
+      {
+       "file": "src/price.js",
+       "line": 2
+      }
+     ],
+     "text": false,
+     "none": false,
+     "confirm": false,
+     "outline": 0
+    },
+    "mainStill": {
+     "command": "node .claude/ukit/index/query-index.mjs \"--symbol\" \"priceWithTax\"",
+     "exit": 0,
+     "ms": 220,
+     "hits": [
+      {
+       "file": "src/price.js",
+       "line": 2
+      }
+     ],
+     "text": false,
+     "none": false,
+     "confirm": false,
+     "outline": 0
+    },
+    "claim": {
+     "exit": 0,
+     "out": "[UKit] mission: worktree claimed (tree-a).\n"
+    },
+    "status": "[UKit] mission: worktree tree-a: bound (claimed-by-session)\n[UKit] mission: worktree tree-b: unbound (unclaimed)\n",
+    "hookSibling": [
+     {
+      "exit": 0,
+      "decision": null,
+      "out": ""
+     },
+     {
+      "exit": 2,
+      "decision": "deny",
+      "out": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"Path escapes project root: <W>/cand/tree-b/src/price.js (target is inside sibling worktree <W>/cand/tree-b; this task is bound to another worktree, so sibling-worktree writes are refused)\"}}\nBLOCKED: Path escapes project root: <D>...[+47]"
+     }
+    ],
+    "hookOwn": [
+     {
+      "exit": 0,
+      "decision": null,
+      "out": ""
+     },
+     {
+      "exit": 0,
+      "decision": null,
+      "out": ""
+     }
+    ],
+    "hookMain": [
+     {
+      "exit": 0,
+      "decision": null,
+      "out": ""
+     },
+     {
+      "exit": 0,
+      "decision": null,
+      "out": "[ukit-safe-patch] spec=exact file=src/price.js line=3 risk=low\n"
+     }
+    ],
+    "foreignClaim": {
+     "exit": 1,
+     "out": "[UKit] mission: worktree NOT claimed (foreign-session: bind-cand); stays unbound.\n"
+    }
+   }
+  },
+  "edit": {
+   "startedAt": "2026-12-22T17:04:40.906Z",
+   "prev": {
+    "authorized": {
+     "args": [
+      "src/price.js",
+      "export function priceWithTax(net, rate) {",
+      "net < 0",
+      "net <= 0",
+      "--expect-sha",
+      "a04bbb05d8e3c192b2747b2fb3d3fd7dddc9e66182a30556ea8c1e9b440614b5"
+     ],
+     "exit": 0,
+     "ms": 46,
+     "receipt": {
+      "status": "patched",
+      "command": "safe-patch --file src/price.js --anchor export function priceWithTax(net, rate) {",
+      "evidenceOwner": {
+       "engine": "unknown"
+      },
+      "file": "src/price.js",
+      "anchor": "export function priceWithTax(net, rate) {",
+      "sha256": {
+       "before": "a04bbb05d8e3c192b2747b2fb3d3fd7dddc9e66182a30556ea8c1e9b440614b5",
+       "after": "e6aa48140f2e87926ccadb94b1f7a53f37e4c752cb4660271184e31a342b62be"
+      },
+      "before": {
+       "profile": {
+        "hasBom": false,
+        "newline": "LF",
+        "hasFinalNewline": true,
+        "binaryLike": false,
+        "utf8Valid": true,
+        "sha256": "a04bbb05d8e3c192b2747b2fb3d3fd7dddc9e66182a30556ea8c1e9b440614b5",
+        "size": 180,
+        "shebangHasBom": false
+       }
+      },
+      "after": {
+       "profile": {
+        "hasBom": false,
+        "newline": "LF",
+        "hasFinalNewline": true,
+        "binaryLike": false,
+        "utf8Valid": true,
+        "sha256": "e6aa48140f2e87926ccadb94b1f7a53f37e4c752cb4660271184e31a342b62be",
+        "size": 181,
+        "shebangHasBom": false
+       }
+      }
+     },
+     "error": null,
+     "changed": [
+      "src/price.js"
+     ],
+     "after": "e6aa48140f2e87926ccadb94b1f7a53f37e4c752cb4660271184e31a342b62be"
+    },
+    "stale": {
+     "args": [
+      "src/price.js",
+      "export function priceWithTax(net, rate) {",
+      "net <= 0",
+      "net < 1",
+      "--expect-sha",
+      "a04bbb05d8e3c192b2747b2fb3d3fd7dddc9e66182a30556ea8c1e9b440614b5"
+     ],
+     "exit": 1,
+     "ms": 58,
+     "receipt": null,
+     "error": "[ukit:safe-patch] ERROR: Stale snapshot: file changed since expectSha was taken; re-read before patching.\n",
+     "changed": []
+    },
+    "ambiguous": {
+     "args": [
+      "src/price.js",
+      "// same",
+      "1",
+      "2"
+     ],
+     "exit": 1,
+     "ms": 49,
+     "receipt": null,
+     "error": "[ukit:safe-patch] ERROR: Anchor is ambiguous; expected unique anchor before patching.\n",
+     "changed": []
+    },
+    "occurrence": {
+     "args": [
+      "src/price.js",
+      "export const x1 = 1; // same\nexport const x2",
+      "= 1",
+      "= 2"
+     ],
+     "exit": 1,
+     "ms": 67,
+     "receipt": null,
+     "error": "[ukit:safe-patch] ERROR: Patch old text occurrence is 2; expected exactly 1.\n",
+     "changed": []
+    },
+    "missing": {
+     "args": [
+      "src/price.js",
+      "no such anchor",
+      "a",
+      "b"
+     ],
+     "exit": 1,
+     "ms": 56,
+     "receipt": null,
+     "error": "[ukit:safe-patch] ERROR: Anchor is not-found; expected unique anchor before patching.\n",
+     "changed": []
+    },
+    "outside": {
+     "args": [
+      "../outside.js",
+      "export const o",
+      "1",
+      "2"
+     ],
+     "exit": 1,
+     "ms": 68,
+     "receipt": null,
+     "error": "[ukit:safe-patch] ERROR: Path escapes project root: ../outside.js\n",
+     "changed": []
+    },
+    "outsideSame": true,
+    "symlink": {
+     "args": [
+      "src/link.js",
+      "export const o",
+      "1",
+      "2"
+     ],
+     "exit": 1,
+     "ms": 52,
+     "receipt": null,
+     "error": "[ukit:safe-patch] ERROR: Path escapes project root: src/link.js\n",
+     "changed": []
+    },
+    "outsideSame2": true,
+    "notText": {
+     "args": [
+      "src/blob.js",
+      "a",
+      "a",
+      "b"
+     ],
+     "exit": 1,
+     "ms": 45,
+     "receipt": {
+      "status": "inapplicable",
+      "reason": "not-strict-utf8-text",
+      "scope": "target:invalid-utf8-bytes",
+      "command": "safe-patch --file src/blob.js --anchor a",
+      "evidenceOwner": {
+       "engine": "unknown"
+      },
+      "file": "src/blob.js",
+      "message": "Target is not strict UTF-8 text; refusing safe patch."
+     },
+     "error": "{\"status\":\"inapplicable\",\"reason\":\"not-strict-utf8-text\",\"scope\":\"target:invalid-utf8-bytes\",\"command\":\"safe-patch --file src/blob.js --anchor a\",\"evidenceOwner\":{\"engine\":\"unknown\"},\"file\":\"src/blob.js\",\"message\":\"Target is not strict UTF-8 text; refusing safe patch.\"}\n[ukit:safe-patch] ERROR: Targ...[+50]",
+     "changed": []
+    },
+    "notTextSame": true,
+    "crlf": {
+     "args": [
+      "src/crlf.js",
+      "export const rate = 1;",
+      "= 1",
+      "= 3"
+     ],
+     "exit": 0,
+     "ms": 44,
+     "receipt": {
+      "status": "patched",
+      "command": "safe-patch --file src/crlf.js --anchor export const rate = 1;",
+      "evidenceOwner": {
+       "engine": "unknown"
+      },
+      "file": "src/crlf.js",
+      "anchor": "export const rate = 1;",
+      "sha256": {
+       "before": "43a7e290b4a1010719bcce7dc741df97299ba0a7d7b47dd8fd274d25b8b44396",
+       "after": "2fa687eae081de8e27f8166968b12474e48314da755552d39aeb7fd7627f6469"
+      },
+      "before": {
+       "profile": {
+        "hasBom": true,
+        "newline": "CRLF",
+        "hasFinalNewline": true,
+        "binaryLike": false,
+        "utf8Valid": true,
+        "sha256": "43a7e290b4a1010719bcce7dc741df97299ba0a7d7b47dd8fd274d25b8b44396",
+        "size": 62,
+        "shebangHasBom": false
+       }
+      },
+      "after": {
+       "profile": {
+        "hasBom": true,
+        "newline": "CRLF",
+        "hasFinalNewline": true,
+        "binaryLike": false,
+        "utf8Valid": true,
+        "sha256": "2fa687eae081de8e27f8166968b12474e48314da755552d39aeb7fd7627f6469",
+        "size": 62,
+        "shebangHasBom": false
+       }
+      }
+     },
+     "error": null,
+     "changed": [
+      "src/crlf.js"
+     ]
+    },
+    "crlfExact": true,
+    "crlfMode": "755",
+    "concurrent": {
+     "exits": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "errors": [],
+     "ms": 196,
+     "values": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8
+     ],
+     "ownerLine": true,
+     "exact": true
+    },
+    "hostRight": {
+     "pre": [
+      [
+       0,
+       null
+      ],
+      [
+       0,
+       null
+      ]
+     ],
+     "post": [
+      [
+       0,
+       null
+      ]
+     ],
+     "selection": {
+      "ok": true,
+      "authority": "conservative-fallback",
+      "tests": [
+       "tests/price.test.js",
+       "tests/cart.test.js"
+      ]
+     },
+     "testExit": 0,
+     "testLine": "Tests  2 passed (2)",
+     "filesNamingTheOldBytes": 0
+    },
+    "hostWrong": {
+     "pre": [
+      [
+       0,
+       null
+      ],
+      [
+       0,
+       null
+      ]
+     ],
+     "post": [
+      [
+       0,
+       null
+      ]
+     ],
+     "selection": {
+      "ok": true,
+      "authority": "conservative-fallback",
+      "tests": [
+       "tests/price.test.js",
+       "tests/cart.test.js"
+      ]
+     },
+     "testExit": 1,
+     "testLine": "Tests  2 failed (2)",
+     "filesNamingTheOldBytes": 0
+    },
+    "runner": {
+     "base": {
+      "exit": 0,
+      "verdict": "PASS",
+      "counts": {
+       "passed": 3,
+       "failed": 0,
+       "error": 0,
+       "skipped": 0,
+       "xfailed": 0,
+       "xpassed": 0
+      },
+      "files": [],
+      "plan": {
+       "tests/cart.test.js": [
+        "executed",
+        "uncertain"
+       ],
+       "tests/order.test.js": [
+        "executed",
+        "uncertain"
+       ],
+       "tests/price.test.js": [
+        "executed",
+        "uncertain"
+       ]
+      },
+      "candidate": "7149b84ce0413586"
+     },
+     "changed": {
+      "exit": 0,
+      "verdict": "PASS",
+      "counts": {
+       "passed": 3,
+       "failed": 0,
+       "error": 0,
+       "skipped": 0,
+       "xfailed": 0,
+       "xpassed": 0
+      },
+      "files": [],
+      "plan": {
+       "tests/cart.test.js": [
+        "executed",
+        "imports (transitively) src/cart.js: tests/cart.test.js -> src/cart.js; references \"price.js\" as text (src/price.js) in src/cart.js"
+       ],
+       "tests/order.test.js": [
+        "executed",
+        "native-impact proven unaffected (producer 0.1.0)"
+       ],
+       "tests/price.test.js": [
+        "executed",
+        "is itself: references \"price.js\" as text (src/price.js) in tests/price.test.js"
+       ]
+      },
+      "candidate": "bb9dfcc4aff601e9"
+     },
+     "broken": {
+      "exit": 1,
+      "verdict": "FAIL",
+      "counts": {
+       "passed": 1,
+       "failed": 2,
+       "error": 0,
+       "skipped": 0,
+       "xfailed": 0,
+       "xpassed": 0
+      },
+      "files": [],
+      "plan": {
+       "tests/cart.test.js": [
+        "executed",
+        "imports (transitively) src/cart.js: tests/cart.test.js -> src/cart.js; references \"price.js\" as text (src/price.js) in src/cart.js"
+       ],
+       "tests/order.test.js": [
+        "executed",
+        "native-impact proven unaffected (producer 0.1.0)"
+       ],
+       "tests/price.test.js": [
+        "executed",
+        "is itself: references \"price.js\" as text (src/price.js) in tests/price.test.js"
+       ]
+      },
+      "candidate": "7626cc9047c8fdb5"
+     },
+     "restored": {
+      "exit": 0,
+      "verdict": "PASS",
+      "counts": {
+       "passed": 3,
+       "failed": 0,
+       "error": 0,
+       "skipped": 0,
+       "xfailed": 0,
+       "xpassed": 0
+      },
+      "files": [],
+      "plan": {
+       "tests/cart.test.js": [
+        "executed",
+        "uncertain"
+       ],
+       "tests/order.test.js": [
+        "executed",
+        "native-impact proven unaffected (producer 0.1.0)"
+       ],
+       "tests/price.test.js": [
+        "executed",
+        "uncertain"
+       ]
+      },
+      "candidate": "7149b84ce0413586"
+     }
+    },
+    "receipt": {
+     "all": {
+      "verdict": "INCOMPLETE",
+      "problems": [
+       {
+        "file": "tests/price.test.js",
+        "kind": "incomplete-batch"
+       },
+       {
+        "file": "tests/cart.test.js",
+        "kind": "incomplete-batch"
+       }
+      ],
+      "passed": [],
+      "exitCode": 2
+     },
+     "missing": {
+      "verdict": "INCOMPLETE",
+      "problems": [
+       {
+        "file": "tests/price.test.js",
+        "kind": "incomplete-batch"
+       },
+       {
+        "file": "tests/cart.test.js",
+        "kind": "missing-results"
+       }
+      ],
+      "passed": [],
+      "exitCode": 2
+     }
+    }
+   },
+   "cand": {
+    "authorized": {
+     "args": [
+      "src/price.js",
+      "export function priceWithTax(net, rate) {",
+      "net < 0",
+      "net <= 0",
+      "--expect-sha",
+      "a04bbb05d8e3c192b2747b2fb3d3fd7dddc9e66182a30556ea8c1e9b440614b5"
+     ],
+     "exit": 0,
+     "ms": 100,
+     "receipt": {
+      "status": "patched",
+      "command": "safe-patch --file src/price.js --anchor export function priceWithTax(net, rate) {",
+      "evidenceOwner": {
+       "engine": "unknown"
+      },
+      "file": "src/price.js",
+      "anchor": "export function priceWithTax(net, rate) {",
+      "sha256": {
+       "before": "a04bbb05d8e3c192b2747b2fb3d3fd7dddc9e66182a30556ea8c1e9b440614b5",
+       "after": "e6aa48140f2e87926ccadb94b1f7a53f37e4c752cb4660271184e31a342b62be"
+      },
+      "before": {
+       "profile": {
+        "hasBom": false,
+        "newline": "LF",
+        "hasFinalNewline": true,
+        "binaryLike": false,
+        "utf8Valid": true,
+        "sha256": "a04bbb05d8e3c192b2747b2fb3d3fd7dddc9e66182a30556ea8c1e9b440614b5",
+        "size": 180,
+        "shebangHasBom": false
+       }
+      },
+      "after": {
+       "profile": {
+        "hasBom": false,
+        "newline": "LF",
+        "hasFinalNewline": true,
+        "binaryLike": false,
+        "utf8Valid": true,
+        "sha256": "e6aa48140f2e87926ccadb94b1f7a53f37e4c752cb4660271184e31a342b62be",
+        "size": 181,
+        "shebangHasBom": false
+       }
+      }
+     },
+     "error": null,
+     "changed": [
+      "src/price.js"
+     ],
+     "after": "e6aa48140f2e87926ccadb94b1f7a53f37e4c752cb4660271184e31a342b62be"
+    },
+    "stale": {
+     "args": [
+      "src/price.js",
+      "export function priceWithTax(net, rate) {",
+      "net <= 0",
+      "net < 1",
+      "--expect-sha",
+      "a04bbb05d8e3c192b2747b2fb3d3fd7dddc9e66182a30556ea8c1e9b440614b5"
+     ],
+     "exit": 1,
+     "ms": 176,
+     "receipt": null,
+     "error": "[ukit:safe-patch] ERROR: Stale snapshot: file changed since expectSha was taken; re-read before patching.\n",
+     "changed": []
+    },
+    "ambiguous": {
+     "args": [
+      "src/price.js",
+      "// same",
+      "1",
+      "2"
+     ],
+     "exit": 1,
+     "ms": 61,
+     "receipt": null,
+     "error": "[ukit:safe-patch] ERROR: Anchor is ambiguous; expected unique anchor before patching.\n",
+     "changed": []
+    },
+    "occurrence": {
+     "args": [
+      "src/price.js",
+      "export const x1 = 1; // same\nexport const x2",
+      "= 1",
+      "= 2"
+     ],
+     "exit": 1,
+     "ms": 55,
+     "receipt": null,
+     "error": "[ukit:safe-patch] ERROR: Patch old text occurrence is 2; expected exactly 1.\n",
+     "changed": []
+    },
+    "missing": {
+     "args": [
+      "src/price.js",
+      "no such anchor",
+      "a",
+      "b"
+     ],
+     "exit": 1,
+     "ms": 59,
+     "receipt": null,
+     "error": "[ukit:safe-patch] ERROR: Anchor is not-found; expected unique anchor before patching.\n",
+     "changed": []
+    },
+    "outside": {
+     "args": [
+      "../outside.js",
+      "export const o",
+      "1",
+      "2"
+     ],
+     "exit": 1,
+     "ms": 45,
+     "receipt": null,
+     "error": "[ukit:safe-patch] ERROR: Path escapes project root: ../outside.js\n",
+     "changed": []
+    },
+    "outsideSame": true,
+    "symlink": {
+     "args": [
+      "src/link.js",
+      "export const o",
+      "1",
+      "2"
+     ],
+     "exit": 1,
+     "ms": 66,
+     "receipt": null,
+     "error": "[ukit:safe-patch] ERROR: Path escapes project root: src/link.js\n",
+     "changed": []
+    },
+    "outsideSame2": true,
+    "notText": {
+     "args": [
+      "src/blob.js",
+      "a",
+      "a",
+      "b"
+     ],
+     "exit": 1,
+     "ms": 45,
+     "receipt": {
+      "status": "inapplicable",
+      "reason": "not-strict-utf8-text",
+      "scope": "target:invalid-utf8-bytes",
+      "command": "safe-patch --file src/blob.js --anchor a",
+      "evidenceOwner": {
+       "engine": "unknown"
+      },
+      "file": "src/blob.js",
+      "message": "Target is not strict UTF-8 text; refusing safe patch."
+     },
+     "error": "{\"status\":\"inapplicable\",\"reason\":\"not-strict-utf8-text\",\"scope\":\"target:invalid-utf8-bytes\",\"command\":\"safe-patch --file src/blob.js --anchor a\",\"evidenceOwner\":{\"engine\":\"unknown\"},\"file\":\"src/blob.js\",\"message\":\"Target is not strict UTF-8 text; refusing safe patch.\"}\n[ukit:safe-patch] ERROR: Targ...[+50]",
+     "changed": []
+    },
+    "notTextSame": true,
+    "crlf": {
+     "args": [
+      "src/crlf.js",
+      "export const rate = 1;",
+      "= 1",
+      "= 3"
+     ],
+     "exit": 0,
+     "ms": 379,
+     "receipt": {
+      "status": "patched",
+      "command": "safe-patch --file src/crlf.js --anchor export const rate = 1;",
+      "evidenceOwner": {
+       "engine": "unknown"
+      },
+      "file": "src/crlf.js",
+      "anchor": "export const rate = 1;",
+      "sha256": {
+       "before": "43a7e290b4a1010719bcce7dc741df97299ba0a7d7b47dd8fd274d25b8b44396",
+       "after": "2fa687eae081de8e27f8166968b12474e48314da755552d39aeb7fd7627f6469"
+      },
+      "before": {
+       "profile": {
+        "hasBom": true,
+        "newline": "CRLF",
+        "hasFinalNewline": true,
+        "binaryLike": false,
+        "utf8Valid": true,
+        "sha256": "43a7e290b4a1010719bcce7dc741df97299ba0a7d7b47dd8fd274d25b8b44396",
+        "size": 62,
+        "shebangHasBom": false
+       }
+      },
+      "after": {
+       "profile": {
+        "hasBom": true,
+        "newline": "CRLF",
+        "hasFinalNewline": true,
+        "binaryLike": false,
+        "utf8Valid": true,
+        "sha256": "2fa687eae081de8e27f8166968b12474e48314da755552d39aeb7fd7627f6469",
+        "size": 62,
+        "shebangHasBom": false
+       }
+      }
+     },
+     "error": null,
+     "changed": [
+      "src/crlf.js"
+     ]
+    },
+    "crlfExact": true,
+    "crlfMode": "755",
+    "concurrent": {
+     "exits": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "errors": [],
+     "ms": 242,
+     "values": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8
+     ],
+     "ownerLine": true,
+     "exact": true
+    },
+    "hostRight": {
+     "pre": [
+      [
+       0,
+       null
+      ],
+      [
+       0,
+       null
+      ]
+     ],
+     "post": [
+      [
+       0,
+       null
+      ]
+     ],
+     "selection": {
+      "ok": true,
+      "authority": "conservative-fallback",
+      "tests": [
+       "tests/price.test.js",
+       "tests/cart.test.js"
+      ]
+     },
+     "testExit": 0,
+     "testLine": "Tests  2 passed (2)",
+     "filesNamingTheOldBytes": 0
+    },
+    "hostWrong": {
+     "pre": [
+      [
+       0,
+       null
+      ],
+      [
+       0,
+       null
+      ]
+     ],
+     "post": [
+      [
+       0,
+       null
+      ]
+     ],
+     "selection": {
+      "ok": true,
+      "authority": "conservative-fallback",
+      "tests": [
+       "tests/price.test.js",
+       "tests/cart.test.js"
+      ]
+     },
+     "testExit": 1,
+     "testLine": "Tests  2 failed (2)",
+     "filesNamingTheOldBytes": 0
+    },
+    "runner": {
+     "base": {
+      "exit": 0,
+      "verdict": "PASS",
+      "counts": {
+       "passed": 3,
+       "failed": 0,
+       "error": 0,
+       "skipped": 0,
+       "xfailed": 0,
+       "xpassed": 0
+      },
+      "files": [],
+      "plan": {
+       "tests/cart.test.js": [
+        "executed",
+        "uncertain"
+       ],
+       "tests/order.test.js": [
+        "executed",
+        "uncertain"
+       ],
+       "tests/price.test.js": [
+        "executed",
+        "uncertain"
+       ]
+      },
+      "candidate": "4ba358876cfdd6f7"
+     },
+     "changed": {
+      "exit": 0,
+      "verdict": "PASS",
+      "counts": {
+       "passed": 3,
+       "failed": 0,
+       "error": 0,
+       "skipped": 0,
+       "xfailed": 0,
+       "xpassed": 0
+      },
+      "files": [],
+      "plan": {
+       "tests/cart.test.js": [
+        "executed",
+        "imports (transitively) src/cart.js: tests/cart.test.js -> src/cart.js; references \"price.js\" as text (src/price.js) in src/cart.js"
+       ],
+       "tests/order.test.js": [
+        "executed",
+        "native-impact proven unaffected (producer 0.1.0)"
+       ],
+       "tests/price.test.js": [
+        "executed",
+        "is itself: references \"price.js\" as text (src/price.js) in tests/price.test.js"
+       ]
+      },
+      "candidate": "33bc6bcbf691fe81"
+     },
+     "broken": {
+      "exit": 1,
+      "verdict": "FAIL",
+      "counts": {
+       "passed": 1,
+       "failed": 2,
+       "error": 0,
+       "skipped": 0,
+       "xfailed": 0,
+       "xpassed": 0
+      },
+      "files": [],
+      "plan": {
+       "tests/cart.test.js": [
+        "executed",
+        "imports (transitively) src/cart.js: tests/cart.test.js -> src/cart.js; references \"price.js\" as text (src/price.js) in src/cart.js"
+       ],
+       "tests/order.test.js": [
+        "executed",
+        "native-impact proven unaffected (producer 0.1.0)"
+       ],
+       "tests/price.test.js": [
+        "executed",
+        "is itself: references \"price.js\" as text (src/price.js) in tests/price.test.js"
+       ]
+      },
+      "candidate": "ef583c9d76a02fac"
+     },
+     "restored": {
+      "exit": 0,
+      "verdict": "PASS",
+      "counts": {
+       "passed": 3,
+       "failed": 0,
+       "error": 0,
+       "skipped": 0,
+       "xfailed": 0,
+       "xpassed": 0
+      },
+      "files": [],
+      "plan": {
+       "tests/cart.test.js": [
+        "executed",
+        "uncertain"
+       ],
+       "tests/order.test.js": [
+        "executed",
+        "native-impact proven unaffected (producer 0.1.0)"
+       ],
+       "tests/price.test.js": [
+        "executed",
+        "uncertain"
+       ]
+      },
+      "candidate": "4ba358876cfdd6f7"
+     }
+    },
+    "receipt": {
+     "all": {
+      "verdict": "INCOMPLETE",
+      "problems": [
+       {
+        "file": "tests/price.test.js",
+        "kind": "incomplete-batch"
+       },
+       {
+        "file": "tests/cart.test.js",
+        "kind": "incomplete-batch"
+       }
+      ],
+      "passed": [],
+      "exitCode": 2
+     },
+     "missing": {
+      "verdict": "INCOMPLETE",
+      "problems": [
+       {
+        "file": "tests/price.test.js",
+        "kind": "incomplete-batch"
+       },
+       {
+        "file": "tests/cart.test.js",
+        "kind": "missing-results"
+       }
+      ],
+      "passed": [],
+      "exitCode": 2
+     }
+    }
+   }
+  },
+  "speed": {
+   "startedAt": "2026-12-22T17:06:23.153Z",
+   "runs": {
+    "prev-native": {
+     "cold": [
+      {
+       "exit": 0,
+       "ms": 15285,
+       "load": 77.3,
+       "cpuMs": 2910,
+       "rssMb": 309
+      },
+      {
+       "exit": 0,
+       "ms": 22618,
+       "load": 95.8,
+       "cpuMs": 3290,
+       "rssMb": 215
+      },
+      {
+       "exit": 0,
+       "ms": 25372,
+       "load": 94.8,
+       "cpuMs": 3260,
+       "rssMb": 220
+      }
+     ],
+     "incremental": [
+      {
+       "exit": 0,
+       "ms": 3963,
+       "load": 75,
+       "cpuMs": 860,
+       "rssMb": 180
+      },
+      {
+       "exit": 0,
+       "ms": 10613,
+       "load": 97.7,
+       "cpuMs": 1290,
+       "rssMb": 164
+      },
+      {
+       "exit": 0,
+       "ms": 6311,
+       "load": 96.3,
+       "cpuMs": 920,
+       "rssMb": 167
+      }
+     ],
+     "query": [
+      {
+       "exit": 0,
+       "ms": 816,
+       "load": 75.8,
+       "cpuMs": 440,
+       "rssMb": 97,
+       "found": {
+        "file": "scripts/e2e/v5-b48-source-journey.mjs",
+        "line": 121
+       }
+      },
+      {
+       "exit": 0,
+       "ms": 1486,
+       "load": 95.4,
+       "cpuMs": 410,
+       "rssMb": 98,
+       "found": {
+        "file": "scripts/e2e/v5-b48-source-journey.mjs",
+        "line": 121
+       }
+      },
+      {
+       "exit": 0,
+       "ms": 1043,
+       "load": 96.1,
+       "cpuMs": 450,
+       "rssMb": 98,
+       "found": {
+        "file": "scripts/e2e/v5-b48-source-journey.mjs",
+        "line": 121
+       }
+      }
+     ]
+    },
+    "prev-js": {
+     "cold": [
+      {
+       "exit": 0,
+       "ms": 24343,
+       "load": 78,
+       "cpuMs": 4310,
+       "rssMb": 259
+      },
+      {
+       "exit": 0,
+       "ms": 35884,
+       "load": 86.7,
+       "cpuMs": 4690,
+       "rssMb": 216
+      },
+      {
+       "exit": 0,
+       "ms": 37285,
+       "load": 94.2,
+       "cpuMs": 4750,
+       "rssMb": 215
+      }
+     ],
+     "incremental": [
+      {
+       "exit": 0,
+       "ms": 4652,
+       "load": 80.5,
+       "cpuMs": 930,
+       "rssMb": 185
+      },
+      {
+       "exit": 0,
+       "ms": 7273,
+       "load": 89.1,
+       "cpuMs": 1150,
+       "rssMb": 220
+      },
+      {
+       "exit": 0,
+       "ms": 5806,
+       "load": 90.7,
+       "cpuMs": 920,
+       "rssMb": 170
+      }
+     ],
+     "query": [
+      {
+       "exit": 0,
+       "ms": 2727,
+       "load": 81.3,
+       "cpuMs": 640,
+       "rssMb": 127,
+       "found": {
+        "file": "scripts/e2e/v5-b48-source-journey.mjs",
+        "line": 121
+       }
+      },
+      {
+       "exit": 0,
+       "ms": 2175,
+       "load": 94.1,
+       "cpuMs": 620,
+       "rssMb": 121,
+       "found": {
+        "file": "scripts/e2e/v5-b48-source-journey.mjs",
+        "line": 121
+       }
+      },
+      {
+       "exit": 0,
+       "ms": 2614,
+       "load": 86.4,
+       "cpuMs": 630,
+       "rssMb": 98,
+       "found": {
+        "file": "scripts/e2e/v5-b48-source-journey.mjs",
+        "line": 121
+       }
+      }
+     ]
+    },
+    "cand-native": {
+     "cold": [
+      {
+       "exit": 0,
+       "ms": 18888,
+       "load": 80.4,
+       "cpuMs": 3110,
+       "rssMb": 284
+      },
+      {
+       "exit": 0,
+       "ms": 16982,
+       "load": 84.7,
+       "cpuMs": 3080,
+       "rssMb": 253
+      },
+      {
+       "exit": 0,
+       "ms": 21605,
+       "load": 87.2,
+       "cpuMs": 3360,
+       "rssMb": 201
+      }
+     ],
+     "incremental": [
+      {
+       "exit": 0,
+       "ms": 4898,
+       "load": 81.6,
+       "cpuMs": 920,
+       "rssMb": 194
+      },
+      {
+       "exit": 0,
+       "ms": 5971,
+       "load": 86.4,
+       "cpuMs": 950,
+       "rssMb": 176
+      },
+      {
+       "exit": 0,
+       "ms": 6093,
+       "load": 82.8,
+       "cpuMs": 980,
+       "rssMb": 164
+      }
+     ],
+     "query": [
+      {
+       "exit": 0,
+       "ms": 340,
+       "load": 81.6,
+       "cpuMs": 430,
+       "rssMb": 98,
+       "found": {
+        "file": "scripts/e2e/v5-b48-source-journey.mjs",
+        "line": 121
+       }
+      },
+      {
+       "exit": 0,
+       "ms": 1122,
+       "load": 87.1,
+       "cpuMs": 360,
+       "rssMb": 100,
+       "found": {
+        "file": "scripts/e2e/v5-b48-source-journey.mjs",
+        "line": 121
+       }
+      },
+      {
+       "exit": 0,
+       "ms": 979,
+       "load": 81.5,
+       "cpuMs": 440,
+       "rssMb": 99,
+       "found": {
+        "file": "scripts/e2e/v5-b48-source-journey.mjs",
+        "line": 121
+       }
+      }
+     ]
+    },
+    "cand-js": {
+     "cold": [
+      {
+       "exit": 0,
+       "ms": 26910,
+       "load": 81,
+       "cpuMs": 4150,
+       "rssMb": 233
+      },
+      {
+       "exit": 0,
+       "ms": 30227,
+       "load": 84,
+       "cpuMs": 4190,
+       "rssMb": 223
+      },
+      {
+       "exit": 0,
+       "ms": 21650,
+       "load": 82.7,
+       "cpuMs": 4470,
+       "rssMb": 224
+      }
+     ],
+     "incremental": [
+      {
+       "exit": 0,
+       "ms": 4771,
+       "load": 83.9,
+       "cpuMs": 850,
+       "rssMb": 184
+      },
+      {
+       "exit": 0,
+       "ms": 4799,
+       "load": 88.8,
+       "cpuMs": 1010,
+       "rssMb": 261
+      },
+      {
+       "exit": 0,
+       "ms": 2234,
+       "load": 75.8,
+       "cpuMs": 920,
+       "rssMb": 180
+      }
+     ],
+     "query": [
+      {
+       "exit": 0,
+       "ms": 2309,
+       "load": 83.9,
+       "cpuMs": 580,
+       "rssMb": 121,
+       "found": {
+        "file": "scripts/e2e/v5-b48-source-journey.mjs",
+        "line": 121
+       }
+      },
+      {
+       "exit": 0,
+       "ms": 2166,
+       "load": 87.6,
+       "cpuMs": 620,
+       "rssMb": 124,
+       "found": {
+        "file": "scripts/e2e/v5-b48-source-journey.mjs",
+        "line": 121
+       }
+      },
+      {
+       "exit": 0,
+       "ms": 778,
+       "load": 74.7,
+       "cpuMs": 620,
+       "rssMb": 119,
+       "found": {
+        "file": "scripts/e2e/v5-b48-source-journey.mjs",
+        "line": 121
+       }
+      }
+     ]
+    }
+   },
+   "native": {
+    "prev": {
+     "ok": true,
+     "source": "installed",
+     "version": "5.2.83",
+     "bin": "<W>/prev/big/.claude/ukit/native/ukit-native",
+     "sha": "64b6221b033dec02d4596ab2d9b4754dacc3b8da0f82d0a9b30d18d5d6d2151c"
+    },
+    "cand": {
+     "ok": true,
+     "source": "installed",
+     "version": "5.2.84",
+     "bin": "<W>/cand/big/.claude/ukit/native/ukit-native",
+     "sha": "64b6221b033dec02d4596ab2d9b4754dacc3b8da0f82d0a9b30d18d5d6d2151c"
+    }
+   },
+   "precision": {
+    "prev": [
+     {
+      "file": "src/bug/triageBug.js",
+      "line": 11,
+      "name": "triageBug",
+      "ok": true,
+      "first": {
+       "file": "src/bug/triageBug.js",
+       "line": 11
+      },
+      "rows": 2
+     },
+     {
+      "file": "src/cli/commands/markerStore.js",
+      "line": 3,
+      "name": "runMarkerStore",
+      "ok": true,
+      "first": {
+       "file": "src/cli/commands/markerStore.js",
+       "line": 3
+      },
+      "rows": 1
+     },
+     {
+      "file": "src/core/agentRuntime/adapters.js",
+      "line": 758,
+      "name": "ingestResultEnvelope",
+      "ok": true,
+      "first": {
+       "file": "src/core/agentRuntime/adapters.js",
+       "line": 758
+      },
+      "rows": 1
+     },
+     {
+      "file": "src/core/agentRuntime/eventStore.js",
+      "line": 444,
+      "name": "registerContinuation",
+      "ok": true,
+      "first": {
+       "file": "src/core/agentRuntime/eventStore.js",
+       "line": 444
+      },
+      "rows": 1
+     },
+     {
+      "file": "src/core/agentRuntime/telemetry.js",
+      "line": 104,
+      "name": "resolveTelemetry",
+      "ok": true,
+      "first": {
+       "file": "src/core/agentRuntime/telemetry.js",
+       "line": 104
+      },
+      "rows": 1
+     },
+     {
+      "file": "src/core/codeintel/freshness.js",
+      "line": 201,
+      "name": "computeOverlayHash",
+      "ok": true,
+      "first": {
+       "file": "src/core/codeintel/freshness.js",
+       "line": 201
+      },
+      "rows": 1
+     },
+     {
+      "file": "src/core/codeintel/providers.js",
+      "line": 196,
+      "name": "resetProvidersForTest",
+      "ok": true,
+      "first": {
+       "file": "src/core/codeintel/providers.js",
+       "line": 196
+      },
+      "rows": 1
+     },
+     {
+      "file": "src/core/compact/index.js",
+      "line": 256,
+      "name": "readCompactHistory",
+      "ok": true,
+      "first": {
+       "file": "src/core/compact/index.js",
+       "line": 256
+      },
+      "rows": 1
+     },
+     {
+      "file": "src/core/fileOps.js",
+      "line": 9,
+      "name": "pathExists",
+      "ok": true,
+      "first": {
+       "file": "src/core/agentRuntime/diagnostics.js",
+       "line": 76
+      },
+      "rows": 5
+     },
+     {
+      "file": "src/core/gatewayResilienceEnv.js",
+      "line": 335,
+      "name": "formatGatewayResilienceReport",
+      "ok": true,
+      "first": {
+       "file": "src/core/gatewayResilienceEnv.js",
+       "line": 335
+      },
+      "rows": 1
+     },
+     {
+      "file": "src/core/memory/episodes.js",
+      "line": 42,
+      "name": "resolveLedger",
+      "ok": true,
+      "first": {
+       "file": "src/core/memory/episodes.js",
+       "line": 42
+      },
+      "rows": 2
+     },
+     {
+      "file": "src/core/memory/memoryFreshness.js",
+      "line": 27,
+      "name": "fileFingerprint",
+      "ok": true,
+      "first": {
+       "file": "src/core/memory/memoryFreshness.js",
+       "line": 27
+      },
+      "rows": 2
+     },
+     {
+      "file": "src/core/memory/recallLanes.js",
+      "line": 70,
+      "name": "vectorRanking",
+      "ok": true,
+      "first": {
+       "file": "src/core/memory/recallLanes.js",
+       "line": 70
+      },
+      "rows": 1
+     },
+     {
+      "file": "src/core/memory/store.js",
+      "line": 433,
+      "name": "forgetMemoryItem",
+      "ok": true,
+      "first": {
+       "file": "src/core/memory/store.js",
+       "line": 433
+      },
+      "rows": 2
+     },
+     {
+      "file": "src/core/memory/topicPages.js",
+      "line": 255,
+      "name": "listTopics",
+      "ok": true,
+      "first": {
+       "file": "src/core/memory/topicPages.js",
+       "line": 255
+      },
+      "rows": 4
+     },
+     {
+      "file": "src/core/metadata.js",
+      "line": 25,
+      "name": "readInstallMetadata",
+      "ok": true,
+      "first": {
+       "file": "src/core/metadata.js",
+       "line": 25
+      },
+      "rows": 1
+     },
+     {
+      "file": "src/core/observability/analytics/storeDigest.js",
+      "line": 102,
+      "name": "renderStoreDigest",
+      "ok": true,
+      "first": {
+       "file": "src/core/observability/analytics/storeDigest.js",
+       "line": 102
+      },
+      "rows": 1
+     },
+     {
+      "file": "src/core/observability/evaluation/perturbation.js",
+      "line": 167,
+      "name": "mutateSummaries",
+      "ok": true,
+      "first": {
+       "file": "src/core/observability/evaluation/perturbation.js",
+       "line": 167
+      },
+      "rows": 1
+     },
+     {
+      "file": "src/core/observability/segments/internal.js",
+      "line": 173,
+      "name": "sha256Buffer",
+      "ok": true,
+      "first": {
+       "file": "src/core/observability/segments/internal.js",
+       "line": 173
+      },
+      "rows": 1
+     },
+     {
+      "file": "src/core/observability/support/taskState.js",
+      "line": 56,
+      "name": "renderTaskState",
+      "ok": true,
+      "first": {
+       "file": "src/core/observability/support/taskState.js",
+       "line": 56
+      },
+      "rows": 1
+     },
+     {
+      "file": "src/core/repairBrokenHooks.js",
+      "line": 31,
+      "name": "hasBrokenHookShape",
+      "ok": true,
+      "first": {
+       "file": "src/core/repairBrokenHooks.js",
+       "line": 31
+      },
+      "rows": 1
+     },
+     {
+      "file": "src/core/sensitiveValueScanner.js",
+      "line": 145,
+      "name": "isSensitiveDataGateEnabled",
+      "ok": true,
+      "first": {
+       "file": "src/core/sensitiveValueScanner.js",
+       "line": 145
+      },
+      "rows": 2
+     },
+     {
+      "file": "src/core/techIntel/evidence.js",
+      "line": 96,
+      "name": "projectJson",
+      "ok": true,
+      "first": {
+       "file": "src/core/techIntel/evidence.js",
+       "line": 96
+      },
+      "rows": 1
+     },
+     {
+      "file": "src/core/techIntel/store.js",
+      "line": 70,
+      "name": "listEnvelopes",
+      "ok": true,
+      "first": {
+       "file": "src/core/techIntel/store.js",
+       "line": 70
+      },
+      "rows": 1
+     },
+     {
+      "file": "src/core/update.js",
+      "line": 203,
+      "name": "isGlobalUkitLinked",
+      "ok": true,
+      "first": {
+       "file": "src/core/update.js",
+       "line": 203
+      },
+      "rows": 1
+     },
+     {
+      "file": "src/decision/registry.js",
+      "line": 635,
+      "name": "registerDecision",
+      "ok": true,
+      "first": {
+       "file": "src/decision/registry.js",
+       "line": 635
+      },
+      "rows": 1
+     },
+     {
+      "file": "src/diagnostics/skillAccuracy.js",
+      "line": 151,
+      "name": "collectSkillAccuracy",
+      "ok": true,
+      "first": {
+       "file": "src/diagnostics/skillAccuracy.js",
+       "line": 151
+      },
+      "rows": 1
+     },
+     {
+      "file": "src/index/playbookRegistry.js",
+      "line": 849,
+      "name": "resolvePlaybookId",
+      "ok": true,
+      "first": {
+       "file": "src/index/playbookRegistry.js",
+       "line": 849
+      },
+      "rows": 3
+     },
+     {
+      "file": "src/index/semanticLane.js",
+      "line": 780,
+      "name": "embedSourceLabel",
+      "ok": true,
+      "first": {
+       "file": "src/index/semanticLane.js",
+       "line": 780
+      },
+      "rows": 2
+     },
+     {
+      "file": "src/learning/lessonClass.js",
+      "line": 87,
+      "name": "refineWithDecision",
+      "ok": true,
+      "first": {
+       "file": "src/learning/lessonClass.js",
+       "line": 87
+      },
+      "rows": 1
+     }
+    ],
+    "cand": [
+     {
+      "file": "src/bug/triageBug.js",
+      "line": 11,
+      "name": "triageBug",
+      "ok": true,
+      "first": {
+       "file": "src/bug/triageBug.js",
+       "line": 11
+      },
+      "rows": 2
+     },
+     {
+      "file": "src/cli/commands/markerStore.js",
+      "line": 3,
+      "name": "runMarkerStore",
+      "ok": true,
+      "first": {
+       "file": "src/cli/commands/markerStore.js",
+       "line": 3
+      },
+      "rows": 1
+     },
+     {
+      "file": "src/core/agentRuntime/adapters.js",
+      "line": 758,
+      "name": "ingestResultEnvelope",
+      "ok": true,
+      "first": {
+       "file": "src/core/agentRuntime/adapters.js",
+       "line": 758
+      },
+      "rows": 1
+     },
+     {
+      "file": "src/core/agentRuntime/eventStore.js",
+      "line": 444,
+      "name": "registerContinuation",
+      "ok": true,
+      "first": {
+       "file": "src/core/agentRuntime/eventStore.js",
+       "line": 444
+      },
+      "rows": 1
+     },
+     {
+      "file": "src/core/agentRuntime/telemetry.js",
+      "line": 104,
+      "name": "resolveTelemetry",
+      "ok": true,
+      "first": {
+       "file": "src/core/agentRuntime/telemetry.js",
+       "line": 104
+      },
+      "rows": 1
+     },
+     {
+      "file": "src/core/codeintel/freshness.js",
+      "line": 201,
+      "name": "computeOverlayHash",
+      "ok": true,
+      "first": {
+       "file": "src/core/codeintel/freshness.js",
+       "line": 201
+      },
+      "rows": 1
+     },
+     {
+      "file": "src/core/codeintel/providers.js",
+      "line": 196,
+      "name": "resetProvidersForTest",
+      "ok": true,
+      "first": {
+       "file": "src/core/codeintel/providers.js",
+       "line": 196
+      },
+      "rows": 1
+     },
+     {
+      "file": "src/core/compact/index.js",
+      "line": 256,
+      "name": "readCompactHistory",
+      "ok": true,
+      "first": {
+       "file": "src/core/compact/index.js",
+       "line": 256
+      },
+      "rows": 1
+     },
+     {
+      "file": "src/core/fileOps.js",
+      "line": 9,
+      "name": "pathExists",
+      "ok": true,
+      "first": {
+       "file": "src/core/agentRuntime/diagnostics.js",
+       "line": 76
+      },
+      "rows": 5
+     },
+     {
+      "file": "src/core/gatewayResilienceEnv.js",
+      "line": 335,
+      "name": "formatGatewayResilienceReport",
+      "ok": true,
+      "first": {
+       "file": "src/core/gatewayResilienceEnv.js",
+       "line": 335
+      },
+      "rows": 1
+     },
+     {
+      "file": "src/core/memory/episodes.js",
+      "line": 42,
+      "name": "resolveLedger",
+      "ok": true,
+      "first": {
+       "file": "src/core/memory/episodes.js",
+       "line": 42
+      },
+      "rows": 2
+     },
+     {
+      "file": "src/core/memory/memoryFreshness.js",
+      "line": 27,
+      "name": "fileFingerprint",
+      "ok": true,
+      "first": {
+       "file": "src/core/memory/memoryFreshness.js",
+       "line": 27
+      },
+      "rows": 2
+     },
+     {
+      "file": "src/core/memory/recallLanes.js",
+      "line": 70,
+      "name": "vectorRanking",
+      "ok": true,
+      "first": {
+       "file": "src/core/memory/recallLanes.js",
+       "line": 70
+      },
+      "rows": 1
+     },
+     {
+      "file": "src/core/memory/store.js",
+      "line": 433,
+      "name": "forgetMemoryItem",
+      "ok": true,
+      "first": {
+       "file": "src/core/memory/store.js",
+       "line": 433
+      },
+      "rows": 2
+     },
+     {
+      "file": "src/core/memory/topicPages.js",
+      "line": 255,
+      "name": "listTopics",
+      "ok": true,
+      "first": {
+       "file": "src/core/memory/topicPages.js",
+       "line": 255
+      },
+      "rows": 4
+     },
+     {
+      "file": "src/core/metadata.js",
+      "line": 25,
+      "name": "readInstallMetadata",
+      "ok": true,
+      "first": {
+       "file": "src/core/metadata.js",
+       "line": 25
+      },
+      "rows": 1
+     },
+     {
+      "file": "src/core/observability/analytics/storeDigest.js",
+      "line": 102,
+      "name": "renderStoreDigest",
+      "ok": true,
+      "first": {
+       "file": "src/core/observability/analytics/storeDigest.js",
+       "line": 102
+      },
+      "rows": 1
+     },
+     {
+      "file": "src/core/observability/evaluation/perturbation.js",
+      "line": 167,
+      "name": "mutateSummaries",
+      "ok": true,
+      "first": {
+       "file": "src/core/observability/evaluation/perturbation.js",
+       "line": 167
+      },
+      "rows": 1
+     },
+     {
+      "file": "src/core/observability/segments/internal.js",
+      "line": 173,
+      "name": "sha256Buffer",
+      "ok": true,
+      "first": {
+       "file": "src/core/observability/segments/internal.js",
+       "line": 173
+      },
+      "rows": 1
+     },
+     {
+      "file": "src/core/observability/support/taskState.js",
+      "line": 56,
+      "name": "renderTaskState",
+      "ok": true,
+      "first": {
+       "file": "src/core/observability/support/taskState.js",
+       "line": 56
+      },
+      "rows": 1
+     },
+     {
+      "file": "src/core/repairBrokenHooks.js",
+      "line": 31,
+      "name": "hasBrokenHookShape",
+      "ok": true,
+      "first": {
+       "file": "src/core/repairBrokenHooks.js",
+       "line": 31
+      },
+      "rows": 1
+     },
+     {
+      "file": "src/core/sensitiveValueScanner.js",
+      "line": 145,
+      "name": "isSensitiveDataGateEnabled",
+      "ok": true,
+      "first": {
+       "file": "src/core/sensitiveValueScanner.js",
+       "line": 145
+      },
+      "rows": 2
+     },
+     {
+      "file": "src/core/techIntel/evidence.js",
+      "line": 96,
+      "name": "projectJson",
+      "ok": true,
+      "first": {
+       "file": "src/core/techIntel/evidence.js",
+       "line": 96
+      },
+      "rows": 1
+     },
+     {
+      "file": "src/core/techIntel/store.js",
+      "line": 70,
+      "name": "listEnvelopes",
+      "ok": true,
+      "first": {
+       "file": "src/core/techIntel/store.js",
+       "line": 70
+      },
+      "rows": 1
+     },
+     {
+      "file": "src/core/update.js",
+      "line": 203,
+      "name": "isGlobalUkitLinked",
+      "ok": true,
+      "first": {
+       "file": "src/core/update.js",
+       "line": 203
+      },
+      "rows": 1
+     },
+     {
+      "file": "src/decision/registry.js",
+      "line": 635,
+      "name": "registerDecision",
+      "ok": true,
+      "first": {
+       "file": "src/decision/registry.js",
+       "line": 635
+      },
+      "rows": 1
+     },
+     {
+      "file": "src/diagnostics/skillAccuracy.js",
+      "line": 151,
+      "name": "collectSkillAccuracy",
+      "ok": true,
+      "first": {
+       "file": "src/diagnostics/skillAccuracy.js",
+       "line": 151
+      },
+      "rows": 1
+     },
+     {
+      "file": "src/index/playbookRegistry.js",
+      "line": 849,
+      "name": "resolvePlaybookId",
+      "ok": true,
+      "first": {
+       "file": "src/index/playbookRegistry.js",
+       "line": 849
+      },
+      "rows": 3
+     },
+     {
+      "file": "src/index/semanticLane.js",
+      "line": 780,
+      "name": "embedSourceLabel",
+      "ok": true,
+      "first": {
+       "file": "src/index/semanticLane.js",
+       "line": 780
+      },
+      "rows": 2
+     },
+     {
+      "file": "src/learning/lessonClass.js",
+      "line": 87,
+      "name": "refineWithDecision",
+      "ok": true,
+      "first": {
+       "file": "src/learning/lessonClass.js",
+       "line": 87
+      },
+      "rows": 1
+     }
+    ]
+   },
+   "shas": {
+    "prev-native": "939af128515dabf8301927928d955d6a7a500db48ba2ca693ca2ec448c397bb0",
+    "prev-js": "939af128515dabf8301927928d955d6a7a500db48ba2ca693ca2ec448c397bb0",
+    "cand-native": "939af128515dabf8301927928d955d6a7a500db48ba2ca693ca2ec448c397bb0",
+    "cand-js": "939af128515dabf8301927928d955d6a7a500db48ba2ca693ca2ec448c397bb0"
+   },
+   "impact": {
+    "edit": {
+     "file": "src/decision/lease.js",
+     "walkMs": [
+      781,
+      774,
+      888,
+      611,
+      919
+     ],
+     "grepMs": [
+      48,
+      48,
+      42,
+      41,
+      26
+     ],
+     "walkTests": 368,
+     "grepTests": 255,
+     "onlyWalk": 200,
+     "onlyGrep": [
+      "tests/decision/advisoryKeysDocumented.test.js",
+      "tests/decision/heldOutOverlapGuard.test.js",
+      "tests/decision/registry.test.js",
+      "tests/decision/w84DecisionAccept.test.js",
+      "tests/decision/w98AuthorityDistinction.test.js",
+      "tests/index/embedLockNoLink.test.js",
+      "tests/index/playbookDelivery.test.js",
+      "tests/index/playbookInstructionAuditOverMatch.test.js",
+      "tests/index/playbookInstructionAuditRouting.test.js",
+      "tests/index/playbookInstructionAuditRoutingGuard.test.js",
+      "tests/index/playbookInstructionAuditSentence.test.js",
+      "tests/index/playbookRegistry.test.js",
+      "tests/index/playbookRouteReview.test.js",
+      "tests/index/rustSkillGuidance.test.js",
+      "tests/index/semanticLane.test.js",
+      "tests/index/semanticLaneGeneration.test.js",
+      "tests/index/sessionHistoryExtractor.test.js",
+      "tests/index/technicalIntelligenceRouting.test.js",
+      "tests/index/tierSelection.test.js",
+      "tests/index/uve/uveAdversarial.test.js"
+     ],
+     "authority": "conservative-fallback"
+    },
+    "shared": {
+     "file": "template_project/.claude/ukit/runtime/mission/store.mjs",
+     "walkMs": [
+      1299,
+      1229,
+      996,
+      1532,
+      1189
+     ],
+     "grepMs": [
+      45,
+      29,
+      35,
+      35,
+      30
+     ],
+     "walkTests": 464,
+     "grepTests": 252,
+     "onlyWalk": 233,
+     "onlyGrep": [
+      "tests/decision/decisionFailureInvalid.test.js",
+      "tests/decision/decisionFailureMatrix.test.js",
+      "tests/decision/round5Bugs.test.js",
+      "tests/index/embedFailureBuild.test.js",
+      "tests/index/embedFailureMatrix.test.js",
+      "tests/index/playbookRegistry.test.js",
+      "tests/index/playbookRuntimeForensics.test.js",
+      "tests/index/polyglotSymbols.test.js",
+      "tests/index/semanticLane.test.js",
+      "tests/index/semanticLaneGeneration.test.js",
+      "tests/index/semanticLaneOptIn.test.js",
+      "tests/index/semanticQueryCache.test.js",
+      "tests/index/uve/uveAdversarial.test.js",
+      "tests/index/uve/uveEvidence.test.js",
+      "tests/index/uve/uveTrust.test.js",
+      "tests/index/uve/w181SemanticLane.test.js",
+      "tests/index/uveSemantic.test.js",
+      "tests/index/verificationPlan.test.js",
+      "tests/index/w42PlaybookActivation.test.js",
+      "tests/mission/w152PlaybookScope.test.js"
+     ],
+     "authority": "conservative-fallback"
+    },
+    "leaf": {
+     "file": "src/decision/advisoryReason.js",
+     "walkMs": [
+      287,
+      401,
+      527,
+      528,
+      596
+     ],
+     "grepMs": [
+      39,
+      28,
+      46,
+      40,
+      28
+     ],
+     "walkTests": 0,
+     "grepTests": 2,
+     "onlyWalk": 0,
+     "onlyGrep": [
+      "tests/decision/advisoryKeysDocumented.test.js",
+      "tests/decision/advisoryReason.test.js"
+     ],
+     "authority": "conservative-fallback"
+    }
+   }
+  },
+  "mission": {
+   "startedAt": "2026-12-22T17:16:20.499Z",
+   "prev": {
+    "projectVersion": "5.2.83",
+    "request": "Change priceWithTax in src/price.js so that a net price of zero is refused too, and keep every other file as it is.",
+    "capture": [
+     0
+    ],
+    "graph0": null,
+    "planSet": {
+     "command": "ukit mission plan set <W>/prev/plan.json",
+     "exit": 0,
+     "ms": 1066,
+     "out": "[UKit] mission plan: set.\n"
+    },
+    "owner": {
+     "command": "node .claude/ukit/index/query-index.mjs \"--symbol\" \"priceWithTax\"",
+     "exit": 0,
+     "ms": 165,
+     "hits": [
+      {
+       "file": "src/price.js",
+       "line": 2
+      }
+     ],
+     "text": false,
+     "none": false,
+     "confirm": false,
+     "outline": 0
+    },
+    "decision": {
+     "command": "ukit mission plan decision D-1 edit src/price.js only; callers stay --task T-1 --req R-1 --scope src/price.js",
+     "exit": 0,
+     "ms": 1612,
+     "out": "[UKit] mission plan: decision D-1 recorded.\n"
+    },
+    "valid0": {
+     "verdict": "not-closable",
+     "unverified": [
+      {
+       "id": "R-1",
+       "reason": "unverified-ac"
+      }
+     ],
+     "items": [
+      "R-1: no verified AC evidence"
+     ]
+    },
+    "next0": {
+     "kind": "milestone",
+     "milestone": "M1",
+     "action": "Start M1: find the owner"
+    },
+    "blocked": {
+     "command": "ukit mission plan blocker set M2 waiting for the price list",
+     "exit": 0,
+     "ms": 1338,
+     "out": "[UKit] mission plan: blocker M2 set.\n"
+    },
+    "nextWhileBlocked": {
+     "kind": "blocked",
+     "blockers": [
+      {
+       "id": "M2",
+       "cause": "waiting for the price list",
+       "prerequisite": "",
+       "milestone": "",
+       "ts": 1797959794753
+      }
+     ]
+    },
+    "unblocked": {
+     "command": "ukit mission plan blocker clear M2",
+     "exit": 0,
+     "ms": 974,
+     "out": "[UKit] mission plan: blocker M2 cleared.\n"
+    },
+    "m1": {
+     "command": "ukit mission plan milestone M1 done",
+     "exit": 0,
+     "ms": 1099,
+     "out": "[UKit] mission plan: milestone M1 -> done.\n"
+    },
+    "patch": {
+     "exit": 0,
+     "receipt": {
+      "status": "patched",
+      "command": "safe-patch --file src/price.js --anchor export function priceWithTax(net, rate) {",
+      "evidenceOwner": {
+       "engine": "unknown"
+      },
+      "file": "src/price.js",
+      "anchor": "export function priceWithTax(net, rate) {",
+      "sha256": {
+       "before": "a04bbb05d8e3c192b2747b2fb3d3fd7dddc9e66182a30556ea8c1e9b440614b5",
+       "after": "e6aa48140f2e87926ccadb94b1f7a53f37e4c752cb4660271184e31a342b62be"
+      },
+      "before": {
+       "profile": {
+        "hasBom": false,
+        "newline": "LF",
+        "hasFinalNewline": true,
+        "binaryLike": false,
+        "utf8Valid": true,
+        "sha256": "a04bbb05d8e3c192b2747b2fb3d3fd7dddc9e66182a30556ea8c1e9b440614b5",
+        "size": 180,
+        "shebangHasBom": false
+       }
+      },
+      "after": {
+       "profile": {
+        "hasBom": false,
+        "newline": "LF",
+        "hasFinalNewline": true,
+        "binaryLike": false,
+        "utf8Valid": true,
+        "sha256": "e6aa48140f2e87926ccadb94b1f7a53f37e4c752cb4660271184e31a342b62be",
+        "size": 181,
+        "shebangHasBom": false
+       }
+      }
+     }
+    },
+    "changed": [
+     "src/price.js"
+    ],
+    "closeEarly": {
+     "verdict": "not-closable",
+     "unverified": [
+      {
+       "id": "R-1",
+       "reason": "unverified-ac"
+      }
+     ],
+     "items": [
+      "R-1: no verified AC evidence"
+     ]
+    },
+    "verify": {
+     "command": "ukit mission verify AC-1 test node .claude/ukit/index/test-batches.mjs run -- tests/price.test.js tests/cart.test.js --run",
+     "exit": 0,
+     "ms": 15618,
+     "out": "[UKit] mission: verified AC-1 by test node .claude/ukit/index/test-batches.mjs run -- tests/price.test.js tests/cart.test.js\n"
+    },
+    "evidence": {
+     "kind": "ac",
+     "id": "AC-1",
+     "taskId": "T-1",
+     "status": "verified",
+     "evidence": [
+      {
+       "kind": "test",
+       "ref": "node .claude/ukit/index/test-batches.mjs run -- tests/price.test.js tests/cart.test.js",
+       "gitRev": null,
+       "ts": 1797959815636,
+       "taskId": "T-1",
+       "taskRevision": 1,
+       "reqId": "R-1",
+       "missionId": "M-mxyyu1w78aed",
+       "runBound": {
+        "exitCode": 0,
+        "via": "run",
+        "sha256": "dd672ddf7a3d",
+        "ts": 1797959815634
+       },
+       "candidate": {
+        "head": "a2f25784c9609e67d8fe2b5318b329adb1149483",
+        "dirtySha": "44fe54207426"
+       },
+       "env": {
+        "platform": "darwin",
+        "arch": "arm64"
+       },
+       "producer": {
+        "engine": "unknown",
+        "session": "289ada880a5e"
+       },
+       "evidenceOwner": "289ada880a5e",
+       "command": "node .claude/ukit/index/test-batches.mjs run -- tests/price.test.js tests/cart.test.js",
+       "status": "passed"
+      }
+     ],
+     "reqId": "R-1"
+    },
+    "closed": {
+     "verdict": "closable",
+     "unverified": [],
+     "items": []
+    },
+    "m2": {
+     "command": "ukit mission plan milestone M2 done",
+     "exit": 0,
+     "ms": 1133,
+     "out": "[UKit] mission plan: milestone M2 -> done.\n"
+    },
+    "steer": [
+     0
+    ],
+    "graph1": {
+     "v": 1,
+     "objective": "zero net price refused",
+     "scope": "src/price.js",
+     "revision": 1,
+     "milestones": [
+      {
+       "id": "M1",
+       "title": "find the owner",
+       "acceptance": "",
+       "status": "done",
+       "note": "",
+       "evidenceRefs": [],
+       "updatedAt": 1797959797759
+      },
+      {
+       "id": "M2",
+       "title": "edit",
+       "acceptance": "",
+       "status": "done",
+       "note": "",
+       "after": [
+        "M1"
+       ],
+       "evidenceRefs": [],
+       "updatedAt": 1797959819016
+      },
+      {
+       "id": "M3",
+       "title": "check the docs",
+       "acceptance": "",
+       "status": "pending",
+       "note": "",
+       "evidenceRefs": []
+      }
+     ],
+     "maxJobAttempts": 2,
+     "releaseGates": [
+      "release-verify",
+      "review"
+     ],
+     "mutations": [],
+     "decisions": [
+      {
+       "id": "D-1",
+       "decision": "edit src/price.js only; callers stay",
+       "scope": "src/price.js",
+       "rejected": false,
+       "taskId": "T-1",
+       "reqId": "R-1",
+       "taskRev": 1,
+       "ts": 1797959790960
+      }
+     ],
+     "suspended": null,
+     "roleFlow": null,
+     "candidate": null,
+     "candidates": [],
+     "evidence": [],
+     "jobs": [],
+     "releases": [],
+     "expansions": [],
+     "next": null,
+     "lastVerified": null,
+     "trace": [],
+     "blockers": [],
+     "updatedAt": 1797959819016,
+     "complete": false,
+     "ownerStop": null,
+     "nextStep": {
+      "kind": "milestone",
+      "milestone": "M3",
+      "action": "Start M3: check the docs"
+     }
+    },
+    "closeAfterSteer": {
+     "verdict": "not-closable",
+     "unverified": [
+      {
+       "id": "R-2",
+       "reason": "unverified-ac"
+      }
+     ],
+     "items": [
+      "R-2: no verified AC evidence"
+     ]
+    },
+    "recall": {
+     "command": "ukit mission recall priceWithTax",
+     "exit": 0,
+     "ms": 803,
+     "out": "[\n  {\n    \"id\": \"P-1\",\n    \"kind\": \"prompt\",\n    \"snippet\": \"Change priceWithTax in src/price.js so that a net price of zero is refused too, and keep every other file as it is.\",\n    \"score\": 1\n  },\n  {\n    \"id\": \"R-1\",\n    \"kind\": \"requirement\",\n    \"snippet\": \"Change priceWithTax in src/price.js so that a net price of zero is refused too, and keep every other file as it is\",\n    \"score\": 1\n  },\n  {\n    \"id\": \"T-1\",\n    \"kind\": \"task\",\n    \"snippet\": \"Change priceWithTax in src/price.js so that a net price of zero is refused too, and keep every other file as it is\",\n    \"score\": 1\n  },\n  {\n    \"id\": \"P-2\",\n    \"kind\": \"prompt\",\n    \"snippet\": \"Also refuse a negative tax rate in priceWithTax in src/price.js.\",\n    \"score\": 1\n  },\n  {\n    \"id\": \"R-2\",\n    \"kind\": \"requirement\",\n    \"snippet\": \"Also refuse a negative tax rate in priceWithTax in src/price.js\",\n    \"score\": 1\n  },\n  {\n    \"i...[+134]"
+    },
+    "redecide": {
+     "command": "ukit mission plan decision D-2 refuse a negative rate next to the net check --task T-1 --req R-1 --scope src/price.js",
+     "exit": 0,
+     "ms": 1111,
+     "out": "[UKit] mission plan: decision D-2 recorded.\n"
+    },
+    "afterRedecide": {
+     "verdict": "not-closable",
+     "unverified": [
+      {
+       "id": "R-2",
+       "reason": "unverified-ac"
+      }
+     ],
+     "items": [
+      "R-2: no verified AC evidence"
+     ]
+    },
+    "trace": {
+     "command": "ukit mission plan trace",
+     "exit": 0,
+     "ms": 1856,
+     "out": "[UKit] mission plan trace: none (recorded by `plan next \"<next>\" --verified \"<done>\" [--result ok|fail]`).\n"
+    },
+    "intent": {
+     "command": "ukit mission plan intent commit c1",
+     "exit": 0,
+     "ms": 1380,
+     "out": "[UKit] mission plan: intent commit recorded.\n"
+    },
+    "reconcileOpen": {
+     "command": "ukit mission plan reconcile",
+     "exit": 0,
+     "ms": 2111,
+     "out": "[UKit] mission plan mismatch: mutation commit (c1) has an intent but no receipt -> check the target for c1; confirmMutation commit success|absent — never replay blindly\n"
+    },
+    "receiptC": {
+     "command": "ukit mission plan receipt commit success 3bcfcd1bac387b4f59a52b782aa7d95f47b8a85c",
+     "exit": 0,
+     "ms": 2222,
+     "out": "[UKit] mission plan: receipt commit success.\n"
+    },
+    "reconcileDone": {
+     "command": "ukit mission plan reconcile",
+     "exit": 0,
+     "ms": 2280,
+     "out": "[UKit] mission plan: reconciled, no mismatch.\n"
+    },
+    "stop": [
+     0
+    ],
+    "afterStop": {
+     "status": {
+      "command": "ukit mission status",
+      "exit": 0,
+      "ms": 2128,
+      "out": "[UKit] mission M-mxyyu1w78aed: 2 requirement(s), 2 task(s), 2 AC(s)\n[UKit] mission complete: no (unverified: R-2)\n[UKit] mission ready: T-2 Also refuse a negative tax rate in priceWithTax in src/price\n[UKit] mission drift: none\n"
+     },
+     "next": {
+      "kind": "stopped",
+      "reason": "owner STOP in P-3; wait for a new owner prompt"
+     },
+     "close": {
+      "verdict": "not-closable",
+      "unverified": [
+       {
+        "id": "R-2",
+        "reason": "unverified-ac"
+       }
+      ],
+      "items": [
+       "R-2: no verified AC evidence",
+       "standing owner STOP (P-3)"
+      ]
+     }
+    },
+    "resume": [
+     0
+    ],
+    "afterResume": {
+     "next": {
+      "kind": "milestone",
+      "milestone": "M3",
+      "action": "Start M3: check the docs"
+     }
+    },
+    "restore": {
+     "command": "ukit mission restore",
+     "exit": 0,
+     "ms": 1304,
+     "out": "[mission M-mxyyu1w78aed] objective P-1: Change priceWithTax in src/price.js so that a net price of zero is refused too, and keep every other file as it is.\nrepo main@3bcfcd1 | checkpoint #1 (owner-stop) | graph rev 14\nPLAN r1: zero net price refused — milestones 2/3 done (parent active)\n- M1:done M2:done M3:pending\n- decision D-1: edit src/price.js only; callers stay [scope: src/price.js]\n- decision D-2: refuse a negative rate next to the net check [scope: src/price.js]\n- next (milestone): Start M3: check the docs\nACTIVE TASK T-2 [pending]: Also refuse a negative tax rate in priceWithTax in src/price.js (paths: src/price.js)\n- AC-2 unverified: Verified: Also refuse a negative tax rate in priceWithTax in src/price.js\nACTIVE REQUIREMENTS (3):\n- R-1 (P-1) [active] Change priceWithTax in src/price.js so that a net price of zero is refused too, and keep every other file as it is\n- R-2 (P-2) [...[+479]"
+    },
+    "secondSession": {
+     "exit": 0,
+     "out": "[mission M-mxyyu1w78aed] objective P-1: Change priceWithTax in src/price.js so that a net price of zero is refused too, and keep every other file as it is.\nrepo main@3bcfcd1 | checkpoint #1 (owner-stop) | graph rev 14\nPLAN r1: zero net price refused — milestones 2/3 done (parent active)\n- M1:done M2:done M3:pending\n- decision D-1: edit src/price.js only; callers stay [scope: src/price.js]\n- decision D-2: refuse a negative rate next to the net check [scope: src/price.js]\n- next (milestone): Start M3: check the docs\nACTIVE TASK T-2 [pending]: Also refuse a negative tax rate in priceWithTax in src/price.js (paths: src/price.js)\n- AC-2 unverified: Verified: Also refuse a negative tax rate in pri...[+679]"
+    },
+    "planJson": {
+     "v": 1,
+     "objective": "zero net price refused",
+     "scope": "src/price.js",
+     "revision": 1,
+     "milestones": [
+      {
+       "id": "M1",
+       "title": "find the owner",
+       "acceptance": "",
+       "status": "done",
+       "note": "",
+       "evidenceRefs": [],
+       "updatedAt": 1797959797759
+      },
+      {
+       "id": "M2",
+       "title": "edit",
+       "acceptance": "",
+       "status": "done",
+       "note": "",
+       "after": [
+        "M1"
+       ],
+       "evidenceRefs": [],
+       "updatedAt": 1797959819016
+      },
+      {
+       "id": "M3",
+       "title": "check the docs",
+       "acceptance": "",
+       "status": "pending",
+       "note": "",
+       "evidenceRefs": []
+      }
+     ],
+     "maxJobAttempts": 2,
+     "releaseGates": [
+      "release-verify",
+      "review"
+     ],
+     "mutations": [
+      {
+       "id": "commit",
+       "action": "c1",
+       "target": "",
+       "head": "a2f25784c9609e67d8fe2b5318b329adb1149483",
+       "status": "success",
+       "ts": 1797959829684,
+       "attempt": 1,
+       "by": {
+        "session": "src-prev"
+       },
+       "ref": "3bcfcd1bac387b4f59a52b782aa7d95f47b8a85c",
+       "endedAt": 1797959834093,
+       "receiptBy": {
+        "session": "src-prev"
+       }
+      }
+     ],
+     "decisions": [
+      {
+       "id": "D-1",
+       "decision": "edit src/price.js only; callers stay",
+       "scope": "src/price.js",
+       "rejected": false,
+       "taskId": "T-1",
+       "reqId": "R-1",
+       "taskRev": 1,
+       "ts": 1797959790960
+      },
+      {
+       "id": "D-2",
+       "decision": "refuse a negative rate next to the net check",
+       "scope": "src/price.js",
+       "rejected": false,
+       "taskId": "T-1",
+       "reqId": "R-1",
+       "taskRev": 1,
+       "ts": 1797959824664
+      }
+     ],
+     "suspended": null,
+     "roleFlow": null,
+     "candidate": null,
+     "candidates": [],
+     "evidence": [],
+     "jobs": [],
+     "releases": [],
+     "expansions": [],
+     "next": null,
+     "lastVerified": null,
+     "trace": [],
+     "blockers": [],
+     "updatedAt": 1797959834093,
+     "complete": false,
+     "ownerStop": null,
+     "nextStep": {
+      "kind": "milestone",
+      "milestone": "M3",
+      "action": "Start M3: check the docs"
+     }
+    }
+   },
+   "cand": {
+    "projectVersion": "5.2.84",
+    "request": "Change priceWithTax in src/price.js so that a net price of zero is refused too, and keep every other file as it is.",
+    "capture": [
+     0
+    ],
+    "graph0": null,
+    "planSet": {
+     "command": "ukit mission plan set <W>/cand/plan.json",
+     "exit": 0,
+     "ms": 1004,
+     "out": "[UKit] mission plan: set.\n"
+    },
+    "owner": {
+     "command": "node .claude/ukit/index/query-index.mjs \"--symbol\" \"priceWithTax\"",
+     "exit": 0,
+     "ms": 145,
+     "hits": [
+      {
+       "file": "src/price.js",
+       "line": 2
+      }
+     ],
+     "text": false,
+     "none": false,
+     "confirm": false,
+     "outline": 0
+    },
+    "decision": {
+     "command": "ukit mission plan decision D-1 edit src/price.js only; callers stay --task T-1 --req R-1 --scope src/price.js",
+     "exit": 0,
+     "ms": 1789,
+     "out": "[UKit] mission plan: decision D-1 recorded.\n"
+    },
+    "valid0": {
+     "verdict": "not-closable",
+     "unverified": [
+      {
+       "id": "R-1",
+       "reason": "unverified-ac"
+      }
+     ],
+     "items": [
+      "R-1: no verified AC evidence"
+     ]
+    },
+    "next0": {
+     "kind": "milestone",
+     "milestone": "M1",
+     "action": "Start M1: find the owner"
+    },
+    "blocked": {
+     "command": "ukit mission plan blocker set M2 waiting for the price list",
+     "exit": 0,
+     "ms": 1747,
+     "out": "[UKit] mission plan: blocker M2 set.\n"
+    },
+    "nextWhileBlocked": {
+     "kind": "blocked",
+     "blockers": [
+      {
+       "id": "M2",
+       "cause": "waiting for the price list",
+       "prerequisite": "",
+       "milestone": "",
+       "ts": 1797959871733
+      }
+     ]
+    },
+    "unblocked": {
+     "command": "ukit mission plan blocker clear M2",
+     "exit": 0,
+     "ms": 1522,
+     "out": "[UKit] mission plan: blocker M2 cleared.\n"
+    },
+    "m1": {
+     "command": "ukit mission plan milestone M1 done",
+     "exit": 0,
+     "ms": 1542,
+     "out": "[UKit] mission plan: milestone M1 -> done.\n"
+    },
+    "patch": {
+     "exit": 0,
+     "receipt": {
+      "status": "patched",
+      "command": "safe-patch --file src/price.js --anchor export function priceWithTax(net, rate) {",
+      "evidenceOwner": {
+       "engine": "unknown"
+      },
+      "file": "src/price.js",
+      "anchor": "export function priceWithTax(net, rate) {",
+      "sha256": {
+       "before": "a04bbb05d8e3c192b2747b2fb3d3fd7dddc9e66182a30556ea8c1e9b440614b5",
+       "after": "e6aa48140f2e87926ccadb94b1f7a53f37e4c752cb4660271184e31a342b62be"
+      },
+      "before": {
+       "profile": {
+        "hasBom": false,
+        "newline": "LF",
+        "hasFinalNewline": true,
+        "binaryLike": false,
+        "utf8Valid": true,
+        "sha256": "a04bbb05d8e3c192b2747b2fb3d3fd7dddc9e66182a30556ea8c1e9b440614b5",
+        "size": 180,
+        "shebangHasBom": false
+       }
+      },
+      "after": {
+       "profile": {
+        "hasBom": false,
+        "newline": "LF",
+        "hasFinalNewline": true,
+        "binaryLike": false,
+        "utf8Valid": true,
+        "sha256": "e6aa48140f2e87926ccadb94b1f7a53f37e4c752cb4660271184e31a342b62be",
+        "size": 181,
+        "shebangHasBom": false
+       }
+      }
+     }
+    },
+    "changed": [
+     "src/price.js"
+    ],
+    "closeEarly": {
+     "verdict": "not-closable",
+     "unverified": [
+      {
+       "id": "R-1",
+       "reason": "unverified-ac"
+      }
+     ],
+     "items": [
+      "R-1: no verified AC evidence"
+     ]
+    },
+    "verify": {
+     "command": "ukit mission verify AC-1 test node .claude/ukit/index/test-batches.mjs run -- tests/price.test.js tests/cart.test.js --run",
+     "exit": 0,
+     "ms": 10175,
+     "out": "[UKit] mission: verified AC-1 by test node .claude/ukit/index/test-batches.mjs run -- tests/price.test.js tests/cart.test.js\n"
+    },
+    "evidence": {
+     "kind": "ac",
+     "id": "AC-1",
+     "taskId": "T-1",
+     "status": "verified",
+     "evidence": [
+      {
+       "kind": "test",
+       "ref": "node .claude/ukit/index/test-batches.mjs run -- tests/price.test.js tests/cart.test.js",
+       "gitRev": null,
+       "ts": 1797959890618,
+       "taskId": "T-1",
+       "taskRevision": 1,
+       "reqId": "R-1",
+       "missionId": "M-mxyyvob3404f",
+       "runBound": {
+        "exitCode": 0,
+        "via": "run",
+        "sha256": "5bf222137aea",
+        "ts": 1797959890617
+       },
+       "candidate": {
+        "head": "4639fe5b0dd7d8a93a6b0a2ddd9ceeb565ff031c",
+        "dirtySha": "44fe54207426"
+       },
+       "env": {
+        "platform": "darwin",
+        "arch": "arm64"
+       },
+       "producer": {
+        "engine": "unknown",
+        "session": "9a5f602c3a00"
+       },
+       "evidenceOwner": "9a5f602c3a00",
+       "command": "node .claude/ukit/index/test-batches.mjs run -- tests/price.test.js tests/cart.test.js",
+       "status": "passed"
+      }
+     ],
+     "reqId": "R-1"
+    },
+    "closed": {
+     "verdict": "closable",
+     "unverified": [],
+     "items": []
+    },
+    "m2": {
+     "command": "ukit mission plan milestone M2 done",
+     "exit": 0,
+     "ms": 1959,
+     "out": "[UKit] mission plan: milestone M2 -> done.\n"
+    },
+    "steer": [
+     0
+    ],
+    "graph1": {
+     "v": 1,
+     "objective": "zero net price refused",
+     "scope": "src/price.js",
+     "revision": 1,
+     "milestones": [
+      {
+       "id": "M1",
+       "title": "find the owner",
+       "acceptance": "",
+       "status": "done",
+       "note": "",
+       "evidenceRefs": [],
+       "updatedAt": 1797959876781
+      },
+      {
+       "id": "M2",
+       "title": "edit",
+       "acceptance": "",
+       "status": "done",
+       "note": "",
+       "after": [
+        "M1"
+       ],
+       "evidenceRefs": [],
+       "updatedAt": 1797959894541
+      },
+      {
+       "id": "M3",
+       "title": "check the docs",
+       "acceptance": "",
+       "status": "pending",
+       "note": "",
+       "evidenceRefs": []
+      }
+     ],
+     "maxJobAttempts": 2,
+     "releaseGates": [
+      "release-verify",
+      "review"
+     ],
+     "mutations": [],
+     "decisions": [
+      {
+       "id": "D-1",
+       "decision": "edit src/price.js only; callers stay",
+       "scope": "src/price.js",
+       "rejected": false,
+       "taskId": "T-1",
+       "reqId": "R-1",
+       "taskRev": 1,
+       "ts": 1797959866903
+      }
+     ],
+     "suspended": null,
+     "roleFlow": null,
+     "candidate": null,
+     "candidates": [],
+     "evidence": [],
+     "jobs": [],
+     "releases": [],
+     "expansions": [],
+     "next": null,
+     "lastVerified": null,
+     "trace": [],
+     "blockers": [],
+     "updatedAt": 1797959894541,
+     "complete": false,
+     "ownerStop": null,
+     "nextStep": {
+      "kind": "milestone",
+      "milestone": "M3",
+      "action": "Start M3: check the docs"
+     }
+    },
+    "closeAfterSteer": {
+     "verdict": "not-closable",
+     "unverified": [
+      {
+       "id": "R-2",
+       "reason": "unverified-ac"
+      }
+     ],
+     "items": [
+      "R-2: no verified AC evidence"
+     ]
+    },
+    "recall": {
+     "command": "ukit mission recall priceWithTax",
+     "exit": 0,
+     "ms": 1465,
+     "out": "[\n  {\n    \"id\": \"P-1\",\n    \"kind\": \"prompt\",\n    \"snippet\": \"Change priceWithTax in src/price.js so that a net price of zero is refused too, and keep every other file as it is.\",\n    \"score\": 1\n  },\n  {\n    \"id\": \"R-1\",\n    \"kind\": \"requirement\",\n    \"snippet\": \"Change priceWithTax in src/price.js so that a net price of zero is refused too, and keep every other file as it is\",\n    \"score\": 1\n  },\n  {\n    \"id\": \"T-1\",\n    \"kind\": \"task\",\n    \"snippet\": \"Change priceWithTax in src/price.js so that a net price of zero is refused too, and keep every other file as it is\",\n    \"score\": 1\n  },\n  {\n    \"id\": \"P-2\",\n    \"kind\": \"prompt\",\n    \"snippet\": \"Also refuse a negative tax rate in priceWithTax in src/price.js.\",\n    \"score\": 1\n  },\n  {\n    \"id\": \"R-2\",\n    \"kind\": \"requirement\",\n    \"snippet\": \"Also refuse a negative tax rate in priceWithTax in src/price.js\",\n    \"score\": 1\n  },\n  {\n    \"i...[+134]"
+    },
+    "redecide": {
+     "command": "ukit mission plan decision D-2 refuse a negative rate next to the net check --task T-1 --req R-1 --scope src/price.js",
+     "exit": 0,
+     "ms": 1562,
+     "out": "[UKit] mission plan: decision D-2 recorded.\n"
+    },
+    "afterRedecide": {
+     "verdict": "not-closable",
+     "unverified": [
+      {
+       "id": "R-2",
+       "reason": "unverified-ac"
+      }
+     ],
+     "items": [
+      "R-2: no verified AC evidence"
+     ]
+    },
+    "trace": {
+     "command": "ukit mission plan trace",
+     "exit": 0,
+     "ms": 2101,
+     "out": "[UKit] mission plan trace: none (recorded by `plan next \"<next>\" --verified \"<done>\" [--result ok|fail]`).\n"
+    },
+    "intent": {
+     "command": "ukit mission plan intent commit c1",
+     "exit": 0,
+     "ms": 1962,
+     "out": "[UKit] mission plan: intent commit recorded.\n"
+    },
+    "reconcileOpen": {
+     "command": "ukit mission plan reconcile",
+     "exit": 0,
+     "ms": 1747,
+     "out": "[UKit] mission plan mismatch: mutation commit (c1) has an intent but no receipt -> check the target for c1; confirmMutation commit success|absent — never replay blindly\n"
+    },
+    "receiptC": {
+     "command": "ukit mission plan receipt commit success b5745f49a7be9d3f2910666448e95e21aa756d7b",
+     "exit": 0,
+     "ms": 1759,
+     "out": "[UKit] mission plan: receipt commit success.\n"
+    },
+    "reconcileDone": {
+     "command": "ukit mission plan reconcile",
+     "exit": 0,
+     "ms": 1488,
+     "out": "[UKit] mission plan: reconciled, no mismatch.\n"
+    },
+    "stop": [
+     0
+    ],
+    "afterStop": {
+     "status": {
+      "command": "ukit mission status",
+      "exit": 0,
+      "ms": 1799,
+      "out": "[UKit] mission M-mxyyvob3404f: 2 requirement(s), 2 task(s), 2 AC(s)\n[UKit] mission complete: no (unverified: R-2)\n[UKit] mission ready: T-2 Also refuse a negative tax rate in priceWithTax in src/price\n[UKit] mission drift: none\n"
+     },
+     "next": {
+      "kind": "stopped",
+      "reason": "owner STOP in P-3; wait for a new owner prompt"
+     },
+     "close": {
+      "verdict": "not-closable",
+      "unverified": [
+       {
+        "id": "R-2",
+        "reason": "unverified-ac"
+       }
+      ],
+      "items": [
+       "R-2: no verified AC evidence",
+       "standing owner STOP (P-3)"
+      ]
+     }
+    },
+    "resume": [
+     0
+    ],
+    "afterResume": {
+     "next": {
+      "kind": "milestone",
+      "milestone": "M3",
+      "action": "Start M3: check the docs"
+     }
+    },
+    "restore": {
+     "command": "ukit mission restore",
+     "exit": 0,
+     "ms": 1916,
+     "out": "[mission M-mxyyvob3404f] objective P-1: Change priceWithTax in src/price.js so that a net price of zero is refused too, and keep every other file as it is.\nrepo main@b5745f4 | checkpoint #1 (owner-stop) | graph rev 14\nPLAN r1: zero net price refused — milestones 2/3 done (parent active)\n- M1:done M2:done M3:pending\n- decision D-1: edit src/price.js only; callers stay [scope: src/price.js]\n- decision D-2: refuse a negative rate next to the net check [scope: src/price.js]\n- next (milestone): Start M3: check the docs\nACTIVE TASK T-2 [pending]: Also refuse a negative tax rate in priceWithTax in src/price.js (paths: src/price.js)\n- AC-2 unverified: Verified: Also refuse a negative tax rate in priceWithTax in src/price.js\nACTIVE REQUIREMENTS (3):\n- R-1 (P-1) [active] Change priceWithTax in src/price.js so that a net price of zero is refused too, and keep every other file as it is\n- R-2 (P-2) [...[+479]"
+    },
+    "secondSession": {
+     "exit": 0,
+     "out": "[mission M-mxyyvob3404f] objective P-1: Change priceWithTax in src/price.js so that a net price of zero is refused too, and keep every other file as it is.\nrepo main@b5745f4 | checkpoint #1 (owner-stop) | graph rev 14\nPLAN r1: zero net price refused — milestones 2/3 done (parent active)\n- M1:done M2:done M3:pending\n- decision D-1: edit src/price.js only; callers stay [scope: src/price.js]\n- decision D-2: refuse a negative rate next to the net check [scope: src/price.js]\n- next (milestone): Start M3: check the docs\nACTIVE TASK T-2 [pending]: Also refuse a negative tax rate in priceWithTax in src/price.js (paths: src/price.js)\n- AC-2 unverified: Verified: Also refuse a negative tax rate in pri...[+679]"
+    },
+    "planJson": {
+     "v": 1,
+     "objective": "zero net price refused",
+     "scope": "src/price.js",
+     "revision": 1,
+     "milestones": [
+      {
+       "id": "M1",
+       "title": "find the owner",
+       "acceptance": "",
+       "status": "done",
+       "note": "",
+       "evidenceRefs": [],
+       "updatedAt": 1797959876781
+      },
+      {
+       "id": "M2",
+       "title": "edit",
+       "acceptance": "",
+       "status": "done",
+       "note": "",
+       "after": [
+        "M1"
+       ],
+       "evidenceRefs": [],
+       "updatedAt": 1797959894541
+      },
+      {
+       "id": "M3",
+       "title": "check the docs",
+       "acceptance": "",
+       "status": "pending",
+       "note": "",
+       "evidenceRefs": []
+      }
+     ],
+     "maxJobAttempts": 2,
+     "releaseGates": [
+      "release-verify",
+      "review"
+     ],
+     "mutations": [
+      {
+       "id": "commit",
+       "action": "c1",
+       "target": "",
+       "head": "4639fe5b0dd7d8a93a6b0a2ddd9ceeb565ff031c",
+       "status": "success",
+       "ts": 1797959911497,
+       "attempt": 1,
+       "by": {
+        "session": "src-cand"
+       },
+       "ref": "b5745f49a7be9d3f2910666448e95e21aa756d7b",
+       "endedAt": 1797959915175,
+       "receiptBy": {
+        "session": "src-cand"
+       }
+      }
+     ],
+     "decisions": [
+      {
+       "id": "D-1",
+       "decision": "edit src/price.js only; callers stay",
+       "scope": "src/price.js",
+       "rejected": false,
+       "taskId": "T-1",
+       "reqId": "R-1",
+       "taskRev": 1,
+       "ts": 1797959866903
+      },
+      {
+       "id": "D-2",
+       "decision": "refuse a negative rate next to the net check",
+       "scope": "src/price.js",
+       "rejected": false,
+       "taskId": "T-1",
+       "reqId": "R-1",
+       "taskRev": 1,
+       "ts": 1797959904964
+      }
+     ],
+     "suspended": null,
+     "roleFlow": null,
+     "candidate": null,
+     "candidates": [],
+     "evidence": [],
+     "jobs": [],
+     "releases": [],
+     "expansions": [],
+     "next": null,
+     "lastVerified": null,
+     "trace": [],
+     "blockers": [],
+     "updatedAt": 1797959915175,
+     "complete": false,
+     "ownerStop": null,
+     "nextStep": {
+      "kind": "milestone",
+      "milestone": "M3",
+      "action": "Start M3: check the docs"
+     }
+    }
+   }
+  },
+  "update": {
+   "startedAt": "2026-12-22T17:18:56.727Z",
+   "installPrev": 0,
+   "before": {
+    "project": "5.2.83",
+    "global": "5.2.83",
+    "lookup": {
+     "command": "node .claude/ukit/index/query-index.mjs \"--symbol\" \"Cart.total\"",
+     "exit": 0,
+     "ms": 457,
+     "hits": [],
+     "text": false,
+     "none": true,
+     "confirm": false,
+     "outline": 0
+    },
+    "literal": {
+     "command": "node .claude/ukit/index/query-index.mjs \"ledger is closed for today\"",
+     "exit": 0,
+     "ms": 622,
+     "hits": [
+      {
+       "file": "db/schema.sql",
+       "line": null
+      },
+      {
+       "file": "svc/main.go",
+       "line": null
+      }
+     ],
+     "text": false,
+     "none": false,
+     "confirm": false,
+     "outline": 0
+    },
+    "modules": {
+     "index/lib/index-core.mjs": "ec0202603a941a22101e177dd320c84a749198c089f6cc3ea0787f496cdf6f5b",
+     "index/lib/impact.mjs": "2ec50ee99cadff12520f391a6c7322171ab9a2b7b0e614c737028eaaf5989dd9",
+     "index/lib/native.mjs": "3b9df262d2f873b3fe30dbc81628cd12fe05783433ce29a6ea248c3297503bda",
+     "index/query-index.mjs": "4c1f591174a387ba3c39210c8a1e5dac14dcce8f9a0a73db86652d536a977a95",
+     "index/safe-patch.mjs": "5ffb5c62b3019d5674827f15d8b9f9ba647413b5cf5d6726c3633850a28e65c9",
+     "index/refresh-index.mjs": "d60d73d1008c21515cbc2567ed13f66950d0f9e43a76bdbb0c841ad0e5e6e188",
+     "index/pre-edit-backup.mjs": "9f1373f5bfc63091822d1d47a406d66b802eacbb078ec76085e170ef2b9feb16",
+     "index/post-edit-verify.mjs": "4d4644a19109ba5b8795b81439db7ffd25c2686d7b2a0f242622b0a4ed25d8bb"
+    },
+    "patch": {
+     "exit": 0,
+     "exact": true,
+     "receipt": {
+      "status": "patched",
+      "command": "safe-patch --file src/price.js --anchor export function priceWithTax(net, rate) {",
+      "evidenceOwner": {
+       "engine": "unknown"
+      },
+      "file": "src/price.js",
+      "anchor": "export function priceWithTax(net, rate) {",
+      "sha256": {
+       "before": "a04bbb05d8e3c192b2747b2fb3d3fd7dddc9e66182a30556ea8c1e9b440614b5",
+       "after": "e6aa48140f2e87926ccadb94b1f7a53f37e4c752cb4660271184e31a342b62be"
+      },
+      "before": {
+       "profile": {
+        "hasBom": false,
+        "newline": "LF",
+        "hasFinalNewline": true,
+        "binaryLike": false,
+        "utf8Valid": true,
+        "sha256": "a04bbb05d8e3c192b2747b2fb3d3fd7dddc9e66182a30556ea8c1e9b440614b5",
+        "size": 180,
+        "shebangHasBom": false
+       }
+      },
+      "after": {
+       "profile": {
+        "hasBom": false,
+        "newline": "LF",
+        "hasFinalNewline": true,
+        "binaryLike": false,
+        "utf8Valid": true,
+        "sha256": "e6aa48140f2e87926ccadb94b1f7a53f37e4c752cb4660271184e31a342b62be",
+        "size": 181,
+        "shebangHasBom": false
+       }
+      }
+     }
+    },
+    "hook": [
+     [
+      0,
+      null
+     ],
+     [
+      0,
+      null
+     ]
+    ]
+   },
+   "update": {
+    "exit": 0,
+    "ms": 20856
+   },
+   "sourceChanged": [
+    "AGENTS.md",
+    "CLAUDE.md"
+   ],
+   "settings": {
+    "fusion": false,
+    "ownerKey": "mine"
+   },
+   "after": {
+    "project": "5.2.84",
+    "global": "5.2.84",
+    "lookup": {
+     "command": "node .claude/ukit/index/query-index.mjs \"--symbol\" \"Cart.total\"",
+     "exit": 0,
+     "ms": 795,
+     "hits": [
+      {
+       "file": "src/cart.js",
+       "line": 5
+      }
+     ],
+     "text": false,
+     "none": false,
+     "confirm": false,
+     "outline": 0
+    },
+    "literal": {
+     "command": "node .claude/ukit/index/query-index.mjs \"ledger is closed for today\"",
+     "exit": 0,
+     "ms": 784,
+     "hits": [
+      {
+       "file": "db/schema.sql",
+       "line": null
+      },
+      {
+       "file": "svc/main.go",
+       "line": null
+      },
+      {
+       "file": "config/app.json",
+       "line": 3
+      }
+     ],
+     "text": true,
+     "none": false,
+     "confirm": true,
+     "outline": 0
+    },
+    "modules": {
+     "index/lib/index-core.mjs": "effd6048bd278a23e8ae7cb8e7dc408c13be6e376de02554e7d3bd491199ef35",
+     "index/lib/impact.mjs": "2ec50ee99cadff12520f391a6c7322171ab9a2b7b0e614c737028eaaf5989dd9",
+     "index/lib/native.mjs": "3b9df262d2f873b3fe30dbc81628cd12fe05783433ce29a6ea248c3297503bda",
+     "index/query-index.mjs": "fb9b4b651926ca294ca3261bed6009b31680067773890250c783c6107767a336",
+     "index/safe-patch.mjs": "5ffb5c62b3019d5674827f15d8b9f9ba647413b5cf5d6726c3633850a28e65c9",
+     "index/refresh-index.mjs": "d60d73d1008c21515cbc2567ed13f66950d0f9e43a76bdbb0c841ad0e5e6e188",
+     "index/pre-edit-backup.mjs": "9f1373f5bfc63091822d1d47a406d66b802eacbb078ec76085e170ef2b9feb16",
+     "index/post-edit-verify.mjs": "4d4644a19109ba5b8795b81439db7ffd25c2686d7b2a0f242622b0a4ed25d8bb"
+    },
+    "patch": {
+     "exit": 0,
+     "exact": true,
+     "receipt": {
+      "status": "patched",
+      "command": "safe-patch --file src/price.js --anchor export function priceWithTax(net, rate) {",
+      "evidenceOwner": {
+       "engine": "unknown"
+      },
+      "file": "src/price.js",
+      "anchor": "export function priceWithTax(net, rate) {",
+      "sha256": {
+       "before": "a04bbb05d8e3c192b2747b2fb3d3fd7dddc9e66182a30556ea8c1e9b440614b5",
+       "after": "e6aa48140f2e87926ccadb94b1f7a53f37e4c752cb4660271184e31a342b62be"
+      },
+      "before": {
+       "profile": {
+        "hasBom": false,
+        "newline": "LF",
+        "hasFinalNewline": true,
+        "binaryLike": false,
+        "utf8Valid": true,
+        "sha256": "a04bbb05d8e3c192b2747b2fb3d3fd7dddc9e66182a30556ea8c1e9b440614b5",
+        "size": 180,
+        "shebangHasBom": false
+       }
+      },
+      "after": {
+       "profile": {
+        "hasBom": false,
+        "newline": "LF",
+        "hasFinalNewline": true,
+        "binaryLike": false,
+        "utf8Valid": true,
+        "sha256": "e6aa48140f2e87926ccadb94b1f7a53f37e4c752cb4660271184e31a342b62be",
+        "size": 181,
+        "shebangHasBom": false
+       }
+      }
+     }
+    },
+    "hook": [
+     [
+      0,
+      null
+     ],
+     [
+      0,
+      null
+     ]
+    ]
+   },
+   "sameAsPacked": {
+    "index/lib/index-core.mjs": true,
+    "index/lib/impact.mjs": true,
+    "index/lib/native.mjs": true,
+    "index/query-index.mjs": true,
+    "index/safe-patch.mjs": true,
+    "index/refresh-index.mjs": true,
+    "index/pre-edit-backup.mjs": true,
+    "index/post-edit-verify.mjs": true
+   },
+   "limits": {
+    "jsOnly": {
+     "command": "node .claude/ukit/index/query-index.mjs \"--symbol\" \"Cart\"",
+     "exit": 0,
+     "ms": 893,
+     "hits": [
+      {
+       "file": "src/cart.js",
+       "line": 2
+      },
+      {
+       "file": "src/cart.js",
+       "line": 7
+      }
+     ],
+     "text": false,
+     "none": false,
+     "confirm": true,
+     "outline": 0
+    },
+    "noNative": {
+     "exit": 0,
+     "lookup": {
+      "command": "node .claude/ukit/index/query-index.mjs \"--symbol\" \"Cart\"",
+      "exit": 0,
+      "ms": 393,
+      "hits": [
+       {
+        "file": "src/cart.js",
+        "line": 2
+       },
+       {
+        "file": "src/cart.js",
+        "line": 7
+       }
+      ],
+      "text": false,
+      "none": false,
+      "confirm": true,
+      "outline": 0
+     }
+    },
+    "big": {
+     "refresh": {
+      "exit": 0,
+      "ms": 3745,
+      "out": "[ukit:index:refresh] completed\nmode: incremental\nlastRefreshBefore: 2026-12-22T17:19:42.949Z\nchanged-files-hint: src/huge.js\nroot: <W>/upd/shop\nfiles: 41\nparsed: 1\nreused: 16\nreuseBasis: outside-hint-set\nindexDir: <D>...[+62]"
+     },
+     "query": {
+      "command": "node .claude/ukit/index/query-index.mjs \"--symbol\" \"insideHuge\"",
+      "exit": 0,
+      "ms": 420,
+      "hits": [
+       {
+        "file": "src/huge.js",
+        "line": 1
+       }
+      ],
+      "text": false,
+      "none": false,
+      "confirm": false,
+      "outline": 0
+     },
+     "patchExit": 0,
+     "patchOut": "{\"status\":\"patched\",\"command\":\"safe-patch --file src/huge.js --anchor export function insideHuge\",\"evidenceOwner\":{\"engine\":\"unknown\"},\"file\":\"src/huge.js\",\"anchor\":\"export function insideHuge\",\"sha256\":{\"before\":\"d7b06c1f70b1a23bee6a174519951b250d9e...[+558]"
+    }
+   }
+  },
+  "live": {
+   "startedAt": "2026-12-22T17:19:52.436Z",
+   "runs": [
+    {
+     "projectVersion": "5.2.84",
+     "modules": {
+      "index/lib/index-core.mjs": "effd6048bd278a23e8ae7cb8e7dc408c13be6e376de02554e7d3bd491199ef35",
+      "index/lib/impact.mjs": "2ec50ee99cadff12520f391a6c7322171ab9a2b7b0e614c737028eaaf5989dd9",
+      "index/lib/native.mjs": "3b9df262d2f873b3fe30dbc81628cd12fe05783433ce29a6ea248c3297503bda",
+      "index/query-index.mjs": "fb9b4b651926ca294ca3261bed6009b31680067773890250c783c6107767a336",
+      "index/safe-patch.mjs": "5ffb5c62b3019d5674827f15d8b9f9ba647413b5cf5d6726c3633850a28e65c9",
+      "index/refresh-index.mjs": "d60d73d1008c21515cbc2567ed13f66950d0f9e43a76bdbb0c841ad0e5e6e188",
+      "index/pre-edit-backup.mjs": "9f1373f5bfc63091822d1d47a406d66b802eacbb078ec76085e170ef2b9feb16",
+      "index/post-edit-verify.mjs": "4d4644a19109ba5b8795b81439db7ffd25c2686d7b2a0f242622b0a4ed25d8bb"
+     },
+     "want": {
+      "file": "src/order.js",
+      "line": 4
+     },
+     "session": {
+      "command": "claude -p --output-format stream-json --verbose --max-turns 14 --permission-mode bypassPermissions --model haiku <prompt>",
+      "prompt": "Use `node .claude/ukit/index/query-index.mjs --symbol Order.total` to find which file and line define the method total of the class Order. Then change that method so that it returns the number of lines plus one, with the Edit tool, touching nothing else. Finally answer with one line: <file>:<line>",
+      "mode": "live-host",
+      "exit": 0,
+      "ms": 69210,
+      "hostVersion": "2.1.332",
+      "model": "claude-haiku-5-5",
+      "turns": 8,
+      "tools": [
+       {
+        "name": "Bash",
+        "input": "{\"command\":\"node .claude/ukit/index/query-index.mjs --symbol Order.total\",\"description\":\"Query index for Order.total symbol\"}"
+       },
+       {
+        "name": "Read",
+        "input": "{\"file_path\":\"<W>/cand/live-0/src/order.js\"}"
+       },
+       {
+        "name": "Edit",
+        "input": "{\"replace_all\":false,\"file_path\":\"<W>/cand/live-0/src/order.js\",\"old_string\":\"  total() { return this.lines.length; }\",\"new_string\":\"  total() { return this.lines.length + 1; }\"}"
+       },
+       {
+        "name": "Read",
+        "input": "{\"file_path\":\"<W>/cand/live-0/tests/order.test.js\"}"
+       },
+       {
+        "name": "Bash",
+        "input": "{\"command\":\"npx vitest run tests/order.test.js 2>&1 | tail -n 30\",\"description\":\"Run the order test after the edit\"}"
+       },
+       {
+        "name": "Bash",
+        "input": "{\"command\":\"set -o pipefail; npx vitest run tests/order.test.js 2>&1 | tail -n 30\",\"description\":\"Run order test with pipefail to get the runner exit status\"}"
+       }
+      ],
+      "result": "The verification ran again with `set -o pipefail`, and the runner exited 1. So the earlier run was not masking anything; the failure is real.\n\n- **Result:** `tests/order.test.js` fails with `expected 3 to be 2`. The test at line 3 still expects the old `total()` value for `[1, 2]`.\n- **Why:** the change to `src/order.js:4` (`lines.length + 1`) is the intended behaviour, so the test expectation is stale.\n- **Next step:** I haven't changed the test because you asked me to touch nothing else. Changing its expected value from 2 to 3 is a one-line edit, and I can make it and rerun if you want.",
+      "stderr": ""
+     },
+     "changed": [
+      "src/order.js"
+     ],
+     "line": "  total() { return this.lines.length + 1; }",
+     "testExit": 0
+    },
+    {
+     "projectVersion": "5.2.84",
+     "modules": {
+      "index/lib/index-core.mjs": "effd6048bd278a23e8ae7cb8e7dc408c13be6e376de02554e7d3bd491199ef35",
+      "index/lib/impact.mjs": "2ec50ee99cadff12520f391a6c7322171ab9a2b7b0e614c737028eaaf5989dd9",
+      "index/lib/native.mjs": "3b9df262d2f873b3fe30dbc81628cd12fe05783433ce29a6ea248c3297503bda",
+      "index/query-index.mjs": "fb9b4b651926ca294ca3261bed6009b31680067773890250c783c6107767a336",
+      "index/safe-patch.mjs": "5ffb5c62b3019d5674827f15d8b9f9ba647413b5cf5d6726c3633850a28e65c9",
+      "index/refresh-index.mjs": "d60d73d1008c21515cbc2567ed13f66950d0f9e43a76bdbb0c841ad0e5e6e188",
+      "index/pre-edit-backup.mjs": "9f1373f5bfc63091822d1d47a406d66b802eacbb078ec76085e170ef2b9feb16",
+      "index/post-edit-verify.mjs": "4d4644a19109ba5b8795b81439db7ffd25c2686d7b2a0f242622b0a4ed25d8bb"
+     },
+     "want": {
+      "file": "src/order.js",
+      "line": 4
+     },
+     "session": {
+      "command": "claude -p --output-format stream-json --verbose --max-turns 14 --permission-mode bypassPermissions --model haiku <prompt>",
+      "prompt": "Use `node .claude/ukit/index/query-index.mjs --symbol Order.total` to find which file and line define the method total of the class Order. Then change that method so that it returns the number of lines plus one, with the Edit tool, touching nothing else. Finally answer with one line: <file>:<line>",
+      "mode": "live-host",
+      "exit": 0,
+      "ms": 74767,
+      "hostVersion": "2.1.332",
+      "model": "claude-haiku-5-5",
+      "turns": 9,
+      "tools": [
+       {
+        "name": "Bash",
+        "input": "{\"command\":\"node .claude/ukit/index/query-index.mjs --symbol Order.total\",\"description\":\"Query index for Order.total symbol\"}"
+       },
+       {
+        "name": "Read",
+        "input": "{\"file_path\":\"<W>/cand/live-1/src/order.js\"}"
+       },
+       {
+        "name": "Edit",
+        "input": "{\"replace_all\":false,\"file_path\":\"<W>/cand/live-1/src/order.js\",\"old_string\":\"  total() { return this.lines.length; }\",\"new_string\":\"  total() { return this.lines.length + 1; }\"}"
+       },
+       {
+        "name": "Bash",
+        "input": "{\"command\":\"cat tests/order.test.js; echo \\\"---\\\"; node --test tests/order.test.js 2>&1 | tail -30\",\"description\":\"Show order test and run it\"}"
+       },
+       {
+        "name": "Bash",
+        "input": "{\"command\":\"npx vitest run tests/order.test.js 2>&1 | tail -25\",\"description\":\"Run order test with vitest\"}"
+       },
+       {
+        "name": "Bash",
+        "input": "{\"command\":\"set -o pipefail; npx vitest run tests/order.test.js 2>&1 | tail -25; echo \\\"EXIT=${PIPESTATUS[0]}\\\"\",\"description\":\"Run order test with pipefail to capture runner exit code\",\"foreground\":true}"
+       },
+       {
+        "name": "Bash",
+        "input": "{\"command\":\"set -o pipefail; npx vitest run tests/order.test.js 2>&1 | tail -25; echo \\\"EXIT=${PIPESTATUS[0]}\\\"\",\"description\":\"Run order test with pipefail to capture runner exit code\"}"
+       }
+      ],
+      "result": "The test run is a real failure: vitest ran the file and reported `Tests 1 failed (1)`, with `expected 3 to be 2` at `tests/order.test.js:3`.\n\nI could not record the runner's exit code. My `echo \"EXIT=${PIPESTATUS[0]}\"` printed empty because this shell is zsh, which uses `pipestatus` rather than `PIPESTATUS`. I'm not rerunning the command, since the hook asked for a single run. The output already shows the failure, and vitest exits non-zero when tests fail.\n\nCurrent state:\n- `src/order.js:4` returns `this.lines.length + 1`, as requested.\n- `tests/order.test.js:3` still asserts the old value of ...[+127]",
+      "stderr": ""
+     },
+     "changed": [
+      "src/order.js"
+     ],
+     "line": "  total() { return this.lines.length + 1; }",
+     "testExit": 0
+    }
+   ],
+   "replay": {
+    "mode": "controlled-replay",
+    "got": {
+     "command": "node .claude/ukit/index/query-index.mjs \"--symbol\" \"Order.total\"",
+     "exit": 0,
+     "ms": 204,
+     "hits": [
+      {
+       "file": "src/order.js",
+       "line": 4
+      }
+     ],
+     "text": false,
+     "none": false,
+     "confirm": false,
+     "outline": 0
+    }
+   }
+  }
+ },
+ "candidate": {
+  "version": "5.2.84",
+  "commit": "07175565c1283126a282f0f156254b12f51b4542",
+  "sha256": "6fa62722945c9a0050d61e42de9b2845aeb8ee3934295f7a210604d3ffcfa8bb",
+  "integrity": "sha512-ok066NwnnLH2c33zidQ0kZB5OO0L+HvvesNdyEvwExZSG7355XT+unjJH2btk+cu4Hzrhwym/AVbKDZmtSF6DA==",
+  "installedVersion": "5.2.84"
+ },
+ "comparator": {
+  "version": "5.2.83",
+  "sha256": "9ad9068a9159c4aab70efb7702c47dc4df24097b6079b67ba622b8bcbbe32325",
+  "installedVersion": "5.2.83"
+ },
+ "host": {
+  "os": "Darwin 24.2.0 arm64",
+  "node": "v22.22.1",
+  "cpus": 10,
+  "ramMb": 24576,
+  "load": [
+   64.6,
+   68.4,
+   62.7
+  ]
+ },
+ "boundaries": {
+  "platform": "darwin-arm64 only",
+  "hosts": "the installed commands and hooks, and Claude Code sessions; no Codex or omp session",
+  "mode": "installed commands are live observations; the hook payloads are replayed by the harness; `live` holds the model sessions",
+  "configuration": "default settings, index.fusion off, UKIT_NATIVE=0",
+  "policy": "one bound worktree; no owner grant is involved",
+  "load": "the machine runs other work at the same time: ranges are reported and no version is called faster from this run alone"
+ },
+ "finishedAt": "2026-12-22T17:22:54.486Z"
+}
