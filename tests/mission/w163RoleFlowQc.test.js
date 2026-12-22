@@ -35,3 +35,16 @@ describe('V5-05 QC target is the integrated candidate', () => {
     expect(by(rf, 'QC').after).toEqual(['Implement']);
   });
 });
+
+describe('V5-05 #190 a stored flow cannot redirect QC', () => {
+  it('QC aimed at one worker comes back on the integrated candidate; no other role carries a target', () => {
+    const stored = JSON.parse(JSON.stringify(selectRoleFlow({ newBehavior: true, testsChanged: true })));
+    by(stored, 'QC').target = 'worker-2-output';
+    by(stored, 'Implement').target = 'integrated-candidate';
+    const back = sanitizeRoleFlow(stored);
+    expect(by(back, 'QC').target).toBe('integrated-candidate');
+    expect(by(back, 'Implement').target).toBeUndefined();
+    delete by(stored, 'QC').target;
+    expect(by(sanitizeRoleFlow(stored), 'QC').target).toBe('integrated-candidate');
+  });
+});

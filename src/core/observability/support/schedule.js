@@ -25,7 +25,12 @@
  *      (write-spam bound — SPEC §10 wants no write storm on repeat runs).
  *      A missing/corrupt stamp is treated as absent: refresh once, never
  *      crash-loop on a poisoned state file.
- *   4. projectSupport({ root })  → a 'written' result re-stamps the file;
+ *   4. evidence gate             → skipped / evidence_unchanged — past the
+ *      interval, the previous view is reused while the recorded evidence and
+ *      the projection rules are identical and that view is still on disk
+ *      (at most 24h, so the age cap keeps applying). The stamp keeps
+ *      `projected_at` and gains `confirmed_at`.
+ *   5. projectSupport({ root })  → a 'written' result re-stamps the file;
  *      degraded/skipped results map to { status:'skipped', reason } — the
  *      scheduled path reports the degrade, it does not promote it to an
  *      error (collect still exits on its own lane's verdict).
@@ -40,15 +45,23 @@
  * the projector's.
  */
 
+import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
 import { writeFileAtomic } from '../../fileOps.js';
 import { resolveStage } from '../emit/config.js';
+import { CRASH_DIR_NAME } from '../emit/crash.js';
 import { resolveSeamConfig } from '../rollout.js';
-import { projectSupport } from './projector.js';
+import { listSegments } from '../segments/internal.js';
+import { REDACTION_VERSION } from '../privacy/allowlist.js';
+import { resolveSupportDir } from './paths.js';
+import { DEFAULT_CAPS, SUPPORT_FORMAT, projectDirName, projectSupport } from './projector.js';
 
 export const MIN_PROJECTION_INTERVAL_MS = 15 * 60 * 1000;
+// Unchanged evidence is reused past the interval, but not forever: the view drops records older than its age cap, so it
+// is rebuilt at least daily even when nothing new was recorded.
+export const MAX_EVIDENCE_REUSE_MS = 24 * 60 * 60 * 1000;
 export const STAMP_FORMAT = 'ukit-last-projection/1';
 const STAMP_FILE_NAME = 'last-projection.json';
 const PRE_PROJECTION_FLUSH_DEADLINE_MS = 10_000;
@@ -83,16 +96,53 @@ async function readStamp(stampPath) {
   } catch {
     return null; // missing, corrupt, unreadable — all mean "no stamp"
   }
-  const at = isPlainObject(parsed) ? parsed.projected_at : undefined;
-  return Number.isFinite(at) ? at : null;
+  if (!isPlainObject(parsed) || !Number.isFinite(parsed.projected_at)) return null;
+  return { at: parsed.projected_at, evidenceId: typeof parsed.evidence_id === 'string' ? parsed.evidence_id : null };
 }
 
-async function writeStamp(stampPath, at) {
+/**
+ * Identity of everything the projection is built from: the segment files (name, size, mtime), the crash reports and the
+ * projection rules. null = cannot tell, which never counts as unchanged.
+ */
+async function evidenceIdentity(segRoot) {
+  const listing = await listSegments(segRoot);
+  if (!listing.ok || listing.skipped.length > 0) return null;
+  try {
+    const parts = [SUPPORT_FORMAT, REDACTION_VERSION, JSON.stringify(DEFAULT_CAPS)];
+    for (const seg of [...listing.sealed, ...(listing.active ? [listing.active] : [])]) {
+      const st = await fs.stat(seg.path);
+      parts.push(`${path.basename(seg.path)}:${st.size}:${st.mtimeMs}`);
+    }
+    const crashDir = path.join(path.dirname(segRoot), CRASH_DIR_NAME);
+    const crashes = await fs.readdir(crashDir).catch((err) => { if (err.code === 'ENOENT') return []; throw err; });
+    for (const name of crashes.sort()) {
+      const st = await fs.stat(path.join(crashDir, name));
+      parts.push(`crash:${name}:${st.size}:${st.mtimeMs}`);
+    }
+    return crypto.createHash('sha256').update(parts.join('\n')).digest('hex');
+  } catch {
+    return null;
+  }
+}
+
+/** The view written at `projectedAt` is still the one on disk (not deleted, not replaced). */
+async function projectionStillPresent(root, projectedAt, opts) {
+  try {
+    const resolved = await resolveSupportDir({ homeDir: opts.homeDir, env: opts.env, platform: opts.platform });
+    if (!resolved.ok) return false;
+    const manifest = JSON.parse(await fs.readFile(path.join(resolved.dir, projectDirName(root), 'manifest.json'), 'utf8'));
+    return manifest?.format === SUPPORT_FORMAT && manifest.generated_at === new Date(projectedAt).toISOString();
+  } catch {
+    return false;
+  }
+}
+
+async function writeStamp(stampPath, stamp) {
   try {
     await fs.mkdir(path.dirname(stampPath), { recursive: true });
     await writeFileAtomic(
       stampPath,
-      JSON.stringify({ format: STAMP_FORMAT, projected_at: at }) + '\n',
+      JSON.stringify({ format: STAMP_FORMAT, ...stamp }) + '\n',
     );
     return true;
   } catch {
@@ -132,7 +182,8 @@ export async function maybeRefreshSupport(opts = {}) {
   }
 
   const stampPath = lastProjectionStampPath(root);
-  const lastAt = await readStamp(stampPath);
+  const last = await readStamp(stampPath);
+  const lastAt = last?.at ?? null;
   // A stamp ahead of `now` (clock moved back / bad write) is not a valid
   // "recent projection" — treat it as absent instead of blocking indefinitely.
   if (lastAt !== null && lastAt <= now && now - lastAt < projectionMinIntervalMs(config)) {
@@ -149,6 +200,18 @@ export async function maybeRefreshSupport(opts = {}) {
     } catch {
       // degrade: project whatever is already durable
     }
+  }
+
+  // Taken before the projection reads the store: a record landing during the read makes the next call refresh.
+  const segRoot = path.join(root, '.ukit', 'storage', 'observability', 'segments');
+  const evidenceId = await evidenceIdentity(segRoot);
+  if (
+    lastAt !== null && lastAt <= now && now - lastAt < MAX_EVIDENCE_REUSE_MS
+    && evidenceId !== null && evidenceId === last.evidenceId
+    && await projectionStillPresent(root, lastAt, opts)
+  ) {
+    await writeStamp(stampPath, { projected_at: lastAt, evidence_id: evidenceId, confirmed_at: now });
+    return { status: 'skipped', reason: 'evidence_unchanged' };
   }
 
   let result;
@@ -169,7 +232,7 @@ export async function maybeRefreshSupport(opts = {}) {
   }
 
   if (result && result.status === 'written') {
-    const stamped = await writeStamp(stampPath, now);
+    const stamped = await writeStamp(stampPath, { projected_at: now, ...(evidenceId ? { evidence_id: evidenceId } : {}) });
     return { status: 'refreshed', projected_at: now, stamped, bytes: result.bytes ?? 0 };
   }
   return { status: 'skipped', reason: (result && result.reason) || 'projection_skipped' };

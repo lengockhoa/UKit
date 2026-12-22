@@ -172,3 +172,21 @@ describe('V5-12 optimization choice', () => {
     expect(optimizationGate({ baseline: rec(), task, bottleneck: 'dispatch', observedStages: ['route'] }).missing).toEqual(['bottleneck dispatch observed on the task trace']);
   });
 });
+
+describe('V5-12 #388 live and controlled-replay numbers stay apart', () => {
+  it('names how a record was observed, defaults to UNKNOWN and refuses any other label', () => {
+    expect(rec({ observation: 'live' }).observation).toBe('live');
+    expect(rec({ observation: 'controlled-replay' }).observation).toBe('controlled-replay');
+    expect(rec().observation).toBe(UNKNOWN);
+    expect(() => rec({ observation: 'simulated' })).toThrow(/observation must be one of/);
+  });
+
+  it('a replay is never compared with a live run or an unlabelled one, and a verdict carries its kind', () => {
+    const live = rec({ observation: 'live' });
+    const replay = rec({ observation: 'controlled-replay', operationRef: 'op:replay-1' });
+    expect(fairComparison(live, replay)).toEqual({ fair: false, reasons: ['observation differs (live vs controlled-replay)'] });
+    expect(fairComparison(live, rec()).fair).toBe(false);
+    expect(compareRuns(live, replay).reasons).toContain('observation differs (live vs controlled-replay)');
+    expect(compareRuns(live, rec({ observation: 'live', operationRef: 'op:c' })).observation).toBe('live');
+  });
+});

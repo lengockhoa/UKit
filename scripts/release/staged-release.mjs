@@ -47,7 +47,9 @@ function verify(tag) {
 function localIntegrity() {
   try { const o = npm(['pack', '--dry-run', '--json']); return JSON.parse(o.stdout)[0]?.integrity ?? null; } catch { return null; }
 }
-const r = runStagedRelease({ pkg: name, version, npm, ledgerPath, verify, integrity: localIntegrity(), log: (m) => console.log(`[staged-release] ${m}`) });
+// Identity of this release run in the ledger (local file): caller-supplied, else unique per run.
+const controller = process.env.UKIT_RELEASE_CONTROLLER || `staged-release-${new Date().toISOString()}-pid${process.pid}`;
+const r = runStagedRelease({ pkg: name, version, npm, ledgerPath, verify, integrity: localIntegrity(), controller, log: (m) => console.log(`[staged-release] ${m}`) });
 const argOf = (flag) => { const i = process.argv.lastIndexOf(flag); return i > 0 ? process.argv[i + 1] ?? null : null; };
 const evidencePath = argOf('--upgrade-evidence') ?? path.join(root, '.ukit', 'storage', 'release-guard', `upgrade-${version}.json`);
 let upgradeEvidence = null;

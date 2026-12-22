@@ -190,7 +190,7 @@ describe('V5-19 where the task is and why it waits', () => {
     seedMission(root, { sessions: fold([['job-1', { status: 'running', startedAt: NOW - 60e3 }], ['job-2', { status: 'done', startedAt: NOW - 60e3 }]], [['d-1', { status: 'running', startedAt: NOW - 1000, subagentType: 'code-reviewer' }]]) });
     writeRows(root, 's1', [row()]);
     const [t] = buildTimeline({ projectRoot: root, now: NOW }).traces;
-    expect(t.pending).toEqual([{ kind: 'job', id: 'job-1', status: 'pending' }, { kind: 'dispatch', id: 'd-1', status: 'pending', label: 'code-reviewer' }]);
+    expect(t.pending).toEqual([{ kind: 'job', id: 'job-1', status: 'pending', reason: 'waiting for this job to end', runningMin: expect.any(Number) }, { kind: 'dispatch', id: 'd-1', status: 'pending', reason: 'waiting for this dispatch to end', runningMin: expect.any(Number), label: 'code-reviewer' }]);
     const text = renderTimeline({ traces: [t], tracesTotal: 1 });
     expect(text).toContain('  pending job job-1');
     expect(text).toContain('  pending dispatch d-1 (code-reviewer)');

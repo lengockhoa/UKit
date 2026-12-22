@@ -275,3 +275,22 @@ describe('buildUsageReadiness — verdict, per-source totals, gaps (FR-06, synth
     expect(report.verdict).toBe('aggregate_only');
   });
 });
+
+describe('V5-19 #321 #331 every gap names its next action', () => {
+  it('each reported gap has one action and the counts this scan observed, and the text report prints both', async () => {
+    const report = await buildUsageReadiness([rec({ semantic_name: 'model.failed' }), rec({ semantic_name: 'cache.hit' })]);
+    expect(report.gaps.length).toBeGreaterThan(2);
+    expect(report.next_actions.map((a) => a.gap)).toEqual(report.gaps);
+    for (const a of report.next_actions) {
+      expect(a.action, a.gap).toEqual(expect.any(String));
+      expect(a.observed, a.gap).toEqual(expect.any(String));
+    }
+    const text = renderUsageReadiness(report);
+    for (const a of report.next_actions) {
+      expect(text).toContain(`observed: ${a.observed}`);
+      expect(text).toContain(`next: ${a.action}`);
+    }
+    const noRecords = await buildUsageReadiness([]);
+    expect(noRecords.next_actions[0].observed).toContain('scanned 0 record(s)');
+  });
+});

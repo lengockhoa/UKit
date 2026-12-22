@@ -61,6 +61,19 @@ const NOTES = Object.freeze([
   'Estimated values are never reported as provider values.',
 ]);
 
+// V5-19 #321/#331: every gap names what to do next, or says plainly that nothing in UKit can close it.
+const NEXT_ACTIONS = Object.freeze({
+  [GAP_NO_MODEL_RECORDS]: 'run a task in this project with the flight recorder on, then `ukit telemetry collect` and rerun `ukit telemetry usage`; `ukit telemetry status` shows whether it is on',
+  [GAP_NO_PROVIDER_AGGREGATE]: 'run `ukit telemetry collect` after a task whose host reports token usage; until then read totals in the provider console',
+  [GAP_NO_PROVIDER_CATEGORIES]: 'no action in UKit unless the host reports per-category usage; read the category split in the provider console',
+  [GAP_CATEGORIES_PARTIAL]: 'read the categories marked unknown in the provider console; the host did not report them',
+  [GAP_SUBAGENT_USAGE_ABSENT]: 'only needed if subagents ran: run `ukit telemetry collect` after a run that uses one',
+  [GAP_PROVIDER_IDENTITY]: 'UKit does not record the provider identity; check the host or gateway configuration to name it',
+  [GAP_PROMPT_CACHE]: 'read cache_read_tokens/cache_write_tokens under Categories when provider-reported, else the provider console; the internal cache count is not a substitute',
+  [GAP_STORE_COVERAGE]: 'run `ukit doctor` to see the affected segments; totals above cover only the readable records',
+  [GAP_SCAN_TRUNCATED]: 'totals cover only the scanned records; do not read them as the whole store',
+});
+
 function isPlainObject(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
@@ -246,6 +259,20 @@ export function buildUsageReadiness(records, options = {}) {
   if (coverageIsDegraded(coverage)) gaps.push(GAP_STORE_COVERAGE);
   if (truncated) gaps.push(GAP_SCAN_TRUNCATED);
 
+  // What this scan actually saw for each gap, so the action points at an observed operation, not a generic hint.
+  const observedFor = {
+    [GAP_NO_MODEL_RECORDS]: `scanned ${recordsScanned} record(s), model.completed ${counts.model_completed}, model.failed ${counts.model_failed}`,
+    [GAP_NO_PROVIDER_AGGREGATE]: `${modelRecords} model and ${counts.subagent_usage} subagent record(s), none with a provider total`,
+    [GAP_NO_PROVIDER_CATEGORIES]: `${modelRecords} model record(s), none with a provider category value`,
+    [GAP_CATEGORIES_PARTIAL]: `not provider-reported: ${USAGE_CATEGORY_KEYS.filter((key) => !providerCategoryKeys.includes(key)).join(', ')}`,
+    [GAP_SUBAGENT_USAGE_ABSENT]: `subagent.usage 0 in ${recordsScanned} scanned record(s)`,
+    [GAP_PROVIDER_IDENTITY]: `${modelRecords} model record(s) carry no provider identity field`,
+    [GAP_PROMPT_CACHE]: `internal lookups: cache.hit ${counts.cache_hit}, cache.miss ${counts.cache_miss}`,
+    [GAP_STORE_COVERAGE]: `${coverage?.degraded?.length ?? 0} degraded entr(ies), ${coverage?.corrupt_lines ?? 0} corrupt line(s)`,
+    [GAP_SCAN_TRUNCATED]: `scan stopped after ${recordsScanned} record(s)`,
+  };
+  const next_actions = gaps.map((gap) => ({ gap, observed: observedFor[gap], action: NEXT_ACTIONS[gap] }));
+
   return {
     report_version: USAGE_REPORT_VERSION,
     verdict,
@@ -258,6 +285,7 @@ export function buildUsageReadiness(records, options = {}) {
     categories,
     internal_cache: { hit: counts.cache_hit, miss: counts.cache_miss, scope: INTERNAL_CACHE_SCOPE },
     gaps,
+    next_actions,
     notes: NOTES.slice(),
     coverage,
   };
@@ -330,7 +358,14 @@ export function renderUsageReadiness(report) {
 
   lines.push('Gaps:');
   if (report.gaps.length === 0) lines.push('  (none)');
-  else for (const gap of report.gaps) lines.push(`  - ${gap}`);
+  else {
+    const byGap = new Map((report.next_actions ?? []).map((entry) => [entry.gap, entry]));
+    for (const gap of report.gaps) {
+      lines.push(`  - ${gap}`);
+      const entry = byGap.get(gap);
+      if (entry) lines.push(`      observed: ${entry.observed}`, `      next: ${entry.action}`);
+    }
+  }
 
   lines.push('Store coverage:');
   lines.push(...renderCoverage(report.coverage));

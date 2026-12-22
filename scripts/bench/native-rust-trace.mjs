@@ -5,6 +5,7 @@
 //   node scripts/bench/native-rust-trace.mjs [--out <file>] [--runs N] [--keep] [--skip-bench]
 import fs from 'node:fs';
 import os from 'node:os';
+import crypto from 'node:crypto';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -17,6 +18,16 @@ const runs = Number(opt('--runs', 7)) || 7;
 const keep = argv.includes('--keep');
 const skipBench = argv.includes('--skip-bench');
 const UNKNOWN = 'UNKNOWN';
+// This run is the canonical producer of everything below; each diagnostic observation carries `producedBy: runId`.
+const self = fileURLToPath(import.meta.url);
+const producer = {
+  script: path.relative(repo, self).split(path.sep).join('/'),
+  scriptSha256: crypto.createHash('sha256').update(fs.readFileSync(self)).digest('hex'),
+  commit: spawnSync('git', ['rev-parse', 'HEAD'], { cwd: repo, encoding: 'utf8' }).stdout?.trim() || UNKNOWN,
+  runId: `native-rust-trace-${crypto.randomUUID()}`,
+  startedAt: new Date().toISOString(),
+};
+const producedBy = producer.runId;
 const exe = process.platform === 'win32' ? 'ukit-native.exe' : 'ukit-native';
 const { prebuildKeyFor } = await import(pathToFileURL(path.join(repo, 'src/native/prebuilds.js')).href);
 const hostKey = prebuildKeyFor();
@@ -107,6 +118,7 @@ for (const [name, fx] of Object.entries(fixtures)) {
   const nb = sh(process.execPath, [buildIndex, '--root', fx.root], { env: { ...process.env, UKIT_NATIVE: '', UKIT_NATIVE_BIN: bin } });
   const stat = (out, k) => Number((new RegExp(`^${k}: (\\d+)`, 'm').exec(out) || [])[1] ?? NaN);
   fixtureReport[name] = {
+    producedBy,
     root: fx.root,
     shape: Object.keys(fx.files),
     cargo: { ...real, cargoLockPresent: lockPresent },
@@ -148,7 +160,7 @@ if (!skipBench) {
       ops[op] = j.error ? { error: j.error }
         : { files: j.files ?? j.js?.files, jsMedianMs: j.js.medianMs, nativeMedianMs: j.native.medianMs, speedup: j.speedup, mismatches: j.mismatches ?? 0 };
     }
-    benchReport.roots[label] = { ops };
+    benchReport.roots[label] = { producedBy, ops };
   }
   benchReport.roots.repo.e2e = e2e(repo, Math.max(3, Math.min(runs, 5)));
   benchReport.roots.mixedFixture.e2e = e2e(fixtures.mixed.root, runs);
@@ -160,7 +172,7 @@ function profile(label, root, env) {
   const dir = fs.mkdtempSync(path.join(tmp, `prof-${label}-`));
   const r = sh(process.execPath, ['--cpu-prof', '--cpu-prof-dir', dir, buildIndex, '--root', root], { env: { ...process.env, ...env } });
   const f = fs.readdirSync(dir).find((n) => n.endsWith('.cpuprofile'));
-  if (!f) return { error: (r.stderr || '').slice(0, 300) };
+  if (!f) return { producedBy, error: (r.stderr || '').slice(0, 300) };
   const p = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
   const byId = new Map(p.nodes.map((n) => [n.id, n]));
   const self = new Map();
@@ -190,7 +202,7 @@ function profile(label, root, env) {
   const frames = [...self].map(([frame, v]) => ({ frame, selfMs: rounded(v.ms, 1), category: v.category })).sort((a, b) => b.selfMs - a.selfMs);
   const busy = frames.filter((x) => x.category !== 'runtime-idle-gc');
   return {
-    root: label, env: Object.keys(env), totalSampledMs: rounded(total, 1),
+    producedBy, root: label, env: Object.keys(env), totalSampledMs: rounded(total, 1),
     categoryShare: Object.fromEntries(Object.entries(cats).map(([k, v]) => [k, rounded(v / total, 3)])),
     topFrames: frames.slice(0, 12), topBusyFrame: busy[0], nativeOpInclusiveMs,
   };
@@ -217,7 +229,7 @@ function coldWall(env) {
   for (let i = 0; i < 3; i += 1) { coldCache(); const t = performance.now(); sh(process.execPath, [buildIndex, '--root', repo], { env: { ...process.env, ...env } }); xs.push(performance.now() - t); }
   return rounded(median(xs), 0);
 }
-const coldBuildWallMs = { runs: 3, jsMedianMs: coldWall({ UKIT_NATIVE: '0' }), nativeMedianMs: coldWall({ UKIT_NATIVE: '', UKIT_NATIVE_BIN: bin }) };
+const coldBuildWallMs = { producedBy, runs: 3, jsMedianMs: coldWall({ UKIT_NATIVE: '0' }), nativeMedianMs: coldWall({ UKIT_NATIVE: '', UKIT_NATIVE_BIN: bin }) };
 coldBuildWallMs.speedup = rounded(coldBuildWallMs.jsMedianMs / coldBuildWallMs.nativeMedianMs);
 const profiledAt = new Date().toISOString();
 
@@ -234,7 +246,7 @@ const jsCold = profiles.jsReferenceCold;
 const [hotOp, hotOpMs] = Object.entries(jsCold.nativeOpInclusiveMs ?? {}).sort((x, y) => y[1] - x[1])[0] ?? [null, 0];
 const residual = profiles.nativeEnabledCold.topBusyFrame;
 const decision = {
-  decidedAt, profiledAt,
+  producedBy, decidedAt, profiledAt,
   // Profile of the JS reference build: the dominant cost, attributed by inclusive time to the native op it belongs to.
   jsReferenceHotSpot: { nativeOp: hotOp ?? UNKNOWN, inclusiveMs: hotOpMs, shareOfSampled: rounded(hotOpMs / jsCold.totalSampledMs, 3), isExistingNativeOp: Boolean(hotOp) },
   // Profile with native enabled: what is left after the existing ops took over.
@@ -256,7 +268,9 @@ for (const [name, f] of Object.entries(fixtureReport)) {
   if (hasMain && rustEntries.length === 0) findings.push({ fixture: name, finding: 'project-intel reports no Rust entry point although the crate has src/main.rs or src/lib.rs (conventional entry points are matched only up to 3 path segments; Cargo [lib]/[[bin]] targets are not parsed)' });
   for (const [t, v] of Object.entries(f.entryPoints.verificationPlan)) if (!v.matchesExpected) findings.push({ fixture: name, target: t, finding: 'verification-plan command differs from the expected cargo command', got: v.commands, expected: v.expected });
 }
+for (const f of findings) f.producedBy = producedBy;
 const evidence = {
+  producer,
   recordedAt: decidedAt,
   requirement: ['V5-16 #500', 'V5-16 #407', 'V5-16 #002', 'V5-16 #018', 'V5-16 #327'],
   platform: { os: process.platform, arch: process.arch, prebuildKey: hostKey, nativeBinary: path.relative(repo, bin), other_targets: UNKNOWN },

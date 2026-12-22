@@ -57,7 +57,8 @@ export function sanitizeRoleFlow(rf) {
     role: f.role, status: f.status === 'run' ? 'run' : 'skip', reason: clip(f.reason, 120), order: Number.isInteger(f.order) ? f.order : null,
     after: (Array.isArray(f.after) ? f.after : []).filter((r) => ROLES.includes(r)),
     ...(f.reordered ? { reordered: clip(f.reordered, 120) } : {}),
-    ...(f.target ? { target: clip(f.target, 40) } : {}),
+    // QC checks the integrated candidate only: a stored flow never redirects it to one worker's output.
+    ...(f.role === 'QC' && f.status === 'run' ? { target: 'integrated-candidate' } : {}),
   }));
   return { v: 1, director: { role: 'Director', owns: ['integration', 'canonical-state'], integratesBefore: 'QC' }, flow, order: flow.filter((f) => f.status === 'run').sort((a, b) => a.order - b.order).map((f) => f.role) };
 }

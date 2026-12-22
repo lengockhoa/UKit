@@ -28,7 +28,7 @@ describe('in-flight dispatch + sol span (V5-19)', () => {
     foldCached(root, MID, 's1');
     const sp = await startSpan(root, 's1', 'probe'); await sp.end('ok'); // any row creates the goal trace
     const tl = buildTimeline({ projectRoot: root, goal: st.goalId });
-    expect(tl.traces[0].pending).toEqual([{ kind: 'dispatch', id: 't1', status: 'pending', label: 'reviewer' }]);
+    expect(tl.traces[0].pending).toEqual([{ kind: 'dispatch', id: 't1', status: 'pending', reason: 'waiting for this dispatch to end', runningMin: expect.any(Number), label: 'reviewer' }]);
     expect(renderTimeline(tl)).toContain('pending dispatch t1 (reviewer)');
   });
   it('runAdvise writes a sol:advise work row and returns the unchanged result', async () => {

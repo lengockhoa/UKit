@@ -54,7 +54,7 @@ describe('V5-19 telemetry scenarios', () => {
     writeRows(root, 's1', [row()]);
     seedGoal(root, { jobs: [['t1', { taskId: 't1', status: 'running', ts: Date.now() - 1000 }], ['t2', { taskId: 't2', status: 'completed', ts: 1 }]] });
     const t = buildTimeline({ projectRoot: root });
-    expect(t.traces[0].pending).toEqual([{ kind: 'job', id: 't1', status: 'pending' }]);
+    expect(t.traces[0].pending).toEqual([{ kind: 'job', id: 't1', status: 'pending', reason: 'waiting for this job to end', runningMin: expect.any(Number) }]);
     expect(renderTimeline(t)).toContain('pending job t1');
   });
 

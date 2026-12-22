@@ -30,13 +30,40 @@ function readPending(projectRoot, goalId, now) {
         for (const [id, x] of Array.isArray(list) ? list : []) {
           const started = Number(x?.startedAt ?? x?.ts ?? 0);
           if (x?.status !== 'running') continue;
-          if (!started || now - started < STALE_RUNNING_MS) out.push({ kind, id: String(id), status: 'pending', ...(kind === 'dispatch' && x?.subagentType ? { label: String(x.subagentType) } : {}) });
+          if (!started || now - started < STALE_RUNNING_MS) out.push({ kind, id: String(id), status: 'pending', reason: `waiting for this ${kind} to end`, runningMin: started ? Math.round((now - started) / 60000) : null, ...(kind === 'dispatch' && x?.subagentType ? { label: String(x.subagentType) } : {}) });
           else stale.push({ kind, id: String(id), status: 'stale', ageMin: Math.round((now - started) / 60000) });
         }
       }
     }
   } catch { /* no mission state */ }
   return { pending: out, stale };
+}
+
+// V5-19 #281: why the task waits, from the mission journal's own delay.start/delay.end events (quota, approval, provider,
+// worktree, resource, verification). A delay with no end event is still open; the note is already redacted at write time.
+function readWaits(projectRoot, missionId, now) {
+  const open = new Map();
+  try {
+    const mid = String(missionId ?? '').replace(/[^A-Za-z0-9_.-]/g, '_');
+    if (!mid) return [];
+    const dir = path.join(String(projectRoot), '.ukit', 'storage', 'mission', mid);
+    const files = fs.readdirSync(dir).filter((f) => /^events(\.\d{4})?\.jsonl$/.test(f));
+    const events = new Map();
+    for (const f of files) {
+      for (const line of fs.readFileSync(path.join(dir, f), 'utf8').split('\n')) {
+        if (!line.includes('"kind":"delay.')) continue;
+        try { const e = JSON.parse(line); if (Number.isFinite(e?.seq) && e.data?.id) events.set(e.id ?? e.seq, e); } catch { /* torn line */ }
+      }
+    }
+    for (const e of [...events.values()].sort((a, b) => a.seq - b.seq)) {
+      if (e.kind === 'delay.start') { if (!open.has(e.data.id)) open.set(e.data.id, e); }
+      else if (e.kind === 'delay.end') open.delete(e.data.id);
+    }
+  } catch { return []; }
+  return [...open.values()].map((e) => ({
+    id: String(e.data.id), reason: String(e.data.reason ?? 'other'), note: String(e.data.note ?? ''),
+    waitingMin: Number.isFinite(e.ts) ? Math.max(0, Math.round((now - e.ts) / 60000)) : null,
+  }));
 }
 
 function readRows(file) {
@@ -118,6 +145,8 @@ export function buildTimeline({ projectRoot, session = null, trace = null, goal 
         totalStepMs: steps.length ? steps.reduce((s, v) => s + v, 0) : null,
       },
       ...(g.goalId ? readPending(projectRoot, g.goalId, now) : { pending: [], stale: [] }),
+      // Waits belong to the whole mission, so they are shown on each of its traces.
+      waits: g.missionId ? readWaits(projectRoot, g.missionId, now) : [],
     };
   }).sort((a, b) => b.endTs - a.endTs);
   return { traces: traces.slice(0, Math.max(1, limit)), tracesTotal: traces.length };
@@ -130,7 +159,8 @@ export function renderTimeline({ traces, tracesTotal }) {
     out.push(`## trace ${t.traceId}${t.goalId ? ` goal=${t.goalId}` : ''}${t.missionId ? ` mission=${t.missionId}` : ''} session=${t.session}`);
     const s = t.summary;
     out.push(`hooks=${s.hooks} failures=${s.failures} step p50=${s.stepP50Ms === null ? 'no_data' : `${s.stepP50Ms}ms`} p95=${s.stepP95Ms === null ? 'no_data' : `${s.stepP95Ms}ms`} total=${s.totalStepMs === null ? 'no_data' : `${s.totalStepMs}ms`}`);
-    for (const p of t.pending ?? []) out.push(`  pending ${p.kind} ${p.id}${p.label ? ` (${p.label})` : ''}`);
+    for (const p of t.pending ?? []) out.push(`  pending ${p.kind} ${p.id}${p.label ? ` (${p.label})` : ''}${p.reason ? ` — ${p.reason}${p.runningMin === null ? '' : `, running ${p.runningMin}min`}` : ''}`);
+    for (const w of t.waits ?? []) out.push(`  waiting ${w.reason} ${w.id}${w.waitingMin === null ? '' : ` for ${w.waitingMin}min`}${w.note ? ` — ${w.note}` : ''}`);
     for (const p of t.stale ?? []) out.push(`  stale ${p.kind} ${p.id} running ${p.ageMin}min with no end receipt — check the host task before any retry`);
     for (const h of t.hooks) {
       const when = h.ts ? new Date(h.ts).toISOString().slice(11, 23) : '??:??';

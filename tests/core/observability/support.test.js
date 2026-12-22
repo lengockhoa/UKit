@@ -742,7 +742,9 @@ describe('TASK-011 — anomaly + crash surfacing in projection', () => {
 
   it('SUMMARY.md carries an anomalies section with detected anomaly lines and crash_count; manifest covers both', async () => {
     const homeDir = fakeHome();
-    const storeRoot = tmp('ukit-store-');
+    // Real layout: <observability>/segments beside <observability>/crashes.
+    const obsRoot = tmp('ukit-store-');
+    const storeRoot = path.join(obsRoot, 'segments');
 
     // Seed the canonical segment store: one clean trace + one retry-storm trace.
     for (const r of [...cleanTrace('trace-ok-seg'), ...retryStormTraceRecords('trace-storm-seg')]) {
@@ -750,9 +752,9 @@ describe('TASK-011 — anomaly + crash surfacing in projection', () => {
       expect(written.ok).toBe(true);
     }
 
-    // Seed two crash reports under the same canonical root.
-    writeCrashFile(storeRoot, 'crash-boot-test-1.json');
-    writeCrashFile(storeRoot, 'crash-boot-test-2.json');
+    // Seed two crash reports beside the segment root, where crash capture writes them.
+    writeCrashFile(obsRoot, 'crash-boot-test-1.json');
+    writeCrashFile(obsRoot, 'crash-boot-test-2.json');
 
     const res = await projectSupport({ root: storeRoot }, enabledOpts(homeDir));
     expect(res.status).toBe('written');

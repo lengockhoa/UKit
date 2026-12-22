@@ -59,6 +59,7 @@ export function describeRelease(ledger) {
     channel: state === 'promoted' || state === 'usable' ? 'latest' : (r('publish-next') ? 'next' : null),
     integrity: st['publish-next']?.integrity ?? null,
     adopted: Boolean(st['publish-next']?.adopted),
+    controller: st['publish-next']?.controller ?? null,
     failed: failed ? { stage: failed[0], reason: failed[1].failed } : null,
   };
 }
@@ -136,6 +137,7 @@ export function formatReleaseReportVi(summary, { candidate = null, updatePath = 
   // Native targets without evidence are named, never reported as verified (infrastructure unavailable != verified).
   if (nativeTargets?.verified?.length) lines.push(`Nền tảng native đã kiểm chứng: ${nativeTargets.verified.join(', ')}`);
   for (const t of nativeTargets?.unverified ?? []) lines.push(`Nền tảng native CHƯA kiểm chứng: ${t.key} (${t.reason})`);
+  if (s.controller) lines.push(`Lượt phát hành khởi tạo: ${s.controller}`);
   if (s.adopted) lines.push('Lưu ý: bản đã có sẵn trên registry và được nhận lại, không phát hành lần hai.');
   if (s.failed) lines.push(`Dừng tại ${s.failed.stage}: ${s.failed.reason}`);
   // Next safe resume trigger: the ledger keeps every receipted step, so re-running the same command continues here.
@@ -157,15 +159,25 @@ export function npmRegistryEnv(env = process.env) {
   return out;
 }
 
-export function runStagedRelease({ pkg, version, npm, ledgerPath, verify, integrity = null, log = () => {}, now = () => new Date().toISOString() }) {
+export function runStagedRelease({ pkg, version, npm, ledgerPath, verify, integrity = null, controller = null, log = () => {}, now = () => new Date().toISOString() }) {
   const ledger = load(ledgerPath, pkg, version);
   const persist = () => save(ledgerPath, ledger);
   // A `failed` mark describes the attempt that stopped; this re-run starts a new attempt, so earlier stops move to
   // `priorFailure` (kept for the record) and only a stop in this run is reported as the current stopping point.
   for (const st of Object.values(ledger.steps ?? {})) if (st?.failed) { st.priorFailure = st.failed; delete st.failed; }
   const done = (s) => ledger.steps[s]?.receipt;
-  const intent = (s, extra = {}) => { ledger.steps[s] = { intent: now(), ...extra }; persist(); };
-  const receipt = (s, extra = {}) => { ledger.steps[s] = { ...ledger.steps[s], receipt: now(), ...extra }; persist(); };
+  // Each operation names the controller (the release run) that started it. A later run that starts the operation again
+  // keeps the earlier attempt; a later run that only finds the operation already landed is recorded as `receiptedBy`
+  // and never replaces the original controller. A ledger written before controllers were recorded stays `null`.
+  const intent = (s, extra = {}) => {
+    const { attempts = [], ...prev } = ledger.steps[s] ?? {};
+    const kept = prev.intent ? [...attempts, prev] : attempts;
+    ledger.steps[s] = { intent: now(), controller, ...extra, ...(kept.length ? { attempts: kept } : {}) }; persist();
+  };
+  const receipt = (s, extra = {}) => {
+    const by = ledger.steps[s]?.controller ?? null;
+    ledger.steps[s] = { ...ledger.steps[s], receipt: now(), ...(controller !== by ? { receiptedBy: controller } : {}), ...extra }; persist();
+  };
   const stop = (s, reason) => { ledger.steps[s] = { ...ledger.steps[s], failed: reason }; persist(); return { ok: false, stage: s, reason, ledger, summary: describeRelease(ledger) }; };
   const onRegistry = () => readVersion(npm, `${pkg}@${version}`) === version;
 

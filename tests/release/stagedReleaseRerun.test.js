@@ -78,3 +78,31 @@ describe('npm registry env for the staged release', () => {
     expect(yarn.npm_config_registry).toBe('https://registry.yarnpkg.com');
   });
 });
+
+describe('V5-11 #212 each release operation keeps the controller that started it', () => {
+  const runAs = (controller, npm, ledgerPath) => runStagedRelease({ pkg: PKG, version: V, npm, ledgerPath, controller, verify: () => ({ ok: true }) });
+
+  it('a second controller finishing the release never becomes the publisher', () => {
+    const { s, npm: real } = laggingRegistry(0);
+    // The upload lands but run-A dies before it can record the receipt.
+    let lost = true;
+    const npm = (args) => { const r = real(args); if (args[0] === 'publish' && lost) { lost = false; throw new Error('controller died'); } return r; };
+    const f = ledgerFile();
+    expect(() => runAs('run-A', npm, f)).toThrow('controller died');
+    const second = runAs('run-B', npm, f);
+    expect(second.ok).toBe(true);
+    expect(s.publishes).toBe(1);
+    const { steps } = JSON.parse(fs.readFileSync(f, 'utf8'));
+    expect(steps['publish-next']).toMatchObject({ controller: 'run-A', receiptedBy: 'run-B' });
+    expect(second.summary.controller).toBe('run-A');
+    expect(formatReleaseReportVi(second.summary)).toContain('Lượt phát hành khởi tạo: run-A');
+  });
+
+  it('a run without a controller stays unattributed', () => {
+    const f = ledgerFile();
+    const r = run(laggingRegistry(0).npm, f);
+    expect(r.ok).toBe(true);
+    expect(r.summary.controller).toBeNull();
+    expect(formatReleaseReportVi(r.summary)).not.toContain('Lượt phát hành khởi tạo');
+  });
+});

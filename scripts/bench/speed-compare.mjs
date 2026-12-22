@@ -1,7 +1,7 @@
 // V5-12 baseline/candidate comparison rules + the V5-11:040 resource/repeated-work claim gates.
 // Pure, no I/O, no network, no relative imports (loads standalone from the packed npm layout).
 // A comparison is only made between runs whose workload, checks, authorizations, release criteria,
-// host and configuration match; every number comes from a recorded observation (operationRef);
+// host, configuration and observation kind (live vs controlled replay) match; every number comes from a recorded observation (operationRef);
 // anything missing stays UNKNOWN, never 0 or an estimate.
 const need = (cond, msg) => { if (!cond) throw new Error(msg); };
 const nonEmpty = (v) => typeof v === 'string' && v.trim() !== '';
@@ -23,10 +23,12 @@ export function validateWorkload(w) {
 }
 
 export const CACHE_STATES = ['cold', 'warm'];
+// How the numbers were obtained: a live run of the real operation, or a controlled replay of recorded inputs.
+export const OBSERVATION_KINDS = ['live', 'controlled-replay'];
 
 // One baseline (or candidate) run record: selected checks, accepted evidence and candidate
 // provenance (commit + sha256 fingerprint) mandatory; cache state named so cold/warm never mix.
-export function baselineRecord({ workload, selectedChecks, acceptedEvidence, provenance, cacheState, host, config, authorizations = [], releaseCriteria = [], samplesMs = [], operationRef } = {}) {
+export function baselineRecord({ workload, selectedChecks, acceptedEvidence, provenance, cacheState, host, config, authorizations = [], releaseCriteria = [], samplesMs = [], operationRef, observation } = {}) {
   validateWorkload(workload);
   need(Array.isArray(selectedChecks) && selectedChecks.length > 0 && selectedChecks.every(nonEmpty), 'selected checks required');
   need(Array.isArray(acceptedEvidence) && acceptedEvidence.length > 0 && acceptedEvidence.every((e) => nonEmpty(e?.check) && nonEmpty(e?.ref)), 'accepted evidence required (check + ref)');
@@ -36,11 +38,12 @@ export function baselineRecord({ workload, selectedChecks, acceptedEvidence, pro
   need(CACHE_STATES.includes(cacheState), `cache state must be one of ${CACHE_STATES.join('|')}`);
   need(nonEmpty(operationRef), 'operationRef (the observed operation) required');
   need(Array.isArray(samplesMs) && samplesMs.every((x) => Number.isFinite(x) && x >= 0), 'samples must be non-negative numbers');
+  need(observation === undefined || OBSERVATION_KINDS.includes(observation), `observation must be one of ${OBSERVATION_KINDS.join('|')}`);
   return {
     workload: { ...workload }, selectedChecks: [...selectedChecks], acceptedEvidence: acceptedEvidence.map((e) => ({ ...e })),
     provenance: { commit: provenance.commit, candidate: provenance.candidate }, cacheState,
     host: host ?? UNKNOWN, config: config ?? UNKNOWN, authorizations: [...authorizations], releaseCriteria: [...releaseCriteria],
-    samplesMs: [...samplesMs], operationRef,
+    samplesMs: [...samplesMs], operationRef, observation: observation ?? UNKNOWN,
   };
 }
 
@@ -76,6 +79,8 @@ export function fairComparison(baseline, candidate) {
   if (stable(baseline.host) !== stable(candidate.host)) reasons.push('host differs');
   if (stable(baseline.config) !== stable(candidate.config)) reasons.push('configuration differs');
   if (baseline.cacheState !== candidate.cacheState) reasons.push(`cache state differs (${baseline.cacheState} vs ${candidate.cacheState})`);
+  const [bo, co] = [baseline.observation ?? UNKNOWN, candidate.observation ?? UNKNOWN];
+  if (bo !== co) reasons.push(`observation differs (${bo} vs ${co})`);
   return { fair: reasons.length === 0, reasons };
 }
 
@@ -90,7 +95,7 @@ export function compareRuns(baseline, candidate) {
   const b = variability(baseline.samplesMs); const c = variability(candidate.samplesMs);
   if (b.median === UNKNOWN || c.median === UNKNOWN) return { verdict: 'unmeasured', reasons: ['missing timing samples'], baselineMs: b.median, candidateMs: c.median };
   const deltaPct = Math.round(((c.median - b.median) / b.median) * 1000) / 10;
-  return { verdict: c.median < b.median ? 'faster' : c.median > b.median ? 'slower' : 'equal', deltaPct, baselineMs: b.median, candidateMs: c.median, baselineRef: baseline.operationRef, candidateRef: candidate.operationRef, reasons: [] };
+  return { verdict: c.median < b.median ? 'faster' : c.median > b.median ? 'slower' : 'equal', deltaPct, baselineMs: b.median, candidateMs: c.median, baselineRef: baseline.operationRef, candidateRef: candidate.operationRef, observation: baseline.observation ?? UNKNOWN, reasons: [] };
 }
 
 // A re-run must use the same host and configuration and reproduce within tolerance.

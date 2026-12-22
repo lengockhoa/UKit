@@ -26,6 +26,7 @@ import {
   observabilityRoot,
   segmentsRoot,
 } from '../../../src/core/observability/emit/lifecycle.js';
+import { readCrashReports, registerCrashCapture } from '../../../src/core/observability/emit/crash.js';
 import { appendRecord } from '../../../src/core/observability/segments/retention.js';
 import { SCHEMA_VERSION } from '../../../src/core/observability/schema/constants.js';
 import { REDACTION_VERSION } from '../../../src/core/observability/privacy/allowlist.js';
@@ -98,11 +99,11 @@ function rec(overrides = {}) {
 
 // One active segment with two canonical records; appendRecord's resolveRoot
 // requires the PARENT dir to exist (same constraint as the CLI seed).
-function seedSegments(projectRoot) {
+async function seedSegments(projectRoot) {
   fs.mkdirSync(observabilityRoot(projectRoot), { recursive: true });
   const root = segmentsRoot(projectRoot);
-  appendRecord(root, rec());
-  appendRecord(root, rec());
+  await appendRecord(root, rec());
+  await appendRecord(root, rec());
 }
 
 const CANARY = { observability: { stage: 'canary' } };
@@ -122,7 +123,7 @@ describe('maybeRefreshSupport — interval gate + stamp (DF2-FR12)', () => {
   it('first refresh projects the segments and stamps last-projection.json', async () => {
     const projectRoot = tmp();
     const homeDir = fakeHome();
-    seedSegments(projectRoot);
+    await seedSegments(projectRoot);
 
     const res = await maybeRefreshSupport(scheduleOpts(projectRoot, homeDir, { now: 1_000_000 }));
 
@@ -139,7 +140,7 @@ describe('maybeRefreshSupport — interval gate + stamp (DF2-FR12)', () => {
   it('a second refresh inside 15min is skipped with reason min_interval', async () => {
     const projectRoot = tmp();
     const homeDir = fakeHome();
-    seedSegments(projectRoot);
+    await seedSegments(projectRoot);
 
     const t0 = 1_000_000;
     const first = await maybeRefreshSupport(scheduleOpts(projectRoot, homeDir, { now: t0 }));
@@ -160,10 +161,11 @@ describe('maybeRefreshSupport — interval gate + stamp (DF2-FR12)', () => {
   it('a refresh at/after the floor projects again and re-stamps', async () => {
     const projectRoot = tmp();
     const homeDir = fakeHome();
-    seedSegments(projectRoot);
+    await seedSegments(projectRoot);
 
     const t0 = 1_000_000;
     await maybeRefreshSupport(scheduleOpts(projectRoot, homeDir, { now: t0 }));
+    await appendRecord(segmentsRoot(projectRoot), rec());
     const res = await maybeRefreshSupport(
       scheduleOpts(projectRoot, homeDir, { now: t0 + MIN_PROJECTION_INTERVAL_MS }),
     );
@@ -172,10 +174,59 @@ describe('maybeRefreshSupport — interval gate + stamp (DF2-FR12)', () => {
     expect(stamp.projected_at).toBe(t0 + MIN_PROJECTION_INTERVAL_MS);
   });
 
+  // V5-19 #158: the same completed projection is not repeated while its evidence is the same.
+  it('unchanged evidence reuses the view; a new record, a crash, a lost view or the age cap rebuilds it', async () => {
+    const projectRoot = tmp();
+    const homeDir = fakeHome();
+    await seedSegments(projectRoot);
+    const step = MIN_PROJECTION_INTERVAL_MS;
+    let now = 1_000_000;
+    const run = () => maybeRefreshSupport(scheduleOpts(projectRoot, homeDir, { now }));
+    const supportRoot = supportDirOf(homeDir);
+    const manifestPath = () => path.join(supportRoot, fs.readdirSync(supportRoot).find((n) => n.startsWith('proj-')), 'manifest.json');
+
+    expect((await run()).status).toBe('refreshed');
+    const before = fs.readFileSync(manifestPath(), 'utf8');
+    now += step;
+    expect(await run()).toEqual({ status: 'skipped', reason: 'evidence_unchanged' });
+    expect(fs.readFileSync(manifestPath(), 'utf8')).toBe(before);
+    expect(JSON.parse(fs.readFileSync(stampPathOf(projectRoot), 'utf8'))).toMatchObject({ projected_at: 1_000_000, confirmed_at: now });
+
+    await appendRecord(segmentsRoot(projectRoot), rec());
+    now += step;
+    expect((await run()).status).toBe('refreshed');
+
+    const crashes = path.join(observabilityRoot(projectRoot), 'crashes');
+    fs.mkdirSync(crashes, { recursive: true });
+    fs.writeFileSync(path.join(crashes, 'crash-b-1.json'), '{}');
+    now += step;
+    expect((await run()).status).toBe('refreshed');
+
+    fs.rmSync(path.dirname(manifestPath()), { recursive: true });
+    now += step;
+    expect((await run()).status).toBe('refreshed');
+
+    now += 24 * 60 * 60_000;
+    expect((await run()).status).toBe('refreshed');
+  });
+
+  it('a real crash report is counted in the projected view', async () => {
+    const projectRoot = tmp();
+    const homeDir = fakeHome();
+    await seedSegments(projectRoot);
+    const capture = registerCrashCapture({ root: observabilityRoot(projectRoot), writerId: 'w', bootId: 'b' });
+    try { capture._onError(new Error('boom'), 'uncaught_exception'); } finally { capture.dispose(); }
+    const written = readCrashReports(observabilityRoot(projectRoot)).crashes.length;
+    expect(written).toBe(1);
+    await maybeRefreshSupport(scheduleOpts(projectRoot, homeDir, { now: Date.now() }));
+    const dir = path.join(supportDirOf(homeDir), fs.readdirSync(supportDirOf(homeDir)).find((n) => n.startsWith('proj-')));
+    expect(fs.readFileSync(path.join(dir, 'SUMMARY.md'), 'utf8')).toContain('crash_count: 1');
+  });
+
   it('config min_interval_ms lengthens the gate but cannot shrink below the floor', async () => {
     const projectRoot = tmp();
     const homeDir = fakeHome();
-    seedSegments(projectRoot);
+    await seedSegments(projectRoot);
     const config = {
       observability: {
         stage: 'canary',
@@ -190,6 +241,7 @@ describe('maybeRefreshSupport — interval gate + stamp (DF2-FR12)', () => {
     );
     expect(tooSoon.status).toBe('skipped');
     expect(tooSoon.reason).toBe('min_interval');
+    await appendRecord(segmentsRoot(projectRoot), rec());
     const ok = await maybeRefreshSupport(
       scheduleOpts(projectRoot, homeDir, { config, now: t0 + 60 * 60_000 }),
     );
@@ -199,7 +251,7 @@ describe('maybeRefreshSupport — interval gate + stamp (DF2-FR12)', () => {
   it('a corrupt stamp is treated as absent — refresh once, never a crash-loop', async () => {
     const projectRoot = tmp();
     const homeDir = fakeHome();
-    seedSegments(projectRoot);
+    await seedSegments(projectRoot);
     const stampPath = stampPathOf(projectRoot);
     fs.writeFileSync(stampPath, '{ not json !!!');
 
@@ -212,7 +264,7 @@ describe('maybeRefreshSupport — interval gate + stamp (DF2-FR12)', () => {
   it('projector seam below canary → skipped/stage_off, nothing is written', async () => {
     const projectRoot = tmp();
     const homeDir = fakeHome();
-    seedSegments(projectRoot);
+    await seedSegments(projectRoot);
     const config = { observability: { stage: 'shadow' } };
 
     const res = await maybeRefreshSupport(scheduleOpts(projectRoot, homeDir, { config }));
@@ -225,7 +277,7 @@ describe('maybeRefreshSupport — interval gate + stamp (DF2-FR12)', () => {
   it('missing Documents → skipped with a typed documents_* reason', async () => {
     const projectRoot = tmp();
     const homeDir = fakeHome({ documents: false });
-    seedSegments(projectRoot);
+    await seedSegments(projectRoot);
 
     const res = await maybeRefreshSupport(scheduleOpts(projectRoot, homeDir));
     expect(res.status).toBe('skipped');

@@ -136,7 +136,9 @@ async function readProjectionStampAt(stampPath) {
   try {
     const parsed = JSON.parse(await fs.readFile(stampPath, 'utf8'));
     const at = parsed && typeof parsed === 'object' ? parsed.projected_at : undefined;
-    return Number.isFinite(at) ? at : null;
+    if (!Number.isFinite(at)) return null;
+    // `confirmed_at`: the scheduler checked again and reused this view because the evidence had not changed.
+    return { at, currentAt: Number.isFinite(parsed.confirmed_at) ? Math.max(at, parsed.confirmed_at) : at };
   } catch {
     return null;
   }
@@ -199,10 +201,10 @@ async function inspectFlightRecorderDisk({ projectRoot, config }) {
     }
   }
 
-  const stampAt = await readProjectionStampAt(lastProjectionStampPath(projectRoot));
-  if (stampAt !== null) {
-    const lagMs = Math.max(0, Date.now() - stampAt);
-    fr.lastProjection = { projectedAt: stampAt, lagMs };
+  const stamp = await readProjectionStampAt(lastProjectionStampPath(projectRoot));
+  if (stamp !== null) {
+    const lagMs = Math.max(0, Date.now() - stamp.currentAt);
+    fr.lastProjection = { projectedAt: stamp.at, lagMs };
     if ((seams?.projector ?? 'off') !== 'off' && lagMs > MIN_PROJECTION_INTERVAL_MS) {
       fr.faults.push({
         severity: 'warn',

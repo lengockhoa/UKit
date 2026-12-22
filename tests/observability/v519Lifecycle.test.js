@@ -49,8 +49,8 @@ describe('V5-19 correlation', () => {
     });
     const t = buildTimeline({ projectRoot: root });
     expect(t.traces[0].pending).toEqual([
-      { kind: 'job', id: 'j1', status: 'pending' },
-      { kind: 'dispatch', id: 'd1', status: 'pending', label: 'code-reviewer' },
+      { kind: 'job', id: 'j1', status: 'pending', reason: 'waiting for this job to end', runningMin: expect.any(Number) },
+      { kind: 'dispatch', id: 'd1', status: 'pending', reason: 'waiting for this dispatch to end', runningMin: expect.any(Number), label: 'code-reviewer' },
     ]);
     expect(renderTimeline(t)).toContain('pending dispatch d1 (code-reviewer)');
     expect(JSON.stringify(t)).not.toContain('jx');

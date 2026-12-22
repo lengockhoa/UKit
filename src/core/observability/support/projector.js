@@ -439,10 +439,10 @@ export async function projectSupport(snapshot = {}, options = {}) {
     store: null,
   };
 
-  // Crash reports live beside the canonical segment root; when the
+  // Crash reports live beside the canonical segment root (<observability>/crashes); when the
   // snapshot is record-array-only the crash state is honestly unknown.
   if (typeof snap.root === 'string' && snap.root.length > 0) {
-    const crashRead = readCrashReports(snap.root);
+    const crashRead = readCrashReports(path.dirname(path.resolve(snap.root)));
     if (crashRead.ok) coverage.crash_count = crashRead.crashes.length;
   }
 
