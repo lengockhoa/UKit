@@ -6,7 +6,7 @@
 // runs), and names a command puts directly in a temp folder are recorded before the command runs.
 //   turn end      entries nobody touched for `idleMinutes` (the session may still need the rest)
 //   session end   the whole root
-//   any session   roots left by sessions that were killed, and every other entry of the temp folder, whoever made it,
+//   any session   roots left by sessions that were killed, and every other entry of the OS temp folder, whoever made it,
 //                 that nobody touched for `anyIdleHours` (owner request 2026-12-22)
 // Kept: whatever a live process has open, runs in, or names in its command line; names carrying a live process id; folders the hosts and the OS manage;
 // other users' files; mounted volumes; linked git worktrees. A git repository waits 10 days: it may hold unsaved work.
@@ -31,6 +31,30 @@ const OUTSIDE = [[/^(?:ukit-(?!safe-patch-lock)|uve-req-|yarn--\d{13}-0\.\d+$)/,
 function vitestLeftover(p) {
   if (!/^[\w-]{21}$/.test(path.basename(p))) return false;
   try { const kids = fs.readdirSync(p); return kids.length > 0 && kids.every((k) => /^(?:ssr|client|web)$/.test(k)); } catch { return false; }
+}
+const linkedWorktree = (p) => { try { return fs.lstatSync(path.join(p, '.git')).isFile(); } catch { return false; } };
+/** Does this `.git` file belong to a repository outside the temp folders that still exists? Unreadable counts as yes. */
+function outsideRepo(gitFile, bases) {
+  try { const to = /^gitdir: (.+)/.exec(fs.readFileSync(gitFile, 'utf8'))?.[1].trim(); if (!to) return false; const g = real(path.resolve(path.dirname(gitFile), to)); return Boolean(g) && !bases.some((b) => inside(g, b)); } catch { return true; }
+}
+/** Linux: a bind mount has the device of its folder, only this list shows it. */
+function mountPoints() {
+  try { return fs.readFileSync('/proc/self/mountinfo', 'utf8').split('\n').map((l) => (l.split(' ')[4] ?? '').replace(/\\(\d{3})/g, (_, o) => String.fromCharCode(Number.parseInt(o, 8)))).filter(Boolean); } catch { return []; }
+}
+/** 'keep': a mounted volume or a linked worktree of an outside repository is in the tree. 'clone': a repository with a remote is. */
+export function holds(p, base, bases = [base], mounts = mountPoints()) {
+  if (mounts.some((m) => m === p || inside(m, p))) return 'keep';
+  let found = null; const dev = fs.lstatSync(base).dev; const todo = [p];
+  while (todo.length) {
+    const f = todo.pop(); let s; try { s = fs.lstatSync(f); } catch { continue; }
+    if (s.dev !== dev) return 'keep';
+    if (path.basename(f) === '.git') {
+      if (s.isFile() && outsideRepo(f, bases)) return 'keep';
+      if (s.isDirectory()) { try { if (/^\s*\[remote /m.test(fs.readFileSync(path.join(f, 'config'), 'utf8'))) found = 'clone'; } catch { /* no config: not a clone */ } }
+    }
+    if (s.isDirectory()) { try { for (const n of fs.readdirSync(f)) todo.push(path.join(f, n)); } catch { /* unreadable: same device */ } }
+  }
+  return found;
 }
 const knownIdle = (p) => OUTSIDE.find(([re]) => re.test(path.basename(p)))?.[1] ?? (vitestLeftover(p) ? 24 * 60 * MIN : null);
 const DAY = 24 * 60 * MIN;
@@ -63,6 +87,22 @@ export function tmpBases(env = process.env) {
   const list = [own, ...(WIN || env.UKIT_TMP_ONLY === '1' ? [] : ['/tmp'])].map((p) => real(p) ?? real(outer(p))).filter(Boolean).map(outer);
   return [...new Set(list)].filter((p) => p !== path.parse(p).root);
 }
+
+/**
+ * Is this the temp folder the OS itself hands out? TMPDIR may point anywhere, even at a home or project directory; there
+ * only names known to be leftovers may go, never "whatever is old".
+ */
+export function isOsTemp(base, platform = process.platform, env = process.env) {
+  if (platform === 'win32') {
+    const p = base.replaceAll('/', '\\').replace(/\\+$/, '').toLowerCase(); const sys = (env.SystemRoot ?? env.SYSTEMROOT ?? 'C:\\Windows').toLowerCase();
+    return /^[a-z]:\\users\\[^\\]+\\appdata\\local\\temp(?:\\\d+)?$/.test(p) || p === `${sys}\\temp`;
+  }
+  if (platform === 'darwin') return base === '/private/tmp' || /^\/private\/var\/folders\/[^/]+\/[^/]+\/T$/.test(base);
+  return base === '/tmp';
+}
+
+/** A custom TMPDIR counts as a temp folder only when it is called one; elsewhere just session roots are touched. */
+export const isTempFolder = (base, env = process.env) => isOsTemp(base, process.platform, env) || (/^(?:t|te?mp\d*|.+[-_.]te?mp)$/i.test(path.basename(base)) && base !== real(os.homedir()) && !fs.existsSync(path.join(base, '.git')));
 
 /** Short on purpose: a unix socket path below it must stay under 104 bytes on macOS. */
 export const rootName = (sid) => `uk-${crypto.createHash('sha256').update(String(sid)).digest('hex').slice(0, 8)}`;
@@ -144,14 +184,15 @@ function strayDue(p, ms, now, bases) {
   let top; try { top = fs.lstatSync(p); } catch { return false; }
   if (!WIN && top.uid !== process.getuid()) return false;
   if (!top.isDirectory() && !top.isFile() && !top.isSymbolicLink() && !top.isSocket()) return false;
+  let dev; try { dev = fs.lstatSync(path.dirname(p)).dev; } catch { return false; }
   let need = ms; let data = false; let newest = 0; const todo = [p];
   while (todo.length) {
     const f = todo.pop(); let s;
     try { s = fs.lstatSync(f); } catch { continue; }
-    if (s.dev !== top.dev) return false;
+    if (s.dev !== dev) return false;
     if (path.basename(f) === '.git') {
       need = Math.max(need, REPO_IDLE_MS);
-      if (s.isFile()) { let to = ''; try { to = /^gitdir: (.+)/.exec(fs.readFileSync(f, 'utf8'))?.[1].trim() ?? ''; } catch { return false; } const g = real(path.resolve(path.dirname(f), to)); if (g && !bases.some((b) => inside(g, b))) return false; }
+      if (s.isFile() && outsideRepo(f, bases)) return false;
     }
     if (s.isFile() && s.size) data = true;
     newest = Math.max(newest, s.mtimeMs, s.ctimeMs, s.isFile() ? s.atimeMs : 0); if (newest > now - need) return false;
@@ -166,8 +207,9 @@ function strayDue(p, ms, now, bases) {
   return newest <= now - need;
 }
 
-const run = (cmd, args, timeout) => new Promise((resolve) => {
-  try { execFile(cmd, args, { timeout, maxBuffer: 256 << 20, windowsHide: true }, (e, out) => resolve(out || null)); } catch { resolve(null); }
+/** Null when the output is missing or cut short (timeout, too long); an exit code alone is fine, lsof ends with 1. */
+export const run = (cmd, args, timeout) => new Promise((resolve) => {
+  try { execFile(cmd, args, { timeout, maxBuffer: 256 << 20, windowsHide: true }, (e, out) => resolve(e && (e.killed || e.signal || typeof e.code === 'string') ? null : out || null)); } catch { resolve(null); }
 });
 
 const notCleaner = (line) => !line.includes('tmp-clean.mjs'); // this script and the shell that runs it name what they delete
@@ -195,7 +237,7 @@ export async function processUse() {
     run('lsof', ['-w', '-n', '-P', ...(process.getuid() ? ['-u', String(process.getuid())] : []), '-F', 'n'], 60_000),
   ]);
   const others = (cmd ?? '').split('\n').filter((l) => Number.parseInt(l, 10) !== process.pid && notCleaner(l)).join('\n');
-  return { known: Boolean(cmd && files), text: `${others}\n${files ?? ''}`, env: env ?? '' };
+  return { known: Boolean(cmd && files), stray: Boolean(env), text: `${others}\n${files ?? ''}`, env: env ?? '' };
 }
 
 /** Both spellings: /private/tmp/x and /tmp/x, /private/var and /var. */
@@ -214,16 +256,17 @@ function remove(p, base) {
   const s = fs.lstatSync(p);
   if (!WIN && s.uid !== process.getuid()) return false;
   const bin = path.join(base, `${TRASH}${crypto.randomBytes(6).toString('hex')}`);
-  try { fs.renameSync(p, bin); } catch (e) { if (e.code === 'ENOENT') return false; if (WIN) throw e; removeTree(p); return true; }
+  try { fs.renameSync(p, bin); } catch (e) { if (e.code === 'ENOENT') return false; if (WIN || !['EACCES', 'EPERM'].includes(e.code)) throw e; removeTree(p); return true; } // EBUSY, EXDEV: a mount
   removeTree(bin); return true;
 }
 
 /**
  * @param end   session id whose root goes completely
  * @param skip  session id whose root is left alone (its background work still runs)
+ * @param osTemp  may entries of unknown origin go from this folder?
  */
-export async function clean({ env = process.env, idleMinutes = DEFAULTS.idleMinutes, anyIdleHours = DEFAULTS.anyIdleHours, end = null, skip = null, now = Date.now(), use = null, sweep = true, projectRoot = null } = {}) {
-  const res = { at: new Date(now).toISOString(), removed: [], inUse: [], failed: [] };
+export async function clean({ env = process.env, idleMinutes = DEFAULTS.idleMinutes, anyIdleHours = DEFAULTS.anyIdleHours, end = null, skip = null, now = Date.now(), use = null, sweep = true, projectRoot = null, osTemp = isOsTemp } = {}) {
+  const res = { at: new Date(now).toISOString(), removed: [], inUse: [], kept: [], failed: [] };
   const bases = tmpBases(env); const idleMs = idleMinutes * MIN;
   const jobs = []; // {p, base, idle, pinnedBy, own}
   for (const base of bases) {
@@ -240,8 +283,8 @@ export async function clean({ env = process.env, idleMinutes = DEFAULTS.idleMinu
         jobs.push({ root: p, base, idle: whole ? 0 : PINNED_MS });
       } else if (n.startsWith(TRASH) && ownDir(p)) jobs.push({ p, base, idle: 10 * MIN });
       else if (!sweep || (projectRoot && (projectRoot === p || inside(projectRoot, p)))) continue;
-      else if (knownIdle(p)) jobs.push({ p, base, idle: knownIdle(p) });
-      else if (anyIdleHours && !managed(p)) jobs.push({ p, base, stray: anyIdleHours * 60 * MIN });
+      else if (isTempFolder(base, env) && knownIdle(p)) jobs.push({ p, base, idle: knownIdle(p) });
+      else if (anyIdleHours && osTemp(base) && !managed(p)) jobs.push({ p, base, stray: anyIdleHours * 60 * MIN });
     }
   }
   const due = jobs.filter((j) => { if (j.root) return true; if (j.stray) return strayDue(j.p, j.stray, now, bases); j.touched = lastTouched(j.p, now - j.idle); return j.idle === 0 || j.touched <= now - j.idle; });
@@ -263,6 +306,8 @@ export async function clean({ env = process.env, idleMinutes = DEFAULTS.idleMinu
       if (!live.known || (j.stray && live.stray === false) || pinned || shim || mentions(live.text, target) || (!j.pinnedBy && namesLivePid(target))) { res.inUse.push(target); continue; }
       // somebody may have started using it since it was looked at
       if (j.idle !== 0 && !(j.stray ? strayDue(target, j.stray, now, bases) : lastTouched(target, now - j.idle) <= now - j.idle)) { res.inUse.push(target); continue; }
+      const h = holds(target, j.base, bases);
+      if (h === 'keep' || (h === 'clone' && j.idle && lastTouched(target, now - REPO_IDLE_MS) > now - REPO_IDLE_MS)) { res.kept.push(target); continue; }
       if (remove(target, j.base)) res.removed.push(target);
     } catch (e) { if (e.code !== 'ENOENT') res.failed.push({ path: target, error: e.code ?? String(e) }); }
   }
@@ -288,9 +333,9 @@ export function isTempGarbage(target, { env = process.env, projectRoot = null } 
   const parent = real(path.dirname(target)); if (!parent) return false;
   const p = path.join(parent, path.basename(target)); const base = bases.find((b) => inside(p, b)); if (!base) return false;
   const [top, ...rest] = path.relative(base, p).split(path.sep); const glob = target.search(/[*?[]/);
-  if (hostOwned(top)) return false;
-  try { if (fs.lstatSync(p).isSymbolicLink()) return false; } catch { /* absent, or a glob */ }
-  try { if (fs.lstatSync(path.join(p, '.git')).isFile()) return false; } catch { /* not a linked worktree: that one goes with `git worktree remove` */ }
+  if (hostOwned(top) || !(isTempFolder(base, env) || ROOT_RE.test(top))) return false;
+  try { const s = fs.lstatSync(p); if (s.isSymbolicLink() || s.dev !== fs.lstatSync(base).dev) return false; } catch { /* absent, or a glob */ }
+  if (linkedWorktree(p)) return false; // that one goes with `git worktree remove`
   if (glob >= 0) { // only in the last part; directly in the temp folder only after a literal start no host folder shares
     if (/[*?[]/.test(path.dirname(target))) return false;
     if (!rest.length) { const lit = top.slice(0, top.search(/[*?[]/)); if (lit.length < 3 || fs.readdirSync(base).some((n) => n.startsWith(lit) && hostOwned(n))) return false; }
@@ -322,7 +367,8 @@ async function main(argv) {
     for (const t of argv.slice(1)) {
       const p = path.resolve(t);
       if (!isTempGarbage(p, { projectRoot })) { console.log(`kept ${t}: not a removable temp-folder path`); bad += 1; } else if (!fs.existsSync(p)) console.log(`gone ${t}`);
-      else if (!use.known || mentions(use.text, real(p) ?? p)) { console.log(`kept ${t}: a running process uses it`); bad += 1; } else { remove(p, path.dirname(p)); console.log(`removed ${t}`); }
+      else if (!use.known || mentions(use.text, real(p) ?? p)) { console.log(`kept ${t}: a running process uses it`); bad += 1; }
+      else if (holds(real(p) ?? p, path.dirname(real(p) ?? p), tmpBases()) === 'keep') { console.log(`kept ${t}: it holds a mounted volume or a linked git worktree`); bad += 1; } else { remove(p, path.dirname(p)); console.log(`removed ${t}`); }
     }
     return bad ? 1 : 0;
   }
@@ -330,12 +376,13 @@ async function main(argv) {
     setTimeout(() => process.exit(1), 10 * MIN).unref(); // never linger; the next pass finishes the rest
     const res = await clean({ idleMinutes: opt('--idle') === null ? cfg.idleMinutes : Math.max(0, Number(opt('--idle')) || 0), anyIdleHours: opt('--any') === null ? cfg.anyIdleHours : Math.max(0, Number(opt('--any')) || 0), end: opt('--end'), skip: opt('--skip'), sweep: !argv.includes('--only-end'), projectRoot: real(projectRoot) });
     if (fs.existsSync(path.dirname(stateFile(projectRoot)))) fs.writeFileSync(stateFile(projectRoot), `${JSON.stringify({ at: res.at, removed: res.removed.length, inUse: res.inUse.slice(0, 50), failed: res.failed.slice(0, 50) })}\n`);
-    console.log(`tmp-clean: removed ${res.removed.length}, in use ${res.inUse.length}, failed ${res.failed.length}`);
+    console.log(`tmp-clean: removed ${res.removed.length}, in use ${res.inUse.length}, kept ${res.kept.length}, failed ${res.failed.length}`);
+    for (const p of res.kept) console.log(`  kept ${p}: holds a mounted volume, a linked git worktree or a recent clone`);
     for (const f of res.failed) console.log(`  failed ${f.path}: ${f.error}`);
     return res.failed.length ? 1 : 0;
   }
   if (!argv.length || argv[0] === 'status') {
-    const rows = tmpBases().map((b) => { const n = fs.readdirSync(b); return { folder: b, entries: n.length, sessions: n.filter((x) => ROOT_RE.test(x)).length, leftovers: n.filter((x) => knownIdle(path.join(b, x)) || x.startsWith(TRASH)).length, idleOthers: n.filter((x) => !ROOT_RE.test(x) && !managed(path.join(b, x)) && !knownIdle(path.join(b, x)) && strayDue(path.join(b, x), (cfg.anyIdleHours || DEFAULTS.anyIdleHours) * 60 * MIN, Date.now(), [b])).length }; });
+    const rows = tmpBases().map((b) => { const n = fs.readdirSync(b); return { folder: b, entries: n.length, sessions: n.filter((x) => ROOT_RE.test(x)).length, leftovers: n.filter((x) => knownIdle(path.join(b, x)) || x.startsWith(TRASH)).length, idleOthers: n.filter((x) => isOsTemp(b) && !ROOT_RE.test(x) && !managed(path.join(b, x)) && !knownIdle(path.join(b, x)) && strayDue(path.join(b, x), (cfg.anyIdleHours || DEFAULTS.anyIdleHours) * 60 * MIN, Date.now(), [b])).length }; });
     let last = null; try { last = JSON.parse(fs.readFileSync(stateFile(projectRoot), 'utf8')); } catch { /* none yet */ }
     console.log(JSON.stringify({ config: cfg, folders: rows, last }, null, 1)); return 0;
   }

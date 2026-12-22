@@ -283,9 +283,10 @@ Internals: `src/core/permissionPolicy.js` compiles the semantic policy (preceden
 - **Temp folder hygiene (`tmp-clean`).** Every session gets its own temp root `<os tmp>/uk-<8 hex>` (Claude Code: env file;
   omp: process environment; subagents inherit it). Session end deletes the root; turn end and session start sweep what nobody
   used for `tmpCleanup.idleMinutes` (default 180), including roots of killed sessions, `ukit-*` and yarn's `yarn--*` shims.
-  Every other entry of the temp folder, whoever made it, goes after `tmpCleanup.anyIdleHours` (default 24, 0 = off) without
+  Every other entry of the OS temp folder (not of a custom `TMPDIR`), whoever made it, goes after `tmpCleanup.anyIdleHours` (default 24, 0 = off) without
   use; empty ones after 3 days, git repositories after 10. Kept: what a live process has open, runs in or names, names with a live pid, host and OS
-  folders, other users' files, mounts, worktrees of a repository outside the temp folder.
+  folders, other users' files, mounts, worktrees of a repository outside the temp folder (these also inside a session root).
+  A custom `TMPDIR` not named like a temp folder loses only session roots. `$TMPDIR/x` is refused once the command could have changed it.
   Codex has no hooks: `ukit mission capture|restore` starts the same sweep. By hand:
   `node .claude/ukit/runtime/tmp-clean.mjs status | clean [--idle <min>] [--any <hours>] | rm <path>`. `block-dangerous` lets plain
   deletes of temp-folder entries through, never the folder itself, host folders or a linked worktree.

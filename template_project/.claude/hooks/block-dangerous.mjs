@@ -253,12 +253,16 @@ async function evaluate({ command, projectRoot, env, deadlineMs, signal }) {
 
   // Garbage in the OS temp folder may go. Not when this command could still move the target: a new link or another TMPDIR.
   const hint = /\/tmp\b|\/var\/folders\/|\bTMPDIR\b|[\\/]Temp[\\/]/.test(scan) ? TEMP_HINT : '';
-  const tempStable = !/\bln\b|\bTMPDIR=|\bmklink\b/.test(scan);
+  const tempStable = !/\bln\b|\bmklink\b|TMPDIR/.test(scan.replace(/\$TMPDIR\b|\$\{TMPDIR\}/g, ''));
+  // Something else may have changed or emptied the variable: `$TMPDIR/usr` would then be `/usr`.
+  const varStable = !/\b(?:unset|source|eval|read|env|sudo|su|doas)\b|(?:^|[;&|({\n])\s*\.\s/.test(scan);
+  const atRoot = (top) => { const lit = top.split(/[*?[]/)[0]; try { return fs.readdirSync('/').some((n) => (lit === top ? n.toLowerCase() === top.toLowerCase() : n.toLowerCase().startsWith(lit.toLowerCase()))); } catch { return true; } };
   const isTempTarget = (word) => {
     if (!tempStable) return false;
     // "$TMPDIR/x", "$TMPDIR"/x and $TMPDIR/x are the same word (single quotes would keep the name literal).
     const v = /^(?:"(\$TMPDIR|\$\{TMPDIR\})(\/[^"'$`\\\s]+)"|"(\$TMPDIR|\$\{TMPDIR\})"(\/[^"'$`\\\s]+)|(\$TMPDIR|\$\{TMPDIR\})(\/[^"'$`\\\s]+))$/.exec(word);
     const q = /^(["'])([^"'$`\s]+)\1$/.exec(word);
+    if (v && (!varStable || atRoot((v[2] ?? v[4] ?? v[6]).split('/')[1] ?? ''))) return false;
     let t = v ? (v[1] ?? v[3] ?? v[5]) + (v[2] ?? v[4] ?? v[6]) : q ? q[2] : word;
     if (t.length > 1) t = t.replace(/\/+$/, '');
     if (!v && t.includes('$')) return false;

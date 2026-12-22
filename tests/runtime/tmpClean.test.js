@@ -1,5 +1,5 @@
 // UKit leaves nothing in the OS temp folder: ownership, idle time, live use, links, read-only trees, the guard's allowance
-// and the hook that drives them. Plan: 26 cases, one fake temp folder per case (never the real one), removed in afterEach.
+// and the hook that drives them. Plan: 32 cases, one fake temp folder per case (never the real one), removed in afterEach.
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -24,7 +24,7 @@ afterEach(() => { fs.rmSync(box, { recursive: true, force: true, maxRetries: 10,
 const put = (rel) => { const f = path.join(base, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, 'x'); return f; };
 const has = (rel) => fs.existsSync(path.join(base, rel));
 /** `later` minutes pass instead of back-dating files: ctime cannot be set. Only this case's folder is looked at. */
-const clean = (o = {}, later = 0) => tmp.clean({ env: { ...env, UKIT_TMP_ONLY: '1' }, use: FREE, now: Date.now() + later * MIN, ...o });
+const clean = (o = {}, later = 0) => tmp.clean({ env: { ...env, UKIT_TMP_ONLY: '1' }, use: FREE, osTemp: () => true, now: Date.now() + later * MIN, ...o });
 
 describe('what is cleaned', () => {
   it('session end removes everything in its own root, and only there', async () => {
@@ -94,6 +94,38 @@ describe('what is cleaned', () => {
     await clean({}, 9 * 24 * 60); expect([has('job'), has('wt'), has('gone')]).toEqual([true, true, true]);
     await clean({}, 11 * 24 * 60); expect([has('job'), has('wt'), has('gone')]).toEqual([false, true, false]);
   });
+  it('a TMPDIR that is not the temp folder of the OS loses only known leftovers, however old the rest is', async () => {
+    put('thesis.docx'); put('photos/1.jpg'); put('ukit-test-run-abc/f'); const res = await tmp.clean({ env: { ...env, UKIT_TMP_ONLY: '1' }, use: FREE, now: Date.now() + 400 * 24 * 60 * MIN });
+    expect([has('thesis.docx'), has('photos/1.jpg'), has('ukit-test-run-abc'), res.removed.length]).toEqual([true, true, false, 1]);
+    const mac = (p) => tmp.isOsTemp(p, 'darwin'); const win = (p) => tmp.isOsTemp(p, 'win32', { SystemRoot: 'C:\\Windows' }); const lin = (p) => tmp.isOsTemp(p, 'linux');
+    expect(['/private/tmp', '/private/var/folders/ts/19rc/T'].map(mac)).toEqual([true, true]); expect(['/Users/me', '/Users/me/tmp', '/private/var/folders/ts/19rc', '/private/var/folders/ts/19rc/T/x'].map(mac)).toEqual([false, false, false, false]);
+    expect(['C:\\Users\\me\\AppData\\Local\\Temp', 'C:\\Users\\me\\AppData\\Local\\Temp\\2', 'C:\\WINDOWS\\TEMP'].map(win)).toEqual([true, true, true]); expect(['C:\\Users\\me', 'D:\\Temp', 'C:\\Users\\me\\AppData\\Local'].map(win)).toEqual([false, false, false]);
+    expect(['/tmp', '/home/me', '/home/me/tmp', '/var/tmp'].map(lin)).toEqual([true, false, false, false]);
+  });
+  it('a TMPDIR set to a home or project directory: nothing but session roots is touched, and the guard stays closed there', async () => {
+    const homeish = path.join(box, 'myhome'); const e = { ...env, TMPDIR: homeish, TEMP: homeish, TMP: homeish, UKIT_TMP_ONLY: '1' }; fs.mkdirSync(path.join(homeish, 'ukit-app/src'), { recursive: true });
+    const root = tmp.ensureRoot('me', e); expect(tmp.isTempGarbage(path.join(root, 'x'), { env: e })).toBe(true); await tmp.clean({ env: e, use: FREE, end: 'me', now: Date.now() + 400 * 24 * 60 * MIN });
+    expect([fs.existsSync(path.join(homeish, 'ukit-app/src')), fs.existsSync(root)]).toEqual([true, false]);
+    expect(tmp.isTempGarbage(path.join(homeish, 'ukit-app'), { env: e })).toBe(false);
+    for (const n of ['Templates', 'attempts', 'contemporary']) expect(tmp.isTempFolder(path.join(box, n)), n).toBe(false);
+  });
+  it('a linked worktree of an outside repository survives in a session root and under a UKit name; a clone waits 10 days', async () => {
+    const root = path.basename(tmp.ensureRoot('me', env)); fs.mkdirSync(path.join(box, 'main/.git/worktrees/w'), { recursive: true }); const link = `gitdir: ${path.join(box, 'main/.git/worktrees/w')}\n`;
+    for (const d of [`${root}/job/w`, 'ukit-w', 'ukit-deep/w']) { put(`${d}/unsaved.txt`); fs.writeFileSync(path.join(base, d, '.git'), link); } put(`${root}/other/f`);
+    put('ukit-clone/.git/HEAD'); fs.writeFileSync(path.join(base, 'ukit-clone/.git/config'), '[remote "origin"]\n'); put('ukit-fixture/.git/config');
+    const r = await clean({ end: 'me' }, 9 * 24 * 60); expect(['job/w/unsaved.txt', 'other'].map((f) => has(`${root}/${f}`))).toEqual([true, false]); expect(r.kept.length).toBeGreaterThan(1);
+    expect(['ukit-w/unsaved.txt', 'ukit-deep/w/unsaved.txt', 'ukit-clone', 'ukit-fixture'].map(has)).toEqual([true, true, true, false]);
+    await clean({ end: 'me' }, 11 * 24 * 60); expect([has('ukit-clone'), has('ukit-w/unsaved.txt'), has(`${root}/job/w/unsaved.txt`)]).toEqual([false, true, true]);
+  });
+  it('a mount anywhere in an entry keeps it, also a bind mount of the same device', () => {
+    put('m/deep/vol/data'); const p = path.join(base, 'm');
+    expect(tmp.holds(p, base, [base], [path.join(p, 'deep/vol')])).toBe('keep'); expect(tmp.holds(p, base, [base], [p])).toBe('keep'); expect(tmp.holds(p, base, [base], [`${p}x`, base])).toBe(null);
+    if (!WIN && fs.lstatSync('/dev').dev !== fs.lstatSync('/').dev) expect(tmp.holds('/dev', '/', ['/'], [])).toBe('keep'); // a real other device
+  });
+  it('a process list cut short by a timeout or by its size counts as missing; an exit code alone does not', async () => {
+    const node = (code, ms = 20_000) => tmp.run(process.execPath, ['-e', code], ms);
+    expect(await node("process.stdout.write('part'); setInterval(() => {}, 1000)", 1500)).toBe(null); expect(await node("process.stdout.write('all'); process.exitCode = 1")).toBe('all');
+  });
   it('the project itself and the pid file of a running daemon stay', async () => {
     put('proj/src/a.js'); fs.writeFileSync(path.join(base, 'svc.pid'), String(process.pid)); fs.writeFileSync(path.join(base, 'dead.pid'), '999999999');
     await clean({ projectRoot: path.join(base, 'proj') }, 5 * 24 * 60); expect([has('proj'), has('svc.pid'), has('dead.pid')]).toEqual([true, true, false]);
@@ -151,6 +183,10 @@ describe('the guard lets temp garbage go', () => {
   it('still refuses the folder itself, everything in it, host folders, escapes and anything outside', async () => {
     put('claude-501/f'); put('probe-1/f'); put('wt/.git'); const home = os.homedir().replaceAll('\\', '/');
     for (const c of [`rm -rf ${b()}`, `rm -rf ${b()}/`, `rm -rf ${b()}/*`, `rm -rf ${b()}/cla*`, `rm -rf ${b()}/claude-501`, `rm -rf ${b()}/../project`, `rm -rf ${b()}/probe-1/../../project`, `rm -rf ${b()}/probe-1 ${home}`, `rm -rf ${home}/x`, `rm -rf ${b()}/$X`, `rm -rf ${b()}/wt`, `rm -rf ${b()}/probe-1; rm -rf ${home}`, `bash -c "rm -rf ${b()}/probe-1 /"`, `sudo rm -rf /; rm -rf ${b()}/probe-1`, `rm -rf ${b()}/{a,b}`, 'rm -rf "$TMPDIR"', 'TMPDIR=/etc; rm -rf "$TMPDIR/x"', `ln -s ${home} ${b()}/l; rm -rf ${b()}/l/x`, "rm -rf '$TMPDIR/x'"]) expect(await verdict(c), c).toBe('deny');
+  });
+  it('refuses $TMPDIR once the command may have emptied or changed it, and always when an empty one would hit a system folder', async () => {
+    const top = fs.readdirSync('/').find((n) => /^[A-Za-z]{3,}$/.test(n));
+    for (const c of [`unset TMPDIR; rm -rf $TMPDIR/${top}`, `unset TMPDIR && rm -rf "$TMPDIR/probe-1"`, `rm -rf $TMPDIR/${top}`, `rm -rf "$TMPDIR"/${top.slice(0, 3)}*`, 'read TMPDIR; rm -rf $TMPDIR/probe-1', 'TMPDIR+=/x; rm -rf $TMPDIR/probe-1', 'export -n TMPDIR; rm -rf $TMPDIR/probe-1', 'source ./e; rm -rf $TMPDIR/probe-1', '. ./e && rm -rf $TMPDIR/probe-1', "eval \"$X\"; rm -rf ${TMPDIR}/probe-1", "sudo sh -c 'rm -rf $TMPDIR/probe-1'"]) expect(await verdict(c), c).toBe('deny');
   });
   it('refuses a project that itself lives in the temp folder, and a linked parent', async () => {
     const p = path.join(base, 'proj'); fs.mkdirSync(path.join(p, 'src'), { recursive: true });
