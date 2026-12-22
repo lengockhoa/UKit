@@ -857,6 +857,13 @@ export function reconcile(st, { candidate, registryVersion, version, liveJobIds,
   const mismatches = [];
   const actions = [];
   if (!st) return { mismatches, actions };
+  // One reconcile is one look at the registry: the same spec is asked once (each question is an `npm view`).
+  // Nothing is kept for the next run, where the answer may have changed.
+  if (destination?.registry) {
+    const ask = destination.registry;
+    const seen = new Map();
+    destination = { ...destination, registry: (spec) => { if (!seen.has(spec)) seen.set(spec, ask(spec)); return seen.get(spec); } };
+  }
   // The registry destination state: the caller may bring it (--registry-version); otherwise it is
   // CONSULTED (npm view) when a destination with a package name is bound — the release-record
   // reconciliation below then follows what the registry actually serves, in both directions.

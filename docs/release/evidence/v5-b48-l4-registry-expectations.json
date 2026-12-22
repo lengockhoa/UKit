@@ -11,5 +11,6 @@
  "addedBeforeFinalRun": { "note": "Added after the first trial runs and committed before the final run: three scenarios parts the trial did not contain. Nothing above was changed; the trial showed that doctor of the published 5.2.83 does not name a damaged binary, and that stays an unmet expectation for that version.",
   "targets": { "darwin-arm64": "Mach-O arm64", "darwin-x64": "Mach-O x86_64", "linux-x64-gnu": "ELF x86_64", "linux-arm64-gnu": "ELF aarch64", "linux-x64-musl": "ELF x86_64", "linux-arm64-musl": "ELF aarch64", "win32-x64": "PE x86_64", "win32-arm64": "PE arm64" },
   "candidateDamage": "doctor of the candidate names the damaged binary and exits 1; the next install restores the published digest",
-  "cost": "no gain claimed in advance; the same reconcile, close check, repeated install and native copy are timed on 5.2.83 and on the candidate, and the registry question is timed alone" }
+  "cost": "no gain claimed in advance; the same reconcile, close check, repeated install and native copy are timed on 5.2.83 and on the candidate, and the registry question is timed alone",
+  "costAfterFinding": "The first timing showed that reconcile asks the registry the same question twice (about 1000 ms against 200 ms for showing the plan). The candidate now asks once per run: its reconcile median must be lower than on 5.2.83 with the same answer, and no answer is kept for a later run" }
 }
