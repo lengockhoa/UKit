@@ -549,7 +549,10 @@
     "r535": "test:tests/trace/b48/l5-installed-native-state.test.js#V5-13:179 a corrupt binary falls back to JS with the same index, and n",
     "r536": "test:tests/trace/b48/l5-installed-native-state.test.js#V5-13:209 a backend that passes the checks but crashes costs one start",
     "r537": "test:tests/trace/b48/l5-installed-native-state.test.js#V5-13:217 the installed copy says which native parts it has, what is n",
-    "r538": "test:tests/trace/b48/l5-native-trace.test.js#V5-13:175"
+    "r538": "test:tests/trace/b48/l5-native-trace.test.js#V5-13:175",
+    "r539": "test:tests/trace/b48/l5-package-owners.test.js#V5-13:285 every file in the package is a tracked source of this commit",
+    "r540": "test:tests/trace/b48/l5-package-owners.test.js#V5-13:182 every installed file on the ledger has one owner, and each g",
+    "r541": "test:tests/trace/b48/l5-package-owners.test.js#V5-13:181 pack, install, reinstall and update produce the same generat"
   },
   "requirements": [
     {"id":"001","textSha":"9deb7a858aaa4b7c","status":"partial","evidence":["r195"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -732,8 +735,8 @@
     {"id":"178","textSha":"6286d1ed13286ec0","status":"done","evidence":["r285","r280"],"gap":""},
     {"id":"179","textSha":"44345ba5291819a4","status":"done","evidence":["r535","r286","r280"],"gap":""},
     {"id":"180","textSha":"c5bf037e91553036","status":"done","evidence":["r287","r280"],"gap":""},
-    {"id":"181","textSha":"8545e5a403f3261d","status":"partial","evidence":[],"gap":"No test asserts: \"Establish the current implementation and expected effect of actual build generation, pack, install, and update\"; generated/packaged fidelity for a real predecessor not proven"},
-    {"id":"182","textSha":"151a6e049f3f7920","status":"partial","evidence":[],"gap":"No test asserts: \"Identify canonical generated artifacts and their exact owners.\"; generated/packaged fidelity for a real predecessor not proven"},
+    {"id":"181","textSha":"8545e5a403f3261d","status":"done","evidence":["r541"],"gap":""},
+    {"id":"182","textSha":"151a6e049f3f7920","status":"done","evidence":["r540"],"gap":""},
     {"id":"183","textSha":"13de09c3ec75cf5e","status":"done","evidence":["r92"],"gap":""},
     {"id":"184","textSha":"435bb6deae8e0581","status":"done","evidence":["r93","r94","r95"],"gap":""},
     {"id":"185","textSha":"b3296ae7f6259c80","status":"done","evidence":["r96"],"gap":""},
@@ -836,7 +839,7 @@
     {"id":"282","textSha":"1e3e3df1910d2363","status":"done","evidence":["r133","r22","r134"],"gap":""},
     {"id":"283","textSha":"4f5fe8e8726c4800","status":"done","evidence":["r135","r136","r137","r130"],"gap":""},
     {"id":"284","textSha":"2163cda776f4a7f8","status":"done","evidence":["r514","r332","r322"],"gap":""},
-    {"id":"285","textSha":"42c373b710b77af0","status":"partial","evidence":["r93","r190"],"gap":"Installed scenario (docs/release/evidence/v5-13-lean-installed-2026-12-16.json) marked it proved but the independent audit rejected it: \"Inspect package contents and corresponding source ownership\": the check compares 14 hand-picked files and 5 hand-picked exclusions; package contents as a whole are not inventoried and no packaged file is mapped to its owning source (the ledger gap 'no mapping of packaged files to source ownership' "},
+    {"id":"285","textSha":"42c373b710b77af0","status":"done","evidence":["r539","r93","r190"],"gap":""},
     {"id":"286","textSha":"922f0a9271b0046c","status":"partial","evidence":["r333","r322"],"gap":"Strict re-audit (b48) reopened: Compare the caller's actual code path at the pre-consolidation commit with the current path, showing which implementation each executes."},
     {"id":"287","textSha":"65e5fd739768baeb","status":"done","evidence":["r334","r322"],"gap":""},
     {"id":"288","textSha":"b84128ccb7fadacb","status":"done","evidence":["r335","r322"],"gap":""},

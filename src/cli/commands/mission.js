@@ -473,7 +473,7 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
     }
     if (sub === 'capture') {
       const mi = argv.indexOf('--master');
-      let text;
+      let text; let masterFile;
       if (mi > 0) {
         // Explicit master file = the same journaled artifact as a pasted master (long text -> side file, sha256 verified).
         if (!argv[mi + 1]) { fail('--master needs a file: ukit mission capture --master <file>'); return; }
@@ -481,7 +481,7 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
         const mf = hk?.readMasterFile ? hk.readMasterFile(projectRoot, argv[mi + 1]) : { ok: false, reason: 'hooks runtime unavailable' };
         if (!mf.ok && mf.reason === 'empty') text = '';
         else if (!mf.ok) { fail(`cannot read master file: ${mf.reason}`); return; }
-        else text = mf.text;
+        else { text = mf.text; masterFile = mf.rel; }
       } else text = argv.slice(1).join(' ').trim();
       if (!text) { fail('capture needs a prompt: ukit mission capture "<prompt>" | --master <file>'); return; }
       const hooks = await load(projectRoot, 'hooks.mjs');
@@ -492,7 +492,15 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
         try { cfg = JSON.parse(await fsp.readFile(path.join(projectRoot, '.ukit', 'storage', 'config.json'), 'utf8')); } catch { /* missing/corrupt = defaults */ }
         if (!hooks.missionEnabled(cfg)) { log('[UKit] mission: recording disabled (mission.enabled false in .ukit/storage/config.json); prompt not captured.'); return; }
       }
-      const drift = await hooks.captureStep({ projectRoot, payload: { prompt: text, session_id: sessionKey, ukit_harness: 'codex' } });
+      // V5-15: repeating the capture of an unchanged master with nothing said since is the same admission, not a second one
+      // (a second one would add the same requirements again, without their proof).
+      const journal = masterFile && missionId ? await load(projectRoot, 'journal.mjs') : null;
+      const last = journal?.masterBindings ? journal.listPrompts(projectRoot, missionId).filter((p) => p.origin === 'user').at(-1) : null;
+      if (last?.masterFile && last.sessionKey === sessionKey && journal.masterBindings(projectRoot, missionId, [last])[0].state === 'bound' && last.masterFile === masterFile.split(path.sep).join('/')) {
+        log(`[UKit] mission: ${last.masterFile} is already admitted as ${last.promptId}, unchanged; nothing captured.`);
+        return;
+      }
+      const drift = await hooks.captureStep({ projectRoot, payload: { prompt: text, session_id: sessionKey, ukit_harness: 'codex', ...(masterFile ? { ukit_master_file: masterFile } : {}) } });
       log('[UKit] mission: prompt captured.');
       if (drift) log(safe(drift));
       return;

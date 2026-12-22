@@ -10,7 +10,7 @@
 //   text. Without a span, a prompt with redactions but a clean requirement text yields the warning 'span-unknown'.
 import { candidateOf, evidenceStale } from './evidence.mjs';
 import { isLiveReq, loadGraph, taskRevision } from './graph.mjs';
-import { getPrompt, listPrompts, readPromptText } from './journal.mjs';
+import { getPrompt, listPrompts, masterBindings, readPromptText } from './journal.mjs';
 import { goalStatus } from './goal.mjs';
 import { decisionValidity, readPlan, standingOwnerStop } from './plan.mjs';
 import { readActive, readEvents, readEventsOfKinds } from './store.mjs';
@@ -246,6 +246,9 @@ export async function closureCheck({ projectRoot, missionId, sessionKey = 'codex
     // how to recover it; only that dependency is open - requirements already satisfied keep their verdict.
     rep.materials = listMaterials(projectRoot, mid).filter((m) => m.status === 'missing').map((m) => ({ ref: m.ref, promptId: m.promptId, reason: m.reason || 'unreadable' }));
     for (const m of rep.materials) rep.items.push(`missing material ${m.ref} (referenced by ${m.promptId}, ${m.reason}); place it inside the project root - the next capture ingests it into this same task`);
+    // V5-15: a master file edited after it was captured is not the text these requirements came from.
+    rep.masters = masterBindings(projectRoot, mid);
+    for (const m of rep.masters) if (m.state === 'changed') rep.items.push(`master ${m.file} changed since ${m.promptId} was captured; admit the new text: ukit mission capture --master ${m.file}`);
     for (const b of rep.blockers) rep.items.push(`plan blocker ${b.id}: ${b.cause}${resumeOf.get(b.id) ? `; resume when: ${resumeOf.get(b.id)}` : '; resume trigger not recorded'}`);
     rep.status = rep.refused.length ? 'refused' : (rep.goalStopped || rep.ownerStop) ? 'stopped' : rep.items.length ? (rep.unverified.length || rep.dropped.length || !Object.keys(g.state.reqs).length ? 'unverified' : 'open') : 'ok';
     if (!rep.items.length) rep.verdict = 'closable';
