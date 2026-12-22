@@ -1,0 +1,22 @@
+{
+ "purpose": "Outcomes expected of scripts/e2e/v5-b48-telemetry-journey.mjs, written and committed before its first run. tests/trace/b48/l4-telemetry-journey*.test.js compare the capture with this file.",
+ "trace": {
+  "jobs": { "bg-a": "failed", "bg-b": "completed" }, "sameCommand": "npm test", "dispatches": 2,
+  "foreignNotice": "a notice delivered in another session never invents a job of that session; the job keeps the session and goal that started it",
+  "reconnect": "a new session of the same project lists both jobs with their own state"
+ },
+ "waits": {
+  "quota": "the delay names its class and id while open and gets a duration when ended", "approval": "a second, different class reported beside it",
+  "blockers": "each open blocker is shown with its own prerequisite; clearing one leaves the other", "next": "the next step is taken from the plan and names the milestone once nothing blocks"
+ },
+ "review": { "accepted": "APPROVED", "afterSourceChange": "the review is no longer accepted for the changed candidate" },
+ "devOnly": { "closeCheckExit": 0, "releaseMentionedAsRequired": false },
+ "stop": { "nextStep": "stopped", "lateResultRecordedOnce": true, "guardExit": 1, "newDispatchRefused": true, "telemetryCommandsChangePlan": false, "resumedByOwnerPrompt": true },
+ "replay": { "endEventsAfterThreeDeliveries": 1, "typedReference": "refused", "executedRun": "accepted", "staleAfterSourceChange": true, "rerunAcceptedAgain": true },
+ "noData": { "verdictWithout": "no_data", "totalsWithout": null, "nextActionNamed": true, "verdictWithUsage": "not no_data" },
+ "privacy": { "plantedValuesFound": 0, "rotatedSegmentExists": true, "bundleNonEmpty": true },
+ "sink": { "hookExit": 0, "sameVerdictAsControl": true, "jobResultRecordedDuringFailure": true, "stalledSinkReturnsWithinMs": 15000 },
+ "overhead": { "claim": "none in advance; medians, spread and bytes for recording on, recording off and 5.2.83 are reported as measured" },
+ "diagnosis": { "claim": "none in advance; for the same stalled task on 4.0.1, 5.2.83 and the candidate: which command first names the stalled operation, and the time to reach it" },
+ "live": { "jobRecorded": true, "jobResult": "the real exit status of the background command", "usage": "provider counts present for the live session", "sessionInTimeline": true, "stopHeld": true }
+}
