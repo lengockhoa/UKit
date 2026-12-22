@@ -1,0 +1,49 @@
+{
+  "row": "V5-12:124",
+  "batch": "b46",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Include dependency compile, setup, and restart effects.",
+  "textSha16": "97f1b9fc945194f6",
+  "evidenceRef": "tests/trace/b46/helpers-lane5.js",
+  "recordedAt": "2026-12-22T00:49:51.519Z",
+  "commit": "d7a231872465031cf02b1b8fd5a3e9669cac22aa",
+  "dependency": {
+    "dep": {
+      "src": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane5-XveRAB/dep-qJ3Wbh/taxdep/src/index.js",
+      "compiled": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane5-XveRAB/dep-qJ3Wbh/taxdep/dist/index.js",
+      "consumer": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane5-XveRAB/dep-qJ3Wbh/consumer/node_modules/taxdep"
+    },
+    "compileMs": 18.62,
+    "compileMeta": {
+      "inBytes": 259,
+      "outBytes": 192,
+      "inLines": 8,
+      "outLines": 7
+    },
+    "setupMs": 0.34,
+    "restartMs": {
+      "each": [
+        18.34,
+        18.3,
+        18.35
+      ],
+      "total": 54.99,
+      "freshProcessEach": true
+    },
+    "totalLifecycleMs": 73.95,
+    "comparisonRow": {
+      "metric": "dependency-lifecycle-ms",
+      "baseline": {
+        "value": 18.62,
+        "operationRef": "compile src/index.js -> dist/index.js"
+      },
+      "candidate": {
+        "value": 55.330000000000005,
+        "operationRef": "node_modules setup + 3 fresh restarts"
+      },
+      "status": "measured"
+    }
+  },
+  "drive": "[V5-b46-lane5:V5-12:124] \"Include dependency compile, setup, and restart effects.\" — driven: measure the dependency lifecycle effects — a real compile step strips comments from a dependency source, the dist output is set up into a consumer node_modules, three fresh restarts each import the compiled dependency, and the lifecycle phases are compared through a real comparisonRow"
+}

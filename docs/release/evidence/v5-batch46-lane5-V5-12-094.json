@@ -1,0 +1,72 @@
+{
+  "row": "V5-12:094",
+  "batch": "b46",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Use a credible measured comparison when selecting a new primitive for supported scheduler and actual useful overlap.",
+  "textSha16": "8febfcab23c9dfe2",
+  "evidenceRef": "tests/trace/b46/helpers-lane5.js",
+  "recordedAt": "2026-12-22T00:49:51.488Z",
+  "commit": "d7a231872465031cf02b1b8fd5a3e9669cac22aa",
+  "dispatch": {
+    "fixture": {
+      "dir": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane5-XveRAB/dispatch-fixture-ucljmd",
+      "files": 60,
+      "sleepPerChildMs": 60
+    },
+    "variants": {
+      "serial": {
+        "wallMs": 498.48,
+        "peak": 2
+      },
+      "batched": {
+        "wallMs": 169.32,
+        "peak": 3
+      },
+      "overlapped": {
+        "wallMs": 92.55,
+        "peak": 6,
+        "activeUnionMs": 92,
+        "childSumMs": 519,
+        "overlapRealizedMs": 426.45
+      }
+    },
+    "choice": {
+      "chosen": "overlapped",
+      "rows": [
+        {
+          "name": "serial",
+          "isolatedMs": 498.48,
+          "totalMs": 498.48,
+          "eligible": true,
+          "why": [
+            "slower end to end (498.48 ms vs 92.55 ms)"
+          ]
+        },
+        {
+          "name": "batched",
+          "isolatedMs": 169.32,
+          "totalMs": 169.32,
+          "eligible": true,
+          "why": [
+            "slower end to end (169.32 ms vs 92.55 ms)"
+          ]
+        },
+        {
+          "name": "overlapped",
+          "isolatedMs": 92.55,
+          "totalMs": 92.55,
+          "eligible": true,
+          "why": []
+        }
+      ],
+      "looksFasterButLost": []
+    },
+    "usefulOverlap": {
+      "overlapRealizedMs": 426.45,
+      "peakConcurrency": 6,
+      "wallBelowChildSum": true
+    }
+  },
+  "drive": "[V5-b46-lane5:V5-12:094] \"Use a credible measured comparison when selecting a new primitive for supported scheduler and actual useful overlap.\" — driven: select the scheduler primitive through a credible measured comparison — three real 6-child variants (serial, chunked, overlapped) over a 60-file fixture with end-to-end receipt proofs against an independent sha16 expectation, real child-interval concurrency from spawn/close timestamps, and the shipped chooseApproach gate picking the measured winner with realized useful overlap"
+}

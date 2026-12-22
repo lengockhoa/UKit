@@ -1,0 +1,27 @@
+{
+  "lane": 8,
+  "batch": "b46",
+  "itemId": "V5-11:370",
+  "sentence": "Verify that the chosen implementation of actual owner publication authority respects concrete project, owner, and operation limits.",
+  "textSha16": "e004fe90e7a848ae",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-22T00:43:30.624Z",
+  "observedRegistryLatest": "5.2.83",
+  "class": "live",
+  "drive": "registry publication-authority boundary with real negative controls (unpublished version refused as view AND as real npm i -g into a clean temp prefix)",
+  "requirementEstablished": "the owner publication authority enforces concrete limits: one published latest channel, a bounded published version set, refusal of out-of-set reads and installs, and integrity-published artifacts",
+  "observed": {
+    "pinnedVersion": "5.2.83",
+    "publishedVersionCount": 413,
+    "latest": "5.2.83",
+    "bogus": {
+      "version": "99.99.99",
+      "viewStatus": 1,
+      "installStatus": 1,
+      "binAbsent": true
+    },
+    "registryIntegrity": "sha512-ZG540k+QuWvtDdV9hK486O7BkCzHxNY/IBITJAhyfUybKZGdENgpqoU+1HgxTMWAKy9qB+qi8TreHzniyzPASg==",
+    "tarballUrl": "https://registry.npmjs.org/@ngockhoale/ukit/-/ukit-5.2.83.tgz"
+  },
+  "remainingDependency": "none — the boundary was exercised with real refusals, not assumed"
+}

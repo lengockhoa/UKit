@@ -1,0 +1,138 @@
+{
+  "batch": "b46",
+  "lane": "lane4",
+  "class": "measure",
+  "item": "V5-03:435",
+  "host": "darwin-arm64-node22.22.1",
+  "commit": "d7a231872465031cf02b1b8fd5a3e9669cac22aa",
+  "recordedAt": "2026-12-22T00:48:46.532Z",
+  "drive": "scripts/bench/speed-compare.mjs gates over seam samples + /usr/bin/time child pair",
+  "measured": {
+    "reproduce": {
+      "reproduced": true,
+      "devPct": 7.4,
+      "reason": null
+    },
+    "timeDeltaPct": 98.1,
+    "resourceMetrics": [
+      {
+        "metric": "peakRssBytes",
+        "deltaPct": 0.7
+      },
+      {
+        "metric": "cpuUserMs",
+        "deltaPct": 10
+      },
+      {
+        "metric": "cpuSystemMs",
+        "deltaPct": 9.7
+      }
+    ],
+    "comparisonRecord": {
+      "kind": "measured-comparison-record",
+      "gates": {
+        "elapsedTime": {
+          "status": "measured",
+          "gate": null,
+          "claim": "model-answer seam path vs conservative fallback path over the identical decide() workload",
+          "result": {
+            "verdict": "slower",
+            "deltaPct": 98.1,
+            "baselineMs": 132.49,
+            "candidateMs": 262.5,
+            "baselineRef": "op:b46-lane4-seam-fallback-path",
+            "candidateRef": "op:b46-lane4-seam-model-path",
+            "reasons": []
+          },
+          "metrics": null,
+          "rows": null,
+          "totals": null,
+          "verdict": "slower",
+          "baselineRef": null,
+          "candidateRef": null
+        },
+        "resourceUsage": {
+          "status": "measured",
+          "gate": "resource-usage",
+          "claim": "cumulative process CPU + peak RSS across the integrated seam workload",
+          "result": null,
+          "metrics": [
+            {
+              "metric": "peakRssBytes",
+              "baseline": 140722176,
+              "candidate": 141639680,
+              "deltaPct": 0.7,
+              "direction": "higher"
+            },
+            {
+              "metric": "cpuUserMs",
+              "baseline": 2717.731,
+              "candidate": 2988.222,
+              "deltaPct": 10,
+              "direction": "higher"
+            },
+            {
+              "metric": "cpuSystemMs",
+              "baseline": 119.521,
+              "candidate": 131.057,
+              "deltaPct": 9.7,
+              "direction": "higher"
+            }
+          ],
+          "rows": null,
+          "totals": null,
+          "verdict": null,
+          "baselineRef": "op:b46-lane4-seam-resource-before",
+          "candidateRef": "op:b46-lane4-seam-resource-after"
+        },
+        "repeatedWork": {
+          "status": "measured",
+          "gate": "repeated-work",
+          "claim": "no duplicated gateway requests across identical repeated seam workloads",
+          "result": null,
+          "metrics": null,
+          "rows": [
+            {
+              "op": "gatewayRequests",
+              "baseline": 200,
+              "candidate": 200,
+              "delta": 0
+            }
+          ],
+          "totals": {
+            "baseline": 200,
+            "candidate": 200
+          },
+          "verdict": "equal",
+          "baselineRef": "op:b46-lane4-seam-pass-a",
+          "candidateRef": "op:b46-lane4-seam-pass-b"
+        }
+      },
+      "complete": true
+    },
+    "childWallsMs": {
+      "baseline": 1560,
+      "variant": 3070
+    },
+    "childRssBytes": {
+      "baseline": 55476224,
+      "variant": 67436544
+    },
+    "timedBaseline": {
+      "baselineP50": 20,
+      "baselineP95": 55
+    }
+  },
+  "gates": {
+    "optGate": {
+      "allowed": true,
+      "missing": []
+    },
+    "optGateBlocked": {
+      "allowed": false,
+      "missing": [
+        "bottleneck decide-model-path observed on the task trace"
+      ]
+    }
+  }
+}

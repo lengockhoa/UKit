@@ -1,0 +1,40 @@
+{
+  "row": "V5-12:141",
+  "batch": "b46",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "[Implement Native and deterministic path performance] Establish the current implementation and expected effect of profiled code boundary and real workload.",
+  "textSha16": "208e500a6b220b64",
+  "evidenceRef": "tests/trace/b46/helpers-lane5.js",
+  "recordedAt": "2026-12-22T00:49:51.526Z",
+  "commit": "d7a231872465031cf02b1b8fd5a3e9669cac22aa",
+  "boundary": {
+    "fixture": {
+      "payloadBytes": 2036790,
+      "rows": 1000
+    },
+    "stages": {
+      "startupMs": 20,
+      "serializeMs": 1.805,
+      "transitMs": 2,
+      "parseMs": 1,
+      "workMs": 2,
+      "childSerializeMs": 0,
+      "dataVolumeBytes": 2036790
+    },
+    "clock": {
+      "agree": true,
+      "diffMs": 0,
+      "reason": null
+    },
+    "plan": {
+      "currentImplementation": "real child-process boundary driven this run: node spawn → ready → 2MB JSON payload over stdin → parse → sha256 workload → echo serialize → measured receipt",
+      "expectedEffect": "the profiled code boundary splits startup, serialization, boundary transit, parsing and data volume as separate measured stages; a native candidate for the boundary must compare against these stage numbers"
+    },
+    "candidate": {
+      "sha256": "cd9dcf68a0cdfba80d2b0645ce1d28c31e639d9980d2a09284c75e17118e8c6a",
+      "entry": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane5-XveRAB/children-7brQvb/stage-child.mjs"
+    }
+  },
+  "drive": "[V5-b46-lane5:V5-12:141] \"[Implement Native and deterministic path performance] Establish the current implementation and expected effect of profiled code boundary and real workload.\" — driven: establish the native/deterministic boundary baseline — a real child-process boundary (spawn → ready → 2MB JSON payload over stdin → parse → sha256 workload → echo serialize → measured receipt) is profiled as separate stages, and the record carries the plan (current implementation + expected effect) plus the real candidate sha256 of the boundary child"
+}

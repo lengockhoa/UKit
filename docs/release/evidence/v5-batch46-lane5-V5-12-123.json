@@ -1,0 +1,53 @@
+{
+  "row": "V5-12:123",
+  "batch": "b46",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Measure time to a relevant successful check after equivalent changes.",
+  "textSha16": "7c8c0d808f740df8",
+  "evidenceRef": "tests/trace/b46/helpers-lane5.js",
+  "recordedAt": "2026-12-22T00:49:51.513Z",
+  "commit": "d7a231872465031cf02b1b8fd5a3e9669cac22aa",
+  "phases": {
+    "edit": {
+      "at": 1797900589502,
+      "reviewedBy": "post-edit-verify (script + API)"
+    },
+    "review": {
+      "scriptMs": 27.97,
+      "apiMs": 2.01,
+      "scriptStatus": "ok",
+      "apiStatus": "ok",
+      "scriptDelta": {
+        "changedLines": 0,
+        "hunkCount": 0,
+        "algorithm": "lcs",
+        "cellCount": 81
+      }
+    },
+    "integration": {
+      "wallMs": 18.74,
+      "exitCode": 1,
+      "failedAsExpected": true
+    },
+    "rerun": {
+      "wallMs": 16.98,
+      "exitCode": 0,
+      "greenAfterFix": true,
+      "editToGreenMs": 17
+    },
+    "equivalentChange": {
+      "editToGreenMs": 19,
+      "green": true
+    },
+    "consumer": {
+      "wallMs": 18.42,
+      "exitCode": 0
+    }
+  },
+  "parity": {
+    "parity": true,
+    "reasons": []
+  },
+  "drive": "[V5-b46-lane5:V5-12:123] \"Measure time to a relevant successful check after equivalent changes.\" — driven: measure time to the relevant successful check after equivalent changes — a real buggy module fails the integration check, the fix reruns the same check green (edit-to-green wall time), and a second equivalent change of the same behavior is timed to the same green check, with proof parity across the fix"
+}

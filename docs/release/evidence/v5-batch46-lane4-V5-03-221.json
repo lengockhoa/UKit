@@ -1,0 +1,64 @@
+{
+  "batch": "b46",
+  "lane": "lane4",
+  "class": "measure",
+  "item": "V5-03:221",
+  "host": "darwin-arm64-node22.22.1",
+  "commit": "d7a231872465031cf02b1b8fd5a3e9669cac22aa",
+  "recordedAt": "2026-12-22T00:48:47.623Z",
+  "plan": {
+    "currentImplementation": {
+      "runtimeDecide": "ef7c4d433142dd8ce5476d7861b6e6d6fb954316e94697a17a36e59b8e22a811",
+      "shadow": "856538fe19a411d1b53f4065cdafc5d7e997cb3929809df9d9fcfa7ec9d5e65a",
+      "lease": "37090c934d87418b084893ee3d2e2483ee2dd55682cd7fe3fcaffc925772f3ce",
+      "preflight": "3e4652939982fa62355a4f6dbc4e7688b1a88bd642f32d2f51456f7113406a4e",
+      "statePacket": "768dcf4658503a5c0f5792faf69d93565cffe4ce16b7a35acdb405c4cae5fc03",
+      "accept": "31e83e8dc32ce18274dbed05382c1613c24d02891d901441f806926ba8415ecc",
+      "client": "5e6a0361d38905a17c58b0a394e4e55f9c8fa7d6313734453997ffdc5961a989",
+      "cliCommand": "3933edec68befe9462f8aa847182ffd1a42e3b5ed5d2511e51e0b334e71741e9"
+    },
+    "expectedEffect": {
+      "summaryQualityScore": 0.5,
+      "qualityVerdict": "fail",
+      "externalWakeRate": 0,
+      "baselineSummaryP50Ms": 20,
+      "baselineSummaryP95Ms": 55,
+      "variantVerdict": "non-inferior",
+      "variantQualityDelta": 0,
+      "wallP50Delta": 13,
+      "wallP95Delta": 32,
+      "forbiddenFailures": 27,
+      "intendedTransitions": 72,
+      "observedTransitions": 72
+    },
+    "pathToVerifiedOutcome": "node --test tests/trace/b46/lane4-decision-baseline-a.test.js tests/trace/b46/lane4-decision-baseline-b.test.js",
+    "entryPoints": {
+      "runtimeDecide": "/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/src/decision/runtimeDecide.js",
+      "shadow": "/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/src/decision/shadow.js",
+      "lease": "/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/src/decision/lease.js",
+      "preflight": "/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/src/decision/preflight.js",
+      "statePacket": "/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/src/decision/statePacket.js",
+      "accept": "/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/src/decision/accept.js",
+      "client": "/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/src/decision/client.js",
+      "cliCommand": "/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/src/cli/commands/decision.js",
+      "cliIndex": "/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/src/cli/index.js",
+      "bin": "/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/bin/ukit",
+      "gates": "/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/scripts/bench/speed-compare.mjs",
+      "metrics": "/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/scripts/bench/decision-runtime-metrics.mjs",
+      "baselineScript": "/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/scripts/bench/decision-runtime-baseline.mjs",
+      "variantScript": "/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/scripts/bench/decision-runtime-variant.mjs",
+      "corpus": "/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/docs/AI_HANDOFF/benchmark/corpus.yaml",
+      "leaseCanonical": "/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/template_project/.claude/ukit/runtime/decision-lease.mjs",
+      "acceptCanonical": "/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/template_project/.claude/ukit/index/decision-accept.mjs"
+    }
+  },
+  "provenance": {
+    "commit": "d7a231872465031cf02b1b8fd5a3e9669cac22aa",
+    "host": "darwin-arm64-node22.22.1",
+    "runs": 9
+  },
+  "seamSummary": {
+    "observedGatewayRequests": 1600402,
+    "timeVerdict": "slower"
+  }
+}

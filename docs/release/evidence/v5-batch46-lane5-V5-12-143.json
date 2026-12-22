@@ -1,0 +1,25 @@
+{
+  "row": "V5-12:143",
+  "batch": "b46",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Measure startup, serialization, boundary transit, parsing, and data volume.",
+  "textSha16": "41cf490cabf51286",
+  "evidenceRef": "tests/trace/b46/helpers-lane5.js",
+  "recordedAt": "2026-12-22T00:49:50.996Z",
+  "commit": "d7a231872465031cf02b1b8fd5a3e9669cac22aa",
+  "stages": {
+    "startupMs": 18,
+    "serializeMs": 1.672,
+    "transitMs": 2,
+    "parseMs": 1,
+    "workMs": 2,
+    "childSerializeMs": 0,
+    "dataVolumeBytes": 2036790
+  },
+  "fixture": {
+    "payloadBytes": 2036790,
+    "rows": 1000
+  },
+  "drive": "[V5-b46-lane5:V5-12:143] \"Measure startup, serialization, boundary transit, parsing, and data volume.\" — driven: measure the real child-process boundary stages separately — startup (spawn→ready), serialization of the 2MB payload, boundary transit (write-end→child read-done), parsing inside the child, and the data volume carried — each from real timestamps and the child receipt"
+}

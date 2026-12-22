@@ -1,0 +1,70 @@
+{
+  "batch": "b46",
+  "lane": "lane4",
+  "class": "measure",
+  "item": "V5-03:412",
+  "host": "darwin-arm64-node22.22.1",
+  "commit": "d7a231872465031cf02b1b8fd5a3e9669cac22aa",
+  "recordedAt": "2026-12-22T00:48:46.532Z",
+  "drive": "runtimeDecide fallbacks + shadow fallback + lease/epoch recovery (in-process)",
+  "measured": {
+    "fallbackCodes": {
+      "transportThrow": {
+        "code": "invalid",
+        "action": "continue_observe"
+      },
+      "timeout": {
+        "code": "timeout",
+        "action": "continue_observe"
+      },
+      "unavailable": {
+        "code": "unavailable",
+        "action": "continue_observe"
+      },
+      "abstained": {
+        "code": "abstained",
+        "action": "continue_observe"
+      },
+      "blockedSensitive": {
+        "code": "invalid",
+        "action": "continue_observe"
+      },
+      "lowConfidence": {
+        "code": "low_confidence",
+        "action": "continue_observe"
+      },
+      "unregistered": {
+        "code": "invalid",
+        "action": "escalate"
+      },
+      "nullItem": {
+        "code": "invalid",
+        "action": "escalate"
+      },
+      "safeRetryTimeout": {
+        "code": "timeout",
+        "action": "no_retry"
+      },
+      "wakeTimeout": {
+        "code": "timeout",
+        "action": "escalate"
+      }
+    },
+    "repeatedWorkVerdict": "equal",
+    "repeatedWorkTotals": {
+      "baseline": 200,
+      "candidate": 200
+    },
+    "reproduceDevPct": 7.4,
+    "shadowRecovery": {
+      "outcomeClass": "unavailable",
+      "fallbackCode": "transport-error",
+      "bundleStatus": "fallback"
+    },
+    "epochs": {
+      "newEpoch": "new-epoch",
+      "nativeEpoch": "native-cache-safe",
+      "preLane": "pre-lane"
+    }
+  }
+}

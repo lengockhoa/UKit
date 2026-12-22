@@ -1,0 +1,24 @@
+{
+  "batch": "b46",
+  "lane": 7,
+  "rowId": "V5-11:357",
+  "sentence": "Capture actual error, wait, or recovery status if exact release candidate cannot reach its passing outcome.",
+  "textSha16": "ba5416d09fbf0f83",
+  "observedVersion": "5.2.83",
+  "poolStamp": "5.2.83",
+  "recordedAt": "2026-12-22T00:46:42.756Z",
+  "drive": {
+    "observedVersion": "5.2.83",
+    "bogusPin": "999999.0.0",
+    "errorCaptured": true,
+    "errorStderrHead": "npm error code E404\nnpm error 404 No match found for version 999999.0.0\nnpm error 404\nnpm error 404  '@ngockhoale/ukit@999999.0.0' is not in this registry.\nnpm error 404\nnpm error 404 Note that you ca",
+    "waitLatenciesMs": [
+      302,
+      351,
+      340
+    ],
+    "waitReadsOk": 3,
+    "recoveryReadOk": true,
+    "emptyProjectStatusExit": 0
+  }
+}

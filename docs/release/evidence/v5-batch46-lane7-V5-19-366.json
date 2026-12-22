@@ -1,0 +1,53 @@
+{
+  "batch": "b46",
+  "lane": 7,
+  "rowId": "V5-19:366",
+  "sentence": "Verify recovery avoids bulk duplicate records.",
+  "textSha16": "5b0d22a092396729",
+  "observedVersion": "5.2.83",
+  "poolStamp": "5.2.83",
+  "recordedAt": "2026-12-22T00:46:39.681Z",
+  "drive": {
+    "observedVersion": "5.2.83",
+    "expectations": {
+      "appendResultsTyped": true,
+      "boundedInvariant": "bytes <= maxTotalBytes OR store disabled",
+      "sinkFailureReason": "io_eacces",
+      "recoveryAppendOk": true,
+      "duplicateRecordIds": 0,
+      "tailRecovered": true,
+      "tailDropped": true,
+      "quarantinedPreserved": true,
+      "cliExit0DuringReadOnlySink": true,
+      "recordedAt": "2026-12-22T00:46:39.305Z"
+    },
+    "inspectedAt": "2026-12-22T00:46:39.680Z",
+    "bounded": {
+      "appends": 8,
+      "okCount": 8,
+      "otherReasons": [],
+      "liveBytes": 728,
+      "cap": 2400,
+      "retentionDisabled": false
+    },
+    "sinkFailure": {
+      "reason": "io_eacces",
+      "cliExitDuringReadOnly": 0,
+      "recoveryAppendOk": true
+    },
+    "duplicatesAfterRecovery": 0,
+    "tailRecovery": {
+      "droppedBytes": 45,
+      "droppedLines": 1,
+      "prefixByteExact": true,
+      "metaRecovered": true
+    },
+    "quarantine": {
+      "mode": "quarantineSegment-direct",
+      "sealedName": "seg-000001-boot-b46-b46-lane7.jsonl.zst",
+      "preservedBytes": true
+    },
+    "readSegmentsShape": "coverage,ok",
+    "preservedNotes": 3
+  }
+}

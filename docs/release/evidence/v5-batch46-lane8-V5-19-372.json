@@ -1,0 +1,39 @@
+{
+  "lane": 8,
+  "batch": "b46",
+  "itemId": "V5-19:372",
+  "sentence": "Link logging remains bounded and work stays correct during sink failures to the exact requirement it can establish and retain any genuine remaining dependency.",
+  "textSha16": "b56912793adec358",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-22T00:43:28.908Z",
+  "observedRegistryLatest": "5.2.83",
+  "class": "live",
+  "drive": "installed segment store — unavailable sink refusal + truncated-tail recovery with the dropped bytes recorded honestly",
+  "requirementEstablished": "work stays correct during sink failures (refused sink stores nothing, complete prefix survives, drops are counted) and the genuine remaining dependency is retained",
+  "observed": {
+    "unavailableSink": {
+      "ok": false,
+      "reason": "io_timeout"
+    },
+    "recoverTail": {
+      "ok": true,
+      "recovered": true,
+      "droppedBytes": 196,
+      "droppedLines": 1
+    },
+    "tailRecords": [
+      "rec-b46-0",
+      "rec-b46-1"
+    ],
+    "tailCoverage": {
+      "expired_segments": 0,
+      "quarantined_segments": 0,
+      "corrupt_lines": 0,
+      "partial_tail_bytes": 0,
+      "cursor_missed": false,
+      "degraded": []
+    },
+    "remainingDependencyNote": "buffered appends have no per-event fsync — recoverTail drops the partial final row and reports its byte count"
+  },
+  "remainingDependency": "the unflushed tail of a hard kill is dropped by design and its byte count is recorded, never claimed as persisted"
+}

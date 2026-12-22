@@ -1,0 +1,58 @@
+{
+  "batch": "b46",
+  "lane": "lane4",
+  "class": "measure",
+  "item": "V5-03:144",
+  "host": "darwin-arm64-node22.22.1",
+  "commit": "d7a231872465031cf02b1b8fd5a3e9669cac22aa",
+  "recordedAt": "2026-12-22T00:48:47.622Z",
+  "drive": "producer chain + cli children + in-process seam + smoke/variant ordering",
+  "measured": {
+    "cliWallsMs": {
+      "statusMs": 111.66,
+      "setUnicMs": 115.07,
+      "redactMs": 108.56
+    },
+    "seamWallMs": 2851.85,
+    "approachChosen": "targeted-decision-surface",
+    "approachRows": [
+      {
+        "name": "targeted-decision-surface",
+        "isolatedMs": 0,
+        "totalMs": 0,
+        "eligible": true,
+        "why": []
+      },
+      {
+        "name": "full-seam-surface",
+        "isolatedMs": "UNKNOWN",
+        "totalMs": 2851.85,
+        "eligible": true,
+        "why": [
+          "slower end to end (2851.85 ms vs 0 ms)"
+        ]
+      }
+    ],
+    "smokeComparable": false,
+    "variantComparable": true
+  },
+  "ownership": {
+    "ownedPaths": [
+      "/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/docs/release/evidence",
+      "/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/tests/trace/b46"
+    ],
+    "readOnlyPaths": [
+      "/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/docs/release/v5-trace",
+      "/Volumes/KHOA_EXTENAL/ukit-release-tmp/b46/lane4-rows.json"
+    ],
+    "evidenceDir": "/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/docs/release/evidence"
+  },
+  "chain": {
+    "cliIndexDispatchesRunDecision": true,
+    "cliCommandImportsClient": true,
+    "runtimeDecideImportsClient": true,
+    "leaseReExportsCanonical": true,
+    "acceptReExportsCanonical": true,
+    "baselineUsesMetricsModule": true
+  }
+}

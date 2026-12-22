@@ -1,0 +1,67 @@
+{
+  "row": "V5-16:094",
+  "batch": "b46",
+  "lane": 6,
+  "class": "measure",
+  "sentence": "Use a credible measured comparison when selecting a new primitive for Rust language guidance and deterministic inspection.",
+  "textSha16": "31eda6128c9cdead",
+  "evidenceRef": "tests/trace/b46/helpers-lane6.js",
+  "recordedAt": "2026-12-22T02:06:59.446Z",
+  "decision": {
+    "decidedAt": "2026-12-22T02:06:53.584Z",
+    "profiledAt": "2026-12-22T02:06:53.584Z",
+    "jsReferenceHotSpot": {
+      "nativeOp": "strip",
+      "inclusiveMs": 1291.2,
+      "shareOfSampled": 0.235,
+      "isExistingNativeOp": true
+    },
+    "residualHotSpotWithNative": {
+      "frame": "scoreTestMatch template_project/.claude/ukit/index/lib/index-core.mjs:5982",
+      "selfMs": 598.8,
+      "category": "js-cpu",
+      "shareOfSampled": 0.143
+    },
+    "ops": {},
+    "newNativeReplacement": "none",
+    "slowerThanJs": [],
+    "smallInputCrossover": "UNKNOWN",
+    "rationale": "The cold-build JS profile puts its largest single cost inside the existing 'strip' op (1291.2 ms inclusive of 5486 ms sampled), which is already native and measured above; no new native op is selected. With native enabled the top remaining frame is scoreTestMatch (userland JS, 598.8 ms self), not file I/O; whether a native port of it would pay off is UNKNOWN (not tried), so it stays JS."
+  },
+  "ops": {
+    "discoverRepo": {
+      "jsMedianMs": 225.1,
+      "nativeMedianMs": 118,
+      "speedup": 1.91,
+      "mismatches": 0
+    },
+    "hashRepo": {
+      "jsMedianMs": 120.9,
+      "nativeMedianMs": 91.5,
+      "speedup": 1.32,
+      "mismatches": 0
+    },
+    "discoverTree": {
+      "jsMedianMs": 7.5,
+      "nativeMedianMs": 15.3,
+      "speedup": 0.49,
+      "mismatches": 0
+    },
+    "hashTree": {
+      "jsMedianMs": 0.6,
+      "nativeMedianMs": 1.8,
+      "speedup": 0.33,
+      "mismatches": 0
+    }
+  },
+  "parityIdentical": true,
+  "trace": {
+    "command": "node scripts/bench/native-rust-trace.mjs --skip-bench --out <tmp>/rust-trace.json",
+    "wallMs": 44823,
+    "fixtures": [
+      "standalone",
+      "workspace",
+      "mixed"
+    ]
+  }
+}

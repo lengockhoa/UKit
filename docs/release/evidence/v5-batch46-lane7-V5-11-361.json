@@ -1,0 +1,31 @@
+{
+  "batch": "b46",
+  "lane": 7,
+  "rowId": "V5-11:361",
+  "sentence": "[Verify Actual owner publication authority] Prove correct exact candidate published only under valid authority at the actual support level claimed by this workstream.",
+  "textSha16": "110a49ec255de19a",
+  "observedVersion": "5.2.83",
+  "poolStamp": "5.2.83",
+  "recordedAt": "2026-12-22T00:46:45.480Z",
+  "drive": {
+    "expectations": {
+      "maintainersNonEmpty": true,
+      "maintainerScope": "ngockhoale",
+      "impossibleViewFails": true,
+      "impossibleInstallFails": true,
+      "pinEqualsInstalled": true,
+      "integrityPresent": true,
+      "observedFloor": "5.2.83",
+      "recordedAt": "2026-12-22T00:46:44.753Z"
+    },
+    "inspectedAt": "2026-12-22T00:46:45.480Z",
+    "maintainers": [
+      "lenk <ngockhoale@gmail.com>"
+    ],
+    "impossibleViewExit": 1,
+    "impossibleInstallExit": 1,
+    "pinnedVersion": "5.2.83",
+    "distIntegrity": "sha512-ZG540k+QuWvtDdV9hK486O7BkCzHxNY/IBITJAhyfUybKZGdENgpqoU+1HgxTMWAKy9qB+qi8TreHzniyzPASg==",
+    "observedVersion": "5.2.83"
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "row": "V5-16:305",
+  "batch": "b46",
+  "lane": 6,
+  "class": "measure",
+  "sentence": "Measure isolatable primitive and full feature separately.",
+  "textSha16": "8e0abfc91f75c101",
+  "evidenceRef": "tests/trace/b46/helpers-lane6.js",
+  "recordedAt": "2026-12-22T02:07:09.461Z",
+  "isolated": {
+    "discoverTreeJsMs": 9.3,
+    "discoverTreeNativeMs": 21.7,
+    "hashTreeJsMs": 0.9,
+    "hashTreeNativeMs": 3.1
+  },
+  "fullFeature": {
+    "e2eBuildIndexJsMs": 72,
+    "e2eBuildIndexNativeMs": 87,
+    "indexBuildCold": {
+      "wallMs": 78.15,
+      "symbols": 4,
+      "imports": 0
+    }
+  }
+}

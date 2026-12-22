@@ -1,0 +1,88 @@
+{
+  "row": "V5-12:092",
+  "batch": "b46",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Establish maximum and elapsed result compared at equivalent quality as observable proof for this workstream on the candidate it affects.",
+  "textSha16": "930d920e71b04382",
+  "evidenceRef": "tests/trace/b46/helpers-lane5.js",
+  "recordedAt": "2026-12-22T00:49:51.482Z",
+  "commit": "d7a231872465031cf02b1b8fd5a3e9669cac22aa",
+  "compare": {
+    "equalQuality": {
+      "passVerdicts": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "passedCases": {
+        "1": 48,
+        "4": 48,
+        "8": 48
+      },
+      "selectedChecksSame": true
+    },
+    "maximum": {
+      "levelMeasured": 8,
+      "elapsedMs": 2993.89,
+      "operationRef": "node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/.claude/ukit/index/test-batches.mjs run --root /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane5-XveRAB/tb-fixture-QaW0PC --framework pytest --workers 8 --batch-files 4 --json",
+      "levels": [
+        1,
+        4,
+        8
+      ],
+      "wallMs": {
+        "1": 4581.67,
+        "4": 3174.29,
+        "8": 2993.89
+      }
+    },
+    "sameConfig": {
+      "verdict": "slower",
+      "deltaPct": 0.5,
+      "baselineMs": 3174.29,
+      "candidateMs": 3191.67,
+      "baselineRef": "node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/.claude/ukit/index/test-batches.mjs run --root /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane5-XveRAB/tb-fixture-QaW0PC --framework pytest --workers 4 --batch-files 4 --json",
+      "candidateRef": "node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/.claude/ukit/index/test-batches.mjs run --root /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane5-XveRAB/tb-fixture-QaW0PC --framework pytest --workers 4 --batch-files 4 --json",
+      "reasons": []
+    },
+    "crossConfig": {
+      "fair": {
+        "fair": false,
+        "reasons": [
+          "configuration differs"
+        ]
+      },
+      "verdict": "not-comparable",
+      "result": {
+        "verdict": "not-comparable",
+        "reasons": [
+          "configuration differs"
+        ]
+      }
+    },
+    "candidateSideOnly": {
+      "weakenedBaseline": {
+        "verdict": "slower",
+        "deltaPct": 0.5,
+        "baselineMs": 3174.29,
+        "candidateMs": 3191.67,
+        "baselineRef": "node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/.claude/ukit/index/test-batches.mjs run --root /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane5-XveRAB/tb-fixture-QaW0PC --framework pytest --workers 4 --batch-files 4 --json",
+        "candidateRef": "node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/.claude/ukit/index/test-batches.mjs run --root /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane5-XveRAB/tb-fixture-QaW0PC --framework pytest --workers 4 --batch-files 4 --json",
+        "reasons": []
+      },
+      "weakenedCandidate": {
+        "verdict": "not-accepted",
+        "reasons": [
+          "check suite-pass has no accepted evidence on the candidate"
+        ]
+      }
+    }
+  },
+  "workers": {
+    "1": 4581.67,
+    "4": 3174.29,
+    "8": 2993.89
+  },
+  "drive": "[V5-b46-lane5:V5-12:092] \"Establish maximum and elapsed result compared at equivalent quality as observable proof for this workstream on the candidate it affects.\" — driven: measure the 8-worker maximum level and its elapsed time through a real 8-worker test-batches run, prove equivalent quality by identical PASS verdicts and passed-case counts across the 1/4/8 runs, compare the same configuration as a measured time verdict, and record the cross-config refusal plus the candidate-side-only evidence behavior of compareRuns"
+}

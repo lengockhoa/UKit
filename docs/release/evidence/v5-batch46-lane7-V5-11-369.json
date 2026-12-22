@@ -1,0 +1,27 @@
+{
+  "batch": "b46",
+  "lane": 7,
+  "rowId": "V5-11:369",
+  "sentence": "Include preserved relevant behavior in the verification of actual owner publication authority.",
+  "textSha16": "4bda9b34c99a377b",
+  "observedVersion": "5.2.83",
+  "poolStamp": "5.2.83",
+  "recordedAt": "2026-12-22T00:46:47.529Z",
+  "drive": {
+    "observedVersion": "5.2.83",
+    "samples": [
+      {
+        "at": "2026-12-22T00:46:45.858Z",
+        "viewOk": true,
+        "viewMs": 315,
+        "treeCount": 934
+      }
+    ],
+    "sampleCount": 1,
+    "updateExit": 0,
+    "updateCompleted": true,
+    "outputVersion": "5.2.83",
+    "settingsPreserved": true,
+    "updateStdoutHead": "[UKit] Version before update: 5.2.83\n[UKit] Running: npm install -g @ngockhoale/ukit\n\nchanged 2 packages in 319ms\n\n1 package is looking for funding\n  run `npm fund` for details\n[UKit] Installed version: 5.2.83 (already the latest)\n[UKit] Warning: no local tarball integrity recorded by npm — only name/version were verified\n[UKit] Codex advisor: not installed here — nothing to refresh (`ukit advisor"
+  }
+}

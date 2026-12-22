@@ -1,0 +1,55 @@
+{
+  "row": "V5-18:161",
+  "batch": "b46",
+  "lane": 6,
+  "class": "measure",
+  "sentence": "[Implement Measured Rust inspector choice] Establish the current implementation and expected effect of native parser, index primitive, and integration boundary.",
+  "textSha16": "2a8c5a9b662d725d",
+  "evidenceRef": "tests/trace/b46/helpers-lane6.js",
+  "recordedAt": "2026-12-22T02:09:06.450Z",
+  "plan": {
+    "selected": "existing native ops (discover/strip/hash) carry the hotspot; no new native op",
+    "newNativeReplacement": "none",
+    "smallInputCrossover": "UNKNOWN"
+  },
+  "candidate": {
+    "repoBinSha": "64b6221b033dec02d4596ab2d9b4754dacc3b8da0f82d0a9b30d18d5d6d2151c",
+    "hostKey": "darwin-arm64"
+  },
+  "currentImplementation": {
+    "loader": {
+      "ok": true,
+      "bin": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane6-qLdZpl/consumer-P9rt3G/.claude/ukit/native/ukit-native",
+      "source": "installed",
+      "version": "5.2.83"
+    },
+    "indexPrimitive": {
+      "symbols": 4,
+      "imports": 0
+    },
+    "integrationBoundary": {
+      "protocol": 1,
+      "ops": [
+        "discover",
+        "hash",
+        "grep",
+        "strip",
+        "impact"
+      ],
+      "envVar": "UKIT_NATIVE_BIN",
+      "deadlineMs": 30000
+    },
+    "intel": {
+      "provider": "lean",
+      "version": "1.0.0",
+      "ready": true
+    }
+  },
+  "expectedEffect": {
+    "discoverSpeedup": 1.88,
+    "hashSpeedup": 1.77,
+    "coldBuildSpeedup": 1.34,
+    "parityIdentical": true,
+    "mismatches": 0
+  }
+}

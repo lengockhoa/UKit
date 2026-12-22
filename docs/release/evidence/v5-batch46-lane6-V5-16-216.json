@@ -1,0 +1,28 @@
+{
+  "row": "V5-16:216",
+  "batch": "b46",
+  "lane": 6,
+  "class": "measure",
+  "sentence": "Use a credible measured comparison when selecting a new primitive for deterministic native tests, harness, and measured resource scheduling.",
+  "textSha16": "499c7c952d559bab",
+  "evidenceRef": "tests/trace/b46/helpers-lane6.js",
+  "recordedAt": "2026-12-22T02:08:54.842Z",
+  "scheduling": {
+    "verdict": "PLANNED",
+    "batches": 194,
+    "workers": 3,
+    "batchFiles": 5,
+    "cap": 15,
+    "maxFilesPerBatch": 15,
+    "framework": "vitest",
+    "command": "node .claude/ukit/index/test-batches.mjs plan --root <repo> --workers 3 --batch-files 5 --json"
+  },
+  "selection": {
+    "chosen": "native-ukit-native-discover",
+    "optionsMeasured": {
+      "jsMedianMs": 225.1,
+      "nativeMedianMs": 118
+    },
+    "mismatches": 0
+  }
+}

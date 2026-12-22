@@ -1,0 +1,33 @@
+{
+  "row": "V5-16:304",
+  "batch": "b46",
+  "lane": 6,
+  "class": "measure",
+  "sentence": "Exercise representative hot and edge inputs.",
+  "textSha16": "dcc14f72d9b693f3",
+  "evidenceRef": "tests/trace/b46/helpers-lane6.js",
+  "recordedAt": "2026-12-22T02:08:54.844Z",
+  "hot": {
+    "files": 5643,
+    "discoverJsMs": 225.1,
+    "discoverNativeMs": 118,
+    "hashJsMs": 120.9,
+    "hashNativeMs": 91.5
+  },
+  "edge": {
+    "files": [
+      "src/malformed-syntax.js",
+      "src/invalid-utf8.js",
+      "src/empty.py",
+      "data/truncated.json"
+    ],
+    "jsExactCorrect": 9,
+    "nativeExactCorrect": 9,
+    "identical": true,
+    "nativeResultFiles": 9
+  },
+  "small": {
+    "files": 13,
+    "discoverJsMs": 7.5
+  }
+}

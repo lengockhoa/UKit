@@ -1,0 +1,41 @@
+{
+  "row": "V5-16:103",
+  "batch": "b46",
+  "lane": 6,
+  "class": "measure",
+  "sentence": "Distinguish computation from subprocess startup, fixture, disk, and copying overhead.",
+  "textSha16": "327fd75a082065fa",
+  "evidenceRef": "tests/trace/b46/helpers-lane6.js",
+  "recordedAt": "2026-12-22T02:08:54.840Z",
+  "startupFloorMs": 16.74,
+  "startupSamplesMs": [
+    16.59,
+    16.74,
+    17.38
+  ],
+  "overhead": {
+    "copying": {
+      "op": "fs.cpSync of tests/fixtures/native-parity/project",
+      "ms": 1.51,
+      "targetBytes": 302
+    },
+    "disk": {
+      "op": "read every copied file back",
+      "ms": 0.4,
+      "bytes": 302
+    },
+    "fixture": {
+      "op": "committed fixture tree (no build step needed for the JS/native discover workload)",
+      "path": "tests/fixtures/native-parity/project",
+      "files": 12
+    }
+  },
+  "fullPathWallMs": 20.35,
+  "profileCategories": {
+    "runtime-idle-gc": 0.089,
+    "js-cpu": 0.807,
+    "native-op-js-path": 0.085,
+    "fs-io": 0.019
+  },
+  "totalSampledMs": 5486
+}

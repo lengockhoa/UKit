@@ -1,0 +1,86 @@
+{
+  "row": "V5-12:185",
+  "batch": "b46",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Record sample count, spread, and environmental changes that affect conclusions.",
+  "textSha16": "fd907b9a6b268cbb",
+  "evidenceRef": "tests/trace/b46/helpers-lane5.js",
+  "recordedAt": "2026-12-22T00:49:51.015Z",
+  "commit": "d7a231872465031cf02b1b8fd5a3e9669cac22aa",
+  "variability": {
+    "v0": {
+      "n": 3,
+      "median": 69.88,
+      "min": 68.74,
+      "max": 72.91,
+      "spreadPct": 6,
+      "status": "stable",
+      "prerequisite": null
+    },
+    "v1": {
+      "n": 3,
+      "median": 46.93,
+      "min": 44.7,
+      "max": 48.59,
+      "spreadPct": 8.3,
+      "status": "stable",
+      "prerequisite": null
+    },
+    "v3": {
+      "n": 5,
+      "median": 88.84,
+      "min": 54.47,
+      "max": 132.72,
+      "spreadPct": 88.1,
+      "status": "noisy",
+      "prerequisite": null
+    }
+  },
+  "environment": {
+    "coldWarmChange": {
+      "changed": true,
+      "changes": [
+        {
+          "what": "cache-state",
+          "before": "cold",
+          "after": "warm"
+        }
+      ]
+    },
+    "freeMbDropDuringBurnMb": 39,
+    "before": {
+      "cpu": {
+        "loadavg": [
+          1.41064453125,
+          2.109375,
+          3.17724609375
+        ]
+      },
+      "ram": {
+        "freeMb": 11683
+      },
+      "cacheState": "cold"
+    },
+    "after": {
+      "cpu": {
+        "loadavg": [
+          1.45751953125,
+          2.107421875,
+          3.169921875
+        ]
+      },
+      "ram": {
+        "freeMb": 11676
+      },
+      "cacheState": "warm"
+    }
+  },
+  "noisyVariant": {
+    "name": "v3 (jitter 0-90ms)",
+    "status": "noisy",
+    "spreadPct": 88.1,
+    "claimed": false
+  },
+  "drive": "[V5-b46-lane5:V5-12:185] \"Record sample count, spread, and environmental changes that affect conclusions.\" — driven: record sample count, spread and environmental changes that affect conclusions — the stable variant is measured with n=3 and its real spread, the jittered variant is measured noisy with its spread and its improvement left unclaimed, and the cold→warm cache-state change is recorded through the real capacityChanges gate"
+}

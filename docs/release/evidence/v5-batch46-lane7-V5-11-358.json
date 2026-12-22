@@ -1,0 +1,23 @@
+{
+  "batch": "b46",
+  "lane": 7,
+  "rowId": "V5-11:358",
+  "sentence": "Recheck accepted proof for applicable native-exit verifier, review, and package provenance after a corrective change instead of reusing a result invalidated by that change.",
+  "textSha16": "cba6203d26869b0e",
+  "observedVersion": "5.2.83",
+  "poolStamp": "5.2.83",
+  "recordedAt": "2026-12-22T00:46:44.750Z",
+  "drive": {
+    "observedVersion": "5.2.83",
+    "predecessor": "5.2.82",
+    "latest": "5.2.83",
+    "installMs": [
+      919,
+      333
+    ],
+    "inv1Files": 934,
+    "inv2Files": 934,
+    "changedEntries": 9,
+    "recheckReadOk": true
+  }
+}

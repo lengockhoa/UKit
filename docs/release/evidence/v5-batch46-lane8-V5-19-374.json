@@ -1,0 +1,35 @@
+{
+  "lane": 8,
+  "batch": "b46",
+  "itemId": "V5-19:374",
+  "sentence": "Record any genuinely inapplicable case for bounded storage and delayed sinks with its actual scope condition.",
+  "textSha16": "795fa4be1199a272",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-22T00:43:28.909Z",
+  "observedRegistryLatest": "5.2.83",
+  "class": "live",
+  "drive": "installed segment store — missing-root and empty-active no-ops recorded with their scope conditions",
+  "requirementEstablished": "the genuinely inapplicable cases of bounded storage and delayed sinks are recorded with their actual scope conditions (no store; no active segment)",
+  "observed": {
+    "missingRoot": {
+      "result": {
+        "ok": true,
+        "rotated": false
+      },
+      "retentionResult": {
+        "ok": true,
+        "expired": 0,
+        "disabled": false
+      },
+      "scopeCondition": "no storage root exists — nothing to rotate or evict"
+    },
+    "emptyActive": {
+      "result": {
+        "ok": true,
+        "rotated": false
+      },
+      "scopeCondition": "active segment empty or absent after the prior seal — nothing to seal"
+    }
+  },
+  "remainingDependency": "none — both inapplicable scopes were observed live"
+}

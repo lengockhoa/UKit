@@ -1,0 +1,75 @@
+{
+  "lane": 8,
+  "batch": "b46",
+  "itemId": "V5-11:373",
+  "sentence": "Check the behavior of release guard and version-specific permission for a material input or capability variation covered by its contract.",
+  "textSha16": "a5c2c0898a445e46",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-22T00:43:34.819Z",
+  "observedRegistryLatest": "5.2.83",
+  "class": "live",
+  "drive": "installed `ukit doctor --json` permission guard over a real consumer with material input variations (alternate mode change / corrupt config / corrective restore)",
+  "requirementEstablished": "the release guard and version-specific permission surface really checks its contract-covered input variations and reports each faithfully",
+  "observed": {
+    "exits": {
+      "baseline": 0,
+      "alternate": 0,
+      "corrupted": 1,
+      "restored": 0
+    },
+    "baseline": {
+      "declared": "unattended",
+      "effective": "unattended",
+      "failures": "[]",
+      "hostKeys": [
+        "claude",
+        "codex",
+        "omp"
+      ],
+      "hostPosture": {
+        "claude": {
+          "present": true,
+          "enforcement": "enforced",
+          "effectiveMode": "unattended"
+        },
+        "omp": {
+          "present": true,
+          "enforcement": "enforced",
+          "effectiveMode": "unattended"
+        },
+        "codex": {
+          "present": true,
+          "enforcement": "report-only",
+          "effectiveMode": "unattended"
+        }
+      },
+      "checkLabels": [
+        "runtime config.json parses",
+        "permission mode declared and valid",
+        "no prompts reachable under unattended mode",
+        "omp approvalMode pinned under unattended",
+        "preserved omp bash.patterns audit",
+        "deny coverage vs canonical set",
+        "claude settings.json parses",
+        "eval posture matches allowUnsafeEval",
+        "no unresolved {{token}} in rendered artifacts",
+        "no drift vs compiled policy"
+      ],
+      "allowUnsafeEval": false
+    },
+    "altMode": "interactive",
+    "alternate": {
+      "declared": "interactive",
+      "effective": "interactive"
+    },
+    "corrupted": {
+      "effective": "unknown",
+      "failures": [
+        "invalid-permission-mode",
+        "corrupt-runtime-config"
+      ]
+    },
+    "restoredMatchesBaseline": true
+  },
+  "remainingDependency": "none — every variation ran through the installed CLI"
+}

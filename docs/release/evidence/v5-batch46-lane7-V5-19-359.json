@@ -1,0 +1,17 @@
+{
+  "batch": "b46",
+  "lane": 7,
+  "rowId": "V5-19:359",
+  "sentence": "Use the ordinary installed path for redaction and access where source-level tests would miss packaging or adapter behavior.",
+  "textSha16": "6bc1d4b71ad25d8d",
+  "observedVersion": "5.2.83",
+  "poolStamp": "5.2.83",
+  "recordedAt": "2026-12-22T00:46:39.304Z",
+  "drive": {
+    "redactionVersion": "df-redact-7",
+    "appends": 14,
+    "sealedCount": 2,
+    "cliRecords": 14,
+    "observedVersion": "5.2.83"
+  }
+}

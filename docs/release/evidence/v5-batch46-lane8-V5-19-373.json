@@ -1,0 +1,39 @@
+{
+  "lane": 8,
+  "batch": "b46",
+  "itemId": "V5-19:373",
+  "sentence": "Check the behavior of existing logger, rotation, and asynchronous behavior for a material input or capability variation covered by its contract.",
+  "textSha16": "4d3a73415a282740",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-22T00:43:28.909Z",
+  "observedRegistryLatest": "5.2.83",
+  "class": "live",
+  "drive": "installed segment store — rotation checked across byte-cap, age-cap (injectable clock), empty-active, and compression-capability variations",
+  "requirementEstablished": "the existing logger/rotation/async behavior is checked for material input and capability variations covered by its contract",
+  "observed": {
+    "byteRotate": {
+      "ok": true,
+      "rotated": true,
+      "name": "seg-000001-boot-b46-seg-writer-b46-seg.jsonl.zst"
+    },
+    "ageRotate": {
+      "ok": true,
+      "rotated": true,
+      "name": "seg-000001-boot-b46-seg-writer-b46-seg.jsonl.zst"
+    },
+    "emptyRotate": {
+      "ok": true,
+      "rotated": false
+    },
+    "stubSeal": {
+      "name": "seg-000002-boot-b46-seg-writer-b46-seg.jsonl",
+      "compression": "none"
+    },
+    "defaultSeal": {
+      "name": "seg-000001-boot-b46-seg-writer-b46-seg.jsonl.zst",
+      "compression": "zst"
+    },
+    "sealChecksumPresent": true
+  },
+  "remainingDependency": "none — every variation ran against the installed implementation"
+}

@@ -1,0 +1,48 @@
+{
+  "row": "V5-16:105",
+  "batch": "b46",
+  "lane": 6,
+  "class": "measure",
+  "sentence": "Include warm and cold cases where meaningful.",
+  "textSha16": "6d22614917f5c356",
+  "evidenceRef": "tests/trace/b46/helpers-lane6.js",
+  "recordedAt": "2026-12-22T02:08:54.841Z",
+  "profiles": [
+    "jsReferenceCold",
+    "jsReferenceWarm",
+    "nativeEnabledCold",
+    "nativeEnabledWarm"
+  ],
+  "coldBuildWallMs": {
+    "runs": 3,
+    "jsMedianMs": 5537,
+    "nativeMedianMs": 4132,
+    "speedup": 1.34
+  },
+  "indexBuild": {
+    "cold": {
+      "cacheState": "cold",
+      "backend": "js",
+      "wallMs": 69.73,
+      "peakRssBytes": 58130432,
+      "symbols": 4,
+      "imports": 0
+    },
+    "warm": {
+      "cacheState": "warm",
+      "backend": "js",
+      "wallMs": 56.41,
+      "peakRssBytes": 56885248,
+      "symbols": 4,
+      "cacheExistedBeforeWarm": true
+    },
+    "native": {
+      "cacheState": "cold",
+      "backend": "native",
+      "wallMs": 74.58,
+      "peakRssBytes": 57769984,
+      "symbols": 4,
+      "env": "UKIT_NATIVE_BIN=<repo prebuild binary>"
+    }
+  }
+}

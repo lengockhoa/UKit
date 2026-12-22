@@ -1,0 +1,23 @@
+{
+  "batch": "b46",
+  "lane": 7,
+  "rowId": "V5-11:356",
+  "sentence": "Match the behavior of applicable native-exit verifier, review, and package provenance to its baseline where compatibility or measured improvement is claimed.",
+  "textSha16": "e9ddf8fdfd26e145",
+  "observedVersion": "5.2.83",
+  "poolStamp": "5.2.83",
+  "recordedAt": "2026-12-22T00:46:40.189Z",
+  "drive": {
+    "observedVersion": "5.2.83",
+    "inventoryFiles": 934,
+    "distFileCount": 934,
+    "distShasum": "c3838be4de0954e4efea8e703586d89a01920849",
+    "exits": {
+      "npmView": 0,
+      "versionA": 0,
+      "versionB": 0,
+      "statusA": 0,
+      "statusB": 0
+    }
+  }
+}

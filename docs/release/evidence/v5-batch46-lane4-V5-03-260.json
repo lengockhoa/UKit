@@ -1,0 +1,59 @@
+{
+  "batch": "b46",
+  "lane": "lane4",
+  "class": "measure",
+  "item": "V5-03:260",
+  "host": "darwin-arm64-node22.22.1",
+  "commit": "d7a231872465031cf02b1b8fd5a3e9669cac22aa",
+  "recordedAt": "2026-12-22T00:48:43.676Z",
+  "drive": {
+    "child": "node scripts/bench/decision-runtime-baseline.mjs --corpus docs/AI_HANDOFF/benchmark/corpus.yaml --runs 9",
+    "variantChild": "node scripts/bench/decision-runtime-variant.mjs --baseline <baseline report> --runs 9",
+    "host": "darwin-arm64-node22.22.1",
+    "runs": 9
+  },
+  "measured": {
+    "baselineChildWallMs": 1560,
+    "variantChildWallMs": 3070,
+    "baselineChildMaxRssBytes": 55476224,
+    "variantChildMaxRssBytes": 67436544,
+    "baselineUserMs": 1130,
+    "variantUserMs": 1220,
+    "wallP50Delta": 13,
+    "wallP95Delta": 32,
+    "verdict": "non-inferior",
+    "baselineSummaryP50Ms": 20,
+    "baselineSummaryP95Ms": 55,
+    "externalWakeRate": 0
+  },
+  "resourceClaim": {
+    "status": "measured",
+    "gate": "resource-usage",
+    "claim": "peak RSS + CPU of the equivalent-representative-workload bench pair (baseline vs variant child processes)",
+    "metrics": [
+      {
+        "metric": "peakRssBytes",
+        "baseline": 55476224,
+        "candidate": 67436544,
+        "deltaPct": 21.6,
+        "direction": "higher"
+      },
+      {
+        "metric": "cpuUserMs",
+        "baseline": 1130,
+        "candidate": 1220,
+        "deltaPct": 8,
+        "direction": "higher"
+      },
+      {
+        "metric": "cpuSystemMs",
+        "baseline": 360,
+        "candidate": 590,
+        "deltaPct": 63.9,
+        "direction": "higher"
+      }
+    ],
+    "baselineRef": "op:b46-lane4-baseline-child",
+    "candidateRef": "op:b46-lane4-variant-child"
+  }
+}

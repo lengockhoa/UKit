@@ -1,0 +1,33 @@
+{
+  "row": "V5-16:405",
+  "batch": "b46",
+  "lane": 6,
+  "class": "measure",
+  "sentence": "Measure whole suite, RAM peak, and warm or cold effects.",
+  "textSha16": "47558ba8fad35c92",
+  "evidenceRef": "tests/trace/b46/helpers-lane6.js",
+  "recordedAt": "2026-12-22T02:09:06.449Z",
+  "suiteScope": {
+    "files": 2374,
+    "tests": null,
+    "batches": 194
+  },
+  "peakRssBytes": {
+    "cold": 58114048,
+    "warm": 58277888,
+    "native": 58474496
+  },
+  "indexBuild": {
+    "coldWallMs": 78.15,
+    "warmWallMs": 71.2,
+    "nativeWallMs": 102.41,
+    "symbols": 4,
+    "cacheExistedBeforeWarm": true
+  },
+  "coldBuildWallMs": {
+    "runs": 3,
+    "jsMedianMs": 5493,
+    "nativeMedianMs": 4110,
+    "speedup": 1.34
+  }
+}

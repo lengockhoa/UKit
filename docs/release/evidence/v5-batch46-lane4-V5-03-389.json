@@ -1,0 +1,54 @@
+{
+  "batch": "b46",
+  "lane": "lane4",
+  "class": "measure",
+  "item": "V5-03:389",
+  "host": "darwin-arm64-node22.22.1",
+  "commit": "d7a231872465031cf02b1b8fd5a3e9669cac22aa",
+  "recordedAt": "2026-12-22T00:48:46.532Z",
+  "drive": "src/decision/client.js typed contract + statePacket redaction + bench pair /usr/bin/time",
+  "measured": {
+    "payloadBytesMin": 494,
+    "payloadBytesMax": 494,
+    "samplesModelMs": [
+      262.5,
+      261.91,
+      273.76
+    ],
+    "variabilityModel": {
+      "n": 3,
+      "median": 262.5,
+      "min": 261.91,
+      "max": 273.76,
+      "spreadPct": 4.5,
+      "status": "stable",
+      "prerequisite": null
+    },
+    "benchPairMetrics": [
+      {
+        "metric": "peakRssBytes",
+        "baseline": 55476224,
+        "candidate": 67436544,
+        "deltaPct": 21.6
+      },
+      {
+        "metric": "cpuUserMs",
+        "baseline": 1130,
+        "candidate": 1220,
+        "deltaPct": 8
+      },
+      {
+        "metric": "cpuSystemMs",
+        "baseline": 360,
+        "candidate": 590,
+        "deltaPct": 63.9
+      }
+    ]
+  },
+  "clientContract": {
+    "noKey": "unavailable",
+    "disabled": "unavailable",
+    "limits": "unsupported",
+    "transportCalls": 0
+  }
+}

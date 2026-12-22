@@ -1,0 +1,63 @@
+{
+  "batch": "b46",
+  "lane": "lane4",
+  "class": "measure",
+  "item": "V5-03:234",
+  "host": "darwin-arm64-node22.22.1",
+  "commit": "d7a231872465031cf02b1b8fd5a3e9669cac22aa",
+  "recordedAt": "2026-12-22T00:48:39.336Z",
+  "drive": "preflight.js guard set + high-risk tightening + applyPreflight (in-process)",
+  "measured": {
+    "guards": {
+      "rigorOutOfList": {
+        "status": "blocked",
+        "errors": [
+          "preflight.rigor.v1: score 9 is out of the candidate legend."
+        ]
+      },
+      "depthBelowFloor": {
+        "status": "blocked",
+        "errors": [
+          "preflight.rigor.v1: score 3 is out of the candidate legend.",
+          "verification depth 'sanity' is below the high-risk floor 'impact'."
+        ]
+      },
+      "unknownCapabilitySet": {
+        "status": "blocked",
+        "errors": [
+          "preflight.rigor.v1: score 3 is out of the candidate legend.",
+          "preflight.capabilities.v1: unknown capability set 'all'."
+        ]
+      },
+      "leaseOutsideOwnerBounds": {
+        "status": "blocked",
+        "errors": [
+          "preflight.rigor.v1: score 3 is out of the candidate legend.",
+          "preflight.lease.v1: '7' is not an owner-bounded lease choice."
+        ]
+      },
+      "outOfLegend": {
+        "status": "blocked",
+        "errors": [
+          "preflight.rigor.v1: score r3 is out of the candidate legend."
+        ]
+      },
+      "unsupportedModelPair": {
+        "status": "blocked",
+        "errors": [
+          "reasoning effort 'high' is not supported by model role 'delegate'."
+        ]
+      },
+      "missingAnswer": {
+        "status": "blocked",
+        "errors": [
+          "preflight.execution-lane.v1: missing answer.",
+          "preflight.rigor.v1: score 3 is out of the candidate legend."
+        ]
+      }
+    },
+    "batchIdNormal": "pf-0c1c961b3497d49d",
+    "batchIdHighRisk": "pf-f89da7ecbe38eeff",
+    "boundedPathStillApplies": "applied"
+  }
+}

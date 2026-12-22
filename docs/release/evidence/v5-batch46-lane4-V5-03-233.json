@@ -1,0 +1,44 @@
+{
+  "batch": "b46",
+  "lane": "lane4",
+  "class": "measure",
+  "item": "V5-03:233",
+  "host": "darwin-arm64-node22.22.1",
+  "commit": "d7a231872465031cf02b1b8fd5a3e9669cac22aa",
+  "recordedAt": "2026-12-22T00:48:39.336Z",
+  "drive": "lease.js + applyEpochChange + preflight batchIds + statePacket budget (in-process)",
+  "measured": {
+    "invalidatedByNewInput": [
+      "new-input"
+    ],
+    "epochAfterChange": {
+      "changeMode": "new-epoch",
+      "requiresPreflight": true,
+      "epoch": {
+        "id": "epoch-b46:next",
+        "parentId": "epoch-b46",
+        "prefixFingerprint": null,
+        "changeMode": "pre-lane",
+        "preservationEvidenceRef": null,
+        "status": "open"
+      },
+      "closedEpoch": {
+        "id": "epoch-b46",
+        "parentId": null,
+        "prefixFingerprint": null,
+        "changeMode": "pre-lane",
+        "preservationEvidenceRef": null,
+        "status": "closed"
+      }
+    },
+    "batchIdNormal": "pf-0c1c961b3497d49d",
+    "batchIdHighRisk": "pf-f89da7ecbe38eeff",
+    "stateBudgetCode": "state-too-large",
+    "shadowBatchId": "pf-0c1c961b3497d49d",
+    "reproduce": {
+      "reproduced": true,
+      "devPct": 4.5,
+      "reason": null
+    }
+  }
+}

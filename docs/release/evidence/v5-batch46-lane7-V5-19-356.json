@@ -1,0 +1,38 @@
+{
+  "batch": "b46",
+  "lane": 7,
+  "rowId": "V5-19:356",
+  "sentence": "Match the behavior of supported local or authorized support output to its baseline where compatibility or measured improvement is claimed.",
+  "textSha16": "41326f85c97ab938",
+  "observedVersion": "5.2.83",
+  "poolStamp": "5.2.83",
+  "recordedAt": "2026-12-22T00:46:39.301Z",
+  "drive": {
+    "observedVersion": "5.2.83",
+    "redactionVersion": "df-redact-7",
+    "appends": 14,
+    "sealedCount": 2,
+    "accessDenials": {
+      "unauthorized": "unauthorized",
+      "cross_run": "cross_run",
+      "redacted": "redacted",
+      "path_escape": "path_escape",
+      "missing": "missing"
+    },
+    "ownerAccessOk": [
+      true,
+      true
+    ],
+    "bypassReason": "redaction_version_missing",
+    "exportBytes": [
+      20197,
+      21369
+    ],
+    "bundleFiles": 12,
+    "changedRels": 3,
+    "manifestRel": "proj-ed852b336118/manifest.json",
+    "secretLeakScan": false,
+    "redactionMarkerCount": 3,
+    "cliRecords": 14
+  }
+}

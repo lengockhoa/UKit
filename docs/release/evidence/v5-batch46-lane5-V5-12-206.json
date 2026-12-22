@@ -1,0 +1,37 @@
+{
+  "row": "V5-12:206",
+  "batch": "b46",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Measure impacted package or registry steps when within comparison scope.",
+  "textSha16": "f5cc2ce6960dcde4",
+  "evidenceRef": "tests/trace/b46/helpers-lane5.js",
+  "recordedAt": "2026-12-22T00:49:51.026Z",
+  "commit": "d7a231872465031cf02b1b8fd5a3e9669cac22aa",
+  "packaging": {
+    "packageStep": {
+      "cmd": "tar -czf fixture.tgz -C <pkgDir> .",
+      "wallMs": 6.95,
+      "tarballBytes": 765,
+      "entries": [
+        "./",
+        "./README.md",
+        "./package.json",
+        "./lib/",
+        "./lib/index.js"
+      ],
+      "containsPackageJson": true,
+      "measured": true
+    },
+    "registryStep": {
+      "inComparisonScope": false,
+      "scopeCondition": "this dev-velocity comparison is offline: no publish/registry step sits inside its scope, so the registry timing stays open with its prerequisite instead of an invented number",
+      "gate": {
+        "status": "open",
+        "prerequisite": "capture a comparable baseline for the same workload",
+        "claim": "registry step timing for the packaging flow"
+      }
+    }
+  },
+  "drive": "[V5-b46-lane5:V5-12:206] \"Measure impacted package or registry steps when within comparison scope.\" — driven: measure the impacted package step for real (tar -czf over a package fixture, listing verified) and keep the registry step honest — it sits outside this offline comparison scope, so its gate stays open with the named prerequisite instead of an invented number"
+}

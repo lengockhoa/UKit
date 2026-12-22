@@ -1,0 +1,35 @@
+{
+  "lane": 8,
+  "batch": "b46",
+  "itemId": "V5-19:379",
+  "sentence": "Match the behavior of existing logger, rotation, and asynchronous behavior to its baseline where compatibility or measured improvement is claimed.",
+  "textSha16": "2d55783819122743",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-22T00:43:32.614Z",
+  "observedRegistryLatest": "5.2.83",
+  "class": "live",
+  "drive": "installed segment store — deterministic replay parity across two fresh roots (baseline match)",
+  "requirementEstablished": "the existing logger/rotation/async behavior matches its own baseline where compatibility or measured improvement is claimed",
+  "observed": {
+    "replayA": {
+      "rotated": true,
+      "seq": "000001",
+      "compression": "zst",
+      "checksumPrefix": "sh",
+      "recordCount": 2,
+      "claimExists": true
+    },
+    "replayB": {
+      "rotated": true,
+      "seq": "000001",
+      "compression": "zst",
+      "checksumPrefix": "sh",
+      "recordCount": 2,
+      "claimExists": true
+    },
+    "baselineMatch": true,
+    "installedVersion": "5.2.83",
+    "observedLatest": "5.2.83"
+  },
+  "remainingDependency": "none — the baseline comparison ran live on the installed implementation"
+}

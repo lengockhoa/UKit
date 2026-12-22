@@ -1,0 +1,69 @@
+{
+  "batch": "b46",
+  "lane": "lane4",
+  "class": "measure",
+  "item": "V5-03:379",
+  "host": "darwin-arm64-node22.22.1",
+  "commit": "d7a231872465031cf02b1b8fd5a3e9669cac22aa",
+  "recordedAt": "2026-12-22T00:48:46.531Z",
+  "drive": "src/decision/preflight.js + shadow.js + accept.js (in-process)",
+  "measured": {
+    "shadowAgreement": {
+      "agree": 6,
+      "differ": 0,
+      "noAnswer": 0,
+      "differingKeys": []
+    },
+    "shadowTransportCalls": 1,
+    "batchIdNormal": "pf-0c1c961b3497d49d",
+    "batchIdHighRisk": "pf-f89da7ecbe38eeff",
+    "guards": [
+      "rigorOutOfList=blocked",
+      "depthBelowFloor=blocked",
+      "unknownCapabilitySet=blocked",
+      "leaseOutsideOwnerBounds=blocked",
+      "outOfLegend=blocked",
+      "unsupportedModelPair=blocked",
+      "missingAnswer=blocked"
+    ]
+  },
+  "applied": {
+    "receiptVersion": 1,
+    "batchId": "pf-0c1c961b3497d49d",
+    "decisionKeys": [
+      "preflight.execution-lane.v1",
+      "preflight.model-role.v1",
+      "preflight.reasoning-effort.v1",
+      "preflight.rigor.v1",
+      "preflight.capabilities.v1",
+      "preflight.verification-depth.v1",
+      "preflight.lease.v1"
+    ],
+    "selected": {
+      "lane": "direct",
+      "modelRole": "delegate",
+      "modelId": "m-1",
+      "reasoningEffort": "medium",
+      "lease": {
+        "unit": "generation",
+        "granted": 1,
+        "remaining": 1,
+        "invalidationCodes": []
+      }
+    },
+    "cacheEpoch": {
+      "id": "epoch-9a3ed8a5",
+      "parentId": null,
+      "prefixFingerprint": null,
+      "changeMode": "pre-lane",
+      "preservationEvidenceRef": null,
+      "status": "open"
+    },
+    "hostContextFingerprint": "ctx-fp-b46",
+    "confirmation": "adapter-applied",
+    "status": "applied",
+    "evidenceRefs": [
+      "ev-b46-1"
+    ]
+  }
+}

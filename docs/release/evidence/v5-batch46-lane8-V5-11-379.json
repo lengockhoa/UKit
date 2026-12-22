@@ -1,0 +1,106 @@
+{
+  "lane": 8,
+  "batch": "b46",
+  "itemId": "V5-11:379",
+  "sentence": "Match the behavior of release guard and version-specific permission to its baseline where compatibility or measured improvement is claimed.",
+  "textSha16": "128d1214bfe49503",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-22T00:43:34.822Z",
+  "observedRegistryLatest": "5.2.83",
+  "class": "live",
+  "drive": "installed doctor permission guard baseline match + version-specific update route (bump-tolerant binding)",
+  "requirementEstablished": "the release guard and version-specific permission behavior matches its recorded baseline where compatibility is claimed",
+  "observed": {
+    "baseline": {
+      "declared": "unattended",
+      "effective": "unattended",
+      "failures": "[]",
+      "hostKeys": [
+        "claude",
+        "codex",
+        "omp"
+      ],
+      "hostPosture": {
+        "claude": {
+          "present": true,
+          "enforcement": "enforced",
+          "effectiveMode": "unattended"
+        },
+        "omp": {
+          "present": true,
+          "enforcement": "enforced",
+          "effectiveMode": "unattended"
+        },
+        "codex": {
+          "present": true,
+          "enforcement": "report-only",
+          "effectiveMode": "unattended"
+        }
+      },
+      "checkLabels": [
+        "runtime config.json parses",
+        "permission mode declared and valid",
+        "no prompts reachable under unattended mode",
+        "omp approvalMode pinned under unattended",
+        "preserved omp bash.patterns audit",
+        "deny coverage vs canonical set",
+        "claude settings.json parses",
+        "eval posture matches allowUnsafeEval",
+        "no unresolved {{token}} in rendered artifacts",
+        "no drift vs compiled policy"
+      ],
+      "allowUnsafeEval": false
+    },
+    "restored": {
+      "declared": "unattended",
+      "effective": "unattended",
+      "failures": "[]",
+      "hostKeys": [
+        "claude",
+        "codex",
+        "omp"
+      ],
+      "hostPosture": {
+        "claude": {
+          "present": true,
+          "enforcement": "enforced",
+          "effectiveMode": "unattended"
+        },
+        "omp": {
+          "present": true,
+          "enforcement": "enforced",
+          "effectiveMode": "unattended"
+        },
+        "codex": {
+          "present": true,
+          "enforcement": "report-only",
+          "effectiveMode": "unattended"
+        }
+      },
+      "checkLabels": [
+        "runtime config.json parses",
+        "permission mode declared and valid",
+        "no prompts reachable under unattended mode",
+        "omp approvalMode pinned under unattended",
+        "preserved omp bash.patterns audit",
+        "deny coverage vs canonical set",
+        "claude settings.json parses",
+        "eval posture matches allowUnsafeEval",
+        "no unresolved {{token}} in rendered artifacts",
+        "no drift vs compiled policy"
+      ],
+      "allowUnsafeEval": false
+    },
+    "baselineMatch": true,
+    "update": {
+      "args": [
+        "update",
+        "--no-install"
+      ],
+      "alreadyLatest": true,
+      "updatedTo": null,
+      "outputTail": "pport/orca/codex-accounts/003dd94b-e2ba-4f7b-be4b-52bca19694e5/home/AGENTS.md is not a regular file (symlink or directory). Add the block to the link target yourself or replace the link, then rerun `ukit advisor install`.\n[UKit] Update complete — UKit 5.2.83. Skipped project refresh (--no-install).\n"
+    }
+  },
+  "remainingDependency": "none — the baseline comparison ran on live drives"
+}

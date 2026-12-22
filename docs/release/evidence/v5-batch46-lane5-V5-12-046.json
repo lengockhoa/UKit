@@ -1,0 +1,62 @@
+{
+  "row": "V5-12:046",
+  "batch": "b46",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Capture comparable cache state, including build and index cache where material.",
+  "textSha16": "a501e497e2e78237",
+  "evidenceRef": "tests/trace/b46/helpers-lane5.js",
+  "recordedAt": "2026-12-22T00:49:51.469Z",
+  "commit": "d7a231872465031cf02b1b8fd5a3e9669cac22aa",
+  "cache": {
+    "fixture": {
+      "dir": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane5-XveRAB/cache-fixture-CNbpxF",
+      "files": 240,
+      "bytes": 3844800,
+      "indexFile": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane5-XveRAB/cache-fixture-CNbpxF/build/index.json",
+      "indexEntries": 240,
+      "sampleVerified": 12
+    },
+    "cold": {
+      "cacheState": "cold",
+      "mode": "build",
+      "wallMs": 30.26,
+      "buildMs": 8,
+      "dataVolumeBytes": 3843970
+    },
+    "warm": {
+      "cacheState": "warm",
+      "mode": "reuse",
+      "wallMs": 21.04,
+      "loadMs": 2,
+      "dataVolumeBytes": 17051,
+      "missing": 0
+    },
+    "cacheStatesShipped": [
+      "cold",
+      "warm"
+    ],
+    "material": {
+      "warmFaster": true,
+      "buildMs": 8,
+      "loadMs": 2
+    },
+    "capacityChanges": {
+      "changed": true,
+      "changes": [
+        {
+          "what": "cache-state",
+          "before": "cold",
+          "after": "warm"
+        }
+      ]
+    },
+    "fairNegative": {
+      "fair": false,
+      "reasons": [
+        "cache state differs (cold vs warm)"
+      ]
+    }
+  },
+  "drive": "[V5-b46-lane5:V5-12:046] \"Capture comparable cache state, including build and index cache where material.\" — driven: capture the real cache state of a 240-file index build — a cold run builds build/index.json from disk, the warm run reuses it, every sampled entry is byte-verified against an independent sha16, the cold→warm cache-state change is recorded through capacityChanges, and a cold-vs-warm baseline comparison is refused as not fair"
+}

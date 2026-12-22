@@ -1,0 +1,126 @@
+{
+  "row": "V5-12:105",
+  "batch": "b46",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Compare measured safe sequential batches where appropriate.",
+  "textSha16": "0e2f8e1efa803dc5",
+  "evidenceRef": "tests/trace/b46/helpers-lane5.js",
+  "recordedAt": "2026-12-22T00:49:51.507Z",
+  "commit": "d7a231872465031cf02b1b8fd5a3e9669cac22aa",
+  "seqParallel": {
+    "sequential": {
+      "workers": 1,
+      "wallMs": 4581.67,
+      "batches": 6,
+      "operationRef": "node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/.claude/ukit/index/test-batches.mjs run --root /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane5-XveRAB/tb-fixture-QaW0PC --framework pytest --workers 1 --batch-files 4 --json"
+    },
+    "parallel": {
+      "workers": 4,
+      "wallMs": 3174.29,
+      "batches": 2,
+      "operationRef": "node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/.claude/ukit/index/test-batches.mjs run --root /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane5-XveRAB/tb-fixture-QaW0PC --framework pytest --workers 4 --batch-files 4 --json"
+    },
+    "partition": {
+      "included": [
+        {
+          "workload": {
+            "command": "node test-batches.mjs run --framework pytest --batch-files 4",
+            "testScope": "tests/ (24 pytest unit files)",
+            "inputFixture": "temp pytest project",
+            "outputObligations": [
+              "suite verdict PASS"
+            ]
+          },
+          "selectedChecks": [
+            "suite-pass"
+          ],
+          "acceptedEvidence": [
+            {
+              "check": "suite-pass",
+              "ref": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane5-XveRAB/tb-fixture-QaW0PC/.ukit/storage/test-batches/runs/run-2026-12-22T00-49-34-572Z/summary.json",
+              "ok": true
+            }
+          ],
+          "provenance": {
+            "commit": "d7a231872465031cf02b1b8fd5a3e9669cac22aa",
+            "candidate": "a32a2e26babdfe201a1c4cbb6b1c06959cbc426cc03b0273d9648ec5829268f2"
+          },
+          "cacheState": "cold",
+          "host": {
+            "platform": "darwin",
+            "arch": "arm64",
+            "node": "v22.22.1",
+            "cpus": 10
+          },
+          "config": {
+            "workers": 1,
+            "batchFiles": 4
+          },
+          "authorizations": [],
+          "releaseCriteria": [],
+          "samplesMs": [
+            4581.67
+          ],
+          "operationRef": "node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/.claude/ukit/index/test-batches.mjs run --root /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane5-XveRAB/tb-fixture-QaW0PC --framework pytest --workers 1 --batch-files 4 --json"
+        },
+        {
+          "workload": {
+            "command": "node test-batches.mjs run --framework pytest --batch-files 4",
+            "testScope": "tests/ (24 pytest unit files)",
+            "inputFixture": "temp pytest project",
+            "outputObligations": [
+              "suite verdict PASS"
+            ]
+          },
+          "selectedChecks": [
+            "suite-pass"
+          ],
+          "acceptedEvidence": [
+            {
+              "check": "suite-pass",
+              "ref": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane5-XveRAB/tb-fixture-QaW0PC/.ukit/storage/test-batches/runs/run-2026-12-22T00-49-39-152Z/summary.json",
+              "ok": true
+            }
+          ],
+          "provenance": {
+            "commit": "d7a231872465031cf02b1b8fd5a3e9669cac22aa",
+            "candidate": "a32a2e26babdfe201a1c4cbb6b1c06959cbc426cc03b0273d9648ec5829268f2"
+          },
+          "cacheState": "cold",
+          "host": {
+            "platform": "darwin",
+            "arch": "arm64",
+            "node": "v22.22.1",
+            "cpus": 10
+          },
+          "config": {
+            "workers": 4,
+            "batchFiles": 4
+          },
+          "authorizations": [],
+          "releaseCriteria": [],
+          "samplesMs": [
+            3174.29
+          ],
+          "operationRef": "node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/.claude/ukit/index/test-batches.mjs run --root /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane5-XveRAB/tb-fixture-QaW0PC --framework pytest --workers 4 --batch-files 4 --json"
+        }
+      ],
+      "excluded": []
+    },
+    "row": {
+      "metric": "wall-ms-sequential-vs-parallel-batches",
+      "baseline": {
+        "value": 4581.67,
+        "operationRef": "node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/.claude/ukit/index/test-batches.mjs run --root /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane5-XveRAB/tb-fixture-QaW0PC --framework pytest --workers 1 --batch-files 4 --json"
+      },
+      "candidate": {
+        "value": 3174.29,
+        "operationRef": "node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/.claude/ukit/index/test-batches.mjs run --root /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane5-XveRAB/tb-fixture-QaW0PC --framework pytest --workers 4 --batch-files 4 --json"
+      },
+      "status": "measured"
+    }
+  },
+  "fasterMode": "parallel-4-workers",
+  "drive": "[V5-b46-lane5:V5-12:105] \"Compare measured safe sequential batches where appropriate.\" — driven: compare measured safe sequential batches against parallel batches — the same 24-file pytest project run once at 1 worker (sequential) and once at 4 workers (parallel) through the shipped runner, compared through comparisonRow + partitionByWorkload as a real measured test row, with the guarded fixture unchanged"
+}

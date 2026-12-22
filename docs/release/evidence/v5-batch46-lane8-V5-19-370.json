@@ -1,0 +1,41 @@
+{
+  "lane": 8,
+  "batch": "b46",
+  "itemId": "V5-19:370",
+  "sentence": "Verify that the chosen implementation of bounded storage and delayed sinks respects concrete project, owner, and operation limits.",
+  "textSha16": "622be64f21639d5c",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-22T00:43:28.907Z",
+  "observedRegistryLatest": "5.2.83",
+  "class": "live",
+  "drive": "installed segment store driven over scenario roots (byte-cap rotation, hard total cap, IO-timeout cap, validation gate)",
+  "requirementEstablished": "the bounded-storage + delayed-sink implementation respects concrete project, owner, and operation limits (segment bytes, total bytes, IO timeout, schema)",
+  "observed": {
+    "storePath": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane8-REBisy/b46-prefix-base-pErBzJ/lib/node_modules/@ngockhoale/ukit/src/core/observability/segments/retention.js",
+    "byteRotate": {
+      "ok": true,
+      "rotated": true,
+      "name": "seg-000001-boot-b46-seg-writer-b46-seg.jsonl.zst"
+    },
+    "retentionEvict": {
+      "ok": true,
+      "expired": 1,
+      "disabled": false
+    },
+    "retentionCap": {
+      "ok": true,
+      "expired": 0,
+      "disabled": true
+    },
+    "disabledAppend": {
+      "ok": false,
+      "reason": "disabled"
+    },
+    "unavailableSink": {
+      "ok": false,
+      "reason": "io_timeout"
+    },
+    "invalidReason": "invalid_record"
+  },
+  "remainingDependency": "none — every limit was exercised against the installed implementation"
+}

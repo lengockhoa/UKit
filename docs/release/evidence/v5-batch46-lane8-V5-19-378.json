@@ -1,0 +1,43 @@
+{
+  "lane": 8,
+  "batch": "b46",
+  "itemId": "V5-19:378",
+  "sentence": "Inspect real case selection and result scope before calling bounded storage and delayed sinks verified.",
+  "textSha16": "332fddbc4ec3d8c2",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-22T00:43:32.614Z",
+  "observedRegistryLatest": "5.2.83",
+  "class": "live",
+  "drive": "installed segment store — scenario inventory stated with per-case real outcomes before the verified claim",
+  "requirementEstablished": "real case selection (the scenario inventory) and result scope (undegraded store read-back) are inspected before bounded storage is called verified",
+  "observed": {
+    "caseSelection": [
+      "clean-appends",
+      "validation-gate",
+      "byte-cap-rotation",
+      "empty-active-noop",
+      "compression-capability",
+      "age-rotation",
+      "unavailable-sink",
+      "disabled-hard-cap",
+      "truncated-tail-recovery",
+      "missing-root-noop",
+      "replay-parity"
+    ],
+    "outcomes": {
+      "cleanAppends": true,
+      "validationGate": true,
+      "byteCapRotation": true,
+      "ageRotation": true,
+      "unavailableSink": true,
+      "disabledCap": true,
+      "tailRecovery": true,
+      "missingRootNoop": true,
+      "replayParity": true
+    },
+    "cleanRecords": 3,
+    "cleanOk": true,
+    "storePath": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane8-REBisy/b46-prefix-base-pErBzJ/lib/node_modules/@ngockhoale/ukit/src/core/observability/segments/retention.js"
+  },
+  "remainingDependency": "none — the inventory and outcomes come from the same live drive"
+}

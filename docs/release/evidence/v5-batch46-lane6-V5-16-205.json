@@ -1,0 +1,27 @@
+{
+  "row": "V5-16:205",
+  "batch": "b46",
+  "lane": 6,
+  "class": "measure",
+  "sentence": "Measure subprocess, setup, compilation, memory, and full test elapsed time.",
+  "textSha16": "b8d50af780cba290",
+  "evidenceRef": "tests/trace/b46/helpers-lane6.js",
+  "recordedAt": "2026-12-22T02:08:54.841Z",
+  "cargo": {
+    "setup": {
+      "command": "fixture write (cargo version recorded by the trace drive)",
+      "ms": 0.19
+    },
+    "build": {
+      "wallMs": 198.66,
+      "peakRssBytes": 102187008
+    },
+    "test": {
+      "fullTestElapsedMs": 715.24,
+      "peakRssBytes": 117325824,
+      "passed": 1
+    }
+  },
+  "subprocessFloorMs": 16.74,
+  "timeWrapper": "/usr/bin/time -l"
+}

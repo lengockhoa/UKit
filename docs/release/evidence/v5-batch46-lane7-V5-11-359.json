@@ -1,0 +1,21 @@
+{
+  "batch": "b46",
+  "lane": 7,
+  "rowId": "V5-11:359",
+  "sentence": "Use the ordinary installed path for exact release candidate where source-level tests would miss packaging or adapter behavior.",
+  "textSha16": "1ce950704be151ef",
+  "observedVersion": "5.2.83",
+  "poolStamp": "5.2.83",
+  "recordedAt": "2026-12-22T00:46:44.751Z",
+  "drive": {
+    "observedVersion": "5.2.83",
+    "inventoryFiles": 934,
+    "installedProbes": {
+      "npmView": 0,
+      "versionA": 0,
+      "versionB": 0,
+      "statusA": 0,
+      "statusB": 0
+    }
+  }
+}

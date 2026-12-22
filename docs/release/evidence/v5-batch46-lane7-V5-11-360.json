@@ -1,0 +1,23 @@
+{
+  "batch": "b46",
+  "lane": 7,
+  "rowId": "V5-11:360",
+  "sentence": "Reevaluate one verified artifact selected for publication if material inputs change before final integration.",
+  "textSha16": "c9c2b42514985d40",
+  "observedVersion": "5.2.83",
+  "poolStamp": "5.2.83",
+  "recordedAt": "2026-12-22T00:46:44.752Z",
+  "drive": {
+    "observedVersion": "5.2.83",
+    "predecessor": "5.2.82",
+    "latest": "5.2.83",
+    "installMs": [
+      919,
+      333
+    ],
+    "inv1Files": 934,
+    "inv2Files": 934,
+    "changedEntries": 9,
+    "recheckReadOk": true
+  }
+}

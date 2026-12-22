@@ -1,0 +1,84 @@
+{
+  "row": "V5-12:103",
+  "batch": "b46",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Measure peak RSS and swap behavior during the whole run.",
+  "textSha16": "8458bb90ae22be28",
+  "evidenceRef": "tests/trace/b46/helpers-lane5.js",
+  "recordedAt": "2026-12-22T00:49:51.501Z",
+  "commit": "d7a231872465031cf02b1b8fd5a3e9669cac22aa",
+  "rss": {
+    "wrapper": {
+      "cmd": "/usr/bin/time",
+      "flag": "-l"
+    },
+    "peakRss": {
+      "heavy": {
+        "mb": 64,
+        "peakRssBytes": 108986368,
+        "selfReportedBytes": 108822528,
+        "wallMs": 46.97
+      },
+      "light": {
+        "mb": 4,
+        "peakRssBytes": 45613056,
+        "selfReportedBytes": 45432832,
+        "wallMs": 22.09
+      }
+    },
+    "swap": {
+      "source": "sysctl vm.swapusage",
+      "before": {
+        "totalMb": 3072,
+        "usedMb": 1921.94,
+        "freeMb": 1150.06
+      },
+      "after": {
+        "totalMb": 3072,
+        "usedMb": 1921.94,
+        "freeMb": 1150.06
+      },
+      "deltaUsedMb": 0,
+      "capturedDuringWholeRun": "before/after the real /usr/bin/time children of this record run"
+    },
+    "resourceClaim": {
+      "status": "measured",
+      "gate": "resource-usage",
+      "claim": "heavy vs light child peak RSS + CPU time, each captured in its own real process",
+      "metrics": [
+        {
+          "metric": "peakRssBytes",
+          "baseline": 45432832,
+          "candidate": 108822528,
+          "deltaPct": 139.5,
+          "direction": "higher"
+        },
+        {
+          "metric": "cpuUserMs",
+          "baseline": 15.555,
+          "candidate": 39.193,
+          "deltaPct": 152,
+          "direction": "higher"
+        },
+        {
+          "metric": "cpuSystemMs",
+          "baseline": 3.474,
+          "candidate": 6.474,
+          "deltaPct": 86.4,
+          "direction": "higher"
+        }
+      ],
+      "baselineRef": "/usr/bin/time -l node light-child.mjs --mb 4",
+      "candidateRef": "/usr/bin/time -l node heavy-child.mjs --mb 64"
+    },
+    "selfCapture": {
+      "kind": "resource-usage",
+      "peakRssBytes": 69615616,
+      "cpuUserMs": 57.57,
+      "cpuSystemMs": 38.3,
+      "operationRef": "b46 lane5 test-worker process (node v22.22.1, pid 97205)"
+    }
+  },
+  "drive": "[V5-b46-lane5:V5-12:103] \"Measure peak RSS and swap behavior during the whole run.\" — driven: measure peak RSS with the shipped time wrapper over real 64MB and 4MB allocation children during the run, capture swap behavior from real sysctl vm.swapusage before and after the children, and record both sides through the shipped resourceRecord/resourceClaim gates plus the test-worker self capture"
+}

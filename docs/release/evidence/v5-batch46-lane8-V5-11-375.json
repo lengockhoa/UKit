@@ -1,0 +1,40 @@
+{
+  "lane": 8,
+  "batch": "b46",
+  "itemId": "V5-11:375",
+  "sentence": "Retain command, evidence owner, and exact resulting status for release guard and version-specific permission in the existing task record.",
+  "textSha16": "e5e71e74f0d83fbb",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-22T00:43:34.820Z",
+  "observedRegistryLatest": "5.2.83",
+  "class": "live",
+  "drive": "installed mission verify chain — retained task record read back from the mission events after guard-relevant runs",
+  "requirementEstablished": "command, evidence owner, and exact resulting status are retained in the existing task record for the permission-guarded verify runs",
+  "observed": {
+    "missionId": "M-mxxzd5w9154a",
+    "testRecord": {
+      "command": "node -e 0",
+      "evidenceOwner": "57de4cf40144",
+      "status": "passed",
+      "runBound": {
+        "exitCode": 0,
+        "via": "run",
+        "sha256": "e3b0c44298fc",
+        "ts": 1797900212272
+      }
+    },
+    "journaledRuns": [
+      {
+        "status": "failed",
+        "exitCode": 3,
+        "command": "node -e \"process.exit(3)\""
+      },
+      {
+        "status": "passed",
+        "exitCode": 0,
+        "command": "node -e 0"
+      }
+    ]
+  },
+  "remainingDependency": "none — the records were read back from the shipped journal"
+}

@@ -1,0 +1,21 @@
+{
+  "lane": 8,
+  "batch": "b46",
+  "itemId": "V5-11:371",
+  "sentence": "Verify actual caller resolution and artifact version before treating correct exact candidate published only under valid authority as installed-consumer evidence.",
+  "textSha16": "57cdae084c9aaef9",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-22T00:43:30.625Z",
+  "observedRegistryLatest": "5.2.83",
+  "class": "live",
+  "drive": "real npm i -g @@ngockhoale/ukit@5.2.83 into a clean temp prefix (hermetic HOME) + real caller resolution of the installed bin",
+  "requirementEstablished": "caller resolution and artifact version are verified against the real registry before the installed consumer counts as evidence",
+  "observed": {
+    "binRealPath": "/private/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane8-fXF2EE/b46-prefix-base-F6LjjW/lib/node_modules/@ngockhoale/ukit/bin/ukit",
+    "pkgRealPath": "/private/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane8-fXF2EE/b46-prefix-base-F6LjjW/lib/node_modules/@ngockhoale/ukit",
+    "installedVersion": "5.2.83",
+    "manifestVersion": "5.2.83",
+    "registryUrl": "https://registry.npmjs.org/"
+  },
+  "remainingDependency": "none — resolution and version binding both ran live"
+}

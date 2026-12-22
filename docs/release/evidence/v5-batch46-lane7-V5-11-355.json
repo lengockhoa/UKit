@@ -1,0 +1,27 @@
+{
+  "batch": "b46",
+  "lane": 7,
+  "rowId": "V5-11:355",
+  "sentence": "Inspect real case selection and result scope before calling exact release candidate verified.",
+  "textSha16": "211741edb5ae1595",
+  "observedVersion": "5.2.83",
+  "poolStamp": "5.2.83",
+  "recordedAt": "2026-12-22T00:46:40.186Z",
+  "drive": {
+    "observedVersion": "5.2.83",
+    "installMs": [
+      1093,
+      297
+    ],
+    "inventoryFiles": 934,
+    "distFileCount": 934,
+    "distShasum": "c3838be4de0954e4efea8e703586d89a01920849",
+    "exits": {
+      "npmView": 0,
+      "versionA": 0,
+      "versionB": 0,
+      "statusA": 0,
+      "statusB": 0
+    }
+  }
+}

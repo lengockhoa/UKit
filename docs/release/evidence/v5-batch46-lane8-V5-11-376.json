@@ -1,0 +1,41 @@
+{
+  "lane": 8,
+  "batch": "b46",
+  "itemId": "V5-11:376",
+  "sentence": "Reconcile receipt, actual result, and requested scope before finalizing actual owner publication authority.",
+  "textSha16": "5f0fdd15cd542bab",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-22T00:43:34.820Z",
+  "observedRegistryLatest": "5.2.83",
+  "class": "live",
+  "drive": "installed mission verify chain — receipt vs journaled actual results vs requested AC scope reconciled before finalization",
+  "requirementEstablished": "receipt, actual result, and requested scope reconcile before the publication-authority evidence is finalized",
+  "observed": {
+    "missionId": "M-mxxzd5w9154a",
+    "acScope": [
+      "AC-1",
+      "AC-2"
+    ],
+    "exits": {
+      "bad": 1,
+      "good": 0,
+      "review": 0,
+      "receipt": 0
+    },
+    "journaledRuns": [
+      {
+        "status": "failed",
+        "exitCode": 3,
+        "command": "node -e \"process.exit(3)\""
+      },
+      {
+        "status": "passed",
+        "exitCode": 0,
+        "command": "node -e 0"
+      }
+    ],
+    "receiptRef": "@ngockhoale/ukit@5.2.83 registry dist.integrity sha512-ZG540k+QuWvtDdV9hK486O7BkCzHxNY/IBITJAhyfUybKZGdENgpqoU+1HgxTMWAKy9qB+qi8TreHzniyzPASg==",
+    "integrity": "sha512-ZG540k+QuWvtDdV9hK486O7BkCzHxNY/IBITJAhyfUybKZGdENgpqoU+1HgxTMWAKy9qB+qi8TreHzniyzPASg=="
+  },
+  "remainingDependency": "none — all three sides of the reconciliation came from the same live run"
+}

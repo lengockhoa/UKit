@@ -1,0 +1,24 @@
+{
+  "batch": "b46",
+  "lane": 7,
+  "rowId": "V5-11:368",
+  "sentence": "Record the expected observation for actual owner publication authority before inspecting its output.",
+  "textSha16": "30ff7865d453f608",
+  "observedVersion": "5.2.83",
+  "poolStamp": "5.2.83",
+  "recordedAt": "2026-12-22T00:46:47.528Z",
+  "drive": {
+    "expectations": {
+      "maintainersNonEmpty": true,
+      "maintainerScope": "ngockhoale",
+      "impossibleViewFails": true,
+      "impossibleInstallFails": true,
+      "pinEqualsInstalled": true,
+      "integrityPresent": true,
+      "observedFloor": "5.2.83",
+      "recordedAt": "2026-12-22T00:46:44.753Z"
+    },
+    "inspectedAt": "2026-12-22T00:46:45.480Z",
+    "observedVersion": "5.2.83"
+  }
+}

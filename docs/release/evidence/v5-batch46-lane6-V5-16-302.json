@@ -1,0 +1,31 @@
+{
+  "row": "V5-16:302",
+  "batch": "b46",
+  "lane": 6,
+  "class": "measure",
+  "sentence": "Measure current workload with actual command and relevant input.",
+  "textSha16": "0e9c00e788544a56",
+  "evidenceRef": "tests/trace/b46/helpers-lane6.js",
+  "recordedAt": "2026-12-22T02:08:54.843Z",
+  "commands": {
+    "discoverRepo": "node scripts/native/bench-discover.mjs <repo> --runs 3",
+    "hashRepo": "node scripts/native/bench-hash.mjs <repo> --runs 3",
+    "discoverTree": "node scripts/native/bench-discover.mjs <tmp-mixed-tree> --runs 3",
+    "hashTree": "node scripts/native/bench-hash.mjs <tmp-mixed-tree> --runs 3",
+    "e2eTree": "node scripts/native/bench-e2e.mjs <tmp-mixed-tree> --runs 3",
+    "parity": "node scripts/bench/native-parity.mjs --runs 2 --out <tmp>/parity.json",
+    "trace": "node scripts/bench/native-rust-trace.mjs --skip-bench --out <tmp>/rust-trace.json",
+    "plan": "node .claude/ukit/index/test-batches.mjs plan --root <repo> --workers 3 --batch-files 5 --json"
+  },
+  "inputs": {
+    "repoFiles": 5643,
+    "treeFiles": 13,
+    "parityFixture": "tests/fixtures/native-parity/project",
+    "traceFixtures": [
+      "standalone",
+      "workspace",
+      "mixed"
+    ],
+    "plannedSuiteFiles": 2374
+  }
+}

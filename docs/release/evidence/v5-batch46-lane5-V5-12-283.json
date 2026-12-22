@@ -1,0 +1,45 @@
+{
+  "row": "V5-12:283",
+  "batch": "b46",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Compare actual active intervals and critical-path execution.",
+  "textSha16": "2d0788f239adf312",
+  "evidenceRef": "tests/trace/b46/helpers-lane5.js",
+  "recordedAt": "2026-12-22T00:51:00.554Z",
+  "commit": "d7a231872465031cf02b1b8fd5a3e9669cac22aa",
+  "criticalPath": {
+    "chainMs": 43.64,
+    "parallelMs": 22,
+    "comparisonRow": {
+      "metric": "critical-path-ms-dependent-chain-vs-independent-parallel",
+      "baseline": {
+        "value": 22,
+        "operationRef": "two independent hash children, concurrent"
+      },
+      "candidate": {
+        "value": 43.64,
+        "operationRef": "child B depends on child A receipt (real data dependency)"
+      },
+      "status": "measured"
+    },
+    "chain": {
+      "aWallMs": 21.73,
+      "bWallMs": 21.91,
+      "depBytes": 4944
+    },
+    "parallel": {
+      "aWallMs": 22,
+      "cWallMs": 22
+    },
+    "intervalSource": "real child spawnAt/closeAt timestamps from this run (not synthetic events)"
+  },
+  "overlapped": {
+    "wallMs": 89.78,
+    "peak": 6,
+    "activeUnionMs": 89,
+    "childSumMs": 514,
+    "overlapRealizedMs": 424.22
+  },
+  "drive": "[V5-b46-lane5:V5-12:283] \"Compare actual active intervals and critical-path execution.\" — driven: compare actual active intervals against critical-path execution from real child timestamps — the overlapped variants six real children yield measured spawn/close intervals with peak concurrency and an active-interval union, and a real dependent chain (child B consumes child A receipt) is measured longer than two independent parallel children through comparisonRow"
+}

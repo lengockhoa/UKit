@@ -1,0 +1,170 @@
+{
+  "row": "V5-12:147",
+  "batch": "b46",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Compare memory, latency, and throughput only where material.",
+  "textSha16": "7007ead693668a4a",
+  "evidenceRef": "tests/trace/b46/helpers-lane5.js",
+  "recordedAt": "2026-12-22T00:49:51.003Z",
+  "commit": "d7a231872465031cf02b1b8fd5a3e9669cac22aa",
+  "materiality": {
+    "materialCase": {
+      "dataVolumeBytes": 102405780,
+      "thresholdBytes": 1000000,
+      "isMaterial": true,
+      "fair": {
+        "fair": true,
+        "reasons": []
+      },
+      "timeGate": {
+        "status": "measured",
+        "claim": "read-once vs double-read at the identical 3.2MB workload",
+        "result": {
+          "verdict": "faster",
+          "deltaPct": -32.8,
+          "baselineMs": 69.88,
+          "candidateMs": 46.93,
+          "baselineRef": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane5-WaxKqj/big-v0-WxyXjQ/r0.json",
+          "candidateRef": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane5-WaxKqj/big-v1-VSbIHr/r0.json",
+          "reasons": []
+        }
+      },
+      "resourceGate": {
+        "status": "measured",
+        "gate": "resource-usage",
+        "claim": "peak RSS + CPU time for the identical workload",
+        "metrics": [
+          {
+            "metric": "peakRssBytes",
+            "baseline": 82673664,
+            "candidate": 82608128,
+            "deltaPct": -0.1,
+            "direction": "lower"
+          },
+          {
+            "metric": "cpuUserMs",
+            "baseline": 51.139,
+            "candidate": 33.52,
+            "deltaPct": -34.5,
+            "direction": "lower"
+          },
+          {
+            "metric": "cpuSystemMs",
+            "baseline": 16.984,
+            "candidate": 10.189,
+            "deltaPct": -40,
+            "direction": "lower"
+          }
+        ],
+        "baselineRef": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane5-WaxKqj/big-v0-WxyXjQ/r0.json",
+        "candidateRef": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane5-WaxKqj/big-v1-VSbIHr/r0.json"
+      },
+      "throughput": {
+        "v0MBps": 1397.56,
+        "v1MBps": 1040.5,
+        "basis": "dataVolumeBytes / median wall of the real child runs"
+      }
+    },
+    "nonMaterialCase": {
+      "dataVolumeBytes": 160140,
+      "thresholdBytes": 1000000,
+      "isMaterial": false,
+      "rationale": "below the 1MB materiality threshold the memory/latency/throughput comparison is recorded but not claimed — the delta is inside measurement noise at this volume",
+      "recorded": {
+        "v0WallMs": 21.12,
+        "v1WallMs": 21.14,
+        "claimed": false
+      }
+    },
+    "comparisonRecord": {
+      "kind": "measured-comparison-record",
+      "gates": {
+        "elapsedTime": {
+          "status": "measured",
+          "gate": null,
+          "claim": "read-once vs double-read at the identical 3.2MB workload",
+          "result": {
+            "verdict": "faster",
+            "deltaPct": -32.8,
+            "baselineMs": 69.88,
+            "candidateMs": 46.93,
+            "baselineRef": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane5-WaxKqj/big-v0-WxyXjQ/r0.json",
+            "candidateRef": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane5-WaxKqj/big-v1-VSbIHr/r0.json",
+            "reasons": []
+          },
+          "metrics": null,
+          "rows": null,
+          "totals": null,
+          "verdict": "faster",
+          "baselineRef": null,
+          "candidateRef": null
+        },
+        "resourceUsage": {
+          "status": "measured",
+          "gate": "resource-usage",
+          "claim": "peak RSS + CPU time for the identical workload",
+          "result": null,
+          "metrics": [
+            {
+              "metric": "peakRssBytes",
+              "baseline": 82673664,
+              "candidate": 82608128,
+              "deltaPct": -0.1,
+              "direction": "lower"
+            },
+            {
+              "metric": "cpuUserMs",
+              "baseline": 51.139,
+              "candidate": 33.52,
+              "deltaPct": -34.5,
+              "direction": "lower"
+            },
+            {
+              "metric": "cpuSystemMs",
+              "baseline": 16.984,
+              "candidate": 10.189,
+              "deltaPct": -40,
+              "direction": "lower"
+            }
+          ],
+          "rows": null,
+          "totals": null,
+          "verdict": null,
+          "baselineRef": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane5-WaxKqj/big-v0-WxyXjQ/r0.json",
+          "candidateRef": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane5-WaxKqj/big-v1-VSbIHr/r0.json"
+        },
+        "repeatedWork": {
+          "status": "measured",
+          "gate": "repeated-work",
+          "claim": "duplicate reads/parses removed by the read-once change",
+          "result": null,
+          "metrics": null,
+          "rows": [
+            {
+              "op": "fileReads",
+              "baseline": 400,
+              "candidate": 200,
+              "delta": -200
+            },
+            {
+              "op": "parses",
+              "baseline": 400,
+              "candidate": 200,
+              "delta": -200
+            }
+          ],
+          "totals": {
+            "baseline": 800,
+            "candidate": 400
+          },
+          "verdict": "less-duplicate-work",
+          "baselineRef": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane5-WaxKqj/big-v0-WxyXjQ/r0.json",
+          "candidateRef": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane5-WaxKqj/big-v1-VSbIHr/r0.json"
+        }
+      },
+      "complete": true
+    }
+  },
+  "drive": "[V5-b46-lane5:V5-12:147] \"Compare memory, latency, and throughput only where material.\" — driven: compare memory, latency and throughput only where material — at the 3.2MB workload the real fair comparison completes all three gates (time, resource-usage, repeated-work) with measured MB/s throughput, while the same variants at a sub-threshold workload are recorded as non-material and not claimed"
+}

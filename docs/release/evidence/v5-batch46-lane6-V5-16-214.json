@@ -1,0 +1,39 @@
+{
+  "row": "V5-16:214",
+  "batch": "b46",
+  "lane": 6,
+  "class": "measure",
+  "sentence": "Establish equivalent required outcomes with lower time or resource cost as observable proof for this workstream on the candidate it affects.",
+  "textSha16": "7a59b5308e7d1912",
+  "evidenceRef": "tests/trace/b46/helpers-lane6.js",
+  "recordedAt": "2026-12-22T02:08:54.841Z",
+  "equivalence": {
+    "parityIdentical": true,
+    "opMismatches": {
+      "discoverRepo": 0,
+      "hashRepo": 0,
+      "discoverTree": 0,
+      "hashTree": 0
+    },
+    "e2eMismatches": 0
+  },
+  "lowerCost": {
+    "fasterOps": [
+      {
+        "op": "discover",
+        "speedup": 1.91,
+        "jsMedianMs": 225.1,
+        "nativeMedianMs": 118
+      },
+      {
+        "op": "hash",
+        "speedup": 1.32,
+        "jsMedianMs": 120.9,
+        "nativeMedianMs": 91.5
+      }
+    ],
+    "e2eBuildIndexSpeedup": 0.88,
+    "nativePeakRssBytes": 5685248
+  },
+  "candidate": "/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/prebuilds/darwin-arm64/ukit-native"
+}

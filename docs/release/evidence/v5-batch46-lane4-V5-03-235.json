@@ -1,0 +1,45 @@
+{
+  "batch": "b46",
+  "lane": "lane4",
+  "class": "measure",
+  "item": "V5-03:235",
+  "host": "darwin-arm64-node22.22.1",
+  "commit": "d7a231872465031cf02b1b8fd5a3e9669cac22aa",
+  "recordedAt": "2026-12-22T00:48:39.337Z",
+  "drive": "scripts/bench/speed-compare.mjs chooseApproach + optimizationGate (in-process)",
+  "measured": {
+    "approach": {
+      "chosen": "targeted-decision-surface",
+      "rows": [
+        {
+          "name": "targeted-decision-surface",
+          "isolatedMs": 0,
+          "totalMs": 0,
+          "eligible": true,
+          "why": []
+        },
+        {
+          "name": "full-seam-surface",
+          "isolatedMs": "UNKNOWN",
+          "totalMs": 3087.79,
+          "eligible": true,
+          "why": [
+            "slower end to end (3087.79 ms vs 0 ms)"
+          ]
+        }
+      ],
+      "looksFasterButLost": []
+    },
+    "optGate": {
+      "allowed": true,
+      "missing": []
+    },
+    "optGateBlocked": {
+      "allowed": false,
+      "missing": [
+        "bottleneck decide-model-path observed on the task trace"
+      ]
+    },
+    "seamWallMs": 3087.79
+  }
+}

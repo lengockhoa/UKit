@@ -1,0 +1,28 @@
+{
+  "lane": 8,
+  "batch": "b46",
+  "itemId": "V5-11:372",
+  "sentence": "Link correct exact candidate published only under valid authority to the exact requirement it can establish and retain any genuine remaining dependency.",
+  "textSha16": "e409fe2e3b28a7d8",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-22T00:43:32.698Z",
+  "observedRegistryLatest": "5.2.83",
+  "class": "live",
+  "drive": "installed mission verify chain — receipt evidence linked to the named requirement ids with the CLI-stated no-run-provenance dependency",
+  "requirementEstablished": "the published-candidate evidence links to the exact requirement ids it can establish and retains the genuine remaining dependency (receipt carries no run provenance)",
+  "observed": {
+    "missionId": "M-mxxzd5w9154a",
+    "acIds": [
+      "AC-1",
+      "AC-2"
+    ],
+    "requirementIds": [
+      "R-1",
+      "R-2"
+    ],
+    "receiptRef": "@ngockhoale/ukit@5.2.83 registry dist.integrity sha512-ZG540k+QuWvtDdV9hK486O7BkCzHxNY/IBITJAhyfUybKZGdENgpqoU+1HgxTMWAKy9qB+qi8TreHzniyzPASg==",
+    "integrity": "sha512-ZG540k+QuWvtDdV9hK486O7BkCzHxNY/IBITJAhyfUybKZGdENgpqoU+1HgxTMWAKy9qB+qi8TreHzniyzPASg==",
+    "unboundWarning": true
+  },
+  "remainingDependency": "receipt evidence carries no run provenance — stated by the shipped CLI and recorded here"
+}

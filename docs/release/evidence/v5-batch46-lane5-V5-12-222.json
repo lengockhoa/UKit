@@ -1,0 +1,179 @@
+{
+  "row": "V5-12:222",
+  "batch": "b46",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Select the smallest eligible change with the strongest measured benefit.",
+  "textSha16": "75d7f6b86736c89d",
+  "evidenceRef": "tests/trace/b46/helpers-lane5.js",
+  "recordedAt": "2026-12-22T00:49:51.038Z",
+  "commit": "d7a231872465031cf02b1b8fd5a3e9669cac22aa",
+  "change": {
+    "fixture": {
+      "dir": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane5-WaxKqj/big-fixture-7bfpqP",
+      "files": 200,
+      "bytes": 51202800
+    },
+    "changeSizes": {
+      "v1ChangedLines": 9,
+      "v2ChangedLines": 11,
+      "measuredFrom": "real LCS line diff of the on-disk variant sources"
+    },
+    "samples": {
+      "v0": [
+        68.74,
+        69.88,
+        72.91
+      ],
+      "v1": [
+        44.7,
+        46.93,
+        48.59
+      ],
+      "v2": [
+        56.87,
+        58.76,
+        56.42
+      ],
+      "v3": [
+        54.47,
+        111.55,
+        73.19,
+        132.72,
+        88.84
+      ]
+    },
+    "medians": {
+      "v0": 69.88,
+      "v1": 46.93,
+      "v2": 56.87,
+      "v3": 88.84
+    },
+    "variability": {
+      "v0": {
+        "n": 3,
+        "median": 69.88,
+        "min": 68.74,
+        "max": 72.91,
+        "spreadPct": 6,
+        "status": "stable",
+        "prerequisite": null
+      },
+      "v1": {
+        "n": 3,
+        "median": 46.93,
+        "min": 44.7,
+        "max": 48.59,
+        "spreadPct": 8.3,
+        "status": "stable",
+        "prerequisite": null
+      },
+      "v3": {
+        "n": 5,
+        "median": 88.84,
+        "min": 54.47,
+        "max": 132.72,
+        "spreadPct": 88.1,
+        "status": "noisy",
+        "prerequisite": null
+      }
+    },
+    "choice": {
+      "chosen": "v1-read-once",
+      "rows": [
+        {
+          "name": "v0-double-read",
+          "isolatedMs": 69.88,
+          "totalMs": 69.88,
+          "eligible": true,
+          "why": [
+            "slower end to end (69.88 ms vs 46.93 ms)"
+          ]
+        },
+        {
+          "name": "v1-read-once",
+          "isolatedMs": 46.93,
+          "totalMs": 46.93,
+          "eligible": true,
+          "why": []
+        },
+        {
+          "name": "v2-decode-map",
+          "isolatedMs": 56.87,
+          "totalMs": 56.87,
+          "eligible": true,
+          "why": [
+            "slower end to end (56.87 ms vs 46.93 ms)"
+          ]
+        }
+      ],
+      "looksFasterButLost": []
+    },
+    "repeatedWork": {
+      "v1": {
+        "status": "measured",
+        "gate": "repeated-work",
+        "claim": "duplicate reads/parses removed by the read-once change",
+        "rows": [
+          {
+            "op": "fileReads",
+            "baseline": 400,
+            "candidate": 200,
+            "delta": -200
+          },
+          {
+            "op": "parses",
+            "baseline": 400,
+            "candidate": 200,
+            "delta": -200
+          }
+        ],
+        "totals": {
+          "baseline": 800,
+          "candidate": 400
+        },
+        "verdict": "less-duplicate-work",
+        "baselineRef": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane5-WaxKqj/big-v0-WxyXjQ/r0.json",
+        "candidateRef": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane5-WaxKqj/big-v1-VSbIHr/r0.json"
+      },
+      "v2": {
+        "status": "measured",
+        "gate": "repeated-work",
+        "claim": "duplicate reads/parses removed by the bigger decode-map change",
+        "rows": [
+          {
+            "op": "fileReads",
+            "baseline": 400,
+            "candidate": 200,
+            "delta": -200
+          },
+          {
+            "op": "parses",
+            "baseline": 400,
+            "candidate": 400,
+            "delta": 0
+          }
+        ],
+        "totals": {
+          "baseline": 800,
+          "candidate": 600
+        },
+        "verdict": "less-duplicate-work",
+        "baselineRef": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane5-WaxKqj/big-v0-WxyXjQ/r0.json",
+        "candidateRef": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane5-WaxKqj/big-v2-X4hH5I/r0.json"
+      }
+    },
+    "smallestWithStrongest": {
+      "chosen": "v1-read-once",
+      "benefitPctV1": 32.8,
+      "benefitPctV2": 18.6,
+      "noisyVariant": {
+        "name": "v3 (jitter 0-90ms)",
+        "status": "noisy",
+        "spreadPct": 88.1,
+        "claimed": false
+      }
+    }
+  },
+  "drive": "[V5-b46-lane5:V5-12:222] \"Select the smallest eligible change with the strongest measured benefit.\" — driven: select the smallest eligible change with the strongest measured benefit — three real variant sources over the 3.2MB fixture (v0 double-read, v1 read-once 3-line diff, v2 decode+map bigger diff), change sizes measured as real LCS line diffs, chooseApproach picks the winner, the shipped repeated-work gate shows v1 removes more duplicate work than v2, and the noisy v3 variant stays indicative-only"
+}

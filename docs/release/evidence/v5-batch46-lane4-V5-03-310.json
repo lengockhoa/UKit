@@ -1,0 +1,60 @@
+{
+  "batch": "b46",
+  "lane": "lane4",
+  "class": "measure",
+  "item": "V5-03:310",
+  "host": "darwin-arm64-node22.22.1",
+  "commit": "d7a231872465031cf02b1b8fd5a3e9669cac22aa",
+  "recordedAt": "2026-12-22T00:48:46.530Z",
+  "drive": "src/decision/runtimeDecide.js (in-process, stub client) + unic-decision parseBatchResponse + accept.js",
+  "measured": {
+    "observedGatewayRequests": 1600402,
+    "intendedModelItems": 1600402,
+    "samplesModelMs": [
+      262.5,
+      261.91,
+      273.76
+    ],
+    "samplesParseMs": [
+      3.51,
+      0.59,
+      0.61
+    ],
+    "timeVerdict": "slower",
+    "timeDeltaPct": 98.1,
+    "reproduceDevPct": 7.4
+  },
+  "behavior": {
+    "model": {
+      "decidedBy": "model",
+      "decisionKey": "runtime.stall_action.v1",
+      "action": "continue_observe",
+      "value": "continue_observe",
+      "kind": "choice",
+      "confidence": 0.9,
+      "probabilities": null,
+      "calibration": "unknown",
+      "checkpoint": null,
+      "batchId": "batch-b46",
+      "requestFingerprint": null,
+      "latencyClass": null,
+      "circuitState": null,
+      "finishReason": null
+    },
+    "parse": {
+      "legendLabel": "accepted",
+      "ordinal": "invalid",
+      "wrongName": "invalid",
+      "decodedOrdinal": 3
+    },
+    "acceptPolicy": {
+      "enabled": true,
+      "threshold": 0.8,
+      "keys": [
+        "route.intent-kind.v1"
+      ],
+      "equivalenceMargin": 0.05,
+      "preferences": {}
+    }
+  }
+}

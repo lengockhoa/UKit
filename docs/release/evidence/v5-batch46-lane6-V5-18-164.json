@@ -1,0 +1,28 @@
+{
+  "row": "V5-18:164",
+  "batch": "b46",
+  "lane": 6,
+  "class": "measure",
+  "sentence": "Measure startup, transfer, peak RSS, and warm index behavior.",
+  "textSha16": "bc5b0b6737fd08a9",
+  "evidenceRef": "tests/trace/b46/helpers-lane6.js",
+  "recordedAt": "2026-12-22T02:09:06.451Z",
+  "startupMs": 19.96,
+  "transfer": {
+    "bytesIn": 548,
+    "bytesOut": 1388
+  },
+  "peakRssBytes": {
+    "nativeChild": 5685248,
+    "indexCold": 58114048,
+    "indexWarm": 58277888
+  },
+  "warmIndex": {
+    "cacheExistedBeforeWarm": true,
+    "warmBuildWallMs": 71.2,
+    "queryLatencyMsMedian": 10.15,
+    "queryLatencyMsP95": 54.68,
+    "queries": 67,
+    "goldCommand": "node scripts/bench/index-gold.mjs --json <tmp>/gold.json"
+  }
+}

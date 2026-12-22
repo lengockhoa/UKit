@@ -437,7 +437,10 @@
     "r422": "test:tests/trace/b43/lane6-measure-b.test.js#it(rowTitle('V5-18:436'",
     "r423": "test:tests/trace/b44/lane1-evidence-a.test.js#it(rowTitle('V5-18:341'",
     "r424": "doc:docs/release/evidence/v5-batch44-closures.json",
-    "r425": "test:tests/trace/b44/lane1-evidence-a.test.js#it(rowTitle('V5-18:367'"
+    "r425": "test:tests/trace/b44/lane1-evidence-a.test.js#it(rowTitle('V5-18:367'",
+    "r426": "test:tests/trace/b46/lane6-profile-baseline-b.test.js#it(rowTitle('V5-18:161'",
+    "r427": "doc:docs/release/evidence/v5-batch46-closures.json",
+    "r428": "test:tests/trace/b46/lane6-profile-baseline-b.test.js#it(rowTitle('V5-18:164'"
   },
   "requirements": [
     {"id":"001","textSha":"d48b37e40cc665ff","status":"partial","evidence":["r213"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -600,10 +603,10 @@
     {"id":"158","textSha":"85c3672541f068fe","status":"done","evidence":["r358","r351"],"gap":""},
     {"id":"159","textSha":"1467025ea2ded45f","status":"done","evidence":["r372","r370"],"gap":""},
     {"id":"160","textSha":"5b8ed4851cf0b278","status":"done","evidence":["r288","r225"],"gap":""},
-    {"id":"161","textSha":"2a8c5a9b662d725d","status":"partial","evidence":["r64"],"gap":"Harness and decision rule exist with synthetic tests; no real native parser/index primitive implementation measured"},
+    {"id":"161","textSha":"2a8c5a9b662d725d","status":"done","evidence":["r64","r426","r427"],"gap":""},
     {"id":"162","textSha":"0436eece9db869e1","status":"done","evidence":["r118","r119"],"gap":""},
     {"id":"163","textSha":"d2ca406f9f214a2c","status":"done","evidence":["r120","r121"],"gap":""},
-    {"id":"164","textSha":"bc5b0b6737fd08a9","status":"partial","evidence":["r122"],"gap":"parseTimeOutput reads RSS forms; no committed measurement of startup, transfer, peak RSS and warm index for a native candidate"},
+    {"id":"164","textSha":"bc5b0b6737fd08a9","status":"done","evidence":["r122","r428","r427"],"gap":""},
     {"id":"165","textSha":"a7458fd480fa8863","status":"done","evidence":["r123"],"gap":""},
     {"id":"166","textSha":"3d83e90adba0f488","status":"done","evidence":["r124","r125","r126"],"gap":""},
     {"id":"167","textSha":"ccda83d04c486009","status":"partial","evidence":["r64"],"gap":"No test retires a duplicate managed path on measured proof"},

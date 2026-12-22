@@ -1,0 +1,61 @@
+{
+  "lane": 8,
+  "batch": "b46",
+  "itemId": "V5-19:375",
+  "sentence": "Retain command, evidence owner, and exact resulting status for existing logger, rotation, and asynchronous behavior in the existing task record.",
+  "textSha16": "39d1c136e27c6881",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-22T00:43:32.612Z",
+  "observedRegistryLatest": "5.2.83",
+  "class": "live",
+  "drive": "installed mission verify chain — retained task record read back from the mission events journal",
+  "requirementEstablished": "command, evidence owner, and exact resulting status are retained in the existing task record for the logger/rotation/async verify runs",
+  "observed": {
+    "missionId": "M-mxxzd5uf4082",
+    "testRecord": {
+      "command": "node -e 0",
+      "evidenceOwner": "57de4cf40144",
+      "status": "passed",
+      "files": [
+        "src/app.js"
+      ]
+    },
+    "reviewRecord": {
+      "kind": "review",
+      "ref": "review: verify-chain behavior ok",
+      "gitRev": null,
+      "ts": 1797900212378,
+      "taskId": "T-1",
+      "taskRevision": 1,
+      "reqId": "R-1",
+      "missionId": "M-mxxzd5uf4082",
+      "candidate": {
+        "head": null,
+        "dirtySha": null
+      },
+      "env": {
+        "platform": "darwin",
+        "arch": "arm64"
+      },
+      "producer": {
+        "engine": "unknown",
+        "session": "57de4cf40144"
+      },
+      "evidenceOwner": "57de4cf40144",
+      "command": "review: verify-chain behavior ok"
+    },
+    "journaledRuns": [
+      {
+        "status": "failed",
+        "exitCode": 3,
+        "command": "node -e \"process.exit(3)\""
+      },
+      {
+        "status": "passed",
+        "exitCode": 0,
+        "command": "node -e 0"
+      }
+    ]
+  },
+  "remainingDependency": "none — the records were read back from the shipped journal"
+}

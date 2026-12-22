@@ -1,0 +1,65 @@
+{
+  "row": {
+    "metric": "total-outcome-time-ms",
+    "baseline": {
+      "value": 18.74,
+      "operationRef": "rerun of the relevant check after the fix"
+    },
+    "candidate": {
+      "value": 86.68,
+      "operationRef": "full outcome: review + integration + rerun + consumer"
+    },
+    "status": "measured"
+  },
+  "batch": "b46",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Include review, integration, reruns, and applicable consumer checks in total outcome time.",
+  "textSha16": "9359056dbb48020e",
+  "evidenceRef": "tests/trace/b46/helpers-lane5.js",
+  "recordedAt": "2026-12-22T00:49:51.020Z",
+  "commit": "d7a231872465031cf02b1b8fd5a3e9669cac22aa",
+  "phases": {
+    "edit": {
+      "at": 1797900589039,
+      "reviewedBy": "post-edit-verify (script + API)"
+    },
+    "review": {
+      "scriptMs": 29.59,
+      "apiMs": 1.99,
+      "scriptStatus": "ok",
+      "apiStatus": "ok",
+      "scriptDelta": {
+        "changedLines": 0,
+        "hunkCount": 0,
+        "algorithm": "lcs",
+        "cellCount": 81
+      }
+    },
+    "integration": {
+      "wallMs": 20.89,
+      "exitCode": 1,
+      "failedAsExpected": true
+    },
+    "rerun": {
+      "wallMs": 18.74,
+      "exitCode": 0,
+      "greenAfterFix": true,
+      "editToGreenMs": 19
+    },
+    "equivalentChange": {
+      "editToGreenMs": 18,
+      "green": true
+    },
+    "consumer": {
+      "wallMs": 17.46,
+      "exitCode": 0
+    }
+  },
+  "totalOutcomeMs": 86.68,
+  "parity": {
+    "parity": true,
+    "reasons": []
+  },
+  "drive": "[V5-b46-lane5:V5-12:202] \"Include review, integration, reruns, and applicable consumer checks in total outcome time.\" — driven: include review, integration, reruns and the consumer check in the total outcome time — each phase is a real measured duration (Safe Patch review of the edit, the failing integration check, the green rerun, the consumer child import) and the total is compared against the rerun phase in a real measured comparisonRow with proof parity holding across the fix"
+}

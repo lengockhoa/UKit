@@ -1,0 +1,63 @@
+{
+  "row": "V5-12:221",
+  "batch": "b46",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "[Implement Optimization choice and owner report] Establish the current implementation and expected effect of observed bottleneck and scoped engineering decision.",
+  "textSha16": "46093beebca07b86",
+  "evidenceRef": "tests/trace/b46/helpers-lane5.js",
+  "recordedAt": "2026-12-22T00:49:51.031Z",
+  "commit": "d7a231872465031cf02b1b8fd5a3e9669cac22aa",
+  "optim": {
+    "plan": {
+      "currentImplementation": "optimizationGate + chooseApproach over real child traces: the read bottleneck is observed on the measured stage split (readMs vs workMs from the child receipts)",
+      "expectedEffect": "the scoped engineering decision (read-once hash child) is recorded with the observed bottleneck, the measured benefit and an owner report tied to real receipts"
+    },
+    "bottleneckObserved": {
+      "stage": "read",
+      "readMs": 7,
+      "workMs": 40,
+      "observedOnTrace": true
+    },
+    "gates": {
+      "positive": {
+        "allowed": true,
+        "missing": []
+      },
+      "negative": {
+        "allowed": false,
+        "missing": [
+          "bottleneck network observed on the task trace"
+        ]
+      }
+    },
+    "choice": {
+      "chosen": "v1-read-once"
+    },
+    "ownerReport": {
+      "decision": "select v1-read-once (9 changed line) over v2-decode-map (11 changed lines): strongest measured benefit at the smallest change",
+      "measuredBenefitPct": 32.8,
+      "duplicateWorkRemoved": [
+        {
+          "op": "fileReads",
+          "baseline": 400,
+          "candidate": 200,
+          "delta": -200
+        },
+        {
+          "op": "parses",
+          "baseline": 400,
+          "candidate": 200,
+          "delta": -200
+        }
+      ],
+      "evidenceRefs": [
+        "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane5-WaxKqj/big-v0-WxyXjQ/r0.json",
+        "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane5-WaxKqj/big-v1-VSbIHr/r0.json",
+        "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane5-WaxKqj/big-v2-X4hH5I/r0.json"
+      ],
+      "recordedAt": "2026-12-22T00:49:50.986Z"
+    }
+  },
+  "drive": "[V5-b46-lane5:V5-12:221] \"[Implement Optimization choice and owner report] Establish the current implementation and expected effect of observed bottleneck and scoped engineering decision.\" — driven: establish the optimization-choice baseline — the observed bottleneck is the read stage on the real child trace (readMs vs workMs), the shipped optimizationGate allows the observed stage and refuses the unobserved one, chooseApproach holds the measured choice, and the owner report is tied to real receipts on disk"
+}

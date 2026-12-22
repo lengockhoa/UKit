@@ -1,0 +1,58 @@
+{
+  "row": "V5-16:225",
+  "batch": "b46",
+  "lane": 6,
+  "class": "measure",
+  "sentence": "Match measured improvements to representative workflow.",
+  "textSha16": "580a44b40296fb84",
+  "evidenceRef": "tests/trace/b46/helpers-lane6.js",
+  "recordedAt": "2026-12-22T02:08:54.842Z",
+  "workflowPhases": {
+    "build-index": {
+      "jsMedianMs": 57,
+      "nativeMedianMs": 65,
+      "speedup": 0.88
+    },
+    "query:error-string": {
+      "jsMedianMs": 53,
+      "nativeMedianMs": 64,
+      "speedup": 0.83
+    },
+    "query:symbol-name": {
+      "jsMedianMs": 52,
+      "nativeMedianMs": 60,
+      "speedup": 0.87
+    },
+    "query:path": {
+      "jsMedianMs": 53,
+      "nativeMedianMs": 68,
+      "speedup": 0.78
+    }
+  },
+  "improvements": [
+    {
+      "workflow": "node scripts/native/bench-discover.mjs <repo> --runs 3",
+      "phase": "discoverRepo",
+      "speedup": 1.91
+    },
+    {
+      "workflow": "node scripts/native/bench-hash.mjs <repo> --runs 3",
+      "phase": "hashRepo",
+      "speedup": 1.32
+    },
+    {
+      "workflow": "scripts/bench/native-rust-trace.mjs coldBuildWallMs (full cold build workflow)",
+      "phase": "build",
+      "speedup": 1.34
+    }
+  ],
+  "allCommands": {
+    "discoverRepo": "node scripts/native/bench-discover.mjs <repo> --runs 3",
+    "hashRepo": "node scripts/native/bench-hash.mjs <repo> --runs 3",
+    "discoverTree": "node scripts/native/bench-discover.mjs <tmp-mixed-tree> --runs 3",
+    "hashTree": "node scripts/native/bench-hash.mjs <tmp-mixed-tree> --runs 3",
+    "e2eTree": "node scripts/native/bench-e2e.mjs <tmp-mixed-tree> --runs 3",
+    "parity": "node scripts/bench/native-parity.mjs --runs 2 --out <tmp>/parity.json"
+  },
+  "e2eMismatches": 0
+}

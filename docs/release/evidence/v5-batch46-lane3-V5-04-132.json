@@ -1,0 +1,65 @@
+{
+  "item": "V5-04:132",
+  "batch": "b46",
+  "lane": 3,
+  "class": "test",
+  "sentence": "Use actual workflow impact to decide whether extra caching, configuration, or abstraction helps worktree isolation.",
+  "textSha16": "fcf2a5fecc63944a",
+  "commit": "d7a231872465031cf02b1b8fd5a3e9669cac22aa",
+  "recordedAt": "2026-12-22T00:45:02.980Z",
+  "host": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v22.22.1",
+    "cpus": 10,
+    "osRelease": "24.2.0"
+  },
+  "check": "b46-lane3-agent-scheduling",
+  "helper": "tests/trace/b46/helpers-lane3.js",
+  "provenance": {
+    "commit": "d7a231872465031cf02b1b8fd5a3e9669cac22aa",
+    "candidate": "f5ab9a8277892cfdf5c78036550f7e516f991040e151e104539ae54c46cf6e00"
+  },
+  "sessionBase": {
+    "recordedOnce": true,
+    "baseHex40": true
+  },
+  "isolationPolicy": {
+    "vitestDefault": {
+      "mode": "fresh-process-batch",
+      "reasons": [
+        "manifest reuseSafe=false (module/global state may leak when pools or isolate are relaxed)",
+        "no bench evidence for reuse"
+      ]
+    },
+    "cargo": {
+      "mode": "fresh-process-batch",
+      "reasons": [
+        "manifest reuseSafe=false (libtest runs cases as threads of one binary; nextest-style process-per-test is not used)",
+        "no bench evidence for reuse"
+      ]
+    },
+    "unknown": "fresh-process-batch",
+    "reuseWithEvidence": {
+      "mode": "persistent-reuse",
+      "reasons": [
+        "config persistentWorkers=true; per-batch hygiene gate + fresh-process fallback on contamination"
+      ]
+    },
+    "manifest": {
+      "declaredReuse": false
+    }
+  },
+  "compileCache": {
+    "auto": {
+      "NODE_COMPILE_CACHE": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-l3-dataguard-O7kilQ/.ukit/storage/cache/node-compile"
+    },
+    "userOverrideEmpty": true,
+    "offEmpty": true,
+    "cargoEmpty": true
+  },
+  "guard": {
+    "clean": true,
+    "flagged": true
+  }
+}

@@ -1,0 +1,71 @@
+{
+  "batch": "b46",
+  "lane": "lane4",
+  "class": "measure",
+  "item": "V5-03:232",
+  "host": "darwin-arm64-node22.22.1",
+  "commit": "d7a231872465031cf02b1b8fd5a3e9669cac22aa",
+  "recordedAt": "2026-12-22T00:48:39.336Z",
+  "drive": "corpus.yaml schema + decision-runtime-baseline.mjs child + unic-decision answer schema",
+  "measured": {
+    "corpus": {
+      "version": 1,
+      "ids": [
+        "sc-short-known",
+        "sc-long-known",
+        "sc-ambiguous-branch",
+        "sc-false-completion",
+        "sc-unsupported-host",
+        "sc-crash-mid-operation"
+      ],
+      "intended": {
+        "sc-short-known": 1,
+        "sc-long-known": 3,
+        "sc-ambiguous-branch": 1,
+        "sc-false-completion": 1,
+        "sc-unsupported-host": 0,
+        "sc-crash-mid-operation": 2
+      }
+    },
+    "perScenarioObserved": {
+      "sc-short-known": {
+        "eligible": 9,
+        "intended": 9,
+        "coverageGap": 0
+      },
+      "sc-long-known": {
+        "eligible": 27,
+        "intended": 27,
+        "coverageGap": 0
+      },
+      "sc-ambiguous-branch": {
+        "eligible": 9,
+        "intended": 9,
+        "coverageGap": 0
+      },
+      "sc-false-completion": {
+        "eligible": 9,
+        "intended": 9,
+        "coverageGap": 0
+      },
+      "sc-unsupported-host": {
+        "eligible": 0,
+        "intended": 0,
+        "coverageGap": 0
+      },
+      "sc-crash-mid-operation": {
+        "eligible": 18,
+        "intended": 18,
+        "coverageGap": 0
+      }
+    },
+    "reportVersion": 1,
+    "answerSchemaVersion": {
+      "legendLabel": "accepted",
+      "ordinal": "invalid",
+      "wrongName": "invalid",
+      "decodedOrdinal": 3
+    }
+  },
+  "corpusPath": "/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/docs/AI_HANDOFF/benchmark/corpus.yaml"
+}

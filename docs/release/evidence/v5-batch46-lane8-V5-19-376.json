@@ -1,0 +1,40 @@
+{
+  "lane": 8,
+  "batch": "b46",
+  "itemId": "V5-19:376",
+  "sentence": "Reconcile receipt, actual result, and requested scope before finalizing bounded storage and delayed sinks.",
+  "textSha16": "db6bee9e111416df",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-22T00:43:32.612Z",
+  "observedRegistryLatest": "5.2.83",
+  "class": "live",
+  "drive": "installed mission verify chain — receipt vs journaled actual results vs requested AC scope reconciled",
+  "requirementEstablished": "receipt, actual result, and requested scope reconcile before the bounded-storage and delayed-sink evidence is finalized",
+  "observed": {
+    "missionId": "M-mxxzd5uf4082",
+    "acScope": [
+      "AC-1",
+      "AC-2"
+    ],
+    "exits": {
+      "bad": 1,
+      "good": 0,
+      "review": 0,
+      "receipt": 0
+    },
+    "journaledRuns": [
+      {
+        "status": "failed",
+        "exitCode": 3,
+        "command": "node -e \"process.exit(3)\""
+      },
+      {
+        "status": "passed",
+        "exitCode": 0,
+        "command": "node -e 0"
+      }
+    ],
+    "receiptRef": "@ngockhoale/ukit@5.2.83 registry dist.integrity sha512-ZG540k+QuWvtDdV9hK486O7BkCzHxNY/IBITJAhyfUybKZGdENgpqoU+1HgxTMWAKy9qB+qi8TreHzniyzPASg=="
+  },
+  "remainingDependency": "none — all three sides came from the same live run"
+}

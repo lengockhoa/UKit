@@ -1,0 +1,41 @@
+{
+  "row": "V5-16:303",
+  "batch": "b46",
+  "lane": 6,
+  "class": "measure",
+  "sentence": "Track time, memory, and significant repeated work.",
+  "textSha16": "a2ff6841367a3272",
+  "evidenceRef": "tests/trace/b46/helpers-lane6.js",
+  "recordedAt": "2026-12-22T02:08:54.843Z",
+  "timeMs": {
+    "discoverRepo": {
+      "jsMedianMs": 225.1,
+      "nativeMedianMs": 118
+    },
+    "hashRepo": {
+      "jsMedianMs": 120.9,
+      "nativeMedianMs": 91.5
+    },
+    "discoverTree": {
+      "jsMedianMs": 7.5,
+      "nativeMedianMs": 15.3
+    },
+    "hashTree": {
+      "jsMedianMs": 0.6,
+      "nativeMedianMs": 1.8
+    }
+  },
+  "peakRssBytes": {
+    "cargoBuild": 102187008,
+    "cargoTest": 117325824,
+    "indexCold": 58130432,
+    "indexWarm": 56885248,
+    "indexNative": 57769984
+  },
+  "repeatedWork": {
+    "coldWallRuns": 3,
+    "opRuns": 3,
+    "e2eRunsPerPhase": 3,
+    "parityRuns": 2
+  }
+}

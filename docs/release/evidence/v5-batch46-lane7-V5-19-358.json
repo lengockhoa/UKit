@@ -1,0 +1,18 @@
+{
+  "batch": "b46",
+  "lane": 7,
+  "rowId": "V5-19:358",
+  "sentence": "Recheck accepted proof for supported local or authorized support output after a corrective change instead of reusing a result invalidated by that change.",
+  "textSha16": "b3026292547a7aec",
+  "observedVersion": "5.2.83",
+  "poolStamp": "5.2.83",
+  "recordedAt": "2026-12-22T00:46:39.303Z",
+  "drive": {
+    "ownerAccessOk": [
+      true,
+      true
+    ],
+    "changedRels": 3,
+    "observedVersion": "5.2.83"
+  }
+}

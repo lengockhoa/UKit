@@ -1,0 +1,79 @@
+{
+  "item": "V5-04:193",
+  "batch": "b46",
+  "lane": 3,
+  "class": "test",
+  "sentence": "Use actual workflow impact to decide whether extra caching, configuration, or abstraction helps sequential batching and aggregate proof.",
+  "textSha16": "d57dcb7e132c6ae6",
+  "commit": "d7a231872465031cf02b1b8fd5a3e9669cac22aa",
+  "recordedAt": "2026-12-22T00:45:10.506Z",
+  "host": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v22.22.1",
+    "cpus": 10,
+    "osRelease": "24.2.0"
+  },
+  "check": "b46-lane3-agent-scheduling",
+  "helper": "tests/trace/b46/helpers-lane3.js",
+  "provenance": {
+    "commit": "d7a231872465031cf02b1b8fd5a3e9669cac22aa",
+    "candidate": "f5ab9a8277892cfdf5c78036550f7e516f991040e151e104539ae54c46cf6e00"
+  },
+  "bench": {
+    "unmeasured": {
+      "persistentReuse": false,
+      "bestBatchMs": null,
+      "bestReuseMs": null,
+      "speedupVsBatch": null,
+      "reason": "no comparable measurement for both modes (unverified)"
+    },
+    "measured": {
+      "persistentReuse": true,
+      "bestBatchMs": 12,
+      "bestReuseMs": 9,
+      "speedupVsBatch": 1.33,
+      "batchMsObservations": [
+        12,
+        14
+      ],
+      "reason": "faster and order-independent in this sample",
+      "policy": "persistent reuse only if measurably faster AND no order dependence; manifest reuseSafe must also be true"
+    },
+    "slower": {
+      "persistentReuse": false,
+      "bestBatchMs": 10,
+      "bestReuseMs": 12,
+      "speedupVsBatch": 0.83,
+      "batchMsObservations": [
+        10
+      ],
+      "reason": "best reuse 12 ms is not >=20% faster than best per-batch 10 ms",
+      "policy": "persistent reuse only if measurably faster AND no order dependence; manifest reuseSafe must also be true"
+    },
+    "orderDep": {
+      "persistentReuse": false,
+      "bestBatchMs": 10,
+      "bestReuseMs": 5,
+      "speedupVsBatch": 2,
+      "batchMsObservations": [
+        10
+      ],
+      "reason": "order/isolation dependence observed (1 outcome differences vs fresh, 0 between orders, exit codes  vs 0)",
+      "policy": "persistent reuse only if measurably faster AND no order dependence; manifest reuseSafe must also be true"
+    }
+  },
+  "policy": {
+    "vitestDefault": "fresh-process-batch",
+    "reuseWithEvidence": "persistent-reuse",
+    "declaredReuse": false
+  },
+  "compileCache": {
+    "auto": {
+      "NODE_COMPILE_CACHE": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-l3-dataguard-O7kilQ/.ukit/storage/cache/node-compile"
+    },
+    "userOverrideEmpty": true,
+    "offEmpty": true,
+    "cargoEmpty": true
+  }
+}

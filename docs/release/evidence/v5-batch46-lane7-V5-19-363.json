@@ -1,0 +1,19 @@
+{
+  "batch": "b46",
+  "lane": 7,
+  "rowId": "V5-19:363",
+  "sentence": "Force a slow or temporarily unavailable supported sink.",
+  "textSha16": "95c5ef97f89979dc",
+  "observedVersion": "5.2.83",
+  "poolStamp": "5.2.83",
+  "recordedAt": "2026-12-22T00:46:39.681Z",
+  "drive": {
+    "sinkFailure": {
+      "reason": "io_eacces",
+      "cliExitDuringReadOnly": 0,
+      "recoveryAppendOk": true
+    },
+    "duplicatesAfterRecovery": 0,
+    "observedVersion": "5.2.83"
+  }
+}

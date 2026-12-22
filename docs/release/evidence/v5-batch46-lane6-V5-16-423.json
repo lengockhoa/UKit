@@ -1,0 +1,51 @@
+{
+  "row": "V5-16:423",
+  "batch": "b46",
+  "lane": 6,
+  "class": "measure",
+  "sentence": "Verify A27 where a native implementation was selected.",
+  "textSha16": "2ab7fdd68cc11965",
+  "evidenceRef": "tests/trace/b46/helpers-lane6.js",
+  "recordedAt": "2026-12-22T02:09:06.449Z",
+  "selected": {
+    "nativeOp": "strip",
+    "isExistingNativeOp": true
+  },
+  "loader": {
+    "resolved": {
+      "ok": true,
+      "bin": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane6-qLdZpl/consumer-P9rt3G/.claude/ukit/native/ukit-native",
+      "source": "installed",
+      "version": "5.2.83"
+    },
+    "capabilities": [
+      "discover",
+      "hash",
+      "grep",
+      "strip",
+      "impact"
+    ],
+    "ops": [
+      "discover",
+      "hash",
+      "grep",
+      "strip",
+      "impact"
+    ],
+    "version": "5.2.83"
+  },
+  "install": {
+    "key": "darwin-arm64",
+    "status": "installed",
+    "files": 2,
+    "shaMatchesManifest": true
+  },
+  "measuredEffect": {
+    "speedup": 1.88,
+    "mismatches": 0
+  },
+  "cleanup": {
+    "guardDiffCount": 2,
+    "strayWrites": []
+  }
+}

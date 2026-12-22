@@ -1,0 +1,109 @@
+{
+  "row": "V5-16:307",
+  "batch": "b46",
+  "lane": 6,
+  "class": "measure",
+  "sentence": "Record exact evidence supporting or rejecting a Rust substitution.",
+  "textSha16": "168e12a169dba666",
+  "evidenceRef": "tests/trace/b46/helpers-lane6.js",
+  "recordedAt": "2026-12-22T02:09:06.447Z",
+  "traceDecision": {
+    "decidedAt": "2026-12-22T02:07:02.818Z",
+    "profiledAt": "2026-12-22T02:07:02.818Z",
+    "jsReferenceHotSpot": {
+      "nativeOp": "strip",
+      "inclusiveMs": 1261.9,
+      "shareOfSampled": 0.226,
+      "isExistingNativeOp": true
+    },
+    "residualHotSpotWithNative": {
+      "frame": "scoreTestMatch template_project/.claude/ukit/index/lib/index-core.mjs:5982",
+      "selfMs": 629.1,
+      "category": "js-cpu",
+      "shareOfSampled": 0.151
+    },
+    "ops": {},
+    "newNativeReplacement": "none",
+    "slowerThanJs": [],
+    "smallInputCrossover": "UNKNOWN",
+    "rationale": "The cold-build JS profile puts its largest single cost inside the existing 'strip' op (1261.9 ms inclusive of 5573.3 ms sampled), which is already native and measured above; no new native op is selected. With native enabled the top remaining frame is scoreTestMatch (userland JS, 629.1 ms self), not file I/O; whether a native port of it would pay off is UNKNOWN (not tried), so it stays JS."
+  },
+  "perOpTable": [
+    {
+      "name": "discover-repo",
+      "jsMedianMs": 231.6,
+      "nativeMedianMs": 123,
+      "speedup": 1.88,
+      "mismatches": 0,
+      "decision": "keep-native"
+    },
+    {
+      "name": "hash-repo",
+      "jsMedianMs": 174.6,
+      "nativeMedianMs": 98.9,
+      "speedup": 1.77,
+      "mismatches": 0,
+      "decision": "keep-native"
+    },
+    {
+      "name": "discover-tree",
+      "jsMedianMs": 9.3,
+      "nativeMedianMs": 21.7,
+      "speedup": 0.43,
+      "mismatches": 0,
+      "decision": "native-slower-keep-js-default-review"
+    },
+    {
+      "name": "hash-tree",
+      "jsMedianMs": 0.9,
+      "nativeMedianMs": 3.1,
+      "speedup": 0.29,
+      "mismatches": 0,
+      "decision": "native-slower-keep-js-default-review"
+    },
+    {
+      "name": "e2e-build-index",
+      "jsMedianMs": 72,
+      "nativeMedianMs": 87,
+      "speedup": 0.83,
+      "mismatches": 0,
+      "decision": "native-slower-keep-js-default-review"
+    },
+    {
+      "name": "e2e-query:error-string",
+      "jsMedianMs": 60,
+      "nativeMedianMs": 81,
+      "speedup": 0.74,
+      "mismatches": 0,
+      "decision": "native-slower-keep-js-default-review"
+    },
+    {
+      "name": "e2e-query:symbol-name",
+      "jsMedianMs": 61,
+      "nativeMedianMs": 78,
+      "speedup": 0.78,
+      "mismatches": 0,
+      "decision": "native-slower-keep-js-default-review"
+    },
+    {
+      "name": "e2e-query:path",
+      "jsMedianMs": 61,
+      "nativeMedianMs": 73,
+      "speedup": 0.84,
+      "mismatches": 0,
+      "decision": "native-slower-keep-js-default-review"
+    },
+    {
+      "name": "cold-full-build",
+      "jsMedianMs": 5493,
+      "nativeMedianMs": 4110,
+      "speedup": 1.34,
+      "mismatches": 0,
+      "decision": "keep-native"
+    }
+  ],
+  "parityDecision": {
+    "decision": "keep-js",
+    "reason": "parity holds but no material (>=2x) win on the fixture scale"
+  }
+}

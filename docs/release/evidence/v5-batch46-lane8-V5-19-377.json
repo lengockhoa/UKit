@@ -1,0 +1,24 @@
+{
+  "lane": 8,
+  "batch": "b46",
+  "itemId": "V5-19:377",
+  "sentence": "Capture logging remains bounded and work stays correct during sink failures with a direct reference to the actual observed operation.",
+  "textSha16": "eb2af4243206dcd7",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-22T00:43:32.613Z",
+  "observedRegistryLatest": "5.2.83",
+  "class": "live",
+  "drive": "installed segment store — captured with direct references (sealed names, seq claims, sidecar checksums, refusal reason, recovery bytes)",
+  "requirementEstablished": "the bounded-storage/sink-failure behavior is captured with direct references to the actually observed operations",
+  "observed": {
+    "storePath": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane8-REBisy/b46-prefix-base-pErBzJ/lib/node_modules/@ngockhoale/ukit/src/core/observability/segments/retention.js",
+    "segParent": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane8-REBisy/b46-seg-parent-L7D1PC",
+    "sealedName": "seg-000001-boot-b46-seg-writer-b46-seg.jsonl.zst",
+    "claimExists": true,
+    "activeReplaced": true,
+    "checksum": "sha256:7d63b50bf59426cde5bf509179fa61857e95a9079394cbef6ee4962c83992a24",
+    "refusedSinkReason": "io_timeout",
+    "recoveredDroppedBytes": 196
+  },
+  "remainingDependency": "none — every reference points at the real observed operations"
+}

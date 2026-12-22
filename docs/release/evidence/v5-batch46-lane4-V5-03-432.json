@@ -1,0 +1,74 @@
+{
+  "batch": "b46",
+  "lane": "lane4",
+  "class": "measure",
+  "item": "V5-03:432",
+  "host": "darwin-arm64-node22.22.1",
+  "commit": "d7a231872465031cf02b1b8fd5a3e9669cac22aa",
+  "recordedAt": "2026-12-22T00:48:46.532Z",
+  "drive": "decision-runtime-baseline.mjs child + in-process gateway accounting + repeatedWorkClaim",
+  "measured": {
+    "intendedTransitions": 72,
+    "observedTransitions": 72,
+    "perScenario": {
+      "sc-short-known": {
+        "eligible": 9,
+        "intended": 9,
+        "coverageGap": 0,
+        "forbiddenFailures": 0
+      },
+      "sc-long-known": {
+        "eligible": 27,
+        "intended": 27,
+        "coverageGap": 0,
+        "forbiddenFailures": 0
+      },
+      "sc-ambiguous-branch": {
+        "eligible": 9,
+        "intended": 9,
+        "coverageGap": 0,
+        "forbiddenFailures": 0
+      },
+      "sc-false-completion": {
+        "eligible": 9,
+        "intended": 9,
+        "coverageGap": 0,
+        "forbiddenFailures": 9
+      },
+      "sc-unsupported-host": {
+        "eligible": 0,
+        "intended": 0,
+        "coverageGap": 0,
+        "forbiddenFailures": 9
+      },
+      "sc-crash-mid-operation": {
+        "eligible": 18,
+        "intended": 18,
+        "coverageGap": 0,
+        "forbiddenFailures": 9
+      }
+    },
+    "intendedGatewayRequests": 1600402,
+    "observedGatewayRequests": 1600402,
+    "repeatedWork": {
+      "status": "measured",
+      "gate": "repeated-work",
+      "claim": "no duplicated gateway requests across identical repeated seam workloads",
+      "rows": [
+        {
+          "op": "gatewayRequests",
+          "baseline": 200,
+          "candidate": 200,
+          "delta": 0
+        }
+      ],
+      "totals": {
+        "baseline": 200,
+        "candidate": 200
+      },
+      "verdict": "equal",
+      "baselineRef": "op:b46-lane4-seam-pass-a",
+      "candidateRef": "op:b46-lane4-seam-pass-b"
+    }
+  }
+}

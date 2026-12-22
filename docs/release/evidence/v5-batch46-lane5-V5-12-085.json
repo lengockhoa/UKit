@@ -1,0 +1,47 @@
+{
+  "row": "V5-12:085",
+  "batch": "b46",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Include merge conflicts, review, and revalidation after parallel integration.",
+  "textSha16": "d3b2831a46711f27",
+  "evidenceRef": "tests/trace/b46/helpers-lane5.js",
+  "recordedAt": "2026-12-22T00:49:51.476Z",
+  "commit": "d7a231872465031cf02b1b8fd5a3e9669cac22aa",
+  "integration": {
+    "project": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane5-XveRAB/merge-proj-6gKJbc",
+    "writers": {
+      "bothExit0": true,
+      "base": "659aa1eccc112ebf",
+      "a": "419b4ffc9448a7b4",
+      "b": "7244f971f0414765"
+    },
+    "conflict": {
+      "detected": true,
+      "detectMs": 19.64,
+      "survivingVersion": "torn-interleave",
+      "lostVersion": "both-partial",
+      "resolvedWith": "d72609e12b692102"
+    },
+    "review": {
+      "surface": "post-edit-verify --json",
+      "status": "ok",
+      "wallMs": 27.77,
+      "delta": {
+        "changedLines": 4,
+        "hunkCount": 1,
+        "algorithm": "lcs",
+        "cellCount": 63
+      },
+      "backupManifest": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane5-XveRAB/merge-proj-6gKJbc/.ukit/storage/backups/2026-12-22/manifest.jsonl"
+    },
+    "revalidate": {
+      "cmd": "python3 -m pytest test_feature.py -q",
+      "wallMs": 122.46,
+      "exitCode": 0,
+      "green": true
+    },
+    "parallelIntegrationMs": 169.87
+  },
+  "drive": "[V5-b46-lane5:V5-12:085] \"Include merge conflicts, review, and revalidation after parallel integration.\" — driven: run two real parallel writers onto one feature.py from the same base, observe the real merge conflict, resolve it, review the resolution through the real post-edit-verify surface against the seeded pre-edit baseline, and revalidate with a real pytest run"
+}

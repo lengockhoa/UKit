@@ -1,0 +1,22 @@
+{
+  "lane": 8,
+  "batch": "b46",
+  "itemId": "V5-19:371",
+  "sentence": "Verify actual caller resolution and artifact version before treating logging remains bounded and work stays correct during sink failures as installed-consumer evidence.",
+  "textSha16": "28a10f0f8e393aaa",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-22T00:43:28.908Z",
+  "observedRegistryLatest": "5.2.83",
+  "class": "live",
+  "drive": "real npm i -g pinned install + installed-module import of the segment store (caller resolution before evidence)",
+  "requirementEstablished": "caller resolution (installed package root) and artifact version (pinned == registry manifest) are verified before bounded-storage behavior counts as evidence",
+  "observed": {
+    "binRealPath": "/private/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane8-REBisy/b46-prefix-base-pErBzJ/lib/node_modules/@ngockhoale/ukit/bin/ukit",
+    "pkgRealPath": "/private/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane8-REBisy/b46-prefix-base-pErBzJ/lib/node_modules/@ngockhoale/ukit",
+    "installedVersion": "5.2.83",
+    "manifestVersion": "5.2.83",
+    "storePath": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane8-REBisy/b46-prefix-base-pErBzJ/lib/node_modules/@ngockhoale/ukit/src/core/observability/segments/retention.js",
+    "redactionVersion": "df-redact-7"
+  },
+  "remainingDependency": "none — resolution ran live against the installed copy"
+}

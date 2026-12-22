@@ -1,0 +1,31 @@
+{
+  "lane": 8,
+  "batch": "b46",
+  "itemId": "V5-11:374",
+  "sentence": "Record any genuinely inapplicable case for actual owner publication authority with its actual scope condition.",
+  "textSha16": "7cf1dcbc70949d64",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-22T00:43:34.820Z",
+  "observedRegistryLatest": "5.2.83",
+  "class": "live",
+  "drive": "registry out-of-set probe + installed doctor over a bare never-installed project (real inapplicable scopes)",
+  "requirementEstablished": "the genuinely inapplicable cases of the publication authority are recorded with their actual scope conditions (unpublished version; no UKit-managed surface)",
+  "observed": {
+    "registryScope": {
+      "version": "99.99.99",
+      "viewStatus": 1,
+      "installStatus": 1,
+      "scopeCondition": "version absent from the registry published set"
+    },
+    "permissionScope": {
+      "project": "bare (never installed)",
+      "absentHosts": [
+        "claude",
+        "omp",
+        "codex"
+      ],
+      "scopeCondition": "no UKit-managed surface exists — the host permission check has nothing to enforce"
+    }
+  },
+  "remainingDependency": "none — both inapplicable scopes were observed live"
+}

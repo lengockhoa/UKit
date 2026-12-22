@@ -1,0 +1,41 @@
+{
+  "batch": "b46",
+  "lane": "lane4",
+  "class": "measure",
+  "item": "V5-03:236",
+  "host": "darwin-arm64-node22.22.1",
+  "commit": "d7a231872465031cf02b1b8fd5a3e9669cac22aa",
+  "recordedAt": "2026-12-22T00:48:39.337Z",
+  "drive": "producer chain + metrics/gates modules + baseline child (canonical linkage)",
+  "measured": {
+    "commit": "d7a231872465031cf02b1b8fd5a3e9669cac22aa",
+    "host": "darwin-arm64-node22.22.1",
+    "evidenceDir": "/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/docs/release/evidence",
+    "summaryQualityScore": 0.5,
+    "intendedTransitions": 72,
+    "observedTransitions": 72,
+    "gateStatuses": {
+      "elapsedTime": "measured",
+      "resourceUsage": "measured",
+      "repeatedWork": "measured"
+    }
+  },
+  "canonicalProducers": {
+    "metrics": "/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/scripts/bench/decision-runtime-metrics.mjs",
+    "gates": "/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/scripts/bench/speed-compare.mjs",
+    "lease": "/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/template_project/.claude/ukit/runtime/decision-lease.mjs",
+    "accept": "/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/template_project/.claude/ukit/index/decision-accept.mjs",
+    "baselineScript": "/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/scripts/bench/decision-runtime-baseline.mjs"
+  },
+  "operationRefs": [
+    "op:b46-lane4-seam-model-path",
+    "op:b46-lane4-seam-fallback-path",
+    "op:b46-lane4-baseline-child",
+    "op:b46-lane4-variant-child"
+  ],
+  "evidenceRefs": [
+    "ev-b46-1",
+    "ev-b46-2",
+    "decision-seam-typed-outcomes"
+  ]
+}

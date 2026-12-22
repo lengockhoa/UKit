@@ -1,0 +1,84 @@
+{
+  "row": "V5-16:306",
+  "batch": "b46",
+  "lane": 6,
+  "class": "measure",
+  "sentence": "Verify the bottleneck remains material under realistic production or test profiles.",
+  "textSha16": "f815e86aa2f1c8b8",
+  "evidenceRef": "tests/trace/b46/helpers-lane6.js",
+  "recordedAt": "2026-12-22T02:09:06.447Z",
+  "jsReferenceHotSpot": {
+    "nativeOp": "strip",
+    "inclusiveMs": 1261.9,
+    "shareOfSampled": 0.226,
+    "isExistingNativeOp": true
+  },
+  "residualHotSpotWithNative": {
+    "frame": "scoreTestMatch template_project/.claude/ukit/index/lib/index-core.mjs:5982",
+    "selfMs": 629.1,
+    "category": "js-cpu",
+    "shareOfSampled": 0.151
+  },
+  "profiles": {
+    "jsReferenceCold": {
+      "totalSampledMs": 5573.3,
+      "root": "repo-jsReference-cold",
+      "topBusyFrame": {
+        "frame": "RegExp: (?:[=(:,!&|?{};\\[\\n]|\\b(?:return|throw|case|delete|typeof|void|new|in|of|yield|await)\\s*)$ :0",
+        "selfMs": 781.1,
+        "category": "js-cpu"
+      },
+      "categoryShare": {
+        "runtime-idle-gc": 0.106,
+        "js-cpu": 0.783,
+        "fs-io": 0.018,
+        "native-op-js-path": 0.093
+      }
+    },
+    "jsReferenceWarm": {
+      "totalSampledMs": 6038.7,
+      "root": "repo-jsReference-warm",
+      "topBusyFrame": {
+        "frame": "RegExp: (?:[=(:,!&|?{};\\[\\n]|\\b(?:return|throw|case|delete|typeof|void|new|in|of|yield|await)\\s*)$ :0",
+        "selfMs": 831.4,
+        "category": "js-cpu"
+      },
+      "categoryShare": {
+        "runtime-idle-gc": 0.155,
+        "js-cpu": 0.75,
+        "fs-io": 0.019,
+        "native-op-js-path": 0.076
+      }
+    },
+    "nativeEnabledCold": {
+      "totalSampledMs": 4170.4,
+      "root": "repo-nativeEnabled-cold",
+      "topBusyFrame": {
+        "frame": "scoreTestMatch template_project/.claude/ukit/index/lib/index-core.mjs:5982",
+        "selfMs": 629.1,
+        "category": "js-cpu"
+      },
+      "categoryShare": {
+        "runtime-idle-gc": 0.141,
+        "js-cpu": 0.846,
+        "native-op-js-path": 0.003,
+        "fs-io": 0.009
+      }
+    },
+    "nativeEnabledWarm": {
+      "totalSampledMs": 4164.6,
+      "root": "repo-nativeEnabled-warm",
+      "topBusyFrame": {
+        "frame": "scoreTestMatch template_project/.claude/ukit/index/lib/index-core.mjs:5982",
+        "selfMs": 578.3,
+        "category": "js-cpu"
+      },
+      "categoryShare": {
+        "runtime-idle-gc": 0.155,
+        "js-cpu": 0.837,
+        "native-op-js-path": 0.002,
+        "fs-io": 0.006
+      }
+    }
+  }
+}

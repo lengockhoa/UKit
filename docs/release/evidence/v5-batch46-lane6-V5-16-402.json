@@ -1,0 +1,59 @@
+{
+  "row": "V5-16:402",
+  "batch": "b46",
+  "lane": 6,
+  "class": "measure",
+  "sentence": "Compare equivalent scope before and after selected native or test runner changes.",
+  "textSha16": "4232ffb9a05e6b78",
+  "evidenceRef": "tests/trace/b46/helpers-lane6.js",
+  "recordedAt": "2026-12-22T02:09:06.449Z",
+  "workload": {
+    "command": "discover the identical fixture tree (JS runtime child vs native binary child, identical input request semantics)",
+    "testScope": "tests/fixtures/native-parity",
+    "inputFixture": "tests/fixtures/native-parity/project",
+    "outputObligations": [
+      "discover classification parity verdict",
+      "discover count parity"
+    ]
+  },
+  "fairness": {
+    "fair": true,
+    "reasons": []
+  },
+  "compareRuns": {
+    "verdict": "faster",
+    "deltaPct": -36.7,
+    "baselineMs": 43.51,
+    "candidateMs": 27.55,
+    "baselineRef": "b46-lane6-js-discover-before-child (UKIT_NATIVE=off over tests/fixtures/native-parity/project)",
+    "candidateRef": "b46-lane6-native-discover-after-child (prebuild binary over tests/fixtures/native-parity/project)",
+    "reasons": []
+  },
+  "speedClaim": {
+    "status": "measured",
+    "verdict": "faster",
+    "deltaPct": -36.7,
+    "baselineMs": 43.51,
+    "candidateMs": 27.55
+  },
+  "js": {
+    "wallOuterMs": 43.51,
+    "count": 9,
+    "discoverMs": 13.44,
+    "memory": {
+      "kind": "resource-usage",
+      "peakRssBytes": 53018624,
+      "cpuUserMs": 29.272,
+      "cpuSystemMs": 7.591,
+      "operationRef": "b46-lane6-js-discover-child (index-core.discoverProjectFiles over tests/fixtures/native-parity/project, fresh node child, UKIT_NATIVE=off)"
+    },
+    "operationRef": "b46-lane6-js-discover-before-child (UKIT_NATIVE=off over tests/fixtures/native-parity/project)"
+  },
+  "native": {
+    "wallMs": 27.55,
+    "count": 9
+  },
+  "negativeControl": {
+    "status": "open"
+  }
+}

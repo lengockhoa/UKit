@@ -1,0 +1,33 @@
+{
+  "row": "V5-12:101",
+  "batch": "b46",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "[Implement Test-suite and memory feedback] Establish the current implementation and expected effect of heavy runner, fixtures, and measured resources.",
+  "textSha16": "d855d588dd6d2756",
+  "evidenceRef": "tests/trace/b46/helpers-lane5.js",
+  "recordedAt": "2026-12-22T00:49:51.495Z",
+  "commit": "d7a231872465031cf02b1b8fd5a3e9669cac22aa",
+  "heavyRunner": {
+    "plan": {
+      "currentImplementation": "test-batches.mjs runner (framework pytest 9.1.1) plans batches, runs real pytest children wrapped in /usr/bin/time -l, aggregates per-batch peakMb and durationMs into summary.batchDetail",
+      "expectedEffect": "heavy runner cost is observable from the measured record: per-batch peakMb + durationMs; recorded as the V5-12 baseline a future candidate run must compare against"
+    },
+    "candidate": {
+      "sha256": "a32a2e26babdfe201a1c4cbb6b1c06959cbc426cc03b0273d9648ec5829268f2",
+      "entry": "/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/.claude/ukit/index/test-batches.mjs"
+    },
+    "measured": {
+      "workers": 8,
+      "peakMbPerBatch": [
+        35
+      ],
+      "peakSource": "/usr/bin/time -l",
+      "durationMs": 2758,
+      "wallMs": 2993.89,
+      "batches": 1
+    },
+    "baselineCacheState": "cold"
+  },
+  "drive": "[V5-b46-lane5:V5-12:101] \"[Implement Test-suite and memory feedback] Establish the current implementation and expected effect of heavy runner, fixtures, and measured resources.\" — driven: establish the heavy-runner baseline — the shipped test-batches runner (8 workers, batchFiles 4) over a real 24-file pytest project records per-batch peakMb and durationMs from the real time-wrapper children, and the record carries the plan (current implementation + expected effect), the real candidate sha256 of the runner entry, and a baselineRecord built through the shipped gate"
+}

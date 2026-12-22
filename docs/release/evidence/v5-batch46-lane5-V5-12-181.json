@@ -1,0 +1,131 @@
+{
+  "row": "V5-12:181",
+  "batch": "b46",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "[Implement Measurement hygiene and variability] Establish the current implementation and expected effect of benchmark fixtures, counters, and observed environment.",
+  "textSha16": "8e9ae9b52004f003",
+  "evidenceRef": "tests/trace/b46/helpers-lane5.js",
+  "recordedAt": "2026-12-22T00:49:51.009Z",
+  "commit": "d7a231872465031cf02b1b8fd5a3e9669cac22aa",
+  "hygiene": {
+    "plan": {
+      "currentImplementation": "variability() records sample count/median/spread over real child samples; repeatedWorkRecord counts real duplicate operations from child receipts; capacityChanges() records observed environment (loadavg, freeMb, cacheState) between captures",
+      "expectedEffect": "every comparison in this record carries its sample count, spread and environmental changes, so conclusions cannot rest on single samples or silent environment shifts"
+    },
+    "candidate": {
+      "sha256": "ee78159058b257600752fb4faf72bf44e47a526be4c65de75c2f4bc884d44af1",
+      "entry": "/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/scripts/bench/speed-compare.mjs"
+    },
+    "contract": {
+      "sampleCount": 3,
+      "medianMs": 46.93,
+      "spreadPct": 8.3,
+      "status": "stable",
+      "counters": {
+        "fileReads": 200,
+        "parses": 200
+      },
+      "counterSource": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane5-WaxKqj/big-v1-VSbIHr/r0.json",
+      "environment": {
+        "before": {
+          "cpu": {
+            "loadavg": [
+              1.41064453125,
+              2.109375,
+              3.17724609375
+            ]
+          },
+          "ram": {
+            "freeMb": 11683
+          },
+          "cacheState": "cold"
+        },
+        "duringBurn": {
+          "cpu": {
+            "loadavg": [
+              1.45751953125,
+              2.107421875,
+              3.169921875
+            ]
+          },
+          "ram": {
+            "freeMb": 11644
+          },
+          "cacheState": "cold"
+        },
+        "after": {
+          "cpu": {
+            "loadavg": [
+              1.45751953125,
+              2.107421875,
+              3.169921875
+            ]
+          },
+          "ram": {
+            "freeMb": 11676
+          },
+          "cacheState": "warm"
+        },
+        "coldWarmChange": {
+          "changed": true,
+          "changes": [
+            {
+              "what": "cache-state",
+              "before": "cold",
+              "after": "warm"
+            }
+          ]
+        },
+        "ramChangeDuringBurn": {
+          "changed": false,
+          "changes": []
+        },
+        "freeMbDropDuringBurnMb": 39
+      },
+      "baselineRecord": {
+        "workload": {
+          "command": "node hash-v0.mjs --fixture <200-file 3.2MB tree> --out receipt",
+          "testScope": "hash+classify over the big fixture tree",
+          "inputFixture": "temp 200-file fixture (3.2MB)",
+          "outputObligations": [
+            "receipt matches the independent expectation"
+          ]
+        },
+        "selectedChecks": [
+          "receipt-proof"
+        ],
+        "acceptedEvidence": [
+          {
+            "check": "receipt-proof",
+            "ref": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane5-WaxKqj/big-v1-VSbIHr/r0.json",
+            "ok": true
+          }
+        ],
+        "provenance": {
+          "commit": "d7a231872465031cf02b1b8fd5a3e9669cac22aa",
+          "candidate": "b7a01c680e74abd7f9608e102da05bf5221478d739613dcc81970d641f28e1d7"
+        },
+        "cacheState": "cold",
+        "host": {
+          "platform": "darwin",
+          "arch": "arm64",
+          "node": "v22.22.1",
+          "cpus": 10
+        },
+        "config": {
+          "files": 200
+        },
+        "authorizations": [],
+        "releaseCriteria": [],
+        "samplesMs": [
+          44.7,
+          46.93,
+          48.59
+        ],
+        "operationRef": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b46-lane5-WaxKqj/big-v1-VSbIHr/r0.json"
+      }
+    }
+  },
+  "drive": "[V5-b46-lane5:V5-12:181] \"[Implement Measurement hygiene and variability] Establish the current implementation and expected effect of benchmark fixtures, counters, and observed environment.\" — driven: establish the measurement-hygiene baseline — the record carries the plan (variability/rec counters/capacityChanges as the current implementation with expected effect), the real candidate sha256 of the shipped speed-compare entry, and the contract artifacts: real sample count and spread, real duplicate-operation counters from child receipts, and the observed environment including a real burn-child free-memory shift and the cold→warm cache-state change"
+}

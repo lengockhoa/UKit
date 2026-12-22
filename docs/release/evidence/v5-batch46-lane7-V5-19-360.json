@@ -1,0 +1,20 @@
+{
+  "batch": "b46",
+  "lane": 7,
+  "rowId": "V5-19:360",
+  "sentence": "Reevaluate useful diagnostics without exposing scoped secrets or user content if material inputs change before final integration.",
+  "textSha16": "1c125854ddd5f6ad",
+  "observedVersion": "5.2.83",
+  "poolStamp": "5.2.83",
+  "recordedAt": "2026-12-22T00:46:39.304Z",
+  "drive": {
+    "exportBytes": [
+      20197,
+      21369
+    ],
+    "changedRels": 3,
+    "redactionMarkerCount": 3,
+    "secretLeakScan": false,
+    "observedVersion": "5.2.83"
+  }
+}

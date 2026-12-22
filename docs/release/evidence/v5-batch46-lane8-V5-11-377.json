@@ -1,0 +1,21 @@
+{
+  "lane": 8,
+  "batch": "b46",
+  "itemId": "V5-11:377",
+  "sentence": "Capture correct exact candidate published only under valid authority with a direct reference to the actual observed operation.",
+  "textSha16": "5c7793aec70f172d",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-22T00:43:34.821Z",
+  "observedRegistryLatest": "5.2.83",
+  "class": "live",
+  "drive": "real npm pack of the pinned candidate + installed mission receipt — captured with direct references (tarball URL, served integrity, retained ref)",
+  "requirementEstablished": "the published candidate is captured with a direct reference to the actually observed operation (served bytes and their registry integrity)",
+  "observed": {
+    "tarballUrl": "https://registry.npmjs.org/@ngockhoale/ukit/-/ukit-5.2.83.tgz",
+    "tgzName": "ngockhoale-ukit-5.2.83.tgz",
+    "servedIntegrity": "sha512-ZG540k+QuWvtDdV9hK486O7BkCzHxNY/IBITJAhyfUybKZGdENgpqoU+1HgxTMWAKy9qB+qi8TreHzniyzPASg==",
+    "registryIntegrity": "sha512-ZG540k+QuWvtDdV9hK486O7BkCzHxNY/IBITJAhyfUybKZGdENgpqoU+1HgxTMWAKy9qB+qi8TreHzniyzPASg==",
+    "receiptRef": "@ngockhoale/ukit@5.2.83 registry dist.integrity sha512-ZG540k+QuWvtDdV9hK486O7BkCzHxNY/IBITJAhyfUybKZGdENgpqoU+1HgxTMWAKy9qB+qi8TreHzniyzPASg=="
+  },
+  "remainingDependency": "none — the references point at the real observed artifacts"
+}

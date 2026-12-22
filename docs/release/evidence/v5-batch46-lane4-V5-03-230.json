@@ -1,0 +1,162 @@
+{
+  "batch": "b46",
+  "lane": "lane4",
+  "class": "measure",
+  "item": "V5-03:230",
+  "host": "darwin-arm64-node22.22.1",
+  "commit": "d7a231872465031cf02b1b8fd5a3e9669cac22aa",
+  "recordedAt": "2026-12-22T00:48:37.822Z",
+  "drive": "preflight.js applyPreflight + guard errors + lease/client prerequisite codes (in-process)",
+  "measured": {
+    "handoffs": {
+      "applied": {
+        "receiptVersion": 1,
+        "batchId": "pf-0c1c961b3497d49d",
+        "decisionKeys": [
+          "preflight.execution-lane.v1",
+          "preflight.model-role.v1",
+          "preflight.reasoning-effort.v1",
+          "preflight.rigor.v1",
+          "preflight.capabilities.v1",
+          "preflight.verification-depth.v1",
+          "preflight.lease.v1"
+        ],
+        "selected": {
+          "lane": "direct",
+          "modelRole": "delegate",
+          "modelId": "m-1",
+          "reasoningEffort": "medium",
+          "lease": {
+            "unit": "generation",
+            "granted": 1,
+            "remaining": 1,
+            "invalidationCodes": []
+          }
+        },
+        "cacheEpoch": {
+          "id": "epoch-9a3ed8a5",
+          "parentId": null,
+          "prefixFingerprint": null,
+          "changeMode": "pre-lane",
+          "preservationEvidenceRef": null,
+          "status": "open"
+        },
+        "hostContextFingerprint": "ctx-fp-b46",
+        "confirmation": "adapter-applied",
+        "status": "applied",
+        "evidenceRefs": [
+          "ev-b46-1"
+        ]
+      },
+      "fallbackApplied": {
+        "receiptVersion": 1,
+        "batchId": null,
+        "decisionKeys": [
+          "preflight.execution-lane.v1",
+          "preflight.model-role.v1",
+          "preflight.reasoning-effort.v1",
+          "preflight.rigor.v1",
+          "preflight.capabilities.v1",
+          "preflight.verification-depth.v1",
+          "preflight.lease.v1"
+        ],
+        "selected": {
+          "lane": "direct",
+          "modelRole": null,
+          "modelId": null,
+          "reasoningEffort": "medium",
+          "lease": {
+            "unit": "generation",
+            "granted": 1,
+            "remaining": 1,
+            "invalidationCodes": []
+          }
+        },
+        "cacheEpoch": {
+          "id": "epoch-9a3ed8a5",
+          "parentId": null,
+          "prefixFingerprint": null,
+          "changeMode": "pre-lane",
+          "preservationEvidenceRef": null,
+          "status": "open"
+        },
+        "hostContextFingerprint": "ctx-fp-b46",
+        "confirmation": "fallback-applied",
+        "status": "applied",
+        "evidenceRefs": [
+          "ev-b46-1"
+        ]
+      },
+      "noAck": {
+        "receiptVersion": 1,
+        "batchId": "pf-0c1c961b3497d49d",
+        "decisionKeys": [
+          "preflight.execution-lane.v1",
+          "preflight.model-role.v1",
+          "preflight.reasoning-effort.v1",
+          "preflight.rigor.v1",
+          "preflight.capabilities.v1",
+          "preflight.verification-depth.v1",
+          "preflight.lease.v1"
+        ],
+        "selected": {
+          "lane": "direct",
+          "modelRole": "delegate",
+          "modelId": "m-1",
+          "reasoningEffort": "medium",
+          "lease": {
+            "unit": "generation",
+            "granted": 1,
+            "remaining": 1,
+            "invalidationCodes": []
+          }
+        },
+        "cacheEpoch": {
+          "id": "epoch-9a3ed8a5",
+          "parentId": null,
+          "prefixFingerprint": null,
+          "changeMode": "pre-lane",
+          "preservationEvidenceRef": null,
+          "status": "open"
+        },
+        "hostContextFingerprint": null,
+        "confirmation": null,
+        "status": "rejected",
+        "evidenceRefs": []
+      },
+      "rejected": "rejected"
+    },
+    "precisePrerequisites": {
+      "rigorOutOfList": [
+        "preflight.rigor.v1: score 9 is out of the candidate legend."
+      ],
+      "depthBelowFloor": [
+        "preflight.rigor.v1: score 3 is out of the candidate legend.",
+        "verification depth 'sanity' is below the high-risk floor 'impact'."
+      ],
+      "unknownCapabilitySet": [
+        "preflight.rigor.v1: score 3 is out of the candidate legend.",
+        "preflight.capabilities.v1: unknown capability set 'all'."
+      ],
+      "leaseOutsideOwnerBounds": [
+        "preflight.rigor.v1: score 3 is out of the candidate legend.",
+        "preflight.lease.v1: '7' is not an owner-bounded lease choice."
+      ],
+      "outOfLegend": [
+        "preflight.rigor.v1: score r3 is out of the candidate legend."
+      ],
+      "unsupportedModelPair": [
+        "reasoning effort 'high' is not supported by model role 'delegate'."
+      ],
+      "missingAnswer": [
+        "preflight.execution-lane.v1: missing answer.",
+        "preflight.rigor.v1: score 3 is out of the candidate legend."
+      ]
+    },
+    "leaseThrow": true,
+    "clientCodes": {
+      "noKey": "decision-key-unconfigured",
+      "limits": "invalid-decision-limits"
+    }
+  }
+}

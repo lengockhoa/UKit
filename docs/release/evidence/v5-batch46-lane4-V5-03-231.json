@@ -1,0 +1,47 @@
+{
+  "batch": "b46",
+  "lane": "lane4",
+  "class": "measure",
+  "item": "V5-03:231",
+  "host": "darwin-arm64-node22.22.1",
+  "commit": "d7a231872465031cf02b1b8fd5a3e9669cac22aa",
+  "recordedAt": "2026-12-22T00:48:37.822Z",
+  "drive": "producerDrive chain text checks + export surfaces + bin/ukit child",
+  "measured": {
+    "chain": {
+      "cliIndexDispatchesRunDecision": true,
+      "cliCommandImportsClient": true,
+      "runtimeDecideImportsClient": true,
+      "leaseReExportsCanonical": true,
+      "acceptReExportsCanonical": true,
+      "baselineUsesMetricsModule": true
+    },
+    "cliBaseUrlSource": "default",
+    "cliWallsMs": {
+      "statusMs": 116.7,
+      "setUnicMs": 119.06,
+      "redactMs": 112.83
+    }
+  },
+  "entryPointChain": [
+    "bin/ukit",
+    "src/cli/index.js",
+    "src/cli/commands/decision.js",
+    "src/decision/client.js",
+    "src/decision/runtimeDecide.js",
+    "/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/template_project/.claude/ukit/runtime/decision-lease.mjs",
+    "/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/template_project/.claude/ukit/index/decision-accept.mjs"
+  ],
+  "exportSurfaces": {
+    "runtimeDecide": 4,
+    "shadow": 1,
+    "preflight": 5,
+    "statePacket": 5,
+    "accept": 12,
+    "client": 2,
+    "lease": 11,
+    "gates": 24,
+    "metrics": 4,
+    "promotion": 5
+  }
+}

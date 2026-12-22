@@ -1,0 +1,86 @@
+{
+  "row": "V5-16:379",
+  "batch": "b46",
+  "lane": 6,
+  "class": "measure",
+  "sentence": "Match the behavior of Windows, macOS, Linux, and supported runtime distinctions to its baseline where compatibility or measured improvement is claimed.",
+  "textSha16": "f1b932e969b7971c",
+  "evidenceRef": "tests/trace/b46/helpers-lane6.js",
+  "recordedAt": "2026-12-22T02:09:06.448Z",
+  "targets": [
+    {
+      "key": "darwin-arm64",
+      "platform": "darwin",
+      "arch": "arm64",
+      "libc": null,
+      "triple": "aarch64-apple-darwin"
+    },
+    {
+      "key": "darwin-x64",
+      "platform": "darwin",
+      "arch": "x64",
+      "libc": null,
+      "triple": "x86_64-apple-darwin"
+    },
+    {
+      "key": "linux-x64-gnu",
+      "platform": "linux",
+      "arch": "x64",
+      "libc": "gnu",
+      "triple": "x86_64-unknown-linux-gnu"
+    },
+    {
+      "key": "linux-arm64-gnu",
+      "platform": "linux",
+      "arch": "arm64",
+      "libc": "gnu",
+      "triple": "aarch64-unknown-linux-gnu"
+    },
+    {
+      "key": "linux-x64-musl",
+      "platform": "linux",
+      "arch": "x64",
+      "libc": "musl",
+      "triple": "x86_64-unknown-linux-musl"
+    },
+    {
+      "key": "linux-arm64-musl",
+      "platform": "linux",
+      "arch": "arm64",
+      "libc": "musl",
+      "triple": "aarch64-unknown-linux-musl"
+    },
+    {
+      "key": "win32-x64",
+      "platform": "win32",
+      "arch": "x64",
+      "libc": null,
+      "triple": "x86_64-pc-windows-msvc"
+    },
+    {
+      "key": "win32-arm64",
+      "platform": "win32",
+      "arch": "arm64",
+      "libc": null,
+      "triple": "aarch64-pc-windows-msvc"
+    }
+  ],
+  "hostKey": "darwin-arm64",
+  "host": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v22.22.1",
+    "freeMb": 10069
+  },
+  "installed": {
+    "matchesRepo": true,
+    "matchesManifest": true,
+    "platform": "darwin-arm64",
+    "protocol": 1
+  },
+  "behaviorVsBaseline": {
+    "parityIdentical": true,
+    "mismatches": 0
+  },
+  "intelNode": "22.22.1"
+}
