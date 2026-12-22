@@ -1,0 +1,95 @@
+{
+ "schema": 1,
+ "kind": "uve-node10k-installed",
+ "date": "2026-12-22T17:02:34.712Z",
+ "platform": "darwin-arm64",
+ "os": "24.2.0",
+ "node": "v22.22.1",
+ "candidate": {
+  "commit": "6bcd7c2ffabf6b3a3333925e93fdaa8f5290a63d",
+  "installed": "npm pack of the committed tree, npm install -g into an empty prefix, empty HOME and CODEX_HOME; a disposable directory on a developer Mac, not a new machine"
+ },
+ "sandbox": "(version 1)(allow default)(deny network-outbound (remote ip \"*:*\"))(allow network-outbound (remote ip \"localhost:*\"))",
+ "absent": {
+  "cargo": true,
+  "rustc": true,
+  "rustup": true
+ },
+ "network": "EPERM",
+ "load": 72.908203125,
+ "project": {
+  "generated": "scripts/bench/uve-scale-shipped.mjs makeProject",
+  "cases": 11066,
+  "testFiles": 505
+ },
+ "ukitInstall": {
+  "exit": 0,
+  "ms": 4472
+ },
+ "first": {
+  "exit": 0,
+  "ms": 405373,
+  "verdict": "PASS",
+  "tests": {
+   "passed": 11066,
+   "failed": 0,
+   "error": 0,
+   "skipped": 0,
+   "xfailed": 0,
+   "xpassed": 0
+  },
+  "files": 505,
+  "selection": {
+   "executed": 505,
+   "cached": 0,
+   "unaffected": 0,
+   "required": 0
+  },
+  "authority": "conservative-fallback"
+ },
+ "afterFault": {
+  "file": "src/zone/rate.js",
+  "planned": {
+   "exit": 0,
+   "ms": 3396,
+   "verdict": "PLANNED",
+   "tests": null,
+   "files": 505,
+   "selection": {
+    "executed": 0,
+    "cached": 0,
+    "unaffected": 500,
+    "required": 5
+   },
+   "authority": "native-impact"
+  },
+  "run": {
+   "exit": 1,
+   "ms": 463718,
+   "verdict": "FAIL",
+   "tests": {
+    "passed": 11057,
+    "failed": 9,
+    "error": 0,
+    "skipped": 0,
+    "xfailed": 0,
+    "xpassed": 0
+   },
+   "files": 505,
+   "selection": {
+    "executed": 505,
+    "cached": 0,
+    "unaffected": 0,
+    "required": 0
+   },
+   "authority": "native-impact",
+   "failedFiles": [
+    "tests/zone0.test.js",
+    "tests/zone1.test.js",
+    "tests/zone2.test.js",
+    "tests/zone3.test.js",
+    "tests/zone4.test.js"
+   ]
+  }
+ }
+}
