@@ -205,12 +205,12 @@ export function evidenceKey(testFile, graph, hasher, shared) {
     if (graph.unresolved.has(n)) return null;
     const h = hasher.file(n);
     if (h == null) return null;
-    hashes.push(h);
+    hashes.push([n === testFile ? '' : n, h]); // with its path: two files that trade their contents are a different input
   }
-  if (!closure.has(testFile)) hashes.push(hasher.file(testFile) ?? '');
+  if (!closure.has(testFile)) hashes.push(['', hasher.file(testFile) ?? '']);
   const own = hasher.file(testFile);
   if (own == null) return null;
-  return sha256(canonical({ test: own, closure: hashes.sort(), shared }));
+  return sha256(canonical({ test: own, closure: hashes.sort((a, b) => (a[0] < b[0] ? -1 : 1)), shared }));
 }
 
 // ---------------------------------------------------------------- content-addressed evidence store

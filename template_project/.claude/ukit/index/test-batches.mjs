@@ -1048,8 +1048,21 @@ export function openCaseIndex(root, keys) {
   return self;
 }
 
+// A test path given on the command line must lie inside the project. Checked before the framework is asked, because some
+// frameworks (pytest) already import, so execute, a file while listing it. An option's value (`-c ../pytest.ini`) is not a test path.
+export function discoverTests(ctx, adapter) {
+  const extra = ctx.extra ?? [];
+  const out = extra.filter((a, i) => {
+    if (a.startsWith('-') || /^--?[^=]+$/.test(extra[i - 1] ?? '')) return false;
+    const rel = path.relative(ctx.root, path.resolve(ctx.root, a.split('::')[0]));
+    return rel === '..' || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel);
+  });
+  if (out.length) return { ok: false, error: `outside the project, not executed: ${out.join(', ')}` };
+  return adapter.discover(ctx);
+}
+
 function discoverAndPlan(ctx, adapter) {
-  const discovered = adapter.discover(ctx);
+  const discovered = discoverTests(ctx, adapter);
   if (!discovered.ok) return { error: discovered.error, version: discovered.version };
   if (ctx.onlyFiles) { // UVE selection: a subset of the discovered universe (the plan accounts for the rest)
     const keep = new Set(ctx.onlyFiles);
@@ -1391,7 +1404,7 @@ export function auditProject(ctx, framework, { changedOnly = false, discover = t
     const narrow = changedOnly && framework === 'vitest';
     if (!(narrow && changedSet.length === 0)) {
       const dctx = narrow ? { ...ctx, extra: [...(ctx.extra ?? []), ...changedSet] } : ctx;
-      const d = ADAPTERS[framework].discover(dctx);
+      const d = discoverTests(dctx, ADAPTERS[framework]);
       if (d.ok) { const inv = buildInventory(d); files = inv.files; caseCounts = inv.caseCounts; }
       else return { verdict: 'INCOMPLETE', exitCode: EXIT.INCOMPLETE, error: d.error };
     }
@@ -1536,7 +1549,7 @@ export function renderSummary(s) {
 // inputs moved during the run. Best effort: any failure returns null (no frozen plan; recordEvidence re-hashes as before).
 export function freezeFullRunKeys(ctx, framework, root) {
   try {
-    const disc = ADAPTERS[framework].discover({ ...ctx, filesOnly: true });
+    const disc = discoverTests({ ...ctx, filesOnly: true }, ADAPTERS[framework]);
     if (!disc.ok) return null;
     const idx = uve.loadIndex(root);
     if (!idx.ok) return null;
@@ -1662,7 +1675,7 @@ export function renderReport(r) {
 export async function uveChanged(ctx, args, framework, root) {
   const startedMs = Date.now();
   const adapter = ADAPTERS[framework];
-  const disc = adapter.discover({ ...ctx, filesOnly: true });
+  const disc = discoverTests({ ...ctx, filesOnly: true }, adapter);
   const discoverMs = Date.now() - startedMs;
   if (!disc.ok) return { framework, verdict: 'INCOMPLETE', exitCode: EXIT.INCOMPLETE, error: disc.error };
   const universe = (disc.files ?? []).map(toPosix);
