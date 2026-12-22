@@ -4443,8 +4443,17 @@ function scoreDirectFileMatch({ queryDescriptor, rawQuery = '', filePath, search
     reasons.push('basename_covered');
   }
 
+  // One-character parts are not search tokens ('fn_7_3' -> 'fn'), so the compact form of such a name is
+  // too short or shared with its siblings; the name typed literally is still an exact hit, ahead of them.
+  const literalQuery = rawQuery.trim();
+  const lossyQuery = literalQuery.length >= 3 && literalQuery.replace(/[^\p{L}\p{N}]/gu, '').length > queryDescriptor.compact.length;
+
   const symbolHits = [];
   for (const symbolDescriptor of searchDescriptor.symbols) {
+    if (lossyQuery && symbolDescriptor.name === literalQuery) {
+      symbolHits.push({ score: (SYMBOL_EXACT_SCORE + 1) * (symbolDescriptor.local ? LOCAL_SYMBOL_FACTOR : 1), reasons: [`symbol_exact:${symbolDescriptor.name}`] });
+      continue;
+    }
     if (
       queryDescriptor.compact.length >= 4
       && symbolDescriptor.descriptor.compact === queryDescriptor.compact
