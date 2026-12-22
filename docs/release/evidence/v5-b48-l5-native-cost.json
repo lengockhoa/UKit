@@ -1,0 +1,376 @@
+{
+ "batch": 48,
+ "lane": 5,
+ "topic": "native-cost",
+ "date": "2026-12-22",
+ "host": "darwin-arm64, 10 CPUs, Node v22.22.1; other work kept the load between about 25 and 31",
+ "package": "5.2.84 candidate installed from a local tarball into copies of the project",
+ "cost": {
+  "command": "node l5-cargo-cost.mjs <copy of native/ with UKit installed> <empty target dir>",
+  "runs": [
+   {
+    "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+    "steps": {
+     "setup": {
+      "command": "cargo metadata --offline --locked --format-version 1",
+      "exitCode": 0,
+      "wallMs": 554,
+      "peakMb": 35,
+      "rustc": 2,
+      "passed": 0
+     },
+     "compileCold": {
+      "command": "cargo test --workspace --locked --no-run",
+      "exitCode": 0,
+      "wallMs": 43555,
+      "peakMb": 277,
+      "rustc": 39,
+      "passed": 0
+     },
+     "compileWarm": {
+      "command": "cargo test --workspace --locked --no-run",
+      "exitCode": 0,
+      "wallMs": 129,
+      "peakMb": 28,
+      "rustc": 0,
+      "passed": 0
+     },
+     "tests": {
+      "command": "cargo test --workspace --locked",
+      "exitCode": 0,
+      "wallMs": 2462,
+      "peakMb": 78,
+      "rustc": 0,
+      "passed": 41
+     },
+     "batchRunner": {
+      "command": "node .claude/ukit/index/test-batches.mjs run --json",
+      "exitCode": 0,
+      "wallMs": 1982,
+      "peakMb": 53,
+      "rustc": 0,
+      "passed": 0,
+      "summary": {
+       "verdict": "PASS",
+       "durationMs": 1742,
+       "maxBatchRssMb": 40
+      }
+     }
+    },
+    "fullColdMs": 46571
+   },
+   {
+    "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+    "steps": {
+     "setup": {
+      "command": "cargo metadata --offline --locked --format-version 1",
+      "exitCode": 0,
+      "wallMs": 444,
+      "peakMb": 35,
+      "rustc": 2,
+      "passed": 0
+     },
+     "compileCold": {
+      "command": "cargo test --workspace --locked --no-run",
+      "exitCode": 0,
+      "wallMs": 19787,
+      "peakMb": 268,
+      "rustc": 39,
+      "passed": 0
+     },
+     "compileWarm": {
+      "command": "cargo test --workspace --locked --no-run",
+      "exitCode": 0,
+      "wallMs": 223,
+      "peakMb": 28,
+      "rustc": 0,
+      "passed": 0
+     },
+     "tests": {
+      "command": "cargo test --workspace --locked",
+      "exitCode": 0,
+      "wallMs": 2591,
+      "peakMb": 78,
+      "rustc": 0,
+      "passed": 41
+     },
+     "batchRunner": {
+      "command": "node .claude/ukit/index/test-batches.mjs run --json",
+      "exitCode": 0,
+      "wallMs": 1904,
+      "peakMb": 54,
+      "rustc": 0,
+      "passed": 0,
+      "summary": {
+       "verdict": "PASS",
+       "durationMs": 1679,
+       "maxBatchRssMb": 40
+      }
+     }
+    },
+    "fullColdMs": 22822
+   },
+   {
+    "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+    "steps": {
+     "setup": {
+      "command": "cargo metadata --offline --locked --format-version 1",
+      "exitCode": 0,
+      "wallMs": 459,
+      "peakMb": 35,
+      "rustc": 2,
+      "passed": 0
+     },
+     "compileCold": {
+      "command": "cargo test --workspace --locked --no-run",
+      "exitCode": 0,
+      "wallMs": 35098,
+      "peakMb": 274,
+      "rustc": 39,
+      "passed": 0
+     },
+     "compileWarm": {
+      "command": "cargo test --workspace --locked --no-run",
+      "exitCode": 0,
+      "wallMs": 125,
+      "peakMb": 28,
+      "rustc": 0,
+      "passed": 0
+     },
+     "tests": {
+      "command": "cargo test --workspace --locked",
+      "exitCode": 0,
+      "wallMs": 2638,
+      "peakMb": 78,
+      "rustc": 0,
+      "passed": 41
+     },
+     "batchRunner": {
+      "command": "node .claude/ukit/index/test-batches.mjs run --json",
+      "exitCode": 0,
+      "wallMs": 1837,
+      "peakMb": 53,
+      "rustc": 0,
+      "passed": 0,
+      "summary": {
+       "verdict": "PASS",
+       "durationMs": 1650,
+       "maxBatchRssMb": 40
+      }
+     }
+    },
+    "fullColdMs": 38195
+   }
+  ]
+ },
+ "coverage": {
+  "command": "node l5-op-defects.mjs <copy of native/ with UKit installed>",
+  "found": "before this run the native tests missed the strip defect; a case was added to strip.rs and the run repeated",
+  "before": {
+   "exitCode": 0,
+   "verdict": "PASS",
+   "passed": 41,
+   "failed": []
+  },
+  "defects": [
+   {
+    "op": "discover",
+    "exitCode": 1,
+    "verdict": "FAIL",
+    "passed": 36,
+    "failed": [
+     "src/lib.rs::discover::tests::hash_is_content_sha256_and_respects_size_cap",
+     "src/lib.rs::discover::tests::same_size_same_mtime_edit_changes_hash",
+     "src/lib.rs::discover::tests::escaping_symlink_is_excluded",
+     "src/lib.rs::discover::tests::walk_filters_extensions_excluded_and_dot_dirs",
+     "src/lib.rs::discover::tests::git_listing_includes_untracked_and_skips_ignored"
+    ]
+   },
+   {
+    "op": "hash",
+    "exitCode": 1,
+    "verdict": "FAIL",
+    "passed": 39,
+    "failed": [
+     "src/lib.rs::grep::tests::reasons_and_validation",
+     "src/lib.rs::hash::tests::too_large_missing_not_file_and_invalid_paths_have_reasons"
+    ]
+   },
+   {
+    "op": "strip",
+    "exitCode": 1,
+    "verdict": "FAIL",
+    "passed": 40,
+    "failed": [
+     "src/lib.rs::strip::tests::strips_comments_but_keeps_literals"
+    ]
+   },
+   {
+    "op": "grep",
+    "exitCode": 1,
+    "verdict": "FAIL",
+    "passed": 40,
+    "failed": [
+     "src/lib.rs::grep::tests::reasons_and_validation"
+    ]
+   },
+   {
+    "op": "impact",
+    "exitCode": 1,
+    "verdict": "FAIL",
+    "passed": 31,
+    "failed": [
+     "src/lib.rs::impact::tests::crash_mid_write_digest_mismatch_version_and_gc",
+     "src/lib.rs::impact::tests::cold_then_warm_cycle_and_cutoff",
+     "src/lib.rs::impact::tests::concurrent_writers_never_tear",
+     "src/lib.rs::impact::tests::gc_keeps_pinned_and_recent_generations",
+     "src/lib.rs::impact::tests::dynamic_unresolved_and_isolation_and_corrupt",
+     "src/lib.rs::impact::tests::plan_never_fabricates_evidence_and_proof_needs_certainty",
+     "src/lib.rs::impact::tests::path_move_keeps_reuse",
+     "src/lib.rs::impact::tests::rename_delete_and_config",
+     "src/lib.rs::impact::tests::spawning_test_is_affected_by_any_change",
+     "src/lib.rs::impact::tests::cas_loser_never_overwrites_newer_checkpoint"
+    ]
+   }
+  ],
+  "after": {
+   "exitCode": 0,
+   "verdict": "PASS",
+   "passed": 41,
+   "failed": []
+  }
+ },
+ "profile": {
+  "command": "node --cpu-prof .claude/ukit/index/build-index.mjs with UKIT_NATIVE=0, no index before, 5799 files",
+  "busyMs": 24534,
+  "idleMs": 2245,
+  "self": [
+   {
+    "frame": "RegExp: (?:[=(:,!&|?{};\\[\\n]|\\b(?:return|throw|case|delete|typeof|void|new|in|of|yield|await)\\s*)$ | engine",
+    "ms": 3845
+   },
+   {
+    "frame": "(garbage collector) | engine",
+    "ms": 2644
+   },
+   {
+    "frame": "stripCommentsStringAware | index/lib/index-core.mjs",
+    "ms": 1435
+   },
+   {
+    "frame": "mentionCountsFor | index/edit-graph.mjs",
+    "ms": 1186
+   },
+   {
+    "frame": "scoreTestMatch | index/lib/index-core.mjs",
+    "ms": 1184
+   },
+   {
+    "frame": "spawnSync | node:internal/child_process",
+    "ms": 1030
+   },
+   {
+    "frame": " | index/lib/index-core.mjs",
+    "ms": 1011
+   },
+   {
+    "frame": "tokenCounts | index/edit-graph.mjs",
+    "ms": 970
+   },
+   {
+    "frame": "spawn | node:internal/child_process",
+    "ms": 699
+   },
+   {
+    "frame": "basename | node:path",
+    "ms": 545
+   },
+   {
+    "frame": "(program) | engine",
+    "ms": 518
+   },
+   {
+    "frame": "openFileHandle | engine",
+    "ms": 492
+   },
+   {
+    "frame": "read | engine",
+    "ms": 466
+   },
+   {
+    "frame": "RegExp: (?:\\b|\\.)([A-Za-z_$][A-Za-z0-9_$]*)\\s*\\( | engine",
+    "ms": 365
+   },
+   {
+    "frame": "RegExp: ^[ \\t]*(?:abstract\\s+)?class\\s+([A-Za-z_$][A-Za-z0-9_$]*) | engine",
+    "ms": 340
+   },
+   {
+    "frame": "RegExp: ^[ \\t]*(?:export\\s+)?(?:const|let|var)\\s+([A-Za-z_$][A-Za-z0-9_$]*)\\s*=\\s*(?:async\\s+)?function\\b | engine",
+    "ms": 290
+   },
+   {
+    "frame": "RegExp: export\\s+const\\s+([A-Za-z_$][A-Za-z0-9_$]*)\\s*=\\s*(?:async\\s*)?(?:\\([^)]*\\)|[A-Za-z_$][A-Za-z0-9_$]*)\\s*=>\\s*\\{ | engine",
+    "ms": 268
+   },
+   {
+    "frame": "RegExp: [a-z0-9_$][a-z0-9_$-]* | engine",
+    "ms": 232
+   },
+   {
+    "frame": "normalizeTestStem | index/lib/index-core.mjs",
+    "ms": 231
+   },
+   {
+    "frame": "addMatches | index/lib/index-core.mjs",
+    "ms": 224
+   },
+   {
+    "frame": "accumulateAnalogCandidates | index/lib/index-core.mjs",
+    "ms": 206
+   },
+   {
+    "frame": "extractImports | index/lib/index-core.mjs",
+    "ms": 205
+   },
+   {
+    "frame": "RegExp: \\bexport\\s+default\\b | engine",
+    "ms": 204
+   },
+   {
+    "frame": "RegExp: export\\s+(async\\s+)?function\\s+([A-Za-z_$][A-Za-z0-9_$]*)\\s*\\([^)]*\\)\\s*\\{ | engine",
+    "ms": 199
+   },
+   {
+    "frame": "RegExp: export\\s+default\\s+class\\s+([A-Za-z_$][A-Za-z0-9_$]*) | engine",
+    "ms": 198
+   },
+   {
+    "frame": "rankTestsForSource | index/edit-graph.mjs",
+    "ms": 196
+   },
+   {
+    "frame": "close | engine",
+    "ms": 186
+   },
+   {
+    "frame": "RegExp: (?:^|[;\\n])\\s*export\\s+\\*(?:\\s+as\\s+[A-Za-z_$][A-Za-z0-9_$]*)?\\s*from\\s*['\"]([^'\"]+)['\"] | engine",
+    "ms": 179
+   },
+   {
+    "frame": "computeLineStarts | index/lib/index-core.mjs",
+    "ms": 170
+   },
+   {
+    "frame": "RegExp: (?:const|let|var)\\s+([A-Za-z_$][A-Za-z0-9_$]*)\\s*=\\s*(?:async\\s*)?\\( | engine",
+    "ms": 167
+   }
+  ]
+ },
+ "limits": [
+  "one host",
+  "the build machine was busy, so the three cold compile times differ by more than two times",
+  "dependencies came from the local cargo cache; a first download is not included",
+  "the profile is one run"
+ ]
+}
