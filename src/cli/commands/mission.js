@@ -933,7 +933,11 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
       const driftMod = await load(projectRoot, 'drift.mjs');
       const drift = driftMod ? driftMod.detectDrift(g).filter((f) => f.severity === 'warn') : [];
       log(`[UKit] mission ${missionId}: ${Object.keys(s.reqs).length} requirement(s), ${Object.keys(s.tasks).length} task(s), ${Object.keys(s.acs).length} AC(s)`);
-      log(`[UKit] mission complete: ${c.complete ? 'yes (all ACs verified)' : `no (unverified: ${c.missing.slice(0, 5).join(', ')})`}`);
+      // Evidence recorded for an earlier source state is not completion: same judgement as close-check, read-only.
+      const closureMod = c.complete ? await load(projectRoot, 'closure.mjs') : null;
+      const stale = closureMod ? (await closureMod.closureCheck({ projectRoot, missionId, sessionKey }).catch(() => null))?.items.filter((i) => /stale evidence/.test(i)) || [] : [];
+      if (stale.length) log(safe(`[UKit] mission complete: no (${stale.slice(0, 3).join('; ')}) - run the check again and record it`));
+      else log(`[UKit] mission complete: ${c.complete ? 'yes (all ACs verified)' : `no (unverified: ${c.missing.slice(0, 5).join(', ')})`}`);
       log(`[UKit] mission ready: ${g.readySet().slice(0, 3).map((t) => `${t.id} ${safe(t.title).slice(0, 60)}`).join('; ') || 'none'}`);
       const goalMod = await load(projectRoot, 'goal.mjs');
       const goalLine = goalMod ? goalMod.renderGoal(goalMod.goalStatus(projectRoot, missionId, sessionKey)) : '';
