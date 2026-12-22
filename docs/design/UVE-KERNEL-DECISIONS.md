@@ -66,6 +66,19 @@ Not added as a dependency.
 - Fallback honesty: the JS twin is a second implementation kept minimal; parity tests compare classification, closure,
   reasons and checkpoint state across both engines; the selection verdict is native-only.
 
+## Digest and message formats (measured 2026-12-23)
+Raw data: `docs/release/evidence/v5-b48-l1-digest-and-ipc-formats.json` (`tests/native/format-probe <dir>`, not shipped) and
+`docs/release/evidence/v5-b48-l1-impact-memory.json` (`scripts/native/bench-impact-memory.mjs`).
+- **SHA-256 stays the one digest.** Over the 613 files of `template_project` (9.4 MB): Node's SHA-256 6 ms, BLAKE3 in Rust 9 ms,
+  the kernel's SHA-256 140 ms (its `sha2` build does not use the CPU's SHA instructions). BLAKE3 is much faster than the
+  kernel's build but not than SHA-256 with those instructions, and Node has no BLAKE3, so the JS fallback and the kernel could
+  no longer produce the same identity without a new dependency.
+- **JSON lines stay the message format.** MessagePack is up to 21% smaller and not faster to decode; bincode saves about 0.3 s of
+  encode + decode on the largest request (100k tests), which itself takes more than 4 s, and cannot be read or typed by hand.
+- **Memory:** about 0.9-1.5 KB per graph node and 1.8-2.1 KB per edge, request included
+  (10k, 50k and 100k tests with 2 and 6 imports each; `docs/release/evidence/v5-b48-l1-impact-memory.json`). A request of 100k tests
+  with 12 imports each is larger than the 64 MB request limit; the kernel refuses it and the caller uses the conservative JS plan.
+
 ## Not verified
 - Windows/Linux binaries are built (zigbuild/xwin) but never executed here. Cross-platform fsync/rename/lock semantics (Windows
   rename over open file, O_EXCL on network drives) are unverified. Concurrency tested on macOS only.
