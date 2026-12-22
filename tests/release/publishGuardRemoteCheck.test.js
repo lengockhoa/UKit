@@ -96,13 +96,13 @@ const guardArgs = (built) => ['--verify-result', built.resultPath, '--review-rec
 // to the real binary by stripping its own dir from PATH; the `gh` shim answers the release view.
 // The shim dir lives OUTSIDE the fixture root — a file inside the root would shift the candidate
 // fingerprint and trip the guard's own drift check.
-function fakeRemoteBin({ tag = true, release = true } = {}) {
+function fakeRemoteBin({ tag = true, release = true, foreignSha = false } = {}) {
   const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-guard-remote-bin-'));
   roots.push(bin);
   const gitShim = [
     '#!/bin/sh',
     'case "$1 $2" in',
-    `  "ls-remote --tags") ${tag ? `printf '0123456789abcdef0123456789abcdef01234567\\trefs/tags/v${VERSION}\\n'` : 'exit 0'}; exit 0 ;;`,
+    `  "ls-remote --tags") ${tag ? `printf '%s\\trefs/tags/v${VERSION}\\n' "${foreignSha ? '0123456789abcdef0123456789abcdef01234567' : '$(PATH="${PATH#*:}" git rev-parse HEAD 2>/dev/null || echo 0123456789abcdef0123456789abcdef01234567)'}"` : 'exit 0'}; exit 0 ;;`,
     'esac',
     'PATH="${PATH#*:}" exec git "$@"',
     '',
@@ -159,6 +159,27 @@ describe('checkRemoteProvenance (injectable, no network)', () => {
     expect(result.tag).toBe('refs/tags/v1.2.3');
   });
 
+  it('refuses a pushed tag that names another commit, and compares an annotated tag by its peeled commit', () => {
+    const runGh = () => '{"name":"v1.2.3","tagName":"v1.2.3","isDraft":false}';
+    const at = (runGit, expectedCommit) => checkRemoteProvenance('1.2.3', { runGit: () => runGit, runGh, expectedCommit });
+    const [obj, head, other] = ['a', 'b', 'c'].map((c) => c.repeat(40));
+    const annotated = `${obj}\trefs/tags/v1.2.3\n${head}\trefs/tags/v1.2.3^{}\n`;
+    expect(at(annotated, head).ok).toBe(true);
+    expect(at(`${head}\trefs/tags/v1.2.3\n`, head).ok).toBe(true);
+    const moved = at(annotated, other);
+    expect(moved).toMatchObject({ ok: false, prerequisite: 'git-tag' });
+    expect(moved.reason).toContain(`points at ${head} but the commit being published is ${other}`);
+  });
+
+  it('refuses a GitHub Release that is still a draft', () => {
+    const at = (isDraft) => checkRemoteProvenance('1.2.3', {
+      runGit: () => `${'a'.repeat(40)}\trefs/tags/v1.2.3`,
+      runGh: (args) => { expect(args.join(' ')).toContain('isDraft'); return JSON.stringify({ tagName: 'v1.2.3', isDraft }); },
+    });
+    expect(at(true)).toMatchObject({ ok: false, prerequisite: 'github-release' });
+    expect(at(false).ok).toBe(true);
+  });
+
   it('fails closed on a git network error, surfacing the verbatim error output', () => {
     const stderr = "fatal: unable to access 'https://github.com/x/y.git/': Failed to connect to github.com port 443: Connection refused";
     const result = checkRemoteProvenance('1.2.3', {
@@ -200,6 +221,16 @@ describe('remote provenance enforcement inside the guarded-publish path (shims, 
     expect(result.status, outputOf(result)).toBe(0);
     expect(outputOf(result)).toContain('[release:publish-guard] PASS');
     expect(JSON.parse(fs.readFileSync(built.decisionPath, 'utf8')).version).toBe(VERSION);
+  });
+
+  it('refuses when the pushed tag is not the commit being published', () => {
+    const root = fixture();
+    execFileSync('git', ['-C', root, '-c', 'user.name=t', '-c', 'user.email=t@example.invalid', 'commit', '-qm', 'candidate']);
+    const built = buildEvidence(root);
+    const result = runGuard(root, guardArgs(built), { foreignSha: true });
+    expect(result.status).toBe(1);
+    expect(outputOf(result)).toContain('remote tag mismatch');
+    expect(fs.existsSync(built.decisionPath)).toBe(false);
   });
 
   it('requires a version argument for --check-remote (EXIT_USAGE)', () => {

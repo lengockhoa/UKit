@@ -74,7 +74,7 @@ function fakeRemoteBin() {
   const gitShim = [
     '#!/bin/sh',
     'case "$1 $2" in',
-    `  "ls-remote --tags") printf '0123456789abcdef0123456789abcdef01234567\\trefs/tags/v${VERSION}\\n'; exit 0 ;;`,
+    `  "ls-remote --tags") printf '%s\\trefs/tags/v${VERSION}\\n' "$(PATH="\${PATH#*:}" git rev-parse HEAD 2>/dev/null || echo 0123456789abcdef0123456789abcdef01234567)"; exit 0 ;;`,
     'esac',
     'PATH="${PATH#*:}" exec git "$@"',
     '',

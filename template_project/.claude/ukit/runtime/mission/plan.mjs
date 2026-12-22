@@ -788,6 +788,16 @@ export function probeGitDestination(tag, { cwd = process.cwd(), spawnSync = defa
   return { consulted: true, exists: false, detail: `refs/tags/${name} not found at the git destination` };
 }
 
+/** The same question asked of the remote. Unreachable or missing remotes are unknown, never "absent". */
+export function probeGitRemoteDestination(tag, { cwd = process.cwd(), remote = 'origin', spawnSync = defaultSpawnSync } = {}) {
+  const name = String(tag ?? '').trim().replace(/^refs\/tags\//, '');
+  if (!/^[\w][\w./+-]*$/.test(name)) return { consulted: false, why: 'not a literal tag ref' };
+  const r = spawnSync('git', ['ls-remote', '--tags', remote, `refs/tags/${name}`], { cwd, encoding: 'utf8', timeout: 30_000, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } });
+  if (r.error || r.status !== 0) return { consulted: false, why: `remote ${remote} state unknown (${r.error?.code ?? r.error?.message ?? `git exit ${r.status}`})` };
+  const sha = String(r.stdout || '').split('\n').map((l) => l.split('\t')).find((x) => x[1] === `refs/tags/${name}`)?.[0];
+  return sha ? { consulted: true, exists: true, detail: `${remote} has refs/tags/${name} -> ${sha.slice(0, 12)}` } : { consulted: true, exists: false, detail: `${remote} has no refs/tags/${name}` };
+}
+
 export function probeRegistryDestination(spec, { spawnSync = defaultSpawnSync, timeout = 60_000 } = {}) {
   const s = String(spec ?? '').trim();
   if (!s || /\s/.test(s)) return { consulted: false, why: 'not a literal package spec' };
@@ -815,6 +825,7 @@ export function destinationFromProject(projectRoot, { registry = true } = {}) {
     cwd: root,
     packageName,
     git: probeGitDestination,
+    gitRemote: probeGitRemoteDestination,
     registry: registry ? probeRegistryDestination : null,
   };
 }
@@ -825,12 +836,19 @@ export function destinationFromProject(projectRoot, { registry = true } = {}) {
 function destinationConsult(m, destination, version) {
   if (!destination) return null;
   const text = `${m.action ?? ''} ${m.target ?? ''}`;
+  // A removal succeeds when the target is ABSENT: the presence probes below would read it backwards.
+  if (/\b(?:delete|remove|unpublish|deprecate|retract)\b|(?:^|\s)(?:-d|--delete)(?=\s|$)/i.test(text)) return null;
   const tag = /(?:\bgit\s+tag|\btag)\s+(\S+)/i.exec(text)?.[1];
-  if (tag) return destination.git?.(tag, { cwd: destination.cwd });
+  // A pushed tag lives on the remote: a local tag proves only that it was created here, never that the push happened.
+  if (tag) return (/\bpush/i.test(text) ? destination.gitRemote : destination.git)?.(tag, { cwd: destination.cwd });
   if (/publish/i.test(text)) {
-    const v = version ?? null;
-    if (!destination.registry || !destination.packageName || !v) return null;
-    return destination.registry(`${destination.packageName}@${v}`);
+    if (!destination.registry || !destination.packageName) return null;
+    // The intent's own version wins over the one being reconciled now: 5.0.1 served says nothing about publishing 5.0.0.
+    const semver = String.raw`\d+\.\d+\.\d+(?:-[\w.-]+)?`;
+    const named = new RegExp(String.raw`(?:^|\s)((?:@[\w.-]+/)?[\w.-]+)@(${semver})(?=\s|$)`).exec(text);
+    if (named) return destination.registry(`${named[1]}@${named[2]}`);
+    const v = new RegExp(String.raw`(?:^|[\s=])v?(${semver})(?=\s|$)`).exec(text)?.[1] ?? version;
+    return v ? destination.registry(`${destination.packageName}@${v}`) : null;
   }
   return null;
 }

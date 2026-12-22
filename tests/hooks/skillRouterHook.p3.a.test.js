@@ -186,7 +186,7 @@ beforeEach(async () => {
   // policy/flag siblings in the installed runtime dir — ship them exactly like installs do.
   const runtimeDir = path.join(tmpDir, '.claude', 'ukit', 'runtime');
   await fs.mkdir(runtimeDir, { recursive: true });
-  for (const name of ['memory-recall.mjs', 'memory-policy.mjs', 'memory-flags.mjs']) {
+  for (const name of ['memory-recall.mjs', 'sensitive-value-scanner.mjs', 'memory-policy.mjs', 'memory-flags.mjs']) {
     await fs.copyFile(path.join(path.dirname(CACHE_UTILS_TEMPLATE), '..', 'runtime', name), path.join(runtimeDir, name));
   }
 });

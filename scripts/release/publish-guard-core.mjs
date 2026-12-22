@@ -91,7 +91,7 @@ const runRemoteCommand = (file, args) => {
   }
 };
 
-export function checkRemoteProvenance(version, { runGit, runGh } = {}) {
+export function checkRemoteProvenance(version, { runGit, runGh, expectedCommit = null } = {}) {
   const git = runGit ?? ((args) => runRemoteCommand('git', args));
   const gh = runGh ?? ((args) => runRemoteCommand('gh', args));
   const tag = `v${version}`;
@@ -99,7 +99,7 @@ export function checkRemoteProvenance(version, { runGit, runGh } = {}) {
   // (a) git push prerequisite: the tag must exist on the origin remote (at least one matching ref
   // line; an annotated tag may additionally report its peeled `^{}` line — either counts).
   let lsRemote;
-  try { lsRemote = String(git(['ls-remote', '--tags', 'origin', tagRef])); }
+  try { lsRemote = String(git(['ls-remote', '--tags', 'origin', tagRef, `${tagRef}^{}`])); }
   catch (error) {
     return { ok: false, prerequisite: 'git-tag', reason: `remote git tag check failed: 'git ls-remote --tags origin ${tagRef}' errored — the git-push prerequisite of the §4.2 ship order (git push → GitHub Release → npm publish) is unverified for ${tag}: ${error.message}` };
   }
@@ -108,12 +108,24 @@ export function checkRemoteProvenance(version, { runGit, runGh } = {}) {
   if (!hasTag) {
     return { ok: false, prerequisite: 'git-tag', reason: `remote tag missing: 'git ls-remote --tags origin ${tagRef}' returned no matching ref${lsRemote ? ` (output:\n${lsRemote})` : ' (empty output)'} — the git-push prerequisite of the §4.2 ship order (git push → GitHub Release → npm publish) is not satisfied for ${tag}; push the tag before publishing.` };
   }
+  // The tag must name the commit being published: a stale or moved tag would ship bytes nobody can trace back. An
+  // annotated tag is compared by its peeled commit.
+  if (expectedCommit) {
+    const refs = new Map(lsRemote.split('\n').map((line) => line.trim().split(/\s+/)).map(([sha, ref]) => [ref, sha]));
+    const tagged = refs.get(`${tagRef}^{}`) ?? refs.get(tagRef);
+    if (tagged !== expectedCommit) {
+      return { ok: false, prerequisite: 'git-tag', reason: `remote tag mismatch: origin ${tag} points at ${tagged} but the commit being published is ${expectedCommit} — push the tag for this exact commit, or publish from the tagged one.` };
+    }
+  }
   // (b) GitHub Release prerequisite: gh must resolve a release for the tag in the origin repo.
   let release;
-  try { release = String(gh(['release', 'view', tag, '--json', 'name,tagName'])); }
+  try { release = String(gh(['release', 'view', tag, '--json', 'name,tagName,isDraft'])); }
   catch (error) {
-    return { ok: false, prerequisite: 'github-release', reason: `GitHub Release missing or unresolvable: 'gh release view ${tag} --json name,tagName' errored — the GitHub-Release prerequisite of the §4.2 ship order (git push → GitHub Release → npm publish) is not satisfied for ${tag}: ${error.message}` };
+    return { ok: false, prerequisite: 'github-release', reason: `GitHub Release missing or unresolvable: 'gh release view ${tag} --json name,tagName,isDraft' errored — the GitHub-Release prerequisite of the §4.2 ship order (git push → GitHub Release → npm publish) is not satisfied for ${tag}: ${error.message}` };
   }
+  let draft = false;
+  try { draft = JSON.parse(release).isDraft === true; } catch { /* resolved, but not the JSON view: nothing says draft */ }
+  if (draft) return { ok: false, prerequisite: 'github-release', reason: `GitHub Release ${tag} is still a draft — users cannot see it; publish the release before npm publish.` };
   return { ok: true, tag: tagRef, release: release || null };
 }
 
@@ -362,15 +374,15 @@ export async function main() {
   // 3) Remote provenance — §4.2 ship order (git push → GitHub Release → npm publish): the two
   // remote prerequisites are checked AFTER the local evidence chain and BEFORE npm acts. A missing
   // remote aborts prepublishOnly, so npm never uploads an unprovenanced version.
-  const remote = checkRemoteProvenance(version);
+  const git = (gitArgs) => { try { return execFileSync('git', ['-C', rootDir, ...gitArgs], { encoding: 'utf8', timeout: 10_000, stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return null; } };
+  const gitHead = git(['rev-parse', 'HEAD']);
+  const remote = checkRemoteProvenance(version, { expectedCommit: gitHead });
   if (!remote.ok) fail(remote.reason);
 
   // All prerequisites hold. Decision record lives under .ukit/storage/ (fingerprint-excluded, no circularity).
   const dryRun = args.dryRun === true || /^(?:1|true)$/i.test(String(process.env.npm_config_dry_run ?? ''));
   // The decision authorizes ONE effect: this package, this version, this dist-tag channel, these bytes. Git HEAD and
   // the tags pointing at it are recorded as source provenance (null when not a git checkout — never invented).
-  const git = (gitArgs) => { try { return execFileSync('git', ['-C', rootDir, ...gitArgs], { encoding: 'utf8', timeout: 10_000, stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return null; } };
-  const gitHead = git(['rev-parse', 'HEAD']);
   const decision = {
     schema: 'ukit-release-publish-decision/1',
     package: pkg.name ?? null,

@@ -16,4 +16,15 @@ describe('scan request routing', () => {
       for (const t of ['scan the images folder', 'rescan index', 'fix the login button']) expect(promptScore(cat, t), t).toBe(0);
     }
   });
+
+  it('a scan with another stated purpose is not a security scan, unless security is named too', () => {
+    for (const cat of [SRC, TPL]) {
+      for (const t of ['scan the repo for unused files', 'scan the codebase for dead code', 'scan my repo and list the TODOs', 'quét project tìm file không dùng', 'scan project xem code trùng lặp']) {
+        expect(promptScore(cat, t), t).toBe(0);
+      }
+      for (const t of ['scan the repo for security holes and performance', 'quét dự án tìm lỗ hổng và code trùng lặp', 'scan my repo. Then improve performance']) {
+        expect(promptScore(cat, t), t).toBeGreaterThanOrEqual(6);
+      }
+    }
+  });
 });
