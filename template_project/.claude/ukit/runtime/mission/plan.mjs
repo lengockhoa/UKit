@@ -32,7 +32,9 @@
 //   grantRelease({..., action, version, candidate?, by?, channel?})  V5-14 candidate-bound grant (evidence kind
 //        'release-grant', ref '<action>@<version>' = latest channel, '<action>@<version>#<channel>' = that dist-tag only).
 //        Required only when the plan's releaseGates name 'release-grant'; a grant for another version, action, channel or
-//        candidate never authorizes this one.
+//        candidate never authorizes this one. An identical standing grant is reused ({ok, reused}), not recorded twice.
+//   releaseAuthority(state, {action?, version, candidate?, channel?}) -> {reuse, grant, differs[]}   exact-match reuse
+//   setPlan exclusions[]/effects[]   side effects the task must not / may cause; intendMutation and guardCommand refuse the rest
 //   proposeExpansion({..., id, title, evidence?, modules?, value?, scope?}) / decideExpansion({..., id, decision})
 //        V5-15 optional broader work found mid-task. A proposal never enters milestones, nextStep or closure (the
 //        accepted scope is not held open); only an owner 'accepted' decision appends it as milestone 'x-<id>'.
@@ -102,7 +104,7 @@ async function emit(projectRoot, missionId, kind, data) {
   return { ok: Boolean(r?.ok), reason: r?.reason };
 }
 
-export async function setPlan({ projectRoot, missionId, objective, scope = '', revision, milestones = [], maxJobAttempts, releaseGates, roleSignals, roleFlow, sessionKey = null, controllerGeneration = null } = {}) {
+export async function setPlan({ projectRoot, missionId, objective, scope = '', revision, milestones = [], maxJobAttempts, releaseGates, roleSignals, roleFlow, exclusions, effects, sessionKey = null, controllerGeneration = null } = {}) {
   { const fenced = await planFence(arguments[0]); if (fenced) return fenced; }
   if (!objective || !Array.isArray(milestones)) return { ok: false, reason: 'invalid' };
   const ms = milestones.filter((m) => m && m.id).slice(0, 40).map((m) => ({
@@ -116,6 +118,9 @@ export async function setPlan({ projectRoot, missionId, objective, scope = '', r
     maxJobAttempts: Number.isInteger(maxJobAttempts) && maxJobAttempts > 0 ? maxJobAttempts : DEFAULT_MAX_JOB_ATTEMPTS,
     releaseGates: Array.isArray(releaseGates) && releaseGates.length ? releaseGates.slice(0, 8).map((g) => clean(g, 40)) : null,
     roleFlow: roleSignals ? selectRoleFlow(roleSignals) : sanitizeRoleFlow(roleFlow), // V5-05: persisted so restore shows it
+    // V5-15:045: what the task must not touch, and the side effects it is authorized to cause (absent = undeclared = no limit).
+    ...(Array.isArray(exclusions) ? { exclusions: exclusions.slice(0, 20).map((x) => clean(x, 160)).filter(Boolean) } : {}),
+    ...(Array.isArray(effects) ? { effects: effects.slice(0, 12).map((x) => clean(x, 40).toLowerCase()).filter(Boolean) } : {}),
   });
 }
 export async function updateMilestone({ projectRoot, missionId, id, status, note, evidenceRefs, sessionKey = null, controllerGeneration = null } = {}) {
@@ -242,6 +247,7 @@ export async function intendMutation({ projectRoot, missionId, id, action, targe
   const prev = st?.mutations.find((m) => m.id === id);
   if (prev?.status === 'success') return { ok: false, reason: 'already-done' };
   if (prev?.status === 'unknown') return { ok: false, reason: 'unreconciled-intent' };
+  { const scope = effectAuthority(st, action, target); if (!scope.ok) return scope; }
   // V5-10: the intent is keyed on id+attempt, so racing intents for the same effect collapse in the store's locked dedupe
   // (one intent, never two replays); it names the candidate it was made on and the session/controller that owns it.
   const mid = clean(id, 80);
@@ -313,6 +319,10 @@ export async function grantRelease({ projectRoot, missionId, action = 'publish',
   if (projectRoot && missionId && !readPlan(projectRoot, missionId)) return { ok: false, reason: 'no-plan' }; // a plan-less fold drops it
   // V5-07 #471: a grant may name the intended dist-tag channel ('<action>@<version>#<channel>'); without one it covers 'latest' only.
   const ch = clean(channel, 40);
+  // V5-16:469: the exact authority already stands -> reuse it, nothing new is recorded or asked for.
+  const st = projectRoot && missionId ? readPlan(projectRoot, missionId) : null;
+  const held = releaseAuthority(st, { action, version, channel: ch, ...(candidate === undefined ? {} : { candidate }) });
+  if (held.reuse && held.candidate) return { ok: true, reused: true, grant: held.grant };
   return addEvidence({ projectRoot, missionId, sessionKey, kind: 'release-grant', ref: `${clean(action, 40)}@${clean(version, 40)}${ch && ch !== 'latest' ? `#${ch}` : ''}`, summary: by ? `granted by ${by}` : '', candidate });
 }
 const EXPANSION_DECISIONS = new Set(['accepted', 'declined']);
@@ -420,6 +430,7 @@ function applyPlanEvents(st, events) {
         v: PLAN_VERSION, objective: d.objective, scope: d.scope, revision: d.revision ?? ((prev?.revision || 0) + 1),
         milestones: keepAccepted((d.milestones || []).map((m) => ({ ...m, evidenceRefs: [] })), prev), maxJobAttempts: d.maxJobAttempts || DEFAULT_MAX_JOB_ATTEMPTS,
         releaseGates: d.releaseGates || prev?.releaseGates || DEFAULT_RELEASE_GATES, mutations: prev?.mutations || [], decisions: prev?.decisions || {}, suspended: null, roleFlow: d.roleFlow || prev?.roleFlow || null,
+        exclusions: d.exclusions || prev?.exclusions || [], effects: d.effects || prev?.effects || null,
         candidate: prev?.candidate || null, candidates: prev?.candidates || [], evidence: prev?.evidence || [], jobs: prev?.jobs || [],
         releases: prev?.releases || [], expansions: prev?.expansions || [], next: prev?.next || null, lastVerified: prev?.lastVerified || null, trace: prev?.trace || [], blockers: prev?.blockers || {}, updatedAt: e.ts,
       };
@@ -663,7 +674,45 @@ export function nextStep(st) {
 }
 
 // A grant ref '<action>@<version>' covers the latest channel; '<action>@<version>#<channel>' covers exactly that channel.
-const grantRef = (version, channel) => (channel && channel !== 'latest' ? `publish@${version}#${channel}` : `publish@${version}`);
+const grantRef = (version, channel, action = 'publish') => `${clean(action, 40)}@${clean(version, 40)}${channel && channel !== 'latest' ? `#${clean(channel, 40)}` : ''}`;
+function parseGrant(x) {
+  const m = /^([^@]*)@([^#]*)(?:#(.*))?$/.exec(String(x.ref || ''));
+  return m ? { action: m[1], version: m[2], channel: m[3] || 'latest', candidate: x.candidate || '' } : null;
+}
+// V5-16:469 / V5-01:469: the one place that decides whether a recorded release authority covers a request. It is reused
+// only when action, version, candidate and channel ALL match; otherwise `differs` names what the closest grant is bound to
+// instead. A failed (revoked) record of the same scope that is newer than the grant withdraws it.
+export function releaseAuthority(st, { action = 'publish', version, candidate, channel = 'latest' } = {}) {
+  const want = { action: clean(action, 40), version: clean(version, 40), candidate: clean(candidate ?? st?.candidate?.id ?? '', 80), channel: clean(channel, 40) || 'latest' };
+  let best = null; let revoked = false;
+  for (const x of [...(st?.evidence || [])].reverse()) {
+    if (x.kind !== 'release-grant') continue;
+    const g = parseGrant(x);
+    if (!g) continue;
+    const differs = ['action', 'version', 'candidate', 'channel'].filter((k) => g[k] !== want[k]);
+    if (!x.ok) { if (!differs.length && !best?.reuse) revoked = true; continue; }
+    if (!differs.length && !revoked) return { reuse: true, ...want, grant: x, differs: [] };
+    if (differs.length && (!best || differs.length < best.differs.length)) best = { grant: x, differs };
+  }
+  return { reuse: false, ...want, grant: best?.grant || null, differs: revoked ? ['revoked'] : best?.differs || ['none-recorded'] };
+}
+
+// V5-15:045 / :035: a plan that declares exclusions or effects binds the side effects recorded or guarded under it. The
+// effect is the git verb or 'publish' when the action is such a command, else the action's first word.
+export function effectOf(action) {
+  const text = String(action ?? '');
+  const hit = SIDE_EFFECT.map(([re, kind]) => [re.exec(text), kind]).find(([m]) => m);
+  return hit ? (hit[1] === 'git' ? hit[0][1] : 'publish') : clean(text, 200).split(/[\s@:]/)[0].toLowerCase();
+}
+export function effectAuthority(st, action, target = '') {
+  const effect = effectOf(action);
+  const to = clean(target, 200);
+  const hit = (st?.exclusions || []).find((x) => x.toLowerCase() === effect || (to && (to === x || to.startsWith(x.endsWith('/') ? x : `${x}/`))));
+  if (hit) return { ok: false, reason: 'excluded', effect, detail: hit };
+  if (st?.effects && !st.effects.includes(effect)) return { ok: false, reason: 'effect-not-authorized', effect, detail: st.effects.join(', ') || 'none' };
+  return { ok: true, effect };
+}
+
 export function publishDecision(st, { version, registryVersion, requiredEvidence, channel = 'latest' } = {}) {
   if (!st || !version) return { decision: 'not-eligible', missing: ['plan'] };
   const rel = st.releases.find((r) => r.version === version);
@@ -674,10 +723,10 @@ export function publishDecision(st, { version, registryVersion, requiredEvidence
   if (st.ownerStop) return { decision: 'stopped', missing: [] };
   requiredEvidence = requiredEvidence || st.releaseGates || DEFAULT_RELEASE_GATES;
   const cur = st.candidate?.id || '';
-  // A release grant authorizes one action on one version of one candidate (V5-14): ref must be publish@<version>.
-  const want = grantRef(version, channel);
-  const fits = (x, k) => x.kind === k && x.ok && !x.stale && x.candidate === cur && (k !== 'release-grant' || x.ref === want);
-  const missing = requiredEvidence.filter((k) => !st.evidence.some((x) => fits(x, k)));
+  // A release grant authorizes one action on one version of one candidate (V5-14): releaseAuthority.
+  const missing = requiredEvidence.filter((k) => (k === 'release-grant'
+    ? !releaseAuthority(st, { version, channel }).reuse
+    : !st.evidence.some((x) => x.kind === k && x.ok && !x.stale && x.candidate === cur)));
   if (!cur) missing.unshift('candidate');
   return { decision: missing.length ? 'not-eligible' : 'eligible', missing };
 }
@@ -755,6 +804,12 @@ export function guardCommand(command, { st = null, stop = false, configChannel =
   const hit = SIDE_EFFECT.find(([re]) => re.test(text));
   if (!hit) return { allowed: true, kind: null };
   if (stop || st?.ownerStop) return { allowed: false, kind: hit[1], reason: 'owner-stop' };
+  { // every side effect in a compound command is checked against the plan's own exclusions and authorized effects
+    for (const [re, kind] of SIDE_EFFECT) for (const m of text.matchAll(new RegExp(re.source, 'g'))) {
+      const scope = effectAuthority(st, kind === 'git' ? `git ${m[1]}` : 'npm publish');
+      if (!scope.ok) return { allowed: false, kind, reason: scope.reason, effect: scope.effect, detail: scope.detail };
+    }
+  }
   if (hit[1] === 'publish') {
     const ch = publishChannel(text, configChannel);
     if (st) {
@@ -925,6 +980,7 @@ export function renderPlan(st, maxChars = 900) {
   L.push(`- ${st.milestones.map((m) => `${m.id}:${m.status}`).join(' ')}`.slice(0, 260));
   const rfl = renderRoleFlow(st.roleFlow);
   if (rfl) L.push(rfl);
+  if (st.exclusions?.length || st.effects) L.push(`- scope: excluded ${st.exclusions?.join(', ') || 'none'}; authorized effects ${st.effects ? st.effects.join(', ') || 'none' : 'undeclared'}`.slice(0, 260));
   if (st.candidate) L.push(`- candidate ${st.candidate.id.slice(0, 16)}${st.candidate.version ? ` (${st.candidate.version})` : ''}`);
   const rel = st.releases[st.releases.length - 1];
   if (rel) L.push(`- last release ${rel.version}@${rel.tag}${rel.gitHead ? ` ${rel.gitHead.slice(0, 8)}` : ''}${rel.gitTags?.length ? ` [${rel.gitTags.join(', ')}]` : ''}${rel.verifiedRef ? ' (post-publish verified)' : ' (post-publish UNVERIFIED)'} — intermediate unless all milestones are done`);

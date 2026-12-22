@@ -423,7 +423,8 @@
     "r408": "test:tests/trace/b43/lane6-measure-a.test.js#it(rowTitle('V5-15:417'",
     "r409": "test:tests/trace/b43/lane6-measure-a.test.js#it(rowTitle('V5-15:418'",
     "r410": "test:tests/trace/b43/lane6-measure-a.test.js#it(rowTitle('V5-15:422'",
-    "r411": "test:tests/trace/b43/lane6-measure-a.test.js#it(rowTitle('V5-15:432'"
+    "r411": "test:tests/trace/b43/lane6-measure-a.test.js#it(rowTitle('V5-15:432'",
+    "r412": "test:tests/trace/b48/l5-authority.test.js#it('V5-15:045"
   },
   "requirements": [
     {"id":"001","textSha":"98cfcc0c070ff49d","status":"partial","evidence":["r240"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -470,7 +471,7 @@
     {"id":"042","textSha":"be743cc63c3235a1","status":"done","evidence":["r15","r12"],"gap":""},
     {"id":"043","textSha":"4360efa9d99750ad","status":"done","evidence":["r16"],"gap":""},
     {"id":"044","textSha":"40aaa5aa2cc143fa","status":"partial","evidence":[],"gap":"no installed-host or packaged-entry run: 'Identify supported normal commands, integration consumers, and affected artifacts.'"},
-    {"id":"045","textSha":"6af689cb12f7ef72","status":"partial","evidence":["r347","r346"],"gap":"Strict re-audit (b48) reopened: Record a task's explicit exclusions and side-effect authority in the mission plan (setPlan scope, release grant) and show an excluded or unauthorized effect being refused."},
+    {"id":"045","textSha":"6af689cb12f7ef72","status":"done","evidence":["r412","r347","r346"],"gap":""},
     {"id":"046","textSha":"83b64e7c91395293","status":"done","evidence":["r17"],"gap":""},
     {"id":"047","textSha":"dda3436c8aa3cbc2","status":"done","evidence":["r18"],"gap":""},
     {"id":"048","textSha":"8f507bb5566d13d4","status":"partial","evidence":[],"gap":"no installed-host or packaged-entry run: 'Follow authorized checkout, admitted master, and ownership from the package or installed entry point to the caller that actually owns the operation.'"},

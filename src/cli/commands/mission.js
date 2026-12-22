@@ -174,6 +174,7 @@ export function printMissionHelp(log = console.log) {
   log('  plan release <version> [tag] [gitHead] [--verified-ref <post-publish evidence>] | next "<action>" [--verified "<done>"] [--result ok|fail] | trace');
   log('  plan intent <id> "<action>" [target] | receipt <id> success|failure|absent [ref] | decision <id> "<text>" [--scope s] [--rejected] [--task T] [--req R]');
   log('  plan grant <version> [--action publish] [--by owner] [--channel next]  V5-14 grant bound to the current candidate and channel (default latest; needed when releaseGates name release-grant)');
+  log('  plan authority <version> [--action publish] [--channel latest] [--candidate id]  does a recorded grant cover exactly this request? exit 0 = reuse it, 1 = names what differs');
   log('  plan expansion propose <id> "<title>" [--evidence e] [--modules a,b] [--value v] [--scope s] | expansion accepted|declined <id>');
   log('  plan blocker set <id> "<cause>" "<prerequisite>" [--milestone M] | blocker clear <id> | suspend "<reason>"');
   log('  plan reconcile [--candidate c] [--version v] [--registry-version v] [--live-jobs id1,id2]');
@@ -216,6 +217,7 @@ async function runPlan({ projectRoot, missionId, args, log, fail, plan, safe, se
     if (r?.ok) { log(`[UKit] mission plan: ${what}.`); return; }
     // V5-09 (Codex has no PreToolUse gate): a standing owner STOP refuses new jobs and side-effect intents here.
     if (r?.reason === 'owner-stop') { fail(`refused: owner STOP is in effect for this task — no new job or side effect (commit/tag/publish) may start until the owner explicitly resumes. Record the outcome of an action already in flight with \`ukit mission plan receipt <id> success|failure|absent\`.`); return; }
+    if (r?.reason === 'excluded' || r?.reason === 'effect-not-authorized') { fail(`refused (${r.reason}): this plan ${r.reason === 'excluded' ? `excludes ${r.detail}` : `authorizes only ${r.detail}`}; "${r.effect}" was not started. The owner widens it by updating the plan.`); return; }
     if (r?.controllerHeld) { fail(`refused (${r.reason}): another session holds the controller lease for this mission (or this session's generation is stale); only the controller may write plan state.`); return; }
     fail(`plan ${what} failed (${r?.reason || 'error'}).`);
   };
@@ -227,7 +229,7 @@ async function runPlan({ projectRoot, missionId, args, log, fail, plan, safe, se
   }
   if (sub === 'set') {
     const file = args[0];
-    if (!file) { fail('plan set needs a JSON file {objective, scope?, revision?, milestones:[{id,title,acceptance?,status?,after?}]}'); return; }
+    if (!file) { fail('plan set needs a JSON file {objective, scope?, revision?, milestones:[{id,title,acceptance?,status?,after?}], exclusions?, effects?}'); return; }
     let body;
     try { body = JSON.parse(await fsp.readFile(path.resolve(projectRoot, file), 'utf8')); } catch (e) { fail(`plan set: cannot read ${file} (${String(e?.message || e).slice(0, 80)})`); return; }
     done(await plan.setPlan({ ...ctx, ...body }), 'set');
@@ -301,7 +303,20 @@ async function runPlan({ projectRoot, missionId, args, log, fail, plan, safe, se
   }
   if (sub === 'grant') {
     const action = flag(args, '--action'); const by = flag(args, '--by'); const channel = flag(args, '--channel');
-    done(await plan.grantRelease({ ...ctx, version: args[0], action: typeof action === 'string' ? action : 'publish', by: typeof by === 'string' ? by : '', channel: typeof channel === 'string' ? channel : '' }), `release grant ${args[0]}${typeof channel === 'string' && channel !== 'latest' ? ` (channel ${channel})` : ''} recorded`);
+    const r = await plan.grantRelease({ ...ctx, version: args[0], action: typeof action === 'string' ? action : 'publish', by: typeof by === 'string' ? by : '', channel: typeof channel === 'string' ? channel : '' });
+    done(r, `release grant ${args[0]}${typeof channel === 'string' && channel !== 'latest' ? ` (channel ${channel})` : ''} ${r?.reused ? 'already stands; reused' : 'recorded'}`);
+    return;
+  }
+  if (sub === 'authority') {
+    // V5-16:469: does a recorded grant already cover exactly this action, version, candidate and channel?
+    const str = (v) => (typeof v === 'string' ? v : undefined);
+    const action = str(flag(args, '--action')); const channel = str(flag(args, '--channel')); const candidate = str(flag(args, '--candidate'));
+    if (!args[0]) { fail('plan authority needs a version: ukit mission plan authority <version> [--action publish] [--channel latest] [--candidate id]'); return; }
+    const a = plan.releaseAuthority(plan.readPlan(projectRoot, missionId), { version: args[0], action, channel, candidate });
+    const asked = `${a.action}@${a.version} channel ${a.channel} candidate ${a.candidate.slice(0, 16) || 'none'}`;
+    if (a.reuse) { log(safe(`[UKit] mission plan authority: REUSE ${asked}; ${a.grant.summary || 'recorded grant'} (do not ask again).`)); return; }
+    log(safe(`[UKit] mission plan authority: NOT COVERED ${asked}; ${a.grant ? `closest grant ${a.grant.ref} candidate ${String(a.grant.candidate).slice(0, 16)} differs in ${a.differs.join(', ')}` : a.differs.join(', ')}.`));
+    process.exitCode = 1;
     return;
   }
   if (sub === 'expansion') {
@@ -421,6 +436,7 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
       if (v.allowed) { log(`[UKit] mission guard: allowed${v.kind ? ` (${v.kind} command; no STOP, gates met)` : ''}.`); return; }
       log(safe(v.reason === 'owner-stop'
         ? '[UKit] mission guard: REFUSED - owner STOP is in effect; no commit/push/tag/publish until the owner explicitly resumes. Do not run it.'
+        : v.reason === 'excluded' || v.reason === 'effect-not-authorized' ? `[UKit] mission guard: REFUSED - ${v.reason}: "${v.effect}" (${v.reason === 'excluded' ? `plan excludes ${v.detail}` : `plan authorizes only ${v.detail}`}). Do not run it.`
         : v.reason === 'channel-unverified' ? `[UKit] mission guard: REFUSED - effective publish channel cannot be verified (${v.detail || 'unknown'}); pass an explicit literal --tag <channel>. Do not publish.`
         : `[UKit] mission guard: REFUSED - release gate unmet (${v.decision}${v.missing?.length ? `; missing: ${v.missing.join(', ')}` : ''}). Do not publish.`));
       process.exitCode = 1;
