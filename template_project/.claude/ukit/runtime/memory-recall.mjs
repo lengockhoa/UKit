@@ -312,6 +312,10 @@ export function rankDocs(docs, query, { limit = 10, twins = 'detail', statsOf = 
   docs = dropSuperseded(docs);
   if (docs.length === 0) return empty;
 
+  // Only the tokens this query reads need a document frequency: counting every token
+  // of every document costs more than the scoring itself on a large store.
+  const fileSpec = docs.length >= SMALL_CORPUS_DOCS ? queryFileSpec(query) : null;
+  const wanted = new Set([...queryTokens, ...(fileSpec?.fileTokens ?? []), ...(fileSpec?.restTokens ?? [])]);
   const stats = [];
   const docFreq = new Map();
   let totalLength = 0;
@@ -320,7 +324,7 @@ export function rankDocs(docs, query, { limit = 10, twins = 'detail', statsOf = 
     // `statsOf(doc) -> {tf: Map, length}` is an optional precomputed (persisted)
     // forward index; it must equal docTermStats(doc) - results never change.
     const { tf, length } = (typeof statsOf === 'function' && statsOf(doc)) || docTermStats(doc);
-    for (const token of tf.keys()) docFreq.set(token, (docFreq.get(token) ?? 0) + 1);
+    for (const token of wanted) if (tf.has(token)) docFreq.set(token, (docFreq.get(token) ?? 0) + 1);
     totalLength += length;
     stats.push({ doc, tf, length });
   }
@@ -334,7 +338,6 @@ export function rankDocs(docs, query, { limit = 10, twins = 'detail', statsOf = 
   let queryMass = 0;
   for (const token of queryTokens) queryMass += idf(total, docFreq.get(token) ?? 0);
 
-  const fileSpec = total >= SMALL_CORPUS_DOCS ? queryFileSpec(query) : null;
   let restMass = 0;
   if (fileSpec) for (const token of fileSpec.restTokens) restMass += idf(total, docFreq.get(token) ?? 0);
 
