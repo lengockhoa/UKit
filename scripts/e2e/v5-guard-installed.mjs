@@ -20,7 +20,7 @@ export function installSpec({ spec, work }) {
   const dirs = Object.fromEntries(['prefix', 'home', 'cache', 'project', 'remote'].map((d) => [d, path.join(work, d)]));
   for (const d of Object.values(dirs)) fs.mkdirSync(d, { recursive: true });
   fs.mkdirSync(path.join(dirs.prefix, 'lib'), { recursive: true });
-  const env = { ...process.env, HOME: dirs.home, USERPROFILE: dirs.home, npm_config_cache: dirs.cache, npm_config_prefix: dirs.prefix, NODE_PATH: '', NODE_OPTIONS: '', CI: '1' };
+  const env = { ...process.env, HOME: dirs.home, USERPROFILE: dirs.home, CODEX_HOME: path.join(dirs.home, '.codex'), npm_config_cache: dirs.cache, npm_config_prefix: dirs.prefix, NODE_PATH: '', NODE_OPTIONS: '', CI: '1' };
   for (const k of Object.keys(env)) if (/^(UKIT_|CLAUDE|CODEX)/.test(k)) delete env[k];
   const shell = process.platform === 'win32';
   const r = spawnSync(NPM, ['install', '-g', '--prefix', dirs.prefix, '--omit=dev', '--ignore-scripts', '--no-audit', '--no-fund', '--prefer-offline', spec], { env, shell, encoding: 'utf8', timeout: 300_000 });
