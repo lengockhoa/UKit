@@ -424,7 +424,8 @@
     "r409": "test:tests/trace/b43/lane6-measure-a.test.js#it(rowTitle('V5-15:418'",
     "r410": "test:tests/trace/b43/lane6-measure-a.test.js#it(rowTitle('V5-15:422'",
     "r411": "test:tests/trace/b43/lane6-measure-a.test.js#it(rowTitle('V5-15:432'",
-    "r412": "test:tests/trace/b48/l5-authority.test.js#it('V5-15:045"
+    "r412": "test:tests/trace/b48/l5-authority.test.js#it('V5-15:045",
+    "r413": "test:tests/trace/b48/l5-batches-limits.test.js#V5-15:125 workers are capped to the machine budget and the concurrency"
   },
   "requirements": [
     {"id":"001","textSha":"98cfcc0c070ff49d","status":"partial","evidence":["r240"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -551,7 +552,7 @@
     {"id":"122","textSha":"e9e271b8326052ea","status":"done","evidence":["r44","r45"],"gap":""},
     {"id":"123","textSha":"49d8532d390f08be","status":"done","evidence":["r46","r47"],"gap":""},
     {"id":"124","textSha":"b942648d19eecefc","status":"done","evidence":["r48","r49"],"gap":""},
-    {"id":"125","textSha":"d6d8fd3f96b7a1b8","status":"partial","evidence":["r370","r368"],"gap":"Strict re-audit (b48) reopened: test-batches.mjs run using its workers setting, with observed overlap, memory and time on allowed host resources."},
+    {"id":"125","textSha":"d6d8fd3f96b7a1b8","status":"done","evidence":["r413","r370","r368"],"gap":""},
     {"id":"126","textSha":"6c85ba6ad7c01017","status":"done","evidence":["r50","r51"],"gap":""},
     {"id":"127","textSha":"57c77838a4e2317e","status":"done","evidence":["r271","r270"],"gap":""},
     {"id":"128","textSha":"b31959c4bc3c871d","status":"done","evidence":["r52"],"gap":""},
