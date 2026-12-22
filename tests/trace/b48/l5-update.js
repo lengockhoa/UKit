@@ -91,8 +91,7 @@ export const run = (cmd, args, { cwd, env, timeout = 240_000 }) => new Promise((
 });
 
 /** Packed candidate + older package + registry. */
-export async function updateLab(base, { older } = {}) {
-  const cand = packPrefix(base);
+export async function updateLab(base, { older, cand = packPrefix(base) } = {}) {
   const reg = await startRegistry();
   const yamlDir = path.join(cand.pkg, 'node_modules/yaml');
   const yroot = path.join(base, 'yaml'); fs.mkdirSync(yroot);

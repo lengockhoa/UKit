@@ -21,15 +21,18 @@ export function hostless() {
   return env;
 }
 
-/** Pack this checkout and lay it out as `<prefix>/lib/node_modules/@ngockhoale/ukit`. */
-export function packPrefix(base) {
+/** Pack this checkout (or take the `given` tarball) and lay it out as `<prefix>/lib/node_modules/@ngockhoale/ukit`. */
+export function packPrefix(base, given = null) {
   const packDir = path.join(base, 'pack');
   fs.mkdirSync(packDir);
   const env = { ...hostless(), HOME: path.join(base, 'home'), CODEX_HOME: path.join(base, 'home/.codex'), npm_config_cache: path.join(base, 'npm-cache'), npm_config_update_notifier: 'false' };
   fs.mkdirSync(env.HOME);
   const win = process.platform === 'win32';
+  if (given) fs.copyFileSync(given, path.join(packDir, path.basename(given)));
+  else {
   const r = spawnSync(win ? 'npm.cmd' : 'npm', ['pack', '--ignore-scripts', '--json', '--pack-destination', packDir], { cwd: REPO, env, encoding: 'utf8', timeout: 240_000, maxBuffer: 64 * 1024 * 1024, shell: win });
   if (r.status !== 0) throw new Error(`npm pack failed: ${String(r.stderr).slice(-500)}`);
+  }
   const tgz = path.join(packDir, fs.readdirSync(packDir).find((n) => n.endsWith('.tgz')));
   const scope = path.join(base, 'prefix', 'lib', 'node_modules', '@ngockhoale');
   fs.mkdirSync(scope, { recursive: true });

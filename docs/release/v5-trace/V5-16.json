@@ -566,7 +566,9 @@
     "r551": "test:tests/trace/b48/l5-managed-guidance.test.js#V5-16:292 V5-16:296 a claimed Skill refresh stays open with the exact missing ch",
     "r552": "test:tests/trace/b48/l5-managed-guidance.test.js#V5-16:097 a Rust plan and a component finding are reused while their e",
     "r553": "test:tests/trace/b48/l5-rust-proof.test.js#V5-16:100 the run on the crate and the check on the guidance keep thei",
-    "r554": "test:tests/trace/b48/l5-rust-proof.test.js#V5-16:289 after a corrective change the accepted run no longer counts "
+    "r554": "test:tests/trace/b48/l5-rust-proof.test.js#V5-16:289 after a corrective change the accepted run no longer counts ",
+    "r555": "test:tests/trace/b48/l5-master-revision.test.js#V5-16:300 the Rust guidance and the inspection of the crate: proven on",
+    "r556": "test:tests/trace/b48/l5-master-revision.test.js#V5-16:429 the installed UKit, the Cargo workflow and the release build"
   },
   "requirements": [
     {"id":"001","textSha":"ad6c615f4afe159c","status":"partial","evidence":["r224"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -868,7 +870,7 @@
     {"id":"297","textSha":"35a921f0ffaed3bb","status":"done","evidence":["r142"],"gap":""},
     {"id":"298","textSha":"0db7ea047a313d36","status":"done","evidence":["r140"],"gap":""},
     {"id":"299","textSha":"713d90bcdf8e777b","status":"done","evidence":["r519","r224","r364","r359"],"gap":""},
-    {"id":"300","textSha":"eedf0ef6e011c7a8","status":"partial","evidence":["r224","r365","r359"],"gap":"Strict re-audit (b48) reopened: Check the actual accepted master file revision and bind the shipped Rust guidance and inspection candidate to it, failing on a mismatched revision."},
+    {"id":"300","textSha":"eedf0ef6e011c7a8","status":"done","evidence":["r555","r224","r365","r359"],"gap":""},
     {"id":"301","textSha":"d417ad5b3ac145ff","status":"done","evidence":["r224","r335","r317"],"gap":""},
     {"id":"302","textSha":"0e9c00e788544a56","status":"done","evidence":["r47","r461","r454"],"gap":""},
     {"id":"303","textSha":"a2ff6841367a3272","status":"partial","evidence":["r462","r454"],"gap":"Strict re-audit (b48) reopened: Duplicate reads/parses/hashes in the shipped index path tracked via repeatedWorkRecord in scripts/bench/speed-compare.mjs."},
@@ -997,7 +999,7 @@
     {"id":"426","textSha":"d8d758fc3150c33e","status":"partial","evidence":["r70"],"gap":"Final candidate integrity is checked by the manifest parity test for shipped prebuilds only"},
     {"id":"427","textSha":"924d00ecda3117db","status":"partial","evidence":["r224","r416","r401"],"gap":"Strict re-audit (b48) reopened: lane2-native-evidence-b.test.js:443 observes real index build, cargo tests and packed native use, but only on generated fixtures, without ukit install; the closure gate is test-written."},
     {"id":"428","textSha":"7caecb0218563edb","status":"done","evidence":["r224","r417","r401"],"gap":""},
-    {"id":"429","textSha":"f236255c3e101999","status":"partial","evidence":["r224","r418","r401"],"gap":"Strict re-audit (b48) reopened: Install the packed tarball, run its ukit --version and ukit install, and bind tarball contents and the Cargo workflow run to the accepted master commit."},
+    {"id":"429","textSha":"f236255c3e101999","status":"done","evidence":["r556","r224","r418","r401"],"gap":""},
     {"id":"430","textSha":"341c2d14f555dde4","status":"done","evidence":["r224","r419","r401"],"gap":""},
     {"id":"431","textSha":"bc2952ab9cd5480d","status":"done","evidence":["r174"],"gap":""},
     {"id":"432","textSha":"bf107226c5e29fa2","status":"done","evidence":["r176"],"gap":""},
