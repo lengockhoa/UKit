@@ -148,8 +148,8 @@ export const TREE_PACKAGE = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.
 // ---------------------------------------------------------------------------
 export function releaseStorageDirs() {
   const dirs = [
-    path.join(ROOT, '.ukit/storage/release-guard'),
-    path.join(ROOT, '.ukit/storage/release'),
+    path.join(ROOT, 'docs/release/evidence/release-guard-records'),
+    path.join(ROOT, 'docs/release/evidence/release-guard-records'),
   ];
   const common = spawnSync('git', ['rev-parse', '--git-common-dir'], { cwd: ROOT, encoding: 'utf8' });
   const commonDir = common.status === 0 ? String(common.stdout || '').trim() : '';
@@ -577,7 +577,9 @@ export function runDeliveryGenerator(ctx, args, { timeout = 90_000 } = {}) {
   // is the realpath while argv[1] is not — the generator's main-guard would silently skip.
   // Pass the realpath as argv[1] so the real entry point actually executes.
   script = fs.realpathSync(script);
-  return spawnSync(process.execPath, [script, ...args], {
+  // the package ships the generator, not the ledger
+  const ledger = args.includes('--ledger') ? [] : ['--ledger', path.join(ROOT, 'docs/release/v5-trace')];
+  return spawnSync(process.execPath, [script, ...ledger, ...args], {
     cwd: ROOT,
     encoding: 'utf8',
     timeout,

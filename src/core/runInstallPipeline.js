@@ -594,7 +594,8 @@ async function runPipeline({
     resumedPlanned = new Set(Array.isArray(leftover?.planned) ? leftover.planned : []);
     interruptedRun = describeInterruption(leftover);
     if (interruptedRun) {
-      console.warn(`[UKit] Note: a previous install/update was interrupted (${interruptedRun.operation?.id ? `${interruptedRun.operation.id}, ` : ''}phase: ${interruptedRun.phase}). Resuming safely — owner files are never re-deleted.`);
+      console.warn(`[UKit] Note: a previous install/update was interrupted (phase: ${interruptedRun.phase}). Resuming safely — owner files are never re-deleted.`);
+      if (interruptedRun.operation?.id) console.warn(`[UKit] Continuing interrupted operation ${interruptedRun.operation.id}.`);
     }
     journal = new InstallJournal(pathConfig.installMetaPath, leftover);
     // Where each side of the project's state comes from: managed files from this package on this host,

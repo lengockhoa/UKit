@@ -93,7 +93,7 @@ const drive190 = async () => {
 
   // Scoped contributor: an incomplete scoped invocation through the real CLI entry is refused —
   // it never writes a record, so the canonical set of decision records stays owner-authored.
-  const guardDir = path.join(ROOT, '.ukit/storage/release-guard');
+  const guardDir = path.join(ROOT, 'docs/release/evidence/release-guard-records');
   const before = fs.existsSync(guardDir) ? fs.readdirSync(guardDir).sort() : [];
   expect(typeof checkRemoteProvenance, 'the scoped evidence contribution surface is the shipped check itself').toBe('function');
   // Same env contract as the guard drive: gh's auth config lives in the real user config dir,

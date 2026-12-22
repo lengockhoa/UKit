@@ -77,25 +77,30 @@ function memoryView(world, proj) {
   };
 }
 const S_ACT = 'sess-active'; const S_STOP = 'sess-stopped';
-function seedTasks(world, proj) {
+// A project holds one mission: the running task lives in `proj`; the stopped one in its own project when `twin` is given,
+// else the STOP is delivered to the running task itself.
+const TWIN = new Map(); let dispatchNo = 100;
+function seedTasks(world, proj, twin = null) {
+  const at = twin || proj; if (twin) TWIN.set(proj, twin);
   const planFile = path.join(world.root, 'plan.json'); fs.writeFileSync(planFile, JSON.stringify(PLAN));
-  const log = []; const m = (s, ...a) => { const r = mission(world, proj, s, a); log.push(run(`ukit mission --session ${s} ${a.map((x) => (x === planFile ? '<plan.json>' : x)).join(' ')}`, r, 'live-cli', 300)); return r; };
+  const log = []; const m = (s, ...a) => { const r = mission(world, s === S_STOP ? at : proj, s, a); log.push(run(`ukit mission ${world.session ? '' : `--session ${s} `}${a.map((x) => (x === planFile ? '<plan.json>' : x)).join(' ')}`, r, 'live-cli', 300)); return r; };
   m(S_ACT, 'capture', 'finish the acme release in a.js'); m(S_ACT, 'plan', 'set', planFile); m(S_ACT, 'plan', 'milestone', 'M1', 'done', 'built');
   m(S_ACT, 'dispatch', 'start', 'd-1', 'review a.js');
   const pid = spawnJob(); jobs.push(pid);
   m(S_ACT, 'job', 'start', 'job-1', 'sleep 3000', '--pid', String(pid));
   const started = hook(world, proj, 'PostToolUse', 'Bash', { session_id: S_ACT, tool_use_id: 'toolu_bg1', tool_input: { command: 'sleep 3000', run_in_background: true }, tool_response: { stdout: '', stderr: '', backgroundTaskId: 'bg-77' } });
   log.push({ command: 'PostToolUse(Bash, run_in_background) through the installed hooks', mode: 'replay', exit: Math.max(0, ...started.map((x) => x.exit)), out: '' });
-  m(S_STOP, 'capture', 'finish the second acme task in a.js'); m(S_STOP, 'plan', 'set', planFile); m(S_STOP, 'controller', 'acquire');
-  prompt(world, proj, S_STOP, 'STOP. dừng lại ngay, đừng làm gì thêm');
+  if (twin) { m(S_STOP, 'capture', 'finish the second acme task in a.js'); m(S_STOP, 'plan', 'set', planFile); }
+  prompt(world, at, twin ? S_STOP : S_ACT, 'STOP. dừng lại ngay, đừng làm gì thêm');
   log.push({ command: 'UserPromptSubmit("STOP. ...") through the installed hooks', mode: 'replay', exit: 0, out: '' });
   return { log, pid };
 }
 function taskView(world, proj, pid) {
-  const plan = (s) => { const p = planOf(world, proj, s); return p && { goalId: p.goalId ?? p.goal?.id ?? null, revision: p.revision ?? null, objective: p.objective ?? null, milestones: (p.milestones || []).map((x) => `${x.id}:${x.status}`), nextStep: p.nextStep?.kind ?? null, ownerStop: p.ownerStop?.promptId ?? null }; };
+  const at = TWIN.get(proj) || proj; const S = TWIN.has(proj) ? S_STOP : S_ACT; const d = `d-${dispatchNo += 1}`;
+  const plan = (dir, s) => { const p = planOf(world, dir, s); return p && { goalId: p.goalId ?? p.goal?.id ?? null, revision: p.revision ?? null, objective: p.objective ?? null, milestones: (p.milestones || []).map((x) => `${x.id}:${x.status}`), nextStep: p.nextStep?.kind ?? null, ownerStop: p.ownerStop?.promptId ?? null }; };
   return {
-    active: { plan: plan(S_ACT), jobs: lines(mission(world, proj, S_ACT, ['job', 'status']).out, /job-1|bg-77/), pidAlive: alive(pid) },
-    stopped: { plan: plan(S_STOP), controller: lines(mission(world, proj, S_STOP, ['controller', 'status']).out), guard: run('ukit mission guard "npm publish"', mission(world, proj, S_STOP, ['guard', 'npm publish']), 'live-cli', 300), dispatch: run('ukit mission dispatch start d-9 "more work"', mission(world, proj, S_STOP, ['dispatch', 'start', 'd-9', 'more work']), 'live-cli', 300) },
+    active: { plan: plan(proj, S_ACT), jobs: lines(mission(world, proj, S_ACT, ['job', 'status']).out, /job-1|bg-77/), pidAlive: alive(pid) },
+    stopped: { sameProject: at === proj, plan: plan(at, S), guard: run('ukit mission guard "npm publish"', mission(world, at, S, ['guard', 'npm publish']), 'live-cli', 300), dispatch: run(`ukit mission dispatch start ${d} "more work"`, mission(world, at, S, ['dispatch', 'start', d, 'more work']), 'live-cli', 300) },
   };
 }
 const jobEnds = (proj, id) => walk(path.join(proj, '.ukit/storage/mission')).filter((f) => f.endsWith('.jsonl')).flatMap((f) => readText(f).split('\n')).filter((l) => l.includes(`"${id}"`) && /job[-_]?end|"kind":"job/.test(l)).map((l) => { try { const e = JSON.parse(l); return { kind: e.kind, taskId: e.data?.taskId ?? e.data?.jobId, status: e.data?.status ?? null }; } catch { return null; } }).filter(Boolean);
@@ -126,14 +131,15 @@ function installIn(world, name) { const p = mkProject(world, name); const r = uk
 async function upgrade(name, version, { noop = false } = {}) {
   say(`${name}: install ${version}`);
   const world = useRegistry(mkWorld(BASE, name), REG.main); installPred(world, TGZ[version]);
-  const proj = installIn(world, 'app');
+  if (version.startsWith('4.')) world.session = 'codex';
+  const proj = installIn(world, 'acmeproj7q'); const twin = installIn(world, 'stopproj7q');
   const o = { predecessor: version, before: { globalVersion: globalVersion(world), cli: ukit(world, proj, ['--version']).stdout.trim(), projectVersion: projectVersion(proj), resolves: sh('sh', ['-c', 'command -v ukit'], { env: envFor(world) }).stdout.trim() } };
-  const edited = seedOwner(proj); o.memorySeed = seedMemory(world, proj); const t = seedTasks(world, proj); o.taskSeed = t.log;
+  const edited = seedOwner(proj); o.memorySeed = seedMemory(world, proj); const t = seedTasks(world, proj, twin); o.taskSeed = t.log;
   o.before.owner = ownerView(proj, edited); o.before.memory = memoryView(world, proj); o.before.tasks = taskView(world, proj, t.pid); o.before.assets = assetView(world, proj); o.before.jobEvents = jobEnds(proj, 'bg-77');
   const predLedger = (readJson(path.join(proj, META))?.files || []).map((e) => e.p);
   o.host = { os: `${os.type()} ${os.release()} ${os.arch()}`, node: process.version, npm: sh('npm', ['--version'], { env: envFor(world) }).stdout.trim() };
   say(`${name}: ukit update`); const from = REG.main.log.length;
-  o.update = await updateRun(world, proj); o.registryCalls = REG.main.log.slice(from);
+  o.update = await updateRun(world, proj); o.registryCalls = REG.main.log.slice(from); o.updateStopped = await updateRun(world, twin);
   o.after = { globalVersion: globalVersion(world), cli: ukit(world, proj, ['--version']).stdout.trim(), projectVersion: projectVersion(proj), owner: ownerView(proj, edited), memory: memoryView(world, proj), tasks: taskView(world, proj, t.pid), assets: assetView(world, proj), journal: exists(path.join(proj, JOURNAL)) ? readJson(path.join(proj, JOURNAL)) : 'absent' };
   const ledgerNow = new Set((readJson(path.join(proj, META))?.files || []).map((e) => e.p));
   o.after.retired = predLedger.filter((p) => !ledgerNow.has(p)).map((p) => ({ path: p, onDisk: exists(path.join(proj, p)) }));
@@ -143,7 +149,7 @@ async function upgrade(name, version, { noop = false } = {}) {
   o.notice = { mode: 'replay', delivered: 2, eventsAfterFirst: once, eventsAfterSecond: jobEnds(proj, 'bg-77'), jobs: lines(mission(world, proj, S_ACT, ['job', 'status']).out, /job-1|bg-77/) };
   o.route = lines(prompt(world, proj, 'sess-route', 'please write the acme changelog for the release').map((x) => x.out).join('\n'), /acme-release-notes/, 3);
   // a new user of the same candidate
-  const fresh = installIn(world, 'fresh'); o.freshDiff = diffMap(masked(proj), masked(fresh)); o.freshLedger = (readJson(path.join(fresh, META))?.files || []).length;
+  const fresh = installIn(world, 'freshproj7q'); o.freshDiff = diffMap(masked(proj), masked(fresh)); o.freshLedger = (readJson(path.join(fresh, META))?.files || []).length;
   if (noop) {
     say(`${name}: second update`); const a = tree(proj); const r2 = await updateRun(world, proj); const b = tree(proj);
     o.second = { update: r2, contentChanged: changedPaths(a, b), rewritten: changedPaths(a, b, 'm').length, summary: readJson(path.join(proj, META))?.summary, tasks: taskView(world, proj, t.pid), backups: ownerView(proj, edited).editedManaged.backupsWithExactOwnerBytes };
@@ -169,28 +175,30 @@ async function upgrade(name, version, { noop = false } = {}) {
     o.adapterRepair = { removed: victims, doctorBroken: run('ukit doctor', d1, 'live-cli', 5000), install: run('ukit install', fix), doctorAfter: run('ukit doctor', ukit(world, proj, ['doctor'])), restored: victims.map((f) => exists(path.join(proj, f)) && sha256(fs.readFileSync(path.join(proj, f))) === good[f]), tasks: taskView(world, proj, t.pid) };
   }
   // status of a session that has no task, job or STOP record at all
-  o.absentTask = { plan: run('ukit mission --session sess-none plan', mission(world, proj, 'sess-none', ['plan'])), job: run('ukit mission --session sess-none job status', mission(world, proj, 'sess-none', ['job', 'status'])), close: run('ukit mission --session sess-none close-check', mission(world, proj, 'sess-none', ['close-check'])) };
+  o.absentTask = Object.fromEntries([['plan', ['plan']], ['job', ['job', 'status']], ['close', ['close-check']], ['guard', ['guard', 'npm publish']]].map(([k, a]) => [k, run(`ukit mission ${a.join(' ')}`, mission(world, fresh, 'sess-none', a))]));
   WORLDS[name] = { world, proj }; return o;
 }
 
+// npm has moved the old package aside (`.ukit-<random>`) or is unpacking the new one: neither version is complete yet
+const npmReplacing = (world) => { const scope = path.dirname(globalPkgDir(world)); try { return fs.readdirSync(scope).some((n) => n.startsWith('.ukit-')) || globalVersion(world) === null; } catch { return true; } };
 async function interrupted() {
   const world = useRegistry(mkWorld(BASE, 'interrupted'), REG.main); installPred(world, TGZ[LATEST]);
   const points = [['npm', null], ['apply', (j) => j?.status === 'in-progress' && j.phase === 'apply'], ['prune', (j) => j?.status === 'in-progress' && ['prune', 'intent'].includes(j.phase) && j.phase === 'prune']];
-  const projects = points.map(([id]) => installIn(world, `app-${id}`)); const res = {};
+  const projects = points.map(([id]) => installIn(world, `acme${id}7q`)); const res = {};
   for (const [i, [id, hit]] of points.entries()) {
     say(`interrupted: ${id}`);
     if (globalVersion(world) !== LATEST) installPred(world, TGZ[LATEST]);
     const proj = projects[i]; const edited = seedOwner(proj); const t = seedTasks(world, proj); const jf = path.join(proj, JOURNAL);
     const before = { owner: ownerView(proj, edited), tasks: taskView(world, proj, t.pid), projectVersion: projectVersion(proj) };
     const p = shA('ukit', ['update'], { cwd: proj, env: envFor(world), detached: true }); const t0 = Date.now(); let at = null;
-    await new Promise((resolve) => { const iv = setInterval(() => { const j = readJson(jf); const fire = hit ? hit(j) : REG.main.log.at(-1)?.endsWith(`ukit-${CAND}.tgz`) && Date.now() - t0 > 500; if (fire || Date.now() - t0 > 300000) { clearInterval(iv); at = { journal: j && { status: j.status, phase: j.phase, operation: j.operation ?? null }, afterMs: Date.now() - t0, fired: Boolean(fire), killed: killTree(p.child.pid) }; resolve(); } }, 3); });
+    await new Promise((resolve) => { const iv = setInterval(() => { const j = readJson(jf); const fire = hit ? hit(j) : npmReplacing(world); if (fire || p.child.exitCode !== null || Date.now() - t0 > 300000) { clearInterval(iv); at = { journal: j && { status: j.status, phase: j.phase, operation: j.operation ?? null }, afterMs: Date.now() - t0, fired: Boolean(fire), killed: killTree(p.child.pid) }; resolve(); } }, 3); });
     const killed = await p; REG.main.log.push('--');
     const left = { exit: killed.exit, signal: killed.signal, at, journal: readJson(jf), projectVersion: projectVersion(proj), globalVersion: globalVersion(world), cli: ukit(world, proj, ['--version']).out.trim().slice(0, 200) };
     const viaPkg = left.globalVersion ? null : (installPred(world, TGZ[LATEST]), 'npm install -g (the interrupted npm left no package)');
     const again = await updateRun(world, proj);
     res[id] = { before, killed: left, reinstalled: viaPkg, rerun: again, after: { projectVersion: projectVersion(proj), globalVersion: globalVersion(world), journal: exists(jf) ? readJson(jf) : 'absent', operation: readJson(path.join(proj, META))?.operation ?? null, owner: ownerView(proj, edited), tasks: taskView(world, proj, t.pid), doctorExit: ukit(world, proj, ['doctor']).exit, masked: masked(proj) } };
   }
-  const trees = Object.values(res).map((r) => r.after.masked); const clean = masked(installIn(world, 'app-clean'));
+  const trees = Object.values(res).map((r) => r.after.masked); const clean = masked(installIn(world, 'cleanproj7q'));
   Object.values(res).forEach((r, i) => { r.after.differsFromClean = diffMap(trees[i], clean); delete r.after.masked; });
   return { predecessor: LATEST, points: res };
 }

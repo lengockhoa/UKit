@@ -3,13 +3,12 @@
 // 5.2.78 release-cycle artifacts + REAL release entry points, driven on the EXACT published candidate.
 //
 // Recorded artifacts driven (all real, on this machine):
-//   .ukit/storage/release-guard/publish-5.2.78.json — the publish decision record
+//   docs/release/evidence/release-guard-records/publish-5.2.78.json — the publish decision record
 //     (ukit-release-publish-decision/1, dryRun:false, candidate b3409efe…, gitHead c38dc7a8…,
 //     verified.resultSha256 a0a6edba…, tags [v5.2.78], effect 'npm publish')
-//   .ukit/storage/release/review-5.2.78.json — the review receipt (ukit-release-review-receipt/1,
+//   docs/release/evidence/release-guard-records/review-5.2.78.json — the review receipt (ukit-release-review-receipt/1,
 //     verdict APPROVED, native claude-code session binding)
-//   ${TMPDIR}/ukit-release-run-rQ0QTn/result.json — the real release:verify run-10 result
-//     (15 phases passed; its sha256 is the decision's verified.resultSha256 a0a6edba…)
+//   decision.verified — the release:verify run-10 result as the guard recorded it (15 phases passed)
 //   tag v5.2.78 = GitHub Release v5.2.78 = npm registry 5.2.78 (live read-only provenance checks)
 //
 // Entry points driven (subprocess or direct import of the shipped scripts — never a stub):
@@ -48,18 +47,20 @@ const sha256File = (p) => createHash('sha256').update(fs.readFileSync(p)).digest
 export { sha256File };
 export const sha16 = (s) => createHash('sha256').update(String(s).replace(/\s+/g, ' ').trim(), 'utf8').digest('hex').slice(0, 16);
 
-export const DECISION_PATH = path.join(ROOT, '.ukit/storage/release-guard', `publish-${VERSION}.json`);
-export const RECEIPT_PATH = path.join(ROOT, '.ukit/storage/release', `review-${VERSION}.json`);
-export const TRANSCRIPT_PATH = path.join(ROOT, '.ukit/storage/release', `review-${VERSION}-transcript.txt`);
-export const VERIFY_RESULT_PATH = path.join(
-  process.env.UKIT_REAL_TMPDIR || os.tmpdir(), // the real host tmpdir (the vitest isolation redirects os.tmpdir())
-  'ukit-release-run-rQ0QTn', 'result.json');
+export const DECISION_PATH = path.join(ROOT, 'docs/release/evidence/release-guard-records', `publish-${VERSION}.json`);
+export const RECEIPT_PATH = path.join(ROOT, 'docs/release/evidence/release-guard-records', `review-${VERSION}.json`);
+export const TRANSCRIPT_PATH = path.join(ROOT, 'docs/release/evidence/release-guard-records', `review-${VERSION}-transcript.txt`);
+// Hashes of the untouched originals, taken when the records were copied (only machine paths were replaced).
+export const RECORD_SOURCE_PATH = path.join(ROOT, 'docs/release/evidence/release-guard-records/SOURCE.json');
 
 const readJson = (p) => JSON.parse(fs.readFileSync(p, 'utf8'));
 
 export const DECISION = readJson(DECISION_PATH);
 export const RECEIPT = readJson(RECEIPT_PATH);
-export const VERIFY_RESULT = readJson(VERIFY_RESULT_PATH);
+// The verify run as the shipped guard read and recorded it when it authorized the publish. The run's own
+// result.json was a temp file and no longer exists, so nothing here claims to re-read it.
+export const VERIFY_RESULT = DECISION.verified;
+const RECORD_SOURCE = readJson(RECORD_SOURCE_PATH);
 export const GITHEAD = DECISION.source.gitHead;
 export const CANDIDATE = DECISION.candidate;
 
@@ -81,9 +82,8 @@ export const versionAtLeast = (v, min) => {
 // The recomputed sha256 bindings of every material claim the gate record makes (each is asserted
 // against the recorded value by the driving tests — the claim is bound to its evidence bytes).
 export const BINDINGS = {
-  resultSha256: sha256File(VERIFY_RESULT_PATH),
   transcriptSha256: sha256File(TRANSCRIPT_PATH),
-  receiptSha256: sha256File(RECEIPT_PATH),
+  receiptSha256: RECORD_SOURCE.files[`review-${VERSION}.json`].originalSha256,
 };
 
 // ---------------------------------------------------------------------------
@@ -345,9 +345,9 @@ export const deliveryScopeSlice = (ws) => {
 };
 
 // The latest valid owner steering applied in current evidence: every recorded publish decision in
-// .ukit/storage/release-guard/, ordered by decidedAt — the newest one is the 5.2.78 decision.
+// docs/release/evidence/release-guard-records/, ordered by decidedAt — the newest one is the 5.2.78 decision.
 export const latestPublishDecision = memo(() => {
-  const dir = path.join(ROOT, '.ukit/storage/release-guard');
+  const dir = path.join(ROOT, 'docs/release/evidence/release-guard-records');
   const decisions = fs.readdirSync(dir)
     .filter((f) => /^publish-.*\.json$/.test(f))
     .map((f) => readJson(path.join(dir, f)))

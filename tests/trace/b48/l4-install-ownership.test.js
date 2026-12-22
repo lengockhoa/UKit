@@ -55,7 +55,7 @@ describe('install and update runs: owner, provenance, one at a time', () => {
     expect(interrupted.code).not.toBe(0);
     expect(leftover).toMatchObject({ status: 'in-progress', operation: { id: 'update-aaaaaaaa-111', kind: 'update', pid: interrupted.pid, controllerPid: process.pid } });
     expect(finished.code).toBe(0);
-    expect(finished.out).toMatch(/was interrupted \(update-aaaaaaaa-111, phase: apply\)/);
+    expect(finished.out).toMatch(/Continuing interrupted operation update-aaaaaaaa-111\./);
     expect(first.operation).toMatchObject({ kind: 'install', pid: finished.pid });
     expect(first.operation.id).toMatch(/^install-/);
     expect(first.operation.resumes).toEqual([leftover.operation]);

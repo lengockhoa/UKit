@@ -11,6 +11,7 @@
 // Split from lane4-inventory.test.js (Group A tail + Group B): every it() block moved
 // byte-identical; lane4-helpers.mjs and the module-level pack+install memo untouched
 // (re-paid per worker).
+import { closedLedger, finalArgs, realLedgerRefuses } from '../closedLedger.mjs';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -391,7 +392,8 @@ describe('b37 lane4 — delivery audit and final status (V5-11:221-235)', () => 
     expect(fs.readFileSync(ledgerPath).equals(ledgerBytesBefore)).toBe(true);
 
     // capability change: the owner-held --final capability flips exactly one slice
-    const capabled = gen(ctxValue, ['--version', pub.record.version, '--candidate', pub.record.candidate, '--final', 'V5-11']);
+    const capabled = gen(ctxValue, ['--version', pub.record.version, '--candidate', pub.record.candidate, ...finalArgs('V5-11', pub.record)]);
+    expect(realLedgerRefuses('V5-11', pub.record)).toBe(true);
     expect(capabled.counts.finalDelivery).toBe(1);
     expect(capabled.counts.carriedForward).toBe(19);
     const flipped = capabled.slices.find((s) => s.workstream === 'V5-11');
@@ -426,8 +428,8 @@ describe('b37 lane4 — delivery audit and final status (V5-11:221-235)', () => 
 
     // the default record is the baseline; the smallest change that fulfills a final-delivery
     // acceptance contract flips exactly one slice and touches nothing else.
-    const def = gen(ctxValue, ['--version', pub.record.version, '--candidate', pub.record.candidate]);
-    const scoped = gen(ctxValue, ['--version', pub.record.version, '--candidate', pub.record.candidate, '--final', 'V5-16']);
+    const def = gen(ctxValue, ['--version', pub.record.version, '--candidate', pub.record.candidate, '--ledger', closedLedger()]);
+    const scoped = gen(ctxValue, ['--version', pub.record.version, '--candidate', pub.record.candidate, ...finalArgs('V5-16', pub.record)]);
     expect(scoped.counts.finalDelivery).toBe(1);
     expect(scoped.counts.carriedForward).toBe(19);
     const differing = scoped.slices.filter((s, i) => JSON.stringify(s) !== JSON.stringify(def.slices[i]));

@@ -74,7 +74,8 @@ export const globalPkgDir = (world) => path.join(world.prefix, 'lib', 'node_modu
 export const globalVersion = (world) => readJson(path.join(globalPkgDir(world), 'package.json'))?.version ?? null;
 export const projectVersion = (proj) => readJson(path.join(proj, META))?.version ?? null;
 export const ukit = (world, proj, args, opts = {}) => sh('ukit', args, { cwd: proj, env: envFor(world, opts.env), timeout: opts.timeout });
-export const mission = (world, proj, session, args) => ukit(world, proj, ['mission', '--session', session, ...args]);
+/** 4.x has no `--session` flag: a world that starts there names its one CLI session (`world.session`), the default key of both versions. */
+export const mission = (world, proj, session, args) => ukit(world, proj, ['mission', ...(world.session ? [] : ['--session', session]), ...args]);
 export const planOf = (world, proj, session) => { try { return JSON.parse(mission(world, proj, session, ['plan', 'json']).stdout); } catch { return null; } };
 
 export function mkProject(world, name) {
@@ -91,7 +92,7 @@ export function hook(world, proj, event, tool, payload) {
   for (const g of s?.hooks?.[event] || []) {
     if (g.matcher && !new RegExp(`^(?:${g.matcher})$`).test(tool || '')) continue;
     for (const h of g.hooks) {
-      const r = sh('sh', ['-c', h.command], { cwd: proj, input: JSON.stringify({ hook_event_name: event, cwd: proj, ...(tool ? { tool_name: tool } : {}), ...payload }), env: envFor(world, { CLAUDE_PROJECT_DIR: proj }), timeout: 120000 });
+      const r = sh('sh', ['-c', h.command], { cwd: proj, input: JSON.stringify({ hook_event_name: event, cwd: proj, ...(tool ? { tool_name: tool } : {}), ...payload, ...(world.session && payload.session_id !== 'sess-route' ? { session_id: world.session } : {}) }), env: envFor(world, { CLAUDE_PROJECT_DIR: proj }), timeout: 120000 });
       let json = null; for (const l of [r.stdout, ...r.stdout.split('\n')]) { try { json = JSON.parse(l); break; } catch { /* next */ } }
       res.push({ exit: r.exit, out: r.out, decision: json?.decision || json?.hookSpecificOutput?.permissionDecision || null });
     }

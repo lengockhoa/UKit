@@ -26,6 +26,7 @@
 //         local record exists.
 // Every number comes from the real run — the tests assert structural properties and determinism,
 // never invented values.
+import { finalArgs, realLedgerRefuses } from '../closedLedger.mjs';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
@@ -1026,8 +1027,8 @@ async function runPackFlowDrive() {
 function publishCandidateDirs() {
   const dirs = [];
   const add = (d) => { if (fs.existsSync(d) && !dirs.includes(d)) dirs.push(d); };
-  add(path.join(ROOT, '.ukit/storage/release-guard'));
-  add(path.join(ROOT, '.ukit/storage/release'));
+  add(path.join(ROOT, 'docs/release/evidence/release-guard-records'));
+  add(path.join(ROOT, 'docs/release/evidence/release-guard-records'));
   let repoRoot = null;
   try {
     const out = execFileSync('git', ['-C', ROOT, 'rev-parse', '--git-common-dir'], { encoding: 'utf8' }).trim();
@@ -1131,7 +1132,8 @@ async function runDeliveryDrive() {
     return JSON.parse(r.stdout);
   };
   const carried = run([]);
-  const final = run(['--final', 'V5-16']);
+  const final = run(finalArgs('V5-16', rec.record));
+  must(realLedgerRefuses('V5-16', rec.record), 'the real ledger refuses V5-16 as final while it has open rows');
   const assertCommon = (d, label) => {
     must(d.schema === DELIVERY_SCOPE_SCHEMA, `${label}: the record carries the shipped delivery-scope schema`);
     must(d.package === '@ngockhoale/ukit' && d.version === rec.record.version && d.candidate === rec.record.candidate, `${label}: version and candidate equal the REAL publish record (${rec.record.version})`);

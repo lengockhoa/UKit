@@ -54,7 +54,7 @@ describe('runUpdate — auto-install after update', () => {
   it('refreshes the current project by default', async () => {
     await runUpdate({ ...base, argv: [], cwd: '/tmp/some-project' });
     expect(updateUkit).toHaveBeenCalledOnce();
-    expect(runInstallAfterUpdate).toHaveBeenCalledWith({ projectRoot: '/tmp/some-project' });
+    expect(runInstallAfterUpdate).toHaveBeenCalledWith({ projectRoot: '/tmp/some-project', operationId: expect.stringMatching(/^update-/) });
   });
 
   it('installs only AFTER the CLI upgrade, never before', async () => {

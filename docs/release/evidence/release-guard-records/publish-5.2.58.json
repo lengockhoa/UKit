@@ -1,0 +1,49 @@
+{
+  "schema": "ukit-release-publish-decision/1",
+  "package": "@ngockhoale/ukit",
+  "version": "5.2.58",
+  "candidate": "3e4a482e56e02658519b5e78476ff7fba5fec86533401e6f6c97dad77ef025f0",
+  "dryRun": false,
+  "channel": "next",
+  "effect": "npm publish",
+  "source": {
+    "gitHead": "63ea341913d657584ad86a06a4e0a1627e1039d0",
+    "tags": [
+      "v5.2.58"
+    ]
+  },
+  "verified": {
+    "result": "passed",
+    "exitCode": 0,
+    "candidate": "3e4a482e56e02658519b5e78476ff7fba5fec86533401e6f6c97dad77ef025f0",
+    "finishedAt": "2026-12-14T16:32:14.911Z",
+    "phases": 15,
+    "resultSha256": "8574d65a0dd0b8f29a56634e596cc0da7c21f62c0f60db3017da2a7d78c10b9b"
+  },
+  "review": {
+    "verdict": "APPROVED",
+    "reviewedAt": "2026-12-14T16:33:31.562Z",
+    "reviewer": {
+      "model": "claude-opus-5-5",
+      "executorModel": "unic-opus"
+    },
+    "fallback": null,
+    "requiredFindings": [],
+    "transcript": "<release-storage>/review-5.2.58.md",
+    "transcriptSha256": "ad3099fbde6aea55f32767f3fdf322fed8516828775d73f1806cd4abf4e65007",
+    "receiptSha256": "7d1ea6537348509d478f6ff1c3b6e2c79993673f7ee66b4778b2423000920211",
+    "nativeReviewMessage": {
+      "host": "claude-code",
+      "transcript": "<host-sessions>/573997f4-a661-4c28-a1b9-4e74a3995ea5/subagents/agent-a99482220e579a653.jsonl",
+      "messageUuid": "29b6e35a-6413-4eed-9144-e881bd8418f6",
+      "layout": "subagent",
+      "sessionId": "573997f4-a661-4c28-a1b9-4e74a3995ea5",
+      "agentId": "a99482220e579a653",
+      "timestamp": "2026-12-14T16:33:31.562Z",
+      "observedModel": "claude-opus-5-5",
+      "contentSha256": "ad3099fbde6aea55f32767f3fdf322fed8516828775d73f1806cd4abf4e65007"
+    }
+  },
+  "decidedAt": "2026-12-14T16:34:03.001Z",
+  "guard": "scripts/release/publish-guard-core.mjs"
+}

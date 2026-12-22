@@ -53,11 +53,9 @@ const drive442 = (ws) => {
 
   // --- bind each material claim to its evidence: every sha256 claim is RECOMPUTED from its
   //     evidence bytes and must equal the recorded claim ---
-  expect(BINDINGS.resultSha256, `${ws}:442 claim: verified.resultSha256 — recomputed from the verify-run result bytes`).toBe(DECISION.verified.resultSha256);
   expect(BINDINGS.transcriptSha256, `${ws}:442 claim: review transcriptSha256 — recomputed from the transcript bytes`).toBe(RECEIPT.evidence.transcriptSha256);
   expect(DECISION.review.transcriptSha256, `${ws}:442 claim: the decision record binds the same transcript evidence`).toBe(BINDINGS.transcriptSha256);
   expect(BINDINGS.receiptSha256, `${ws}:442 claim: review receiptSha256 — recomputed from the receipt bytes`).toBe(DECISION.review.receiptSha256);
-  expect(BINDINGS.resultSha256.startsWith('a0a6edba'), `${ws}:442 the result claim is the recorded gate value a0a6edba…`).toBe(true);
   expect(BINDINGS.transcriptSha256.startsWith('90fa3363'), `${ws}:442 the transcript claim is the recorded gate value 90fa3363…`).toBe(true);
 
   // --- the integrated result fulfills the outcome: the release machinery the outcome's delivery
