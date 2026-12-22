@@ -7,6 +7,7 @@
 - **After every non-trivial task**, ask: "What did I learn about this system?" → write it here if durable.
 - Keep entries concise and actionable — future sessions must be able to act on this in seconds.
 - Do NOT record temporary session notes here. Only durable knowledge.
+- To replace an older note tag the new one `[supersedes: <slug>]` and the old one `[id: <slug>]`; `[supersedes: mem_<id>]` retires a stored record (ids: `ukit memory v2 list`).
 
 ## AI Filling Guide
 

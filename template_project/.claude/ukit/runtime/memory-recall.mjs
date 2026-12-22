@@ -465,18 +465,20 @@ function cleanMarkdown(text) {
 const LEARNED_START_RE = /^\s*<!--\s*ukit-learned:start\s*-->/;
 const LEARNED_END_RE = /^\s*<!--\s*ukit-learned:end\s*-->/;
 const MD_ID_TAG_RE = /\[id:\s*([a-z0-9][a-z0-9._-]*)\s*\]/gi;
-const MD_SUPERSEDES_TAG_RE = /\[supersedes:\s*([a-z0-9][a-z0-9._,\s-]*)\]/gi;
+const MD_SUPERSEDES_TAG_RE = /\[supersedes:\s*([a-z0-9][a-z0-9_.,\s-]*)\]/gi;
+// A stored record named by the owner in a note: `[supersedes: mem_<12 hex>]`.
+export const RECORD_REF_RE = /^(?:mem_[0-9a-f]{12}|v1-[0-9a-f]{40})$/;
 
 // Resolve slug tags to doc ids across every loaded source: the replacing doc
 // gets `supersedes: [md:<rel>:<line>]` so dropSuperseded() removes the old one.
+// A record id stands for itself: an owner note then retires that stored record.
 // Returns copies only for docs that carry tags; cached docs are never mutated.
 function resolveMarkdownSupersession(docs) {
   const bySlug = new Map();
   for (const doc of docs) if (doc.slug && !bySlug.has(doc.slug)) bySlug.set(doc.slug, doc.id);
-  if (bySlug.size === 0) return docs;
   return docs.map((doc) => {
     if (!doc.supersedesSlugs) return doc;
-    const ids = doc.supersedesSlugs.map((s) => bySlug.get(s)).filter((id) => id && id !== doc.id);
+    const ids = doc.supersedesSlugs.map((s) => bySlug.get(s) ?? (RECORD_REF_RE.test(s) ? s : null)).filter((id) => id && id !== doc.id);
     return ids.length > 0 ? { ...doc, supersedes: ids } : doc;
   });
 }
