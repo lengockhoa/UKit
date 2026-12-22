@@ -27,6 +27,8 @@ import { declaredSize } from './test-speed-audit.mjs';
 import * as uve from './uve.mjs';
 import * as cov from './uve-coverage.mjs';
 import { DEFAULT_RECYCLE, shouldRecycle } from './uve-worker-hygiene.mjs';
+import { batchReceipt, negotiateProtocol } from './uve-worker-protocol.mjs';
+import { candidateDrift, candidateIntact, candidateManifest, createSnapshot, writeCandidate } from './uve-candidate.mjs';
 
 export { ADAPTERS, adapterManifest };
 export const DEFAULTS = Object.freeze({
@@ -72,7 +74,7 @@ const toPosix = (p) => String(p).split(path.sep).join('/').replace(/\\/g, '/');
 export function parseArgs(argv) {
   const out = { mode: 'run', framework: null, root: null, out: null, json: false, guard: [], changed: false, since: null,
     batchCases: null, batchFiles: null, workers: null, heavyMb: null, timeoutMs: null, file: null, python: null,
-    resourceWarnings: false, splitOversized: false, persistentWorkers: null, fixtureAffinity: null, explain: null, criticalFreeMb: null, focus: [], failFast: false, learnCoverage: false, extra: [], errors: [] };
+    resourceWarnings: false, splitOversized: false, persistentWorkers: null, fixtureAffinity: null, isolated: null, explain: null, criticalFreeMb: null, focus: [], failFast: false, learnCoverage: false, extra: [], errors: [] };
   const num = (flag, v) => { const n = Number(v); if (!Number.isFinite(n) || n <= 0) out.errors.push(`${flag} needs a positive number`); return n; };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
@@ -105,6 +107,8 @@ export function parseArgs(argv) {
       case '--split-oversized': out.splitOversized = true; break;
       case '--persistent-workers': out.persistentWorkers = true; break;
       case '--no-persistent-workers': out.persistentWorkers = false; break;
+      case '--isolated': out.isolated = true; break;
+      case '--no-isolated': out.isolated = false; break;
       case '--fixture-affinity': out.fixtureAffinity = true; break;
       case '--no-fixture-affinity': out.fixtureAffinity = false; break;
       default: out.errors.push(`unknown argument: ${a}`);
@@ -764,7 +768,7 @@ export function coverageEnv(ctx, adapter, batch, dir) {
 
 // Evidence gate used by this runner: UVE's fileOk plus "no test needed a retry". Retries never become a cached pass.
 // Critical tests are never auto-quarantined: there is no quarantine feature, a flaky test stays in the universe and is reported.
-export const evidenceOk = (r) => uve.fileOk(r) && !r?.flaky;
+export const evidenceOk = (r) => uve.fileOk(r) && !r?.flaky && !r?.snapshotMutated;
 
 export async function runBatch(ctx, adapter, batch, { wrap = timeWrapper() } = {}) {
   const dir = path.join(ctx.runDir, `batch-${String(batch.index).padStart(3, '0')}`);
@@ -773,6 +777,12 @@ export async function runBatch(ctx, adapter, batch, { wrap = timeWrapper() } = {
   const logFile = path.join(dir, 'output.log');
   const tmp = path.join(dir, 'tmp');
   fs.mkdirSync(tmp, { recursive: true });
+  // The adapter's declared protocol is agreed before anything is spawned: no shared version = an infrastructure error, not a run.
+  const agreed = negotiateProtocol(adapter.protocols ?? [adapterManifest(adapter.name)?.protocol ?? 1]);
+  if (!agreed.ok) {
+    fs.rmSync(tmp, { recursive: true, force: true });
+    return { index: batch.index, files: batch.files, cases: batch.cases, durationMs: 0, exitCode: null, signal: null, timedOut: false, complete: false, failureKind: 'protocol-mismatch', error: agreed.error, peakRss: null, peakRssSource: 'unknown', results: [], fileErrors: [], fileMs: null, liveThreads: [], liveChildren: [], msPerTest: null, silentFiles: [...batch.files] };
+  }
   const command = adapter.batchCommand(batch.workers != null ? { ...ctx, workers: batch.workers } : ctx, batch.selectors ?? batch.files, report);
   const covEnv = coverageEnv(ctx, adapter, batch, dir);
   const t0 = Date.now();
@@ -810,6 +820,10 @@ export async function runBatch(ctx, adapter, batch, { wrap = timeWrapper() } = {
   const reportedFiles = new Set(result.results.map((r) => r.file));
   result.msPerTest = result.results.length ? Math.round(durationMs / result.results.length) : null;
   result.silentFiles = batch.files.filter((f) => !reportedFiles.has(f) && !result.fileErrors.some((e) => e.file === f));
+  // Every batch leaves a protocol receipt: which project, run and candidate it answers, and a status validated from its own
+  // frames. A protocol-invalid but otherwise complete batch is not trusted.
+  result.receipt = batchReceipt({ framework: adapter.name, files: batch.files, result, file: path.join(dir, 'control.jsonl'), projectId: uve.projectId(ctx.projectRoot ?? ctx.root), snapshotId: ctx.snapshotId ?? ctx.runId, candidateId: ctx.candidateId ?? ctx.runId, actionId: `batch-${batch.index}`, timeoutMs: ctx.timeoutMs, inputs: { runtime: { node: process.versions.node, workers: batch.workers ?? ctx.workers ?? 1, reuse: ctx.reuse === true } } });
+  if (result.complete && result.receipt.status === 'infra-failure' && !result.receipt.incomplete && !result.receipt.unrepresentable) { result.complete = false; result.failureKind = 'protocol-violation'; result.error = result.receipt.error; }
   fs.writeFileSync(path.join(dir, 'batch.json'), `${JSON.stringify({ ...result, results: undefined, resultCount: result.results.length }, null, 2)}\n`);
   fs.rmSync(tmp, { recursive: true, force: true });
   return result;
@@ -881,6 +895,8 @@ export function makeContext(args, root) {
     criticalFreeMb: args.criticalFreeMb ?? config.criticalFreeMb ?? DEFAULTS.criticalFreeMb,
     persistentWorkers: learn ? false : args.persistentWorkers ?? (typeof config.persistentWorkers === 'boolean' ? config.persistentWorkers : DEFAULTS.persistentWorkers),
     fixtureAffinity: learn ? false : args.fixtureAffinity ?? (typeof config.fixtureAffinity === 'boolean' ? config.fixtureAffinity : DEFAULTS.fixtureAffinity),
+    // Verify an isolated snapshot of the current tree (own git worktree + the exact local changes) instead of the live tree.
+    isolated: args.isolated ?? config.isolated === true,
     guard: [...(config.guard ?? []), ...args.guard],
     focus: parseFocus([...args.focus, ...(process.env.UKIT_TEST_FOCUS ? [process.env.UKIT_TEST_FOCUS] : [])].join(',')),
     failFast: args.failFast === true,
@@ -1018,7 +1034,52 @@ async function runSuiteLeased(ctx, framework, deps = {}) {
   } finally { lease.release(); }
 }
 
+// Every run names the exact candidate it verified (<runDir>/candidate.json). The live-tree run re-reads it at the end: a source
+// or environment input that moved meanwhile is reported, and evidence for affected tests is dropped by recordEvidence. With
+// `isolated` the batches run in a private snapshot, so edits in the project cannot reach them at all.
+const candidateOptions = (ctx, framework, version) => ({ runner: { name: framework, version: version ?? null }, envNames: ctx.config?.envContract ?? [], extraInputs: ctx.config?.candidateInputs ?? [] });
 async function runSuiteInner(ctx, framework, deps = {}) {
+  const opts = candidateOptions(ctx, framework, runnerVersion(ctx.root, framework));
+  let manifest = null; let snap = null;
+  // A tree edited while it is being copied gives no exact snapshot: describe and copy again a few times before refusing.
+  for (let i = 0; ctx.isolated && i < 5 && !snap?.ok; i += 1) {
+    const capture = new Map();
+    try { manifest = candidateManifest(ctx.root, { ...opts, capture }); snap = createSnapshot(ctx.root, manifest, { capture }); } catch (e) { snap = { ok: false, reason: `candidate could not be described (${e.message})` }; }
+    if (!snap.ok && !snap.moving) break;
+  }
+  if (snap?.ok) try { writeCandidate(path.join(ctx.runDir, 'candidate.json'), manifest); } catch { /* reported by finishCandidate */ }
+  if (!ctx.isolated) try { manifest = candidateManifest(ctx.root, opts); writeCandidate(path.join(ctx.runDir, 'candidate.json'), manifest); } catch { manifest = null; } // identity is evidence, never a reason a run cannot start
+  if (!ctx.isolated) {
+    const out = await runCandidate({ ...ctx, candidateId: ctx.candidateId ?? manifest?.candidateId, snapshotId: manifest?.candidateId }, framework, deps);
+    if (!manifest) return out;
+    const drift = (() => { try { return candidateDrift(manifest, candidateManifest(ctx.root, opts)); } catch { return { moved: null, paths: [], sections: [] }; } })();
+    if (drift.moved) (out.warnings ??= []).push({ kind: 'candidate-moved', detail: `the tree changed while it was being verified (${[...drift.paths.slice(0, 5), ...(drift.commitMoved ? ['HEAD'] : [])].join(', ') || drift.sections.join(', ')}); this result does not cover the new content` });
+    return finishCandidate(ctx, { ...out, candidate: { id: manifest.candidateId, commit: manifest.source.commit, origin: manifest.source.origin, isolated: false, ...drift } });
+  }
+  if (!snap.ok) return { runId: ctx.runId, framework, verdict: 'INCOMPLETE', exitCode: EXIT.INCOMPLETE, error: `isolated snapshot refused: ${snap.reason}` };
+  try {
+    const out = await runCandidate({ ...ctx, root: snap.tree, projectRoot: ctx.root, candidateId: ctx.candidateId ?? manifest.candidateId, snapshotId: manifest.candidateId }, framework, deps);
+    const after = snap.verify();
+    if (!after.ok) {
+      (out.warnings ??= []).push({ kind: 'snapshot-mutated', detail: `the run changed its own snapshot (${after.paths.slice(0, 5).join(', ')}): no evidence is recorded` });
+      for (const r of Object.values(out.fileResults ?? {})) r.snapshotMutated = true;
+    }
+    return finishCandidate(ctx, { ...out, candidate: { id: manifest.candidateId, commit: manifest.source.commit, origin: manifest.source.origin, isolated: true, moved: !after.ok, paths: after.paths, sections: [] } });
+  } finally { snap.release(); }
+}
+function finishCandidate(ctx, out) {
+  // The record on disk must still hash to its own id; one that was rewritten during the run identifies nothing.
+  const stored = (() => { try { return JSON.parse(fs.readFileSync(path.join(ctx.runDir, 'candidate.json'), 'utf8')); } catch { return null; } })();
+  if (!candidateIntact(stored) || stored.candidateId !== out.candidate.id) {
+    out.candidate.recordIntact = false;
+    (out.warnings ??= []).push({ kind: 'candidate-record-altered', detail: 'candidate.json no longer matches the candidate this run verified: no evidence is recorded' });
+    for (const r of Object.values(out.fileResults ?? {})) r.snapshotMutated = true;
+  }
+  if (fs.existsSync(path.join(ctx.runDir, 'summary.json'))) fs.writeFileSync(path.join(ctx.runDir, 'summary.json'), `${JSON.stringify(out, null, 2)}\n`);
+  return out;
+}
+
+async function runCandidate(ctx, framework, deps = {}) {
   const adapter = ADAPTERS[framework];
   const startedAt = new Date().toISOString();
   const planned = discoverAndPlan(ctx, adapter);
@@ -1056,7 +1117,7 @@ async function runSuiteInner(ctx, framework, deps = {}) {
     for (const b of batchResults) if (b.covDir) fs.rmSync(b.covDir, { recursive: true, force: true });
   }
   if (guard?.truncated) summary.warnings.push({ kind: 'guard-truncated', detail: `guard snapshot capped at ${DEFAULTS.guardMaxEntries} entries — narrow --guard paths` });
-  summary.batchDetail = batchResults.map((b) => ({ index: b.index, files: b.files.length, cases: b.cases, reported: b.results.length, durationMs: b.durationMs, msPerTest: b.msPerTest, peakMb: toMb(b.peakRss), peakSource: b.peakRssSource, complete: b.complete, error: b.error, silentFiles: b.silentFiles }));
+  summary.batchDetail = batchResults.map((b) => ({ index: b.index, files: b.files.length, cases: b.cases, reported: b.results.length, durationMs: b.durationMs, msPerTest: b.msPerTest, peakMb: toMb(b.peakRss), peakSource: b.peakRssSource, complete: b.complete, error: b.error, ...(b.receipt ? { receipt: b.receipt } : {}), silentFiles: b.silentFiles }));
   fs.mkdirSync(ctx.storage, { recursive: true });
   fs.writeFileSync(path.join(ctx.storage, 'history.json'), `${JSON.stringify(updateHistory(readHistory(ctx.storage), batchResults), null, 2)}\n`);
   fs.writeFileSync(path.join(ctx.runDir, 'summary.json'), `${JSON.stringify(summary, null, 2)}\n`);
@@ -1472,7 +1533,7 @@ export async function uveChanged(ctx, args, framework, root) {
   // An empty run list is a pass only when the gate is open and every discovered test is cached or proven unaffected.
   if (!selection.execute.length && !gate.open) { out.verdict = 'INCOMPLETE'; out.exitCode = EXIT.INCOMPLETE; out.note = 'gate closed but nothing selected to run'; return out; }
   if (!selection.execute.length) { out.verdict = 'PASS'; out.exitCode = EXIT.PASS; out.note = 'nothing required: every test is cached or proven unaffected'; return out; }
-  const runCtx = { ...ctx, onlyFiles: selection.execute };
+  const runCtx = { ...ctx, onlyFiles: selection.execute, candidateId: plan.candidate };
   const summary = await runSuite(runCtx, framework, { onBatch: (b, n) => process.stderr.write(`[test-batches] batch ${b.index}/${n}: ${b.results.length} results, ${Math.round(b.durationMs / 1000)} s${b.complete ? '' : ` INCOMPLETE (${b.error})`}\n`) });
   if (summary.error) return { ...out, ...summary, uvePlanText: text };
   const rec = uve.reconcileReceipt(selection.execute, summary);
@@ -1484,7 +1545,7 @@ export async function uveChanged(ctx, args, framework, root) {
   // planStillCurrent re-hashes only the planned changed set; a file edited mid-run outside that set (whose dependents were
   // skipped/cached) would be persisted as verified by the commit's whole-tree hash, so the changed-file set must also match.
   if (rec.verdict === 'PASS' && !out.uveEvidence?.invalidated?.length && uve.planStillCurrent(root, plan) && changedSetStable(root, args, plan)) out.uveImpactCheckpoint = await uve.commitImpactCheckpoint(plan);
-  return { ...out, runId: summary.runId, runDir: '', counts: summary.counts, failedIds: summary.failedIds, verdict: rec.verdict, exitCode: rec.exitCode, uveProblems: rec.problems, uvePlanText: uve.renderPlan(plan, selection, { explain: args.explain }) };
+  return { ...out, runId: summary.runId, runDir: '', candidate: summary.candidate, batchDetail: summary.batchDetail, ...(summary.warnings?.length ? { warnings: summary.warnings } : {}), counts: summary.counts, failedIds: summary.failedIds, verdict: rec.verdict, exitCode: rec.exitCode, uveProblems: rec.problems, uvePlanText: uve.renderPlan(plan, selection, { explain: args.explain }) };
 }
 
 export async function main(argv = process.argv.slice(2), cwd = process.cwd()) {
