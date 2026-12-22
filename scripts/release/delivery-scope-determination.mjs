@@ -24,6 +24,9 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+// The reference resolver is a repository tool; the npm package does not carry it, nor the tests it reads.
+const { makeResolver } = await import('./trace-master.mjs').catch(() => ({}));
+
 export const DELIVERY_SCOPE_SCHEMA = 'ukit-delivery-scope-determination/1';
 
 // The V5 workstream slices (the ledger's workstream set; one entry per slice).
@@ -36,6 +39,7 @@ export const DRIVING_TEST = 'tests/trace/b34/p-delivery-scope.test.js';
 export const LEDGER_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../docs/release/v5-trace');
 // The determination (461) and its carry-forward (462) cannot be their own open work.
 const SELF_ITEMS = new Set(['461', '462']);
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 export const INTEGRATION_TASK = 'open v5 integration task';
 
 const fail = (message) => { throw new TypeError(`delivery-scope-determination: ${message}`); };
@@ -49,17 +53,28 @@ export const FINAL_REASON = (ws) =>
   `${ws} is the final authorized delivery scope for this slice (owner-recorded), not carried forward into the ${INTEGRATION_TASK}`;
 
 /** The real state of one slice, from its ledger file: accepted rows, open rows and the file's hash. */
-export function readSliceState(ws, ledgerDir = LEDGER_DIR) {
+export function readSliceState(ws, ledgerDir = LEDGER_DIR, root = ROOT) {
   let text;
   try { text = readFileSync(path.join(ledgerDir, `${ws}.json`), 'utf8'); } catch { fail(`no ledger for ${ws} in ${ledgerDir} — its scope is unknown`); }
-  const rows = JSON.parse(text).requirements;
+  const { requirements: rows, refs = {} } = JSON.parse(text);
   if (!Array.isArray(rows) || rows.length === 0) fail(`ledger ${ws} has no requirements`);
   const closed = (r) => r.status === 'done' || r.status === 'n/a';
+  // The proof that is carried: every test, doc or file an accepted row cites, read in this checkout now. A row whose proof is
+  // gone (file removed, test renamed) is carried as open work. Commit refs are history, not proof of the current tree.
+  const files = new Set(); const unproved = []; const resolve = makeResolver?.(root);
+  if (resolve) for (const r of rows.filter((x) => x.status === 'done')) {
+    const cited = (r.evidence ?? []).map((id) => refs[id]).filter((ref) => ref && !ref.startsWith('commit:'));
+    if (cited.some((ref) => !resolve(ref).ok)) unproved.push(`${ws}:${r.id}`);
+    else for (const ref of cited) files.add(ref.slice(ref.indexOf(':') + 1).split('#')[0]);
+  }
+  const digest = crypto.createHash('sha256');
+  for (const f of [...files].sort()) digest.update(`${f}\0`).update(readFileSync(path.join(root, f)));
   return {
     total: rows.length,
     accepted: rows.filter(closed).length,
     openItems: rows.filter((r) => !closed(r) && !SELF_ITEMS.has(String(r.id))).map((r) => `${ws}:${r.id}`),
     ledgerSha256: crypto.createHash('sha256').update(text).digest('hex'),
+    proof: resolve ? { files: files.size, sha256: digest.digest('hex'), unproved } : null, // null: not readable here
   };
 }
 
@@ -110,6 +125,8 @@ export function buildDeliveryScopeDetermination({
     const isFinal = final.has(ws);
     const state = readSliceState(ws, ledgerDir);
     if (isFinal && state.openItems.length) fail(`${ws} cannot be final: ${state.openItems.length} open row(s), first ${state.openItems[0]}`);
+    if (isFinal && !state.proof) fail(`${ws} cannot be final: its proof can only be read in the repository`);
+    if (isFinal && state.proof.unproved.length) fail(`${ws} cannot be final: the proof of ${state.proof.unproved.length} accepted row(s) is gone, first ${state.proof.unproved[0]}`);
     return {
       workstream: ws,
       determination: isFinal ? 'final-delivery' : 'carried-forward',
@@ -117,6 +134,7 @@ export function buildDeliveryScopeDetermination({
       ...(isFinal ? { authorization: assertAuthorized(ws, authorization, { version, candidate }) } : {}),
       accepted: { rows: state.accepted, total: state.total, ledgerSha256: state.ledgerSha256 },
       openItems: state.openItems,
+      proof: state.proof,
       // tied-to-candidate fields, present in EVERY entry
       version,
       candidate,
