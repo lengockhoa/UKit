@@ -49,7 +49,7 @@ export async function measure(args, cwd, env, out) {
   return { status, wallMs, cpuS: +(num(/([\d.]+) user/) + num(/([\d.]+) sys/)).toFixed(2), loadBefore: +load.toFixed(1), ...JSON.parse(sampled) };
 }
 
-function prepare(root, cases) {
+export function prepare(root, cases) {
   const gen = generate(root, cases); fs.rmSync(path.join(root, '.cache'), { recursive: true });
   const write = (f, s) => fs.writeFileSync(path.join(root, f), s);
   // One test file in ten reads its fixture through node:fs, so its result is never reused; the others import it.

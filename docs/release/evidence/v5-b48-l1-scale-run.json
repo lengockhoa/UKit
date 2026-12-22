@@ -1,0 +1,859 @@
+{
+ "schema": 1,
+ "kind": "uve-scale-run",
+ "date": "2026-12-22T17:53:47.400Z",
+ "machine": {
+  "cpu": "Apple M4",
+  "cores": 10,
+  "memGB": 24,
+  "node": "v22.22.1"
+ },
+ "rulesHash": "685ba80b6f5476f43f898e5ca77e09197ccba94f2af2a7967db1240e4fb4737c",
+ "casesPerFile": 20,
+ "filesReadingTheFilesystem": "1 in 10",
+ "note": "synthetic projects, one after the other on a machine that was also doing other work (loadBefore)",
+ "results": [
+  {
+   "rep": 1,
+   "cases": 1000,
+   "testFiles": 50,
+   "modules": 55,
+   "edges": 280,
+   "steps": {
+    "plain-vitest": {
+     "run": {
+      "status": 0,
+      "wallMs": 4411,
+      "cpuS": 11.8,
+      "loadBefore": 36.7,
+      "samples": 16,
+      "processesSeen": 59,
+      "processesPeak": 13,
+      "treeRssPeakMB": 875,
+      "diskReadMB": 0,
+      "diskWrittenMB": 1.4
+     }
+    },
+    "cold-cache": {
+     "changed": [],
+     "index": {
+      "status": 0,
+      "wallMs": 292,
+      "cpuS": 0.26,
+      "loadBefore": 38.9,
+      "samples": 1,
+      "processesSeen": 2,
+      "processesPeak": 2,
+      "treeRssPeakMB": 44,
+      "diskReadMB": 0,
+      "diskWrittenMB": 0
+     },
+     "run": {
+      "status": 0,
+      "wallMs": 24797,
+      "cpuS": 27.13,
+      "loadBefore": 38.9,
+      "samples": 91,
+      "processesSeen": 139,
+      "processesPeak": 13,
+      "treeRssPeakMB": 950,
+      "diskReadMB": 0.8,
+      "diskWrittenMB": 5.1
+     },
+     "feedbackMs": 25089,
+     "verdict": "PASS",
+     "error": null,
+     "casesRun": 1000,
+     "files": {
+      "executed": 50,
+      "cached": 0,
+      "unaffected": 0,
+      "required": 0
+     },
+     "forcedAll": null,
+     "timing": {
+      "preflightMs": 69,
+      "collectionMs": 4670,
+      "executionMs": 18984,
+      "wallMs": 24706,
+      "otherMs": 983
+     },
+     "gateOpen": true
+    },
+    "warm-unchanged": {
+     "changed": [],
+     "index": {
+      "status": 0,
+      "wallMs": 125,
+      "cpuS": 0.1,
+      "loadBefore": 39.2,
+      "samples": 1,
+      "processesSeen": 2,
+      "processesPeak": 2,
+      "treeRssPeakMB": 52,
+      "diskReadMB": 0.4,
+      "diskWrittenMB": 0
+     },
+     "run": {
+      "status": 0,
+      "wallMs": 3658,
+      "cpuS": 2.86,
+      "loadBefore": 36.8,
+      "samples": 14,
+      "processesSeen": 12,
+      "processesPeak": 6,
+      "treeRssPeakMB": 282,
+      "diskReadMB": 0.1,
+      "diskWrittenMB": 0.5
+     },
+     "feedbackMs": 3783,
+     "verdict": "PASS",
+     "error": null,
+     "casesRun": 100,
+     "files": {
+      "executed": 5,
+      "cached": 45,
+      "unaffected": 0,
+      "required": 0
+     },
+     "forcedAll": null,
+     "timing": {
+      "preflightMs": 42,
+      "collectionMs": 847,
+      "executionMs": 1833,
+      "wallMs": 3565,
+      "otherMs": 843
+     },
+     "gateOpen": true
+    },
+    "small-change": {
+     "changed": [
+      "src/l5/m0.js"
+     ],
+     "index": {
+      "status": 0,
+      "wallMs": 210,
+      "cpuS": 0.17,
+      "loadBefore": 36.8,
+      "samples": 1,
+      "processesSeen": 2,
+      "processesPeak": 2,
+      "treeRssPeakMB": 53,
+      "diskReadMB": 0,
+      "diskWrittenMB": 0
+     },
+     "run": {
+      "status": 0,
+      "wallMs": 6808,
+      "cpuS": 5.75,
+      "loadBefore": 36.8,
+      "samples": 25,
+      "processesSeen": 31,
+      "processesPeak": 13,
+      "treeRssPeakMB": 818,
+      "diskReadMB": 0,
+      "diskWrittenMB": 1.1
+     },
+     "feedbackMs": 7018,
+     "verdict": "PASS",
+     "error": null,
+     "casesRun": 140,
+     "files": {
+      "executed": 7,
+      "cached": 43,
+      "unaffected": 0,
+      "required": 0
+     },
+     "forcedAll": null,
+     "timing": {
+      "preflightMs": 59,
+      "collectionMs": 2225,
+      "executionMs": 3357,
+      "wallMs": 6738,
+      "otherMs": 1097
+     },
+     "gateOpen": true
+    },
+    "medium-change": {
+     "changed": [
+      "src/l3/m0.js",
+      "src/l3/m1.js",
+      "src/l3/m2.js"
+     ],
+     "index": {
+      "status": 0,
+      "wallMs": 233,
+      "cpuS": 0.17,
+      "loadBefore": 37.5,
+      "samples": 1,
+      "processesSeen": 2,
+      "processesPeak": 2,
+      "treeRssPeakMB": 52,
+      "diskReadMB": 0,
+      "diskWrittenMB": 0
+     },
+     "run": {
+      "status": 0,
+      "wallMs": 24340,
+      "cpuS": 25.34,
+      "loadBefore": 37.5,
+      "samples": 89,
+      "processesSeen": 127,
+      "processesPeak": 14,
+      "treeRssPeakMB": 944,
+      "diskReadMB": 0,
+      "diskWrittenMB": 4.7
+     },
+     "feedbackMs": 24573,
+     "verdict": "PASS",
+     "error": null,
+     "casesRun": 920,
+     "files": {
+      "executed": 46,
+      "cached": 4,
+      "unaffected": 0,
+      "required": 0
+     },
+     "forcedAll": null,
+     "timing": {
+      "preflightMs": 37,
+      "collectionMs": 6055,
+      "executionMs": 16977,
+      "wallMs": 24292,
+      "otherMs": 1222
+     },
+     "gateOpen": true
+    },
+    "shared-core-change": {
+     "changed": [
+      "src/core/util0.js"
+     ],
+     "index": {
+      "status": 0,
+      "wallMs": 229,
+      "cpuS": 0.14,
+      "loadBefore": 33.4,
+      "samples": 1,
+      "processesSeen": 2,
+      "processesPeak": 2,
+      "treeRssPeakMB": 51,
+      "diskReadMB": 0,
+      "diskWrittenMB": 0
+     },
+     "run": {
+      "status": 0,
+      "wallMs": 26291,
+      "cpuS": 26.95,
+      "loadBefore": 33.4,
+      "samples": 96,
+      "processesSeen": 145,
+      "processesPeak": 14,
+      "treeRssPeakMB": 943,
+      "diskReadMB": 0.3,
+      "diskWrittenMB": 4.8
+     },
+     "feedbackMs": 26520,
+     "verdict": "PASS",
+     "error": null,
+     "casesRun": 1000,
+     "files": {
+      "executed": 50,
+      "cached": 0,
+      "unaffected": 0,
+      "required": 0
+     },
+     "forcedAll": null,
+     "timing": {
+      "preflightMs": 38,
+      "collectionMs": 4578,
+      "executionMs": 20476,
+      "wallMs": 26220,
+      "otherMs": 1128
+     },
+     "gateOpen": true
+    },
+    "configuration-change": {
+     "changed": [
+      "vitest.config.js"
+     ],
+     "index": {
+      "status": 0,
+      "wallMs": 408,
+      "cpuS": 0.17,
+      "loadBefore": 36.8,
+      "samples": 2,
+      "processesSeen": 2,
+      "processesPeak": 2,
+      "treeRssPeakMB": 61,
+      "diskReadMB": 0.1,
+      "diskWrittenMB": 0.2
+     },
+     "run": {
+      "status": 0,
+      "wallMs": 34035,
+      "cpuS": 26.78,
+      "loadBefore": 36.8,
+      "samples": 125,
+      "processesSeen": 147,
+      "processesPeak": 14,
+      "treeRssPeakMB": 952,
+      "diskReadMB": 0.3,
+      "diskWrittenMB": 5.3
+     },
+     "feedbackMs": 34443,
+     "verdict": "PASS",
+     "error": null,
+     "casesRun": 1000,
+     "files": {
+      "executed": 50,
+      "cached": 0,
+      "unaffected": 0,
+      "required": 0
+     },
+     "forcedAll": [
+      "shared-input-changed: vitest.config.js (test runner config)"
+     ],
+     "timing": {
+      "preflightMs": 34,
+      "collectionMs": 7480,
+      "executionMs": 25415,
+      "wallMs": 33956,
+      "otherMs": 1027
+     },
+     "gateOpen": true
+    },
+    "lockfile-change": {
+     "changed": [
+      "package-lock.json"
+     ],
+     "index": {
+      "status": 0,
+      "wallMs": 610,
+      "cpuS": 0.14,
+      "loadBefore": 45.4,
+      "samples": 2,
+      "processesSeen": 2,
+      "processesPeak": 2,
+      "treeRssPeakMB": 58,
+      "diskReadMB": 0.1,
+      "diskWrittenMB": 0.1
+     },
+     "run": {
+      "status": 0,
+      "wallMs": 32811,
+      "cpuS": 26.92,
+      "loadBefore": 45.4,
+      "samples": 120,
+      "processesSeen": 144,
+      "processesPeak": 13,
+      "treeRssPeakMB": 945,
+      "diskReadMB": 1.2,
+      "diskWrittenMB": 5.6
+     },
+     "feedbackMs": 33421,
+     "verdict": "PASS",
+     "error": null,
+     "casesRun": 1000,
+     "files": {
+      "executed": 50,
+      "cached": 0,
+      "unaffected": 0,
+      "required": 0
+     },
+     "forcedAll": [
+      "shared-input-changed: package-lock.json (lockfile)"
+     ],
+     "timing": {
+      "preflightMs": 62,
+      "collectionMs": 7170,
+      "executionMs": 24184,
+      "wallMs": 32670,
+      "otherMs": 1254
+     },
+     "gateOpen": true
+    },
+    "runner-update": {
+     "changed": [],
+     "index": {
+      "status": 0,
+      "wallMs": 103,
+      "cpuS": 0.08,
+      "loadBefore": 49.2,
+      "samples": 1,
+      "processesSeen": 2,
+      "processesPeak": 2,
+      "treeRssPeakMB": 52,
+      "diskReadMB": 0,
+      "diskWrittenMB": 0
+     },
+     "run": {
+      "status": 0,
+      "wallMs": 31964,
+      "cpuS": 15.92,
+      "loadBefore": 49.2,
+      "samples": 118,
+      "processesSeen": 89,
+      "processesPeak": 6,
+      "treeRssPeakMB": 298,
+      "diskReadMB": 0.8,
+      "diskWrittenMB": 3.7
+     },
+     "feedbackMs": 32067,
+     "verdict": "PASS",
+     "error": null,
+     "casesRun": 1000,
+     "files": {
+      "executed": 50,
+      "cached": 0,
+      "unaffected": 0,
+      "required": 0
+     },
+     "forcedAll": null,
+     "timing": {
+      "preflightMs": 49,
+      "collectionMs": 2099,
+      "executionMs": 28552,
+      "wallMs": 31871,
+      "otherMs": 1171
+     },
+     "gateOpen": true
+    },
+    "plain-vitest-again": {
+     "run": {
+      "status": 0,
+      "wallMs": 6241,
+      "cpuS": 12,
+      "loadBefore": 54.9,
+      "samples": 23,
+      "processesSeen": 60,
+      "processesPeak": 12,
+      "treeRssPeakMB": 887,
+      "diskReadMB": 0,
+      "diskWrittenMB": 1.4
+     }
+    }
+   }
+  },
+  {
+   "rep": 1,
+   "cases": 5000,
+   "testFiles": 250,
+   "modules": 165,
+   "edges": 1186,
+   "steps": {
+    "plain-vitest": {
+     "run": {
+      "status": 0,
+      "wallMs": 23879,
+      "cpuS": 56.01,
+      "loadBefore": 57.2,
+      "samples": 87,
+      "processesSeen": 263,
+      "processesPeak": 13,
+      "treeRssPeakMB": 885,
+      "diskReadMB": 0.9,
+      "diskWrittenMB": 5.7
+     }
+    },
+    "cold-cache": {
+     "changed": [],
+     "index": {
+      "status": 0,
+      "wallMs": 1004,
+      "cpuS": 0.5,
+      "loadBefore": 57.8,
+      "samples": 4,
+      "processesSeen": 2,
+      "processesPeak": 2,
+      "treeRssPeakMB": 83,
+      "diskReadMB": 0,
+      "diskWrittenMB": 0.7
+     },
+     "run": {
+      "status": 0,
+      "wallMs": 178761,
+      "cpuS": 131.18,
+      "loadBefore": 57.8,
+      "samples": 654,
+      "processesSeen": 679,
+      "processesPeak": 14,
+      "treeRssPeakMB": 985,
+      "diskReadMB": 5.1,
+      "diskWrittenMB": 32.1
+     },
+     "feedbackMs": 179765,
+     "verdict": "PASS",
+     "error": null,
+     "casesRun": 5000,
+     "files": {
+      "executed": 250,
+      "cached": 0,
+      "unaffected": 0,
+      "required": 0
+     },
+     "forcedAll": null,
+     "timing": {
+      "preflightMs": 47,
+      "collectionMs": 20522,
+      "executionMs": 154532,
+      "wallMs": 178704,
+      "otherMs": 3603
+     },
+     "gateOpen": true
+    },
+    "warm-unchanged": {
+     "changed": [],
+     "index": {
+      "status": 0,
+      "wallMs": 120,
+      "cpuS": 0.14,
+      "loadBefore": 45.6,
+      "samples": 1,
+      "processesSeen": 2,
+      "processesPeak": 2,
+      "treeRssPeakMB": 45,
+      "diskReadMB": 0.4,
+      "diskWrittenMB": 0
+     },
+     "run": {
+      "status": 0,
+      "wallMs": 18605,
+      "cpuS": 9.97,
+      "loadBefore": 45.6,
+      "samples": 69,
+      "processesSeen": 46,
+      "processesPeak": 6,
+      "treeRssPeakMB": 320,
+      "diskReadMB": 2.7,
+      "diskWrittenMB": 3.1
+     },
+     "feedbackMs": 18725,
+     "verdict": "PASS",
+     "error": null,
+     "casesRun": 500,
+     "files": {
+      "executed": 25,
+      "cached": 225,
+      "unaffected": 0,
+      "required": 0
+     },
+     "forcedAll": null,
+     "timing": {
+      "preflightMs": 45,
+      "collectionMs": 1610,
+      "executionMs": 15578,
+      "wallMs": 18524,
+      "otherMs": 1291
+     },
+     "gateOpen": true
+    },
+    "small-change": {
+     "changed": [
+      "src/l5/m0.js"
+     ],
+     "index": {
+      "status": 0,
+      "wallMs": 575,
+      "cpuS": 0.28,
+      "loadBefore": 45.4,
+      "samples": 2,
+      "processesSeen": 2,
+      "processesPeak": 2,
+      "treeRssPeakMB": 76,
+      "diskReadMB": 0.5,
+      "diskWrittenMB": 0.7
+     },
+     "run": {
+      "status": 0,
+      "wallMs": 28588,
+      "cpuS": 12.75,
+      "loadBefore": 47.6,
+      "samples": 105,
+      "processesSeen": 63,
+      "processesPeak": 13,
+      "treeRssPeakMB": 877,
+      "diskReadMB": 3.8,
+      "diskWrittenMB": 4.4
+     },
+     "feedbackMs": 29163,
+     "verdict": "PASS",
+     "error": null,
+     "casesRun": 520,
+     "files": {
+      "executed": 26,
+      "cached": 224,
+      "unaffected": 0,
+      "required": 0
+     },
+     "forcedAll": null,
+     "timing": {
+      "preflightMs": 116,
+      "collectionMs": 5088,
+      "executionMs": 21065,
+      "wallMs": 28510,
+      "otherMs": 2242
+     },
+     "gateOpen": true
+    },
+    "medium-change": {
+     "changed": [
+      "src/l3/m0.js",
+      "src/l3/m1.js",
+      "src/l3/m2.js"
+     ],
+     "index": {
+      "status": 0,
+      "wallMs": 787,
+      "cpuS": 0.29,
+      "loadBefore": 51.9,
+      "samples": 3,
+      "processesSeen": 2,
+      "processesPeak": 2,
+      "treeRssPeakMB": 73,
+      "diskReadMB": 0.9,
+      "diskWrittenMB": 0.7
+     },
+     "run": {
+      "status": 0,
+      "wallMs": 102445,
+      "cpuS": 53.47,
+      "loadBefore": 51.9,
+      "samples": 364,
+      "processesSeen": 269,
+      "processesPeak": 14,
+      "treeRssPeakMB": 989,
+      "diskReadMB": 5.4,
+      "diskWrittenMB": 14.1
+     },
+     "feedbackMs": 103232,
+     "verdict": "PASS",
+     "error": null,
+     "casesRun": 2020,
+     "files": {
+      "executed": 101,
+      "cached": 149,
+      "unaffected": 0,
+      "required": 0
+     },
+     "forcedAll": null,
+     "timing": {
+      "preflightMs": 45,
+      "collectionMs": 12833,
+      "executionMs": 86715,
+      "wallMs": 102339,
+      "otherMs": 2746
+     },
+     "gateOpen": true
+    },
+    "shared-core-change": {
+     "changed": [
+      "src/core/util0.js"
+     ],
+     "index": {
+      "status": 0,
+      "wallMs": 620,
+      "cpuS": 0.31,
+      "loadBefore": 54.5,
+      "samples": 3,
+      "processesSeen": 2,
+      "processesPeak": 2,
+      "treeRssPeakMB": 72,
+      "diskReadMB": 1,
+      "diskWrittenMB": 0.7
+     },
+     "run": {
+      "status": 0,
+      "wallMs": 174625,
+      "cpuS": 127.85,
+      "loadBefore": 54.5,
+      "samples": 644,
+      "processesSeen": 671,
+      "processesPeak": 14,
+      "treeRssPeakMB": 1027,
+      "diskReadMB": 3.7,
+      "diskWrittenMB": 32.3
+     },
+     "feedbackMs": 175245,
+     "verdict": "PASS",
+     "error": null,
+     "casesRun": 4980,
+     "files": {
+      "executed": 249,
+      "cached": 1,
+      "unaffected": 0,
+      "required": 0
+     },
+     "forcedAll": null,
+     "timing": {
+      "preflightMs": 35,
+      "collectionMs": 24044,
+      "executionMs": 144875,
+      "wallMs": 174562,
+      "otherMs": 5608
+     },
+     "gateOpen": true
+    },
+    "configuration-change": {
+     "changed": [
+      "vitest.config.js"
+     ],
+     "index": {
+      "status": 0,
+      "wallMs": 350,
+      "cpuS": 0.26,
+      "loadBefore": 26.2,
+      "samples": 2,
+      "processesSeen": 2,
+      "processesPeak": 2,
+      "treeRssPeakMB": 79,
+      "diskReadMB": 0.5,
+      "diskWrittenMB": 0.7
+     },
+     "run": {
+      "status": 0,
+      "wallMs": 157341,
+      "cpuS": 124.18,
+      "loadBefore": 26.2,
+      "samples": 579,
+      "processesSeen": 660,
+      "processesPeak": 14,
+      "treeRssPeakMB": 982,
+      "diskReadMB": 4.9,
+      "diskWrittenMB": 33.4
+     },
+     "feedbackMs": 157691,
+     "verdict": "PASS",
+     "error": null,
+     "casesRun": 5000,
+     "files": {
+      "executed": 250,
+      "cached": 0,
+      "unaffected": 0,
+      "required": 0
+     },
+     "forcedAll": [
+      "shared-input-changed: vitest.config.js (test runner config)"
+     ],
+     "timing": {
+      "preflightMs": 56,
+      "collectionMs": 14900,
+      "executionMs": 135555,
+      "wallMs": 156865,
+      "otherMs": 6353
+     },
+     "gateOpen": true
+    },
+    "lockfile-change": {
+     "changed": [
+      "package-lock.json"
+     ],
+     "index": {
+      "status": 0,
+      "wallMs": 300,
+      "cpuS": 0.2,
+      "loadBefore": 22.8,
+      "samples": 1,
+      "processesSeen": 2,
+      "processesPeak": 2,
+      "treeRssPeakMB": 44,
+      "diskReadMB": 0.4,
+      "diskWrittenMB": 0
+     },
+     "run": {
+      "status": 0,
+      "wallMs": 134766,
+      "cpuS": 124.37,
+      "loadBefore": 22.8,
+      "samples": 496,
+      "processesSeen": 652,
+      "processesPeak": 14,
+      "treeRssPeakMB": 973,
+      "diskReadMB": 5.6,
+      "diskWrittenMB": 32.5
+     },
+     "feedbackMs": 135066,
+     "verdict": "PASS",
+     "error": null,
+     "casesRun": 5000,
+     "files": {
+      "executed": 250,
+      "cached": 0,
+      "unaffected": 0,
+      "required": 0
+     },
+     "forcedAll": [
+      "shared-input-changed: package-lock.json (lockfile)"
+     ],
+     "timing": {
+      "preflightMs": 43,
+      "collectionMs": 18277,
+      "executionMs": 111003,
+      "wallMs": 134545,
+      "otherMs": 5222
+     },
+     "gateOpen": true
+    },
+    "runner-update": {
+     "changed": [],
+     "index": {
+      "status": 0,
+      "wallMs": 182,
+      "cpuS": 0.13,
+      "loadBefore": 24.1,
+      "samples": 1,
+      "processesSeen": 2,
+      "processesPeak": 2,
+      "treeRssPeakMB": 45,
+      "diskReadMB": 0.4,
+      "diskWrittenMB": 0
+     },
+     "run": {
+      "status": 0,
+      "wallMs": 107267,
+      "cpuS": 72.81,
+      "loadBefore": 24.1,
+      "samples": 396,
+      "processesSeen": 388,
+      "processesPeak": 6,
+      "treeRssPeakMB": 344,
+      "diskReadMB": 5.2,
+      "diskWrittenMB": 25.4
+     },
+     "feedbackMs": 107449,
+     "verdict": "PASS",
+     "error": null,
+     "casesRun": 5000,
+     "files": {
+      "executed": 250,
+      "cached": 0,
+      "unaffected": 0,
+      "required": 0
+     },
+     "forcedAll": null,
+     "timing": {
+      "preflightMs": 30,
+      "collectionMs": 700,
+      "executionMs": 103084,
+      "wallMs": 107080,
+      "otherMs": 3266
+     },
+     "gateOpen": true
+    },
+    "plain-vitest-again": {
+     "run": {
+      "status": 0,
+      "wallMs": 13527,
+      "cpuS": 53.72,
+      "loadBefore": 16.3,
+      "samples": 50,
+      "processesSeen": 260,
+      "processesPeak": 13,
+      "treeRssPeakMB": 896,
+      "diskReadMB": 0,
+      "diskWrittenMB": 5.7
+     }
+    }
+   }
+  }
+ ]
+}
