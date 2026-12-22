@@ -7376,6 +7376,17 @@ function recordLegacyKey(item) {
   return null;
 }
 
+// The project summary replaces a record only when it really says the same thing. Approved rules are kept
+// in fields the summary does not show, so hiding every record of the project lost them all.
+const plainWords = (text) => String(text ?? '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+function hasLegacyTwin(item, legacyById) {
+  const legacy = legacyById.get(recordLegacyKey(item));
+  if (!legacy) return false;
+  if (legacy.type !== 'project') return true;
+  const shown = plainWords(buildMemorySegments(legacy).map((segment) => segment.text ?? '').join(' '));
+  return ` ${shown} `.includes(` ${plainWords(item.record.text)} `);
+}
+
 async function listMemoryItems(rootDir, { config, projectId } = {}) {
   const runtimeRoot = path.join(rootDir, '.ukit', 'storage', 'memory');
   const userMemory = (await readJson(path.join(runtimeRoot, 'user.json'), null)) ?? { preferences: {}, rules: [] };
@@ -7527,8 +7538,8 @@ async function buildPreviousContextSnapshot({ rootDir = process.cwd(), routingCo
   // v2/legacy dedup: collect the legacy-lane ids first, then drop any record
   // whose logical twin (meta.legacyId → session:<id>, project_id →
   // project:<id>) is present — the legacy item carries the richer summary.
-  const legacyIds = new Set(
-    items.filter((item) => item.type !== 'record').map((item) => item.id),
+  const legacyById = new Map(
+    items.filter((item) => item.type !== 'record').map((item) => [item.id, item]),
   );
   const eligibleCtx = { projectId: binding.projectId, projectAliases: binding.aliases, includeUser: false };
   const eligibleItems = items
@@ -7538,8 +7549,7 @@ async function buildPreviousContextSnapshot({ rootDir = process.cwd(), routingCo
         // Policy-owned eligibility (M01-05): repo-bound records require
         // project_id === resolved id; null project_id denied by default.
         if (!memoryRecordEligible(item.record, eligibleCtx).ok) return false;
-        const legacyKey = recordLegacyKey(item);
-        return !(legacyKey && legacyIds.has(legacyKey));
+        return !hasLegacyTwin(item, legacyById);
       }
       if (item.type === 'project' || item.type === 'session') {
         return matchesProjectBinding(item, binding);
