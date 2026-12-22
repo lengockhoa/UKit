@@ -267,6 +267,9 @@ export function extractRequirements(text) {
   }
 }
 
+// "Also change b.js to …" adds work: only an explicit replacement cue may retire the earlier request then.
+const ADDITIVE = /^(?:(?:and|va)\s+)?(?:also|additionally|in addition|dong thoi|ngoai ra|them nua)\b/;
+const REPLACES = /\b(?:instead of|no longer|rather than|replaced?|thay vi|khong con)\b/;
 const SUPERSEDE_MIN = 0.4;
 const AMBIGUOUS_MIN = 0.15;
 const MAX_TIE_TARGETS = 5;
@@ -293,7 +296,8 @@ export function classifyPrompt({ text, requirements = [], origin = 'user' } = {}
 
     if (allQuestions || (!kinds.length && RE.question.test(f))) return mk('question', [], 1, 'question-no-imperative');
 
-    if (RE.supersede.test(f) && best && best.score >= AMBIGUOUS_MIN) {
+    const supersedes = RE.supersede.test(f) && (REPLACES.test(f) || !ADDITIVE.test(f.trim()));
+    if (supersedes && best && best.score >= AMBIGUOUS_MIN) {
       const second = ranked[1];
       const tie = second && best.score - second.score < 0.05;
       if (best.score >= SUPERSEDE_MIN && !tie) return mk('supersedes', [best.id], best.score, 'supersede-cue+overlap');
