@@ -499,7 +499,10 @@
     "r484": "test:tests/trace/b48/l3-playbook-live.test.js#V5-06:282",
     "r485": "doc:docs/release/evidence/v5-b48-l3-playbook-live.json",
     "r486": "test:tests/trace/b48/l3-playbook-live.test.js#V5-06:284",
-    "r487": "test:tests/trace/b48/l3-playbook-live.test.js#V5-06:286"
+    "r487": "test:tests/trace/b48/l3-playbook-live.test.js#V5-06:286",
+    "r488": "test:tests/trace/b48/l3-baseline.test.js#V5-06:412",
+    "r489": "doc:docs/release/evidence/v5-b48-l3-baseline.json",
+    "r490": "test:tests/trace/b48/l3-baseline-record.test.js#V5-06:260"
   },
   "requirements": [
     {"id":"001","textSha":"7c1cd5ff5f0dc2b2","status":"done","evidence":["r375","r376","r377","r224"],"gap":""},
@@ -761,7 +764,7 @@
     {"id":"257","textSha":"6aaf38bdece522cd","status":"done","evidence":["r462","r440","r376","r202","r204"],"gap":""},
     {"id":"258","textSha":"3df24cd3ec0fef0e","status":"done","evidence":["r463","r440","r376"],"gap":""},
     {"id":"259","textSha":"0e8869e79de3c07f","status":"done","evidence":["r464","r440","r376"],"gap":""},
-    {"id":"260","textSha":"d50e685e8404f959","status":"partial","evidence":[],"gap":"The recorded times compare routed work cases, not catalog or source ownership by itself. Needs a measured catalog load on the two versions, or a reviewer ruling that no effect is reported."},
+    {"id":"260","textSha":"d50e685e8404f959","status":"done","evidence":["r490","r489"],"gap":""},
     {"id":"261","textSha":"9e19fdca2a87b1d8","status":"done","evidence":["r202","r204","r205"],"gap":""},
     {"id":"262","textSha":"23537fec604b4a75","status":"done","evidence":["r145"],"gap":""},
     {"id":"263","textSha":"4f5970346442e4df","status":"done","evidence":["r146"],"gap":""},
@@ -913,7 +916,7 @@
     {"id":"409","textSha":"21c1d48322426514","status":"done","evidence":["r365","r341","r342","r343","r202","r204"],"gap":""},
     {"id":"410","textSha":"6efeb82b1851ff83","status":"done","evidence":["r366","r341","r342","r343"],"gap":""},
     {"id":"411","textSha":"bfa9443811b9065a","status":"done","evidence":["r367","r341","r342","r343"],"gap":""},
-    {"id":"412","textSha":"17e2972f34244a20","status":"partial","evidence":[],"gap":"No time or resource effect of permission or policy handling was measured apart from the whole session. Needs a comparison of the same command with and without the policy step."},
+    {"id":"412","textSha":"17e2972f34244a20","status":"done","evidence":["r488","r489"],"gap":""},
     {"id":"413","textSha":"0afa84de80428c44","status":"done","evidence":["r368","r341","r342","r343"],"gap":""},
     {"id":"414","textSha":"24504cec30703730","status":"done","evidence":["r369","r341","r342","r343"],"gap":""},
     {"id":"415","textSha":"65fd43740bb50cd7","status":"done","evidence":["r370","r341","r342","r343"],"gap":""},

@@ -334,7 +334,9 @@ async function runPlan({ projectRoot, missionId, args, log, fail, plan, safe, se
     const r = plan.reconcile(st, opts);
     if (!r.mismatches.length) log('[UKit] mission plan: reconciled, no mismatch.');
     for (let i = 0; i < r.mismatches.length; i += 1) log(safe(`[UKit] mission plan mismatch: ${r.mismatches[i]} -> ${r.actions[i] || ''}`));
-    if (opts.version) log(`[UKit] mission plan publish: ${plan.publishDecision(st, opts).decision}`);
+    // Results bound to another candidate are reconciled first: "eligible" would be read as a decision for the asked one.
+    const other = typeof opts.candidate === 'string' && st?.candidate?.id && st.candidate.id !== opts.candidate;
+    if (opts.version) log(`[UKit] mission plan publish: ${((d) => (other && d === 'eligible' ? 'not-eligible (evidence belongs to another candidate)' : d))(plan.publishDecision(st, opts).decision)}`);
     return;
   }
   fail(`unknown plan subcommand: ${sub}`);
