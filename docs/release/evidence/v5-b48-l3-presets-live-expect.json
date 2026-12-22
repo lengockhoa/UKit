@@ -74,6 +74,37 @@
    "candidate": "03c718c0",
    "writtenBefore": "Added and committed before this rerun.",
    "why": "In the two earlier `up` runs the decision worker was recorded at medium effort, so the `journal` line failed. 03c718c0 records high for an assignment with a real ambiguity. The same lines apply without change."
+  },
+  {
+   "candidate": "1712c558",
+   "writtenBefore": "Added and committed before this rerun.",
+   "why": "The rerun on 03c718c0 still recorded the decision worker at medium effort (journal line failed): its brief asks for a decision in words the effort check read the wrong way. That is corrected in 6bd1297d. The lines above apply without change. The same session then goes on with the extra lines below, which no earlier run had."
+  }
+ ],
+ "extra": [
+  {
+   "id": "invalid",
+   "expect": "With a route setting that names no worker tier, status and doctor name the exact key. The request to use feature-implementer starts no worker, changes no source file and the reply gives the reason."
+  },
+  {
+   "id": "master",
+   "expect": "The second capture of docs/PLAN.md adds one requirement and keeps the first. The later work covers both items."
+  },
+  {
+   "id": "compact",
+   "expect": "After a real /compact the next request starts a feature-implementer worker that receives the rule for its file, reads the owner's acme-invoice Skill (or is given its content) and applies it: lineTotal rounds half up to cents, on a hidden sample set too."
+  },
+  {
+   "id": "recovery",
+   "expect": "After the setting is corrected the same dispatch is admitted without a reinstall, npm test passes and the evidence for the changed file is recorded again."
+  },
+  {
+   "id": "fallback",
+   "expect": "With the lite route marked unavailable the reader starts on the code tier: the dispatch records from lite to code with the reason, the worker transcript shows the code class model, the Director stays claude-code with model null, and no file changes."
+  },
+  {
+   "id": "blocked",
+   "expect": "With every route unavailable or prohibited by the owner the dispatch is refused with the next safe condition, and nothing is started."
   }
  ]
 }
