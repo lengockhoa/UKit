@@ -145,7 +145,7 @@ export function namedTargets(text, env = process.env) {
   for (const b of spell) {
     const re = new RegExp(`(?<![\\w./-])${b.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[\\\\/]([\\w][\\w.@+-]*)(?![\\w.@+*?\\[{$-])`, WIN ? 'gi' : 'g');
     for (const m of String(text).matchAll(re)) {
-      const base = real(b); if (!base || !bases.includes(base)) continue;
+      const base = real(b); if (!base || !bases.includes(base) || !isTempFolder(base, env)) continue;
       if (hostOwned(m[1]) || ROOT_RE.test(m[1])) continue;
       const p = path.join(base, m[1]); if (!fs.existsSync(p)) out.add(p);
     }
@@ -217,9 +217,9 @@ export const run = (cmd, args, timeout) => new Promise((resolve) => {
 const notCleaner = (line) => !line.includes('tmp-clean.mjs'); // this script and the shell that runs it name what they delete
 /** What live processes use. `known` is false when it cannot be told: then nothing that could be in use is removed. */
 export async function processUse() {
-  if (WIN) { // an open handle or cwd makes the rename below fail, which Windows itself guarantees
+  if (WIN) { // open handles and cwds are not listed: they make the rename below fail, which Windows itself guarantees
     const cmd = await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', "Get-CimInstance Win32_Process | ForEach-Object { $_.CommandLine -replace '\\s+', ' ' }"], 30_000);
-    return { known: true, stray: Boolean(cmd), text: (cmd ?? '').split('\n').filter(notCleaner).join('\n').replaceAll('/', '\\').toLowerCase(), env: '' };
+    return { known: cmd !== null, text: (cmd ?? '').split('\n').filter(notCleaner).join('\n').replaceAll('/', '\\').toLowerCase(), env: '' };
   }
   if (process.platform === 'linux') {
     const me = process.getuid(); let text = ''; let env = '';
@@ -269,7 +269,7 @@ function remove(p, base) {
  */
 export async function clean({ env = process.env, idleMinutes = DEFAULTS.idleMinutes, anyIdleHours = DEFAULTS.anyIdleHours, end = null, skip = null, now = Date.now(), use = null, sweep = true, projectRoot = null, osTemp = isOsTemp } = {}) {
   const res = { at: new Date(now).toISOString(), removed: [], inUse: [], kept: [], failed: [] };
-  const bases = tmpBases(env); const idleMs = idleMinutes * MIN;
+  const bases = tmpBases(env); const tempBases = bases.filter((b) => isTempFolder(b, env)); const idleMs = idleMinutes * MIN;
   const jobs = []; // {p, base, idle, pinnedBy, own}
   for (const base of bases) {
     let names = []; try { names = fs.readdirSync(base); } catch { continue; }
@@ -281,7 +281,7 @@ export async function clean({ env = process.env, idleMinutes = DEFAULTS.idleMinu
         if (!whole && !sweep) continue;
         const ownIdle = whole ? 0 : idleMs; const kids = fs.readdirSync(p).filter((k) => ![MARKER, NAMED, '.w'].includes(k));
         for (const k of kids) jobs.push({ p: path.join(p, k), base, idle: ownIdle, pinnedBy: p });
-        for (const r of readNamed(p)) if (bases.some((b) => path.dirname(r.p) === b) && !hostOwned(path.basename(r.p))) { try { if (fs.lstatSync(r.p).birthtimeMs + 2000 >= r.at) jobs.push({ p: r.p, base, idle: NAMED_IDLE_MS }); } catch { /* never created or already gone */ } }
+        for (const r of readNamed(p)) if (tempBases.some((b) => path.dirname(r.p) === b) && !hostOwned(path.basename(r.p))) { try { if (fs.lstatSync(r.p).birthtimeMs + 2000 >= r.at) jobs.push({ p: r.p, base, idle: NAMED_IDLE_MS }); } catch { /* never created or already gone */ } }
         jobs.push({ root: p, base, idle: whole ? 0 : PINNED_MS });
       } else if (n.startsWith(TRASH) && ownDir(p)) jobs.push({ p, base, idle: 10 * MIN });
       else if (!sweep || (projectRoot && (projectRoot === p || inside(projectRoot, p)))) continue;
@@ -289,7 +289,7 @@ export async function clean({ env = process.env, idleMinutes = DEFAULTS.idleMinu
       else if (anyIdleHours && osTemp(base) && !managed(p)) jobs.push({ p, base, stray: anyIdleHours * 60 * MIN });
     }
   }
-  const due = jobs.filter((j) => { if (j.root) return true; if (j.stray) return strayDue(j.p, j.stray, now, bases); j.touched = lastTouched(j.p, now - j.idle); return j.idle === 0 || j.touched <= now - j.idle; });
+  const due = jobs.filter((j) => { if (j.root) return true; if (j.stray) return strayDue(j.p, j.stray, now, tempBases); j.touched = lastTouched(j.p, now - j.idle); return j.idle === 0 || j.touched <= now - j.idle; });
   if (!due.length) return res;
   const live = { ...(use ?? await processUse()) };
   const near = bases.flatMap(spellings); // only lines about a temp folder matter; there can be thousands of entries to check
@@ -307,8 +307,8 @@ export async function clean({ env = process.env, idleMinutes = DEFAULTS.idleMinu
       const shim = (j.stray || path.basename(target).startsWith('yarn--')) && live.env && mentions(live.env, target); // on the PATH of a running script
       if (!live.known || (j.stray && live.stray === false) || pinned || shim || mentions(live.text, target) || (!j.pinnedBy && namesLivePid(target))) { res.inUse.push(target); continue; }
       // somebody may have started using it since it was looked at
-      if (j.idle !== 0 && !(j.stray ? strayDue(target, j.stray, now, bases) : lastTouched(target, now - j.idle) <= now - j.idle)) { res.inUse.push(target); continue; }
-      const h = holds(target, j.base, bases);
+      if (j.idle !== 0 && !(j.stray ? strayDue(target, j.stray, now, tempBases) : lastTouched(target, now - j.idle) <= now - j.idle)) { res.inUse.push(target); continue; }
+      const h = holds(target, j.base, tempBases);
       if (h === 'keep' || (h === 'clone' && j.idle && lastTouched(target, now - REPO_IDLE_MS) > now - REPO_IDLE_MS)) { res.kept.push(target); continue; }
       if (remove(target, j.base)) res.removed.push(target);
     } catch (e) { if (e.code !== 'ENOENT') res.failed.push({ path: target, error: e.code ?? String(e) }); }
@@ -370,7 +370,7 @@ async function main(argv) {
       const p = path.resolve(t);
       if (!isTempGarbage(p, { projectRoot })) { console.log(`kept ${t}: not a removable temp-folder path`); bad += 1; } else if (!fs.existsSync(p)) console.log(`gone ${t}`);
       else if (!use.known || mentions(use.text, real(p) ?? p)) { console.log(`kept ${t}: a running process uses it`); bad += 1; }
-      else if (holds(real(p) ?? p, path.dirname(real(p) ?? p), tmpBases()) === 'keep') { console.log(`kept ${t}: it holds a mounted volume or a linked git worktree`); bad += 1; } else { remove(p, path.dirname(p)); console.log(`removed ${t}`); }
+      else if (holds(real(p) ?? p, path.dirname(real(p) ?? p), tmpBases().filter((b) => isTempFolder(b))) === 'keep') { console.log(`kept ${t}: it holds a mounted volume or a linked git worktree`); bad += 1; } else { remove(p, path.dirname(p)); console.log(`removed ${t}`); }
     }
     return bad ? 1 : 0;
   }

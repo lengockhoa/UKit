@@ -262,7 +262,7 @@ async function evaluate({ command, projectRoot, env, deadlineMs, signal }) {
     // "$TMPDIR/x", "$TMPDIR"/x and $TMPDIR/x are the same word (single quotes would keep the name literal).
     const v = /^(?:"(\$TMPDIR|\$\{TMPDIR\})(\/[^"'$`\\\s]+)"|"(\$TMPDIR|\$\{TMPDIR\})"(\/[^"'$`\\\s]+)|(\$TMPDIR|\$\{TMPDIR\})(\/[^"'$`\\\s]+))$/.exec(word);
     const q = /^(["'])([^"'$`\s]+)\1$/.exec(word);
-    if (v && (!varStable || atRoot((v[2] ?? v[4] ?? v[6]).split('/')[1] ?? ''))) return false;
+    if (v && (!varStable || atRoot((v[2] ?? v[4] ?? v[6]).split('/').find(Boolean) ?? ''))) return false;
     let t = v ? (v[1] ?? v[3] ?? v[5]) + (v[2] ?? v[4] ?? v[6]) : q ? q[2] : word;
     if (t.length > 1) t = t.replace(/\/+$/, '');
     if (!v && t.includes('$')) return false;

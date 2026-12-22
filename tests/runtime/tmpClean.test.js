@@ -107,6 +107,10 @@ describe('what is cleaned', () => {
     const root = tmp.ensureRoot('me', e); expect(tmp.isTempGarbage(path.join(root, 'x'), { env: e })).toBe(true); await tmp.clean({ env: e, use: FREE, end: 'me', now: Date.now() + 400 * 24 * 60 * MIN });
     expect([fs.existsSync(path.join(homeish, 'ukit-app/src')), fs.existsSync(root)]).toEqual([true, false]);
     expect(tmp.isTempGarbage(path.join(homeish, 'ukit-app'), { env: e })).toBe(false);
+    expect(tmp.namedTargets(`mkdir ${homeish.replaceAll('\\', '/')}/experiment`, e)).toEqual([]); // and names chosen there are not recorded, nor honoured from an older record
+    const again = tmp.ensureRoot('me', e); const made = path.join(homeish, 'experiment'); tmp.recordNamed('me', [made], e); fs.mkdirSync(made);
+    fs.mkdirSync(path.join(homeish, 'repo/.git/worktrees/w'), { recursive: true }); fs.mkdirSync(path.join(again, 'w')); fs.writeFileSync(path.join(again, 'w/.git'), `gitdir: ${path.join(homeish, 'repo/.git/worktrees/w')}\n`);
+    await tmp.clean({ env: e, use: FREE, end: 'me', now: Date.now() + 25 * 60 * MIN }); expect([fs.existsSync(made), fs.existsSync(path.join(again, 'w'))]).toEqual([true, true]);
     for (const n of ['Templates', 'attempts', 'contemporary']) expect(tmp.isTempFolder(path.join(box, n)), n).toBe(false);
   });
   it('a linked worktree of an outside repository survives in a session root and under a UKit name; a clone waits 10 days', async () => {
@@ -189,7 +193,7 @@ describe('the guard lets temp garbage go', () => {
   });
   it('refuses $TMPDIR once the command may have emptied or changed it, and always when an empty one would hit a system folder', async () => {
     const top = fs.readdirSync('/').find((n) => /^[A-Za-z]{3,}$/.test(n));
-    for (const c of [`unset TMPDIR; rm -rf $TMPDIR/${top}`, `unset TMPDIR && rm -rf "$TMPDIR/probe-1"`, `rm -rf $TMPDIR/${top}`, `rm -rf "$TMPDIR"/${top.slice(0, 3)}*`, 'read TMPDIR; rm -rf $TMPDIR/probe-1', 'TMPDIR+=/x; rm -rf $TMPDIR/probe-1', 'export -n TMPDIR; rm -rf $TMPDIR/probe-1', 'source ./e; rm -rf $TMPDIR/probe-1', '. ./e && rm -rf $TMPDIR/probe-1', "eval \"$X\"; rm -rf ${TMPDIR}/probe-1", "sudo sh -c 'rm -rf $TMPDIR/probe-1'"]) expect(await verdict(c), c).toBe('deny');
+    for (const c of [`unset TMPDIR; rm -rf $TMPDIR/${top}`, `unset TMPDIR && rm -rf "$TMPDIR/probe-1"`, `rm -rf $TMPDIR/${top}`, `rm -rf $TMPDIR//${top}`, `rm -rf "$TMPDIR"///${top}`, `rm -rf "$TMPDIR"/${top.slice(0, 3)}*`, 'read TMPDIR; rm -rf $TMPDIR/probe-1', 'TMPDIR+=/x; rm -rf $TMPDIR/probe-1', 'export -n TMPDIR; rm -rf $TMPDIR/probe-1', 'source ./e; rm -rf $TMPDIR/probe-1', '. ./e && rm -rf $TMPDIR/probe-1', "eval \"$X\"; rm -rf ${TMPDIR}/probe-1", "sudo sh -c 'rm -rf $TMPDIR/probe-1'"]) expect(await verdict(c), c).toBe('deny');
   });
   it('refuses a project that itself lives in the temp folder, and a linked parent', async () => {
     const p = path.join(base, 'proj'); fs.mkdirSync(path.join(p, 'src'), { recursive: true });
