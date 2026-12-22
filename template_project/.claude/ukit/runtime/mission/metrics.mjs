@@ -19,6 +19,7 @@
 //                       an earlier AC+kind at the same task revision with a different ref. A dispatch the scheduler refused
 //                       (over-cap, heavy-cap, file-conflict, owner-stop, route-blocked) never ran: it is neither a duplicate
 //                       nor makes its retry one, and it neither ends nor splits an idle span.
+import os from 'node:os';
 import crypto from 'node:crypto';
 import path from 'node:path';
 import { listPrompts } from './journal.mjs';
@@ -142,6 +143,9 @@ export function continuationEfficiency({ projectRoot, missionId } = {}) {
   return out;
 }
 
+// Where and how a run was measured. A replay (`--replay`) is a repeated script, not work observed live.
+export const measuredOn = (replay) => ({ observation: replay ? 'replay' : 'live', host: { os: `${process.platform}-${process.arch}`, cpus: os.cpus().length, memMb: Math.round(os.totalmem() / 1048576), node: process.version } });
+
 // Deterministic comparison of two continuationEfficiency results (baseline `a`, candidate `b`). Only recorded fields are
 // diffed; a side that lacks a value (null) yields delta null, never an estimate. delta = b - a (negative = candidate lower).
 const dl = (x, y) => (Number.isFinite(x) && Number.isFinite(y) ? y - x : null);
@@ -158,6 +162,7 @@ export function compareEfficiency(a, b) {
   if (!wa || !wb) caveats.push('workload-unrecorded');
   else if (wa !== wb) caveats.push('workload-differs');
   if (A.closed !== B.closed) caveats.push('acceptance-differs');
+  for (const k of ['host', 'observation']) if ((a?.[k] || b?.[k]) && JSON.stringify(a?.[k]) !== JSON.stringify(b?.[k])) caveats.push(`${k}-${a?.[k] && b?.[k] ? 'differs' : 'unrecorded'}`);
   const comparable = caveats.length === 0;
-  return { baseline: { missionId: a?.missionId ?? null, workload: a?.workload ?? null, ...A }, candidate: { missionId: b?.missionId ?? null, workload: b?.workload ?? null, ...B }, delta, comparable, caveats };
+  return { baseline: { missionId: a?.missionId ?? null, workload: a?.workload ?? null, observation: a?.observation, host: a?.host, ...A }, candidate: { missionId: b?.missionId ?? null, workload: b?.workload ?? null, observation: b?.observation, host: b?.host, ...B }, delta, comparable, caveats };
 }
