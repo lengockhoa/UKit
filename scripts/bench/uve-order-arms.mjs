@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Ranking and scheduling measured on the SHIPPED engine with real planted faults in a generated project (uve-scale-shipped).
-//   node scripts/bench/uve-order-arms.mjs [--cases 1200] [--faults 12] [--max-share 0.25] [--arms-only | --rank-only] --out <file.json>
+//   node scripts/bench/uve-order-arms.mjs [--cases 1200] [--faults 12] [--max-share 0.25] [--arms-only | --rank-only | --totals-only] --out <file.json>
 // ranking:    six orders of the same required files (shipped `rank` for short/dep/hist/combined); each order is really executed, one
 //             fresh vitest process per file, until the first failure. Faults are replayed in time: hist/combined only ever see the
 //             failures of EARLIER faults.
@@ -114,6 +114,21 @@ export async function rankingBench(p, { limit = 12, maxShare = 1, log = () => {}
   return { suiteFiles: p.universe.length, baselineRunMs: base.cost.wallMs, faults: out, skipped, summary: summarizeRanking(out, p.universe.length) };
 }
 
+/** One narrow regression, every order executed to the END: what an order costs in total, not only until the first failure. */
+export async function totalsBench(p, { log = () => {} } = {}) {
+  await p.cli(['run', '--batch-files', '1']); const history = JSON.parse(fs.readFileSync(path.join(p.dir, '.ukit/storage/test-batches/history.json'), 'utf8'));
+  const f = p.faults(48).reverse().find((x) => /contract/.test(x.file)); const abs = path.join(p.dir, f.file); const orig = fs.readFileSync(abs, 'utf8'); const arms = {};
+  try {
+    fs.writeFileSync(abs, f.text); const o = ordersFor({ universe: p.universe, items: p.items, changed: f.file, history, failures: {}, now: DAY, seed: 8 });
+    for (const [name, order] of Object.entries(o.orders)) {
+      const t0 = performance.now(); let cpu = 0; let rss = 0; const failing = [];
+      for (const file of order) { const r = await observe(p.dir, p.env, [VITEST, 'run', file, '--no-file-parallelism']); cpu += r.cost.cpuS ?? 0; rss = Math.max(rss, r.cost.peakTreeRssMb); if (r.status !== 0) failing.push(file); }
+      arms[name] = { filesRun: order.length, wallMs: Math.round(performance.now() - t0), cpuS: r2(cpu), peakTreeRssMb: rss, failing: failing.sort() }; log(`${name} total ${arms[name].wallMs} ms, ${arms[name].cpuS} cpu s`);
+    }
+    return { fault: { file: f.file, line: f.line }, suiteFiles: p.universe.length, rankOverheadMs: o.overheadMs, arms };
+  } finally { fs.writeFileSync(abs, orig); }
+}
+
 /** Means per order, per half of the timeline (stability), and calibration of the combined score against what really failed. */
 export function summarizeRanking(faults, files) {
   const names = Object.keys(faults[0]?.arms ?? {}); const half = Math.ceil(faults.length / 2);
@@ -168,9 +183,10 @@ async function main() {
   const out = { schema: 1, date: new Date().toISOString().slice(0, 10), commit: spawnSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).stdout.trim(), command: `node scripts/bench/uve-order-arms.mjs ${process.argv.slice(2).filter((a, i, l) => a !== '--out' && l[i - 1] !== '--out').join(' ')}`, node: process.version, platform: `${process.platform}-${process.arch}`, cores: os.cpus().length, ramGB: Math.round(os.totalmem() / 2 ** 30), note: 'shared machine', loadAvgStart: load() };
   try {
     const p = await prepare(path.join(tmp, 'p'), Number(arg('--cases', '1200')));
+    if (process.argv.includes('--totals-only')) { out.totals = await totalsBench(p, { log }); return; }
     if (!process.argv.includes('--rank-only')) { out.scheduling = await schedulingBench(p, { log }); fs.writeFileSync(outFile, `${JSON.stringify(out, null, 1)}\n`); }
     if (!process.argv.includes('--arms-only')) out.ranking = await rankingBench(p, { limit: Number(arg('--faults', '12')), maxShare: Number(arg('--max-share', '1')), log });
     out.loadAvgEnd = load(); fs.writeFileSync(outFile, `${JSON.stringify(out, null, 1)}\n`);
-  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+  } finally { if (out.totals) { out.loadAvgEnd = load(); fs.writeFileSync(outFile, `${JSON.stringify(out, null, 1)}\n`); } fs.rmSync(tmp, { recursive: true, force: true }); }
 }
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main();
