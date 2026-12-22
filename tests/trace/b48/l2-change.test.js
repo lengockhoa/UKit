@@ -54,8 +54,9 @@ describe('UVE part 2: structure of a change', () => {
     expect(quiet).not.toContain('Structural changes');
   });
   it('UVE-P2:L050 adds the tests the project declares mandatory although the change cannot reach them', () => {
-    // deps.test.js imports package.json, which the native proof does not cover: it is required on every change
-    expect(required(policy)).toEqual(['tests/colour.test.js', 'tests/deps.test.js', 'tests/permission.test.js', 'tests/sanitize.test.js']);
+    // the test of the changed file and the two mandatory ones; deps.test.js reads package.json, whose change selects everything
+    expect(required(policy)).toEqual(['tests/colour.test.js', 'tests/permission.test.js', 'tests/sanitize.test.js']);
+    expect(policy.files['tests/deps.test.js'].status).toBe('unaffected');
     expect(policy.files['tests/permission.test.js'].reasons[0]).toBe('mandatory by project policy tests/perm*.test.js (was unaffected)');
     expect(policyText).toContain('Mandatory by project policy: 2 test(s) added');
     expect(policyText).toContain('mandatory pattern "tests/smoke/**" matches no test');

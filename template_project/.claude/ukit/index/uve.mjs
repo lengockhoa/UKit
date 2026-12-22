@@ -153,7 +153,34 @@ export function buildGraph(root, index) {
     return r;
   };
   const mapped = new Set((index.testsMap ?? []).flatMap((m) => m.tests ?? [])); // tied to their sources by the tests map
-  return { fwd, rev, unresolved, nodes, known, reader, mapped };
+  const graph = { fwd, rev, unresolved, nodes, known, reader, mapped };
+  let support = null;
+  Object.defineProperty(graph, 'support', { enumerable: false, get: () => (support ??= runnerSupport(root, graph, resolve)) });
+  return graph;
+}
+
+// Files the test runner loads by itself: its configuration, the plugins and setup files that names, and what those import.
+// No test imports them, so no edge leads from a test to them, yet every test runs under them.
+const RUNNER_CONFIG = /(^|\/)((vitest|vite|jest|playwright|babel|ava)\.(config|workspace|setup)\b[^/]*|\.(mocharc|babelrc|swcrc)[^/]*|conftest\.py)$/;
+function runnerSupport(root, graph, resolve) {
+  let top = [];
+  try { top = fs.readdirSync(root); } catch { /* unreadable root: only the indexed files */ }
+  const seen = new Set([...graph.known, ...graph.nodes, ...top].filter((f) => RUNNER_CONFIG.test(f)));
+  const named = (from, text) => {
+    for (const m of text.matchAll(/(['"`])((?:<rootDir>\/)?[\w@.][\w@./-]*)\1/g)) {
+      const spec = m[2].replace('<rootDir>/', '');
+      if (!/[./]/.test(spec.replace(/^\.+\//, '/'))) continue; // a plain word is not a path
+      const hit = resolve(from, spec) ?? resolve('package.json', spec);
+      if (hit && !/\.(test|spec)\./.test(hit) && !/^package\.json$/.test(hit)) seen.add(hit);
+    }
+  };
+  const pkg = readJson(path.join(root, 'package.json'));
+  for (const k of ['vitest', 'jest', 'mocha', 'ava', 'babel']) if (pkg?.[k]) named('package.json', JSON.stringify(pkg[k]));
+  for (const f of seen) { // grows while it is walked
+    for (const n of graph.fwd.get(f) ?? []) seen.add(n);
+    if (/\.([cm]?[jt]s|json|ya?ml)$|rc$/.test(f)) named(f, readText(path.join(root, f)) ?? '');
+  }
+  return seen;
 }
 
 export function forwardClosure(graph, start) {
@@ -261,6 +288,11 @@ export function evidenceKey(testFile, graph, hasher, shared) {
   if (!closure.has(testFile)) hashes.push(['', hasher.file(testFile) ?? '']);
   const own = hasher.file(testFile);
   if (own == null) return null;
+  for (const n of graph.support ?? []) {
+    if (graph.unresolved.has(n)) return null;
+    hashes.push([`runner:${n}`, hasher.file(n) ?? 'absent']);
+    for (const f of graph.reader?.(n)?.reads ?? []) hashes.push([`runner-read:${f}`, hasher.file(f) ?? 'absent']);
+  }
   return sha256(canonical({ test: own, closure: hashes.sort((a, b) => (a[0] < b[0] ? -1 : 1)), shared }));
 }
 
@@ -739,6 +771,7 @@ export function buildPlan({ root, universe, changed, base = 'HEAD', head = null,
   for (const f of changed) {
     const trig = triggerFor(f);
     if (trig) return all(`shared-input-changed: ${f} (${trig})`);
+    if (graph.support.has(f)) return all(`shared-input-changed: ${f} (loaded by the test runner for every test)`);
     const exists = fs.existsSync(path.join(root, f));
     const incoming = graph.rev.get(f)?.size ?? 0;
     // A leaf test (nobody imports it) only affects itself: it needs no index freshness.
@@ -785,6 +818,10 @@ export function buildPlan({ root, universe, changed, base = 'HEAD', head = null,
   for (let i = 0; i < queue.length; i += 1) {
     for (const p of graph.rev.get(queue[i]) ?? []) if (!parent.has(p)) { parent.set(p, queue[i]); queue.push(p); }
   }
+  // A runner file that may load the change without naming it puts every test in doubt.
+  const viaRunner = [...graph.support].find((f) => parent.has(f));
+  if (viaRunner) return all(`shared-input-uncertain: the test runner loads ${viaRunner} for every test, and it may load the change`);
+  const runnerReads = [...graph.support].find((f) => graph.reader(f)?.opaque || hasNonLiteralLoad(text(f)));
   const chainOf = (f) => { const c = [f]; let cur = parent.get(f); while (cur != null) { c.push(cur); cur = parent.get(cur); } return c; };
 
   const shared = sharedInputs(root, hasher, runner);
@@ -804,6 +841,7 @@ export function buildPlan({ root, universe, changed, base = 'HEAD', head = null,
       if (nonClosure) { files[f] = { status: 'required', reasons: [`${why}; not cacheable: linked via non-import-closure seed (${seeds.get(nonClosure)})`], key }; continue; }
       const opaque = graph.mapped.has(f) ? null : [...forwardClosure(graph, f)].find((n) => graph.reader(n)?.opaque);
       if (opaque) { files[f] = { status: 'required', reasons: [`${why}; not cacheable: ${opaque} uses "${graph.reader(opaque).opaque}" on files its text does not name`], key }; continue; }
+      if (runnerReads) { files[f] = { status: 'required', reasons: [`${why}; not cacheable: the test runner loads ${runnerReads}, which can read files its text does not name`], key }; continue; }
       const ev = key ? readEvidence(root, key, { log: evidenceLog }) : { ok: false };
       files[f] = ev.ok ? { status: 'cached', reasons: [`valid evidence ${key.slice(0, 12)} (run ${ev.record.receipt.runId})`, why], key } : { status: 'required', reasons: [why], key };
       continue;
