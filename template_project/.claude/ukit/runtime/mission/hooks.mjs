@@ -377,11 +377,13 @@ async function applyRouteEscalation(projectRoot, payload, config, l) {
 // V5-05 (144/363): deterministic text cues. An assignment whose own text says the target is ambiguous
 // (or asks for an architecture/design decision) needs Tier 3 judgment; a defect that spans modules is
 // concrete complexity evidence; both raise effort to High, only ambiguity also raises the tier. Narrow phrases only.
-const AMBIGUITY_CUE_RE = /\b(?:ambiguous|ambiguity|underspecified|unclear\s+(?:which|what|whether|how|requirements?|scope)|not\s+(?:sure|clear)\s+(?:which|what|whether|how)|several\s+(?:possible\s+)?interpretations|architecture\s+(?:decision|trade-?off|choice))\b/i;
+const AMBIGUITY_CUE_RE = /\b(?:ambiguous|ambiguity|underspecified|unclear\s+(?:which|what|whether|how|requirements?|scope)|not\s+(?:sure|clear)\s+(?:which|what|whether|how)|several\s+(?:possible\s+)?interpretations|read\s+(?:in\s+)?(?:more\s+than\s+one|two|several|different)\s+ways?|(?:which|plausible|possible|competing)\s+(?:readings?|interpretations?)|architecture\s+(?:decision|trade-?off|choice))\b/i;
+// A brief that hands over a settled decision is not ambiguous, even when it quotes the text that was.
+const SETTLED_CUE_RE = /\b(?:already\s+(?:decided|settled)|do\s+not\s+(?:reopen|re-open|revisit)|don'?t\s+(?:reopen|re-open|revisit))\b/i;
 const CROSS_MODULE_CUE_RE = /\b(?:cross-?module|across\s+(?:\d+|two|three|several|multiple|many)?\s*modules|spans?\s+(?:\d+|two|three|several|multiple)\s+modules|between\s+(?:the\s+)?\w[\w./-]*\s+and\s+(?:the\s+)?\w[\w./-]*\s+modules)\b/i;
 export function assignmentDepthCues(text) {
   const t = String(text || '');
-  return { ambiguity: AMBIGUITY_CUE_RE.test(t), crossModule: CROSS_MODULE_CUE_RE.test(t) };
+  return { ambiguity: AMBIGUITY_CUE_RE.test(t) && !SETTLED_CUE_RE.test(t), crossModule: CROSS_MODULE_CUE_RE.test(t) };
 }
 async function baseAssignmentLane(projectRoot, text, requestedModel, config) {
   try {

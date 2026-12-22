@@ -29,6 +29,14 @@ describe('assignment depth cues', () => {
     expect(d.tier).toBe('code');
     expect(d.laneReason).toContain('cross-module');
   });
+  // V5-05 #163: the brief of a decision worker, as a live session wrote it, and the brief that applies the decision
+  it('a decision between readings is ambiguous, and applying the settled decision is not', async () => {
+    const c = await setup();
+    await pre(c, 'decide', 'Question: split(cents, shares) in src/refund.js floors every part, so odd cents are lost. docs/refund.md says the parts must add up to the refund, which can be read more than one way. Decide which reading is right, using data/ledger.json as the evidence.');
+    await pre(c, 'apply', 'Implement this already decided rule in src/refund.js (do not reopen it) and replace the ambiguous second sentence of docs/refund.md.');
+    expect(dispatchOf(c, 'decide')).toMatchObject({ effort: 'high', laneReason: 'depth: ambiguity' });
+    expect(dispatchOf(c, 'apply')).toMatchObject({ tier: 'code', effort: 'medium' });
+  });
   // V5-05 #363
   it('cue detection is narrow and does not fire on ordinary text', () => {
     expect(assignmentDepthCues('Rename a variable in one module')).toEqual({ ambiguity: false, crossModule: false });

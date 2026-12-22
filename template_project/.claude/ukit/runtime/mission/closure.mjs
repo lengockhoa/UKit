@@ -66,7 +66,7 @@ export async function closureCheck({ projectRoot, missionId, sessionKey = 'codex
             ]),
             mutations: (plan?.mutations || []).filter((m) => m.status === 'success'),
             planJobs: new Set([
-              ...evs.filter((e) => e.kind === 'job.start' && e.data?.jobId).map((e) => String(e.data.jobId)), // recorded jobs, plan or not
+              ...evs.filter((e) => e.kind === 'job.start' && e.data?.jobId).flatMap((e) => [String(e.data.jobId), String(e.data.hostId || e.data.jobId)]), // recorded jobs by either id, plan or not
               ...(plan?.jobs || []).map((j) => String(j.jobId || '')),
             ]),
           };

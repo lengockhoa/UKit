@@ -18,7 +18,7 @@ export const reader = (run) => {
   const steps = (label, by) => (at(label).steps || []).filter((s) => !by || s.by === by);
   return { at, all, text, steps, kinds: (k, label) => all.filter((e) => e.kind === k && (!label || e.phase === label)), idx: (label) => run.phases.findIndex((p) => p.label === label) };
 };
-export const hook = async (c, p) => { const r = await runHook({ projectRoot: c.projectRoot, payload: { session_id: c.sessionKey, cwd: c.projectRoot, ...p } }); return r; };
+export const hook = async (c, p) => { const r = await runHook({ projectRoot: c.projectRoot, deadlineMs: 20000, payload: { session_id: c.sessionKey, cwd: c.projectRoot, ...p } }); return r; };
 export const launch = (c, id, prompt, more = {}) => hook(c, { hook_event_name: 'PreToolUse', tool_name: 'Agent', tool_use_id: id, tool_input: { description: id, subagent_type: 'general-purpose', prompt, ...more } });
 export const finish = (c, id, text = 'done') => hook(c, { hook_event_name: 'PostToolUse', tool_name: 'Agent', tool_use_id: id, tool_input: {}, tool_response: { content: [{ type: 'text', text }] } });
 export const bg = (c, id, command = 'yarn test') => hook(c, { hook_event_name: 'PostToolUse', tool_name: 'Bash', tool_use_id: `t-${id}`, tool_input: { command, run_in_background: true }, tool_response: { stdout: '', backgroundTaskId: id } });

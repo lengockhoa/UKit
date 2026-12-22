@@ -117,7 +117,7 @@ async function originResolves(projectRoot, missionId, origin, store, planMod, wb
     try { jobs = planMod?.readPlan(projectRoot, missionId)?.jobs || []; } catch { /* unrecorded */ }
     const jid = String(origin.jobId);
     out.job = events.some((e) => e.kind === 'dispatch' && String(e.data?.toolUseId || '') === jid)
-      || events.some((e) => e.kind === 'job.start' && String(e.data?.jobId || '') === jid)
+      || events.some((e) => e.kind === 'job.start' && [e.data?.jobId, e.data?.hostId].some((x) => String(x || '') === jid)) // the host's own job id too
       || jobs.some((x) => String(x.jobId || '') === jid);
   }
   if (origin.worktree) {
@@ -954,7 +954,11 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
       const driftMod = await load(projectRoot, 'drift.mjs');
       const drift = driftMod ? driftMod.detectDrift(g).filter((f) => f.severity === 'warn') : [];
       log(`[UKit] mission ${missionId}: ${Object.keys(s.reqs).length} requirement(s), ${Object.keys(s.tasks).length} task(s), ${Object.keys(s.acs).length} AC(s)`);
-      log(`[UKit] mission complete: ${c.complete ? 'yes (all ACs verified)' : `no (unverified: ${c.missing.slice(0, 5).join(', ')})`}`);
+      // Verified criteria whose proven files changed since are not complete; close-check says the same.
+      const closureMod = c.complete ? await load(projectRoot, 'closure.mjs') : null;
+      const stale = closureMod ? (await closureMod.closureCheck({ projectRoot, missionId, sessionKey }))?.stale || [] : [];
+      const open = stale.length ? `no (stale evidence: ${stale.slice(0, 5).map((x) => `${x.id} ${safe((x.files || []).slice(0, 3).join(', '))}`.trim()).join('; ')})` : `no (unverified: ${c.missing.slice(0, 5).join(', ')})`;
+      log(`[UKit] mission complete: ${c.complete && !stale.length ? 'yes (all ACs verified)' : open}`);
       log(`[UKit] mission ready: ${g.readySet().slice(0, 3).map((t) => `${t.id} ${safe(t.title).slice(0, 60)}`).join('; ') || 'none'}`);
       const goalMod = await load(projectRoot, 'goal.mjs');
       const goalLine = goalMod ? goalMod.renderGoal(goalMod.goalStatus(projectRoot, missionId, sessionKey)) : '';
