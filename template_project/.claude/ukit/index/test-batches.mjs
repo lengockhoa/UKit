@@ -5,6 +5,7 @@
 //   node .claude/ukit/index/test-batches.mjs run    [opts]   run the FULL suite: sequential fresh-process batches
 //     run --learn-coverage   (vitest/jest) one file per batch + inspector coverage -> .ukit/storage/uve/coverage.json; the
 //                            `--changed` plan then promotes tests whose recorded run executed a changed file (add-only)
+//   node .claude/ukit/index/test-batches.mjs uve shadow      calibrate `--changed` once: planted faults in a private clone, selection vs. full suite
 //   node .claude/ukit/index/test-batches.mjs audit  [opts]   design-time audit: case budgets, fixture teardown, real paths
 //   node .claude/ukit/index/test-batches.mjs detect-leaks --file <test file> [opts]   in-process memory growth evidence
 //
@@ -20,6 +21,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { ADAPTERS, NODE_SAMPLER, PYTEST_PLUGIN, adapterManifest } from './test-batches-adapters.mjs';
@@ -72,7 +74,7 @@ const toPosix = (p) => String(p).split(path.sep).join('/').replace(/\\/g, '/');
 export function parseArgs(argv) {
   const out = { mode: 'run', framework: null, root: null, out: null, json: false, guard: [], changed: false, since: null,
     batchCases: null, batchFiles: null, workers: null, heavyMb: null, timeoutMs: null, file: null, python: null,
-    resourceWarnings: false, splitOversized: false, persistentWorkers: null, fixtureAffinity: null, explain: null, criticalFreeMb: null, focus: [], failFast: false, learnCoverage: false, extra: [], errors: [] };
+    resourceWarnings: false, splitOversized: false, persistentWorkers: null, fixtureAffinity: null, explain: null, criticalFreeMb: null, focus: [], failFast: false, learnCoverage: false, review: null, artifact: null, extra: [], errors: [] };
   const num = (flag, v) => { const n = Number(v); if (!Number.isFinite(n) || n <= 0) out.errors.push(`${flag} needs a positive number`); return n; };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
@@ -88,10 +90,14 @@ export function parseArgs(argv) {
       case '--changed': out.changed = true; break;
       case '--focus': out.focus.push(next()); break;
       case '--fail-fast': out.failFast = true; break;
+      case '--review': out.review = next(); break;
+      case '--artifact': out.artifact = next(); break;
       case '--learn-coverage': out.learnCoverage = true; break;
       case '--explain': out.explain = argv[i + 1] && !argv[i + 1].startsWith('--') ? next() : true; break;
       case '--since': out.since = next(); break;
       case 'gate': if (out.mode === 'uve') { out.uveSub = 'gate'; break; } out.errors.push(`unknown argument: ${a}`); break;
+      case 'shadow': if (out.mode === 'uve') { out.uveSub = 'shadow'; break; } out.errors.push(`unknown argument: ${a}`); break;
+      case '--limit': out.limit = Number(next()); break;
       case '--evaluate': out.evaluate = true; break;
       case '--batch-size': out.batchCases = num(a, next()); break;
       case '--batch-files': out.batchFiles = num(a, next()); break;
@@ -111,7 +117,7 @@ export function parseArgs(argv) {
     }
   }
   if (out.framework && !ADAPTERS[out.framework]) out.errors.push(`--framework must be one of: ${Object.keys(ADAPTERS).join(', ')}`);
-  if (out.mode === 'uve' && out.uveSub !== 'gate') out.errors.push('uve needs a subcommand: gate [--evaluate]');
+  if (out.mode === 'uve' && !['gate', 'shadow'].includes(out.uveSub)) out.errors.push('uve needs a subcommand: gate [--evaluate] | shadow [--limit <n>]');
   if (out.mode === 'detect-leaks' && !out.file) out.errors.push('detect-leaks needs --file <test file>');
   return out;
 }
@@ -942,6 +948,54 @@ export function pruneRuns(storage, keep = DEFAULTS.keepRuns) {
   return drop;
 }
 
+// Persistent discovery index: case ids per test file, reused only under the same evidence key (file + import closure +
+// runner config + lockfile + environment). It only sets which ids are EXPECTED; a run that reports a different set for a
+// file (tests generated from data no key covers) makes that file be collected again, so a stale entry never decides a verdict.
+const CASES_REL = path.join('.ukit', 'storage', 'uve', 'cases.json');
+export function openCaseIndex(root, keys) {
+  const file = path.join(root, CASES_REL);
+  let old = {};
+  try { const j = JSON.parse(fs.readFileSync(file, 'utf8')); if (j?.schema === 1 && j.files && typeof j.files === 'object') old = j.files; } catch { /* cold */ }
+  const next = {}; const reused = new Set();
+  const usable = (f) => { const e = old[f]; return Boolean(keys[f] && e?.key === keys[f] && Array.isArray(e.ids) && e.ids.length && e.ids.every((x) => typeof x === 'string' && x.startsWith(`${f} > `))); };
+  const learn = (files, tests) => { const by = new Map(files.map((f) => [f, []])); for (const t of tests) by.get(t.file)?.push(t.id); for (const [f, ids] of by) { delete next[f]; if (keys[f] && ids.length) next[f] = { key: keys[f], ids }; } };
+  const self = {
+    reused, collected: 0,
+    collect(files, list) {
+      const need = files.filter((f) => !usable(f));
+      const fresh = need.length ? list(need.length === files.length && files.length === Object.keys(keys).length ? null : need) : [];
+      if (!fresh) return null;
+      self.collected = need.length;
+      for (const f of files) if (usable(f)) { reused.add(f); next[f] = old[f]; }
+      learn(need, fresh);
+      const got = new Map(); for (const t of fresh) { if (!got.has(t.file)) got.set(t.file, []); got.get(t.file).push(t); }
+      return files.flatMap((f) => (reused.has(f) ? old[f].ids.map((id) => ({ id, file: f })) : got.get(f) ?? []));
+    },
+    /** Reused files whose run reported other cases than expected: ask the framework again and correct the inventory. */
+    correct(inventory, batchResults, list) {
+      if (!inventory.ids || !reused.size) return [];
+      const seen = new Map(); for (const b of batchResults) for (const r of b.results ?? []) { if (!seen.has(r.file)) seen.set(r.file, new Map()); seen.get(r.file).set(r.id, r.outcome); }
+      const wrong = [...reused].filter((f) => { const got = seen.get(f) ?? new Map(); const want = new Set(old[f].ids); return [...want].some((id) => !got.has(id)) || [...got].some(([id, o]) => o !== 'skipped' && !want.has(id)); });
+      const fresh = wrong.length ? list(wrong) : [];
+      if (!wrong.length || !fresh) return [];
+      const drop = new Set(wrong.flatMap((f) => old[f].ids));
+      inventory.ids = [...inventory.ids.filter((id) => !drop.has(id)), ...new Set(fresh.map((t) => t.id))];
+      learn(wrong, fresh);
+      return wrong;
+    },
+    save() {
+      try {
+        if (!uve.stateDirSafe(root, path.dirname(file))) return;
+        const files = {}; for (const f of Object.keys(old)) if (fs.existsSync(path.join(root, f))) files[f] = old[f];
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        fs.writeFileSync(`${file}.${process.pid}.tmp`, JSON.stringify({ schema: 1, files: { ...files, ...next } }));
+        fs.renameSync(`${file}.${process.pid}.tmp`, file);
+      } catch { /* an index that cannot be written only costs a collection next time */ }
+    },
+  };
+  return self;
+}
+
 function discoverAndPlan(ctx, adapter) {
   const discovered = adapter.discover(ctx);
   if (!discovered.ok) return { error: discovered.error, version: discovered.version };
@@ -1026,6 +1080,7 @@ async function runSuiteInner(ctx, framework, deps = {}) {
     return { runId: ctx.runId, framework, frameworkVersion: planned.version ?? null, verdict: 'INCOMPLETE', exitCode: EXIT.INCOMPLETE, error: planned.error };
   }
   const { inventory, batches } = planned;
+  const discoveryMs = Date.now() - Date.parse(startedAt);
   const policy = isolationPolicy(framework, { persistent: Boolean(ctx.persistentWorkers) });
   fs.writeFileSync(path.join(ctx.runDir, 'manifest.json'), `${JSON.stringify({ framework, isolationPolicy: policy, workers: ctx.workers, files: inventory.files, ids: inventory.ids, batches: batches.map((b) => ({ index: b.index, files: b.files, cases: b.cases, ...(b.selectors ? { selectors: b.selectors, split: b.split } : {}), ...(b.workers != null ? { workers: b.workers } : {}) })) }, null, 2)}\n`);
   const guard = ctx.guard.length ? createGuard(ctx.root, ctx.guard) : null;
@@ -1041,8 +1096,11 @@ async function runSuiteInner(ctx, framework, deps = {}) {
     deps.onBatch?.(result, batches.length);
     if (ctx.failFast && !batchClean(result)) { failFastStopped = batch.index; break; }
   }
+  const recollected = ctx.caseIndex && !failFastStopped && !deferred ? ctx.caseIndex.correct(inventory, batchResults, (files) => adapter.listCases(ctx, files)) : [];
+  ctx.caseIndex?.save();
   const summary = aggregate({ inventory, batches, batchResults, guard: guard ? guard.check() : null, heavyMb: ctx.heavyMb, framework, version: planned.version, runId: ctx.runId, startedAt, finishedAt: new Date().toISOString(), deferred, workers: ctx.workers, failFast: ctx.failFast === true });
   summary.oversized = planned.oversized;
+  summary.discovery = { ms: discoveryMs + (ctx.known?.ms ?? 0), files: inventory.files.length, ...(ctx.caseIndex ? { collected: ctx.caseIndex.collected, reused: ctx.caseIndex.reused.size, recollected } : {}) };
   if (planned.failFirst) summary.failFirst = planned.failFirst;
   summary.isolationPolicy = policy;
   if (ctx.persistentWorkers) summary.persistentWorkers = { reusedBatches: worker.reusedBatches, fallbacks: worker.fallbacks, retired: worker.dirty, ...(worker.recycleReason ? { recycled: worker.recycleReason } : {}) };
@@ -1436,7 +1494,7 @@ export function freezeFullRunKeys(ctx, framework, root) {
     const shared = uve.sharedInputs(root, hasher, runner);
     const files = {};
     for (const f of (disc.files ?? []).map(toPosix)) files[f] = { key: uve.evidenceKey(f, graph, hasher, shared) ?? undefined };
-    return { runner, plan: { keysFrozen: true, files } };
+    return { runner, universe: (disc.files ?? []).map(toPosix), plan: { keysFrozen: true, files } };
   } catch { return null; }
 }
 
@@ -1448,10 +1506,112 @@ export function changedSetStable(root, args, plan) {
   return norm(now.files) === norm(plan.changed);
 }
 
+// ---------------------------------------------------------------- candidate report (`plan|run --changed`)
+
+const BASELINE_REL = path.join('.ukit', 'storage', 'uve', 'full-run-baseline.json');
+function writeFullBaseline(root, rec) { // last measured full PASS on this machine: the only source of "Previous baseline"
+  if (!(rec.durationMs > 0)) return;
+  const file = path.join(root, BASELINE_REL);
+  try {
+    if (!uve.stateDirSafe(root, path.dirname(file))) return;
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(`${file}.${process.pid}.tmp`, `${JSON.stringify({ ...rec, at: new Date().toISOString() })}\n`);
+    fs.renameSync(`${file}.${process.pid}.tmp`, file);
+  } catch { /* reporting only */ }
+}
+
+// Installed packages against the manifest and lockfile inputs; the digest detects a change during the run.
+export function dependencyIntegrity(root) {
+  let pkg;
+  try { pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')); } catch { return { status: 'not applicable', detail: 'no package.json', digest: null }; }
+  const bad = []; const seen = [];
+  for (const [name, want] of Object.entries({ ...pkg.devDependencies, ...pkg.dependencies })) {
+    let have = null;
+    try { have = JSON.parse(fs.readFileSync(path.join(root, 'node_modules', name, 'package.json'), 'utf8')).version ?? null; } catch { /* missing */ }
+    seen.push([name, want, have]);
+    if (!have) bad.push(`${name} is not installed`);
+    else if (/^\d+\.\d+\.\d+[\w.+-]*$/.test(want) && want !== have) bad.push(`${name} is ${have}, manifest pins ${want}`);
+  }
+  for (const l of ['yarn.lock', 'package-lock.json', 'pnpm-lock.yaml']) { try { seen.push([l, uve.sha256(fs.readFileSync(path.join(root, l)))]); } catch { /* absent */ } }
+  return { status: bad.length ? 'MISMATCH' : 'VERIFIED', detail: bad.length ? bad.slice(0, 5).join('; ') : `${Object.keys({ ...pkg.devDependencies, ...pkg.dependencies }).length} declared package(s) installed`, digest: uve.sha256(uve.canonical(seen)) };
+}
+
+// `--artifact <tgz>`: every packed file must equal the file in this tree.
+export function artifactIntegrity(root, file) {
+  if (!file) return { status: 'not checked', detail: 'no --artifact given' };
+  try {
+    const buf = zlib.gunzipSync(fs.readFileSync(path.resolve(root, file)));
+    const str = (o, n) => { const s = buf.toString('utf8', o, o + n); const z = s.indexOf('\0'); return z < 0 ? s : s.slice(0, z); };
+    let count = 0; let longName = null; const diff = [];
+    for (let o = 0; o + 512 <= buf.length && buf[o] !== 0;) {
+      const size = parseInt(str(o + 124, 12).trim() || '0', 8); const type = String.fromCharCode(buf[o + 156]); const body = buf.subarray(o + 512, o + 512 + size);
+      const name = longName ?? [str(o + 345, 155), str(o, 100)].filter(Boolean).join('/'); longName = null;
+      if (type === 'x') longName = /\d+ path=([^\n]+)\n/.exec(body.toString('utf8'))?.[1] ?? null;
+      else if (type === 'L') longName = body.toString('utf8').replace(/\0.*$/s, '');
+      else if (type === '0' || type === '\0') {
+        count += 1; const rel = name.replace(/^[^/]+\//, '');
+        let own = null; try { own = fs.readFileSync(path.join(root, rel)); } catch { /* not in the tree */ }
+        if (!own || !own.equals(body)) diff.push(rel);
+      }
+      o += 512 + Math.ceil(size / 512) * 512;
+    }
+    if (!count) return { status: 'MISMATCH', detail: 'the archive holds no files' };
+    return diff.length ? { status: 'MISMATCH', detail: `${diff.length} of ${count} packed file(s) differ from this tree: ${diff.slice(0, 5).join(', ')}` } : { status: 'VERIFIED', detail: `${count} packed file(s) equal this tree` };
+  } catch (e) { return { status: 'UNREADABLE', detail: String(e?.message ?? e).slice(0, 120) }; }
+}
+
+// `--review <json>`: { candidate, verdict, reviewer }. A verdict given for another candidate is never carried over.
+export function reviewStatus(root, file, candidate) {
+  if (!file) return { status: 'not recorded', detail: 'no --review given' };
+  try {
+    const r = JSON.parse(fs.readFileSync(path.resolve(root, file), 'utf8'));
+    if (r.candidate !== candidate) return { status: 'STALE', detail: `the review covers candidate ${r.candidate ?? 'unknown'}` };
+    if (!r.reviewer) return { status: 'INVALID', detail: 'the review names no reviewer' };
+    return { status: /^(APPROVED|APPROVED-WITH-MINOR|PASS)$/.test(r.verdict ?? '') ? 'PASS' : 'FAIL', detail: `${r.verdict} by ${r.reviewer}` };
+  } catch (e) { return { status: 'UNREADABLE', detail: String(e?.message ?? e).slice(0, 120) }; }
+}
+
+export function candidateReport({ root, plan, args = {}, startedMs, depsBefore, run, runner }) {
+  const deps = run ? dependencyIntegrity(root) : depsBefore;
+  const elapsedMs = Date.now() - startedMs;
+  let baseline = null;
+  try { const b = JSON.parse(fs.readFileSync(path.join(root, BASELINE_REL), 'utf8')); if (b.durationMs > 0 && b.framework === runner) baseline = b; } catch { /* never measured here */ }
+  const invalidated = run?.invalidated?.length ?? 0;
+  const failed = run ? new Set([...(run.failedIds ?? []), ...(run.fileErrors ?? []).map((e) => e.file)]).size : null;
+  const partial = Boolean(run) && run.executed.length < plan.universe;
+  return {
+    failed,
+    snapshot: !run ? { status: 'not checked', detail: 'nothing ran' } : run.stable ? { status: 'VERIFIED', detail: 'changed files are the same as when planned' } : { status: 'CHANGED DURING RUN', detail: 'the tree moved; run again' },
+    dependencies: run && deps.digest !== depsBefore.digest ? { status: 'CHANGED DURING RUN', detail: 'manifest, lockfile or installed versions moved' } : deps,
+    selection: invalidated ? { status: 'INVALIDATED', detail: `${invalidated} file(s) moved while they ran` }
+      : plan.authority === 'native-impact' && !plan.forcedAll ? { status: 'VERIFIED', detail: 'every skipped file has native proof or valid evidence' } : { status: 'CONSERVATIVE', detail: 'impact not provable; affected-unknown files are required' },
+    mandatory: !run ? { status: 'not run', detail: `${plan.counts.required} file(s) required` } : { status: run.verdict, detail: `${run.executed.length} file(s) executed` },
+    review: reviewStatus(root, args.review, plan.candidate),
+    artifact: artifactIntegrity(root, args.artifact),
+    elapsedMs, baseline,
+    savingsMs: partial && run.verdict === 'PASS' && baseline ? baseline.durationMs - elapsedMs : null,
+  };
+}
+
+export function renderReport(r) {
+  const s = (ms) => `${(ms / 1000).toFixed(1)} s`;
+  const line = (label, x) => `${label}: ${x.status} (${x.detail})`;
+  return [
+    `Failed: ${r.failed ?? 'not run'}`,
+    line('Source snapshot', r.snapshot), line('Dependency integrity', r.dependencies), line('Selection evidence', r.selection),
+    line('Mandatory execution', r.mandatory), line('Independent review', r.review), line('Release artifact', r.artifact),
+    `Elapsed: ${s(r.elapsedMs)}${r.mandatory.status === 'not run' ? ' (planning only)' : ''}`,
+    `Previous baseline: ${r.baseline ? `${s(r.baseline.durationMs)} (full run of ${r.baseline.files} file(s), ${r.baseline.at.slice(0, 10)})` : 'not measured'}`,
+    `Savings: ${r.savingsMs == null ? 'not measured' : `${s(r.savingsMs)} (${Math.round((r.savingsMs / r.baseline.durationMs) * 100)}% of the measured full run)`}`,
+  ].join('\n');
+}
+
 // `plan|run --changed`: UVE selection on top of the same discovery/batching/runner as the full modes.
 export async function uveChanged(ctx, args, framework, root) {
+  const startedMs = Date.now();
   const adapter = ADAPTERS[framework];
   const disc = adapter.discover({ ...ctx, filesOnly: true });
+  const discoverMs = Date.now() - startedMs;
   if (!disc.ok) return { framework, verdict: 'INCOMPLETE', exitCode: EXIT.INCOMPLETE, error: disc.error };
   const universe = (disc.files ?? []).map(toPosix);
   const ch = uve.gitChangedFiles(root, { since: args.since });
@@ -1460,10 +1620,14 @@ export async function uveChanged(ctx, args, framework, root) {
   if (!ch.ok) plan = await uve.planWithUve({ root, universe, changed: [], runner, index: { ok: false, reason: ch.reason } });
   else plan = await uve.planWithUve({ root, universe, changed: ch.files, base: ch.base, head: ch.head, runner });
   if (ch.ok) cov.applyCoverage(plan, { root, coverageMap: cov.readCoverageMap(root) }); // add-only runtime-coverage lane
+  if (ch.ok) { const index = uve.loadIndex(root); if (index.ok) cov.applyHiddenLinks(plan, { root, index, graph: uve.buildGraph(root, index) }); } // add-only alias/glob/spawn lane
   const gate = uve.gateForPurpose(uve.readGate(root), uve.purposeFromEnv());
   const selection = uve.selectExecution(plan, gate);
   const out = { framework, frameworkVersion: disc.version, plan, selection: { execute: selection.execute.length, wouldSkip: selection.wouldSkip.length, skipped: selection.skipped.length, cached: selection.cached.length, gateOpen: gate.open, gateReason: gate.reason } };
-  const text = uve.renderPlan(plan, selection, { explain: args.explain });
+  const depsBefore = dependencyIntegrity(root);
+  // Report lines are facts of this run: a check that did not happen says so, and a number is printed only when measured.
+  const report = (run) => { out.report = candidateReport({ root, plan, args, startedMs, depsBefore, run, runner: framework }); return `${uve.renderPlan(plan, selection, { explain: args.explain })}\n${renderReport(out.report)}`; };
+  const text = report(null);
   out.uvePlanText = text;
   if (args.mode === 'plan') { out.verdict = 'PLANNED'; out.exitCode = EXIT.PASS; if (args.json) out.executeFiles = selection.execute; return out; }
   // run: execute only what the (gated) selection demands; cached/unaffected stay accounted in the plan.
@@ -1471,8 +1635,9 @@ export async function uveChanged(ctx, args, framework, root) {
   if (!universe.length) { out.verdict = 'INCOMPLETE'; out.exitCode = EXIT.INCOMPLETE; out.warnings = ['inventory is empty: no test files were discovered (check the filter after `--` or the framework config) — nothing ran, so this is not a pass']; return out; }
   // An empty run list is a pass only when the gate is open and every discovered test is cached or proven unaffected.
   if (!selection.execute.length && !gate.open) { out.verdict = 'INCOMPLETE'; out.exitCode = EXIT.INCOMPLETE; out.note = 'gate closed but nothing selected to run'; return out; }
-  if (!selection.execute.length) { out.verdict = 'PASS'; out.exitCode = EXIT.PASS; out.note = 'nothing required: every test is cached or proven unaffected'; return out; }
-  const runCtx = { ...ctx, onlyFiles: selection.execute };
+  if (!selection.execute.length) { out.verdict = 'PASS'; out.exitCode = EXIT.PASS; out.note = 'nothing required: every test is cached or proven unaffected'; out.uvePlanText = report({ verdict: 'PASS', executed: [], failedIds: [], fileErrors: [], stable: changedSetStable(root, args, plan) && uve.planStillCurrent(root, plan) }); return out; }
+  const keys = Object.fromEntries(selection.execute.map((f) => [f, plan.files[f]?.key]));
+  const runCtx = { ...ctx, onlyFiles: selection.execute, known: { version: disc.version, files: universe, ms: discoverMs }, ...(adapter.listCases && !ctx.extra.length ? { caseIndex: openCaseIndex(root, keys) } : {}) };
   const summary = await runSuite(runCtx, framework, { onBatch: (b, n) => process.stderr.write(`[test-batches] batch ${b.index}/${n}: ${b.results.length} results, ${Math.round(b.durationMs / 1000)} s${b.complete ? '' : ` INCOMPLETE (${b.error})`}\n`) });
   if (summary.error) return { ...out, ...summary, uvePlanText: text };
   const rec = uve.reconcileReceipt(selection.execute, summary);
@@ -1484,7 +1649,10 @@ export async function uveChanged(ctx, args, framework, root) {
   // planStillCurrent re-hashes only the planned changed set; a file edited mid-run outside that set (whose dependents were
   // skipped/cached) would be persisted as verified by the commit's whole-tree hash, so the changed-file set must also match.
   if (rec.verdict === 'PASS' && !out.uveEvidence?.invalidated?.length && uve.planStillCurrent(root, plan) && changedSetStable(root, args, plan)) out.uveImpactCheckpoint = await uve.commitImpactCheckpoint(plan);
-  return { ...out, runId: summary.runId, runDir: '', counts: summary.counts, failedIds: summary.failedIds, verdict: rec.verdict, exitCode: rec.exitCode, uveProblems: rec.problems, uvePlanText: uve.renderPlan(plan, selection, { explain: args.explain }) };
+  const stable = uve.planStillCurrent(root, plan) && changedSetStable(root, args, plan);
+  const uvePlanText = report({ verdict: rec.verdict, executed: selection.execute, failedIds: summary.failedIds, fileErrors: summary.fileErrors, problems: rec.problems, stable, invalidated: out.uveEvidence?.invalidated ?? [] });
+  if (rec.verdict === 'PASS' && selection.execute.length === universe.length) writeFullBaseline(root, { framework, files: universe.length, durationMs: out.report.elapsedMs });
+  return { ...out, runId: summary.runId, runDir: '', discovery: summary.discovery, counts: summary.counts, failedIds: summary.failedIds, verdict: rec.verdict, exitCode: rec.exitCode, uveProblems: rec.problems, uvePlanText };
 }
 
 export async function main(argv = process.argv.slice(2), cwd = process.cwd()) {
@@ -1493,6 +1661,13 @@ export async function main(argv = process.argv.slice(2), cwd = process.cwd()) {
   let root = path.resolve(args.root ?? cwd);
   try { root = fs.realpathSync(root); } catch { /* keep */ } // runners report real paths; keep relative ids stable across symlinked roots
   if (args.mode === 'uve') {
+    if (args.uveSub === 'shadow') {
+      const { runShadow } = await import('./uve-shadow.mjs');
+      const s = await runShadow(root, { framework: args.framework, out: args.out ? path.resolve(args.out) : null, ...(args.limit > 0 ? { limit: args.limit } : {}), log: (m) => process.stderr.write(`[uve shadow] ${m}\n`) });
+      if (!s.ok) { process.stderr.write(`[uve shadow] ${s.error}\n`); return EXIT.INCOMPLETE; }
+      process.stderr.write(`[uve shadow] ${JSON.stringify(s.summary)} -> ${s.file}\n`);
+      args.evaluate = true;
+    }
     const r = args.evaluate ? await uve.evaluateGate(root) : { ...uve.readGate(root), stats: null };
     const text = args.json ? JSON.stringify(r.record ? { open: r.open, reasons: r.reasons, stats: r.stats, file: r.file } : r, null, 2) : `[uve gate] ${r.open ? 'OPEN' : 'CLOSED'}${args.evaluate ? ` (written ${path.relative(root, r.file)})` : ` - ${r.reason}`}${(r.reasons ?? []).map((x) => `\n  - ${x}`).join('')}${r.stats ? `\n  ${JSON.stringify(r.stats)}` : ''}`;
     process.stdout.write(`${text}\n`);
@@ -1513,7 +1688,8 @@ export async function main(argv = process.argv.slice(2), cwd = process.cwd()) {
     else {
       // Freeze evidence keys BEFORE the run (review F1): a file edited mid-run must not inherit a post-edit key.
       const frozen = args.mode === 'run' ? freezeFullRunKeys(ctx, chosen.framework, root) : null;
-      result = await runSuite(ctx, chosen.framework, {
+      const cases = frozen && ADAPTERS[chosen.framework].listCases && !ctx.extra.length ? { known: { version: frozen.runner.version, files: frozen.universe }, caseIndex: openCaseIndex(root, Object.fromEntries(frozen.universe.map((f) => [f, frozen.plan.files[f].key]))) } : {};
+      result = await runSuite({ ...ctx, ...cases }, chosen.framework, {
         onBatch: (b, n) => process.stderr.write(`[test-batches] batch ${b.index}/${n}: ${b.results.length} results, ${toMb(b.peakRss) ?? '?'} MB, ${Math.round(b.durationMs / 1000)} s${b.complete ? '' : ` INCOMPLETE (${b.error})`}\n`),
       });
       result.runDir = toPosix(path.relative(root, ctx.runDir));
@@ -1521,6 +1697,7 @@ export async function main(argv = process.argv.slice(2), cwd = process.cwd()) {
       if (result.fileResults && result.verdict !== 'UNSAFE') {
         const passed = Object.keys(result.fileResults).filter((f) => evidenceOk(result.fileResults[f]));
         const runner = { name: chosen.framework, version: frozen?.runner.version ?? result.frameworkVersion };
+        if (result.verdict === 'PASS' && !args.extra.length && !args.focus.length && !args.learnCoverage) writeFullBaseline(root, { framework: chosen.framework, files: Object.keys(result.fileResults).length, durationMs: result.durationMs });
         result.uveEvidence = uve.recordEvidence(root, frozen?.plan ?? null, result, passed, { runner });
       }
     }

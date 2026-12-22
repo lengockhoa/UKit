@@ -294,6 +294,7 @@ export async function selectTestsViaUve({ rootDir, changed, uvePlan, timeoutMs =
       plan = await uve.planWithUve({ root: rootDir, universe, changed, index: idx, nativeOptions: { timeoutMs } });
       const cov = await import('./uve-coverage.mjs');
       cov.applyCoverage(plan, { root: rootDir, coverageMap: cov.readCoverageMap(rootDir) }); // add-only runtime-coverage lane
+      cov.applyHiddenLinks(plan, { root: rootDir, index: idx, graph: uve.buildGraph(rootDir, idx) }); // add-only alias/glob/spawn lane
     }
     if (!plan?.files) return { ok: false };
     const direct = new Set(Object.keys(plan.files).filter((f) => plan.files[f].status === 'required' && plan.files[f].reasons.some((r) => /^(is itself|imports \(transitively\)|test file changed|tests-map)/.test(r) || /^changed /.test(r))));

@@ -29,6 +29,7 @@ const cli = (p, args, env = {}) => spawnSync(process.execPath, [CLI, ...args, '-
 describe('test-batches uve gate (CLI)', () => {
   it('--evaluate without evidence writes a CLOSED gate and says why; status reads it back', () => {
     const p = repo();
+    fs.mkdirSync(path.join(p.root, 'docs/release/uve-evidence'), { recursive: true }); // a repo with a committed ledger keeps using it
     const r = cli(p, ['uve', 'gate', '--evaluate']); expect(r.status).toBe(0);
     expect(r.stdout).toMatch(/CLOSED/); expect(r.stdout).toMatch(/comparison/);
     expect(fs.existsSync(path.join(p.root, 'docs/release/uve-evidence/gate.json'))).toBe(true);

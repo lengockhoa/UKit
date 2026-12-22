@@ -362,7 +362,32 @@ export function parseJestLikeReport(root, files, json) {
 
 const vitest = {
   name: 'vitest',
+  // Case ids of exactly `files` (all of them when null). Listing imports every listed file, so a selection of 5 files in
+  // a suite of 5000 must not pay for 5000: the framework's own path filter keeps collection proportional to the request.
+  listCases(ctx, files = null) {
+    const bin = nodeBin(ctx, 'vitest', 'vitest.mjs');
+    const listOut = path.join(ctx.tmpDir, 'vitest-list.json');
+    const chunks = files ? [] : [[]];
+    let size = Infinity;
+    for (const f of files ?? []) { if (size > 20_000) { chunks.push([]); size = 0; } chunks.at(-1).push(f); size += f.length + 3; } // stays under the Windows argv limit
+    const keep = files && new Set(files);
+    const out = [];
+    for (const chunk of chunks) {
+      fs.rmSync(listOut, { force: true });
+      run(bin.cmd, [...bin.pre, 'list', `--json=${listOut}`, ...chunk, ...ctx.extra], { cwd: ctx.root });
+      let list = null;
+      try { list = JSON.parse(fs.readFileSync(listOut, 'utf8')); } catch { return null; }
+      if (!Array.isArray(list)) return null;
+      const mine = keep && new Set(chunk);
+      for (const r of list) { const file = rel(ctx.root, r.file); if (!mine || mine.has(file)) out.push({ id: `${file} > ${r.name}`, file }); }
+    }
+    return out;
+  },
   discover(ctx) {
+    if (ctx.known) { // the caller already asked the framework for its file universe in this run
+      const files = ctx.onlyFiles ? ctx.known.files.filter((f) => ctx.onlyFiles.includes(f)) : ctx.known.files;
+      return { ok: true, version: ctx.known.version, files, tests: ctx.caseIndex ? ctx.caseIndex.collect(files, (need) => this.listCases(ctx, need)) : this.listCases(ctx, ctx.onlyFiles ? files : null) };
+    }
     const bin = nodeBin(ctx, 'vitest', 'vitest.mjs');
     const ver = run(bin.cmd, [...bin.pre, '--version'], { cwd: ctx.root });
     const version = (`${ver.stdout}`.match(/(\d+\.\d+\.\d+)/) ?? [])[1] ?? null;
@@ -374,12 +399,7 @@ const vitest = {
     const files = [...new Set(fileList.map((r) => rel(ctx.root, r.file)))].sort();
     if (ctx.filesOnly) return { ok: true, version, files, tests: null }; // UVE plan: the file universe is enough
     // Case ids: `vitest list` collects (imports) files; skipped/todo cases are not listed — they are reported, not lost.
-    const listOut = path.join(ctx.tmpDir, 'vitest-list.json');
-    run(bin.cmd, [...bin.pre, 'list', `--json=${listOut}`, ...ctx.extra], { cwd: ctx.root });
-    let list = null;
-    try { list = JSON.parse(fs.readFileSync(listOut, 'utf8')); } catch { list = null; }
-    const tests = Array.isArray(list) ? list.map((r) => { const file = rel(ctx.root, r.file); return { id: `${file} > ${r.name}`, file }; }) : null;
-    return { ok: true, version, files, tests };
+    return { ok: true, version, files, tests: this.listCases(ctx) };
   },
   batchCommand(ctx, files, report) {
     const bin = nodeBin(ctx, 'vitest', 'vitest.mjs');

@@ -356,8 +356,10 @@ export function migrateUveState(root, { now = new Date().toISOString() } = {}) {
 // The gate opens ONLY for daily/targeted `run --changed`. Release verification always runs the full suite (gateForPurpose).
 // It is produced by `evaluateGate` from the shadow evidence ledger (docs/release/uve-evidence/shadow-*.json), never by hand.
 
-export const gatePath = (root) => path.join(root, 'docs', 'release', 'uve-evidence', 'gate.json');
-export const ledgerDir = (root) => path.join(root, 'docs', 'release', 'uve-evidence');
+// A repo that keeps a committed ledger uses it; every other project keeps its own under the UKit state dir (ignored by git and
+// by the changed set), so calibrating never adds files to the user's tree.
+export const ledgerDir = (root) => { const own = path.join(root, 'docs', 'release', 'uve-evidence'); return fs.existsSync(own) ? own : path.join(root, '.ukit', 'storage', 'uve', 'shadow'); };
+export const gatePath = (root) => path.join(ledgerDir(root), 'gate.json');
 export const GATE_CRITERIA = Object.freeze({
   minComparisons: 20,        // shadow comparisons on immutable snapshots (each: selection vs. real failing files)
   minDetected: 5,            // comparisons where a real test failed - otherwise recall is unproven
@@ -546,7 +548,7 @@ export async function evaluateGate(root, { nativeProbe = () => probeNativeImpact
 
 export function readGate(root, file = gatePath(root), dir = ledgerDir(root)) {
   const rec = readJson(file);
-  if (!rec) return { open: false, reason: 'no gate file (run: test-batches.mjs uve gate --evaluate)' };
+  if (!rec) return { open: false, reason: 'no gate file (calibrate once: test-batches.mjs uve shadow)' };
   if (rec.kind !== 'uve-gate' || rec.schema !== UVE_SCHEMA || !integrityValid(rec)) return { open: false, reason: 'gate file invalid (schema/integrity)' };
   const key = prebuildKey();
   if (!rec.platforms || typeof rec.platforms !== 'object') return { open: false, reason: 'gate record has no platform evidence (re-evaluate)' };
