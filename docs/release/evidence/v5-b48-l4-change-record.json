@@ -123,6 +123,98 @@
     "src/cli/commands/update.js",
     "bin/ukit"
    ]
+  },
+  {
+   "slice": "telemetry-pipe-sink",
+   "files": [
+    "template_project/.claude/ukit/runtime/hook-telemetry.mjs",
+    "src/core/observability/support/timeline.js"
+   ],
+   "requirements": [
+    "V5-19:361"
+   ],
+   "scope": "Only an entry of the hook log directory that is not a plain file: the hook drops the row and the timeline skips the entry. Rows, rotation and caps of ordinary logs are unchanged.",
+   "symbols": {
+    "template_project/.claude/ukit/runtime/hook-telemetry.mjs": [
+     "?.isFile() === false) return false"
+    ],
+    "src/core/observability/support/timeline.js": [
+     "e.isFile() && e.name.endsWith('.jsonl')"
+    ]
+   },
+   "callers": [
+    "src/cli/commands/telemetry.js",
+    "template_project/.claude/ukit/runtime/hook-chain-runner.mjs"
+   ]
+  },
+  {
+   "slice": "doctor-unfinished-install",
+   "files": [
+    "src/cli/commands/doctor.js"
+   ],
+   "requirements": [
+    "V5-11:288",
+    "V5-11:334"
+   ],
+   "scope": "Two findings of doctor that appear only when an install was interrupted or the installed native binary does not match its digest. The report of a healthy project is unchanged.",
+   "symbols": {
+    "src/cli/commands/doctor.js": [
+     "Last install or update finished (it stopped in phase",
+     "Native binary matches its recorded digest (checksum-mismatch"
+    ]
+   },
+   "callers": [
+    "bin/ukit"
+   ]
+  },
+  {
+   "slice": "interrupted-npm-copy",
+   "files": [
+    "src/core/update.js"
+   ],
+   "requirements": [
+    "V5-11:028",
+    "V5-11:281"
+   ],
+   "scope": "Only the global npm step of `ukit update` and its rollback: npm's own leftover copy of this package is removed and the same command tried once more. Any other npm failure, and every other directory, is left as before.",
+   "symbols": {
+    "src/core/update.js": [
+     "export function clearInterruptedNpmCopies",
+     "installGlobal("
+    ]
+   },
+   "callers": [
+    "src/cli/commands/update.js"
+   ]
+  },
+  {
+   "slice": "missing-install-record",
+   "files": [
+    "src/core/status.js",
+    "src/cli/commands/doctor.js"
+   ],
+   "requirements": [
+    "V5-11:273"
+   ],
+   "scope": "Reporting only: doctor and status name a missing install record and the command that rebuilds it. A project with a readable record prints what it printed before.",
+   "symbols": {
+    "src/core/status.js": [
+     "installRecord"
+    ],
+    "src/cli/commands/doctor.js": [
+     "which files UKit owns"
+    ]
+   },
+   "callers": [
+    "src/cli/commands/status.js",
+    "bin/ukit"
+   ],
+   "expectationChanged": {
+    "test": "tests/cli/doctorCommand.test.js",
+    "was": "a missing ledger gave \"All checks passed.\"",
+    "now": "the finding, its remedy and exit 1"
+   }
   }
- ]
+ ],
+ "headCommit": "1bab02c6"
 }

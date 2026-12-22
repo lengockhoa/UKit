@@ -435,7 +435,9 @@
     "r420": "test:tests/trace/b47/lane8-diagnosis-states-b.test.js#it(rowTitle('V5-19:399'",
     "r421": "test:tests/trace/b47/lane8-diagnosis-states-b.test.js#it(rowTitle('V5-19:400'",
     "r422": "test:tests/trace/b47/lane8-diagnosis-states-b.test.js#it(rowTitle('V5-19:401'",
-    "r423": "test:tests/trace/b47/lane8-diagnosis-states-b.test.js#it(rowTitle('V5-19:402'"
+    "r423": "test:tests/trace/b47/lane8-diagnosis-states-b.test.js#it(rowTitle('V5-19:402'",
+    "r424": "test:tests/trace/b48/l4-update-journey.test.js#V5-17:181 V5-19:444 the v1 store, the v2 records and the migration mark of the predecessor are read as they are and stay byte-identical",
+    "r425": "test:tests/trace/b48/l4-update-journey-b.test.js#V5-11:314 V5-19:291 when the owner says STOP, the reported next step changes from the awaited job to the stop and its prompt, and the next update keeps it"
   },
   "requirements": [
     {"id":"001","textSha":"dfbe694e2947e75e","status":"partial","evidence":["r173"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -728,7 +730,7 @@
     {"id":"288","textSha":"696ceb198c0156d1","status":"done","evidence":["r318","r319"],"gap":""},
     {"id":"289","textSha":"8e7e9feb3932c09f","status":"partial","evidence":["r320","r319"],"gap":"Strict re-audit (b48) reopened: Recheck after a corrective change with admission, routing, job, review and release observations all present in what installed `ukit telemetry digest/timeline` reads."},
     {"id":"290","textSha":"a84a394579ee7b31","status":"done","evidence":["r321","r319"],"gap":""},
-    {"id":"291","textSha":"9f6adbce1f4473da","status":"partial","evidence":["r322","r319"],"gap":"Strict re-audit (b48) reopened: After the real `ukit update`, reread `ukit telemetry timeline` and assert the current task position and its specific waiting reason."},
+    {"id":"291","textSha":"9f6adbce1f4473da","status":"done","evidence":["r425","r322","r319"],"gap":""},
     {"id":"292","textSha":"229cece5838ca78f","status":"done","evidence":["r323","r319"],"gap":""},
     {"id":"293","textSha":"6daddfdd4a8fbb07","status":"partial","evidence":["r324","r319"],"gap":"Strict re-audit (b48) reopened: Show installed `ukit telemetry` giving a usable result for admission, routing, job, review and release observations."},
     {"id":"294","textSha":"b411625c297b0956","status":"partial","evidence":["r325","r319"],"gap":"Strict re-audit (b48) reopened: Drive admission, routing, job, review and release observations, each emitted by its shipped producer, through installed `ukit telemetry`."},
@@ -881,7 +883,7 @@
     {"id":"441","textSha":"802ab63fbeba359b","status":"partial","evidence":[],"gap":"Integrated-journey, delivery or report step \"Run an end-to-end journey that combines the applicable V5-19 workstreams through normal UKit e…\": needs real installed-consumer/registry/owner-report evid"},
     {"id":"442","textSha":"7aa61a3195dbdd7f","status":"partial","evidence":[],"gap":"Integrated-journey, delivery or report step \"Confirm the integrated result fulfills the exact V5-19 outcome and bind each material claim to…\": needs real installed-consumer/registry/owner-report evid"},
     {"id":"443","textSha":"498d652e37c3a78f","status":"partial","evidence":[],"gap":"Integrated-journey, delivery or report step \"Keep the exact original requirement and latest valid owner steering reachable in current evide…\": needs real installed-consumer/registry/owner-report evid"},
-    {"id":"444","textSha":"7bf5c31675bef2a1","status":"partial","evidence":[],"gap":"Integrated-journey, delivery or report step \"Test valid prior state and supported installed behavior where the change affects compatibility…\": needs real installed-consumer/registry/owner-report evid"},
+    {"id":"444","textSha":"7bf5c31675bef2a1","status":"done","evidence":["r424"],"gap":""},
     {"id":"445","textSha":"6ce205e0c92d1839","status":"partial","evidence":[],"gap":"Integrated-journey, delivery or report step \"Confirm edited source and packaged managed artifacts reach the same canonical implementation.\": needs real installed-consumer/registry/owner-report eviden"},
     {"id":"446","textSha":"2b03b8519debdff2","status":"partial","evidence":[],"gap":"Integrated-journey, delivery or report step \"Record the actual environment, invocation, expected result, observed result, and terminal stat…\": needs real installed-consumer/registry/owner-report evid"},
     {"id":"447","textSha":"aa7982d69c789cc7","status":"partial","evidence":[],"gap":"Integrated-journey, delivery or report step \"Use existing final check, review, and acceptance entry points on the exact integrated candidat…\": needs real installed-consumer/registry/owner-report evid"},
