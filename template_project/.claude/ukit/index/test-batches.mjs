@@ -1657,6 +1657,14 @@ export async function uveChanged(ctx, args, framework, root) {
   return { ...out, runId: summary.runId, runDir: '', discovery: summary.discovery, counts: summary.counts, failedIds: summary.failedIds, verdict: rec.verdict, exitCode: rec.exitCode, uveProblems: rec.problems, uvePlanText };
 }
 
+/** Requirements the project declares, checked before discovery; null when they hold. */
+async function preflight(root) {
+  const { checkRequirements } = await import('./uve-preflight.mjs');
+  const failed = (await checkRequirements(root)).filter((c) => !c.ok);
+  if (!failed.length) return null;
+  return { verdict: 'INCOMPLETE', exitCode: EXIT.INCOMPLETE, environment: failed, error: `environment not ready, no test was started (this is not a test failure):${failed.map((c) => `\n  - ${c.id}: ${c.detail}. Fix: ${c.remedy}`).join('')}` };
+}
+
 export async function main(argv = process.argv.slice(2), cwd = process.cwd()) {
   const args = parseArgs(argv);
   if (args.errors.length) { process.stderr.write(`${args.errors.join('\n')}\n`); return EXIT.INCOMPLETE; }
@@ -1680,6 +1688,7 @@ export async function main(argv = process.argv.slice(2), cwd = process.cwd()) {
   let result;
   try {
     if (chosen.error && !(args.mode === 'audit')) result = { verdict: 'INCOMPLETE', exitCode: EXIT.INCOMPLETE, error: chosen.error };
+    else if (args.mode === 'run' && (result = await preflight(root))) { /* the environment cannot give a meaningful result: no test was started */ }
     else if (args.changed && (args.mode === 'plan' || args.mode === 'run')) {
       result = await uveChanged(ctx, args, chosen.framework, root);
       if (result.runDir !== undefined) result.runDir = toPosix(path.relative(root, ctx.runDir));
