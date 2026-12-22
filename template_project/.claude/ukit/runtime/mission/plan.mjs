@@ -9,6 +9,7 @@
 //   updateMilestone({..., id, status, note?, evidenceRefs?})       status: pending|in_progress|partial|done|unknown|blocked
 //   setCandidate({..., id, version?, ref?})                          changing it marks candidate-bound evidence/jobs stale
 //   addEvidence({..., kind, ref, ok=true, summary?, candidate?})     candidate defaults to the current candidate ('' = unbound)
+//   addRoleEvidence({..., role, scope, kind, ref, ok?, summary?})     a role's scoped evidence -> st.roleEvidence only (never Director state)
 //   startJob({..., jobId, kind, candidate?, key?, hostId?, blocks?, deadlineMs?, owner?, now?}) -> {ok, reason?, attempt}
 //        jobs are identified by kind+candidate+key (key separates independent jobs of one kind). Refuses while owner
 //        STOP is active, a job with that identity is running, or one timed out without an endJob (the deadline is
@@ -72,7 +73,7 @@ import { listPrompts } from './journal.mjs';
 import { classifyKind } from './classify.mjs';
 import { controllerStatus, guardController } from './controller.mjs';
 import { redactText } from './redact.mjs';
-import { selectRoleFlow, sanitizeRoleFlow, renderRoleFlow } from './roleflow.mjs';
+import { ROLES, selectRoleFlow, sanitizeRoleFlow, renderRoleFlow } from './roleflow.mjs';
 import { loadGraph, taskRevision } from './graph.mjs';
 
 export const PLAN_VERSION = 1;
@@ -84,7 +85,7 @@ const MUTATION_OUTCOMES = new Set(['success', 'failure', 'absent']);
 const DEFAULT_RELEASE_GATES = ['release-verify', 'review'];
 const TRACE_RESULTS = new Set(['ok', 'fail']);
 const TRACE_CAP = 20;
-const PLAN_KIND_LIST = ['plan.set', 'milestone.update', 'candidate.set', 'evidence.add', 'job.start', 'job.end', 'release.record', 'next.set', 'planblocker.set', 'planblocker.clear', 'mutation.intent', 'mutation.receipt', 'job.conflict', 'decision.record', 'plan.suspend', 'expansion.propose', 'expansion.decide'];
+const PLAN_KIND_LIST = ['plan.set', 'milestone.update', 'candidate.set', 'evidence.add', 'job.start', 'job.end', 'release.record', 'next.set', 'planblocker.set', 'planblocker.clear', 'mutation.intent', 'mutation.receipt', 'job.conflict', 'decision.record', 'plan.suspend', 'expansion.propose', 'expansion.decide', 'evidence.role'];
 const clean = (s, n = 300) => redactText(String(s ?? '')).text.replace(/\s+/g, ' ').trim().slice(0, n);
 const nonce = () => `${Date.now()}:${crypto.randomBytes(4).toString('hex')}`;
 
@@ -146,6 +147,17 @@ export async function addEvidence({ projectRoot, missionId, kind, ref, ok = true
   const lease = sessionKey ? controllerStatus(projectRoot, missionId) : null;
   const by = sessionKey ? { session: clean(sessionKey, 80), ...(lease?.held && lease.owner === sessionKey ? { generation: lease.generation } : {}) } : null;
   return emit(projectRoot, missionId, 'evidence.add', { kind: clean(kind, 40), ref: clean(ref, 200), ok: ok !== false, summary: clean(summary, 240), candidate: candidate === undefined ? null : clean(candidate, 80), ...(by ? { by } : {}) });
+}
+// V5-05 #190: a team role (BA/Tester/Implement/QC) contributes evidence for its own scope. It lands in st.roleEvidence only:
+// the plan evidence, milestones, candidate, gates and next action stay the Director's, who adopts a contribution with
+// addEvidence after integration. Not fenced by the controller lease, because it changes nothing the lease protects.
+export async function addRoleEvidence({ projectRoot, missionId, role, scope = '', kind, ref, ok = true, summary = '', sessionKey = null } = {}) {
+  const r = ROLES.find((x) => x.toLowerCase() === String(role || '').toLowerCase());
+  if (!r) return { ok: false, reason: `unknown-role (${ROLES.join(', ')})` };
+  if (!kind || !ref || !String(scope || '').trim()) return { ok: false, reason: 'role evidence needs kind, ref and --scope' };
+  const st = projectRoot && missionId ? readPlan(projectRoot, missionId) : null;
+  if (!st) return { ok: false, reason: 'no-plan' };
+  return emit(projectRoot, missionId, 'evidence.role', { role: r, scope: clean(scope, 200), kind: clean(kind, 40), ref: clean(ref, 200), ok: ok !== false, summary: clean(summary, 240), candidate: st.candidate?.id || '', ...(sessionKey ? { by: { session: clean(sessionKey, 80) } } : {}) });
 }
 // V5-09: a STOP stands on the journal whether or not a plan exists (a plan-less mission, e.g. a Codex CLI intent, must refuse too).
 const stopStands = (projectRoot, missionId, st) => Boolean(st ? st.ownerStop : (projectRoot && missionId && lastOwnerStop(projectRoot, missionId)));
@@ -421,11 +433,13 @@ function applyPlanEvents(st, events) {
         milestones: keepAccepted((d.milestones || []).map((m) => ({ ...m, evidenceRefs: [] })), prev), maxJobAttempts: d.maxJobAttempts || DEFAULT_MAX_JOB_ATTEMPTS,
         releaseGates: d.releaseGates || prev?.releaseGates || DEFAULT_RELEASE_GATES, mutations: prev?.mutations || [], decisions: prev?.decisions || {}, suspended: null, roleFlow: d.roleFlow || prev?.roleFlow || null,
         candidate: prev?.candidate || null, candidates: prev?.candidates || [], evidence: prev?.evidence || [], jobs: prev?.jobs || [],
-        releases: prev?.releases || [], expansions: prev?.expansions || [], next: prev?.next || null, lastVerified: prev?.lastVerified || null, trace: prev?.trace || [], blockers: prev?.blockers || {}, updatedAt: e.ts,
+        releases: prev?.releases || [], expansions: prev?.expansions || [], roleEvidence: prev?.roleEvidence || [], next: prev?.next || null, lastVerified: prev?.lastVerified || null, trace: prev?.trace || [], blockers: prev?.blockers || {}, updatedAt: e.ts,
       };
       continue;
     }
     if (!st) continue;
+    // A role contribution is folded on its own list and touches no Director-owned field (not even suspended/updatedAt).
+    if (e.kind === 'evidence.role') { st.roleEvidence = [...(st.roleEvidence || []), { ...d, ts: e.ts }].slice(-20); continue; }
     st.updatedAt = e.ts;
     if (!st.expansions) st.expansions = []; // fold snapshots written before 5.2.14
     if (!st.trace) st.trace = []; // fold snapshots written before 5.2.33
@@ -510,6 +524,7 @@ function finalizePlan(raw, now) {
   const st = { ...raw };
   const cur = st.candidate?.id || '';
   st.evidence = st.evidence.map((x) => ({ ...x, stale: Boolean(x.candidate) && x.candidate !== cur }));
+  st.roleEvidence = (st.roleEvidence || []).map((x) => ({ ...x, stale: Boolean(x.candidate) && x.candidate !== cur }));
   st.jobs = st.jobs.map((j) => {
     const stale = Boolean(j.candidate) && j.candidate !== cur;
     if (j.status === 'running' && Number.isFinite(j.deadlineAt) && now > j.deadlineAt) return { ...j, status: 'timeout', derived: 'deadline-passed', stale };
@@ -529,7 +544,7 @@ export function foldPlan(events, { now = Date.now() } = {}) {
 // Cached raw fold (plan-fold.json = {v, seq, anchorId, state}): only events after `seq` are read (bounded tail read).
 // Valid only when the event at `seq` is still the one the snapshot was built from; anything doubtful rebuilds from the
 // log. Written without the mission lock (atomic tmp+rename): a racing writer can only leave an older, still-valid snapshot.
-const PLAN_FOLD_VERSION = 2; // 2: st.trace (cold rebuild so older snapshots gain the full trace)
+const PLAN_FOLD_VERSION = 3; // 2: st.trace (cold rebuild so older snapshots gain the full trace)
 const PLAN_KINDS = new Set(PLAN_KIND_LIST);
 const RECEIPT_TAIL_MAX = 64;
 const planFoldFile = (projectRoot, missionId) => path.join(missionDir(projectRoot, missionId), 'plan-fold.json');
@@ -925,6 +940,8 @@ export function renderPlan(st, maxChars = 900) {
   L.push(`- ${st.milestones.map((m) => `${m.id}:${m.status}`).join(' ')}`.slice(0, 260));
   const rfl = renderRoleFlow(st.roleFlow);
   if (rfl) L.push(rfl);
+  const re = (st.roleEvidence || []).slice(-3);
+  if (re.length) L.push(`- role evidence (scoped; Director adopts): ${re.map((x) => `${x.role} ${x.ok ? 'ok' : 'FAILED'} ${x.kind} ${x.ref.slice(0, 40)} [${x.scope.slice(0, 40)}]${x.stale ? ' (older candidate)' : ''}`).join('; ')}`.slice(0, 300));
   if (st.candidate) L.push(`- candidate ${st.candidate.id.slice(0, 16)}${st.candidate.version ? ` (${st.candidate.version})` : ''}`);
   const rel = st.releases[st.releases.length - 1];
   if (rel) L.push(`- last release ${rel.version}@${rel.tag}${rel.gitHead ? ` ${rel.gitHead.slice(0, 8)}` : ''}${rel.gitTags?.length ? ` [${rel.gitTags.join(', ')}]` : ''}${rel.verifiedRef ? ' (post-publish verified)' : ' (post-publish UNVERIFIED)'} — intermediate unless all milestones are done`);

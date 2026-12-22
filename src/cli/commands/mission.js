@@ -170,7 +170,7 @@ export function printMissionHelp(log = console.log) {
   log('  diagnosis failure <id> "<what>" | diagnosis cause <id> "<cause>"   diagnosis time = failure observed to cause recorded');
   log('  plan [show|json]    durable multi-step plan: milestones, candidate, jobs, releases, next action');
   log('  plan set <file.json> | milestone <id> <status> [note] | candidate <id> [version]');
-  log('  plan evidence <kind> <ref> [--fail] [summary] | job start <id> <kind> [--key k] [--host-id h] [--blocks "<next>"] [--scope s] [--deadline-min N] | job end <id> <outcome> [ref] [--reported <outcome>] [--scope executed] [--candidate <ran-on>]');
+  log('  plan evidence <kind> <ref> [--fail] [--role BA|Tester|Implement|QC --scope "<files/part>"] [summary] | job start <id> <kind> [--key k] [--host-id h] [--blocks "<next>"] [--scope s] [--deadline-min N] | job end <id> <outcome> [ref] [--reported <outcome>] [--scope executed] [--candidate <ran-on>]');
   log('  plan release <version> [tag] [gitHead] [--verified-ref <post-publish evidence>] | next "<action>" [--verified "<done>"] [--result ok|fail] | trace');
   log('  plan intent <id> "<action>" [target] | receipt <id> success|failure|absent [ref] | decision <id> "<text>" [--scope s] [--rejected] [--task T] [--req R]');
   log('  plan grant <version> [--action publish] [--by owner] [--channel next]  V5-14 grant bound to the current candidate and channel (default latest; needed when releaseGates name release-grant)');
@@ -237,6 +237,12 @@ async function runPlan({ projectRoot, missionId, args, log, fail, plan, safe, se
   if (sub === 'candidate') { done(await plan.setCandidate({ ...ctx, id: args[0], version: args[1] || '' }), `candidate ${String(args[0] || '').slice(0, 12)}`); return; }
   if (sub === 'evidence') {
     const failed = flag(args, '--fail') === true;
+    const role = flag(args, '--role'); const roleScope = flag(args, '--scope');
+    if (role !== undefined) {
+      if (!plan.addRoleEvidence) { fail('role evidence runtime unavailable (run `ukit install`).'); return; }
+      done(await plan.addRoleEvidence({ ...ctx, role, scope: typeof roleScope === 'string' ? roleScope : '', kind: args[0], ref: args[1], ok: !failed, summary: args.slice(2).join(' ') }), `${role} evidence ${args[0]} (scoped; plan state unchanged)`);
+      return;
+    }
     done(await plan.addEvidence({ ...ctx, kind: args[0], ref: args[1], ok: !failed, summary: args.slice(2).join(' ') }), `evidence ${args[0]}`);
     return;
   }
