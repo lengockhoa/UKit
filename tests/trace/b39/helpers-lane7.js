@@ -1327,7 +1327,8 @@ const parityDrive = memoize(async () => {
   const registryLatencyMs = performance.now() - regStart;
   must(reg.status === 0, `the real npm view resolves the published version (exit ${reg.status}): ${String(reg.stderr).slice(-200)}`);
   const registryVersion = String(reg.stdout).trim();
-  must(registryVersion === pkgVersion, `the public registry version matches the package (${registryVersion} === ${pkgVersion})`);
+  // A candidate is normally ahead of the registry until it is published, so equality would only hold right after a release.
+  must(/^\d+\.\d+\.\d+$/.test(registryVersion) && /^\d+\.\d+\.\d+$/.test(pkgVersion), `both the published (${registryVersion}) and the local (${pkgVersion}) version are concrete releases`);
   const registryScope = {
     operationRef: 'op:registry-npm-view',
     scope: 'public npm registry verification (network, published artifact identity)',

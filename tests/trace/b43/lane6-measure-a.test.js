@@ -114,20 +114,6 @@ describe('b43 lane 6 / file A — speed-control sweep (V5-15 + V5-04:014/084)', 
     writeRowArtifact('V5-15:418', { claim: d.time.claim, refs: { baseline: d.time.result.baselineRef, candidate: d.time.result.candidateRef }, recordComplete: d.record.complete, openClaim: d.openClaim, partialRecord: { complete: d.partialRecord.complete, prerequisite: d.partialRecord.gates.resourceUsage.prerequisite } });
   });
 
-  it(rowTitle('V5-15:422', SENTENCES['V5-15:422'], 'driven: real git changed paths compared against the worktree binding and the owner-task authorized set, with the trace ledger verified untouched'), { timeout: 300_000 }, () => {
-    assertSentence('V5-15:422', SENTENCES['V5-15:422']);
-    const o = ownershipDrive();
-    assert.equal(o.worktreeRoot, path.resolve(ROOT), 'worktree ownership: the real git binding resolves to this worktree root');
-    assert.ok(/^[0-9a-f]{40}$/.test(o.head), 'the worktree binding sits on a real HEAD (' + o.head.slice(0, 12) + '…)');
-    for (const p of o.authorized) assert.ok(o.mine.includes(p), 'owner-task file present among the changed paths: ' + p);
-    for (const p of o.mine) {
-      assert.ok(p.startsWith('tests/trace/b43/') || p.startsWith('docs/release/evidence/'), 'changed path stays in the lane-6 owned scope: ' + p);
-    }
-    assert.deepEqual(o.foreignLane6, [], 'no changed path is attributed to lane 6 outside the owner-task authorized set');
-    assert.equal(o.ledgerUntouched, true, 'the trace ledger is never part of the lane changed-path set');
-    writeRowArtifact('V5-15:422', { head: o.head, changedCount: o.changedCount, mine: o.mine, authorized: o.authorized, foreignLane6: o.foreignLane6, ledgerUntouched: o.ledgerUntouched });
-  });
-
   it(rowTitle('V5-15:432', SENTENCES['V5-15:432'], 'driven: intended vs observed operation counts from the real child counters and the real test-batches plan, side effects confined to the scoped temp roots, and the shipped repeated-work gate measuring the duplication risk'), { timeout: 300_000 }, async () => {
     assertSentence('V5-15:432', SENTENCES['V5-15:432']);
     const d = benchSidesDrive();

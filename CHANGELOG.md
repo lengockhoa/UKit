@@ -8,9 +8,20 @@ All notable changes to UKit are documented here.
 - **Support re-export**: `ukit telemetry export-support` (and the automatic re-projection via rollout/schedule) no longer reaps a just-written empty `records.jsonl` that the manifest still lists — the re-projection now keeps the empty file so manifest and disk stay consistent on a same-dir re-export (`d7a23187`).
 - **Backup pruning**: same-run backups are never pruned — the real v3-upgrade regression caught by the cross-platform CI run (backup mtimes made newest-first eviction arbitrary enough to reap a `.bak` created by the run in flight) now has an explicit protect-set for backups created by the run currently in flight (`90180082`).
 
-### Verification ledger (b38–b47 grind, 1560 rows closed)
-- Ten grind batches (b38–b47: 120 + 158 of 160 + eight 160-row lane sets) closed under 8-lane worker + independent adversarial audit cycles: ledger now **11789 requirements = 8565 done · 3153 partial · 2 open (owner-gated) · 69 n/a**, `trace-master verify` PASS 0 errors. Every closed row carries driving tests under `tests/trace/b38…b47/` plus recorded evidence artifacts under `docs/release/evidence/`; per-batch audit verdicts (mix of APPROVED and APPROVED-WITH-MINOR with findings fixed and re-audited; b39 all eight lanes APPROVED-WITH-MINOR), fix rounds and the full narrative live in `Ukit-v5-ALL-PROMPTS-GLM-REPORT.md` §5.
-- Pre-ship repairs on the shipped batch artifacts: V5-12:405/406 recycled to done at version alignment (repaired gap-text + recycle evidence), V5-17:374 prose re-attributed to the plan-less session with a recorded correction, and the V5-17:371 test's brittle live-version pin replaced with a provenance binding (package.json at the artifact's recorded worktree head) plus a bump-tolerant live check.
+- **Publish guard**: the pushed tag is bound to the exact commit and a draft GitHub Release is refused; an unreachable registry is reported as unknown, not as "version absent".
+- **Memory**: recall masks stored secrets on the full text in every lane, before any snippet is cut.
+- **Index**: a query that names a compound symbol exactly ranks the file declaring it first.
+- **Goals and roles**: approval waits close per session; the quality check stays on the integrated candidate; a slice's delivery scope comes from its own ledger rows.
+- **Telemetry**: unchanged support evidence is reused, crash reports are counted, and waits and usage gaps carry an explanation.
+
+### Package
+- Four repo-only modules (including the bench comparison tool) are no longer shipped.
+
+### Tests
+- A killed test run no longer leaves its temp tree behind: the next run removes trees whose owner process is gone.
+
+### Verification ledger
+- An independent audit re-read the 1873 rows closed in the b35-b47 batches: 749 met the closure bar and 1124 were reopened with a precise gap. A full trace run then reopened the rows whose proof needed a tool that is not shipped or a release that had not happened yet. The current count is in `docs/release/v5-trace-summary.md`.
 
 ## 5.2.83 - 2026-12-20
 
