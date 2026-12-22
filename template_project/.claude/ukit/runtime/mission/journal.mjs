@@ -60,6 +60,7 @@ export async function recordPrompt(input = {}) {
       ...(typeof input.sessionId === 'string' && input.sessionId ? { sessionIdHash: crypto.createHash('sha256').update(input.sessionId).digest('hex') } : {}),
       lang: detectLanguage(original).lang, text, textSha256: crypto.createHash('sha256').update(original).digest('hex'), truncated, ...(full || {}), redactions,
       origin: origin === 'system' ? 'system' : 'user', ownerStop: Boolean(ownerStop),
+      ...(input.answers?.id ? { answers: { confirmationId: String(input.answers.id), kind: String(input.answers.kind || 'generic') } } : {}),
     };
     const base = path.join(missionDir(projectRoot, mid), 'journal');
     repairTornTail(base);

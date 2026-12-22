@@ -35,6 +35,7 @@ import { recordSessionBase, claimWorktree, worktreeAddPath, isolatedWorktreeOf }
 import { parseOmpTaskPayload } from './omp-task-shape.mjs';
 import { parseReplyContract, checkReply, lastAssistantText } from '../playbook-reply.mjs';
 import { extractRequirements, isRestrictionReq as isRestriction } from './classify.mjs';
+import { bareAnswerOf } from '../pending-confirmation.mjs';
 import { detectMaterials, refreshMaterials } from './materials.mjs';
 import { bindDelivery, detectLanguage, getNormalized, isShortPrompt, languageInstruction } from './language.mjs';
 
@@ -143,12 +144,14 @@ export async function captureStep({ projectRoot, payload, config } = {}) {
     const ownerStop = system ? false : await ownerStopOf(payload, text);
     const rawSid = [payload?.session_id, payload?.sessionId].find((v) => typeof v === 'string' && v) || null;
     if (system && /<task-notification>/.test(text)) await notificationStep({ projectRoot, sessionKey, text });
-    const r = await recordPrompt({ projectRoot, sessionKey, sessionId: rawSid, text, origin: system ? 'system' : 'user', engine, ownerStop });
+    const r = await recordPrompt({ projectRoot, sessionKey, sessionId: rawSid, text, origin: system ? 'system' : 'user', engine, ownerStop, answers: system || ownerStop ? null : bareAnswerOf({ projectRoot, sessionId: rawSid, reply: text }) });
     if (!r?.ok || system) return '';
     if (isMainCheckout(projectRoot, payload?.cwd)) recordSessionBase(projectRoot, sessionKey); // V5-15 A25 provenance base
     const playbookNote = ownerStop ? '' : await checkPendingPlaybook({ projectRoot, missionId: r.missionId, payload });
     if (ownerStop) return await stopStep({ projectRoot, missionId: r.missionId, sessionKey });
     if (!keepsOwnerStop(text)) await resumeGoal({ projectRoot, missionId: r.missionId, sessionKey });
+    // A bare reply to the question this session was asked settles that question; it is journaled, not new work to verify.
+    if (r.prompt.answers) return playbookNote || '';
     // Requirements are extracted from the whole prompt: a long master keeps its tail requirements (V5-01).
     const whole = readPromptText(projectRoot, r.missionId, r.prompt);
     const { graph: g } = await mutateGraph({ projectRoot, missionId: r.missionId }, (gr) => {
