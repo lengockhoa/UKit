@@ -360,7 +360,10 @@
     "r345": "test:tests/trace/b37/lane3-director-v505.test.js#V5-05:221 — \"[Implement Normal installed and upgraded proof] Establish the current implementation and expected effect of final source-to-runtime and performance comparison.\" (installed source-to-runtime proof)",
     "r346": "test:tests/trace/b37/lane3-director-v505.test.js#V5-05:224 — \"Reuse valid evidence from supported host probes and final consumer checks.\" (evidence reuse)",
     "r347": "test:tests/trace/b37/lane3-director-v505.test.js#V5-05:229 — \"Treat mismatched source identity or candidate scope at final source-to-runtime and performance comparison as a condition to reconcile before using the result.\" (identity reconcile gate)",
-    "r348": "test:tests/trace/b37/lane6-post-publish.test.js#[V5-05:462] Carry current candidate and proof forward to the v5 release when related required work is still being integrated. — driven: the delivery-scope determination generated against the REAL publish record (version + candidate), the V5-05 slice carried forward with the shipped reason, its own :461 evidence item + driving test, the flip-time regeneration gate, and the registry at or above the recorded channel"
+    "r348": "test:tests/trace/b37/lane6-post-publish.test.js#[V5-05:462] Carry current candidate and proof forward to the v5 release when related required work is still being integrated. — driven: the delivery-scope determination generated against the REAL publish record (version + candidate), the V5-05 slice carried forward with the shipped reason, its own :461 evidence item + driving test, the flip-time regeneration gate, and the registry at or above the recorded channel",
+    "r349": "test:tests/trace/b48/l3-role-evidence.test.js#V5-05:190 every team role contributes",
+    "r350": "test:tests/trace/b48/l3-role-evidence.test.js#V5-05:190 live installed run",
+    "r351": "evidence:docs/release/evidence/v5-b48-l3-role-evidence.json"
   },
   "requirements": [
     {"id":"001","textSha":"8bd0e15888cd240b","status":"partial","evidence":["r268"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -552,7 +555,7 @@
     {"id":"187","textSha":"485c83696b75ec41","status":"done","evidence":["r147"],"gap":""},
     {"id":"188","textSha":"21d2ca0ca8ce9168","status":"done","evidence":["r148"],"gap":""},
     {"id":"189","textSha":"fe0177ead965fc33","status":"done","evidence":["r149"],"gap":""},
-    {"id":"190","textSha":"cdf06ab46612a799","status":"partial","evidence":["r342","r338"],"gap":"Strict re-audit (b48) reopened: PRODUCT: sanitizeRoleFlow (mission/roleflow.mjs) accepts any QC target instead of enforcing the integrated candidate; also missing: a role's scoped evidence folded without altering Director-owned state."},
+    {"id":"190","textSha":"cdf06ab46612a799","status":"done","evidence":["r349","r350","r351","r342","r338"],"gap":""},
     {"id":"191","textSha":"a31e9ce0c9b44ee2","status":"done","evidence":["r150"],"gap":""},
     {"id":"192","textSha":"cbf59700b910078f","status":"done","evidence":["r151"],"gap":""},
     {"id":"193","textSha":"bdadc429eb758dfe","status":"done","evidence":["r152"],"gap":""},

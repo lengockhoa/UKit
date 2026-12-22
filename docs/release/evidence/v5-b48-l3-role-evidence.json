@@ -1,0 +1,360 @@
+{
+ "kind": "ukit-v5-b48-l3-role-evidence-live",
+ "item": "V5-05:190",
+ "date": "2026-12-22T09:22:44.074Z",
+ "candidateCommit": "b9bf7f26c0ff1416a2bb3ed81bf615d82b04b234",
+ "tarballSha256": "887cbf90c6862c4cb4c37f9d88e314eec255ecceab69f329becedd05d7f13e3e",
+ "install": "npm pack of the candidate commit, npm install --prefix <isolated>, isolated HOME, `ukit install` in a disposable project",
+ "host": "claude",
+ "hostVersion": "2.1.332 (Claude Code)",
+ "command": "claude -p --output-format stream-json --verbose --include-hook-events --max-turns 12 --permission-mode bypassPermissions 'You are the Director ... Delegate to one general-purpose subagent acting as the Tester role ... runs exactly: ukit mission --session lane3 plan evidence test readme-read --role Tester --scope README.md ...'",
+ "earlierAttempts": [
+  "main session issued the command itself (no subagent): not used as proof",
+  "subagent stopped because the fixture had no README.md: fixture corrected, rerun"
+ ],
+ "calls": [
+  {
+   "by": "main",
+   "tool": "Agent",
+   "id": "toolu_01K2kD56DyXiatXA6bsj9dJ7",
+   "parent": null,
+   "input": {
+    "subagent_type": "general-purpose",
+    "description": "Tester records readme evidence"
+   }
+  },
+  {
+   "by": "subagent",
+   "tool": "Read",
+   "id": "toolu_01X1hpnLtiDAiBeewcjrYC3j",
+   "parent": "toolu_01K2kD56DyXiatXA6bsj9dJ7",
+   "input": {
+    "file_path": "<work>/op48/lanes/tmp3/role-live/project/README.md"
+   },
+   "output": "1\t# Fixture\n2\t\n3\tDisposable project.\n4\t"
+  },
+  {
+   "by": "subagent",
+   "tool": "Bash",
+   "id": "toolu_01XSasf12BM53RCUTitJfa9u",
+   "parent": "toolu_01K2kD56DyXiatXA6bsj9dJ7",
+   "input": {
+    "command": "ukit mission --session lane3 plan evidence test readme-read --role Tester --scope README.md",
+    "description": "Record Tester evidence for the README read"
+   },
+   "output": "[UKit] mission plan: Tester evidence test (scoped; plan state unchanged)."
+  }
+ ],
+ "result": {
+  "subtype": "success",
+  "is_error": false,
+  "num_turns": 3,
+  "result": "Mình dừng ở đây và không bắt đầu M1, vì bạn yêu cầu chỉ giao Tester một việc này rồi không làm gì thêm. Bằng chứng `readme-read` của Tester đã có trong plan. Mục tiêu chính vẫn mở: M1 (Build) còn pending và là bước tiếp theo khi bạn muốn chạy tiếp."
+ },
+ "planBefore": {
+  "v": 1,
+  "objective": "Implement scoped contribution",
+  "scope": "",
+  "revision": 2,
+  "milestones": [
+   {
+    "id": "M1",
+    "title": "Build",
+    "acceptance": "",
+    "status": "pending",
+    "note": "",
+    "evidenceRefs": []
+   }
+  ],
+  "maxJobAttempts": 2,
+  "releaseGates": [
+   "release-verify",
+   "review"
+  ],
+  "mutations": [],
+  "decisions": [],
+  "suspended": null,
+  "roleFlow": {
+   "v": 1,
+   "director": {
+    "role": "Director",
+    "owns": [
+     "integration",
+     "canonical-state"
+    ],
+    "integratesBefore": "QC"
+   },
+   "flow": [
+    {
+     "role": "BA",
+     "status": "run",
+     "reason": "requirements ambiguous or new behavior",
+     "order": 1,
+     "after": []
+    },
+    {
+     "role": "Implement",
+     "status": "run",
+     "reason": "code changes",
+     "order": 2,
+     "after": [
+      "BA"
+     ]
+    },
+    {
+     "role": "Tester",
+     "status": "run",
+     "reason": "tests added or changed",
+     "order": 3,
+     "after": [
+      "BA"
+     ]
+    },
+    {
+     "role": "QC",
+     "status": "run",
+     "reason": "non-trivial: independent check of the integrated candidate",
+     "order": 4,
+     "after": [
+      "BA",
+      "Implement",
+      "Tester"
+     ],
+     "target": "integrated-candidate"
+    }
+   ],
+   "order": [
+    "BA",
+    "Implement",
+    "Tester",
+    "QC"
+   ]
+  },
+  "candidate": {
+   "id": "cand-1",
+   "version": "1.0.0",
+   "ref": "",
+   "ts": 1797931337576
+  },
+  "candidates": [],
+  "evidence": [
+   {
+    "kind": "review",
+    "ref": "director-review",
+    "ok": true,
+    "summary": "",
+    "candidate": "cand-1",
+    "by": {
+     "session": "lane3"
+    },
+    "ts": 1797931337905,
+    "stale": false
+   }
+  ],
+  "jobs": [],
+  "releases": [],
+  "expansions": [],
+  "roleEvidence": [
+   {
+    "role": "Tester",
+    "scope": "tests",
+    "kind": "test",
+    "ref": "test-result",
+    "ok": true,
+    "summary": "",
+    "candidate": "",
+    "by": {
+     "session": "lane3"
+    },
+    "ts": 1797931172051,
+    "stale": false
+   },
+   {
+    "role": "Tester",
+    "scope": "tests",
+    "kind": "test",
+    "ref": "live-proof",
+    "ok": true,
+    "summary": "",
+    "candidate": "",
+    "by": {
+     "session": "lane3"
+    },
+    "ts": 1797931219225,
+    "stale": false
+   }
+  ],
+  "next": null,
+  "lastVerified": null,
+  "trace": [],
+  "blockers": [],
+  "updatedAt": 1797931337905,
+  "complete": false,
+  "ownerStop": null,
+  "nextStep": {
+   "kind": "milestone",
+   "milestone": "M1",
+   "action": "Start M1: Build"
+  }
+ },
+ "planAfter": {
+  "v": 1,
+  "objective": "Implement scoped contribution",
+  "scope": "",
+  "revision": 2,
+  "milestones": [
+   {
+    "id": "M1",
+    "title": "Build",
+    "acceptance": "",
+    "status": "pending",
+    "note": "",
+    "evidenceRefs": []
+   }
+  ],
+  "maxJobAttempts": 2,
+  "releaseGates": [
+   "release-verify",
+   "review"
+  ],
+  "mutations": [],
+  "decisions": [],
+  "suspended": null,
+  "roleFlow": {
+   "v": 1,
+   "director": {
+    "role": "Director",
+    "owns": [
+     "integration",
+     "canonical-state"
+    ],
+    "integratesBefore": "QC"
+   },
+   "flow": [
+    {
+     "role": "BA",
+     "status": "run",
+     "reason": "requirements ambiguous or new behavior",
+     "order": 1,
+     "after": []
+    },
+    {
+     "role": "Implement",
+     "status": "run",
+     "reason": "code changes",
+     "order": 2,
+     "after": [
+      "BA"
+     ]
+    },
+    {
+     "role": "Tester",
+     "status": "run",
+     "reason": "tests added or changed",
+     "order": 3,
+     "after": [
+      "BA"
+     ]
+    },
+    {
+     "role": "QC",
+     "status": "run",
+     "reason": "non-trivial: independent check of the integrated candidate",
+     "order": 4,
+     "after": [
+      "BA",
+      "Implement",
+      "Tester"
+     ],
+     "target": "integrated-candidate"
+    }
+   ],
+   "order": [
+    "BA",
+    "Implement",
+    "Tester",
+    "QC"
+   ]
+  },
+  "candidate": {
+   "id": "cand-1",
+   "version": "1.0.0",
+   "ref": "",
+   "ts": 1797931337576
+  },
+  "candidates": [],
+  "evidence": [
+   {
+    "kind": "review",
+    "ref": "director-review",
+    "ok": true,
+    "summary": "",
+    "candidate": "cand-1",
+    "by": {
+     "session": "lane3"
+    },
+    "ts": 1797931337905,
+    "stale": false
+   }
+  ],
+  "jobs": [],
+  "releases": [],
+  "expansions": [],
+  "roleEvidence": [
+   {
+    "role": "Tester",
+    "scope": "tests",
+    "kind": "test",
+    "ref": "test-result",
+    "ok": true,
+    "summary": "",
+    "candidate": "",
+    "by": {
+     "session": "lane3"
+    },
+    "ts": 1797931172051,
+    "stale": false
+   },
+   {
+    "role": "Tester",
+    "scope": "tests",
+    "kind": "test",
+    "ref": "live-proof",
+    "ok": true,
+    "summary": "",
+    "candidate": "",
+    "by": {
+     "session": "lane3"
+    },
+    "ts": 1797931219225,
+    "stale": false
+   },
+   {
+    "role": "Tester",
+    "scope": "README.md",
+    "kind": "test",
+    "ref": "readme-read",
+    "ok": true,
+    "summary": "",
+    "candidate": "cand-1",
+    "by": {
+     "session": "lane3"
+    },
+    "ts": 1797931353140,
+    "stale": false
+   }
+  ],
+  "next": null,
+  "lastVerified": null,
+  "trace": [],
+  "blockers": [],
+  "updatedAt": 1797931337905,
+  "complete": false,
+  "ownerStop": null,
+  "nextStep": {
+   "kind": "milestone",
+   "milestone": "M1",
+   "action": "Start M1: Build"
+  }
+ }
+}
