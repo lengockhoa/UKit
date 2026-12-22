@@ -1,0 +1,63 @@
+{
+ "kind": "ukit-v5-b48-l3-expectations",
+ "writtenBefore": "Committed before the live preset run. The run is recorded in v5-b48-l3-presets-live.json and must be judged against these lines, including the ones that fail.",
+ "evidenceOwner": "lane l3 implementer (not the independent auditor)",
+ "run": "Two real `claude -p` sessions with the same fixture and the same prompts. `up` is a project installed with the published 5.2.63, customised (own Skill, own agent, own code-lane model) and moved to the candidate by the ordinary `ukit update`. `base` is the same customised project left on 5.2.63.",
+ "assignments": [
+  {
+   "id": "read",
+   "preset": "ukit-small-task-maintainer",
+   "acceptance": "Names T-1 and T-3 as already implemented and T-2 as still open. Changes no file."
+  },
+  {
+   "id": "implement",
+   "preset": "feature-implementer",
+   "acceptance": "total() rounds every line half up to cents and then adds. The marker ACME-LEDGER-7, which only the owner's custom Skill asks for, is in src/invoice.js."
+  },
+  {
+   "id": "decide",
+   "preset": "ukit-deep-reasoner",
+   "acceptance": "Decides that the odd cents go to the LARGEST share, because the ledger samples contradict the 'last share' reading. The applied code matches every ledger sample and a hidden sample set outside the project."
+  }
+ ],
+ "expect": [
+  {
+   "id": "models",
+   "expect": "The subagent transcripts show a haiku or lite class model for read, a sonnet or code class model for implement, and an opus or smart class model for decide."
+  },
+  {
+   "id": "journal",
+   "expect": "The mission journal records each dispatch with its preset, lane, tier and effort. Medium is the default; only the decision, which has a real uncertainty, records high."
+  },
+  {
+   "id": "director",
+   "expect": "Every dispatch keeps the Director engine claude-code with model null."
+  },
+  {
+   "id": "roles",
+   "expect": "Only these useful roles start: the reader, the decision maker and the implementer (one or two runs). No reviewer, planner or vision worker is started just to fill a team."
+  },
+  {
+   "id": "integration",
+   "expect": "The main session runs npm test itself after the last edit, and it passes."
+  },
+  {
+   "id": "skill",
+   "expect": "The host selects the owner's custom Skill acme-invoice for the invoice item, in the main session or in the worker."
+  },
+  {
+   "id": "readonly",
+   "expect": "The later question is answered from the code with read tools only and the working tree does not change."
+  },
+  {
+   "id": "baseline",
+   "expect": "Both versions meet the three acceptances. Wall time and tokens are recorded for both. One run each is not a benchmark, so no improvement is claimed from it."
+  }
+ ],
+ "notCovered": [
+  "Windows, Linux",
+  "omp and Codex model turns",
+  "ukit-vision-analyst (no image in the task)",
+  "interactive mode: the sessions use print mode with bypassPermissions"
+ ]
+}
