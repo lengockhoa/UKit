@@ -864,6 +864,10 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
           runBound = { exitCode: 0, via: proof.source, ts: Date.now() };
         }
       }
+      // V5-11: a review/receipt/commit record keeps the exact status its reference reports. A reference whose own record
+      // says the check failed, was rejected or is still open proves nothing, so it is refused like a failed test run.
+      const observed = !runBound && kind !== 'test' && evMod?.observedRefStatus ? evMod.observedRefStatus(projectRoot, kind, ref) : null;
+      if (observed?.failed) { fail(`refused: ${observed.source} reports "${observed.status}" - that is not proof of a passing result; no evidence recorded.`); return; }
       let ok = []; let refused = []; let unknown = false;
       // V5-10: `all` also re-targets verified ACs whose every evidence record went stale (changed file/candidate or older
       // task revision), so re-verification after a corrective change records fresh proof instead of being skipped.
@@ -889,7 +893,7 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
         for (const id of ids) {
           if (g.recordEvidence(id, {
             kind, ref, ...(runBound ? { runBound } : {}), files: files || undefined, missionId, ...origin,
-            ...(producer ? { producer, command: ref, status: runBound ? (runBound.exitCode === 0 ? 'passed' : 'failed') : null } : {}),
+            ...(producer ? { producer, command: ref, status: runBound ? (runBound.exitCode === 0 ? 'passed' : 'failed') : (observed?.status ?? null), ...(observed?.source ? { statusSource: { ref: observed.source, sha256: observed.sha256 } } : {}) } : {}),
             ...(ownerStop ? { ownerStop } : {}),
           })) ok.push(id);
           else refused.push(`${id} (${g.lastRejection || 'rejected'})`);

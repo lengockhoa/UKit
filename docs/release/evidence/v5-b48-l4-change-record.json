@@ -1,0 +1,128 @@
+{
+ "purpose": "What this slice changed in shipped or release code, why, for which ledger requirements, and what was checked. Read by tests/trace/b48.",
+ "recordedAt": "2026-12-22",
+ "baseCommit": "faef9512",
+ "changes": [
+  {
+   "slice": "release-reconcile",
+   "files": [
+    "scripts/release/staged-release-core.mjs",
+    "scripts/release/staged-release.mjs"
+   ],
+   "requirements": [
+    "V5-11:146",
+    "V5-11:182",
+    "V5-11:184",
+    "V5-11:197",
+    "V5-11:341",
+    "V5-11:388",
+    "V5-11:398"
+   ],
+   "scope": "Reconcile and replay of one staged release ledger. Publish order, dist-tag promotion and the publish guard are unchanged.",
+   "symbols": {
+    "scripts/release/staged-release-core.mjs": [
+     "function lockLedger",
+     "function readRegistry",
+     "function readProvenance",
+     "export function observationOf",
+     "ledger.status ="
+    ],
+    "scripts/release/staged-release.mjs": [
+     "function localArtifact"
+    ]
+   },
+   "callers": [
+    "scripts/release/publish-guard-core.mjs",
+    "scripts/release/staged-release.mjs",
+    "scripts/release/verify-release.mjs"
+   ]
+  },
+  {
+   "slice": "release-guard-observation",
+   "files": [
+    "scripts/release/publish-guard-core.mjs"
+   ],
+   "requirements": [
+    "V5-11:388"
+   ],
+   "scope": "Two added fields in the decision record; no gate condition changed.",
+   "symbols": {
+    "scripts/release/publish-guard-core.mjs": [
+     "observation: dryRun ? 'dry-run'"
+    ]
+   },
+   "callers": [
+    "scripts/release/publish-guard.mjs"
+   ]
+  },
+  {
+   "slice": "mission-evidence-status",
+   "files": [
+    "src/cli/commands/mission.js",
+    "template_project/.claude/ukit/runtime/mission/evidence.mjs",
+    "template_project/.claude/ukit/runtime/mission/graph.mjs"
+   ],
+   "requirements": [
+    "V5-11:352",
+    "V5-11:375",
+    "V5-11:398"
+   ],
+   "scope": "Review, receipt and commit evidence records of `ukit mission verify`. Test evidence and closure rules are unchanged.",
+   "symbols": {
+    "src/cli/commands/mission.js": [
+     "observedRefStatus(projectRoot, kind, ref)"
+    ],
+    "template_project/.claude/ukit/runtime/mission/evidence.mjs": [
+     "export function observedRefStatus"
+    ],
+    "template_project/.claude/ukit/runtime/mission/graph.mjs": [
+     "rec.statusSource"
+    ]
+   },
+   "callers": [
+    "src/cli/commands/mission.js"
+   ]
+  },
+  {
+   "slice": "install-ownership",
+   "files": [
+    "src/core/installJournal.js",
+    "src/core/runInstallPipeline.js",
+    "src/core/metadata.js",
+    "src/core/update.js",
+    "src/cli/commands/update.js",
+    "bin/ukit"
+   ],
+   "requirements": [
+    "V5-11:060",
+    "V5-11:069",
+    "V5-11:075"
+   ],
+   "scope": "Who runs an install/update of one project, how a second run waits its turn, and provenance fields added to the install record. File selection, merge policy, pruning, snapshot and rollback are unchanged.",
+   "symbols": {
+    "src/core/installJournal.js": [
+     "export function newOperation",
+     "export async function withInstallLock",
+     "INSTALL_BUSY_EXIT"
+    ],
+    "src/core/runInstallPipeline.js": [
+     "withInstallLock("
+    ],
+    "src/core/metadata.js": [
+     "provenance"
+    ],
+    "src/core/update.js": [
+     "UKIT_UPDATE_OPERATION"
+    ],
+    "src/cli/commands/update.js": [
+     "install-busy"
+    ]
+   },
+   "callers": [
+    "src/cli/commands/install.js",
+    "src/cli/commands/update.js",
+    "bin/ukit"
+   ]
+  }
+ ]
+}

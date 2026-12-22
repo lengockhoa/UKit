@@ -2,6 +2,7 @@ import { spawnSync as defaultSpawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnNpm } from './npmCommand.js';
+import { INSTALL_BUSY_EXIT } from './installJournal.js';
 
 export const UKIT_PACKAGE_NAME = '@ngockhoale/ukit';
 
@@ -88,6 +89,7 @@ export function runInstallAfterUpdate({
   projectRoot,
   spawnSync = defaultSpawnSync,
   execPath = process.execPath,
+  operationId = null,
 } = {}) {
   if (!hasUkitInstalled(projectRoot)) {
     return { ran: false, reason: 'not-a-ukit-project' };
@@ -103,9 +105,13 @@ export function runInstallAfterUpdate({
     stdio: 'inherit',
     timeout: NPM_INSTALL_TIMEOUT_MS,
     killSignal: KILL_ON_TIMEOUT,
+    ...(operationId ? { env: { ...process.env, UKIT_UPDATE_OPERATION: operationId } } : {}),
   });
   if (result.error) {
     return { ran: false, reason: `install-failed: ${result.error.message}` };
+  }
+  if (result.status === INSTALL_BUSY_EXIT) {
+    return { ran: false, reason: 'install-busy' };
   }
   if (result.status !== 0) {
     return { ran: false, reason: `install-exited-${result.status}` };

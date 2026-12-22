@@ -12,7 +12,8 @@ import { diffInstallPlan, SETTINGS_DEFAULTS_MIGRATION_ID } from './diffPlan.js';
 import { applyDiffResults, pruneOldBackups } from './applyPlan.js';
 import { summarizeDiff, toDiffRows } from './report.js';
 import { writeInstallMetadata, writeCliLocator, readInstallMetadata, backfillInstallMetadata } from './metadata.js';
-import { InstallJournal, readJournal, describeInterruption } from './installJournal.js';
+import { InstallJournal, readJournal, describeInterruption, newOperation, withInstallLock } from './installJournal.js';
+import { UKIT_PACKAGE_NAME } from './update.js';
 import { cleanupLegacyPaths, migrateLegacyRuntimeRoot } from './migrateLegacy.js';
 import { ensureGitignore } from './ensureGitignore.js';
 import { repairBrokenHooks } from './repairBrokenHooks.js';
@@ -464,7 +465,14 @@ async function runUserLayerPass({
 }
 
 
-export async function runInstallPipeline({
+export async function runInstallPipeline(options) {
+  if (options.dryRun) return runPipeline(options);
+  const operation = newOperation();
+  return withInstallLock(options.pathConfig.installMetaPath, operation, () => runPipeline({ ...options, operation }));
+}
+
+async function runPipeline({
+  operation = null,
   packageVersion,
   pathConfig,
   dryRun,
@@ -577,6 +585,7 @@ export async function runInstallPipeline({
 
   let journal = null;
   let interruptedRun = null;
+  let provenance = null;
   let resumedPlanned = new Set();
   if (!dryRun) {
     // M5-S4: a journal left by a previous run means it was interrupted. Report it; the install
@@ -585,11 +594,25 @@ export async function runInstallPipeline({
     resumedPlanned = new Set(Array.isArray(leftover?.planned) ? leftover.planned : []);
     interruptedRun = describeInterruption(leftover);
     if (interruptedRun) {
-      console.warn(`[UKit] Note: a previous install/update was interrupted (phase: ${interruptedRun.phase}). Resuming safely — owner files are never re-deleted.`);
+      console.warn(`[UKit] Note: a previous install/update was interrupted (${interruptedRun.operation?.id ? `${interruptedRun.operation.id}, ` : ''}phase: ${interruptedRun.phase}). Resuming safely — owner files are never re-deleted.`);
     }
     journal = new InstallJournal(pathConfig.installMetaPath, leftover);
+    // Where each side of the project's state comes from: managed files from this package on this host,
+    // everything the plan leaves alone from the project owner.
+    provenance = {
+      managed: { source: 'package', name: UKIT_PACKAGE_NAME, version: packageVersion },
+      host: { platform: process.platform, arch: process.arch, node: process.version },
+      owner: {
+        source: 'project',
+        kept: diffResults
+          .filter((e) => !['create', 'update', 'unchanged'].includes(e.action))
+          .map((e) => path.relative(pathConfig.projectRoot, e.targetPath).split(path.sep).join('/')),
+      },
+    };
     await journal.begin({
       version: packageVersion,
+      operation,
+      provenance,
       planned: [...new Set([
         ...resumedPlanned, // survives repeated interruptions
         ...diffResults
@@ -787,6 +810,14 @@ export async function runInstallPipeline({
         }
       }
     }
+    // Planned writes that apply left alone (an owner file is in the way) belong to the owner as well.
+    const written = new Set(writes.map((w) => w.targetPath));
+    const keptOwnerPaths = [...new Set([
+      ...provenance.owner.kept,
+      ...diffResults
+        .filter((e) => ['create', 'update'].includes(e.action) && !written.has(e.targetPath))
+        .map((e) => path.relative(pathConfig.projectRoot, e.targetPath).split(path.sep).join('/')),
+    ])].sort();
     await writeInstallMetadata({
       installMetaPath: pathConfig.installMetaPath,
       managedHashes,
@@ -803,6 +834,8 @@ export async function runInstallPipeline({
       ompConfigOwnership,
       settingsDefaultsMigration,
       settingsShippedDefaults,
+      operation: { ...operation, ...(journal.interrupted.length ? { resumes: journal.interrupted } : {}) },
+      provenance: { ...provenance, owner: { source: 'project', kept: keptOwnerPaths } },
     });
 
     await journal.complete();

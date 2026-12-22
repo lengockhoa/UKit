@@ -93,6 +93,8 @@ export async function writeInstallMetadata({
   settingsShippedDefaults = null,
   managedHashes = null,
   managedSections = null,
+  operation = null,
+  provenance = null,
   lockStaleMs,
   lockMaxWaitMs,
 }) {
@@ -192,6 +194,9 @@ export async function writeInstallMetadata({
       summary,
       files: allFiles,
     };
+    // The run that produced this state (with any interrupted runs it finished) and where each side came from.
+    if (operation) metadata.operation = operation;
+    if (provenance) metadata.provenance = provenance;
     if (tombstoneMap.size > 0) metadata.tombstones = [...tombstoneMap.values()];
     // Ownership record for .omp/config.yml (what UKit installed vs what was there
     // before) — lets uninstall revert only UKit's changes. Kept across runs.

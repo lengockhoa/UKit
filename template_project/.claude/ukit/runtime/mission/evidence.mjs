@@ -74,6 +74,33 @@ export function producerLabel(record) {
   return String(p.engine);
 }
 
+// Exact resulting status of a review/receipt/commit reference (V5-11). UKit did not run these, so the status is READ
+// from what the reference names - a JSON record's own verdict/result/status, or a commit that exists here - and says
+// where it came from. A reference that names nothing readable is 'claimed': recorded, never presented as observed.
+const FAILED_STATUS = /^(?:fail(?:ed|ure)?|error|refused?|rejected?|declined|blocked|critical|running|(?:not|un)[-_ ]?approved|changes[-_ ]?requested|needs[-_ ]?changes|review[-_ ]?pending|pending|timeout|aborted)$/i;
+export function observedRefStatus(projectRoot, kind, ref) {
+  const text = String(ref || '');
+  if (kind === 'commit') {
+    const sha = /\b[0-9a-f]{7,40}\b/i.exec(text)?.[0];
+    return sha && run(projectRoot, ['rev-parse', '--verify', '--quiet', `${sha}^{commit}`]) ? { status: 'committed', source: sha, failed: false } : { status: 'claimed', source: null, failed: false };
+  }
+  for (const token of [text.trim(), ...text.split(/[\s"'`<>()]+/)].filter((t) => /\.json$/i.test(t))) {
+    try {
+      const file = path.resolve(projectRoot, token);
+      const st = fs.statSync(file);
+      if (!st.isFile() || st.size > 4 * 1024 * 1024) continue;
+      const raw = fs.readFileSync(file);
+      const doc = JSON.parse(raw.toString('utf8'));
+      const value = [doc?.verdict, doc?.review?.verdict, doc?.result, doc?.status, doc?.state].find((v) => typeof v === 'string' && v.trim())
+        ?? (typeof doc?.ok === 'boolean' ? (doc.ok ? 'passed' : 'failed') : null);
+      if (!value) continue;
+      const status = value.trim().slice(0, 40);
+      return { status, source: token.slice(0, 200), sha256: crypto.createHash('sha256').update(raw).digest('hex'), failed: FAILED_STATUS.test(status) };
+    } catch { /* not a readable record: try the next token */ }
+  }
+  return { status: 'claimed', source: null, failed: false };
+}
+
 // Files of one evidence record whose current content differs from the recorded hash.
 export function staleFiles(projectRoot, ev) {
   if (!ev?.files?.length) return [];

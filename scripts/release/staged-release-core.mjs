@@ -3,7 +3,7 @@
 // via dist-tag -> post-promotion verification. Every mutation is written to a ledger as an intent BEFORE
 // it runs and a receipt AFTER; a resumed run reconciles an unreceipted intent against the registry and
 // never republishes a version that already exists. `latest` only moves after `next` verified.
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 export const STAGES = ['publish-next', 'verify-next', 'promote-latest', 'verify-latest'];
@@ -19,9 +19,29 @@ function load(ledgerPath, pkg, version) {
 
 function save(ledgerPath, ledger) {
   mkdirSync(path.dirname(ledgerPath), { recursive: true });
+  // The exact resulting status, so a reader (e.g. `ukit mission verify ... receipt <ledger>`) never has to infer it.
+  const at = describeRelease(ledger);
+  ledger.status = at.failed ? 'failed' : at.state;
   const tmp = `${ledgerPath}.tmp`;
   writeFileSync(tmp, `${JSON.stringify(ledger, null, 2)}\n`);
   renameSync(tmp, ledgerPath);
+}
+
+// One writer per ledger: a second release run on the same ledger stops before any npm call instead of racing the first
+// one's intents and receipts. A lock left by a process that no longer exists is taken over. Returns the live holder or null.
+function lockLedger(ledgerPath, controller) {
+  const lock = `${ledgerPath}.lock`;
+  mkdirSync(path.dirname(lock), { recursive: true });
+  for (let i = 0; ; i++) {
+    try { writeFileSync(lock, JSON.stringify({ pid: process.pid, controller }), { flag: 'wx' }); return null; }
+    catch (e) { if (e.code !== 'EEXIST') throw e; }
+    // Created just now and still being written: read again shortly. Still unreadable after that: its writer crashed.
+    let holder = {};
+    for (let n = 0; n < 20 && !holder.pid; n++) { if (n) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50); try { holder = JSON.parse(readFileSync(lock, 'utf8')); } catch { /* retry */ } }
+    let alive = false; if (holder.pid) { try { process.kill(holder.pid, 0); alive = true; } catch (e) { alive = e.code === 'EPERM'; } }
+    if (alive || i > 0) return holder;
+    rmSync(lock, { force: true });
+  }
 }
 
 // npm(args) -> { status, stdout }. A failed registry read (E404) means "absent", not an error.
@@ -32,6 +52,35 @@ function readVersion(npm, spec) {
 function readIntegrity(npm, spec) {
   const r = npm(['view', spec, 'dist.integrity']);
   return r.status === 0 ? String(r.stdout).trim() || null : null;
+}
+// Where the registry says the published bytes came from: the commit npm recorded, the signed build attestation (if any)
+// and whether npm signed the tarball. Fields the registry does not serve stay null/false - never assumed.
+function readProvenance(npm, spec) {
+  const r = npm(['view', spec, 'gitHead', 'dist.attestations', 'dist.signatures', '--json']);
+  if (r.status !== 0) return null;
+  let m; try { m = JSON.parse(r.stdout); } catch { return null; }
+  if (!m || typeof m !== 'object') return null;
+  const att = m['dist.attestations'] ?? null;
+  return { gitHead: typeof m.gitHead === 'string' ? m.gitHead : null, attestation: att?.provenance?.predicateType ?? (att ? 'present' : null), signed: Array.isArray(m['dist.signatures']) && m['dist.signatures'].length > 0 };
+}
+// The registry the npm client really resolves for this package (a scope registry wins over the default one).
+function readRegistry(npm, pkg) {
+  const scope = /^(@[^/]+)\//.exec(pkg)?.[1];
+  for (const key of [scope && `${scope}:registry`, 'registry'].filter(Boolean)) {
+    const r = npm(['config', 'get', key]);
+    const v = r?.status === 0 ? String(r.stdout ?? '').trim() : '';
+    if (/^https?:\/\//.test(v)) return v;
+  }
+  return null;
+}
+// How an effect was observed, read from the registry it was observed on: the public npm registry is a live
+// observation, a loopback registry is a controlled replay, any other known registry is named as such.
+export function observationOf(registry) {
+  let u; try { u = new URL(String(registry)); } catch { return 'unknown'; }
+  const host = u.hostname.toLowerCase();
+  if (host === 'registry.npmjs.org' && u.protocol === 'https:') return 'live';
+  if (host === 'localhost' || host === '[::1]' || /^127\./.test(host)) return 'replay';
+  return 'other-registry';
 }
 function readTags(npm, pkg) {
   const r = npm(['view', pkg, 'dist-tags', '--json']);
@@ -60,6 +109,9 @@ export function describeRelease(ledger) {
     integrity: st['publish-next']?.integrity ?? null,
     adopted: Boolean(st['publish-next']?.adopted),
     controller: st['publish-next']?.controller ?? null,
+    registry: st['publish-next']?.registry ?? null,
+    observation: st['verify-latest']?.observation ?? st['verify-next']?.observation ?? st['publish-next']?.observation ?? null,
+    provenance: st['verify-next']?.provenance ?? null,
     failed: failed ? { stage: failed[0], reason: failed[1].failed } : null,
   };
 }
@@ -71,6 +123,13 @@ const STATE_VI = {
   'verified-next': 'đã xác minh từ kênh next, chưa nâng lên latest',
   promoted: 'đã nâng lên latest, chưa xác minh sau khi nâng',
   usable: 'đã phát hành và xác minh dùng được từ latest',
+};
+
+const OBSERVATION_VI = {
+  live: 'trực tiếp trên registry npm công khai',
+  replay: 'phát lại có kiểm soát trên registry cục bộ, không phải bản phát hành thật',
+  'other-registry': 'trên một registry khác registry npm công khai',
+  unknown: 'không rõ registry, không coi là quan sát trực tiếp',
 };
 
 // Vietnamese delivery report: package, version, channel, integrity, consumer result and the failing stage.
@@ -138,6 +197,7 @@ export function formatReleaseReportVi(summary, { candidate = null, updatePath = 
   if (nativeTargets?.verified?.length) lines.push(`Nền tảng native đã kiểm chứng: ${nativeTargets.verified.join(', ')}`);
   for (const t of nativeTargets?.unverified ?? []) lines.push(`Nền tảng native CHƯA kiểm chứng: ${t.key} (${t.reason})`);
   if (s.controller) lines.push(`Lượt phát hành khởi tạo: ${s.controller}`);
+  if (s.observation) lines.push(`Cách quan sát: ${OBSERVATION_VI[s.observation] ?? OBSERVATION_VI.unknown}${s.registry ? ` (${s.registry})` : ''}`);
   if (s.adopted) lines.push('Lưu ý: bản đã có sẵn trên registry và được nhận lại, không phát hành lần hai.');
   if (s.failed) lines.push(`Dừng tại ${s.failed.stage}: ${s.failed.reason}`);
   // Next safe resume trigger: the ledger keeps every receipted step, so re-running the same command continues here.
@@ -159,7 +219,18 @@ export function npmRegistryEnv(env = process.env) {
   return out;
 }
 
-export function runStagedRelease({ pkg, version, npm, ledgerPath, verify, integrity = null, controller = null, log = () => {}, now = () => new Date().toISOString() }) {
+export function runStagedRelease(options) {
+  const { pkg, version, ledgerPath, controller = null } = options;
+  const holder = lockLedger(ledgerPath, controller);
+  if (holder) {
+    const ledger = load(ledgerPath, pkg, version);
+    const stage = STAGES.find((s) => !ledger.steps[s]?.receipt) ?? 'verify-latest';
+    return { ok: false, stage, reason: `another release run (${holder.controller ?? 'unknown controller'}, pid ${holder.pid ?? 'unknown'}) is working on this ledger; wait for it to finish, then re-run`, ledger, summary: describeRelease(ledger) };
+  }
+  try { return releaseStages(options); } finally { rmSync(`${ledgerPath}.lock`, { force: true }); }
+}
+
+function releaseStages({ pkg, version, npm, ledgerPath, verify, integrity = null, artifact = null, sourceCommit = null, controller = null, log = () => {}, now = () => new Date().toISOString() }) {
   const ledger = load(ledgerPath, pkg, version);
   const persist = () => save(ledgerPath, ledger);
   // A `failed` mark describes the attempt that stopped; this re-run starts a new attempt, so earlier stops move to
@@ -169,6 +240,10 @@ export function runStagedRelease({ pkg, version, npm, ledgerPath, verify, integr
   // Each operation names the controller (the release run) that started it. A later run that starts the operation again
   // keeps the earlier attempt; a later run that only finds the operation already landed is recorded as `receiptedBy`
   // and never replaces the original controller. A ledger written before controllers were recorded stays `null`.
+  // The registry is read once per run from the npm client itself. The first publish intent fixes the intended registry:
+  // a resumed run that resolves another one stops before any effect.
+  const registry = STAGES.every(done) ? ledger.steps['publish-next'].registry ?? null : readRegistry(npm, pkg);
+  const observation = observationOf(registry);
   const intent = (s, extra = {}) => {
     const { attempts = [], ...prev } = ledger.steps[s] ?? {};
     const kept = prev.intent ? [...attempts, prev] : attempts;
@@ -176,10 +251,16 @@ export function runStagedRelease({ pkg, version, npm, ledgerPath, verify, integr
   };
   const receipt = (s, extra = {}) => {
     const by = ledger.steps[s]?.controller ?? null;
-    ledger.steps[s] = { ...ledger.steps[s], receipt: now(), ...(controller !== by ? { receiptedBy: controller } : {}), ...extra }; persist();
+    ledger.steps[s] = { ...ledger.steps[s], receipt: now(), observation, ...(controller !== by ? { receiptedBy: controller } : {}), ...extra }; persist();
   };
   const stop = (s, reason) => { ledger.steps[s] = { ...ledger.steps[s], failed: reason }; persist(); return { ok: false, stage: s, reason, ledger, summary: describeRelease(ledger) }; };
   const onRegistry = () => readVersion(npm, `${pkg}@${version}`) === version;
+
+  const intendedRegistry = ledger.steps['publish-next']?.registry ?? null;
+  if (intendedRegistry && registry && intendedRegistry !== registry) {
+    const at = STAGES.find((s) => !done(s)) ?? 'verify-latest';
+    return stop(at, `registry changed: this release was started on ${intendedRegistry}, npm now resolves ${registry}; restore the original registry and re-run`);
+  }
 
   // 1. publish to next. Non-atomic safe: a version already on the registry is adopted, never republished.
   if (!done('publish-next')) {
@@ -189,11 +270,16 @@ export function runStagedRelease({ pkg, version, npm, ledgerPath, verify, integr
       if (!hadIntent && integrity && registryIntegrity && registryIntegrity !== integrity) {
         return stop('publish-next', `conflict: ${pkg}@${version} already exists with different integrity (registry ${registryIntegrity}, local ${integrity}); refusing to publish over it`);
       }
+      // The artifact persisted with the intent is what this release meant to publish: other bytes are never adopted.
+      const intended = ledger.steps['publish-next']?.integrity ?? null;
+      if (hadIntent && intended && registryIntegrity && registryIntegrity !== intended) {
+        return stop('publish-next', `conflict: ${pkg}@${version} on the registry has integrity ${registryIntegrity}, this release intended ${intended}; not adopting it`);
+      }
       if (!hadIntent) return stop('publish-next', `${pkg}@${version} already exists without a ledger intent; refusing to publish over it`);
       log(`publish-next: ${pkg}@${version} already on registry (unreceipted intent) - adopting, not republishing`);
       receipt('publish-next', { adopted: true });
     } else {
-      intent('publish-next', { channel: 'next', integrity });
+      intent('publish-next', { channel: 'next', integrity, registry, ...(artifact ? { artifact } : {}), ...(sourceCommit ? { sourceCommit } : {}) });
       const r = npm(['publish', '--tag', 'next']);
       if (r.status !== 0) {
         // A failed/crashed publish may still have landed: re-read before declaring failure.
@@ -208,9 +294,16 @@ export function runStagedRelease({ pkg, version, npm, ledgerPath, verify, integr
   // 2. isolated install/update verification from next
   if (!done('verify-next')) {
     intent('verify-next');
+    // The published bytes and their recorded source are inspected against the intended artifact before anyone is asked
+    // to install them. An unreadable field is recorded as null; only a value that contradicts the intent stops here.
+    const pub = ledger.steps['publish-next'];
+    const servedIntegrity = readIntegrity(npm, `${pkg}@${version}`);
+    if (pub.integrity && servedIntegrity && servedIntegrity !== pub.integrity) return stop('verify-next', `registry integrity ${servedIntegrity} is not the intended artifact ${pub.integrity}`);
+    const provenance = readProvenance(npm, `${pkg}@${version}`);
+    if (pub.sourceCommit && provenance?.gitHead && provenance.gitHead !== pub.sourceCommit) return stop('verify-next', `registry provenance names commit ${provenance.gitHead}, this release was built from ${pub.sourceCommit}`);
     const r = verify('next');
     if (!r.ok) return stop('verify-next', r.reason || 'verification from next failed');
-    receipt('verify-next');
+    receipt('verify-next', { integrity: servedIntegrity, provenance });
   }
 
   // 3. promote: dist-tag add is idempotent; skipped when latest already equals version

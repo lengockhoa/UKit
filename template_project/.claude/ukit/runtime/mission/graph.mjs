@@ -307,6 +307,8 @@ export function createGraph(snap) {
         }
         if (evidence.command) rec.command = String(evidence.command).slice(0, 400);
         if (evidence.status) rec.status = String(evidence.status).slice(0, 40);
+        // Where a status UKit did not produce itself was read from (record file + its bytes, or the commit).
+        if (evidence.statusSource?.ref) rec.statusSource = { ref: String(evidence.statusSource.ref).slice(0, 200), ...(evidence.statusSource.sha256 ? { sha256: String(evidence.statusSource.sha256).slice(0, 64) } : {}) };
         if (evidence.ownerStop) rec.ownerStop = String(evidence.ownerStop).slice(0, 40);
         if (bound?.files.length) { rec.files = bound.files; rec.hashes = evidence.hashes || bound.hashes; }
         emit('ac.update', { id: acId, evidence: rec });
