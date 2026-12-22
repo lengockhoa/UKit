@@ -548,7 +548,8 @@
     "r533": "test:tests/trace/b48/l5-update-native.test.js#V5-16:350 an owner-edited retired wrapper is kept but no longer called",
     "r534": "test:tests/trace/b48/l5-update-native.test.js#V5-16:157 V5-16:160 only the update retires, after checking ownership: readers c",
     "r535": "test:tests/trace/b48/l5-update-native.test.js#V5-16:352 V5-16:353 V5-16:358 V5-13:312 a proof taken before the update no longer closes the task; t",
-    "r536": "test:tests/trace/b48/l5-update-native.test.js#V5-16:224 the owner limits survive the update: concurrency, review rou"
+    "r536": "test:tests/trace/b48/l5-update-native.test.js#V5-16:224 the owner limits survive the update: concurrency, review rou",
+    "r537": "test:tests/trace/b48/l5-cargo-mission.test.js#V5-16:450 a passing crate keeps its proof"
   },
   "requirements": [
     {"id":"001","textSha":"ad6c615f4afe159c","status":"partial","evidence":["r224"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -1000,7 +1001,7 @@
     {"id":"447","textSha":"aa7982d69c789cc7","status":"done","evidence":["r248","r237"],"gap":""},
     {"id":"448","textSha":"42fce1c9db2a70d5","status":"done","evidence":["r511"],"gap":""},
     {"id":"449","textSha":"251aef17c2e86c0c","status":"done","evidence":["r512"],"gap":""},
-    {"id":"450","textSha":"a5c7bc68b5063ec9","status":"partial","evidence":["r312","r308"],"gap":"Strict re-audit (b48) reopened: b35/lane2-reconcile-reuse-452-450.test.js:113-127: generator only emits constant DEFAULT_EVIDENCE; unaffectedness/applicability is never decided by product, test compares textSha itself."},
+    {"id":"450","textSha":"a5c7bc68b5063ec9","status":"done","evidence":["r537","r312","r308"],"gap":""},
     {"id":"451","textSha":"8c78aece4a78a766","status":"done","evidence":["r513"],"gap":""},
     {"id":"452","textSha":"e04aff6265cbe02d","status":"done","evidence":["r489","r311","r308"],"gap":""},
     {"id":"453","textSha":"2042ca7b3e3bcd35","status":"done","evidence":["r514"],"gap":""},

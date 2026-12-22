@@ -13,7 +13,7 @@ import { isLiveReq, loadGraph, taskRevision } from './graph.mjs';
 import { getPrompt, listPrompts, readPromptText } from './journal.mjs';
 import { goalStatus } from './goal.mjs';
 import { decisionValidity, readPlan, standingOwnerStop } from './plan.mjs';
-import { readActive, readEvents } from './store.mjs';
+import { readActive, readEvents, readEventsOfKinds } from './store.mjs';
 import { listMaterials } from './materials.mjs';
 import { claimOwners } from './worktree-binding.mjs';
 import fs from 'node:fs';
@@ -117,6 +117,15 @@ export async function closureCheck({ projectRoot, missionId, sessionKey = 'codex
       }
       if (verdicts.every(Boolean)) staleAcs.set(ac.id, { files: [...new Set(verdicts.flatMap((v) => v.files))], reason: [...new Set(verdicts.map((v) => v.reason).filter(Boolean))].join(',') || undefined });
       else if (evs.every((e) => !e.files?.length)) (rep.candidateUnbound ||= []).push(ac.id);
+    }
+    // V5-13: a check run later on the same state and failing outweighs an earlier pass, until a newer run or proof.
+    const lastRun = new Map();
+    for (const e of readEventsOfKinds(projectRoot, mid, ['verify.run'])) for (const x of e.data?.expected || []) lastRun.set(x.ac, e);
+    for (const [acId, e] of lastRun) {
+      const ac = g.state.acs[acId];
+      if (e.data.status !== 'failed' || ac?.status !== 'verified' || staleAcs.has(acId)) continue;
+      if ((ac.evidence || []).some((ev) => Number(ev.ts) > Number(e.ts))) continue;
+      if (!evidenceStale(projectRoot, { candidate: e.data.candidate, env: e.data.env }, curCand)) staleAcs.set(acId, { files: [], reason: 'later-run-failed' });
     }
     const missing = new Set(g.isComplete().missing);
     const staleOf = new Map();

@@ -64,6 +64,17 @@ describe.skipIf(!cargo)('installed Rust slice state', () => {
     expect(closeCheck(s, p.root).verdict).toBe('not-closable');
   }, 400_000);
 
+  it('V5-16:450 a passing crate keeps its proof while an unrelated crate changes, and loses it with its own source', () => {
+    const p = start(); const own = ['--files', `${TARGET},crates/core/Cargo.toml`];
+    expect(p.m('verify', 'all', 'test', PLAN.target, '--run', ...own).code).toBe(0);
+    fs.appendFileSync(path.join(p.root, 'crates/other/src/lib.rs'), '// other work\n'); commitAll(p.root);
+    p.m('plan', 'candidate', git(p.root, 'rev-parse', 'HEAD'), '1.0.1');
+    expect(closeCheck(s, p.root)).toMatchObject({ verdict: 'closable', stale: [] });
+    expect(runs(p.root)).toHaveLength(1);
+    fs.appendFileSync(path.join(p.root, TARGET), '// own work\n');
+    expect(closeCheck(s, p.root)).toMatchObject({ verdict: 'not-closable', stale: [expect.anything()] });
+  }, 240_000);
+
   it('V5-16:451 an owner STOP holds new Cargo work, keeps the recorded state through recovery, and resume continues from it', () => {
     const p = start();
     p.m('plan', 'job', 'start', 'dep', 'verify', '--blocks', 'M2');
