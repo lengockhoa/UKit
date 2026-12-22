@@ -65,6 +65,10 @@ export default function setup() {
     for (const [key, value] of Object.entries(originalTmp)) {
       if (value === undefined) delete process.env[key]; else process.env[key] = value;
     }
-    fs.rmSync(runDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+    try {
+      fs.rmSync(runDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    } catch (error) { // a child that is still exiting writes there: not a test failure, the next run removes the tree
+      console.warn(`[test-home-root] left for the next run: ${runDir} (${error.code})`);
+    }
   };
 }

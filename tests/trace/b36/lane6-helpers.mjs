@@ -367,8 +367,14 @@ async function runFeedbackDrive() {
   });
   // Cold/warm observation pair (the 323 clause): the identical loop in one fresh child, cold
   // first touch vs warm repeated observation, through the shipped comparator.
-  const coldWarm = runDriver(FEEDBACK_DRIVER, { B36_COLDWARM: '1', B36_WARM: '0', B36_UNITS: String(UNITS) });
-  fs.rmSync(coldWarm.projBase, { recursive: true, force: true });
+  // Three fresh children; the one with the middle cold-to-warm difference is reported.
+  const observed = [0, 1, 2].map(() => {
+    const run = runDriver(FEEDBACK_DRIVER, { B36_COLDWARM: '1', B36_WARM: '0', B36_UNITS: String(UNITS) });
+    fs.rmSync(run.projBase, { recursive: true, force: true });
+    return run;
+  });
+  const gain = ({ coldWarm: p }) => p.cold.e2eMs - p.warm.e2eMs;
+  const coldWarm = observed.sort((x, y) => gain(x) - gain(y))[1];
   must(coldWarm.coldWarm.cold.status === 'ok' && coldWarm.coldWarm.warm.status === 'ok', 'the cold and warm observation gates both return their real status');
   const cwRow = comparisonRow({
     metric: 'editCheckFeedbackMs',

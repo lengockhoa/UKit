@@ -17,6 +17,7 @@ All notable changes to UKit are documented here.
 - **Publish guard**: the pushed tag is bound to the exact commit and a draft GitHub Release is refused; an unreachable registry is reported as unknown, not as "version absent".
 - **Memory**: recall masks stored secrets on the full text in every lane, before any snippet is cut.
 - **Index**: a query that names a compound symbol exactly ranks the file declaring it first.
+- **Owner requirements**: several sessions or processes steering one task at the same moment no longer lose a requirement; the losing writer retries until its own is stored.
 - **Goals and roles**: approval waits close per session; the quality check stays on the integrated candidate; a slice's delivery scope comes from its own ledger rows.
 - **Telemetry**: unchanged support evidence is reused, crash reports are counted, and waits and usage gaps carry an explanation.
 
