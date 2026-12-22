@@ -35,7 +35,7 @@ import { recordSessionBase, claimWorktree, worktreeAddPath, isolatedWorktreeOf }
 import { parseOmpTaskPayload } from './omp-task-shape.mjs';
 import { launchedJobs } from '../owner-stop-cancel.mjs';
 import { parseReplyContract, checkReply, lastAssistantText } from '../playbook-reply.mjs';
-import { extractRequirements, isRestrictionReq as isRestriction, isTurnLimit } from './classify.mjs';
+import { extractRequirements, otherSessionReqs, isRestrictionReq as isRestriction, isTurnLimit } from './classify.mjs';
 import { detectMaterials, refreshMaterials } from './materials.mjs';
 import { bindDelivery, detectLanguage, getNormalized, isShortPrompt, languageInstruction } from './language.mjs';
 
@@ -603,7 +603,8 @@ export async function dispatchStep({ projectRoot, payload, config, managedSettin
         }
         // Claude Code's Agent tool has no task field: a brief that starts with `[ukit-task T-n]` names its task instead.
         const named = gr.state.tasks[p.task_id || input.task_id || input.ukit_task_id || str(text).match(/^\s*\[ukit-task (T-\d+)\]/m)?.[1]];
-        const t = named || activeTaskOf(gr);
+        // Sessions share one mission: an unnamed worker is bound to its own session's work, never to another session's task.
+        const t = named || activeTaskOf(gr, otherSessionReqs({ prompts: listPrompts(projectRoot, missionId, { origin: 'user' }), reqs: gr.state.reqs, sid: sessionKey }).foreign);
         if (t) { bound = { taskId: t.id, taskRevision: taskRevision(t), taskNamed: Boolean(named) }; derived = deriveAssignmentPacket(projectRoot, missionId, gr, t); }
         // V5-01 (145): a worker bound to an explicit task gets the exact applicable excerpts plus the resolver for more.
         const ex = named ? taskExcerpts(gr, named) : '';

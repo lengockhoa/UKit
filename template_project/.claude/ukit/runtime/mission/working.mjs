@@ -63,10 +63,12 @@ export function readMemoryItems(projectRoot, missionId) {
 
 const num = (id) => Number(String(id).replace(/\D/g, '')) || 0;
 
-export function activeTaskOf(graph) {
-  const tasks = Object.values(graph.state.tasks);
+// `foreign`: requirement ids another session asked for; a task made only of those is never this session's active task.
+export function activeTaskOf(graph, foreign = null) {
+  const own = (t) => !foreign?.size || !(t.reqIds || []).length || t.reqIds.some((id) => !foreign.has(id));
+  const tasks = Object.values(graph.state.tasks).filter(own);
   const cur = tasks.filter((t) => t.status === 'in_progress').sort((a, b) => (b.ts || 0) - (a.ts || 0) || num(b.id) - num(a.id))[0];
-  return cur || graph.readySet()[0] || null;
+  return cur || graph.readySet().filter(own)[0] || null;
 }
 
 export async function buildWorkingMemory({ projectRoot, missionId, graph, now = Date.now() } = {}) {
