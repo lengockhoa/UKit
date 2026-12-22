@@ -598,8 +598,7 @@ async function runPipeline({
       if (interruptedRun.operation?.id) console.warn(`[UKit] Continuing interrupted operation ${interruptedRun.operation.id}.`);
     }
     journal = new InstallJournal(pathConfig.installMetaPath, leftover);
-    // Where each side of the project's state comes from: managed files from this package on this host,
-    // everything the plan leaves alone from the project owner.
+    // Origin of each side: managed files from this package, everything the plan leaves alone from the owner.
     provenance = {
       managed: { source: 'package', name: UKIT_PACKAGE_NAME, version: packageVersion },
       host: { platform: process.platform, arch: process.arch, node: process.version },

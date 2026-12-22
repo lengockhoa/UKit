@@ -42,5 +42,5 @@ describe('one listing per run', () => {
     const one = ADAPTERS.vitest.discover({ ...base, known, onlyFiles: ['tests/a.test.js'] }); expect(one.tests.map((t) => t.id)).toEqual(['tests/a.test.js > ta']); expect(one.files).toEqual(known.files); expect(fs.existsSync(seen)).toBe(false);
     const all = ADAPTERS.vitest.discover({ ...base, known }); expect(all.tests.map((t) => t.file).sort()).toEqual(known.files); expect(fs.existsSync(seen)).toBe(true); vi.unstubAllEnvs();
   }, 60_000);
-  it('a test file that cannot be imported fails the run; it is not lost with the shorter listing', async () => { await o.later(); expect(o.broken.status).not.toBe(0); expect(o.broken.body.verdict).not.toBe('PASS'); expect(JSON.stringify(o.broken.body)).toContain('tests/broken.test.js'); }, 60_000);
+  it('a test file that cannot be imported fails the run; it is not lost with the shorter listing', async () => { await o.later(); expect(o.broken.status).not.toBe(0); expect(o.broken.body.verdict).not.toBe('PASS'); expect(JSON.stringify(o.broken.body)).toContain('tests/broken.test.js'); expect(o.broken.lists.cases).toBe(1); /* the listing that failed is not started again */ }, 60_000);
 });

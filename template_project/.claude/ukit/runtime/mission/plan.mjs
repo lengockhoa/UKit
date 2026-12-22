@@ -861,8 +861,7 @@ export function reconcile(st, { candidate, registryVersion, version, liveJobIds,
   const mismatches = [];
   const actions = [];
   if (!st) return { mismatches, actions };
-  // One reconcile is one look at the registry: the same spec is asked once (each question is an `npm view`).
-  // Nothing is kept for the next run, where the answer may have changed.
+  // One reconcile asks the registry once per spec; nothing is kept for the next run.
   if (destination?.registry) {
     const ask = destination.registry;
     const seen = new Map();

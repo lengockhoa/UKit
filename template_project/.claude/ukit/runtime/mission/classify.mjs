@@ -17,6 +17,10 @@ export function foldText(s) {
   return String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/gi, 'd').toLowerCase();
 }
 
+// A bare "go on" / "tiếp tục" / "ok" asks for nothing new: it resumes the recorded work.
+const GO_ON = /^(?:(?:ok|okay|oke|yes|yeah|vang|co|dong y|duoc|please|continue|go on|go ahead|proceed|carry on|keep going|resume|(?:lam |chay )?tiep(?: tuc)?(?: lam)?|di|nhe|nha|thoi|nao)[\s,.!]*)+$/;
+export const isBareContinuation = (text) => String(text ?? '').length <= 60 && GO_ON.test(foldText(text).trim());
+
 // R8-5: tone-bearing words whose folded form collides with a command word (cảm/cấm, đúng/đừng,
 // thấy/thay, đối/đổi, dùng/dung, lắm/lam). Rename them on the accented NFC text BEFORE folding so
 // the intent regexes never see the colliding spelling; fully unaccented input is untouched.

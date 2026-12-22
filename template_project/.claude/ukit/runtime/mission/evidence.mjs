@@ -74,9 +74,8 @@ export function producerLabel(record) {
   return String(p.engine);
 }
 
-// Exact resulting status of a review/receipt/commit reference (V5-11). UKit did not run these, so the status is READ
-// from what the reference names - a JSON record's own verdict/result/status, or a commit that exists here - and says
-// where it came from. A reference that names nothing readable is 'claimed': recorded, never presented as observed.
+// Status of a review/receipt/commit reference (V5-11), read from the JSON record or commit it names; a reference that
+// names nothing readable is 'claimed', never presented as observed.
 const FAILED_STATUS = /^(?:fail(?:ed|ure)?|error|refused?|rejected?|declined|blocked|critical|running|(?:not|un)[-_ ]?approved|changes[-_ ]?requested|needs[-_ ]?changes|review[-_ ]?pending|pending|timeout|aborted)$/i;
 export function observedRefStatus(projectRoot, kind, ref) {
   const text = String(ref || '');

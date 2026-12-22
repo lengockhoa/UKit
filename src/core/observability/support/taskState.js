@@ -1,6 +1,6 @@
 // taskState.js (V5-19) — the state of the task itself for `ukit telemetry digest`: owner STOP, plan and next step, goal jobs with
 // their real result and session, open waits. Read from the canonical mission record through the installed runtime; it never decides
-// anything, writes nothing (persist: false) and never fails the digest. The record is shared by Claude Code, Codex and omp, so the answer does not depend on the engine.
+// anything, writes nothing (persist: false) and never fails the digest.
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';

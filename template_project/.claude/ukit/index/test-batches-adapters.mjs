@@ -364,10 +364,10 @@ const vitest = {
   name: 'vitest',
   discover(ctx) {
     const bin = nodeBin(ctx, 'vitest', 'vitest.mjs');
-    // `ctx.known` = the file listing this very run already made (evidence freeze / UVE plan). Listing starts a whole vitest
-    // process, so it is not repeated: only the case ids are still collected, and a file that appeared since is still added.
-    if (ctx.known && !ctx.filesOnly) {
-      const tests = this.listCases(ctx, bin);
+    // `ctx.known`: this run already listed the files. Only case ids are collected then; a file that appeared since is added.
+    const reuse = ctx.known && !ctx.filesOnly;
+    if (reuse) {
+      const tests = this.listCases(ctx, bin); // null: a file does not load, so a second try fails too
       if (tests) return { ok: true, version: ctx.known.version, files: [...new Set([...ctx.known.files, ...tests.map((t) => t.file)])].sort(), tests };
     }
     const ver = run(bin.cmd, [...bin.pre, '--version'], { cwd: ctx.root });
@@ -379,7 +379,7 @@ const vitest = {
     if (!Array.isArray(fileList)) return { ok: false, version, error: `vitest list --filesOnly failed (exit ${fr.code})${missingHint(ctx, 'vitest')}:\n${tail(fr.stdout + fr.stderr)}` };
     const files = [...new Set(fileList.map((r) => rel(ctx.root, r.file)))].sort();
     if (ctx.filesOnly) return { ok: true, version, files, tests: null }; // UVE plan: the file universe is enough
-    return { ok: true, version, files, tests: this.listCases(ctx, bin) };
+    return { ok: true, version, files, tests: reuse ? null : this.listCases(ctx, bin) };
   },
   // Case ids: `vitest list` collects (imports) files; skipped/todo cases are not listed — they are reported, not lost.
   // A `--changed` run executes only `ctx.onlyFiles`: only those are imported (the planner filters to them either way).
