@@ -526,6 +526,7 @@ export const seamDrive = memoizeAsync(async () => {
   const okResponse = { choices: [{ finish_reason: 'stop', message: { tool_calls: pfBuild.batch.questions.map((q) => ({ type: 'function', function: { name: q.decisionKey, arguments: JSON.stringify({ value: baselineValues[q.decisionKey], confidence: 0.9 }) } })) } }] };
   let shadowTransportCalls = 0;
   const okShadow = await shadowMod.runShadowDecisions({
+    env: { UKIT_DECISION_API_KEY: 'fixture-key' }, // injected transport; never the owner's key
     route,
     config: { decisionPlane: { stage: 'canary', enabled: true } },
     transport: async () => { shadowTransportCalls += 1; return { status: 200, ok: true, text: async () => JSON.stringify(okResponse) }; },
@@ -540,6 +541,7 @@ export const seamDrive = memoizeAsync(async () => {
   must(okShadow.preflight && okShadow.preflight.status === 'validated', 'accepted shadow keeps the validated bundle (never half-applied without host ack)');
   must(okShadow.preflight.executionLane === baselinePf.executionLane && okShadow.preflight.reasoningEffort === baselinePf.reasoningEffort && okShadow.preflight.verificationDepth === baselinePf.verificationDepth && JSON.stringify(okShadow.preflight.activeCapabilities) === JSON.stringify(baselinePf.activeCapabilities), 'candidate-derived bundle matches the deterministic baseline');
   const failShadow = await shadowMod.runShadowDecisions({
+    env: { UKIT_DECISION_API_KEY: 'fixture-key' }, // injected transport; never the owner's key
     route,
     config: { decisionPlane: { stage: 'canary', enabled: true } },
     transport: async () => { throw new Error('transport down'); },

@@ -19,7 +19,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { evidenceOut } from '../evidenceOut.mjs';
+import { evidenceOut, writtenEvidence } from '../evidenceOut.mjs';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 
@@ -1009,6 +1009,7 @@ export const ownershipDrive = memoSync(() => {
   const st = spawnSync('git', ['-C', ROOT, 'status', '--porcelain', '--untracked-files=all', '--', 'tests/trace/b43', 'docs/release/evidence'], { encoding: 'utf8', timeout: 30000, maxBuffer: 16 * 1024 * 1024 });
   must(st.status === 0, 'git status --porcelain ran in the worktree');
   const changed = String(st.stdout).split('\n').map((l) => l.trim()).filter(Boolean).map((l) => l.replace(/^\S+\s+/, '').replace(/^"|"$/g, '')).filter(Boolean);
+  changed.push(...writtenEvidence()); // written to the temp mirror, so git status cannot list them
   const authorized = new Set([
     'tests/trace/b43/helpers-lane6.js',
     'tests/trace/b43/lane6-measure-a.test.js',

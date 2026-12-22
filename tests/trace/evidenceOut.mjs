@@ -36,3 +36,13 @@ export function evidenceOut(trackedPath) {
   }
   return target;
 }
+
+// Repo-relative paths of the evidence files this process actually wrote to the mirror (content new or
+// different from the committed file). Empty with UKIT_REGEN_EVIDENCE=1, where git status shows them.
+export function writtenEvidence() {
+  return [...state.seeded].filter((target) => {
+    if (!fs.existsSync(target)) return false;
+    const tracked = path.join(REPO_ROOT, path.relative(state.root, target));
+    return !fs.existsSync(tracked) || !fs.readFileSync(tracked).equals(fs.readFileSync(target));
+  }).map((target) => path.relative(state.root, target).split(path.sep).join('/'));
+}
