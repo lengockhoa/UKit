@@ -435,10 +435,17 @@ async function buildCodeIndexInner({ rootDir = process.cwd(), changedFiles = nul
     }
   }
 
-  const previousFilesArtifact = await readArtifactIfExists(absoluteRoot, INDEX_ARTIFACTS.files);
-  const canReusePrevious = previousFilesArtifact?.schemaVersion === INDEX_SCHEMA_VERSION;
+  const previousFilesArtifact = await readArtifactWithDigest(absoluteRoot, INDEX_ARTIFACTS.files);
+  // files.json says which parsed rows are current, and each artifact is reused only when it is the one that build published.
+  const recordedDigests = previousFilesArtifact.artifact ? await recordedDigestsOf(absoluteRoot, await readArtifactIfExists(absoluteRoot, INDEX_ARTIFACTS.meta)) : null;
+  const readOwn = async (name) => ownArtifact(recordedDigests, name, await readArtifactWithDigest(absoluteRoot, name));
+  const previousFiles = ownArtifact(recordedDigests, INDEX_ARTIFACTS.files, previousFilesArtifact);
+  const canReusePrevious = previousFiles?.schemaVersion === INDEX_SCHEMA_VERSION;
+  if (previousFilesArtifact.artifact && !previousFiles) {
+    incrementalFallbackReason ??= recordedDigests ? 'previous-artifacts-not-from-one-build' : 'previous-artifacts-without-digests';
+  }
   const previousCodeFileRecords = canReusePrevious
-    ? (previousFilesArtifact.items ?? []).filter((item) => CODE_EXTENSIONS.has(item?.ext))
+    ? (previousFiles.items ?? []).filter((item) => CODE_EXTENSIONS.has(item?.ext))
     : [];
 
   const previousCodeMetaByPath = new Map(
@@ -481,7 +488,7 @@ async function buildCodeIndexInner({ rootDir = process.cwd(), changedFiles = nul
     .filter(Boolean)
     .sort((a, b) => a.filePath.localeCompare(b.filePath));
   const canReuseFilesArtifact = canReusePrevious
-    && areFileRecordSnapshotsEqual(previousFilesArtifact?.items ?? [], fileRecords);
+    && areFileRecordSnapshotsEqual(previousFiles?.items ?? [], fileRecords);
 
   const codeFiles = fileRecords.filter((f) => CODE_EXTENSIONS.has(f.ext));
   const symbols = [];
@@ -510,9 +517,9 @@ async function buildCodeIndexInner({ rootDir = process.cwd(), changedFiles = nul
 
   if (reusableCodeFiles.length > 0) {
     const [previousSymbolsArtifact, previousImportsArtifact, previousCallsArtifact] = await Promise.all([
-      readArtifactIfExists(absoluteRoot, INDEX_ARTIFACTS.symbols),
-      readArtifactIfExists(absoluteRoot, INDEX_ARTIFACTS.imports),
-      readArtifactIfExists(absoluteRoot, INDEX_ARTIFACTS.calls),
+      readOwn(INDEX_ARTIFACTS.symbols),
+      readOwn(INDEX_ARTIFACTS.imports),
+      readOwn(INDEX_ARTIFACTS.calls),
     ]);
     canReuseParsedArtifacts = previousSymbolsArtifact?.schemaVersion === INDEX_SCHEMA_VERSION
       && previousImportsArtifact?.schemaVersion === INDEX_SCHEMA_VERSION
@@ -533,6 +540,7 @@ async function buildCodeIndexInner({ rootDir = process.cwd(), changedFiles = nul
         reusedCodeFileCount += 1;
       }
     } else {
+      incrementalFallbackReason ??= 'previous-artifacts-not-from-one-build';
       filesToParse = codeFiles.map((file) => file.filePath);
     }
   }
@@ -574,9 +582,9 @@ async function buildCodeIndexInner({ rootDir = process.cwd(), changedFiles = nul
   }
 
   const canReuseTestsMapCandidate = canReusePrevious
-    && haveStableTrackedFileIdentities(previousFilesArtifact?.items ?? [], fileRecords);
+    && haveStableTrackedFileIdentities(previousFiles?.items ?? [], fileRecords);
   const previousTestsMapArtifact = canReuseTestsMapCandidate
-    ? await readArtifactIfExists(absoluteRoot, INDEX_ARTIFACTS.testsMap)
+    ? await readOwn(INDEX_ARTIFACTS.testsMap)
     : null;
   const canReuseTestsMap = canReuseTestsMapCandidate
     && previousTestsMapArtifact?.schemaVersion === INDEX_SCHEMA_VERSION
@@ -586,7 +594,7 @@ async function buildCodeIndexInner({ rootDir = process.cwd(), changedFiles = nul
     : buildTestsMap(fileRecords);
   const bugIndexSnapshot = await readBugIndexSnapshot(absoluteRoot);
   const previousHotspotsArtifact = canReusePrevious
-    ? await readArtifactIfExists(absoluteRoot, INDEX_ARTIFACTS.hotspots)
+    ? await readOwn(INDEX_ARTIFACTS.hotspots)
     : null;
   const canReuseHotspots = previousHotspotsArtifact?.schemaVersion === INDEX_SCHEMA_VERSION
     && Array.isArray(previousHotspotsArtifact.items)
@@ -600,7 +608,7 @@ async function buildCodeIndexInner({ rootDir = process.cwd(), changedFiles = nul
     && filesToParse.length === 0
     && codeFiles.every((file) => previousCodeMetaByPath.has(file.filePath));
   const previousArchetypesArtifact = canReuseArchetypesCandidate
-    ? await readArtifactIfExists(absoluteRoot, INDEX_ARTIFACTS.archetypes)
+    ? await readOwn(INDEX_ARTIFACTS.archetypes)
     : null;
   const canReuseArchetypes = canReuseArchetypesCandidate
     && previousArchetypesArtifact?.schemaVersion === INDEX_SCHEMA_VERSION
@@ -619,8 +627,8 @@ async function buildCodeIndexInner({ rootDir = process.cwd(), changedFiles = nul
     && haveStableTrackedFileIdentities(previousCodeFileRecords, codeFiles);
   const [previousRelationsArtifact, previousAnalogsArtifact] = canReuseGraphArtifactsCandidate
     ? await Promise.all([
-        readArtifactIfExists(absoluteRoot, INDEX_ARTIFACTS.relations),
-        readArtifactIfExists(absoluteRoot, INDEX_ARTIFACTS.analogs),
+        readOwn(INDEX_ARTIFACTS.relations),
+        readOwn(INDEX_ARTIFACTS.analogs),
       ])
     : [null, null];
   const importAliasState = needsAliasContext
@@ -693,33 +701,36 @@ async function buildCodeIndexInner({ rootDir = process.cwd(), changedFiles = nul
     RELATED_TEST_LOOKUP_CACHE.delete(absoluteRoot);
   }
   await fs.mkdir(indexDir, { recursive: true });
+  // What is not written below was read and matched above, so its recorded digest stays true.
+  const artifactDigests = Object.fromEntries(Object.values(INDEX_ARTIFACTS).filter((name) => recordedDigests?.[name]).map((name) => [name, recordedDigests[name]]));
   if (!canReuseFilesArtifact) {
-    await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.files, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, items: fileRecords });
+    artifactDigests[INDEX_ARTIFACTS.files] = await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.files, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, items: fileRecords });
   }
   if (!canReuseAllParsedArtifacts) {
-    await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.symbols, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, items: symbols });
-    await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.imports, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, items: imports });
-    await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.calls, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, items: calls });
+    artifactDigests[INDEX_ARTIFACTS.symbols] = await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.symbols, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, items: symbols });
+    artifactDigests[INDEX_ARTIFACTS.imports] = await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.imports, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, items: imports });
+    artifactDigests[INDEX_ARTIFACTS.calls] = await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.calls, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, items: calls });
   }
   if (!canReuseTestsMap) {
-    await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.testsMap, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, items: testsMap });
+    artifactDigests[INDEX_ARTIFACTS.testsMap] = await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.testsMap, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, items: testsMap });
   }
   if (!canReuseHotspots) {
-    await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.hotspots, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, sourceSnapshot: bugIndexSnapshot, items: hotspots });
+    artifactDigests[INDEX_ARTIFACTS.hotspots] = await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.hotspots, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, sourceSnapshot: bugIndexSnapshot, items: hotspots });
   }
   if (!canReuseArchetypes) {
-    await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.archetypes, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, items: archetypes });
+    artifactDigests[INDEX_ARTIFACTS.archetypes] = await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.archetypes, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, items: archetypes });
   }
   if (!canReuseRelations) {
-    await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.relations, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, sourceSnapshot: styleSnapshot, items: relations });
+    artifactDigests[INDEX_ARTIFACTS.relations] = await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.relations, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, sourceSnapshot: styleSnapshot, items: relations });
   }
   if (!canReuseAnalogs) {
-    await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.analogs, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, sourceSnapshot: styleSnapshot, items: analogs });
+    artifactDigests[INDEX_ARTIFACTS.analogs] = await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.analogs, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, sourceSnapshot: styleSnapshot, items: analogs });
   }
   await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.meta, {
     schemaVersion: INDEX_SCHEMA_VERSION,
     generatedAt,
     sourceFingerprint,
+    artifactDigests,
     // Item counts let a later incremental update prove the artifacts it reuses
     // were not truncated between builds (TASK-023 review, important #2).
     artifactItemCounts: {
@@ -1060,6 +1071,11 @@ async function tryIncrementalIndexUpdate({ absoluteRoot, indexDir, changedPaths,
   if (!countsRecorded || countMismatchDetail) {
     return { rejected: 'artifact-item-counts-mismatch', detail: countMismatchDetail };
   }
+  const { recorded: recordedDigests, intact } = await intactArtifacts(absoluteRoot, metaArtifact);
+  const foreign = Object.keys(artifactItemCounts).filter((name) => !intact.has(name));
+  if (foreign.length > 0) {
+    return { rejected: recordedDigests ? 'previous-artifacts-not-from-one-build' : 'previous-artifacts-without-digests' };
+  }
 
   const previousRecordsByPath = new Map(filesArtifact.items.map((item) => [item.filePath, item]));
   const hintUpdates = await resolveChangedHintUpdates(absoluteRoot, changedPaths, previousRecordsByPath);
@@ -1212,6 +1228,7 @@ async function tryIncrementalIndexUpdate({ absoluteRoot, indexDir, changedPaths,
   // Derived artifacts are recomputed in memory from the merged inputs — the
   // expensive work being avoided is discovery and re-parsing, not these pure
   const canReuseTestsMap = haveStableTrackedFileIdentities(filesArtifact.items, mergedFileRecords)
+    && intact.has(INDEX_ARTIFACTS.testsMap)
     && testsMapArtifact?.schemaVersion === INDEX_SCHEMA_VERSION
     && Array.isArray(testsMapArtifact.items);
   const testsMap = canReuseTestsMap ? testsMapArtifact.items : buildTestsMap(mergedFileRecords);
@@ -1219,6 +1236,7 @@ async function tryIncrementalIndexUpdate({ absoluteRoot, indexDir, changedPaths,
   const bugIndexSnapshot = await readBugIndexSnapshot(absoluteRoot);
 
   const canReuseHotspots = hotspotsArtifact?.schemaVersion === INDEX_SCHEMA_VERSION
+    && intact.has(INDEX_ARTIFACTS.hotspots)
     && Array.isArray(hotspotsArtifact.items)
     && areBugIndexSnapshotsEqual(hotspotsArtifact?.sourceSnapshot, bugIndexSnapshot);
   const hotspots = canReuseHotspots ? hotspotsArtifact.items : await buildHotspots(absoluteRoot, bugIndexSnapshot);
@@ -1230,6 +1248,7 @@ async function tryIncrementalIndexUpdate({ absoluteRoot, indexDir, changedPaths,
   const currentCodePaths = new Set(codeFiles.map((file) => file.filePath));
   const canReuseArchetypes = parsedFiles.length === 0
     && !recordsChanged
+    && intact.has(INDEX_ARTIFACTS.archetypes)
     && archetypesArtifact?.schemaVersion === INDEX_SCHEMA_VERSION
     && Array.isArray(archetypesArtifact.items)
     && codeFiles.every((file) => previousCodePaths.has(file.filePath))
@@ -1253,6 +1272,7 @@ async function tryIncrementalIndexUpdate({ absoluteRoot, indexDir, changedPaths,
     && areStringArraysEqual(relationsArtifact?.sourceSnapshot?.styleFiles, styleFilePaths)
     && arePathSnapshotsEqual(relationsArtifact?.sourceSnapshot?.importAliasSnapshot, styleSnapshot.importAliasSnapshot);
   const canReuseAnalogs = canReuseRelations
+    && intact.has(INDEX_ARTIFACTS.analogs)
     && analogsArtifact?.schemaVersion === INDEX_SCHEMA_VERSION
     && Array.isArray(analogsArtifact.items);
 
@@ -1297,30 +1317,31 @@ async function tryIncrementalIndexUpdate({ absoluteRoot, indexDir, changedPaths,
   // not replace any artifact.
   assertNotAborted(signal, 'publish');
   await fs.mkdir(indexDir, { recursive: true });
+  const artifactDigests = Object.fromEntries(Object.entries(recordedDigests).filter(([name]) => intact.has(name)));
   if (recordsChanged) {
-    await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.files, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, items: mergedFileRecords });
+    artifactDigests[INDEX_ARTIFACTS.files] = await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.files, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, items: mergedFileRecords });
   }
   if (parsedArtifactsChanged) {
-    await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.symbols, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, items: symbols });
-    await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.imports, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, items: imports });
-    await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.calls, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, items: calls });
+    artifactDigests[INDEX_ARTIFACTS.symbols] = await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.symbols, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, items: symbols });
+    artifactDigests[INDEX_ARTIFACTS.imports] = await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.imports, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, items: imports });
+    artifactDigests[INDEX_ARTIFACTS.calls] = await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.calls, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, items: calls });
   }
   if (!canReuseTestsMap) {
-    await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.testsMap, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, items: testsMap });
+    artifactDigests[INDEX_ARTIFACTS.testsMap] = await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.testsMap, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, items: testsMap });
   }
   if (!canReuseHotspots) {
-    await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.hotspots, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, sourceSnapshot: bugIndexSnapshot, items: hotspots });
+    artifactDigests[INDEX_ARTIFACTS.hotspots] = await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.hotspots, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, sourceSnapshot: bugIndexSnapshot, items: hotspots });
   }
   if (!canReuseArchetypes) {
-    await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.archetypes, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, items: archetypeItems });
+    artifactDigests[INDEX_ARTIFACTS.archetypes] = await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.archetypes, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, items: archetypeItems });
   }
   if (!canReuseRelations) {
-    await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.relations, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, sourceSnapshot: styleSnapshot, items: relations });
+    artifactDigests[INDEX_ARTIFACTS.relations] = await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.relations, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, sourceSnapshot: styleSnapshot, items: relations });
   }
   if (!canReuseAnalogs) {
-    await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.analogs, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, sourceSnapshot: styleSnapshot, items: analogs });
+    artifactDigests[INDEX_ARTIFACTS.analogs] = await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.analogs, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, sourceSnapshot: styleSnapshot, items: analogs });
   }
-  if (stateChanged) {
+  if (stateChanged || Object.keys(artifactDigests).some((name) => artifactDigests[name] !== recordedDigests[name])) {
     // Refresh the fingerprint over the merged discovery view (tracked records
     // + persisted style list), so staleness detection agrees with a clean
     // rebuild of the same disk state.
@@ -1328,6 +1349,7 @@ async function tryIncrementalIndexUpdate({ absoluteRoot, indexDir, changedPaths,
       schemaVersion: INDEX_SCHEMA_VERSION,
       generatedAt,
       sourceFingerprint: refreshedFingerprint,
+      artifactDigests,
       // Keep the truncation guard armed for the next incremental update: these
       // are the counts of the artifacts that now hold those items.
       artifactItemCounts: {
@@ -4169,13 +4191,72 @@ async function refreshEditGraph(rootDir, indexDigest, fileRecords, codeFiles, im
   });
 }
 
+// The artifacts are separate files, so a crash (or a power loss) between two renames leaves files from two builds side
+// by side. meta.json, written last, records the digest of every artifact that belongs to its build: an artifact that does
+// not match is from another build or damaged, and is neither reused nor served.
+function digestsOf(metaArtifact) {
+  const recorded = metaArtifact?.artifactDigests;
+  return recorded && typeof recorded === 'object' && !Array.isArray(recorded) ? recorded : null;
+}
+
+// An index of a version that recorded no digests: its artifacts are the ones no newer than its meta.json. A newer one was
+// written by a build that never got to replace meta.json, so it gets no digest and counts as foreign.
+async function recordedDigestsOf(rootDir, metaArtifact) {
+  const recorded = digestsOf(metaArtifact);
+  if (recorded || !metaArtifact?.generatedAt) return recorded;
+  const adopted = {};
+  await Promise.all(Object.entries(INDEX_ARTIFACTS).map(async ([key, name]) => {
+    if (key === 'meta') return;
+    const { artifact, digest } = await readArtifactWithDigest(rootDir, name);
+    adopted[name] = artifact?.generatedAt <= metaArtifact.generatedAt ? digest : null;
+  }));
+  return adopted;
+}
+
+const ownArtifact = (recorded, name, { artifact, digest }) => (artifact && digest === recorded?.[name] ? artifact : null);
+
+async function readArtifactWithDigest(rootDir, name) {
+  try {
+    const content = await fs.readFile(getArtifactPath(rootDir, name), 'utf8');
+    return { artifact: JSON.parse(content), digest: digestOf(content) };
+  } catch {
+    return { artifact: null, digest: null };
+  }
+}
+
+async function intactArtifacts(rootDir, metaArtifact) {
+  const recorded = await recordedDigestsOf(rootDir, metaArtifact);
+  if (!recorded) return { recorded: null, intact: new Set() };
+  const intact = new Set();
+  await Promise.all(Object.entries(INDEX_ARTIFACTS).map(async ([key, name]) => {
+    if (key === 'meta' || typeof recorded[name] !== 'string') return;
+    try {
+      if (digestOf(await fs.readFile(getArtifactPath(rootDir, name))) === recorded[name]) intact.add(name);
+    } catch {
+      // missing or unreadable: not intact
+    }
+  }));
+  return { recorded, intact };
+}
+
+async function hasForeignArtifact(rootDir, metaArtifact) {
+  const { recorded, intact } = await intactArtifacts(rootDir, metaArtifact);
+  return recorded !== null && Object.keys(recorded).some((name) => !intact.has(name));
+}
+
+function digestOf(content) {
+  return crypto.createHash('sha256').update(content).digest('hex');
+}
+
 async function writeArtifact(rootDir, artifactName, payload) {
   const artifactPath = getArtifactPath(rootDir, artifactName);
   const temporaryPath = `${artifactPath}.tmp-${Date.now()}-${Math.random().toString(16).slice(2)}`;
 
+  const content = JSON.stringify(payload, null, 2);
   try {
-    await fs.writeFile(temporaryPath, JSON.stringify(payload, null, 2));
+    await fs.writeFile(temporaryPath, content);
     await fs.rename(temporaryPath, artifactPath);
+    return digestOf(content);
   } catch (error) {
     try {
       await fs.rm(temporaryPath, { force: true });
@@ -6875,9 +6956,10 @@ async function evaluateIndexStaleness({ rootDir, maxAgeMs, now, generatedAtMs, e
   const fingerprint = createSourceFingerprint(absoluteRoot, discoveredFiles);
 
   return {
+    // Unchanged sources do not make a half-published set current. An index from before digests were recorded stays served.
     stale: staleWithoutEnumeration
-      ? true
-      : !areSourceFingerprintsEqual(metaArtifact.sourceFingerprint, fingerprint),
+      || !areSourceFingerprintsEqual(metaArtifact.sourceFingerprint, fingerprint)
+      || await hasForeignArtifact(absoluteRoot, metaArtifact),
     snapshot: createDiscoverySnapshot(absoluteRoot, discoveredFiles, fingerprint),
   };
 }

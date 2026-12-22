@@ -1174,7 +1174,8 @@ async function runCandidate(ctx, framework, deps = {}) {
   if (guard?.truncated) summary.warnings.push({ kind: 'guard-truncated', detail: `guard snapshot capped at ${DEFAULTS.guardMaxEntries} entries — narrow --guard paths` });
   summary.batchDetail = batchResults.map((b) => ({ index: b.index, files: b.files.length, cases: b.cases, reported: b.results.length, durationMs: b.durationMs, msPerTest: b.msPerTest, peakMb: toMb(b.peakRss), peakSource: b.peakRssSource, complete: b.complete, error: b.error, ...(b.receipt ? { receipt: b.receipt } : {}), silentFiles: b.silentFiles }));
   fs.mkdirSync(ctx.storage, { recursive: true });
-  fs.writeFileSync(path.join(ctx.storage, 'history.json'), `${JSON.stringify(updateHistory(readHistory(ctx.storage), batchResults), null, 2)}\n`);
+  const history = path.join(ctx.storage, 'history.json'); const next = `${history}.${process.pid}.tmp`; // replaced whole: a crash here keeps the old measurements
+  fs.writeFileSync(next, `${JSON.stringify(updateHistory(readHistory(ctx.storage), batchResults), null, 2)}\n`); fs.renameSync(next, history);
   try { recordObservations(ctx.storage, framework, batchResults, { candidate: ctx.snapshotId ?? null }); } catch { /* history is a convenience, never a verdict */ }
   if (ctx.clock) ctx.clock.executionMs += batchResults.reduce((n, b) => n + (b.durationMs ?? 0), 0);
   fs.writeFileSync(path.join(ctx.runDir, 'summary.json'), `${JSON.stringify(summary, null, 2)}\n`);
@@ -1594,7 +1595,11 @@ export async function uveChanged(ctx, args, framework, root) {
   if (!universe.length) { out.verdict = 'INCOMPLETE'; out.exitCode = EXIT.INCOMPLETE; out.warnings = ['inventory is empty: no test files were discovered (check the filter after `--` or the framework config) — nothing ran, so this is not a pass']; return out; }
   // An empty run list is a pass only when the gate is open and every discovered test is cached or proven unaffected.
   if (!selection.execute.length && !gate.open) { out.verdict = 'INCOMPLETE'; out.exitCode = EXIT.INCOMPLETE; out.note = 'gate closed but nothing selected to run'; return out; }
-  if (!selection.execute.length) { out.verdict = 'PASS'; out.exitCode = EXIT.PASS; out.note = 'nothing required: every test is cached or proven unaffected'; return out; }
+  if (!selection.execute.length) {
+    // The run that recorded this evidence may have died before it could mark the state verified: catch up, but only when something moved since.
+    if (plan.checkpointBehind && uve.planStillCurrent(root, plan) && changedSetStable(root, args, plan)) out.uveImpactCheckpoint = await uve.commitImpactCheckpoint(plan);
+    out.verdict = 'PASS'; out.exitCode = EXIT.PASS; out.note = 'nothing required: every test is cached or proven unaffected'; return out;
+  }
   const runCtx = { ...ctx, onlyFiles: selection.execute, candidateId: plan.candidate };
   const summary = await runSuite(runCtx, framework, { onBatch: (b, n) => process.stderr.write(`[test-batches] batch ${b.index}/${n}: ${b.results.length} results, ${Math.round(b.durationMs / 1000)} s${b.complete ? '' : ` INCOMPLETE (${b.error})`}\n`) });
   if (summary.error) return { ...out, ...summary, uvePlanText: text };

@@ -14,7 +14,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { rank } from './uve-rank.mjs';
 import { nativeImpact } from './lib/native.mjs';
-import { SPAWN_SPECS, isTestPath } from './lib/impact.mjs';
+import { SPAWN_SPECS, acquireOwnerLock, isTestPath, releaseLock } from './lib/impact.mjs';
 import { projectFiles } from './uve-candidate.mjs';
 import { commonInputs, evidenceContracts, externalInputs } from './uve-evidence-inputs.mjs';
 
@@ -70,6 +70,12 @@ export function loadIndex(root) {
   if (typeof meta.schemaVersion !== 'number' || !meta.generatedAt || !(Date.parse(imports.generatedAt) <= Date.parse(meta.generatedAt)) || imports.schemaVersion !== meta.schemaVersion) {
     // An incremental refresh rewrites meta but leaves an unchanged imports.json older; that is valid. Newer-than-meta or a schema skew is not.
     return { ok: false, reason: 'index meta mismatch (meta.json vs imports.json generatedAt/schemaVersion)' };
+  }
+  // One build publishes several files: after a crash in between, edges and file digests can disagree.
+  for (const name of Object.keys(meta.artifactDigests ?? {})) {
+    if (!['imports.json', 'files.json', 'tests-map.json'].includes(name)) continue;
+    const text = readText(path.join(dir, name));
+    if (text == null || sha256(text) !== meta.artifactDigests[name]) return { ok: false, reason: `index ${name} is not from the build meta.json describes (run: node .claude/ukit/index/refresh-index.mjs)` };
   }
   const generatedAtMs = Date.parse(meta.generatedAt);
   if (!Number.isFinite(generatedAtMs)) return { ok: false, reason: 'index generatedAt unreadable' };
@@ -200,10 +206,29 @@ export function sharedInputs(root, hasher, runner = {}) {
   };
 }
 
+const realOf = (root) => { try { return fs.realpathSync(root); } catch { return root; } };
+const identityPath = (root) => path.join(root, '.ukit', 'storage', 'uve', 'project.json');
+const readIdentity = (root) => { const v = stateDirSafe(root, path.dirname(identityPath(root))) ? readJson(identityPath(root)) : null; return v?.schema === 1 && /^[0-9a-f]{24}$/.test(v.id) && typeof v.path === 'string' ? v : null; };
+
+/**
+ * The project's identity. It starts as a digest of where the project is, and is kept with its state (keepProjectId), so moving the
+ * project keeps its evidence and checkpoint. A copy is another project: while the original still has the id, the copy gets its own.
+ */
 export function projectId(root) {
-  let real = root;
-  try { real = fs.realpathSync(root); } catch { /* keep */ }
+  const real = realOf(root); const kept = readIdentity(root);
+  if (kept && (kept.path === toPosix(real) || readIdentity(kept.path)?.id !== kept.id)) return kept.id;
   return sha256(`${toPosix(real)}\0${readJson(path.join(root, 'package.json'))?.name ?? ''}`).slice(0, 24);
+}
+
+/** Store the identity next to the state it belongs to. Best effort: without it the id follows the path. */
+export function keepProjectId(root) {
+  const id = projectId(root); const at = toPosix(realOf(root)); const kept = readIdentity(root);
+  if (kept?.id === id && kept.path === at) return id;
+  try {
+    const dir = path.dirname(identityPath(root));
+    if (stateDirSafe(root, dir)) { fs.mkdirSync(dir, { recursive: true }); writeAtomic(identityPath(root), `${JSON.stringify({ schema: 1, id, path: at })}\n`); }
+  } catch { /* the id follows the path */ }
+  return id;
 }
 
 /**
@@ -365,7 +390,8 @@ export function pruneEvidence(root, max = DEFAULT_EVIDENCE_MAX) {
   try { names = fs.readdirSync(dir); } catch { return 0; }
   // Temp files of writers that died mid-write; a live writer renames its own within moments.
   for (const n of names) if (n.endsWith('.tmp')) { try { if (Date.now() - fs.statSync(path.join(dir, n)).mtimeMs > 3_600_000) fs.unlinkSync(path.join(dir, n)); } catch { /* gone */ } }
-  names = names.filter((n) => n.endsWith('.json'));
+  // Only records this store wrote count, and only they are removed: a file someone else put here stays.
+  names = names.filter((n) => { const key = n.slice(0, -5); return n.endsWith('.json') && KEY_RE.test(key) && (/^[0-9a-f]{64}$/.test(key) || readJson(path.join(dir, n))?.key === key); });
   if (names.length <= max) return 0;
   const aged = names.map((n) => { let m = 0; try { m = fs.statSync(path.join(dir, n)).mtimeMs; } catch { /* gone */ } return [n, m]; }).sort((a, b) => a[1] - b[1]);
   const drop = aged.slice(0, names.length - max);
@@ -398,6 +424,14 @@ export function migrateUveState(root, { now = new Date().toISOString() } = {}) {
   const dir = path.join(root, '.ukit', 'storage', 'uve');
   const file = uveStatePath(root);
   if (!stateDirSafe(root, dir)) return { migrated: false, reason: 'unsafe-store' };
+  if (!fs.existsSync(file)) return { migrated: false, reason: 'absent' };
+  // One migration at a time, and each decides on what the one before it left: an older product never undoes a newer one.
+  const lock = acquireOwnerLock(`${file}.lock`);
+  if (!lock) return { migrated: false, reason: 'another process is migrating it' };
+  try { return migrateLocked(dir, file, now); } finally { releaseLock(lock.lp, lock.body); }
+}
+
+function migrateLocked(dir, file, now) {
   const raw = readJson(file);
   if (raw === null || raw === undefined) return { migrated: false, reason: 'absent' };
   if (typeof raw !== 'object' || Array.isArray(raw)) return { migrated: false, reason: 'unreadable' };
@@ -698,6 +732,8 @@ export function buildPlan({ root, universe, changed, base = 'HEAD', head = null,
     native: { producerVersion: auth.producerVersion, backend: auth.backend, protocol: auth.protocol, uncertain: auth.uncertain, why: auth.why, reasons: auth.reasons }, semantic: { status: 'skipped', reason: 'not-run' }, order: [] };
   // The native request is kept for the post-run checkpoint commit, but never serialised into plan JSON.
   if (impact?.request) Object.defineProperty(plan, 'impactRequest', { value: impact.request, enumerable: false });
+  // True when the stored checkpoint is not this tree: there is none, or a file moved since.
+  Object.defineProperty(plan, 'checkpointBehind', { value: Boolean(impact?.cold) || Object.values(impact?.changes ?? {}).some((v) => v?.length > 0), enumerable: false });
   let planIdx = null; let planGraph = null;
   // Only the native op may prove a test unaffected. The JS closure result is kept as an advisory jsHint.
   const unaffected = (f, why) => (auth.native && !auth.uncertain && auth.proven.has(f)
@@ -850,7 +886,8 @@ export async function resolveImpact({ root, changed, index, nativeImpactImpl = n
   if (!index?.ok) return null;
   if (!stateDirSafe(root, path.join(root, '.ukit', 'storage', 'uve', 'impact'))) return { ok: false, backend: null, reason: 'state-dir-unsafe' };
   try {
-    const request = { root, projectId: projectId(root), stateDir: path.join(root, '.ukit', 'storage', 'uve', 'impact'), changed, edges: index.imports, testsMap: index.testsMap, files: index.files.map((f) => f.filePath).filter((f) => !isGeneratedPath(f)), persist, snapshotId: index.meta.generatedAt };
+    const request = { root, projectId: projectId(root), stateDir: path.join(root, '.ukit', 'storage', 'uve', 'impact'), changed, edges: index.imports, testsMap: index.testsMap, files: index.files.map((f) => f.filePath).filter((f) => !isGeneratedPath(f)), persist, snapshotId: index.meta.generatedAt,
+      parserVersion: `index-${index.meta.schemaVersion}`, policyVersion: rulesHash().slice(0, 16) };
     const r = await nativeImpactImpl(request, { candidateId: 'uve-plan', ...options });
     if (r?.backend === 'native' && r.ok !== false) {
       const { runNativeOp } = await import('./lib/native.mjs');
@@ -871,7 +908,7 @@ export function planStillCurrent(root, plan) {
 export async function commitImpactCheckpoint(plan, { nativeImpactImpl = nativeImpact, options = {} } = {}) {
   const request = plan?.impactRequest;
   if (!request || plan.native.backend !== 'native') return { committed: false, reason: 'no-native-plan' };
-  try { const r = await nativeImpactImpl({ ...request, persist: true }, { candidateId: 'uve-commit', ...options }); return { committed: Boolean(r?.persisted), reason: r?.commit ?? r?.reason ?? null }; } catch (e) { return { committed: false, reason: String(e?.message ?? e) }; }
+  try { const r = await nativeImpactImpl({ ...request, persist: true, gc: true }, { candidateId: 'uve-commit', ...options }); return { committed: Boolean(r?.persisted), reason: r?.commit ?? r?.reason ?? null }; } catch (e) { return { committed: false, reason: String(e?.message ?? e) }; }
 }
 
 /**
@@ -973,7 +1010,7 @@ export function recordEvidence(root, plan, summary, passedFiles, { runner = {}, 
   const graph = buildGraph(root, idx);
   const hasher = createHasher(root);
   const shared = sharedInputs(root, hasher, runner);
-  const pid = projectId(root);
+  const pid = keepProjectId(root);
   try { ensureIntegrityKey(); } catch { /* an unwritable home records nothing below */ }
   let written = 0;
   const invalidated = [];
