@@ -23,7 +23,7 @@ const arg = (n, d) => { const i = process.argv.indexOf(n); return i > 0 ? proces
 const DAY = 86_400_000;
 const r2 = (n) => Math.round(n * 100) / 100;
 export const mean = (l) => (l.length ? r2(l.reduce((a, b) => a + b, 0) / l.length) : null);
-const envFor = (home, extra = {}) => { const e = { ...process.env, HOME: home, USERPROFILE: home, UKIT_UVE_SLOTS: '0', ...extra }; for (const k of ['VITEST', 'NODE_ENV', 'UKIT_RELEASE_VERIFY', 'UKIT_TEST_FOCUS', 'VITEST_WORKER_ID', 'VITEST_POOL_ID']) delete e[k]; return e; };
+const envFor = (home, extra = {}) => { const e = { ...process.env, HOME: home, USERPROFILE: home, CODEX_HOME: path.join(home, '.codex'), UKIT_UVE_SLOTS: '0', ...extra }; for (const k of ['VITEST', 'NODE_ENV', 'UKIT_RELEASE_VERIFY', 'UKIT_TEST_FOCUS', 'VITEST_WORKER_ID', 'VITEST_POOL_ID']) delete e[k]; return e; };
 
 function tree(pid) {
   const out = spawnSync('ps', ['-axo', 'pid=,ppid=,rss='], { encoding: 'utf8' }).stdout ?? '';

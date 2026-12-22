@@ -720,7 +720,32 @@ export function isolationPolicy(framework, { evidence = null, persistent = false
 
 // ---------------------------------------------------------------- batch execution
 
-function spawnBatch({ cmd, args, env, cwd, logFile, timeoutMs, wrap }) {
+// Processes a batch started that outlived it in a process group of their own (browsers and daemons launched detached).
+// Ownership evidence is the batch's private UKIT_TEST_TMPDIR in their environment, nothing else is ever listed. They are
+// reported, never killed: a shared daemon (watchman, gradle, adb) that a test happened to start looks exactly the same.
+export function detachedLeftovers(tmp, { platform = process.platform, run = spawnSync } = {}) {
+  if (platform === 'win32') return [];
+  const mark = `UKIT_TEST_TMPDIR=${tmp}`;
+  const out = [];
+  if (platform === 'linux') {
+    let pids = [];
+    try { pids = fs.readdirSync('/proc').filter((n) => /^\d+$/.test(n)); } catch { return out; }
+    for (const pid of pids) {
+      try { if (fs.readFileSync(`/proc/${pid}/environ`, 'utf8').split('\0').includes(mark)) out.push({ pid: Number(pid), command: fs.readFileSync(`/proc/${pid}/comm`, 'utf8').trim() }); } catch { /* gone or not ours */ }
+    }
+    return out;
+  }
+  const r = run('ps', ['-axEww', '-o', 'pid=,command='], { encoding: 'utf8', maxBuffer: 64 << 20, timeout: 5000 });
+  for (const l of String(r?.stdout ?? '').split('\n')) {
+    const at = l.indexOf(mark);
+    if (at < 0 || !/^(\s|$)/.test(l.slice(at + mark.length))) continue;
+    const [, pid, cmd] = l.match(/^\s*(\d+)\s+(\S+)/) ?? [];
+    if (pid) out.push({ pid: Number(pid), command: path.basename(cmd) }); // the name only: the rest of the line is environment
+  }
+  return out;
+}
+
+function spawnBatch({ cmd, args, env, cwd, logFile, timeoutMs, wrap, scratch = null }) {
   return new Promise((resolve) => {
     const finalCmd = wrap ? wrap.cmd : cmd;
     const finalArgs = wrap ? [wrap.flag, cmd, ...args] : args;
@@ -732,9 +757,19 @@ function spawnBatch({ cmd, args, env, cwd, logFile, timeoutMs, wrap }) {
     let timedOut = false;
     const killTree = (sig) => { try { if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F']); else process.kill(-child.pid, sig); } catch { /* gone */ } };
     const timer = setTimeout(() => { timedOut = true; killTree('SIGTERM'); setTimeout(() => killTree('SIGKILL'), 5000).unref(); }, timeoutMs);
-    child.on('error', (error) => { clearTimeout(timer); fs.closeSync(log); resolve({ code: null, signal: null, error: error.message, timedOut }); });
+    // The batch leads its own process group, so a signal that cancels this runner never reaches it: take it down first.
+    // Prepended because the slot handler re-raises the signal, which ends this process at once.
+    const cancel = Object.fromEntries(['SIGINT', 'SIGTERM', 'SIGHUP'].map((sig) => [sig, () => {
+      killTree('SIGKILL');
+      if (scratch) { try { fs.rmSync(scratch, { recursive: true, force: true }); } catch { /* removed by the next cleanup */ } }
+      release();
+      if (process.listenerCount(sig) === 0) process.kill(process.pid, sig); // nobody else decides: end as the signal asks
+    }]));
+    const release = () => { clearTimeout(timer); for (const [sig, fn] of Object.entries(cancel)) process.removeListener(sig, fn); };
+    for (const [sig, fn] of Object.entries(cancel)) process.prependListener(sig, fn);
+    child.on('error', (error) => { release(); fs.closeSync(log); resolve({ code: null, signal: null, error: error.message, timedOut }); });
     child.on('close', (code, signal) => {
-      clearTimeout(timer);
+      release();
       fs.closeSync(log);
       // Reap anything the batch left behind (servers, workers) so the next batch starts clean.
       if (process.platform !== 'win32') { try { process.kill(-child.pid, 'SIGKILL'); } catch { /* none left */ } }
@@ -782,7 +817,7 @@ export async function runBatch(ctx, adapter, batch, { wrap = timeWrapper() } = {
   const command = adapter.batchCommand(batch.workers != null ? { ...ctx, workers: batch.workers } : ctx, batch.selectors ?? batch.files, report);
   const covEnv = coverageEnv(ctx, adapter, batch, dir);
   const t0 = Date.now();
-  let proc = await spawnBatch({ ...command, env: { ...compileCacheEnv(ctx, adapter), ...command.env, ...covEnv.env, UKIT_TEST_TMPDIR: tmp }, cwd: ctx.root, logFile, timeoutMs: ctx.timeoutMs, wrap });
+  let proc = await spawnBatch({ ...command, env: { ...compileCacheEnv(ctx, adapter), ...command.env, ...covEnv.env, UKIT_TEST_TMPDIR: tmp }, cwd: ctx.root, logFile, timeoutMs: ctx.timeoutMs, wrap, scratch: tmp });
   const durationMs = Date.now() - t0;
   const log = (() => { try { return fs.readFileSync(logFile, 'utf8'); } catch { return ''; } })();
   const parsed = adapter.parseReport(ctx, batch.files, report);
@@ -804,12 +839,13 @@ export async function runBatch(ctx, adapter, batch, { wrap = timeWrapper() } = {
     && !(parsed.results ?? []).some((r) => r.outcome === 'failed' || r.outcome === 'error')) {
     parsed.fileErrors = batch.files.map((file) => ({ file, message: `runner exited ${proc.code} with no failing test (unhandled error, teardown or threshold failure)` }));
   }
+  const detached = detachedLeftovers(tmp);
   const result = {
     index: batch.index, files: batch.files, cases: batch.cases, ...(batch.split ? { split: batch.split } : {}), durationMs, exitCode: proc.code, signal: proc.signal,
     timedOut: proc.timedOut, complete: !crashed, failureKind: crashed ? classifyFailure(proc, parsed) : null, error: crashed ? (proc.error ?? (proc.timedOut ? `timed out after ${ctx.timeoutMs} ms` : parsed.error ?? `exit ${proc.code}${proc.signal ? ` signal ${proc.signal}` : ''}`)) : null,
     peakRss, peakRssSource: timeRss != null ? `${wrap.cmd} ${wrap.flag}` : pluginRss != null ? 'in-process ru_maxrss' : 'unknown',
     results: parsed.results ?? [], fileErrors: parsed.fileErrors ?? [], fileMs: parsed.fileMs ?? null,
-    liveThreads: parsed.session?.liveThreads ?? [], liveChildren: parsed.session?.liveChildren ?? [],
+    liveThreads: parsed.session?.liveThreads ?? [], liveChildren: [...(parsed.session?.liveChildren ?? []), ...detached.map((d) => `${d.command} (pid ${d.pid}, detached)`)],
     logTail: crashed ? log.slice(-2000) : undefined,
     ...(covEnv.dir ? { covDir: covEnv.dir } : {}),
   };

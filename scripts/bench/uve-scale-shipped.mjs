@@ -47,7 +47,7 @@ export function makeProject(dir, cases) {
 
 /** One measured child: wall, CPU of the whole waited process tree, and the largest single process of it. */
 export function timed(cwd, home, args) {
-  const env = { ...process.env, HOME: home, USERPROFILE: home, UKIT_UVE_SLOTS: '0', UKIT_NATIVE_BIN: repoPrebuiltBin(ROOT) ?? '' };
+  const env = { ...process.env, HOME: home, USERPROFILE: home, CODEX_HOME: path.join(home, '.codex'), UKIT_UVE_SLOTS: '0', UKIT_NATIVE_BIN: repoPrebuiltBin(ROOT) ?? '' };
   for (const k of ['VITEST', 'NODE_ENV', 'UKIT_RELEASE_VERIFY']) delete env[k];
   const mac = process.platform === 'darwin';
   const t0 = performance.now();

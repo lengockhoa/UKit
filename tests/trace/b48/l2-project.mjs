@@ -77,7 +77,7 @@ export async function makeRepo(files = PRODUCT, { native = true } = {}) {
   // One link per package inside a real directory: a case that installs a fake package must never write into the shared tree.
   fs.mkdirSync(abs('node_modules'));
   for (const n of fs.readdirSync(path.join(REPO, 'node_modules'))) if (!['.vite', '.cache', 'left-lib'].includes(n) && fs.statSync(path.join(REPO, 'node_modules', n)).isDirectory()) fs.symlinkSync(fs.realpathSync(path.join(REPO, 'node_modules', n)), abs(`node_modules/${n}`), link);
-  const env = { ...process.env, HOME: abs('.home'), USERPROFILE: abs('.home'), UKIT_UVE_SLOTS: '0', ...(native && NATIVE ? { UKIT_NATIVE_BIN: NATIVE } : { UKIT_NATIVE_BIN: abs('.home/absent') }) };
+  const env = { ...process.env, HOME: abs('.home'), USERPROFILE: abs('.home'), CODEX_HOME: abs('.home/.codex'), UKIT_UVE_SLOTS: '0', ...(native && NATIVE ? { UKIT_NATIVE_BIN: NATIVE } : { UKIT_NATIVE_BIN: abs('.home/absent') }) };
   for (const k of ['UKIT_RELEASE_VERIFY', 'UKIT_VERIFY_PROGRESS_FILE', 'UKIT_TEST_FOCUS', 'VITEST', 'VITEST_WORKER_ID', 'VITEST_POOL_ID', 'NODE_ENV']) delete env[k];
   const git = (...a) => spawnSync('git', a, { cwd: root, encoding: 'utf8', env });
   git('init', '-q'); git('config', 'user.email', 'a@example.invalid'); git('config', 'user.name', 'x');
