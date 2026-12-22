@@ -86,13 +86,13 @@ export function mkProject(world, name) {
   return p;
 }
 
-/** Replay a host payload through the exact commands the installed .claude/settings.json registers for the event. */
+/** Replay a host payload (`world.payload`: fields the host sends with every event of the session) through the exact commands the installed .claude/settings.json registers for the event. */
 export function hook(world, proj, event, tool, payload) {
   const s = readJson(path.join(proj, '.claude', 'settings.json')); const res = [];
   for (const g of s?.hooks?.[event] || []) {
     if (g.matcher && !new RegExp(`^(?:${g.matcher})$`).test(tool || '')) continue;
     for (const h of g.hooks) {
-      const r = sh('sh', ['-c', h.command], { cwd: proj, input: JSON.stringify({ hook_event_name: event, cwd: proj, ...(tool ? { tool_name: tool } : {}), ...payload, ...(world.session && payload.session_id !== 'sess-route' ? { session_id: world.session } : {}) }), env: envFor(world, { CLAUDE_PROJECT_DIR: proj }), timeout: 120000 });
+      const r = sh('sh', ['-c', h.command], { cwd: proj, input: JSON.stringify({ hook_event_name: event, cwd: proj, ...(tool ? { tool_name: tool } : {}), ...(world.payload || {}), ...payload, ...(world.session && payload.session_id !== 'sess-route' ? { session_id: world.session } : {}) }), env: envFor(world, { CLAUDE_PROJECT_DIR: proj }), timeout: 120000 });
       let json = null; for (const l of [r.stdout, ...r.stdout.split('\n')]) { try { json = JSON.parse(l); break; } catch { /* next */ } }
       res.push({ exit: r.exit, out: r.out, decision: json?.decision || json?.hookSpecificOutput?.permissionDecision || null });
     }

@@ -41,7 +41,7 @@ function readPending(projectRoot, goalId, now) {
 
 // V5-19 #281: why the task waits, from the mission journal's own delay.start/delay.end events (quota, approval, provider,
 // worktree, resource, verification). A delay with no end event is still open; the note is already redacted at write time.
-function readWaits(projectRoot, missionId, now) {
+export function readWaits(projectRoot, missionId, now) {
   const open = new Map();
   try {
     const mid = String(missionId ?? '').replace(/[^A-Za-z0-9_.-]/g, '_');

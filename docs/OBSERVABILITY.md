@@ -61,7 +61,7 @@ Same privacy contract as the projection, enforced per bundle: payloads are allow
 | --- | --- |
 | `ukit telemetry status [--json]` | Stage, segment/counter snapshot, support projection lag, crash count. |
 | `ukit telemetry collect` | Ingests stored hook telemetry, route/decision ledgers, memory and context items into segments, then flushes and (at `canary+`) refreshes the support view. |
-| `ukit telemetry digest [--json]` | Rebuilds the analytics index and prints anomaly + digest output. |
+| `ukit telemetry digest [--json]` | Rebuilds the analytics index and prints anomalies, the task state from the mission record (owner STOP, plan and next step, background jobs with their result and session, open waits; `no data` with its reason when nothing is recorded) and the digests. |
 | `ukit telemetry usage [--json]` | Read-only usage-readiness report over the recorded segments (verdict, per-source totals, gaps, store coverage). |
 | `ukit telemetry export-support` | Runs the support projection immediately — the explicit zip-and-send step. |
 | `ukit telemetry export-run <op>` | Writes the sanitized per-operation support bundle (V-06); hard-gated by `decisionRuntime.diagnostics.stage`. |

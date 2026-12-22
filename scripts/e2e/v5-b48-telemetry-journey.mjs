@@ -15,7 +15,7 @@ import { PKG, META, sriOf, readJson, readText, exists, walk, mkWorld, envFor, sh
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const argv = process.argv.slice(2); const opt = (n, d = null) => { const i = argv.indexOf(n); return i < 0 ? d : argv[i + 1]; };
-const ONLY = (opt('--only') || 'trace,waits,review,devOnly,stop,replay,noData,privacy,sink,overhead,diagnosis,live').split(',');
+const ONLY = (opt('--only') || 'trace,waits,review,devOnly,stop,replay,noData,privacy,sink,overhead,compat,diagnosis,live').split(',');
 const OUT = opt('--out'); const V4 = '4.0.1'; const LATEST = '5.2.83';
 const BASE = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'tj-'))); const pids = [];
 const rec = { kind: 'ukit-v5-b48-telemetry-journey', startedAt: new Date().toISOString(), scenarios: {} };
@@ -85,7 +85,10 @@ const suite = (p) => { fs.mkdirSync(path.join(p.dir, 'test'), { recursive: true 
 function devOnly() {
   const p = install('devonly'); const S = 's-dev'; suite(p); start(p, S); const o = { plan: setPlan(p, S, PLAN), before: mis(p, S, 'close-check') };
   o.run = mis(p, S, 'verify', 'all', 'test', 'node --test test/a.test.js', '--run', '--files', 'a.js,test/a.test.js'); o.m1 = mis(p, S, 'plan', 'milestone', 'M1', 'done', 'fixed'); o.m2 = mis(p, S, 'plan', 'milestone', 'M2', 'done', 'written');
-  o.after = mis(p, S, 'close-check'); o.view = view(p, S); o.show = mis(p, S, 'plan', 'show'); o.status = mis(p, S, 'status'); o.support = support(p, S); return o;
+  o.after = mis(p, S, 'close-check'); o.view = view(p, S); o.show = mis(p, S, 'plan', 'show'); o.status = mis(p, S, 'status'); o.support = support(p, S);
+  // cases these commands do not apply to, in their own words
+  const q = install('empty'); o.inapplicable = { guardOther: mis(p, S, 'guard', 'npm test'), guardRelease: mis(p, S, 'guard', 'npm publish'), noJobs: mis(p, S, 'job', 'status'), noMission: { digest: cli(q, ['telemetry', 'digest'], 1500), json: json(ukit(q.w, q.dir, ['telemetry', 'digest', '--json']).stdout)?.task, jobs: mis(q, 's-none', 'job', 'status'), close: mis(q, 's-none', 'close-check') }, noHooks: cli(p, ['telemetry', 'timeline', '--session', 's-without-hooks'], 600), usage: cli(p, ['telemetry', 'usage'], 1200) };
+  return o;
 }
 function stop() {
   const p = install('stop'); const S = 's-stop'; start(p, S); const o = { plan: setPlan(p, S, PLAN) }; const pid = spawnJob(); pids.push(pid);
@@ -100,20 +103,19 @@ function stop() {
   prompt(p.w, p.dir, S, 'tiếp tục làm milestone M1'); o.resumed = view(p, S); o.jobAliveAfterResume = alive(pid); o.dispatchAfterResume = mis(p, S, 'dispatch', 'start', 'd-3', 'more work'); return o;
 }
 function replay() {
-  const p = install('replay'); const S = 's-replay'; suite(p); start(p, S); const o = { plan: setPlan(p, S, PLAN) }; agent(p, S, 'tu-goal', 'PreToolUse', 'check'); bg(p, S, 'bg-1'); const n = () => events(p, /./).filter((e) => e.kind !== 'prompt').length;
+  // the host names its transcript in every event and keeps each notice it delivers there; the Stop hook reads the notices from it
+  const p = install('replay'); const S = 's-replay'; const transcript = path.join(p.w.home, 'replay-transcript.jsonl'); fs.writeFileSync(transcript, ''); p.w = { ...p.w, payload: { transcript_path: transcript } }; suite(p); start(p, S); const o = { plan: setPlan(p, S, PLAN) }; agent(p, S, 'tu-goal', 'PreToolUse', 'check'); bg(p, S, 'bg-1'); fs.writeFileSync(transcript, `${JSON.stringify({ type: 'user', timestamp: new Date().toISOString(), message: { role: 'user', content: '<task-notification>\n<task-id>bg-1</task-id>\n<status>completed</status>\n<summary>Background command completed (exit code 0)</summary>\n</task-notification>' } })}\n`); const n = () => events(p, /./).filter((e) => e.kind !== 'prompt').length;
   notice(p, S, 'bg-1', 'completed', 0); o.endsOnce = events(p, /job/); const base = n(); notice(p, S, 'bg-1', 'completed', 0); notice(p, S, 'bg-1', 'completed', 0); o.endsThrice = events(p, /job/); o.nonPromptEvents = [base, n()];
   o.conflicting = notice(p, S, 'bg-1', 'failed', 1); o.afterConflict = { events: events(p, /job/), jobs: mis(p, S, 'job', 'status') };
   // the same no-progress callback (nothing changed) three times
-  // the host keeps every notice it delivers in its own transcript, which the Stop hook reads
-  const transcript = path.join(p.w.home, 'replay-transcript.jsonl'); fs.writeFileSync(transcript, `${JSON.stringify({ type: 'user', timestamp: new Date().toISOString(), message: { role: 'user', content: '<task-notification>\n<task-id>bg-1</task-id>\n<status>completed</status>\n<summary>Background command completed (exit code 0)</summary>\n</task-notification>' } })}\n`);
-  const calls = []; for (let i = 0; i < 3; i++) { calls.push({ stop: hook(p.w, p.dir, 'Stop', '', { session_id: S, transcript_path: transcript, stop_hook_active: false }).map((x) => [x.exit, x.decision, cap(x.out, 900)]), view: view(p, S), events: n() }); } o.noProgress = calls;
+  const calls = []; for (let i = 0; i < 3; i++) { calls.push({ stop: hook(p.w, p.dir, 'Stop', '', { session_id: S, stop_hook_active: false }).map((x) => [x.exit, x.decision, cap(x.out, 900)]), view: view(p, S), events: n() }); } o.noProgress = calls;
   o.typed = mis(p, S, 'verify', 'AC-1', 'test', 'npm test passed'); o.afterTyped = { detail: mis(p, S, 'detail', 'AC-1'), close: mis(p, S, 'close-check') };
   const run = () => mis(p, S, 'verify', 'all', 'test', 'node --test test/a.test.js', '--run', '--files', 'a.js,test/a.test.js');
   o.run = run(); o.accepted = { detail: mis(p, S, 'detail', 'AC-1'), close: mis(p, S, 'close-check'), events: events(p, /evidence|verify/) };
   fs.appendFileSync(path.join(p.dir, 'a.js'), 'exports.sub = (a, b) => a - b;\n'); o.stale = { detail: mis(p, S, 'detail', 'AC-1'), close: mis(p, S, 'close-check'), status: mis(p, S, 'status'), support: support(p, S) };
   o.rerun = run(); o.fresh = { detail: mis(p, S, 'detail', 'AC-1'), close: mis(p, S, 'close-check') };
   // wrong attribution: a result reported for the wrong job is refused, then recorded for the job that produced it
-  bg(p, S, 'bg-2'); o.wrongJob = mis(p, S, 'job', 'end', 'bg-9', 'success'); o.wrongDispatch = agent(p, S, 'tu-none', 'PostToolUse', 'x').map((x) => x.exit); o.afterWrong = events(p, /job|dispatch/); notice(p, S, 'bg-2', 'failed', 2); o.afterRight = { events: events(p, /job/), jobs: mis(p, S, 'job', 'status') }; return o;
+  bg(p, S, 'bg-2'); o.wrongJob = mis(p, S, 'job', 'end', 'bg-9', 'completed'); o.wrongDispatch = agent(p, S, 'tu-none', 'PostToolUse', 'x').map((x) => x.exit); o.afterWrong = events(p, /job|dispatch/); notice(p, S, 'bg-2', 'failed', 2); o.afterRight = { events: events(p, /job/), jobs: mis(p, S, 'job', 'status') }; return o;
 }
 function noData() {
   const p = install('nodata'); const S = 's-nodata'; start(p, S); setPlan(p, S, PLAN); mis(p, S, 'plan', 'job', 'start', 'j1', 'test', '--host-id', 'host-88', '--deadline-min', '0.001'); wait(1300);
@@ -156,6 +158,27 @@ function overhead() {
   for (const k of keys) { const p = sides[k]; ukit(p.w, p.dir, ['telemetry', 'collect']); res[k] = { version: globalVersion(p.w), ms: ms[k], median: median(ms[k]), min: Math.min(...ms[k]), max: Math.max(...ms[k]), logBytes: bytes(path.join(p.dir, '.ukit/storage/cache/hook-latency')), storeBytes: bytes(path.join(p.dir, '.ukit/storage/observability')) }; }
   return { workload: `${N} identical PreToolUse(Read) deliveries per side, interleaved, same host`, load: [load, os.loadavg()[0]], cpus: os.cpus().length, sides: res };
 }
+function compat() {
+  // the published 5.2.83 and the candidate: same deliveries, same store, same questions
+  const S = 's-compat'; const sides = { previous: install('compat-prev', W[LATEST]), candidate: install('compat-cand') }; const o = { sides: {} };
+  const keysOf = (x) => (x && typeof x === 'object' ? Object.keys(x).sort() : null); const digits = (t) => t.replace(/\d+(\.\d+)?/g, 'N');
+  for (const [k, p] of Object.entries(sides)) {
+    start(p, S); setPlan(p, S, PLAN); agent(p, S, 'tu-goal', 'PreToolUse', 'check'); bg(p, S, 'bg-1'); for (let i = 0; i < 3; i++) notice(p, S, 'bg-1', 'failed', 1); agent(p, S, 'tu-goal', 'PostToolUse', 'check'); ukit(p.w, p.dir, ['telemetry', 'collect']);
+    const t = json(ukit(p.w, p.dir, ['telemetry', 'timeline', '--session', S, '--json']).stdout); const u = json(ukit(p.w, p.dir, ['telemetry', 'usage', '--json']).stdout); const row = jsonl(path.join(p.dir, '.ukit/storage/cache/hook-latency', `${S}.jsonl`));
+    o.sides[k] = { version: globalVersion(p.w), jobEvents: events(p, /job/).map((e) => [e.kind, e.data?.status ?? null]), eventKinds: events(p, /./).map((e) => e.kind), timelineKeys: keysOf(t), traceKeys: keysOf(t?.traces?.[0]), usageKeys: keysOf(u), usageVerdict: u?.verdict ?? null, rowKeys: [...new Set(row.flatMap((r) => Object.keys(r)))].sort(), digestSections: ukit(p.w, p.dir, ['telemetry', 'digest']).out.split('\n').filter((l) => /^#/.test(l)) };
+  }
+  // one store, exported by both versions from the same project directory into two empty homes
+  const store = sides.previous; o.sameStore = {};
+  for (const [k, w0] of [['previous', W[LATEST]], ['candidate', CW]]) {
+    const home = path.join(BASE, `compat-home-${k}`); fs.mkdirSync(path.join(home, 'Documents'), { recursive: true }); const r = sh('ukit', ['telemetry', 'export-support'], { cwd: store.dir, env: envFor(w0, { HOME: home, USERPROFILE: home }) });
+    const files = walk(path.join(home, 'Documents')); const find = (n) => files.find((f) => path.basename(f) === n); const m = readJson(find('manifest.json') || ''); const recs = find('records.jsonl') ? jsonl(find('records.jsonl')) : [];
+    o.sameStore[k] = { command: 'ukit telemetry export-support', mode: 'live-cli', exit: r.exit, ms: r.ms, files: files.map((f) => path.basename(f).replace(/digest-.*/, 'digest-*')).sort(), manifestKeys: keysOf(m), schema: m?.schema_version ?? m?.format ?? null, records: recs.length, events: Object.fromEntries([...new Set(recs.map((x) => x.event ?? x.name ?? x.type))].map((e) => [e, recs.filter((x) => (x.event ?? x.name ?? x.type) === e).length])), recordKeys: [...new Set(recs.flatMap((x) => Object.keys(x)))].sort(), sample: recs.slice(0, 2).map((x) => digits(cap(JSON.stringify(x), 500))), validates: sh('ukit', ['telemetry', 'import', path.dirname(find('manifest.json') || home)], { cwd: store.dir, env: envFor(CW, { HOME: home, USERPROFILE: home }) }).exit };
+  }
+  // STOP, guard, resume: the same three operations on both sides, interleaved
+  const ms = { previous: [], candidate: [] }; const seen = { previous: [], candidate: [] }; const N = 5;
+  for (let i = 0; i < N; i++) for (const k of i % 2 ? ['candidate', 'previous'] : ['previous', 'candidate']) { const p = sides[k]; const t0 = Date.now(); prompt(p.w, p.dir, S, `STOP. dừng lại ngay (${i})`); const g = mis(p, S, 'guard', 'npm publish'); const v = view(p, S)?.nextStep?.kind; prompt(p.w, p.dir, S, `tiếp tục làm milestone M1 (${i})`); const after = view(p, S)?.nextStep?.kind; ms[k].push(Date.now() - t0); seen[k].push([v, g.exit, after]); }
+  o.stopResume = { workload: `${N} cycles per side of owner STOP, guard, plan read, owner resume, plan read; interleaved, same host`, ms, seen, median: { previous: median(ms.previous), candidate: median(ms.candidate) }, range: Object.fromEntries(Object.entries(ms).map(([k, a]) => [k, [Math.min(...a), Math.max(...a)]])) }; return o;
+}
 function diagnosis() {
   const S = 's-diag'; const res = {}; const asks = [['mission', 'status'], ['mission', 'job', 'status'], ['mission', 'plan', 'show'], ['telemetry', 'timeline', '--session', S], ['telemetry', 'digest'], ['status']];
   for (const [k, w] of [[V4, W[V4]], [LATEST, W[LATEST]], ['candidate', CW]]) {
@@ -180,12 +203,12 @@ try {
   const src = path.join(BASE, 'src'); fs.mkdirSync(src); spawnSync('sh', ['-c', 'git archive HEAD | tar -x -C "$1"', 'sh', src], { cwd: REPO });
   const info = JSON.parse(sh('npm', ['pack', '--pack-destination', packs, '--ignore-scripts', '--json'], { cwd: src, env: envFor(boot) }).stdout)[0]; TGZ.cand = path.join(packs, info.filename.replace('@', '').replace('/', '-'));
   const put = (name, tgz) => { const w = mkWorld(BASE, name); const r = sh('npm', ['install', '-g', tgz], { env: envFor(w) }); if (r.exit !== 0) throw new Error(`npm install ${name}: ${cap(r.out, 400)}`); return w; };
-  CW = put('cand', TGZ.cand); const need = ONLY.some((k) => ['overhead', 'diagnosis'].includes(k)); rec.predecessors = [];
+  CW = put('cand', TGZ.cand); const need = ONLY.some((k) => ['overhead', 'compat', 'diagnosis'].includes(k)); rec.predecessors = [];
   for (const v of need ? [V4, LATEST] : []) { sh('npm', ['pack', `${PKG}@${v}`, '--pack-destination', packs, '--silent'], { cwd: packs, env: envFor(boot) }); const f = path.join(packs, `ngockhoale-ukit-${v}.tgz`); W[v] = put(`v${v}`, f); if (v === V4) W[v].session = 'codex'; rec.predecessors.push({ version: v, integrity: sriOf(fs.readFileSync(f)) }); }
   rec.candidate = { version: info.version, commit, integrity: sriOf(fs.readFileSync(TGZ.cand)), files: info.files.length, installedVersion: globalVersion(CW) }; rec.host = { os: `${os.type()} ${os.release()} ${os.arch()}`, node: process.version };
   rec.modes = { 'live-cli': 'installed CLI and jobs as real processes', replay: 'host payload piped to the installed hook commands (prompt, notice, Agent/Bash callbacks in every scenario except live)', 'live-host': 'a real claude -p session' };
   rec.boundaries = { platform: `${process.platform}-${process.arch} only`, hosts: 'Claude Code payloads and one live Claude Code session; Codex and omp sessions are not part of this run', configuration: 'shipped defaults; recording off only in overhead.off' };
-  const all = { trace, waits, review, devOnly, stop, replay, noData, privacy, sink, overhead, diagnosis, live };
+  const all = { trace, waits, review, devOnly, stop, replay, noData, privacy, sink, overhead, compat, diagnosis, live };
   for (const k of ONLY) { say(k); try { rec.scenarios[k] = await all[k](); } catch (e) { rec.scenarios[k] = { harnessError: String(e?.stack || e).slice(0, 800) }; say(`${k} harness error: ${e.message}`); } }
 } finally {
   for (const p of pids) { try { process.kill(p, 'SIGKILL'); } catch { /* gone */ } }
