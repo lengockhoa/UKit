@@ -1786,6 +1786,9 @@ const READ_ONLY_BASH = new Set([
   'ls', 'cat', 'head', 'tail', 'wc', 'pwd', 'echo', 'printf', 'grep', 'rg', 'cd', 'which',
   'stat', 'file', 'diff', 'sort', 'uniq', 'date', 'env', 'true', 'test', '[', 'basename', 'dirname',
 ]);
+// One command that edits in place and then runs the tests is a verification receipt; its own edit still counts as a
+// write when the tree moved, also when the test part failed.
+const IN_PLACE_EDIT = /(?:^|[;&|\n]\s*)(?:g?sed|perl|ruby)\s+(?:-\S+\s+)*(?:-[a-zA-Z]*i|--in-place)|(?:^|[;&|\n]\s*)(?:git\s+apply|patch)\s/;
 const READ_ONLY_GIT = new Set(['status', 'diff', 'log', 'show', 'rev-parse', 'ls-files', 'blame', 'describe', 'merge-base']);
 
 function isReadOnlyBashCommand(command) {
@@ -2573,7 +2576,7 @@ function newEventId() {
   return `${Date.now().toString(36)}-${crypto.randomBytes(8).toString('hex')}`;
 }
 
-const JOURNAL_RECEIPT_FIELDS = ['ts', 'kind', 'toolName', 'toolUseId', 'success', 'exitCode', 'exitProof', 'file', 'command', 'scope', 'workspaceFp', 'workspaceRoot', 'workspaceHeadTs', 'bashReadOnly', 'exitStatusUnproven', 'backgroundTaskId', 'backgroundCompletion', 'detail', 'operation', 'transportSuccess', 'taskInstanceId', 'sessionKey', 'sequence', 'agentId', 'agentType', 'contentSha', 'timedOut', 'handback', 'review', 'verdict'];
+const JOURNAL_RECEIPT_FIELDS = ['ts', 'kind', 'toolName', 'toolUseId', 'success', 'exitCode', 'exitProof', 'file', 'command', 'scope', 'workspaceFp', 'workspaceRoot', 'workspaceHeadTs', 'bashReadOnly', 'bashEdits', 'exitStatusUnproven', 'backgroundTaskId', 'backgroundCompletion', 'detail', 'operation', 'transportSuccess', 'taskInstanceId', 'sessionKey', 'sequence', 'agentId', 'agentType', 'contentSha', 'timedOut', 'handback', 'review', 'verdict'];
 
 // TASK-009 (BL-011): evidence attestations are whitelisted verbatim — class /
 // surface / result / claim, the ARCH §Evidence Schema fields a receipt may
@@ -3288,7 +3291,8 @@ function applyReceiptToLedger(ledger, receipt, options = {}) {
     // than this session's ledger (never a historical commit, never a read-only command).
     const firstSeenNewCommit = Boolean(rootKey && !prior && receipt.workspaceHeadTs > 0
       && ledger?.startedAt > 0 && receipt.workspaceHeadTs >= Math.floor(ledger.startedAt / 1000) * 1000); // %ct has 1 s resolution
-    if ((firstSeenNewCommit || (prior && prior !== fp)) && receipt.kind === 'workspace' && receipt.toolName === 'Bash' && receipt.success === true && receipt.bashReadOnly !== true) {
+    if ((firstSeenNewCommit || (prior && prior !== fp)) && receipt.toolName === 'Bash'
+      && ((receipt.kind === 'workspace' && receipt.success === true && receipt.bashReadOnly !== true) || (receipt.kind === 'verification' && receipt.bashEdits === true))) {
       const applied = applyReceiptCore(base, {
         ts: receipt.ts,
         kind: 'write',
@@ -4292,6 +4296,7 @@ export async function recordExecutionReceipt({
       if (Number.isFinite(ct) && ct > 0) receipt.workspaceHeadTs = ct * 1000;
     }
     if (toolName === 'Bash' && isReadOnlyBashCommand(toolInput.command)) receipt.bashReadOnly = true;
+    if (toolName === 'Bash' && IN_PLACE_EDIT.test(String(toolInput.command || ''))) receipt.bashEdits = true;
   }
   if (evidence) {
     receipt.evidence = evidence;

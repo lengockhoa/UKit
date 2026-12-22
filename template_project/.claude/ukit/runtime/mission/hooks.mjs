@@ -140,6 +140,9 @@ export async function captureStep({ projectRoot, payload, config } = {}) {
     if (!missionEnabled(config ?? readConfig(projectRoot))) return '';
     const text = [payload?.prompt, payload?.user_prompt].find((v) => typeof v === 'string') || '';
     if (!text.trim()) return '';
+    // omp opens a session for each worker: its first prompt is the Director's brief, not an owner request (it would add
+    // requirements and could lift an owner STOP). The dispatch record already holds it.
+    if ([true, 'true'].includes(payload?.ukit_subagent_session)) return '';
     const sessionKey = sessionKeyOf(payload);
     const engine = ['omp', 'codex'].includes(payload?.ukit_harness) ? payload.ukit_harness : 'claude';
     const system = payload?.ukit_prompt_origin === 'system' || SYSTEM_PROMPT_RE.test(text);
@@ -385,6 +388,7 @@ export function assignmentDepthCues(text) {
   const t = String(text || '');
   return { ambiguity: AMBIGUITY_CUE_RE.test(t) && !SETTLED_CUE_RE.test(t), crossModule: CROSS_MODULE_CUE_RE.test(t) };
 }
+const WRITE_LANES = new Set(['tiny-fix', 'local-fix', 'local-build', 'shared-edit']);
 async function baseAssignmentLane(projectRoot, text, requestedModel, config) {
   try {
     if (!text) return null;
@@ -413,8 +417,9 @@ async function baseAssignmentLane(projectRoot, text, requestedModel, config) {
     if (riskFloor?.floor === 'high-risk' && textRisk.length) {
       return { lane: mode, tier: 'smart', effort: 'high', reason: `high-risk: ${textRisk.join(',')}`, requestedTier };
     }
-    if (mode === 'informational') return { lane: mode, tier: 'lite', effort: 'medium', reason: 'read-only', requestedTier };
     const cues = assignmentDepthCues(text);
+    // A brief that forbids every write is a read, whatever build or fix words it quotes; a real ambiguity keeps its depth.
+    if (mode === 'informational' || (banned && !cues.ambiguity && WRITE_LANES.has(mode))) return { lane: 'informational', tier: 'lite', effort: 'medium', reason: 'read-only', requestedTier };
     const { tier: baseTier, effort } = resolveModelTier({ executionMode: mode, riskFloor, complexityEvidence: cues.crossModule });
     if (!baseTier) return null;
     const tier = cues.ambiguity ? 'smart' : baseTier;

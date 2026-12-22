@@ -13,13 +13,26 @@ import { cleanRoots, feed, setup } from './_wp3-helpers.js';
 afterEach(cleanRoots);
 const BAN = 'This is a read-only check: do not edit, create or delete any file. Compare docs/TASKS.md with src/invoice.js and report the result.';
 const WRITE = 'Fix the rounding rule in src/invoice.js.';
-const hook = (c, p) => runHook({ projectRoot: c.projectRoot, payload: { session_id: c.sessionKey, ...p } });
+const hook = (c, p) => runHook({ deadlineMs: 20000, projectRoot: c.projectRoot, payload: { session_id: c.sessionKey, ...p } });
 const start = (c, id, prompt) => hook(c, { hook_event_name: 'PreToolUse', tool_name: 'Agent', tool_use_id: id, tool_input: { description: 'w', subagent_type: 'general-purpose', prompt } });
 const dispatches = (c) => readEventsOfKinds(c.projectRoot, c.missionId, ['dispatch']).map((e) => e.data);
 async function ctx() { const c = await setup(); await feed(c, 'Fix src/invoice.js rounding and check the open tasks'); return c; }
 const denied = (out) => /"deny"/.test(out.stdout || '');
 
+// The wording of a real reader in an installed run; it held src/invoice.js and its sibling writer was refused.
+const REPORT = 'REPORT ONLY: do not edit, prune, tick or create any file, including docs/TASKS.md.\n\nGoal: tell me which open entries in docs/TASKS.md are already implemented in src/.\nRead docs/TASKS.md and every file in src/. Other workers may be editing src/invoice.js and src/refund.js at the same time; ignore those changes in progress.';
+
 describe('read-only briefs', () => {
+  it('a report-only worker owns no file, runs on the read lane and lets the writer start', async () => {
+    expect(declaredFiles({}, REPORT)).toEqual([]);
+    expect(isReadOnlyBrief('Do not edit, create, prune or reclassify anything, including docs/TASKS.md, even if entries look finished.')).toBe(true);
+    expect(isReadOnlyBrief('Do not edit any file, then fix src/x/a.js')).toBe(false);
+    expect(isReadOnlyBrief('Do not commit anything. Rounding in src/x/a.js needs work')).toBe(false);
+    const c = await ctx();
+    expect(denied(await start(c, 'read', REPORT))).toBe(false); expect(denied(await start(c, 'write', WRITE))).toBe(false);
+    const by = Object.fromEntries(dispatches(c).map((d) => [d.toolUseId, d]));
+    expect(by.read).toMatchObject({ lane: 'informational', tier: 'lite', effort: 'medium' }); expect(by.write.lane).not.toBe('informational');
+  });
   it.each([[BAN], ['Report what src/x/a.js exports. Change no file.'], ['Inspect src/x/a.js without modifying any files, and list what to change'], ['Never touch anything. Read src/x/a.js']])('owns no file: %s', (t) => {
     expect(isReadOnlyBrief(t)).toBe(true); expect(declaredFiles({}, t)).toEqual([]);
   });
