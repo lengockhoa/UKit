@@ -789,9 +789,9 @@ const buildRecord = async () => {
 
   // critical path: a real dependent chain (child B reads child A's receipt) vs independent parallel
   // a pair of child processes disturbed by other work on the host is measured again (at most 5 times)
-  let chainA; let chainB; let chainBReceipt; let parResults; let chainMs = 0; let parallelMs = 0;
+  let chainAReceipt; let chainA; let chainB; let chainBReceipt; let parResults; let chainMs = 0; let parallelMs = 0;
   for (let i = 0; i < 5 && chainMs <= parallelMs; i++) {
-    const chainAReceipt = path.join(tracker.tmp('chain'), 'a.json');
+    chainAReceipt = path.join(tracker.tmp('chain'), 'a.json');
     chainA = spawnTimed('node', [hashV1, '--fixture', dispFixture, '--out', chainAReceipt], { encoding: 'utf8', timeout: 120_000 });
     must(chainA.r.status === 0, 'the chain head child exits 0');
     chainB = spawnTimed('node', [hashV1, '--fixture', dispFixture, '--out', path.join(tracker.tmp('chain'), 'b.json'), '--depend-on', chainAReceipt], { encoding: 'utf8', timeout: 120_000 });

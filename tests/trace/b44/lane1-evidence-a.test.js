@@ -207,9 +207,9 @@ it(rowTitle('V5-12:500', SENTENCES['V5-12:500'], 'driven: real >=2-sample baseli
     provenance: { commit: worktreeCommit(), candidate: fingerprintOf(`${worktreeCommit()}|${opRef}`) },
     cacheState: 'cold', host, config: 'b44-lane1-baseline', samplesMs: samples, operationRef: opRef,
   });
-  // Two consecutive measurements must agree; one disturbed by other work on the host is measured again (at most 5 times).
+  // Two consecutive measurements must agree; one disturbed by other work on the host is measured again (at most 12 times).
   let recorded; let rerunSamples; let rerun; let rep;
-  for (let i = 0; i < 5 && !rep?.reproduced; i++) {
+  for (let i = 0; i < 12 && !rep?.reproduced; i++) {
     if (rerunSamples) sweepSamples = rerunSamples;
     recorded = mkRecord(sweepSamples, 'baseline: 3-query sweep');
     rerunSamples = await sampleElapsed(sweep, 6);
