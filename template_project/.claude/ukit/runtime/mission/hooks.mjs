@@ -17,15 +17,15 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { getPrompt, listPrompts, readPromptText, recordPrompt } from './journal.mjs';
-import { loadGraph, mutateGraph, taskRevision } from './graph.mjs';
+import { closedTask, loadGraph, mutateGraph, taskRevision } from './graph.mjs';
 import { appendEvent, readEvents, readEventsOfKinds, readKeyedEvents, readActive, ensureMission, missionDir, withMissionLock, reservedSafe } from './store.mjs';
 import { writeCheckpoint, latestCheckpoint } from './checkpoint.mjs';
 import { detectDrift } from './drift.mjs';
 import { activeTaskOf, buildWorkingMemory } from './working.mjs';
 import { classifyHeavy, resolveHeavyCap, declaredFiles } from './schedule.mjs';
 import { readClaudeNativeGoal, ompNativeGoal, toNativeSupport } from './native-goal.mjs';
-import { goalStatus, dispatchStart, dispatchEnd, dispatchAsync, resolveEffectiveCap, stopGoal, resumeGoal, jobStart, jobEnd } from './goal.mjs';
-import { keepsOwnerStop } from './plan.mjs';
+import { goalStatus, reconcileNote, dispatchStart, dispatchEnd, dispatchAsync, resolveEffectiveCap, stopGoal, resumeGoal, jobStart, jobEnd } from './goal.mjs';
+import { keepsOwnerStop, readPlan } from './plan.mjs';
 import { resolveWorkerRoute, resolveDirectorBinding, planModelApplication, observedUnavailable, routeCooldownMs, nextRouteCondition } from './route-fallback.mjs';
 import { renderRestore } from './restore.mjs';
 import { recordCompaction, recordInjection } from './metrics.mjs';
@@ -134,9 +134,9 @@ export async function captureStep({ projectRoot, payload, config } = {}) {
     const system = payload?.ukit_prompt_origin === 'system' || SYSTEM_PROMPT_RE.test(text);
     const ownerStop = system ? false : await ownerStopOf(payload, text);
     const rawSid = [payload?.session_id, payload?.sessionId].find((v) => typeof v === 'string' && v) || null;
-    if (system && /<task-notification>/.test(text)) await notificationStep({ projectRoot, sessionKey, text });
+    const landed = system && /<task-notification>/.test(text) ? await notificationStep({ projectRoot, sessionKey, text }) : '';
     const r = await recordPrompt({ projectRoot, sessionKey, sessionId: rawSid, text, origin: system ? 'system' : 'user', engine, ownerStop, masterFile: payload?.ukit_master_file });
-    if (!r?.ok || system) return '';
+    if (!r?.ok || system) return landed || '';
     if (isMainCheckout(projectRoot, payload?.cwd)) recordSessionBase(projectRoot, sessionKey); // V5-15 A25 provenance base
     const playbookNote = ownerStop ? '' : await checkPendingPlaybook({ projectRoot, missionId: r.missionId, payload });
     if (ownerStop) return await stopStep({ projectRoot, missionId: r.missionId, sessionKey });
@@ -512,6 +512,24 @@ function agentPermissionRule(projectRoot, managed = managedSettingsFiles()) {
   return found;
 }
 
+const standingBlockers = (projectRoot, missionId) => { try { return Object.values(readPlan(projectRoot, missionId)?.blockers || {}); } catch { return []; } };
+// Is the named assignment still required, and may it start? One line per open point (advisory: the controller decides).
+// Its own line for a task this mission does not have: such a dispatch is recorded without a task, never under another one.
+export function assignmentNotes(graph, askedId, planBlockers = [], closed = null) {
+  const id = str(askedId); if (!id) return [];
+  const { tasks, reqs, blockers } = graph.state; const t = tasks[id] || closed;
+  if (!t) return [`[mission] ASSIGNMENT ${id.slice(0, 40)} is not a task of this mission; the dispatch is recorded without a task. Name the right task (\`ukit mission status\`) before using its result.`];
+  const out = [];
+  const all = (t.reqIds || []).map((r) => reqs[r]).filter(Boolean);
+  if (t.status === 'cancelled' || (all.length && all.every((r) => ['superseded', 'cancelled'].includes(r.status)))) out.push(`[mission] ASSIGNMENT ${t.id} is no longer required (${t.status === 'cancelled' ? 'task cancelled' : all.map((r) => `${r.id} ${r.status}`).join(', ')}); confirm the current requirement before starting it.`);
+  const first = graph.edges().flatMap((e) => (e.type === 'DEPENDS_ON' && e.from === t.id ? [e.to] : e.type === 'BLOCKS' && e.to === t.id ? [e.from] : []));
+  const open = [...new Set(first)].filter((x) => tasks[x] && !['verified', 'cancelled'].includes(tasks[x].status)).map((x) => `${x} (${tasks[x].status})`);
+  if (blockers[t.id]) open.unshift(`blocker ${blockers[t.id].code}${blockers[t.id].reason ? `: ${String(blockers[t.id].reason).slice(0, 160)}` : ''}`);
+  for (const b of (planBlockers || []).filter((x) => x?.id === t.id)) open.push(`${b.cause}${b.prerequisite ? ` (needs: ${b.prerequisite})` : ''}`);
+  if (open.length) out.push(`[mission] ASSIGNMENT ${t.id} has prerequisites that are not settled: ${open.slice(0, 6).join('; ')}. Settle them first, or start only the part that does not need them.`);
+  return out;
+}
+
 export async function dispatchStep({ projectRoot, payload, config, managedSettings } = {}) {
   try {
     const cfg = config ?? readConfig(projectRoot);
@@ -532,11 +550,11 @@ export async function dispatchStep({ projectRoot, payload, config, managedSettin
       const endStatus = payload.hook_event_name === 'PostToolUseFailure' || r?.is_error === true || r?.status === 'failed' ? 'failed' : 'completed';
       const observedModel = typeof r?.model === 'string' ? r.model : (typeof r?.usage?.model === 'string' ? r.usage.model : '');
       if (!toolUseId) return { ok: false };
-      let last = { ok: false };
+      let last = { ok: false }; const notes = [];
       if (isAsyncLaunch(r)) { for (const id of ids) last = await dispatchAsync({ projectRoot, missionId, toolUseId: id, sessionKey }); return last; }
       const resultText = endStatus === 'failed' ? failureText(payload, r) : '';
-      for (const id of ids) last = await dispatchEnd({ projectRoot, missionId, toolUseId: id, sessionKey, status: endStatus, observedModel, resultText, cooldownMs: routeCooldownMs(cfg) });
-      return last;
+      for (const id of ids) last = await dispatchEnd({ projectRoot, missionId, toolUseId: id, sessionKey, status: endStatus, observedModel, resultText, cooldownMs: routeCooldownMs(cfg) }).then((x) => { const n = reconcileNote(id, x?.reconcile); if (n) notes.push(n); return x; });
+      return notes.length ? { ...last, note: notes.join('\n') } : last;
     }
     const { cap, bound: capBound } = resolveEffectiveCap(cfg, engine);
     const parts = shape.items.map((it) => it.raw);
@@ -557,8 +575,10 @@ export async function dispatchStep({ projectRoot, payload, config, managedSettin
           const rec = `[mission] RECOVERY ${gr.recovery.condition}: ${gr.recovery.file} unreadable; task binding uses the graph ${gr.recovery.fallback} (${gr.recovery.events ?? 0} journal event(s) replayed)`;
           advisory = { additionalContext: advisory ? `${advisory.additionalContext}\n${rec}` : rec };
         }
-        const named = gr.state.tasks[p.task_id || input.task_id || input.ukit_task_id];
-        const t = named || activeTaskOf(gr);
+        const askedId = p.task_id || input.task_id || input.ukit_task_id;
+        const named = gr.state.tasks[askedId];
+        for (const n of str(askedId) ? assignmentNotes(gr, askedId, standingBlockers(projectRoot, missionId), named ? null : closedTask(projectRoot, missionId, str(askedId))) : []) advisory = { additionalContext: advisory ? `${advisory.additionalContext}\n${n}` : n };
+        const t = named || (str(askedId) ? null : activeTaskOf(gr));
         if (t) { bound = { taskId: t.id, taskRevision: taskRevision(t) }; derived = deriveAssignmentPacket(projectRoot, missionId, gr, t); }
         // V5-01 (145): a worker bound to an explicit task gets the exact applicable excerpts plus the resolver for more.
         const ex = named ? taskExcerpts(gr, named) : '';
@@ -840,23 +860,25 @@ export async function approvalDelayStep({ projectRoot, payload, config } = {}) {
 }
 
 async function notificationStep({ projectRoot, sessionKey, text }) {
+  const notes = []; const noted = (id, x) => { const n = reconcileNote(id, x?.reconcile); if (n) notes.push(n); return x; };
   try {
     const missionId = existingMissionId(projectRoot, sessionKey);
-    if (!missionId) return;
+    if (!missionId) return '';
     for (const b of text.matchAll(/<task-notification>([\s\S]*?)<\/task-notification>/g)) {
       const toolUseId = b[1].match(/<tool-use-id>([^<>]+)<\/tool-use-id>/)?.[1]?.trim();
       const status = b[1].match(/<status>(completed|failed|killed)<\/status>/)?.[1];
       const taskId = b[1].match(/<task-id>([^<>]+)<\/task-id>/)?.[1]?.trim();
       if (toolUseId && status) {
-        const r = await dispatchEnd({ projectRoot, missionId, toolUseId, status, sessionKey, force: true });
+        const r = noted(toolUseId, await dispatchEnd({ projectRoot, missionId, toolUseId, status, sessionKey, force: true }));
         if (r?.reason === 'unknown-dispatch' || r?.reason === 'foreign-dispatch') { // omp batch: ids are toolUseId:index (a bare id may belong to another session)
           const ids = new Set(readKeyedEvents(projectRoot, missionId, `${toolUseId}:`, { prefix: true, kinds: /^dispatch$/ }).map((e) => e.data.toolUseId));
-          for (const id of ids) await dispatchEnd({ projectRoot, missionId, toolUseId: id, status, sessionKey, force: true });
+          for (const id of ids) noted(id, await dispatchEnd({ projectRoot, missionId, toolUseId: id, status, sessionKey, force: true }));
         }
       }
       if (taskId && status) await jobEnd({ projectRoot, missionId, sessionKey, taskId, status });
     }
   } catch { /* advisory */ }
+  return notes.join('\n');
 }
 
 const TODO_STATUS = { pending: 'pending', in_progress: 'in_progress', completed: 'done_unverified', deleted: 'cancelled', cancelled: 'cancelled' };
@@ -882,7 +904,6 @@ export async function todoMirrorStep({ projectRoot, payload, config } = {}) {
     const reqs = Object.values(g.state.reqs).filter((r) => r.status === 'active' && r.kind !== 'question');
     const anchor = reqs[reqs.length - 1] || null; // newest live requirement owns mirrored todos
     const sync = (iid, title, rawStatus) => {
-      const status = TODO_STATUS[String(rawStatus || 'pending').toLowerCase()] || 'pending';
       let taskId = g.getBinding(iid)?.taskId;
       if (!taskId || !g.state.tasks[taskId]) {
         const dup = Object.values(g.state.tasks).find((t) => t.status !== 'cancelled' && title && t.title === title);
@@ -894,8 +915,11 @@ export async function todoMirrorStep({ projectRoot, payload, config } = {}) {
         if (taskId) g.bindTaskInstance(iid, taskId);
       }
       const cur = taskId && g.state.tasks[taskId];
+      // null = the update names no status: the task keeps the one it has.
+      const status = rawStatus === null && cur ? cur.status : TODO_STATUS[String(rawStatus || 'pending').toLowerCase()] || 'pending';
       if (cur && cur.status !== status && cur.status !== 'verified' && g.setTaskStatus(taskId, status)) changed = true;
       else if (cur && !changed) changed = true; // task created/bound
+      return cur ? taskId : null;
     };
     if (tool === 'TodoWrite') {
       for (const t of (Array.isArray(input.todos) ? input.todos : []).slice(0, 100)) sync(iidOf('todo', t.id || t.content), t.content || t.subject, t.status);
@@ -905,7 +929,13 @@ export async function todoMirrorStep({ projectRoot, payload, config } = {}) {
       sync(iidOf('task', key), input.subject || input.title, input.status || 'pending');
     } else if (tool === 'TaskUpdate') {
       const key = input.taskId ?? input.id;
-      if (key !== undefined) sync(iidOf('task', key), input.subject || input.title || null, input.status);
+      const id = key !== undefined ? sync(iidOf('task', key), input.subject || input.title || null, input.status ?? null) : null;
+      const other = (k) => g.getBinding(iidOf('task', k))?.taskId;
+      const list = (v) => (Array.isArray(v) ? v.slice(0, 50) : []);
+      if (id) {
+        for (const k of list(input.addBlockedBy)) if (other(k) && other(k) !== id) g.addEdge({ from: id, to: other(k), type: 'DEPENDS_ON' });
+        for (const k of list(input.addBlocks)) if (other(k) && other(k) !== id) g.addEdge({ from: other(k), to: id, type: 'DEPENDS_ON' });
+      }
     }
     }, { shouldPersist: () => changed });
     return { ok: true, changed };

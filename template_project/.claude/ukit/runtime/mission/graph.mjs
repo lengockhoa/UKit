@@ -32,7 +32,7 @@
 //   drainEvents() -> pending events (used by persistGraph)
 import { classifyKind, classifyPrompt, isRestrictionReq } from './classify.mjs';
 import {
-  appendEvents, appendJsonlSync, missionDir, readEvents, readEventsTail, readSnapshot, writeSnapshot,
+  appendEvents, appendJsonlSync, missionDir, readEvents, readEventsTail, readJsonl, readSnapshot, writeSnapshot,
 } from './store.mjs';
 import { bindFiles, candidateOf, envOf, evidenceStale } from './evidence.mjs';
 import crypto from 'node:crypto';
@@ -45,6 +45,10 @@ const READY_FROM = new Set(['pending', 'ready', 'invalidated']);
 const OPEN_STEER = new Set(['pending', 'ready', 'in_progress', 'blocked', 'invalidated']);
 const EVIDENCE_KINDS = new Set(['receipt', 'test', 'commit', 'review']);
 const BIND_LRU = 2000;
+// A superseded or cancelled task leaves the live graph; its last record stays in the archive.
+export const closedTask = (projectRoot, missionId, id) => {
+  try { return readJsonl(path.join(missionDir(projectRoot, missionId), 'graph-archive')).filter((e) => e.kind === 'tasks' && e.item?.id === id).at(-1)?.item || null; } catch { return null; }
+};
 // Effective prompt revision of a task (absent = 1, the original). Content identity (id/title/reqIds) never changes.
 export const taskRevision = (t) => (Number.isInteger(t?.revision) && t.revision > 0 ? t.revision : 1);
 const STEER_TYPES = new Set(['refines', 'defect', 'supersedes']);

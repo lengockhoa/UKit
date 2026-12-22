@@ -24,6 +24,7 @@ import { classifyCapacityFailure, classifyRouteFailure, observedUnavailable, rou
 import { processIdentity, processLiveness } from './hostproc.mjs';
 import { autoDelayStart, autoDelayEnd } from './delay.mjs';
 import { guardController } from './controller.mjs';
+import { closedTask, loadGraph, taskRevision as revisionOf } from './graph.mjs';
 import { classifyModelTier } from '../../index/tier-lane.mjs';
 
 const clean = (s, n = 200) => redactText(String(s ?? '')).text.replace(/\s+/g, ' ').trim().slice(0, n);
@@ -129,6 +130,7 @@ function applyGoalEvent(st, e) {
       x.status = d.status; x.endedAt = e.ts;
       // V5-05 #453: a refused dispatch keeps WHY it never ran (route-blocked, over-cap, owner-stop, ...), distinct from a failure.
       if (d.reason) x.endReason = d.reason;
+      if (d.reconcile) x.reconcile = d.reconcile;
       // V5-05 #67: the effective route is what the host natively reported, not what was requested; a differing class means the host transformed the request.
       if (d.observedModel) { x.observedModel = d.observedModel; if (d.observedTier) { x.effectiveTier = d.observedTier; x.routeTransformed = Boolean(x.tier) && d.observedTier !== x.tier; } }
     }
@@ -402,6 +404,21 @@ export async function dispatchAsync({ projectRoot, missionId, toolUseId, session
   } catch { return { ok: false, reason: 'error' }; }
 }
 
+// What the worker was launched for has moved while it ran: its task was revised, withdrawn, or the plan names another candidate.
+// Its result is still recorded; the entries tell the controller what to compare before using it.
+async function movedSince(projectRoot, missionId, d) {
+  const out = [];
+  try {
+    if (d.candidate) { const now = readPlan(projectRoot, missionId)?.candidate?.id || ''; if (clean(now, 80) !== d.candidate) out.push({ what: 'candidate', launched: d.candidate, current: clean(now, 80) || 'none' }); }
+    if (d.taskId && Number.isInteger(d.taskRevision)) {
+      const t = (await loadGraph({ projectRoot, missionId })).state.tasks[d.taskId] || closedTask(projectRoot, missionId, d.taskId);
+      if (t && (t.status === 'cancelled' || revisionOf(t) !== d.taskRevision)) out.push({ what: d.taskId, launched: `r${d.taskRevision}`, current: t.status === 'cancelled' ? 'cancelled' : `r${revisionOf(t)}` });
+    }
+  } catch { /* advisory */ }
+  return out;
+}
+export const reconcileNote = (toolUseId, moved) => (moved?.length ? `[mission] RECONCILE before using the result of dispatch ${clean(toolUseId, 80)}: ${moved.map((m) => `${m.what} was ${m.launched}, now ${m.current}`).join('; ')}. Compare it with the current requirement and candidate; redo only what no longer holds.` : '');
+
 export async function dispatchEnd({ projectRoot, missionId, toolUseId, status = 'completed', sessionKey = null, force = false, observedModel = '', resultText = '', cooldownMs = null } = {}) {
   try {
     const tid = clean(toolUseId, 80);
@@ -412,7 +429,8 @@ export async function dispatchEnd({ projectRoot, missionId, toolUseId, status = 
     if (!disp) return foreignDispatch(all, sessionKey);
     const bg = Boolean(disp.data.background) || evs.some((e) => e.kind === 'dispatch.async');
     if (bg && !force) return { ok: true, skipped: 'background-launch-ack' };
-    const r = await appendEvent(projectRoot, missionId, { kind: 'dispatch.end', dedupeKey: `dispatch.end:${disp.sessionKey}:${tid}`, sessionKey: sessionKey ?? disp.sessionKey, engine: disp.engine, data: { goalId: disp.data.goalId, toolUseId: tid, status, ...(observedModel ? { observedModel: clean(observedModel, 60), requestedModel: disp.data.model || null, ...(classifyModelTier(observedModel) ? { observedTier: classifyModelTier(observedModel) } : {}) } : {}) } });
+    const moved = status === 'completed' ? await movedSince(projectRoot, missionId, disp.data) : [];
+    const r = await appendEvent(projectRoot, missionId, { kind: 'dispatch.end', dedupeKey: `dispatch.end:${disp.sessionKey}:${tid}`, sessionKey: sessionKey ?? disp.sessionKey, engine: disp.engine, data: { goalId: disp.data.goalId, toolUseId: tid, status, ...(moved.length ? { reconcile: moved } : {}), ...(observedModel ? { observedModel: clean(observedModel, 60), requestedModel: disp.data.model || null, ...(classifyModelTier(observedModel) ? { observedTier: classifyModelTier(observedModel) } : {}) } : {}) } });
     // V5-05 observed availability: a quota/capacity failure marks the tier unavailable for a cooldown; a success on it clears.
     try {
       const tier = clean(disp.data.tier, 20);
@@ -447,7 +465,7 @@ export async function dispatchEnd({ projectRoot, missionId, toolUseId, status = 
         await sp.end(status);
       }
     } catch { /* telemetry is advisory */ }
-    return { ok: Boolean(r.ok), duplicate: Boolean(r.duplicate) };
+    return { ok: Boolean(r.ok), duplicate: Boolean(r.duplicate), ...(moved.length && !r.duplicate ? { reconcile: moved } : {}) };
   } catch { return { ok: false, reason: 'error' }; }
 }
 

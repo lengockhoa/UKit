@@ -672,6 +672,7 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
         if (r?.reason === 'foreign-dispatch') { fail(`${sub} ${id} end refused (foreign-dispatch): it belongs to session ${r.ownerSession}; only that session may end it.`); return; }
         if (!r?.ok) { fail(`${sub} ${id} end failed (${r?.reason || 'error'}).`); return; }
         log(`[UKit] mission: ${sub} ${id} ${r.skipped ? `not open (${r.skipped})` : r.duplicate ? 'already ended' : status}.`);
+        if (r.reconcile && goalMod.reconcileNote) log(safe(goalMod.reconcileNote(id, r.reconcile)));
         return;
       }
       const text = words.join(' ').trim();
