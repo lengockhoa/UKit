@@ -210,6 +210,31 @@ export function hiddenLinkNodes({ root, index, reverseReach }) {
   return out;
 }
 
+// Modules that let code read project files or run programs without an import edge that says which.
+const READS_FILES = new Set(['fs', 'fs/promises', 'child_process', 'worker_threads', 'vm', 'bun', 'fs-extra', 'graceful-fs', 'glob', 'globby', 'fast-glob', 'tinyglobby', 'chokidar', 'execa', 'jiti', 'cosmiconfig', 'eslint', 'typescript', 'vite', 'esbuild', 'rollup', 'webpack', 'sass', 'postcss']);
+
+/**
+ * Tests the tests map does not list under a source whose code can read files or run programs: Map(test -> reason).
+ * Their import closure alone does not prove them unaffected. Other languages are treated as able to, since only
+ * JavaScript imports are judged here.
+ */
+function fileReaders(tests, { index, graph }) {
+  const mapped = new Set((index.testsMap ?? []).flatMap((m) => m.tests ?? []));
+  const readers = new Map();
+  for (const e of index.imports) if (typeof e.to === 'string' && READS_FILES.has(e.to.replace(/^node:/, ''))) readers.set(e.from, e.to);
+  const out = new Map();
+  for (const t of tests) {
+    if (mapped.has(t)) continue;
+    const seen = new Set([t]);
+    for (const f of seen) {
+      if (/\.json$/.test(f)) continue;
+      if (readers.has(f) || !JS_FILE.test(f)) { out.set(t, `${f} ${readers.has(f) ? `uses "${readers.get(f)}"` : 'is not JavaScript'}, so it can depend on files no import names`); break; }
+      for (const n of graph.fwd.get(f) ?? []) seen.add(n);
+    }
+  }
+  return out;
+}
+
 /**
  * Add-only plan merge: a test that reaches a hidden-link file cannot be proven unaffected, and cached evidence (keyed by
  * the static closure) cannot vouch for it. Never demotes. `graph` is uve.buildGraph() of the same index.
@@ -229,6 +254,10 @@ export function applyHiddenLinks(plan, { root, index, graph }) {
     if ((e.status !== 'unaffected' && e.status !== 'cached') || !reached.has(f)) continue;
     const via = reached.get(f);
     plan.files[f] = { ...e, status: 'required', reasons: [`hidden link in ${via}: ${nodes.get(via)} (was ${e.status})`, ...e.reasons] };
+    promoted.push(f);
+  }
+  for (const [f, why] of fileReaders(Object.keys(plan.files).filter((x) => plan.files[x].status === 'unaffected'), { index, graph })) {
+    plan.files[f] = { ...plan.files[f], status: 'required', reasons: [`not provable: ${why} (was unaffected)`, ...plan.files[f].reasons] };
     promoted.push(f);
   }
   if (promoted.length) {

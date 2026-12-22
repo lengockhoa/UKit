@@ -92,8 +92,8 @@ describe.skipIf(!NATIVE)('UVE part 2: intelligent selection against the full sui
   });
   it('UVE-P2:L136 false positives (selected but green) are counted and bounded where the change is isolated', () => {
     const fp = Object.fromEntries(Object.entries(R).map(([k, r]) => [k, r.selected.filter((f) => !r.failing.includes(f)).length]));
-    expect(fp.conditional).toBe(1); // only deps.test.js, which reads package.json directly
-    expect(fp.permission).toBe(1);
+    expect(fp.conditional).toBe(0); // nothing but the one test that imports it: every other import closure is unchanged
+    expect(fp.permission).toBe(0);
     expect(fp.dependency).toBe(17); // a manifest change deliberately runs everything
   });
   it('UVE-P2:L137 the selection ratio is small for isolated changes and 1 for a manifest change', () => {

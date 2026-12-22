@@ -29,6 +29,7 @@ import { declaredSize } from './test-speed-audit.mjs';
 import * as uve from './uve.mjs';
 import * as cov from './uve-coverage.mjs';
 import { DEFAULT_RECYCLE, shouldRecycle } from './uve-worker-hygiene.mjs';
+import { redactText } from '../runtime/sensitive-value-scanner.mjs';
 
 export { ADAPTERS, adapterManifest };
 export const DEFAULTS = Object.freeze({
@@ -807,6 +808,19 @@ export function coverageEnv(ctx, adapter, batch, dir) {
 // Critical tests are never auto-quarantined: there is no quarantine feature, a flaky test stays in the universe and is reported.
 export const evidenceOk = (r) => uve.fileOk(r) && !r?.flaky;
 
+// What a test prints is kept in the run folder, so secret values are removed first: known key formats, and the value of
+// every environment variable whose name says it is a secret (as written and as escaped inside the JSON report).
+const SECRET_ENV = /TOKEN|SECRET|PASSW|API_?KEY|PRIVATE_?KEY|CREDENTIAL/i;
+export function redactSaved(text, env = process.env) {
+  if (!text) return text;
+  let out = text;
+  for (const [name, value] of Object.entries(env)) {
+    if (!SECRET_ENV.test(name) || !value || value.length < 8) continue;
+    for (const v of new Set([value, JSON.stringify(value).slice(1, -1)])) out = out.split(v).join(`[REDACTED:${name}]`);
+  }
+  return redactText(out).text;
+}
+
 export async function runBatch(ctx, adapter, batch, { wrap = timeWrapper() } = {}) {
   const dir = path.join(ctx.runDir, `batch-${String(batch.index).padStart(3, '0')}`);
   fs.mkdirSync(dir, { recursive: true });
@@ -822,6 +836,8 @@ export async function runBatch(ctx, adapter, batch, { wrap = timeWrapper() } = {
   const log = (() => { try { return fs.readFileSync(logFile, 'utf8'); } catch { return ''; } })();
   const parsed = adapter.parseReport(ctx, batch.files, report);
   const timeRss = wrap ? parseTimeRss(log) : null;
+  for (const f of [report, logFile]) { try { const raw = fs.readFileSync(f, 'utf8'); const safe = redactSaved(raw); if (safe !== raw) fs.writeFileSync(f, safe); } catch { /* no such file */ } }
+  for (const e of parsed.fileErrors ?? []) e.message = redactSaved(e.message);
   // The /usr/bin/time wrapper exits normally even when its child was killed — recover the child's fate from its output.
   const wrapped = wrap ? parseTimeTermination(log) : null;
   if (wrapped && !proc.signal) proc = { ...proc, signal: wrapped.signal };
@@ -842,11 +858,11 @@ export async function runBatch(ctx, adapter, batch, { wrap = timeWrapper() } = {
   const detached = detachedLeftovers(tmp);
   const result = {
     index: batch.index, files: batch.files, cases: batch.cases, ...(batch.split ? { split: batch.split } : {}), durationMs, exitCode: proc.code, signal: proc.signal,
-    timedOut: proc.timedOut, complete: !crashed, failureKind: crashed ? classifyFailure(proc, parsed) : null, error: crashed ? (proc.error ?? (proc.timedOut ? `timed out after ${ctx.timeoutMs} ms` : parsed.error ?? `exit ${proc.code}${proc.signal ? ` signal ${proc.signal}` : ''}`)) : null,
+    timedOut: proc.timedOut, complete: !crashed, failureKind: crashed ? classifyFailure(proc, parsed) : null, error: crashed ? (proc.error ?? (proc.timedOut ? `timed out after ${ctx.timeoutMs} ms` : redactSaved(parsed.error) ?? `exit ${proc.code}${proc.signal ? ` signal ${proc.signal}` : ''}`)) : null,
     peakRss, peakRssSource: timeRss != null ? `${wrap.cmd} ${wrap.flag}` : pluginRss != null ? 'in-process ru_maxrss' : 'unknown',
     results: parsed.results ?? [], fileErrors: parsed.fileErrors ?? [], fileMs: parsed.fileMs ?? null,
     liveThreads: parsed.session?.liveThreads ?? [], liveChildren: [...(parsed.session?.liveChildren ?? []), ...detached.map((d) => `${d.command} (pid ${d.pid}, detached)`)],
-    logTail: crashed ? log.slice(-2000) : undefined,
+    logTail: crashed ? redactSaved(log).slice(-2000) : undefined,
     ...(covEnv.dir ? { covDir: covEnv.dir } : {}),
   };
   const reportedFiles = new Set(result.results.map((r) => r.file));
