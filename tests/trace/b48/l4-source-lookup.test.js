@@ -42,4 +42,10 @@ describe('source lookup', () => {
     for (const [text, where] of [['retryBudgetMs', at('config/app.json', 'retryBudgetMs')], ['ledger is closed for today', at('config/app.json', 'closed for today')], ['LEDGER_HOME', at('deploy.sh', 'LEDGER_HOME')]]) expect(q(text).at[0], text).toBe(where);
     for (const text of ['retryBudget', 'etryBudgetMs', 'ledger is open for ever']) { const r = q(text); expect(r.out, text).not.toContain('text-search'); expect(r.at, text).toEqual([]); }
   });
+  it('text that shares words with source names is still placed at its own line, after the ranked files', () => {
+    const r = q('open the run'); expect(r.out).toContain('top '); expect(r.out).not.toContain('text-search'); // no file holds this phrase
+    fs.writeFileSync(path.join(root, 'config/run.json'), '{\n  "hint": "open the run"\n}\n'); const s = q('open the run'); expect(s.out).toContain('top '); expect(s.at.at(-1)).toBe('config/run.json:2');
+    expect(q('src/a.js').out).not.toContain('text-search'); // a path needs no text search
+    fs.rmSync(path.join(root, 'config/run.json'));
+  });
 });

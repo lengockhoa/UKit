@@ -66,12 +66,7 @@ export class IndexBuildLockTimeoutError extends Error {
   }
 }
 
-// Upper bound on in-flight filesystem stat calls during discovery: git
-// candidate stats and the non-git fallback walk share this fixed pool.
-// The previous `Promise.all(candidates.map(stat))` produced one unbounded
-// promise per candidate, so a 10k-file listing held 10k concurrent stats
-// (descriptors + scheduler pressure) at once. With the pool, peak in-flight
-// I/O stays flat no matter the repository size.
+// In-flight filesystem calls during discovery; one stat per candidate at once held 10k descriptors.
 export const INDEX_IO_CONCURRENCY = 64;
 
 // Typed cancellation failure for build phases beyond discovery (stat pools,
@@ -88,13 +83,8 @@ export class IndexCancelledError extends Error {
   }
 }
 
-// Fixed-concurrency worker pool over `items`. At most `limit` workers run at
-// once, so in-flight I/O never scales with the item count. Each worker
-// re-checks `signal` BEFORE claiming its next item, so an abort leaves queued
-// work unstarted and the promise rejects with IndexCancelledError. A worker
-// rejection maps that one item to `null` while the remaining items still
-// process — a single failing stat/read can never hang or kill the pool.
-// Returns results in `items` order (null for failed items).
+// Fixed-size worker pool; results in `items` order. An abort rejects with IndexCancelledError
+// before new work starts; one failed item is `null` and never stops the rest.
 export async function mapLimit(items, limit, worker, signal = null, phase = 'map') {
   const concurrency = Math.max(1, Math.floor(Number(limit)) || 1);
   const results = new Array(items.length);
@@ -153,15 +143,7 @@ const CODE_EXTENSIONS = new Set(['.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx', '
 const STYLE_EXTENSIONS = new Set(['.css', '.scss', '.sass', '.less']);
 const TRACKED_EXTENSIONS = new Set(['.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx', '.vue', '.svelte', '.py', '.go', '.java', '.cs', '.php', '.rb', '.rs', '.sql', '.json', '.yaml', '.yml', '.md', '.sh']);
 const DISCOVERED_EXTENSIONS = new Set([...TRACKED_EXTENSIONS, ...STYLE_EXTENSIONS]);
-// v9: symbols.json gains global-registered ('global') and Vue 'method' rows,
-// SQL 'column' rows with parent/schema, and calls.json gains per-object SQL
-// reference records — a v8 cached artifact must not be reused for unchanged
-// files or the new extractions silently vanish.
-// v10: symbols.json gains unexported function/class ('local-function', 'local-class'),
-// function-expression consts, class 'method' rows and TS interface/enum/type ('type') rows.
-// v12: file records and the source fingerprint carry a content sha256, so an
-// edit that keeps size and mtime is no longer served from a stale index.
-// v14: class 'method' rows carry parent (owning class) so same-named methods of two classes in one file are both indexed.
+// Bump whenever extraction output changes, so older artifacts are never reused.
 export const INDEX_SCHEMA_VERSION = 14;
 // Files above this size are fingerprinted by size+mtime only (sha256 null) —
 // the same cap the native backend applies, so both backends agree.
@@ -408,12 +390,8 @@ async function buildCodeIndexInner({ rootDir = process.cwd(), changedFiles = nul
   const absoluteRoot = path.resolve(rootDir);
   const indexDir = getIndexDir(absoluteRoot);
 
-  // Incremental fast path (TASK-023): validated changed-file hints let an
-  // existing, schema-current index absorb the change set without a full
-  // repository discovery. Every unsafe hint, and every previous artifact that
-  // cannot be merged, falls back to the bounded full path below — correctness
-  // wins over the optimization, and incremental output must stay equivalent to
-  // a clean full rebuild.
+  // Fast path: validated hints merge into a schema-current index; anything unsafe takes the
+  // full path below. The output must equal a clean rebuild.
   const changedHintPlan = normalizeChangedFileHints(changedFiles);
   let incrementalFallbackReason = changedHintPlan && !changedHintPlan.ok
     ? 'unsafe-changed-file-hints'
@@ -995,12 +973,8 @@ async function tryIncrementalIndexUpdate({ absoluteRoot, indexDir, changedPaths,
     readArtifactIfExists(absoluteRoot, INDEX_ARTIFACTS.analogs),
   ]);
 
-  // A schema version matching is not enough: the merge reuses these items
-  // verbatim, so each artifact must still be a well-formed item array whose
-  // entries belong to the files artifact, at the item count the meta artifact
-  // recorded when it was published. A schema-current but truncated
-  // symbols.json would otherwise cause the update to publish only the changed
-  // file's symbols and silently drop every unchanged file's.
+  // Reused items are merged verbatim: each artifact must be well-formed and hold the item
+  // count meta recorded, or a truncated file would silently drop unchanged symbols.
   const artifactItemCounts = {
     [INDEX_ARTIFACTS.files]: filesArtifact?.items?.length ?? -1,
     [INDEX_ARTIFACTS.symbols]: symbolsArtifact?.items?.length ?? -1,
@@ -3128,12 +3102,8 @@ function lineNumberForIndex(lineStarts, index) {
   return low + 1;
 }
 
-// Display string only, not a parse: scan forward from the start of the matched line to the
-// `)` that closes the parameter list, or to end-of-line when the line opens no paren. Depth
-// is tracked rather than stopping at the first `)`, otherwise a default-valued parameter
-// truncates mid-expression (`function f({ root = process.cwd() } = {})` would cut at the
-// `)` of `process.cwd()`). The scan is capped at 400 chars so a malformed file cannot walk
-// the whole buffer.
+// Display only: from the line start to the `)` that closes the parameter list (depth-tracked),
+// or end-of-line without a paren; at most 400 chars.
 function computeSignature(content, lineStartIndex) {
   const boundedEnd = Math.min(content.length, lineStartIndex + 400);
   let sliceEnd = boundedEnd;
@@ -3749,6 +3719,13 @@ export function stripCommentsStringAware(content) {
       continue;
     }
 
+    // Before appending: trimming `result` back made comments quadratic.
+    if (state === 'normal' && char === '/' && (next === '/' || next === '*')) {
+      state = next === '/' ? 'line-comment' : 'block-comment';
+      index += 1;
+      continue;
+    }
+
     result += char;
 
     if (state === 'single' || state === 'double' || state === 'template' || state === 'regex') {
@@ -3775,18 +3752,6 @@ export function stripCommentsStringAware(content) {
       continue;
     }
 
-    if (char === '/' && next === '/') {
-      result = result.slice(0, -1);
-      state = 'line-comment';
-      index += 1;
-      continue;
-    }
-    if (char === '/' && next === '*') {
-      result = result.slice(0, -1);
-      state = 'block-comment';
-      index += 1;
-      continue;
-    }
     if (char === "'") state = 'single';
     else if (char === '"') state = 'double';
     else if (char === '`') state = 'template';
@@ -3818,7 +3783,7 @@ async function prepareNativeStrips(absoluteRoot, filePaths) {
 function extractImports(filePath, content, preStripped = null) {
   const out = [];
   const stripped = preStripped ?? stripCommentsStringAware(content);
-  for (const match of stripped.matchAll(/(?:^|[;\n])\s*import\s*(?:[^'";]+?\s*from\s*)?['"]([^'"]+)['"]/g)) {
+  for (const match of stripped.matchAll(/(?:^|[;\n])[^\S\n]*import\s*(?:[^'";]+?\s*from\s*)?['"]([^'"]+)['"]/g)) {
     out.push({ from: filePath, to: match[1], kind: 'import' });
   }
   for (const match of stripped.matchAll(/import\(\s*['"]([^'"]+)['"]\s*\)/g)) {
@@ -3827,10 +3792,10 @@ function extractImports(filePath, content, preStripped = null) {
   for (const match of stripped.matchAll(/require\(\s*['"]([^'"]+)['"]\s*\)/g)) {
     out.push({ from: filePath, to: match[1], kind: 'require' });
   }
-  for (const match of stripped.matchAll(/(?:^|[;\n])\s*export\s+(?:type\s+)?\{[^}]+\}\s*from\s*['"]([^'"]+)['"]/g)) {
+  for (const match of stripped.matchAll(/(?:^|[;\n])[^\S\n]*export\s+(?:type\s+)?\{[^}]+\}\s*from\s*['"]([^'"]+)['"]/g)) {
     out.push({ from: filePath, to: match[1], kind: 're-export' });
   }
-  for (const match of stripped.matchAll(/(?:^|[;\n])\s*export\s+\*(?:\s+as\s+[A-Za-z_$][A-Za-z0-9_$]*)?\s*from\s*['"]([^'"]+)['"]/g)) {
+  for (const match of stripped.matchAll(/(?:^|[;\n])[^\S\n]*export\s+\*(?:\s+as\s+[A-Za-z_$][A-Za-z0-9_$]*)?\s*from\s*['"]([^'"]+)['"]/g)) {
     out.push({ from: filePath, to: match[1], kind: 're-export-all' });
   }
   return out;
@@ -4551,11 +4516,8 @@ function groupBy(items, keyFn) {
 }
 
 // ── Symbol-level resolution ──
-// Ranks symbol rows against a (possibly misspelt or phrase-form) query:
-// exact > normalized (case/underscore/hyphen/camel-insensitive) > ordered
-// token/compact subsequence > bounded edit distance. Fuzzy-only results never
-// auto-substitute: they carry confidence 'fuzzy' and needsConfirmation, and any
-// tie inside `scoreMargin` marks the whole leading band ambiguous.
+// exact > normalized > ordered subsequence > bounded edit distance. Fuzzy results only suggest
+// (needsConfirmation); a tie inside `scoreMargin` marks the leading band ambiguous.
 export function resolveSymbolCandidates(query, symbols, { limit = 8, scoreMargin = 5 } = {}) {
   const normalizedQuery = String(query ?? '').trim();
   if (!normalizedQuery || !Array.isArray(symbols)) {
@@ -4684,11 +4646,7 @@ export async function querySymbolCandidates({ rootDir = process.cwd(), query, li
 }
 
 // ── Fallback source search (index unavailable) ──
-// Bounded ripgrep-first text search so query-index / impact-context can answer
-// from source when the index is missing or its rebuild fails. `rg` runs via
-// child_process when present; otherwise (or on rg failure) a bounded node
-// directory walk honors the same ignore-dir set as the index builder. Rows are
-// { filePath, line } and require EVERY query token to appear in the file.
+// ripgrep, else a bounded walk with the same ignored dirs; a file must hold EVERY query token.
 export const FALLBACK_SEARCH_IGNORE_DIRS = [
   'node_modules', '.git', '.cache', '.next', '.nuxt', '.output', '.vercel',
   '.turbo', '.yarn', 'dist', 'build', 'out', 'coverage', 'tmp', 'temp',
@@ -5231,11 +5189,8 @@ export function buildSearchDescriptor(value, { expandVietnameseAliases = false }
 }
 
 // ── Fuzzy identifier resolution ──
-// Shared by resolveSymbolCandidates and scoreDirectFileMatch's symbol_fuzzy
-// tier: camelCase/snake_case/kebab-case identifiers normalize to the same
-// folded token sequence, ordered subsequences bridge compacted queries
-// ('checknull' ⊂ check_if_is_null), and a bounded Damerau distance catches
-// misspellings ('custmer_code' → 'customer_code').
+// Any identifier casing folds to one token sequence; ordered subsequences and a bounded
+// Damerau distance catch compacted and misspelt names.
 
 export function normalizeIdentifierTokens(value) {
   return tokenizeFoldedText(foldTextForSearch(addCamelBoundaries(value)));

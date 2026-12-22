@@ -2,6 +2,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { execFile } from 'node:child_process';
 import * as indexCore from './lib/index-core.mjs';
 import { embedConfig, semanticCacheSignature } from './lib/semantic-lane.mjs';
 import {
@@ -97,6 +98,8 @@ if (!query && !symbolQuery) {
       }
     }
     printContentLaneNotice(contentLaneTruncated);
+    // Ranked by words: also say where the exact text is, unless the query is a path or a known symbol.
+    if (!existingResults.some((r) => r.reasons?.some((x) => x.startsWith('symbol_exact'))) && !(await fileExists(path.join(rootDir, query)))) await printTextMatches(query, 3, true);
   }
 }
 
@@ -139,14 +142,23 @@ async function runSymbolMode(symbolQuery) {
 }
 
 // Nothing in the index: point at lines that hold the exact text (a language without a parser, a config key).
-async function printTextMatches(name) {
+async function printTextMatches(name, max = 5, gitOnly = false) {
   const word = new RegExp(`(?<![\\w$])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w$])`);
-  let n = 0;
-  for (const row of await indexCore.boundedSourceSearch?.({ rootDir, query: name, limit: 40 }).catch(() => []) ?? []) {
-    const line = (await fs.readFile(path.join(rootDir, row.filePath), 'utf8').catch(() => '')).split('\n').findIndex((l) => word.test(l)) + 1;
-    if (!line || n >= 5) continue;
-    if (!n) console.log('source: text-search (not an index entry)');
-    console.log(`${n += 1}. ${row.filePath}:${line} needs-confirmation: true`);
+  // git grep sees every tracked and new file; the bounded walk serves folders without git.
+  let rows = await new Promise((done) => execFile('git', ['grep', '--untracked', '-nIFz', '-e', name, '--', '.', ':!.claude', ':!.codex', ':!.omp'], { cwd: rootDir, timeout: 3000, maxBuffer: 4e6 }, (e, out) => done(e && e.code !== 1 ? null : out.split('\n').map((l) => l.split('\0')).filter((l) => l[2]))));
+  if (!rows && !gitOnly) {
+    rows = [];
+    for (const { filePath } of await indexCore.boundedSourceSearch?.({ rootDir, query: name, limit: 40 }).catch(() => []) ?? []) {
+      (await fs.readFile(path.join(rootDir, filePath), 'utf8').catch(() => '')).split('\n').forEach((l, i) => rows.push([filePath, i + 1, l]));
+    }
+  }
+  const prose = (r) => /\.(?:md|json|txt|lock)$/.test(r[0]) + /(?:^|\/)(?:docs?|tests?)\//.test(r[0]); // source first
+  const seen = new Set();
+  for (const [file, line, text] of (rows ?? []).sort((a, b) => prose(a) - prose(b))) {
+    if (seen.size >= max || seen.has(file) || !word.test(text)) continue;
+    if (!seen.size) console.log('source: text-search (not an index entry)');
+    seen.add(file);
+    console.log(`${seen.size}. ${file}:${line} needs-confirmation: true`);
   }
 }
 
