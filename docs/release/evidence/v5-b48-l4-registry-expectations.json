@@ -1,0 +1,11 @@
+{
+ "purpose": "Outcomes expected of scripts/e2e/v5-b48-registry-journey.mjs, written and committed before its first run. tests/trace/b48/l4-registry-journey*.test.js compare the capture with this file.",
+ "state": { "latest": "5.2.83", "servedVersion": "5.2.83", "candidateServed": false, "candidateRegistryCode": "E404", "tarballSriEqualsRegistry": true, "packedFilesEqualGitTag": true },
+ "fresh": { "installExit": 0, "version": "5.2.83", "filesDifferentFromTarball": 0, "sourceCheckoutSeen": false, "compilerSeen": false, "doctorExit": 0, "indexExit": 0, "routeExit": 0, "secondInstallChanges": 0 },
+ "native": { "equalsPublishedPrebuild": true, "damagedBinary": "doctor names it, the JavaScript implementation still answers, and the next install repairs it", "sameSymbolsWithNativeOff": true, "unsupportedHost": "skipped with a reason, install still exits 0", "speed": "none claimed in advance; native on and off are timed on the same files" },
+ "update": { "from": "5.2.81", "to": "5.2.83", "exit": 0, "ownerNoteKept": true, "settingKept": true, "ownerFilesChanged": 0, "secondUpdateManagedChanges": 0, "deadRegistry": "a non-zero exit, the old version stays installed and usable", "effects": "one global version change; the repeated update changes no managed project file" },
+ "claims": { "packagedOnly": "release-receipt-missing", "publishReceiptOnly": "release-registry-proof-missing", "registryProofOnly": "release-consumer-proof-missing", "allThree": "no release code",
+  "intentForUnservedVersion": "destination does NOT show the effect", "intentForServedVersion": "destination SHOWS the effect", "registryUnreachable": "neither: the state stays unknown and nothing advises a publish",
+  "decisionForServedVersion": "published-unverified", "reportClaimWithoutProof": "unobserved-release-claim", "reportClaimWithProof": "not flagged" },
+ "candidate": { "packedInstallExit": 0, "installFromRegistryExit": "non-zero, ETARGET", "meaning": "the candidate is packaged and usable from its own tarball, and is not released" }
+}
