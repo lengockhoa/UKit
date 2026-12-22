@@ -108,6 +108,7 @@ export async function runShadow(root, { limit = 24, framework = null, out = null
   const git = (cwd, ...a) => spawnSync('git', ['-c', 'core.quotepath=false', ...a], { cwd, encoding: 'utf8', timeout: 600_000, maxBuffer: 64 * 1024 * 1024 });
   const fail = (error) => ({ ok: false, error });
   if (git(root, 'rev-parse', 'HEAD').status !== 0) return fail('not a git repository with a commit');
+  if (!out && uve.ledgerLinked(root)) return fail(uve.LINKED_LEDGER); // before the long run, not after it
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-uve-shadow-'));
   const box = path.join(work, 'tree');
   let child = null;
@@ -179,8 +180,7 @@ export async function runShadow(root, { limit = 24, framework = null, out = null
       meanSelectionRatio: ok.length ? +(ok.reduce((a, r) => a + r.selectionRatio, 0) / ok.length).toFixed(4) : null, missRule: uve.SHADOW_MISS_RULE, unplannable, results,
     };
     const file = out ?? path.join(uve.ledgerDir(root), `shadow-${rec.date.slice(0, 10)}-${head.slice(0, 8)}-${rec.platform}.json`);
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, `${JSON.stringify(rec, null, 2)}\n`);
+    uve.writeLedgerFile(root, file, rec);
     return { ok: true, file, summary: { mutations: rec.mutations, detected: rec.mutationsDetectedByTests, falseNegatives: missed, recall: rec.recall, meanSelectionRatio: rec.meanSelectionRatio } };
   } finally {
     process.removeListener('SIGINT', stop); process.removeListener('SIGTERM', stop);

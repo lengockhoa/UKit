@@ -443,6 +443,16 @@ export function migrateUveState(root, { now = new Date().toISOString() } = {}) {
 // by the changed set), so calibrating never adds files to the user's tree.
 export const ledgerDir = (root) => { const own = path.join(root, 'docs', 'release', 'uve-evidence'); return fs.existsSync(own) ? own : path.join(root, '.ukit', 'storage', 'uve', 'shadow'); };
 export const gatePath = (root) => path.join(ledgerDir(root), 'gate.json');
+/** A ledger directory inside the project that is reached through a link: nothing is written there and nothing there opens the gate. */
+export const ledgerLinked = (root, dir = ledgerDir(root)) => { const rel = path.relative(path.resolve(root), path.resolve(dir)); return Boolean(rel) && !rel.startsWith('..') && !path.isAbsolute(rel) && !stateDirSafe(root, dir); };
+export const LINKED_LEDGER = 'the calibration directory is a link or not a directory; use a real directory inside the project';
+/** Writes next to the target and renames, so a link planted at the target is replaced, never followed. */
+export function writeLedgerFile(root, file, rec) {
+  if (ledgerLinked(root, path.dirname(file))) throw new Error(`uve ledger: ${LINKED_LEDGER}`);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const tmp = `${file}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`;
+  try { fs.writeFileSync(tmp, `${JSON.stringify(rec, null, 2)}\n`, { flag: 'wx' }); fs.renameSync(tmp, file); } finally { fs.rmSync(tmp, { force: true }); }
+}
 export const GATE_CRITERIA = Object.freeze({
   minComparisons: 20,        // shadow comparisons on immutable snapshots (each: selection vs. real failing files)
   minDetected: 5,            // comparisons where a real test failed - otherwise recall is unproven
@@ -608,8 +618,7 @@ function producingVersion(root) {
 export function writeGate(root, { seeded = 0, missed = 0, extra = {} }, file = gatePath(root)) {
   const rec = { schema: UVE_SCHEMA, kind: 'uve-gate', seeded, missed, recall: seeded ? (seeded - missed) / seeded : null, rulesHash: rulesHash(), createdAt: new Date().toISOString(), ...extra };
   rec.integrity = integrityOf(rec);
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, `${JSON.stringify(rec, null, 2)}\n`);
+  writeLedgerFile(root, file, rec);
   return rec;
 }
 
@@ -619,6 +628,7 @@ export function writeGate(root, { seeded = 0, missed = 0, extra = {} }, file = g
  */
 const nativeEnv = (root) => { const bin = process.env.UKIT_NATIVE_BIN ? null : repoPrebuiltBin(root); return bin ? { ...process.env, UKIT_NATIVE_BIN: bin } : process.env; };
 export async function evaluateGate(root, { nativeProbe = () => probeNativeImpact({ env: nativeEnv(root) }), file = gatePath(root), dir = ledgerDir(root), now = new Date() } = {}) {
+  if (ledgerLinked(root, dir) || ledgerLinked(root, path.dirname(file))) return { open: false, reasons: [LINKED_LEDGER], stats: null, file, record: null };
   const entries = readLedger(root, dir);
   const check = checkCriteria(entries, { nativeOk: await nativeProbe(), supersessions: readSupersessions(root, dir), isAncestor: gitIsAncestor(root) });
   const s = check.stats;
@@ -630,6 +640,7 @@ export async function evaluateGate(root, { nativeProbe = () => probeNativeImpact
 }
 
 export function readGate(root, file = gatePath(root), dir = ledgerDir(root)) {
+  if (ledgerLinked(root, dir) || ledgerLinked(root, path.dirname(file))) return { open: false, reason: LINKED_LEDGER };
   const rec = readJson(file);
   if (!rec) return { open: false, reason: 'no gate file (calibrate once: test-batches.mjs uve shadow)' };
   if (rec.kind !== 'uve-gate' || rec.schema !== UVE_SCHEMA || !integrityValid(rec)) return { open: false, reason: 'gate file invalid (schema/integrity)' };

@@ -1771,7 +1771,7 @@ export async function main(argv = process.argv.slice(2), cwd = process.cwd()) {
       args.evaluate = true;
     }
     const r = args.evaluate ? await uve.evaluateGate(root) : { ...uve.readGate(root), stats: null };
-    const text = args.json ? JSON.stringify(r.record ? { open: r.open, reasons: r.reasons, stats: r.stats, file: r.file } : r, null, 2) : `[uve gate] ${r.open ? 'OPEN' : 'CLOSED'}${args.evaluate ? ` (written ${path.relative(root, r.file)})` : ` - ${r.reason}`}${(r.reasons ?? []).map((x) => `\n  - ${x}`).join('')}${r.stats ? `\n  ${JSON.stringify(r.stats)}` : ''}`;
+    const text = args.json ? JSON.stringify(r.record ? { open: r.open, reasons: r.reasons, stats: r.stats, file: r.file } : r, null, 2) : `[uve gate] ${r.open ? 'OPEN' : 'CLOSED'}${args.evaluate ? (r.record ? ` (written ${path.relative(root, r.file)})` : ' (nothing written)') : ` - ${r.reason}`}${(r.reasons ?? []).map((x) => `\n  - ${x}`).join('')}${r.stats ? `\n  ${JSON.stringify(r.stats)}` : ''}`;
     process.stdout.write(`${text}\n`);
     return EXIT.PASS;
   }
