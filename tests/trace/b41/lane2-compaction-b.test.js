@@ -167,7 +167,22 @@ it(title('371', SENTENCES['371'], 'driven: re-resolve the real restore.mjs calle
     const files = g.stdout.split('\n').filter(Boolean);
     must(files.some((f) => f.includes('mission/hooks.mjs')), '371: live caller resolution finds mission/hooks.mjs importing renderRestore');
     const liveVersion = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
-    must(liveVersion === row.artifactVersion.packageVersion, '371: recorded artifact version equals the live worktree package version');
+    // Provenance + bump-tolerant binding (2026-12-22 ship-cycle fix): the b41 live-equality pin broke
+    // on every version move (recorded 5.2.81 vs live tree already at 5.2.83) — a hard pin on a
+    // may-move version, the exact defect class the audit contract flags. Real teeth instead: the
+    // artifact records the worktree head it was produced on, so the recorded version must equal
+    // package.json AT that head (tamper-evident provenance), and the live version only has to be a
+    // valid semver at or after the recorded one (bump-tolerant).
+    const head = artifactOf(ARTIFACTS.taskRecovery).worktree?.head;
+    must(typeof head === 'string' && /^[0-9a-f]{40}$/.test(head), '371: artifact records the worktree head it was produced on');
+    const atHead = spawnSync('git', ['show', `${head}:package.json`], { cwd: ROOT, encoding: 'utf8', timeout: 30000 });
+    must(atHead.status === 0, '371: package.json at the recorded worktree head is readable from git');
+    must(JSON.parse(atHead.stdout).version === row.artifactVersion.packageVersion, '371: recorded artifact version equals the package.json version at the recorded worktree head (provenance)');
+    const sem = (v) => String(v).split('.').map((x) => parseInt(x, 10));
+    const lv = sem(liveVersion);
+    const rv = sem(row.artifactVersion.packageVersion);
+    const geq = lv[0] > rv[0] || (lv[0] === rv[0] && (lv[1] > rv[1] || (lv[1] === rv[1] && lv[2] >= rv[2])));
+    must(/^\d+\.\d+\.\d+$/.test(liveVersion) && geq, '371: live worktree package version is a valid semver at or after the recorded one (bump-tolerant)');
   } finally { teardownAll(); }
 }, 60000);
 

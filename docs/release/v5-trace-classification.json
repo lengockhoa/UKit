@@ -2464,8 +2464,6 @@
 {"row":"V5-12","id":"320","status":"partial","class":"measure","group":"test-suite improvement not proven: no baseline vs candidate measurement of same suite with cost comparison","hasEvidence":false},
 {"row":"V5-12","id":"347","status":"partial","class":"unclassified","group":"no AN record with changed caller and outcome parity","hasEvidence":false},
 {"row":"V5-12","id":"404","status":"partial","class":"measure","group":"no delivery benchmark including package and consumer work","hasEvidence":false},
-{"row":"V5-12","id":"405","status":"partial","class":"unclassified","group":"Batch N kept partial — remaining gap: \"…\"","hasEvidence":true},
-{"row":"V5-12","id":"406","status":"partial","class":"unclassified","group":"Batch N kept partial — remaining gap: \"…\"","hasEvidence":true},
 {"row":"V5-12","id":"407","status":"partial","class":"measure","group":"proof parity across comparisons not verified: no before/after requirement+proof inventory reconciliation with final verifier runs","hasEvidence":false},
 {"row":"V5-12","id":"411","status":"partial","class":"measure","group":"proof parity across comparisons not verified: no before/after requirement+proof inventory reconciliation with final verifier runs","hasEvidence":false},
 {"row":"V5-12","id":"416","status":"partial","class":"measure","group":"proof parity across comparisons not verified: no before/after requirement+proof inventory reconciliation with final verifier runs","hasEvidence":false},

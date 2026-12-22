@@ -1,0 +1,41 @@
+{
+ "kind": "ukit-v5-batch-recycle",
+ "batch": "39-recycle",
+ "items": [
+  "V5-12:405",
+  "V5-12:406"
+ ],
+ "date": "2026-12-22",
+ "preAuthorization": "b39 audits: both rows own clauses verified real; keep partial ONLY until a green re-run on the aligned version (v5-batch39-closures.json auditNotes); the pre-ship item was carried on STATUS.md b46/b47 bullets (re-run at version alignment).",
+ "alignment": {
+  "npmLatest": "5.2.83",
+  "packageJson": "5.2.83",
+  "checked": "2026-12-22"
+ },
+ "gapTextRepair": "b39 apply recorded remaining gap: \"undefined\" (reason not propagated) — repaired 2026-12-22 to restore the original gap text verbatim + the true b39 reason; trace verify PASS 0 errors after repair.",
+ "rerun": [
+  {
+   "command": "node --test tests/trace/b39/lane7-measured-parity.test.js",
+   "result": "load-crash — the file imports vitest (describe/it/afterAll); node --test cannot run it (vitest internal-state error). Wrong-runner attempt recorded honestly."
+  },
+  {
+   "command": "npx vitest run tests/trace/b39/lane7-measured-parity.test.js",
+   "result": "PASS 4/4 (405, 406, 428, 430) — first attempt pre-repair failed only the expectGapTie (gap text artifact); post-repair 4/4."
+  }
+ ],
+ "log": "/Volumes/KHOA_EXTENAL/ukit-release-tmp/b47/recycle-v5-12-405-406-vitest2.log",
+ "flips": [
+  {
+   "item": "V5-12:405",
+   "from": "partial",
+   "to": "done",
+   "testRef": "test:tests/trace/b39/lane7-measured-parity.test.js#it(title(405"
+  },
+  {
+   "item": "V5-12:406",
+   "from": "partial",
+   "to": "done",
+   "testRef": "test:tests/trace/b39/lane7-measured-parity.test.js#it(title(406"
+  }
+ ]
+}
