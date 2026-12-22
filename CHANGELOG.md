@@ -5,9 +5,9 @@ All notable changes to UKit are documented here.
 ## 5.2.84 - 2026-12-22
 
 ### Temp folder hygiene
-- **No temp garbage**: every session gets its own temp folder (`TMPDIR`/`TEMP`), deleted when the session ends on Claude Code and omp. Turn ends and session starts also sweep what killed sessions, UKit, `mktemp`, yarn and vitest left behind. Files a running program uses are kept. Windows, macOS and Linux. Codex has no session-end event: it sweeps with `ukit mission capture|restore` and is told to run the script at the end.
+- **No temp garbage**: every session gets its own temp folder (`TMPDIR`/`TEMP`), deleted when the session ends on Claude Code and omp. Turn ends and session starts also sweep what killed sessions, UKit, `mktemp`, yarn and vitest left behind. Any other garbage in the temp folder, whichever program left it, goes after a day without use (git repositories after 10 days; other users' files, host and OS folders never). Files a running program uses are kept. Windows, macOS and Linux. Codex has no session-end event: it sweeps with `ukit mission capture|restore` and is told to run the script at the end.
 - **Deleting temp garbage is not blocked**: the dangerous-command guard lets `rm -rf` through for named paths inside the temp folder; the folder itself, `/*`, host folders and the project stay refused.
-- Script: `node .claude/ukit/runtime/tmp-clean.mjs status | clean [--idle <minutes>] | rm <path>...`. Switches: `tmpCleanup.enabled`, `sessionTmpdir`, `idleMinutes` in `.ukit/storage/config.json`.
+- Script: `node .claude/ukit/runtime/tmp-clean.mjs status | clean [--idle <minutes>] [--any <hours>] | rm <path>...`. Switches: `tmpCleanup.enabled`, `sessionTmpdir`, `idleMinutes`, `anyIdleHours` in `.ukit/storage/config.json`.
 
 ### Fixes
 - **Support re-export**: `ukit telemetry export-support` (and the automatic re-projection via rollout/schedule) no longer reaps a just-written empty `records.jsonl` that the manifest still lists — the re-projection now keeps the empty file so manifest and disk stay consistent on a same-dir re-export (`d7a23187`).

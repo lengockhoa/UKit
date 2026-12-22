@@ -1,5 +1,5 @@
 // UKit leaves nothing in the OS temp folder: ownership, idle time, live use, links, read-only trees, the guard's allowance
-// and the hook that drives them. Plan: 19 cases, one fake temp folder per case (never the real one), removed in afterEach.
+// and the hook that drives them. Plan: 26 cases, one fake temp folder per case (never the real one), removed in afterEach.
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -18,7 +18,7 @@ let box; let base; let env; let project;
 beforeEach(() => {
   box = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'tc-')));
   base = path.join(box, 'T'); project = path.join(box, 'project'); fs.mkdirSync(base); fs.mkdirSync(path.join(project, '.ukit/storage'), { recursive: true });
-  env = { ...process.env, TMPDIR: base, TEMP: base, TMP: base };
+  env = { ...process.env, TMPDIR: base, TEMP: base, TMP: base, UKIT_TMP_ONLY: '1' }; // a real pass must never reach the machine's own /tmp
 });
 afterEach(() => { fs.rmSync(box, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); });
 const put = (rel) => { const f = path.join(base, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, 'x'); return f; };
@@ -46,31 +46,62 @@ describe('what is cleaned', () => {
     fs.utimesSync(f, at, at); await clean({ idleMinutes: 60 }, 90); expect(fs.existsSync(f)).toBe(true);
   });
 
-  it('leftovers outside a root: UKit and yarn names after 3 hours, default mktemp names after 3 days, nothing else', async () => {
+  it('leftovers outside a root: UKit and yarn names after 3 hours, default mktemp names after 3 days; host folders never', async () => {
     const ours = ['ukit-test-run-abc/f', 'uve-req-Ab12Cd/f', 'yarn--1766000000000-0.123/node']; const anon = 'tmp.AbCdEfGh12/f';
-    const theirs = ['com.google.Chrome.x/f', 'ssh-1/agent', 'ukit-safe-patch-locks/f', 'yarn--cache/f', 'report.md', 'uk-12345678/f'];
+    const theirs = ['com.apple.x/f', 'ssh-1/agent', 'ukit-safe-patch-locks/f', 'claude-501/f', 'codex-1/f', 'omp-1/f', '.X11-unix/f'];
     for (const f of [...ours, anon, ...theirs]) put(f);
     await clean({}, 170); for (const f of [...ours, anon, ...theirs]) expect(has(f), f).toBe(true);
     await clean({}, 190); for (const f of ours) expect(has(f), f).toBe(false);
     expect(has(anon)).toBe(true); await clean({}, 3 * 24 * 60 + 10); expect(has(anon)).toBe(false);
-    for (const f of theirs) expect(has(f), f).toBe(true); // uk-12345678 has no marker: not provably ours
+    await clean({}, 60 * 24 * 60); for (const f of theirs) expect(has(f), f).toBe(true);
   });
 
   it('the module cache of a killed vitest run goes after a day; an empty or other 21-character folder stays', async () => {
     const dead = 'V1StGXR8_Z5jdHi6B-myT/ssr/m.js'; const other = 'V1StGXR8_Z5jdHi6B-myU/data/m.js';
     put(dead); put(other); fs.mkdirSync(path.join(base, 'diagnosticextensionsd')); put('short-name/ssr/m.js');
-    await clean({}, 23 * 60); expect(has(dead)).toBe(true);
-    await clean({}, 24 * 60 + 10); expect(has(dead)).toBe(false);
+    await clean({ anyIdleHours: 0 }, 23 * 60); expect(has(dead)).toBe(true);
+    await clean({ anyIdleHours: 0 }, 24 * 60 + 10); expect(has(dead)).toBe(false);
     for (const n of [other, 'diagnosticextensionsd', 'short-name/ssr/m.js']) expect(has(n), n).toBe(true);
   });
 
-  it('a name the session chose directly in the temp folder stays readable for a day, then goes; an older file never does', async () => {
+  it('a name the session chose directly in the temp folder stays readable for a day, then goes; without the any-owner rule an older file stays', async () => {
     const before = put('keep.txt'); const chosen = path.join(base, 'probe-9.log').replaceAll('\\', '/');
     const cmd = `node x > ${chosen}; cat ${before.replaceAll('\\', '/')}; ls ${base.replaceAll('\\', '/')}/claude-501`;
     expect(tmp.namedTargets(cmd, env)).toEqual([path.join(base, 'probe-9.log')]);
     await runHook({ projectRoot: project, env, payload: { hook_event_name: 'PreToolUse', session_id: 'me', tool_input: { command: cmd } } });
     put('probe-9.log'); await clean({ end: 'me' }); expect(has('probe-9.log')).toBe(true);
-    await clean({}, 25 * 60); expect([has('probe-9.log'), has('keep.txt')]).toEqual([false, true]);
+    await clean({ anyIdleHours: 0 }, 25 * 60); expect([has('probe-9.log'), has('keep.txt')]).toEqual([false, true]);
+  });
+
+  it('garbage of any program goes after a day without use; young, empty and in-use entries wait', async () => {
+    const junk = ['com.google.Chrome.x/f', 'report.md', 'a1/deep/f.bin', 'yarn--cache/f', 'uk-12345678/f', 'claude-d50d-cwd', 'snapshot-1/f']; for (const f of junk) put(f);
+    for (const n of ['empty-1', 'homed']) fs.mkdirSync(path.join(base, n)); const used = put('tool/run.js');
+    await clean({}, 23 * 60); for (const f of junk) expect(has(f), f).toBe(true);
+    const text = WIN ? used.toLowerCase() : used;
+    await clean({ use: { known: true, text: `node ${text}`, env: '' } }, 25 * 60);
+    for (const f of junk) expect(has(f), f).toBe(false); expect([has('tool'), has('empty-1')]).toEqual([true, true]);
+    await clean({}, 73 * 60); expect([has('tool'), has('empty-1'), has('homed')]).toEqual([false, false, true]);
+  });
+  it('one fresh file anywhere in it keeps a folder of unknown origin; switched off, nothing of unknown origin goes', async () => {
+    put('mix/a'); const f = put('mix/x/y/z'); const at = new Date(Date.now() + 24 * 60 * MIN); fs.utimesSync(f, at, at);
+    await clean({}, 26 * 60); expect(has('mix/a')).toBe(true); await clean({ anyIdleHours: 0 }, 99 * 24 * 60); expect(has('mix/a')).toBe(true);
+    fs.writeFileSync(path.join(project, '.ukit/storage/config.json'), '{"tmpCleanup":{"anyIdleHours":0}}'); expect(tmp.resolveConfig(project).anyIdleHours).toBe(0);
+    fs.writeFileSync(path.join(project, '.ukit/storage/config.json'), '{"tmpCleanup":{"anyIdleHours":"x"}}'); expect(tmp.resolveConfig(project).anyIdleHours).toBe(24);
+  });
+  it('a git repository waits 10 days; a worktree of a repository outside the temp folder never goes', async () => {
+    put('job/repo/.git/HEAD'); put('wt/a'); put('gone/a'); fs.mkdirSync(path.join(box, 'main/.git/worktrees/wt'), { recursive: true });
+    fs.writeFileSync(path.join(base, 'wt/.git'), `gitdir: ${path.join(box, 'main/.git/worktrees/wt')}\n`); fs.writeFileSync(path.join(base, 'gone/.git'), `gitdir: ${path.join(box, 'nowhere/.git/worktrees/x')}\n`);
+    await clean({}, 9 * 24 * 60); expect([has('job'), has('wt'), has('gone')]).toEqual([true, true, true]);
+    await clean({}, 11 * 24 * 60); expect([has('job'), has('wt'), has('gone')]).toEqual([false, true, false]);
+  });
+  it('the project itself and the pid file of a running daemon stay', async () => {
+    put('proj/src/a.js'); fs.writeFileSync(path.join(base, 'svc.pid'), String(process.pid)); fs.writeFileSync(path.join(base, 'dead.pid'), '999999999');
+    await clean({ projectRoot: path.join(base, 'proj') }, 5 * 24 * 60); expect([has('proj'), has('svc.pid'), has('dead.pid')]).toEqual([true, true, false]);
+  });
+  it('work that is still going on stays: a name with a live process id, and a file written while the pass was looking', async () => {
+    put(`srv-${process.pid}/f`); put('srv-999999999/f'); const f = put('job-a/f'); put('job-b/f');
+    const use = new Proxy(FREE, { ownKeys(t) { const at = new Date(Date.now() + 48 * 60 * MIN); fs.utimesSync(f, at, at); return Reflect.ownKeys(t); } });
+    await clean({ use }, 48 * 60); expect([has(`srv-${process.pid}`), has('srv-999999999'), has('job-a'), has('job-b')]).toEqual([true, false, true, false]);
   });
 
   it('an interrupted delete is finished by the next pass', async () => {
@@ -153,6 +184,9 @@ describe('the hook', () => {
     expect(fs.existsSync(root)).toBe(false); expect(JSON.parse(fs.readFileSync(path.join(project, '.ukit/storage/tmp-clean.json'), 'utf8')).removed).toBe(1);
     expect(tmp.startClean({ projectRoot: project, env })).toBeNull();
   }, 120_000);
+  it.skipIf(WIN)('the script deletes a path although the shell that runs it names that path too', () => {
+    put('junk2/f'); const r = spawnSync('bash', ['-c', `node '${RUNTIME}' rm '${path.join(base, 'junk2')}'; echo end`], { env, encoding: 'utf8' }); expect([r.stdout.includes('removed'), has('junk2')]).toEqual([true, false]);
+  });
   it('the script deletes a named path and refuses one outside the temp folder', () => {
     put('junk/f'); const r = spawnSync(process.execPath, [RUNTIME, 'rm', path.join(base, 'junk'), path.join(project, '.ukit')], { env, encoding: 'utf8' });
     expect([r.status, has('junk'), fs.existsSync(path.join(project, '.ukit'))]).toEqual([1, false, true]); expect(r.stdout).toMatch(/kept .*not a removable/);

@@ -1,15 +1,16 @@
 #!/usr/bin/env node
-// tmp-clean.mjs - nothing UKit or its agents put in the OS temp folder may outlive the work.
+// tmp-clean.mjs - the OS temp folder does not fill up: this session's files go with the session, anybody's garbage after a day.
 //
 // Agents invent temp names (probe-*, x.log), so leftovers cannot be recognised afterwards. Ownership is therefore
 // settled up front: each session gets its own temp root `<os tmp>/uk-<8 hex>` (TMPDIR/TMP/TEMP of every command it
-// runs), and names a command puts directly in a temp folder are recorded before the command runs. Cleaning
-// removes only: entries of those roots, recorded names, UKit's own fixed prefixes and yarn's per-run `yarn--*` shims.
+// runs), and names a command puts directly in a temp folder are recorded before the command runs.
 //   turn end      entries nobody touched for `idleMinutes` (the session may still need the rest)
 //   session end   the whole root
-//   any session   roots left by sessions that were killed
-// Kept: whatever a live process has open, runs in, or names in its command line.
-//   node tmp-clean.mjs status | clean [--idle <minutes>] | rm <path>...
+//   any session   roots left by sessions that were killed, and every other entry of the temp folder, whoever made it,
+//                 that nobody touched for `anyIdleHours` (owner request 2026-12-22)
+// Kept: whatever a live process has open, runs in, or names in its command line; names carrying a live process id; folders the hosts and the OS manage;
+// other users' files; mounted volumes; linked git worktrees. A git repository waits 10 days: it may hold unsaved work.
+//   node tmp-clean.mjs status | clean [--idle <minutes>] [--any <hours>] | rm <path>...
 import { execFile, spawn } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -31,17 +32,25 @@ function vitestLeftover(p) {
   if (!/^[\w-]{21}$/.test(path.basename(p))) return false;
   try { const kids = fs.readdirSync(p); return kids.length > 0 && kids.every((k) => /^(?:ssr|client|web)$/.test(k)); } catch { return false; }
 }
-const outsideIdle = (p) => OUTSIDE.find(([re]) => re.test(path.basename(p)))?.[1] ?? (vitestLeftover(p) ? 24 * 60 * MIN : null);
+const knownIdle = (p) => OUTSIDE.find(([re]) => re.test(path.basename(p)))?.[1] ?? (vitestLeftover(p) ? 24 * 60 * MIN : null);
+const DAY = 24 * 60 * MIN;
+const REPO_IDLE_MS = 10 * DAY; // as long as systemd-tmpfiles waits; macOS itself deletes after 3 days
+const EMPTY_IDLE_MS = 3 * DAY; // takes no space, and a running app may only write into its empty folder later
+/** Never garbage of unknown origin: folders the hosts and the OS manage, and what this script keeps for itself. */
+const MANAGED = /^(?:com\.apple|systemd-|snap[.-]|\.|tmux-|ssh-|launchd|powerlog$|TemporaryItems$|hsperfdata_|dbus-|pulse-|runtime-|xdg-|uk-sweep-|uk-trash-|ukit-safe-patch-lock)/i;
+const managed = (p) => MANAGED.test(path.basename(p)) || (/^(?:claude|codex|omp|orca)/i.test(path.basename(p)) && !isFile(p)); // a host's loose files are leftovers too
+const isFile = (p) => { try { return fs.lstatSync(p).isFile(); } catch { return false; } };
 const NAMED_IDLE_MS = 24 * 60 * MIN; // a path somebody chose (/tmp/report.md) may be meant for the owner to read
 const SWEEP_EVERY_MS = 10 * MIN;
 const PINNED_MS = 24 * 60 * MIN; // a live process that merely inherited the root stops protecting entries idle this long
-export const DEFAULTS = Object.freeze({ enabled: true, sessionTmpdir: true, idleMinutes: 180 });
+export const DEFAULTS = Object.freeze({ enabled: true, sessionTmpdir: true, idleMinutes: 180, anyIdleHours: 24 });
 
 export function resolveConfig(projectRoot) {
   let c = {};
   try { c = JSON.parse(fs.readFileSync(path.join(projectRoot, '.ukit', 'storage', 'config.json'), 'utf8')).tmpCleanup ?? {}; } catch { /* defaults */ }
-  const idle = Number(c.idleMinutes);
-  return { enabled: c.enabled !== false, sessionTmpdir: c.sessionTmpdir !== false, idleMinutes: Number.isFinite(idle) && idle > 0 ? idle : DEFAULTS.idleMinutes };
+  const idle = Number(c.idleMinutes); const any = Number(c.anyIdleHours ?? DEFAULTS.anyIdleHours);
+  return { enabled: c.enabled !== false, sessionTmpdir: c.sessionTmpdir !== false, idleMinutes: Number.isFinite(idle) && idle > 0 ? idle : DEFAULTS.idleMinutes,
+    anyIdleHours: Number.isFinite(any) && any >= 0 ? any : DEFAULTS.anyIdleHours }; // 0 = leave other programs' files alone
 }
 
 const real = (p) => { try { return WIN ? fs.realpathSync.native(p) : fs.realpathSync(p); } catch { return null; } };
@@ -88,9 +97,13 @@ export function envFileText(root, platform = process.platform) {
 /** Temp-folder entries a command or a Write names directly and that do not exist yet: they will be this session's. */
 export function namedTargets(text, env = process.env) {
   const bases = tmpBases(env); const spell = [...new Set([...bases, ...(WIN ? [] : ['/tmp', (env.TMPDIR || '').replace(/\/+$/, '')])])].filter((b) => b && b !== '/');
+  if (WIN) { // Git Bash: /tmp/x, /c/Users/..., C:/Users/...
+    if (env.TEMP) spell.push(env.TEMP.replaceAll('/', '\\').replace(/\\+$/, ''));
+    text = String(text).replace(/(?<![\w.:\\/-])\/tmp(?=\/)/g, () => bases[0] ?? '/tmp').replace(/(?<![\w.:\\/-])\/([a-z])(?=\/)/gi, '$1:').replaceAll('/', '\\');
+  }
   const out = new Set();
   for (const b of spell) {
-    const re = new RegExp(`(?<![\\w./-])${b.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[\\\\/]([\\w][\\w.@+-]*)(?![\\w.@+*?\\[{$-])`, 'g');
+    const re = new RegExp(`(?<![\\w./-])${b.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[\\\\/]([\\w][\\w.@+-]*)(?![\\w.@+*?\\[{$-])`, WIN ? 'gi' : 'g');
     for (const m of String(text).matchAll(re)) {
       const base = real(b); if (!base || !bases.includes(base)) continue;
       if (hostOwned(m[1]) || ROOT_RE.test(m[1])) continue;
@@ -120,22 +133,57 @@ function lastTouched(p, floor) {
   return newest;
 }
 
+const alive = (pid) => { if (!(pid > 1)) return false; try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
+/** Programs often put their process id in the name: such an entry stays as long as that program runs. */
+const namesLivePid = (p) => (path.basename(p).match(/(?<!\d)\d{2,7}(?!\d)/g) ?? []).some((n) => alive(Number(n)));
+/**
+ * May an entry of unknown origin go? It must be this user's, on this volume and idle: `ms` normally, 3 days when it holds
+ * no data, 10 days when there is a git repository in it. A worktree of a repository outside the temp folder never goes.
+ */
+function strayDue(p, ms, now, bases) {
+  let top; try { top = fs.lstatSync(p); } catch { return false; }
+  if (!WIN && top.uid !== process.getuid()) return false;
+  if (!top.isDirectory() && !top.isFile() && !top.isSymbolicLink() && !top.isSocket()) return false;
+  let need = ms; let data = false; let newest = 0; const todo = [p];
+  while (todo.length) {
+    const f = todo.pop(); let s;
+    try { s = fs.lstatSync(f); } catch { continue; }
+    if (s.dev !== top.dev) return false;
+    if (path.basename(f) === '.git') {
+      need = Math.max(need, REPO_IDLE_MS);
+      if (s.isFile()) { let to = ''; try { to = /^gitdir: (.+)/.exec(fs.readFileSync(f, 'utf8'))?.[1].trim() ?? ''; } catch { return false; } const g = real(path.resolve(path.dirname(f), to)); if (g && !bases.some((b) => inside(g, b))) return false; }
+    }
+    if (s.isFile() && s.size) data = true;
+    newest = Math.max(newest, s.mtimeMs, s.ctimeMs, s.isFile() ? s.atimeMs : 0); if (newest > now - need) return false;
+    if (s.isDirectory()) { let names; try { names = fs.readdirSync(f); } catch { return false; } for (const n of names) todo.push(path.join(f, n)); }
+  }
+  if (!data) { // a plain word is a system service's own folder (macOS: homed, talagent); garbage carries a number or a random part
+    if (top.isDirectory() && /^[A-Za-z]+$/.test(path.basename(p))) return false;
+    need = Math.max(need, EMPTY_IDLE_MS);
+  }
+  // a daemon's pid file is not held open
+  if (top.isFile() && top.size < 32) { try { const pid = Number.parseInt(fs.readFileSync(p, 'utf8'), 10); if (alive(pid)) return false; } catch { /* unreadable */ } }
+  return newest <= now - need;
+}
+
 const run = (cmd, args, timeout) => new Promise((resolve) => {
   try { execFile(cmd, args, { timeout, maxBuffer: 256 << 20, windowsHide: true }, (e, out) => resolve(out || null)); } catch { resolve(null); }
 });
 
+const notCleaner = (line) => !line.includes('tmp-clean.mjs'); // this script and the shell that runs it name what they delete
 /** What live processes use. `known` is false when it cannot be told: then nothing that could be in use is removed. */
 export async function processUse() {
   if (WIN) { // an open handle or cwd makes the rename below fail, which Windows itself guarantees
-    const cmd = await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', 'Get-CimInstance Win32_Process | ForEach-Object { $_.CommandLine }'], 30_000);
-    return { known: true, text: (cmd ?? '').replaceAll('/', '\\').toLowerCase(), env: '' };
+    const cmd = await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', "Get-CimInstance Win32_Process | ForEach-Object { $_.CommandLine -replace '\\s+', ' ' }"], 30_000);
+    return { known: true, stray: Boolean(cmd), text: (cmd ?? '').split('\n').filter(notCleaner).join('\n').replaceAll('/', '\\').toLowerCase(), env: '' };
   }
   if (process.platform === 'linux') {
-    let text = ''; let env = '';
+    const me = process.getuid(); let text = ''; let env = '';
+    try { text += fs.readFileSync('/proc/net/unix', 'utf8'); } catch { /* no socket list */ }
     for (const pid of fs.readdirSync('/proc').filter((n) => /^\d+$/.test(n) && n !== String(process.pid))) {
       const d = `/proc/${pid}`;
-      try { if (fs.statSync(d).uid !== process.getuid()) continue; } catch { continue; }
-      try { text += `${fs.readFileSync(`${d}/cmdline`, 'utf8').replaceAll('\0', ' ')}\n`; } catch { /* gone */ }
+      try { if (me && fs.statSync(d).uid !== me) continue; } catch { continue; }
+      try { const c = fs.readFileSync(`${d}/cmdline`, 'utf8').replaceAll('\0', ' '); if (notCleaner(c)) text += `${c}\n`; } catch { /* gone */ }
       try { env += `${fs.readFileSync(`${d}/environ`, 'utf8').replaceAll('\0', '\n')}\n`; } catch { /* gone */ }
       try { text += `${fs.readlinkSync(`${d}/cwd`)}\n`; } catch { /* gone */ }
       try { for (const fd of fs.readdirSync(`${d}/fd`)) { try { text += `${fs.readlinkSync(`${d}/fd/${fd}`)}\n`; } catch { /* closed */ } } } catch { /* gone */ }
@@ -144,9 +192,9 @@ export async function processUse() {
   }
   const [cmd, env, files] = await Promise.all([
     run('ps', ['-axww', '-o', 'pid=,command='], 15_000), run('ps', ['-axEww', '-o', 'pid=,command='], 15_000),
-    run('lsof', ['-w', '-n', '-P', '-u', String(process.getuid()), '-F', 'n'], 60_000),
+    run('lsof', ['-w', '-n', '-P', ...(process.getuid() ? ['-u', String(process.getuid())] : []), '-F', 'n'], 60_000),
   ]);
-  const others = (cmd ?? '').split('\n').filter((l) => Number.parseInt(l, 10) !== process.pid).join('\n');
+  const others = (cmd ?? '').split('\n').filter((l) => Number.parseInt(l, 10) !== process.pid && notCleaner(l)).join('\n');
   return { known: Boolean(cmd && files), text: `${others}\n${files ?? ''}`, env: env ?? '' };
 }
 
@@ -174,7 +222,7 @@ function remove(p, base) {
  * @param end   session id whose root goes completely
  * @param skip  session id whose root is left alone (its background work still runs)
  */
-export async function clean({ env = process.env, idleMinutes = DEFAULTS.idleMinutes, end = null, skip = null, now = Date.now(), use = null, sweep = true, projectRoot = null } = {}) {
+export async function clean({ env = process.env, idleMinutes = DEFAULTS.idleMinutes, anyIdleHours = DEFAULTS.anyIdleHours, end = null, skip = null, now = Date.now(), use = null, sweep = true, projectRoot = null } = {}) {
   const res = { at: new Date(now).toISOString(), removed: [], inUse: [], failed: [] };
   const bases = tmpBases(env); const idleMs = idleMinutes * MIN;
   const jobs = []; // {p, base, idle, pinnedBy, own}
@@ -182,8 +230,8 @@ export async function clean({ env = process.env, idleMinutes = DEFAULTS.idleMinu
     let names = []; try { names = fs.readdirSync(base); } catch { continue; }
     for (const n of names) {
       const p = path.join(base, n);
-      if (ROOT_RE.test(n)) {
-        if (!ownDir(p) || !fs.existsSync(path.join(p, MARKER)) || (skip && n === rootName(skip))) continue;
+      if (ROOT_RE.test(n) && fs.existsSync(path.join(p, MARKER))) {
+        if (!ownDir(p) || (skip && n === rootName(skip))) continue;
         const whole = Boolean(end) && n === rootName(end);
         if (!whole && !sweep) continue;
         const ownIdle = whole ? 0 : idleMs; const kids = fs.readdirSync(p).filter((k) => ![MARKER, NAMED, '.w'].includes(k));
@@ -191,10 +239,12 @@ export async function clean({ env = process.env, idleMinutes = DEFAULTS.idleMinu
         for (const r of readNamed(p)) if (bases.some((b) => path.dirname(r.p) === b) && !hostOwned(path.basename(r.p))) { try { if (fs.lstatSync(r.p).birthtimeMs + 2000 >= r.at) jobs.push({ p: r.p, base, idle: NAMED_IDLE_MS }); } catch { /* never created or already gone */ } }
         jobs.push({ root: p, base, idle: whole ? 0 : PINNED_MS });
       } else if (n.startsWith(TRASH) && ownDir(p)) jobs.push({ p, base, idle: 10 * MIN });
-      else if (sweep && outsideIdle(p) && !(projectRoot && inside(projectRoot, p))) jobs.push({ p, base, idle: outsideIdle(p) });
+      else if (!sweep || (projectRoot && (projectRoot === p || inside(projectRoot, p)))) continue;
+      else if (knownIdle(p)) jobs.push({ p, base, idle: knownIdle(p) });
+      else if (anyIdleHours && !managed(p)) jobs.push({ p, base, stray: anyIdleHours * 60 * MIN });
     }
   }
-  const due = jobs.filter((j) => { if (j.root) return true; j.touched = lastTouched(j.p, now - j.idle); return j.idle === 0 || j.touched <= now - j.idle; });
+  const due = jobs.filter((j) => { if (j.root) return true; if (j.stray) return strayDue(j.p, j.stray, now, bases); j.touched = lastTouched(j.p, now - j.idle); return j.idle === 0 || j.touched <= now - j.idle; });
   if (!due.length) return res;
   const live = { ...(use ?? await processUse()) };
   const near = bases.flatMap(spellings); // only lines about a temp folder matter; there can be thousands of entries to check
@@ -209,8 +259,10 @@ export async function clean({ env = process.env, idleMinutes = DEFAULTS.idleMinu
         remove(target, j.base); continue;
       }
       const pinned = j.pinnedBy && mentions(live.env, j.pinnedBy) && j.touched > now - PINNED_MS;
-      const shim = path.basename(target).startsWith('yarn--') && live.env && mentions(live.env, target); // on the PATH of a running script
-      if (!live.known || pinned || shim || mentions(live.text, target)) { res.inUse.push(target); continue; }
+      const shim = (j.stray || path.basename(target).startsWith('yarn--')) && live.env && mentions(live.env, target); // on the PATH of a running script
+      if (!live.known || (j.stray && live.stray === false) || pinned || shim || mentions(live.text, target) || (!j.pinnedBy && namesLivePid(target))) { res.inUse.push(target); continue; }
+      // somebody may have started using it since it was looked at
+      if (j.idle !== 0 && !(j.stray ? strayDue(target, j.stray, now, bases) : lastTouched(target, now - j.idle) <= now - j.idle)) { res.inUse.push(target); continue; }
       if (remove(target, j.base)) res.removed.push(target);
     } catch (e) { if (e.code !== 'ENOENT') res.failed.push({ path: target, error: e.code ?? String(e) }); }
   }
@@ -276,17 +328,17 @@ async function main(argv) {
   }
   if (argv[0] === 'clean') {
     setTimeout(() => process.exit(1), 10 * MIN).unref(); // never linger; the next pass finishes the rest
-    const res = await clean({ idleMinutes: opt('--idle') === null ? cfg.idleMinutes : Math.max(0, Number(opt('--idle')) || 0), end: opt('--end'), skip: opt('--skip'), sweep: !argv.includes('--only-end'), projectRoot: real(projectRoot) });
+    const res = await clean({ idleMinutes: opt('--idle') === null ? cfg.idleMinutes : Math.max(0, Number(opt('--idle')) || 0), anyIdleHours: opt('--any') === null ? cfg.anyIdleHours : Math.max(0, Number(opt('--any')) || 0), end: opt('--end'), skip: opt('--skip'), sweep: !argv.includes('--only-end'), projectRoot: real(projectRoot) });
     if (fs.existsSync(path.dirname(stateFile(projectRoot)))) fs.writeFileSync(stateFile(projectRoot), `${JSON.stringify({ at: res.at, removed: res.removed.length, inUse: res.inUse.slice(0, 50), failed: res.failed.slice(0, 50) })}\n`);
     console.log(`tmp-clean: removed ${res.removed.length}, in use ${res.inUse.length}, failed ${res.failed.length}`);
     for (const f of res.failed) console.log(`  failed ${f.path}: ${f.error}`);
     return res.failed.length ? 1 : 0;
   }
   if (!argv.length || argv[0] === 'status') {
-    const rows = tmpBases().map((b) => { const n = fs.readdirSync(b); return { folder: b, entries: n.length, sessions: n.filter((x) => ROOT_RE.test(x)).length, leftovers: n.filter((x) => outsideIdle(path.join(b, x)) || x.startsWith(TRASH)).length }; });
+    const rows = tmpBases().map((b) => { const n = fs.readdirSync(b); return { folder: b, entries: n.length, sessions: n.filter((x) => ROOT_RE.test(x)).length, leftovers: n.filter((x) => knownIdle(path.join(b, x)) || x.startsWith(TRASH)).length, idleOthers: n.filter((x) => !ROOT_RE.test(x) && !managed(path.join(b, x)) && !knownIdle(path.join(b, x)) && strayDue(path.join(b, x), (cfg.anyIdleHours || DEFAULTS.anyIdleHours) * 60 * MIN, Date.now(), [b])).length }; });
     let last = null; try { last = JSON.parse(fs.readFileSync(stateFile(projectRoot), 'utf8')); } catch { /* none yet */ }
     console.log(JSON.stringify({ config: cfg, folders: rows, last }, null, 1)); return 0;
   }
-  console.log('usage: tmp-clean.mjs status | clean [--idle <minutes>] | rm <path>...'); return 2;
+  console.log('usage: tmp-clean.mjs status | clean [--idle <minutes>] [--any <hours>] | rm <path>...'); return 2;
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(real(process.argv[1]) ?? process.argv[1]).href) process.exitCode = await main(process.argv.slice(2));
