@@ -97,10 +97,11 @@ describe('what is cleaned', () => {
   it('a TMPDIR that is not the temp folder of the OS loses only known leftovers, however old the rest is', async () => {
     put('thesis.docx'); put('photos/1.jpg'); put('ukit-test-run-abc/f'); const res = await tmp.clean({ env: { ...env, UKIT_TMP_ONLY: '1' }, use: FREE, now: Date.now() + 400 * 24 * 60 * MIN });
     expect([has('thesis.docx'), has('photos/1.jpg'), has('ukit-test-run-abc'), res.removed.length]).toEqual([true, true, false, 1]);
-    const mac = (p) => tmp.isOsTemp(p, 'darwin'); const win = (p) => tmp.isOsTemp(p, 'win32', { SystemRoot: 'C:\\Windows' }); const lin = (p) => tmp.isOsTemp(p, 'linux');
-    expect(['/private/tmp', '/private/var/folders/ts/19rc/T'].map(mac)).toEqual([true, true]); expect(['/Users/me', '/Users/me/tmp', '/private/var/folders/ts/19rc', '/private/var/folders/ts/19rc/T/x'].map(mac)).toEqual([false, false, false, false]);
-    expect(['C:\\Users\\me\\AppData\\Local\\Temp', 'C:\\Users\\me\\AppData\\Local\\Temp\\2', 'C:\\WINDOWS\\TEMP'].map(win)).toEqual([true, true, true]); expect(['C:\\Users\\me', 'D:\\Temp', 'C:\\Users\\me\\AppData\\Local'].map(win)).toEqual([false, false, false]);
-    expect(['/tmp', '/home/me', '/home/me/tmp', '/var/tmp'].map(lin)).toEqual([true, false, false, false]);
+    const mac = (p) => tmp.isOsTemp(`/${p}`, 'darwin'); const lin = (p) => tmp.isOsTemp(`/${p}`, 'linux'); // names only: nothing on disk is read
+    const onC = (...p) => path.win32.join('C:', '\\', ...p); const win = (p) => tmp.isOsTemp(p, 'win32', { SystemRoot: onC('Windows') }); const local = onC('Users', 'me', 'AppData', 'Local');
+    expect(['private/tmp', 'private/var/folders/ts/19rc/T'].map(mac)).toEqual([true, true]); expect(['Users/me', 'Users/me/tmp', 'private/var/folders/ts/19rc', 'private/var/folders/ts/19rc/T/x'].map(mac)).toEqual([false, false, false, false]);
+    expect([path.win32.join(local, 'Temp'), path.win32.join(local, 'Temp', '2'), onC('WINDOWS', 'TEMP')].map(win)).toEqual([true, true, true]); expect([onC('Users', 'me'), path.win32.join('D:', '\\', 'Temp'), local].map(win)).toEqual([false, false, false]);
+    expect(['tmp', 'home/me', 'home/me/tmp', 'var/tmp'].map(lin)).toEqual([true, false, false, false]);
   });
   it('a TMPDIR set to a home or project directory: nothing but session roots is touched, and the guard stays closed there', async () => {
     const homeish = path.join(box, 'myhome'); const e = { ...env, TMPDIR: homeish, TEMP: homeish, TMP: homeish, UKIT_TMP_ONLY: '1' }; fs.mkdirSync(path.join(homeish, 'ukit-app/src'), { recursive: true });
@@ -155,7 +156,7 @@ describe('what is cleaned', () => {
   });
   it('a process list cut short by a timeout or by its size counts as missing; an exit code alone does not', async () => {
     const node = (code, ms = 20_000) => tmp.run(process.execPath, ['-e', code], ms);
-    expect(await node("process.stdout.write('part'); setInterval(() => {}, 1000)", 1500)).toBe(null); expect(await node("process.stdout.write('all'); process.exitCode = 1")).toBe('all');
+    expect(await node("process.stdout.write('part'); setTimeout(() => {}, 120_000)", 1500)).toBe(null); expect(await node("process.stdout.write('all'); process.exitCode = 1")).toBe('all');
   });
   it('the project itself and the pid file of a running daemon stay', async () => {
     put('proj/src/a.js'); fs.writeFileSync(path.join(base, 'svc.pid'), String(process.pid)); fs.writeFileSync(path.join(base, 'dead.pid'), '999999999');
@@ -188,7 +189,7 @@ describe('what is cleaned', () => {
 describe('what a live process uses', () => {
   it('real process running inside the root: kept while it runs, removed afterwards', async () => {
     const root = tmp.ensureRoot('me', env); const dir = path.join(root, 'srv'); fs.mkdirSync(dir); fs.mkdirSync(path.join(root, 'idle'));
-    const child = spawn(process.execPath, ['-e', 'console.log(1);setInterval(()=>{},1e3)'], { cwd: dir, stdio: ['ignore', 'pipe', 'ignore'] });
+    const child = spawn(process.execPath, ['-e', 'console.log(1);setTimeout(() => {}, 120_000)'], { cwd: dir, stdio: ['ignore', 'pipe', 'ignore'] });
     await new Promise((r) => { child.stdout.once('data', r); });
     try {
       await clean({ end: 'me', use: null }); expect([fs.existsSync(dir), fs.existsSync(path.join(root, 'idle'))]).toEqual([true, false]);
@@ -255,7 +256,7 @@ describe('the hook', () => {
     put('junk2/f'); const r = spawnSync('bash', ['-c', `node '${RUNTIME}' rm '${path.join(base, 'junk2')}'; echo end`], { env, encoding: 'utf8' }); expect([r.stdout.includes('removed'), has('junk2')]).toEqual([true, false]);
   });
   it.skipIf(WIN)('the script keeps a path that a running process names only in its environment', async () => {
-    put('data/f'); const held = path.join(base, 'data'); const p = spawn(process.execPath, ['-e', 'console.log(1); setInterval(() => {}, 1e3)'], { env: { ...env, APP_DATA: held }, stdio: ['ignore', 'pipe', 'ignore'] });
+    put('data/f'); const held = path.join(base, 'data'); const p = spawn(process.execPath, ['-e', 'console.log(1); setTimeout(() => {}, 120_000)'], { env: { ...env, APP_DATA: held }, stdio: ['ignore', 'pipe', 'ignore'] });
     try { await new Promise((r) => { p.stdout.once('data', r); }); const r = spawnSync(process.execPath, [RUNTIME, 'rm', held], { env, encoding: 'utf8' }); expect([r.status, has('data')]).toEqual([1, true]); expect(r.stdout).toContain('a running process uses it'); } finally { p.kill('SIGKILL'); }
   });
   it('the script deletes a named path and refuses one outside the temp folder', () => {

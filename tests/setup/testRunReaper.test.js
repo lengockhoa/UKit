@@ -52,7 +52,7 @@ describe('abandoned test run trees', () => {
     const env = { ...process.env, TMPDIR: dir, TMP: dir, TEMP: dir };
     delete env[TEST_HOME_ROOT_ENV];
     const child = spawn(process.execPath, ['--input-type=module', '-e',
-      `const { default: setup } = await import(${JSON.stringify(setupUrl)}); setup(); console.log('up'); setInterval(() => {}, 1000);`],
+      `const { default: setup } = await import(${JSON.stringify(setupUrl)}); setup(); console.log('up'); setTimeout(() => {}, 120_000);`],
     { env, stdio: ['ignore', 'pipe', 'inherit'] });
     await new Promise((resolve) => { child.stdout.once('data', resolve); });
     const [run] = fs.readdirSync(dir);
