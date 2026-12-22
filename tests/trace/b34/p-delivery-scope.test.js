@@ -73,25 +73,19 @@ describe('b34 process-step lane, family 461 — the recorded delivery-scope dete
   });
 
   it('461 generator: the owner final flag names the final authorized delivery scope, and invalid input refuses', () => {
-    // the owner flag flips exactly the named slices to final-delivery
-    const record = fixtureRecord(['V5-02', 'V5-20']);
-    expectCandidateBinding(record, 'final-flag record');
-    const finals = record.slices.filter((e) => e.determination === 'final-delivery').map((e) => e.workstream);
-    expect(finals, 'exactly the owner-flagged slices are final delivery').toEqual(['V5-02', 'V5-20']);
-    for (const entry of record.slices.filter((e) => e.determination === 'final-delivery')) {
-      expect(entry.reason, `${entry.workstream}: the final reason names the final authorized delivery scope`).toContain('final authorized delivery scope');
-    }
-    expect(record.counts).toEqual({ total: 20, carriedForward: 18, finalDelivery: 2 });
+    // The real ledger still has open rows in these slices, so a final flag alone is refused (deliveryScope.test.js drives the
+    // finished + owner-authorized state on a finished ledger).
+    expect(() => fixtureRecord(['V5-02', 'V5-20']), 'a slice with open rows cannot be flagged final').toThrow(/cannot be final: \d+ open row/);
     // invalid input refuses — never a silently wrong record
     expect(() => fixtureRecord(['V5-99']), 'unknown slice refuses').toThrow(/unknown workstream slice 'V5-99'/);
     expect(() => buildDeliveryScopeDetermination({ version: 'not-semver', candidate: FIXTURE_CANDIDATE }), 'bad version refuses').toThrow(/--version must be a published semver version/);
     expect(() => buildDeliveryScopeDetermination({ version: FIXTURE_VERSION, candidate: 'nothex' }), 'bad candidate refuses').toThrow(/--candidate must be the candidate fingerprint/);
     // the real CLI entry point drives the same generator (real invocation, fixture out path)
     const out = path.join(tmp('ukit-b34-p461-cli-'), 'determination.json');
-    execFileSync('node', [path.join(ROOT, 'scripts/release/delivery-scope-determination.mjs'), '--version', FIXTURE_VERSION, '--candidate', FIXTURE_CANDIDATE, '--final', 'V5-17', '--out', out], { cwd: ROOT, timeout: 30_000 });
+    execFileSync('node', [path.join(ROOT, 'scripts/release/delivery-scope-determination.mjs'), '--version', FIXTURE_VERSION, '--candidate', FIXTURE_CANDIDATE, '--out', out], { cwd: ROOT, timeout: 30_000 });
     const cliRecord = JSON.parse(fs.readFileSync(out, 'utf8'));
     expect(cliRecord.schema).toBe(DELIVERY_SCOPE_SCHEMA);
-    expect(cliRecord.slices.find((e) => e.workstream === 'V5-17').determination, 'the CLI applies the owner final flag').toBe('final-delivery');
+    expect(cliRecord.slices.find((e) => e.workstream === 'V5-17').determination, 'the CLI carries an open slice forward').toBe('carried-forward');
     expectCandidateBinding(cliRecord, 'CLI record');
     const refuse = (() => {
       try {

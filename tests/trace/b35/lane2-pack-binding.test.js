@@ -73,7 +73,7 @@ describe('b35 lane 2 — npm-pack contents bind the delivery-scope slice record 
     expectSentenceIdentity('V5-01', '461');
     const { packagedGenerator, packagedPkg } = await ensurePackagedCandidate();
     const out = path.join(tmp('ukit-b35-l2-packdrive-'), 'determination.json');
-    const run = spawnSync('node', [packagedGenerator, '--version', PUBLISHED_VERSION, '--candidate', PUBLISHED_CANDIDATE, '--out', out], { cwd: ROOT, encoding: 'utf8', timeout: 60_000 });
+    const run = spawnSync('node', [packagedGenerator, '--version', PUBLISHED_VERSION, '--candidate', PUBLISHED_CANDIDATE, '--ledger', path.join(ROOT, 'docs/release/v5-trace'), '--out', out], { cwd: ROOT, encoding: 'utf8', timeout: 60_000 });
     expect(run.status, `the packaged generator subprocess exits 0: ${run.stderr || ''}`).toBe(0);
     const record = JSON.parse(fs.readFileSync(out, 'utf8'));
     expect(record.schema, 'the packaged record declares the delivery-scope schema').toBe('ukit-delivery-scope-determination/1');
