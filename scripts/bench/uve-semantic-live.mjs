@@ -146,11 +146,20 @@ export function summarize(rows, tests = []) {
 async function main() {
   const arg = (n, d) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d; };
   Object.assign(process.env, nativeEnv());
+  // the contract drops the gateway's usage block, so read it off the wire: counts only, never the key or the texts
+  const usage = []; const realFetch = globalThis.fetch;
+  globalThis.fetch = async (...a) => {
+    const res = await realFetch(...a);
+    try { const u = (await res.clone().json()).usage; if (u) usage.push({ input: u.prompt_tokens ?? u.input_tokens ?? null, output: u.completion_tokens ?? u.output_tokens ?? null }); } catch { /* not JSON */ }
+    return res;
+  };
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'uve-sem-live-')));
   try {
     const res = await measure(makeShop(root), { passes: Number(arg('--passes', 2)) });
     const out = { kind: 'uve-semantic-live', date: new Date().toISOString(), commit: spawnSync('git', ['rev-parse', 'HEAD'], { cwd: REPO, encoding: 'utf8' }).stdout.trim(),
       command: `node scripts/bench/uve-semantic-live.mjs --passes ${arg('--passes', 2)}`, node: process.version, platform: `${process.platform}-${process.arch}`, tests: Object.keys(FILES).filter((f) => f.endsWith('.test.js')).length, ...res };
+    const add = (k) => usage.reduce((n, u) => n + (u[k] ?? 0), 0);
+    out.summary.gatewayUsage = usage.length ? { responses: usage.length, inputTokens: add('input'), outputTokens: add('output'), perPlan: Math.round((add('input') + add('output')) / out.summary.planned) } : null;
     if (arg('--out')) fs.writeFileSync(arg('--out'), `${JSON.stringify(out, null, 1)}\n`);
     console.log(JSON.stringify(out.summary, null, 1));
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
