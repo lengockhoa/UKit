@@ -492,7 +492,8 @@
     "r477": "test:tests/trace/b48/l5-eligibility.test.js#V5-15:073 the session that holds the controller lease owns the effect:",
     "r478": "test:tests/trace/b48/l5-eligibility.test.js#V5-15:077 V5-15:271 a worker that finishes after the request or the candidate mo",
     "r479": "test:tests/trace/b48/l5-eligibility.test.js#V5-15:270 the refusals and notes reach the ordinary paths and followin",
-    "r480": "test:tests/trace/b48/l5-eligibility.test.js#V5-15:272 failures are injected only into the disposable project, and "
+    "r480": "test:tests/trace/b48/l5-eligibility.test.js#V5-15:272 failures are injected only into the disposable project, and ",
+    "r481": "test:tests/trace/b48/l5-continue.test.js#V5-16:115 V5-15:219 the profiling work: the profile of the index build, the meas"
   },
   "requirements": [
     {"id":"001","textSha":"98cfcc0c070ff49d","status":"partial","evidence":["r240"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -713,7 +714,7 @@
     {"id":"216","textSha":"34260dc89e1e8650","status":"done","evidence":["r473","r470","r379","r368"],"gap":""},
     {"id":"217","textSha":"ce73662343b8ac51","status":"done","evidence":["r122"],"gap":""},
     {"id":"218","textSha":"aaa21b2f4bf4b4d8","status":"done","evidence":["r446"],"gap":""},
-    {"id":"219","textSha":"c55d05c77d7d1392","status":"partial","evidence":["r380","r368"],"gap":"Strict re-audit (b48) reopened: Shipped path reusing a prior accepted finding for unchanged input, and refusing it once the input changes."},
+    {"id":"219","textSha":"c55d05c77d7d1392","status":"done","evidence":["r481","r380","r368"],"gap":""},
     {"id":"220","textSha":"8f35ebdd35eccd3c","status":"done","evidence":["r446","r381","r368"],"gap":""},
     {"id":"221","textSha":"7af4a314ab2a7422","status":"partial","evidence":["r335","r329"],"gap":"Strict re-audit (b48) reopened: Audit the actual candidate git diff against scope, with the proof ledger backed by executed checks, before publishDecision gives the owner outcome."},
     {"id":"222","textSha":"e6b0773a048b3df4","status":"done","evidence":["r382","r368"],"gap":""},
