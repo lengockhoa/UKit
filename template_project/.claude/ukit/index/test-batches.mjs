@@ -29,6 +29,7 @@ import * as cov from './uve-coverage.mjs';
 import { DEFAULT_RECYCLE, shouldRecycle } from './uve-worker-hygiene.mjs';
 import { batchReceipt, batchRequest, confirmGone, negotiateProtocol, processTreeGone } from './uve-worker-protocol.mjs';
 import { environmentRecord, runPreflight } from './uve-preflight.mjs';
+import { discoverIndexed, recordObservations } from './uve-test-index.mjs';
 import { candidateDrift, candidateIntact, candidateManifest, createSnapshot, writeCandidate } from './uve-candidate.mjs';
 
 export { ADAPTERS, adapterManifest };
@@ -905,6 +906,7 @@ export function makeContext(args, root) {
   fs.writeFileSync(samplerFile, NODE_SAMPLER);
   return {
     root, config, storage, runId, runDir, pluginDir, samplerFile, tmpDir: pluginDir,
+    clock: { preflightMs: 0, collectionMs: 0, executionMs: 0 }, cliFilter: args.extra.length > 0,
     extra: args.extra.length ? args.extra : (config.extraArgs ?? []),
     python: args.python ?? config.python ?? null,
     resourceWarnings: args.resourceWarnings || config.resourceWarnings === true,
@@ -995,8 +997,18 @@ function serializeShared(batches, config) {
   return batches.map((b) => (b.workers > 1 && clash(b) ? { ...b, workers: 1 } : b));
 }
 
+// Time spent finding tests counts as verification time: every discovery of a run adds to ctx.clock.
+const clocked = (ctx, fn) => { const t0 = performance.now(); try { return fn(); } finally { if (ctx.clock) ctx.clock.collectionMs += performance.now() - t0; } };
+// Discovery through the persistent test index. Filters given on the command line describe one run, not the project: not stored.
+const discoverTests = (ctx, adapter, only = null) => clocked(ctx, () => discoverIndexed(ctx, adapter, { only, config: ctx.config ?? {}, resources: Object.entries(resourceMap(ctx.config)), suiteOf: (f) => categoryFor(f, ctx.config), isolation: isolationPolicy(adapter.name, { persistent: Boolean(ctx.persistentWorkers) }).mode, persist: !ctx.cliFilter && Boolean(ctx.storage) }));
+// The files alone. Where a framework defines a test file by its cases, the index supplies them without a full collection.
+function discoverFiles(ctx, adapter) {
+  const d = clocked(ctx, () => adapter.discover({ ...ctx, filesOnly: true }));
+  return d.ok && d.filesHaveCases ? discoverTests(ctx, adapter) : d;
+}
+
 function discoverAndPlan(ctx, adapter) {
-  const discovered = adapter.discover(ctx);
+  const discovered = discoverTests(ctx, adapter, ctx.onlyFiles ?? null);
   if (!discovered.ok) return { error: discovered.error, version: discovered.version };
   if (ctx.onlyFiles) { // UVE selection: a subset of the discovered universe (the plan accounts for the rest)
     const keep = new Set(ctx.onlyFiles);
@@ -1013,7 +1025,7 @@ function discoverAndPlan(ctx, adapter) {
   const check = verifyPlan(inventory, batches);
   if (check.missing.length || check.duplicated.length || check.extra.length) return { error: `internal plan invariant broken: ${JSON.stringify(check)}`, version: discovered.version };
   const failFirst = failFirstSummary(batches, priorityTiers(inventory.files, { history, focus: ctx.focus, devChanged, newFiles }));
-  return { inventory, batches, failFirst, version: discovered.version, oversized: oversizedFiles(inventory, resolveBudgets(ctx.config), ctx.config, sizes) };
+  return { inventory, batches, failFirst, collection: discovered.collection ?? null, version: discovered.version, oversized: oversizedFiles(inventory, resolveBudgets(ctx.config), ctx.config, sizes) };
 }
 
 // ---------------------------------------------------------------- modes
@@ -1146,6 +1158,7 @@ async function runCandidate(ctx, framework, deps = {}) {
   const summary = aggregate({ inventory, batches, batchResults, guard: guard ? guard.check() : null, heavyMb: ctx.heavyMb, framework, version: planned.version, runId: ctx.runId, startedAt, finishedAt: new Date().toISOString(), deferred, workers: ctx.workers, failFast: ctx.failFast === true });
   if (ctx.signal?.aborted) summary.cancelled = { signal: ctx.signal.reason, completedBatches: batchResults.filter((b) => b.complete).map((b) => b.index), notRun: summary.batches.notRun };
   summary.oversized = planned.oversized;
+  if (planned.collection) summary.collection = planned.collection;
   if (planned.failFirst) summary.failFirst = planned.failFirst;
   summary.isolationPolicy = policy;
   if (ctx.persistentWorkers) summary.persistentWorkers = { reusedBatches: worker.reusedBatches, fallbacks: worker.fallbacks, retired: worker.dirty, ...(worker.recycleReason ? { recycled: worker.recycleReason } : {}) };
@@ -1162,6 +1175,8 @@ async function runCandidate(ctx, framework, deps = {}) {
   summary.batchDetail = batchResults.map((b) => ({ index: b.index, files: b.files.length, cases: b.cases, reported: b.results.length, durationMs: b.durationMs, msPerTest: b.msPerTest, peakMb: toMb(b.peakRss), peakSource: b.peakRssSource, complete: b.complete, error: b.error, ...(b.receipt ? { receipt: b.receipt } : {}), silentFiles: b.silentFiles }));
   fs.mkdirSync(ctx.storage, { recursive: true });
   fs.writeFileSync(path.join(ctx.storage, 'history.json'), `${JSON.stringify(updateHistory(readHistory(ctx.storage), batchResults), null, 2)}\n`);
+  try { recordObservations(ctx.storage, framework, batchResults, { candidate: ctx.snapshotId ?? null }); } catch { /* history is a convenience, never a verdict */ }
+  if (ctx.clock) ctx.clock.executionMs += batchResults.reduce((n, b) => n + (b.durationMs ?? 0), 0);
   fs.writeFileSync(path.join(ctx.runDir, 'summary.json'), `${JSON.stringify(summary, null, 2)}\n`);
   return summary;
 }
@@ -1171,7 +1186,7 @@ export function planOnly(ctx, framework) {
   if (planned.error) return { framework, verdict: 'INCOMPLETE', exitCode: EXIT.INCOMPLETE, error: planned.error };
   const { inventory, batches } = planned;
   return {
-    framework, isolationPolicy: isolationPolicy(framework), frameworkVersion: planned.version, files: inventory.files.length, tests: inventory.ids?.length ?? null,
+    framework, isolationPolicy: isolationPolicy(framework), frameworkVersion: planned.version, ...(planned.collection ? { collection: planned.collection } : {}), files: inventory.files.length, tests: inventory.ids?.length ?? null,
     duplicateIds: inventory.duplicates, oversized: planned.oversized, batches: batches.map((b) => ({ index: b.index, files: b.files, cases: b.cases, categories: b.categories, solo: b.solo, ...(b.split ? { split: b.split } : {}) })),
     verdict: 'PLANNED', exitCode: EXIT.PASS,
   };
@@ -1377,14 +1392,12 @@ export function auditProject(ctx, framework, { changedOnly = false, discover = t
   const git = gitTestFileStatus(ctx.root, { since });
   if (git.baseError) return { verdict: 'INCOMPLETE', exitCode: EXIT.INCOMPLETE, error: git.baseError };
   if (framework && discover) {
-    // --changed on vitest: only changed files are audited, so collect (import) only those instead of every
+    // --changed: only changed files are audited, so collect (import) only those instead of every
     // test file in the repo (the dominant cost of the release audit phase). Same verdict: the result is
     // filtered to the changed set below either way.
     const changedSet = [...new Set([...git.newFiles, ...git.modified])];
-    const narrow = changedOnly && framework === 'vitest';
-    if (!(narrow && changedSet.length === 0)) {
-      const dctx = narrow ? { ...ctx, extra: [...(ctx.extra ?? []), ...changedSet] } : ctx;
-      const d = ADAPTERS[framework].discover(dctx);
+    if (!(changedOnly && changedSet.length === 0)) {
+      const d = discoverTests(ctx, ADAPTERS[framework], changedOnly ? changedSet : null);
       if (d.ok) { const inv = buildInventory(d); files = inv.files; caseCounts = inv.caseCounts; }
       else return { verdict: 'INCOMPLETE', exitCode: EXIT.INCOMPLETE, error: d.error };
     }
@@ -1478,7 +1491,9 @@ export async function detectLeaks(ctx, framework, file) {
 /** Environment problems are listed apart from FAILED tests in every output form. */
 export function renderSummary(s) {
   const e = s.environment ?? {};
-  return [renderResult(s), ...(e.failures ?? []).map((f) => `  ENVIRONMENT ${f.id}: ${f.detail} - ${f.remedy}`), ...(e.regenerated?.length ? [`  environment: rebuilt ${e.regenerated.join(', ')}`] : []), ...(e.warnings ?? []).map((f) => `  warn environment ${f.id}: ${f.detail} - ${f.remedy}`)].join('\n');
+  const t = s.timing; const c = s.collection; const sec = (ms) => `${(ms / 1000).toFixed(1)} s`;
+  const spent = t && s.verdict !== 'PLANNED' ? [`  time ${sec(t.wallMs)}: finding tests ${sec(t.collectionMs)}${c ? ` (cases listed again for ${c.listed} of ${c.wanted} files)` : ''}, running ${sec(t.executionMs)}, checks ${sec(t.preflightMs)}, other ${sec(t.otherMs)}`] : [];
+  return [renderResult(s), ...spent, ...(e.failures ?? []).map((f) => `  ENVIRONMENT ${f.id}: ${f.detail} - ${f.remedy}`), ...(e.regenerated?.length ? [`  environment: rebuilt ${e.regenerated.join(', ')}`] : []), ...(e.warnings ?? []).map((f) => `  warn environment ${f.id}: ${f.detail} - ${f.remedy}`)].join('\n');
 }
 function renderResult(s) {
   if (s.uvePlanText) return s.uvePlanText + (s.verdict && s.verdict !== 'PLANNED' ? `\n[test-batches] ${s.verdict}${s.uveProblems?.length ? `: ${s.uveProblems.length} problem(s): ${s.uveProblems.slice(0, 5).map((p) => `${p.file} (${p.kind})`).join(', ')}` : ''}` : '');
@@ -1534,7 +1549,7 @@ function renderResult(s) {
 // inputs moved during the run. Best effort: any failure returns null (no frozen plan; recordEvidence re-hashes as before).
 export function freezeFullRunKeys(ctx, framework, root) {
   try {
-    const disc = ADAPTERS[framework].discover({ ...ctx, filesOnly: true });
+    const disc = discoverFiles(ctx, ADAPTERS[framework]);
     if (!disc.ok) return null;
     const idx = uve.loadIndex(root);
     if (!idx.ok) return null;
@@ -1559,7 +1574,7 @@ export function changedSetStable(root, args, plan) {
 // `plan|run --changed`: UVE selection on top of the same discovery/batching/runner as the full modes.
 export async function uveChanged(ctx, args, framework, root) {
   const adapter = ADAPTERS[framework];
-  const disc = adapter.discover({ ...ctx, filesOnly: true });
+  const disc = discoverFiles(ctx, adapter);
   if (!disc.ok) return { framework, verdict: 'INCOMPLETE', exitCode: EXIT.INCOMPLETE, error: disc.error };
   const universe = (disc.files ?? []).map(toPosix);
   const ch = uve.gitChangedFiles(root, { since: args.since });
@@ -1592,22 +1607,25 @@ export async function uveChanged(ctx, args, framework, root) {
   // planStillCurrent re-hashes only the planned changed set; a file edited mid-run outside that set (whose dependents were
   // skipped/cached) would be persisted as verified by the commit's whole-tree hash, so the changed-file set must also match.
   if (rec.verdict === 'PASS' && !out.uveEvidence?.invalidated?.length && uve.planStillCurrent(root, plan) && changedSetStable(root, args, plan)) out.uveImpactCheckpoint = await uve.commitImpactCheckpoint(plan);
-  return { ...out, runId: summary.runId, runDir: '', candidate: summary.candidate, batchDetail: summary.batchDetail, ...(summary.warnings?.length ? { warnings: summary.warnings } : {}), counts: summary.counts, failedIds: summary.failedIds, ...(summary.cancelled ? { cancelled: summary.cancelled } : {}), verdict: rec.verdict, exitCode: rec.exitCode, uveProblems: rec.problems, uvePlanText: uve.renderPlan(plan, selection, { explain: args.explain }) };
+  return { ...out, runId: summary.runId, runDir: '', candidate: summary.candidate, batchDetail: summary.batchDetail, ...(summary.collection ? { collection: summary.collection } : {}), ...(summary.warnings?.length ? { warnings: summary.warnings } : {}), counts: summary.counts, failedIds: summary.failedIds, ...(summary.cancelled ? { cancelled: summary.cancelled } : {}), verdict: rec.verdict, exitCode: rec.exitCode, uveProblems: rec.problems, uvePlanText: uve.renderPlan(plan, selection, { explain: args.explain }) };
 }
 
 // Cheap environment checks before a slot, a snapshot or a collection is paid for. The record stays in the run directory with the
 // command that reproduces it, so an environment failure can be examined later and is never mistaken for a failing test.
 function preflightRun(ctx, args, framework, argv) {
+  const t0 = performance.now();
   const purpose = uve.purposeFromEnv();
   const environment = runPreflight(ctx.root, { framework, purpose, index: args.changed, python: pythonCmd(ctx), ignore: Array.isArray(ctx.config.preflight?.ignore) ? ctx.config.preflight.ignore : [] });
   const command = ['node', toPosix(path.relative(ctx.root, fileURLToPath(import.meta.url))), ...argv.filter((a, i) => a !== '--root' && argv[i - 1] !== '--root')];
   try { fs.writeFileSync(path.join(ctx.runDir, 'environment.json'), `${JSON.stringify(environmentRecord(ctx.root, environment, { framework, frameworkVersion: runnerVersion(ctx.root, framework), command, runId: ctx.runId, purpose }), null, 2)}\n`); } catch { /* the result still carries it */ }
+  ctx.clock.preflightMs += performance.now() - t0;
   return environment;
 }
 const environmentRefusal = (ctx, framework, environment) => ({ runId: ctx.runId, framework, verdict: 'INCOMPLETE', exitCode: EXIT.INCOMPLETE, failureClass: 'environment', environment, runDir: toPosix(path.relative(ctx.root, ctx.runDir)),
   error: `the verification environment is not usable (${environment.failures.map((f) => `${f.id}: ${f.detail}`).join('; ')}); no test was started, so this says nothing about the code` });
 
 export async function main(argv = process.argv.slice(2), cwd = process.cwd()) {
+  const started = performance.now();
   const args = parseArgs(argv);
   if (args.errors.length) { process.stderr.write(`${args.errors.join('\n')}\n`); return EXIT.INCOMPLETE; }
   let root = path.resolve(args.root ?? cwd);
@@ -1648,6 +1666,13 @@ export async function main(argv = process.argv.slice(2), cwd = process.cwd()) {
       }
     }
     if (environment && !result.environment) result.environment = environment;
+    // Wall time is the whole command; `other` is planning, hashing, waiting for a slot and writing evidence.
+    if (args.mode === 'run' || args.mode === 'plan') {
+      const t = { ...ctx.clock, wallMs: performance.now() - started }; t.otherMs = Math.max(0, t.wallMs - t.preflightMs - t.collectionMs - t.executionMs);
+      result.timing = Object.fromEntries(Object.entries(t).map(([k, v]) => [k, Math.round(v)]));
+      const file = path.join(ctx.runDir, 'summary.json');
+      try { if (fs.existsSync(file)) fs.writeFileSync(file, `${JSON.stringify({ ...JSON.parse(fs.readFileSync(file, 'utf8')), timing: result.timing }, null, 2)}\n`); } catch { /* the result still carries it */ }
+    }
   } finally {
     cancel?.dispose();
     fs.rmSync(ctx.pluginDir, { recursive: true, force: true });

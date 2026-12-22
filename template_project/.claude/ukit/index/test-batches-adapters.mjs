@@ -4,12 +4,16 @@
 // .claude/skills/testing-quality/memory-safe-tests.md):
 //   discover(ctx)                   → { ok, version, files: [relPosix], tests: [{ id, file }] | null, error }
 //                                     tests === null means the framework cannot list case ids (file-level batching).
+//                                     ctx.filesOnly: the test files alone, cheaply; the answer then carries listsCases (false: this
+//                                     framework never lists cases) and filesHaveCases (a listed file always holds a case).
+//                                     ctx.collectFiles: list the cases of these files only.
 //   batchCommand(ctx, files, report) → { cmd, args, env }   one fresh process running exactly `files`
 //   parseReport(ctx, files, report)  → { ok, results: [{ id, file, outcome }], fileErrors: [{ file, message }], error }
 //   outcome ∈ passed | failed | error | skipped | xfailed | xpassed
 //   leakCommand(ctx, file, samples)  → { cmd, args, env }   optional: in-process sampling for detect-leaks
 // Ids returned by discover and parseReport for the same test MUST be equal strings.
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 
@@ -37,6 +41,7 @@ except ImportError:
 
 _OUT = os.environ.get("UKIT_BATCH_REPORT")
 _state = {}
+_ms = {}
 _RANK = {"passed": 0, "skipped": 1, "xfailed": 1, "xpassed": 2, "failed": 3, "error": 4}
 
 def _rss():
@@ -77,9 +82,10 @@ def pytest_runtest_logreport(report):
         prev = _state.get(report.nodeid)
         if prev is None or _RANK[o] > _RANK[prev]:
             _state[report.nodeid] = o
+    _ms[report.nodeid] = _ms.get(report.nodeid, 0) + getattr(report, "duration", 0) * 1000
     if report.when == "teardown":
         peak, cur = _rss()
-        _write({"id": report.nodeid, "outcome": _state.pop(report.nodeid, "passed"), "peakRss": peak, "rss": cur})
+        _write({"id": report.nodeid, "outcome": _state.pop(report.nodeid, "passed"), "ms": round(_ms.pop(report.nodeid, 0), 2), "peakRss": peak, "rss": cur})
 
 def pytest_sessionfinish(session, exitstatus):
     names = [t.name for t in threading.enumerate() if t is not threading.main_thread() and t.is_alive()]
@@ -101,16 +107,46 @@ export function pythonCmd(ctx) {
   return process.platform === 'win32' ? 'python' : 'python3';
 }
 
-// `--collect-only -q` prints one node id per line, then a blank line and a summary.
-export function parsePytestCollect(stdout) {
-  const ids = [];
-  for (const raw of String(stdout).split(/\r?\n/)) {
-    const line = raw.trim();
-    if (!line) break;
-    if (line.includes('::')) ids.push(line);
-  }
-  return ids;
-}
+// Loaded with `-p ukit_collect` while collecting: writes what pytest itself collected instead of leaving it to be read off the
+// console. With UKIT_COLLECT_FILES_ONLY each test module is replaced by an empty one, so its file is known without importing it.
+export const PYTEST_COLLECT_PLUGIN = String.raw`import json, os
+import pytest
+
+_ONLY = os.environ.get("UKIT_COLLECT_FILES_ONLY") == "1"
+_files = []
+
+class _Unopened(pytest.File):
+    def collect(self):
+        return []
+
+if _ONLY and int(pytest.__version__.split(".")[0]) >= 7:
+    @pytest.hookimpl(tryfirst=True)
+    def pytest_pycollect_makemodule(module_path, parent):
+        if module_path.name == "__init__.py":
+            return None
+        node = _Unopened.from_parent(parent, path=module_path)
+        _files.append(node.nodeid)
+        return node
+
+def _case(item):
+    d = {"id": item.nodeid}
+    at = getattr(item, "location", None)
+    if at and at[1] is not None and str(at[0]).replace(os.sep, "/") == item.nodeid.split("::")[0]:
+        d["line"] = at[1] + 1
+    fx = [n for n in getattr(item, "fixturenames", []) if n != "request"]
+    if fx:
+        d["fixtures"] = fx
+    base = getattr(item, "originalname", None)
+    if base and base != item.name:
+        d["instanceOf"] = item.nodeid[: -len(item.name)] + base
+    return d
+
+def pytest_collection_finish(session):
+    dists = sorted({"%s==%s" % (d.project_name, d.version) for _, d in session.config.pluginmanager.list_plugin_distinfo()})
+    out = {"version": pytest.__version__, "plugins": dists, "files": _files, "tests": [_case(i) for i in session.items]}
+    with open(os.environ["UKIT_COLLECT_REPORT"], "w", encoding="utf-8") as f:
+        json.dump(out, f)
+`;
 
 const pytest = {
   name: 'pytest',
@@ -118,14 +154,17 @@ const pytest = {
   selectsIds: true,
   discover(ctx) {
     const py = pythonCmd(ctx);
-    const ver = run(py, ['-m', 'pytest', '--version'], { cwd: ctx.root });
-    const version = (`${ver.stdout}${ver.stderr}`.match(/pytest\s+([\d.]+)/) ?? [])[1] ?? null;
-    const res = run(py, ['-m', 'pytest', '--collect-only', '-q', '-p', 'no:cacheprovider', ...ctx.extra], { cwd: ctx.root });
-    if (res.error) return { ok: false, error: `pytest discovery could not start: ${res.error.message}` };
-    if (res.code === 5) return { ok: true, version, files: [], tests: [] };
-    if (res.code !== 0) return { ok: false, version, error: `pytest collection failed (exit ${res.code}) — collection errors must be fixed before a full run:\n${tail(res.stdout + res.stderr)}` };
-    const tests = parsePytestCollect(res.stdout).map((id) => ({ id, file: id.split('::')[0] }));
-    return { ok: true, version, files: [...new Set(tests.map((t) => t.file))], tests };
+    const dir = fs.mkdtempSync(path.join(ctx.tmpDir ?? os.tmpdir(), 'collect-')); const report = path.join(dir, 'collected.json');
+    try {
+      fs.writeFileSync(path.join(dir, 'ukit_collect.py'), PYTEST_COLLECT_PLUGIN);
+      const res = run(py, ['-m', 'pytest', '--collect-only', '-q', '-p', 'no:cacheprovider', '-p', 'ukit_collect', ...ctx.extra, ...(ctx.collectFiles ?? [])], { cwd: ctx.root, env: { UKIT_COLLECT_REPORT: report, UKIT_COLLECT_FILES_ONLY: ctx.filesOnly ? '1' : '', PYTHONPATH: [dir, process.env.PYTHONPATH].filter(Boolean).join(path.delimiter), PYTHONDONTWRITEBYTECODE: '1' } });
+      if (res.error) return { ok: false, error: `pytest discovery could not start: ${res.error.message}` };
+      let got = null; try { got = JSON.parse(fs.readFileSync(report, 'utf8')); } catch { /* collection stopped before the end */ }
+      if ((res.code !== 0 && res.code !== 5) || !Array.isArray(got?.tests)) return { ok: false, version: got?.version ?? null, error: `pytest collection failed (exit ${res.code}) — collection errors must be fixed before a full run:\n${tail(res.stdout + res.stderr)}` };
+      const tests = got.tests.map((t) => ({ ...t, file: t.id.split('::')[0] }));
+      const files = [...new Set([...got.files, ...tests.map((t) => t.file)])];
+      return ctx.filesOnly ? { ok: true, version: got.version, plugins: got.plugins, files, tests: null, listsCases: true, filesHaveCases: true } : { ok: true, version: got.version, files, tests };
+    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   },
   batchCommand(ctx, files, report) {
     const args = ['-m', 'pytest', '-p', 'no:cacheprovider', '-p', 'ukit_batch_report', '-q', '-rN'];
@@ -143,7 +182,7 @@ const pytest = {
       if (!line.trim()) continue;
       let row; try { row = JSON.parse(line); } catch { continue; }
       if (row.session) { session = row; continue; }
-      results.push({ id: row.id, file: row.id.split('::')[0], outcome: row.outcome, rss: row.rss, peakRss: row.peakRss });
+      results.push({ id: row.id, file: row.id.split('::')[0], outcome: row.outcome, ...(Number.isFinite(row.ms) ? { ms: row.ms } : {}), rss: row.rss, peakRss: row.peakRss });
     }
     return { ok: true, results, fileErrors: [], session };
   },
@@ -278,7 +317,7 @@ const cargo = {
     if (!crates.length) return { ok: false, version, error: 'no Cargo package found (Cargo.toml with a [package] name)' };
     const files = [...new Set(crates.flatMap((c) => discoverCargoTargets(ctx.root, c).map((t) => t.file)))].sort();
     // Case ids are not listable without compiling: file-level batching (tests: null).
-    return { ok: true, version, files, tests: null };
+    return { ok: true, version, files, tests: null, listsCases: false };
   },
   batchCommand(ctx, files, report) {
     const targets = cargoTargets(ctx, files);
@@ -350,7 +389,7 @@ export function parseJestLikeReport(root, files, json) {
       const failedAttempts = a.status === 'passed'
         ? Math.max(Array.isArray(a.failureMessages) ? a.failureMessages.length : 0, Number.isInteger(a.invocations) ? a.invocations - 1 : 0, Array.isArray(a.retryReasons) ? a.retryReasons.length : 0)
         : 0;
-      results.push({ id, file, outcome: map[a.status] ?? 'error', ...(failedAttempts > 0 ? { flaky: { attempts: failedAttempts + 1, initial: 'failed' } } : {}) });
+      results.push({ id, file, outcome: map[a.status] ?? 'error', ...(Number.isFinite(a.duration) ? { ms: a.duration } : {}), ...(failedAttempts > 0 ? { flaky: { attempts: failedAttempts + 1, initial: 'failed' } } : {}) });
     }
     if (suite.status === 'failed' && suite.message && !asserts.some((a) => a.status === 'failed')) {
       fileErrors.push({ file, message: tail(suite.message, 600) });
@@ -372,10 +411,10 @@ const vitest = {
     try { fileList = JSON.parse(fs.readFileSync(filesOut, 'utf8')); } catch { /* handled below */ }
     if (!Array.isArray(fileList)) return { ok: false, version, error: `vitest list --filesOnly failed (exit ${fr.code})${missingHint(ctx, 'vitest')}:\n${tail(fr.stdout + fr.stderr)}` };
     const files = [...new Set(fileList.map((r) => rel(ctx.root, r.file)))].sort();
-    if (ctx.filesOnly) return { ok: true, version, files, tests: null }; // UVE plan: the file universe is enough
+    if (ctx.filesOnly) return { ok: true, version, files, tests: null, listsCases: true }; // UVE plan: the file universe is enough
     // Case ids: `vitest list` collects (imports) files; skipped/todo cases are not listed — they are reported, not lost.
-    const listOut = path.join(ctx.tmpDir, 'vitest-list.json');
-    run(bin.cmd, [...bin.pre, 'list', `--json=${listOut}`, ...ctx.extra], { cwd: ctx.root });
+    const listOut = path.join(ctx.tmpDir, 'vitest-list.json'); fs.rmSync(listOut, { force: true });
+    run(bin.cmd, [...bin.pre, 'list', ...(ctx.collectFiles ?? []), `--json=${listOut}`, '--disableConsoleIntercept', ...ctx.extra], { cwd: ctx.root });
     let list = null;
     try { list = JSON.parse(fs.readFileSync(listOut, 'utf8')); } catch { list = null; }
     const tests = Array.isArray(list) ? list.map((r) => { const file = rel(ctx.root, r.file); return { id: `${file} > ${r.name}`, file }; }) : null;
@@ -411,7 +450,7 @@ const jest = {
     try { list = JSON.parse(res.stdout.trim().split('\n').filter((l) => l.startsWith('[')).pop() ?? ''); } catch { list = null; }
     if (!Array.isArray(list)) return { ok: false, version, error: `jest --listTests failed (exit ${res.code})${missingHint(ctx, 'jest')}:\n${tail(res.stdout + res.stderr)}` };
     // Jest cannot list case ids without running files → file-level inventory (tests: null).
-    return { ok: true, version, files: [...new Set(list.map((f) => rel(ctx.root, f)))].sort(), tests: null };
+    return { ok: true, version, files: [...new Set(list.map((f) => rel(ctx.root, f)))].sort(), tests: null, listsCases: false };
   },
   batchCommand(ctx, files, report) {
     const bin = nodeBin(ctx, 'jest', path.join('bin', 'jest.js'));

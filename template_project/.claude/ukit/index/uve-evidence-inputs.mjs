@@ -88,20 +88,38 @@ export function packageInput(root, spec) {
 
 export const evidenceContracts = (root) => { const c = readJson(path.join(root, '.ukit', 'storage', 'test-batches.json'))?.evidenceContracts; return c && typeof c === 'object' && !Array.isArray(c) ? c : {}; };
 
-const POLICY_FILES = ['uve.mjs', 'uve-evidence-inputs.mjs', 'uve-candidate.mjs', 'uve-worker-protocol.mjs', 'uve-resources.mjs', 'test-batches.mjs', 'test-batches-adapters.mjs'];
+const POLICY_FILES = ['uve.mjs', 'uve-evidence-inputs.mjs', 'uve-candidate.mjs', 'uve-worker-protocol.mjs', 'uve-resources.mjs', 'uve-test-index.mjs', 'test-batches.mjs', 'test-batches-adapters.mjs'];
 let policyMemo = null;
 /** Digest of the shipped code that selects, runs and judges tests: evidence made under other rules is not comparable. */
 export const policyFingerprint = () => (policyMemo ??= sha(POLICY_FILES.map((f) => { try { return `${f}:${sha(fs.readFileSync(path.join(HERE, f)))}`; } catch { return `${f}:missing`; } }).join('\n')));
 
 const SETUP_RE = /(?:^|\/)(?:setup|globalSetup|global-setup|test-setup|setupTests|vitest\.setup|jest\.setup)[^/]*\.[cm]?[jt]sx?$/;
 
+// A configuration file is only as fixed as the plugins and setup files it names: every project file one of its strings resolves to
+// counts as configuration, and so on through those files.
+function configFiles(files, hasher) {
+  const known = new Set(files); const out = new Set(files.filter((f) => DISCOVERY_RE.test(f) || SETUP_RE.test(f)));
+  const queue = [...out].map((f) => [f, hasher.text(f)]);
+  for (const f of files) if (path.posix.basename(f) === 'package.json') { const j = (() => { try { return JSON.parse(hasher.text(f)); } catch { return null; } })(); if (j?.jest || j?.vitest) queue.push([f, JSON.stringify([j.jest, j.vitest])]); }
+  while (queue.length) {
+    const [f, text] = queue.pop();
+    if (!/\.(?:[cm]?[jt]sx?|json)$/.test(f)) continue;
+    for (const m of String(text ?? '').matchAll(/(['"`])([^'"`\n*]{2,200})\1/g)) {
+      const base = path.posix.join(path.posix.dirname(f), m[2].replace(/^<rootDir>\/?/, ''));
+      const hit = ['', '.js', '.mjs', '.cjs', '.ts', '.mts', '.json', '/index.js', '/index.ts'].map((e) => base + e).find((x) => known.has(x));
+      if (hit && !out.has(hit)) { out.add(hit); queue.push([hit, hasher.text(hit)]); }
+    }
+  }
+  return out;
+}
+
 /** Inputs every test of the project shares, by section: { config, manifests, fixtures, generated, toolchain, platform, policy }. */
 export function commonInputs(root, hasher, runner = {}) {
   const files = hasher.list();
   const map = (test) => Object.fromEntries(files.filter(test).map((f) => [f, hasher.file(f)]));
-  const digest = (m) => sha(JSON.stringify(m));
+  const digest = (m) => sha(JSON.stringify(m)); const configs = configFiles(files, hasher);
   return {
-    config: map((f) => DISCOVERY_RE.test(f) || SETUP_RE.test(f)),
+    config: map((f) => configs.has(f)),
     manifests: map((f) => isManifestPath(f)),
     fixtures: digest(map((f) => FIXTURE_RE.test(f))),
     generated: digest(map((f) => GENERATED_RE.test(f))),
