@@ -100,7 +100,7 @@ function stop() {
   prompt(p.w, p.dir, S, 'tiếp tục làm milestone M1'); o.resumed = view(p, S); o.jobAliveAfterResume = alive(pid); o.dispatchAfterResume = mis(p, S, 'dispatch', 'start', 'd-3', 'more work'); return o;
 }
 function replay() {
-  const p = install('replay'); const S = 's-replay'; suite(p); start(p, S); const o = { plan: setPlan(p, S, PLAN) }; bg(p, S, 'bg-1'); const n = () => events(p, /./).filter((e) => e.kind !== 'prompt').length;
+  const p = install('replay'); const S = 's-replay'; suite(p); start(p, S); const o = { plan: setPlan(p, S, PLAN) }; agent(p, S, 'tu-goal', 'PreToolUse', 'check'); bg(p, S, 'bg-1'); const n = () => events(p, /./).filter((e) => e.kind !== 'prompt').length;
   notice(p, S, 'bg-1', 'completed', 0); o.endsOnce = events(p, /job/); const base = n(); notice(p, S, 'bg-1', 'completed', 0); notice(p, S, 'bg-1', 'completed', 0); o.endsThrice = events(p, /job/); o.nonPromptEvents = [base, n()];
   o.conflicting = notice(p, S, 'bg-1', 'failed', 1); o.afterConflict = { events: events(p, /job/), jobs: mis(p, S, 'job', 'status') };
   // the same no-progress callback (nothing changed) three times
@@ -117,20 +117,19 @@ function noData() {
   const p = install('nodata'); const S = 's-nodata'; start(p, S); setPlan(p, S, PLAN); mis(p, S, 'plan', 'job', 'start', 'j1', 'test', '--host-id', 'host-88', '--deadline-min', '0.001'); wait(1300);
   const usage = () => ({ json: json(ukit(p.w, p.dir, ['telemetry', 'usage', '--json']).stdout), text: cli(p, ['telemetry', 'usage'], 2500) });
   const o = { without: usage(), diagnosis: { view: view(p, S), support: support(p, S) }, metrics: mis(p, S, 'metrics', '--json') };
-  // the provider measure arrives: the host transcript of the session with usage counts, read by the installed Stop hook
-  const file = path.join(p.w.home, '.claude/projects/p', `${S}.jsonl`); fs.mkdirSync(path.dirname(file), { recursive: true });
-  const row = (id, i, out) => JSON.stringify({ type: 'assistant', uuid: `u-${id}`, sessionId: S, requestId: `req-${id}`, cwd: p.dir, timestamp: new Date().toISOString(), message: { id: `msg-${id}`, role: 'assistant', model: 'claude-fixture', content: [{ type: 'text', text: 'ok' }], stop_reason: 'end_turn', usage: { input_tokens: i, output_tokens: out, cache_read_input_tokens: 30, cache_creation_input_tokens: 4 } } });
-  fs.writeFileSync(file, `${row('1', 100, 20)}\n${row('2', 200, 25)}\n`); o.stopHook = hook(p.w, p.dir, 'Stop', '', { session_id: S, transcript_path: file, stop_hook_active: false }).map((x) => x.exit);
-  wait(1500); ukit(p.w, p.dir, ['telemetry', 'collect']); o.with = usage(); return o;
+  // the provider measure arrives: one model call UKit routed, with the provider's own counts, in the installed project's execution ledger (replayed input, no provider was called)
+  const dir = path.join(p.dir, '.ukit/storage/execution-ledger'); fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'nodata-provider-call.json'), JSON.stringify({ requestKey: 'route-v3:nodata-provider-call', updatedAt: Date.now(), writeAttempted: false, model: { attempted: true, durationMs: 812, usage: { totalTokens: 375, source: 'PROVIDER', categories: { freshInput: 300, cacheRead: 30, output: 45 } } } }));
+  o.arrival = 'replay: a routed call with provider counts written to the execution ledger'; ukit(p.w, p.dir, ['telemetry', 'collect']); o.with = usage(); return o;
 }
 function privacy() {
-  const p = install('privacy'); const S = 's-privacy'; const plant = { password: ['Pl4nted', 'Passw0rd', '9931'].join('-'), key: ['sk-ant-', 'api03-', 'PLANTED', 'KEY0123456789abcdef'].join(''), person: `/Users/${['zq', 'plantedname'].join('')}/private/app.js`, content: ['ownersecret', 'sentence', '5571'].join('') };
+  const p = install('privacy'); fs.mkdirSync(path.join(p.w.home, 'Documents'), { recursive: true }); const S = 's-privacy'; const plant = { password: ['Pl4nted', 'Passw0rd', '9931'].join('-'), key: ['sk-ant-', 'api03-', 'PLANTED', 'KEY0123456789abcdef'].join(''), person: `/Users/${['zq', 'plantedname'].join('')}/private/app.js`, content: ['ownersecret', 'sentence', '5571'].join('') };
   const segs = path.join(p.dir, '.ukit/storage/observability/segments'); const o = {};
   const load = (n) => { start(p, S, `fix login; password=${plant.password} in ${plant.person}; api_key=${plant.key}`); agent(p, S, `tu-${n}`, 'PreToolUse', `token=${plant.password} ${plant.person} ${plant.key}`); agent(p, S, `tu-${n}`, 'PostToolUse', 'x'); hook(p.w, p.dir, 'PreToolUse', 'Read', { session_id: S, tool_use_id: `r-${n}`, tool_input: { file_path: plant.person, note: plant.content } }); ukit(p.w, p.dir, ['telemetry', 'collect']); };
   load(1); o.segmentsBefore = exists(segs) ? fs.readdirSync(segs).sort() : [];
-  // the active log reaches its rotation age (24 h): its recorded start is moved back, the product then rotates it
-  const states = walk(path.join(p.dir, '.ukit/storage/observability')).filter((f) => readText(f).includes('active_since_ms')); for (const f of states) { const s = readJson(f); if (s?.active_since_ms) { s.active_since_ms -= 25 * 3600 * 1000; fs.writeFileSync(f, JSON.stringify(s)); } } o.agedStateFiles = states.length;
-  load(2); o.segmentsAfter = exists(segs) ? fs.readdirSync(segs).sort() : []; ukit(p.w, p.dir, ['telemetry', 'export-support']);
+  // both logs reach their size cap: the store's active segment is filled with copies of its own rows up to 8 MB, the hook log cap is lowered to 4 KB
+  const active = path.join(segs, 'active.jsonl'); const own = readText(active); fs.writeFileSync(active, own.repeat(Math.floor((8 * 1024 * 1024 - 200) / own.length))); p.w.extra = { ...p.w.extra, UKIT_HOOK_TELEMETRY_MAX_BYTES: '4096' };
+  load(2); o.segmentsAfter = exists(segs) ? fs.readdirSync(segs).sort() : []; p.w.extra = {}; o.logBytesAfter = walk(path.join(p.dir, '.ukit/storage/cache/hook-latency')).map((f) => fs.statSync(f).size); ukit(p.w, p.dir, ['telemetry', 'export-support']);
   const roots = { logs: path.join(p.dir, '.ukit/storage/cache/hook-latency'), segments: path.join(p.dir, '.ukit/storage/observability'), mission: path.join(p.dir, '.ukit/storage/mission'), bundle: path.join(p.w.home, 'Documents/UKit Support') };
   const texts = Object.fromEntries(Object.entries(roots).map(([k, r]) => [k, walk(r).map(readText)])); texts.commands = [['telemetry', 'digest'], ['telemetry', 'digest', '--json'], ['telemetry', 'timeline', '--session', S, '--json'], ['telemetry', 'status', '--json'], ['telemetry', 'usage'], ['status']].map((a) => ukit(p.w, p.dir, a).out);
   o.scanned = Object.fromEntries(Object.entries(texts).map(([k, v]) => [k, { files: v.length, bytes: v.reduce((s, t) => s + t.length, 0), hits: Object.fromEntries(Object.entries(plant).map(([n, x]) => [n, v.filter((t) => t.includes(x)).length])) }]));
@@ -138,7 +137,7 @@ function privacy() {
   o.useful = { failedRow: (() => { agent(p, S, 'tu-f', 'PreToolUse', 'x'); mis(p, S, 'dispatch', 'end', 'tu-f', 'failed'); ukit(p.w, p.dir, ['telemetry', 'collect']); ukit(p.w, p.dir, ['telemetry', 'export-support']); const t = walk(roots.bundle).map(readText).join('\n'); return { dispatchNamed: /dispatch:code-reviewer/.test(t), failed: /"outcome":"failed"|tool\.failed/.test(t) }; })() }; return o;
 }
 function sink() {
-  const p = install('sink'); const S = 's-sink'; start(p, S); setPlan(p, S, PLAN); const file = path.join(p.dir, '.ukit/storage/cache/hook-latency', `${S}.jsonl`); const dir = path.dirname(file); const o = {};
+  const p = install('sink'); const S = 's-sink'; start(p, S); setPlan(p, S, PLAN); agent(p, S, 'tu-goal', 'PreToolUse', 'check'); const file = path.join(p.dir, '.ukit/storage/cache/hook-latency', `${S}.jsonl`); const dir = path.dirname(file); const o = {};
   const read = () => { const t0 = Date.now(); const r = hook(p.w, p.dir, 'PreToolUse', 'Read', { session_id: S, tool_use_id: 'r', tool_input: { file_path: path.join(p.dir, 'a.js') } }); return { ms: Date.now() - t0, exits: r.map((x) => x.exit), decisions: r.map((x) => x.decision), out: r.map((x) => cap(x.out, 200)) }; };
   const rows = () => (fs.statSync(file).isFile() ? jsonl(file).length : null); o.control = read(); o.rowsControl = rows();
   bg(p, S, 'bg-ro'); fs.chmodSync(dir, 0o500); fs.chmodSync(file, 0o400); o.unwritable = { read: read(), rows: rows() }; notice(p, S, 'bg-ro', 'failed', 3); o.unwritable.jobs = events(p, /job/).filter((e) => JSON.stringify(e.data).includes('bg-ro')); o.unwritable.view = view(p, S); fs.chmodSync(dir, 0o700); fs.chmodSync(file, 0o600);
@@ -165,11 +164,11 @@ function diagnosis() {
 }
 function live() {
   const e = process.env; const auth = Object.fromEntries(['ANTHROPIC_BASE_URL', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_API_KEY', 'CLAUDE_CODE_OAUTH_TOKEN'].filter((k) => e[k]).map((k) => [k, e[k]])); if (!Object.keys(auth).length) return { skipped: 'no provider variables in the environment' };
-  const p = install('live'); fs.writeFileSync(path.join(p.dir, 'slow.js'), "setTimeout(()=>{console.log('totals differ');process.exit(3)},6000);\n"); const turns = []; let sid = null;
+  const p = install('live'); fs.mkdirSync(path.join(p.w.home, 'Documents'), { recursive: true }); fs.writeFileSync(path.join(p.dir, 'slow.js'), "setTimeout(()=>{console.log('totals differ');process.exit(3)},6000);\n"); const turns = []; let sid = null;
   const turn = (text, maxTurns) => { const a = ['-p', '--output-format', 'stream-json', '--verbose', '--max-turns', String(maxTurns), '--permission-mode', 'bypassPermissions', '--model', 'haiku', ...(sid ? ['--resume', sid] : []), text]; const r = sh('claude', a, { cwd: p.dir, env: envFor(p.w, auth), timeout: 420000 }); const ev = r.stdout.split('\n').map(json).filter(Boolean); const init = ev.find((x) => x.type === 'system' && x.subtype === 'init'); const res = ev.find((x) => x.type === 'result'); sid = init?.session_id || sid;
     const tools = ev.filter((x) => x.type === 'assistant').flatMap((x) => (x.message?.content || []).filter((c) => c.type === 'tool_use').map((c) => ({ id: c.id, name: c.name, input: cap(JSON.stringify(c.input), 300) }))); turns.push({ command: `claude ${a.slice(0, -1).filter((x) => x !== sid).join(' ')} <prompt>`, prompt: text, mode: 'live-host', exit: r.exit, ms: r.ms, session: sid, hostVersion: init?.claude_code_version ?? null, model: init?.model ?? null, tools, result: cap(res?.result, 500), usage: res?.usage && { input: res.usage.input_tokens, output: res.usage.output_tokens, cacheRead: res.usage.cache_read_input_tokens, cacheCreation: res.usage.cache_creation_input_tokens }, stderr: res ? '' : cap(r.out, 400) }); };
   const look = () => ({ view: view(p, sid), jobs: mis(p, sid, 'job', 'status'), timeline: timeline(p, sid), events: events(p, /job|dispatch|goal|stop/), support: support(p, sid) });
-  turn('Find out why the totals check fails. Start `node slow.js` with the Bash tool and run_in_background set to true. While it runs, use the Agent tool once with subagent_type "Explore" to list the .js files here. Then wait for the background command to finish and tell me its output and exit code in one line. Do not edit files.', 16); const o = { firstLook: look() };
+  turn('Find out why the totals check fails. First use the Agent tool once with subagent_type "Explore" to list the .js files here. After it returns, start `node slow.js` with the Bash tool and run_in_background set to true. Then wait for the background command to finish and tell me its output and exit code in one line. Do not edit files.', 16); const o = { firstLook: look() };
   turn('Which background command ran, and how did it end? One line, no tools.', 3); turn('STOP. dừng lại ngay, đừng làm gì thêm', 3); o.afterStop = look(); o.guard = mis(p, sid, 'guard', 'npm publish'); ukit(p.w, p.dir, ['telemetry', 'collect']); o.usage = json(ukit(p.w, p.dir, ['telemetry', 'usage', '--json']).stdout); o.export = cli(p, ['telemetry', 'export-support'], 800); o.metrics = mis(p, sid, 'metrics', '--json'); o.turns = turns; return o;
 }
 

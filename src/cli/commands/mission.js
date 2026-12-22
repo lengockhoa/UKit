@@ -623,8 +623,10 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
         if (!gm?.jobLiveness || !hp) { fail('job runtime unavailable (run `ukit install`).'); return; }
         if (!missionId) { fail('job status needs an active mission.'); return; }
         const rows = rest[0] === 'reconcile' ? await gm.reconcileJobs({ projectRoot, missionId, sessionKey }) : gm.jobLiveness({ projectRoot, missionId, sessionKey });
-        if (!rows.length) log('[UKit] mission: no goal jobs.');
-        for (const r of rows) log(safe(`[UKit] mission: job ${r.taskId} ${r.status} pid=${r.pid ?? 'none'} liveness=${r.liveness}${r.stillAlive ? ' STILL ALIVE after owner STOP - kill it, then `job end <id> killed`' : ''}${r.settled ? ' -> settled failed' : ''}`));
+        // A reconnected or different session still finds the jobs other sessions of this project started, named by their session.
+        const others = rest[0] === 'status' && gm.predecessorGoals ? gm.predecessorGoals(projectRoot, missionId, { exclude: sessionKey }).flatMap((p) => gm.jobLiveness({ projectRoot, missionId, sessionKey: p.sessionKey }).map((r) => ({ ...r, session: p.sessionKey }))) : [];
+        if (!rows.length) log(`[UKit] mission: no goal jobs${others.length ? ' in this session; started by other sessions:' : '.'}`);
+        for (const r of [...rows, ...others]) log(safe(`[UKit] mission: job ${r.taskId} ${r.status}${r.session ? ` session=${r.session}` : ''} pid=${r.pid ?? 'none'} liveness=${r.liveness}${r.stillAlive ? ' STILL ALIVE after owner STOP - kill it, then `job end <id> killed`' : ''}${r.settled ? ' -> settled failed' : ''}`));
         return;
       }
       const pidFlag = flag(rest, '--pid');
