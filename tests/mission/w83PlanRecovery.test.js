@@ -82,7 +82,7 @@ describe('durable task identity: exact recovery conditions', () => {
     expect(pick(readPlan(c.projectRoot, c.missionId))).toEqual(pick(warm));
     fs.writeFileSync(file, JSON.stringify({ v: 1, seq: 1, anchorId: 'x', state: { milestones: [], jobs: [] } }));
     expect(pick(readPlan(c.projectRoot, c.missionId))).toEqual(pick(warm));
-    expect(JSON.parse(fs.readFileSync(file, 'utf8')).v).toBe(2);
+    expect(JSON.parse(fs.readFileSync(file, 'utf8')).v).toBe(3);
   });
 
   // V5-08 #53

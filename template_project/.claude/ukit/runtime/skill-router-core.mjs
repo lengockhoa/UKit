@@ -387,7 +387,7 @@ function planRequiredEvidence(plan, routeSummary = {}) {
     try {
       const mod = await import(pathToFileURL(routeCatalogPath).href);
       const base = Array.isArray(mod.ROUTE_CATALOG) ? mod.ROUTE_CATALOG : [];
-      // User-authored skills that declare frontmatter `triggers:` are routable (opt-in, bounded read budget).
+      // User-authored skills are routable by their frontmatter `triggers:`, else by their own name or a file they cover.
       const custom = typeof mod.loadCustomSkillEntries === 'function'
         ? await mod.loadCustomSkillEntries(projectRoot, base.map((entry) => entry.id)).catch(() => [])
         : [];

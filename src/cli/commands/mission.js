@@ -376,6 +376,20 @@ export async function runMission(opts = {}) {
   }
 }
 
+// `verify all` credits only the calling session's own requirements. The caller is the named session, else the CLI's
+// default key and/or the host session id Claude Code exports; when both have prompts here, only work foreign to both is
+// left out. Unknown caller: nothing is foreign (previous behaviour).
+async function foreignReqs({ projectRoot, missionId, sessionKey, explicit, graphMod }) {
+  try {
+    const [cm, jm] = [await load(projectRoot, 'classify.mjs'), await load(projectRoot, 'journal.mjs')];
+    const prompts = jm.listPrompts(projectRoot, missionId, { origin: 'user' });
+    const { reqs } = (await graphMod.loadGraph({ projectRoot, missionId })).state;
+    const keys = [sessionKey, ...(explicit ? [] : [process.env.CLAUDE_CODE_SESSION_ID])].filter(Boolean);
+    const scopes = keys.map((k) => cm.otherSessionReqs({ prompts, reqs, sid: String(k).replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 80) })).filter((s) => s.ownPrompts.length);
+    return scopes.length ? new Set([...scopes[0].foreign].filter((id) => scopes.every((s) => s.foreign.has(id)))) : new Set();
+  } catch { return new Set(); }
+}
+
 // `--session <key>` addresses another session's goal/mission (default: the Codex session).
 function splitSessionArg(rawArgv, defaultKey) {
   let argv = rawArgv; let sessionKey = defaultKey;
@@ -800,6 +814,8 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
       if (!KINDS.includes(kind)) { fail(`unknown evidence kind ${kind} (expected ${KINDS.join('|')}).`); return; }
       if (runIt && kind !== 'test') { fail('--run only applies to kind test (it executes <ref> and records its exit code).'); return; }
       if (!missionId) { fail('verify needs an active mission (nothing captured yet).'); return; }
+      const foreign = target === 'all' ? await foreignReqs({ projectRoot, missionId, sessionKey, explicit: rawArgv.includes('--session'), graphMod }) : new Set();
+      const mine = (a) => !foreign.has(a.reqId);
       const ctl = await load(projectRoot, 'controller.mjs');
       const gate = ctl ? await ctl.guardController({ projectRoot, missionId, sessionKey }) : { ok: true };
       if (!gate.ok) { fail(`refused (${gate.reason}): another session holds the controller lease for this mission; only the controller may record evidence.`); return; }
@@ -840,7 +856,7 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
             const evRun = evMod;
             const g0 = await graphMod.loadGraph({ projectRoot, missionId });
             const st0 = g0.state;
-            const ids = target === 'all' ? Object.keys(st0.acs) : st0.acs[target] ? [target] : [...(st0.tasks[target]?.acIds || [])];
+            const ids = target === 'all' ? Object.values(st0.acs).filter(mine).map((a) => a.id) : st0.acs[target] ? [target] : [...(st0.tasks[target]?.acIds || [])];
             await store.appendEvent(projectRoot, missionId, {
               kind: 'verify.run', dedupeKey: `verify.run:${Date.now()}:${run.sha}:${Math.random()}`, sessionKey,
               data: {
@@ -870,7 +886,7 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
           runBound = { exitCode: 0, via: proof.source, ts: Date.now() };
         }
       }
-      let ok = []; let refused = []; let unknown = false;
+      let ok = []; let refused = []; let unknown = false; let left = 0;
       // V5-10: `all` also re-targets verified ACs whose every evidence record went stale (changed file/candidate or older
       // task revision), so re-verification after a corrective change records fresh proof instead of being skipped.
       // candidateOf shells out to git (2 spawns, 700ms cap each) — resolve it lazily: only the `all` path's
@@ -887,7 +903,10 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
         const st = g.state;
         let ids;
         ok = []; refused = []; unknown = false;
-        if (target === 'all') ids = Object.values(st.acs).filter((a) => a.status !== 'verified' || staleAc(a, st)).map((a) => a.id);
+        if (target === 'all') {
+          const due = Object.values(st.acs).filter((a) => a.status !== 'verified' || staleAc(a, st));
+          ids = due.filter(mine).map((a) => a.id); left = due.length - ids.length;
+        }
         else if (st.acs[target]) ids = [target];
         else if (st.tasks[target]) ids = [...(st.tasks[target].acIds || [])];
         else { unknown = true; return false; }
@@ -903,6 +922,7 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
         return true;
       }, { shouldPersist: (v) => v });
       if (unknown) { fail(`unknown target ${target} (expected AC-n, T-n or all).`); return; }
+      if (left) log(`[UKit] mission: ${left} acceptance criterion(s) belong to another session's request and were left to it (name one, \`verify AC-n ...\`, if this evidence really covers it).`);
       if (m.value === false) { log('[UKit] mission: nothing to verify.'); return; }
       const r = m.persisted || { ok: true };
       if (!r?.ok) { fail(`evidence not persisted: ${String(r?.error || 'unknown error').slice(0, 120)}`); return; }

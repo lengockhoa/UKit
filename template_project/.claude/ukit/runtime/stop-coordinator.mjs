@@ -3294,24 +3294,6 @@ export async function evaluatePlanGate({ merged, projectRoot, missionId, store, 
   };
 }
 
-const CONTINUES_EARLIER_WORK = /^(?:please |hay |ok(?:ay)? |vay )*(?:continue|resume|carry on|keep going|go on|pick up|finish the (?:rest|remaining)|tiep tuc|lam tiep|lam not|chay tiep)(?![a-z0-9])/;
-
-/**
- * Two sessions may share one project mission. Requirements another session's owner prompt asked for are that session's
- * work: they must not be pushed into this session's stop. A session with no prompt of its own, or whose owner asked it
- * to continue the earlier work, still sees the whole mission.
- * @returns {{ foreign: Set<string>, ownPrompts: object[] }}
- */
-function otherSessionReqs({ prompts, reqs, sid, foldIntent }) {
-  const keyOf = (p) => String(p.sessionKey ?? '').replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 80);
-  const ownPrompts = prompts.filter((p) => keyOf(p) === sid);
-  if (!ownPrompts.length || ownPrompts.some((p) => CONTINUES_EARLIER_WORK.test(foldIntent(String(p.text || '')).trim()))) return { foreign: new Set(), ownPrompts };
-  const own = new Set(ownPrompts.map((p) => p.promptId));
-  const others = new Set(prompts.filter((p) => p.sessionKey && !own.has(p.promptId)).map((p) => p.promptId));
-  const askedBy = (r) => [r.promptId, ...(r.revisions || []).map((v) => v.promptId)].filter(Boolean);
-  return { foreign: new Set(Object.values(reqs).filter((r) => { const by = askedBy(r); return by.length > 0 && by.every((id) => others.has(id)); }).map((r) => r.id)), ownPrompts };
-}
-
 /**
  * @param {object} merged coordinated decision (after pretool reconciliation)
  * @returns {Promise<object>} merged, possibly converted to a bounded mission-continuation block; never throws
@@ -3352,7 +3334,7 @@ export async function evaluateMissionGate({ merged, projectRoot, payload = {}, o
     try {
       const prompts = (await import('./mission/journal.mjs')).listPrompts(projectRoot, mid, { origin: 'user' });
       const cm = await import('./mission/classify.mjs');
-      const scope = otherSessionReqs({ prompts, reqs: g.state.reqs, sid, foldIntent: cm.foldIntent });
+      const scope = cm.otherSessionReqs({ prompts, reqs: g.state.reqs, sid });
       foreign = scope.foreign;
       const lastUser = (scope.ownPrompts.length ? scope.ownPrompts : prompts).slice(-1)[0];
       if (lastUser?.text) {

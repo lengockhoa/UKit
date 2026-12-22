@@ -169,7 +169,7 @@ describe('upgrade with unfinished work', () => {
     expect(st.mutations).toEqual([expect.objectContaining({ id: 'tag-1', action: 'git tag v1.0.0', head: 'h1', status: 'unknown' })]);
     expect(goalStatus(c.projectRoot, c.missionId, c.sessionKey)).toMatchObject({ goalId, dispatches: [{ toolUseId: 'w1', taskId: a.task, status: 'running' }] });
     expect(fs.readFileSync(eventsFile(c), 'utf8')).toBe(before); // old state preserved byte for byte
-    expect(JSON.parse(fs.readFileSync(_planFoldFile(c.projectRoot, c.missionId), 'utf8')).v).toBe(2);
+    expect(JSON.parse(fs.readFileSync(_planFoldFile(c.projectRoot, c.missionId), 'utf8')).v).toBe(3);
   });
 
   // V5-08 #204

@@ -104,7 +104,10 @@ export async function closureCheck({ projectRoot, missionId, sessionKey = 'codex
     // Per-file invalidation: an AC whose evidence covers a file that changed since is not verified.
     const staleAcs = new Map();
     for (const ac of Object.values(g.state.acs)) {
-      const evs = ac.evidence || [];
+      // An unbound receipt never keeps an AC fresh once a record with provenance exists beside it.
+      const proven = (ac.evidence || []).filter((e) => e.kind !== 'receipt' || receiptBound(e));
+      const evs = proven.length ? proven : ac.evidence || [];
+      const why = () => [...new Set((ac.evidence || []).map((e) => evidenceStale(projectRoot, e, curCand)?.reason).filter(Boolean))].join(',') || undefined;
       if (ac.status !== 'verified' || !evs.length) continue;
       const verdicts = evs.map((e) => evidenceStale(projectRoot, e, curCand));
       // Evidence minted for an older revision of the task (steering bumped it since) no longer counts.
@@ -115,7 +118,7 @@ export async function closureCheck({ projectRoot, missionId, sessionKey = 'codex
         (rep.recovery ||= []).push({ id: ac.reqId || t?.reqIds?.[0], taskId: ac.taskId, provenRevision: Math.max(...evs.map((e) => e.taskRevision)), currentRevision: rev, steeredBy: t?.revisedBy || null });
         continue;
       }
-      if (verdicts.every(Boolean)) staleAcs.set(ac.id, { files: [...new Set(verdicts.flatMap((v) => v.files))], reason: [...new Set(verdicts.map((v) => v.reason).filter(Boolean))].join(',') || undefined });
+      if (verdicts.every(Boolean)) staleAcs.set(ac.id, { files: [...new Set(verdicts.flatMap((v) => v.files))], reason: why() });
       else if (evs.every((e) => !e.files?.length)) (rep.candidateUnbound ||= []).push(ac.id);
     }
     const missing = new Set(g.isComplete().missing);

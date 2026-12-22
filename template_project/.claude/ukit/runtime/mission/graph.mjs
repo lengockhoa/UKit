@@ -282,8 +282,15 @@ export function createGraph(snap) {
           // (`--run`, exit 0) is fresh proof for the current candidate/revision and is recorded below.
           const curRev = taskRevision(s.tasks[ac.taskId]);
           const live = same.some((e) => !(Number.isInteger(e.taskRevision) && e.taskRevision < curRev) && !(root && evidenceStale(root, e)));
-          if (ac.status === 'verified' && live) return true;
-          if (evidence.runBound?.via !== 'run' || evidence.runBound.exitCode !== 0) return reject('replayed-stale-evidence');
+          // The closure audit asks for an unbound receipt to be bound (--files, --job, a recorded run) and verified
+          // again: a replay that adds such a binding is new provenance and is recorded, never dropped as a duplicate.
+          const binds = evidence.kind === 'receipt' && live && Boolean(
+            (evidence.files?.length && !same.some((e) => e.files?.length))
+            || (origin.jobId && !same.some((e) => e.jobId === origin.jobId))
+            || (origin.worktree && !same.some((e) => e.worktree === origin.worktree))
+            || (evidence.runBound?.exitCode === 0 && !same.some((e) => e.runBound)));
+          if (ac.status === 'verified' && live && !binds) return true;
+          if (!binds && (evidence.runBound?.via !== 'run' || evidence.runBound.exitCode !== 0)) return reject('replayed-stale-evidence');
         }
         const mid = evidence.missionId || g.missionId || null;
         const bound = evidence.files && root ? bindFiles(root, evidence.files) : null;
