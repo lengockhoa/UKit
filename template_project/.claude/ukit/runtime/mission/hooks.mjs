@@ -142,7 +142,8 @@ export async function captureStep({ projectRoot, payload, config } = {}) {
     if (!text.trim()) return '';
     // omp opens a session for each worker: its first prompt is the Director's brief, not an owner request (it would add
     // requirements and could lift an owner STOP). The dispatch record already holds it.
-    if ([true, 'true'].includes(payload?.ukit_subagent_session)) return '';
+    // Claude Code marks a hook call made inside a worker with agent_id.
+    if ([true, 'true'].includes(payload?.ukit_subagent_session) || payload?.agent_id) return '';
     const sessionKey = sessionKeyOf(payload);
     const engine = ['omp', 'codex'].includes(payload?.ukit_harness) ? payload.ukit_harness : 'claude';
     const system = payload?.ukit_prompt_origin === 'system' || SYSTEM_PROMPT_RE.test(text);
