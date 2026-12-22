@@ -407,7 +407,10 @@
     "r393": "test:tests/index/uve/uveAdversarial.test.js#the calibration record and the gate are never written through a link out of the project",
     "r394": "test:tests/index/uve/uveAdversarial.test.js#UVE-P2:L467 a link planted at gate.json is replaced, the file it points at is untouched, and a real directory still works",
     "r395": "test:tests/index/uve/uveAdversarial.test.js#binary whose bytes do not match the manifest sha256 is refused",
-    "r396": "doc:docs/release/uve-threat-model.md"
+    "r396": "doc:docs/release/uve-threat-model.md",
+    "r397": "test:tests/trace/b48/l2-outdated-tests.test.js#UVE-P2:L458 each outdated expectation is named with its successor: the old one is gone from the test, the new one is in it",
+    "r398": "test:tests/trace/b48/l2-outdated-tests.test.js#UVE-P2:L458 the record holds every such edit git knows, and each behaviour change came with a change of shipped code",
+    "r399": "doc:docs/release/evidence/v5-b48-l2-outdated-tests.json"
   },
   "requirements": [
     {"id":"L001","textSha":"260a98bfd8226521","status":"partial","evidence":["r1"],"gap":"Theme-level UVE coverage only; no line-specific proof recorded for this entry."},
@@ -867,7 +870,7 @@
     {"id":"L455","textSha":"7b40c527b0f4c6da","status":"done","evidence":["r330","r1"],"gap":""},
     {"id":"L456","textSha":"355e3cc6770a5bec","status":"done","evidence":["r352","r1"],"gap":""},
     {"id":"L457","textSha":"4cd776bb17ee8347","status":"done","evidence":["r353","r1"],"gap":""},
-    {"id":"L458","textSha":"34b753cb75d45f38","status":"partial","evidence":["r1"],"gap":"No list of tests whose asserted behaviour has legitimately changed was produced; only deletions were recorded and checked."},
+    {"id":"L458","textSha":"34b753cb75d45f38","status":"done","evidence":["r397","r398","r399","r1"],"gap":""},
     {"id":"L459","textSha":"feee22aae1827574","status":"partial","evidence":["r1"],"gap":"No caller migration from an older engine to this one was recorded with a parity result; needs that record or the removal of uve-worker-protocol.mjs with its callers in tests."},
     {"id":"L460","textSha":"88ed653cb8c1b766","status":"partial","evidence":["r1"],"gap":"No caller migration from an older engine to this one was recorded with a parity result; needs that record or the removal of uve-worker-protocol.mjs with its callers in tests."},
     {"id":"L461","textSha":"849fbefef213b19e","status":"partial","evidence":["r1"],"gap":"uve-worker-protocol.mjs still ships although no shipped code reaches it (only tests import it, and rows L602-L611 cite it); needs a decision to use it or to remove it together with those tests."},
