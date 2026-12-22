@@ -40,6 +40,7 @@ describe('UVE part 2: inputs nobody announced', () => {
     p.git('commit', '-qam', 'new cap');
     R.second = (await p.cli(['run', '--changed'])).json;
     await p.edit('src/total.js', 'export const total = (r) => r * 2;\n');
+    R.backPlan = await plan();
     R.back = (await p.cli(['run', '--changed'])).json;
     await p.restore('src/total.js');
     await p.cli(['run', '--changed']);
@@ -48,6 +49,7 @@ describe('UVE part 2: inputs nobody announced', () => {
     R.shell = await plan();
     p.git('checkout', '--', 'src/label.js');
     p.write('src/table.js', "import t from '../data/shared.json';\nimport { label } from './label.js';\nexport const n = t.n + label.length;\n"); p.git('commit', '-qam', 'pulled');
+    R.verified = (await p.cli(['run', '--changed'])).json; // verified, and still not indexed
     p.write('src/label.js', "export const label = 'x'; // after the pull\n");
     R.pulled = await plan();
   }, 400_000);
@@ -68,8 +70,8 @@ describe('UVE part 2: inputs nobody announced', () => {
   });
   it('a pass recorded with older data is not reused when only the source returns to its older state', () => {
     expect(R.second.verdict).toBe('PASS');
-    expect(status(R.back.plan, 'limit-scenario')).not.toBe('cached');
-    expect(R.back.plan.files['tests/opaque-scenario.test.js'].reasons.join()).toContain('not cacheable: tests/opaque-scenario.test.js uses "node:fs"');
+    expect(status(R.backPlan, 'limit-scenario')).toBe('required');
+    expect(R.backPlan.files['tests/opaque-scenario.test.js'].reasons.join()).toContain('not cacheable: tests/opaque-scenario.test.js uses "node:fs"');
     expect(R.back.failedIds.join()).toContain('limit-scenario');
     expect(R.back.failedIds.join()).toContain('opaque-scenario');
   });
@@ -78,6 +80,7 @@ describe('UVE part 2: inputs nobody announced', () => {
     expect(required(R.shell).sort()).toEqual(['tests/computed-scenario.test.js', 'tests/label-scenario.test.js', 'tests/opaque-scenario.test.js']);
   });
   it('an import that arrived in a commit nobody indexed still leads to its test', () => {
+    expect(R.verified.verdict).toBe('PASS');
     expect(required(R.pulled)).toEqual(expect.arrayContaining(['tests/label-scenario.test.js', 'tests/table-scenario.test.js']));
     expect(R.pulled.files['tests/table-scenario.test.js'].reasons.join()).toMatch(/label\.js|table\.js/);
   });
