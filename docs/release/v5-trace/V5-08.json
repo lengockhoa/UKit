@@ -458,7 +458,7 @@
     "r443": "test:tests/trace/b47/lane6-measure-sinks-b.test.js#it(rowTitle('V5-08:379'",
     "r444": "test:tests/trace/b47/lane6-measure-sinks-b.test.js#it(rowTitle('V5-08:389'",
     "r445": "test:tests/trace/b47/lane6-measure-sinks-b.test.js#it(rowTitle('V5-08:412'",
-    "r446": "test:tests/trace/b48/l7-delivery-scope.test.js#V5-08:462"
+    "r446": "test:tests/trace/b48/l7-delivery-scope.test.js#:462 while related rows are open the slice carries its candidate and its own accepted proof into the release"
   },
   "requirements": [
     {"id":"001","textSha":"ed0033fa3edf5dc6","status":"partial","evidence":["r1","r426","r424"],"gap":"Strict re-audit (b48) reopened: Through an installed project, interrupt a dispatched task and drive the shipped pre-compact and session-start hooks, then show the same task and goal continue to completion."},

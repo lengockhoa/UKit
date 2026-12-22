@@ -330,7 +330,7 @@
     "r315": "test:tests/trace/b37/lane6-post-publish.test.js#[V5-06:462] Carry current candidate and proof forward to the v5 release when related required work is still being integrated. — driven: the same real determination record, the V5-06 slice carried forward with the shipped reason, its own :461 evidence item + driving test, the flip-time regeneration gate, and the registry at or above the recorded channel",
     "r316": "test:tests/trace/b44/lane1-evidence-b.test.js#it(rowTitle('V5-06:021'",
     "r317": "doc:docs/release/evidence/v5-batch44-closures.json",
-    "r318": "test:tests/trace/b48/l7-delivery-scope.test.js#V5-06:462"
+    "r318": "test:tests/trace/b48/l7-delivery-scope.test.js#:462 while related rows are open the slice carries its candidate and its own accepted proof into the release"
   },
   "requirements": [
     {"id":"001","textSha":"7c1cd5ff5f0dc2b2","status":"partial","evidence":["r224"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},

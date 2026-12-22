@@ -319,7 +319,7 @@
     "r305": "test:tests/trace/b44/lane1-evidence-a.test.js#it(rowTitle('V5-20:041'",
     "r306": "doc:docs/release/evidence/v5-batch44-closures.json",
     "r307": "test:tests/trace/b44/lane1-evidence-a.test.js#it(rowTitle('V5-20:098'",
-    "r308": "test:tests/trace/b48/l7-delivery-scope.test.js#V5-20:462"
+    "r308": "test:tests/trace/b48/l7-delivery-scope.test.js#:462 while related rows are open the slice carries its candidate and its own accepted proof into the release"
   },
   "requirements": [
     {"id":"001","textSha":"a3e7c593e41acc76","status":"partial","evidence":["r1","r250"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},

@@ -436,7 +436,7 @@
     "r421": "test:tests/trace/b47/lane8-diagnosis-states-b.test.js#it(rowTitle('V5-19:400'",
     "r422": "test:tests/trace/b47/lane8-diagnosis-states-b.test.js#it(rowTitle('V5-19:401'",
     "r423": "test:tests/trace/b47/lane8-diagnosis-states-b.test.js#it(rowTitle('V5-19:402'",
-    "r424": "test:tests/trace/b48/l7-delivery-scope.test.js#V5-19:461"
+    "r424": "test:tests/trace/b48/l7-delivery-scope.test.js#:461 the published slice is still part of the open integration because its own rows are open"
   },
   "requirements": [
     {"id":"001","textSha":"dfbe694e2947e75e","status":"partial","evidence":["r173"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},

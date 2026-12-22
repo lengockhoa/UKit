@@ -361,7 +361,7 @@
     "r346": "test:tests/trace/b37/lane3-director-v505.test.js#V5-05:224 — \"Reuse valid evidence from supported host probes and final consumer checks.\" (evidence reuse)",
     "r347": "test:tests/trace/b37/lane3-director-v505.test.js#V5-05:229 — \"Treat mismatched source identity or candidate scope at final source-to-runtime and performance comparison as a condition to reconcile before using the result.\" (identity reconcile gate)",
     "r348": "test:tests/trace/b37/lane6-post-publish.test.js#[V5-05:462] Carry current candidate and proof forward to the v5 release when related required work is still being integrated. — driven: the delivery-scope determination generated against the REAL publish record (version + candidate), the V5-05 slice carried forward with the shipped reason, its own :461 evidence item + driving test, the flip-time regeneration gate, and the registry at or above the recorded channel",
-    "r349": "test:tests/trace/b48/l7-delivery-scope.test.js#V5-05:462"
+    "r349": "test:tests/trace/b48/l7-delivery-scope.test.js#:462 while related rows are open the slice carries its candidate and its own accepted proof into the release"
   },
   "requirements": [
     {"id":"001","textSha":"8bd0e15888cd240b","status":"partial","evidence":["r268"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},

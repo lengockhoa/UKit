@@ -441,8 +441,8 @@
     "r426": "test:tests/trace/b46/lane6-profile-baseline-b.test.js#it(rowTitle('V5-18:161'",
     "r427": "doc:docs/release/evidence/v5-batch46-closures.json",
     "r428": "test:tests/trace/b46/lane6-profile-baseline-b.test.js#it(rowTitle('V5-18:164'",
-    "r429": "test:tests/trace/b48/l7-delivery-scope.test.js#V5-18:461",
-    "r430": "test:tests/trace/b48/l7-delivery-scope.test.js#V5-18:462"
+    "r429": "test:tests/trace/b48/l7-delivery-scope.test.js#:461 the published slice is still part of the open integration because its own rows are open",
+    "r430": "test:tests/trace/b48/l7-delivery-scope.test.js#:462 while related rows are open the slice carries its candidate and its own accepted proof into the release"
   },
   "requirements": [
     {"id":"001","textSha":"d48b37e40cc665ff","status":"partial","evidence":["r213"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},

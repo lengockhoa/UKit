@@ -508,8 +508,8 @@
     "r493": "test:tests/trace/b39/lane7-measured-parity.test.js#it(title('405'",
     "r494": "doc:docs/release/evidence/v5-batch39-recycle-V5-12-405-406.json",
     "r495": "test:tests/trace/b39/lane7-measured-parity.test.js#it(title('406'",
-    "r496": "test:tests/trace/b48/l7-delivery-scope.test.js#V5-12:461",
-    "r497": "test:tests/trace/b48/l7-delivery-scope.test.js#V5-12:462"
+    "r496": "test:tests/trace/b48/l7-delivery-scope.test.js#:461 the published slice is still part of the open integration because its own rows are open",
+    "r497": "test:tests/trace/b48/l7-delivery-scope.test.js#:462 while related rows are open the slice carries its candidate and its own accepted proof into the release"
   },
   "requirements": [
     {"id":"001","textSha":"17739bda0cc7358e","status":"partial","evidence":["r282"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},

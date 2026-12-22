@@ -483,8 +483,8 @@
     "r468": "test:tests/trace/b48/l7-installed-owner.test.js#V5-14:099",
     "r469": "test:tests/trace/b48/l7-installed-owner.test.js#V5-14:170",
     "r470": "test:tests/trace/b48/l7-installed-owner.test.js#V5-14:291",
-    "r471": "test:tests/trace/b48/l7-delivery-scope.test.js#V5-14:461",
-    "r472": "test:tests/trace/b48/l7-delivery-scope.test.js#V5-14:462"
+    "r471": "test:tests/trace/b48/l7-delivery-scope.test.js#:461 the published slice is still part of the open integration because its own rows are open",
+    "r472": "test:tests/trace/b48/l7-delivery-scope.test.js#:462 while related rows are open the slice carries its candidate and its own accepted proof into the release"
   },
   "requirements": [
     {"id":"001","textSha":"3730260bc45e0cb7","status":"partial","evidence":["r276"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},

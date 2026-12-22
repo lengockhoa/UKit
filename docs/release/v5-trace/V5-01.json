@@ -505,8 +505,8 @@
     "r490": "test:tests/trace/b47/lane5-intake-baseline-a.test.js#it(rowTitle('V5-01:201'",
     "r491": "test:tests/trace/b47/lane5-intake-baseline-a.test.js#it(rowTitle('V5-01:221'",
     "r492": "test:tests/trace/b47/lane5-occupancy-measure-b.test.js#it(rowTitle('V5-01:260'",
-    "r493": "test:tests/trace/b48/l7-delivery-scope.test.js#V5-01:461",
-    "r494": "test:tests/trace/b48/l7-delivery-scope.test.js#V5-01:462"
+    "r493": "test:tests/trace/b48/l7-delivery-scope.test.js#:461 the published slice is still part of the open integration because its own rows are open",
+    "r494": "test:tests/trace/b48/l7-delivery-scope.test.js#:462 while related rows are open the slice carries its candidate and its own accepted proof into the release"
   },
   "requirements": [
     {"id":"001","textSha":"55c5d8b5d8842734","status":"partial","evidence":["r1","r2","r386","r381"],"gap":"Strict re-audit (b48) reopened: Submit a complete multi-requirement owner master through installed /ukit:sol-review and show every requirement admitted verbatim to the mission ledger before work starts."},
