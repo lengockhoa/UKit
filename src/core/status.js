@@ -309,7 +309,7 @@ function formatProjectImportantWiring(pi) {
 // One line in the ordinary report, only when a preset needs attention: a duplicate name leaves two files competing for
 // one preset, so the files are named and the owner can choose which one stays.
 function formatPresetProblems(pr, files = {}) {
-  if (!pr) return [];
+  if (!pr || pr.missing.length === pr.expected) return []; // no preset files at all: an install without them, not a fault
   const bad = [...pr.missing.map((m) => `missing ${m}`), ...pr.invalid.map((m) => `invalid ${m}`), ...pr.duplicates.map((m) => `duplicate ${m}${files[m] ? ` (${files[m].join(', ')})` : ''}`)];
   return bad.length ? [`${padLabel('Presets')} ${pr.valid}/${pr.expected} valid; ${bad.join('; ')}`] : [];
 }
