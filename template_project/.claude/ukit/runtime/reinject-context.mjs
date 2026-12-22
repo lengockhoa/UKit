@@ -37,7 +37,7 @@ try {
 }
 import { resolveRecordFreshness } from './memory-freshness.mjs';
 import { resolveMemoryStage } from './memory-flags.mjs';
-import { recallForHook, renderMarkdownDoc } from './memory-recall.mjs';
+import { recallForHook, redactRecallDocs, renderMarkdownDoc } from './memory-recall.mjs';
 import { withValidity, staleSuffix } from './memory-validity.mjs';
 // Hook-context self-deadline (2.4.1 orphan-leak class): the reinject-context hook passes
 // UKIT_HOOK_DEADLINE_MS so a wedged read can never orphan this process past the hook
@@ -1308,7 +1308,9 @@ async function buildPreviousContextLines(projectRoot, state, config) {
   }
 
   const binding = await resolveProjectBinding(projectRoot);
-  const items = await listMemoryItems(projectRoot, { config, projectId: binding.projectId });
+  const items = await redactRecallDocs(
+    await listMemoryItems(projectRoot, { config, projectId: binding.projectId }), config,
+  );
   // v2/legacy dedup (M01-05): drop a record whose logical twin
   // (meta.legacyId → session:<id>, project_id → project:<id>) exists.
   const legacyIds = new Set(

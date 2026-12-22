@@ -42,7 +42,7 @@ import {
 } from '../runtime/memory-policy.mjs';
 import { resolveRecordFreshness } from '../runtime/memory-freshness.mjs';
 import { resolveMemoryStage } from '../runtime/memory-flags.mjs';
-import { recallForHook, renderMarkdownDoc } from '../runtime/memory-recall.mjs';
+import { recallForHook, redactRecallDocs, renderMarkdownDoc } from '../runtime/memory-recall.mjs';
 import { withValidity, staleSuffix } from '../runtime/memory-validity.mjs';
 import {
   ROUTE_VERSION,
@@ -7521,7 +7521,9 @@ async function buildPreviousContextSnapshot({ rootDir = process.cwd(), routingCo
       ...(rawConfig?.memoryV2 && typeof rawConfig.memoryV2 === 'object' ? rawConfig.memoryV2 : {}),
     },
   };
-  const items = await listMemoryItems(rootDir, { config: memoryConfig, projectId: binding.projectId });
+  const items = await redactRecallDocs(
+    await listMemoryItems(rootDir, { config: memoryConfig, projectId: binding.projectId }), memoryConfig,
+  );
   // v2/legacy dedup: collect the legacy-lane ids first, then drop any record
   // whose logical twin (meta.legacyId → session:<id>, project_id →
   // project:<id>) is present — the legacy item carries the richer summary.

@@ -1695,7 +1695,7 @@ function planRequiredEvidence(plan, routeSummary = {}) {
     }
 
     const projectId = await detectProjectId(projectRoot);
-    const items = await listMemoryItems(projectRoot);
+    const items = await engine.redactRecallDocs(await listMemoryItems(projectRoot), config);
     const identity = await policyMirror.resolveProjectIdentityMirror(projectRoot).catch(() => null);
     const memoryConfig = {
       ...config,
@@ -1736,7 +1736,8 @@ function planRequiredEvidence(plan, routeSummary = {}) {
         includeUser: false,
         now,
       };
-      const records = typeof doc?.schemaVersion === 'number' && doc.schemaVersion <= 2 && Array.isArray(doc.records) ? doc.records : [];
+      const records = typeof doc?.schemaVersion === 'number' && doc.schemaVersion <= 2 && Array.isArray(doc.records)
+        ? await engine.redactRecallDocs(doc.records, memoryConfig) : [];
       for (const record of records) {
         if (!record || typeof record !== 'object' || record.status !== 'active') continue;
         if (off && !(record.created_by === 'migration' && typeof record.provenance === 'string' && record.provenance.startsWith('legacy:'))) continue;

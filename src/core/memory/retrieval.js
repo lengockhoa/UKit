@@ -12,7 +12,7 @@ import { POLICY_VERSION, eligible, resolveEffectiveScope } from './policy.js';
 import { loadRuntimeConfig } from '../runtimeConfig.js';
 import { resolveMemoryStage, appendRolloutReceipt, latencyBandForMs } from './memoryFlags.js';
 import { buildMemoryHit, rankHitsDetailed } from './memoryHit.js';
-import { loadMarkdownDocs, normalizeMemorySources, renderMarkdownDoc } from './recallEngine.js';
+import { loadMarkdownDocs, normalizeMemorySources, redactRecallDocs, renderMarkdownDoc } from './recallEngine.js';
 import { loadTopicDocs, topicsRecallEnabled } from './topicPages.js';
 import { loadBm25Cache } from './bm25Cache.js';
 import { applyRecallLanes } from './recallLanes.js';
@@ -244,7 +244,9 @@ async function queryV2Records(projectRoot, { projectId, homeDir } = {}) {
   const indexStage = config
     ? resolveMemoryStage(config, 'index', { projectId })
     : 'default';
-  return { state, records, policy, generation: generation ?? 0, indexStage, config };
+  // Reads only: a secret stored before the write guard (or edited in by hand) is masked in every result.
+  const safeRecords = await redactRecallDocs(records, config);
+  return { state, records: safeRecords, policy, generation: generation ?? 0, indexStage, config };
 }
 
 // 'missing'|'empty' → legacy compat lane; every other state keeps the v2 lane
@@ -354,7 +356,7 @@ export async function search(query, scope = 'all', limit = 10, { projectRoot, pr
   // Markdown source (docs/MEMORY.md bullets by default): read-only documents,
   // never copied into records.json. Missing file => no documents, no error.
   const markdownDocs = scope === 'all' || scope === 'project' || scope === 'repo'
-    ? await loadMarkdownDocs(projectRoot, normalizeMemorySources(config)).catch(() => [])
+    ? await loadMarkdownDocs(projectRoot, normalizeMemorySources(config), { config }).catch(() => [])
     : [];
   // 3.5.5 topic pages: recall documents of their own kind, only when enabled
   // (memory.topics.recall / UKIT_MEMORY_TOPICS); a stale page carries validity.
@@ -386,7 +388,7 @@ export async function search(query, scope = 'all', limit = 10, { projectRoot, pr
     return results;
   }
 
-  const items = await listMemoryItems(projectRoot, { homeDir });
+  const items = await redactRecallDocs(await listMemoryItems(projectRoot, { homeDir }), config);
   // Distinct tokens: a repeated query word must not multiply a legacy item's score.
   const queryTokens = [...new Set(tokenize(query))];
   const inScope = items.filter((item) => withinScope(item, scope, projectId, projectAliases));
@@ -445,7 +447,7 @@ function findRelatedItemIds(targetItem, allItems) {
 }
 
 export async function expand(id, { projectRoot, projectId, projectAliases, homeDir, taskId } = {}) {
-  const { state, records, policy } = await queryV2Records(projectRoot, { projectId, homeDir });
+  const { state, records, policy, config } = await queryV2Records(projectRoot, { projectId, homeDir });
   if (!v2AllowsLegacyFallback(state)) {
     const effective = resolveEffectiveScope({ projectId: projectId ?? null }, 'all');
     const eligibleCtx = {
@@ -488,7 +490,7 @@ export async function expand(id, { projectRoot, projectId, projectAliases, homeD
     };
   }
 
-  const items = await listMemoryItems(projectRoot, { homeDir });
+  const items = await redactRecallDocs(await listMemoryItems(projectRoot, { homeDir }), config);
   const target = items.find((item) => item.id === id);
   if (!target) {
     return { id, fullContent: '', relatedItems: [] };
@@ -690,7 +692,9 @@ export async function getContextInjection(
   const v2Query = await queryV2Records(projectRoot, { projectId, homeDir });
   const { state, records, policy } = v2Query;
   const v2Active = !v2AllowsLegacyFallback(state);
-  const items = v2Active ? [] : await listMemoryItems(projectRoot, { homeDir });
+  const items = v2Active
+    ? []
+    : await redactRecallDocs(await listMemoryItems(projectRoot, { homeDir }), v2Query.config);
   const pressureState = await readCompactPressureState(projectRoot);
   const recallPlan = resolveRecallPressurePlan({
     maxTokens,

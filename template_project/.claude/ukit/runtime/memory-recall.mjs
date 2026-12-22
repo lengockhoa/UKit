@@ -571,9 +571,41 @@ export function resetMarkdownCacheForTests() {
   markdownCache.clear();
 }
 
-// loadMarkdownDocs(projectRoot, sources) -> docs[]; a missing/unreadable/oversized
+// redactRecallDocs(docs, config) -> docs[]; a secret value held in a memory item never
+// reaches recall output, a vector/rerank lane or the persisted index. It runs on the full
+// text, before any snippet cut, because a cut secret no longer matches its pattern. An item
+// without a secret is returned as-is. Without the scanner (a sibling in the shipped runtime
+// dir) nothing can be cleared, so nothing is recalled.
+export async function redactRecallDocs(docs, config = null) {
+  if (!Array.isArray(docs) || docs.length === 0) return [];
+  let scrub;
+  try {
+    const scanner = await import('./sensitive-value-scanner.mjs');
+    const options = {
+      gateEnabled: scanner.isSensitiveDataGateEnabled(config),
+      allowlistHashes: scanner.loadSensitiveAllowlist(config),
+    };
+    scrub = (value) => {
+      if (typeof value === 'string') return scanner.redactText(value, options).text;
+      if (!value || typeof value !== 'object') return value;
+      let copy = null;
+      for (const key of Object.keys(value)) {
+        const next = scrub(value[key]);
+        if (next === value[key]) continue;
+        copy ??= Array.isArray(value) ? [...value] : { ...value };
+        copy[key] = next;
+      }
+      return copy ?? value;
+    };
+    return docs.map(scrub);
+  } catch {
+    return [];
+  }
+}
+
+// loadMarkdownDocs(projectRoot, sources, {config}) -> docs[]; a missing/unreadable/oversized
 // file contributes nothing and is never an error. Async I/O only.
-export async function loadMarkdownDocs(projectRoot, sources = DEFAULT_MEMORY_SOURCES) {
+export async function loadMarkdownDocs(projectRoot, sources = DEFAULT_MEMORY_SOURCES, { config = null } = {}) {
   if (typeof projectRoot !== 'string' || projectRoot === '') return [];
   const root = path.resolve(projectRoot);
   const docs = [];
@@ -600,7 +632,7 @@ export async function loadMarkdownDocs(projectRoot, sources = DEFAULT_MEMORY_SOU
       markdownCache.delete(abs);
     }
   }
-  return resolveMarkdownSupersession(docs);
+  return redactRecallDocs(resolveMarkdownSupersession(docs), config);
 }
 
 const SNIPPET_CHARS = 160;
@@ -615,11 +647,11 @@ export async function recallForHook({
 } = {}) {
   let markdown = [];
   try {
-    markdown = await loadMarkdownDocs(projectRoot, normalizeMemorySources(config));
+    markdown = await loadMarkdownDocs(projectRoot, normalizeMemorySources(config), { config });
   } catch {
     markdown = [];
   }
-  let pool = [...docs, ...markdown];
+  let pool = [...await redactRecallDocs(docs, config), ...markdown];
   if (typeof annotate === 'function') {
     try {
       const annotated = await annotate(pool);

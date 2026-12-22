@@ -3,7 +3,7 @@
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import {
-  demoteByValidity, dropSuperseded, fuseRanked, loadMarkdownDocs, normalizeMemorySources, rankDocs, STALE_MARKER,
+  demoteByValidity, dropSuperseded, fuseRanked, loadMarkdownDocs, normalizeMemorySources, rankDocs, redactRecallDocs, STALE_MARKER,
 } from './memory-recall.mjs';
 import { withValidity } from './memory-validity.mjs';
 import { findTopicFor } from './memory-topics.mjs';
@@ -202,11 +202,11 @@ async function loadRecordDocs(projectRoot, config) {
   if (records.length === 0) return [];
   const identity = await resolveProjectIdentityMirror(projectRoot).catch(() => null);
   const ctx = { projectId: identity?.projectId ?? null, projectAliases: identity?.aliases ?? [], includeUser: false };
-  return records.filter((r) => r && typeof r === 'object' && !r.superseded_by && eligible(r, ctx).ok)
+  return redactRecallDocs(records.filter((r) => r && typeof r === 'object' && !r.superseded_by && eligible(r, ctx).ok)
     .map((r) => ({
       id: `record:${r.id}`, type: r.type, provenance: r.provenance, text: String(r.text ?? ''),
       evidence: r.evidence, created_at: r.created_at ?? 0, supersedes: r.supersedes,
-    }));
+    })), config);
 }
 
 const EMPTY = { text: '', neighbours: null, memoryIds: [] };
@@ -265,7 +265,7 @@ export async function editHintFor({
     // `resolve-context --target`) also anchors never-seen items; a hook never writes.
     const lookup = (deps.loadMemory ? deps.loadMemory() : Promise.all([
       loadRecordDocs(projectRoot, cfg),
-      loadMarkdownDocs(projectRoot, normalizeMemorySources(cfg)),
+      loadMarkdownDocs(projectRoot, normalizeMemorySources(cfg), { config: cfg }),
     ])).then(async ([recs, mds]) => {
       const all = await withValidity(projectRoot, [...recs, ...mds], { capture });
       return [all.slice(0, recs.length), all.slice(recs.length)];

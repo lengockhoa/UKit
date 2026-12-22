@@ -204,7 +204,7 @@ async function runMemoryV2(projectRoot, homeDir, args) {
       doc = { id: `record:${record.id}`, type: record.type, provenance: record.provenance, text: record.text, evidence: record.evidence };
     } else {
       const { config } = await inspectRuntimeConfig(projectRoot, { homeDir });
-      const mdDocs = await loadMarkdownDocs(projectRoot, normalizeMemorySources(config)).catch(() => []);
+      const mdDocs = await loadMarkdownDocs(projectRoot, normalizeMemorySources(config), { config }).catch(() => []);
       doc = mdDocs.find((d) => d.provenance === id || d.id === id) ?? null;
     }
     if (!doc) {

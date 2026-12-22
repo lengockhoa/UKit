@@ -12,7 +12,7 @@ import {
 async function gatherNotes(projectRoot, config) {
   const notes = [];
   try {
-    for (const d of await loadMarkdownDocs(projectRoot, normalizeMemorySources(config))) notes.push({ ref: d.provenance, text: d.text });
+    for (const d of await loadMarkdownDocs(projectRoot, normalizeMemorySources(config), { config })) notes.push({ ref: d.provenance, text: d.text });
   } catch { /* no markdown notes */ }
   try {
     for (const r of await loadRecords(projectRoot)) {

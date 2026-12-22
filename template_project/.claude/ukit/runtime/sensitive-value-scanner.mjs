@@ -95,6 +95,43 @@ export function scanText(text, options = {}) {
   return { hasSecret: true, allowed: false, labels: [...labels] };
 }
 
+// `password: <value>` style credentials: masked in output, but never a guard hit here,
+// because blocking a prompt or an edit on this looser shape would stop normal work.
+const GENERIC_CREDENTIAL = {
+  label: 'generic-credential',
+  re: /(?:password|passwd|secret|api[_-]?key|access[_-]?token|auth[_-]?token)\s*[:=]\s*['"]?[A-Za-z0-9/+=_.\-]{16,}/gi,
+};
+
+/**
+ * Replace each secret value in `text` with `[REDACTED:<label>]`; same result as
+ * redactText in src/core/sensitiveValueScanner.js. Allowlisted exact values stay,
+ * gate-off is a passthrough. Never throws.
+ *
+ * @param {string} text
+ * @param {{ allowlistHashes?: string[], gateEnabled?: boolean }} [options]
+ * @returns {{ text: string, redacted: boolean, labels: string[] }}
+ */
+export function redactText(text, options = {}) {
+  const { allowlistHashes = [], gateEnabled = true } = options || {};
+  const clean = { text, redacted: false, labels: [] };
+  if (gateEnabled === false || typeof text !== 'string' || text.length === 0) return clean;
+  const allowed = new Set(Array.isArray(allowlistHashes)
+    ? allowlistHashes.filter((h) => typeof h === 'string').map((h) => h.toLowerCase())
+    : []);
+  const isAllowed = (label, match) => allowed.has(sha256(match))
+    || (label === GENERIC_CREDENTIAL.label && allowed.has(sha256(match.replace(/^[^:=]*[:=]\s*['"]?/, ''))));
+  const labels = new Set();
+  let out = text;
+  for (const { label, re } of [...TOKEN_PATTERNS, GENERIC_CREDENTIAL]) {
+    out = out.replace(re, (match) => {
+      if (allowed.size > 0 && isAllowed(label, match)) return match;
+      labels.add(label);
+      return `[REDACTED:${label}]`;
+    });
+  }
+  return { text: out, redacted: labels.size > 0, labels: [...labels] };
+}
+
 /**
  * Gate toggle: enabled unless security.sensitiveDataGate === false
  * (mirrors the hook's explicit-false check on .ukit/storage/config.json).
