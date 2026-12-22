@@ -64,6 +64,8 @@ const WORKTREE_SITE_FILES = [
   'template_project/.claude/ukit/index/uve.mjs',
   'template_project/.claude/ukit/runtime/block-breaker.mjs',
   'template_project/.claude/ukit/runtime/loop-state.mjs',
+  // route cooldown for a dispatch ended through the CLI (b48 lane 3); reachable in the closure, still never read by an allocation (asserted below)
+  'template_project/.claude/ukit/runtime/mission/goal.mjs',
   'template_project/.claude/ukit/runtime/observability-emit.mjs',
   'template_project/.claude/ukit/runtime/resumable-run.mjs',
   'template_project/.claude/ukit/runtime/safe-patch-core.mjs',

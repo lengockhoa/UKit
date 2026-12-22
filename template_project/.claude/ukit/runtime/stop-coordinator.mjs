@@ -3395,6 +3395,11 @@ export async function evaluateMissionGate({ merged, projectRoot, payload = {}, o
       return advise(`[ukit-mission] BLOCKED: ${missing.length} requirement(s) unverified; remaining work is blocked (${blocked.slice(0, 3).join(', ')}) with no READY independent task. Stop released; report the blockers verbatim.`);
     }
 
+    // A job of this session that is still running reports back by itself and wakes the session: blocking now can only make
+    // it poll. The items stay open and are asked for at the next Stop after the job has ended.
+    const running = sid ? (await import('./mission/goal.mjs')).goalStatus(projectRoot, mid, sid)?.openJobs || [] : [];
+    if (running.length) return advise(`[ukit-mission] waiting on ${running.length} background job(s) of this session (${running.slice(0, 3).map((j) => j.taskId || j.toolUseId).join(', ')}); ${missing.length} requirement(s) stay open and unverified. Do not start a duplicate; continue when the result arrives.`);
+
     // Bounded: same unresolved state at most MISSION_GATE_MAX_SAME times, MISSION_GATE_MAX_BLOCKS per mission,
     // and the loop-breaker (policyOwner 'mission-gate') counts these blocks too.
     const gateFile = path.join(store.missionDir(projectRoot, mid), 'gate.json');

@@ -146,7 +146,7 @@ export async function captureStep({ projectRoot, payload, config } = {}) {
     const ownerStop = system ? false : await ownerStopOf(payload, text);
     const rawSid = [payload?.session_id, payload?.sessionId].find((v) => typeof v === 'string' && v) || null;
     if (system && /<task-notification>/.test(text)) await notificationStep({ projectRoot, sessionKey, text });
-    const r = await recordPrompt({ projectRoot, sessionKey, sessionId: rawSid, text, origin: system ? 'system' : 'user', engine, ownerStop });
+    const r = await recordPrompt({ projectRoot, sessionKey, sessionId: rawSid, text, origin: system ? 'system' : 'user', engine, ownerStop, masterRef: payload?.master_ref });
     if (!r?.ok || system) return '';
     if (isMainCheckout(projectRoot, payload?.cwd)) recordSessionBase(projectRoot, sessionKey); // V5-15 A25 provenance base
     const playbookNote = ownerStop ? '' : await checkPendingPlaybook({ projectRoot, missionId: r.missionId, payload });
@@ -154,9 +154,11 @@ export async function captureStep({ projectRoot, payload, config } = {}) {
     if (!keepsOwnerStop(text)) await resumeGoal({ projectRoot, missionId: r.missionId, sessionKey });
     // Requirements are extracted from the whole prompt: a long master keeps its tail requirements (V5-01).
     const whole = readPromptText(projectRoot, r.missionId, r.prompt);
-    const { graph: g } = await mutateGraph({ projectRoot, missionId: r.missionId }, (gr) => {
-      gr.applyPrompt(whole.complete ? { ...r.prompt, text: whole.text } : r.prompt);
-    });
+    // A later capture of the same master file is a revision of it: its unchanged requirements keep their record and evidence.
+    const earlier = r.prompt.masterRef ? listPrompts(projectRoot, r.missionId, { origin: 'user' }).filter((p) => p.masterRef === r.prompt.masterRef && p.promptId !== r.prompt.promptId).map((p) => p.promptId) : [];
+    const { graph: g, value: applied } = await mutateGraph({ projectRoot, missionId: r.missionId }, (gr) => gr.applyPrompt(whole.complete ? { ...r.prompt, text: whole.text } : r.prompt, { revisionOf: earlier }));
+    const rev = applied?.masterRevision;
+    const revLine = rev ? clip(`[mission] ${r.prompt.masterRef} revised: ${rev.added.length} new requirement(s)${rev.added.length ? ` (${rev.added.join(', ')})` : ''}, ${rev.kept.length} unchanged${rev.gone.length ? `; no longer in the file but still open until the owner drops them: ${rev.gone.join(', ')}` : ''}.`, 400) : '';
     // V5-01: appendix referenced by the master but unreadable now -> recorded on this mission; one that has since appeared joins it.
     try {
       await refreshMaterials({
@@ -194,7 +196,7 @@ export async function captureStep({ projectRoot, payload, config } = {}) {
       const b = bindDelivery({ projectRoot, missionId: r.missionId, config: config ?? readConfig(projectRoot) });
       lang = languageInstruction({ lang: r.prompt.lang, cached: Boolean(getNormalized(projectRoot, r.missionId, r.prompt.textSha256)), promptId: r.prompt.promptId, delivery: b.delivery, short: whole.complete && isShortPrompt(whole.text) });
     } catch { /* advisory */ }
-    return [playbookNote, driftLine, lang].filter(Boolean).join('\n');
+    return [playbookNote, revLine, driftLine, lang].filter(Boolean).join('\n');
   } catch { return ''; }
 }
 
@@ -374,7 +376,7 @@ async function applyRouteEscalation(projectRoot, payload, config, l) {
 }
 // V5-05 (144/363): deterministic text cues. An assignment whose own text says the target is ambiguous
 // (or asks for an architecture/design decision) needs Tier 3 judgment; a defect that spans modules is
-// concrete complexity evidence, so it raises effort (never tier) to High. Narrow phrases only.
+// concrete complexity evidence; both raise effort to High, only ambiguity also raises the tier. Narrow phrases only.
 const AMBIGUITY_CUE_RE = /\b(?:ambiguous|ambiguity|underspecified|unclear\s+(?:which|what|whether|how|requirements?|scope)|not\s+(?:sure|clear)\s+(?:which|what|whether|how)|several\s+(?:possible\s+)?interpretations|architecture\s+(?:decision|trade-?off|choice))\b/i;
 const CROSS_MODULE_CUE_RE = /\b(?:cross-?module|across\s+(?:\d+|two|three|several|multiple|many)?\s*modules|spans?\s+(?:\d+|two|three|several|multiple)\s+modules|between\s+(?:the\s+)?\w[\w./-]*\s+and\s+(?:the\s+)?\w[\w./-]*\s+modules)\b/i;
 export function assignmentDepthCues(text) {
@@ -414,8 +416,9 @@ async function baseAssignmentLane(projectRoot, text, requestedModel, config) {
     const { tier: baseTier, effort } = resolveModelTier({ executionMode: mode, riskFloor, complexityEvidence: cues.crossModule });
     if (!baseTier) return null;
     const tier = cues.ambiguity ? 'smart' : baseTier;
+    // Uncertain evidence is a stated reason for High, like risk and complexity.
     const why = [cues.ambiguity ? 'ambiguity' : '', cues.crossModule ? 'cross-module' : ''].filter(Boolean).join(',');
-    return { lane: mode, tier, effort, ...(why ? { reason: `depth: ${why}` } : {}), requestedTier };
+    return { lane: mode, tier, effort: cues.ambiguity ? 'high' : effort, ...(why ? { reason: `depth: ${why}` } : {}), requestedTier };
   } catch { return null; }
 }
 

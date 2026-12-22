@@ -30,7 +30,7 @@
 //   edges() -> all edges incl. derived IMPLEMENTS (task->req, from task.reqIds) and VERIFIED_BY (task->ac)
 //   snapshot() -> {v,rev,lastSeq,counters,reqs,tasks,acs,edges,workstreams} open items only; closedItems() -> archive candidates
 //   drainEvents() -> pending events (used by persistGraph)
-import { classifyKind, classifyPrompt, isRestrictionReq } from './classify.mjs';
+import { classifyKind, classifyPrompt, extractRequirements, isRestrictionReq } from './classify.mjs';
 import {
   appendEvents, appendJsonlSync, missionDir, readEvents, readEventsTail, readSnapshot, writeSnapshot,
 } from './store.mjs';
@@ -391,10 +391,28 @@ export function createGraph(snap) {
       return out;
     },
 
-    applyPrompt(prompt, { classification } = {}) {
+    // The same master file captured again: a requirement whose wording is unchanged keeps its id, tasks and evidence; only
+    // new wording becomes a new requirement. One that left the file stays open: only the owner may drop it.
+    applyRevision(prompt, known, listed) {
+      const byText = new Map(known.map((r) => [steerKeyOf(r.text), r.id]));
+      const kept = []; const fresh = [];
+      for (const c of listed) { const id = byText.get(steerKeyOf(c.text)); if (id) kept.push(id); else fresh.push(c); }
+      const out = fresh.length
+        ? g.applyPrompt(prompt, { classification: { relation: { type: 'extends', targets: [known[0].id], score: 1, method: 'master-revision' }, extracted: { requirements: fresh } } })
+        : { relation: { type: 'extends', targets: [], score: 1, method: 'master-revision' }, reqIds: [], taskIds: [], acIds: [] };
+      const gone = known.filter((r) => live(r) && !kept.includes(r.id)).map((r) => r.id);
+      return out && { ...out, masterRevision: { added: out.reqIds, kept, gone } };
+    },
+
+    applyPrompt(prompt, { classification, revisionOf = [] } = {}) {
       try {
         if (!prompt || prompt.origin === 'system' || !prompt.text) return null;
         const reqsNow = Object.values(s.reqs);
+        if (revisionOf.length && !classification) {
+          const known = reqsNow.filter((r) => revisionOf.includes(r.promptId) && r.status !== 'superseded' && r.status !== 'cancelled');
+          const listed = known.length ? extractRequirements(prompt.text).requirements : [];
+          if (listed.length) return g.applyRevision(prompt, known, listed);
+        }
         const cls = classification || (prompt.relation ? { relation: prompt.relation, extracted: prompt.extracted } : null)
           || classifyPrompt({ text: prompt.text, requirements: reqsNow });
         const relation = cls.relation;
