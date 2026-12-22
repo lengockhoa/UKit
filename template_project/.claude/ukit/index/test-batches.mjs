@@ -193,6 +193,7 @@ export function categoryFor(file, config = {}, size = null) {
 
 // Planner weights (file slots in a batch; duration multiplier when no history). Ordering/grouping only: every file
 // still runs exactly once and the PASS/FAIL verdict is unchanged. e2e is always solo.
+export const UNKNOWN_FILE_MB = 512; // a test file whose memory use was never measured
 export const CATEGORY_WEIGHT = Object.freeze({ unit: 1, integration: 1, 'app-heavy': 2, e2e: 4 });
 const weightOf = (cat) => CATEGORY_WEIGHT[cat] ?? 1;
 
@@ -331,6 +332,7 @@ function planBatchesBase(inventory, { batchFiles = DEFAULTS.batchFiles, batchCas
       // Case budget is per worker: W workers each run a budget-sized share of the batch.
       caseCap: (batchCases ?? budgets[category]?.batch ?? BUDGETS.unit.batch) * W,
       knownMb: hist?.isolatedPeakMb ?? null,
+      estMb: hist?.isolatedPeakMb ?? history.batchPeakMb?.[file] ?? UNKNOWN_FILE_MB,
       ms: Number.isFinite(hist?.ms) ? hist.ms : null,
     };
   });
@@ -341,7 +343,7 @@ function planBatchesBase(inventory, { batchFiles = DEFAULTS.batchFiles, batchCas
   const riskySolo = (f) => persistent && affinity?.get(f.file)?.risky === true;
   const isSolo = (f) => riskySolo(f) || f.category === 'e2e' || (f.knownMb != null && f.knownMb >= targetBatchMb / 2);
   const soloBatch = (f) => ({ files: [f.file], cases: f.cases, categories: [f.category], memMb: f.knownMb, solo: true, ...(W > 1 ? { workers: 1 } : {}) });
-  const newBatch = (f) => ({ files: [], cases: f.cases == null ? null : 0, categories: [], memMb: null, solo: false, ms: 0, mems: [], slots: 0 });
+  const newBatch = (f) => ({ files: [], cases: f.cases == null ? null : 0, categories: [], memMb: null, solo: false, ms: 0, mems: [], ests: [], slots: 0 });
   // workers=1 keeps the historical rule (sum of every known peak); workers>1 predicts the peak as the sum of the
   // `workers` largest known peaks, because only that many files execute concurrently.
   const predictedMb = (mems) => (W === 1 ? mems.reduce((x, y) => x + y, 0) : [...mems].sort((x, y) => y - x).slice(0, W).reduce((x, y) => x + y, 0));
@@ -355,9 +357,12 @@ function planBatchesBase(inventory, { batchFiles = DEFAULTS.batchFiles, batchCas
     if (cur.cases != null && f.cases != null) cur.cases += f.cases; else cur.cases = null;
     if (!cur.categories.includes(f.category)) cur.categories.push(f.category);
     if (f.knownMb != null) { cur.mems.push(f.knownMb); cur.memMb = (cur.memMb ?? 0) + f.knownMb; }
+    cur.ests.push(f.estMb);
     cur.ms += f.ms ?? 0;
   };
-  const finish = (b) => { const { ms, mems, slots, ...rest } = b; return W > 1 ? { ...rest, workers: Math.min(W, b.files.length), ...(ms > 0 ? { estMs: ms } : {}) } : rest; };
+  // Side by side only as many files as the memory budget holds, a file never measured counted with a conservative estimate.
+  const sideBySide = (ests) => { let n = 0; let sum = 0; for (const mb of [...ests].sort((x, y) => y - x).slice(0, W)) { sum += mb; if (n && sum > targetBatchMb) break; n += 1; } return n; };
+  const finish = (b) => { const { ms, mems, ests, slots, ...rest } = b; return W > 1 ? { ...rest, workers: sideBySide(ests), ...(ms > 0 ? { estMs: ms } : {}) } : rest; };
   const cap = batchFiles * W;
   const known = info.filter((f) => !isSolo(f) && f.ms != null);
   if (W > 1 && known.length && !affinity) {
@@ -943,7 +948,7 @@ export function readHistory(storage) {
 // Only single-file batches give per-file memory truth; multi-file peaks stay batch-level evidence.
 // Per-file durations come from the framework report of any completed batch (planning hint for balancing).
 export function updateHistory(history, batchResults) {
-  const next = { schema: HISTORY_SCHEMA, files: { ...(history.files ?? {}) }, updatedAt: new Date().toISOString() };
+  const next = { schema: HISTORY_SCHEMA, files: { ...(history.files ?? {}) }, batchPeakMb: { ...(history.batchPeakMb ?? {}) }, updatedAt: new Date().toISOString() };
   for (const b of batchResults) {
     if (!b.complete || !b.fileMs) continue;
     // A failed/errored file's duration is the time to fail (e.g. a 10 ms import error), not a
@@ -966,6 +971,8 @@ export function updateHistory(history, batchResults) {
     }
   }
   for (const b of batchResults) {
+    // Planning estimate only (never blamed on a file): the largest process seen while this file's batch ran.
+    if (b.complete && b.files.length > 1 && b.peakRss != null) for (const f of b.files) next.batchPeakMb[f] = toMb(b.peakRss);
     if (b.complete && b.files.length === 1 && !b.split && b.peakRss != null) {
       next.files[b.files[0]] = { ...(next.files[b.files[0]] ?? {}), isolatedPeakMb: toMb(b.peakRss), ms: b.durationMs, at: next.updatedAt };
     }
@@ -1039,7 +1046,9 @@ export async function runSuite(ctx, framework, deps = {}) {
   const rssKey = `${ctx.root}|${framework}`;
   // Runs naming the same exclusive resource never overlap on this machine.
   const exclusiveResources = Object.keys(resourceMap(ctx.config)).sort();
-  const slot = await (deps.acquireSlot ?? acquireSlot)({ project: ctx.root, exclusiveResources, memEstimateMb: predictMemMb(rssKey), timeoutMs: Number(process.env.UKIT_UVE_SLOT_TIMEOUT_MS) || 600_000, ...(ctx.signal ? { signal: ctx.signal, installHandlers: false } : {}) });
+  // A release verification goes ahead of ordinary runs; UKIT_UVE_PRIORITY=urgent marks one urgent run. Both only a bounded number of times in a row.
+  const priority = uve.purposeFromEnv() === 'release' ? 'release' : process.env.UKIT_UVE_PRIORITY ?? 'normal'; // an unknown name counts as normal
+  const slot = await (deps.acquireSlot ?? acquireSlot)({ project: ctx.root, priority, exclusiveResources, memEstimateMb: predictMemMb(rssKey), timeoutMs: Number(process.env.UKIT_UVE_SLOT_TIMEOUT_MS) || 600_000, ...(ctx.signal ? { signal: ctx.signal, installHandlers: false } : {}) });
   if (!slot.ok) {
     return { runId: ctx.runId, framework, verdict: 'INCOMPLETE', exitCode: EXIT.INCOMPLETE, error: slot.detail, ...(slot.cancelled ? { cancelled: { signal: ctx.signal?.reason ?? null, beforeBatch: 1 } } : { busy: true }) };
   }

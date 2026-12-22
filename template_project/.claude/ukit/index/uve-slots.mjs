@@ -1,7 +1,7 @@
 // UVE machine-wide coordinator for heavy verification runs (single file-based mechanism, no daemon).
 // Layout under slotsDir (default ~/.ukit/uve/slots, override UKIT_UVE_SLOTS_DIR):
 //   slot-N.slot   active lease record (O_EXCL)       queue/*.q   waiting tickets (FIFO + bounded priority boost)
-//   res-<hex>.res exclusive resource lease            state.json  consecutive-boost counter
+//   res-<hex>.res exclusive resource lease            state.json  consecutive-boost counter, last granted project
 //   rss-history.json per-key high-water RSS telemetry (separate from any cache)   metrics.jsonl  per-lease metrics
 // Lease record fields: pid, procStart, host, project(+projectId), priority, memEstimateMb, kind,
 // exclusiveResources[], queuedAt, startedAt, token. The Rust kernel can adopt this same JSON format later.
@@ -158,13 +158,16 @@ const byAge = (a, b) => a.queuedAt - b.queuedAt || String(a.ticket).localeCompar
 
 /**
  * Pure: pick the next waiter. FIFO within priority; release/urgent jump ahead, but after
- * `maxBoosts` consecutive jumps the oldest waiter is admitted (starvation-free).
+ * `maxBoosts` consecutive jumps the oldest waiter is admitted (starvation-free). Within one priority projects take turns: a waiter of
+ * the project that was granted last lets the oldest waiter of another project go first, once (then the last project is another one).
  */
-export function pickNext(queue, { maxBoosts = 3, consecutiveBoosts = 0 } = {}) {
+export function pickNext(queue, { maxBoosts = 3, consecutiveBoosts = 0, lastProject = null } = {}) {
   if (!queue.length) return null;
   const sorted = [...queue].sort(byAge);
   if (consecutiveBoosts >= maxBoosts) return sorted[0];
-  return sorted.reduce((best, e) => (rank(e.priority) > rank(best.priority) ? e : best), sorted[0]);
+  const first = sorted.reduce((best, e) => (rank(e.priority) > rank(best.priority) ? e : best), sorted[0]);
+  if (lastProject == null || first.project !== lastProject) return first;
+  return sorted.find((e) => rank(e.priority) === rank(first.priority) && e.project !== lastProject) ?? first;
 }
 
 const dirs = (dir) => ({ queue: path.join(dir, 'queue'), state: path.join(dir, 'state.json') });
@@ -223,15 +226,17 @@ export async function acquireSlot({
   const contention = { queue: 0, memory: 0, slots: 0, resource: 0 };
   const leave = () => { try { fs.unlinkSync(ticketFile); } catch { /* gone */ } };
   let lastReason = '';
+  const first = () => {
+    const st = readJson(stateFile, {});
+    const waiters = listBy(qdir, '.q').map(readSlot).filter(Boolean);
+    return pickNext(waiters, { maxBoosts, consecutiveBoosts: st.consecutiveBoosts || 0, lastProject: st.lastProject ?? null })?.ticket === ticket;
+  };
   try {
     for (;;) {
       if (signal?.aborted) { leave(); return { ok: false, cancelled: true, ticket, detail: 'cancelled while queued' }; }
       reclaimStale(dir, host, startOf);
-      const waiters = listBy(qdir, '.q').map(readSlot).filter(Boolean);
-      const st = readJson(stateFile, {});
-      const head = pickNext(waiters, { maxBoosts, consecutiveBoosts: st.consecutiveBoosts || 0 });
       let blocked = null;
-      if (!head || head.ticket !== ticket) { blocked = 'queue'; lastReason = 'waiting behind queue head'; }
+      if (!first()) { blocked = 'queue'; lastReason = 'waiting behind queue head'; }
       // The memory term throttles concurrency: it applies only while another UKit lease runs. With no lease held,
       // waiting cannot free memory UKit owns, so a small machine/container (available < estimate + reserve) would starve
       // every job until timeout. Critical OS pressure still blocks (it is transient and reported by the OS).
@@ -240,6 +245,8 @@ export async function acquireSlot({
         const adm = listSlots(dir).length > 0 || mem.pressure === 'critical' ? memoryAdmits(mem, memEstimateMb) : { ok: true };
         if (!adm.ok) { blocked = 'memory'; lastReason = adm.reason; }
       }
+      // Reading the memory state can take seconds on a busy machine: somebody more urgent may stand in the queue by now.
+      if (!blocked && !first()) { blocked = 'queue'; lastReason = 'waiting behind queue head'; }
       if (!blocked) {
         const got = tryGrant();
         if (got.ok) return got.handle;
@@ -278,7 +285,7 @@ export async function acquireSlot({
       const waiters = listBy(qdir, '.q').map(readSlot).filter(Boolean);
       const oldest = [...waiters].sort(byAge)[0];
       const prev = readJson(stateFile, {}).consecutiveBoosts || 0;
-      try { fs.writeFileSync(stateFile, JSON.stringify({ consecutiveBoosts: oldest && oldest.ticket !== ticket ? prev + 1 : 0 })); } catch { /* best effort */ }
+      try { fs.writeFileSync(stateFile, JSON.stringify({ consecutiveBoosts: oldest && oldest.ticket !== ticket ? prev + 1 : 0, lastProject: project })); } catch { /* best effort */ }
       leave();
       return { ok: true, handle: makeHandle(file, held, startedAt, i) };
     }
