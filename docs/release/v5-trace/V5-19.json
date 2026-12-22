@@ -435,7 +435,8 @@
     "r420": "test:tests/trace/b47/lane8-diagnosis-states-b.test.js#it(rowTitle('V5-19:399'",
     "r421": "test:tests/trace/b47/lane8-diagnosis-states-b.test.js#it(rowTitle('V5-19:400'",
     "r422": "test:tests/trace/b47/lane8-diagnosis-states-b.test.js#it(rowTitle('V5-19:401'",
-    "r423": "test:tests/trace/b47/lane8-diagnosis-states-b.test.js#it(rowTitle('V5-19:402'"
+    "r423": "test:tests/trace/b47/lane8-diagnosis-states-b.test.js#it(rowTitle('V5-19:402'",
+    "r424": "test:tests/trace/b48/l7-delivery-scope.test.js#V5-19:461"
   },
   "requirements": [
     {"id":"001","textSha":"dfbe694e2947e75e","status":"partial","evidence":["r173"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -898,7 +899,7 @@
     {"id":"458","textSha":"82b9f2ed94459324","status":"partial","evidence":[],"gap":"Integrated-journey, delivery or report step \"Preserve impacted failure, compatibility, platform, migration, and consumer coverage as applic…\": needs real installed-consumer/registry/owner-report evid"},
     {"id":"459","textSha":"e4548f630406e32c","status":"partial","evidence":[],"gap":"Integrated-journey, delivery or report step \"Give an exact next safe condition when a genuine outstanding prerequisite prevents final verif…\": needs real installed-consumer/registry/owner-report evid"},
     {"id":"460","textSha":"3bd76d7ec4e31dcd","status":"partial","evidence":["r211"],"gap":"Batch 33 kept partial — remaining gap: \"The four sentence clauses are driven for real over the fixture (real tracked diff path template_project/.claude/ukit/runtime/hook-chain-runner.mjs, banked receipts, the out-of-projectRoot user-owned Edit refused by the shipped scope guard with zero receipts and byte-untouched assertion, scope-checke\""},
-    {"id":"461","textSha":"f8605e2fb4f6ed1a","status":"partial","evidence":["r225","r226"],"gap":"Strict re-audit (b48) reopened: PRODUCT: scripts/release/delivery-scope-determination.mjs must derive V5-19 scope from its open ledger rows and the recorded owner authorization; then retain a real V5-19 determination."},
+    {"id":"461","textSha":"f8605e2fb4f6ed1a","status":"done","evidence":["r424","r225","r226"],"gap":""},
     {"id":"462","textSha":"cb840ff2c5a5d109","status":"done","evidence":["r225","r227"],"gap":""},
     {"id":"463","textSha":"0ff3b5df77769bfd","status":"done","evidence":["r151","r152","r153","r154"],"gap":""},
     {"id":"464","textSha":"7a459942b99d61a3","status":"done","evidence":["r151","r152","r155"],"gap":""},

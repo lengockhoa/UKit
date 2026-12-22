@@ -33,7 +33,8 @@ export const V5_SLICES = Object.freeze(
 
 export const DEFAULT_EVIDENCE = 'docs/release/evidence/v5-batch34-closures.json';
 export const DRIVING_TEST = 'tests/trace/b34/p-delivery-scope.test.js';
-export const LEDGER_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../docs/release/v5-trace');
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+export const LEDGER_DIR = path.join(REPO_ROOT, 'docs/release/v5-trace');
 // The determination (461) and its carry-forward (462) cannot be their own open work.
 const SELF_ITEMS = new Set(['461', '462']);
 export const INTEGRATION_TASK = 'open v5 integration task';
@@ -55,11 +56,14 @@ export function readSliceState(ws, ledgerDir = LEDGER_DIR) {
   const { requirements: rows, refs = {} } = JSON.parse(text);
   if (!Array.isArray(rows) || rows.length === 0) fail(`ledger ${ws} has no requirements`);
   const closed = (r) => r.status === 'done' || r.status === 'na' || r.status === 'n/a'; // the ledger writes 'na'
+  const proof = [...new Set(rows.filter(closed).flatMap((r) => r.evidence ?? []).map((id) => String(refs[id] ?? id).split('#')[0]))].sort();
   return {
     total: rows.length,
     accepted: rows.filter(closed).length,
     // the proof the accepted rows rest on, so the release carries it and not only a count
-    proof: [...new Set(rows.filter(closed).flatMap((r) => r.evidence ?? []).map((id) => String(refs[id] ?? id).split('#')[0]))].sort(),
+    proof,
+    // a proof file that is no longer in the tree is named, never carried as if it still proved something
+    missingProof: proof.filter((p) => /^(?:test|doc):/.test(p) && !existsSync(path.join(REPO_ROOT, p.slice(p.indexOf(':') + 1)))),
     openItems: rows.filter((r) => !closed(r) && !SELF_ITEMS.has(String(r.id))).map((r) => `${ws}:${r.id}`),
     ledgerSha256: crypto.createHash('sha256').update(text).digest('hex'),
   };
@@ -112,12 +116,13 @@ export function buildDeliveryScopeDetermination({
     const isFinal = final.has(ws);
     const state = readSliceState(ws, ledgerDir);
     if (isFinal && state.openItems.length) fail(`${ws} cannot be final: ${state.openItems.length} open row(s), first ${state.openItems[0]}`);
+    if (isFinal && state.missingProof.length) fail(`${ws} cannot be final: ${state.missingProof.length} accepted proof file(s) missing, first ${state.missingProof[0]}`);
     return {
       workstream: ws,
       determination: isFinal ? 'final-delivery' : 'carried-forward',
       reason: isFinal ? FINAL_REASON(ws) : CARRIED_FORWARD_REASON(ws),
       ...(isFinal ? { authorization: assertAuthorized(ws, authorization, { version, candidate }) } : {}),
-      accepted: { rows: state.accepted, total: state.total, ledgerSha256: state.ledgerSha256, proof: state.proof },
+      accepted: { rows: state.accepted, total: state.total, ledgerSha256: state.ledgerSha256, proof: state.proof, missingProof: state.missingProof },
       openItems: state.openItems,
       // tied-to-candidate fields, present in EVERY entry
       version,
