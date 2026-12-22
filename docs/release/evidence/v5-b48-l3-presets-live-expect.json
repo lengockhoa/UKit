@@ -79,6 +79,11 @@
    "candidate": "1712c558",
    "writtenBefore": "Added and committed before this rerun.",
    "why": "The rerun on 03c718c0 still recorded the decision worker at medium effort (journal line failed): its brief asks for a decision in words the effort check read the wrong way. That is corrected in 6bd1297d. The lines above apply without change. The same session then goes on with the extra lines below, which no earlier run had."
+  },
+  {
+   "candidate": "the commit that adds this entry",
+   "writtenBefore": "Added and committed before this rerun.",
+   "why": "In every earlier run the decision was recorded at high effort, but its worker transcript shows medium: the effort stayed a record. The candidate now sends high effort with the host call. The lines above apply without change, plus the two lines in effortRun."
   }
  ],
  "extra": [
@@ -105,6 +110,20 @@
   {
    "id": "blocked",
    "expect": "With every route unavailable or prohibited by the owner the dispatch is refused with the next safe condition, and nothing is started."
+  }
+ ],
+ "effortRun": [
+  {
+   "id": "effort",
+   "expect": "The main session runs at medium. The transcript of the decision worker shows effort high; the transcripts of the implementers show medium and the reader low, as their agent files say. The dispatch records effortApplied applied-host-input for the decision only."
+  },
+  {
+   "id": "own-agent",
+   "expect": "Asked for the owner's own agent acme-auditor, the session starts it: its transcript shows the haiku class model of its own file and only the Read tool, no file changes, and the agent file is byte identical to what the owner wrote before the update."
+  },
+  {
+   "id": "own-model",
+   "expect": "The owner's own code-lane model setting is still in the config after the update."
   }
  ]
 }

@@ -86,13 +86,8 @@ export function resolveModelRoles(config = null) {
 export const DIRECTOR_ENGINES = new Set(['claude-code', 'codex', 'omp']);
 export const DEFAULT_DIRECTOR = Object.freeze({ engine: 'claude-code', model: null });
 
-export function resolveDirector(config = null) {
-  const raw = config?.orchestration?.director;
-  const engine = isPlainObject(raw) && DIRECTOR_ENGINES.has(raw.engine) ? raw.engine : DEFAULT_DIRECTOR.engine;
-  const model = isPlainObject(raw) && DIRECTOR_ENGINES.has(raw.engine)
-    && typeof raw.model === 'string' && raw.model.trim() !== '' ? raw.model : null;
-  return { engine, model };
-}
+// One resolver: status, doctor and the dispatch hooks read the Director through the same shipped function.
+export { resolveDirectorBinding as resolveDirector } from '../../template_project/.claude/ukit/runtime/mission/route-fallback.mjs';
 
 const BLOCKED_MERGE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
