@@ -2,6 +2,7 @@
 // (src for the CLI, template route-catalog.mjs for the installed router used by Claude Code hooks, omp and Codex).
 import { describe, it, expect } from 'vitest';
 import { ROUTE_CATALOG as SRC } from '../../src/index/routeCatalog.js';
+import { neutralizeNonOrders } from '../../template_project/.claude/ukit/index/publication-intent.mjs';
 import { ROUTE_CATALOG as TPL } from '../../template_project/.claude/ukit/index/route-catalog.mjs';
 
 const promptScore = (catalog, text) => catalog.find((e) => e.id === 'discover-security').signals
@@ -26,5 +27,20 @@ describe('scan request routing', () => {
         expect(promptScore(cat, t), t).toBeGreaterThanOrEqual(6);
       }
     }
+  });
+
+  it('a 20k one-line paste is checked in well under a second: no pattern of either catalog rescans the line', () => {
+    const lines = ['lorem ipsum dolor sit '.repeat(900), 'aGVsbG8gd29ybGQ0'.repeat(1250), `${'scan project '.repeat(1500)}unused`];
+    for (const cat of [SRC, TPL]) for (const line of lines) {
+      const t0 = performance.now(); for (const e of cat) for (const s of e.signals) s.regex.test(line);
+      expect(performance.now() - t0, line.slice(0, 12)).toBeLessThan(1500); // the unbounded look-ahead took 15 s
+    }
+  });
+
+  it('the order reader is as quick on it, and still drops a question up to its last question mark', () => {
+    for (const line of ['lorem ipsum dolor sit '.repeat(900), ' '.repeat(20_000), 'aGVsbG8gd29ybGQ0'.repeat(1250)]) {
+      const t0 = performance.now(); neutralizeNonOrders(line); expect(performance.now() - t0).toBeLessThan(3000); // 18 s before
+    }
+    expect(neutralizeNonOrders('tai sao push npm? sua gi? deploy web; xoa file').replace(/\s+/g, ' ').trim()).toBe('deploy web; xoa file');
   });
 });

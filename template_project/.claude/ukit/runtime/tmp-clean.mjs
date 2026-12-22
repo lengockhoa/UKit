@@ -378,7 +378,7 @@ async function main(argv) {
     for (const t of argv.slice(1)) {
       const p = path.resolve(t);
       if (!isTempGarbage(p, { projectRoot })) { console.log(`kept ${t}: not a removable temp-folder path`); bad += 1; } else if (!fs.existsSync(p)) console.log(`gone ${t}`);
-      else if (!use.known || mentions(use.text, real(p) ?? p)) { console.log(`kept ${t}: a running process uses it`); bad += 1; }
+      else if (!use.known || mentions(use.text, real(p) ?? p) || mentions(use.env, real(p) ?? p)) { console.log(`kept ${t}: a running process uses it`); bad += 1; }
       else if (holds(real(p) ?? p, path.dirname(real(p) ?? p), tmpBases().filter((b) => isTempFolder(b))) === 'keep') { console.log(`kept ${t}: it holds a mounted volume or a linked git worktree`); bad += 1; } else { remove(p, path.dirname(p)); console.log(`removed ${t}`); }
     }
     return bad ? 1 : 0;

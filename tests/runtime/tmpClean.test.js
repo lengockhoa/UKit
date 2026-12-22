@@ -1,5 +1,5 @@
 // UKit leaves nothing in the OS temp folder: ownership, idle time, live use, links, read-only trees, the guard's allowance
-// and the hook that drives them. Plan: 38 cases, one fake temp folder per case (never the real one), removed in afterEach.
+// and the hook that drives them. Plan: 39 cases, one fake temp folder per case (never the real one), removed in afterEach.
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -253,6 +253,10 @@ describe('the hook', () => {
   }, 120_000);
   it.skipIf(WIN)('the script deletes a path although the shell that runs it names that path too', () => {
     put('junk2/f'); const r = spawnSync('bash', ['-c', `node '${RUNTIME}' rm '${path.join(base, 'junk2')}'; echo end`], { env, encoding: 'utf8' }); expect([r.stdout.includes('removed'), has('junk2')]).toEqual([true, false]);
+  });
+  it.skipIf(WIN)('the script keeps a path that a running process names only in its environment', async () => {
+    put('data/f'); const held = path.join(base, 'data'); const p = spawn(process.execPath, ['-e', 'console.log(1); setInterval(() => {}, 1e3)'], { env: { ...env, APP_DATA: held }, stdio: ['ignore', 'pipe', 'ignore'] });
+    try { await new Promise((r) => { p.stdout.once('data', r); }); const r = spawnSync(process.execPath, [RUNTIME, 'rm', held], { env, encoding: 'utf8' }); expect([r.status, has('data')]).toEqual([1, true]); expect(r.stdout).toContain('a running process uses it'); } finally { p.kill('SIGKILL'); }
   });
   it('the script deletes a named path and refuses one outside the temp folder', () => {
     put('junk/f'); const r = spawnSync(process.execPath, [RUNTIME, 'rm', path.join(base, 'junk'), path.join(project, '.ukit')], { env, encoding: 'utf8' });
