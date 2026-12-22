@@ -34,8 +34,8 @@ async function verifyAll(c) {
 describe('historic release mention vs release deliverable', () => {
   // V5-09 #125
   it('a historic npm release mention is not a deliverable; a present request to publish is', () => {
-    for (const t of ['Last release was published to npm by CI.', 'Version 1.4.0 was published to npm last week.', 'Bản 1.4.0 đã phát hành lên npm tuần trước.']) expect(wantsPublish(t), t).toBe(false);
-    for (const t of ['Publish to npm.', 'Release it to npm.', 'Now publish 1.4.1 to npm.', 'It was published to npm before; publish the new 1.5.0 to npm too.', 'Hãy đẩy lên npm.']) expect(wantsPublish(t), t).toBe(true);
+    for (const t of ['Last release was published to npm by CI.', 'Version 1.4.0 was published to npm last week.', 'Write the release notes and link them to npm docs.', 'Bản 1.4.0 đã phát hành lên npm tuần trước.']) expect(wantsPublish(t), t).toBe(false);
+    for (const t of ['Publish to npm.', 'Release it to npm.', 'Release fx 1.0.1 to npm.', 'Release @acme/fx to npm.', 'Release the fx package v1.0.1 to npm.', 'Now publish 1.4.1 to npm.', 'It was published to npm before; publish the new 1.5.0 to npm too.', 'Hãy đẩy lên npm.']) expect(wantsPublish(t), t).toBe(true);
   });
 
   // V5-09 #126
