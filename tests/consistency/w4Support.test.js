@@ -239,7 +239,7 @@ describe('w4-support-contract.md (G4 TASK-003)', () => {
     }
   });
 
-  it('suite-size claims in the doc match real it( counts', () => {
+  it('the suites still hold at least the it( cases counted at contract time (the archived doc is frozen)', () => {
     const md = loadDoc();
     const countIt = (file) =>
       (fs.readFileSync(path.join(root, file), 'utf8').match(/\bit\('/g) || []).length;
@@ -250,7 +250,7 @@ describe('w4-support-contract.md (G4 TASK-003)', () => {
     for (const m of md.matchAll(/(\w+\.test\.js):\s*(\d+)\s*`it\(`/g)) {
       const file = Object.keys(real).find((f) => f.endsWith(m[1]));
       expect(file, `doc cites it( count for unknown file ${m[1]}`).toBeDefined();
-      expect(Number(m[2]), `doc claims ${m[2]} it( cases for ${m[1]}; real count is ${real[file]}`).toBe(real[file]);
+      expect(real[file], `doc claims ${m[2]} it( cases for ${m[1]}; real count is ${real[file]}`).toBeGreaterThanOrEqual(Number(m[2]));
     }
   });
 });

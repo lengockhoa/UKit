@@ -275,6 +275,7 @@ async function main(argv) {
     return bad ? 1 : 0;
   }
   if (argv[0] === 'clean') {
+    setTimeout(() => process.exit(1), 10 * MIN).unref(); // never linger; the next pass finishes the rest
     const res = await clean({ idleMinutes: opt('--idle') === null ? cfg.idleMinutes : Math.max(0, Number(opt('--idle')) || 0), end: opt('--end'), skip: opt('--skip'), sweep: !argv.includes('--only-end'), projectRoot: real(projectRoot) });
     if (fs.existsSync(path.dirname(stateFile(projectRoot)))) fs.writeFileSync(stateFile(projectRoot), `${JSON.stringify({ at: res.at, removed: res.removed.length, inUse: res.inUse.slice(0, 50), failed: res.failed.slice(0, 50) })}\n`);
     console.log(`tmp-clean: removed ${res.removed.length}, in use ${res.inUse.length}, failed ${res.failed.length}`);

@@ -2,6 +2,7 @@
 //   SessionStart  TMPDIR/TMP/TEMP of the session's commands -> its own root; sweep what killed sessions left
 //   PreToolUse    remember names a command or Write puts directly in a temp folder
 //   Stop          sweep entries nobody uses any more; SessionEnd: everything of this session
+// Deadline contract: nothing here waits, so the runner's `deadlineMs` holds; the detached child stops itself after 10 minutes.
 // Logic lives in ukit/runtime/tmp-clean.mjs; the deleting runs in a detached child.
 import fs from 'node:fs';
 import * as tmp from '../ukit/runtime/tmp-clean.mjs';
