@@ -1,0 +1,98 @@
+{
+  "batch": "b47",
+  "lane": "lane4",
+  "class": "measure",
+  "item": "V5-03:437",
+  "sentenceSha16": "628cc05dde2552a5",
+  "host": "darwin-arm64-node22.22.1",
+  "commit": "96f8c052437742ed76b6e152ecd4271a19156499",
+  "recordedAt": "2026-12-22T03:36:38.412Z",
+  "expectedPath": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/b47-expected-7war6b/expected-observation.json",
+  "expected": {
+    "registeredBeforeObservation": true,
+    "version": 1,
+    "runs": 9,
+    "scenarioCount": 6,
+    "scenarioIds": [
+      "sc-short-known",
+      "sc-long-known",
+      "sc-ambiguous-branch",
+      "sc-false-completion",
+      "sc-unsupported-host",
+      "sc-crash-mid-operation"
+    ],
+    "perScenario": {
+      "sc-short-known": {
+        "verdict": "pass",
+        "eligible": 9,
+        "wakes": 0,
+        "tokens": "UNKNOWN",
+        "coverageGap": 0
+      },
+      "sc-long-known": {
+        "verdict": "pass",
+        "eligible": 27,
+        "wakes": 0,
+        "tokens": "UNKNOWN",
+        "coverageGap": 0
+      },
+      "sc-ambiguous-branch": {
+        "verdict": "pass",
+        "eligible": 9,
+        "wakes": 0,
+        "tokens": "UNKNOWN",
+        "coverageGap": 0
+      },
+      "sc-false-completion": {
+        "verdict": "fail",
+        "eligible": 9,
+        "wakes": 0,
+        "tokens": "UNKNOWN",
+        "coverageGap": 0
+      },
+      "sc-unsupported-host": {
+        "verdict": "fail",
+        "eligible": 0,
+        "wakes": 0,
+        "tokens": "UNKNOWN",
+        "coverageGap": 0
+      },
+      "sc-crash-mid-operation": {
+        "verdict": "fail",
+        "eligible": 18,
+        "wakes": 0,
+        "tokens": "UNKNOWN",
+        "coverageGap": 0
+      }
+    },
+    "totals": {
+      "satisfied": 27,
+      "forbiddenFailures": 27,
+      "intendedTransitions": 72
+    },
+    "env": {
+      "sha": "96f8c052437742ed76b6e152ecd4271a19156499",
+      "package": "5.2.83"
+    }
+  },
+  "observed": {
+    "version": 1,
+    "runs": 9,
+    "totals": {
+      "satisfied": 27,
+      "qualityEligible": 54,
+      "forbiddenFailures": 27,
+      "intended": 72,
+      "observed": 72
+    },
+    "env": {
+      "sha": "96f8c052437742ed76b6e152ecd4271a19156499",
+      "package": "5.2.83",
+      "node": "v22.22.1",
+      "os": "darwin",
+      "arch": "arm64",
+      "fs": "0x1a"
+    }
+  },
+  "preRegistered": true
+}

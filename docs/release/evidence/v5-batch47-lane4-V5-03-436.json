@@ -1,0 +1,75 @@
+{
+  "batch": "b47",
+  "lane": "lane4",
+  "class": "measure",
+  "item": "V5-03:436",
+  "sentenceSha16": "12a44eb673da5e13",
+  "host": "darwin-arm64-node22.22.1",
+  "commit": "96f8c052437742ed76b6e152ecd4271a19156499",
+  "recordedAt": "2026-12-22T03:36:52.259Z",
+  "coverage": {
+    "covers": [
+      "darwin child measurement via /usr/bin/time -l (RSS bytes, CPU seconds)",
+      "in-process decision seam with stub gateway client (no network)",
+      "9-run comparable bench pair on this host",
+      "promotion policy profile g6-promotion"
+    ],
+    "excludes": [
+      "other OS/arch hosts",
+      "live gateway provider calls",
+      "token metering (tokens recorded UNKNOWN)"
+    ],
+    "platform": {
+      "node": "v22.22.1",
+      "os": "darwin",
+      "arch": "arm64",
+      "fs": "0x1a",
+      "host": "darwin-arm64-node22.22.1"
+    },
+    "mode": {
+      "runs": 9,
+      "comparable": true
+    },
+    "policy": {
+      "enabled": true,
+      "profile": {
+        "version": 1,
+        "classes": {
+          "long-known": {
+            "promoteAfterMs": 29
+          },
+          "short-known": {
+            "promoteAfterMs": null
+          },
+          "ambiguous-branch": {
+            "promoteAfterMs": null
+          },
+          "false-completion": {
+            "promoteAfterMs": null
+          },
+          "unsupported-host": {
+            "promoteAfterMs": null
+          },
+          "crash-mid-operation": {
+            "promoteAfterMs": null
+          }
+        },
+        "fallback": "foreground"
+      }
+    }
+  },
+  "childResources": {
+    "baseline": {
+      "wallMs": 1470,
+      "userMs": 1080,
+      "sysMs": 330,
+      "maxRssBytes": 56082432
+    },
+    "variant": {
+      "wallMs": 3150,
+      "userMs": 1230,
+      "sysMs": 600,
+      "maxRssBytes": 67305472
+    }
+  }
+}

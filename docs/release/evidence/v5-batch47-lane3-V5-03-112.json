@@ -1,0 +1,43 @@
+{
+  "item": "V5-03:112",
+  "batch": "b47",
+  "lane": 3,
+  "class": "test",
+  "sentence": "Reassess the chosen change for deterministic and inferred routing if it expands affected callers, supported behavior, or owner authority.",
+  "textSha16": "a9f3ee25b8c72ad2",
+  "commit": "96f8c052437742ed76b6e152ecd4271a19156499",
+  "recordedAt": "2026-12-22T04:29:58.126Z",
+  "host": "MacMini-2.local-b47-lane3",
+  "helper": "tests/trace/b47/helpers-lane3.js",
+  "surface": "src/decision/runtimeDecide.js + .claude/ukit/runtime/omp-task-dispatch-guard.mjs",
+  "drive": "widening bounds vm-question 8/240 + per-key confidence floor + guard chains",
+  "measured": {
+    "vmBounds": {
+      "tooMany": true,
+      "tooLong": true,
+      "unregistered": true,
+      "maxCandidates": 8,
+      "maxInstructionLength": 240
+    },
+    "confidence": {
+      "low": true,
+      "perKeyOverride": true,
+      "nullPasses": true
+    },
+    "guard": {
+      "maxRetries": 2,
+      "attempts": [
+        1,
+        2,
+        3
+      ],
+      "removeFields": [
+        "task.sourceSession"
+      ]
+    },
+    "determinism": {
+      "sameInputsSameBatchId": true,
+      "changedIntentNewBatchId": true
+    }
+  }
+}

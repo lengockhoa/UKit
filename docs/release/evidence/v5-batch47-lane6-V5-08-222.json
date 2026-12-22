@@ -1,0 +1,66 @@
+{
+  "row": "V5-08:222",
+  "batch": "b47",
+  "lane": 6,
+  "class": "measure",
+  "sentence": "Measure resume time and duplicate work on equivalent baseline and candidate paths.",
+  "textSha16": "caf184e37e1437b5",
+  "evidenceRef": "tests/trace/b47/helpers-lane6.js",
+  "recordedAt": "2026-12-22T03:37:14.717Z",
+  "command": "node <tmp>/child-candidate.mjs <tmp-tree>",
+  "times": {
+    "baselineMedianMs": 28.475,
+    "candidateResumeMedianMs": 25.28,
+    "samples": {
+      "baseline": [
+        28.87,
+        28.08
+      ],
+      "candidate": [
+        25.52,
+        25.04
+      ]
+    },
+    "deltaPct": -11.2,
+    "verdict": "faster"
+  },
+  "duplicateWork": {
+    "verdict": "less-duplicate-work",
+    "totals": {
+      "baseline": 800,
+      "candidate": 400
+    },
+    "rows": [
+      {
+        "op": "cacheHits",
+        "baseline": 0,
+        "candidate": 400,
+        "delta": 400
+      },
+      {
+        "op": "cacheWrites",
+        "baseline": 0,
+        "candidate": 0,
+        "delta": 0
+      },
+      {
+        "op": "reParses",
+        "baseline": 400,
+        "candidate": 0,
+        "delta": -400
+      },
+      {
+        "op": "reReads",
+        "baseline": 400,
+        "candidate": 0,
+        "delta": -400
+      }
+    ]
+  },
+  "candidateColdForContrast": {
+    "reReads": 400,
+    "reParses": 400,
+    "cacheHits": 0,
+    "cacheWrites": 400
+  }
+}

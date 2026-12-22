@@ -1,0 +1,23 @@
+{
+  "batch": "b47",
+  "lane": 7,
+  "rowId": "V5-19:391",
+  "sentence": "Record the expected observation for sTOP, resume, and authorization trace before inspecting its output.",
+  "textSha16": "b31c21da135bfe82",
+  "observedVersion": "5.2.83",
+  "poolStamp": "5.2.83",
+  "recordedAt": "2026-12-22T04:16:17.587Z",
+  "drive": {
+    "expectations": {
+      "readyKind": "milestone",
+      "blockedKind": "blocked",
+      "stoppedKind": "stopped",
+      "digestAnomalyPrefix": "span_status_failed=",
+      "duplicateFree": true,
+      "recordedAt": "2026-12-22T04:16:17.587Z"
+    },
+    "inspectedAt": "2026-12-22T04:16:17.587Z",
+    "observedVersion": "5.2.83",
+    "metAll": true
+  }
+}

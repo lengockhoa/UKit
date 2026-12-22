@@ -1,0 +1,29 @@
+{
+  "batch": "b47",
+  "lane": 7,
+  "rowId": "V5-11:393",
+  "sentence": "Verify that the chosen implementation of uncertain publishing acknowledgment respects concrete project, owner, and operation limits.",
+  "textSha16": "38eb07c268700a7a",
+  "observedVersion": "5.2.83",
+  "poolStamp": "5.2.83",
+  "recordedAt": "2026-12-22T04:16:20.902Z",
+  "drive": {
+    "observedVersion": "5.2.83",
+    "limits": {
+      "invalidPlanRefused": 1,
+      "maintainerScope": "ngockhoale",
+      "missingBeforeGrant": [
+        "release-verify",
+        "review",
+        "release-grant"
+      ],
+      "missingAfterGrant": [
+        "release-verify",
+        "review"
+      ],
+      "grantRef": "publish@5.2.83",
+      "boundedReadMs": 60000,
+      "boundedReadOk": true
+    }
+  }
+}

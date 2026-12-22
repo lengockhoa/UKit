@@ -1,0 +1,26 @@
+{
+  "batch": "b47",
+  "lane": 7,
+  "rowId": "V5-19:380",
+  "sentence": "Capture actual error, wait, or recovery status if bounded storage and delayed sinks cannot reach its passing outcome.",
+  "textSha16": "2404d1afe970939c",
+  "observedVersion": "5.2.83",
+  "poolStamp": "5.2.83",
+  "recordedAt": "2026-12-22T04:16:12.146Z",
+  "drive": {
+    "observedVersion": "5.2.83",
+    "sinkFailure": {
+      "reason": "io_eacces",
+      "captured": true
+    },
+    "waitLatenciesMs": [
+      116,
+      117,
+      125
+    ],
+    "waitOk": 3,
+    "recoveryAppendOk": true,
+    "recordIds": 2,
+    "duplicates": 0
+  }
+}

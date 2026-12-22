@@ -1,0 +1,56 @@
+{
+  "lane": 8,
+  "batch": "b47",
+  "itemId": "V5-19:396",
+  "sentence": "Check the behavior of authentic owner events and gate observations for a material input or capability variation covered by its contract.",
+  "textSha16": "0bf2ec698831c73e",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-22T03:45:12.982Z",
+  "observedRegistryLatest": "5.2.83",
+  "class": "live",
+  "drive": "real appends (valid + invalid envelopes) through the installed store gate + telemetry status before/after + torn-line degradation read",
+  "requirementEstablished": "authentic owner events and gate observations really vary with the material input: accepted events land and count, invalid input is refused, degradation is visible",
+  "observed": {
+    "accepted": [
+      {
+        "record_id": "rec-b47-diag-0",
+        "semantic": "execution.blocked"
+      },
+      {
+        "record_id": "rec-b47-diag-1",
+        "semantic": "execution.started"
+      },
+      {
+        "record_id": "rec-b47-diag-2",
+        "semantic": "execution.completed"
+      }
+    ],
+    "refused": {
+      "ok": false,
+      "reason": "invalid_record",
+      "errors": [
+        "missing required field: semantic_name",
+        "missing required field: schema_version",
+        "missing required field: record_id",
+        "missing required field: boot_id",
+        "missing required field: writer_id",
+        "missing required field: sequence",
+        "missing required field: wall_time_utc",
+        "missing required field: importance",
+        "missing required field: privacy_class",
+        "missing required field: payload"
+      ]
+    },
+    "counters": {
+      "baselineRecords": 0,
+      "afterAppendRecords": 3,
+      "delta": 3
+    },
+    "gateObservations": {
+      "partialTailBytes": 32,
+      "statusReadGaps": 0,
+      "restoredReadGaps": 0
+    }
+  },
+  "remainingDependency": "none — both contract variations ran through the installed gate"
+}

@@ -1,0 +1,33 @@
+{
+  "lane": 8,
+  "batch": "b47",
+  "itemId": "V5-11:396",
+  "sentence": "Check the behavior of authoritative npm reconcile and operation replay for a material input or capability variation covered by its contract.",
+  "textSha16": "768b3688ae014799",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-22T03:52:09.615Z",
+  "observedRegistryLatest": "5.2.83",
+  "class": "live",
+  "drive": "real reinstall of the pinned candidate over an intact tree, then the same replay after removing src/core/status.js from the installed tree",
+  "requirementEstablished": "authoritative npm reconcile and operation replay really covers its material input variation (damaged tree) and reconciles cleanly",
+  "observed": {
+    "victimRel": "src/core/status.js",
+    "replayExits": {
+      "first": 0,
+      "afterDamage": 0
+    },
+    "installedVersions": {
+      "before": "5.2.83",
+      "afterReplay1": "5.2.83",
+      "afterReplay2": "5.2.83"
+    },
+    "victimRestoredByteIdentical": true,
+    "integrityBefore": "sha512-ZG540k+QuWvtDdV9hK486O7BkCzHxNY/IBITJAhyfUybKZGdENgpqoU+1HgxTMWAKy9qB+qi8TreHzniyzPASg==",
+    "integrityAfter": "sha512-ZG540k+QuWvtDdV9hK486O7BkCzHxNY/IBITJAhyfUybKZGdENgpqoU+1HgxTMWAKy9qB+qi8TreHzniyzPASg==",
+    "commands": [
+      "npm i -g @ngockhoale/ukit@5.2.83 --prefix <temp>",
+      "npm i -g @ngockhoale/ukit@5.2.83 --prefix <temp> (after removing src/core/status.js)"
+    ]
+  },
+  "remainingDependency": "none — both contract variations ran against the real registry artifact"
+}

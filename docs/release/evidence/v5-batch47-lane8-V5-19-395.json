@@ -1,0 +1,44 @@
+{
+  "lane": 8,
+  "batch": "b47",
+  "itemId": "V5-19:395",
+  "sentence": "Link diagnosis distinguishes stopped, blocked, and ready states to the exact requirement it can establish and retain any genuine remaining dependency.",
+  "textSha16": "a05407b694eee6c0",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-22T03:45:12.982Z",
+  "observedRegistryLatest": "5.2.83",
+  "class": "live",
+  "drive": "installed schema registry + real appends through the installed store gate + telemetry record-count linkage + degraded/restored gap read",
+  "requirementEstablished": "the stopped/blocked/ready state distinction is linked to the exact requirement the store can establish and retains its genuine remaining dependency (degraded-read gaps)",
+  "observed": {
+    "schema": {
+      "blockedDefinition": "An execution unit stopped on an unmet precondition or gate.",
+      "stateNames": [
+        "execution.blocked",
+        "execution.started",
+        "execution.completed"
+      ]
+    },
+    "readBackStates": [
+      {
+        "id": "rec-b47-diag-0",
+        "semantic": "execution.blocked"
+      },
+      {
+        "id": "rec-b47-diag-1",
+        "semantic": "execution.started"
+      },
+      {
+        "id": "rec-b47-diag-2",
+        "semantic": "execution.completed"
+      }
+    ],
+    "recordsDelta": 3,
+    "remainingDependency": {
+      "partialTailBytes": 32,
+      "statusReadGaps": 0,
+      "restoredReadGaps": 0
+    }
+  },
+  "remainingDependency": "a torn active-segment tail is counted as partial_tail_bytes and skipped (never parsed, never a read gap) — the distinction depends on the store being readable, and that dependency is observable"
+}

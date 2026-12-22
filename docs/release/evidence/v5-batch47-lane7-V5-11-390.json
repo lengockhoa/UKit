@@ -1,0 +1,25 @@
+{
+  "batch": "b47",
+  "lane": 7,
+  "rowId": "V5-11:390",
+  "sentence": "Make the boundaries of platform, mode, configuration, and policy coverage explicit for committed effect detected without a redundant publication.",
+  "textSha16": "4ccf98332af9ce62",
+  "observedVersion": "5.2.83",
+  "poolStamp": "5.2.83",
+  "recordedAt": "2026-12-22T04:16:19.549Z",
+  "drive": {
+    "observedVersion": "5.2.83",
+    "boundaries": {
+      "platform": {
+        "os": "darwin",
+        "arch": "arm64"
+      },
+      "modePlanless": "[UKit] mission: none active (nothing captured yet).",
+      "configDisabled": "[UKit] mission: recording disabled (mission.enabled false in .ukit/storage/config.json); prompt not captured.",
+      "policyRefusal": {
+        "exit": 1,
+        "output": "[UKit] mission guard: REFUSED - release gate unmet (not-eligible; missing: plan). Do not publish."
+      }
+    }
+  }
+}

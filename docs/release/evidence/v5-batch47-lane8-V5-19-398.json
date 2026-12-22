@@ -1,0 +1,76 @@
+{
+  "lane": 8,
+  "batch": "b47",
+  "itemId": "V5-19:398",
+  "sentence": "Retain command, evidence owner, and exact resulting status for authentic owner events and gate observations in the existing task record.",
+  "textSha16": "ea2b4570540988b8",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-22T03:45:15.084Z",
+  "observedRegistryLatest": "5.2.83",
+  "class": "live",
+  "drive": "installed mission journal read-back + installed segment-store read-back (accepted owner events)",
+  "requirementEstablished": "command, evidence owner, and exact resulting status are retained in the existing task record for authentic owner events and gate observations",
+  "observed": {
+    "missionJournal": {
+      "missionId": "M-mxy5urg416e4",
+      "testRecord": {
+        "command": "node -e 0",
+        "evidenceOwner": "57de4cf40144",
+        "status": "passed",
+        "runBound": {
+          "exitCode": 0,
+          "via": "run",
+          "sha256": "e3b0c44298fc",
+          "ts": 1797911111049
+        }
+      },
+      "journaledRuns": [
+        {
+          "status": "failed",
+          "exitCode": 3,
+          "command": "node -e \"process.exit(3)\""
+        },
+        {
+          "status": "passed",
+          "exitCode": 0,
+          "command": "node -e 0"
+        }
+      ]
+    },
+    "storeRecord": {
+      "accepted": [
+        {
+          "record_id": "rec-b47-diag-0",
+          "semantic": "execution.blocked",
+          "ok": true
+        },
+        {
+          "record_id": "rec-b47-diag-1",
+          "semantic": "execution.started",
+          "ok": true
+        },
+        {
+          "record_id": "rec-b47-diag-2",
+          "semantic": "execution.completed",
+          "ok": true
+        }
+      ],
+      "readBack": [
+        {
+          "id": "rec-b47-diag-0",
+          "semantic": "execution.blocked"
+        },
+        {
+          "id": "rec-b47-diag-1",
+          "semantic": "execution.started"
+        },
+        {
+          "id": "rec-b47-diag-2",
+          "semantic": "execution.completed"
+        }
+      ],
+      "storeRoot": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b47-lane8-QsTDRt/b47-project-diag-WAyAvD/.ukit/storage/observability/segments"
+    }
+  },
+  "remainingDependency": "none — both records were read back from the shipped surfaces"
+}

@@ -1,0 +1,53 @@
+{
+  "row": "V5-04:286",
+  "batch": "b47",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Compare time spent active, queued, blocked, and integrating.",
+  "textSha16": "4f04e8e69171eb17",
+  "evidenceRef": "tests/trace/b47/helpers-lane5.js",
+  "recordedAt": "2026-12-22T03:59:23.892Z",
+  "commit": "96f8c052437742ed76b6e152ecd4271a19156499",
+  "slice": {
+    "phases": {
+      "queuedMs": 121.13,
+      "blockedMs": 247.82,
+      "activeMs": 269.31,
+      "integratingMs": 1.39,
+      "totalWallMs": 639.65,
+      "blockedLedgerMs": 240,
+      "blockedClock": {
+        "agree": true,
+        "diffMs": 7.819999999999993,
+        "reason": null
+      },
+      "rows": [
+        {
+          "metric": "phase-active-vs-blocked-ms",
+          "baseline": {
+            "value": 269.31,
+            "operationRef": "b47-lane5:phase-active"
+          },
+          "candidate": {
+            "value": 247.82,
+            "operationRef": "b47-lane5:phase-blocked"
+          },
+          "status": "measured"
+        },
+        {
+          "metric": "phase-queued-vs-integrating-ms",
+          "baseline": {
+            "value": 121.13,
+            "operationRef": "b47-lane5:phase-queued"
+          },
+          "candidate": {
+            "value": 1.39,
+            "operationRef": "b47-lane5:phase-integrating"
+          },
+          "status": "measured"
+        }
+      ]
+    }
+  },
+  "drive": "[V5-b47-lane5:V5-04:286] \"Compare time spent active, queued, blocked, and integrating.\" — driven: four real state phases measured from actual runs — queued hold, blocked delay-journal interval (cross-checked), active concurrent children, integrating merge work — each > 0 with measured comparison rows"
+}

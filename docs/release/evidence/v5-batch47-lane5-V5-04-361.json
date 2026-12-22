@@ -1,0 +1,37 @@
+{
+  "row": "V5-04:361",
+  "batch": "b47",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "[Verify Heavy-job budgeting] Prove free worker capacity does not launch additional ineligible heavy jobs at the actual support level claimed by this workstream.",
+  "textSha16": "795e3f703e0a246c",
+  "evidenceRef": "tests/trace/b47/helpers-lane5.js",
+  "recordedAt": "2026-12-22T03:59:23.900Z",
+  "commit": "96f8c052437742ed76b6e152ecd4271a19156499",
+  "slice": {
+    "budget": {
+      "capacityContract": 2,
+      "eligible": 6,
+      "ineligible": [
+        "skip-a",
+        "skip-b"
+      ],
+      "launchedJobs": [
+        "job-1",
+        "job-0",
+        "job-2",
+        "job-3",
+        "job-4",
+        "job-5"
+      ],
+      "peakConcurrency": 2,
+      "wallMs": 899.47,
+      "negativeControl": {
+        "status": "open",
+        "prerequisite": "capture a comparable baseline for the same workload",
+        "claim": "heavy-job budgeting holds without launching ineligible jobs"
+      }
+    }
+  },
+  "drive": "[V5-b47-lane5:V5-04:361] \"[Verify Heavy-job budgeting] Prove free worker capacity does not launch additional ineligible heavy jobs at the actual support level claimed by this workstream.\" — driven: a real capacity-bounded launcher over 6 eligible + 2 ineligible 280 ms heavy jobs at the contract default capacity — measured peak concurrency equals the free slots, no ineligible job launched, plan-only claim fails the gate"
+}

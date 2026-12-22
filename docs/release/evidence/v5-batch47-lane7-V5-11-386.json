@@ -1,0 +1,22 @@
+{
+  "batch": "b47",
+  "lane": 7,
+  "rowId": "V5-11:386",
+  "sentence": "Record exact observed version, channel, and artifact identity.",
+  "textSha16": "31eb23e71f7f1b9b",
+  "observedVersion": "5.2.83",
+  "poolStamp": "5.2.83",
+  "recordedAt": "2026-12-22T04:16:15.282Z",
+  "drive": {
+    "observedVersion": "5.2.83",
+    "channel": "latest",
+    "registryChannelValue": "5.2.83",
+    "tarball": "https://registry.npmjs.org/@ngockhoale/ukit/-/ukit-5.2.83.tgz",
+    "shasum": "c3838be4de0954e4efea8e703586d89a01920849",
+    "integrity": "sha512-ZG540k+QuWvtDdV9hK486O7BkCzHxNY/IBITJAhyfUybKZGdENgpqoU+1HgxTMWAKy9qB+qi8TreHzniyzPASg==",
+    "fileCount": 934,
+    "installedName": "@ngockhoale/ukit",
+    "installedVersion": "5.2.83",
+    "cliVersion": "5.2.83"
+  }
+}

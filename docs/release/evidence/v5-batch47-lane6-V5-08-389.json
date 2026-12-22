@@ -1,0 +1,35 @@
+{
+  "row": "V5-08:389",
+  "batch": "b47",
+  "lane": 6,
+  "class": "measure",
+  "sentence": "Compare any reported time or resource effect for project identity and handoff isolation against an equivalent representative workload.",
+  "textSha16": "a0c3ad57798e5a5f",
+  "evidenceRef": "tests/trace/b47/helpers-lane6.js",
+  "recordedAt": "2026-12-22T03:40:57.498Z",
+  "command": "node <tmp>/child-baseline.mjs <tmp-tree-two>",
+  "projectIdentity": {
+    "proj": "<tmp-tree>",
+    "proj2": "<tmp-tree-two>",
+    "isolatedPaths": true
+  },
+  "isolatedRun": {
+    "symbols": 1440,
+    "resource": {
+      "kind": "resource-usage",
+      "peakRssBytes": 48480256,
+      "cpuUserMs": 19.792,
+      "cpuSystemMs": 10.475,
+      "operationRef": "b47-lane6 baseline child over <tmp-tree>"
+    },
+    "exclusion": {
+      "operationRef": "baseline over <tmp-tree-two>",
+      "rationale": "materially different workload: testScope, inputFixture"
+    }
+  },
+  "includedRuns": 2,
+  "measuredEffect": {
+    "status": "measured",
+    "metrics": 3
+  }
+}

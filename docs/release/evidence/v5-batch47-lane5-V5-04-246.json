@@ -1,0 +1,111 @@
+{
+  "row": "V5-04:246",
+  "batch": "b47",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Compare actual running intervals with ledger occupancy.",
+  "textSha16": "e6580f0ae7915676",
+  "evidenceRef": "tests/trace/b47/helpers-lane5.js",
+  "recordedAt": "2026-12-22T03:59:23.885Z",
+  "commit": "96f8c052437742ed76b6e152ecd4271a19156499",
+  "slice": {
+    "occupancy": {
+      "children": [
+        {
+          "id": "occ-a",
+          "start": 1797911955571,
+          "end": 1797911955765,
+          "wallMs": 194
+        },
+        {
+          "id": "occ-b",
+          "start": 1797911955779,
+          "end": 1797911956017,
+          "wallMs": 238
+        },
+        {
+          "id": "occ-c",
+          "start": 1797911956034,
+          "end": 1797911956233,
+          "wallMs": 199
+        }
+      ],
+      "ledger": [
+        {
+          "id": "occ-a",
+          "reason": "other",
+          "startedAt": "2026-12-22T03:59:15.562Z",
+          "endedAt": "2026-12-22T03:59:15.765Z",
+          "ms": 203
+        },
+        {
+          "id": "occ-b",
+          "reason": "other",
+          "startedAt": "2026-12-22T03:59:15.772Z",
+          "endedAt": "2026-12-22T03:59:16.018Z",
+          "ms": 246
+        },
+        {
+          "id": "occ-c",
+          "reason": "other",
+          "startedAt": "2026-12-22T03:59:16.025Z",
+          "endedAt": "2026-12-22T03:59:16.234Z",
+          "ms": 209
+        }
+      ],
+      "ledgerEpochs": [
+        {
+          "id": "occ-a",
+          "start": 1797911955562,
+          "end": 1797911955765
+        },
+        {
+          "id": "occ-b",
+          "start": 1797911955772,
+          "end": 1797911956018
+        },
+        {
+          "id": "occ-c",
+          "start": 1797911956025,
+          "end": 1797911956234
+        }
+      ],
+      "clockChecks": [
+        {
+          "id": "occ-a",
+          "wallMs": 194,
+          "ledgerMs": 203,
+          "crossCheck": {
+            "agree": true,
+            "diffMs": 9,
+            "reason": null
+          }
+        },
+        {
+          "id": "occ-b",
+          "wallMs": 238,
+          "ledgerMs": 246,
+          "crossCheck": {
+            "agree": true,
+            "diffMs": 8,
+            "reason": null
+          }
+        },
+        {
+          "id": "occ-c",
+          "wallMs": 199,
+          "ledgerMs": 209,
+          "crossCheck": {
+            "agree": true,
+            "diffMs": 10,
+            "reason": null
+          }
+        }
+      ],
+      "hostUnionMs": 631,
+      "ledgerUnionMs": 658,
+      "deltaMs": -27
+    }
+  },
+  "drive": "[V5-b47-lane5:V5-04:246] \"Compare actual running intervals with ledger occupancy.\" — driven: three real occupancy children with delay-journal start/end events — each journal interval cross-checked against the host spawn/close wall, and the union of actual running intervals compared with the ledger union"
+}

@@ -1,0 +1,73 @@
+{
+  "batch": "b47",
+  "lane": "lane4",
+  "class": "measure",
+  "item": "V5-03:439",
+  "sentenceSha16": "aa00e6d8abaac6f2",
+  "host": "darwin-arm64-node22.22.1",
+  "commit": "96f8c052437742ed76b6e152ecd4271a19156499",
+  "recordedAt": "2026-12-22T03:36:41.906Z",
+  "limits": {
+    "client": {
+      "limits": "invalid-decision-limits",
+      "tooBig": "state-too-large",
+      "dupes": "duplicate-question"
+    },
+    "guards": {
+      "rigorOutOfList": {
+        "status": "blocked",
+        "errors": [
+          "preflight.rigor.v1: score 9 is out of the candidate legend."
+        ]
+      },
+      "depthBelowFloor": {
+        "status": "blocked",
+        "errors": [
+          "preflight.rigor.v1: score 3 is out of the candidate legend.",
+          "verification depth 'sanity' is below the high-risk floor 'impact'."
+        ]
+      },
+      "unknownCapabilitySet": {
+        "status": "blocked",
+        "errors": [
+          "preflight.rigor.v1: score 3 is out of the candidate legend.",
+          "preflight.capabilities.v1: unknown capability set 'all'."
+        ]
+      },
+      "leaseOutsideOwnerBounds": {
+        "status": "blocked",
+        "errors": [
+          "preflight.rigor.v1: score 3 is out of the candidate legend.",
+          "preflight.lease.v1: '7' is not an owner-bounded lease choice."
+        ]
+      },
+      "outOfLegend": {
+        "status": "blocked",
+        "errors": [
+          "preflight.rigor.v1: score r3 is out of the candidate legend."
+        ]
+      },
+      "unsupportedModelPair": {
+        "status": "blocked",
+        "errors": [
+          "reasoning effort 'high' is not supported by model role 'delegate'."
+        ]
+      },
+      "missingAnswer": {
+        "status": "blocked",
+        "errors": [
+          "preflight.execution-lane.v1: missing answer.",
+          "preflight.rigor.v1: score 3 is out of the candidate legend."
+        ]
+      }
+    },
+    "statePacket": {
+      "budgetCode": "state-too-large",
+      "blockedLabels": [
+        "OpenAI/Anthropic-style API key",
+        "AWS access key id"
+      ]
+    },
+    "payloadSampleCap": 64
+  }
+}

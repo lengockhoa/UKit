@@ -1,0 +1,38 @@
+{
+  "lane": 8,
+  "batch": "b47",
+  "itemId": "V5-19:401",
+  "sentence": "[Verify Useful diagnostic journey] Prove diagnosis reaches exact cause and safe next eligible action at the actual support level claimed by this workstream.",
+  "textSha16": "94b54811e4bdf759",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-22T03:45:15.085Z",
+  "observedRegistryLatest": "5.2.83",
+  "class": "live",
+  "drive": "installed doctor corrupt-config diagnosis + corrective restore verified against baseline + store torn-line diagnose/restore",
+  "requirementEstablished": "diagnosis reaches the exact cause (named vocabulary) and the safe next eligible action (restore) at the claimed support level",
+  "observed": {
+    "exactCause": {
+      "exit": 1,
+      "effective": "unknown",
+      "failures": [
+        "invalid-permission-mode",
+        "corrupt-runtime-config"
+      ]
+    },
+    "nextAction": {
+      "restoredMatchesBaseline": true,
+      "exits": {
+        "baseline": 0,
+        "alternate": 0,
+        "corrupted": 1,
+        "restored": 0
+      }
+    },
+    "storeSurface": {
+      "partialTailBytes": 32,
+      "statusReadGaps": 0,
+      "restoredReadGaps": 0
+    }
+  },
+  "remainingDependency": "none — cause and action were both exercised live"
+}

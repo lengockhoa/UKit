@@ -1,0 +1,69 @@
+{
+  "batch": "b47",
+  "lane": "lane4",
+  "class": "measure",
+  "item": "V5-03:430",
+  "sentenceSha16": "638ac966e1fb0e1f",
+  "host": "darwin-arm64-node22.22.1",
+  "commit": "96f8c052437742ed76b6e152ecd4271a19156499",
+  "recordedAt": "2026-12-22T03:36:47.625Z",
+  "dependents": {
+    "before": {
+      "applied": false,
+      "value": "feature",
+      "reason": "guard-blocked",
+      "receipt": {
+        "receiptVersion": 1,
+        "decisionKey": "route.intent-kind.v1",
+        "applied": false,
+        "reason": "guard-blocked",
+        "previousValue": "feature",
+        "appliedValue": "feature",
+        "confidence": 0.9,
+        "threshold": 0.8,
+        "contractVersion": "decision-contract-1",
+        "observedModel": "UNKNOWN"
+      }
+    },
+    "after": {
+      "applied": true,
+      "value": "feature",
+      "reason": null,
+      "receipt": {
+        "receiptVersion": 1,
+        "decisionKey": "route.intent-kind.v1",
+        "applied": true,
+        "reason": null,
+        "previousValue": "feature",
+        "appliedValue": "feature",
+        "confidence": 0.9,
+        "threshold": 0.8,
+        "contractVersion": "decision-contract-1",
+        "observedModel": "UNKNOWN",
+        "eligibility": {
+          "source": "model",
+          "inCandidates": true,
+          "confidenceAtLeast": 0.8,
+          "guard": "passed"
+        }
+      }
+    }
+  },
+  "policy": {
+    "enabled": true,
+    "threshold": 0.8,
+    "keys": [
+      "route.intent-kind.v1"
+    ],
+    "equivalenceMargin": 0.05,
+    "preferences": {}
+  },
+  "counts": {
+    "intendedModelItems": 1600402,
+    "observedGatewayRequests": 1600402,
+    "payloadBytesMin": 494,
+    "payloadBytesMax": 494,
+    "payloadSampleCap": 64,
+    "duplicateKeyViolations": 0
+  }
+}

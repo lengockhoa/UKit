@@ -1,0 +1,45 @@
+{
+  "row": "V5-08:333",
+  "batch": "b47",
+  "lane": 6,
+  "class": "measure",
+  "sentence": "Match the behavior of active controller lease or equivalent to its baseline where compatibility or measured improvement is claimed.",
+  "textSha16": "9bfc35f422bef457",
+  "evidenceRef": "tests/trace/b47/helpers-lane6.js",
+  "recordedAt": "2026-12-22T03:37:14.720Z",
+  "command": "node <tmp>/child-baseline.mjs <tmp-tree>",
+  "lease": {
+    "chosen": "candidate-cache",
+    "rows": [
+      {
+        "name": "baseline-reparse",
+        "isolatedMs": 28.475,
+        "totalMs": 19.494999999999997,
+        "eligible": true,
+        "why": [
+          "slower end to end (19.494999999999997 ms vs 16.09 ms)"
+        ]
+      },
+      {
+        "name": "candidate-cache",
+        "isolatedMs": 25.28,
+        "totalMs": 16.09,
+        "eligible": true,
+        "why": []
+      },
+      {
+        "name": "decoy-claimed-faster",
+        "isolatedMs": 0.5,
+        "totalMs": 0.5,
+        "eligible": false,
+        "why": [
+          "end-to-end proof fail"
+        ]
+      }
+    ],
+    "looksFasterButLost": [
+      "decoy-claimed-faster"
+    ],
+    "driveIdentityHeld": true
+  }
+}

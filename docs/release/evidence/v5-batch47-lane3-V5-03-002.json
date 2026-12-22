@@ -1,0 +1,279 @@
+{
+  "item": "V5-03:002",
+  "batch": "b47",
+  "lane": 3,
+  "class": "test",
+  "sentence": "Your task is to apply eligible recommendations through the actual owner-controlled runtime from intake to verification and recovery.",
+  "textSha16": "2e4465f8d2f83044",
+  "commit": "96f8c052437742ed76b6e152ecd4271a19156499",
+  "recordedAt": "2026-12-22T04:29:54.020Z",
+  "host": "MacMini-2.local-b47-lane3",
+  "helper": "tests/trace/b47/helpers-lane3.js",
+  "surface": "src/decision/preflight.js",
+  "drive": "buildPreflightBatch→validatePreflightAnswers→applyPreflight→buildFallbackPreflight→applyEpochChange",
+  "measured": {
+    "batch": {
+      "version": 1,
+      "boundary": "preflight",
+      "idShape": true,
+      "taskBoundary": "task",
+      "askedKeys": [
+        "preflight.execution-lane.v1",
+        "preflight.model-role.v1",
+        "preflight.reasoning-effort.v1",
+        "preflight.rigor.v1",
+        "preflight.capabilities.v1",
+        "preflight.verification-depth.v1",
+        "preflight.lease.v1"
+      ],
+      "atomic": [
+        [
+          "preflight.execution-lane.v1",
+          "preflight.model-role.v1",
+          "preflight.reasoning-effort.v1",
+          "preflight.rigor.v1",
+          "preflight.capabilities.v1",
+          "preflight.verification-depth.v1",
+          "preflight.lease.v1"
+        ]
+      ]
+    },
+    "questions": {
+      "everySchemaVersion1": true,
+      "everyOwnerTaskRouting": true,
+      "everyFamilyPreflight": true,
+      "laneCandidates": [
+        "dispatch-worker",
+        "handoff"
+      ],
+      "roleCandidates": [
+        "unic-code",
+        "unic-lite"
+      ],
+      "effortCandidates": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "rigorCandidates": [
+        "r3",
+        "r4"
+      ],
+      "capabilityCandidates": [
+        "required-only",
+        "required+recommended"
+      ],
+      "depthCandidates": [
+        "impact"
+      ],
+      "leaseCandidates": [
+        "1",
+        "2",
+        "5",
+        "10"
+      ],
+      "leaseChoicesSource": [
+        1,
+        2,
+        5,
+        10
+      ]
+    },
+    "floors": {
+      "rigorFloorR3": true,
+      "depthNoTargeted": true
+    },
+    "determinism": {
+      "sameInputsSameBatchId": true,
+      "changedIntentNewBatchId": true
+    },
+    "validated": {
+      "status": "validated",
+      "bundle": {
+        "executionLane": "dispatch-worker",
+        "executionModelRole": "unic-code",
+        "executionModelId": "claude-sonnet",
+        "reasoningEffort": "high",
+        "rigor": "R3",
+        "activeCapabilities": [
+          "read"
+        ],
+        "verificationDepth": "impact",
+        "leaseUnit": "generation",
+        "leaseGranted": 2,
+        "status": "validated",
+        "batchIdMatches": true
+      }
+    },
+    "apply": {
+      "receiptStatus": "applied",
+      "confirmation": "native-context-captured",
+      "fingerprint": "cfp-1",
+      "refs": [],
+      "preflightStatus": "applied"
+    },
+    "applyAdvisoryConfirmation": "adapter-applied",
+    "applyNoHost": {
+      "receiptStatus": "rejected",
+      "confirmation": null,
+      "preflightStatusStillValidated": true
+    },
+    "blocked": {
+      "belowFloorEffort": {
+        "status": "blocked",
+        "errors": [
+          "reasoning effort 'low' is below the high-risk floor 'high'."
+        ],
+        "bundleStatus": "blocked"
+      },
+      "unsupportedPair": {
+        "status": "blocked",
+        "errors": [
+          "reasoning effort 'high' is not supported by model role 'unic-lite'."
+        ],
+        "bundleStatus": "blocked"
+      },
+      "badLane": {
+        "status": "blocked",
+        "errors": [
+          "execution lane 'bogus-lane' is not host-eligible."
+        ],
+        "bundleStatus": "blocked"
+      },
+      "badRole": {
+        "status": "blocked",
+        "errors": [
+          "model role 'unic-smart' is not in the host capability map."
+        ],
+        "bundleStatus": "blocked"
+      },
+      "unknownCapability": {
+        "status": "blocked",
+        "errors": [
+          "preflight.capabilities.v1: unknown capability set 'everything'."
+        ],
+        "bundleStatus": "blocked"
+      },
+      "badLease": {
+        "status": "blocked",
+        "errors": [
+          "preflight.lease.v1: '3' is not an owner-bounded lease choice."
+        ],
+        "bundleStatus": "blocked"
+      },
+      "missingAnswer": {
+        "status": "blocked",
+        "errors": [
+          "preflight.execution-lane.v1: missing answer."
+        ],
+        "bundleStatus": "blocked"
+      }
+    },
+    "fallback": {
+      "status": "fallback",
+      "rigor": "R2",
+      "fallbackRigorMatchesRoute": true,
+      "depth": "impact",
+      "effort": "high",
+      "lane": "dispatch-worker",
+      "role": "unic-code",
+      "modelId": "claude-sonnet",
+      "capabilities": [
+        "read"
+      ],
+      "leaseGranted": 1,
+      "batchId": null
+    },
+    "fallbackConfirmation": "fallback-applied",
+    "shadowOff": {
+      "null": true,
+      "contacts": 0
+    },
+    "shadow": {
+      "stage": "shadow",
+      "receiptVersion": 1,
+      "decisionKeys": [
+        "preflight.execution-lane.v1",
+        "preflight.model-role.v1",
+        "preflight.reasoning-effort.v1",
+        "preflight.rigor.v1",
+        "preflight.capabilities.v1",
+        "preflight.verification-depth.v1",
+        "preflight.lease.v1"
+      ],
+      "productionKeys": [
+        "preflight.execution-lane.v1",
+        "preflight.model-role.v1",
+        "preflight.reasoning-effort.v1",
+        "preflight.rigor.v1",
+        "preflight.capabilities.v1",
+        "preflight.verification-depth.v1",
+        "preflight.lease.v1"
+      ],
+      "bandsKeys": [
+        "preflight.capabilities.v1",
+        "preflight.execution-lane.v1",
+        "preflight.lease.v1",
+        "preflight.model-role.v1",
+        "preflight.reasoning-effort.v1",
+        "preflight.rigor.v1",
+        "preflight.verification-depth.v1"
+      ],
+      "bandHigh": "very-high",
+      "outcomeClass": "accepted",
+      "fallbackCode": null,
+      "preflightNull": true,
+      "contacts": 1,
+      "urlHit": true,
+      "redacted": true
+    },
+    "canary": {
+      "stage": "canary",
+      "preflightStatus": "validated"
+    },
+    "canaryBlocked": {
+      "preflightStatus": "fallback",
+      "leaseGranted": 1,
+      "rigor": "R2"
+    },
+    "canaryDown": {
+      "outcomeClass": "unavailable",
+      "preflightStatus": "fallback"
+    },
+    "shadowPartial": {
+      "outcomeClass": "partial",
+      "allKeysBanded": true,
+      "allUnknown": true
+    },
+    "lease": {
+      "granted": 2,
+      "unit": "generation",
+      "remainingAfterConsume": 1,
+      "remainingUnchangedOnOriginal": true,
+      "invalidated": true,
+      "invalidatedRemainingZero": true,
+      "invalidateIdempotent": true,
+      "consumeAfterInvalidateThrew": true,
+      "badUnitThrew": true,
+      "sensitiveFields": [
+        "executionLane",
+        "executionModelRole",
+        "executionModelId",
+        "reasoningEffort"
+      ]
+    },
+    "epoch": {
+      "initialChangeMode": "pre-lane",
+      "initialStatus": "open",
+      "nullChangeMode": "pre-lane",
+      "nullRequiresPreflight": true,
+      "safeChangeMode": "native-cache-safe",
+      "safeRequiresPreflight": false,
+      "sensitiveChangeMode": "new-epoch",
+      "sensitiveRequiresPreflight": true,
+      "childEpochId": "e-1:next",
+      "childParentId": "e-1",
+      "closedStatus": "closed"
+    }
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "row": "V5-10:440",
+  "batch": "b47",
+  "lane": 6,
+  "class": "measure",
+  "sentence": "Verify actual caller resolution and artifact version before treating full master satisfied on exact final candidate as installed-consumer evidence.",
+  "textSha16": "7574bd26b3036600",
+  "evidenceRef": "tests/trace/b47/helpers-lane6.js",
+  "recordedAt": "2026-12-22T03:37:15.250Z",
+  "command": "installNativePrebuild({ packageRoot: <repo>, projectRoot: <tmp-consumer> })",
+  "identity": {
+    "callerResolution": "darwin-arm64",
+    "registryTargetMatchesCaller": true,
+    "artifactVersion": "5.2.83",
+    "registryVersion": "5.2.83",
+    "installedShaMatchesRegistry": true,
+    "installedShaMatchesManifest": true,
+    "exactFinalCandidate": "64b6221b033dec02d4596ab2d9b4754dacc3b8da0f82d0a9b30d18d5d6d2151c"
+  },
+  "effects": {
+    "reserved": 2,
+    "installedFiles": [
+      ".claude/ukit/native/ukit-native",
+      ".claude/ukit/native/manifest.json"
+    ],
+    "installedStatus": "installed",
+    "reInstallStatus": "unchanged"
+  },
+  "hostKey": "darwin-arm64"
+}

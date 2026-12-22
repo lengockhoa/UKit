@@ -1,0 +1,27 @@
+{
+  "lane": 8,
+  "batch": "b47",
+  "itemId": "V5-19:394",
+  "sentence": "Verify actual caller resolution and artifact version before treating diagnosis distinguishes stopped, blocked, and ready states as installed-consumer evidence.",
+  "textSha16": "6074c9c1c8d3f7c6",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-22T03:45:12.982Z",
+  "observedRegistryLatest": "5.2.83",
+  "class": "live",
+  "drive": "installed-bin caller resolution + version binding verified BEFORE the telemetry diagnosis output is accepted as installed-consumer evidence",
+  "requirementEstablished": "caller resolution and artifact version precede the diagnosis distinction; the diagnosis output is bound to the resolved artifact",
+  "observed": {
+    "callerResolution": {
+      "binRealPath": "/private/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b47-lane8-QsTDRt/b47-prefix-base-mAvrdv/lib/node_modules/@ngockhoale/ukit/bin/ukit",
+      "pkgRealPath": "/private/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b47-lane8-QsTDRt/b47-prefix-base-mAvrdv/lib/node_modules/@ngockhoale/ukit",
+      "installedVersion": "5.2.83",
+      "manifestVersion": "5.2.83"
+    },
+    "diagnosisEvidence": {
+      "stage": "default",
+      "records": 0,
+      "storeRoot": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b47-lane8-QsTDRt/b47-project-diag-WAyAvD/.ukit/storage/observability/segments"
+    }
+  },
+  "remainingDependency": "none — resolution ran first and the diagnosis ran through the resolved artifact"
+}

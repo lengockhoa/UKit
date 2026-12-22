@@ -1,0 +1,46 @@
+{
+  "row": "V5-04:166",
+  "batch": "b47",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Adapt admissions when measured resource pressure rises or supported capacity changes.",
+  "textSha16": "6d9ebe87e7d9d308",
+  "evidenceRef": "tests/trace/b47/helpers-lane5.js",
+  "recordedAt": "2026-12-22T03:59:23.876Z",
+  "commit": "96f8c052437742ed76b6e152ecd4271a19156499",
+  "slice": {
+    "admissionAdapt": {
+      "probe": {
+        "source": "availableMemoryMb() (darwin vm_stat)",
+        "freeMbBefore": 9941,
+        "freeMbAfter": 9940
+      },
+      "blockedUnderPressure": {
+        "ok": false,
+        "waitedMs": 209,
+        "freeMb": 10
+      },
+      "recoveredAfterPressure": {
+        "ok": true,
+        "waitedMs": 8,
+        "freeMb": 9943
+      },
+      "capacityChanges": {
+        "changed": true,
+        "changes": [
+          {
+            "what": "cache-state",
+            "before": "cold",
+            "after": "warm"
+          }
+        ]
+      },
+      "subagentAdmission": {
+        "adapts": false,
+        "status": "open",
+        "prerequisite": "pressure-adaptive admission exists only in the test runner (test-batches waitForMemory); subagent admission has no measured-pressure hook — recorded open, not invented"
+      }
+    }
+  },
+  "drive": "[V5-b47-lane5:V5-04:166] \"Adapt admissions when measured resource pressure rises or supported capacity changes.\" — driven: real admission adaptation — waitForMemory defers under a sustained low-memory probe and proceeds when pressure clears, capacityChanges records the cold→warm capacity shift, the subagent-lane admission gap stays open with its prerequisite"
+}

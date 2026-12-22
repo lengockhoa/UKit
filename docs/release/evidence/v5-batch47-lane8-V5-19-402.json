@@ -1,0 +1,32 @@
+{
+  "lane": 8,
+  "batch": "b47",
+  "itemId": "V5-19:402",
+  "sentence": "Diagnose one real active job or trusted no-result condition.",
+  "textSha16": "ada64e943aaaef6d",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-22T03:45:15.086Z",
+  "observedRegistryLatest": "5.2.83",
+  "class": "live",
+  "drive": "installed mission capture/status (one real active job) + bare-project no-result reads (telemetry + mission status) + pinned artifact binding",
+  "requirementEstablished": "one real active job is diagnosed and the trusted no-result condition is diagnosed without inventing content",
+  "observed": {
+    "activeJob": {
+      "missionId": "M-mxy5ut44b933",
+      "acCount": 1,
+      "statusLine": "[UKit] mission M-mxy5ut44b933: 1 requirement(s), 1 task(s), 1 AC(s)",
+      "storeRecords": 0,
+      "acceptedDelta": 3
+    },
+    "noResult": {
+      "records": 0,
+      "active": 0,
+      "bareStatusTail": "[UKit] mission: none active (nothing captured yet).\n"
+    },
+    "artifactBinding": {
+      "installedVersion": "5.2.83",
+      "pinnedVersion": "5.2.83"
+    }
+  },
+  "remainingDependency": "none — both sides of the condition were observed live"
+}

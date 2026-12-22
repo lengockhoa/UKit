@@ -1,0 +1,31 @@
+{
+  "row": "V5-01:161",
+  "batch": "b47",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "[Implement Owner steering] Establish the current implementation and expected effect of effective prompt revision and impact tracking.",
+  "textSha16": "d70f0fcb2342634b",
+  "evidenceRef": "tests/trace/b47/helpers-lane5.js",
+  "recordedAt": "2026-12-22T03:59:14.956Z",
+  "commit": "96f8c052437742ed76b6e152ecd4271a19156499",
+  "slice": {
+    "mission": {
+      "capture2": {
+        "exit": 0,
+        "wallMs": 182.13,
+        "prompt": "Revised prompt: implement the intake admission gate with measured occupancy."
+      },
+      "status2": {
+        "exit": 0,
+        "wallMs": 125.23,
+        "requirements": 2,
+        "stdout": "[UKit] mission M-mxy6cu2a1b9c: 2 requirement(s), 2 task(s), 2 AC(s)\n[UKit] mission complete: no (unverified: R-1, R-2)\n[UKit] mission ready: T-1 First prompt: implement the intake admission gate; T-2 Revised prompt: implement the intake admission gate with mea\n[UKit] mission drift: none"
+      }
+    },
+    "plan": {
+      "currentImplementation": "prompt revision and impact tracking run through the same intake: a second `mission capture` of a revised prompt records the new requirement as a separate journal row and the dispatcher status re-counts requirements/tasks/ACs (impact of the revision) plus the drift line.",
+      "expectedEffect": "after the revised capture the real status output counts one more requirement/task/AC than before the revision and lists both ready tasks, so the impact of the owner revision is tracked by the dispatcher itself; mission drift stays none for a fresh consistent mission."
+    }
+  },
+  "drive": "[V5-b47-lane5:V5-01:161] \"[Implement Owner steering] Establish the current implementation and expected effect of effective prompt revision and impact tracking.\" — driven: real revised-prompt capture through the same dispatcher — requirement/task/AC counts grow by one, both tasks report ready, drift line recorded"
+}

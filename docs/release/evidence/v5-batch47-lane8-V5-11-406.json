@@ -1,0 +1,233 @@
+{
+  "lane": 8,
+  "batch": "b47",
+  "itemId": "V5-11:406",
+  "sentence": "Verify applicable compiler-free platform selection.",
+  "textSha16": "956c9fb77bc6c01d",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-22T03:52:17.817Z",
+  "observedRegistryLatest": "5.2.83",
+  "class": "live",
+  "drive": "installed-manifest build-hook scan + installed-tree native-artifact scan + real CLI execution on the running platform",
+  "requirementEstablished": "the applicable platform selection is compiler-free: pure-JS artifact, engine floor met, CLI executes on the running platform",
+  "observed": {
+    "kind": "compiler-free-platform-record",
+    "inst": {
+      "tracker": {
+        "root": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b47-lane8-1qlIzP"
+      },
+      "prefix": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b47-lane8-1qlIzP/b47-prefix-base-NZHnnF",
+      "home": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b47-lane8-1qlIzP/b47-home-base-C6WOPC",
+      "binPath": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b47-lane8-1qlIzP/b47-prefix-base-NZHnnF/bin/ukit",
+      "binRealPath": "/private/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b47-lane8-1qlIzP/b47-prefix-base-NZHnnF/lib/node_modules/@ngockhoale/ukit/bin/ukit",
+      "pkgRoot": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b47-lane8-1qlIzP/b47-prefix-base-NZHnnF/lib/node_modules/@ngockhoale/ukit",
+      "pkgRealPath": "/private/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b47-lane8-1qlIzP/b47-prefix-base-NZHnnF/lib/node_modules/@ngockhoale/ukit",
+      "installedPkg": {
+        "name": "@ngockhoale/ukit",
+        "version": "5.2.83",
+        "description": "Install/update an index-first AI workspace for Claude Code, OpenAI Codex and omp (Oh My Pi).",
+        "license": "MIT",
+        "type": "module",
+        "keywords": [
+          "ukit",
+          "claude",
+          "codex",
+          "claude-code",
+          "omp",
+          "oh-my-pi",
+          "skills",
+          "agents",
+          "ai",
+          "ai-workspace",
+          "cli",
+          "developer-tools"
+        ],
+        "repository": {
+          "type": "git",
+          "url": "git+https://github.com/lengockhoa/UKit.git"
+        },
+        "homepage": "https://github.com/lengockhoa/UKit#readme",
+        "bugs": {
+          "url": "https://github.com/lengockhoa/UKit/issues"
+        },
+        "files": [
+          "bin/",
+          "src/",
+          "scripts/",
+          "prebuilds/",
+          "!scripts/dev/benchmark-verification-currency.mjs",
+          "!scripts/dev/capture-omp-stall.mjs",
+          "!scripts/dev/worktree-preflight.mjs",
+          "!scripts/dev/dead-code-check.mjs",
+          "!scripts/audit/dead-modules.mjs",
+          "!scripts/audit/twin-trace.mjs",
+          "!scripts/dev/advisor-live-eval.mjs",
+          "!scripts/measure-decision-gateway.mjs",
+          "!scripts/probe/codex-capability-probe.mjs",
+          "!scripts/release/trace-master.mjs",
+          "!scripts/release/trace-classify.mjs",
+          "!scripts/audit/field-telemetry.mjs",
+          "!scripts/audit/field-replay.mjs",
+          "!scripts/audit/test-speed-inventory.mjs",
+          "!scripts/install/generate-semantic-engine.mjs",
+          "!scripts/install/sync-installed-mirror.mjs",
+          "!scripts/test/run-handoff-isolated.mjs",
+          "!scripts/docs/render-instructions.mjs",
+          "!scripts/index/build-index.mjs",
+          "!scripts/index/query-index.mjs",
+          "!scripts/index/refresh-index.mjs",
+          "!scripts/bug/triage.mjs",
+          "!scripts/skill/audit-skill.mjs",
+          "!scripts/release/progress-reporter.mjs",
+          "!scripts/release/migration-e2e.mjs",
+          "!scripts/e2e/registry-consumer.mjs",
+          "!scripts/e2e/v5-director-playbook-live.mjs",
+          "!scripts/e2e/v5-director-playbook-itemmap.json",
+          "!scripts/e2e/v5-*-installed.mjs",
+          "!scripts/release/migration-check.mjs",
+          "!scripts/release/owner-report-from-proof.mjs",
+          "!scripts/release/audit-template-skills.mjs",
+          "!scripts/install/generate-v3-provenance.mjs",
+          "!scripts/release/publish-guard-core.mjs",
+          "!scripts/audit/c100/attribution-gap.mjs",
+          "!scripts/audit/c100/implementer-attribution.mjs",
+          "!scripts/audit/c100/trees-lifetimes.mjs",
+          "!scripts/audit/c100/usage-provenance.mjs",
+          "!scripts/audit/decision-coverage.mjs",
+          "!scripts/audit/subagent-cost/**",
+          "!src/render/instructionRenderer.js",
+          "!src/diagnostics/ompStallSnapshot.js",
+          "!src/skill/auditSkill.js",
+          "!src/core/observability/evaluation/perturbation.js",
+          "!src/core/observability/evaluation/scorecard.js",
+          "!src/core/observability/evaluation/replay.js",
+          "!src/index/sensitivePath.js",
+          "!scripts/bench/**",
+          "!scripts/uve/**",
+          "!scripts/native/bench-*.mjs",
+          "!scripts/native/salsa-probe/**",
+          "scripts/bench/decision-runtime-metrics.mjs",
+          "scripts/bench/speed-compare.mjs",
+          "!scripts/perf/**",
+          "template_project/",
+          "template_user/",
+          "!template_project/**/.smbdelete*",
+          "!template_project/.smbdelete*",
+          "!template_project/.ukit/**",
+          "!template_project/instructions/overlays/repo.md",
+          "!template_project/**/skill-router-state.json",
+          "!**/__pycache__/**",
+          "!**/*.pyc",
+          "CHANGELOG.md",
+          "template_project/.gitignore",
+          "manifests/",
+          "!manifests/instructionRules.yaml"
+        ],
+        "publishConfig": {
+          "access": "public"
+        },
+        "bin": {
+          "ukit": "bin/ukit"
+        },
+        "scripts": {
+          "start": "node ./bin/ukit",
+          "doctor": "node ./bin/ukit doctor",
+          "dead-code": "node ./scripts/dev/dead-code-check.mjs",
+          "dead-code:strict": "node ./scripts/dev/dead-code-check.mjs --strict",
+          "diff": "node ./bin/ukit diff",
+          "index:build": "node ./scripts/index/build-index.mjs",
+          "index:refresh": "node ./scripts/index/refresh-index.mjs",
+          "index:query": "node ./scripts/index/query-index.mjs",
+          "bug:triage": "node ./scripts/bug/triage.mjs",
+          "audit:instructions": "node ./scripts/audit/instruction-audit.mjs",
+          "skill:audit": "node ./scripts/skill/audit-skill.mjs",
+          "skill:audit:template": "node ./scripts/release/audit-template-skills.mjs",
+          "worktree:preflight": "node ./scripts/dev/worktree-preflight.mjs",
+          "bench:tech-intel": "node scripts/bench/tech-intel-tools.mjs",
+          "docs:render": "node scripts/docs/render-instructions.mjs --write",
+          "docs:render:check": "node scripts/docs/render-instructions.mjs --check",
+          "test:python:setup": "node tests/python/setup-test-venv.mjs",
+          "test:artifact": "vitest run tests/integration/packageArtifact.test.js tests/integration/packageArtifactInstall.test.js tests/integration/packageArtifactProject.test.js tests/integration/artifactReferenceIntegrity.test.js",
+          "test:release-core": "vitest run --exclude 'tests/integration/packageArtifact*.test.js'",
+          "test:release-core-batch": "node ./scripts/release/run-core-batch.mjs",
+          "release:verify": "node ./scripts/release/verify-release.mjs",
+          "release:staged": "node ./scripts/release/staged-release.mjs",
+          "prepublishOnly": "node ./scripts/release/publish-guard.mjs",
+          "test": "vitest run",
+          "test:liveness": "vitest run tests/liveness/",
+          "test:handoff": "node ./scripts/test/run-handoff-isolated.mjs",
+          "test:watch": "vitest",
+          "test:audit-cycle": "node template_project/.claude/ukit/index/test-batches.mjs audit --changed --since last-tag"
+        },
+        "engines": {
+          "node": ">=20"
+        },
+        "dependencies": {
+          "yaml": "^2.9.0"
+        },
+        "devDependencies": {
+          "vitest": "^2"
+        }
+      },
+      "registry": {
+        "version": "5.2.83",
+        "parsed": {
+          "version": "5.2.83",
+          "dist-tags.latest": "5.2.83"
+        },
+        "registryUrl": "https://registry.npmjs.org/",
+        "readAt": "2026-12-22T03:52:05.102Z",
+        "source": "npm registry (read-only, real host home)"
+      },
+      "manifest": {
+        "name": "@ngockhoale/ukit",
+        "version": "5.2.83",
+        "bin": {
+          "ukit": "bin/ukit"
+        },
+        "engines": {
+          "node": ">=20"
+        },
+        "dist.integrity": "sha512-ZG540k+QuWvtDdV9hK486O7BkCzHxNY/IBITJAhyfUybKZGdENgpqoU+1HgxTMWAKy9qB+qi8TreHzniyzPASg==",
+        "dist.tarball": "https://registry.npmjs.org/@ngockhoale/ukit/-/ukit-5.2.83.tgz"
+      },
+      "isoEnv": {
+        "TMPDIR": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/",
+        "PATH": "/Applications/Orca.app/Contents/Resources/bin:/opt/homebrew/opt/libpq/bin:/Users/lenk/.local/bin:/Users/lenk/.nvm/versions/node/v22.22.1/bin:/Users/lenk/.console-ninja/.bin:/opt/homebrew/opt/python@3.12/libexec/bin:/opt/homebrew/opt/rustup/bin:/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:/System/Cryptexes/App/usr/bin:/usr/bin:/bin:/usr/sbin:/sbin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/local/bin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/bin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/appleinternal/bin:/Applications/VMware Fusion.app/Contents/Public:/Applications/Orca.app/Contents/Resources/bin:/opt/homebrew/opt/libpq/bin:/Users/lenk/.local/bin:/Users/lenk/.nvm/versions/node/v22.22.1/bin:/Users/lenk/.console-ninja/.bin:/opt/homebrew/opt/python@3.12/libexec/bin:/opt/homebrew/opt/rustup/bin:/opt/homebrew/bin:/opt/homebrew/sbin:/Users/lenk/.cargo/bin:/Users/lenk/.orbstack/bin:/Users/lenk/.volta/bin:/Users/lenk/.asdf/shims:/Users/lenk/.fnm/aliases/default/bin:/Users/lenk/.local/share/mise/shims:/Users/lenk/Library/pnpm:/Users/lenk/.yarn/bin:/Users/lenk/.bun/bin:/usr/local/sbin:/nix/var/nix/profiles/default/bin:/Users/lenk/bin:/Users/lenk/.nix-profile/bin:/Users/lenk/.opencode/bin:/Users/lenk/.vite-plus/bin:/Users/lenk/.grok/bin:/Users/lenk/.minimax-code/bin:/Users/lenk/.orbstack/bin",
+        "LANG": "en_US.UTF-8",
+        "HOME": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b47-lane8-1qlIzP/b47-home-base-C6WOPC",
+        "PREFIX": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b47-lane8-1qlIzP/b47-prefix-base-NZHnnF",
+        "npm_config_prefix": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b47-lane8-1qlIzP/b47-prefix-base-NZHnnF",
+        "npm_config_update_notifier": "false",
+        "npm_config_fund": "false",
+        "npm_config_audit": "false",
+        "UKIT_CODEX_PLUGIN": "off"
+      },
+      "installedVersion": "5.2.83",
+      "observedLatest": "5.2.83"
+    },
+    "platform": {
+      "platform": "darwin",
+      "arch": "arm64",
+      "node": "v22.22.1"
+    },
+    "engines": {
+      "declared": ">=20",
+      "floor": "20.0.0",
+      "satisfied": true
+    },
+    "noBuildHooks": [],
+    "gypfile": null,
+    "treeCounts": {
+      "files": 1168,
+      "bindingGyp": 0,
+      "nodeAddons": 0
+    },
+    "surfaces": {
+      "versionExit": 0,
+      "doctorExit": 0
+    },
+    "observedLatest": "5.2.83"
+  },
+  "remainingDependency": "none — the platform selection was verified on the installed artifact"
+}

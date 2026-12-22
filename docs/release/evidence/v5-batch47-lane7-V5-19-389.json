@@ -1,0 +1,28 @@
+{
+  "batch": "b47",
+  "lane": 7,
+  "rowId": "V5-19:389",
+  "sentence": "Compare any reported time or resource effect for sTOP, resume, and authorization trace against an equivalent representative workload.",
+  "textSha16": "2f280d120520fc63",
+  "observedVersion": "5.2.83",
+  "poolStamp": "5.2.83",
+  "recordedAt": "2026-12-22T04:16:17.339Z",
+  "drive": {
+    "observedVersion": "5.2.83",
+    "baselineVersionMs": [
+      112,
+      126,
+      126
+    ],
+    "diagnosisReadsMs": [
+      127,
+      123,
+      124
+    ],
+    "statusBaselineMs": [
+      117,
+      116
+    ],
+    "digestMs": 115
+  }
+}

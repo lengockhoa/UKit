@@ -1,0 +1,38 @@
+{
+  "batch": "b47",
+  "lane": 7,
+  "rowId": "V5-19:381",
+  "sentence": "[Verify STOP, resume, and authorization trace] Prove diagnosis distinguishes stopped, blocked, and ready states at the actual support level claimed by this workstream.",
+  "textSha16": "fed3dbbe9a818e6e",
+  "observedVersion": "5.2.83",
+  "poolStamp": "5.2.83",
+  "recordedAt": "2026-12-22T04:16:13.418Z",
+  "drive": {
+    "observedVersion": "5.2.83",
+    "kinds": [
+      "milestone",
+      "blocked",
+      "milestone",
+      "stopped"
+    ],
+    "ready": {
+      "kind": "milestone",
+      "milestone": "M1",
+      "action": "Start M1: Diagnosis state probe"
+    },
+    "blocked": [
+      {
+        "id": "B1",
+        "cause": "provider burst throttle",
+        "prerequisite": "coordinator resume signal",
+        "milestone": "",
+        "ts": 1797912972703
+      }
+    ],
+    "resumed": "milestone",
+    "stopped": {
+      "kind": "stopped",
+      "reason": "owner STOP in P-2; wait for a new owner prompt"
+    }
+  }
+}

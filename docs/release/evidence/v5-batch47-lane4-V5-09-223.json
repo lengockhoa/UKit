@@ -1,0 +1,34 @@
+{
+  "batch": "b47",
+  "lane": "lane4",
+  "class": "measure",
+  "item": "V5-09:223",
+  "sentenceSha16": "04476f3a96e4b95e",
+  "host": "darwin-arm64-node22.22.1",
+  "commit": "96f8c052437742ed76b6e152ecd4271a19156499",
+  "recordedAt": "2026-12-22T03:36:43.082Z",
+  "repeats": {
+    "intendedGatewayRequests": 1600402,
+    "observedGatewayRequests": 1600402,
+    "duplicateKeyViolations": 0,
+    "repeatedWork": {
+      "status": "measured",
+      "verdict": "equal"
+    },
+    "reproduce": {
+      "reproduced": true,
+      "devPct": 17.8
+    },
+    "questionKeys": {
+      "normal": [
+        "preflight.execution-lane.v1",
+        "preflight.reasoning-effort.v1",
+        "preflight.rigor.v1",
+        "preflight.capabilities.v1",
+        "preflight.verification-depth.v1",
+        "preflight.lease.v1"
+      ],
+      "unique": 6
+    }
+  }
+}

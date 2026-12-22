@@ -1,0 +1,30 @@
+{
+  "batch": "b47",
+  "lane": "lane4",
+  "class": "measure",
+  "item": "V5-09:279",
+  "sentenceSha16": "8144020eba6c1dd5",
+  "host": "darwin-arm64-node22.22.1",
+  "commit": "96f8c052437742ed76b6e152ecd4271a19156499",
+  "recordedAt": "2026-12-22T03:36:47.014Z",
+  "discriminating": {
+    "evidenceCountLive": 2,
+    "evidenceCountReplayed": 2,
+    "acStatusReplayed": "verified",
+    "taskStatusReplayed": "blocked",
+    "foreignRejection": {
+      "foreignMission": false,
+      "foreignTask": false,
+      "missionReject": "foreign-mission",
+      "taskReject": "foreign-task"
+    },
+    "checkpoint": {
+      "seq": 1,
+      "gitHead": "96f8c052437742ed76b6e152ecd4271a19156499",
+      "pendingBlocked": [
+        "T-1"
+      ]
+    }
+  },
+  "missionId": "M-mxy5jvgf50fe"
+}

@@ -1,0 +1,57 @@
+{
+  "lane": 8,
+  "batch": "b47",
+  "itemId": "V5-19:393",
+  "sentence": "Verify that the chosen implementation of sTOP, resume, and authorization trace respects concrete project, owner, and operation limits.",
+  "textSha16": "2e6bcf98a304dae6",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-22T03:45:12.981Z",
+  "observedRegistryLatest": "5.2.83",
+  "class": "live",
+  "drive": "installed mission verify chain (real refused run + owner digests + receipt provenance) + installed segment-store gate refusal, on one real consumer",
+  "requirementEstablished": "the stop/resume/authorization trace respects concrete project, owner, and operation limits",
+  "observed": {
+    "project": "one isolated consumer project (temp HOME + prefix)",
+    "operationLimits": {
+      "badExit": 1,
+      "noEvidenceOnFailure": true,
+      "journaledRuns": [
+        {
+          "status": "failed",
+          "exitCode": 3,
+          "command": "node -e \"process.exit(3)\""
+        },
+        {
+          "status": "passed",
+          "exitCode": 0,
+          "command": "node -e 0"
+        }
+      ]
+    },
+    "ownerLimits": {
+      "evidenceOwner": "57de4cf40144",
+      "receiptUnboundWarning": true
+    },
+    "authorizationTrace": {
+      "receiptRef": "@ngockhoale/ukit@5.2.83 registry dist.integrity sha512-ZG540k+QuWvtDdV9hK486O7BkCzHxNY/IBITJAhyfUybKZGdENgpqoU+1HgxTMWAKy9qB+qi8TreHzniyzPASg==",
+      "integrity": "sha512-ZG540k+QuWvtDdV9hK486O7BkCzHxNY/IBITJAhyfUybKZGdENgpqoU+1HgxTMWAKy9qB+qi8TreHzniyzPASg=="
+    },
+    "storeLimit": {
+      "ok": false,
+      "reason": "invalid_record",
+      "errors": [
+        "missing required field: semantic_name",
+        "missing required field: schema_version",
+        "missing required field: record_id",
+        "missing required field: boot_id",
+        "missing required field: writer_id",
+        "missing required field: sequence",
+        "missing required field: wall_time_utc",
+        "missing required field: importance",
+        "missing required field: privacy_class",
+        "missing required field: payload"
+      ]
+    }
+  },
+  "remainingDependency": "none — every limit was exercised live on the installed CLI"
+}

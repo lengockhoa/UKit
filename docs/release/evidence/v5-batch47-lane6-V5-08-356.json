@@ -1,0 +1,34 @@
+{
+  "row": "V5-08:356",
+  "batch": "b47",
+  "lane": 6,
+  "class": "measure",
+  "sentence": "Match the behavior of current source and prompt revision reconciliation to its baseline where compatibility or measured improvement is claimed.",
+  "textSha16": "35a1b6ab600806d7",
+  "evidenceRef": "tests/trace/b47/helpers-lane6.js",
+  "recordedAt": "2026-12-22T03:37:14.721Z",
+  "command": "node <tmp>/child-baseline.mjs <tmp-tree>",
+  "revisions": {
+    "baseline": "3fa0e7c09891319845e4db72df8115f5d4f685f249f5bdb1683c278361bb3e88",
+    "candidate": "9281d0386ac233264f8abc224ba2c1ca1b6c4f7c2dee23089a82758e5e2589ed",
+    "malformedRejectedOnBothSides": true
+  },
+  "reconciliation": {
+    "verifierParity": true,
+    "sameCandidateParity": false,
+    "inventory": {
+      "changed": [
+        {
+          "id": "R2",
+          "before": "partial",
+          "after": "done"
+        }
+      ],
+      "added": [
+        "R3"
+      ],
+      "unchangedCount": 1
+    },
+    "proofParity": true
+  }
+}

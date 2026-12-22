@@ -1,0 +1,33 @@
+{
+  "batch": "b47",
+  "lane": 7,
+  "rowId": "V5-11:389",
+  "sentence": "Compare any reported time or resource effect for uncertain publishing acknowledgment against an equivalent representative workload.",
+  "textSha16": "7065b3a0bac103aa",
+  "observedVersion": "5.2.83",
+  "poolStamp": "5.2.83",
+  "recordedAt": "2026-12-22T04:16:19.113Z",
+  "drive": {
+    "observedVersion": "5.2.83",
+    "baselineVersionMs": [
+      126,
+      119,
+      117
+    ],
+    "diagnosisReadsMs": [
+      125,
+      125,
+      121
+    ],
+    "bareViewMs": [
+      300,
+      290,
+      338
+    ],
+    "reconcileMs": 155,
+    "bounds": {
+      "diag": 7520,
+      "reconcile": 11760
+    }
+  }
+}

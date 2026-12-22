@@ -1,0 +1,40 @@
+{
+  "lane": 8,
+  "batch": "b47",
+  "itemId": "V5-11:398",
+  "sentence": "Retain command, evidence owner, and exact resulting status for authoritative npm reconcile and operation replay in the existing task record.",
+  "textSha16": "6b116679c7de0374",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-22T03:52:13.504Z",
+  "observedRegistryLatest": "5.2.83",
+  "class": "live",
+  "drive": "installed mission journal read-back + reconcile/replay operation records (command, owner, exit status)",
+  "requirementEstablished": "command, evidence owner, and exact resulting status are retained in the existing task record for the authoritative npm reconcile and operation replay",
+  "observed": {
+    "missionId": "M-mxy63t3i8eb0",
+    "testRecord": {
+      "command": "node -e 0",
+      "evidenceOwner": "57de4cf40144",
+      "status": "passed",
+      "runBound": {
+        "exitCode": 0,
+        "via": "run",
+        "sha256": "e3b0c44298fc",
+        "ts": 1797911533118
+      }
+    },
+    "receiptRef": "@ngockhoale/ukit@5.2.83 registry dist.integrity sha512-ZG540k+QuWvtDdV9hK486O7BkCzHxNY/IBITJAhyfUybKZGdENgpqoU+1HgxTMWAKy9qB+qi8TreHzniyzPASg==",
+    "replay": {
+      "commands": [
+        "npm i -g @ngockhoale/ukit@5.2.83 --prefix <temp>",
+        "npm i -g @ngockhoale/ukit@5.2.83 --prefix <temp> (after removing src/core/status.js)"
+      ],
+      "replayExits": {
+        "first": 0,
+        "afterDamage": 0
+      },
+      "victimRel": "src/core/status.js"
+    }
+  },
+  "remainingDependency": "none — the records were read back from the shipped journal and the live replay"
+}

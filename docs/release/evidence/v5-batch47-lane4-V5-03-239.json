@@ -1,0 +1,26 @@
+{
+  "batch": "b47",
+  "lane": "lane4",
+  "class": "measure",
+  "item": "V5-03:239",
+  "sentenceSha16": "000ee2f0a0cc80f4",
+  "host": "darwin-arm64-node22.22.1",
+  "commit": "96f8c052437742ed76b6e152ecd4271a19156499",
+  "recordedAt": "2026-12-22T03:36:44.297Z",
+  "storedSettings": {
+    "baseUrlSource": "gatewayDecision-json",
+    "baseUrl": "https://openai.unicjsc.com",
+    "overrideFile": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/b47-cli-te1WJU/home/.ukit/storage/gatewayDecision.json"
+  },
+  "generatedCopy": {
+    "variantConsumedBaseline": true,
+    "overwriteRuns": 2,
+    "restoredRuns": 9,
+    "restoredQualityScore": 0.5
+  },
+  "dependency": {
+    "baselineSha": "96f8c052437742ed76b6e152ecd4271a19156499",
+    "variantSha": "96f8c052437742ed76b6e152ecd4271a19156499",
+    "comparable": true
+  }
+}

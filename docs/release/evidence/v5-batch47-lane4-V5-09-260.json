@@ -1,0 +1,65 @@
+{
+  "batch": "b47",
+  "lane": "lane4",
+  "class": "measure",
+  "item": "V5-09:260",
+  "sentenceSha16": "de183937b31206a7",
+  "host": "darwin-arm64-node22.22.1",
+  "commit": "96f8c052437742ed76b6e152ecd4271a19156499",
+  "recordedAt": "2026-12-22T03:36:47.014Z",
+  "comparison": {
+    "equivalentWorkload": {
+      "n": 40,
+      "samples": 3,
+      "metric": "process CPU time (ms) per sample",
+      "onlyDifference": "ownerStop flag"
+    },
+    "stopEntry": {
+      "samples": [
+        109.52,
+        77.27,
+        67.07
+      ],
+      "medianMs": 77.27,
+      "variability": "noisy"
+    },
+    "plainEntry": {
+      "samples": [
+        98.33,
+        65.89,
+        49.71
+      ],
+      "medianMs": 65.89,
+      "variability": "noisy"
+    },
+    "decidedFromMeasured": "plain-entry-ownerStop-false",
+    "rows": [
+      {
+        "name": "stop-entry-ownerStop-true",
+        "isolatedMs": 77.27,
+        "totalMs": 77.27,
+        "eligible": true,
+        "why": [
+          "slower end to end (77.27 ms vs 65.89 ms)"
+        ]
+      },
+      {
+        "name": "plain-entry-ownerStop-false",
+        "isolatedMs": 65.89,
+        "totalMs": 65.89,
+        "eligible": true,
+        "why": []
+      }
+    ]
+  },
+  "checkpoints": {
+    "stopTrue": {
+      "ownerStop": true,
+      "blockers": []
+    },
+    "stopFalse": {
+      "ownerStop": false,
+      "blockers": []
+    }
+  }
+}

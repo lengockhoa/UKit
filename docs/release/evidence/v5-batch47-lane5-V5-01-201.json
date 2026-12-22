@@ -1,0 +1,141 @@
+{
+  "row": "V5-01:201",
+  "batch": "b47",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "[Implement Sol and verification packets] Establish the current implementation and expected effect of independent review of the exact requirement and candidate.",
+  "textSha16": "61d40ba4f7bb53da",
+  "evidenceRef": "tests/trace/b47/helpers-lane5.js",
+  "recordedAt": "2026-12-22T03:59:14.970Z",
+  "commit": "96f8c052437742ed76b6e152ecd4271a19156499",
+  "slice": {
+    "decision": {
+      "runtimeDecisionKeys": [
+        {
+          "decisionKey": "runtime.stall_action.v1",
+          "schemaVersion": 1,
+          "family": "runtime",
+          "owner": "runtimeDecide",
+          "kind": "choice",
+          "description": "Action for an ambiguous stalled/timeout observation without explicit spec policy.",
+          "candidatePolicy": "conservative-stall-actions",
+          "hardConstraints": [
+            "no-auto-kill"
+          ],
+          "probabilityPolicy": "raw-label",
+          "fallbackPolicy": "frozen-conservative-fallback",
+          "telemetryClass": "decision",
+          "rolloutStage": "off",
+          "cacheSensitivity": "none",
+          "instruction": "A runtime operation reported a stalled or timeout observation with no explicit spec policy. Choose the next action.",
+          "candidates": [
+            "continue_observe",
+            "request_nudge",
+            "escalate"
+          ]
+        },
+        {
+          "decisionKey": "runtime.wake_needed.v1",
+          "schemaVersion": 1,
+          "family": "runtime",
+          "owner": "runtimeDecide",
+          "kind": "choice",
+          "description": "Whether an ambiguous runtime event needs to wake a host/human, from an unparseable or unknown payload.",
+          "candidatePolicy": "conservative-wake-actions",
+          "hardConstraints": [
+            "no-silent-drop"
+          ],
+          "probabilityPolicy": "raw-label",
+          "fallbackPolicy": "frozen-conservative-fallback",
+          "telemetryClass": "decision",
+          "rolloutStage": "off",
+          "cacheSensitivity": "none",
+          "instruction": "A runtime event arrived with an unparseable or unrecognized payload. Decide whether to keep observing or escalate.",
+          "candidates": [
+            "continue_observe",
+            "escalate"
+          ]
+        },
+        {
+          "decisionKey": "runtime.safe_retry.v1",
+          "schemaVersion": 1,
+          "family": "runtime",
+          "owner": "runtimeDecide",
+          "kind": "choice",
+          "description": "Whether an ambiguous failure-adjacent event is safe to retry within registered bounds.",
+          "candidatePolicy": "conservative-retry-actions",
+          "hardConstraints": [
+            "no-auto-retry-approval"
+          ],
+          "probabilityPolicy": "raw-label",
+          "fallbackPolicy": "frozen-conservative-fallback",
+          "telemetryClass": "decision",
+          "rolloutStage": "off",
+          "cacheSensitivity": "none",
+          "instruction": "A runtime event may warrant a retry but no deterministic policy covers it. Decide conservatively.",
+          "candidates": [
+            "retry",
+            "no_retry",
+            "escalate"
+          ]
+        },
+        {
+          "decisionKey": "runtime.node_route.v1",
+          "schemaVersion": 1,
+          "family": "runtime",
+          "owner": "vmEngine",
+          "kind": "choice",
+          "description": "Outcome for a VM node event the plan IR could not route — bounded route/escalate answer only.",
+          "candidatePolicy": "node-outcomes-plus-escalate",
+          "hardConstraints": [
+            "data-only-no-tool-dispatch"
+          ],
+          "probabilityPolicy": "raw-label",
+          "fallbackPolicy": "frozen-conservative-fallback",
+          "telemetryClass": "decision",
+          "rolloutStage": "off",
+          "cacheSensitivity": "none",
+          "instruction": "A VM node event did not match any plan selector. Choose the node outcome, or escalate to the deterministic lane.",
+          "candidates": [
+            "completed",
+            "failed",
+            "cancelled",
+            "escalate"
+          ]
+        },
+        {
+          "decisionKey": "runtime.node_classify.v1",
+          "schemaVersion": 1,
+          "family": "runtime",
+          "owner": "vmEngine",
+          "kind": "choice",
+          "description": "Bounded node-declared classification for an unclassifiable VM event; candidates come from the node question block.",
+          "candidatePolicy": "node-declared-candidates",
+          "hardConstraints": [
+            "data-only-no-tool-dispatch"
+          ],
+          "probabilityPolicy": "raw-label",
+          "fallbackPolicy": "frozen-conservative-fallback",
+          "telemetryClass": "decision",
+          "rolloutStage": "off",
+          "cacheSensitivity": "none",
+          "instruction": "Classify this unclassifiable VM node event into exactly one of the node-declared candidates.",
+          "candidates": [
+            "completed",
+            "failed",
+            "escalate"
+          ]
+        }
+      ],
+      "shadowStageOff": {
+        "result": null,
+        "prerequisite": "a live shadow review needs the decision-plane stage raised above off with a transport"
+      }
+    },
+    "plan": {
+      "currentImplementation": "independent review packets are the decision-plane surfaces: RUNTIME_DECISIONS (src/decision/runtimeDecide.js) enumerates the typed decision keys, and runShadowDecisions (src/decision/shadow.js) runs the independent shadow review of the exact route with its own receipts, returning null at stage off (zero-cost exit).",
+      "expectedEffect": "at decisionPlane.stage off the real shadow surface performs no transport and returns null (recorded, not assumed), and the decision-key inventory is the real exported RUNTIME_DECISIONS list; the packet shape (redacted receipt + preflight) is named with its stage prerequisite."
+    }
+  },
+  "drive": "[V5-b47-lane5:V5-01:201] \"[Implement Sol and verification packets] Establish the current implementation and expected effect of independent review of the exact requirement and candidate.\" — driven: real decision-plane packets — RUNTIME_DECISIONS exported key inventory and the real runShadowDecisions call at stage off returning null (zero-cost exit), with the packet prerequisite recorded"
+}

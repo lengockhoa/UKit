@@ -1,0 +1,72 @@
+{
+  "row": "V5-10:280",
+  "batch": "b47",
+  "lane": 6,
+  "class": "measure",
+  "sentence": "Compare the intended and observed operation counts or side effects for receipt provenance where duplication is a meaningful risk.",
+  "textSha16": "4a15caa7378cbf12",
+  "evidenceRef": "tests/trace/b47/helpers-lane6.js",
+  "recordedAt": "2026-12-22T03:37:14.765Z",
+  "command": "node <tmp>/child-baseline.mjs <tmp-tree>",
+  "intended": {
+    "parsePerFileReceipt": 1,
+    "fileCount": 400
+  },
+  "observed": {
+    "baseline": {
+      "reReads": 400,
+      "reParses": 400,
+      "cacheHits": 0,
+      "cacheWrites": 0
+    },
+    "candidateWarm": {
+      "reReads": 0,
+      "reParses": 0,
+      "cacheHits": 400,
+      "cacheWrites": 0
+    },
+    "candidateCold": {
+      "reReads": 400,
+      "reParses": 400,
+      "cacheHits": 0,
+      "cacheWrites": 400
+    }
+  },
+  "claim": {
+    "status": "measured",
+    "verdict": "less-duplicate-work",
+    "rows": [
+      {
+        "op": "cacheHits",
+        "baseline": 0,
+        "candidate": 400,
+        "delta": 400
+      },
+      {
+        "op": "cacheWrites",
+        "baseline": 0,
+        "candidate": 0,
+        "delta": 0
+      },
+      {
+        "op": "reParses",
+        "baseline": 400,
+        "candidate": 0,
+        "delta": -400
+      },
+      {
+        "op": "reReads",
+        "baseline": 400,
+        "candidate": 0,
+        "delta": -400
+      }
+    ],
+    "totals": {
+      "baseline": 800,
+      "candidate": 400
+    },
+    "baselineRef": "b47-lane6 baseline child observed counts",
+    "candidateRef": "b47-lane6 candidate warm observed counts"
+  },
+  "duplicationRiskNamed": "re-reading and re-parsing every file on every run"
+}

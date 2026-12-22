@@ -1,0 +1,53 @@
+{
+  "row": "V5-10:260",
+  "batch": "b47",
+  "lane": 6,
+  "class": "measure",
+  "sentence": "Compare any reported time or resource effect for obligation inventory against an equivalent representative workload.",
+  "textSha16": "4ff692c4a3639240",
+  "evidenceRef": "tests/trace/b47/helpers-lane6.js",
+  "recordedAt": "2026-12-22T03:37:14.765Z",
+  "command": "node <tmp>/child-baseline.mjs <tmp-tree>",
+  "obligations": [
+    "symbol-count-parity",
+    "duplicate-work-counts",
+    "resource-capture"
+  ],
+  "time": {
+    "verdict": "faster",
+    "baselineMs": 29,
+    "candidateMs": 25.25,
+    "deltaPct": -12.9
+  },
+  "resource": {
+    "metrics": [
+      {
+        "metric": "peakRssBytes",
+        "baseline": 48807936,
+        "candidate": 48955392,
+        "deltaPct": 0.3,
+        "direction": "higher"
+      },
+      {
+        "metric": "cpuUserMs",
+        "baseline": 19.217,
+        "candidate": 19.375,
+        "deltaPct": 0.8,
+        "direction": "higher"
+      },
+      {
+        "metric": "cpuSystemMs",
+        "baseline": 8.937,
+        "candidate": 5.35,
+        "deltaPct": -40.1,
+        "direction": "lower"
+      }
+    ],
+    "baselineRef": "b47-lane6 baseline child over <tmp-tree>",
+    "candidateRef": "b47-lane6 candidate child over <tmp-tree>"
+  },
+  "fairness": {
+    "fair": true,
+    "reasons": []
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "row": "V5-04:386",
+  "batch": "b47",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Measure whole-run wall time, peak RSS, setup, and swap when available.",
+  "textSha16": "446d808d6d431000",
+  "evidenceRef": "tests/trace/b47/helpers-lane5.js",
+  "recordedAt": "2026-12-22T03:59:23.925Z",
+  "commit": "96f8c052437742ed76b6e152ecd4271a19156499",
+  "slice": {
+    "wholeRun": {
+      "fixture": {
+        "dir": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b47-lane5-peuqrS/whole-fixture-SDXZL9",
+        "files": 8
+      },
+      "setupMs": 0.49,
+      "wallMs": 1208.91,
+      "peakRssBytes": 54706176,
+      "swap": {
+        "available": true,
+        "beforeUsedMb": 1905.94,
+        "afterUsedMb": 1905.94,
+        "deltaUsedMb": 0,
+        "source": "sysctl vm.swapusage"
+      },
+      "durationMs": 957,
+      "wrapper": {
+        "cmd": "/usr/bin/time",
+        "flag": "-l"
+      }
+    }
+  },
+  "drive": "[V5-b47-lane5:V5-04:386] \"Measure whole-run wall time, peak RSS, setup, and swap when available.\" — driven: a real whole pytest run wrapped by the shipped runner — setup measured separately, whole-run wall time and peak RSS through /usr/bin/time -l, swap before/after when available"
+}

@@ -1,0 +1,43 @@
+{
+  "batch": "b47",
+  "lane": "lane4",
+  "class": "measure",
+  "item": "V5-03:240",
+  "sentenceSha16": "5ecde968f624b7b6",
+  "host": "darwin-arm64-node22.22.1",
+  "commit": "96f8c052437742ed76b6e152ecd4271a19156499",
+  "recordedAt": "2026-12-22T03:36:47.623Z",
+  "recovery": {
+    "childFailure": {
+      "exit": 2,
+      "stderrHead": "[decision-runtime-baseline] corpus not found: /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/b47-recovery-oMJv3o/absent.yaml\n"
+    },
+    "seamFallbacks": {
+      "transportThrow": {
+        "decidedBy": "fallback",
+        "code": "invalid",
+        "action": "continue_observe"
+      },
+      "timeout": {
+        "decidedBy": "fallback",
+        "code": "timeout",
+        "action": "continue_observe"
+      },
+      "wakeTimeout": {
+        "decidedBy": "fallback",
+        "code": "timeout",
+        "action": "escalate"
+      },
+      "safeRetryTimeout": {
+        "decidedBy": "fallback",
+        "code": "timeout",
+        "action": "no_retry"
+      }
+    },
+    "shadowFallback": {
+      "outcomeClass": "unavailable",
+      "fallbackCode": "transport-error",
+      "bundleStatus": "fallback"
+    }
+  }
+}

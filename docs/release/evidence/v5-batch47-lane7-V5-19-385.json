@@ -1,0 +1,29 @@
+{
+  "batch": "b47",
+  "lane": 7,
+  "rowId": "V5-19:385",
+  "sentence": "Exercise a genuine missing release permission in a safe fixture.",
+  "textSha16": "43e854ece8de388a",
+  "observedVersion": "5.2.83",
+  "poolStamp": "5.2.83",
+  "recordedAt": "2026-12-22T04:16:14.607Z",
+  "drive": {
+    "observedVersion": "5.2.83",
+    "missingBeforeGrant": [
+      "release-verify",
+      "review",
+      "release-grant"
+    ],
+    "decisionBeforeGrant": "not-eligible",
+    "guardExit": 1,
+    "guardOutputHead": "[UKit] mission guard: REFUSED - release gate unmet (not-eligible; missing: release-verify, review). Do not publish.",
+    "guardModuleReason": "release-gate",
+    "grantRecorded": true,
+    "grantRef": "publish@5.2.83",
+    "missingAfterGrant": [
+      "release-verify",
+      "review"
+    ],
+    "publishRan": false
+  }
+}

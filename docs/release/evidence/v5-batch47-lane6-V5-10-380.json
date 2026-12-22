@@ -1,0 +1,27 @@
+{
+  "row": "V5-10:380",
+  "batch": "b47",
+  "lane": 6,
+  "class": "measure",
+  "sentence": "Capture actual error, wait, or recovery status if final native-exit verification cannot reach its passing outcome.",
+  "textSha16": "bd7709d9ba82d866",
+  "evidenceRef": "tests/trace/b47/helpers-lane6.js",
+  "recordedAt": "2026-12-22T03:37:15.248Z",
+  "command": "node -e \"<fail child: 300ms wait, stderr reason, exit 3>\"",
+  "error": {
+    "exitCode": 3,
+    "stderr": "final native-exit verification failed: gate final-exit not accepted",
+    "waitMs": 322.49,
+    "captured": true
+  },
+  "recovery": {
+    "exitCode": 0,
+    "stdout": "recovered",
+    "recoveryMs": 147.63
+  },
+  "failedCandidateClaim": {
+    "status": "open",
+    "prerequisite": "capture a comparable baseline for the same workload",
+    "claim": "final-exit verification speed for the failed candidate"
+  }
+}

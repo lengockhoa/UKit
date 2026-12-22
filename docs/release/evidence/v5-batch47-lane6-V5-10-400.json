@@ -1,0 +1,40 @@
+{
+  "row": "V5-10:400",
+  "batch": "b47",
+  "lane": 6,
+  "class": "measure",
+  "sentence": "Capture source proof, exact package, registry state, and consumer verified distinctly with a direct reference to the actual observed operation.",
+  "textSha16": "9b08c627e9bd7eec",
+  "evidenceRef": "tests/trace/b47/helpers-lane6.js",
+  "recordedAt": "2026-12-22T03:37:15.249Z",
+  "command": "installNativePrebuild({ packageRoot: <repo>, projectRoot: <tmp-consumer> })",
+  "proofs": {
+    "source": {
+      "ref": "/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/src/native/prebuilds.js",
+      "sha256": "21f50df82f4aa50b9f567b83d4eda63d3e45f604a74245cb5d65e1f532153581",
+      "operationRef": "sha256 of src/native/prebuilds.js (the implementation under test)"
+    },
+    "package": {
+      "ref": "/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/package.json",
+      "name": "@ngockhoale/ukit",
+      "version": "5.2.83",
+      "operationRef": "exact package identity read from package.json"
+    },
+    "registry": {
+      "ref": "/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/prebuilds/manifest.json",
+      "protocol": 1,
+      "version": "5.2.83",
+      "targetSha": "64b6221b033dec02d4596ab2d9b4754dacc3b8da0f82d0a9b30d18d5d6d2151c",
+      "targets": 8,
+      "operationRef": "prebuilds/manifest.json registry state"
+    },
+    "consumer": {
+      "ref": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b47-lane6-wi4Usa/consumer-dZzOqT/proj/.claude/ukit/native/manifest.json",
+      "sha256": "64b6221b033dec02d4596ab2d9b4754dacc3b8da0f82d0a9b30d18d5d6d2151c",
+      "version": "5.2.83",
+      "target": "darwin-arm64",
+      "operationRef": "installed-consumer manifest under <tmp-consumer>/.claude/ukit/native"
+    }
+  },
+  "distinctRefCount": 4
+}

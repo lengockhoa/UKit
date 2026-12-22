@@ -1,0 +1,87 @@
+{
+  "row": "V5-04:382",
+  "batch": "b47",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Run baseline and candidate with comparable case scope and resource conditions.",
+  "textSha16": "af7375aef7ee049a",
+  "evidenceRef": "tests/trace/b47/helpers-lane5.js",
+  "recordedAt": "2026-12-22T03:59:23.917Z",
+  "commit": "96f8c052437742ed76b6e152ecd4271a19156499",
+  "slice": {
+    "scopeCompare": {
+      "fixture": {
+        "dir": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b47-lane5-peuqrS/scope-fixture-bX5u82",
+        "files": 12,
+        "cases": 24
+      },
+      "setupMs": 0,
+      "baseline": {
+        "runner": "python3 -m pytest -q",
+        "runs": [
+          {
+            "wallMs": 811.1,
+            "exit": 0,
+            "tail": "24 passed in 0.68s"
+          },
+          {
+            "wallMs": 821.31,
+            "exit": 0,
+            "tail": "24 passed in 0.67s"
+          }
+        ],
+        "passed": 24
+      },
+      "candidate": {
+        "runner": "test-batches.mjs (workers 1, batchFiles 4)",
+        "runs": [
+          {
+            "wallMs": 1607.61,
+            "exit": 0,
+            "summaryPath": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b47-lane5-peuqrS/scope-fixture-bX5u82/.ukit/storage/test-batches/runs/run-2026-12-22T03-59-19-504Z/summary.json"
+          },
+          {
+            "wallMs": 1541.33,
+            "exit": 0,
+            "summaryPath": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b47-lane5-peuqrS/scope-fixture-bX5u82/.ukit/storage/test-batches/runs/run-2026-12-22T03-59-21-108Z/summary.json"
+          }
+        ],
+        "passed": 24,
+        "verdict": "PASS"
+      },
+      "conditions": {
+        "before": {
+          "freeMb": 9926,
+          "loadavg": [
+            1.54833984375,
+            1.63916015625,
+            2.4892578125
+          ]
+        },
+        "after": {
+          "freeMb": 9267,
+          "loadavg": [
+            1.66455078125,
+            1.66162109375,
+            2.4921875
+          ]
+        },
+        "cacheState": "cold/cold"
+      },
+      "fair": {
+        "fair": true,
+        "reasons": []
+      },
+      "verdict": {
+        "verdict": "slower",
+        "deltaPct": 92.9,
+        "baselineMs": 816.2049999999999,
+        "candidateMs": 1574.4699999999998,
+        "baselineRef": "b47-lane5:prior-runner-pytest",
+        "candidateRef": "b47-lane5:shipped-runner",
+        "reasons": []
+      }
+    }
+  },
+  "drive": "[V5-b47-lane5:V5-04:382] \"Run baseline and candidate with comparable case scope and resource conditions.\" — driven: baseline (python3 -m pytest -q) vs candidate (shipped test-batches runner) over the same 12-file/24-case fixture — equal passed counts, real free-memory/loadavg conditions, fairComparison fair, measured compareRuns verdict"
+}

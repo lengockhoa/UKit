@@ -1,0 +1,58 @@
+{
+  "lane": 8,
+  "batch": "b47",
+  "itemId": "V5-19:400",
+  "sentence": "Capture diagnosis distinguishes stopped, blocked, and ready states with a direct reference to the actual observed operation.",
+  "textSha16": "e149ab547e9bd15f",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-22T03:45:15.085Z",
+  "observedRegistryLatest": "5.2.83",
+  "class": "live",
+  "drive": "installed store append/read operations captured with direct references (store path, record ids, semantic names, count delta, gap counts)",
+  "requirementEstablished": "the diagnosis state distinction is captured with a direct reference to the actually observed store operations",
+  "observed": {
+    "storeRoot": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b47-lane8-QsTDRt/b47-project-diag-WAyAvD/.ukit/storage/observability/segments",
+    "activeSegment": ".ukit/storage/observability/segments/active.jsonl",
+    "acceptedEvents": [
+      {
+        "record_id": "rec-b47-diag-0",
+        "semantic": "execution.blocked",
+        "ok": true
+      },
+      {
+        "record_id": "rec-b47-diag-1",
+        "semantic": "execution.started",
+        "ok": true
+      },
+      {
+        "record_id": "rec-b47-diag-2",
+        "semantic": "execution.completed",
+        "ok": true
+      }
+    ],
+    "readBack": [
+      {
+        "id": "rec-b47-diag-0",
+        "semantic": "execution.blocked"
+      },
+      {
+        "id": "rec-b47-diag-1",
+        "semantic": "execution.started"
+      },
+      {
+        "id": "rec-b47-diag-2",
+        "semantic": "execution.completed"
+      }
+    ],
+    "recordsDelta": 3,
+    "partialTailBytes": 32,
+    "statusReadGaps": 0,
+    "restoredReadGaps": 0,
+    "schemaStates": [
+      "execution.blocked",
+      "execution.started",
+      "execution.completed"
+    ]
+  },
+  "remainingDependency": "none — every reference points at the real observed store"
+}

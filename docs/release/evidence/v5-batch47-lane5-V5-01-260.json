@@ -1,0 +1,67 @@
+{
+  "row": "V5-01:260",
+  "batch": "b47",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Compare any reported time or resource effect for installed admission against an equivalent representative workload.",
+  "textSha16": "7a863c23be25c953",
+  "evidenceRef": "tests/trace/b47/helpers-lane5.js",
+  "recordedAt": "2026-12-22T03:59:14.915Z",
+  "commit": "96f8c052437742ed76b6e152ecd4271a19156499",
+  "slice": {
+    "admission": {
+      "dryRunSamplesMs": [
+        114.51,
+        121.78,
+        120.12,
+        117.28,
+        117.4
+      ],
+      "installSamplesMs": [
+        120.51,
+        118.32,
+        116.36,
+        118.27,
+        118.87
+      ],
+      "dryVariability": {
+        "n": 5,
+        "median": 117.4,
+        "min": 114.51,
+        "max": 121.78,
+        "spreadPct": 6.2,
+        "status": "stable",
+        "prerequisite": null
+      },
+      "installVariability": {
+        "n": 5,
+        "median": 118.32,
+        "min": 116.36,
+        "max": 120.51,
+        "spreadPct": 3.5,
+        "status": "stable",
+        "prerequisite": null
+      },
+      "row": {
+        "metric": "install-admission-wall-ms",
+        "baseline": {
+          "value": 117.4,
+          "operationRef": "b47-lane5:advisor-install-dry-run"
+        },
+        "candidate": {
+          "value": 118.32,
+          "operationRef": "b47-lane5:advisor-install"
+        },
+        "status": "measured"
+      },
+      "resourceCapture": {
+        "kind": "resource-usage",
+        "peakRssBytes": 70631424,
+        "cpuUserMs": 127.288,
+        "cpuSystemMs": 18.519,
+        "operationRef": "b47-lane5:admission-capture"
+      }
+    }
+  },
+  "drive": "[V5-b47-lane5:V5-01:260] \"Compare any reported time or resource effect for installed admission against an equivalent representative workload.\" — driven: the admission time/resource effect compared on an equivalent representative workload — 5 real install vs 5 dry-run samples over the same temp HOME, variability medians, measured comparisonRow, real parent resource capture"
+}

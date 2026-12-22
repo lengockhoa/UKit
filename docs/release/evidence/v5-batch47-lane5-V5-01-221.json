@@ -1,0 +1,54 @@
+{
+  "row": "V5-01:221",
+  "batch": "b47",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "[Implement End-to-end closure] Establish the current implementation and expected effect of effective master-to-final-candidate reconciliation.",
+  "textSha16": "72b7deefd0e81a6d",
+  "evidenceRef": "tests/trace/b47/helpers-lane5.js",
+  "recordedAt": "2026-12-22T03:59:14.976Z",
+  "commit": "96f8c052437742ed76b6e152ecd4271a19156499",
+  "slice": {
+    "recovery": {
+      "closureAfter": {
+        "missionId": "M-mxy6cu2a1b9c",
+        "status": "unverified",
+        "requirements": {
+          "total": 2,
+          "satisfied": 0
+        },
+        "unverified": [
+          {
+            "id": "R-1",
+            "reason": "unverified-ac"
+          },
+          {
+            "id": "R-2",
+            "reason": "unverified-ac"
+          }
+        ]
+      },
+      "closureEmpty": {
+        "status": "no-mission",
+        "total": 0
+      }
+    },
+    "restoreDry": {
+      "exit": 0,
+      "wallMs": 111.32,
+      "plan": [
+        {
+          "kind": "project",
+          "action": "skip",
+          "detail": "backup-state:missing"
+        }
+      ],
+      "stdout": "[UKit]   project: skip backup-state:missing\n[UKit] restore dry-run: 1 plan entr(ies), restored=0 skipped=1 — nothing written."
+    },
+    "plan": {
+      "currentImplementation": "master-to-final-candidate reconciliation is closureCheck (mission/closure.mjs) reconciling every live requirement against verified ACs over the real graph, plus the backup→restore per-kind plan from the memory operator lane.",
+      "expectedEffect": "on the captured mission the real closure report reconciles requirements.total with the dispatcher counts and lists each unsatisfied requirement with reason unverified-ac; the restore plan reconciles the canonical backup with the live store per kind — reconciliation numbers come from the real run."
+    }
+  },
+  "drive": "[V5-b47-lane5:V5-01:221] \"[Implement End-to-end closure] Establish the current implementation and expected effect of effective master-to-final-candidate reconciliation.\" — driven: real end-to-end reconciliation — closureCheck totals match the dispatcher counts with per-requirement unverified-ac reasons, and the restore plan reconciles backup vs live store per kind"
+}

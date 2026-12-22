@@ -1,0 +1,63 @@
+{
+  "row": "V5-10:300",
+  "batch": "b47",
+  "lane": 6,
+  "class": "measure",
+  "sentence": "Verify operation effect reconciliation and no false completion uses the actual accepted master revision and compatible source or artifact scope where relevant.",
+  "textSha16": "bf9546e18e06f5e4",
+  "evidenceRef": "tests/trace/b47/helpers-lane6.js",
+  "recordedAt": "2026-12-22T03:37:14.766Z",
+  "command": "node <tmp>/child-baseline.mjs <tmp-tree>",
+  "commit": "96f8c052437742ed76b6e152ecd4271a19156499",
+  "candidates": {
+    "baseline": "3fa0e7c09891319845e4db72df8115f5d4f685f249f5bdb1683c278361bb3e88",
+    "candidate": "9281d0386ac233264f8abc224ba2c1ca1b6c4f7c2dee23089a82758e5e2589ed"
+  },
+  "reconciliation": {
+    "inv": {
+      "parity": true,
+      "changed": [
+        {
+          "id": "R2",
+          "before": "partial",
+          "after": "done"
+        }
+      ],
+      "added": [
+        "R3"
+      ]
+    },
+    "invLost": {
+      "parity": false,
+      "lost": [
+        "R1"
+      ],
+      "added": [],
+      "changed": [],
+      "regressed": [],
+      "unchanged": []
+    },
+    "verifierParity": true,
+    "proofParity": true
+  },
+  "comparisonRecord": {
+    "complete": true,
+    "gates": {
+      "elapsedTime": {
+        "status": "measured",
+        "verdict": "faster"
+      },
+      "resourceUsage": {
+        "status": "measured",
+        "verdict": null
+      },
+      "repeatedWork": {
+        "status": "measured",
+        "verdict": "less-duplicate-work"
+      }
+    }
+  },
+  "openRecordNegative": {
+    "complete": false
+  }
+}

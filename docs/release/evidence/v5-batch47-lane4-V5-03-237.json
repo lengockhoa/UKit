@@ -1,0 +1,103 @@
+{
+  "batch": "b47",
+  "lane": "lane4",
+  "class": "measure",
+  "item": "V5-03:237",
+  "sentenceSha16": "692f0b9f658d09a7",
+  "host": "darwin-arm64-node22.22.1",
+  "commit": "96f8c052437742ed76b6e152ecd4271a19156499",
+  "recordedAt": "2026-12-22T03:36:38.401Z",
+  "drive": {
+    "entry": "node scripts/bench/decision-runtime-baseline.mjs --corpus docs/AI_HANDOFF/benchmark/corpus.yaml --runs 9",
+    "reportPath": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/b47-baseline-uWr2NK/baseline-report.json",
+    "wallMs": 1704.34
+  },
+  "evidence": {
+    "sha": "96f8c052437742ed76b6e152ecd4271a19156499",
+    "package": "5.2.83",
+    "node": "v22.22.1",
+    "os": "darwin",
+    "arch": "arm64",
+    "fs": "0x1a",
+    "host": "darwin-arm64-node22.22.1",
+    "summary": {
+      "externalWakeRate": 0,
+      "qualityScore": 0.5,
+      "qualityVerdict": "fail",
+      "p50": 22,
+      "p95": 61
+    },
+    "totals": {
+      "satisfied": 27,
+      "qualityEligible": 54,
+      "forbiddenFailures": 27,
+      "intended": 72,
+      "observed": 72
+    },
+    "scenarioVerdicts": {
+      "sc-short-known": "pass",
+      "sc-long-known": "pass",
+      "sc-ambiguous-branch": "pass",
+      "sc-false-completion": "fail",
+      "sc-unsupported-host": "fail",
+      "sc-crash-mid-operation": "fail"
+    },
+    "oracle": {
+      "sc-short-known": true,
+      "sc-long-known": true,
+      "sc-ambiguous-branch": true,
+      "sc-false-completion": false,
+      "sc-unsupported-host": false,
+      "sc-crash-mid-operation": false
+    }
+  },
+  "continuation": {
+    "canResumeFromCurrentState": true,
+    "inputsForAnotherSession": [
+      "reportPath",
+      "sha",
+      "summary",
+      "totals",
+      "scenarioVerdicts",
+      "oracle"
+    ],
+    "recompute": [
+      {
+        "id": "sc-short-known",
+        "score": 1,
+        "verdict": "pass",
+        "recorded": "pass"
+      },
+      {
+        "id": "sc-long-known",
+        "score": 1,
+        "verdict": "pass",
+        "recorded": "pass"
+      },
+      {
+        "id": "sc-ambiguous-branch",
+        "score": 1,
+        "verdict": "pass",
+        "recorded": "pass"
+      },
+      {
+        "id": "sc-false-completion",
+        "score": 0,
+        "verdict": "fail",
+        "recorded": "fail"
+      },
+      {
+        "id": "sc-unsupported-host",
+        "score": 0,
+        "verdict": "fail",
+        "recorded": "fail"
+      },
+      {
+        "id": "sc-crash-mid-operation",
+        "score": 0,
+        "verdict": "fail",
+        "recorded": "fail"
+      }
+    ]
+  }
+}

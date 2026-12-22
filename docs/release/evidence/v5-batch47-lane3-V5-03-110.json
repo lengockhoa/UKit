@@ -1,0 +1,40 @@
+{
+  "item": "V5-03:110",
+  "batch": "b47",
+  "lane": 3,
+  "class": "test",
+  "sentence": "Use the repository’s real schema and entry points for deterministic and inferred routing where their semantics are sufficient.",
+  "textSha16": "03018e284f7a9a18",
+  "commit": "96f8c052437742ed76b6e152ecd4271a19156499",
+  "recordedAt": "2026-12-22T04:29:58.120Z",
+  "host": "MacMini-2.local-b47-lane3",
+  "helper": "tests/trace/b47/helpers-lane3.js",
+  "surface": "src/decision/runtimeDecide.js + src/decision/shadow.js",
+  "drive": "contact accounting + shadow evaluator stages off/shadow/canary",
+  "measured": {
+    "contacts": {
+      "passthrough": 0,
+      "model": 1,
+      "unregistered": 0,
+      "vmBounds": 0,
+      "shadowOff": 0,
+      "shadow": 1
+    },
+    "bands": [
+      "preflight.capabilities.v1",
+      "preflight.execution-lane.v1",
+      "preflight.lease.v1",
+      "preflight.model-role.v1",
+      "preflight.reasoning-effort.v1",
+      "preflight.rigor.v1",
+      "preflight.verification-depth.v1"
+    ],
+    "stages": {
+      "off": true,
+      "shadow": "accepted",
+      "canaryValidated": "validated",
+      "canaryBlocked": "fallback",
+      "canaryDown": "fallback"
+    }
+  }
+}

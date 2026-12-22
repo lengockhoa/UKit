@@ -1,0 +1,48 @@
+{
+  "row": "V5-01:181",
+  "batch": "b47",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "[Implement Resume and durable recovery] Establish the current implementation and expected effect of task restore, original lookup, and receipt reconciliation.",
+  "textSha16": "cc55b7fb644dbc43",
+  "evidenceRef": "tests/trace/b47/helpers-lane5.js",
+  "recordedAt": "2026-12-22T03:59:14.962Z",
+  "commit": "96f8c052437742ed76b6e152ecd4271a19156499",
+  "slice": {
+    "recovery": {
+      "closureEmpty": {
+        "status": "no-mission",
+        "total": 0
+      },
+      "closureAfter": {
+        "missionId": "M-mxy6cu2a1b9c",
+        "status": "unverified",
+        "requirements": {
+          "total": 2,
+          "satisfied": 0
+        },
+        "unverified": [
+          {
+            "id": "R-1",
+            "reason": "unverified-ac"
+          },
+          {
+            "id": "R-2",
+            "reason": "unverified-ac"
+          }
+        ]
+      },
+      "restoreRender": {
+        "missionId": "M-mxy6cu2a1b9c",
+        "chars": 875,
+        "head": "[mission M-mxy6cu2a1b9c] objective P-1: First prompt: implement the intake admission gate.\nrepo ?@? | checkpoint none | graph rev 8\nACTIVE TASK T-1 [pending]: First prompt: implement the intake admission gate\n- AC-1 unverified: Verified: First prompt: implement the intake admission gate\nACTIVE REQUI",
+        "text": "[mission M-mxy6cu2a1b9c] objective P-1: First prompt: implement the intake admission gate.\nrepo ?@? | checkpoint none | graph rev 8\nACTIVE TASK T-1 [pending]: First prompt: implement the intake admission gate\n- AC-1 unverified: Verified: First prompt: implement the intake admission gate\nACTIVE REQUIREMENTS (2):\n- R-1 (P-1) [active] First prompt: implement the intake admission gate\n- R-2 (P-2) [active] Revised prompt: implement the intake admission gate with measured occupancy\nPENDING (2 open tasks):\n- T-2 pending: Revised prompt: implement the intake admission gate with measured occupancy\nLANGUAGE: operating en / delivery vi (bound); normalization calls 0; P-1 en direct; P-2 en direct\nNEXT: Start T-1: First prompt: implement the intake admission gate\nRecall: ukit mission recall \"<query>\" | detail <R-/T-/D- id> | raw <P- id> (earliest prompt P-1 stays recoverable)"
+      }
+    },
+    "plan": {
+      "currentImplementation": "resume and durable recovery are the shipped restore surface mission/restore.mjs renderRestore (rebuilds the mission context from the durable journal: objective, active tasks, AC verification state) plus the memory operator restore plan and the closure reconciliation of receipts.",
+      "expectedEffect": "renderRestore on the captured mission renders the objective and task rows from the durable journal (original lookup), the memory restore --dry-run plan reconciles the backup with the live store writing nothing, and closureCheck reports the receipt-less requirements as unverified-ac — recovery/reconciliation outcomes are read from the real surfaces."
+    }
+  },
+  "drive": "[V5-b47-lane5:V5-01:181] \"[Implement Resume and durable recovery] Establish the current implementation and expected effect of task restore, original lookup, and receipt reconciliation.\" — driven: real recovery surfaces over the captured mission — renderRestore rebuilds objective/task rows from the durable journal, restore dry-run plan reconciles writing nothing, closureCheck reports receipt-less ACs"
+}

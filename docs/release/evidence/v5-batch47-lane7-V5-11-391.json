@@ -1,0 +1,22 @@
+{
+  "batch": "b47",
+  "lane": 7,
+  "rowId": "V5-11:391",
+  "sentence": "Record the expected observation for uncertain publishing acknowledgment before inspecting its output.",
+  "textSha16": "4ad3e1db5807927e",
+  "observedVersion": "5.2.83",
+  "poolStamp": "5.2.83",
+  "recordedAt": "2026-12-22T04:16:19.550Z",
+  "drive": {
+    "expectations": {
+      "duplicateReleaseText": "already recorded",
+      "publishDecision": "already-published",
+      "unreceiptedDiagnosis": "reconcile-mutation",
+      "reconcileExit": 0,
+      "recordedAt": "2026-12-22T04:16:19.550Z"
+    },
+    "inspectedAt": "2026-12-22T04:16:19.550Z",
+    "observedVersion": "5.2.83",
+    "metAll": true
+  }
+}

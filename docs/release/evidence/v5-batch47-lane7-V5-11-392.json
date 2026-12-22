@@ -1,0 +1,17 @@
+{
+  "batch": "b47",
+  "lane": 7,
+  "rowId": "V5-11:392",
+  "sentence": "Include preserved relevant behavior in the verification of uncertain publishing acknowledgment.",
+  "textSha16": "1ac803d6ff25f23e",
+  "observedVersion": "5.2.83",
+  "poolStamp": "5.2.83",
+  "recordedAt": "2026-12-22T04:16:19.832Z",
+  "drive": {
+    "observedVersion": "5.2.83",
+    "releasePreserved": true,
+    "receiptResolved": true,
+    "markerPreserved": true,
+    "journalAlive": true
+  }
+}

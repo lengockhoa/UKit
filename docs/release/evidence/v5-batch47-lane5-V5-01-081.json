@@ -1,0 +1,45 @@
+{
+  "row": "V5-01:081",
+  "batch": "b47",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "[Implement Requirement extraction] Establish the current implementation and expected effect of requirement mapping and applicability.",
+  "textSha16": "4821de48deddb243",
+  "evidenceRef": "tests/trace/b47/helpers-lane5.js",
+  "recordedAt": "2026-12-22T03:59:14.930Z",
+  "commit": "96f8c052437742ed76b6e152ecd4271a19156499",
+  "slice": {
+    "mapping": {
+      "fixture": {
+        "prompts": 52,
+        "pairs": 50,
+        "hits": 50,
+        "misses": 2
+      },
+      "liveChecks": {
+        "active": true,
+        "conflict": true,
+        "done": false
+      },
+      "baselineSamplesMs": [
+        0.36,
+        0.3,
+        0.16,
+        0.16,
+        0.16
+      ],
+      "candidateSamplesMs": [
+        14.54,
+        11,
+        10.82,
+        10.7,
+        10.72
+      ]
+    },
+    "plan": {
+      "currentImplementation": "requirement mapping and applicability are the shipped graph primitives approxSpan(text, reqText, from) (.claude/ukit/runtime/mission/graph.mjs) for locating a requirement span inside a prompt, and isLiveReq(req) for applicability (active/conflict and non-restriction = live).",
+      "expectedEffect": "for real fixture prompts every contained requirement sentence is mapped to a {start,end} span inside its prompt (kind approx), absent sentences map to nothing, and applicability is decided from the real requirement record (active -> live, done -> not live); mapping cost is measured, not assumed."
+    }
+  },
+  "drive": "[V5-b47-lane5:V5-01:081] \"[Implement Requirement extraction] Establish the current implementation and expected effect of requirement mapping and applicability.\" — driven: real graph primitives over synthetic prompt/requirement fixtures — approxSpan spans for contained requirements, no span for absent ones, isLiveReq applicability by status, and measured mapping samples"
+}

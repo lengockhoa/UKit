@@ -1,0 +1,17 @@
+{
+  "batch": "b47",
+  "lane": 7,
+  "rowId": "V5-11:394",
+  "sentence": "Verify actual caller resolution and artifact version before treating committed effect detected without a redundant publication as installed-consumer evidence.",
+  "textSha16": "6f36e61e355896e8",
+  "observedVersion": "5.2.83",
+  "poolStamp": "5.2.83",
+  "recordedAt": "2026-12-22T04:16:21.025Z",
+  "drive": {
+    "observedVersion": "5.2.83",
+    "resolvedCaller": "/private/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/b47l7-prefixA-r4nZ2P/lib/node_modules/@ngockhoale/ukit/bin/ukit",
+    "callerInsidePkgRoot": true,
+    "artifactVersion": "5.2.83",
+    "cliVersion": "5.2.83"
+  }
+}

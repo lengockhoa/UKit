@@ -1,0 +1,45 @@
+{
+  "lane": 8,
+  "batch": "b47",
+  "itemId": "V5-19:399",
+  "sentence": "Reconcile receipt, actual result, and requested scope before finalizing sTOP, resume, and authorization trace.",
+  "textSha16": "9535ff49703b6c5e",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-22T03:45:15.084Z",
+  "observedRegistryLatest": "5.2.83",
+  "class": "live",
+  "drive": "installed mission verify chain (receipt vs journaled actual results vs requested AC scope) + segment-store counter reconciliation",
+  "requirementEstablished": "receipt, actual result, and requested scope reconcile before the stop/resume/authorization-trace evidence is finalized",
+  "observed": {
+    "missionId": "M-mxy5urg416e4",
+    "acScope": [
+      "AC-1",
+      "AC-2"
+    ],
+    "exits": {
+      "bad": 1,
+      "good": 0,
+      "review": 0,
+      "receipt": 0
+    },
+    "journaledRuns": [
+      {
+        "status": "failed",
+        "exitCode": 3,
+        "command": "node -e \"process.exit(3)\""
+      },
+      {
+        "status": "passed",
+        "exitCode": 0,
+        "command": "node -e 0"
+      }
+    ],
+    "receiptRef": "@ngockhoale/ukit@5.2.83 registry dist.integrity sha512-ZG540k+QuWvtDdV9hK486O7BkCzHxNY/IBITJAhyfUybKZGdENgpqoU+1HgxTMWAKy9qB+qi8TreHzniyzPASg==",
+    "integrity": "sha512-ZG540k+QuWvtDdV9hK486O7BkCzHxNY/IBITJAhyfUybKZGdENgpqoU+1HgxTMWAKy9qB+qi8TreHzniyzPASg==",
+    "ownerEventReconcile": {
+      "accepted": 3,
+      "delta": 3
+    }
+  },
+  "remainingDependency": "none — all sides of the reconciliation came from the same live runs"
+}

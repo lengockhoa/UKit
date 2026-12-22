@@ -1,0 +1,103 @@
+{
+  "batch": "b47",
+  "lane": "lane4",
+  "class": "measure",
+  "item": "V5-03:433",
+  "sentenceSha16": "c7e33d21cf2101a3",
+  "host": "darwin-arm64-node22.22.1",
+  "commit": "96f8c052437742ed76b6e152ecd4271a19156499",
+  "recordedAt": "2026-12-22T03:36:47.625Z",
+  "refused": {
+    "threw": true,
+    "message": "samples must be non-negative numbers"
+  },
+  "acceptedMeasuredRecord": {
+    "time": {
+      "status": "measured",
+      "verdict": "slower",
+      "deltaPct": 100.7
+    },
+    "fair": {
+      "fair": true,
+      "reasons": []
+    },
+    "gates": {
+      "elapsedTime": {
+        "status": "measured",
+        "gate": null,
+        "claim": "model-answer seam path vs conservative fallback path over the identical decide() workload",
+        "result": {
+          "verdict": "slower",
+          "deltaPct": 100.7,
+          "baselineMs": 162.44,
+          "candidateMs": 326.06,
+          "baselineRef": "op:b47-lane4-seam-fallback-path",
+          "candidateRef": "op:b47-lane4-seam-model-path",
+          "reasons": []
+        },
+        "metrics": null,
+        "rows": null,
+        "totals": null,
+        "verdict": "slower",
+        "baselineRef": null,
+        "candidateRef": null
+      },
+      "resourceUsage": {
+        "status": "measured",
+        "gate": "resource-usage",
+        "claim": "cumulative process CPU + peak RSS across the integrated seam workload",
+        "result": null,
+        "metrics": [
+          {
+            "metric": "peakRssBytes",
+            "baseline": 151633920,
+            "candidate": 151814144,
+            "deltaPct": 0.1,
+            "direction": "higher"
+          },
+          {
+            "metric": "cpuUserMs",
+            "baseline": 3070.861,
+            "candidate": 3392.659,
+            "deltaPct": 10.5,
+            "direction": "higher"
+          },
+          {
+            "metric": "cpuSystemMs",
+            "baseline": 172.224,
+            "candidate": 186.473,
+            "deltaPct": 8.3,
+            "direction": "higher"
+          }
+        ],
+        "rows": null,
+        "totals": null,
+        "verdict": null,
+        "baselineRef": "op:b47-lane4-seam-resource-before",
+        "candidateRef": "op:b47-lane4-seam-resource-after"
+      },
+      "repeatedWork": {
+        "status": "measured",
+        "gate": "repeated-work",
+        "claim": "no duplicated gateway requests across identical repeated seam workloads",
+        "result": null,
+        "metrics": null,
+        "rows": [
+          {
+            "op": "gatewayRequests",
+            "baseline": 200,
+            "candidate": 200,
+            "delta": 0
+          }
+        ],
+        "totals": {
+          "baseline": 200,
+          "candidate": 200
+        },
+        "verdict": "equal",
+        "baselineRef": "op:b47-lane4-seam-pass-a",
+        "candidateRef": "op:b47-lane4-seam-pass-b"
+      }
+    }
+  }
+}

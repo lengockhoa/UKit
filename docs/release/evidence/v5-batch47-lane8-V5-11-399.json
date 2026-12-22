@@ -1,0 +1,28 @@
+{
+  "lane": 8,
+  "batch": "b47",
+  "itemId": "V5-11:399",
+  "sentence": "Reconcile receipt, actual result, and requested scope before finalizing uncertain publishing acknowledgment.",
+  "textSha16": "6a503b83abb825c1",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-22T03:52:13.504Z",
+  "observedRegistryLatest": "5.2.83",
+  "class": "live",
+  "drive": "registry manifest receipt vs real npm pack served bytes vs pinned install query — reconciled before the acknowledgment evidence artifact was finalized",
+  "requirementEstablished": "receipt, actual result, and requested scope reconcile before the uncertain publishing acknowledgment is finalized",
+  "observed": {
+    "receipt": {
+      "name": "@ngockhoale/ukit",
+      "version": "5.2.83",
+      "registryIntegrity": "sha512-ZG540k+QuWvtDdV9hK486O7BkCzHxNY/IBITJAhyfUybKZGdENgpqoU+1HgxTMWAKy9qB+qi8TreHzniyzPASg==",
+      "tarballUrl": "https://registry.npmjs.org/@ngockhoale/ukit/-/ukit-5.2.83.tgz"
+    },
+    "actualResult": {
+      "servedIntegrity": "sha512-ZG540k+QuWvtDdV9hK486O7BkCzHxNY/IBITJAhyfUybKZGdENgpqoU+1HgxTMWAKy9qB+qi8TreHzniyzPASg==",
+      "tgzName": "ngockhoale-ukit-5.2.83.tgz"
+    },
+    "requestedScope": "pinned published candidate 5.2.83 (registry latest observed 5.2.83)",
+    "tamperedIntegrity": "sha512-giz2LyAVdxmzNDFC0e9oNkRJ3/+1/gsUSd8b6l5YPxuI7P6qEExXGKUL1vUttQhvLVZtO6x7y5T0EhJA/ghtMg=="
+  },
+  "remainingDependency": "none — all three sides of the reconciliation came from the same live drive"
+}

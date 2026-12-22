@@ -1,0 +1,92 @@
+{
+  "row": "V5-04:163",
+  "batch": "b47",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Track a heavy operation under actual resource constraints and its own identity.",
+  "textSha16": "ea40b1fa73ff92df",
+  "evidenceRef": "tests/trace/b47/helpers-lane5.js",
+  "recordedAt": "2026-12-22T03:59:23.867Z",
+  "commit": "96f8c052437742ed76b6e152ecd4271a19156499",
+  "slice": {
+    "heavy": {
+      "identity": {
+        "delayId": "heavy-mxy6cv02",
+        "operationRef": "b47-lane5:heavy:heavy-mxy6cv02",
+        "reason": "resource"
+      },
+      "constraint": {
+        "kind": "node --max-old-space-size=256",
+        "allocationMb": 128
+      },
+      "admissionGate": {
+        "ok": true,
+        "waitedMs": 1,
+        "freeMb": 9908
+      },
+      "freeMbBefore": 9906,
+      "journalIntervalMs": 393,
+      "wallMs": 384,
+      "peakRssBytes": 179929088,
+      "childCpu": {
+        "userMs": 370,
+        "systemMs": 10,
+        "source": "/usr/bin/time -l user/sys seconds"
+      },
+      "clockCheck": {
+        "agree": true,
+        "diffMs": 9,
+        "reason": null
+      },
+      "parentCapture": {
+        "kind": "resource-usage",
+        "peakRssBytes": 71286784,
+        "cpuUserMs": 134.757,
+        "cpuSystemMs": 22.766,
+        "operationRef": "b47-lane5:heavy:heavy-mxy6cv02"
+      },
+      "resourceRecord": {
+        "kind": "resource-usage",
+        "peakRssBytes": 179929088,
+        "cpuUserMs": 370,
+        "cpuSystemMs": 10,
+        "operationRef": "b47-lane5:heavy:heavy-mxy6cv02"
+      },
+      "resourceClaim": {
+        "status": "measured",
+        "gate": "resource-usage",
+        "claim": "heavy op resource cost captured and gated under the cap",
+        "metrics": [
+          {
+            "metric": "peakRssBytes",
+            "baseline": 179929088,
+            "candidate": 179929088,
+            "deltaPct": 0,
+            "direction": "equal"
+          },
+          {
+            "metric": "cpuUserMs",
+            "baseline": 370,
+            "candidate": 370,
+            "deltaPct": 0,
+            "direction": "equal"
+          },
+          {
+            "metric": "cpuSystemMs",
+            "baseline": 10,
+            "candidate": 10,
+            "deltaPct": 0,
+            "direction": "equal"
+          }
+        ],
+        "baselineRef": "b47-lane5:heavy:heavy-mxy6cv02",
+        "candidateRef": "b47-lane5:heavy:heavy-mxy6cv02"
+      },
+      "wrapper": {
+        "cmd": "/usr/bin/time",
+        "flag": "-l"
+      }
+    }
+  },
+  "drive": "[V5-b47-lane5:V5-04:163] \"Track a heavy operation under actual resource constraints and its own identity.\" — driven: a heavy child under a real 256 MB V8 cap with a 128 MB allocation — its own delay-journal identity, measured journal interval vs host wall (cross-checked), real peak RSS + child CPU from the shipped time wrapper"
+}

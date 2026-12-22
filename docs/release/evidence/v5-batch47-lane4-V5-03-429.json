@@ -1,0 +1,31 @@
+{
+  "batch": "b47",
+  "lane": "lane4",
+  "class": "measure",
+  "item": "V5-03:429",
+  "sentenceSha16": "0b9880e7cf5a1cd2",
+  "host": "darwin-arm64-node22.22.1",
+  "commit": "96f8c052437742ed76b6e152ecd4271a19156499",
+  "recordedAt": "2026-12-22T03:36:47.625Z",
+  "revision": "96f8c052437742ed76b6e152ecd4271a19156499",
+  "package": "5.2.83",
+  "fingerprints": {
+    "runtimeDecide": "ef7c4d433142dd8ce5476d7861b6e6d6fb954316e94697a17a36e59b8e22a811",
+    "shadow": "856538fe19a411d1b53f4065cdafc5d7e997cb3929809df9d9fcfa7ec9d5e65a",
+    "lease": "37090c934d87418b084893ee3d2e2483ee2dd55682cd7fe3fcaffc925772f3ce",
+    "preflight": "3e4652939982fa62355a4f6dbc4e7688b1a88bd642f32d2f51456f7113406a4e",
+    "statePacket": "768dcf4658503a5c0f5792faf69d93565cffe4ce16b7a35acdb405c4cae5fc03",
+    "accept": "31e83e8dc32ce18274dbed05382c1613c24d02891d901441f806926ba8415ecc",
+    "client": "5e6a0361d38905a17c58b0a394e4e55f9c8fa7d6313734453997ffdc5961a989",
+    "cliCommand": "3933edec68befe9462f8aa847182ffd1a42e3b5ed5d2511e51e0b334e71741e9"
+  },
+  "chain": {
+    "cliIndexDispatchesRunDecision": true,
+    "cliCommandImportsClient": true,
+    "runtimeDecideImportsClient": true,
+    "leaseReExportsCanonical": true,
+    "acceptReExportsCanonical": true,
+    "baselineUsesMetricsModule": true
+  },
+  "envMismatch": []
+}

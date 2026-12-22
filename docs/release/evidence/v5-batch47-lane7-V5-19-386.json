@@ -1,0 +1,25 @@
+{
+  "batch": "b47",
+  "lane": 7,
+  "rowId": "V5-19:386",
+  "sentence": "Trace supported resume to the material prerequisite change.",
+  "textSha16": "0b5c332996b4c631",
+  "observedVersion": "5.2.83",
+  "poolStamp": "5.2.83",
+  "recordedAt": "2026-12-22T04:16:15.526Z",
+  "drive": {
+    "observedVersion": "5.2.83",
+    "traces": {
+      "mission": {
+        "before": "blocked",
+        "prerequisiteChange": "blocker clear B2",
+        "after": "milestone"
+      },
+      "sink": {
+        "before": "io_eacces",
+        "prerequisiteChange": "chmod 0644 active.jsonl",
+        "after": "append ok"
+      }
+    }
+  }
+}

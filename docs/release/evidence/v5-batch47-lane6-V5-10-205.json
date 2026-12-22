@@ -1,0 +1,44 @@
+{
+  "row": "V5-10:205",
+  "batch": "b47",
+  "lane": 6,
+  "class": "measure",
+  "sentence": "Preserve real performance measurement scope and omitted cases.",
+  "textSha16": "63415d093a923c81",
+  "evidenceRef": "tests/trace/b47/helpers-lane6.js",
+  "recordedAt": "2026-12-22T03:37:14.718Z",
+  "command": "node <tmp>/child-baseline.mjs <tmp-tree>",
+  "fileCount": 400,
+  "scope": {
+    "baselineSamplesMs": [
+      29.94,
+      28.06
+    ],
+    "candidateWarmSamplesMs": [
+      25.46,
+      25.04
+    ],
+    "baselineOperationRef": "b47-lane6 baseline re-parse child over <tmp-tree> (median of 2)",
+    "candidateOperationRef": "b47-lane6 candidate stat-validated-cache child over <tmp-tree> (warm median of 2)",
+    "verdict": "faster"
+  },
+  "omitted": [
+    {
+      "operationRef": "baseline over <tmp-tree-two>",
+      "rationale": "materially different workload: testScope, inputFixture"
+    }
+  ],
+  "includedCount": 2,
+  "openRow": {
+    "metric": "unmeasured-metric",
+    "baseline": {
+      "value": 29,
+      "operationRef": "b47-lane6 baseline re-parse child over <tmp-tree> (median of 2)"
+    },
+    "candidate": {
+      "value": "UNKNOWN",
+      "operationRef": null
+    },
+    "status": "open"
+  }
+}

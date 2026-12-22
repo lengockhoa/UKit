@@ -1,0 +1,58 @@
+{
+  "row": "V5-04:421",
+  "batch": "b47",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "[Verify Comparable concurrency measurement] Prove actual overlap and total verified time under equivalent workload at the actual support level claimed by this workstream.",
+  "textSha16": "ebd5bfcbdb2d41d3",
+  "evidenceRef": "tests/trace/b47/helpers-lane5.js",
+  "recordedAt": "2026-12-22T03:59:23.934Z",
+  "commit": "96f8c052437742ed76b6e152ecd4271a19156499",
+  "slice": {
+    "overlap": {
+      "workload": {
+        "file": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b47-lane5-peuqrS/verify-in-IPySyn/input.bin",
+        "bytes": 1048576,
+        "expectedSha16": "a3f1b4f1e7ccf5eb",
+        "identicalForAll": true
+      },
+      "runs": [
+        {
+          "id": "verify-1",
+          "start": 1797911963840,
+          "end": 1797911963867,
+          "wallMs": 27
+        },
+        {
+          "id": "verify-2",
+          "start": 1797911963840,
+          "end": 1797911963866,
+          "wallMs": 26
+        },
+        {
+          "id": "verify-3",
+          "start": 1797911963841,
+          "end": 1797911963866,
+          "wallMs": 25
+        },
+        {
+          "id": "verify-4",
+          "start": 1797911963841,
+          "end": 1797911963866,
+          "wallMs": 25
+        }
+      ],
+      "peakConcurrency": 4,
+      "unionMs": 27,
+      "wallMs": 26.98,
+      "childSumMs": 103,
+      "verifiedAll": true,
+      "negativeControl": {
+        "status": "open",
+        "prerequisite": "capture a comparable baseline for the same workload",
+        "claim": "actual overlap and total verified time under equivalent workload"
+      }
+    }
+  },
+  "drive": "[V5-b47-lane5:V5-04:421] \"[Verify Comparable concurrency measurement] Prove actual overlap and total verified time under equivalent workload at the actual support level claimed by this workstream.\" — driven: four concurrent sha256-verify children over the identical 1 MB fixture at the claimed support level — measured peak concurrency 4, real union overlap, wall below the serial child sum, plan-only overlap claim fails the gate"
+}

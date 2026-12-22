@@ -1,0 +1,33 @@
+{
+  "lane": 8,
+  "batch": "b47",
+  "itemId": "V5-11:397",
+  "sentence": "Record any genuinely inapplicable case for uncertain publishing acknowledgment with its actual scope condition.",
+  "textSha16": "a954a0644843081c",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-22T03:52:12.021Z",
+  "observedRegistryLatest": "5.2.83",
+  "class": "live",
+  "drive": "real npm view + real npm i -g of an unpublished version (both refused) + installed doctor over a bare never-installed project",
+  "requirementEstablished": "the genuinely inapplicable publishing-acknowledgment cases are recorded with their actual scope conditions",
+  "observed": {
+    "registryScope": {
+      "version": "99.99.99",
+      "viewStatus": 1,
+      "verbatimRefusal": "npm error code E404\nnpm error 404 No match found for version 99.99.99\nnpm error 404\nnpm error 404  '@ngockhoale/ukit@99.99.99' is not in this registry.\nnpm error 404\nnpm error 404 Note that you can also install from a\nnpm error 404 tarball, folder, http url, or git url.\nnpm error A complete log of this run can be found in: /Users/lenk/.npm/_logs/2026-12-22T03_52_07_372Z-debug-0.log",
+      "installStatus": 1,
+      "binAbsent": true,
+      "scopeCondition": "version absent from the registry published set — there is no publication to acknowledge"
+    },
+    "hostScope": {
+      "project": "bare (never installed)",
+      "absentHosts": [
+        "claude",
+        "omp",
+        "codex"
+      ],
+      "scopeCondition": "no UKit-managed surface exists — the host permission check has nothing to enforce"
+    }
+  },
+  "remainingDependency": "none — both inapplicable scopes were observed live"
+}

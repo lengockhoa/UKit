@@ -1,0 +1,39 @@
+{
+  "row": "V5-10:420",
+  "batch": "b47",
+  "lane": 6,
+  "class": "measure",
+  "sentence": "Record any genuinely inapplicable case for independent final claim audit with its actual scope condition.",
+  "textSha16": "656e6b05f7fe6889",
+  "evidenceRef": "tests/trace/b47/helpers-lane6.js",
+  "recordedAt": "2026-12-22T03:37:15.249Z",
+  "command": "installNativePrebuild({ packageRoot: <repo>, projectRoot: <tmp-consumer> })",
+  "inapplicable": {
+    "disabled": {
+      "status": "skipped",
+      "reason": "disabled",
+      "scopeCondition": "env UKIT_NATIVE=0"
+    },
+    "foreignTarget": {
+      "key": "win32-arm64",
+      "inRegistry": true,
+      "applicableToHost": false,
+      "scopeCondition": "host is darwin-arm64; win32-arm64 requires platform win32 + arch arm64"
+    }
+  },
+  "idempotent": "unchanged",
+  "auditProbes": {
+    "uncountedOp": {
+      "status": "open",
+      "gate": "repeated-work",
+      "claim": "open probe: upgrade candidate left the cache-hit counter uncounted",
+      "prerequisite": "repeated work not counted on every side: cacheHits, cacheWrites"
+    },
+    "unmeasuredResource": {
+      "status": "open",
+      "gate": "resource-usage",
+      "claim": "open probe: candidate side never captured",
+      "prerequisite": "capture resource usage (peak RSS + CPU time via process.resourceUsage()) for BOTH sides"
+    }
+  }
+}

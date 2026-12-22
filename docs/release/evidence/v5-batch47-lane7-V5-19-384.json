@@ -1,0 +1,20 @@
+{
+  "batch": "b47",
+  "lane": 7,
+  "rowId": "V5-19:384",
+  "sentence": "Verify digest shows real stopped status and the known job result.",
+  "textSha16": "761ccb9d6e5cf4a4",
+  "observedVersion": "5.2.83",
+  "poolStamp": "5.2.83",
+  "recordedAt": "2026-12-22T04:16:13.703Z",
+  "drive": {
+    "observedVersion": "5.2.83",
+    "traceId": "tr-b47-stopped",
+    "blockedSpanId": "span-b47-blocked",
+    "completedSpanId": "span-b47-done",
+    "anomalyKinds": [
+      "span_status_failed=1"
+    ],
+    "digestMarkdown": "# telemetry digest\n\n## anomalies\n- tr-b47-stopped · span_status_failed=1\n\n# store digest\nok: true\nrecords_read: 4\ntraces: 1\nuntraced_records: 0\n\n## coverage gaps\ncorrupt_lines: 0\npartial_tail_bytes: 0\nquarantined: 0\nexpired_segments: 0\ncursor_missed: false\ndegraded: 0\n\n## traces\nsummaries: 1 total, 1 shown\n- tr-b47-stopped | spans=2 | critical_path_ms=34 | resource_total=unknown (numeric=0, unknown=0) | drops=0 | telemetry=complete\n\n## cohorts\ncohorts: 1 total\n| operation | model_version | token_source | telemetry | traces | records | resource_total | resource(numeric/unknown) | critical_path_max | dropped | open_spans |\n| execution | df-m1 | UNKNOWN | complete | 1 | 4 | unknown | 0/0 | 34 | 0 | 0 |\n\n# trace digest\nmetric_version: df-m1\ntrace_id: tr-b47-stopped\n\n## summary\ntelemetry_complete: true\ncritical_path_ms: 34\ndurations.overall: n=2 p50=12ms p95=unknown p99=unknown\ndurations.model: n=0 p50=unknown p95=unknown p99=unknown\ndurations.tool: n=0 p50=unknown p95=unknown p99=unknown\nretries: 0 (model_attempts=0, failed_spans=0)\ndrops: 0 (events=0)\ncache: hit_rate=unknown (hits=0, misses=0)\nresource: total_value=unknown (numeric=0, unknown=0)\ncoverage: records=4 spans=2\n\n## anomalies\n- none\n\n## digest\nspans: 2 total, 2 shown\n- span-b47-blocked execution.blocked dur=12ms op=job-run\n- span-b47-done execution.completed dur=34ms op=job-run\n\n## evidence\nstore: records_read=4 traces=1 corrupt_lines=0 partial_tail_bytes=0 quarantined=0\nrecords_available: 0\nanomalous record refs: none\n"
+  }
+}

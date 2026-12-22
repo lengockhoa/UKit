@@ -1,0 +1,25 @@
+{
+  "batch": "b47",
+  "lane": 7,
+  "rowId": "V5-11:388",
+  "sentence": "Distinguish supported live observation from controlled replay when reporting committed effect detected without a redundant publication.",
+  "textSha16": "b5ae765ed115b5d7",
+  "observedVersion": "5.2.83",
+  "poolStamp": "5.2.83",
+  "recordedAt": "2026-12-22T04:16:16.222Z",
+  "drive": {
+    "observedVersion": "5.2.83",
+    "liveAt": "2026-12-22T04:16:15.590Z",
+    "liveMs": 307,
+    "recordedAt": "2026-12-22T04:16:15.590Z",
+    "replayMs": 253,
+    "replayUrl": "http://127.0.0.1:65027/",
+    "replayHits": 1,
+    "replayVersion": "5.2.83",
+    "liveChannel": "registry.npmjs.org (live fetch)",
+    "replaySource": "local loopback channel — npm-mediated replay serving recorded packument bytes",
+    "replayByteIdentical": true,
+    "sameIdentity": true,
+    "shasum": "c3838be4de0954e4efea8e703586d89a01920849"
+  }
+}

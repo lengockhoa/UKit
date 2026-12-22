@@ -1,0 +1,53 @@
+{
+  "item": "V5-03:421",
+  "batch": "b47",
+  "lane": 3,
+  "class": "test",
+  "sentence": "[Verify Scope and integrated measurement] Prove correct task effects with fewer avoidable decisions and interventions at the actual support level claimed by this workstream.",
+  "textSha16": "9021191a0186f581",
+  "commit": "96f8c052437742ed76b6e152ecd4271a19156499",
+  "recordedAt": "2026-12-22T04:29:59.417Z",
+  "host": "MacMini-2.local-b47-lane3",
+  "helper": "tests/trace/b47/helpers-lane3.js",
+  "surface": "src/decision/runtimeDecide.js + mission/goal.mjs + runtime/dispatch-record.mjs",
+  "drive": "decision/interaction economy measurement",
+  "measured": {
+    "contacts": {
+      "deterministic": 0,
+      "inferred": 1,
+      "unregistered": 0
+    },
+    "replay": {
+      "ok": true,
+      "replayFlag": false,
+      "dispatchRowsForT2": 1
+    },
+    "reconcile": {
+      "sh1Settled": true,
+      "sh1Liveness": "dead",
+      "sh2LeftRunning": true,
+      "sh1EndedAfter": true,
+      "gs8Jobs": [
+        {
+          "taskId": "sh-1",
+          "status": "failed",
+          "stopRequested": true
+        },
+        {
+          "taskId": "sh-2",
+          "status": "running",
+          "stopRequested": true
+        }
+      ]
+    },
+    "records": {
+      "rowCount": 2,
+      "rawLines": 3,
+      "dispatchRows": 2,
+      "observedFolded": 0,
+      "rk1Observed": "gpt-6-luna",
+      "rk2Observed": "claude-sonnet",
+      "fileNeverRewritten": true
+    }
+  }
+}

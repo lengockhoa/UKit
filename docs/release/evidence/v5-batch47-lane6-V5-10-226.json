@@ -1,0 +1,65 @@
+{
+  "row": "V5-10:226",
+  "batch": "b47",
+  "lane": 6,
+  "class": "measure",
+  "sentence": "Measure time spent verifying and rechecking equivalent conditions.",
+  "textSha16": "5da74f673bd66d10",
+  "evidenceRef": "tests/trace/b47/helpers-lane6.js",
+  "recordedAt": "2026-12-22T03:37:14.757Z",
+  "command": "node .claude/ukit/index/post-edit-verify.mjs --json < hook payload (cwd <tmp-verify-project>)",
+  "times": {
+    "verifyMs": 8.4,
+    "equivalentVerifyMs": 0.73,
+    "consumedRecheckMs": 0.37,
+    "freshBaselineRecheckMs": 0.53,
+    "staleRefusalMs": 0.57,
+    "noRowRefusalMs": 0.32,
+    "cliChildWallMs": 29.3,
+    "selectionMs": 0.79
+  },
+  "verdicts": {
+    "ok": "ok",
+    "delta": {
+      "changedLines": 2,
+      "hunkCount": 1,
+      "algorithm": "lcs",
+      "cellCount": 35
+    },
+    "message": "OK: 'docs/notes-a.txt' delta changedLines=2, hunks=1.",
+    "cliStatus": "ok",
+    "cliMessage": "OK: 'docs/notes-cli.txt' delta changedLines=2, hunks=1.",
+    "consumedRecheck": {
+      "status": "skipped",
+      "reason": "no-backup"
+    },
+    "staleRefusal": {
+      "status": "skipped",
+      "reason": "no-backup"
+    },
+    "noRow": {
+      "status": "skipped",
+      "reason": "no-backup"
+    },
+    "freshRecheck": {
+      "status": "ok",
+      "delta": {
+        "changedLines": 2,
+        "hunkCount": 1,
+        "algorithm": "lcs",
+        "cellCount": 35
+      }
+    },
+    "selection": {
+      "ok": false,
+      "authority": "conservative-fallback",
+      "reason": "index-unavailable"
+    }
+  },
+  "equivalentConditions": {
+    "fileA": "docs/notes-a.txt",
+    "fileB": "docs/notes-b.txt",
+    "sameOriginalBytes": true,
+    "sameDelta": true
+  }
+}

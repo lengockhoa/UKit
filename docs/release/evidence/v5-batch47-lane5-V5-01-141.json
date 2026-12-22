@@ -1,0 +1,59 @@
+{
+  "row": "V5-01:141",
+  "batch": "b47",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "[Implement Dispatch and compact context] Establish the current implementation and expected effect of Goal handoff through the normal dispatcher.",
+  "textSha16": "b5a205eef5c0e229",
+  "evidenceRef": "tests/trace/b47/helpers-lane5.js",
+  "recordedAt": "2026-12-22T03:59:14.950Z",
+  "commit": "96f8c052437742ed76b6e152ecd4271a19156499",
+  "slice": {
+    "mission": {
+      "capture1": {
+        "exit": 0,
+        "wallMs": 188.23,
+        "stdoutHead": "[UKit] mission: prompt captured.\nFinal report to owner: Vietnamese, sections Đã làm / Đã kiểm chứng / Cần làm thêm (neve"
+      },
+      "status1": {
+        "exit": 0,
+        "wallMs": 135.15,
+        "requirements": 1,
+        "stdout": "[UKit] mission M-mxy6cu2a1b9c: 1 requirement(s), 1 task(s), 1 AC(s)\n[UKit] mission complete: no (unverified: R-1)\n[UKit] mission ready: T-1 First prompt: implement the intake admission gate\n[UKit] mission drift: none"
+      },
+      "missionId": "M-mxy6cu2a1b9c",
+      "goalContract": {
+        "lifecycleLimits": [
+          "goal-is-a-mission-event-not-a-host-object",
+          "native-goal-state-not-probed",
+          "lifecycle-advances-only-on-hook-or-cli-events"
+        ],
+        "nativeLimits": [
+          "ukit-never-sets-or-clears-the-native-goal",
+          "native-met-is-not-ukit-closure",
+          "native-state-read-at-activation-and-claude-stop"
+        ],
+        "support": {
+          "host": "unknown",
+          "adapterVersion": 2,
+          "mode": "ukit-continuation",
+          "operation": "dispatchStart",
+          "continuationOwner": "ukit-executor",
+          "fallbackReason": "native-goal-not-probed",
+          "limits": [
+            "goal-is-a-mission-event-not-a-host-object",
+            "native-goal-state-not-probed",
+            "lifecycle-advances-only-on-hook-or-cli-events"
+          ]
+        },
+        "subagentCap": 8,
+        "parallelDefault": 2
+      }
+    },
+    "plan": {
+      "currentImplementation": "the normal dispatcher surface is `ukit mission capture|status` (src/cli/commands/mission.js) with the goal-handoff contract in mission/goal.mjs (GOAL_LIFECYCLE_LIMITS / NATIVE_GOAL_LIMITS, goalSupport(), resolveSubagentCap/resolveParallelDefault).",
+      "expectedEffect": "a captured prompt becomes a mission with requirement/task/AC rows and the status surface reports the dispatcher-ready task line and drift state through the same normal dispatcher; the goal-handoff contract limits and the default subagent/parallel caps are the real exported values, not restated hopes."
+    }
+  },
+  "drive": "[V5-b47-lane5:V5-01:141] \"[Implement Dispatch and compact context] Establish the current implementation and expected effect of Goal handoff through the normal dispatcher.\" — driven: the normal dispatcher surface — real mission capture/status over a temp project, goalSupport fallback contract, exported lifecycle/native limits and default caps"
+}

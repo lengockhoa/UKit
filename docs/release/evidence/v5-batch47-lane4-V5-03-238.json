@@ -1,0 +1,48 @@
+{
+  "batch": "b47",
+  "lane": "lane4",
+  "class": "measure",
+  "item": "V5-03:238",
+  "sentenceSha16": "489991fd6ee2e09d",
+  "host": "darwin-arm64-node22.22.1",
+  "commit": "96f8c052437742ed76b6e152ecd4271a19156499",
+  "recordedAt": "2026-12-22T03:36:38.441Z",
+  "readyCondition": {
+    "real": {
+      "ready": true,
+      "sources": {
+        "corpusExists": true,
+        "corpusParsed": true
+      },
+      "policy": {
+        "policyResolved": true
+      },
+      "execution": {
+        "childExit": true,
+        "reportComplete": true,
+        "shaMatchesHead": true
+      }
+    },
+    "missingCorpus": {
+      "exit": 2,
+      "stderrHead": "[decision-runtime-baseline] corpus not found: /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/b47-ready-dD9XqK/missing.yaml\n",
+      "ready": false
+    },
+    "truncatedReport": {
+      "ready": false
+    }
+  },
+  "observable": {
+    "policy": true,
+    "source": true,
+    "execution": true,
+    "corpusIds": [
+      "sc-short-known",
+      "sc-long-known",
+      "sc-ambiguous-branch",
+      "sc-false-completion",
+      "sc-unsupported-host",
+      "sc-crash-mid-operation"
+    ]
+  }
+}

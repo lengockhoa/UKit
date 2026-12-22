@@ -1,0 +1,70 @@
+{
+  "row": "V5-12:316",
+  "batch": "b47",
+  "lane": 6,
+  "class": "measure",
+  "sentence": "Confirm the relevant user-facing result or supported diagnostic of heavy runner, fixtures, and measured resources is usable in the normal workflow.",
+  "textSha16": "207d91a19a25de65",
+  "evidenceRef": "tests/trace/b47/helpers-lane6.js",
+  "recordedAt": "2026-12-22T03:40:57.500Z",
+  "command": "node .claude/ukit/index/test-batches.mjs plan --root <repo> --workers 3 --batch-files 5 --json",
+  "userFacingResult": {
+    "verdict": "PLANNED",
+    "framework": "vitest",
+    "frameworkVersion": "2.1.9",
+    "files": 2387,
+    "tests": null,
+    "batches": 195,
+    "maxFilesPerBatch": 15,
+    "cap": 15,
+    "sampleBatch": {
+      "index": 1,
+      "files": 7,
+      "cases": null,
+      "categories": [
+        "unit",
+        "integration",
+        "app-heavy"
+      ]
+    }
+  },
+  "diagnostics": {
+    "series": {
+      "samples": 5,
+      "pass1GrowthMb": 0,
+      "pass2GrowthMb": 0,
+      "perTestPass2Mb": 0,
+      "verdict": "warmup-then-flat"
+    },
+    "freeMb": 9003,
+    "capture": {
+      "kind": "resource-usage",
+      "peakRssBytes": 64978944,
+      "cpuUserMs": 58.148,
+      "cpuSystemMs": 58.957,
+      "operationRef": "b47-lane6 test-batches collection profile (this planning process)"
+    }
+  },
+  "gate": {
+    "waitedMs": 0,
+    "ready": true,
+    "cache": {
+      "dirExists": true,
+      "entries": [
+        "analogs.json",
+        "archetypes.json",
+        "calls.json",
+        "edit-graph.json",
+        "files.json",
+        "hotspots.json",
+        "imports.json",
+        "meta.json",
+        "relations.json",
+        "symbols.json",
+        "tests-map.json"
+      ],
+      "symbolsJson": true,
+      "metaJson": true
+    }
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "batch": "b47",
+  "lane": "lane4",
+  "class": "measure",
+  "item": "V5-09:299",
+  "sentenceSha16": "9d52f1f2827a6351",
+  "host": "darwin-arm64-node22.22.1",
+  "commit": "96f8c052437742ed76b6e152ecd4271a19156499",
+  "recordedAt": "2026-12-22T03:36:47.015Z",
+  "lateEvidence": {
+    "before": 1,
+    "after": 2,
+    "ownerStop": "owner-stop-b47-lane4",
+    "producer": {
+      "engine": "node-test",
+      "session": "b47lane4late"
+    },
+    "envKeys": [
+      "platform",
+      "arch"
+    ],
+    "taskStatusAfterLate": "blocked",
+    "acStatus": "verified"
+  },
+  "missionId": "M-mxy5jvgf50fe"
+}

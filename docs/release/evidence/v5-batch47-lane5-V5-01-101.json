@@ -1,0 +1,45 @@
+{
+  "row": "V5-01:101",
+  "batch": "b47",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "[Implement Trust and partial intake] Establish the current implementation and expected effect of scope validation and source availability.",
+  "textSha16": "5d2e8f7e2a6bf95a",
+  "evidenceRef": "tests/trace/b47/helpers-lane5.js",
+  "recordedAt": "2026-12-22T03:59:14.943Z",
+  "commit": "96f8c052437742ed76b6e152ecd4271a19156499",
+  "slice": {
+    "memory": {
+      "doctorPre": {
+        "exit": 0,
+        "wallMs": 116.06,
+        "stores": [
+          {
+            "kind": "project",
+            "state": "missing",
+            "generation": 0,
+            "records": 0,
+            "tombstones": 0,
+            "quarantine": 0
+          }
+        ],
+        "stdout": "[UKit] project: state=missing generation=0 records=0 tombstones=0 quarantine=0\n[UKit]   quarantine-dir: /private/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b47-lane5-esA5bT/mem-proj-bmW6wi/.ukit/storage/memory/v2/quarantine\n[UKit]   hint: no v2 store yet — records appear after the first memory write or migration"
+      },
+      "listRefusal": {
+        "exit": 1,
+        "wallMs": 115.04,
+        "stderr": "[UKit] Shared UKit runtime not found. Run `ukit install` first."
+      },
+      "proposeRefusal": {
+        "exit": 1,
+        "wallMs": 114.76,
+        "stderr": "[UKit] Shared UKit runtime not found. Run `ukit install` first."
+      }
+    },
+    "plan": {
+      "currentImplementation": "scope validation and source availability are enforced by the runMemory runtime gate: every project-lane subcommand below `doctor`/`backup`/`restore`/`check` requires the shared UKit runtime (buildRuntimePaths(projectRoot).runtimeRoot) and refuses intake otherwise; `doctor` diagnoses store state without the runtime.",
+      "expectedEffect": "on a temp project with no runtime the real CLI refuses `memory list` and `memory propose` with the exact source-availability error (exit 1), and `memory doctor` reports state=missing with the quarantine dir and hint — scope validation is observed on real refusals, not claimed."
+    }
+  },
+  "drive": "[V5-b47-lane5:V5-01:101] \"[Implement Trust and partial intake] Establish the current implementation and expected effect of scope validation and source availability.\" — driven: real memory CLI scope validation on a runtime-less temp project — doctor diagnoses state=missing, list/propose refuse with the exact source-availability error, backup/restore-dry-run still plan"
+}

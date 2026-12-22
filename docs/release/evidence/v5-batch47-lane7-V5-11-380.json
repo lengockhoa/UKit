@@ -1,0 +1,27 @@
+{
+  "batch": "b47",
+  "lane": 7,
+  "rowId": "V5-11:380",
+  "sentence": "Capture actual error, wait, or recovery status if actual owner publication authority cannot reach its passing outcome.",
+  "textSha16": "4f4a590f347b281f",
+  "observedVersion": "5.2.83",
+  "poolStamp": "5.2.83",
+  "recordedAt": "2026-12-22T04:16:13.361Z",
+  "drive": {
+    "observedVersion": "5.2.83",
+    "bogusPin": "999999.0.0",
+    "errorCaptured": true,
+    "errorStderrHead": "npm error code E404\nnpm error 404 No match found for version 999999.0.0\nnpm error 404\nnpm error 404  '@ngockhoale/ukit@999999.0.0' is not in this registry.\nnpm error 404\nnpm error 404 Note that you ca",
+    "waitLatenciesMs": [
+      301,
+      293,
+      297
+    ],
+    "waitReadsOk": 3,
+    "recoveryReadOk": true,
+    "guardCliExit": 1,
+    "guardReason": "channel-unverified",
+    "guardDecision": "publish",
+    "guardOutputHead": "[UKit] mission guard: REFUSED - effective publish channel cannot be verified (publish targets another package (target @ngockhoale/ukit); pass a literal --tag); pass an explicit literal --tag <channel>"
+  }
+}

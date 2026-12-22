@@ -1,0 +1,29 @@
+{
+  "batch": "b47",
+  "lane": "lane4",
+  "class": "measure",
+  "item": "V5-03:434",
+  "sentenceSha16": "e237deb140e576de",
+  "host": "darwin-arm64-node22.22.1",
+  "commit": "96f8c052437742ed76b6e152ecd4271a19156499",
+  "recordedAt": "2026-12-22T03:36:47.626Z",
+  "liveObservation": {
+    "status": "measured",
+    "verdict": "slower",
+    "deltaPct": 100.7,
+    "samples": [
+      328.55,
+      326.06,
+      316.87
+    ]
+  },
+  "controlledReplay": {
+    "reproduced": true,
+    "devPct": 8.6,
+    "samples": [
+      303.91,
+      298.17,
+      283.96
+    ]
+  }
+}

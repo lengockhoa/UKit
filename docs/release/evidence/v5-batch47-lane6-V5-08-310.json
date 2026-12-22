@@ -1,0 +1,22 @@
+{
+  "row": "V5-08:310",
+  "batch": "b47",
+  "lane": 6,
+  "class": "measure",
+  "sentence": "Match the behavior of evidence owner and scope checks to its baseline where compatibility or measured improvement is claimed.",
+  "textSha16": "68cec3ab20dbe91c",
+  "evidenceRef": "tests/trace/b47/helpers-lane6.js",
+  "recordedAt": "2026-12-22T03:37:14.720Z",
+  "command": "node <tmp>/child-baseline.mjs <tmp-tree>",
+  "ownerScopeBehavior": {
+    "baselineThrow": "accepted evidence for unselected check(s): resource",
+    "candidateThrow": "accepted evidence for unselected check(s): dup-counts",
+    "symmetric": true
+  },
+  "selectedChecks": [
+    "symbol-parity",
+    "dup-counts",
+    "resource"
+  ],
+  "measuredVerdict": "faster"
+}

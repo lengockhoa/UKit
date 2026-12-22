@@ -1,0 +1,26 @@
+{
+  "batch": "b47",
+  "lane": 7,
+  "rowId": "V5-11:381",
+  "sentence": "[Verify Uncertain publishing acknowledgment] Prove committed effect detected without a redundant publication at the actual support level claimed by this workstream.",
+  "textSha16": "d67a52a48f96ecfa",
+  "observedVersion": "5.2.83",
+  "poolStamp": "5.2.83",
+  "recordedAt": "2026-12-22T04:16:14.851Z",
+  "drive": {
+    "observedVersion": "5.2.83",
+    "captureExit": 0,
+    "planSetExit": 0,
+    "intentExit": 0,
+    "intermediateNextStep": "reconcile-mutation",
+    "intermediateMutationAction": "publish",
+    "receiptExit": 0,
+    "releaseExit": 0,
+    "duplicateReleaseExit": 0,
+    "duplicateText": "[UKit] mission plan: release 5.2.83 already recorded.",
+    "reconcileExit": 0,
+    "publishDecision": "already-published",
+    "reconcileText": "[UKit] mission plan: reconciled, no mismatch.\n[UKit] mission plan publish: already-published",
+    "planFile": "b47-ack-plan.json"
+  }
+}

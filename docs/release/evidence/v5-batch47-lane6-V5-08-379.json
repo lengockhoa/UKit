@@ -1,0 +1,26 @@
+{
+  "row": "V5-08:379",
+  "batch": "b47",
+  "lane": 6,
+  "class": "measure",
+  "sentence": "Match the behavior of authenticated owner STOP and explicit resume to its baseline where compatibility or measured improvement is claimed.",
+  "textSha16": "0e25568e017b8c0c",
+  "evidenceRef": "tests/trace/b47/helpers-lane6.js",
+  "recordedAt": "2026-12-22T03:37:15.232Z",
+  "command": "node -e \"<fail child: 300ms wait, stderr reason, exit 3>\"",
+  "stop": {
+    "exitCode": 3,
+    "stderr": "final native-exit verification failed: gate final-exit not accepted",
+    "waitMs": 331.12,
+    "claim": {
+      "status": "open",
+      "prerequisite": "capture a comparable baseline for the same workload",
+      "claim": "final-exit verification speed for the failed candidate"
+    }
+  },
+  "resume": {
+    "exitCode": 0,
+    "recoveryMs": 164.61,
+    "baselineReproduced": true
+  }
+}

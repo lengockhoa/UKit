@@ -1,0 +1,18 @@
+{
+  "batch": "b47",
+  "lane": 7,
+  "rowId": "V5-19:388",
+  "sentence": "Distinguish supported live observation from controlled replay when reporting diagnosis distinguishes stopped, blocked, and ready states.",
+  "textSha16": "05c216129c849686",
+  "observedVersion": "5.2.83",
+  "poolStamp": "5.2.83",
+  "recordedAt": "2026-12-22T04:16:15.762Z",
+  "drive": {
+    "observedVersion": "5.2.83",
+    "recordedAt": "2026-12-22T04:16:15.643Z",
+    "replayByteIdentical": true,
+    "live2At": "2026-12-22T04:16:15.762Z",
+    "liveMs": 118,
+    "distinguished": true
+  }
+}

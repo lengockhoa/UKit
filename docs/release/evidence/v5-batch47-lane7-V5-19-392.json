@@ -1,0 +1,15 @@
+{
+  "batch": "b47",
+  "lane": 7,
+  "rowId": "V5-19:392",
+  "sentence": "Include preserved relevant behavior in the verification of sTOP, resume, and authorization trace.",
+  "textSha16": "5f7b27e51de538ac",
+  "observedVersion": "5.2.83",
+  "poolStamp": "5.2.83",
+  "recordedAt": "2026-12-22T04:16:17.706Z",
+  "drive": {
+    "observedVersion": "5.2.83",
+    "stoppedPersists": true,
+    "planPreserved": true
+  }
+}

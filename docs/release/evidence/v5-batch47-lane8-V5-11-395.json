@@ -1,0 +1,23 @@
+{
+  "lane": 8,
+  "batch": "b47",
+  "itemId": "V5-11:395",
+  "sentence": "Link committed effect detected without a redundant publication to the exact requirement it can establish and retain any genuine remaining dependency.",
+  "textSha16": "6df0792977916cb6",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-22T03:52:08.911Z",
+  "observedRegistryLatest": "5.2.83",
+  "class": "live",
+  "drive": "real registry history read + live latest re-read across the install/pack drive window + pinned install into a clean temp consumer",
+  "requirementEstablished": "the committed effect (published candidate) is detected without any redundant publication and binds the exact version the consumer install establishes",
+  "observed": {
+    "pinnedVersion": "5.2.83",
+    "stampOccurrences": 1,
+    "latestBefore": "5.2.83",
+    "latestAfter": "5.2.83",
+    "publishedVersionCount": 413,
+    "installedVersion": "5.2.83",
+    "registryUrl": "https://registry.npmjs.org/"
+  },
+  "remainingDependency": "trust in the committed effect still depends on the integrity binding (served bytes == registry dist.integrity) — verified, not assumed"
+}

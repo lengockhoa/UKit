@@ -1,0 +1,48 @@
+{
+  "row": "V5-12:305",
+  "batch": "b47",
+  "lane": 6,
+  "class": "measure",
+  "sentence": "Measure peak memory and wall time through final exit.",
+  "textSha16": "cd17275c858d68ef",
+  "evidenceRef": "tests/trace/b47/helpers-lane6.js",
+  "recordedAt": "2026-12-22T03:40:57.499Z",
+  "command": "node <tmp>/child-candidate.mjs <tmp-tree> (under /usr/bin/time -l)",
+  "peakMemory": {
+    "timedPeakRssBytes": 48922624,
+    "childSelfCapturedPeakRssBytes": 48939008,
+    "baselinePeakRssBytes": 48332800,
+    "wrapper": "/usr/bin/time -l"
+  },
+  "wallTime": {
+    "timedWallMs": 27.52,
+    "childProcMs": 16.09,
+    "throughFinalExit": true
+  },
+  "resourceClaim": {
+    "status": "measured",
+    "metrics": [
+      {
+        "metric": "peakRssBytes",
+        "baseline": 48332800,
+        "candidate": 48939008,
+        "deltaPct": 1.3,
+        "direction": "higher"
+      },
+      {
+        "metric": "cpuUserMs",
+        "baseline": 18.862,
+        "candidate": 19.008,
+        "deltaPct": 0.8,
+        "direction": "higher"
+      },
+      {
+        "metric": "cpuSystemMs",
+        "baseline": 8.738,
+        "candidate": 5.541,
+        "deltaPct": -36.6,
+        "direction": "lower"
+      }
+    ]
+  }
+}

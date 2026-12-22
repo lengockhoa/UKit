@@ -1,0 +1,88 @@
+{
+  "row": "V5-01:094",
+  "batch": "b47",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Use a credible measured comparison when selecting a new primitive for requirement mapping and applicability.",
+  "textSha16": "ede0553785ab9f02",
+  "evidenceRef": "tests/trace/b47/helpers-lane5.js",
+  "recordedAt": "2026-12-22T03:59:14.937Z",
+  "commit": "96f8c052437742ed76b6e152ecd4271a19156499",
+  "slice": {
+    "comparison": {
+      "workload": {
+        "name": "requirement-mapping-primitive",
+        "command": "node tests/trace/b47 mapping bench over synthetic prompt fixtures",
+        "testScope": "requirement-mapping/applicability",
+        "inputFixture": "50 synthetic prompt/requirement pairs x 100 reps per sample",
+        "outputObligations": [
+          "every present requirement maps to a span; absent ones map to none"
+        ]
+      },
+      "baseline": {
+        "operationRef": "b47-lane5:baseline-indexOf-scan",
+        "samplesMs": [
+          0.36,
+          0.3,
+          0.16,
+          0.16,
+          0.16
+        ],
+        "variability": {
+          "n": 5,
+          "median": 0.16,
+          "min": 0.16,
+          "max": 0.36,
+          "spreadPct": 125,
+          "status": "noisy",
+          "prerequisite": null
+        }
+      },
+      "candidate": {
+        "operationRef": "b47-lane5:candidate-approxSpan",
+        "samplesMs": [
+          14.54,
+          11,
+          10.82,
+          10.7,
+          10.72
+        ],
+        "variability": {
+          "n": 5,
+          "median": 10.82,
+          "min": 10.7,
+          "max": 14.54,
+          "spreadPct": 35.5,
+          "status": "noisy",
+          "prerequisite": null
+        }
+      },
+      "fair": {
+        "fair": true,
+        "reasons": []
+      },
+      "verdict": {
+        "verdict": "slower",
+        "deltaPct": 6662.5,
+        "baselineMs": 0.16,
+        "candidateMs": 10.82,
+        "baselineRef": "b47-lane5:baseline-indexOf-scan",
+        "candidateRef": "b47-lane5:candidate-approxSpan",
+        "reasons": []
+      },
+      "candidateSideOnly": {
+        "verdict": "not-accepted",
+        "reasons": [
+          "check mapping-scope has no accepted evidence on the candidate"
+        ]
+      },
+      "absoluteBoundGate": {
+        "status": "open",
+        "gate": "resource-usage",
+        "claim": "requirement-mapping selection covers resource cost",
+        "prerequisite": "capture resource usage (peak RSS + CPU time via process.resourceUsage()) for BOTH sides"
+      }
+    }
+  },
+  "drive": "[V5-b47-lane5:V5-01:094] \"Use a credible measured comparison when selecting a new primitive for requirement mapping and applicability.\" — driven: shipped speed-compare gates over the mapping bench — baselineRecord workload/provenance/cache, 5 real samples per primitive with recorded spread, fairComparison, measured compareRuns verdict, candidate-side-only evidence rule, open absolute-bound resource gate"
+}

@@ -1,0 +1,22 @@
+{
+  "lane": 8,
+  "batch": "b47",
+  "itemId": "V5-11:404",
+  "sentence": "Exercise supported predecessor update using the actual npm candidate.",
+  "textSha16": "3a81e318b20fb213",
+  "stampVersion": "5.2.83",
+  "recordedAt": "2026-12-22T03:52:17.566Z",
+  "observedRegistryLatest": "5.2.83",
+  "class": "live",
+  "drive": "real npm i -g of the registry-history predecessor + real `ukit update` (full install route) on a marked consumer",
+  "requirementEstablished": "the supported predecessor update really works using the actual npm candidate",
+  "observed": {
+    "predecessor": "5.2.82",
+    "latest": "5.2.83",
+    "updatedFrom": "5.2.82",
+    "updatedTo": "5.2.83",
+    "postInstalledVersion": "5.2.83",
+    "updateOutputTail": "s/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b47-lane8-oY1KYs/b47-project-pred-NEp3FN/.git/hooks. Run this inside a git project.\n[UKit] Install completed.\n[UKit] Team rule: remember only `ukit install`.\n[UKit] Next: if this is the first install, fill the docs baseline once. Then open your AI tool and give a natural-language task.\n[UKit] Update complete — UKit 5.2.83 installed and project refreshed.\n"
+  },
+  "remainingDependency": "none — the transition ran against the real registry candidate"
+}

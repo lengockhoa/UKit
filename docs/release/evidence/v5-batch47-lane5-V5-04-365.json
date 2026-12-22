@@ -1,0 +1,44 @@
+{
+  "row": "V5-04:365",
+  "batch": "b47",
+  "lane": 5,
+  "class": "measure",
+  "sentence": "Observe actual processes, peak RSS, swap, and relevant disk behavior.",
+  "textSha16": "c41743153901c728",
+  "evidenceRef": "tests/trace/b47/helpers-lane5.js",
+  "recordedAt": "2026-12-22T03:59:23.908Z",
+  "commit": "96f8c052437742ed76b6e152ecd4271a19156499",
+  "slice": {
+    "observe": {
+      "pidObserved": 40258,
+      "psRssKb": null,
+      "peakRssBytes": 86835200,
+      "swap": {
+        "before": {
+          "raw": "vm.swapusage: total = 3072.00M  used = 1905.94M  free = 1166.06M  (encrypted)",
+          "totalMb": 3072,
+          "usedMb": 1905.94,
+          "freeMb": 1166.06
+        },
+        "after": {
+          "raw": "vm.swapusage: total = 3072.00M  used = 1905.94M  free = 1166.06M  (encrypted)",
+          "totalMb": 3072,
+          "usedMb": 1905.94,
+          "freeMb": 1166.06
+        },
+        "deltaUsedMb": 0,
+        "source": "sysctl vm.swapusage"
+      },
+      "disk": {
+        "dir": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-b47-lane5-peuqrS/obs-out-WuhSKq",
+        "kb": 12288,
+        "writtenMb": 12
+      },
+      "wrapper": {
+        "cmd": "/usr/bin/time",
+        "flag": "-l"
+      }
+    }
+  },
+  "drive": "[V5-b47-lane5:V5-04:365] \"Observe actual processes, peak RSS, swap, and relevant disk behavior.\" — driven: a real writing child observed as an actual process — peak RSS through the shipped time wrapper, real swap usage before/after (sysctl), observed disk growth (du), and the child pid"
+}
