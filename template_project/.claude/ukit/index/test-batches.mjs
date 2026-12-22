@@ -1428,15 +1428,16 @@ export function freezeFullRunKeys(ctx, framework, root) {
   try {
     const disc = ADAPTERS[framework].discover({ ...ctx, filesOnly: true });
     if (!disc.ok) return null;
-    const idx = uve.loadIndex(root);
-    if (!idx.ok) return null;
     const runner = { name: framework, version: disc.version };
+    const known = { version: disc.version, files: disc.files ?? [] };
+    const idx = uve.loadIndex(root);
+    if (!idx.ok) return { runner, known, plan: null };
     const graph = uve.buildGraph(root, idx);
     const hasher = uve.createHasher(root);
     const shared = uve.sharedInputs(root, hasher, runner);
     const files = {};
     for (const f of (disc.files ?? []).map(toPosix)) files[f] = { key: uve.evidenceKey(f, graph, hasher, shared) ?? undefined };
-    return { runner, plan: { keysFrozen: true, files } };
+    return { runner, known, plan: { keysFrozen: true, files } };
   } catch { return null; }
 }
 
@@ -1472,7 +1473,7 @@ export async function uveChanged(ctx, args, framework, root) {
   // An empty run list is a pass only when the gate is open and every discovered test is cached or proven unaffected.
   if (!selection.execute.length && !gate.open) { out.verdict = 'INCOMPLETE'; out.exitCode = EXIT.INCOMPLETE; out.note = 'gate closed but nothing selected to run'; return out; }
   if (!selection.execute.length) { out.verdict = 'PASS'; out.exitCode = EXIT.PASS; out.note = 'nothing required: every test is cached or proven unaffected'; return out; }
-  const runCtx = { ...ctx, onlyFiles: selection.execute };
+  const runCtx = { ...ctx, onlyFiles: selection.execute, known: { version: disc.version, files: disc.files ?? [] } };
   const summary = await runSuite(runCtx, framework, { onBatch: (b, n) => process.stderr.write(`[test-batches] batch ${b.index}/${n}: ${b.results.length} results, ${Math.round(b.durationMs / 1000)} s${b.complete ? '' : ` INCOMPLETE (${b.error})`}\n`) });
   if (summary.error) return { ...out, ...summary, uvePlanText: text };
   const rec = uve.reconcileReceipt(selection.execute, summary);
@@ -1513,7 +1514,7 @@ export async function main(argv = process.argv.slice(2), cwd = process.cwd()) {
     else {
       // Freeze evidence keys BEFORE the run (review F1): a file edited mid-run must not inherit a post-edit key.
       const frozen = args.mode === 'run' ? freezeFullRunKeys(ctx, chosen.framework, root) : null;
-      result = await runSuite(ctx, chosen.framework, {
+      result = await runSuite(frozen?.known ? { ...ctx, known: frozen.known } : ctx, chosen.framework, {
         onBatch: (b, n) => process.stderr.write(`[test-batches] batch ${b.index}/${n}: ${b.results.length} results, ${toMb(b.peakRss) ?? '?'} MB, ${Math.round(b.durationMs / 1000)} s${b.complete ? '' : ` INCOMPLETE (${b.error})`}\n`),
       });
       result.runDir = toPosix(path.relative(root, ctx.runDir));
