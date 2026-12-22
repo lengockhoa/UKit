@@ -398,7 +398,9 @@
     "r383": "test:tests/trace/b48/l3-upgrade-presets.test.js#V5-05:431",
     "r384": "test:tests/trace/b48/l3-upgrade-presets.test.js#V5-05:432",
     "r385": "test:tests/trace/b48/l3-upgrade-presets.test.js#V5-05:436",
-    "r386": "test:tests/trace/b48/l3-upgrade-presets.test.js#V5-05:437"
+    "r386": "test:tests/trace/b48/l3-upgrade-presets.test.js#V5-05:437",
+    "r387": "test:tests/trace/b48/l3-nested-live.test.js#V5-05:264",
+    "r388": "doc:docs/release/evidence/v5-b48-l3-nested.json"
   },
   "requirements": [
     {"id":"001","textSha":"8bd0e15888cd240b","status":"partial","evidence":["r268"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -664,7 +666,7 @@
     {"id":"261","textSha":"728cae929eeb12bc","status":"done","evidence":["r258","r260","r261"],"gap":""},
     {"id":"262","textSha":"462e39617a5c56bc","status":"done","evidence":["r187"],"gap":""},
     {"id":"263","textSha":"26d3bdfee7727224","status":"done","evidence":["r258","r260","r261"],"gap":""},
-    {"id":"264","textSha":"8c08439674879797","status":"partial","evidence":["r258","r260"],"gap":"Installed observation on 5.2.63 (docs/release/evidence/v5-05-06-installed-live-2026-12-16.json) did not prove it: advisor unavailable in this run (exit 3): not-proved, \"Sol advisor unavailable (context-limit: Look for, in this order: misunderstood or missed user requirements (including small ones in long prompts); violated user ...[+183 chars]\""},
+    {"id":"264","textSha":"8c08439674879797","status":"done","evidence":["r387","r388","r258","r260"],"gap":""},
     {"id":"265","textSha":"73f39addeb387268","status":"done","evidence":["r19"],"gap":""},
     {"id":"266","textSha":"798cff0debbfa438","status":"done","evidence":["r258","r260","r261"],"gap":""},
     {"id":"267","textSha":"76a38b19b9b2ade9","status":"partial","evidence":[],"gap":"Needs authentic installed/live observation for \"Mark per-adapter verification level and fallback limits precisely.\"; only source or fixture tests exist"},
