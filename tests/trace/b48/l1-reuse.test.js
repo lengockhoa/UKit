@@ -55,6 +55,15 @@ describe('UVE worker reuse in the shipped runner', () => {
     expect(r.persistentWorkers.reusedBatches).toBe(4); // the file that writes process.env runs in a fresh process
   }, 120_000);
 
+  it('UVE:640 a group that shared one worker is split as soon as one of its files comes to depend on something else', async () => {
+    const p = await scene({ ...SHARED, 'tests/helpers/web.js': HELPER });
+    const before = await p.go('--persistent-workers'); expect([before.verdict, groups(before), new Set(p.setups()).size]).toEqual(['PASS', ['one+two'], 1]);
+    p.write('tests/two.test.js', uses('web')); // now it needs the other fixture
+    const after = await p.go('--persistent-workers'); expect([after.verdict, groups(after), new Set(p.setups()).size]).toEqual(['PASS', ['one', 'two'], 2]);
+    p.write('tests/two.test.js', `process.env.MODE = 'x';\n${uses('db')}`); // the same fixture again, but it changes the state of its process
+    const env = await p.go('--persistent-workers'); expect([env.verdict, groups(env), p.pids().length]).toEqual(['PASS', ['one', 'two'], 2]);
+  }, 180_000);
+
   it.each([['UVE:629 module singleton', 'module'], ['UVE:628 global variable', 'global']])('%s left by one file is found by the next one, the clean process decides and the worker is retired', async (_, kind) => {
     const p = await scene({ ...LEAKY, 'tests/a.test.js': leaky(kind), 'tests/b.test.js': leaky(kind), 'tests/c.test.js': plain, 'tests/d.test.js': plain });
     const r = await p.go('--persistent-workers', '--batch-files', '2');

@@ -78,6 +78,18 @@ describe('kernel decisions', () => {
     expect(crates('native/Cargo.lock')).not.toContain('salsa');
   });
 
+  it('UVE:539 Salsa was weighed against several snapshots and projects at once: its results live in one database, UKit state in files per project', () => {
+    const doc = text('docs/design/UVE-KERNEL-DECISIONS.md').replace(/\s+/g, ' '); expect(doc).toContain('belongs to the database that computed it'); expect(doc).toContain('one database per snapshot');
+    // The premise about Salsa: in the measured probe an input is changed through a mutable borrow of the one database.
+    const probe = text('scripts/native/salsa-probe/src/main.rs'); expect(probe).toMatch(/set_hash\(&mut (\w+)\)/); expect(probe).toMatch(/struct Db \{ storage: salsa::Storage<Self> \}/);
+    // The premise about UKit: two projects are answered by the same program from one store, and neither sees the state of the other.
+    const stateDir = path.join(tmp(), 'state'); const call = (projectId, root) => ask(`${JSON.stringify({ v: 2, requestId: 'r', candidateId: 'c', projectId, op: 'impact', payload: { root, stateDir, projectId, files: ['src/a.js', 'tests/a.test.js'], edges: [{ from: 'tests/a.test.js', to: '../src/a.js', kind: 'import' }], commit: true } })}\n`).lines.at(-1);
+    const make = (v) => { const root = tmp(); fs.mkdirSync(path.join(root, 'src')); fs.mkdirSync(path.join(root, 'tests')); fs.writeFileSync(path.join(root, 'src/a.js'), v); fs.writeFileSync(path.join(root, 'tests/a.test.js'), 't'); return root; };
+    const one = make('1'); const two = make('2'); 
+    expect([call('one', one), call('two', two), call('one', one)].map((r) => [r.projectId, r.payload.cold, r.payload.changes.modified])).toEqual([['one', true, []], ['two', true, []], ['one', false, []]]);
+    fs.writeFileSync(path.join(two, 'src/a.js'), '3'); expect([call('one', one), call('two', two)].map((r) => r.payload.changes.modified)).toEqual([[], ['src/a.js']]);
+  });
+
   it('UVE:540 UVE:541 what survives a process is a file with its own digest; nothing relies on a library keeping memory', () => {
     const root = tmp(); for (const [f, s] of [['src/a.js', '1'], ['tests/a.test.js', '2']]) { fs.mkdirSync(path.dirname(path.join(root, f)), { recursive: true }); fs.writeFileSync(path.join(root, f), s); }
     const payload = { root, stateDir: path.join(root, 'state'), files: ['src/a.js', 'tests/a.test.js'], edges: [{ from: 'tests/a.test.js', to: '../src/a.js', kind: 'import' }] };

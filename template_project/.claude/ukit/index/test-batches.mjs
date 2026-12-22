@@ -97,6 +97,7 @@ export function parseArgs(argv) {
       case '--explain': out.explain = argv[i + 1] && !argv[i + 1].startsWith('--') ? next() : true; break;
       case '--since': out.since = next(); break;
       case 'gate': if (out.mode === 'uve') { out.uveSub = 'gate'; break; } out.errors.push(`unknown argument: ${a}`); break;
+      case 'status': if (out.mode === 'uve') { out.uveSub = 'status'; break; } out.errors.push(`unknown argument: ${a}`); break;
       case '--evaluate': out.evaluate = true; break;
       case '--batch-size': out.batchCases = num(a, next()); break;
       case '--batch-files': out.batchFiles = num(a, next()); break;
@@ -118,7 +119,7 @@ export function parseArgs(argv) {
     }
   }
   if (out.framework && !ADAPTERS[out.framework]) out.errors.push(`--framework must be one of: ${Object.keys(ADAPTERS).join(', ')}`);
-  if (out.mode === 'uve' && out.uveSub !== 'gate') out.errors.push('uve needs a subcommand: gate [--evaluate]');
+  if (out.mode === 'uve' && !out.uveSub) out.errors.push('uve needs a subcommand: gate [--evaluate] | status');
   if (out.mode === 'detect-leaks' && !out.file) out.errors.push('detect-leaks needs --file <test file>');
   return out;
 }
@@ -1641,12 +1642,60 @@ function preflightRun(ctx, args, framework, argv) {
 const environmentRefusal = (ctx, framework, environment) => ({ runId: ctx.runId, framework, verdict: 'INCOMPLETE', exitCode: EXIT.INCOMPLETE, failureClass: 'environment', environment, runDir: toPosix(path.relative(ctx.root, ctx.runDir)),
   error: `the verification environment is not usable (${environment.failures.map((f) => `${f.id}: ${f.detail}`).join('; ')}); no test was started, so this says nothing about the code` });
 
+// ---------------------------------------------------------------- reuse diagnostics (`uve status`)
+
+const REUSE_RUNS = 50;
+const reuseFile = (storage) => path.join(storage, 'reuse.json');
+const readReuse = (storage) => { try { const r = JSON.parse(fs.readFileSync(reuseFile(storage), 'utf8')); return r.schema === 1 && Array.isArray(r.runs) ? r.runs : []; } catch { return []; } };
+const missCause = (why) => (/^inputs changed/.test(why) ? 'inputs changed' : String(why ?? 'no evidence').split(':')[0]);
+
+/** Remember what one `run --changed` found in the store: how many lookups hit, and why the others missed. */
+export function noteReuse(storage, result) {
+  // With a closed gate a test whose pass was found still runs; that is a hit of the store all the same.
+  const files = Object.values(result.plan?.files ?? {}).filter((f) => f.evidence); const hit = (f) => f.evidence.startsWith('fingerprint ');
+  if (!files.length) return;
+  const causes = {}; for (const f of files) if (!hit(f)) { const c = missCause(f.evidence); causes[c] = (causes[c] ?? 0) + 1; }
+  const entry = { runId: result.runId, at: new Date().toISOString(), lookups: files.length, hits: files.filter(hit).length, causes };
+  const tmp = `${reuseFile(storage)}.${process.pid}.tmp`;
+  try { fs.mkdirSync(storage, { recursive: true }); fs.writeFileSync(tmp, JSON.stringify({ schema: 1, runs: [...readReuse(storage), entry].slice(-REUSE_RUNS) })); fs.renameSync(tmp, reuseFile(storage)); } catch { /* diagnostics never fail a run */ }
+}
+
+/** Size, hit ratio, miss causes and health of the evidence store. Reads only: no record is touched, repaired or removed. */
+export function uveStatus(root, storage) {
+  const dir = uve.evidenceDir(root); const store = { records: 0, bytes: 0, limit: uve.DEFAULT_EVIDENCE_MAX, usable: 0, problems: {} };
+  const bad = (why) => { store.problems[why] = (store.problems[why] ?? 0) + 1; };
+  const safe = uve.stateDirSafe(root, dir); if (!safe) bad('the store is a link or lies outside the project');
+  let names = []; if (safe) try { names = fs.readdirSync(dir); } catch { /* nothing stored yet */ }
+  for (const n of names) {
+    const file = path.join(dir, n);
+    if (/\.tmp$/.test(n)) { bad('unfinished write'); continue; }
+    if (!/^[0-9a-f]{64}\.json$/.test(n)) continue; // not a record of this store
+    let rec = null; try { store.bytes += fs.statSync(file).size; rec = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { /* unreadable */ }
+    store.records += 1;
+    const why = !rec ? 'unreadable' : rec.schema !== uve.UVE_SCHEMA ? 'other schema' : !uve.integrityValid(rec) || `${rec.key}.json` !== n ? 'altered or signed elsewhere' : Date.now() - Date.parse(rec.createdAt) > uve.EVIDENCE_MAX_AGE_MS ? 'expired' : null;
+    if (why) bad(why); else store.usable += 1;
+  }
+  const runs = readReuse(storage); const sum = (k) => runs.reduce((n, r) => n + r[k], 0); const causes = {};
+  for (const r of runs) for (const [c, n] of Object.entries(r.causes ?? {})) causes[c] = (causes[c] ?? 0) + n;
+  return { store: { ...store, healthy: Object.keys(store.problems).length === 0 }, reuse: { runs: runs.length, lookups: sum('lookups'), hits: sum('hits'), hitRatio: sum('lookups') ? sum('hits') / sum('lookups') : null, causes, last: runs.at(-1) ?? null } };
+}
+function renderUveStatus({ store: s, reuse: r }) {
+  const list = (o) => Object.entries(o).map(([k, n]) => `${n} x ${k}`).join(', ');
+  return [`[uve status] ${s.records} record(s), ${(s.bytes / 1024).toFixed(1)} KB, limit ${s.limit}; ${s.healthy ? 'store healthy' : `problems: ${list(s.problems)} (such records are never reused; their tests run again)`}`,
+    r.runs ? `  reuse over ${r.runs} run(s): ${r.hits}/${r.lookups} lookups hit (${Math.round(r.hitRatio * 100)}%)${Object.keys(r.causes).length ? `; misses: ${list(r.causes)}` : ''}` : '  reuse: no `run --changed` recorded yet'].join('\n');
+}
+
 export async function main(argv = process.argv.slice(2), cwd = process.cwd()) {
   const started = performance.now();
   const args = parseArgs(argv);
   if (args.errors.length) { process.stderr.write(`${args.errors.join('\n')}\n`); return EXIT.INCOMPLETE; }
   let root = path.resolve(args.root ?? cwd);
   try { root = fs.realpathSync(root); } catch { /* keep */ } // runners report real paths; keep relative ids stable across symlinked roots
+  if (args.uveSub === 'status') {
+    const s = uveStatus(root, path.join(root, '.ukit', 'storage', 'test-batches'));
+    process.stdout.write(`${args.json ? JSON.stringify(s, null, 2) : renderUveStatus(s)}\n`);
+    return EXIT.PASS;
+  }
   if (args.mode === 'uve') {
     const r = args.evaluate ? await uve.evaluateGate(root) : { ...uve.readGate(root), stats: null };
     const text = args.json ? JSON.stringify(r.record ? { open: r.open, reasons: r.reasons, stats: r.stats, file: r.file } : r, null, 2) : `[uve gate] ${r.open ? 'OPEN' : 'CLOSED'}${args.evaluate ? ` (written ${path.relative(root, r.file)})` : ` - ${r.reason}`}${(r.reasons ?? []).map((x) => `\n  - ${x}`).join('')}${r.stats ? `\n  ${JSON.stringify(r.stats)}` : ''}`;
@@ -1683,6 +1732,7 @@ export async function main(argv = process.argv.slice(2), cwd = process.cwd()) {
       }
     }
     if (environment && !result.environment) result.environment = environment;
+    if (args.mode === 'run' && args.changed) noteReuse(ctx.storage, result);
     // Wall time is the whole command; `other` is planning, hashing, waiting for a slot and writing evidence.
     if (args.mode === 'run' || args.mode === 'plan') {
       const t = { ...ctx.clock, wallMs: performance.now() - started }; t.otherMs = Math.max(0, t.wallMs - t.preflightMs - t.collectionMs - t.executionMs);

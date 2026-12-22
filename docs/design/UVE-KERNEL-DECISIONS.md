@@ -34,6 +34,11 @@ Same DAG (2 deps/node), one input changed at the root (worst case, everything af
 Salsa is 30-70x slower than the explicit traversal and costs ~1 KB/node resident, and in the kernel the closure is not the
 bottleneck (below). Salsa's database lives in process memory; our process is one-shot per call (no daemon) so its memoization
 would never be reused; persisting would need a custom snapshot (Salsa memory dumps are explicitly rejected, req. 654).
+Lifetimes: a `#[salsa::tracked]` result belongs to the database that computed it, and inputs are changed through `&mut` access to
+that database, so every reader must have finished or been cancelled first. UKit verifies several immutable snapshots and several projects at the same
+moment, each in its own short process; that would need one database per snapshot (nothing shared, so nothing gained) or a
+resident owner of all of them (rejected below). Files keyed by content and by project give that sharing without a lifetime rule.
+The need here is one reverse closure over a file graph, about a page of code, so no general query framework is built or adopted.
 Not added as a dependency.
 
 ## Kernel latency / memory (native binary, one-shot process)
