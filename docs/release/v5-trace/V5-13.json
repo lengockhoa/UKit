@@ -608,7 +608,9 @@
     "r594": "doc:docs/release/evidence/v5-b48-l5-gates.json",
     "r595": "test:tests/trace/b48/l5-gates-retained.test.js#V5-13:207 the real verifier refuses a candidate for each gate that bre",
     "r596": "test:tests/trace/b48/l5-gates-retained.test.js#V5-13:207 the cheap gates catch a real fault of the kind they exist fo",
-    "r597": "test:tests/trace/b48/l5-gates-retained.test.js#V5-13:207 the package and platform gates catch a lost platform binary"
+    "r597": "test:tests/trace/b48/l5-gates-retained.test.js#V5-13:207 the package and platform gates catch a lost platform binary",
+    "r598": "test:tests/trace/b48/l5-suite-coverage.test.js#V5-13:324 every command and every part of the published package has a ",
+    "r599": "doc:docs/release/evidence/v5-b48-l5-suite-map.json"
   },
   "requirements": [
     {"id":"001","textSha":"9deb7a858aaa4b7c","status":"partial","evidence":["r195"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -934,7 +936,7 @@
     {"id":"321","textSha":"1764041d30fb394a","status":"done","evidence":["r553","r554","r141"],"gap":""},
     {"id":"322","textSha":"88f3f2bdf7283c79","status":"done","evidence":["r557","r554","r360","r353"],"gap":""},
     {"id":"323","textSha":"743a505708eac12e","status":"done","evidence":["r141","r21","r132"],"gap":""},
-    {"id":"324","textSha":"8e7ff01f0d0d9189","status":"partial","evidence":["r361","r353"],"gap":"Strict re-audit (b48) reopened: Produce a whole-suite inventory/plan from .claude/ukit/index/test-batches.mjs mapped to package and command paths."},
+    {"id":"324","textSha":"8e7ff01f0d0d9189","status":"done","evidence":["r598","r599","r361","r353"],"gap":""},
     {"id":"325","textSha":"acfa01f3165dba4b","status":"done","evidence":["r362","r353"],"gap":""},
     {"id":"326","textSha":"fc1f79c39c95534e","status":"done","evidence":["r558","r554","r363","r353"],"gap":""},
     {"id":"327","textSha":"7b32185b7f60848d","status":"done","evidence":["r555","r554","r364","r353"],"gap":""},
