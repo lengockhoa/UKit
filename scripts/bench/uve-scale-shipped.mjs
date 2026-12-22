@@ -108,8 +108,9 @@ function main() {
     git('init', '-q'); git('config', 'user.email', 'a@example.invalid'); git('config', 'user.name', 'x'); git('add', '-A'); git('commit', '-qm', 'base');
     timed(cal, home, [path.join(IDX, 'refresh-index.mjs'), '--root', cal]);
     const c = timed(cal, home, [path.join(IDX, 'test-batches.mjs'), 'uve', 'shadow', '--limit', '36', '--framework', 'vitest', '--root', cal, '--json']);
-    out.calibration = { open: c.json?.open ?? null, stats: c.json?.stats ?? null, reasons: c.json?.reasons ?? null, wallMs: c.wallMs }; save();
-    const d = path.join(cal, '.ukit/storage/uve/shadow'); const ledger = c.json?.open ? path.join(d, fs.readdirSync(d).find((n) => n.startsWith('shadow-'))) : null;
+    out.calibration = { open: c.json?.open ?? null, stats: c.json?.stats ?? null, reasons: c.json?.reasons ?? null, wallMs: c.wallMs };
+    const d = path.join(cal, '.ukit/storage/uve/shadow'); const found = fs.existsSync(d) && fs.readdirSync(d).find((n) => n.startsWith('shadow-')); const ledger = c.json?.open && found ? path.join(d, found) : null;
+    if (found) out.calibration.snapshotMs = JSON.parse(fs.readFileSync(path.join(d, found), 'utf8')).snapshot.createMs; save();
     for (const s of sizes) { const dir = path.join(tmp, `n${s}`); process.stderr.write(`size ${s}\n`); out.sizes.push(measureSize({ dir, cases: s, ledger, home, full: s <= runMax })); save(); fs.rmSync(dir, { recursive: true, force: true }); }
     out.loadAvgEnd = os.loadavg().map((x) => Math.round(x * 10) / 10); save();
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }

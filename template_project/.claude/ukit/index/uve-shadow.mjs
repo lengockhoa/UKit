@@ -124,10 +124,12 @@ export async function runShadow(root, { limit = 24, framework = null, out = null
   const cli = (mode, ...rest) => node([path.join(HERE, 'test-batches.mjs'), mode, '--json', '--root', box, ...fw, ...rest]);
   const refresh = (f) => node([path.join(HERE, 'refresh-index.mjs'), '--root', box, ...(f ? ['--changed', f] : [])]);
   try {
+    const t0 = performance.now();
     const c = git(root, 'clone', '-q', '--no-hardlinks', '--', root, box); // own .git: nothing is registered in the project's repository
     if (c.status !== 0) return fail(`clone failed: ${(c.stderr ?? '').trim().slice(0, 200)}`);
     const head = git(root, 'rev-parse', 'HEAD').stdout.trim();
     if (git(box, 'checkout', '-q', '--detach', head).status !== 0) return fail('checkout of HEAD failed');
+    const createMs = Math.round(performance.now() - t0);
     const exclude = ['.ukit/', '.cache/'];
     for (const dep of ['node_modules', '.venv', 'venv']) if (fs.existsSync(path.join(root, dep)) && !fs.existsSync(path.join(box, dep))) { fs.symlinkSync(path.join(root, dep), path.join(box, dep), process.platform === 'win32' ? 'junction' : undefined); exclude.push(dep); }
     fs.appendFileSync(path.join(box, '.git', 'info', 'exclude'), `\n${exclude.join('\n')}\n`);
@@ -171,7 +173,7 @@ export async function runShadow(root, { limit = 24, framework = null, out = null
     }
     const ok = results.filter((r) => !r.error); const failed = ok.reduce((a, r) => a + r.failingTests.length, 0); const missed = ok.reduce((a, r) => a + r.falseNegatives.length, 0);
     const rec = {
-      schema: 2, kind: 'uve-shadow', date: new Date().toISOString(), head, snapshot: { head, tree: git(box, 'rev-parse', 'HEAD^{tree}').stdout.trim(), clean: true },
+      schema: 2, kind: 'uve-shadow', date: new Date().toISOString(), head, snapshot: { head, tree: git(box, 'rev-parse', 'HEAD^{tree}').stdout.trim(), clean: true, createMs },
       rulesHash: uve.rulesHash(), platform: uve.prebuildKey(), node: process.version, universe: universe.length, mutations: ok.length, mutationsDetectedByTests: ok.filter((r) => r.detected).length,
       failingTestFilesTotal: failed, falseNegatives: missed, recall: failed ? +((failed - missed) / failed).toFixed(4) : null,
       meanSelectionRatio: ok.length ? +(ok.reduce((a, r) => a + r.selectionRatio, 0) / ok.length).toFixed(4) : null, missRule: uve.SHADOW_MISS_RULE, unplannable, results,

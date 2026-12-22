@@ -24,12 +24,13 @@ const ledger = (p) => { const d = p.abs('.ukit/storage/uve/shadow'); return fs.r
 const withDeps = async (files) => { const p = await makeRepo(files); p.write('node_modules/left-lib/package.json', '{"name":"left-lib","version":"1.2.3"}'); return p; };
 
 describe('UVE part 2: a project calibrates once and then skips only proven work', () => {
-  let p; let short; let gate; let full; let small; let core; let rebuilt; let treeBefore; let treeAfter; let rec; let base;
+  let p; let short; let gate; let full; let small; let core; let rebuilt; let treeBefore; let treeAfter; let rec; let base; let started;
   beforeAll(async () => {
     p = await withDeps(SMALL);
     treeBefore = [p.git('status', '--porcelain').stdout, p.git('rev-parse', 'HEAD').stdout, p.git('worktree', 'list').stdout];
     await p.cli(['uve', 'shadow', '--limit', '3', '--out', p.abs('.home/short.json')]);
     short = JSON.parse((await p.cli(['uve', 'gate', '--evaluate'])).stdout);
+    started = Date.now();
     gate = await p.cli(['uve', 'shadow']);
     treeAfter = [p.git('status', '--porcelain').stdout, p.git('rev-parse', 'HEAD').stdout, p.git('worktree', 'list').stdout];
     [rec] = ledger(p);
@@ -57,6 +58,10 @@ describe('UVE part 2: a project calibrates once and then skips only proven work'
     const g = JSON.parse(gate.stdout);
     expect(g).toMatchObject({ open: true, stats: { misses: 0, errored: 0 } }); expect(g.stats.comparisons).toBe(rec.results.length);
     expect(g.stats.kinds).toEqual(expect.arrayContaining(['contract', 'fixture', 'shared-core', 'test-discovery-config']));
+  });
+  it('UVE-P2:L193 the calibration record says how long creating its snapshot took, as a part of the measured whole', () => {
+    expect(rec.snapshot.createMs).toBeGreaterThan(0);
+    expect(rec.snapshot.createMs).toBeLessThan(Date.parse(rec.date) - started);
   });
   it('UVE-P2:L171 planting faults leaves the project, its git metadata and its tests untouched and reduces no check', () => {
     expect(treeAfter).toEqual(treeBefore);
