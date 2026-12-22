@@ -118,9 +118,13 @@ export async function closureCheck({ projectRoot, missionId, sessionKey = 'codex
       if (verdicts.every(Boolean)) staleAcs.set(ac.id, { files: [...new Set(verdicts.flatMap((v) => v.files))], reason: [...new Set(verdicts.map((v) => v.reason).filter(Boolean))].join(',') || undefined });
       else if (evs.every((e) => !e.files?.length)) (rep.candidateUnbound ||= []).push(ac.id);
     }
-    // V5-13: a check run later on the same state and failing outweighs an earlier pass, until a newer run or proof.
+    // V5-13: a check run later on the same state and failing outweighs an earlier pass, until a newer run or proof. Only a
+    // run that contradicts the pass counts: the integrated `all` check, or the very command the pass rests on.
     const lastRun = new Map();
-    for (const e of readEventsOfKinds(projectRoot, mid, ['verify.run'])) for (const x of e.data?.expected || []) lastRun.set(x.ac, e);
+    for (const e of readEventsOfKinds(projectRoot, mid, ['verify.run'])) for (const x of e.data?.expected || []) {
+      const contradicts = e.data.target === 'all' || g.state.acs[x.ac]?.evidence?.some((ev) => String(ev.ref ?? '').slice(0, 400) === e.data.invocation);
+      if (e.data.status !== 'failed' || contradicts) lastRun.set(x.ac, e);
+    }
     for (const [acId, e] of lastRun) {
       const ac = g.state.acs[acId];
       if (e.data.status !== 'failed' || ac?.status !== 'verified' || staleAcs.has(acId)) continue;

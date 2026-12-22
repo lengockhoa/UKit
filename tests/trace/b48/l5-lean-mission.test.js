@@ -145,6 +145,19 @@ describe('b48 l5: a Lean cleanup through the installed mission', () => {
     expect([p.prove(ALL).code, p.close().verdict]).toEqual([0, 'closable']);
   }, 180_000);
 
+  it('only a failure that contradicts the pass reopens it: the same command or the integrated check, not another command', () => {
+    const p = start(); const flag = path.join(p.root, '..', `${path.basename(p.root)}.flag`);
+    const same = `node -e "process.exit(require('fs').existsSync('${flag}') ? 1 : 0)"`;
+    const one = (cmd) => p.m('verify', 'AC-1', 'test', cmd, '--run').code;
+    expect([one(same), p.close().verdict]).toEqual([0, 'closable']);
+    expect([one('node -e "process.exit(3)"'), p.close().verdict]).toEqual([1, 'closable']);
+    fs.writeFileSync(flag, '');
+    expect([one(same), p.close().items]).toEqual([1, ['R-1: stale evidence (later-run-failed)']]);
+    expect([one('node -e "process.exit(3)"'), p.close().verdict]).toEqual([1, 'not-closable']); // does not hide the failure either
+    fs.unlinkSync(flag);
+    expect([one(same), p.close().verdict]).toEqual([0, 'closable']);
+  }, 180_000);
+
   it('V5-13:212 V5-13:220 jobs keep the controller and operation that started them, and the requirement keeps its id and scope, across the cleanup', () => {
     const p = start(ASK, { as: 'first' }); const [a, b] = [p.as('first'), p.as('second')];
     expect(a('controller', 'acquire').code).toBe(0);
