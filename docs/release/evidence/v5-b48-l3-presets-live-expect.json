@@ -59,5 +59,14 @@
   "omp and Codex model turns",
   "ukit-vision-analyst (no image in the task)",
   "interactive mode: the sessions use print mode with bypassPermissions"
- ]
+ ],
+ "rerun": {
+  "writtenBefore": "Committed before the second run and after the first run was judged. No expectation line above was changed.",
+  "reason": "The first run failed these points because of product defects that were then corrected in the candidate; the second run repeats the same prompts on the corrected candidate.",
+  "pointsRepeated": [
+   "effort line",
+   "read-only reader"
+  ],
+  "captureRule": "The capture keeps the first run with its failures next to the second run."
+ }
 }
