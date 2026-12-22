@@ -1,3 +1,4 @@
+// @test-serial
 // b46 lane 3 — file B: ledger rows V5-04:132,137,139,141,160,173,174,190,193,281 (class=test).
 // Every row drives the REAL surfaces through helpers-lane3.js memoized drives (mission graph/store/drift/closure/evidence,
 // worktree-binding, omp dispatch guard, test-batches planner + the real CLI with vitest). No registry/publish/network.

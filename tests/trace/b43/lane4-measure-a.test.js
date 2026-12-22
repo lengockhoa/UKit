@@ -1,3 +1,4 @@
+// @test-serial
 // lane4-measure-a.test.js — b43 LANE 4, rows 336-341, 345, 347, 348, 349 (V5-13 deep pool 2/3).
 // MEASURE class: every row drives the real entry points named by the pool plan — the
 // speed-compare gates, the npm-pack installed copy, the native-parity bench, the real

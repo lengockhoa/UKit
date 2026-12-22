@@ -1,4 +1,5 @@
 // @test-size medium
+// @test-serial
 // Batch-43 lane 6, file A — speed-control sweep V5-15:389..432 + V5-04:014/084 (class=measure).
 // Every driving case asserts its numbers from the real drives in helpers-lane6.js: the real
 // speed-compare gate suite over real index-core child processes plus the npm-packed installed

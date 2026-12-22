@@ -1,3 +1,4 @@
+// @test-serial
 // Batch-43 lane 5, file A of 2 — V5-13 (single workstream, deep pool 3/3): measured native-replacement
 // drives over the real speed-compare gates (comparisonRecord/chooseApproach/optimizationGate), the
 // real native-parity bench child, real prebuild installs, the real runtime loader and real resource

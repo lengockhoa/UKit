@@ -1,3 +1,4 @@
+// @test-serial
 // Batch 45 lane 2 — file A of 2 — TEST rows (class=test) V5-12:051/059/068/099/108/109/111/112/117/129.
 // Each row's gap names "no direct test yet" (batch 23 re-triage) — the driving it() below IS the
 // missing asserting test: it drives the real entry point the plan design names (speed-compare

@@ -743,7 +743,7 @@ export const seamDrive = memoizeAsync(async () => {
     if (rerunSamples) reference = mkRecord(rerunSamples, 'op:b46-lane4-seam-model-path');
     rerunSamples = [];
     for (let s = 0; s < 3; s++) rerunSamples.push(await cpuSample(() => item(), MODEL_LOOP_ITERS));
-    rep = gatesMod.reproduce(reference, mkRecord(rerunSamples, 'op:b46-lane4-seam-model-path-rerun'));
+    rep = { ...gatesMod.reproduce(reference, mkRecord(rerunSamples, 'op:b46-lane4-seam-model-path-rerun')), attempts: i + 1 };
   }
   must(rep.reproduced === true, `model-path rerun reproduces within tolerance (devPct=${rep.devPct}%)`);
   const countPass = async () => {
@@ -782,9 +782,9 @@ export const seamDrive = memoizeAsync(async () => {
     { name: 'full-seam-surface', totalMs: fullWallMs, endToEndProof: 'pass' },
   ]);
   must(approach.chosen === 'targeted-decision-surface' && approach.rows.find((r) => r.name === 'full-seam-surface').why.join(' ').includes('slower end to end'), 'smallest measured end-to-end option wins; broader scope loses with the measured reason');
-  const optGate = gatesMod.optimizationGate({ baseline: modelRecord, task: { id: 'b46-lane4-seam-drive', entry: 'tests/trace/b46/helpers-lane4.js seamDrive' }, bottleneck: 'decide-model-path', observedStages: ['decide-model-path', 'decide-fallback-path'] });
+  const optGate = gatesMod.optimizationGate({ baseline: reference, task: { id: 'b46-lane4-seam-drive', entry: 'tests/trace/b46/helpers-lane4.js seamDrive' }, bottleneck: 'decide-model-path', observedStages: ['decide-model-path', 'decide-fallback-path'] });
   must(optGate.allowed === true && optGate.missing.length === 0, 'optimization gate satisfied (>=2-sample baseline, named task, observed bottleneck)');
-  const optGateBlocked = gatesMod.optimizationGate({ baseline: modelRecord, task: { id: 'b46-lane4-seam-drive', entry: 'tests/trace/b46/helpers-lane4.js seamDrive' }, bottleneck: 'decide-model-path', observedStages: ['decide-fallback-path'] });
+  const optGateBlocked = gatesMod.optimizationGate({ baseline: reference, task: { id: 'b46-lane4-seam-drive', entry: 'tests/trace/b46/helpers-lane4.js seamDrive' }, bottleneck: 'decide-model-path', observedStages: ['decide-fallback-path'] });
   must(optGateBlocked.allowed === false && optGateBlocked.missing.join(' ').includes('decide-model-path'), 'gate refuses an unobserved bottleneck');
 
   // intended vs observed gateway requests. Sites: 1 initial model decide + 1 warm-up loop +

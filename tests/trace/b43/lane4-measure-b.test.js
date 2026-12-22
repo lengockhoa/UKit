@@ -1,3 +1,4 @@
+// @test-serial
 // lane4-measure-b.test.js — b43 LANE 4, rows 350-359 (V5-13 deep pool 2/3).
 // MEASURE class: every row drives the real entry points named by the pool plan — the real
 // test-batches scheduler over pytest fixtures, the speed-compare gates (captureResource /

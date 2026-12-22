@@ -1,4 +1,5 @@
 // @test-size medium
+// @test-serial
 // Batch-43 lane 6, file B — V5-04:092/161/256 + V5-09:094/132/155/193/216 + V5-18:435/436
 // (class=measure). Every driving case asserts its numbers from the real drives in
 // helpers-lane6.js: the real dispatch-overlap journal + CLI over real child dispatches, the real

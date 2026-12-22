@@ -1,4 +1,5 @@
 // @test-size medium
+// @test-serial
 // Batch-42 lane 6, file A — canonical native ops + measured comparison rows (V5-13:271..280).
 // Every driving case reads its numbers from a real drive executed by tests/trace/b42/helpers-lane6.js:
 // the real speed-compare gate suite over real buildCodeIndex child processes, the real native-parity

@@ -789,8 +789,9 @@ const buildRecord = async () => {
 
   // critical path: a real dependent chain (child B reads child A's receipt) vs independent parallel
   // a pair of child processes disturbed by other work on the host is measured again (at most 5 times)
-  let chainAReceipt; let chainA; let chainB; let chainBReceipt; let parResults; let chainMs = 0; let parallelMs = 0;
+  let chainAReceipt; let chainA; let chainB; let chainBReceipt; let parResults; let chainMs = 0; let parallelMs = 0; let attempts = 0;
   for (let i = 0; i < 5 && chainMs <= parallelMs; i++) {
+    attempts = i + 1;
     chainAReceipt = path.join(tracker.tmp('chain'), 'a.json');
     chainA = spawnTimed('node', [hashV1, '--fixture', dispFixture, '--out', chainAReceipt], { encoding: 'utf8', timeout: 120_000 });
     must(chainA.r.status === 0, 'the chain head child exits 0');
@@ -807,7 +808,7 @@ const buildRecord = async () => {
   }
   const criticalRow = comparisonRow({ metric: 'critical-path-ms-dependent-chain-vs-independent-parallel', baseline: { value: parallelMs, operationRef: 'two independent hash children, concurrent' }, candidate: { value: chainMs, operationRef: 'child B depends on child A receipt (real data dependency)' } });
   rec.criticalPath = {
-    chainMs, parallelMs, comparisonRow: criticalRow,
+    chainMs, parallelMs, attempts, comparisonRow: criticalRow,
     chain: { aWallMs: chainA.wallMs, bWallMs: chainB.wallMs, depBytes: chainBReceipt.depBytes },
     parallel: { aWallMs: parResults[0].wallMs, cWallMs: parResults[1].wallMs },
     intervalSource: 'real child spawnAt/closeAt timestamps from this run (not synthetic events)',
@@ -1073,7 +1074,8 @@ process.exit(0);
       receipts[`${name}-${i}`] = s;
     }
   }
-  for (let i = 0; i < 5; i++) { const s = runVariantSample(hashV1, bigFixture, 'v3', i, ['--jitter-ms', '90']); samples.v3.push(s.wallMs); receipts[`v3-${i}`] = s; }
+  // fixed waits, not random ones: five random waits can land close together, and the variant would then look stable
+  for (let i = 0; i < 5; i++) { const s = runVariantSample(hashV1, bigFixture, 'v3', i, ['--sleep-ms', String(i * 45)]); samples.v3.push(s.wallMs); receipts[`v3-${i}`] = s; }
   const smallFixture = tracker.tmp('small-fixture');
   const expectedSmall = {};
   for (let i = 0; i < 5; i++) {
@@ -1114,7 +1116,7 @@ process.exit(0);
       chosen: changeChoice.chosen,
       benefitPctV1: +(((medianOf(samples.v0) - medianOf(samples.v1)) / medianOf(samples.v0)) * 100).toFixed(1),
       benefitPctV2: +(((medianOf(samples.v0) - medianOf(samples.v2)) / medianOf(samples.v0)) * 100).toFixed(1),
-      noisyVariant: { name: 'v3 (jitter 0-90ms)', status: varV3.status, spreadPct: varV3.spreadPct, claimed: varV3.status === 'stable' },
+      noisyVariant: { name: 'v3 (added wait 0-180ms)', status: varV3.status, spreadPct: varV3.spreadPct, claimed: varV3.status === 'stable' },
     },
   };
   must(changeChoice.chosen === 'v1-read-once', `the smallest eligible change with the strongest measured benefit is selected (${changeChoice.chosen}; medians ${JSON.stringify(rec.change.medians)})`);
@@ -1241,7 +1243,7 @@ process.exit(0);
       cache: `${CACHE_FILES} files grp<i%6>/asset_NNN.txt, 16KB each; build/index.json cache`,
       workers: `${PYTEST_FILES} files tests/test_mod_NN.py (2 tests, time.sleep(0.02*(i%8+1))s), pytest.ini, batchFiles 4`,
       dispatch: `${DISP_FILES} job_NNN.txt 4KB, 6 children per variant (serial/batched/overlapped), sleep 60ms per child`,
-      big: `${BIG_FILES} data_NNN.txt 16KB; variants v0/v1/v2 literal sources, v3 = v1 + --jitter-ms 90`,
+      big: `${BIG_FILES} data_NNN.txt 16KB; variants v0/v1/v2 literal sources, v3 = v1 + --sleep-ms 0, 45, 90, 135, 180`,
       minutes: '20 test_min_NN.py, one 3.4s sleep test each, workers 1, batchFiles 4',
     },
     receiptPaths: [cold.receiptPath, workers[1].summaryPath, workers[8].summaryPath, repeat4.summaryPath, stageReceiptPath, receipts['v0-0'].receiptPath, receipts['v1-0'].receiptPath, chainAReceipt, mergeProj, outProj, tgz],

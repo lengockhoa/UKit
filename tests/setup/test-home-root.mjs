@@ -68,6 +68,8 @@ export default function setup() {
     try {
       fs.rmSync(runDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     } catch (error) { // a child that is still exiting writes there: not a test failure, the next run removes the tree
+      // the removal may already have taken the owner file, without which the next run leaves the tree alone
+      try { fs.writeFileSync(path.join(runDir, OWNER_FILE), JSON.stringify({ pid: process.pid, startedAt: Date.now() })); } catch { /* the tree is gone */ }
       console.warn(`[test-home-root] left for the next run: ${runDir} (${error.code})`);
     }
   };

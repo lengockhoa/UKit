@@ -214,7 +214,7 @@ it(rowTitle('V5-12:500', SENTENCES['V5-12:500'], 'driven: real >=2-sample baseli
     recorded = mkRecord(sweepSamples, 'baseline: 3-query sweep');
     rerunSamples = await sampleElapsed(sweep, 6);
     rerun = mkRecord(rerunSamples, 'baseline rerun: 3-query sweep');
-    rep = reproduce(recorded, rerun);
+    rep = { ...reproduce(recorded, rerun), attempts: i + 1 };
   }
   assert.equal(rep.reproduced, true, `baseline must reproduce within tolerance on the same host/config: ${JSON.stringify(rep)}`);
   const v = variability(recorded.samplesMs);

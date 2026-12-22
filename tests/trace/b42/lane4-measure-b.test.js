@@ -1,3 +1,4 @@
+// @test-serial
 // lane4-measure-b.test.js — b42 LANE 4 (class=measure), rows 11-20 in lane order.
 // Every driving it() runs the real entry points for its row (decision policy, post-edit cache
 // states, test-batches history, decision-lease takeover, Vietnamese measured report).
