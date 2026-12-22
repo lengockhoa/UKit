@@ -67,6 +67,50 @@ function candidates(order, preferred) {
   return [...order.slice(i + 1), ...order.slice(0, i).reverse()];
 }
 
+// V5-05 #321/#425: route settings a dispatch cannot honour. The CLI validator (src/core/runtimeConfig.js) reports the same keys
+// in doctor/status; here they refuse the dispatch instead of being replaced by defaults silently. Numeric caps are not listed:
+// an out-of-range cap is clamped to 1..8, so it never yields an invalid launch. Returns [] when the settings are usable.
+export function dispatchConfigProblems(config) {
+  if (config === null || config === undefined) return [];
+  const o = isObj(config) ? config.orchestration : undefined;
+  if (!isObj(config)) return ['config.json must be an object'];
+  if (o === undefined) return [];
+  if (!isObj(o)) return ['orchestration must be an object'];
+  const out = [];
+  if (o.modelTiers !== undefined && !isObj(o.modelTiers)) out.push('orchestration.modelTiers must be an object');
+  const tiersCfg = isObj(o.modelTiers) ? o.modelTiers : {};
+  for (const t of DEFAULT_ORDER) {
+    const e = tiersCfg[t];
+    if (e === undefined) continue;
+    if (!isObj(e)) { out.push(`orchestration.modelTiers.${t} must be an object`); continue; }
+    for (const k of ['claudeModel', 'genericModel', 'ompRole']) if (e[k] !== undefined && (typeof e[k] !== 'string' || !e[k].trim())) out.push(`orchestration.modelTiers.${t}.${k} must be a non-empty string`);
+  }
+  const d = o.director;
+  if (d !== undefined && d !== null) {
+    if (!isObj(d)) out.push('orchestration.director must be an object');
+    else if (d.engine !== undefined && !DIRECTOR_ENGINES.has(d.engine)) out.push(`orchestration.director.engine must be one of: ${[...DIRECTOR_ENGINES].join(', ')}`);
+  }
+  const rf = o.routeFallback;
+  if (rf === undefined) return out;
+  if (!isObj(rf)) return [...out, 'orchestration.routeFallback must be an object'];
+  const order = Array.isArray(o.escalation?.tierOrder) && o.escalation.tierOrder.length ? o.escalation.tierOrder : DEFAULT_ORDER;
+  const refs = new Set(order.flatMap((t) => tierNames(config, t)));
+  if (rf.prohibited !== undefined) {
+    if (!Array.isArray(rf.prohibited)) out.push('orchestration.routeFallback.prohibited must be an array');
+    else for (const p of rf.prohibited) if (!refs.has(p)) out.push(`orchestration.routeFallback.prohibited entry ${JSON.stringify(p)} names no configured tier, model or role`);
+  }
+  for (const k of ['unavailable', 'substitute']) {
+    if (rf[k] === undefined) continue;
+    if (!isObj(rf[k])) { out.push(`orchestration.routeFallback.${k} must be an object`); continue; }
+    for (const [t, v] of Object.entries(rf[k])) {
+      if (!order.includes(t)) out.push(`orchestration.routeFallback.${k}.${t} is not a worker tier`);
+      else if (k === 'unavailable' && v !== false && v !== 'unavailable' && !UNAVAILABLE_REASONS.includes(v)) out.push(`orchestration.routeFallback.unavailable.${t} must be false or one of: ${[...UNAVAILABLE_REASONS, 'unavailable'].join(', ')}`);
+      else if (k === 'substitute' && (!order.includes(v) || v === t)) out.push(`orchestration.routeFallback.substitute.${t} must name a different worker tier`);
+    }
+  }
+  return out;
+}
+
 // resolveWorkerRoute({config, tier, role?}) ->
 //   {ok:true, tier, preferred, substituted:false}
 //   {ok:true, tier, preferred, substituted:true, fallback:{from, to, reason, skipped:[{tier,reason}]}}

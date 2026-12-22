@@ -26,7 +26,7 @@ import { classifyHeavy, resolveHeavyCap, declaredFiles } from './schedule.mjs';
 import { readClaudeNativeGoal, ompNativeGoal, toNativeSupport } from './native-goal.mjs';
 import { goalStatus, dispatchStart, dispatchEnd, dispatchAsync, resolveEffectiveCap, stopGoal, resumeGoal, jobStart, jobEnd } from './goal.mjs';
 import { keepsOwnerStop } from './plan.mjs';
-import { resolveWorkerRoute, resolveDirectorBinding, planModelApplication, observedUnavailable, routeCooldownMs, nextRouteCondition } from './route-fallback.mjs';
+import { resolveWorkerRoute, resolveDirectorBinding, planModelApplication, dispatchConfigProblems, observedUnavailable, routeCooldownMs, nextRouteCondition } from './route-fallback.mjs';
 import { renderRestore } from './restore.mjs';
 import { recordCompaction, recordInjection } from './metrics.mjs';
 import { redactText } from './redact.mjs';
@@ -34,7 +34,7 @@ import { addEvidence } from './plan.mjs';
 import { recordSessionBase, claimWorktree, worktreeAddPath, isolatedWorktreeOf } from './worktree-binding.mjs';
 import { parseOmpTaskPayload } from './omp-task-shape.mjs';
 import { parseReplyContract, checkReply, lastAssistantText } from '../playbook-reply.mjs';
-import { extractRequirements } from './classify.mjs';
+import { extractRequirements, isRestrictionReq as isRestriction } from './classify.mjs';
 import { detectMaterials, refreshMaterials } from './materials.mjs';
 import { bindDelivery, detectLanguage, getNormalized, isShortPrompt, languageInstruction } from './language.mjs';
 
@@ -57,6 +57,14 @@ export function missionEnabled(config) {
 
 function readConfig(projectRoot) {
   try { return JSON.parse(fs.readFileSync(path.join(projectRoot, '.ukit', 'storage', 'config.json'), 'utf8')); } catch { return null; }
+}
+
+// Route settings a dispatch would have to ignore: an existing but unparseable config.json, or invalid route keys.
+function routeConfigProblems(projectRoot, config) {
+  if (config) return dispatchConfigProblems(config);
+  let raw;
+  try { raw = fs.readFileSync(path.join(projectRoot, '.ukit', 'storage', 'config.json'), 'utf8'); } catch { return []; }
+  try { JSON.parse(raw); return []; } catch { return ['.ukit/storage/config.json is not valid JSON']; }
 }
 
 function existingMissionId(projectRoot, sessionKey) {
@@ -541,6 +549,7 @@ export async function dispatchStep({ projectRoot, payload, config, managedSettin
     const { cap, bound: capBound } = resolveEffectiveCap(cfg, engine);
     const parts = shape.items.map((it) => it.raw);
     const started = [];
+    const badConfig = routeConfigProblems(projectRoot, cfg);
     let res = null; let advisory = null; let applyInput = null;
     for (let i = 0; i < parts.length; i++) {
       const p = parts[i];
@@ -557,9 +566,10 @@ export async function dispatchStep({ projectRoot, payload, config, managedSettin
           const rec = `[mission] RECOVERY ${gr.recovery.condition}: ${gr.recovery.file} unreadable; task binding uses the graph ${gr.recovery.fallback} (${gr.recovery.events ?? 0} journal event(s) replayed)`;
           advisory = { additionalContext: advisory ? `${advisory.additionalContext}\n${rec}` : rec };
         }
-        const named = gr.state.tasks[p.task_id || input.task_id || input.ukit_task_id];
+        // Claude Code's Agent tool has no task field: a brief that starts with `[ukit-task T-n]` names its task instead.
+        const named = gr.state.tasks[p.task_id || input.task_id || input.ukit_task_id || str(text).match(/^\s*\[ukit-task (T-\d+)\]/m)?.[1]];
         const t = named || activeTaskOf(gr);
-        if (t) { bound = { taskId: t.id, taskRevision: taskRevision(t) }; derived = deriveAssignmentPacket(projectRoot, missionId, gr, t); }
+        if (t) { bound = { taskId: t.id, taskRevision: taskRevision(t), taskNamed: Boolean(named) }; derived = deriveAssignmentPacket(projectRoot, missionId, gr, t); }
         // V5-01 (145): a worker bound to an explicit task gets the exact applicable excerpts plus the resolver for more.
         const ex = named ? taskExcerpts(gr, named) : '';
         if (ex) advisory = { additionalContext: advisory ? `${advisory.additionalContext}\n${ex}` : ex };
@@ -578,7 +588,7 @@ export async function dispatchStep({ projectRoot, payload, config, managedSettin
       const fromTier = l?.escalatedFrom || routeFallback?.from || null;
       const plan = !wr.blocked && l?.tier ? planModelApplication({ engine, tier: l.tier, fromTier, requestedTier: l.requestedTier, explicitModel: model, permissionMode: str(payload.permission_mode), permissionRule: payload.hook_event_name === 'PreToolUse' ? agentPermissionRule(projectRoot, managedSettings) : 'ask', batch: Boolean(batch) || parts.length !== 1 }) : null;
       const dFiles = declaredFiles(batch ? p : input, it.text);
-      res = await dispatchStart({ projectRoot, missionId, sessionKey, engine, toolUseId: ids[i], description: it.description, subagentType: it.known ? (it.agent || str(input.subagent_type) || str(input.agent)) : 'unknown-shape', model, background: it.background, cap, lane: l?.lane, tier: l?.tier, effort: l?.effort, reason: l?.reason, requestedTier: l?.requestedTier, key: akey, escalatedFrom: l?.escalatedFrom, routeFallback, routeBlocked, heavy: classifyHeavy(text), heavyCap: resolveHeavyCap(cfg), files: dFiles, worktree: launchDir(payload), isolated: isolatedWorktreeOf({ projectRoot, sessionKey, cwd: launchDir(payload) }), parentAgent: str(payload.agent_id) || null, capBound, userOwnedDirty: userDirtyFiles(projectRoot, dFiles), pathProblems: declaredPathProblems(projectRoot, dFiles), resources: {}, director: resolveDirectorBinding(cfg), modelApplied: plan, nativeGoal: nativeGoalProbe(engine, payload), packet: assignmentPacket({ supplied: { anchors: p.ukit_anchors || input.ukit_anchors, playbook: p.ukit_playbook || input.ukit_playbook, proof: p.ukit_proof || input.ukit_proof }, derived }), ...bound });
+      res = await dispatchStart({ projectRoot, missionId, sessionKey, engine, toolUseId: ids[i], description: it.description, subagentType: it.known ? (it.agent || str(input.subagent_type) || str(input.agent)) : 'unknown-shape', model, background: it.background, cap, lane: l?.lane, tier: l?.tier, effort: l?.effort, reason: l?.reason, requestedTier: l?.requestedTier, key: akey, escalatedFrom: l?.escalatedFrom, routeFallback, routeBlocked, heavy: classifyHeavy(text), heavyCap: resolveHeavyCap(cfg), files: dFiles, worktree: launchDir(payload), isolated: isolatedWorktreeOf({ projectRoot, sessionKey, cwd: launchDir(payload) }), parentAgent: str(payload.agent_id) || null, capBound, userOwnedDirty: userDirtyFiles(projectRoot, dFiles), pathProblems: declaredPathProblems(projectRoot, dFiles), resources: {}, director: resolveDirectorBinding(cfg), modelApplied: plan, nativeGoal: nativeGoalProbe(engine, payload), invalidConfig: badConfig.length ? badConfig : null, packet: assignmentPacket({ supplied: { anchors: p.ukit_anchors || input.ukit_anchors, playbook: p.ukit_playbook || input.ukit_playbook, proof: p.ukit_proof || input.ukit_proof }, derived }), ...bound });
       if (res?.ok && res.pathProblems?.length) {
         const msg = `[paths] declared write target(s) outside the project or escaping it through a symlink: ${res.pathProblems.map((x) => `${x.file} (${x.problem})`).join(', ')}. They are not owned by this worker's project scope; confirm them with the owner before writing.`;
         advisory = { additionalContext: advisory ? `${advisory.additionalContext}\n${msg}` : msg };
@@ -593,6 +603,11 @@ export async function dispatchStep({ projectRoot, payload, config, managedSettin
       if (res?.ownerStop) {
         for (const id of started.slice(0, -1)) await dispatchEnd({ projectRoot, missionId, toolUseId: id, status: 'killed', sessionKey, force: true });
         res.verdict = { permissionDecision: 'deny', permissionDecisionReason: 'Owner STOP is in effect for this task: no new subagent may start until the owner sends a new request. Do not retry; report the stop and wait.' };
+        return res;
+      }
+      if (res?.invalidConfig) {
+        for (const id of started.slice(0, -1)) await dispatchEnd({ projectRoot, missionId, toolUseId: id, status: 'killed', sessionKey, force: true });
+        res.verdict = { permissionDecision: 'deny', permissionDecisionReason: `Invalid route settings in .ukit/storage/config.json: ${badConfig.slice(0, 3).join('; ')}. No subagent is launched on settings UKit cannot honour. Correct the key(s) (\`ukit doctor\` lists them) or do the work inline.` };
         return res;
       }
       if (res?.routeBlocked) {
@@ -634,6 +649,36 @@ export async function dispatchStep({ projectRoot, payload, config, managedSettin
     if (advisory) res.verdict = advisory;
     return res;
   } catch { return { ok: false }; }
+}
+
+// V5-06 #301/#317: the scoped guidance a starting worker receives (SubagentStart). A subagent never sees the Director's prompt
+// context, so the requirements bound to its dispatch, the active owner restrictions and the governing Playbook are handed over
+// here, bounded. The host payload names only the agent type: task-specific guidance needs the running dispatches of that type
+// to agree on one explicitly named task (an unnamed dispatch is only assumed to serve the active task), otherwise only the owner's standing limits and constraints (they bind every worker) are handed over.
+export const WORKER_GUIDANCE_CAP = 2400;
+export async function workerGuidanceStep({ projectRoot, payload, config } = {}) {
+  try {
+    if (!missionEnabled(config ?? readConfig(projectRoot))) return '';
+    const sessionKey = sessionKeyOf(payload);
+    // Own session only (no fallback to the project's active mission): another session's owner limits never leak into this worker.
+    const missionId = readActive(projectRoot)?.sessions?.[reservedSafe(sessionKey)]?.missionId;
+    const type = str(payload?.agent_type);
+    if (!missionId || !type) return '';
+    const live = (goalStatus(projectRoot, missionId, sessionKey)?.dispatches || []).filter((d) => d.status === 'running' && (d.subagentType || 'general-purpose') === type);
+    const tasks = new Set(live.map((d) => (d.taskNamed ? d.taskId : '')));
+    const d = tasks.size === 1 ? live[live.length - 1] : null;
+    const graph = await loadGraph({ projectRoot, missionId });
+    const task = d?.taskNamed ? graph.state.tasks[d.taskId] : null;
+    const own = new Set(task?.reqIds || []);
+    const rules = Object.values(graph.state.reqs).filter((r) => r.status === 'active' && !own.has(r.id) && (r.kind === 'constraint' || isRestriction(r.kind, r.text))).slice(-4)
+      .map((r) => `- ${r.id}: ${String(r.text).replace(/\s+/g, ' ').slice(0, 240)}`);
+    if (!task && !rules.length) return '';
+    const parts = [task ? taskExcerpts(graph, task) : '', task ? englishExcerpts(projectRoot, missionId, graph, task) : '',
+      rules.length ? `[mission] owner limits and constraints in force:\n${rules.join('\n')}` : '',
+      d?.packet?.playbook ? `[mission] governing Playbook: ${d.packet.playbook} (~/.ukit/playbooks/${d.packet.playbook}.md); apply its rules to your part only.` : '',
+      d?.packet?.proof ? `[mission] return proof: ${d.packet.proof}` : ''].filter(Boolean);
+    return parts.length ? redactText(`<ukit-worker-guidance${task ? ` task="${task.id}"` : ''}>\n${parts.join('\n')}`).text.slice(0, WORKER_GUIDANCE_CAP) + '\n</ukit-worker-guidance>' : '';
+  } catch { return ''; }
 }
 
 // V5-08: a background Bash command is goal work. The PostToolUse launch ack carries the host task id; it attaches to an
