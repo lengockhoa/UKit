@@ -214,7 +214,7 @@ async function interrupted() {
   const seen = Object.values(res).flatMap((r) => r.killed.parked); const park = path.join(path.dirname(g), name);
   const keep = path.join(path.dirname(g), '.ukit-owner-notes-directory'); fs.mkdirSync(keep);
   installPred(world, CAND_TGZ); fs.cpSync(g, park, { recursive: true });
-  const plain = sh('npm', ['install', '-g', PKG], { env: envFor(world) }); const up = await updateRun(world, projects[0]);
+  const plain = await shA('npm', ['install', '-g', PKG], { env: envFor(world) }); const up = await updateRun(world, projects[0]);
   return { predecessor: LATEST, points: res, parkedCopy: { name, sameNameAsObserved: seen.includes(name), npmAlone: { exit: plain.exit, out: cap(plain.out, 300) }, update: up, left: parked(world), unrelatedKept: exists(keep), globalVersion: globalVersion(world), projectVersion: projectVersion(projects[0]) } };
 }
 
