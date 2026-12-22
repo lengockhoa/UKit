@@ -374,7 +374,7 @@ it(rowTitle('V5-06:021', SENTENCES['V5-06:021'], 'driven: real installed consume
 
   writeEvidence('V5-06:021', {
     ...H.evidenceBase('V5-06:021', 'real installed consumer: Playbook and Skill path inventories + one applicable installed rule traced to a real verification operation (ukit doctor, plus the real index helper when the installed rule names it)'),
-    inventory: { playbookPath: path.posix.join('~', path.relative(c.root, playbookDir)), playbooks, skillPath: '.claude/skills', skillsWithSkilLmd: skills.length },
+    inventory: { playbookPath: ['~', path.relative(c.root, playbookDir)].join('/'), playbooks, skillPath: '.claude/skills', skillsWithSkilLmd: skills.length },
     tracedRule: { from: path.basename(playbookFile), ruleLine, installedClaudeMdIndexRule: indexRuleLine ? indexRuleLine.slice(0, 160) : null },
     tracedOperation: { operation: 'ukit doctor (normal installed CLI)', exit: doc.status, checkMarksPresent: true, indexOperation: indexOp },
     recordedPrerequisites: { recordedTraceProfileBaseline: true },
