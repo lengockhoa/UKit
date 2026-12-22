@@ -648,7 +648,10 @@
     "r626": "test:tests/trace/b48/l1-footprint.test.js#UVE:458 one runtime package, and it is what the shipped manifest loade",
     "r627": "test:tests/trace/b48/l1-invariants.test.js#UVE:059 every written invariant names at least one live test, and each",
     "r628": "test:tests/trace/b48/l1-invariants.test.js#UVE:059 the decisions that must not be undone silently are among them",
-    "r629": "test:tests/trace/b48/l1-packed.test.js#UVE:760 UVE:079 UVE:061 a clean installation of the packed package giv"
+    "r629": "test:tests/trace/b48/l1-packed.test.js#UVE:760 UVE:079 UVE:061 a clean installation of the packed package giv",
+    "r630": "test:tests/trace/b48/l1-history-replay.test.js#UVE:368 UVE:369 every fix is taken back on its own commit, oldest firs",
+    "r631": "test:tests/trace/b48/l1-history-replay.test.js#UVE:368 UVE:369 the recorded replay of ten fix commits of this reposit",
+    "r632": "doc:docs/release/evidence/v5-b48-l1-history-replay.json"
   },
   "requirements": [
     {"id":"001","textSha":"08bb453b0e133848","status":"partial","evidence":["r1","r195","r196"],"gap":"Statement of the whole capability: it follows from the remaining UVE rows, which are not all settled."},
@@ -1018,8 +1021,8 @@
     {"id":"365","textSha":"e9020a62bab1e303","status":"done","evidence":["r483"],"gap":""},
     {"id":"366","textSha":"62c012e0e7872964","status":"done","evidence":["r482"],"gap":""},
     {"id":"367","textSha":"19e4c5e261037ac2","status":"done","evidence":["r483"],"gap":""},
-    {"id":"368","textSha":"77fae4aa86e205e8","status":"partial","evidence":[],"gap":"scripts/bench/uve-history-replay.mjs replays regressions oldest first and is proven on a fixture history (l1-history-replay.test.js); no replay of this repository's own regression commits is recorded yet"},
-    {"id":"369","textSha":"86fb7f8355be7820","status":"partial","evidence":[],"gap":"scripts/bench/uve-history-replay.mjs replays regressions oldest first and is proven on a fixture history (l1-history-replay.test.js); no replay of this repository's own regression commits is recorded yet"},
+    {"id":"368","textSha":"77fae4aa86e205e8","status":"done","evidence":["r630","r631","r632"],"gap":""},
+    {"id":"369","textSha":"86fb7f8355be7820","status":"done","evidence":["r630","r631","r632"],"gap":""},
     {"id":"370","textSha":"e23daa15d4e694e1","status":"done","evidence":["r484"],"gap":""},
     {"id":"371","textSha":"798619d6f3c6e5c9","status":"done","evidence":["r485"],"gap":""},
     {"id":"372","textSha":"36ce4bbcbdef06c4","status":"done","evidence":["r486"],"gap":""},

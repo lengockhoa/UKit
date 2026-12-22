@@ -1,6 +1,7 @@
 // Replaying fix commits: the harness on a small history, and what it recorded on this repository's own.
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { fixCommits, replay } from '../../../scripts/bench/uve-history-replay.mjs';
 import { resolveHostBinary } from '../../native/helpers/hostBinary.js';
@@ -26,4 +27,18 @@ describe('replay of fix commits', () => {
     expect(doc.results.map((r) => [r.authority, r.universe, r.selected])).toEqual([['native-impact', 3, 1], ['native-impact', 3, 1]]); // three test files then; the one added later is not known
     expect(doc).toMatchObject({ regressions: 2, detectors: 2, missed: 0 });
   }, 240_000);
+
+  it('UVE:368 UVE:369 the recorded replay of ten fix commits of this repository, in time order: every test that caught a fix being taken back had been selected', () => {
+    const doc = JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '../../../docs/release/evidence/v5-b48-l1-history-replay.json'), 'utf8')); const rows = doc.results;
+    expect([rows.length, new Set(rows.map((r) => r.sha)).size]).toEqual([10, 10]);
+    expect(rows.map((r) => r.time)).toEqual(rows.map((r) => r.time).sort((a, b) => a - b));
+    for (const r of rows) {
+      expect([r.head, r.ahead, r.error, r.authority], r.sha).toEqual([r.sha, 0, undefined, 'native-impact']); // on the commit itself, nothing newer checked out
+      expect(r.detectors.length, r.sha).toBeGreaterThan(0); expect(r.missed, r.sha).toEqual([]); for (const f of r.detectors) expect(r.tests).toContain(f);
+      const other = r.changed.filter((f) => !r.sources.includes(f)); expect(other.filter((f) => !f.startsWith('docs/memory/topics/')), r.sha).toEqual([]); // the index refresh rewrites those notes
+      expect(r.selected).toBeLessThanOrEqual(r.universe);
+    }
+    expect(rows.filter((r) => !r.forcedAll && r.selected < r.universe).length).toBeGreaterThanOrEqual(5); // a run that takes everything cannot miss anything and proves nothing
+    expect([doc.regressions, doc.detectors, doc.missed]).toEqual([10, rows.reduce((n, r) => n + r.detectors.length, 0), 0]);
+  });
 });

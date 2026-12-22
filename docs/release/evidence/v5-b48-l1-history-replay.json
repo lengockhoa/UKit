@@ -1,0 +1,452 @@
+{
+  "schema": 1,
+  "kind": "uve-history-replay",
+  "date": "2026-12-22T18:12:40.511Z",
+  "platform": "darwin-arm64",
+  "rulesHash": "685ba80b6f5476f43f898e5ca77e09197ccba94f2af2a7967db1240e4fb4737c",
+  "order": "oldest commit first",
+  "reference": "test files changed by the fix commit that pass with the fix and fail when its source part is taken back; the rest of the suite was not run",
+  "commits": 10,
+  "regressions": 10,
+  "detectors": 27,
+  "missed": 0,
+  "results": [
+    {
+      "sha": "0c353a49304dc5c7f23027d3e80213280de73322",
+      "time": 1797778519,
+      "subject": "feat(security): a plain scan request scans and fixes the safe class A batch (5.2.83)",
+      "sources": [
+        "template_project/.claude/ukit/security/security.mjs"
+      ],
+      "tests": [
+        "tests/security/fixRecipesCli.test.js"
+      ],
+      "head": "0c353a49304dc5c7f23027d3e80213280de73322",
+      "ahead": 0,
+      "checkpoint": {
+        "committed": true,
+        "reason": "committed"
+      },
+      "changed": [
+        "template_project/.claude/ukit/security/security.mjs"
+      ],
+      "universe": 2274,
+      "selected": 1973,
+      "authority": "native-impact",
+      "forcedAll": null,
+      "passWithFix": 1,
+      "detectors": [
+        "tests/security/fixRecipesCli.test.js"
+      ],
+      "missed": []
+    },
+    {
+      "sha": "bcf1bc4120495335a818136773c58a8051cee1aa",
+      "time": 1797778832,
+      "subject": "feat(security): route plain scan-the-project wording to discover-security; Sol guards for scan-and-fix",
+      "sources": [
+        "src/index/routeCatalog.js",
+        "template_project/.claude/ukit/index/route-catalog.mjs",
+        "template_project/.claude/ukit/security/security.mjs"
+      ],
+      "tests": [
+        "tests/security/fixRecipesCli.test.js",
+        "tests/security/scanRouting.test.js"
+      ],
+      "head": "bcf1bc4120495335a818136773c58a8051cee1aa",
+      "ahead": 0,
+      "checkpoint": {
+        "committed": true,
+        "reason": "committed"
+      },
+      "changed": [
+        "docs/memory/topics/src-index.md",
+        "docs/memory/topics/template-project-claude-ukit-index-1707d4.md",
+        "src/index/routeCatalog.js",
+        "template_project/.claude/ukit/index/route-catalog.mjs",
+        "template_project/.claude/ukit/security/security.mjs"
+      ],
+      "universe": 2275,
+      "selected": 2015,
+      "authority": "native-impact",
+      "forcedAll": null,
+      "passWithFix": 2,
+      "detectors": [
+        "tests/security/fixRecipesCli.test.js",
+        "tests/security/scanRouting.test.js"
+      ],
+      "missed": []
+    },
+    {
+      "sha": "901800826eb3425912d7d133226a23161a4b6bdd",
+      "time": 1797860544,
+      "subject": "fix(backups): never prune same-run backups — CI real-v3-upgrade regression (2026-12-21)",
+      "sources": [
+        "src/core/applyPlan.js",
+        "src/core/runInstallPipeline.js"
+      ],
+      "tests": [
+        "tests/core/applyPlanBackupPrune.test.js"
+      ],
+      "head": "901800826eb3425912d7d133226a23161a4b6bdd",
+      "ahead": 0,
+      "checkpoint": {
+        "committed": true,
+        "reason": "committed"
+      },
+      "changed": [
+        "src/core/applyPlan.js",
+        "src/core/runInstallPipeline.js"
+      ],
+      "universe": 2388,
+      "selected": 2388,
+      "authority": "native-impact",
+      "forcedAll": [
+        "non-literal-dynamic-load-in-changed-file: src/core/runInstallPipeline.js"
+      ],
+      "passWithFix": 1,
+      "detectors": [
+        "tests/core/applyPlanBackupPrune.test.js"
+      ],
+      "missed": []
+    },
+    {
+      "sha": "d7a231872465031cf02b1b8fd5a3e9669cac22aa",
+      "time": 1797872364,
+      "subject": "fix(support): re-export kept the manifest-listed empty records.jsonl on disk",
+      "sources": [
+        "src/core/observability/support/projector.js"
+      ],
+      "tests": [
+        "tests/core/observability/support.test.js"
+      ],
+      "head": "d7a231872465031cf02b1b8fd5a3e9669cac22aa",
+      "ahead": 0,
+      "checkpoint": {
+        "committed": true,
+        "reason": "committed"
+      },
+      "changed": [
+        "src/core/observability/support/projector.js"
+      ],
+      "universe": 2420,
+      "selected": 2186,
+      "authority": "native-impact",
+      "forcedAll": null,
+      "passWithFix": 1,
+      "detectors": [
+        "tests/core/observability/support.test.js"
+      ],
+      "missed": []
+    },
+    {
+      "sha": "c71406c2d92668cadafa82276db66df61bbac4e6",
+      "time": 1797925009,
+      "subject": "fix(mission): unreachable registry is unknown, not absent; approval waits close per session",
+      "sources": [
+        "template_project/.claude/ukit/runtime/mission/delay.mjs",
+        "template_project/.claude/ukit/runtime/mission/hooks.mjs",
+        "template_project/.claude/ukit/runtime/mission/plan.mjs"
+      ],
+      "tests": [
+        "tests/mission/registryDestinationUnknown.test.js",
+        "tests/mission/w84PermissionWait.test.js",
+        "tests/trace/b37/lane5-obligation-v514.test.js"
+      ],
+      "head": "c71406c2d92668cadafa82276db66df61bbac4e6",
+      "ahead": 0,
+      "checkpoint": {
+        "committed": true,
+        "reason": "committed"
+      },
+      "changed": [
+        "docs/memory/topics/template-project-claude-ukit-runtime-136120.md",
+        "template_project/.claude/ukit/runtime/mission/delay.mjs",
+        "template_project/.claude/ukit/runtime/mission/hooks.mjs",
+        "template_project/.claude/ukit/runtime/mission/plan.mjs"
+      ],
+      "universe": 2453,
+      "selected": 2453,
+      "authority": "native-impact",
+      "forcedAll": [
+        "non-literal-dynamic-load-in-changed-file: template_project/.claude/ukit/runtime/mission/hooks.mjs"
+      ],
+      "passWithFix": 3,
+      "detectors": [
+        "tests/mission/registryDestinationUnknown.test.js",
+        "tests/mission/w84PermissionWait.test.js",
+        "tests/trace/b37/lane5-obligation-v514.test.js"
+      ],
+      "missed": []
+    },
+    {
+      "sha": "fdeb2d2a7d25793e337ec3b9aa9057dc1233795e",
+      "time": 1797926991,
+      "subject": "fix(memory): recall masks stored secrets on the full text in every lane, before any snippet cut",
+      "sources": [
+        "src/cli/commands/memory.js",
+        "src/core/memory/retrieval.js",
+        "src/core/memory/topicCommand.js",
+        "template_project/.claude/ukit/index/route-task.mjs",
+        "template_project/.claude/ukit/runtime/memory-lanes.mjs",
+        "template_project/.claude/ukit/runtime/memory-recall.mjs",
+        "template_project/.claude/ukit/runtime/reinject-context.mjs",
+        "template_project/.claude/ukit/runtime/sensitive-value-scanner.mjs",
+        "template_project/.claude/ukit/runtime/skill-router-core.mjs"
+      ],
+      "tests": [
+        "tests/memory/recallSecretRedaction.test.js"
+      ],
+      "head": "fdeb2d2a7d25793e337ec3b9aa9057dc1233795e",
+      "ahead": 0,
+      "checkpoint": {
+        "committed": true,
+        "reason": "committed"
+      },
+      "changed": [
+        "docs/memory/topics/src-core-memory.md",
+        "docs/memory/topics/template-project-claude-ukit-index-1707d4.md",
+        "docs/memory/topics/template-project-claude-ukit-runtime-136120.md",
+        "src/cli/commands/memory.js",
+        "src/core/memory/retrieval.js",
+        "src/core/memory/topicCommand.js",
+        "template_project/.claude/ukit/index/route-task.mjs",
+        "template_project/.claude/ukit/runtime/memory-lanes.mjs",
+        "template_project/.claude/ukit/runtime/memory-recall.mjs",
+        "template_project/.claude/ukit/runtime/reinject-context.mjs",
+        "template_project/.claude/ukit/runtime/sensitive-value-scanner.mjs",
+        "template_project/.claude/ukit/runtime/skill-router-core.mjs"
+      ],
+      "universe": 2454,
+      "selected": 2454,
+      "authority": "native-impact",
+      "forcedAll": [
+        "non-literal-dynamic-load-in-changed-file: template_project/.claude/ukit/index/route-task.mjs"
+      ],
+      "passWithFix": 1,
+      "detectors": [
+        "tests/memory/recallSecretRedaction.test.js"
+      ],
+      "missed": []
+    },
+    {
+      "sha": "76c2d2a75049174e059b4358de45761918c7df34",
+      "time": 1797927758,
+      "subject": "fix: audit gaps — unchanged support evidence is reused, crash reports are counted, waits and usage gaps are explained, release steps keep their controller, QC stays on the integrated candidate, bench records name producer and observation kind",
+      "sources": [
+        "scripts/bench/native-rust-trace.mjs",
+        "scripts/bench/speed-compare.mjs",
+        "scripts/release/staged-release-core.mjs",
+        "scripts/release/staged-release.mjs",
+        "src/cli/commands/doctor.js",
+        "src/core/observability/analytics/usageReadiness.js",
+        "src/core/observability/support/projector.js",
+        "src/core/observability/support/schedule.js",
+        "src/core/observability/support/timeline.js",
+        "template_project/.claude/ukit/runtime/mission/roleflow.mjs"
+      ],
+      "tests": [
+        "tests/bench/w94SpeedCompare.test.js",
+        "tests/core/observability/schedule.test.js",
+        "tests/core/observability/support.test.js",
+        "tests/core/observability/usageReadiness.test.js",
+        "tests/mission/w163RoleFlowQc.test.js",
+        "tests/observability/solSpan.test.js",
+        "tests/observability/v519Lifecycle.test.js",
+        "tests/observability/v5Telemetry.test.js",
+        "tests/observability/w88TelemetryJourney.test.js",
+        "tests/observability/waitReasons.test.js",
+        "tests/release/stagedReleaseRerun.test.js"
+      ],
+      "head": "76c2d2a75049174e059b4358de45761918c7df34",
+      "ahead": 0,
+      "checkpoint": {
+        "committed": true,
+        "reason": "committed"
+      },
+      "changed": [
+        "docs/memory/topics/src-core-memory.md",
+        "docs/memory/topics/template-project-claude-ukit-index-1707d4.md",
+        "docs/memory/topics/template-project-claude-ukit-runtime-136120.md",
+        "scripts/bench/native-rust-trace.mjs",
+        "scripts/bench/speed-compare.mjs",
+        "scripts/release/staged-release-core.mjs",
+        "scripts/release/staged-release.mjs",
+        "src/cli/commands/doctor.js",
+        "src/core/observability/analytics/usageReadiness.js",
+        "src/core/observability/support/projector.js",
+        "src/core/observability/support/schedule.js",
+        "src/core/observability/support/timeline.js",
+        "template_project/.claude/ukit/runtime/mission/roleflow.mjs"
+      ],
+      "universe": 2456,
+      "selected": 2456,
+      "authority": "native-impact",
+      "forcedAll": [
+        "non-literal-dynamic-load-in-changed-file: scripts/bench/native-rust-trace.mjs"
+      ],
+      "passWithFix": 11,
+      "detectors": [
+        "tests/bench/w94SpeedCompare.test.js",
+        "tests/core/observability/schedule.test.js",
+        "tests/core/observability/support.test.js",
+        "tests/core/observability/usageReadiness.test.js",
+        "tests/mission/w163RoleFlowQc.test.js",
+        "tests/observability/solSpan.test.js",
+        "tests/observability/v519Lifecycle.test.js",
+        "tests/observability/v5Telemetry.test.js",
+        "tests/observability/w88TelemetryJourney.test.js",
+        "tests/observability/waitReasons.test.js",
+        "tests/release/stagedReleaseRerun.test.js"
+      ],
+      "missed": []
+    },
+    {
+      "sha": "c4d5fe127d35e63eeff799920d391ee018ad978d",
+      "time": 1797927894,
+      "subject": "fix(release): a slice's delivery scope comes from its own ledger rows, and final needs a recorded owner authorization for the exact candidate",
+      "sources": [
+        "scripts/release/delivery-scope-determination.mjs"
+      ],
+      "tests": [
+        "tests/release/deliveryScope.test.js",
+        "tests/trace/b34/p-delivery-scope.test.js",
+        "tests/trace/b35/lane2-pack-binding.test.js"
+      ],
+      "head": "c4d5fe127d35e63eeff799920d391ee018ad978d",
+      "ahead": 0,
+      "checkpoint": {
+        "committed": true,
+        "reason": "committed"
+      },
+      "changed": [
+        "docs/memory/topics/src-core-memory.md",
+        "docs/memory/topics/template-project-claude-ukit-index-1707d4.md",
+        "docs/memory/topics/template-project-claude-ukit-runtime-136120.md",
+        "scripts/release/delivery-scope-determination.mjs"
+      ],
+      "universe": 2457,
+      "selected": 2158,
+      "authority": "native-impact",
+      "forcedAll": null,
+      "passWithFix": 3,
+      "detectors": [
+        "tests/release/deliveryScope.test.js",
+        "tests/trace/b34/p-delivery-scope.test.js",
+        "tests/trace/b35/lane2-pack-binding.test.js"
+      ],
+      "missed": []
+    },
+    {
+      "sha": "cb219cb0489fadb429c00bb592681e375bec15d8",
+      "time": 1797930119,
+      "subject": "fix: publish guard binds the pushed tag to the exact commit and refuses draft releases; destination consult and scan routing defects from the GLM review",
+      "sources": [
+        "scripts/release/publish-guard-core.mjs",
+        "src/index/routeCatalog.js",
+        "template_project/.claude/ukit/index/route-catalog.mjs",
+        "template_project/.claude/ukit/runtime/mission/plan.mjs"
+      ],
+      "tests": [
+        "tests/hooks/skillRouterAutonomy.test.js",
+        "tests/hooks/skillRouterHook.p1.a.test.js",
+        "tests/hooks/skillRouterHook.p1.b.test.js",
+        "tests/hooks/skillRouterHook.p1.c.test.js",
+        "tests/hooks/skillRouterHook.p2.a.test.js",
+        "tests/hooks/skillRouterHook.p2.b.test.js",
+        "tests/hooks/skillRouterHook.p2.c.test.js",
+        "tests/hooks/skillRouterHook.p3.a.test.js",
+        "tests/hooks/skillRouterHook.p3.b.test.js",
+        "tests/hooks/skillRouterHook.p3.c.test.js",
+        "tests/hooks/skillRouterHook.p4.a.test.js",
+        "tests/hooks/skillRouterHook.p4.b.test.js",
+        "tests/hooks/skillRouterHook.p4.c.test.js",
+        "tests/hooks/skillRouterHook.p4.d.test.js",
+        "tests/hooks/skillRouterHook.p4.e.test.js",
+        "tests/hooks/skillRouterHook.p4.f.test.js",
+        "tests/hooks/skillRouterHook.p4.g.test.js",
+        "tests/hooks/skillRouterHook.p4.h.test.js",
+        "tests/hooks/skillRouterHook.p4.i.test.js",
+        "tests/hooks/skillRouterHook.p5.a.test.js",
+        "tests/hooks/skillRouterHook.p5.b.test.js",
+        "tests/hooks/skillRouterHook.p5.c.test.js",
+        "tests/hooks/skillRouterHook.p6.test.js",
+        "tests/mission/planDestinationConsult.test.js",
+        "tests/release/publishGuard.test.js",
+        "tests/release/publishGuardFindings.test.js",
+        "tests/release/publishGuardNativeReview.test.js",
+        "tests/release/publishGuardReceipt.test.js",
+        "tests/release/publishGuardRemoteCheck.test.js",
+        "tests/release/w34CandidateBinding.test.js",
+        "tests/release/w44PublishProvenance.test.js",
+        "tests/release/w57ReviewReceipt.test.js",
+        "tests/release/w67DeliveryBinding.test.js",
+        "tests/security/scanRouting.test.js",
+        "tests/trace/b29/c3-release-gate.test.js"
+      ],
+      "head": "cb219cb0489fadb429c00bb592681e375bec15d8",
+      "ahead": 0,
+      "checkpoint": {
+        "committed": true,
+        "reason": "committed"
+      },
+      "changed": [
+        "docs/memory/topics/src-core-memory.md",
+        "docs/memory/topics/src-index.md",
+        "docs/memory/topics/template-project-claude-ukit-index-1707d4.md",
+        "docs/memory/topics/template-project-claude-ukit-runtime-136120.md",
+        "scripts/release/publish-guard-core.mjs",
+        "src/index/routeCatalog.js",
+        "template_project/.claude/ukit/index/route-catalog.mjs",
+        "template_project/.claude/ukit/runtime/mission/plan.mjs"
+      ],
+      "universe": 2458,
+      "selected": 2222,
+      "authority": "native-impact",
+      "forcedAll": null,
+      "passWithFix": 34,
+      "detectors": [
+        "tests/mission/planDestinationConsult.test.js",
+        "tests/release/publishGuardRemoteCheck.test.js",
+        "tests/security/scanRouting.test.js"
+      ],
+      "missed": []
+    },
+    {
+      "sha": "1b54c75ccfb217755eaffdee05f2d2c9ec3cbc7f",
+      "time": 1797930119,
+      "subject": "test: drop bench tooling that measured nothing shipped, keep only accepted b35 lane3 cases, isolate decision fixtures from the host gateway",
+      "sources": [
+        "scripts/bench/speed-compare.mjs"
+      ],
+      "tests": [
+        "tests/bench/w94SpeedCompare.test.js",
+        "tests/integration/packageArtifact.test.js",
+        "tests/trace/b35/lane3-040-rows.test.js",
+        "tests/trace/b35/lane3-456-rows.test.js"
+      ],
+      "head": "1b54c75ccfb217755eaffdee05f2d2c9ec3cbc7f",
+      "ahead": 0,
+      "checkpoint": {
+        "committed": true,
+        "reason": "committed"
+      },
+      "changed": [
+        "docs/memory/topics/src-core-memory.md",
+        "docs/memory/topics/src-index.md",
+        "docs/memory/topics/template-project-claude-ukit-index-1707d4.md",
+        "docs/memory/topics/template-project-claude-ukit-runtime-136120.md",
+        "scripts/bench/speed-compare.mjs"
+      ],
+      "universe": 2456,
+      "selected": 2156,
+      "authority": "native-impact",
+      "forcedAll": null,
+      "passWithFix": 4,
+      "detectors": [
+        "tests/bench/w94SpeedCompare.test.js"
+      ],
+      "missed": []
+    }
+  ]
+}
