@@ -1,3 +1,4 @@
+// @test-serial compares real wall times: the release suite runs it alone (scripts/release/core-plan.mjs)
 // Batch 44 lane 1 file A — rows V5-12:236/237/500 + V5-04:437/438/439 + V5-18:341/367 +
 // V5-20:041/098 (class=report, rows-json order 1-10). One driving node:test case per row, keyed by
 // the full item id through the helper-built driving title — the mixed-lane grammar baked into

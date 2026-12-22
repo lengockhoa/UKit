@@ -4,7 +4,7 @@ Sinh bởi `node scripts/release/trace-classify.mjs` từ `docs/release/v5-trace
 Đây là phân loại để lập kế hoạch, KHÔNG phải bằng chứng: không mục nào đổi trạng thái vì file này. Mỗi mục chưa xong được xếp vào đúng một nhóm theo "gap" đã ghi trong ledger.
 Độ chính xác: quy tắc đọc chữ trong gap, không đọc code. Kiểm tay 60 mục ngẫu nhiên lúc tạo (5.2.61): khoảng 8% xếp nhóm còn tranh cãi. Gap viết trước một bản sửa có thể đã cũ (ví dụ V5-02 "no native adapter" viết trước adapter của batch 15) — trước khi đóng mục nào phải kiểm lại trên code hiện tại.
 
-Tổng mục chưa xong: **4279** (partial 4277, open 2).
+Tổng mục chưa xong: **4305** (partial 4303, open 2).
 
 ## Nhóm
 
@@ -14,10 +14,10 @@ Tổng mục chưa xong: **4279** (partial 4277, open 2).
 | report | 192 | Báo cáo / bản ghi bằng chứng: báo cáo cuối tiếng Việt, tiêu chí hoàn thành, hoặc bản ghi "chạy gì, ở đâu, kết quả gì" cho từng câu — sinh được từ ledger + mission journal, owner xác nhận mẫu |
 | uve | 514 | UVE/UVE-P2 mới có bằng chứng theo chủ đề — cần test riêng cho từng dòng (kiểm chứng bằng test) |
 | test | 325 | Kiểm chứng được bằng test trong repo — thiếu test khẳng định đúng câu đó |
-| live | 1523 | Cần chạy thật: dự án cài thật, registry npm, host Claude Code/Codex/omp, CI nhiều hệ điều hành, hoặc một chu kỳ release thật |
-| measure | 383 | Cần đo đạc: hiệu năng, độ trễ, benchmark, eval độc lập — chạy nhiều lần, ghi số thật |
+| live | 1538 | Cần chạy thật: dự án cài thật, registry npm, host Claude Code/Codex/omp, CI nhiều hệ điều hành, hoặc một chu kỳ release thật |
+| measure | 389 | Cần đo đạc: hiệu năng, độ trễ, benchmark, eval độc lập — chạy nhiều lần, ghi số thật |
 | limit | 329 | Giới hạn kỹ thuật đã biết — cần làm thêm sản phẩm, hoặc owner chấp nhận giới hạn đó |
-| unclassified | 991 | Chưa phân loại được từ gap đã ghi — cần đọc tay |
+| unclassified | 996 | Chưa phân loại được từ gap đã ghi — cần đọc tay |
 
 ## Theo dòng
 
@@ -26,21 +26,21 @@ Tổng mục chưa xong: **4279** (partial 4277, open 2).
 | UVE | 0 | 20 | 0 | 19 | 107 | 138 | 329 | 15 | 628 |
 | UVE-P2 | 1 | 0 | 514 | 2 | 7 | 0 | 0 | 0 | 524 |
 | V5-01 | 8 | 4 | 0 | 8 | 45 | 5 | 0 | 54 | 124 |
-| V5-02 | 0 | 7 | 0 | 10 | 211 | 5 | 0 | 22 | 255 |
+| V5-02 | 0 | 7 | 0 | 10 | 211 | 10 | 0 | 22 | 260 |
 | V5-03 | 4 | 10 | 0 | 18 | 25 | 9 | 0 | 50 | 116 |
-| V5-04 | 1 | 10 | 0 | 6 | 31 | 21 | 0 | 60 | 129 |
+| V5-04 | 1 | 10 | 0 | 6 | 31 | 21 | 0 | 62 | 131 |
 | V5-05 | 0 | 6 | 0 | 6 | 116 | 2 | 0 | 22 | 152 |
 | V5-06 | 0 | 10 | 0 | 19 | 134 | 3 | 0 | 23 | 189 |
 | V5-07 | 0 | 12 | 0 | 21 | 66 | 5 | 0 | 33 | 137 |
 | V5-08 | 0 | 10 | 0 | 25 | 66 | 13 | 0 | 19 | 133 |
 | V5-09 | 0 | 8 | 0 | 48 | 36 | 14 | 0 | 37 | 143 |
 | V5-10 | 0 | 2 | 0 | 18 | 54 | 8 | 0 | 37 | 119 |
-| V5-11 | 0 | 2 | 0 | 12 | 102 | 6 | 0 | 95 | 217 |
-| V5-12 | 2 | 13 | 0 | 18 | 40 | 38 | 0 | 65 | 176 |
-| V5-13 | 0 | 2 | 0 | 4 | 65 | 26 | 0 | 106 | 203 |
+| V5-11 | 0 | 2 | 0 | 12 | 102 | 6 | 0 | 96 | 218 |
+| V5-12 | 2 | 13 | 0 | 18 | 42 | 39 | 0 | 65 | 179 |
+| V5-13 | 0 | 2 | 0 | 4 | 73 | 26 | 0 | 107 | 212 |
 | V5-14 | 1 | 11 | 0 | 14 | 59 | 10 | 0 | 48 | 143 |
-| V5-15 | 1 | 11 | 0 | 25 | 41 | 14 | 0 | 58 | 150 |
-| V5-16 | 0 | 26 | 0 | 9 | 43 | 21 | 0 | 73 | 172 |
+| V5-15 | 1 | 11 | 0 | 25 | 46 | 14 | 0 | 58 | 155 |
+| V5-16 | 0 | 26 | 0 | 9 | 43 | 21 | 0 | 74 | 173 |
 | V5-17 | 2 | 13 | 0 | 3 | 19 | 19 | 0 | 56 | 112 |
 | V5-18 | 0 | 2 | 0 | 6 | 59 | 13 | 0 | 47 | 127 |
 | V5-19 | 0 | 2 | 0 | 7 | 110 | 10 | 0 | 58 | 187 |
@@ -111,7 +111,7 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 2 · V5-20 · No failure-injection/recovery test for normalization beyond input rejection.
 - … 186 lý do khác, 188 mục
 
-### live — 1523 mục, 735 lý do khác nhau
+### live — 1538 mục, 736 lý do khác nhau
 
 - 122 · V5-05, V5-06 · Needs authentic installed/live observation for "…"; only source or fixture tests exist
 - 53 · V5-18, V5-19 · Integrated-journey, delivery or report step "…": needs real installed-consumer/registry/owner-report evid
@@ -124,13 +124,13 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 17 · V5-05, V5-06 · Installed observation on N.N.N (docs/release/evidence/vN-N-N-installed-live-N-N-N.json) did not prove it: wording demands real/live executio
 - 16 · UVE · no testmon evaluation; no non-JS graph; Windows/Linux execution host-limited
 - 15 · UVE · only darwin executed
+- 15 · V5-12, V5-13, V5-15 · Reopened (bN full trace run): the cited case requires scripts/bench/speed-compare.mjs inside the installed package, but that is a repo-only 
 - 15 · V5-20 · Verification aspect not directly evidenced; no live observation record for language admission.
 - 14 · V5-05, V5-06 · Integrated journey step "…": release-gate evidence on the exact candidate, no standing test
 - 14 · V5-12 · no equal-quality concurrency comparison: n=N/N runs not green, n=N timed out; no installed-path live N-subagent run
-- 14 · UVE · no live eval; default off
-- … 720 lý do khác, 1056 mục
+- … 721 lý do khác, 1070 mục
 
-### measure — 383 mục, 256 lý do khác nhau
+### measure — 389 mục, 257 lý do khác nhau
 
 - 30 · UVE · N requires a live independent eval: not run
 - 20 · UVE · only N/N shadow mutations caught by any test; N-mutation harness not run to criteria
@@ -138,6 +138,7 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 20 · UVE · wall-time win not shown on a green run
 - 19 · UVE · bench shows cost, not benefit; per-worker CPU not measured
 - 18 · UVE · cached reuse was N in the measured gate-open run: tests that reach a child-process or non-literal dynamic-load seed are never cacheable, and
+- 6 · V5-02, V5-12 · Reopened (bN full trace run): the measurement in the cited case comes from scripts/bench/speed-compare.mjs, a repo-only bench tool no shippe
 - 3 · V5-12 · proof parity across comparisons not verified: no before/after requirement+proof inventory reconciliation with final verifier runs
 - 2 · V5-07, V5-08 · No before/after measurements stated with workload and comparability conditions
 - 2 · V5-20 · No matched-language requirement comparison proving force/conditions/ordering retained.
@@ -146,8 +147,7 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 1 · V5-04 · AN journey combines shared-contract/isolation/heavy; no single journey combining all VN-N workstreams incl. cap/STOP/measurement
 - 1 · V5-17 · AN measured recovery latency not recorded; (e) only compares cold/warm
 - 1 · V5-19 · audit downgrade: Only post-change span cost measured; no before baseline.
-- 1 · UVE · Capability N not complete: measured N-N-N: a leaf edit skipped N/N test files, N s -> N s (-N.N%), both PASS on one host only; N-N partials 
-- … 241 lý do khác, 241 mục
+- … 242 lý do khác, 242 mục
 
 ### limit — 329 mục, 33 lý do khác nhau
 
@@ -168,11 +168,12 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 7 · UVE · Worker protocol contract tested in isolation; no production runner invokes uve-worker-protocol.mjs to establish this behavior. Native impact
 - … 18 lý do khác, 19 mục
 
-### unclassified — 991 mục, 725 lý do khác nhau
+### unclassified — 996 mục, 726 lý do khác nhau
 
 - 237 · UVE, V5-01, V5-02, V5-03, V5-04, V5-05, V5-06, V5-07, V5-08, V5-09, V5-10, V5-11, V5-12, V5-13, V5-14, V5-15, V5-16, V5-17, V5-18, V5-19, V5-20 · Batch N kept partial — remaining gap: "…"
 - 6 · V5-10, V5-13, V5-15 · Batch N proof rejected by the independent audit — remaining gap: "…"
 - 6 · V5-01, V5-12, V5-14, V5-15, V5-18, V5-19 · Strict re-audit (bN) reopened: PRODUCT: scripts/release/delivery-scope-determination.mjs must derive VN-N scope from its open ledger rows an
+- 5 · V5-04, V5-11, V5-13, V5-16 · Reopened (bN full trace run): the delivery-scope determination now refuses to call a slice final while the ledger has open rows, so the earl
 - 5 · V5-01, V5-12, V5-14, V5-15, V5-18 · Strict re-audit (bN) reopened: PRODUCT: delivery-scope-determination.mjs must detect real open related work and carry VN-N-specific proof wi
 - 4 · V5-02, V5-18, V5-19, V5-20 · Strict re-audit (bN) reopened: Name the shipped files implementing VN-N and show those exact files in the verified candidate and in the publ
 - 4 · V5-05, V5-06, V5-11, V5-13 · Strict re-audit (bN) reopened: Real `yarn release:verify` re-run after VN-N integration, after a source change and after an owner steering c
@@ -184,6 +185,5 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 2 · V5-01, V5-16 · Strict re-audit (bN) reopened: Drive scripts/release/publish-guard.mjs through a real source change, version change and channel change, show
 - 2 · V5-01, V5-16 · Strict re-audit (bN) reopened: PRODUCT: read a recorded authority, reuse it when action, version, candidate and channel match exactly, and r
 - 2 · V5-13, V5-16 · Strict re-audit (bN) reopened: PRODUCT: scripts/bench/native-rust-trace.mjs evidence must itself name its producer and link each diagnostic 
-- 2 · V5-11, V5-19 · Strict re-audit (bN) reopened: Record expectations before a dedicated drive runs.
-- … 710 lý do khác, 710 mục
+- … 711 lý do khác, 712 mục
 

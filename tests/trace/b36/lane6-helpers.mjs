@@ -1027,6 +1027,7 @@ function publishCandidateDirs() {
   const dirs = [];
   const add = (d) => { if (fs.existsSync(d) && !dirs.includes(d)) dirs.push(d); };
   add(path.join(ROOT, '.ukit/storage/release-guard'));
+  add(path.join(ROOT, 'docs/release/evidence/release-records/5.2.81')); // committed copy: a clean clone has no operator state
   add(path.join(ROOT, '.ukit/storage/release'));
   let repoRoot = null;
   try {

@@ -109,7 +109,8 @@ const drive190 = async () => {
   expect(scopedCheck.ok, 'a scoped contributor still only reads the remote state (no canonical write)').toBe(true);
   const after = fs.existsSync(guardDir) ? fs.readdirSync(guardDir).sort() : [];
   expect(after, 'the scoped contribution writes nothing — single-writer over the decision records').toEqual(before);
-  expect(after, 'the canonical decision records still carry the owner-authored publish ack').toContain(`publish-${STAMP}.json`);
+  // The operator's record of that release is committed, so a clean clone can check it as well.
+  expect(fs.readdirSync(path.join(ROOT, 'docs/release/evidence/release-records', STAMP)), 'the canonical decision records still carry the owner-authored publish ack').toContain(`publish-${STAMP}.json`);
 };
 
 const drive195 = async () => {
