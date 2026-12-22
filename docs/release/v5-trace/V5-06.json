@@ -509,7 +509,8 @@
     "r494": "test:tests/trace/b48/l3-reassess.test.js#V5-06:112",
     "r495": "test:tests/trace/b48/l3-reassess.test.js#V5-06:173",
     "r496": "test:tests/trace/b48/l3-reassess.test.js#V5-06:234",
-    "r497": "test:tests/trace/b48/l3-reassess.test.js#V5-06:235"
+    "r497": "test:tests/trace/b48/l3-reassess.test.js#V5-06:235",
+    "r498": "test:tests/trace/b48/l3-signals.test.js#V5-06:075"
   },
   "requirements": [
     {"id":"001","textSha":"7c1cd5ff5f0dc2b2","status":"done","evidence":["r375","r376","r377","r224"],"gap":""},
@@ -586,7 +587,7 @@
     {"id":"072","textSha":"a51228fd563cd3f1","status":"done","evidence":["r19"],"gap":""},
     {"id":"073","textSha":"741339e4cfd65eb5","status":"done","evidence":["r20"],"gap":""},
     {"id":"074","textSha":"a39435447e5b0b96","status":"done","evidence":["r21"],"gap":""},
-    {"id":"075","textSha":"2947ee294e630944","status":"partial","evidence":["r239"],"gap":"Batch 26 kept partial — remaining gap: \"Role and risk signals are derived per dispatch and never persisted as shared state, so there is no concurrent write to observe or resolve.\""},
+    {"id":"075","textSha":"2947ee294e630944","status":"done","evidence":["r498","r239"],"gap":""},
     {"id":"076","textSha":"8f712c37a74ad1be","status":"done","evidence":["r22"],"gap":""},
     {"id":"077","textSha":"bd1c34007a9e6c8d","status":"done","evidence":["r23"],"gap":""},
     {"id":"078","textSha":"4fbff6cae9cd2152","status":"done","evidence":["r24"],"gap":""},

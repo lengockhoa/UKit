@@ -41,7 +41,14 @@ export function bindDelivery({ projectRoot, missionId, config }) {
     try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { /* not bound yet */ }
     const b = { ...resolveLanguagePolicy(config), ts: Date.now() };
     fs.mkdirSync(path.dirname(f), { recursive: true });
-    fs.writeFileSync(f, JSON.stringify(b), { flag: 'wx' });
+    // A session that binds at the same moment keeps the first binding instead of returning its own policy; the first
+    // writer may still be writing, so the read is retried briefly.
+    try { fs.writeFileSync(f, JSON.stringify(b), { flag: 'wx' }); return b; } catch (e) {
+      if (e?.code !== 'EEXIST') throw e;
+      for (let i = 0; i < 20; i += 1) {
+        try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5); }
+      }
+    }
     return b;
   } catch { return resolveLanguagePolicy(config); }
 }
