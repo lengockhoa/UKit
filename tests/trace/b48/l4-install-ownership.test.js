@@ -26,7 +26,7 @@ function project() {
   return p;
 }
 function install(p, env = {}) {
-  const c = spawn(process.execPath, [BIN, 'install'], { cwd: p, env: { PATH: process.env.PATH, TMPDIR: os.tmpdir(), HOME: path.join(p, '../home'), USERPROFILE: path.join(p, '../home'), CI: '1', ...env } });
+  const c = spawn(process.execPath, [BIN, 'install'], { cwd: p, env: { PATH: process.env.PATH, TMPDIR: os.tmpdir(), HOME: path.join(p, '../home'), USERPROFILE: path.join(p, '../home'), CODEX_HOME: path.join(p, '../home/.codex'), CI: '1', ...env } });
   let out = '';
   c.stdout.on('data', (d) => { out += d; }); c.stderr.on('data', (d) => { out += d; });
   return new Promise((resolve) => c.on('close', (code) => resolve({ code, out, pid: c.pid })));

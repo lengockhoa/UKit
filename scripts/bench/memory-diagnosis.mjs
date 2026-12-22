@@ -58,7 +58,7 @@ function runCli(fx, args) {
   const t0 = process.hrtime.bigint();
   const res = spawnSync(process.execPath, [BIN, 'memory', ...args], {
     cwd: fx.root, encoding: 'utf8', timeout: 60000,
-    env: { ...process.env, HOME: fx.home, USERPROFILE: fx.home, UKIT_NO_UPDATE_CHECK: '1' },
+    env: { ...process.env, HOME: fx.home, USERPROFILE: fx.home, CODEX_HOME: path.join(fx.home, '.codex'), UKIT_NO_UPDATE_CHECK: '1' },
   });
   const wallMs = Number(process.hrtime.bigint() - t0) / 1e6;
   const output = `${res.stdout ?? ''}${res.stderr ?? ''}`;

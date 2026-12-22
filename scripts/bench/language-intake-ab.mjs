@@ -192,7 +192,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-lang-ab-'));
   const home = path.join(root, 'home'); const cache = path.join(root, 'cache');
   for (const d of [home, cache]) fs.mkdirSync(d, { recursive: true });
-  const env = { ...process.env, HOME: home, USERPROFILE: home, npm_config_cache: cache, npm_config_update_notifier: 'false', npm_config_fund: 'false', npm_config_audit: 'false', UKIT_NO_UPDATE_CHECK: '1' };
+  const env = { ...process.env, HOME: home, USERPROFILE: home, CODEX_HOME: path.join(home, '.codex'), npm_config_cache: cache, npm_config_update_notifier: 'false', npm_config_fund: 'false', npm_config_audit: 'false', UKIT_NO_UPDATE_CHECK: '1' };
   for (const k of Object.keys(env)) if (/^npm_config_.*registry$/i.test(k)) delete env[k]; // public registry only
   try {
     const viewInv = npmInvocation(['view', PKG, 'dist-tags.latest', '--json'], { env });

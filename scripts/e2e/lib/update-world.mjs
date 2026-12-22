@@ -24,7 +24,7 @@ export function mkWorld(base, name) {
 }
 /** A minimal environment: nothing of the developer's HOME, npm configuration or UKit variables reaches the consumer. */
 export function envFor(world, extra = {}) {
-  return { PATH: `${path.join(world.prefix, 'bin')}${path.delimiter}${process.env.PATH}`, HOME: world.home, USERPROFILE: world.home, npm_config_prefix: world.prefix, npm_config_cache: world.cache, npm_config_update_notifier: 'false', npm_config_fund: 'false', npm_config_audit: 'false', LANG: 'en_US.UTF-8', TERM: 'dumb', NO_COLOR: '1', TMPDIR: world.tmp, UKIT_CODEX_PLUGIN: 'off', ...world.extra, ...extra };
+  return { PATH: `${path.join(world.prefix, 'bin')}${path.delimiter}${process.env.PATH}`, HOME: world.home, USERPROFILE: world.home, CODEX_HOME: path.join(world.home, '.codex'), npm_config_prefix: world.prefix, npm_config_cache: world.cache, npm_config_update_notifier: 'false', npm_config_fund: 'false', npm_config_audit: 'false', LANG: 'en_US.UTF-8', TERM: 'dumb', NO_COLOR: '1', TMPDIR: world.tmp, UKIT_CODEX_PLUGIN: 'off', ...world.extra, ...extra };
 }
 export const useRegistry = (world, server) => { world.extra = { 'npm_config_@ngockhoale:registry': `http://127.0.0.1:${server.address().port}/` }; return world; };
 

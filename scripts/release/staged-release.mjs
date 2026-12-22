@@ -28,7 +28,7 @@ function verify(tag) {
   const tmp = mkdtempSync(path.join(os.tmpdir(), 'ukit-staged-verify-'));
   try {
     const prefix = path.join(tmp, 'prefix');
-    const env = { ...baseEnv, HOME: tmp, USERPROFILE: tmp, npm_config_prefix: prefix, npm_config_cache: path.join(tmp, 'cache'), npm_config_update_notifier: 'false' };
+    const env = { ...baseEnv, HOME: tmp, USERPROFILE: tmp, CODEX_HOME: path.join(tmp, '.codex'), npm_config_prefix: prefix, npm_config_cache: path.join(tmp, 'cache'), npm_config_update_notifier: 'false' };
     const i = spawnSync('npm', ['install', '-g', `${name}@${tag}`], { encoding: 'utf8', env, shell: win, timeout: 600000 });
     if (i.status !== 0) return { ok: false, reason: `isolated install of ${name}@${tag} failed: ${(i.stderr || '').slice(-200)}` };
     const pkgDir = win ? path.join(prefix, 'node_modules', name) : path.join(prefix, 'lib', 'node_modules', name);
