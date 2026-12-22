@@ -649,6 +649,12 @@ describe('release artifact smoke', { timeout: process.platform === 'win32' ? 180
     '!scripts/dev/worktree-preflight.mjs',
     '!scripts/dev/dead-code-check.mjs',
     '!scripts/audit/dead-modules.mjs',
+    // 5.2.x size review: no shipped file names any of these four — repo audit, repo e2e helper, maintainer
+    // cross-build driver, and a module only the repo's own bench and tests import.
+    '!scripts/audit/unused-exports.mjs',
+    '!scripts/e2e/lib/update-hygiene.mjs',
+    '!scripts/native/build-all-local.mjs',
+    '!src/index/importResolution.js',
     // twin-trace: repo-only audit tool (imports dead-modules, itself excluded); no shipped src/bin/runtime import.
     '!scripts/audit/twin-trace.mjs',
     // Live Codex acceptance runner for the UKit Advisor; imports tests/helpers, never shipped.

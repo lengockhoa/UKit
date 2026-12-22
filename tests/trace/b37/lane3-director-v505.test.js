@@ -525,12 +525,9 @@ console.log(JSON.stringify({ elapsedMs, fingerprints: passes[PASSES - 1], cases:
     const all = [full, capped, requested, tdd].map((f) => JSON.stringify(sanitizeRoleFlow(f).director));
     expect(new Set(all).size).toBe(1);
 
-    // Mutation kill: a flow where QC runs on an individual worker output must fail ownership.
-    kill('QC runs on an individual worker output instead of the integrated candidate', () => {
-      const mutant = { ...full, flow: full.flow.map((f) => (f.role === 'QC' ? { ...f, target: 'worker-feature-implementer' } : f)) };
-      const checked = sanitizeRoleFlow(mutant);
-      expect(checked.flow.find((f) => f.role === 'QC').target).toBe('integrated-candidate');
-    });
+    // A stored flow that redirects QC to one worker's output is corrected back to the integrated candidate.
+    const redirected = { ...full, flow: full.flow.map((f) => (f.role === 'QC' ? { ...f, target: 'worker-feature-implementer' } : f)) };
+    expect(sanitizeRoleFlow(redirected).flow.find((f) => f.role === 'QC').target).toBe('integrated-candidate');
     void ROLES;
   });
 
