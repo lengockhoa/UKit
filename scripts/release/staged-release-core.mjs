@@ -33,6 +33,12 @@ function readIntegrity(npm, spec) {
   const r = npm(['view', spec, 'dist.integrity']);
   return r.status === 0 ? String(r.stdout).trim() || null : null;
 }
+// Why npm failed, in its own words (a refused gate, a missing login, a rejected write), so the report names the blocker.
+function npmReason(r) {
+  const lines = String(r.stderr ?? '').split('\n').map((l) => l.trim()).filter((l) => l && !/complete log of this run|^npm (warn|notice)/i.test(l));
+  const why = lines.filter((l) => /REFUSED|^npm error/i.test(l)).slice(0, 4).join(' | ').replace(/(_authToken\s*=\s*|Bearer\s+)\S+/gi, '$1[redacted]').slice(0, 400);
+  return `exit ${r.status}${why ? `: ${why}` : ''}`;
+}
 function readTags(npm, pkg) {
   const r = npm(['view', pkg, 'dist-tags', '--json']);
   if (r.status !== 0) return {};
@@ -197,7 +203,7 @@ export function runStagedRelease({ pkg, version, npm, ledgerPath, verify, integr
       const r = npm(['publish', '--tag', 'next']);
       if (r.status !== 0) {
         // A failed/crashed publish may still have landed: re-read before declaring failure.
-        if (!onRegistry()) return stop('publish-next', `npm publish failed (exit ${r.status})`);
+        if (!onRegistry()) return stop('publish-next', `npm publish failed (${npmReason(r)})`);
         receipt('publish-next', { adopted: true });
       } else receipt('publish-next');
     }
@@ -218,7 +224,7 @@ export function runStagedRelease({ pkg, version, npm, ledgerPath, verify, integr
     intent('promote-latest');
     if (readTags(npm, pkg).latest !== version) {
       const r = npm(['dist-tag', 'add', `${pkg}@${version}`, 'latest']);
-      if (r.status !== 0 && readTags(npm, pkg).latest !== version) return stop('promote-latest', `npm dist-tag add failed (exit ${r.status})`);
+      if (r.status !== 0 && readTags(npm, pkg).latest !== version) return stop('promote-latest', `npm dist-tag add failed (${npmReason(r)})`);
     }
     receipt('promote-latest');
   }

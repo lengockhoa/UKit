@@ -146,7 +146,7 @@ async function runCohort(version, ctx) {
   fs.writeFileSync(npmrcOld, '');
   fs.writeFileSync(npmrcLocal, `@ngockhoale:registry=http://127.0.0.1:${ctx.port}/\n`);
   const baseEnv = {
-    ...process.env, HOME: home, USERPROFILE: home, npm_config_prefix: prefix, npm_config_cache: ctx.npmCache,
+    ...process.env, HOME: home, USERPROFILE: home, CODEX_HOME: path.join(home, '.codex'), npm_config_prefix: prefix, npm_config_cache: ctx.npmCache,
     NPM_CONFIG_USERCONFIG: npmrcOld, CI: '1', PATH: `${path.join(prefix, 'bin')}${path.delimiter}${process.env.PATH}`,
   };
   delete baseEnv.CLAUDE_PROJECT_DIR;

@@ -325,7 +325,9 @@
     "r311": "test:tests/trace/b48/l2-scheduling.test.js#UVE-P2:L250 no arm lost a worker in the measurement or here",
     "r312": "test:tests/trace/b48/l2-scheduling.test.js#UVE-P2:L251 two sessions at once: asking for a share of the machine kept memory at under a third, at the price of time, and nobody waits for a lease",
     "r313": "test:tests/trace/b48/l2-scheduling.test.js#UVE-P2:L252 the time to the first regression was recorded for every arm, and one worker met it first",
-    "r314": "test:tests/trace/b48/l2-scheduling.test.js#UVE-P2:L253 idle processors do not win workers when memory or disk is short, or when other work already loads the machine"
+    "r314": "test:tests/trace/b48/l2-scheduling.test.js#UVE-P2:L253 idle processors do not win workers when memory or disk is short, or when other work already loads the machine",
+    "r315": "test:tests/trace/b48/l2-shadow-gate.test.js#UVE-P2:L639 UVE-P2:L641 with the cache deleted everything runs again and the evidence is rebuilt",
+    "r316": "test:tests/trace/b48/l2-review-scope.test.js#UVE-P2:L375 the plan reopens only the affected scope and the whole suite is still accounted for"
   },
   "requirements": [
     {"id":"L001","textSha":"260a98bfd8226521","status":"partial","evidence":["r1"],"gap":"Theme-level UVE coverage only; no line-specific proof recorded for this entry."},
@@ -702,7 +704,7 @@
     {"id":"L372","textSha":"78552f38f17e48c5","status":"done","evidence":["r199","r1"],"gap":""},
     {"id":"L373","textSha":"65c44fcb5ad73a12","status":"done","evidence":["r200","r1"],"gap":""},
     {"id":"L374","textSha":"5991bc1211b2c5bc","status":"done","evidence":["r201","r1"],"gap":""},
-    {"id":"L375","textSha":"28c257b8c7658f62","status":"partial","evidence":["r1"],"gap":"Theme-level UVE coverage only; no line-specific proof recorded for this entry."},
+    {"id":"L375","textSha":"28c257b8c7658f62","status":"done","evidence":["r316","r1"],"gap":""},
     {"id":"L376","textSha":"c62ea57c33dc3a72","status":"done","evidence":["r204","r1"],"gap":""},
     {"id":"L377","textSha":"6e75fba678cccbd4","status":"partial","evidence":["r1"],"gap":"Theme-level UVE coverage only; no line-specific proof recorded for this entry."},
     {"id":"L378","textSha":"670f493d7e514122","status":"done","evidence":["r226","r1"],"gap":""},
@@ -966,9 +968,9 @@
     {"id":"L636","textSha":"836f5620d2a79b06","status":"partial","evidence":["r1"],"gap":"Theme-level UVE coverage only; no line-specific proof recorded for this entry."},
     {"id":"L637","textSha":"61756d652346c5b9","status":"done","evidence":["r189","r1"],"gap":""},
     {"id":"L638","textSha":"b99001abedb829a9","status":"partial","evidence":["r1"],"gap":"Theme-level UVE coverage only; no line-specific proof recorded for this entry."},
-    {"id":"L639","textSha":"038da92c1d7fc787","status":"partial","evidence":["r12","r9"],"gap":"Evidence directory loss and recovery with fixture receipts, not a cold rebuild of all caches and indexes."},
+    {"id":"L639","textSha":"038da92c1d7fc787","status":"done","evidence":["r315","r12","r9"],"gap":""},
     {"id":"L640","textSha":"836f5620d2a79b06","status":"partial","evidence":["r1"],"gap":"Theme-level UVE coverage only; no line-specific proof recorded for this entry."},
-    {"id":"L641","textSha":"0448f75df2f87b4f","status":"partial","evidence":["r12","r9"],"gap":"Evidence directory loss and recovery with fixture receipts, not a cold rebuild of all caches and indexes."},
+    {"id":"L641","textSha":"0448f75df2f87b4f","status":"done","evidence":["r315","r12","r9"],"gap":""},
     {"id":"L642","textSha":"899dce0a01371ed9","status":"partial","evidence":["r1"],"gap":"Theme-level UVE coverage only; no line-specific proof recorded for this entry."},
     {"id":"L643","textSha":"31260db30bf63593","status":"partial","evidence":["r1"],"gap":"Theme-level UVE coverage only; no line-specific proof recorded for this entry."},
     {"id":"L644","textSha":"836f5620d2a79b06","status":"partial","evidence":["r1"],"gap":"Theme-level UVE coverage only; no line-specific proof recorded for this entry."},
