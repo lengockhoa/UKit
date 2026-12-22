@@ -7,11 +7,43 @@ import { TEST_HOME_ROOT_ENV } from '../helpers/testHomeIsolation.mjs';
 // inside it, and the whole tree is removed once the run finishes — after every worker has exited, so
 // detached children spawned by a test file have had the full run to finish. Before this, each test file
 // leaked its own `ukit-test-home-*` dir into os.tmpdir() (300k+ dirs filled the disk: ENOSPC).
+//
+// Teardown never runs for a killed run (SIGKILL, timeout, closed terminal), and those trees filled the disk again
+// (392 dirs, 92 GB). So each run records its owner pid and the next run removes trees whose owner is gone.
+export const RUN_PREFIX = 'ukit-test-run-';
+export const OWNER_FILE = 'owner.json';
+const REAP_GRACE_MS = 10 * 60 * 1000; // detached children of a killed run get this long to finish
+
+function ownerGone(pid) {
+  try { process.kill(pid, 0); return false; } catch (error) { return error?.code === 'ESRCH'; }
+}
+
+/** Remove run trees in `dir` whose recorded owner is dead. A tree without a readable owner record is left alone. */
+export function reapAbandonedRuns(dir, { now = Date.now(), graceMs = REAP_GRACE_MS } = {}) {
+  const removed = [];
+  let names = [];
+  try { names = fs.readdirSync(dir).filter((name) => name.startsWith(RUN_PREFIX)); } catch { return removed; }
+  for (const name of names) {
+    const runDir = path.join(dir, name);
+    try {
+      if (!fs.lstatSync(runDir).isDirectory()) continue;
+      const owner = JSON.parse(fs.readFileSync(path.join(runDir, OWNER_FILE), 'utf8'));
+      if (!Number.isInteger(owner.pid) || owner.pid <= 0 || !Number.isFinite(owner.startedAt)) continue;
+      if (now - owner.startedAt < graceMs || !ownerGone(owner.pid)) continue;
+      fs.rmSync(runDir, { recursive: true, force: true, maxRetries: 2, retryDelay: 100 });
+      removed.push(name);
+    } catch { /* unreadable owner or a concurrent reaper: never block the test run */ }
+  }
+  return removed;
+}
+
 export default function setup() {
   const inherited = process.env[TEST_HOME_ROOT_ENV];
   if (inherited && fs.existsSync(inherited)) return undefined; // nested run reuses the owner's root
   const originalTmp = { TMPDIR: process.env.TMPDIR, TMP: process.env.TMP, TEMP: process.env.TEMP };
-  const runDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-test-run-'));
+  reapAbandonedRuns(os.tmpdir());
+  const runDir = fs.mkdtempSync(path.join(os.tmpdir(), RUN_PREFIX));
+  fs.writeFileSync(path.join(runDir, OWNER_FILE), JSON.stringify({ pid: process.pid, startedAt: Date.now() }));
   // Layout: <runDir>/tmp is the redirected os.tmpdir(); homes live in <runDir>/tmp/homes (inside tmpdir but
   // not equal to it, which the isolation guard requires). Removing runDir removes everything.
   const tmp = path.join(runDir, 'tmp');
