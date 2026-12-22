@@ -9,7 +9,7 @@ import { envFor, hook, mkProject, mkWorld, prompt, sh, ukit } from '../../../scr
 const REPO = path.resolve(import.meta.dirname, '../../..'); const RULE = 'The shop release train leaves on Tuesday at nine'; const ASK = 'when does the shop release train leave';
 let base; let w; let p; let id; const o = {};
 const count = (text, part) => String(text).split(part).length - 1;
-const route = (q, extra = {}) => sh('node', ['.claude/ukit/index/route-task.mjs', q], { cwd: p, env: envFor(w, extra) }).out;
+const route = (q, flags = []) => sh('node', ['.claude/ukit/index/route-task.mjs', ...flags, q], { cwd: p, env: envFor(w) }).out;
 const compact = (s) => { hook(w, p, 'PreCompact', '', { session_id: s, trigger: 'auto' }); return hook(w, p, 'SessionStart', '', { session_id: s, source: 'compact' }).map((x) => x.out).join('\n'); };
 const approve = (text) => { ukit(w, p, ['memory', 'propose', text]); const pc = ukit(w, p, ['memory', 'list', '--pending']).out.match(/^(\S+) \[/m)[1]; ukit(w, p, ['memory', 'approve', pc]); return JSON.parse(fs.readFileSync(path.join(p, '.ukit/storage/memory/v2/records.json'), 'utf8')).records.find((r) => r.text === text).id; };
 
@@ -21,9 +21,12 @@ beforeAll(() => {
   // the project summary says the same sentence: it is shown once, not twice
   const f = path.join(p, '.ukit/storage/memory/projects/shop.json'); const saved = fs.readFileSync(f, 'utf8'); o.summary = JSON.parse(saved);
   fs.writeFileSync(f, JSON.stringify({ ...o.summary, activeRules: [RULE] })); o.twin = route(ASK); fs.writeFileSync(f, saved);
+  // an owner note is corrected in place: same file, same line, same prompt again
+  const doc = path.join(p, 'docs/MEMORY.md'); fs.appendFileSync(doc, '- The dock crane is serviced on Monday\n'); const Q = 'when is the dock crane serviced'; const S = ['--session-id', 's1']; o.note = route(Q, S);
+  fs.writeFileSync(doc, fs.readFileSync(doc, 'utf8').replace('serviced on Monday', 'serviced on Friday')); o.noteCorrected = route(Q, S); o.noteAgain = route(Q, S);
   ukit(w, p, ['memory', 'forget', id]); o.forgotten = route(ASK); o.forgottenCompact = compact('s1');
 }, 240000);
-afterAll(() => fs.rmSync(base, { recursive: true, force: true, maxRetries: 8, retryDelay: 250 }));
+afterAll(() => fs.rmSync(base, { recursive: true, force: true, maxRetries: 12, retryDelay: 400 }));
 
 describe('V5-17 an approved rule on the way to the model', () => {
   it('V5-17:109 the installed task route carries the approved rule of a project that also has a summary file', () => {
@@ -31,5 +34,9 @@ describe('V5-17 an approved rule on the way to the model', () => {
   });
   it('V5-17:109 the context rebuilt after a compaction finds a rule approved after the last prompt', () => { expect(o.compact).toMatch(new RegExp(`Previous context: [^\\n]*${RULE}`)); });
   it('V5-17:109 a rule the project summary already says is shown once', () => { expect(count(o.twin.match(/^previous-context: .*/m)?.[0], 'release train leaves')).toBe(1); });
+  it('V5-17:109 a corrected owner note replaces the old text when the same prompt is asked again', () => {
+    expect(o.note).toMatch(/^previous-context: .*serviced on Monday/m);
+    for (const r of [o.noteCorrected, o.noteAgain]) { expect(r).toMatch(/^previous-context: .*serviced on Friday/m); expect(r).not.toContain('on Monday'); }
+  });
   it('V5-17:109 a forgotten rule leaves both lanes although the summary file still lists it', () => { expect(o.forgotten).not.toContain('release train leaves'); expect(o.forgottenCompact).not.toContain('Tuesday at nine'); });
 });

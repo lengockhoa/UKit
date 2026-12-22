@@ -7596,12 +7596,16 @@ async function buildPreviousContextSnapshot({ rootDir = process.cwd(), routingCo
     } catch { /* absent → unlabeled */ }
   }));
 
+  const line = rankedItems.map((item) => (item.type === 'markdown'
+    ? renderMarkdownDoc(item.doc, 120)
+    : `${buildPreviousContextSnippet(item, freshnessById.get(item.id))}${staleSuffix(validityById.get(item.id))}`)).join(' | ');
   return {
-    line: rankedItems.map((item) => (item.type === 'markdown'
-      ? renderMarkdownDoc(item.doc, 120)
-      : `${buildPreviousContextSnippet(item, freshnessById.get(item.id))}${staleSuffix(validityById.get(item.id))}`)).join(' | '),
+    line,
     selectedIds: rankedItems.map((item) => item.id),
+    // The rendered line is part of the key: a corrected note keeps its id (file:line) and has no
+    // timestamp, so without it a repeated prompt would reuse the route that carries the old text.
     fingerprint: buildCompactMachineKey('route-memory-v2', {
+      line,
       taskQuery: normalize(taskQuery),
       projectId: binding.projectId,
       policyVersion: MEMORY_POLICY_VERSION,
