@@ -89,7 +89,7 @@ export function buildTimeline({ projectRoot, session = null, trace = null, goal 
   const dir = path.join(String(projectRoot), '.ukit', 'storage', 'cache', 'hook-latency');
   let files = [];
   try {
-    files = fs.readdirSync(dir).filter((f) => f.endsWith('.jsonl')).slice(0, MAX_FILES);
+    files = fs.readdirSync(dir, { withFileTypes: true }).filter((e) => e.isFile() && e.name.endsWith('.jsonl')).map((e) => e.name).slice(0, MAX_FILES);
   } catch { /* none */ }
   const groups = new Map();
   const seenSpans = new Set();
