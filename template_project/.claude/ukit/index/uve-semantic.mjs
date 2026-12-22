@@ -13,6 +13,7 @@ export const SEMANTIC_SCHEMA_VERSION = 1;
 export const SEMANTIC_DECISION_KEY = 'uve.add-test.v1';
 const MAX_SNIPPET = 2000;
 const MAX_CANDIDATES = 8;
+const MAX_STORED = 200; // newest answers kept; the store is a cache, never evidence
 
 const TRIGGERS = [
   ['contract', /(^|\/)(contracts?|protocol|interfaces?)(\/|\.|$)|\.d\.ts$|\.proto$|openapi|swagger/i],
@@ -49,6 +50,14 @@ function normUniverse(universe) {
     map.set(id, { id, mandatory: u?.mandatory === true || MANDATORY_RE.test(id) });
   }
   return map;
+}
+
+/** The at most `max` tests worth asking about: names sharing the most words with the changed paths first, then by name. */
+export function pickCandidates(changed, ids, max = MAX_CANDIDATES) {
+  const words = (p) => norm(p).toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 2 && !/^(src|lib|test|tests|spec|index|mjs|cjs|tsx|jsx)$/.test(w));
+  const want = new Set(toList(changed).flatMap(words));
+  const score = (id) => new Set(words(id).filter((w) => want.has(w))).size;
+  return toList(ids).map((id) => [score(id), id]).sort((a, b) => b[0] - a[0] || (a[1] < b[1] ? -1 : 1)).slice(0, max).map(([, id]) => id);
 }
 
 /** Authorized, non-sensitive paths only; snippets with detected secrets are dropped. */
@@ -106,6 +115,8 @@ function readStore(file) {
   return { schemaVersion: SEMANTIC_SCHEMA_VERSION, byDigest: {} };
 }
 function writeStore(file, store) {
+  const ids = Object.keys(store.byDigest);
+  for (const old of ids.slice(0, Math.max(0, ids.length - MAX_STORED))) delete store.byDigest[old];
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const tmp = `${file}.${process.pid}.tmp`;
   fs.writeFileSync(tmp, JSON.stringify(store, null, 2));
@@ -131,7 +142,7 @@ function suggestionsOf(res) {
  */
 export async function suggestAdditionalTests({
   change = {}, universe = [], symbols = [], decide, snippets = {}, testSnippets = {}, maxSnippet = MAX_SNIPPET, root = null,
-  storePath = null, deadlineMs = 15000, force = false, provenUnaffected = [], selected = [], now = () => new Date().toISOString(),
+  storePath = null, contentKey = null, deadlineMs = 15000, force = false, provenUnaffected = [], selected = [], now = () => new Date().toISOString(),
 } = {}) {
   const uni = normUniverse(universe);
   const mandatory = [...uni.values()].filter((u) => u.mandatory).map((u) => u.id);
@@ -148,10 +159,12 @@ export async function suggestAdditionalTests({
 
   const prompt = buildPrompt({ change, universe, symbols, snippets, testSnippets, maxSnippet, root });
   const store = storePath ? readStore(storePath) : null;
-  const hit = store?.byDigest[prompt.contextDigest];
-  if (hit) {
-    const added = hit.hypotheses.filter((h) => h.status === 'validated').map((h) => h.testId);
-    return { ...base, status: 'ok', cached: true, added, hypotheses: hit.hypotheses, contextDigest: prompt.contextDigest,
+  // The prompt names files, not their bytes: the caller's content key makes an answer expire with the content it was about.
+  const storeKey = contentKey ? sha256(`${prompt.contextDigest}\0${contentKey}`) : prompt.contextDigest;
+  const hit = store?.byDigest[storeKey];
+  if (Array.isArray(hit?.hypotheses)) {
+    const added = hit.hypotheses.filter((h) => h?.status === 'validated' && uni.has(h.testId)).map((h) => h.testId);
+    return { ...base, status: 'ok', cached: true, added, modelId: hit.modelId ?? 'UNKNOWN', hypotheses: hit.hypotheses, contextDigest: prompt.contextDigest,
       rejected: hit.hypotheses.filter((h) => h.status === 'rejected').length, uncertain: uncertainOf(added) };
   }
 
@@ -177,7 +190,7 @@ export async function suggestAdditionalTests({
     if (valid && !added.includes(testId)) added.push(testId);
     if (hypotheses.length >= MAX_CANDIDATES * 25) break;
   }
-  if (store) { store.byDigest[prompt.contextDigest] = { modelId, hypotheses }; try { writeStore(storePath, store); } catch { /* cache best-effort */ } }
+  if (store) { store.byDigest[storeKey] = { modelId, hypotheses }; try { writeStore(storePath, store); } catch { /* cache best-effort */ } }
   return { ...base, status: 'ok', added, rejected, ignored, hypotheses, contextDigest: prompt.contextDigest, modelId, uncertain: uncertainOf(added) };
 }
 

@@ -12,7 +12,7 @@ import os from 'node:os';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { rank } from './uve-rank.mjs';
+import { RANK_MODEL, rank } from './uve-rank.mjs';
 import { nativeImpact } from './lib/native.mjs';
 import { SPAWN_SPECS, acquireOwnerLock, isTestPath, releaseLock } from './lib/impact.mjs';
 import { projectFiles } from './uve-candidate.mjs';
@@ -729,7 +729,7 @@ export function buildPlan({ root, universe, changed, base = 'HEAD', head = null,
   const auth = classifyImpact(impact, changed);
   const plan = { schema: UVE_SCHEMA, candidate, head, base, changed, ignoredGenerated, universe: universe.length, forcedAll: null, index: null, files: {}, counts: null, ranker: { added: [], ignoredRemovals: [] },
     authority: auth.native && !auth.uncertain ? 'native-impact' : 'conservative-fallback',
-    native: { producerVersion: auth.producerVersion, backend: auth.backend, protocol: auth.protocol, uncertain: auth.uncertain, why: auth.why, reasons: auth.reasons }, semantic: { status: 'skipped', reason: 'not-run' }, order: [] };
+    native: { producerVersion: auth.producerVersion, backend: auth.backend, protocol: auth.protocol, uncertain: auth.uncertain, why: auth.why, reasons: auth.reasons }, semantic: { status: 'skipped', reason: 'not-run' }, orderedBy: RANK_MODEL, order: [] };
   // The native request is kept for the post-run checkpoint commit, but never serialised into plan JSON.
   if (impact?.request) Object.defineProperty(plan, 'impactRequest', { value: impact.request, enumerable: false });
   // True when the stored checkpoint is not this tree: there is none, or a file moved since.
@@ -938,15 +938,19 @@ export async function applySemanticLane(plan, { root, universe, decide, enabled,
     const ch = { paths: plan.changed, evidenceComplete: !plan.forcedAll, uncertainEdges: plan.authority !== 'native-impact', ...change };
     const gate = sem.shouldInvokeSemantic(ch);
     if (!gate.invoke) { plan.semantic = { status: 'skipped', reason: 'no-trigger' }; return plan; }
+    // Required tests run whatever the answer is, so only the others are worth a model call, and no more than one batch of them.
+    const asked = sem.pickCandidates(plan.changed, Object.keys(plan.files).filter((f) => plan.files[f].status !== 'required'));
+    if (!asked.length) { plan.semantic = { status: 'skipped', reason: 'all-required', reasons: gate.reasons }; return plan; }
+    const store = path.join(root, '.ukit', 'storage', 'uve');
     let dec = decide;
     if (!dec) {
       const { requestBatch } = await import('./unic-decision.mjs');
       dec = sem.createContractDecide(requestBatch, { projectRoot: root, ...(config ? { config } : {}) });
     }
-    const r = await sem.suggestAdditionalTests({ change: ch, universe, decide: dec, root, ...(now ? { now } : {}),
+    const r = await sem.suggestAdditionalTests({ change: ch, universe: asked, decide: dec, root, contentKey: plan.candidate, storePath: stateDirSafe(root, store) ? path.join(store, 'semantic.json') : null, ...(now ? { now } : {}),
       provenUnaffected: Object.keys(plan.files).filter((f) => plan.files[f].status === 'unaffected'),
       selected: Object.keys(plan.files).filter((f) => plan.files[f].status === 'required') });
-    const meta = { modelId: r.modelId ?? null, contextDigest: r.contextDigest ?? null, reasons: gate.reasons };
+    const meta = { modelId: r.modelId ?? null, contextDigest: r.contextDigest ?? null, cached: r.cached === true, asked, reasons: gate.reasons };
     if (r.status !== 'ok') { plan.semantic = { status: r.status === 'skipped' ? 'skipped' : 'unavailable', ...meta }; return plan; }
     applyRanker(plan, { add: r.added });
     plan.semantic = { status: 'applied', added: r.added.filter((f) => plan.ranker.added.includes(f)), ...meta };

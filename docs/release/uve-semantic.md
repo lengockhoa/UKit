@@ -9,6 +9,8 @@ Module: `template_project/.claude/ukit/index/uve-semantic.mjs`.
 - Result separates `uncertain` (unknown, must run) from `provenUnaffected`.
 - Hypotheses `{testId, reason, modelId (observed or UNKNOWN), contextDigest (sha256 of redacted prompt), status}` are cached in a schema-versioned JSON store; same digest reuses the cached result.
 - Prompt: only relative in-root paths; sensitive files (existing `isSensitive` policy) and snippets with detected secrets (existing `sensitive-value-scanner`) are withheld.
+- Scope of one question set: only tests the plan does not already require, at most eight, chosen by the words their paths share with the changed paths (`pickCandidates`). When every test is already required the lane reports `skipped` / `all-required` and sends nothing.
+- Reuse: answers are kept in `.ukit/storage/uve/semantic.json` (newest 200), keyed by the prompt digest together with the candidate id, so any content change asks again.
 - Transport: existing decision contract only (`createContractDecide` over `unic-decision.mjs` `requestBatch`); remote inference, no local model.
 
 Eval: `node scripts/uve/eval-semantic.mjs [--out <file>]` (names-only) and `--variant excerpts --merge <artifact>` (code-excerpt variant, 2 live passes) over `tests/fixtures/uve-semantic/` (5 hidden-dependency cases, universe of 6 tests). The fake-oracle number measures plumbing only. The live eval runs only when `UKIT_DECISION_BASE_URL` is set; otherwise it reports "live eval not run".

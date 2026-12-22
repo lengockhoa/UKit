@@ -4,6 +4,9 @@
 //        mode?: 'combined'|'dep'|'hist'|'short', maxDepth?: number, sizes?: {[f]:bytes} (duration fallback) }
 // Returns { order: string[], explain: {[file]: {score, depth, dep, hist, ms}} }. Same set as input (asserted).
 
+/** Names the ranking formula; a plan records which one ordered it. */
+export const RANK_MODEL = 'uve-rank-1';
+
 export function reverseDepths(imports, changed, maxDepth = 8) {
   const rev = new Map();
   for (const e of imports?.items ?? []) { if (!rev.has(e.to)) rev.set(e.to, []); rev.get(e.to).push(e.from); }

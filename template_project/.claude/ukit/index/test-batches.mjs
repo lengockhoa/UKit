@@ -445,7 +445,8 @@ export function priorityTiers(files, { history = {}, focus = [], devChanged = ne
 export function planBatches(inventory, opts = {}) {
   const batches = planBatchesBase(inventory, opts);
   const tiers = priorityTiers(inventory.files, { history: opts.history, focus: opts.focus, devChanged: opts.devChanged, newFiles: opts.newFiles });
-  if (![...tiers.values()].some((t) => t < 5)) return batches;
+  const near = new Map((opts.order ?? []).map((f, i) => [f, i])); // the plan's ranking: breaks ties between batches of one tier
+  if (!near.size && ![...tiers.values()].some((t) => t < 5)) return batches;
   const tierOf = (f) => tiers.get(f) ?? 5;
   const moduleBest = new Map();
   for (const f of inventory.files) moduleBest.set(dirOf(f), Math.min(moduleBest.get(dirOf(f)) ?? 9, tierOf(f)));
@@ -455,7 +456,8 @@ export function planBatches(inventory, opts = {}) {
   const idFile = (b) => (b.selectors ? [b.split ?? b.files[0]] : b.files);
   const ordered = batches.map((b) => (b.selectors || b.split ? b : { ...b, files: [...b.files].sort(cmp) }));
   const best = (b) => Math.min(...idFile(b).map(tierOf));
-  return ordered.map((b, i) => ({ b, i })).sort((x, y) => best(x.b) - best(y.b) || x.i - y.i).map(({ b }, i) => ({ ...b, index: i + 1 }));
+  const rankOf = (b) => Math.min(...idFile(b).map((f) => near.get(f) ?? near.size));
+  return ordered.map((b, i) => ({ b, i })).sort((x, y) => best(x.b) - best(y.b) || rankOf(x.b) - rankOf(y.b) || x.i - y.i).map(({ b }, i) => ({ ...b, index: i + 1 }));
 }
 export function failFirstSummary(batches, tiers) {
   const hot = [...tiers].filter(([, t]) => t < 5);
@@ -1020,7 +1022,7 @@ function discoverAndPlan(ctx, adapter) {
   const history = readHistory(ctx.storage);
   const devChanged = gitChangedFiles(ctx.root);
   const newFiles = gitNewFiles(ctx.root);
-  const batches = serializeShared(planBatches(inventory, { focus: ctx.focus, devChanged, newFiles, batchFiles: ctx.batchFiles, batchCases: ctx.batchCases, budgets: resolveBudgets(ctx.config), config: ctx.config, history, sizes, workers: ctx.workers, splitOversized: ctx.splitOversized && adapter.selectsIds === true,
+  const batches = serializeShared(planBatches(inventory, { focus: ctx.focus, order: ctx.onlyFiles, devChanged, newFiles, batchFiles: ctx.batchFiles, batchCases: ctx.batchCases, budgets: resolveBudgets(ctx.config), config: ctx.config, history, sizes, workers: ctx.workers, splitOversized: ctx.splitOversized && adapter.selectsIds === true,
     ...(ctx.fixtureAffinity || ctx.persistentWorkers ? { affinity: buildAffinity(ctx.root, inventory.files) } : {}), persistent: Boolean(ctx.persistentWorkers && adapter.reuseArgs) }), ctx.config);
   const check = verifyPlan(inventory, batches);
   if (check.missing.length || check.duplicated.length || check.extra.length) return { error: `internal plan invariant broken: ${JSON.stringify(check)}`, version: discovered.version };
