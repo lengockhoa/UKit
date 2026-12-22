@@ -825,7 +825,9 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
       const evMod = await load(projectRoot, 'evidence.mjs');
       const lease = ctl?.controllerStatus ? ctl.controllerStatus(projectRoot, missionId) : null;
       const gen = lease?.active && lease.owner === sessionKey && Number.isInteger(lease.generation) ? lease.generation : null;
-      const producer = evMod?.producerOf ? evMod.producerOf({ sessionKey, controllerGeneration: gen }) : null;
+      // Inside a Claude Code session the CLI's default key names no session: the host session id is the owner of the evidence.
+      const hostSession = rawArgv.includes('--session') || ['codex', 'omp'].includes(evMod?.engineOf?.()) ? '' : String(process.env.CLAUDE_CODE_SESSION_ID || '').replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 80);
+      const producer = evMod?.producerOf ? evMod.producerOf({ sessionKey: hostSession || sessionKey, controllerGeneration: gen }) : null;
       const evidenceOwner = producer?.session || null;
       let ownerStop = null;
       try {
