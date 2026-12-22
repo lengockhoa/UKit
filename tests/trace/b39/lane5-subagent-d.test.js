@@ -130,10 +130,10 @@ it(title('388', 'Evidence report with live vs replay/fixture labels for the cons
   try {
     const root = tracker.dir('ram-labels');
     await ensureMission(root, 'sess-ram-labels');
-    // LIVE: the real host probe (vm_stat) against its own measured floor — supported live observation.
+    // LIVE: the real host probe (vm_stat) against half of what it just measured — supported live observation.
     const liveFree = availableMemoryMb();
     must(Number.isFinite(liveFree) && liveFree > 0, `live probe measured the host (got ${liveFree} MB free)`);
-    const liveThreshold = Math.max(1, Math.floor(liveFree));
+    const liveThreshold = Math.max(1, Math.floor(liveFree / 2)); // free memory moves between two probes
     const live = await waitForMemory({ criticalFreeMb: liveThreshold, maxWaitMs: 5000, pollMs: 200, probe: availableMemoryMb, sleep: async () => {}, now: Date.now });
     must(live.ok === true && live.freeMb >= liveThreshold, `the live observation holds: freeMb ${live.freeMb} >= threshold ${liveThreshold}`);
     // CONTROLLED-REPLAY: an injected probe + a synthetic advancing clock — the constrained-RAM failure.

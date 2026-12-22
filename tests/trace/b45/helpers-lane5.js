@@ -649,7 +649,7 @@ const buildRecord = async () => {
   // ---- 8. waiting surface (real waitForMemory drives) + reconciliation (real proof parity) ----
   const waitImmediate = await waitForMemory({ criticalFreeMb: 1, maxWaitMs: 1000, pollMs: 50 });
   const freeNow = availableMemoryMb();
-  const waitExceeded = await waitForMemory({ criticalFreeMb: freeNow + 512, maxWaitMs: 80, pollMs: 20 });
+  const waitExceeded = await waitForMemory({ criticalFreeMb: freeNow + 1_000_000, maxWaitMs: 80, pollMs: 20 });
   must(waitImmediate.ok === true, 'the immediate wait condition is satisfied (memory above floor)');
   must(waitExceeded.ok === false && waitExceeded.waitedMs >= 60, `the unmet wait condition polls until maxWaitMs (got ${JSON.stringify(waitExceeded)})`);
   const invBefore = {};
@@ -668,7 +668,7 @@ const buildRecord = async () => {
   const parityNegative = proofParity({ inventories: { before: invBefore, after: invAfterLost }, verifierRuns: { before: verifierBefore, after: verifierAfter } });
   rec.waiting = {
     immediate: { call: 'waitForMemory({ criticalFreeMb: 1, maxWaitMs: 1000, pollMs: 50 })', ok: waitImmediate.ok, waitedMs: waitImmediate.waitedMs ?? null },
-    exceeded: { call: `waitForMemory({ criticalFreeMb: ${freeNow} + 512, maxWaitMs: 80, pollMs: 20 })`, ok: waitExceeded.ok, waitedMs: waitExceeded.waitedMs ?? null, freeMbAtCall: freeNow, deferMeaning: 'remaining batches are deferred, not silently run' },
+    exceeded: { call: `waitForMemory({ criticalFreeMb: ${freeNow} + 1_000_000, maxWaitMs: 80, pollMs: 20 })`, ok: waitExceeded.ok, waitedMs: waitExceeded.waitedMs ?? null, freeMbAtCall: freeNow, deferMeaning: 'remaining batches are deferred, not silently run' },
   };
   rec.reconcile = {
     requestedScope: { files: workerRuns[8].manifest.files.length, batches: workerRuns[8].batches, outputObligation: 'every planned batch executes and the run verdict is PASS' },
