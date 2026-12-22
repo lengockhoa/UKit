@@ -438,6 +438,8 @@ function applyPlanEvents(st, events) {
       }
       case 'candidate.set':
         if (st.candidate?.id !== d.id) { if (st.candidate) st.candidates = [...st.candidates, st.candidate].slice(-8); st.candidate = { id: d.id, version: d.version, ref: d.ref, ts: e.ts }; }
+        // V5-14: the same candidate given another version (or ref) is corrected in place, so a grant for the old version stops matching.
+        else if ((d.version && d.version !== st.candidate.version) || (d.ref && d.ref !== st.candidate.ref)) st.candidate = { ...st.candidate, version: d.version || st.candidate.version, ref: d.ref || st.candidate.ref };
         break;
       case 'evidence.add':
         st.evidence = [...st.evidence, { kind: d.kind, ref: d.ref, ok: d.ok, summary: d.summary, candidate: d.candidate === null ? (st.candidate?.id || '') : d.candidate, ...(d.by ? { by: d.by } : {}), ts: e.ts }].slice(-60);
