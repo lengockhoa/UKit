@@ -11,7 +11,7 @@ import crypto from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 export const DEFAULT_TTL_MS = 3600000;
-const KINDS = new Set(['generic', 'sol-review-activate', 'sol-review-attach']);
+const KINDS = new Set(['generic', 'sol-review-activate', 'sol-review-attach', 'route-choice']);
 
 function safeSeg(value) {
   return String(value || 'default').trim().replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 96) || 'default';

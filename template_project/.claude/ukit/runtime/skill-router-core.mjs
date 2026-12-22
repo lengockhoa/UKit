@@ -478,12 +478,18 @@ function planRequiredEvidence(plan, routeSummary = {}) {
           deadlineMs: Math.min(cap, remaining),
         });
       }
-      mod.applyRouteDecisionAccept({
+      const outcome = mod.applyRouteDecisionAccept({
         rootDir: projectRoot,
         config: runtimeConfig,
         routeSummary,
         promptText,
+        sessionId: payload.session_id,
       });
+      // V5-14: only a genuine tie reaches the owner. The work never waits: the current route stands until a reply arrives.
+      if (outcome?.choice && promptEvent && runtimeConfig?.autonomy?.level !== 'vibecode') {
+        const ask = mod.offerRouteChoice?.({ rootDir: projectRoot, sessionId: payload.session_id, promptText, outcome });
+        if (ask) process.stdout.write(`[ukit-skill-router] ${ask}\n`);
+      }
     } catch {
       // advisory: deterministic route stands
     }
@@ -498,13 +504,15 @@ function planRequiredEvidence(plan, routeSummary = {}) {
     try {
       const accept = runtimeConfig?.decisionPlane?.accept;
       if (accept?.enabled !== true || !routeSummary || typeof routeSummary !== 'object') return;
-      if (!payload.tool_name || !String(promptText || '').trim()) return;
+      if (!String(promptText || '').trim()) return;
       if (routeSummary.decisionPlane?.accept?.applied === true || previous?.ownerControl?.kind === 'stop') return;
       const modulePath = path.join(projectRoot, '.claude', 'ukit', 'index', 'decision-accept-route.mjs');
       if (!(await pathExists(modulePath))) return;
       const mod = await import(pathToFileURL(modulePath).href);
       if (!mod.hasAcceptCachedResult(projectRoot, promptText)) return;
-      mod.applyRouteDecisionAccept({ rootDir: projectRoot, config: runtimeConfig, routeSummary, promptText });
+      // a prompt event changes the carried route only when it is the owner's own answer to that route's tie
+      if (!payload.tool_name && !mod.hasRouteOwnerChoice?.(projectRoot, promptText, payload.session_id)) return;
+      mod.applyRouteDecisionAccept({ rootDir: projectRoot, config: runtimeConfig, routeSummary, promptText, sessionId: payload.session_id });
     } catch {
       // advisory: carried route stands
     }
