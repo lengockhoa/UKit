@@ -33,6 +33,7 @@ import { redactText } from './redact.mjs';
 import { addEvidence } from './plan.mjs';
 import { recordSessionBase, claimWorktree, worktreeAddPath, isolatedWorktreeOf } from './worktree-binding.mjs';
 import { parseOmpTaskPayload } from './omp-task-shape.mjs';
+import { launchedJobs } from '../owner-stop-cancel.mjs';
 import { parseReplyContract, checkReply, lastAssistantText } from '../playbook-reply.mjs';
 import { extractRequirements, isRestrictionReq as isRestriction } from './classify.mjs';
 import { detectMaterials, refreshMaterials } from './materials.mjs';
@@ -92,7 +93,7 @@ function driftSignature(findings) {
 }
 
 // V5-09: owner STOP -> trusted checkpoint, goal stopped, running dispatches stop-requested and named to the agent.
-async function stopStep({ projectRoot, missionId, sessionKey }) {
+async function stopStep({ projectRoot, missionId, sessionKey, transcriptPath = null }) {
   let running = [];
   let seq = null;
   try {
@@ -102,8 +103,10 @@ async function stopStep({ projectRoot, missionId, sessionKey }) {
   const s = await stopGoal({ projectRoot, missionId, sessionKey, checkpoint: seq });
   running = s.running || [];
   const alive = (s.jobs || []).map((j) => `job ${j.taskId}${j.pid ? ` pid ${j.pid}` : ''}`).join(', ');
-  const list = running.map((x) => `${x.toolUseId}${x.description ? ` (${clip(x.description, 60)})` : ''}`).join(', ');
-  return clip(`[owner STOP] state saved${seq ? ` (checkpoint #${seq})` : ''}; no new work starts until the owner explicitly resumes.${running.length ? ` Still running and owned by this task, stop them now with the host's stop tool (Claude: TaskStop by id): ${list}.` : ''}${alive ? ` Background shells still running (UKit cannot kill them; stop them, then \`ukit mission job end <id> killed\`): ${alive}.` : ''}`, 900);
+  // The host's stop tool takes its own task id, not the tool_use id UKit keys dispatches by.
+  const hostIds = new Map([...launchedJobs(transcriptPath)].map(([id, use]) => [use, id]));
+  const list = running.map((x) => `${hostIds.get(x.toolUseId) || x.toolUseId}${x.description ? ` (${clip(x.description, 60)})` : ''}`).join(', ');
+  return clip(`[owner STOP] state saved${seq ? ` (checkpoint #${seq})` : ''}; no new work starts until the owner explicitly resumes.${running.length ? ` Still running and owned by this task, stop them now with the host's stop tool (Claude: TaskStop by id): ${list} (omp: write proc://<id>/kill).` : ''}${alive ? ` Background shells still running (UKit cannot kill them; stop them the same way; UKit settles a dead job itself, or record it with \`ukit mission job end <id> killed\` after the owner resumes): ${alive}.` : ''}`, 900);
 }
 
 // V5-01: master file reference (--master <path> | @path) -> text. Confined to the project root (realpath), regular file, <= 4 MB.
@@ -147,7 +150,7 @@ export async function captureStep({ projectRoot, payload, config } = {}) {
     if (!r?.ok || system) return '';
     if (isMainCheckout(projectRoot, payload?.cwd)) recordSessionBase(projectRoot, sessionKey); // V5-15 A25 provenance base
     const playbookNote = ownerStop ? '' : await checkPendingPlaybook({ projectRoot, missionId: r.missionId, payload });
-    if (ownerStop) return await stopStep({ projectRoot, missionId: r.missionId, sessionKey });
+    if (ownerStop) return await stopStep({ projectRoot, missionId: r.missionId, sessionKey, transcriptPath: payload?.transcript_path });
     if (!keepsOwnerStop(text)) await resumeGoal({ projectRoot, missionId: r.missionId, sessionKey });
     // Requirements are extracted from the whole prompt: a long master keeps its tail requirements (V5-01).
     const whole = readPromptText(projectRoot, r.missionId, r.prompt);

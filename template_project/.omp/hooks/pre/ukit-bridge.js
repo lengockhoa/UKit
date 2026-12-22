@@ -297,7 +297,7 @@ export function parentSessionIdOf(context = {}) {
   }
 }
 
-const OWNER_STOP_START_REASON = 'Owner STOP is in effect for this task: no new tool, shell command, edit or subagent may start until the owner sends a new request. Do not retry; report the stop and wait.';
+const OWNER_STOP_START_REASON = 'Owner STOP is in effect for this task: no new tool, shell command, edit or subagent may start until the owner sends a new request (only stopping a background job this session launched is allowed). Do not retry; report the stop and wait.';
 export async function ownerStopBlocksStart(projectRoot, event = {}, context = {}) {
   try {
     const meta = runtimeMetadata(event, context);
@@ -310,6 +310,18 @@ export async function ownerStopBlocksStart(projectRoot, event = {}, context = {}
     } catch {
       return false;
     }
+  } catch {
+    return false;
+  }
+}
+
+// The one call a standing STOP lets through: omp's own cancel (write proc://<id>/kill) for a job this session launched.
+async function ownerStopAllowsCancel(event = {}, context = {}) {
+  try {
+    const { stopsOwnJob } = await import('../../../.claude/ukit/runtime/owner-stop-cancel.mjs');
+    const meta = runtimeMetadata(event, context);
+    return stopsOwnJob({ toolName: event.toolName ?? event.tool, toolInput: event.input ?? event.toolInput ?? event.args,
+      transcriptPath: context?.sessionManager?.getSessionFile?.(), delegated: Boolean(meta.parentSessionId) });
   } catch {
     return false;
   }
@@ -1015,7 +1027,7 @@ async function readAllowUnsafeEval(projectRoot) {
 }
 
 export async function runToolCall(pi, event, { projectRoot, context: extensionContext = {}, allowUnsafeEval } = {}) {
-  if (await ownerStopBlocksStart(projectRoot, event, extensionContext)) {
+  if (await ownerStopBlocksStart(projectRoot, event, extensionContext) && !(await ownerStopAllowsCancel(event, extensionContext))) {
     return { block: true, toolName: null, invoked: [], context: [], reason: OWNER_STOP_START_REASON };
   }
   const rawToolName = event.toolName ?? event.tool;

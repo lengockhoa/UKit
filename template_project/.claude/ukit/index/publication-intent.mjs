@@ -1,6 +1,6 @@
 // Canonical task semantics; intent never grants authorization or proves completion.
 import crypto from 'node:crypto';
-export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:cb3c2a1ff51a0a98fb235ff6b068f5fbad8b2b280bd0532765bf49289f330d81';
+export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:b479ed007564f113ab2f986a7a6f0cd7cf7504a0fc689752ea7f9c3d20553d28';
 
 export function semanticContractIdentity({ promptText = '', targetFile = '', taskInstanceId = null } = {}) {
   return { taskInstanceId, targetFile, engineVersion: SEMANTIC_ENGINE_VERSION,
@@ -503,10 +503,22 @@ function ordersChangeAcrossClauses(clauses) {
 }
 const GIT_ORDER_LEAD = /^(?:[-*+•>\d.)\s]*)(?:(?:please|hay|vui long|chi|now|also|first|then)\s+)*(commit|push(?!\s+back\b))\b/;
 const PRIVATE_ORDER = /\b(?:make|set|keep|switch|change|lam|giu|chuyen|dat)\b[^.;\n]{0,40}\b(?:private|rieng tu|che do private)\b|\bvisibility\s+(?:to\s+|sang\s+)?private\b|\b(?:create|tao|push|publish|day)\b[^.;\n]{0,40}\b(?:private\s+(?:github\s+|git\s+)?(?:repo|repos|repository|remote)|(?:repo|repos|repository|remote)\s+(?:github\s+)?private)\b|\b(?:to|vao|len|tren)\s+(?:the\s+)?private\s+(?:repo|repository|remote)\b/;
+// "Answer only and change nothing: which file ...?" is a question by the owner's own words. The phrase must stand on
+// its own ("answer only after you fix it" does not), and any order left in the rest of the prompt wins.
+const ANSWER_ONLY = /\b(?:answer|reply)\s+only\b(?=\s*(?:[.,:;!?\n—-]|and\s+(?:change|edit|modify)\s+nothing\b|$))|\b(?:only|just)\s+answer\b(?=\s*(?:[.,:;!?\n—-]|(?:the|this|my)\s+question\b|$))|\bchi\s+(?:can\s+)?tra\s+loi\b(?=\s*(?:[.,:;!?\n—-]|cau\s+hoi\b|$))/;
+const CHANGE_NOTHING = /\b(?:change|edit|modify)\s+nothing\b(?=\s*(?:[.,:;!?\n—-]|$))/g;
+function asksForAnswerOnly(plain) {
+  if (!ANSWER_ONLY.test(plain)) return false;
+  const rest = plain.replace(CHANGE_NOTHING, ' ').replace(new RegExp(ANSWER_ONLY.source, 'g'), ' ; ');
+  const clauses = neutralizeNonOrders(rest).split(/\s*(?:[;:\n,!?—]|\.(?:\s+|$)|\band\b|\bthen\b|\bva\b|\broi\b|\bbut\b|\bnhung\b)\s*/);
+  return !hasExplicitOrder(clauses) && !ordersChangeAcrossClauses(clauses)
+    && !clauses.some((clause) => CHANGE_LEAD.test(clause) || ADDITIVE_ORDER_LEAD.test(clause) || GIT_ORDER_LEAD.test(clause));
+}
 export function declaredReadOnly(promptText, releasePolicy) {
   if (releasePolicy) return false;
   const plain = String(promptText).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase()
     .replace(/```[\s\S]*?```/g, ' ').replace(/^[ \t]*>.*$/gm, ' ');
+  if (asksForAnswerOnly(plain)) return true;
   if (!READ_ONLY_DECLARATION.test(plain)) return false;
   const text = neutralizeNonOrders(plain);
   const clauses = text.split(/\s*(?:[;\n,]|\.(?:\s+|$)|\band\b|\bthen\b|\bva\b)\s*/)
