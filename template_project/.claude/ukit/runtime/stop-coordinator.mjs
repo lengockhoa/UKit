@@ -3294,6 +3294,24 @@ export async function evaluatePlanGate({ merged, projectRoot, missionId, store, 
   };
 }
 
+const CONTINUES_EARLIER_WORK = /^(?:please |hay |ok(?:ay)? |vay )*(?:continue|resume|carry on|keep going|go on|pick up|finish the (?:rest|remaining)|tiep tuc|lam tiep|lam not|chay tiep)(?![a-z0-9])/;
+
+/**
+ * Two sessions may share one project mission. Requirements another session's owner prompt asked for are that session's
+ * work: they must not be pushed into this session's stop. A session with no prompt of its own, or whose owner asked it
+ * to continue the earlier work, still sees the whole mission.
+ * @returns {{ foreign: Set<string>, ownPrompts: object[] }}
+ */
+function otherSessionReqs({ prompts, reqs, sid, foldIntent }) {
+  const keyOf = (p) => String(p.sessionKey ?? '').replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 80);
+  const ownPrompts = prompts.filter((p) => keyOf(p) === sid);
+  if (!ownPrompts.length || ownPrompts.some((p) => CONTINUES_EARLIER_WORK.test(foldIntent(String(p.text || '')).trim()))) return { foreign: new Set(), ownPrompts };
+  const own = new Set(ownPrompts.map((p) => p.promptId));
+  const others = new Set(prompts.filter((p) => p.sessionKey && !own.has(p.promptId)).map((p) => p.promptId));
+  const askedBy = (r) => [r.promptId, ...(r.revisions || []).map((v) => v.promptId)].filter(Boolean);
+  return { foreign: new Set(Object.values(reqs).filter((r) => { const by = askedBy(r); return by.length > 0 && by.every((id) => others.has(id)); }).map((r) => r.id)), ownPrompts };
+}
+
 /**
  * @param {object} merged coordinated decision (after pretool reconciliation)
  * @returns {Promise<object>} merged, possibly converted to a bounded mission-continuation block; never throws
@@ -3330,10 +3348,14 @@ export async function evaluateMissionGate({ merged, projectRoot, payload = {}, o
     // question) asked for an answer, not a change: advise, never block or count against the loop-breaker.
     const readOnlyRelease = typeof merged.gateRelease === 'string' && /no-mutation|planning-only/.test(merged.gateRelease);
     let questionTurn = false;
+    let foreign = new Set();
     try {
-      const lastUser = (await import('./mission/journal.mjs')).listPrompts(projectRoot, mid, { origin: 'user' }).slice(-1)[0];
+      const prompts = (await import('./mission/journal.mjs')).listPrompts(projectRoot, mid, { origin: 'user' });
+      const cm = await import('./mission/classify.mjs');
+      const scope = otherSessionReqs({ prompts, reqs: g.state.reqs, sid, foldIntent: cm.foldIntent });
+      foreign = scope.foreign;
+      const lastUser = (scope.ownPrompts.length ? scope.ownPrompts : prompts).slice(-1)[0];
       if (lastUser?.text) {
-        const cm = await import('./mission/classify.mjs');
         questionTurn = cm.classifyPrompt({ text: lastUser.text, requirements: [] })?.relation?.type === 'question';
       }
     } catch { /* classification is advisory */ }
@@ -3370,11 +3392,14 @@ export async function evaluateMissionGate({ merged, projectRoot, payload = {}, o
       await missionGateEmit(projectRoot, 'MISSION_COMPLETED_VERIFIED', { missionId: mid });
       return merged;
     }
+    const othersTask = (t) => foreign.size > 0 && (t?.reqIds || []).length > 0 && t.reqIds.every((id) => foreign.has(id));
+    const othersRef = (ref) => foreign.has(ref) || othersTask(g.state.tasks[ref]) || othersTask(g.state.tasks[g.state.acs[ref]?.taskId]);
+    const missing = done.missing.filter((id) => !foreign.has(id));
     const drift = (await import('./mission/drift.mjs')).detectDrift(g, { now })
-      .filter((f) => f.severity === 'warn' && MISSION_DRIFT_ACTIONABLE.has(f.code));
-    const ready = g.readySet();
+      .filter((f) => f.severity === 'warn' && MISSION_DRIFT_ACTIONABLE.has(f.code) && !othersRef(f.ref));
+    const ready = g.readySet().filter((t) => !othersTask(t));
     // Work claimed done but never verified still needs a verification step (evidence, not claims, closes an AC).
-    const unverified = Object.values(g.state.tasks).filter((t) => t.status === 'done_unverified' && !g.state.blockers?.[t.id]);
+    const unverified = Object.values(g.state.tasks).filter((t) => t.status === 'done_unverified' && !g.state.blockers?.[t.id] && !othersTask(t));
     const items = [
       ...ready.map((t) => `${t.id} ${String(t.title).slice(0, 80)}`),
       ...unverified.map((t) => `verify ${t.id} ${String(t.title).slice(0, 60)}`),
@@ -3382,10 +3407,10 @@ export async function evaluateMissionGate({ merged, projectRoot, payload = {}, o
     ];
     const advise = (text) => ({ ...merged, systemMessage: [merged.systemMessage, text].filter(Boolean).join('\n') });
     if (!items.length) {
-      const blocked = Object.keys(g.state.blockers || {});
-      if (!blocked.length) return merged;
+      const blocked = Object.keys(g.state.blockers || {}).filter((id) => !othersRef(id));
+      if (!blocked.length) return foreign.size && done.missing.length > missing.length ? advise(`[ukit-mission] ${done.missing.length - missing.length} open requirement(s) belong to another session of this project; they stay open there and are not enforced on this stop.`) : merged;
       await missionGateEmit(projectRoot, 'RECOVERY_BLOCKED', { missionId: mid, blockedTasks: blocked.length });
-      return advise(`[ukit-mission] BLOCKED: ${done.missing.length} requirement(s) unverified; remaining work is blocked (${blocked.slice(0, 3).join(', ')}) with no READY independent task. Stop released; report the blockers verbatim.`);
+      return advise(`[ukit-mission] BLOCKED: ${missing.length} requirement(s) unverified; remaining work is blocked (${blocked.slice(0, 3).join(', ')}) with no READY independent task. Stop released; report the blockers verbatim.`);
     }
 
     // Bounded: same unresolved state at most MISSION_GATE_MAX_SAME times, MISSION_GATE_MAX_BLOCKS per mission,
@@ -3396,7 +3421,7 @@ export async function evaluateMissionGate({ merged, projectRoot, payload = {}, o
     const same = sig === st.sig ? (st.same || 0) + 1 : 0;
     if (same >= MISSION_GATE_MAX_SAME || (st.blocks || 0) >= MISSION_GATE_MAX_BLOCKS) {
       await missionGateEmit(projectRoot, 'RECOVERY_BLOCKED', { missionId: mid, reason: 'no-progress' });
-      return advise(`[ukit-mission] stop released: no mission progress since the last continuation (${items.length} item(s) still open). Not approval; ${done.missing.length} requirement(s) remain unverified.`);
+      return advise(`[ukit-mission] stop released: no mission progress since the last continuation (${items.length} item(s) still open). Not approval; ${missing.length} requirement(s) remain unverified.`);
     }
     try { store.writeJsonAtomicFile(gateFile, { blocks: (st.blocks || 0) + 1, sig, same, ts: now }); } catch { /* counter is best-effort */ }
     await missionGateEmit(projectRoot, 'MISSION_CONTINUED', { missionId: mid, ready: ready.length, unverified: unverified.length, drift: drift.length });
@@ -3404,7 +3429,7 @@ export async function evaluateMissionGate({ merged, projectRoot, payload = {}, o
     return {
       ...merged,
       decision: 'block',
-      reason: `UKit mission continuity: ${done.missing.length} requirement(s) (${done.missing.slice(0, 3).join(', ')}) lack verified acceptance evidence. Next: ${named}${items.length > 3 ? ` (+${items.length - 3} more)` : ''}. Continue the mission, or state BLOCKED with the reason; todo-completed or planned work is not verification.`,
+      reason: `UKit mission continuity: ${missing.length} requirement(s) (${missing.slice(0, 3).join(', ')}) lack verified acceptance evidence. Next: ${named}${items.length > 3 ? ` (+${items.length - 3} more)` : ''}. Continue the mission, or state BLOCKED with the reason; todo-completed or planned work is not verification.`,
       policyOwner: 'mission-gate',
       policies: [...(merged.policies || []), 'mission-gate'],
     };
