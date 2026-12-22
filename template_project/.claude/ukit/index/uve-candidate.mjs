@@ -32,7 +32,7 @@ const FIXTURE_RE = /(?:^|\/)(?:__fixtures__|fixtures|testdata|__snapshots__)\//;
 const REQUIREMENTS_RE = /(?:^|\/)requirements[^/]*\.txt$/;
 const GENERATED_RE = /(?:^|\/)(?:generated|__generated__|gen)\/|\.(?:generated|gen|pb)\.[a-z]+$|(?:_pb2|_pb2_grpc)\.py$/;
 // Runtime state UKit itself writes while verifying: outputs, never inputs of the candidate.
-const OUTPUT_RE = /^(?:\.ukit\/|\.cache\/|node_modules\/|coverage\/|\.git\/)/;
+const OUTPUT_RE = /^(?:\.ukit\/|\.cache\/|node_modules\/|coverage\/|\.git\/)|(?:^|\/)target\/(?:debug|release|doc|tmp|CACHEDIR\.TAG|\.rustc_info\.json)/;
 const SECRET_RE = /(?:TOKEN|SECRET|PASS(?:WORD|WD)?|KEY|CREDENTIAL|AUTH|COOKIE|DSN|_URL$|CONNECTION)/i;
 const ENV_CONTRACT = ['CI', 'NODE_ENV', 'NODE_OPTIONS', 'TZ', 'LANG', 'LC_ALL', 'PYTHONPATH', 'PYTHONHASHSEED', 'RUSTFLAGS'];
 
@@ -117,7 +117,7 @@ export function candidateManifest(root, { runner = null, envNames = [], extraInp
       ...(isRepo && commit ? {} : { files: Object.fromEntries(files.map((f) => [f, hashInput(root, f)])) }),
     },
     inputs: pick((f) => MANIFEST_NAMES.has(base(f)) || REQUIREMENTS_RE.test(f)),
-    discovery: { config: pick((f) => DISCOVERY_RE.test(f)), fixtures: sha(canonical(pick((f) => FIXTURE_RE.test(f)))), fixtureFiles: files.filter((f) => FIXTURE_RE.test(f)).length },
+    discovery: { config: pick((f) => DISCOVERY_RE.test(f)), fixtures: sha(canonical(pick((f) => FIXTURE_RE.test(f)))), fixtureFiles: files.filter((f) => FIXTURE_RE.test(f)).length, fixtureRoots: [...new Set(files.filter((f) => FIXTURE_RE.test(f)).map((f) => f.match(/^.*?(?:^|\/)(?:__fixtures__|fixtures|testdata|__snapshots__)(?=\/)/)[0]))].sort() },
     generated,
     toolchain: toolchainOf(root, runner),
     env: envContract(envNames, env),

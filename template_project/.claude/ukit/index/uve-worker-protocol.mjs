@@ -52,7 +52,7 @@ export function negotiateProtocol(offered = [1], supported = SUPPORTED_PROTOCOLS
 const strings = (v) => Array.isArray(v) && v.every((x) => typeof x === 'string' && x);
 // Declared action inputs (all optional): files, fixtures and expectedOutputs are path lists, runtime is a plain object.
 function inputErrors(inputs) {
-  const errors = ['files', 'fixtures', 'expectedOutputs'].filter((k) => inputs[k] != null && !strings(inputs[k])).map((k) => `inputs.${k} must be a list of paths`);
+  const errors = ['files', 'fixtures', 'selectors', 'expectedOutputs'].filter((k) => inputs[k] != null && !strings(inputs[k])).map((k) => `inputs.${k} must be a list of paths`);
   if (inputs.runtime != null && (typeof inputs.runtime !== 'object' || Array.isArray(inputs.runtime))) errors.push('inputs.runtime must be an object');
   return errors;
 }
@@ -132,7 +132,7 @@ export function readFrames(text, req) {
     let f; try { f = JSON.parse(line); } catch { rejected.push({ line: i + 1, reason: 'malformed JSON' }); return; }
     if (!f || typeof f !== 'object' || Array.isArray(f) || f.protocol !== PROTOCOL_VERSION) { rejected.push({ line: i + 1, reason: 'not a v1 frame' }); return; }
     for (const k of RECEIPT_FIELDS) if (f[k] !== req[k]) { rejected.push({ line: i + 1, reason: `${k} mismatch` }); return; }
-    if (f.type !== 'chunk' && f.type !== 'final' && f.type !== 'progress') { rejected.push({ line: i + 1, reason: `unknown frame type ${JSON.stringify(f.type)}` }); return; }
+    if (f.type !== 'chunk' && f.type !== 'final' && f.type !== 'progress' && f.type !== 'cancel-ack') { rejected.push({ line: i + 1, reason: `unknown frame type ${JSON.stringify(f.type)}` }); return; }
     frames.push(f);
   });
   return { frames, rejected, truncatedTail };
@@ -210,14 +210,31 @@ export function streamResponse(req, file, onResults, { blockBytes = 64 * 1024 } 
   return { ...base, status: fin.status, executed: fin.executed, resultCount: count, peakBufferedBytes: peak, ...(fin.error ? { error: String(fin.error) } : {}), ...(rejected.length ? { rejectedFrames: rejected } : {}) };
 }
 
-// The batch runner's side of the protocol: turn one finished framework batch into a request + control frames and return the
-// VALIDATED response. The frames go to `file` (kept beside the batch log), results stream back from it, and the scope is
-// the batch's own files: a silent file or an unknown outcome is never `ok`.
-export function batchReceipt({ framework, files, result, file, projectId = 'local', snapshotId, candidateId, actionId, timeoutMs, inputs = {} }) {
-  const req = makeRequest({ adapter: framework, tests: files, projectId, snapshotId, candidateId, timeoutMs, inputs, ...(actionId ? { actionId } : {}) });
+// The batch runner's side of the protocol. The request is built and stored (request.json) BEFORE the framework is spawned: it
+// names the snapshot and candidate, the test files, the declared input files, fixtures and runtime, and the outputs the action must leave.
+export function batchRequest({ framework, files, file, projectId = 'local', snapshotId, candidateId, actionId, timeoutMs, inputs = {} }) {
+  // A project with thousands of inputs would outgrow one message: the request then points at the run's candidate manifest.
+  const list = inputs.files ?? [];
+  const named = JSON.stringify(list).length <= MAX_MESSAGE_BYTES / 4 ? inputs : { ...inputs, files: [], filesRef: { manifest: 'candidate.json', count: list.length, sha256: crypto.createHash('sha256').update(list.join('\0')).digest('hex') } };
+  const req = makeRequest({ adapter: framework, tests: files, projectId, snapshotId, candidateId, timeoutMs, inputs: named, ...(actionId ? { actionId } : {}) });
+  fs.writeFileSync(file, `${JSON.stringify(req, null, 2)}\n`);
+  return req;
+}
+
+// Turn the finished framework batch into control frames and return the VALIDATED response. The frames go to `file` (kept beside
+// the batch log), results stream back from it, and the scope is the batch's own files: a silent file or an unknown outcome is
+// never `ok`. `outputDir` resolves the request's expected outputs. `overheadMs` is what the protocol itself cost.
+export function batchReceipt({ req, result, file, outputDir = null }) {
+  const t0 = performance.now();
+  const files = req.tests;
   const base = receiptBase(req);
   const v = validateRequest(req);
-  const receipt = (res) => ({ ...base, projectId: req.projectId, adapter: framework, status: res.status, resultCount: res.resultCount ?? 0, ...(res.error ? { error: res.error } : {}), ...(res.incomplete ? { incomplete: true } : {}), ...(res.unrepresentable ? { unrepresentable: true } : {}) });
+  const receipt = (res) => ({ ...base, projectId: req.projectId, adapter: req.adapter, status: res.status, resultCount: res.resultCount ?? 0, ...(res.error ? { error: res.error } : {}), ...(res.incomplete ? { incomplete: true } : {}), ...(res.unrepresentable ? { unrepresentable: true } : {}), ...(res.acks ? { acks: res.acks, resourcesReleasable: res.acks.includes('tree-cleaned') } : {}), overheadMs: Math.round((performance.now() - t0) * 100) / 100 });
+  if (result.cancelled) {
+    const acks = result.acks ?? [];
+    try { fs.writeFileSync(file, acks.map((ack) => encodeFrame({ ...base, type: 'cancel-ack', ack })).join('')); } catch { /* the receipt below still says cancelled */ }
+    return receipt({ status: 'cancelled', error: result.error, acks });
+  }
   // Too large for the protocol's bounds (or not expressible in it): the framework report stays the authority, and the receipt says so.
   if (!v.ok) return receipt({ status: 'infra-failure', unrepresentable: true, error: `invalid request: ${v.errors.join('; ')}` });
   if (result.timedOut) return receipt({ status: 'timeout', error: result.error });
@@ -231,7 +248,9 @@ export function batchReceipt({ framework, files, result, file, projectId = 'loca
     for (const c of chunks) fs.writeSync(fd, encodeFrame(c));
     fs.writeSync(fd, encodeFrame({ ...base, type: 'final', status: failing ? 'test-failure' : 'ok', chunks: chunks.length, executed: files.filter((f) => !silent.has(f)) }));
   } catch (e) { return receipt({ status: 'infra-failure', unrepresentable: true, error: e.message }); } finally { fs.closeSync(fd); }
-  return receipt(streamResponse(req, file, () => {}));
+  const res = streamResponse(req, file, () => {});
+  const absent = outputDir && res.status === 'ok' ? (req.inputs.expectedOutputs ?? []).filter((f) => !fs.existsSync(path.join(outputDir, f))) : [];
+  return receipt(absent.length ? { status: 'infra-failure', error: `expected outputs missing: ${absent.join(', ')}` } : res);
 }
 
 // ------------------------------------------------------------------ execution
@@ -285,7 +304,7 @@ export function processTreeGone(pid, { kill = process.kill.bind(process), platfo
   if (platform === 'win32') { try { kill(pid, 0); return false; } catch (e) { return e.code === 'ESRCH'; } }
   try { kill(-pid, 0); return false; } catch (e) { return e.code === 'ESRCH'; }
 }
-async function confirmGone(pid, isGone, { tries = 40, delayMs = 50 } = {}) {
+export async function confirmGone(pid, isGone, { tries = 40, delayMs = 50 } = {}) {
   for (let i = 0; i < tries; i += 1) { if (isGone(pid)) return true; await new Promise((r) => setTimeout(r, delayMs)); }
   return false;
 }
