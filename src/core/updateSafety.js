@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { spawnSync as defaultSpawnSync } from 'node:child_process';
 import { readInstallMetadata } from './metadata.js';
+import { readJournal, rewindJournalPrunes } from './installJournal.js';
 import { spawnNpm } from './npmCommand.js';
 import { writeFileAtomic } from './fileOps.js';
 
@@ -124,7 +125,10 @@ export async function createUpdateSnapshot({ projectRoot, previousGlobalVersion 
     await fs.writeFile(dest, content);
     files.push({ rel, existed: true, sha256: sha256(content), mode: stat.mode & 0o777 });
   }
-  const manifest = { version: 1, createdAt: new Date(now).toISOString(), previousGlobalVersion, files };
+  // Paths an earlier interrupted run already deleted: they stay deleted-once even if this update is rolled back.
+  const journal = await readJournal(path.join(projectRoot, INSTALL_META_REL));
+  const prunedBefore = (Array.isArray(journal?.pruned) ? journal.pruned : []).filter((e) => e?.done && typeof e.p === 'string').map((e) => e.p);
+  const manifest = { version: 1, createdAt: new Date(now).toISOString(), previousGlobalVersion, files, prunedBefore };
   await fs.writeFile(path.join(dir, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
   await pruneSnapshots(path.join(projectRoot, SNAPSHOT_REL_DIR));
   return { dir, manifest };
@@ -181,6 +185,8 @@ export async function restoreUpdateSnapshot({ projectRoot, snapshotDir }) {
   } catch {
     // ledger itself was restored above; nothing more to reconcile
   }
+
+  await rewindJournalPrunes(path.join(projectRoot, INSTALL_META_REL), manifest.prunedBefore ?? []);
 
   const mismatches = [];
   for (const file of manifest.files) {

@@ -10,9 +10,12 @@ import {
   removeLinkOrDir,
   removeLinkOnly,
   resolveProjectRelativePath,
+  writeFileAtomic,
 } from './fileOps.js';
 import { readInstallMetadata } from './metadata.js';
 import { cleanupOmpProjectConfig } from './ompProjectConfig.js';
+import { ownerSettingsRemainder } from './diffPlan.js';
+import { GATEWAY_RESILIENCE_ENV_DEFAULTS } from './gatewayResilienceEnv.js';
 import { removeGitignoreBlock } from './ensureGitignore.js';
 import { PROJECT_IMPORTANT_FILENAME } from './projectImportant.js';
 
@@ -556,6 +559,32 @@ export async function uninstallUkit({ projectRoot, dryRun = false }) {
     }
   }
 
+  // .claude/settings.json is user-shared too: take out UKit's hooks and defaults, keep the owner's. An edit made after
+  // the last install lands in preservedOwnerEdited; it gets the same treatment, or its hooks would call deleted scripts.
+  const settingsAbs = path.join(projectRoot, '.claude', 'settings.json');
+  let settingsRewrite = null;
+  const settingsIdx = regularPaths.findIndex((p) => p.abs === settingsAbs);
+  const settingsEdited = preservedOwnerEdited.indexOf(settingsAbs);
+  if (settingsIdx !== -1 || settingsEdited !== -1) {
+    const isFile = await fs.lstat(settingsAbs).then((st) => st.isFile(), () => false);
+    const currentText = isFile ? await fs.readFile(settingsAbs, 'utf8').catch(() => null) : null;
+    const template = await fs.readFile(path.join(PACKAGE_ROOT, 'template_project', '.claude', 'settings.json'), 'utf8').catch(() => null);
+    if (currentText !== null) {
+      const text = ownerSettingsRemainder(currentText, template, {
+        gatewayDefaults: GATEWAY_RESILIENCE_ENV_DEFAULTS,
+        shippedDefaults: installData.settingsShippedDefaults ?? null,
+      });
+      if (text === null && settingsEdited !== -1) {
+        preservedOwnerEdited.splice(settingsEdited, 1);
+        regularPaths.push({ abs: settingsAbs, recursive: false });
+      } else if (text !== null) {
+        if (settingsIdx !== -1) regularPaths.splice(settingsIdx, 1);
+        if (settingsEdited === -1) preservedOwnerEdited.push(settingsAbs);
+        if (text !== currentText) settingsRewrite = text;
+      }
+    }
+  }
+
   const allEntries = [
     ...regularPaths.map(({ abs, recursive }) => ({ abs, useLink: false, recursive })),
     ...linkPaths.map((abs) => ({ abs, useLink: true, recursive: false })),
@@ -625,6 +654,11 @@ export async function uninstallUkit({ projectRoot, dryRun = false }) {
     console.warn('[UKit] Refusing to rewrite .omp/config.yml: a parent directory is a symlink.');
   } else if (ompConfigRewrite !== null) {
     await fs.writeFile(ompConfigAbs, ompConfigRewrite, 'utf8');
+  }
+  if (settingsRewrite !== null && await hasSymlinkedParent(projectRoot, settingsAbs)) {
+    console.warn('[UKit] Refusing to rewrite .claude/settings.json: a parent directory is a symlink.');
+  } else if (settingsRewrite !== null) {
+    await writeFileAtomic(settingsAbs, settingsRewrite);
   }
 
   // Remove all paths in parallel. Tracked file entries use removeFileOrLinkOnly:

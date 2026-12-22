@@ -433,7 +433,8 @@
     "r418": "test:tests/trace/b48/l5-owner-roles.test.js#V5-15:068 eligibility: the faster option a helper proposes is judged a",
     "r419": "test:tests/trace/b48/l5-owner-roles.test.js#V5-15:099 narrow change: the helper points at the existing code, the o",
     "r420": "test:tests/trace/b48/l5-owner-roles.test.js#V5-15:160 deterministic scoped operation: a helper proposes the anchor",
-    "r421": "test:tests/trace/b48/l5-owner-roles.test.js#V5-15:190 developer and release verification: a helper verdict opens n"
+    "r421": "test:tests/trace/b48/l5-owner-roles.test.js#V5-15:190 developer and release verification: a helper verdict opens n",
+    "r422": "test:tests/trace/b48/l5-update-retire.test.js#V5-15:252 V5-13:251 confirm project and master binding behaves correctly after t"
   },
   "requirements": [
     {"id":"001","textSha":"98cfcc0c070ff49d","status":"partial","evidence":["r240"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -687,7 +688,7 @@
     {"id":"249","textSha":"ba5ab8b1d8395db0","status":"done","evidence":["r265","r273","r270"],"gap":""},
     {"id":"250","textSha":"878a7c1ac0031cbe","status":"partial","evidence":["r360","r357"],"gap":"Strict re-audit (b48) reopened: b41/lane3-recorded-observations-b.test.js:379: missing/pass:false record and prerequisite are test literals; shipped code drives only the later positive control."},
     {"id":"251","textSha":"3373bddfd53f8291","status":"done","evidence":["r253","r254","r255","r248"],"gap":""},
-    {"id":"252","textSha":"a13b942f91d6905c","status":"partial","evidence":[],"gap":"no installed-host or packaged-entry run: 'When applicable, confirm project and master binding behaves correctly after the supported update or resume path.'"},
+    {"id":"252","textSha":"a13b942f91d6905c","status":"done","evidence":["r422"],"gap":""},
     {"id":"253","textSha":"0bc24cf2544c2fa9","status":"partial","evidence":[],"gap":"no installed-host or packaged-entry run: 'Capture actual candidate, host or environment, inputs, and terminal result when they affect exact source and requirement boundaries for actual work.'"},
     {"id":"254","textSha":"5376d0e187f42195","status":"partial","evidence":[],"gap":"no installed-host or packaged-entry run: 'Verify authorized checkout, admitted master, and ownership uses the actual accepted master revision and compatible source or artifact scope where relevant.'"},
     {"id":"255","textSha":"ab356270c9347173","status":"partial","evidence":[],"gap":"no test body demonstrating this behaviour: 'Confirm affected dependents are verified before accepting exact source and requirement boundaries for actual work on the integrated result.'"},
