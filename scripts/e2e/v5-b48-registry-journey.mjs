@@ -4,7 +4,7 @@
 // with its own prefix, HOME, CODEX_HOME and npm cache and a PATH that holds only node, npm, git and base system tools
 // (no compiler, no Rust). Modes: "live-registry" (public npmjs), "live-cli" (installed CLI), "controlled" (a condition
 // set up by this harness). Nothing is published.
-// Usage: node scripts/e2e/v5-b48-registry-journey.mjs --out <json> [--only state,fresh,native,update,claims,candidate] [--keep]
+// Usage: node scripts/e2e/v5-b48-registry-journey.mjs --out <json> [--only state,fresh,native,update,claims,candidate,cost] [--keep]
 import { spawnSync, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -15,7 +15,7 @@ import { PKG, META, sha256, sriOf, readJson, readText, exists, walk, mkWorld, en
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const argv = process.argv.slice(2); const opt = (n, d = null) => { const i = argv.indexOf(n); return i < 0 ? d : argv[i + 1]; };
-const ONLY = (opt('--only') || 'state,fresh,native,update,claims,candidate').split(','); const OUT = opt('--out');
+const ONLY = (opt('--only') || 'state,fresh,native,update,claims,candidate,cost').split(','); const OUT = opt('--out');
 const FROM = '5.2.81'; const TARGET = '5.2.83';
 const BASE = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'rj-')));
 const rec = { kind: 'ukit-v5-b48-registry-journey', startedAt: new Date().toISOString(), scenarios: {} };
@@ -50,7 +50,15 @@ function state() {
   const tag = execFileSync('git', ['rev-parse', `v${TARGET}^{commit}`], { cwd: REPO, encoding: 'utf8' }).trim(); const src = path.join(BASE, 'tag'); fs.mkdirSync(src);
   execFileSync('/bin/sh', ['-c', `git archive ${tag} | tar -x -C "${src}"`], { cwd: REPO }); const a = files(P.dir); const b = files(src);
   o.provenance = { tag: `v${TARGET}`, commit: tag, tarballFiles: Object.keys(a).length, differentFromTag: Object.keys(a).filter((f) => a[f] !== b[f]) };
+  // The package file of every supported target, read from the published tarball: header kind, digest and executable bit.
+  const man = readJson(path.join(P.dir, 'prebuilds/manifest.json')); o.targets = Object.fromEntries(Object.keys(man.targets).map((k) => { const f = path.join(P.dir, 'prebuilds', k, k.startsWith('win32') ? 'ukit-native.exe' : 'ukit-native'); if (!exists(f)) return [k, { present: false }]; const x = fs.readFileSync(f); return [k, { file: path.relative(P.dir, f), kind: kindOf(x), bytes: x.length, digestMatchesManifest: sha256(x) === man.targets[k].sha256, executable: Boolean(fs.statSync(f).mode & 0o111) }]; }));
   return o;
+}
+function kindOf(b) {
+  if (b.readUInt32LE(0) === 0xfeedfacf) return `Mach-O ${{ 0x0100000c: 'arm64', 0x01000007: 'x86_64' }[b.readUInt32LE(4)]}`;
+  if (b.subarray(0, 4).equals(Buffer.from([0x7f, 0x45, 0x4c, 0x46]))) return `ELF ${{ 62: 'x86_64', 183: 'aarch64' }[b.readUInt16LE(18)]}`;
+  if (b.subarray(0, 2).toString() === 'MZ') return `PE ${{ 0x8664: 'x86_64', 0xaa64: 'arm64' }[b.readUInt16LE(b.readUInt32LE(0x3c) + 4)]}`;
+  return 'unknown';
 }
 function fresh() {
   const w = world('fresh'); const P = publishedPkg(); const o = { path: 'node, npm, git and base system tools only' };
@@ -99,7 +107,9 @@ function candidate() {
   const w = world('cand'); const pk = run(w, 'npm', ['pack', src, '--json', '--ignore-scripts', '--pack-destination', w.root]); const v = readJson(path.join(src, 'package.json')).version; const f = path.join(w.root, `ngockhoale-ukit-${v}.tgz`); const buf = fs.readFileSync(f);
   o.packed = { commit, version: v, exit: pk.exit, sri: sriOf(buf), bytes: buf.length }; rec.candidate = o.packed;
   const w2 = world('cand-reg'); o.fromRegistry = ob(npmI(w2, `${PKG}@${v}`)); o.fromRegistry.code = (/\bE(TARGET|404)\b/.exec(o.fromRegistry.out) || [])[0] ?? null; o.installedFromRegistry = globalVersion(w2);
-  o.fromTarball = ob(npmI(w, f)); o.version = ob(run(w, 'ukit', ['--version'])); const p = mkProject(w, 'app'); o.projectInstall = ob(run(w, 'ukit', ['install'], { cwd: p })); o.doctor = run(w, 'ukit', ['doctor'], { cwd: p }).exit; CAND = { w, p, v }; return o;
+  o.fromTarball = ob(npmI(w, f)); o.version = ob(run(w, 'ukit', ['--version'])); const p = mkProject(w, 'app'); o.projectInstall = ob(run(w, 'ukit', ['install'], { cwd: p })); o.doctor = run(w, 'ukit', ['doctor'], { cwd: p }).exit; CAND = { w, p, v };
+  const bin = path.join(p, '.claude/ukit/native/ukit-native'); const good = sha256(fs.readFileSync(bin)); fs.appendFileSync(bin, 'x'); const doc = run(w, 'ukit', ['doctor'], { cwd: p }); o.damaged = { doctor: { command: doc.command, mode: doc.mode, exit: doc.exit, line: (doc.raw.match(/^.*Native binary.*$/m) || [])[0] ?? null }, repair: ob(run(w, 'ukit', ['install'], { cwd: p })), repaired: sha256(fs.readFileSync(bin)) === good, doctorAfter: run(w, 'ukit', ['doctor'], { cwd: p }).exit };
+  return o;
 }
 function claims() {
   if (!CAND) rec.scenarios.candidate = candidate(); const { w, v } = CAND; const o = {};
@@ -121,7 +131,22 @@ function claims() {
   o.servedReconcile = { ...ob(m(q, ['plan', 'reconcile', '--version', TARGET], {}, 6000)), mode: 'live-registry' }; o.servedDecision = ob(m(q, ['plan', 'reconcile', '--version', TARGET, '--registry-version', TARGET], {}, 6000)); return o;
 }
 
-const FNS = { state, fresh, native, update, candidate, claims }; let code = 0;
+// The same operations timed on the published version and on the candidate, alternating; the registry question is also timed alone.
+function cost() {
+  if (!FW) rec.scenarios.fresh = fresh(); if (!CAND) rec.scenarios.candidate = candidate(); const N = 6; const o = { samples: N, order: 'alternating' }; const sides = { published: FW.w, candidate: CAND.w }; const P = {};
+  const mis = (k, args) => run(sides[k], 'ukit', ['mission', '--session', 's1', ...args], { cwd: P[k], mode: 'live-registry', n: 3000 });
+  for (const k of Object.keys(sides)) { const p = P[k] = mkProject(sides[k], 'cost'); fs.writeFileSync(path.join(p, 'package.json'), JSON.stringify({ name: PKG, version: TARGET })); run(sides[k], 'ukit', ['install'], { cwd: p }); mis(k, ['capture', `Publish ${PKG}@${TARGET} to npm.`]); fs.writeFileSync(path.join(p, 'plan.json'), JSON.stringify({ objective: 'ship', milestones: [{ id: 'M1', title: 'publish' }] })); mis(k, ['plan', 'set', 'plan.json']); mis(k, ['plan', 'intent', 'pub1', `npm publish ${PKG}@${TARGET}`, `${PKG}@${TARGET}`]); }
+  const ops = { reconcile: (k) => mis(k, ['plan', 'reconcile', '--version', TARGET]), closeCheck: (k) => mis(k, ['close-check']), showPlan: (k) => mis(k, ['plan', 'show']), repeatedInstall: (k) => run(sides[k], 'ukit', ['install'], { cwd: P[k] }) };
+  for (const [name, f] of Object.entries(ops)) { const t = { published: [], candidate: [] }; const exits = { published: [], candidate: [] }; const last = {}; for (let i = 0; i < N; i += 1) for (const k of i % 2 ? ['candidate', 'published'] : ['published', 'candidate']) { const r = f(k); t[k].push(r.ms); exits[k].push(r.exit); last[k] = cap(r.out, 1200); } o[name] = { published: { ...stats(t.published), exits: [...new Set(exits.published)] }, candidate: { ...stats(t.candidate), exits: [...new Set(exits.candidate)] }, ...(name === 'reconcile' || name === 'closeCheck' ? { answers: last } : {}) }; }
+  const first = []; for (let i = 0; i < N; i += 1) { const p = mkProject(CAND.w, `first${i}`); first.push(run(CAND.w, 'ukit', ['install'], { cwd: p }).ms); } o.firstInstall = stats(first);
+  const ask = []; for (let i = 0; i < N; i += 1) ask.push(run(CAND.w, 'npm', ['view', `${PKG}@${TARGET}`, 'version'], { mode: 'live-registry' }).ms); o.registryQuestion = { command: `npm view ${PKG}@${TARGET} version`, ...stats(ask) };
+  const probe = "const m=await import(process.argv[1]+'/src/native/prebuilds.js');const fs=await import('node:fs');const a=[];for(let i=0;i<6;i++){fs.rmSync(process.argv[2]+'/.claude/ukit/native',{recursive:true,force:true});for(const s of ['copy','again']){const t=performance.now();const r=await m.installNativePrebuild({packageRoot:process.argv[1],projectRoot:process.argv[2]});a.push([s,r.status,Math.round((performance.now()-t)*10)/10])}}console.log(JSON.stringify(a))";
+  const np = run(CAND.w, 'node', ['--input-type=module', '-e', probe, globalPkgDir(CAND.w), P.candidate]); const rows = JSON.parse(np.stdout); o.nativeStep = Object.fromEntries(['copy', 'again'].map((s) => [s, { ...stats(rows.filter((x) => x[0] === s).map((x) => x[2])), status: [...new Set(rows.filter((x) => x[0] === s).map((x) => x[1]))] }]));
+  o.packageBytes = { all: walk(globalPkgDir(CAND.w)).reduce((n, f) => n + fs.statSync(f).size, 0), prebuilds: walk(path.join(globalPkgDir(CAND.w), 'prebuilds')).reduce((n, f) => n + fs.statSync(f).size, 0) };
+  return o;
+}
+
+const FNS = { state, fresh, native, update, candidate, claims, cost }; let code = 0;
 try {
   rec.host = { platform: `${process.platform}-${process.arch}`, node: process.version, npm: String(spawnSync('npm', ['--version'], { encoding: 'utf8' }).stdout).trim(), registry: 'https://registry.npmjs.org/', load: os.loadavg()[0] }; rec.headCommit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: REPO, encoding: 'utf8' }).trim();
   for (const [n, f] of Object.entries(FNS)) if (ONLY.includes(n) || (n === 'fresh' && ONLY.includes('native'))) { if (rec.scenarios[n]) continue; say(n); try { rec.scenarios[n] = f(); } catch (e) { rec.scenarios[n] = { error: cap(e.stack, 900) }; code = 1; } }
