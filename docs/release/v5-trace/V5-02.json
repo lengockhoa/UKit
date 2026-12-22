@@ -612,7 +612,11 @@
     "r597": "test:tests/trace/b48/l3-lane-facts.test.js#V5-02:240",
     "r598": "test:tests/trace/b48/l3-workflow-impact.test.js#V5-02:132",
     "r599": "doc:docs/release/evidence/v5-b48-l3-workflow-impact.json",
-    "r600": "test:tests/trace/b48/l3-workflow-impact.test.js#V5-02:193"
+    "r600": "test:tests/trace/b48/l3-workflow-impact.test.js#V5-02:193",
+    "r601": "test:tests/trace/b48/l3-first-correction.test.js#V5-02:500",
+    "r602": "doc:docs/release/evidence/v5-b48-l3-playbook-rules.json",
+    "r603": "test:tests/trace/b48/l3-first-correction.test.js#V5-02:036",
+    "r604": "test:tests/trace/b48/l3-first-correction.test.js#V5-02:037"
   },
   "requirements": [
     {"id":"001","textSha":"77286c42d9c5b62e","status":"done","evidence":["r1","r2","r275","r273"],"gap":""},
@@ -650,8 +654,8 @@
     {"id":"033","textSha":"3d07f8a2b303b654","status":"done","evidence":["r265","r261"],"gap":""},
     {"id":"034","textSha":"8a33d9ed64867170","status":"done","evidence":["r463","r450","r451","r452"],"gap":""},
     {"id":"035","textSha":"ac555530df205e35","status":"done","evidence":["r464","r450","r451","r452"],"gap":""},
-    {"id":"036","textSha":"1717594c7b354bf1","status":"partial","evidence":[],"gap":"baseline: no recorded live baseline trace of an ordinary long request and an installed sol-review invocation"},
-    {"id":"037","textSha":"d3d7b8100609a745","status":"partial","evidence":[],"gap":"baseline: no recorded live baseline trace of an ordinary long request and an installed sol-review invocation"},
+    {"id":"036","textSha":"1717594c7b354bf1","status":"done","evidence":["r603","r602"],"gap":""},
+    {"id":"037","textSha":"d3d7b8100609a745","status":"done","evidence":["r604","r602"],"gap":""},
     {"id":"038","textSha":"489de2f047c2a336","status":"done","evidence":["r266","r261"],"gap":""},
     {"id":"039","textSha":"f650a3001bb3af72","status":"done","evidence":["r465","r450","r451","r452"],"gap":""},
     {"id":"040","textSha":"3de537380bd39a7d","status":"done","evidence":["r466","r450","r451","r452"],"gap":""},
@@ -1114,6 +1118,6 @@
     {"id":"497","textSha":"b700dd260704c180","status":"done","evidence":["r201"],"gap":""},
     {"id":"498","textSha":"50c93dbe703774a0","status":"done","evidence":["r256","r253"],"gap":""},
     {"id":"499","textSha":"260f2489cd3e8c56","status":"done","evidence":["r258","r253"],"gap":""},
-    {"id":"500","textSha":"970324fc7ae4987c","status":"partial","evidence":[],"gap":"report: no V5-02 Vietnamese final report with per-case current evidence exists"}
+    {"id":"500","textSha":"970324fc7ae4987c","status":"done","evidence":["r601","r602"],"gap":""}
   ]
 }

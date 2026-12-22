@@ -510,7 +510,9 @@
     "r495": "test:tests/trace/b48/l3-lane-facts.test.js#V5-05:070",
     "r496": "test:tests/trace/b48/l3-lane-facts.test.js#V5-05:224",
     "r497": "test:tests/trace/b48/l3-workflow-impact.test.js#V5-05:071",
-    "r498": "doc:docs/release/evidence/v5-b48-l3-workflow-impact.json"
+    "r498": "doc:docs/release/evidence/v5-b48-l3-workflow-impact.json",
+    "r499": "test:tests/trace/b48/l3-first-correction.test.js#V5-05:034",
+    "r500": "doc:docs/release/evidence/v5-b48-l3-playbook-rules.json"
   },
   "requirements": [
     {"id":"001","textSha":"8bd0e15888cd240b","status":"partial","evidence":["r268"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -546,7 +548,7 @@
     {"id":"031","textSha":"cf8cedf4d23c5fd9","status":"done","evidence":["r268","r317","r316"],"gap":""},
     {"id":"032","textSha":"e4f5cdbcba959038","status":"done","evidence":["r268","r302","r301"],"gap":""},
     {"id":"033","textSha":"3d07f8a2b303b654","status":"done","evidence":["r12"],"gap":""},
-    {"id":"034","textSha":"8a33d9ed64867170","status":"partial","evidence":["r268"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"recorded evidence (test run, capture, comparison or task-record entry) satisfying: Observe the working behavior of at least one normal supported caller before consolidation or migration.\""},
+    {"id":"034","textSha":"8a33d9ed64867170","status":"done","evidence":["r499","r500","r268"],"gap":""},
     {"id":"035","textSha":"ac555530df205e35","status":"partial","evidence":["r268","r270"],"gap":"Batch 24 kept partial — remaining gap: \"Permission: guardCommand/publishDecision enforce a matching release-grant for 'npm publish' only when the plan releaseGates name it (opt-in), and intendMutation (plan.mjs) never checks a grant; a global grant requirement would break ~66 existing test files and non-release effects have no permission \""},
     {"id":"036","textSha":"1717594c7b354bf1","status":"done","evidence":["r268","r304","r305","r306"],"gap":""},
     {"id":"037","textSha":"d3d7b8100609a745","status":"done","evidence":["r268","r307","r308","r306"],"gap":""},
