@@ -6,7 +6,7 @@
 // commands), "live-host" (a real `claude -p` session; needs provider variables in the environment, never read from disk).
 // Usage: node scripts/e2e/v5-b48-telemetry-journey.mjs --out <json> [--only trace,waits,...] [--keep]
 import { spawnSync } from 'node:child_process';
-import fs from 'node:fs';
+import fs from 'node:fs'; import zlib from 'node:zlib';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -104,7 +104,9 @@ function replay() {
   notice(p, S, 'bg-1', 'completed', 0); o.endsOnce = events(p, /job/); const base = n(); notice(p, S, 'bg-1', 'completed', 0); notice(p, S, 'bg-1', 'completed', 0); o.endsThrice = events(p, /job/); o.nonPromptEvents = [base, n()];
   o.conflicting = notice(p, S, 'bg-1', 'failed', 1); o.afterConflict = { events: events(p, /job/), jobs: mis(p, S, 'job', 'status') };
   // the same no-progress callback (nothing changed) three times
-  const calls = []; for (let i = 0; i < 3; i++) { calls.push({ stop: hook(p.w, p.dir, 'Stop', '', { session_id: S, stop_hook_active: false }).map((x) => [x.exit, x.decision]), view: view(p, S), events: n() }); } o.noProgress = calls;
+  // the host keeps every notice it delivers in its own transcript, which the Stop hook reads
+  const transcript = path.join(p.w.home, 'replay-transcript.jsonl'); fs.writeFileSync(transcript, `${JSON.stringify({ type: 'user', timestamp: new Date().toISOString(), message: { role: 'user', content: '<task-notification>\n<task-id>bg-1</task-id>\n<status>completed</status>\n<summary>Background command completed (exit code 0)</summary>\n</task-notification>' } })}\n`);
+  const calls = []; for (let i = 0; i < 3; i++) { calls.push({ stop: hook(p.w, p.dir, 'Stop', '', { session_id: S, transcript_path: transcript, stop_hook_active: false }).map((x) => [x.exit, x.decision, cap(x.out, 900)]), view: view(p, S), events: n() }); } o.noProgress = calls;
   o.typed = mis(p, S, 'verify', 'AC-1', 'test', 'npm test passed'); o.afterTyped = { detail: mis(p, S, 'detail', 'AC-1'), close: mis(p, S, 'close-check') };
   const run = () => mis(p, S, 'verify', 'all', 'test', 'node --test test/a.test.js', '--run', '--files', 'a.js,test/a.test.js');
   o.run = run(); o.accepted = { detail: mis(p, S, 'detail', 'AC-1'), close: mis(p, S, 'close-check'), events: events(p, /evidence|verify/) };
@@ -133,7 +135,7 @@ function privacy() {
   const roots = { logs: path.join(p.dir, '.ukit/storage/cache/hook-latency'), segments: path.join(p.dir, '.ukit/storage/observability'), mission: path.join(p.dir, '.ukit/storage/mission'), bundle: path.join(p.w.home, 'Documents/UKit Support') };
   const texts = Object.fromEntries(Object.entries(roots).map(([k, r]) => [k, walk(r).map(readText)])); texts.commands = [['telemetry', 'digest'], ['telemetry', 'digest', '--json'], ['telemetry', 'timeline', '--session', S, '--json'], ['telemetry', 'status', '--json'], ['telemetry', 'usage'], ['status']].map((a) => ukit(p.w, p.dir, a).out);
   o.scanned = Object.fromEntries(Object.entries(texts).map(([k, v]) => [k, { files: v.length, bytes: v.reduce((s, t) => s + t.length, 0), hits: Object.fromEntries(Object.entries(plant).map(([n, x]) => [n, v.filter((t) => t.includes(x)).length])) }]));
-  const sealed = o.segmentsAfter.filter((f) => f.endsWith('.jsonl') && f !== 'active.jsonl'); o.sealed = sealed.map((f) => ({ name: f, rows: jsonl(path.join(segs, f)).length })); o.redactionMarks = texts.mission.filter((t) => /REDACTED/.test(t)).length;
+  const sealed = o.segmentsAfter.filter((f) => f.endsWith('.zst')); o.sealed = sealed.map((f) => { const t = zlib.zstdDecompressSync(fs.readFileSync(path.join(segs, f))).toString('utf8'); return { name: f, bytes: t.length, rows: t.split('\n').filter(Boolean).length, hits: Object.fromEntries(Object.entries(plant).map(([n, x]) => [n, t.includes(x) ? 1 : 0])) }; }); o.redactionMarks = texts.mission.filter((t) => /REDACTED/.test(t)).length;
   o.useful = { failedRow: (() => { agent(p, S, 'tu-f', 'PreToolUse', 'x'); mis(p, S, 'dispatch', 'end', 'tu-f', 'failed'); ukit(p.w, p.dir, ['telemetry', 'collect']); ukit(p.w, p.dir, ['telemetry', 'export-support']); const t = walk(roots.bundle).map(readText).join('\n'); return { dispatchNamed: /dispatch:code-reviewer/.test(t), failed: /"outcome":"failed"|tool\.failed/.test(t) }; })() }; return o;
 }
 function sink() {

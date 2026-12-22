@@ -120,6 +120,14 @@ function pseudonymizeRecord(record, pseudo) {
   return out;
 }
 
+/** The goal a call belongs to leaves the project only as an opaque `ref`; the raw `goal_id` key stays default-denied. */
+function goalAsRef(record, pseudo) {
+  const goal = record?.payload?.goal_id;
+  if (typeof goal !== 'string') return record;
+  const { goal_id: _goal, ...payload } = record.payload;
+  return { ...record, payload: { ...payload, ref: pseudo(goal) } };
+}
+
 function recordRank(record) {
   const imp = IMPORTANCE_RANK[record.importance] ?? 1;
   const name = typeof record.semantic_name === 'string' ? record.semantic_name : '';
@@ -450,8 +458,13 @@ export async function projectSupport(snapshot = {}, options = {}) {
   const raw = await collectRecords(snap, coverage);
   coverage.records_in = raw.length;
 
+  // bundle-local pseudonyms (raw IDs never reach written bytes)
+  const salt = crypto.randomBytes(16).toString('hex');
+  const pseudo = pseudonymizer(salt);
+
   const kept = [];
-  for (const record of raw) {
+  for (const rawRecord of raw) {
+    const record = goalAsRef(rawRecord, pseudo);
     const valid = validateSemanticRecord(record);
     if (!valid.ok) {
       coverage.rejected_records += 1;
@@ -477,9 +490,6 @@ export async function projectSupport(snapshot = {}, options = {}) {
     kept.length = caps.maxRecords;
   }
 
-  // --- bundle-local pseudonyms (raw IDs never reach written bytes) ---
-  const salt = crypto.randomBytes(16).toString('hex');
-  const pseudo = pseudonymizer(salt);
   const projected = kept.map((r) => pseudonymizeRecord(r, pseudo));
   coverage.records_projected = projected.length;
 
