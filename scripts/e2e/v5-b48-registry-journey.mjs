@@ -26,7 +26,7 @@ const median = (a) => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)]; co
 // A consumer PATH: named tools only. /usr/bin and /bin are not on it, so cc, clang, make, cargo and rustc cannot be reached.
 const TOOLS = ['node', 'npm', 'npx', 'git', 'sh', 'bash', 'env', 'uname', 'tar', 'cat', 'ls', 'mkdir', 'rm', 'cp', 'mv', 'dirname', 'basename', 'sed', 'grep', 'ps', 'which', 'chmod', 'ln', 'readlink', 'head', 'tail', 'tr', 'cut', 'sort', 'wc', 'date', 'sleep', 'touch', 'find', 'xargs', 'awk', 'id', 'hostname'];
 const toolDir = path.join(BASE, 'tools'); fs.mkdirSync(toolDir);
-for (const t of TOOLS) { const p = String(spawnSync('/bin/sh', ['-c', `command -v ${t}`], { encoding: 'utf8' }).stdout).trim(); if (p.startsWith('/')) fs.symlinkSync(fs.realpathSync(p), path.join(toolDir, t)); }
+for (const t of TOOLS) { const p = String(spawnSync('/bin/sh', ['-c', `command -v ${t}`], { timeout: 120_000, encoding: 'utf8' }).stdout).trim(); if (p.startsWith('/')) fs.symlinkSync(fs.realpathSync(p), path.join(toolDir, t)); }
 const cenv = (w, extra = {}) => { const e = envFor(w, extra); e.PATH = [path.join(w.prefix, 'bin'), toolDir].join(path.delimiter); return e; };
 const world = (name) => { const w = mkWorld(BASE, name); w.cache = path.join(w.root, 'cache'); fs.mkdirSync(w.cache); return w; };
 const run = (w, cmd, args, { cwd = w.root, env = {}, mode = 'live-cli', n = 700 } = {}) => { const r = sh(cmd, args, { cwd, env: cenv(w, env), timeout: 600000 }); return { command: [cmd, ...args].join(' '), mode, exit: r.exit, ms: r.ms, out: cap(r.out, n), raw: r.out, stdout: r.stdout }; };
@@ -34,7 +34,7 @@ const ob = ({ raw, stdout, ...r }) => r;
 const npmI = (w, spec) => run(w, 'npm', ['install', '-g', spec, '--no-audit', '--no-fund'], { mode: 'live-registry' });
 const files = (dir, skip = /^node_modules\//) => Object.fromEntries(walk(dir).map((f) => path.relative(dir, f).split(path.sep).join('/')).filter((f) => !skip.test(f)).map((f) => [f, sha256(fs.readFileSync(path.join(dir, f)))]));
 const diff = (a, b) => [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((k) => a[k] !== b[k]).sort();
-const untar = (tgz, name) => { const d = path.join(BASE, name); fs.mkdirSync(d); execFileSync('tar', ['-xzf', tgz, '-C', d]); return path.join(d, 'package'); };
+const untar = (tgz, name) => { const d = path.join(BASE, name); fs.mkdirSync(d); execFileSync('tar', ['-xzf', tgz, '-C', d], { timeout: 120_000 }); return path.join(d, 'package'); };
 const pull = (w, v) => { const r = run(w, 'npm', ['pack', `${PKG}@${v}`, '--json', '--pack-destination', w.root], { mode: 'live-registry' }); const f = path.join(w.root, `ngockhoale-ukit-${v}.tgz`); return { r: { ...ob(r), out: cap(r.out, 60) }, file: f }; };
 let published;
 const publishedPkg = () => { if (!published) { const w = world('pull'); const p = pull(w, TARGET); const buf = fs.readFileSync(p.file); published = { pull: p.r, sri: sriOf(buf), bytes: buf.length, dir: untar(p.file, 'published') }; } return published; };
@@ -47,8 +47,8 @@ function state() {
   const dist = v(`${PKG}@${TARGET}`, 'dist', 'version', 'gitHead', '--json'); const j = JSON.parse(dist.stdout); o.served = { command: dist.command, mode: dist.mode, exit: dist.exit, version: j.version, integrity: j.dist.integrity, fileCount: j.dist.fileCount, gitHeadPublished: j.gitHead ?? null };
   const cand = readJson(path.join(REPO, 'package.json')).version; const miss = v(`${PKG}@${cand}`, 'version'); o.candidate = { version: cand, ...ob(miss), code: /\bE404\b/.exec(miss.raw)?.[0] ?? null };
   const P = publishedPkg(); o.tarball = { ...P.pull, sri: P.sri, bytes: P.bytes, equalsRegistry: P.sri === j.dist.integrity };
-  const tag = execFileSync('git', ['rev-parse', `v${TARGET}^{commit}`], { cwd: REPO, encoding: 'utf8' }).trim(); const src = path.join(BASE, 'tag'); fs.mkdirSync(src);
-  execFileSync('/bin/sh', ['-c', `git archive ${tag} | tar -x -C "${src}"`], { cwd: REPO }); const a = files(P.dir); const b = files(src);
+  const tag = execFileSync('git', ['rev-parse', `v${TARGET}^{commit}`], { timeout: 120_000, cwd: REPO, encoding: 'utf8' }).trim(); const src = path.join(BASE, 'tag'); fs.mkdirSync(src);
+  execFileSync('/bin/sh', ['-c', `git archive ${tag} | tar -x -C "${src}"`], { timeout: 120_000, cwd: REPO }); const a = files(P.dir); const b = files(src);
   o.provenance = { tag: `v${TARGET}`, commit: tag, tarballFiles: Object.keys(a).length, differentFromTag: Object.keys(a).filter((f) => a[f] !== b[f]) };
   // The package file of every supported target, read from the published tarball: header kind, digest and executable bit.
   const man = readJson(path.join(P.dir, 'prebuilds/manifest.json')); o.targets = Object.fromEntries(Object.keys(man.targets).map((k) => { const f = path.join(P.dir, 'prebuilds', k, k.startsWith('win32') ? 'ukit-native.exe' : 'ukit-native'); if (!exists(f)) return [k, { present: false }]; const x = fs.readFileSync(f); return [k, { file: path.relative(P.dir, f), kind: kindOf(x), bytes: x.length, digestMatchesManifest: sha256(x) === man.targets[k].sha256, executable: Boolean(fs.statSync(f).mode & 0o111) }]; }));
@@ -103,7 +103,7 @@ function update() {
 }
 let CAND;
 function candidate() {
-  const o = {}; const commit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: REPO, encoding: 'utf8' }).trim(); const src = path.join(BASE, 'cand-src'); fs.mkdirSync(src); execFileSync('/bin/sh', ['-c', `git archive HEAD | tar -x -C "${src}"`], { cwd: REPO });
+  const o = {}; const commit = execFileSync('git', ['rev-parse', 'HEAD'], { timeout: 120_000, cwd: REPO, encoding: 'utf8' }).trim(); const src = path.join(BASE, 'cand-src'); fs.mkdirSync(src); execFileSync('/bin/sh', ['-c', `git archive HEAD | tar -x -C "${src}"`], { timeout: 120_000, cwd: REPO });
   const w = world('cand'); const pk = run(w, 'npm', ['pack', src, '--json', '--ignore-scripts', '--pack-destination', w.root]); const v = readJson(path.join(src, 'package.json')).version; const f = path.join(w.root, `ngockhoale-ukit-${v}.tgz`); const buf = fs.readFileSync(f);
   o.packed = { commit, version: v, exit: pk.exit, sri: sriOf(buf), bytes: buf.length }; rec.candidate = o.packed;
   const w2 = world('cand-reg'); o.fromRegistry = ob(npmI(w2, `${PKG}@${v}`)); o.fromRegistry.code = (/\bE(TARGET|404)\b/.exec(o.fromRegistry.out) || [])[0] ?? null; o.installedFromRegistry = globalVersion(w2);
@@ -148,7 +148,7 @@ function cost() {
 
 const FNS = { state, fresh, native, update, candidate, claims, cost }; let code = 0;
 try {
-  rec.host = { platform: `${process.platform}-${process.arch}`, node: process.version, npm: String(spawnSync('npm', ['--version'], { encoding: 'utf8' }).stdout).trim(), registry: 'https://registry.npmjs.org/', load: os.loadavg()[0] }; rec.headCommit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: REPO, encoding: 'utf8' }).trim();
+  rec.host = { platform: `${process.platform}-${process.arch}`, node: process.version, npm: String(spawnSync('npm', ['--version'], { timeout: 120_000, encoding: 'utf8' }).stdout).trim(), registry: 'https://registry.npmjs.org/', load: os.loadavg()[0] }; rec.headCommit = execFileSync('git', ['rev-parse', 'HEAD'], { timeout: 120_000, cwd: REPO, encoding: 'utf8' }).trim();
   for (const [n, f] of Object.entries(FNS)) if (ONLY.includes(n) || (n === 'fresh' && ONLY.includes('native'))) { if (rec.scenarios[n]) continue; say(n); try { rec.scenarios[n] = f(); } catch (e) { rec.scenarios[n] = { error: cap(e.stack, 900) }; code = 1; } }
 } finally {
   rec.finishedAt = new Date().toISOString(); let text = JSON.stringify(rec, null, 1).split(BASE).join('<BASE>').split(REPO).join('<REPO>'); text = redactEvidence(`${text}\n`);

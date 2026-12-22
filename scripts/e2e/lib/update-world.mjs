@@ -30,7 +30,7 @@ export const useRegistry = (world, server) => { world.extra = { 'npm_config_@ngo
 
 export function sh(cmd, args, { cwd, env, input, timeout = 300000 } = {}) {
   const t0 = Date.now();
-  const r = spawnSync(cmd, args, { cwd, input, encoding: 'utf8', timeout, env, maxBuffer: 64 * 1024 * 1024 });
+  const r = spawnSync(cmd, args, { cwd, input, encoding: 'utf8', timeout: timeout, env, maxBuffer: 64 * 1024 * 1024 });
   return { exit: r.status ?? (r.error ? -1 : -2), signal: r.signal ?? null, stdout: r.stdout || '', out: `${r.stdout || ''}${r.stderr || ''}`, ms: Date.now() - t0 };
 }
 /** Async runner: the registry lives in this process, so a child talking to it must not block the event loop. */
@@ -51,7 +51,7 @@ export function startRegistry(tarballs, latest) {
   const log = [];
   const meta = tarballs.map((file) => {
     const buf = fs.readFileSync(file);
-    const manifest = JSON.parse(spawnSync('tar', ['-xzOf', file, 'package/package.json'], { encoding: 'utf8' }).stdout);
+    const manifest = JSON.parse(spawnSync('tar', ['-xzOf', file, 'package/package.json'], { timeout: 120_000, encoding: 'utf8' }).stdout);
     return { version: manifest.version, buf, manifest, integrity: sriOf(buf), shasum: crypto.createHash('sha1').update(buf).digest('hex') };
   });
   const server = http.createServer((req, res) => {

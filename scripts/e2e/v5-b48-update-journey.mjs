@@ -262,14 +262,14 @@ async function timing() {
 // ---------------------------------------------------------------- main
 const TGZ = {}; const REG = {}; const WORLDS = {}; let CAND; let CAND_TGZ;
 try {
-  const dirty = spawnSync('git', ['status', '--porcelain', '--', 'src', 'bin', 'template_project', 'package.json', 'prebuilds', 'scripts'], { cwd: REPO, encoding: 'utf8' }).stdout.trim();
-  const commit = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: REPO, encoding: 'utf8' }).stdout.trim();
+  const dirty = spawnSync('git', ['status', '--porcelain', '--', 'src', 'bin', 'template_project', 'package.json', 'prebuilds', 'scripts'], { timeout: 120_000, cwd: REPO, encoding: 'utf8' }).stdout.trim();
+  const commit = spawnSync('git', ['rev-parse', 'HEAD'], { timeout: 120_000, cwd: REPO, encoding: 'utf8' }).stdout.trim();
   const boot = mkWorld(BASE, 'boot'); const packs = path.join(BASE, 'packs'); fs.mkdirSync(packs);
   for (const v of [V4, OLD, LATEST]) {
     const r = sh('npm', ['pack', `${PKG}@${v}`, '--pack-destination', packs, '--silent'], { cwd: packs, env: envFor(boot) }); if (r.exit !== 0) throw new Error(`npm pack ${v}: ${cap(r.out, 300)}`);
     TGZ[v] = path.join(packs, `ngockhoale-ukit-${v}.tgz`);
   }
-  const src = path.join(BASE, 'src'); fs.mkdirSync(src); spawnSync('sh', ['-c', 'git archive HEAD | tar -x -C "$1"', 'sh', src], { cwd: REPO });
+  const src = path.join(BASE, 'src'); fs.mkdirSync(src); spawnSync('sh', ['-c', 'git archive HEAD | tar -x -C "$1"', 'sh', src], { timeout: 120_000, cwd: REPO });
   const pk = sh('npm', ['pack', '--pack-destination', packs, '--ignore-scripts', '--json'], { cwd: src, env: envFor(boot) }); const info = JSON.parse(pk.stdout)[0];
   CAND = info.version; CAND_TGZ = path.join(packs, `ngockhoale-ukit-${CAND}.tgz`);
   const view = (v) => { const r = sh('npm', ['view', `${PKG}@${v}`, 'dist.integrity'], { env: envFor(boot) }); return { version: v, integrity: sriOf(fs.readFileSync(TGZ[v])), registryIntegrity: r.stdout.trim() }; };

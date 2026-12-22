@@ -61,6 +61,7 @@ describe('no local inference runtime', () => {
       'scripts/measure-decision-gateway.mjs': 'maintainer measurement (not packaged)',
       'scripts/e2e/real-v3-upgrade.mjs': 'maintainer v3->v4 upgrade e2e: loopback-only (127.0.0.1) local registry (not packaged)',
       'scripts/e2e/v5-director-playbook-live.mjs': 'maintainer V5-05/06 installed observation: loopback-only (127.0.0.1) registry proxy serving the candidate tarball as latest, everything else proxied to registry.npmjs.org (not packaged)',
+      'scripts/e2e/lib/update-world.mjs': 'maintainer V5-11/17/19 journey world: loopback-only (127.0.0.1) registry stand-in for isolated HOME runs (not packaged)',
       'scripts/release/migration-check.mjs': 'maintainer predecessor->candidate migration check: loopback-only (127.0.0.1) local registry serving the candidate tarball (not packaged)',
       'scripts/release/migration-e2e.mjs': 'maintainer v3->v4 migration harness: loopback-only (127.0.0.1) local registry serving the packed checkout (not packaged)',
       'template_project/.claude/skills/canvas-design/scripts/fetch-fonts.mjs': 'skill asset: font download on explicit use',

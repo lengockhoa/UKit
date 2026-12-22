@@ -199,8 +199,8 @@ function live() {
 
 // ---------------------------------------------------------------- main
 try {
-  const commit = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: REPO, encoding: 'utf8' }).stdout.trim(); const boot = mkWorld(BASE, 'boot'); const packs = path.join(BASE, 'packs'); fs.mkdirSync(packs);
-  const src = path.join(BASE, 'src'); fs.mkdirSync(src); spawnSync('sh', ['-c', 'git archive HEAD | tar -x -C "$1"', 'sh', src], { cwd: REPO });
+  const commit = spawnSync('git', ['rev-parse', 'HEAD'], { timeout: 120_000, cwd: REPO, encoding: 'utf8' }).stdout.trim(); const boot = mkWorld(BASE, 'boot'); const packs = path.join(BASE, 'packs'); fs.mkdirSync(packs);
+  const src = path.join(BASE, 'src'); fs.mkdirSync(src); spawnSync('sh', ['-c', 'git archive HEAD | tar -x -C "$1"', 'sh', src], { timeout: 120_000, cwd: REPO });
   const info = JSON.parse(sh('npm', ['pack', '--pack-destination', packs, '--ignore-scripts', '--json'], { cwd: src, env: envFor(boot) }).stdout)[0]; TGZ.cand = path.join(packs, info.filename.replace('@', '').replace('/', '-'));
   const put = (name, tgz) => { const w = mkWorld(BASE, name); const r = sh('npm', ['install', '-g', tgz], { env: envFor(w) }); if (r.exit !== 0) throw new Error(`npm install ${name}: ${cap(r.out, 400)}`); return w; };
   CW = put('cand', TGZ.cand); const need = ONLY.some((k) => ['overhead', 'compat', 'diagnosis'].includes(k)); rec.predecessors = [];
