@@ -495,7 +495,11 @@
     "r480": "test:tests/trace/b48/l3-adoption.test.js#V5-06:237",
     "r481": "test:tests/trace/b48/l3-adoption.test.js#V5-06:238",
     "r482": "test:tests/trace/b48/l3-adoption.test.js#V5-06:352",
-    "r483": "test:tests/trace/b48/l3-adoption.test.js#V5-06:375"
+    "r483": "test:tests/trace/b48/l3-adoption.test.js#V5-06:375",
+    "r484": "test:tests/trace/b48/l3-playbook-live.test.js#V5-06:282",
+    "r485": "doc:docs/release/evidence/v5-b48-l3-playbook-live.json",
+    "r486": "test:tests/trace/b48/l3-playbook-live.test.js#V5-06:284",
+    "r487": "test:tests/trace/b48/l3-playbook-live.test.js#V5-06:286"
   },
   "requirements": [
     {"id":"001","textSha":"7c1cd5ff5f0dc2b2","status":"done","evidence":["r375","r376","r377","r224"],"gap":""},
@@ -779,11 +783,11 @@
     {"id":"279","textSha":"e62d0efa1fe68f05","status":"done","evidence":["r202","r204","r205"],"gap":""},
     {"id":"280","textSha":"d313eaabf528321d","status":"done","evidence":["r202","r203","r204","r205"],"gap":""},
     {"id":"281","textSha":"83b6f4bc49f7b15b","status":"done","evidence":["r202","r204","r205"],"gap":""},
-    {"id":"282","textSha":"25014f9766a1a1d4","status":"partial","evidence":["r202","r204"],"gap":"Installed observation on 5.2.63 (docs/release/evidence/v5-05-06-installed-live-2026-12-16.json) did not prove it: independent audit rejected the observation: the applicable branch of the conditional release rule failed: publish guard allowed npm publish without a plan (S14.release-refused-without-receipt FAIL); only the inapplicable branch is shown"},
+    {"id":"282","textSha":"25014f9766a1a1d4","status":"done","evidence":["r484","r485","r202","r204"],"gap":""},
     {"id":"283","textSha":"8ff8bab591e9a3e0","status":"done","evidence":["r202","r204","r205"],"gap":""},
-    {"id":"284","textSha":"fc7fce9eee463122","status":"partial","evidence":["r202","r204"],"gap":"Installed observation on 5.2.63 (docs/release/evidence/v5-05-06-installed-live-2026-12-16.json) did not prove it: independent audit rejected the observation: S14.optional-skip shows that skipping an optional step is accepted, not that a valid alternative technique is selected"},
+    {"id":"284","textSha":"fc7fce9eee463122","status":"done","evidence":["r486","r485","r202","r204"],"gap":""},
     {"id":"285","textSha":"fcc77cc925db2217","status":"done","evidence":["r150","r151"],"gap":""},
-    {"id":"286","textSha":"6219daa264dd4361","status":"partial","evidence":["r130"],"gap":"audit downgrade: Release closure needs registry proof; 'still requires' vs a change (non-regression) not specifically shown but core holds; partial."},
+    {"id":"286","textSha":"6219daa264dd4361","status":"done","evidence":["r487","r485","r130"],"gap":""},
     {"id":"287","textSha":"feaa093a1f020670","status":"done","evidence":["r340","r341","r342","r343"],"gap":""},
     {"id":"288","textSha":"78799fda7ad70903","status":"done","evidence":["r202","r204","r205"],"gap":""},
     {"id":"289","textSha":"dde772a981a40615","status":"done","evidence":["r344","r341","r342","r343"],"gap":""},

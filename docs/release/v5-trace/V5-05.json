@@ -476,7 +476,10 @@
     "r461": "test:tests/trace/b48/l3-presets-upgrade.test.js#V5-05:455",
     "r462": "test:tests/trace/b48/l3-presets-upgrade.test.js#V5-05:456",
     "r463": "test:tests/trace/b48/l3-presets-upgrade.test.js#V5-05:457",
-    "r464": "test:tests/trace/b48/l3-presets-upgrade.test.js#V5-05:460"
+    "r464": "test:tests/trace/b48/l3-presets-upgrade.test.js#V5-05:460",
+    "r465": "test:tests/trace/b48/l3-playbook-live.test.js#V5-05:384",
+    "r466": "doc:docs/release/evidence/v5-b48-l3-playbook-live.json",
+    "r467": "test:tests/trace/b48/l3-playbook-live.test.js#V5-05:398"
   },
   "requirements": [
     {"id":"001","textSha":"8bd0e15888cd240b","status":"partial","evidence":["r268"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -862,7 +865,7 @@
     {"id":"381","textSha":"eb3cc52ef89beabe","status":"done","evidence":["r433","r399","r400","r258","r260"],"gap":""},
     {"id":"382","textSha":"8a37f2ccae8fd49b","status":"done","evidence":["r204","r205"],"gap":""},
     {"id":"383","textSha":"1c4300f9d2d80920","status":"done","evidence":["r141","r206"],"gap":""},
-    {"id":"384","textSha":"7a6281d2b492ea0c","status":"partial","evidence":["r143"],"gap":"No separate QC worker tested the integrated candidate; the main session ran npm test and an owner agent audited src/invoice.js. Needs a live run with a QC role on the integrated tree."},
+    {"id":"384","textSha":"7a6281d2b492ea0c","status":"done","evidence":["r465","r466","r143"],"gap":""},
     {"id":"385","textSha":"f3d64f6a28f32169","status":"done","evidence":["r7","r207"],"gap":""},
     {"id":"386","textSha":"9a7574bdafb54fd3","status":"done","evidence":["r208"],"gap":""},
     {"id":"387","textSha":"8c5b854a936c48c9","status":"done","evidence":["r209","r210"],"gap":""},
@@ -876,7 +879,7 @@
     {"id":"395","textSha":"a345691333e92d91","status":"done","evidence":["r437","r399","r400"],"gap":""},
     {"id":"396","textSha":"a7629d9ee7a7cf34","status":"done","evidence":["r258","r260","r261"],"gap":""},
     {"id":"397","textSha":"ab8e2742e3feb05b","status":"done","evidence":["r438","r399","r400"],"gap":""},
-    {"id":"398","textSha":"1a326d7a619ded6a","status":"partial","evidence":["r258","r260"],"gap":"Only reader, implementer, decision and owner-audit workers ran. No BA, Tester or QC worker ran, so their dependency flow has no command, owner and status. Needs a live run with those roles."},
+    {"id":"398","textSha":"1a326d7a619ded6a","status":"done","evidence":["r467","r466","r258","r260"],"gap":""},
     {"id":"399","textSha":"5af5de0f49a794e6","status":"done","evidence":["r439","r399","r400"],"gap":""},
     {"id":"400","textSha":"5fa32753938dfc77","status":"done","evidence":["r440","r399","r400","r258","r260"],"gap":""},
     {"id":"401","textSha":"e1def1e4ee8340de","status":"done","evidence":["r258","r259","r260","r261"],"gap":""},
