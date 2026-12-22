@@ -47,7 +47,7 @@ describe('what is cleaned', () => {
   });
 
   it('leftovers outside a root: UKit and yarn names after 3 hours, default mktemp names after 3 days; host folders never', async () => {
-    const ours = ['ukit-test-run-abc/f', 'uve-req-Ab12Cd/f', 'yarn--1766000000000-0.123/node']; const anon = 'tmp.AbCdEfGh12/f';
+    const ours = ['ukit-test-run-abc/f', 'uve-req-Ab12Cd/f', 'yarn--1766000000000-0.4175875517/node']; const anon = 'tmp.AbCdEfGh12/f';
     const theirs = ['com.apple.x/f', 'ssh-1/agent', 'ukit-safe-patch-locks/f', 'claude-501/f', 'codex-1/f', 'omp-1/f', '.X11-unix/f'];
     for (const f of [...ours, anon, ...theirs]) put(f);
     await clean({}, 170); for (const f of [...ours, anon, ...theirs]) expect(has(f), f).toBe(true);
