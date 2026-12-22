@@ -524,7 +524,9 @@
     "r510": "test:tests/trace/b48/l5-update-recover.test.js#V5-13:103 the ordinary update resumes the journal an interrupted insta",
     "r511": "test:tests/trace/b48/l5-update-recover.test.js#V5-13:111 input changed between decision and execution: a superseded f",
     "r512": "test:tests/trace/b48/l5-update-recover.test.js#V5-13:320 unaffected state remains usable when one input is broken: a ",
-    "r513": "test:tests/trace/b48/l5-update-recover.test.js#V5-13:265 V5-13:266 one valid old state and one rare supported configuration: a "
+    "r513": "test:tests/trace/b48/l5-update-recover.test.js#V5-13:265 V5-13:266 one valid old state and one rare supported configuration: a ",
+    "r514": "test:tests/trace/b48/l5-update-native.test.js#V5-13:284 V5-13:298 the edit hook that ran the retired wrapper now runs the kept",
+    "r515": "test:tests/trace/b48/l5-update-native.test.js#V5-16:352 V5-16:353 V5-16:358 V5-13:312 a proof taken before the update no longer closes the task; t"
   },
   "requirements": [
     {"id":"001","textSha":"9deb7a858aaa4b7c","status":"partial","evidence":["r195"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -810,7 +812,7 @@
     {"id":"281","textSha":"0e6fc85a69a7def2","status":"partial","evidence":["r190"],"gap":"Installed scenario (docs/release/evidence/v5-13-lean-installed-2026-12-16.json) marked it proved but the independent audit rejected it: Equivalence is proved for the review caller only (skippedByName lists .env and ci/build.npmrc). For the advisor caller the check asserts only that the planted values are absent, but filesContext also drops any file whose content trips scanText; I reproduced that the same planted sk-ant key in a non-"},
     {"id":"282","textSha":"1e3e3df1910d2363","status":"done","evidence":["r133","r22","r134"],"gap":""},
     {"id":"283","textSha":"4f5fe8e8726c4800","status":"done","evidence":["r135","r136","r137","r130"],"gap":""},
-    {"id":"284","textSha":"2163cda776f4a7f8","status":"partial","evidence":["r332","r322"],"gap":"Strict re-audit (b48) reopened: Identify a generated-asset caller that formerly used a different implementation, then run its installed copy and show it now uses the retained one."},
+    {"id":"284","textSha":"2163cda776f4a7f8","status":"done","evidence":["r514","r332","r322"],"gap":""},
     {"id":"285","textSha":"42c373b710b77af0","status":"partial","evidence":["r93","r190"],"gap":"Installed scenario (docs/release/evidence/v5-13-lean-installed-2026-12-16.json) marked it proved but the independent audit rejected it: \"Inspect package contents and corresponding source ownership\": the check compares 14 hand-picked files and 5 hand-picked exclusions; package contents as a whole are not inventoried and no packaged file is mapped to its owning source (the ledger gap 'no mapping of packaged files to source ownership' "},
     {"id":"286","textSha":"922f0a9271b0046c","status":"partial","evidence":["r333","r322"],"gap":"Strict re-audit (b48) reopened: Compare the caller's actual code path at the pre-consolidation commit with the current path, showing which implementation each executes."},
     {"id":"287","textSha":"65e5fd739768baeb","status":"done","evidence":["r334","r322"],"gap":""},
@@ -824,7 +826,7 @@
     {"id":"295","textSha":"88e5fcfce3e5991f","status":"done","evidence":["r340","r322"],"gap":""},
     {"id":"296","textSha":"427a125c6084319a","status":"done","evidence":["r341","r322"],"gap":""},
     {"id":"297","textSha":"56a412ee1b290865","status":"partial","evidence":["r342","r322"],"gap":"Strict re-audit (b48) reopened: Change a retained shipped module or its caller import (e.g. index-core.mjs wiring), then show unrelated callers and state still work through their normal entry points."},
-    {"id":"298","textSha":"559071919ea71976","status":"partial","evidence":["r343","r322"],"gap":"Strict re-audit (b48) reopened: helpers-lane7.js:387-501 only runs an npm-pack copy; no update or resume happens. The test calls reproduce() the resume path and passes non-reproduction."},
+    {"id":"298","textSha":"559071919ea71976","status":"done","evidence":["r514","r343","r322"],"gap":""},
     {"id":"299","textSha":"46f98319d354b71c","status":"done","evidence":["r344","r322"],"gap":""},
     {"id":"300","textSha":"1ce0d25cb68b18b6","status":"partial","evidence":["r345","r322"],"gap":"Strict re-audit (b48) reopened: Resolve normal callers from the packed/installed artifact to the retained module, and bind that artifact to the accepted master revision."},
     {"id":"301","textSha":"f778b17d6e458f58","status":"done","evidence":["r498","r346","r322"],"gap":""},
@@ -838,7 +840,7 @@
     {"id":"309","textSha":"f4e250d77fa37441","status":"done","evidence":["r500","r348","r322"],"gap":""},
     {"id":"310","textSha":"019c042650606967","status":"partial","evidence":["r349","r322"],"gap":"Strict re-audit (b48) reopened: Compare baseline-version and candidate updater results over one project: managed provenance manifest, superseded live paths, and preserved user edits."},
     {"id":"311","textSha":"deeb3dffc7d6026b","status":"done","evidence":["r508","r350","r322"],"gap":""},
-    {"id":"312","textSha":"628852c93ae7fbe2","status":"partial","evidence":["r351","r322"],"gap":"Strict re-audit (b48) reopened: After a corrective change to updater/provenance code or inputs, show the earlier proof becoming stale and the updater check rerun on the new state."},
+    {"id":"312","textSha":"628852c93ae7fbe2","status":"done","evidence":["r515","r351","r322"],"gap":""},
     {"id":"313","textSha":"b664638dc63c1752","status":"done","evidence":["r501","r190"],"gap":""},
     {"id":"314","textSha":"45951f7d23cbe3d2","status":"done","evidence":["r506","r352","r353"],"gap":""},
     {"id":"315","textSha":"6c70dcd86feb7db7","status":"done","evidence":["r509","r354","r353"],"gap":""},

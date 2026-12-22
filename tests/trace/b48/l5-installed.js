@@ -25,7 +25,7 @@ export function hostless() {
 export function packPrefix(base) {
   const packDir = path.join(base, 'pack');
   fs.mkdirSync(packDir);
-  const env = { ...hostless(), HOME: path.join(base, 'home'), npm_config_cache: path.join(base, 'npm-cache'), npm_config_update_notifier: 'false' };
+  const env = { ...hostless(), HOME: path.join(base, 'home'), CODEX_HOME: path.join(base, 'home/.codex'), npm_config_cache: path.join(base, 'npm-cache'), npm_config_update_notifier: 'false' };
   fs.mkdirSync(env.HOME);
   const win = process.platform === 'win32';
   const r = spawnSync(win ? 'npm.cmd' : 'npm', ['pack', '--ignore-scripts', '--json', '--pack-destination', packDir], { cwd: REPO, env, encoding: 'utf8', timeout: 240_000, maxBuffer: 64 * 1024 * 1024, shell: win });

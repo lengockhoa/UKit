@@ -37,7 +37,8 @@ export function repack(base, pkg, version, edit = () => {}) {
   return tgz;
 }
 
-export function olderPackage(base, pkg) {
+/** `extra(dir)` adds what a test needs the older version to have shipped as well. */
+export function olderPackage(base, pkg, extra = () => {}) {
   return repack(base, pkg, OLD, (dir) => {
     const t = (rel) => path.join(dir, 'template_project', rel);
     write(t('.'), RETIRED, '---\nname: root-cause-tracing\ndescription: older skill\n---\nTrace the cause.\n');
@@ -47,6 +48,7 @@ export function olderPackage(base, pkg) {
     const m = path.join(dir, 'manifests/platform.full.yaml');
     const text = fs.readFileSync(m, 'utf8');
     fs.writeFileSync(m, text.replace(/\nitems:\n/, `\nitems:${manifestItem('old-rct', 'skill', RETIRED)}${manifestItem('old-tap', 'skill', RETIRED_EDITED)}${manifestItem('old-peb', 'hook', RETIRED_HOOK)}\n`));
+    extra(dir);
   });
 }
 
@@ -89,7 +91,7 @@ export const run = (cmd, args, { cwd, env, timeout = 240_000 }) => new Promise((
 });
 
 /** Packed candidate + older package + registry. */
-export async function updateLab(base) {
+export async function updateLab(base, { older } = {}) {
   const cand = packPrefix(base);
   const reg = await startRegistry();
   const yamlDir = path.join(cand.pkg, 'node_modules/yaml');
@@ -99,7 +101,7 @@ export async function updateLab(base) {
   tar(['-czf', ytgz, '-C', yroot, 'package']);
   reg.published.yaml = [{ version: readJson(path.join(yamlDir, 'package.json')).version, tgz: ytgz, manifest: { bin: readJson(path.join(yamlDir, 'package.json')).bin } }];
   const manifest = (({ dependencies, bin, engines }) => ({ dependencies, bin, engines }))(readJson(path.join(cand.pkg, 'package.json')));
-  const old = { version: OLD, tgz: olderPackage(base, cand.pkg), manifest };
+  const old = { version: OLD, tgz: olderPackage(base, cand.pkg, older), manifest };
   const next = { version: cand.version, tgz: cand.tgz, manifest };
   return { base, cand, reg, old, next, manifest };
 }
@@ -109,7 +111,7 @@ export async function world(lab, name, { version = OLD } = {}) {
   const root = path.join(lab.base, name);
   const w = { root, home: path.join(root, 'home'), prefix: path.join(root, 'prefix') };
   for (const d of [w.home, w.prefix]) fs.mkdirSync(d, { recursive: true });
-  w.env = { ...hostless(), HOME: w.home, USERPROFILE: w.home, npm_config_prefix: w.prefix, npm_config_cache: path.join(root, 'npm-cache'), npm_config_registry: lab.reg.url, 'npm_config_@ngockhoale:registry': lab.reg.url, npm_config_userconfig: path.join(w.home, 'npmrc'), npm_config_update_notifier: 'false', npm_config_fund: 'false', npm_config_audit: 'false', NO_COLOR: '1' };
+  w.env = { ...hostless(), HOME: w.home, USERPROFILE: w.home, CODEX_HOME: path.join(w.home, '.codex'), npm_config_prefix: w.prefix, npm_config_cache: path.join(root, 'npm-cache'), npm_config_registry: lab.reg.url, 'npm_config_@ngockhoale:registry': lab.reg.url, npm_config_userconfig: path.join(w.home, 'npmrc'), npm_config_update_notifier: 'false', npm_config_fund: 'false', npm_config_audit: 'false', NO_COLOR: '1' };
   w.pkg = path.join(w.prefix, ...(WIN ? [] : ['lib']), 'node_modules', '@ngockhoale', 'ukit');
   const r = await run(WIN ? 'npm.cmd' : 'npm', ['install', '-g', `${PKG}@${version}`], { cwd: root, env: w.env });
   if (r.code !== 0) throw new Error(`npm install -g failed: ${r.out.slice(-800)}`);
