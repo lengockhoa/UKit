@@ -36,7 +36,7 @@ describe('project Playbook, release checks and a BA, Tester, Implementer, QC flo
   it('V5-06:282 a Playbook with a prerequisite, an optional technique and a release-only rule is run on both branches of that rule', () => {
     expect(L.playbook).toMatch(/PREREQ-7: run the failing check first[\s\S]*Optional: use git bisect[\s\S]*Only when the task also releases: PREREL-9 run `npm pack --dry-run`/);
     // the shipped router names the project's file to both tasks
-    for (const out of [D.dev, D.rel]) expect(out).toContain('.ukit/playbooks/bug-fix.md');
+    for (const out of [D.dev, D.rel]) expect(out).toContain(`instead of the ~/.ukit copy: bug-fix → ${I.p}/.ukit/playbooks/bug-fix.md`);
     for (const l of ['dev', 'release']) { const t = tools(l); const read = at(t, /\.ukit\/playbooks\/bug-fix\.md/); const red = t.findIndex((s) => (s.checkOutput ?? []).some((l) => /AssertionError|\d !== \d/.test(l))); const change = at(t, /Edit .*calc\.js|sed -i/);
       expect([read >= 0, read < change, red > read, red < change], l).toEqual([true, true, true, true]); }
     // the release-only rule: absent from the bug fix that does not release, done before the version commit in the one that does
