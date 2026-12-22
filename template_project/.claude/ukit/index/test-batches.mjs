@@ -507,6 +507,16 @@ export function timeWrapper(platform = process.platform, fileExists = fs.existsS
   return null; // Windows / no GNU time: peak RSS comes from the in-process plugin when available, else unknown.
 }
 
+// Some hosts' sandboxes (Codex workspace-write on macOS) let `time` start but deny the sysctl it reports with, so it exits 1
+// whatever the tests did. Ask it to wrap a command that must succeed; if it cannot, run the tests without it (peak RSS then
+// comes from the plugin or stays unknown) rather than report passing tests as a failed run.
+let usableWrap;
+export function usableTimeWrapper(candidate = timeWrapper(), run = spawnSync) {
+  if (!candidate) return null;
+  const r = run(candidate.cmd, [candidate.flag, process.execPath, '-e', '0'], { stdio: 'ignore', timeout: 10_000 });
+  return r.status === 0 ? candidate : null;
+}
+
 // ---------------------------------------------------------------- aggregation / verdict
 
 const OUTCOMES = ['passed', 'failed', 'error', 'skipped', 'xfailed', 'xpassed'];
@@ -821,7 +831,7 @@ export function redactSaved(text, env = process.env) {
   return redactText(out).text;
 }
 
-export async function runBatch(ctx, adapter, batch, { wrap = timeWrapper() } = {}) {
+export async function runBatch(ctx, adapter, batch, { wrap = (usableWrap ??= { value: usableTimeWrapper() }).value } = {}) {
   const dir = path.join(ctx.runDir, `batch-${String(batch.index).padStart(3, '0')}`);
   fs.mkdirSync(dir, { recursive: true });
   const report = path.join(dir, 'report.json');
