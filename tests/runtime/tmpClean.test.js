@@ -1,10 +1,10 @@
 // UKit leaves nothing in the OS temp folder: ownership, idle time, live use, links, read-only trees, the guard's allowance
-// and the hook that drives them. Plan: 33 cases, one fake temp folder per case (never the real one), removed in afterEach.
+// and the hook that drives them. Plan: 38 cases, one fake temp folder per case (never the real one), removed in afterEach.
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as tmp from '../../template_project/.claude/ukit/runtime/tmp-clean.mjs';
 import { runHook } from '../../template_project/.claude/hooks/tmp-clean.mjs';
 import { runSessionShutdown, useSessionTmp } from '../../template_project/.omp/hooks/pre/ukit-bridge.js';
@@ -128,6 +128,30 @@ describe('what is cleaned', () => {
   });
   it('a process id is read from a name only where a program would write one', () => {
     expect(['uve-req-Ab12Cd', 'claude-d50d-cwd', 'job-1766000000000', 'probe-9.log', 'x-12.sock', 'vim4321', 'a.77.b'].map(tmp.pidsIn)).toEqual([[], [], [], [], [12], [4321], [77]]);
+  });
+  it('unknown process state keeps everything, the empty shell of a root included', async () => {
+    const root = tmp.ensureRoot('me', env); put('ukit-x/f'); put('junk/f'); const r = await clean({ end: 'me', use: { known: false, text: '', env: '' } }, 30 * 24 * 60);
+    expect([fs.existsSync(root), has('ukit-x/f'), has('junk/f'), r.removed]).toEqual([true, true, true, []]);
+  });
+  it('a path a live process carries in its environment stays, as does the root it has as TMPDIR; both go once it is gone', async () => {
+    const root = tmp.ensureRoot('me', env); put(`${path.basename(root)}/fixture/f`); put('ukit-fix/f'); const low = (p) => (WIN ? p.toLowerCase() : p);
+    await clean({ use: { known: true, text: '', env: `TMPDIR=${low(root)}\nFIXTURE=${low(path.join(base, 'ukit-fix'))}` } }, 3 * 24 * 60); expect([fs.existsSync(path.join(root, 'fixture')), has('ukit-fix')]).toEqual([true, true]);
+    await clean({}, 3 * 24 * 60); expect([fs.existsSync(path.join(root, 'fixture')), has('ukit-fix')]).toEqual([false, false]);
+  });
+  it('a recorded name that became the project is not deleted', async () => {
+    tmp.recordNamed('me', [path.join(base, 'proj')], env); put('proj/src/a.js'); await clean({ projectRoot: path.join(base, 'proj') }, 25 * 60); expect(has('proj/src/a.js')).toBe(true);
+  });
+  it('a long pass asks again: what came into use after the first look stays', async () => {
+    put('junk-a/f'); put('junk-b/f'); let n = 0; const seen = () => { n += 1; const p = path.join(base, 'junk-b'); return { known: true, env: '', text: n > 1 ? `node ${WIN ? p.toLowerCase() : p}/f` : '' }; };
+    await clean({ use: seen, freshMs: 0 }, 25 * 60); expect([has('junk-a/f'), has('junk-b/f'), n > 1]).toEqual([false, true, true]);
+  });
+  it('looking at a small file does not make it look used', async () => {
+    const f = put('small.txt'); const old = new Date(Date.now() - 5 * 24 * 60 * MIN); fs.utimesSync(f, old, old); // an old atime is what a read renews
+    const reads = fs.statSync(f).atimeMs; await clean({}, 23 * 60); expect(fs.statSync(f).atimeMs).toBe(reads);
+    const w = put('wt/a'); fs.writeFileSync(path.join(base, 'wt/.git'), 'gitdir: /nowhere/x\n'); fs.utimesSync(path.join(base, 'wt/.git'), old, old);
+    const spy = vi.spyOn(fs, 'readFileSync'); // read once: only as the last step before the delete
+    await clean({}, 11 * 24 * 60); const at = spy.mock.calls.map((c) => String(c[0])); spy.mockRestore();
+    expect(at.filter((x) => x === f)).toHaveLength(1); expect([fs.existsSync(f), fs.existsSync(w)]).toEqual([false, false]);
   });
   it('a process list cut short by a timeout or by its size counts as missing; an exit code alone does not', async () => {
     const node = (code, ms = 20_000) => tmp.run(process.execPath, ['-e', code], ms);

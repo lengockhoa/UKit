@@ -66,7 +66,8 @@ const managed = (p) => MANAGED.test(path.basename(p)) || (/^(?:claude|codex|omp|
 const isFile = (p) => { try { return fs.lstatSync(p).isFile(); } catch { return false; } };
 const NAMED_IDLE_MS = 24 * 60 * MIN; // a path somebody chose (/tmp/report.md) may be meant for the owner to read
 const SWEEP_EVERY_MS = 10 * MIN;
-const PINNED_MS = 24 * 60 * MIN; // a live process that merely inherited the root stops protecting entries idle this long
+const PINNED_MS = 7 * 24 * 60 * MIN; // a daemon that merely inherited the root as TMPDIR stops protecting entries idle this long
+const USE_FRESH_MS = 10_000; // a long pass asks again who uses what
 export const DEFAULTS = Object.freeze({ enabled: true, sessionTmpdir: true, idleMinutes: 180, anyIdleHours: 24 });
 
 export function resolveConfig(projectRoot) {
@@ -181,8 +182,9 @@ const namesLivePid = (p) => pidsIn(path.basename(p)).some(alive);
 /**
  * May an entry of unknown origin go? It must be this user's, on this volume and idle: `ms` normally, 3 days when it holds
  * no data, 10 days when there is a git repository in it. A worktree of a repository outside the temp folder never goes.
+ * File contents are read only with `last`, right before deletion: reading renews the access time this very check looks at.
  */
-function strayDue(p, ms, now, bases) {
+function strayDue(p, ms, now, bases, last = false) {
   let top; try { top = fs.lstatSync(p); } catch { return false; }
   if (!WIN && top.uid !== process.getuid()) return false;
   if (!top.isDirectory() && !top.isFile() && !top.isSymbolicLink() && !top.isSocket()) return false;
@@ -194,7 +196,7 @@ function strayDue(p, ms, now, bases) {
     if (s.dev !== dev) return false;
     if (path.basename(f) === '.git') {
       need = Math.max(need, REPO_IDLE_MS);
-      if (s.isFile() && outsideRepo(f, bases)) return false;
+      if (last && s.isFile() && outsideRepo(f, bases)) return false;
     }
     if (s.isFile() && s.size) data = true;
     newest = Math.max(newest, s.mtimeMs, s.ctimeMs, s.isFile() ? s.atimeMs : 0); if (newest > now - need) return false;
@@ -205,7 +207,7 @@ function strayDue(p, ms, now, bases) {
     need = Math.max(need, EMPTY_IDLE_MS);
   }
   // a daemon's pid file is not held open
-  if (top.isFile() && top.size < 32) { try { const pid = Number.parseInt(fs.readFileSync(p, 'utf8'), 10); if (alive(pid)) return false; } catch { /* unreadable */ } }
+  if (last && top.isFile() && top.size < 32) { try { const pid = Number.parseInt(fs.readFileSync(p, 'utf8'), 10); if (alive(pid)) return false; } catch { /* unreadable */ } }
   return newest <= now - need;
 }
 
@@ -267,9 +269,10 @@ function remove(p, base) {
  * @param skip  session id whose root is left alone (its background work still runs)
  * @param osTemp  may entries of unknown origin go from this folder?
  */
-export async function clean({ env = process.env, idleMinutes = DEFAULTS.idleMinutes, anyIdleHours = DEFAULTS.anyIdleHours, end = null, skip = null, now = Date.now(), use = null, sweep = true, projectRoot = null, osTemp = isOsTemp } = {}) {
+export async function clean({ env = process.env, idleMinutes = DEFAULTS.idleMinutes, anyIdleHours = DEFAULTS.anyIdleHours, end = null, skip = null, now = Date.now(), use = null, sweep = true, projectRoot = null, osTemp = isOsTemp, freshMs = USE_FRESH_MS } = {}) {
   const res = { at: new Date(now).toISOString(), removed: [], inUse: [], kept: [], failed: [] };
   const bases = tmpBases(env); const tempBases = bases.filter((b) => isTempFolder(b, env)); const idleMs = idleMinutes * MIN;
+  const isProject = (p) => Boolean(projectRoot) && (projectRoot === p || inside(projectRoot, p));
   const jobs = []; // {p, base, idle, pinnedBy, own}
   for (const base of bases) {
     let names = []; try { names = fs.readdirSync(base); } catch { continue; }
@@ -280,23 +283,28 @@ export async function clean({ env = process.env, idleMinutes = DEFAULTS.idleMinu
         const whole = Boolean(end) && n === rootName(end);
         if (!whole && !sweep) continue;
         const ownIdle = whole ? 0 : idleMs; const kids = fs.readdirSync(p).filter((k) => ![MARKER, NAMED, '.w'].includes(k));
-        for (const k of kids) jobs.push({ p: path.join(p, k), base, idle: ownIdle, pinnedBy: p });
-        for (const r of readNamed(p)) if (tempBases.some((b) => path.dirname(r.p) === b) && !hostOwned(path.basename(r.p))) { try { if (fs.lstatSync(r.p).birthtimeMs + 2000 >= r.at) jobs.push({ p: r.p, base, idle: NAMED_IDLE_MS }); } catch { /* never created or already gone */ } }
+        for (const k of kids) if (!isProject(path.join(p, k))) jobs.push({ p: path.join(p, k), base, idle: ownIdle, pinnedBy: p });
+        for (const r of readNamed(p)) if (tempBases.some((b) => path.dirname(r.p) === b) && !hostOwned(path.basename(r.p)) && !ROOT_RE.test(path.basename(r.p)) && !isProject(r.p)) { try { if (fs.lstatSync(r.p).birthtimeMs + 2000 >= r.at) jobs.push({ p: r.p, base, idle: NAMED_IDLE_MS }); } catch { /* never created or already gone */ } }
         jobs.push({ root: p, base, idle: whole ? 0 : PINNED_MS });
       } else if (n.startsWith(TRASH) && ownDir(p)) jobs.push({ p, base, idle: 10 * MIN });
-      else if (!sweep || (projectRoot && (projectRoot === p || inside(projectRoot, p)))) continue;
+      else if (!sweep || isProject(p)) continue;
       else if (isTempFolder(base, env) && knownIdle(p)) jobs.push({ p, base, idle: knownIdle(p) });
       else if (anyIdleHours && osTemp(base) && !managed(p)) jobs.push({ p, base, stray: anyIdleHours * 60 * MIN });
     }
   }
   const due = jobs.filter((j) => { if (j.root) return true; if (j.stray) return strayDue(j.p, j.stray, now, tempBases); j.touched = lastTouched(j.p, now - j.idle); return j.idle === 0 || j.touched <= now - j.idle; });
   if (!due.length) return res;
-  const live = { ...(use ?? await processUse()) };
   const near = bases.flatMap(spellings); // only lines about a temp folder matter; there can be thousands of entries to check
-  for (const k of ['text', 'env']) live[k] = live[k].split('\n').filter((l) => near.some((b) => l.includes(b))).join('\n');
+  let live; let asked = -Infinity;
+  const look = async () => {
+    live = { ...(typeof use === 'function' ? await use() : use ?? await processUse()) }; asked = performance.now();
+    for (const k of ['text', 'env']) live[k] = live[k].split('\n').filter((l) => near.some((b) => l.includes(b))).join('\n');
+  };
   for (const j of due) {
     const target = j.root ?? j.p;
     try {
+      if (performance.now() - asked > freshMs) await look();
+      if (!live.known) { if (!j.root) res.inUse.push(target); continue; }
       if (j.root) { // the empty shell of a finished session; an active one gets it back with its next command
         const left = fs.readdirSync(target).filter((k) => ![MARKER, NAMED, '.w'].includes(k));
         const named = readNamed(target).some((r) => fs.existsSync(r.p));
@@ -304,10 +312,10 @@ export async function clean({ env = process.env, idleMinutes = DEFAULTS.idleMinu
         remove(target, j.base); continue;
       }
       const pinned = j.pinnedBy && mentions(live.env, j.pinnedBy) && j.touched > now - PINNED_MS;
-      const shim = (j.stray || path.basename(target).startsWith('yarn--')) && live.env && mentions(live.env, target); // on the PATH of a running script
-      if (!live.known || (j.stray && live.stray === false) || pinned || shim || mentions(live.text, target) || (!j.pinnedBy && namesLivePid(target))) { res.inUse.push(target); continue; }
+      const inEnv = mentions(live.env, target); // e.g. a shim folder on the PATH of a running script, a fixture handed to a test
+      if ((j.stray && live.stray === false) || pinned || inEnv || mentions(live.text, target) || (!j.pinnedBy && namesLivePid(target))) { res.inUse.push(target); continue; }
       // somebody may have started using it since it was looked at
-      if (j.idle !== 0 && !(j.stray ? strayDue(target, j.stray, now, tempBases) : lastTouched(target, now - j.idle) <= now - j.idle)) { res.inUse.push(target); continue; }
+      if (j.idle !== 0 && !(j.stray ? strayDue(target, j.stray, now, tempBases, true) : lastTouched(target, now - j.idle) <= now - j.idle)) { res.inUse.push(target); continue; }
       const h = holds(target, j.base, tempBases);
       if (h === 'keep' || (h === 'clone' && j.idle && lastTouched(target, now - REPO_IDLE_MS) > now - REPO_IDLE_MS)) { res.kept.push(target); continue; }
       if (remove(target, j.base)) res.removed.push(target);
