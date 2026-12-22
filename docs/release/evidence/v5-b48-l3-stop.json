@@ -94,6 +94,11 @@
    "case": "release gates at closure",
    "condition": "the mission has no release plan, so closure rests on the requirements only",
    "phase": "after resume: close-check"
+  },
+  {
+   "case": "a blocked task in the live lifecycle",
+   "condition": "no step of run2 lacked a prerequisite, so no task was ever marked blocked",
+   "phase": "after wait"
   }
  ],
  "openLimits": [
@@ -104,6 +109,19 @@
   {
    "what": "Codex and omp were not run here.",
    "prerequisite": "their own live run"
+  }
+ ],
+ "changes": [
+  {
+   "commit": "03c718c0",
+   "files": [
+    {
+     "file": "template_project/.claude/ukit/runtime/stop-coordinator.mjs",
+     "added": 5,
+     "removed": 0
+    }
+   ],
+   "why": "The mission gate now releases a stop while a job of the same session is running. Nothing else in the lifecycle was changed for this: the job list, the graph and the bounded gate existed."
   }
  ],
  "runs": {
