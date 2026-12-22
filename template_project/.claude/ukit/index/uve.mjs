@@ -786,11 +786,15 @@ function orderRequired(plan, graph) {
 }
 
 /** Ask the native impact op (protocol v2). Never throws; resolves a classifyImpact-compatible object. */
-export async function resolveImpact({ root, changed, index, nativeImpactImpl = nativeImpact, options = {}, persist = false }) {
+export async function resolveImpact({ root, changed, index, universe = [], nativeImpactImpl = nativeImpact, options = {}, persist = false }) {
   if (!index?.ok) return null;
   if (!stateDirSafe(root, path.join(root, '.ukit', 'storage', 'uve', 'impact'))) return { ok: false, backend: null, reason: 'state-dir-unsafe' };
   try {
-    const request = { root, projectId: projectId(root), stateDir: path.join(root, '.ukit', 'storage', 'uve', 'impact'), changed, edges: index.imports, testsMap: index.testsMap, files: index.files.map((f) => f.filePath).filter((f) => !isGeneratedPath(f)), persist, snapshotId: index.meta.generatedAt };
+    // The native op only judges files it knows as tests. The tests map lists a test under the source it is named after, so
+    // every other indexed test the runner discovered is declared here; otherwise it could never be proven unaffected.
+    const mapped = new Set(index.testsMap.flatMap((m) => m.tests ?? [])); const indexed = new Set(index.files.map((f) => f.filePath));
+    const testsMap = [...index.testsMap, ...universe.map(toPosix).filter((f) => indexed.has(f) && !mapped.has(f)).map((f) => ({ sourceFile: f, tests: [f] }))];
+    const request = { root, projectId: projectId(root), stateDir: path.join(root, '.ukit', 'storage', 'uve', 'impact'), changed, edges: index.imports, testsMap, files: index.files.map((f) => f.filePath).filter((f) => !isGeneratedPath(f)), persist, snapshotId: index.meta.generatedAt };
     const r = await nativeImpactImpl(request, { candidateId: 'uve-plan', ...options });
     if (r?.backend === 'native' && r.ok !== false) {
       const { runNativeOp } = await import('./lib/native.mjs');
@@ -821,8 +825,13 @@ export async function commitImpactCheckpoint(plan, { nativeImpactImpl = nativeIm
 export async function planWithUve({ root, universe, changed, base, head, runner, index, lastEnv, evidenceLog, impact, nativeImpactImpl, nativeOptions, decide, semanticEnabled, config, semanticChange = {}, now } = {}) {
   const idx = index === undefined ? loadIndex(root) : index;
   const clean = [...new Set((changed ?? []).map(toPosix))].filter((f) => !isGeneratedPath(f));
-  const imp = impact !== undefined ? impact : (clean.length ? await resolveImpact({ root, changed: clean, index: idx, nativeImpactImpl, options: nativeOptions }) : await resolveImpact({ root, changed: [], index: idx, nativeImpactImpl, options: nativeOptions }));
-  const plan = buildPlan({ root, universe, changed: changed ?? [], base, head, runner, index: idx, lastEnv, evidenceLog, impact: imp });
+  const imp = impact !== undefined ? impact : await resolveImpact({ root, changed: clean, index: idx, universe, nativeImpactImpl, options: nativeOptions });
+  // Files that moved since the last verified run although git does not list them (committed or reverted without a test run):
+  // every rule of the plan has to see them, not only the native closure.
+  const c = imp?.backend === 'native' && imp.cold === false ? imp.changes : null; const listed = new Set(clean);
+  const unverified = [...new Set([...(c?.modified ?? []), ...(c?.new ?? []), ...(c?.deleted ?? []), ...(c?.renamed ?? []).flatMap((x) => (Array.isArray(x) ? x : [x.from, x.to]))])].filter((f) => typeof f === 'string' && !listed.has(f) && !isGeneratedPath(f)).sort();
+  const plan = buildPlan({ root, universe, changed: [...(changed ?? []), ...unverified], base, head, runner, index: idx, lastEnv, evidenceLog, impact: imp });
+  plan.unverified = unverified;
   await applySemanticLane(plan, { root, universe, decide, enabled: semanticEnabled, config, change: semanticChange, now });
   return plan;
 }

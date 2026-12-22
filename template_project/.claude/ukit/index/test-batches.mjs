@@ -1539,7 +1539,7 @@ export function changedSetStable(root, args, plan) {
   const now = uve.gitChangedFiles(root, { since: args.since });
   if (!now.ok || now.head !== plan.head) return false;
   const norm = (xs) => [...new Set((xs ?? []).map(toPosix))].filter((f) => !uve.isGeneratedPath(f)).sort().join('\n');
-  return norm(now.files) === norm(plan.changed);
+  return norm(now.files) === norm(plan.changed.filter((f) => !plan.unverified?.includes(f) || now.files.includes(f)));
 }
 
 // ---------------------------------------------------------------- candidate report (`plan|run --changed`)

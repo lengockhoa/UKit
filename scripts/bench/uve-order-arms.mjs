@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Ranking and scheduling measured on the SHIPPED engine with real planted faults in a generated project (uve-scale-shipped).
-//   node scripts/bench/uve-order-arms.mjs [--cases 1200] [--faults 12] [--arms-only | --rank-only] --out <file.json>
+//   node scripts/bench/uve-order-arms.mjs [--cases 1200] [--faults 12] [--max-share 0.25] [--arms-only | --rank-only] --out <file.json>
 // ranking:    six orders of the same required files (shipped `rank` for short/dep/hist/combined); each order is really executed, one
 //             fresh vitest process per file, until the first failure. Faults are replayed in time: hist/combined only ever see the
 //             failures of EARLIER faults.
@@ -74,18 +74,20 @@ export function ordersFor({ universe, items, changed, history, failures, now, se
   return { overheadMs, explain: combined.explain, orders: { existing: [...universe], random: shuffled(universe, seed), shortest: rank(universe, { ...ctx, mode: 'short' }).order, dependency: rank(universe, { ...ctx, mode: 'dep' }).order, history: rank(universe, { ...ctx, mode: 'hist' }).order, combined: combined.order } };
 }
 
-export async function rankingBench(p, { limit = 12, log = () => {} } = {}) {
+export async function rankingBench(p, { limit = 12, maxShare = 1, log = () => {} } = {}) {
   const failures = {}; const out = []; const skipped = [];
   const hist = () => JSON.parse(fs.readFileSync(path.join(p.dir, '.ukit/storage/test-batches/history.json'), 'utf8'));
   const base = await p.cli(['run', '--batch-files', '1']); if (base.json?.verdict !== 'PASS') throw new Error('the unchanged suite must be green');
   const history = hist(); let day = 0;
-  for (const f of p.faults(limit * 4)) {
+  // `maxShare` < 1 keeps only regressions few tests see (deepest modules first): where most of the suite fails, any order is right at once
+  const list = p.faults(limit * 4); if (maxShare < 1) list.reverse();
+  for (const f of list) {
     if (out.length >= limit) break;
     const abs = path.join(p.dir, f.file); const orig = fs.readFileSync(abs, 'utf8'); day += 1; const now = day * DAY;
     try {
       fs.writeFileSync(abs, f.text);
       const full = await p.cli(['run']); const failing = failingFiles(full.json);
-      if (!failing.length || failing.length === p.universe.length) { skipped.push({ file: f.file, line: f.line, failing: failing.length }); continue; }
+      if (!failing.length || failing.length === p.universe.length || failing.length > p.universe.length * maxShare) { skipped.push({ file: f.file, line: f.line, failing: failing.length }); continue; }
       const trainedOn = Object.values(failures).flat(); const o = ordersFor({ universe: p.universe, items: p.items, changed: f.file, history, failures, now, seed: 7 + day });
       const depth = reverseDepths({ items: p.items }, [f.file]); const nearest = Math.min(...failing.map((x) => depth.get(x) ?? Infinity));
       const arms = {};
@@ -163,11 +165,11 @@ async function main() {
   const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'uve-order-'))); const log = (m) => process.stderr.write(`${m}\n`);
   const outFile = path.resolve(arg('--out', path.join(tmp, 'out.json')));
   const load = () => os.loadavg().map((x) => Math.round(x * 10) / 10);
-  const out = { schema: 1, date: new Date().toISOString().slice(0, 10), commit: spawnSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).stdout.trim(), command: 'node scripts/bench/uve-order-arms.mjs', node: process.version, platform: `${process.platform}-${process.arch}`, cores: os.cpus().length, ramGB: Math.round(os.totalmem() / 2 ** 30), note: 'shared machine', loadAvgStart: load() };
+  const out = { schema: 1, date: new Date().toISOString().slice(0, 10), commit: spawnSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).stdout.trim(), command: `node scripts/bench/uve-order-arms.mjs ${process.argv.slice(2).filter((a, i, l) => a !== '--out' && l[i - 1] !== '--out').join(' ')}`, node: process.version, platform: `${process.platform}-${process.arch}`, cores: os.cpus().length, ramGB: Math.round(os.totalmem() / 2 ** 30), note: 'shared machine', loadAvgStart: load() };
   try {
     const p = await prepare(path.join(tmp, 'p'), Number(arg('--cases', '1200')));
     if (!process.argv.includes('--rank-only')) { out.scheduling = await schedulingBench(p, { log }); fs.writeFileSync(outFile, `${JSON.stringify(out, null, 1)}\n`); }
-    if (!process.argv.includes('--arms-only')) out.ranking = await rankingBench(p, { limit: Number(arg('--faults', '12')), log });
+    if (!process.argv.includes('--arms-only')) out.ranking = await rankingBench(p, { limit: Number(arg('--faults', '12')), maxShare: Number(arg('--max-share', '1')), log });
     out.loadAvgEnd = load(); fs.writeFileSync(outFile, `${JSON.stringify(out, null, 1)}\n`);
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 }

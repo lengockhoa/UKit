@@ -23,6 +23,11 @@ export function makeProject(dir, cases) {
   const contracts = Math.max(1, Math.round(g.files / 100)); // one response contract per ~100 test files
   fs.mkdirSync(path.join(dir, 'src/contract'), { recursive: true });
   for (let i = 0; i < contracts; i += 1) fs.writeFileSync(path.join(dir, `src/contract/api${i}.js`), `export const strict = true;\nexport const LIMIT = ${i} + 7;\n`);
+  // One region whose size never changes: five test files, whatever the project size.
+  fs.mkdirSync(path.join(dir, 'src/zone'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'src/zone/rate.js'), 'export const rate = (n) => n * 2;\n');
+  for (let i = 0; i < 5; i += 1) fs.writeFileSync(path.join(dir, `tests/zone${i}.test.js`), `import { describe, it, expect } from 'vitest';\nimport { rate as m0 } from '../src/zone/rate.js';\ndescribe('zone ${i}', () => {\n  it('rate', () => { expect(m0(${i})).toBe(${i * 2}); });\n});\n`);
+  g.files += 5;
   // Real expectations: the value every imported module returns now is written into the test, so a wrong calculation fails.
   const tests = fs.readdirSync(path.join(dir, 'tests'));
   const golden = path.join(dir, 'golden.mjs');
@@ -41,7 +46,7 @@ export function makeProject(dir, cases) {
   fs.rmSync(path.join(dir, '.cache'), { recursive: true, force: true });
   fs.writeFileSync(path.join(dir, '.gitignore'), 'node_modules\n.cache\n.ukit\n.home\n');
   fs.mkdirSync(path.join(dir, '.home'), { recursive: true });
-  g.extraCases = tests.length * 2 + Math.ceil(tests.length / 10); g.contracts = contracts;
+  g.extraCases = 5 + tests.length * 2 + Math.ceil(tests.length / 10); g.contracts = contracts;
   return g;
 }
 
@@ -51,7 +56,7 @@ export function timed(cwd, home, args) {
   for (const k of ['VITEST', 'NODE_ENV', 'UKIT_RELEASE_VERIFY']) delete env[k];
   const mac = process.platform === 'darwin';
   const t0 = performance.now();
-  const r = spawnSync(mac ? '/usr/bin/time' : process.execPath, mac ? ['-l', process.execPath, ...args] : args, { cwd, env, encoding: 'utf8', maxBuffer: 1 << 29, timeout: 40 * 60 * 1000 });
+  const r = spawnSync(mac ? '/usr/bin/time' : process.execPath, mac ? ['-l', process.execPath, ...args] : args, { cwd, env, encoding: 'utf8', maxBuffer: 1 << 29, timeout: 150 * 60 * 1000 });
   const wallMs = Math.round(performance.now() - t0);
   const n = (re) => { const m = re.exec(r.stderr ?? ''); return m ? Number(m[1]) : null; };
   const user = n(/([\d.]+)\s+user/); const sys = n(/([\d.]+)\s+sys/); const rss = n(/(\d+)\s+maximum resident set size/);
@@ -73,10 +78,13 @@ export function measureSize({ dir, cases, ledger = null, full = true, home }) {
   const S = out.scenarios;
   S.coldPlan = row(cli('plan', '--changed'));
   if (full) { S.coldRun = row(cli('run', '--changed')); S.warmUnchanged = row(cli('run', '--changed')); }
-  const leaf = `src/l5/m${g.perLayer - 1}.js`; const mid = 'src/l3/m0.js'; const core = 'src/core/util0.js';
   const change = (rel, fn) => { const p = path.join(dir, rel); const s = fs.readFileSync(p, 'utf8'); fs.appendFileSync(p, `// edited ${rel}\n`); const idx = cost(index(rel)); const r = fn(); fs.writeFileSync(p, s); index(rel); return { file: rel, indexUpdate: idx, ...r }; };
+  const zone = 'src/zone/rate.js';
+  S.isolatedPlan = change(zone, () => row(cli('plan', '--changed')));
+  if (full) S.isolatedRun = change(zone, () => row(cli('run', '--changed')));
+  const leaf = `src/l5/m${g.perLayer - 1}.js`; const mid = 'src/l3/m0.js'; const core = 'src/core/util0.js';
   S.localizedPlan = change(leaf, () => row(cli('plan', '--changed')));
-  if (full) { S.localizedRun = change(leaf, () => row(cli('run', '--changed'))); S.moduleRun = change(mid, () => row(cli('run', '--changed'))); }
+  if (full && cases <= Number(arg('--full-max', '10000'))) { S.localizedRun = change(leaf, () => row(cli('run', '--changed'))); S.moduleRun = change(mid, () => row(cli('run', '--changed'))); }
   else S.modulePlan = change(mid, () => row(cli('plan', '--changed')));
   S.sharedPlan = change(core, () => row(cli('plan', '--changed')));
   if (full && cases <= Number(arg('--full-max', '10000'))) S.sharedRun = change(core, () => row(cli('run', '--changed')));
