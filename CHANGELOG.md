@@ -10,7 +10,7 @@ All notable changes to UKit are documented here.
 - Script: `node .claude/ukit/runtime/tmp-clean.mjs status | clean [--idle <minutes>] [--any <hours>] | rm <path>...`. Switches: `tmpCleanup.enabled`, `sessionTmpdir`, `idleMinutes`, `anyIdleHours` in `.ukit/storage/config.json`.
 
 ### Fixes
-- **Long one-line prompts no longer stall the prompt hook**: a 20k-character line (joined log, CSV, base64) took 18 s and could lose routing at the 20 s limit; routing it now takes 1-5 s. The same prompts are routed the same way.
+- **Long one-line prompts no longer stall the prompt hook**: a 20k-character line (joined log, CSV, base64) took 18 s and could lose routing at the 20 s limit; routing it now takes about 1-4 s. The same prompts are routed the same way.
 - **Support re-export**: `ukit telemetry export-support` (and the automatic re-projection via rollout/schedule) no longer reaps a just-written empty `records.jsonl` that the manifest still lists — the re-projection now keeps the empty file so manifest and disk stay consistent on a same-dir re-export (`d7a23187`).
 - **Backup pruning**: same-run backups are never pruned — the real v3-upgrade regression caught by the cross-platform CI run (backup mtimes made newest-first eviction arbitrary enough to reap a `.bak` created by the run in flight) now has an explicit protect-set for backups created by the run currently in flight (`90180082`).
 
