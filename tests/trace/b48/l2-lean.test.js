@@ -34,7 +34,7 @@ describe('UVE part 2: lean scan of the shipped code', () => {
     expect(holds(/['"]storage['"],\s*['"]uve['"],\s*['"]evidence['"]/)).toEqual(at('uve-shadow.mjs', 'uve.mjs'));
     expect(text[at('uve-shadow.mjs')[0]].split('\n').filter((l) => /'uve',\s*'evidence'/.test(l)).every((l) => l.trim().startsWith('fs.rmSync('))).toBe(true); // calibration only empties its own clone
     expect(holds(/\breadEvidence\(root, key/)).toEqual(at('uve.mjs'));
-    expect(holds(/\brecordEvidence\(/)).toEqual(at('test-batches.mjs', 'uve.mjs'));
+    expect(holds(/\buve\.recordEvidence\(/)).toEqual(at('test-batches.mjs'));
   });
   it('UVE-P2:L452 private checkouts are prepared in two places with two purposes, not twice for one', () => {
     expect(holds(/['"]worktree['"],\s*['"]add['"]/)).toEqual(['template_project/.claude/ukit/runtime/worktree-allocation.mjs']); // work of parallel sessions
