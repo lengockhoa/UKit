@@ -239,3 +239,28 @@ export function applyHiddenLinks(plan, { root, index, graph }) {
   plan.hiddenLinks = { status: 'applied', nodes: nodes.size, promoted };
   return plan;
 }
+
+// ---------------------------------------------------------------- mandatory tests (add-only)
+
+const globRe = (g) => new RegExp(`^${posix(String(g)).replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*\*\/|\*\*|\*|\?/g, (m) => ({ '**/': '(?:.*/)?', '**': '.*', '*': '[^/]*', '?': '[^/]' })[m])}$`);
+
+/** `"mandatory": ["tests/smoke/*.test.js"]` in .ukit/storage/test-batches.json: these run on every change, whatever the impact says. */
+export function applyMandatory(plan, globs) {
+  const res = (Array.isArray(globs) ? globs : []).filter((g) => typeof g === 'string' && g).map((g) => [g, globRe(g)]);
+  const promoted = [];
+  const matched = new Set();
+  for (const [f, e] of Object.entries(plan.files)) {
+    const hit = res.filter(([, re]) => re.test(f));
+    for (const [g] of hit) matched.add(g);
+    if (!hit.length || !['unaffected', 'cached'].includes(e.status)) continue;
+    plan.files[f] = { ...e, status: 'required', reasons: [`mandatory by project policy ${hit[0][0]} (was ${e.status})`, ...e.reasons] };
+    promoted.push(f);
+  }
+  if (promoted.length) {
+    plan.counts = { executed: 0, cached: 0, unaffected: 0, required: 0 };
+    for (const v of Object.values(plan.files)) plan.counts[v.status] += 1;
+    plan.order = [...(plan.order ?? []), ...promoted.sort().filter((f) => !(plan.order ?? []).includes(f))];
+  }
+  plan.mandatory = { promoted, unmatched: res.map(([g]) => g).filter((g) => !matched.has(g)) };
+  return plan;
+}

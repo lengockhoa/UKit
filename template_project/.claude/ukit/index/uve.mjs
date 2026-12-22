@@ -977,7 +977,10 @@ export function renderPlan(plan, selection = null, { explain = null } = {}) {
     L.push(`Gate: ${selection.gateReason}`);
     L.push(selection.gateOpen ? `Skipping ${selection.skipped.length} proven-unaffected test(s)` : `Gate closed: running the full set; would have skipped ${selection.wouldSkip.length} unaffected test(s)`);
   }
+  if (plan.mandatory?.promoted.length) L.push(`Mandatory by project policy: ${plan.mandatory.promoted.length} test(s) added`);
+  for (const g of plan.mandatory?.unmatched ?? []) L.push(`Warning: mandatory pattern "${g}" matches no test`);
   if (plan.ranker.added.length) L.push(`Ranker added ${plan.ranker.added.length} test(s)`);
+  if (explain && plan.structure) L.push('', 'Structural changes:', ...plan.structure.files.map((f) => `  ${f.file}: ${f.parsed ? [['symbols', f.symbols], ['dependency edges', f.edges], ['contracts', f.contracts]].filter(([, d]) => d.added.length + d.removed.length + d.changed.length).map(([n, d]) => `${n} ${[...d.added.map((x) => `+${x}`), ...d.removed.map((x) => `-${x}`), ...d.changed.map((x) => `~${x}`)].join(' ')}`).join('; ') || 'no structural difference' : `not parsed (${f.reason})`}`));
   if (explain && explain !== true) L.push('', explainFile(plan, explain));
   else if (explain === true) { L.push('', 'Per-file reasons (required/cached):'); for (const [f, v] of Object.entries(plan.files)) if (v.status !== 'unaffected') L.push(`  ${v.status} ${f}: ${v.reasons[v.reasons.length - 1]}`); }
   return L.join('\n');

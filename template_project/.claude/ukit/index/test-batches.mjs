@@ -1621,6 +1621,8 @@ export async function uveChanged(ctx, args, framework, root) {
   else plan = await uve.planWithUve({ root, universe, changed: ch.files, base: ch.base, head: ch.head, runner });
   if (ch.ok) cov.applyCoverage(plan, { root, coverageMap: cov.readCoverageMap(root) }); // add-only runtime-coverage lane
   if (ch.ok) { const index = uve.loadIndex(root); if (index.ok) cov.applyHiddenLinks(plan, { root, index, graph: uve.buildGraph(root, index) }); } // add-only alias/glob/spawn lane
+  cov.applyMandatory(plan, ctx.config.mandatory); // add-only project policy
+  if (ch.ok && (args.json || args.explain)) plan.structure = (await import('./uve-change.mjs')).structuralChange({ root, base: ch.base, files: plan.changed }); // facts for the reader; selection stays file-level
   const gate = uve.gateForPurpose(uve.readGate(root), uve.purposeFromEnv());
   const selection = uve.selectExecution(plan, gate);
   const out = { framework, frameworkVersion: disc.version, plan, selection: { execute: selection.execute.length, wouldSkip: selection.wouldSkip.length, skipped: selection.skipped.length, cached: selection.cached.length, gateOpen: gate.open, gateReason: gate.reason } };

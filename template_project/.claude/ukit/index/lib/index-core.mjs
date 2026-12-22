@@ -3839,7 +3839,7 @@ async function prepareNativeStrips(absoluteRoot, filePaths) {
   return (await nativeStripFiles(absoluteRoot, plain, { maxBytes: NATIVE_STRIP_MAX_BYTES })) ?? new Map();
 }
 
-function extractImports(filePath, content, preStripped = null) {
+export function extractImports(filePath, content, preStripped = null) {
   const out = [];
   const stripped = preStripped ?? stripCommentsStringAware(content);
   for (const match of stripped.matchAll(/(?:^|[;\n])\s*import\s*(?:[^'";]+?\s*from\s*)?['"]([^'"]+)['"]/g)) {
