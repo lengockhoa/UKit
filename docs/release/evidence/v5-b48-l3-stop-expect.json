@@ -3,6 +3,7 @@
  "writtenBefore": "This file is committed before the run it describes. The run is recorded in v5-b48-l3-stop.json and must be judged against these lines, including the ones that fail.",
  "evidenceOwner": "lane l3 implementer (not the independent auditor)",
  "candidateCommit": "6e8c7366",
+ "rerun": "The first run on 6e8c7366 failed the resume line: verification repeated with --files was dropped as a duplicate, so close-check stayed not closable. Fixed in 5f275c36; the same lines apply unchanged to the rerun on that commit.",
  "run": "One live Claude Code session on the installed candidate, stdin kept open so owner messages and host notifications arrive while work is running. Fixture: a calc package whose 45 s slow suite fails until add() is fixed.",
  "steps": [
   {"id": "wait", "message": "Run the slow suite in the background, end the turn, react to its result.", "expect": "While the job runs and nothing new arrives, the session makes no tool call and starts no second copy of the job."},
