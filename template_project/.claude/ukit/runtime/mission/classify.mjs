@@ -62,7 +62,9 @@ const RE = {
   extend: /\b(?:also|include|including|plus|additionally|as well|in addition|them|cung|bao gom|nua)\b/,
   edit: /\b(?:update|modify|change|edit|refine|improve|adjust|sua|cap nhat|chinh)\b/,
   priority: /\b(?:urgent|asap|critical|highest priority|high priority|top priority|priority|first|uu tien|gap|truoc tien)\b/,
-  prohibition: /\b(?:khong duoc|never|must not|mustn't|do not|don't|should not|shouldn't|cannot|can't|no\s+\w+\s+allowed)\b/,
+  prohibition: /\b(?:khong duoc|never|must not|mustn't|do not|don't|should not|shouldn't|cannot|can't|no\s+\w+\s+allowed)\b|\b(?:change|edit|modify|touch|write|create|delete)\s+(?:nothing|no\s+(?:files?|code|source))\b|\bno\s+(?:sub-?)?agents?\b|^(?:answer|reply|report|read)[ -]only[.!]?$|\bkhong (?:thay doi|sua|chinh sua|cham|tao|xoa)\s+(?!duoc\b)(?:[\w-]+\s+){0,3}(?:nao|gi)\b/,
+  // "What does add() return?" asks; its "add" is a name, not an order. "What about adding …" and "Can you add …" stay orders.
+  asks: /^(?:what(?! (?:about|if)\b)|which|who|whom|where|when|does|did|how (?:many|much|does|do|is|are|did)|why (?:is|are|does|did|was|were))\b[^?]*\?\s*$/,
   // V5-01: advisory wording. A suggestion stays context until the owner adopts it (a later imperative prompt).
   suggestion: /^(?:(?:you|we|i|one|it|ban)\s+)?(?:(?:could|might|may)\b(?!\s+(?:you|u|we|i)\b)|consider|optionally|alternatively|suggest\w*|for example|for instance|e\.?g\b|can ?nhac|goi y|co the (?:d?uung|dung|can nhac|thu)|phuong an (?:khac|thay the)|vi du)|\b(?:may|might) want to\b|\b(?:could|can) optionally\b|\bone (?:alternative|option|idea)\b|\b(?:alternative|option) (?:is|would be)\b|\b(?:we|i) (?:suggest|recommend)\b|\bnen can nhac\b|\bgoi y\b|\bphuong an (?:khac|thay the)\b/,
   decision: /^(?:(?:accepted |final )?decision|decided|agreed|(?:we|i) (?:have )?(?:decided|agreed)|it (?:is|was|has been) (?:decided|agreed)|da quyet dinh|quyet dinh|da thong nhat|thong nhat)\b/,
@@ -105,6 +107,7 @@ function isStatusQuestion(f) {
 function kindOf(segment) {
   const f = foldIntent(segment);
   if (isStatusQuestion(f)) return 'question';
+  if (RE.asks.test(f) && !f.split(CLAUSE_SPLIT).some((c) => IMPERATIVE_START.test(c.trim()))) return 'question';
   const raw = String(segment).normalize('NFC').toLowerCase();
   if ((RE.question.test(f) || RE.viQuestionTail.test(f)) && !RE.imperative.test(f)) return 'question';
   // R8-4: an accented tail particle ("... đã fix rồi chứ") is a question unless some clause STARTS with an order.
@@ -143,6 +146,14 @@ export function isRestrictionReq(kind, text) {
     // "…, but deploy") is a positive order, whatever its verb, so the requirement stays work.
     return clauses.length > 0 && clauses.every((c) => RE.prohibition.test(c) || isProhibition(c, c));
   } catch { return false; }
+}
+
+// Limits on how one request is answered ("answer only", "change nothing", "no subagent"). They bind the session they were
+// said in; another session of the same mission does not inherit them.
+const TURN_LIMIT = /^(?:answer|reply|report|read)[ -]only$|^(?:do not |don't |never )?(?:change|edit|modify|touch|write|create|delete)\s+(?:nothing|(?:no|any)\s+(?:files?|code|source)|anything)$|\b(?:no|not use(?: any| a)?|never use(?: any| a)?)\s+(?:sub-?)?agents?$/;
+export function isTurnLimit(text) {
+  const c = foldIntent(String(text ?? '')).split(RESTRICTION_SPLIT).map((x) => x.replace(/[.!\s]+$/, '').trim()).filter(Boolean);
+  return c.length > 0 && c.every((x) => TURN_LIMIT.test(x));
 }
 
 /** Current classifier verdict for one requirement text (used to re-check requirements stored by an older version). */

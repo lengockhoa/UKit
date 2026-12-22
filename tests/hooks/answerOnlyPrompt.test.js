@@ -38,6 +38,13 @@ describe('answer-only prompts', () => {
     expect(r.order).toBe(true);
     expect(r.out).toContain('"decision":"block"');
   });
+  it('a prompt that bans every change ends without a fix-evidence block', () => {
+    const r = stopAfter('Launch three Explore subagents: one reports what src/a.js exports. Then give me the three answers. Change no file.');
+    expect(r.order).toBe(false);
+    expect(r.out).not.toContain('"decision":"block"');
+  });
+  it.each(['Read src/a.js and explain it. Do not change any file.', 'Which file holds the total? Change no code.', 'Tìm hiểu src/a.js. Không thay đổi file nào.'])('no write asked: %s', (p) => expect(declaredReadOnly(p)).toBe(true));
+  it.each(['Fix src/a.js. Change no other file.', 'Do not change any file, except src/a.js: fix the sum there', 'Do not change any files until the test fails, then fix src/a.js', 'Rename the flag. Touch nothing under test/.', 'Change no file yet. Then fix src/a.js.'])('a limited ban keeps the order: %s', (p) => expect(declaredReadOnly(p)).toBe(false));
   it.each([QUESTION, 'Answer only: which file owns refunds?', 'Chỉ trả lời: file nào xử lý hoàn tiền?'])('read-only: %s', (p) => expect(declaredReadOnly(p)).toBe(true));
   it.each(['Answer only after you fix the bug', 'Answer only: is it broken? Then fix src/b.js', 'Answer only, but update the README',
     'Fix the bug and change nothing else', 'Chỉ trả lời câu hỏi rồi sửa src/a.js'])('still an order: %s', (p) => expect(declaredReadOnly(p)).toBe(false));

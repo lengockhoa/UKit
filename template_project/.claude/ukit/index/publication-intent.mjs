@@ -1,6 +1,6 @@
 // Canonical task semantics; intent never grants authorization or proves completion.
 import crypto from 'node:crypto';
-export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:b479ed007564f113ab2f986a7a6f0cd7cf7504a0fc689752ea7f9c3d20553d28';
+export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:79deb5fc4a12d51600b4ff9274e8a15007e0bb63753a2761bd54893639582130';
 
 export function semanticContractIdentity({ promptText = '', targetFile = '', taskInstanceId = null } = {}) {
   return { taskInstanceId, targetFile, engineVersion: SEMANTIC_ENGINE_VERSION,
@@ -507,9 +507,11 @@ const PRIVATE_ORDER = /\b(?:make|set|keep|switch|change|lam|giu|chuyen|dat)\b[^.
 // its own ("answer only after you fix it" does not), and any order left in the rest of the prompt wins.
 const ANSWER_ONLY = /\b(?:answer|reply)\s+only\b(?=\s*(?:[.,:;!?\n—-]|and\s+(?:change|edit|modify)\s+nothing\b|$))|\b(?:only|just)\s+answer\b(?=\s*(?:[.,:;!?\n—-]|(?:the|this|my)\s+question\b|$))|\bchi\s+(?:can\s+)?tra\s+loi\b(?=\s*(?:[.,:;!?\n—-]|cau\s+hoi\b|$))/;
 const CHANGE_NOTHING = /\b(?:change|edit|modify)\s+nothing\b(?=\s*(?:[.,:;!?\n—-]|$))/g;
+// "Change no file." bans every write, so whatever else the prompt asks for is reading, unless it also orders a change.
+const NO_WRITE_AT_ALL = /\b(?:(?:do not|don't|dont|never)\s+(?:change|edit|modify|touch)\s+(?:any\s+(?:files?|code)|anything)|(?:change|edit|modify|touch)\s+(?:nothing|no\s+(?:files?|code))|khong\s+(?:thay doi|sua|chinh sua)\s+(?:file|code|gi)(?:\s+(?:nao|gi|ca|het))?)\b(?=\s*(?:[.,;!?\n—-]\s*(?!(?:except|unless|until|other than|before|but|tru|cho den)\b)|$))/;
 function asksForAnswerOnly(plain) {
-  if (!ANSWER_ONLY.test(plain)) return false;
-  const rest = plain.replace(CHANGE_NOTHING, ' ').replace(new RegExp(ANSWER_ONLY.source, 'g'), ' ; ');
+  if (!ANSWER_ONLY.test(plain) && !NO_WRITE_AT_ALL.test(plain)) return false;
+  const rest = plain.replace(CHANGE_NOTHING, ' ').replace(new RegExp(NO_WRITE_AT_ALL.source, 'g'), ' ; ').replace(new RegExp(ANSWER_ONLY.source, 'g'), ' ; ');
   const clauses = neutralizeNonOrders(rest).split(/\s*(?:[;:\n,!?—]|\.(?:\s+|$)|\band\b|\bthen\b|\bva\b|\broi\b|\bbut\b|\bnhung\b)\s*/);
   return !hasExplicitOrder(clauses) && !ordersChangeAcrossClauses(clauses)
     && !clauses.some((clause) => CHANGE_LEAD.test(clause) || ADDITIVE_ORDER_LEAD.test(clause) || GIT_ORDER_LEAD.test(clause));

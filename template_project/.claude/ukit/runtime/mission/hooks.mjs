@@ -22,7 +22,7 @@ import { appendEvent, readEvents, readEventsOfKinds, readKeyedEvents, readActive
 import { writeCheckpoint, latestCheckpoint } from './checkpoint.mjs';
 import { detectDrift } from './drift.mjs';
 import { activeTaskOf, buildWorkingMemory } from './working.mjs';
-import { classifyHeavy, resolveHeavyCap, declaredFiles } from './schedule.mjs';
+import { classifyHeavy, resolveHeavyCap, declaredFiles, isReadOnlyBrief, withoutWriteBan } from './schedule.mjs';
 import { readClaudeNativeGoal, ompNativeGoal, toNativeSupport } from './native-goal.mjs';
 import { goalStatus, dispatchStart, dispatchEnd, dispatchAsync, resolveEffectiveCap, stopGoal, resumeGoal, jobStart, jobEnd } from './goal.mjs';
 import { keepsOwnerStop } from './plan.mjs';
@@ -35,7 +35,7 @@ import { recordSessionBase, claimWorktree, worktreeAddPath, isolatedWorktreeOf }
 import { parseOmpTaskPayload } from './omp-task-shape.mjs';
 import { launchedJobs } from '../owner-stop-cancel.mjs';
 import { parseReplyContract, checkReply, lastAssistantText } from '../playbook-reply.mjs';
-import { extractRequirements, isRestrictionReq as isRestriction } from './classify.mjs';
+import { extractRequirements, isRestrictionReq as isRestriction, isTurnLimit } from './classify.mjs';
 import { detectMaterials, refreshMaterials } from './materials.mjs';
 import { bindDelivery, detectLanguage, getNormalized, isShortPrompt, languageInstruction } from './language.mjs';
 
@@ -392,12 +392,14 @@ async function baseAssignmentLane(projectRoot, text, requestedModel, config) {
     const mode = r?.routeSummary?.executionMode;
     if (!mode) return null;
     // The router omits riskFloor on degraded paths (no index yet) — derive it from the same rule on this text.
-    let riskFloor = r?.routeSummary?.riskFloor;
+    // A read-only brief is judged without its own ban: "do not delete any file" is not a destructive action.
+    const banned = isReadOnlyBrief(text);
+    let riskFloor = banned ? null : r?.routeSummary?.riskFloor;
     if (!riskFloor) {
       const { deriveRiskFloor, resolveRouteStage } = await import(pathToFileURL(path.join(HERE, '..', '..', 'index', 'route-resolver.mjs')).href);
       // Same inputs the full router passes when a risk stage is on (it then supplies the active skill ids).
       const stageOn = ['rigor', 'fastPath', 'escalation'].some((k) => resolveRouteStage(config, k) !== 'off');
-      riskFloor = deriveRiskFloor({ promptText: text.slice(0, 1500), executionMode: mode, ...(stageOn ? { activeSkillIds: r.routeSummary.activeSkillIds || [] } : {}) });
+      riskFloor = deriveRiskFloor({ promptText: (banned ? withoutWriteBan(text) : text).slice(0, 1500), executionMode: mode, ...(stageOn ? { activeSkillIds: r.routeSummary.activeSkillIds || [] } : {}) });
     }
     const requestedTier = classifyModelTier(requestedModel, config);
     // Assignment policy (V5-05): bounded reads/evidence → lite; high-risk floor (security, schema, shared impact)
@@ -673,7 +675,9 @@ export async function workerGuidanceStep({ projectRoot, payload, config } = {}) 
     const graph = await loadGraph({ projectRoot, missionId });
     const task = d?.taskNamed ? graph.state.tasks[d.taskId] : null;
     const own = new Set(task?.reqIds || []);
-    const rules = Object.values(graph.state.reqs).filter((r) => r.status === 'active' && !own.has(r.id) && (r.kind === 'constraint' || isRestriction(r.kind, r.text))).slice(-4)
+    // The mission is shared by every session of the project: "answer only, no subagent" said elsewhere does not bind this worker.
+    const foreign = new Set(listPrompts(projectRoot, missionId).filter((p) => p.sessionKey && p.sessionKey !== sessionKey).map((p) => p.promptId));
+    const rules = Object.values(graph.state.reqs).filter((r) => r.status === 'active' && !own.has(r.id) && !(foreign.has(r.promptId) && isTurnLimit(r.text)) && (r.kind === 'constraint' || isRestriction(r.kind, r.text))).slice(-4)
       .map((r) => `- ${r.id}: ${String(r.text).replace(/\s+/g, ' ').slice(0, 240)}`);
     if (!task && !rules.length) return '';
     const parts = [task ? taskExcerpts(graph, task) : '', task ? englishExcerpts(projectRoot, missionId, graph, task) : '',
@@ -893,7 +897,7 @@ async function notificationStep({ projectRoot, sessionKey, text }) {
     if (!missionId) return;
     for (const b of text.matchAll(/<task-notification>([\s\S]*?)<\/task-notification>/g)) {
       const toolUseId = b[1].match(/<tool-use-id>([^<>]+)<\/tool-use-id>/)?.[1]?.trim();
-      const status = b[1].match(/<status>(completed|failed|killed)<\/status>/)?.[1];
+      const status = b[1].match(/<status>(completed|failed|killed|stopped)<\/status>/)?.[1]?.replace('stopped', 'killed');
       const taskId = b[1].match(/<task-id>([^<>]+)<\/task-id>/)?.[1]?.trim();
       if (toolUseId && status) {
         const r = await dispatchEnd({ projectRoot, missionId, toolUseId, status, sessionKey, force: true });
@@ -905,6 +909,21 @@ async function notificationStep({ projectRoot, sessionKey, text }) {
       if (taskId && status) await jobEnd({ projectRoot, missionId, sessionKey, taskId, status });
     }
   } catch { /* advisory */ }
+}
+
+// Claude Code sends no <task-notification> for a background shell the agent itself stops, so the TaskStop result is the only
+// evidence that the job ended: without it a job stopped on the owner's STOP stays open and blocks the close for good.
+export async function taskStopStep({ projectRoot, payload, config } = {}) {
+  try {
+    if (!missionEnabled(config ?? readConfig(projectRoot)) || payload?.tool_name !== 'TaskStop' || payload.hook_event_name !== 'PostToolUse') return { ok: true, skipped: true };
+    const r = payload.tool_response ?? payload.tool_result;
+    if (r?.is_error === true || r?.isError === true) return { ok: true, skipped: 'stop-failed' };
+    const sessionKey = sessionKeyOf(payload);
+    const missionId = existingMissionId(projectRoot, sessionKey);
+    const taskId = str(r?.task_id) || str(payload.tool_input?.task_id) || str(payload.tool_input?.shell_id);
+    if (!missionId || !taskId) return { ok: true, skipped: 'no-target' };
+    return await jobEnd({ projectRoot, missionId, sessionKey, taskId, status: 'killed' });
+  } catch { return { ok: false }; }
 }
 
 const TODO_STATUS = { pending: 'pending', in_progress: 'in_progress', completed: 'done_unverified', deleted: 'cancelled', cancelled: 'cancelled' };

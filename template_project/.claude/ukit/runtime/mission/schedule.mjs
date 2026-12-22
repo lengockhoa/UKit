@@ -1,6 +1,7 @@
 // V5-04 scheduling: heavy-job class, same-file write ownership, and the scheduling/resource evidence report.
 //   classifyHeavy(text) -> 'test-suite'|'release-verify'|'build'|'bench'|null   (command-shaped text only)
 //   declaredFiles(input, text) -> string[]   explicit `files`/`target_files` field, else paths in a write-intent brief
+//   isReadOnlyBrief(text) -> boolean          the brief forbids every write and orders none
 //   fileConflict(files, running) -> {owner, file}|null
 //   resolveHeavyCap(config) -> int >= 1      orchestration.heavyJobCap (default 1)
 //   scheduleReport({projectRoot, missionId}) -> evidence derived only from recorded dispatch events
@@ -22,16 +23,33 @@ export function resolveHeavyCap(config = null) {
   return Number.isFinite(n) && n >= 1 ? Math.min(8, n) : 1;
 }
 
+// V5-04/05: a brief that forbids every write ("do not edit, create or delete any file", "change no files") owns no file and
+// carries no destructive risk, whatever paths and verbs it mentions. Only a total ban counts: one limited to some files or
+// a time ("any file outside src", "until the test fails"), or followed by a write order, is not a read-only brief.
+const BAN_VERB = '(?:edit|modify|writ(?:e|ing)|creat(?:e|ing)|chang(?:e|ing)|delet(?:e|ing)|remov(?:e|ing)|touch|updat(?:e|ing)|renam(?:e|ing)|modifying)';
+const TOTAL_BAN = new RegExp(`(?:\\b(?:do\\s+not|don['’]t|never|must\\s+not|without)\\s+(?:${BAN_VERB}(?:ing)?(?:\\s*,\\s*(?:or\\s+|and\\s+)?|\\s+or\\s+|\\s+and\\s+|\\s+))+(?:any\\s+(?:files?|code)|anything|files?)|\\b${BAN_VERB}\\s+(?:nothing|no\\s+(?:files?|code)))(?=\\s*(?:[.,;:!)\\n]|$))(?!\\s*[,(]?\\s*(?:except|other\\s+than|apart|but|unless|until|before|outside)\\b)[^.\\n;]*(?:\\.(?=\\w)[^.\\n;]*)*`, 'gi');
+const WRITE_ORDER = /(?:^|[\n.;:,!]\s*|\b(?:then|and|please|must|should|you\s+to|is\s+to)\s+)[-*\d.)\s]*(?:edit|modify|write|implement|fix|update|refactor|create|change|patch|rewrite|rename|delete|remove|apply|add|append|insert|extend|replace|move|generate|convert|migrate|save)\s+(?!nothing\b|no\b)\S/i;
+// "do not create files" alone still allows editing the ones that exist, so it bans nothing here.
+const BANS_EDIT = /\b(?:edit|modify|writ|chang|touch|updat)/i;
+export function withoutWriteBan(text = '') { return String(text).replace(TOTAL_BAN, (m) => (BANS_EDIT.test(m) ? ' ' : m)); }
+export function isReadOnlyBrief(text = '') {
+  const rest = withoutWriteBan(text);
+  return rest !== String(text) && !WRITE_ORDER.test(rest);
+}
+
 const WRITE_INTENT = /\b(?:edit|modify|write|implement|fix|update|refactor|create|change|patch|rewrite|rename)\b/i;
-const PATH_RE = /(?:^|[\s"'`(\[])((?:\.{0,2}\/)?(?:[\w@.-]+\/)+[\w@.-]+\.[A-Za-z0-9]{1,6})(?=$|[\s"'`)\],:;])/g;
+const PATH_RE = /(?:^|[\s"'`(\[])((?:\.{0,2}\/)?(?:[\w@.-]+\/)+[\w@.-]+\.[A-Za-z0-9]{1,6})(?=$|[\s"'`)\],:;]|[.!?](?:\s|$))/g;
+// Two writers told to read the same guide do not contend for it.
+const GUIDE_FILE = /(?:^|\/)(?:SKILL|AGENTS|CLAUDE)\.md$/;
+const READ_BEFORE = /\b(?:read|follow|load|see|consult|open)(?:\s+(?:the|first))*:?[\s"'`(\[]*$/i;
 const normPath = (p) => String(p).trim().replace(/\\/g, '/').replace(/^\.\//, '').replace(/\/+/g, '/').slice(0, 200);
 export function declaredFiles(input = {}, text = '') {
   const explicit = [input.files, input.target_files, input.ukit_files].find((x) => Array.isArray(x) && x.length);
   let list = explicit ? explicit.filter((x) => typeof x === 'string') : [];
-  if (!explicit && WRITE_INTENT.test(String(text))) {
+  if (!explicit && WRITE_INTENT.test(String(text)) && !isReadOnlyBrief(text)) {
     list = []; const s = String(text); let m;
     PATH_RE.lastIndex = 0;
-    while ((m = PATH_RE.exec(s))) list.push(m[1]);
+    while ((m = PATH_RE.exec(s))) if (!(GUIDE_FILE.test(m[1]) && READ_BEFORE.test(s.slice(Math.max(0, m.index - 30), m.index + 1)))) list.push(m[1]);
   }
   return [...new Set(list.map(normPath).filter(Boolean))].slice(0, 20);
 }
