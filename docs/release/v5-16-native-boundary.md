@@ -43,3 +43,20 @@ local tarball) and GitHub Actions run 49291246555 for Windows (commit 81cdce9c, 
 - Without bash (stock Alpine) the Claude Code shell hooks do not run; `ukit doctor` says so.
 - Not covered: a download from the npm registry, real x64 hardware for darwin-x64 and linux-x64, a model session on these platforms,
   whole-index parity on Windows (its CI job skips the cases that need `/bin/sh`), and speed.
+
+## Measured gain, and where there is none
+
+Installed index commands on darwin-arm64, native (default) against JavaScript (`UKIT_NATIVE=0`), alternating, medians of whole-command
+wall time. Same index content in every sample. Raw samples: `docs/release/evidence/v5-b48-l5-native-ab.json`.
+
+| Indexed files | Index before the run | JavaScript | Native | Native faster in |
+|---|---|---|---|---|
+| 5799 | cold | 8644.5 ms | 6076 ms | 10 of 10 |
+| 5799 | warm | 404.5 ms | 250 ms | 10 of 10 |
+| 26 | cold | 243 ms | 372.5 ms | 1 of 10 |
+| 81 | cold | 283 ms | 254.5 ms | 3 of 10 |
+| 321 | cold | 435 ms | 435.5 ms | 5 of 10 |
+| 1021 | cold | 1131.5 ms | 1493.5 ms | 2 of 10 |
+
+The large project is this repository; the others are generated projects of short files. Native pays on the large one. On the small ones
+there is no reliable gain, and the 26-file and 1021-file projects were slower. UKit does not choose by project size today.

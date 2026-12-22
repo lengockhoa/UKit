@@ -10,7 +10,7 @@ import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 
 const args = process.argv.slice(2).filter((a) => !a.startsWith('--')); const warm = process.argv.includes('--warm');
-const [root, pairs, script = 'build-index.mjs'] = args; const out = path.join(root, '.cache/index');
+const [root = '.', pairs, script = 'build-index.mjs'] = args; const out = path.join(root, '.cache/index');
 const mac = process.platform === 'darwin';
 const content = () => { const h = crypto.createHash('sha256'); for (const f of ['symbols', 'imports', 'calls', 'files', 'tests-map', 'relations']) h.update(JSON.stringify(JSON.parse(fs.readFileSync(path.join(out, `${f}.json`), 'utf8')), (k, v) => (/generatedAt|mtime|builtAt|updatedAt/i.test(k) ? undefined : v))); return h.digest('hex').slice(0, 16); };
 export function once(mode) {
@@ -46,11 +46,19 @@ export function summarizeBeside(samples) {
   return { rounds: of('js').length, jobMs: Object.fromEntries(['alone', 'js', 'native'].map((m) => [m, median(of(m).map((s) => s.job.ms))])), indexMs: Object.fromEntries(['js', 'native'].map((m) => [m, median(of(m).map((s) => s.wallMs))])),
     nativeFasterRounds: of('js').filter((s, i) => of('native')[i].wallMs < s.wallMs).length, sameJobResult: new Set(samples.map((s) => s.job.result)).size === 1, sameIndex: new Set(samples.filter((s) => s.index).map((s) => s.index)).size === 1 };
 }
+// Controlled replay: `recorder` passes each request to the real binary and keeps the answer; `player` only gives back kept answers.
+// Both are set as UKIT_NATIVE_BIN, so the loader reports them as an override. The remaining deadline differs per run and is not part of the key.
+export function tape(dir, bin) {
+  const kept = path.join(dir, 'tape'); fs.mkdirSync(kept, { recursive: true });
+  const exe = (name, code) => { const f = path.join(dir, name); fs.writeFileSync(f, `#!${process.execPath}\nconst fs=require('fs');const q=fs.readFileSync(0);const k=JSON.stringify({...JSON.parse(q),deadlineMs:0});const f=${JSON.stringify(kept)}+'/'+require('crypto').createHash('sha256').update(k).digest('hex');\n${code}\n`); fs.chmodSync(f, 0o755); return f; };
+  return { kept, recorder: exe('record-ukit-native', `const r=require('child_process').spawnSync(${JSON.stringify(bin)},[],{input:q,maxBuffer:1e9});fs.writeFileSync(f,r.stdout);process.stdout.write(r.stdout);`),
+    player: exe('replay-ukit-native', 'if(!fs.existsSync(f))process.exit(9);process.stdout.write(fs.readFileSync(f));') };
+}
 if (process.argv[1]?.endsWith('l5-native-ab.mjs')) {
   once('js'); once('native'); // not counted: file cache
   const orders = process.argv.includes('--neighbour') ? [['alone', 'js', 'native'], ['native', 'alone', 'js'], ['js', 'native', 'alone']] : [['native', 'js'], ['js', 'native']];
   const startedAt = new Date().toISOString(); const samples = [];
   for (let i = 0; i < Number(pairs); i += 1) for (const mode of orders[i % orders.length]) samples.push(orders.length === 3 ? await beside(mode) : once(mode));
   const listed = JSON.parse(fs.readFileSync(path.join(out, 'files.json'), 'utf8'));
-  console.log(JSON.stringify({ startedAt, script, warm, node: process.version, host: `${process.platform}-${process.arch}`, cpus: os.cpus().length, files: (listed.files ?? listed.entries ?? listed).length ?? Object.keys(listed.files ?? listed).length, summary: orders.length === 3 ? summarizeBeside(samples) : summarize(samples), samples }));
+  console.log(JSON.stringify({ startedAt, script, warm, node: process.version, host: `${process.platform}-${process.arch}`, cpus: os.cpus().length, files: listed.items.length, summary: orders.length === 3 ? summarizeBeside(samples) : summarize(samples), samples }));
 }
