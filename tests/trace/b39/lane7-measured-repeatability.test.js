@@ -1,4 +1,5 @@
 // @test-size medium
+// @test-serial
 // b39 lane 7 — measured comparisons (measurement hygiene / repeatability workstream), V5-12 rows
 // 381/388/389/391. Every case drives the REAL measured comparison its ledger gap names: the same
 // fixed workload re-run on the same host/config with recorded inputs through the shipped reproduce

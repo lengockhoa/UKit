@@ -54,7 +54,7 @@ describe('b40 lane 7 / file C — A29 parity, preserved behavior, limits, variat
     expect(L.project.corruptSchemaFallback.mode).toBe('full');
     expect(L.project.corruptSchemaFallback.reason).toBeTruthy();
     // Operation limit: the 1 ms deadline resolves fast with a failure — never hangs.
-    expect(L.operation.deadlineMs).toBe(1);
+    expect(L.operation.deadlineMs).toBe(50);
     expect(L.operation.resolvedMs).toBeLessThan(10_000);
     expect(L.operation.honored).toBe(true);
     expect(L.operation.reason).toBeTruthy();

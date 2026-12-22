@@ -38,6 +38,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { silentNativeBin } from '../../helpers/silentNativeBin.mjs';
 import {
   baselineRecord, chooseApproach, comparisonRow, fairComparison, resourceClaim, speedClaim, variability,
 } from '../../../scripts/bench/speed-compare.mjs';
@@ -1263,12 +1264,12 @@ const parityProbeDrive = memoize(async () => {
   const fallback = runDriver(IDX_DRIVER, { UKIT_NATIVE: '', UKIT_NATIVE_BIN: nbBin, L7_ROOT: corruptTree, L7_OP: 'limits-corrupt-incremental', L7_CHANGED: 'src/gen/f00.js' });
   must(fallback.mode === 'full' && fallback.incrementalFallbackReason != null, `the corrupt-schema artifact forces the bounded full path with a named rejection (${fallback.incrementalFallbackReason ?? 'none'})`);
   limits.project.corruptSchemaFallback = { mode: fallback.mode, reason: fallback.incrementalFallbackReason };
-  // Operation limit: the deadline is honored — a 1 ms op resolves quickly with a failure, never hangs.
+  // Operation limit: the deadline is honored — a 50 ms op against a silent backend resolves quickly with a failure, never hangs.
   const tOp = performance.now();
-  const timedOut = await native.runNativeOp('handshake', {}, { timeoutMs: 1, nativeDir });
+  const timedOut = await native.runNativeOp('handshake', {}, { timeoutMs: 50, nativeDir, env: { ...process.env, UKIT_NATIVE: '', UKIT_NATIVE_BIN: silentNativeBin(tracker.tmp('b40l7-silent')) } });
   const opMs = performance.now() - tOp;
-  must(timedOut.ok === false && opMs < 10_000, `the operation deadline is honored (resolved in ${Math.round(opMs)} ms with ok=${timedOut.ok}, reason ${timedOut.reason})`);
-  limits.operation = { deadlineMs: 1, resolvedMs: Math.round(opMs), reason: timedOut.reason, honored: timedOut.ok === false && opMs < 10_000 };
+  must(timedOut.ok === false && timedOut.reason === 'timeout' && opMs < 10_000, `the operation deadline is honored (resolved in ${Math.round(opMs)} ms with ok=${timedOut.ok}, reason ${timedOut.reason})`);
+  limits.operation = { deadlineMs: 50, resolvedMs: Math.round(opMs), reason: timedOut.reason, honored: timedOut.ok === false && opMs < 10_000 };
   must(limits.owner.respected && limits.project.oversizedRefused && limits.operation.honored, 'the chosen implementation respects the concrete project, owner, and operation limits');
 
   // ---- (374) genuinely inapplicable case for the measured Rust inspector choice ---------------
