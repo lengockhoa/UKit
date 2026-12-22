@@ -68,5 +68,12 @@
    "read-only reader"
   ],
   "captureRule": "The capture keeps the first run with its failures next to the second run."
- }
+ },
+ "reruns": [
+  {
+   "candidate": "03c718c0",
+   "writtenBefore": "Added and committed before this rerun.",
+   "why": "In the two earlier `up` runs the decision worker was recorded at medium effort, so the `journal` line failed. 03c718c0 records high for an assignment with a real ambiguity. The same lines apply without change."
+  }
+ ]
 }
