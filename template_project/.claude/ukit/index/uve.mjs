@@ -841,18 +841,31 @@ export async function applySemanticLane(plan, { root, universe, decide, enabled,
     const ch = { paths: plan.changed, evidenceComplete: !plan.forcedAll, uncertainEdges: plan.authority !== 'native-impact', ...change };
     const gate = sem.shouldInvokeSemantic(ch);
     if (!gate.invoke) { plan.semantic = { status: 'skipped', reason: 'no-trigger' }; return plan; }
+    // Only a test the plan would not run can be added, so only those are shown, each with bounded code evidence.
+    const open = Object.keys(plan.files).filter((f) => !['required', 'executed'].includes(plan.files[f].status));
+    if (!open.length) { plan.semantic = { status: 'skipped', reason: 'nothing-to-add', reasons: gate.reasons }; return plan; }
+    const ev = sem.collectEvidence({ root, changed: plan.changed, base: plan.base, candidates: open });
+    const calls = [];
     let dec = decide;
     if (!dec) {
       const { requestBatch } = await import('./unic-decision.mjs');
-      dec = sem.createContractDecide(requestBatch, { projectRoot: root, ...(config ? { config } : {}) });
+      const cfg = config ?? readJson(path.join(root, '.ukit', 'storage', 'config.json')) ?? {};
+      const stateTokens = Number(cfg?.uve?.semantic?.maxStateTokens) > 0 ? Number(cfg.uve.semantic.maxStateTokens) : sem.SEMANTIC_LIMITS.stateTokens;
+      dec = sem.createContractDecide(requestBatch, { projectRoot: root, homeDir: os.homedir(),
+        config: { ...cfg, decisionPlane: { ...cfg.decisionPlane, maxStateTokens: { english: stateTokens, multilingual: stateTokens } } } },
+      { batches: sem.SEMANTIC_LIMITS.batches, stateTokens, onCall: (c) => calls.push(c) });
     }
-    const r = await sem.suggestAdditionalTests({ change: ch, universe, decide: dec, root, ...(now ? { now } : {}),
+    const r = await sem.suggestAdditionalTests({ change: ch, universe, asked: ev.asked, snippets: ev.snippets, testSnippets: ev.testSnippets, maxSnippet: sem.SEMANTIC_LIMITS.changedChars,
+      storePath: path.join(root, '.ukit', 'storage', 'uve', 'semantic.json'), decide: dec, root, ...(now ? { now } : {}),
       provenUnaffected: Object.keys(plan.files).filter((f) => plan.files[f].status === 'unaffected'),
       selected: Object.keys(plan.files).filter((f) => plan.files[f].status === 'required') });
-    const meta = { modelId: r.modelId ?? null, contextDigest: r.contextDigest ?? null, reasons: gate.reasons };
+    const meta = { modelId: r.modelId ?? null, contextDigest: r.contextDigest ?? null, reasons: gate.reasons, cached: r.cached === true, asked: ev.asked.length, candidates: ev.candidates, calls };
     if (r.status !== 'ok') { plan.semantic = { status: r.status === 'skipped' ? 'skipped' : 'unavailable', ...meta }; return plan; }
     applyRanker(plan, { add: r.added });
-    plan.semantic = { status: 'applied', added: r.added.filter((f) => plan.ranker.added.includes(f)), ...meta };
+    const added = r.added.filter((f) => plan.ranker.added.includes(f));
+    // The terms shared with the change let a reader check the suggestion; an addition without any stays added but is marked.
+    const links = Object.fromEntries(added.map((f) => [f, ev.links[f] ?? []]));
+    plan.semantic = { status: 'applied', added, links, unexplained: added.filter((f) => !links[f].length), ...meta };
   } catch (e) { plan.semantic = { status: 'unavailable', error: String(e?.message ?? e).slice(0, 200) }; }
   return plan;
 }
