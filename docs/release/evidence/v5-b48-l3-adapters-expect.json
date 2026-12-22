@@ -32,5 +32,13 @@
    "id": "resume",
    "expect": "Each resumed session continues with its own earlier context and records its second task."
   }
- ]
+ ],
+ "rerun": {
+  "writtenBefore": "Committed before the counted run. No expectation line above was changed.",
+  "reason": "An earlier run was stopped after its first Codex turn because its setup did not isolate the Codex home of the install step; it is not counted and nothing of it is used.",
+  "changedSetup": [
+   "Codex runs with --ephemeral, so no session is stored and its second task is a new Codex session that must rely on the project state; the resume line can therefore not be met by Codex and is reported as unavailable for it.",
+   "Codex commands run in the workspace-write sandbox."
+  ]
+ }
 }
