@@ -132,12 +132,15 @@ async function originResolves(projectRoot, missionId, origin, store, planMod, wb
   return out;
 }
 
+const lastLines = (text) => String(text).trim().split('\n').slice(-3).join(' | ');
 function runVerificationCommand(projectRoot, ref) {
+  const startedAt = Date.now();
   const res = spawnSync(ref, { cwd: projectRoot, shell: true, encoding: 'utf8', timeout: RUN_TIMEOUT_MS(), maxBuffer: 16 * 1024 * 1024 });
+  const durationMs = Date.now() - startedAt;
   const out = `${res.stdout || ''}${res.stderr || ''}`;
   const timedOut = Boolean(res.error && res.error.code === 'ETIMEDOUT');
   const exitCode = typeof res.status === 'number' ? res.status : (timedOut ? 124 : 1);
-  return { exitCode, timedOut, sha: createHash('sha256').update(out).digest('hex').slice(0, 12), tail: out.trim().split('\n').slice(-3).join(' | ').slice(0, 240) };
+  return { exitCode, timedOut, startedAt, durationMs, sha: createHash('sha256').update(out).digest('hex').slice(0, 12), tail: lastLines(out).slice(0, 240), output: lastLines(res.stdout || out).slice(-240) };
 }
 
 export function printMissionHelp(log = console.log) {
@@ -861,7 +864,7 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
                 ...(producer ? { producer, evidenceOwner } : {}),
                 ownerStop,
                 expected: ids.slice(0, 20).map((id) => ({ ac: id, text: safe(g0.acText(st0.acs[id])).slice(0, 200) })),
-                observed: { exitCode: run.exitCode, timedOut: run.timedOut, sha256: run.sha },
+                observed: { exitCode: run.exitCode, timedOut: run.timedOut, sha256: run.sha, output: safe(run.output), startedAt: run.startedAt, durationMs: run.durationMs },
                 status: run.exitCode === 0 ? 'passed' : 'failed',
               },
             });
@@ -893,11 +896,13 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
         const rev = graphMod.taskRevision ? graphMod.taskRevision(st.tasks[a.taskId]) : 1;
         return evs.every((e) => (Number.isInteger(e.taskRevision) && e.taskRevision < rev) || Boolean(evMod.evidenceStale(projectRoot, e, curOf())));
       };
+      // An AC resting only on free-text receipts does not satisfy the closure audit: `all` proves it with the real run.
+      const claimOnly = (a) => Boolean(a.evidence?.length) && a.evidence.every((e) => e.kind === 'receipt' && e.runBound?.exitCode !== 0 && !e.files?.length && !e.jobId && !e.worktree);
       const m = await graphMod.mutateGraph({ projectRoot, missionId }, (g) => {
         const st = g.state;
         let ids;
         ok = []; refused = []; unknown = false;
-        if (target === 'all') ids = Object.values(st.acs).filter((a) => a.status !== 'verified' || staleAc(a, st)).map((a) => a.id);
+        if (target === 'all') ids = Object.values(st.acs).filter((a) => a.status !== 'verified' || staleAc(a, st) || (kind !== 'receipt' && claimOnly(a))).map((a) => a.id);
         else if (st.acs[target]) ids = [target];
         else if (st.tasks[target]) ids = [...(st.tasks[target].acIds || [])];
         else { unknown = true; return false; }

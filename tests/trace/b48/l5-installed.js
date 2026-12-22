@@ -14,11 +14,18 @@ export const write = (root, rel, text) => { const f = path.join(root, rel); fs.m
 
 export function mkBase(name) { return fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), `ukit-l5-${name}-`))); }
 
+/** This process's environment without the developer's own host homes, gateway or fault seams. */
+export function hostless() {
+  const env = { ...process.env, UKIT_CODEX_PLUGIN: 'off' };
+  for (const k of Object.keys(env)) if (/^(CODEX_HOME|CLAUDE_CONFIG_DIR|CLAUDE_PROJECT_DIR|ANTHROPIC_.*|UKIT_TEST_FAULT_AT|UKIT_DECISION_.*)$/.test(k)) delete env[k];
+  return env;
+}
+
 /** Pack this checkout and lay it out as `<prefix>/lib/node_modules/@ngockhoale/ukit`. */
 export function packPrefix(base) {
   const packDir = path.join(base, 'pack');
   fs.mkdirSync(packDir);
-  const env = { ...process.env, HOME: path.join(base, 'home'), npm_config_cache: path.join(base, 'npm-cache'), npm_config_update_notifier: 'false' };
+  const env = { ...hostless(), HOME: path.join(base, 'home'), npm_config_cache: path.join(base, 'npm-cache'), npm_config_update_notifier: 'false' };
   fs.mkdirSync(env.HOME);
   const win = process.platform === 'win32';
   const r = spawnSync(win ? 'npm.cmd' : 'npm', ['pack', '--ignore-scripts', '--json', '--pack-destination', packDir], { cwd: REPO, env, encoding: 'utf8', timeout: 240_000, maxBuffer: 64 * 1024 * 1024, shell: win });
