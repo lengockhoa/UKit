@@ -144,7 +144,7 @@ export async function captureStep({ projectRoot, payload, config } = {}) {
     const ownerStop = system ? false : await ownerStopOf(payload, text);
     const rawSid = [payload?.session_id, payload?.sessionId].find((v) => typeof v === 'string' && v) || null;
     if (system && /<task-notification>/.test(text)) await notificationStep({ projectRoot, sessionKey, text });
-    const r = await recordPrompt({ projectRoot, sessionKey, sessionId: rawSid, text, origin: system ? 'system' : 'user', engine, ownerStop, answers: system || ownerStop ? null : bareAnswerOf({ projectRoot, sessionId: rawSid, reply: text }) });
+    const r = await recordPrompt({ projectRoot, sessionKey, sessionId: rawSid, text, origin: system ? 'system' : 'user', engine, ownerStop, masterFile: payload?.ukit_master_file, answers: system || ownerStop ? null : bareAnswerOf({ projectRoot, sessionId: rawSid, reply: text }) });
     if (!r?.ok || system) return '';
     if (isMainCheckout(projectRoot, payload?.cwd)) recordSessionBase(projectRoot, sessionKey); // V5-15 A25 provenance base
     const playbookNote = ownerStop ? '' : await checkPendingPlaybook({ projectRoot, missionId: r.missionId, payload });

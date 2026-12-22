@@ -61,6 +61,7 @@ export async function recordPrompt(input = {}) {
       lang: detectLanguage(original).lang, text, textSha256: crypto.createHash('sha256').update(original).digest('hex'), truncated, ...(full || {}), redactions,
       origin: origin === 'system' ? 'system' : 'user', ownerStop: Boolean(ownerStop),
       ...(input.answers?.id ? { answers: { confirmationId: String(input.answers.id), kind: String(input.answers.kind || 'generic') } } : {}),
+      ...(typeof input.masterFile === 'string' && input.masterFile ? { masterFile: input.masterFile.split(path.sep).join('/') } : {}),
     };
     const base = path.join(missionDir(projectRoot, mid), 'journal');
     repairTornTail(base);
@@ -71,6 +72,21 @@ export async function recordPrompt(input = {}) {
     });
     return { ok: true, prompt, missionId: mid, eventOk: Boolean(ev.ok) };
   } catch (e) { return { ok: false, reason: 'error', error: String(e?.message || e) }; }
+}
+
+/**
+ * V5-15: the admitted master files of a mission. The newest capture of a file binds it by content hash: `bound` while the
+ * file on disk is still that text, `changed` once it is not (what was admitted is no longer what the file says), `missing`
+ * when it is gone (the journaled copy stays the admitted text).
+ */
+export function masterBindings(projectRoot, missionId, prompts = listPrompts(projectRoot, missionId)) {
+  const newest = new Map();
+  for (const p of prompts) if (p.masterFile) newest.set(p.masterFile, p);
+  return [...newest.values()].map((p) => {
+    let state = 'missing';
+    try { state = crypto.createHash('sha256').update(fs.readFileSync(path.join(projectRoot, p.masterFile), 'utf8')).digest('hex') === p.textSha256 ? 'bound' : 'changed'; } catch { /* gone */ }
+    return { file: p.masterFile, promptId: p.promptId, sha256: p.textSha256, state };
+  });
 }
 
 function findOrphanSource(projectRoot, mid, buf) {

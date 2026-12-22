@@ -10,10 +10,10 @@
 //   text. Without a span, a prompt with redactions but a clean requirement text yields the warning 'span-unknown'.
 import { candidateOf, evidenceStale } from './evidence.mjs';
 import { isLiveReq, loadGraph, taskRevision } from './graph.mjs';
-import { getPrompt, listPrompts, readPromptText } from './journal.mjs';
+import { getPrompt, listPrompts, masterBindings, readPromptText } from './journal.mjs';
 import { goalStatus } from './goal.mjs';
 import { decisionValidity, readPlan, standingOwnerStop } from './plan.mjs';
-import { readActive, readEvents } from './store.mjs';
+import { readActive, readEvents, readEventsOfKinds } from './store.mjs';
 import { listMaterials } from './materials.mjs';
 import { claimOwners } from './worktree-binding.mjs';
 import fs from 'node:fs';
@@ -117,6 +117,19 @@ export async function closureCheck({ projectRoot, missionId, sessionKey = 'codex
       }
       if (verdicts.every(Boolean)) staleAcs.set(ac.id, { files: [...new Set(verdicts.flatMap((v) => v.files))], reason: [...new Set(verdicts.map((v) => v.reason).filter(Boolean))].join(',') || undefined });
       else if (evs.every((e) => !e.files?.length)) (rep.candidateUnbound ||= []).push(ac.id);
+    }
+    // V5-13: a check run later on the same state and failing outweighs an earlier pass, until a newer run or proof. Only a
+    // run that contradicts the pass counts: the integrated `all` check, or the very command the pass rests on.
+    const lastRun = new Map();
+    for (const e of readEventsOfKinds(projectRoot, mid, ['verify.run'])) for (const x of e.data?.expected || []) {
+      const contradicts = e.data.target === 'all' || g.state.acs[x.ac]?.evidence?.some((ev) => String(ev.ref ?? '').slice(0, 400) === e.data.invocation);
+      if (e.data.status !== 'failed' || contradicts) lastRun.set(x.ac, e);
+    }
+    for (const [acId, e] of lastRun) {
+      const ac = g.state.acs[acId];
+      if (e.data.status !== 'failed' || ac?.status !== 'verified' || staleAcs.has(acId)) continue;
+      if ((ac.evidence || []).some((ev) => Number(ev.ts) > Number(e.ts))) continue;
+      if (!evidenceStale(projectRoot, { candidate: e.data.candidate, env: e.data.env }, curCand)) staleAcs.set(acId, { files: [], reason: 'later-run-failed' });
     }
     const missing = new Set(g.isComplete().missing);
     const staleOf = new Map();
@@ -233,6 +246,9 @@ export async function closureCheck({ projectRoot, missionId, sessionKey = 'codex
     // how to recover it; only that dependency is open - requirements already satisfied keep their verdict.
     rep.materials = listMaterials(projectRoot, mid).filter((m) => m.status === 'missing').map((m) => ({ ref: m.ref, promptId: m.promptId, reason: m.reason || 'unreadable' }));
     for (const m of rep.materials) rep.items.push(`missing material ${m.ref} (referenced by ${m.promptId}, ${m.reason}); place it inside the project root - the next capture ingests it into this same task`);
+    // V5-15: a master file edited after it was captured is not the text these requirements came from.
+    rep.masters = masterBindings(projectRoot, mid);
+    for (const m of rep.masters) if (m.state === 'changed') rep.items.push(`master ${m.file} changed since ${m.promptId} was captured; admit the new text: ukit mission capture --master ${m.file}`);
     for (const b of rep.blockers) rep.items.push(`plan blocker ${b.id}: ${b.cause}${resumeOf.get(b.id) ? `; resume when: ${resumeOf.get(b.id)}` : '; resume trigger not recorded'}`);
     rep.status = rep.refused.length ? 'refused' : (rep.goalStopped || rep.ownerStop) ? 'stopped' : rep.items.length ? (rep.unverified.length || rep.dropped.length || !Object.keys(g.state.reqs).length ? 'unverified' : 'open') : 'ok';
     if (!rep.items.length) rep.verdict = 'closable';

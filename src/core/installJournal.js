@@ -72,6 +72,23 @@ export async function recordGlobalRollback(installMetaPath, { from, to, ok, reas
   }
 }
 
+/**
+ * A rolled-back update put its deleted files back, so its prune records no longer describe the disk: left in place they
+ * would make the retry skip those retired files for good. Keep only the records that predate the update. Never throws.
+ */
+export async function rewindJournalPrunes(installMetaPath, keepPaths = []) {
+  try {
+    const file = journalPathFor(installMetaPath);
+    const data = await readJsonIfExists(file);
+    if (!Array.isArray(data?.pruned) || data.pruned.length === 0) return false;
+    const keep = new Set(keepPaths);
+    await writeJson(file, { ...data, pruned: data.pruned.filter((e) => keep.has(e?.p)) });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export class InstallJournal {
   constructor(installMetaPath, previous = null) {
     this.file = journalPathFor(installMetaPath);

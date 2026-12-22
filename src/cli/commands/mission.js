@@ -132,12 +132,15 @@ async function originResolves(projectRoot, missionId, origin, store, planMod, wb
   return out;
 }
 
+const lastLines = (text) => String(text).trim().split('\n').slice(-3).join(' | ');
 function runVerificationCommand(projectRoot, ref) {
+  const startedAt = Date.now();
   const res = spawnSync(ref, { cwd: projectRoot, shell: true, encoding: 'utf8', timeout: RUN_TIMEOUT_MS(), maxBuffer: 16 * 1024 * 1024 });
+  const durationMs = Date.now() - startedAt;
   const out = `${res.stdout || ''}${res.stderr || ''}`;
   const timedOut = Boolean(res.error && res.error.code === 'ETIMEDOUT');
   const exitCode = typeof res.status === 'number' ? res.status : (timedOut ? 124 : 1);
-  return { exitCode, timedOut, sha: createHash('sha256').update(out).digest('hex').slice(0, 12), tail: out.trim().split('\n').slice(-3).join(' | ').slice(0, 240) };
+  return { exitCode, timedOut, startedAt, durationMs, sha: createHash('sha256').update(out).digest('hex').slice(0, 12), tail: lastLines(out).slice(0, 240), output: lastLines(res.stdout || out).slice(-240) };
 }
 
 export function printMissionHelp(log = console.log) {
@@ -174,6 +177,7 @@ export function printMissionHelp(log = console.log) {
   log('  plan release <version> [tag] [gitHead] [--verified-ref <post-publish evidence>] | next "<action>" [--verified "<done>"] [--result ok|fail] | trace');
   log('  plan intent <id> "<action>" [target] | receipt <id> success|failure|absent [ref] | decision <id> "<text>" [--scope s] [--rejected] [--task T] [--req R]');
   log('  plan grant <version> [--action publish] [--by owner] [--channel next]  V5-14 grant bound to the current candidate and channel (default latest; needed when releaseGates name release-grant)');
+  log('  plan authority <version> [--action publish] [--channel latest] [--candidate id]  does a recorded grant cover exactly this request? exit 0 = reuse it, 1 = names what differs');
   log('  plan expansion propose <id> "<title>" [--evidence e] [--modules a,b] [--value v] [--scope s] | expansion accepted|declined <id>');
   log('  plan blocker set <id> "<cause>" "<prerequisite>" [--milestone M] | blocker clear <id> | suspend "<reason>"');
   log('  plan reconcile [--candidate c] [--version v] [--registry-version v] [--live-jobs id1,id2]');
@@ -216,6 +220,7 @@ async function runPlan({ projectRoot, missionId, args, log, fail, plan, safe, se
     if (r?.ok) { log(`[UKit] mission plan: ${what}.`); return; }
     // V5-09 (Codex has no PreToolUse gate): a standing owner STOP refuses new jobs and side-effect intents here.
     if (r?.reason === 'owner-stop') { fail(`refused: owner STOP is in effect for this task — no new job or side effect (commit/tag/publish) may start until the owner explicitly resumes. Record the outcome of an action already in flight with \`ukit mission plan receipt <id> success|failure|absent\`.`); return; }
+    if (r?.reason === 'excluded' || r?.reason === 'effect-not-authorized') { fail(`refused (${r.reason}): this plan ${r.reason === 'excluded' ? `excludes ${r.detail}` : `authorizes only ${r.detail}`}; "${r.effect}" was not started. The owner widens it by updating the plan.`); return; }
     if (r?.controllerHeld) { fail(`refused (${r.reason}): another session holds the controller lease for this mission (or this session's generation is stale); only the controller may write plan state.`); return; }
     fail(`plan ${what} failed (${r?.reason || 'error'}).`);
   };
@@ -227,7 +232,7 @@ async function runPlan({ projectRoot, missionId, args, log, fail, plan, safe, se
   }
   if (sub === 'set') {
     const file = args[0];
-    if (!file) { fail('plan set needs a JSON file {objective, scope?, revision?, milestones:[{id,title,acceptance?,status?,after?}]}'); return; }
+    if (!file) { fail('plan set needs a JSON file {objective, scope?, revision?, milestones:[{id,title,acceptance?,status?,after?}], exclusions?, effects?}'); return; }
     let body;
     try { body = JSON.parse(await fsp.readFile(path.resolve(projectRoot, file), 'utf8')); } catch (e) { fail(`plan set: cannot read ${file} (${String(e?.message || e).slice(0, 80)})`); return; }
     done(await plan.setPlan({ ...ctx, ...body }), 'set');
@@ -301,7 +306,20 @@ async function runPlan({ projectRoot, missionId, args, log, fail, plan, safe, se
   }
   if (sub === 'grant') {
     const action = flag(args, '--action'); const by = flag(args, '--by'); const channel = flag(args, '--channel');
-    done(await plan.grantRelease({ ...ctx, version: args[0], action: typeof action === 'string' ? action : 'publish', by: typeof by === 'string' ? by : '', channel: typeof channel === 'string' ? channel : '' }), `release grant ${args[0]}${typeof channel === 'string' && channel !== 'latest' ? ` (channel ${channel})` : ''} recorded`);
+    const r = await plan.grantRelease({ ...ctx, version: args[0], action: typeof action === 'string' ? action : 'publish', by: typeof by === 'string' ? by : '', channel: typeof channel === 'string' ? channel : '' });
+    done(r, `release grant ${args[0]}${typeof channel === 'string' && channel !== 'latest' ? ` (channel ${channel})` : ''} ${r?.reused ? 'already stands; reused' : 'recorded'}`);
+    return;
+  }
+  if (sub === 'authority') {
+    // V5-16:469: does a recorded grant already cover exactly this action, version, candidate and channel?
+    const str = (v) => (typeof v === 'string' ? v : undefined);
+    const action = str(flag(args, '--action')); const channel = str(flag(args, '--channel')); const candidate = str(flag(args, '--candidate'));
+    if (!args[0]) { fail('plan authority needs a version: ukit mission plan authority <version> [--action publish] [--channel latest] [--candidate id]'); return; }
+    const a = plan.releaseAuthority(plan.readPlan(projectRoot, missionId), { version: args[0], action, channel, candidate });
+    const asked = `${a.action}@${a.version} channel ${a.channel} candidate ${a.candidate.slice(0, 16) || 'none'}`;
+    if (a.reuse) { log(safe(`[UKit] mission plan authority: REUSE ${asked}; ${a.grant.summary || 'recorded grant'} (do not ask again).`)); return; }
+    log(safe(`[UKit] mission plan authority: NOT COVERED ${asked}; ${a.grant ? `closest grant ${a.grant.ref} candidate ${String(a.grant.candidate).slice(0, 16)} differs in ${a.differs.join(', ')}` : a.differs.join(', ')}.`));
+    process.exitCode = 1;
     return;
   }
   if (sub === 'expansion') {
@@ -421,6 +439,7 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
       if (v.allowed) { log(`[UKit] mission guard: allowed${v.kind ? ` (${v.kind} command; no STOP, gates met)` : ''}.`); return; }
       log(safe(v.reason === 'owner-stop'
         ? '[UKit] mission guard: REFUSED - owner STOP is in effect; no commit/push/tag/publish until the owner explicitly resumes. Do not run it.'
+        : v.reason === 'excluded' || v.reason === 'effect-not-authorized' ? `[UKit] mission guard: REFUSED - ${v.reason}: "${v.effect}" (${v.reason === 'excluded' ? `plan excludes ${v.detail}` : `plan authorizes only ${v.detail}`}). Do not run it.`
         : v.reason === 'channel-unverified' ? `[UKit] mission guard: REFUSED - effective publish channel cannot be verified (${v.detail || 'unknown'}); pass an explicit literal --tag <channel>. Do not publish.`
         : `[UKit] mission guard: REFUSED - release gate unmet (${v.decision}${v.missing?.length ? `; missing: ${v.missing.join(', ')}` : ''}). Do not publish.`));
       process.exitCode = 1;
@@ -454,7 +473,7 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
     }
     if (sub === 'capture') {
       const mi = argv.indexOf('--master');
-      let text;
+      let text; let masterFile;
       if (mi > 0) {
         // Explicit master file = the same journaled artifact as a pasted master (long text -> side file, sha256 verified).
         if (!argv[mi + 1]) { fail('--master needs a file: ukit mission capture --master <file>'); return; }
@@ -462,7 +481,7 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
         const mf = hk?.readMasterFile ? hk.readMasterFile(projectRoot, argv[mi + 1]) : { ok: false, reason: 'hooks runtime unavailable' };
         if (!mf.ok && mf.reason === 'empty') text = '';
         else if (!mf.ok) { fail(`cannot read master file: ${mf.reason}`); return; }
-        else text = mf.text;
+        else { text = mf.text; masterFile = mf.rel; }
       } else text = argv.slice(1).join(' ').trim();
       if (!text) { fail('capture needs a prompt: ukit mission capture "<prompt>" | --master <file>'); return; }
       const hooks = await load(projectRoot, 'hooks.mjs');
@@ -473,7 +492,15 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
         try { cfg = JSON.parse(await fsp.readFile(path.join(projectRoot, '.ukit', 'storage', 'config.json'), 'utf8')); } catch { /* missing/corrupt = defaults */ }
         if (!hooks.missionEnabled(cfg)) { log('[UKit] mission: recording disabled (mission.enabled false in .ukit/storage/config.json); prompt not captured.'); return; }
       }
-      const drift = await hooks.captureStep({ projectRoot, payload: { prompt: text, session_id: sessionKey, ukit_harness: 'codex' } });
+      // V5-15: repeating the capture of an unchanged master with nothing said since is the same admission, not a second one
+      // (a second one would add the same requirements again, without their proof).
+      const journal = masterFile && missionId ? await load(projectRoot, 'journal.mjs') : null;
+      const last = journal?.masterBindings ? journal.listPrompts(projectRoot, missionId).filter((p) => p.origin === 'user').at(-1) : null;
+      if (last?.masterFile && last.sessionKey === sessionKey && journal.masterBindings(projectRoot, missionId, [last])[0].state === 'bound' && last.masterFile === masterFile.split(path.sep).join('/')) {
+        log(`[UKit] mission: ${last.masterFile} is already admitted as ${last.promptId}, unchanged; nothing captured.`);
+        return;
+      }
+      const drift = await hooks.captureStep({ projectRoot, payload: { prompt: text, session_id: sessionKey, ukit_harness: 'codex', ...(masterFile ? { ukit_master_file: masterFile } : {}) } });
       log('[UKit] mission: prompt captured.');
       if (drift) log(safe(drift));
       return;
@@ -845,7 +872,7 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
                 ...(producer ? { producer, evidenceOwner } : {}),
                 ownerStop,
                 expected: ids.slice(0, 20).map((id) => ({ ac: id, text: safe(g0.acText(st0.acs[id])).slice(0, 200) })),
-                observed: { exitCode: run.exitCode, timedOut: run.timedOut, sha256: run.sha },
+                observed: { exitCode: run.exitCode, timedOut: run.timedOut, sha256: run.sha, output: safe(run.output), startedAt: run.startedAt, durationMs: run.durationMs },
                 status: run.exitCode === 0 ? 'passed' : 'failed',
               },
             });
@@ -877,11 +904,13 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
         const rev = graphMod.taskRevision ? graphMod.taskRevision(st.tasks[a.taskId]) : 1;
         return evs.every((e) => (Number.isInteger(e.taskRevision) && e.taskRevision < rev) || Boolean(evMod.evidenceStale(projectRoot, e, curOf())));
       };
+      // An AC resting only on free-text receipts does not satisfy the closure audit: `all` proves it with the real run.
+      const claimOnly = (a) => Boolean(a.evidence?.length) && a.evidence.every((e) => e.kind === 'receipt' && e.runBound?.exitCode !== 0 && !e.files?.length && !e.jobId && !e.worktree);
       const m = await graphMod.mutateGraph({ projectRoot, missionId }, (g) => {
         const st = g.state;
         let ids;
         ok = []; refused = []; unknown = false;
-        if (target === 'all') ids = Object.values(st.acs).filter((a) => a.status !== 'verified' || staleAc(a, st)).map((a) => a.id);
+        if (target === 'all') ids = Object.values(st.acs).filter((a) => a.status !== 'verified' || staleAc(a, st) || (kind !== 'receipt' && claimOnly(a))).map((a) => a.id);
         else if (st.acs[target]) ids = [target];
         else if (st.tasks[target]) ids = [...(st.tasks[target].acIds || [])];
         else { unknown = true; return false; }

@@ -12,7 +12,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadGraph } from './graph.mjs';
-import { listPrompts } from './journal.mjs';
+import { listPrompts, masterBindings } from './journal.mjs';
 import { latestCheckpoint, buildBuckets } from './checkpoint.mjs';
 import { redactText } from './redact.mjs';
 import { maintainMissionLocked, missionDir, missionRoot, readActive, reservedSafe, writeJsonAtomicFile } from './store.mjs';
@@ -154,6 +154,7 @@ export async function renderRestore({ projectRoot, missionId, sessionKey = 'defa
       for (const f of b.failures.slice(-5)) L.push(`- FAILURE ${f.id}: ${clip(f.text, 120)}`);
     }
     // V5-01 (183/303): required material still missing keeps its source prompt, so a new session knows the exact dependency.
+    for (const m of masterBindings(projectRoot, missionId, prompts).slice(-3)) L.push(`MASTER ${m.file} (${m.promptId}, sha256 ${m.sha256.slice(0, 12)}): ${m.state === 'bound' ? 'unchanged since capture' : m.state === 'changed' ? `CHANGED since capture; admit it first: ukit mission capture --master ${m.file}` : `file is gone; the admitted text is kept (ukit mission raw ${m.promptId})`}`);
     for (const m of listMaterials(projectRoot, missionId).filter((x) => x.status === 'missing').slice(0, 5)) L.push(`MISSING MATERIAL ${m.ref} (referenced by ${m.promptId}): place it in the project root; the next capture ingests it into this task`);
     for (const h of b.hypotheses.slice(-5)) L.push(`HYPOTHESIS (unverified${h.source ? `, source ${clip(h.source, 80)}` : ''}) ${h.id}: ${clip(h.text, 140)}`);
     for (const a of b.assumptions.slice(-5)) L.push(`ASSUMPTION (needs validation) ${a.id}: ${clip(a.text, 140)}`);

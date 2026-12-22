@@ -52,12 +52,14 @@ export const FINAL_REASON = (ws) =>
 export function readSliceState(ws, ledgerDir = LEDGER_DIR) {
   let text;
   try { text = readFileSync(path.join(ledgerDir, `${ws}.json`), 'utf8'); } catch { fail(`no ledger for ${ws} in ${ledgerDir} — its scope is unknown`); }
-  const rows = JSON.parse(text).requirements;
+  const { requirements: rows, refs = {} } = JSON.parse(text);
   if (!Array.isArray(rows) || rows.length === 0) fail(`ledger ${ws} has no requirements`);
-  const closed = (r) => r.status === 'done' || r.status === 'n/a';
+  const closed = (r) => r.status === 'done' || r.status === 'na' || r.status === 'n/a'; // the ledger writes 'na'
   return {
     total: rows.length,
     accepted: rows.filter(closed).length,
+    // the proof the accepted rows rest on, so the release carries it and not only a count
+    proof: [...new Set(rows.filter(closed).flatMap((r) => r.evidence ?? []).map((id) => String(refs[id] ?? id).split('#')[0]))].sort(),
     openItems: rows.filter((r) => !closed(r) && !SELF_ITEMS.has(String(r.id))).map((r) => `${ws}:${r.id}`),
     ledgerSha256: crypto.createHash('sha256').update(text).digest('hex'),
   };
@@ -115,7 +117,7 @@ export function buildDeliveryScopeDetermination({
       determination: isFinal ? 'final-delivery' : 'carried-forward',
       reason: isFinal ? FINAL_REASON(ws) : CARRIED_FORWARD_REASON(ws),
       ...(isFinal ? { authorization: assertAuthorized(ws, authorization, { version, candidate }) } : {}),
-      accepted: { rows: state.accepted, total: state.total, ledgerSha256: state.ledgerSha256 },
+      accepted: { rows: state.accepted, total: state.total, ledgerSha256: state.ledgerSha256, proof: state.proof },
       openItems: state.openItems,
       // tied-to-candidate fields, present in EVERY entry
       version,
