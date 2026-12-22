@@ -194,7 +194,7 @@ describe('what a live process uses', () => {
       await clean({ end: 'me', use: null }); expect([fs.existsSync(dir), fs.existsSync(path.join(root, 'idle'))]).toEqual([true, false]);
     } finally { child.kill(); await new Promise((r) => { child.once('exit', r); }); }
     await clean({ end: 'me', use: null }); expect(fs.existsSync(root)).toBe(false);
-  }, 120_000);
+  }, 240_000);
 
   it('unknown process state keeps everything; a name that is only a prefix of a used one does not protect it', async () => {
     const root = tmp.ensureRoot('me', env); put(`${path.basename(root)}/a`);
@@ -216,7 +216,7 @@ describe('the guard lets temp garbage go', () => {
     for (const c of [`rm -rf ${b()}`, `rm -rf ${b()}/`, `rm -rf ${b()}/*`, `rm -rf ${b()}/cla*`, `rm -rf ${b()}/claude-501`, `rm -rf ${b()}/../project`, `rm -rf ${b()}/probe-1/../../project`, `rm -rf ${b()}/probe-1 ${home}`, `rm -rf ${home}/x`, `rm -rf ${b()}/$X`, `rm -rf ${b()}/wt`, `rm -rf ${b()}/probe-1; rm -rf ${home}`, `bash -c "rm -rf ${b()}/probe-1 /"`, `sudo rm -rf /; rm -rf ${b()}/probe-1`, `rm -rf ${b()}/{a,b}`, 'rm -rf "$TMPDIR"', 'TMPDIR=/etc; rm -rf "$TMPDIR/x"', `ln -s ${home} ${b()}/l; rm -rf ${b()}/l/x`, "rm -rf '$TMPDIR/x'"]) expect(await verdict(c), c).toBe('deny');
   });
   it('refuses $TMPDIR once the command may have emptied or changed it, and always when an empty one would hit a system folder', async () => {
-    const top = fs.readdirSync('/').find((n) => /^[A-Za-z]{3,}$/.test(n));
+    const top = WIN ? 'usr' : fs.readdirSync('/').find((n) => /^[A-Za-z]{3,}$/.test(n));
     for (const c of [`unset TMPDIR; rm -rf $TMPDIR/${top}`, `unset TMPDIR && rm -rf "$TMPDIR/probe-1"`, `rm -rf $TMPDIR/${top}`, `rm -rf $TMPDIR//${top}`, `rm -rf "$TMPDIR"///${top}`, `rm -rf "$TMPDIR"/${top.slice(0, 3)}*`, 'read TMPDIR; rm -rf $TMPDIR/probe-1', 'TMPDIR+=/x; rm -rf $TMPDIR/probe-1', 'export -n TMPDIR; rm -rf $TMPDIR/probe-1', 'source ./e; rm -rf $TMPDIR/probe-1', '. ./e && rm -rf $TMPDIR/probe-1', "eval \"$X\"; rm -rf ${TMPDIR}/probe-1", "sudo sh -c 'rm -rf $TMPDIR/probe-1'"]) expect(await verdict(c), c).toBe('deny');
   });
   it('refuses a project that itself lives in the temp folder, and a linked parent', async () => {
@@ -257,7 +257,7 @@ describe('the hook', () => {
   it('the script deletes a named path and refuses one outside the temp folder', () => {
     put('junk/f'); const r = spawnSync(process.execPath, [RUNTIME, 'rm', path.join(base, 'junk'), path.join(project, '.ukit')], { env, encoding: 'utf8' });
     expect([r.status, has('junk'), fs.existsSync(path.join(project, '.ukit'))]).toEqual([1, false, true]); expect(r.stdout).toMatch(/kept .*not a removable/);
-  });
+  }, 120_000);
 });
 
 describe('hosts without an env file', () => {

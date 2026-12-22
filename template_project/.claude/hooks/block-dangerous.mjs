@@ -256,7 +256,8 @@ async function evaluate({ command, projectRoot, env, deadlineMs, signal }) {
   const tempStable = !/\bln\b|\bmklink\b|TMPDIR/.test(scan.replace(/\$TMPDIR\b|\$\{TMPDIR\}/g, ''));
   // Something else may have changed or emptied the variable: `$TMPDIR/usr` would then be `/usr`.
   const varStable = !/\b(?:unset|source|eval|read|env|sudo|su|doas)\b|(?:^|[;&|({\n])\s*\.\s/.test(scan);
-  const atRoot = (top) => { const lit = top.split(/[*?[]/)[0]; try { return fs.readdirSync('/').some((n) => (lit === top ? n.toLowerCase() === top.toLowerCase() : n.toLowerCase().startsWith(lit.toLowerCase()))); } catch { return true; } };
+  const SHELL_ROOT = process.platform === 'win32' ? ['c', 'd', 'e', 'usr', 'bin', 'etc', 'dev', 'proc', 'tmp', 'home', 'cmd', 'mingw64', 'Users', 'Windows'] : []; // what `/` is in Git Bash
+  const atRoot = (top) => { const lit = top.split(/[*?[]/)[0]; try { return [...fs.readdirSync('/'), ...SHELL_ROOT].some((n) => (lit === top ? n.toLowerCase() === top.toLowerCase() : n.toLowerCase().startsWith(lit.toLowerCase()))); } catch { return true; } };
   const isTempTarget = (word) => {
     if (!tempStable) return false;
     // "$TMPDIR/x", "$TMPDIR"/x and $TMPDIR/x are the same word (single quotes would keep the name literal).

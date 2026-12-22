@@ -220,7 +220,7 @@ const notCleaner = (line) => !line.includes('tmp-clean.mjs'); // this script and
 /** What live processes use. `known` is false when it cannot be told: then nothing that could be in use is removed. */
 export async function processUse() {
   if (WIN) { // open handles and cwds are not listed: they make the rename below fail, which Windows itself guarantees
-    const cmd = await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', "Get-CimInstance Win32_Process | ForEach-Object { $_.CommandLine -replace '\\s+', ' ' }"], 30_000);
+    const cmd = await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', "Get-CimInstance Win32_Process | ForEach-Object { $_.CommandLine -replace '\\s+', ' ' }"], 120_000); // a cold PowerShell took 25-30 s on a Windows ARM machine
     return { known: cmd !== null, text: (cmd ?? '').split('\n').filter(notCleaner).join('\n').replaceAll('/', '\\').toLowerCase(), env: '' };
   }
   if (process.platform === 'linux') {
@@ -295,15 +295,16 @@ export async function clean({ env = process.env, idleMinutes = DEFAULTS.idleMinu
   const due = jobs.filter((j) => { if (j.root) return true; if (j.stray) return strayDue(j.p, j.stray, now, tempBases); j.touched = lastTouched(j.p, now - j.idle); return j.idle === 0 || j.touched <= now - j.idle; });
   if (!due.length) return res;
   const near = bases.flatMap(spellings); // only lines about a temp folder matter; there can be thousands of entries to check
-  let live; let asked = -Infinity;
+  let live; let next = -Infinity;
   const look = async () => {
-    live = { ...(typeof use === 'function' ? await use() : use ?? await processUse()) }; asked = performance.now();
+    const t0 = performance.now();
+    live = { ...(typeof use === 'function' ? await use() : use ?? await processUse()) }; const t1 = performance.now(); next = t1 + (freshMs && Math.max(freshMs, 3 * (t1 - t0))); // where asking is slow, ask less often
     for (const k of ['text', 'env']) live[k] = live[k].split('\n').filter((l) => near.some((b) => l.includes(b))).join('\n');
   };
   for (const j of due) {
     const target = j.root ?? j.p;
     try {
-      if (performance.now() - asked > freshMs) await look();
+      if (performance.now() >= next) await look();
       if (!live.known) { if (!j.root) res.inUse.push(target); continue; }
       if (j.root) { // the empty shell of a finished session; an active one gets it back with its next command
         const left = fs.readdirSync(target).filter((k) => ![MARKER, NAMED, '.w'].includes(k));
