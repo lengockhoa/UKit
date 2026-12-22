@@ -289,7 +289,11 @@ export function createGraph(snap) {
             || (origin.jobId && !same.some((e) => e.jobId === origin.jobId))
             || (origin.worktree && !same.some((e) => e.worktree === origin.worktree))
             || (evidence.runBound?.exitCode === 0 && !same.some((e) => e.runBound)));
-          if (ac.status === 'verified' && live && !binds) return true;
+          // The same check really executed (`--run`, exit 0) from another known host is distinct provenance: one record per host.
+          const engine = evidence.producer?.engine;
+          const otherHost = live && evidence.runBound?.via === 'run' && evidence.runBound.exitCode === 0
+            && Boolean(engine) && engine !== 'unknown' && !same.some((e) => e.producer?.engine === engine);
+          if (ac.status === 'verified' && live && !binds && !otherHost) return true;
           if (!binds && (evidence.runBound?.via !== 'run' || evidence.runBound.exitCode !== 0)) return reject('replayed-stale-evidence');
         }
         const mid = evidence.missionId || g.missionId || null;

@@ -608,7 +608,8 @@
     "r593": "doc:docs/release/evidence/v5-b48-l3-change-reassessment.json",
     "r594": "test:tests/trace/b48/l3-reassess.test.js#V5-02:052",
     "r595": "test:tests/trace/b48/l3-reassess.test.js#V5-02:234",
-    "r596": "test:tests/trace/b48/l3-reassess.test.js#V5-02:235"
+    "r596": "test:tests/trace/b48/l3-reassess.test.js#V5-02:235",
+    "r597": "test:tests/trace/b48/l3-lane-facts.test.js#V5-02:240"
   },
   "requirements": [
     {"id":"001","textSha":"77286c42d9c5b62e","status":"done","evidence":["r1","r2","r275","r273"],"gap":""},
@@ -850,7 +851,7 @@
     {"id":"237","textSha":"0ab02cdfbd8e5b86","status":"done","evidence":["r305","r293"],"gap":""},
     {"id":"238","textSha":"7a180d0262b45ef1","status":"done","evidence":["r591","r584","r314","r313"],"gap":""},
     {"id":"239","textSha":"decde3fad09e6993","status":"done","evidence":["r315","r313"],"gap":""},
-    {"id":"240","textSha":"3cab21e5883433c9","status":"partial","evidence":[],"gap":"generic engineering-practice clause; no measured baseline-vs-candidate run on an installed consumer for this clause"},
+    {"id":"240","textSha":"3cab21e5883433c9","status":"done","evidence":["r597"],"gap":""},
     {"id":"241","textSha":"e440bb2fb3c7003c","status":"done","evidence":["r481","r450","r242"],"gap":""},
     {"id":"242","textSha":"3b364c096f5c0ab6","status":"done","evidence":["r482","r450","r113"],"gap":""},
     {"id":"243","textSha":"65d6de87c2e337cd","status":"done","evidence":["r515","r452","r229","r230","r231","r232"],"gap":""},
