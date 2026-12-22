@@ -39,7 +39,7 @@ const quietInstall = async (templatesRoot, version) => {
   try {
     await runInstallPipeline({
       packageVersion: version,
-      pathConfig: { projectRoot: proj, templatesRoot, manifestPath: path.join(REPO, 'manifests', 'platform.full.yaml'), userManifestPath: path.join(REPO, 'manifests', 'platform.user.yaml'), packageRoot: REPO, installMetaPath: metaPath, backupRoot: p('.claude/ukit/.ukit/backups') },
+      pathConfig: { projectRoot: proj, templatesRoot, manifestPath: path.join(templatesRoot, '..', 'manifests', 'platform.full.yaml'), userManifestPath: path.join(templatesRoot, '..', 'manifests', 'platform.user.yaml'), packageRoot: REPO, installMetaPath: metaPath, backupRoot: p('.claude/ukit/.ukit/backups') },
       dryRun: false, homeDir: home,
     });
   } finally { log.mockRestore(); warn.mockRestore(); }

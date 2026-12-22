@@ -54,6 +54,7 @@ const ENTRIES_VERIFY = ['scripts/release/verify-release.mjs'];
 const VERIFY_SITE_FILES = [
   'template_project/.claude/ukit/index/lib/semantic-lane.mjs',
   'template_project/.claude/ukit/index/unic-decision.mjs',
+  'template_project/.claude/ukit/index/uve-preflight.mjs',
   'template_project/.claude/ukit/index/uve-resources.mjs',
   'template_project/.claude/ukit/index/uve.mjs',
 ];
@@ -98,8 +99,12 @@ describe('b30 lane cfg: verify-release.mjs + installJournal.js consume zero conf
     // true closure set: the audit-named uve.mjs:829 (behind verify-release.mjs:167's non-literal
     // dynamic import into test-batches.mjs) plus the rest of the reachable index-lane reads
     const { sites } = enumerateConfigSites(REPO, ENTRIES_VERIFY);
+    // the only site in uve.mjs is the read inside semanticEnabledIn, wherever that function currently stands
+    const uveLines = fs.readFileSync(path.join(REPO, 'template_project/.claude/ukit/index/uve.mjs'), 'utf8').split('\n');
+    const from = uveLines.findIndex((l) => l.includes('function semanticEnabledIn'));
+    const semanticSite = from + 1 + uveLines.slice(from).findIndex((l) => l.includes('config.json'));
     expect([...new Set(sites.map((s) => s.file))].sort()).toEqual(VERIFY_SITE_FILES);
-    expect(sites.filter((s) => s.file.endsWith('uve.mjs')).map((s) => s.line)).toContain(829);
+    expect(sites.filter((s) => s.file.endsWith('uve.mjs')).map((s) => s.line)).toEqual([semanticSite]);
     expect(sites.filter((s) => s.file.endsWith('uve-resources.mjs')).map((s) => s.line)).toContain(256);
     // a minimal real candidate repo: the verifier needs a git checkout + package.json
     const root = mkTmp('ukit-b30cfg-verify-');

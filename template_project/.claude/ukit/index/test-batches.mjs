@@ -22,12 +22,13 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { ADAPTERS, NODE_SAMPLER, PYTEST_PLUGIN, adapterManifest } from './test-batches-adapters.mjs';
+import { ADAPTERS, NODE_SAMPLER, PYTEST_PLUGIN, adapterManifest, pythonCmd } from './test-batches-adapters.mjs';
 import { declaredSize } from './test-speed-audit.mjs';
 import * as uve from './uve.mjs';
 import * as cov from './uve-coverage.mjs';
 import { DEFAULT_RECYCLE, shouldRecycle } from './uve-worker-hygiene.mjs';
 import { batchReceipt, batchRequest, confirmGone, negotiateProtocol, processTreeGone } from './uve-worker-protocol.mjs';
+import { environmentRecord, runPreflight } from './uve-preflight.mjs';
 import { candidateDrift, candidateIntact, candidateManifest, createSnapshot, writeCandidate } from './uve-candidate.mjs';
 
 export { ADAPTERS, adapterManifest };
@@ -1474,7 +1475,12 @@ export async function detectLeaks(ctx, framework, file) {
 
 // ---------------------------------------------------------------- rendering / main
 
+/** Environment problems are listed apart from FAILED tests in every output form. */
 export function renderSummary(s) {
+  const e = s.environment ?? {};
+  return [renderResult(s), ...(e.failures ?? []).map((f) => `  ENVIRONMENT ${f.id}: ${f.detail} - ${f.remedy}`), ...(e.regenerated?.length ? [`  environment: rebuilt ${e.regenerated.join(', ')}`] : []), ...(e.warnings ?? []).map((f) => `  warn environment ${f.id}: ${f.detail} - ${f.remedy}`)].join('\n');
+}
+function renderResult(s) {
   if (s.uvePlanText) return s.uvePlanText + (s.verdict && s.verdict !== 'PLANNED' ? `\n[test-batches] ${s.verdict}${s.uveProblems?.length ? `: ${s.uveProblems.length} problem(s): ${s.uveProblems.slice(0, 5).map((p) => `${p.file} (${p.kind})`).join(', ')}` : ''}` : '');
   if (s.error) return `[test-batches] ${s.verdict}: ${s.error}`;
   const L = [];
@@ -1589,6 +1595,18 @@ export async function uveChanged(ctx, args, framework, root) {
   return { ...out, runId: summary.runId, runDir: '', candidate: summary.candidate, batchDetail: summary.batchDetail, ...(summary.warnings?.length ? { warnings: summary.warnings } : {}), counts: summary.counts, failedIds: summary.failedIds, ...(summary.cancelled ? { cancelled: summary.cancelled } : {}), verdict: rec.verdict, exitCode: rec.exitCode, uveProblems: rec.problems, uvePlanText: uve.renderPlan(plan, selection, { explain: args.explain }) };
 }
 
+// Cheap environment checks before a slot, a snapshot or a collection is paid for. The record stays in the run directory with the
+// command that reproduces it, so an environment failure can be examined later and is never mistaken for a failing test.
+function preflightRun(ctx, args, framework, argv) {
+  const purpose = uve.purposeFromEnv();
+  const environment = runPreflight(ctx.root, { framework, purpose, index: args.changed, python: pythonCmd(ctx), ignore: Array.isArray(ctx.config.preflight?.ignore) ? ctx.config.preflight.ignore : [] });
+  const command = ['node', toPosix(path.relative(ctx.root, fileURLToPath(import.meta.url))), ...argv.filter((a, i) => a !== '--root' && argv[i - 1] !== '--root')];
+  try { fs.writeFileSync(path.join(ctx.runDir, 'environment.json'), `${JSON.stringify(environmentRecord(ctx.root, environment, { framework, frameworkVersion: runnerVersion(ctx.root, framework), command, runId: ctx.runId, purpose }), null, 2)}\n`); } catch { /* the result still carries it */ }
+  return environment;
+}
+const environmentRefusal = (ctx, framework, environment) => ({ runId: ctx.runId, framework, verdict: 'INCOMPLETE', exitCode: EXIT.INCOMPLETE, failureClass: 'environment', environment, runDir: toPosix(path.relative(ctx.root, ctx.runDir)),
+  error: `the verification environment is not usable (${environment.failures.map((f) => `${f.id}: ${f.detail}`).join('; ')}); no test was started, so this says nothing about the code` });
+
 export async function main(argv = process.argv.slice(2), cwd = process.cwd()) {
   const args = parseArgs(argv);
   if (args.errors.length) { process.stderr.write(`${args.errors.join('\n')}\n`); return EXIT.INCOMPLETE; }
@@ -1604,9 +1622,10 @@ export async function main(argv = process.argv.slice(2), cwd = process.cwd()) {
   const chosen = chooseFramework(root, args.framework ?? ctx.config.framework);
   const cancel = args.mode === 'run' ? cancelOnSignal() : null;
   if (cancel) ctx.signal = cancel.signal;
-  let result;
+  let result; let environment = null;
   try {
     if (chosen.error && !(args.mode === 'audit')) result = { verdict: 'INCOMPLETE', exitCode: EXIT.INCOMPLETE, error: chosen.error };
+    else if (args.mode === 'run' && !(environment = preflightRun(ctx, args, chosen.framework, argv)).ok) result = environmentRefusal(ctx, chosen.framework, environment);
     else if (args.changed && (args.mode === 'plan' || args.mode === 'run')) {
       result = await uveChanged(ctx, args, chosen.framework, root);
       if (result.runDir !== undefined) result.runDir = toPosix(path.relative(root, ctx.runDir));
@@ -1628,6 +1647,7 @@ export async function main(argv = process.argv.slice(2), cwd = process.cwd()) {
         result.uveEvidence = uve.recordEvidence(root, frozen?.plan ?? null, result, passed, { runner });
       }
     }
+    if (environment && !result.environment) result.environment = environment;
   } finally {
     cancel?.dispose();
     fs.rmSync(ctx.pluginDir, { recursive: true, force: true });

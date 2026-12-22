@@ -80,6 +80,7 @@ describe('UVE snapshot integrity', () => {
   it('UVE:093 a run that mutates its own snapshot inputs is detected and leaves no reusable evidence', async () => {
     p = await project({ 'src/v.js': 'export const v = 1;\n', 'src/w.js': 'export const w = 1;\n',
       'tests/a.test.js': "import fs from 'node:fs';\nimport { it, expect } from 'vitest';\nimport { v } from '../src/v.js';\nit('a', () => { if (process.env.L1_MUTATE) fs.writeFileSync(new URL('../src/w.js', import.meta.url), 'export const w = 2;\\n'); expect(v).toBe(1); });\n" });
+    p.config({ evidenceContracts: { 'tests/a.test.js': { allow: { filesystem: 'writes src/w.js on request only' }, inputs: ['src/w.js'] } } }); // a test that opens files is reusable only when it says which
     const bad = await p.json(['run', '--isolated'], { L1_MUTATE: '1' });
     expect(bad.body.candidate).toMatchObject({ moved: true, paths: ['src/w.js'] });
     expect(kinds(bad.body)).toContain('snapshot-mutated');
