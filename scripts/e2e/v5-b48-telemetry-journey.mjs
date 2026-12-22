@@ -118,7 +118,7 @@ function noData() {
   const usage = () => ({ json: json(ukit(p.w, p.dir, ['telemetry', 'usage', '--json']).stdout), text: cli(p, ['telemetry', 'usage'], 2500) });
   const o = { without: usage(), diagnosis: { view: view(p, S), support: support(p, S) }, metrics: mis(p, S, 'metrics', '--json') };
   // the provider measure arrives: one model call UKit routed, with the provider's own counts, in the installed project's execution ledger (replayed input, no provider was called)
-  const dir = path.join(p.dir, '.ukit/storage/execution-ledger'); fs.mkdirSync(dir, { recursive: true });
+  const dir = path.join(p.dir, '.ukit/storage/cache/exec-ledger'); fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, 'nodata-provider-call.json'), JSON.stringify({ requestKey: 'route-v3:nodata-provider-call', updatedAt: Date.now(), writeAttempted: false, model: { attempted: true, durationMs: 812, usage: { totalTokens: 375, source: 'PROVIDER', categories: { freshInput: 300, cacheRead: 30, output: 45 } } } }));
   o.arrival = 'replay: a routed call with provider counts written to the execution ledger'; ukit(p.w, p.dir, ['telemetry', 'collect']); o.with = usage(); return o;
 }
