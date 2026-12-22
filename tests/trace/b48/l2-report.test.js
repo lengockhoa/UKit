@@ -39,6 +39,9 @@ describe('UVE part 2: verification report', () => {
   it('UVE-P2:L406 names the candidate, and another tree gets another name', () => {
     expect(line(first.text, 'Verification candidate')).toMatch(/\S+/);
     expect(line(first.text, 'Verification candidate')).not.toBe(line(explained.text, 'Verification candidate'));
+    // the same file edited twice: only its content tells the two apart, and the same content keeps its name
+    expect(line(failed.text, 'Verification candidate')).not.toBe(line(explained.text, 'Verification candidate'));
+    expect(line(explained.text, 'Verification candidate').split(' ')[0]).toBe(json.plan.candidate);
   });
   it.each([
     ['total', 'Discovered tests', (r) => r.json.plan.universe],
