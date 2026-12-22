@@ -6,6 +6,7 @@
 // are replayed through the installed hook commands ("replay"). No model runs here.
 // Usage: node scripts/e2e/v5-b48-update-journey.mjs --out <json> [--only v4,latest,interrupted,failed,native,timing] [--keep]
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -166,7 +167,8 @@ async function upgrade(name, version, { noop = false } = {}) {
     const mf = path.join(proj, META); const saved = fs.readFileSync(mf);
     fs.rmSync(mf); o.manifestMissing = { status: run('ukit status', ukit(world, proj, ['status'])), doctor: run('ukit doctor', ukit(world, proj, ['doctor']), 'live-cli', 5000) };
     fs.writeFileSync(mf, '{broken'); o.manifestUnreadable = { status: run('ukit status', ukit(world, proj, ['status'])), doctor: run('ukit doctor', ukit(world, proj, ['doctor']), 'live-cli', 5000) };
-    const b = ownerView(proj, edited); const r = ukit(world, proj, ['install']); o.manifestRecovered = { install: run('ukit install', r), version: projectVersion(proj), ledgerFiles: (readJson(mf)?.files || []).length, ledgerFilesBefore: JSON.parse(saved).files.length, ownerSame: JSON.stringify(b.files) === JSON.stringify(ownerView(proj, edited).files), doctor: run('ukit doctor', ukit(world, proj, ['doctor'])) };
+    // `ukit install` keeps an unreadable record and says so; its printed advice (remove it, install again) is then followed
+    const b = ownerView(proj, edited); const refused = ukit(world, proj, ['install']); fs.rmSync(mf); const r = ukit(world, proj, ['install']); o.manifestRecovered = { refused: run('ukit install', refused), install: run('ukit install', r), version: projectVersion(proj), ledgerFiles: (readJson(mf)?.files || []).length, ledgerFilesBefore: JSON.parse(saved).files.length, ownerSame: JSON.stringify(b.files) === JSON.stringify(ownerView(proj, edited).files), doctor: run('ukit doctor', ukit(world, proj, ['doctor'])) };
     // an adapter is damaged and corrected by the ordinary command
     const victims = ['.omp/config.yml', '.codex/settings.json', '.claude/hooks/skill-router.sh'].filter((f) => exists(path.join(proj, f)));
     const good = Object.fromEntries(victims.map((f) => [f, sha256(fs.readFileSync(path.join(proj, f)))]));
@@ -179,6 +181,7 @@ async function upgrade(name, version, { noop = false } = {}) {
   WORLDS[name] = { world, proj }; return o;
 }
 
+const parked = (world) => fs.readdirSync(path.dirname(globalPkgDir(world))).filter((n) => /^\.ukit-[\w-]{8}$/.test(n));
 // npm has moved the old package aside (`.ukit-<random>`) or is unpacking the new one: neither version is complete yet
 const npmReplacing = (world) => { const scope = path.dirname(globalPkgDir(world)); try { return fs.readdirSync(scope).some((n) => n.startsWith('.ukit-')) || globalVersion(world) === null; } catch { return true; } };
 async function interrupted() {
@@ -194,13 +197,25 @@ async function interrupted() {
     await new Promise((resolve) => { const iv = setInterval(() => { const j = readJson(jf); const fire = hit ? hit(j) : npmReplacing(world); if (fire || p.child.exitCode !== null || Date.now() - t0 > 300000) { clearInterval(iv); at = { journal: j && { status: j.status, phase: j.phase, operation: j.operation ?? null }, afterMs: Date.now() - t0, fired: Boolean(fire), killed: killTree(p.child.pid) }; resolve(); } }, 3); });
     const killed = await p; REG.main.log.push('--');
     const left = { exit: killed.exit, signal: killed.signal, at, journal: readJson(jf), projectVersion: projectVersion(proj), globalVersion: globalVersion(world), cli: ukit(world, proj, ['--version']).out.trim().slice(0, 200) };
-    const viaPkg = left.globalVersion ? null : (installPred(world, TGZ[LATEST]), 'npm install -g (the interrupted npm left no package)');
+    // No package left: npm refuses to install over its own parked copy (npm's failure, recorded), so the copy is removed by hand.
+    left.parked = parked(world); let viaPkg = null;
+    if (!left.globalVersion) {
+      const direct = sh('npm', ['install', '-g', TGZ[LATEST]], { env: envFor(world) });
+      viaPkg = { npmDirect: { exit: direct.exit, out: cap(direct.out, 300) } };
+      if (direct.exit !== 0) { for (const n of left.parked) fs.rmSync(path.join(path.dirname(globalPkgDir(world)), n), { recursive: true }); installPred(world, TGZ[LATEST]); viaPkg.removedByHand = left.parked; }
+    }
     const again = await updateRun(world, proj);
     res[id] = { before, killed: left, reinstalled: viaPkg, rerun: again, after: { projectVersion: projectVersion(proj), globalVersion: globalVersion(world), journal: exists(jf) ? readJson(jf) : 'absent', operation: readJson(path.join(proj, META))?.operation ?? null, owner: ownerView(proj, edited), tasks: taskView(world, proj, t.pid), doctorExit: ukit(world, proj, ['doctor']).exit, masked: masked(proj) } };
   }
   const trees = Object.values(res).map((r) => r.after.masked); const clean = masked(installIn(world, 'cleanproj7q'));
   Object.values(res).forEach((r, i) => { r.after.differsFromClean = diffMap(trees[i], clean); delete r.after.masked; });
-  return { predecessor: LATEST, points: res };
+  // A working candidate CLI beside a parked copy (npm killed after the new package was in place): plain npm refuses, `ukit update` gets past it.
+  const g = globalPkgDir(world); const name = `.ukit-${createHash('sha1').update(g).digest('base64').replace(/[^a-zA-Z0-9]+/g, '').slice(0, 8)}`;
+  const seen = Object.values(res).flatMap((r) => r.killed.parked); const park = path.join(path.dirname(g), name);
+  const keep = path.join(path.dirname(g), '.ukit-owner-notes-directory'); fs.mkdirSync(keep);
+  installPred(world, CAND_TGZ); fs.cpSync(g, park, { recursive: true });
+  const plain = sh('npm', ['install', '-g', PKG], { env: envFor(world) }); const up = await updateRun(world, projects[0]);
+  return { predecessor: LATEST, points: res, parkedCopy: { name, sameNameAsObserved: seen.includes(name), npmAlone: { exit: plain.exit, out: cap(plain.out, 300) }, update: up, left: parked(world), unrelatedKept: exists(keep), globalVersion: globalVersion(world), projectVersion: projectVersion(projects[0]) } };
 }
 
 async function failed() {

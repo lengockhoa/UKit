@@ -144,12 +144,43 @@ export function runAdvisorRefreshAfterUpdate({
   }
 }
 
-export function updateUkit({ spawnSync = defaultSpawnSync } = {}) {
-  const result = spawnNpm(['install', '-g', UKIT_PACKAGE_NAME], {
+// While npm replaces a package it parks the old copy next to it as `.ukit-<8 chars>`. When that npm is killed the
+// parked copy stays, npm picks the same name again, and every later `npm install -g` fails with ENOTEMPTY.
+const NPM_PARKED_COPY = /^\.ukit-[A-Za-z0-9_-]{8}$/;
+
+/** Remove UKit copies an interrupted npm left beside the global package. Returns the removed directory names. */
+export function clearInterruptedNpmCopies({ spawnSync = defaultSpawnSync } = {}) {
+  const removed = [];
+  try {
+    const root = globalNodeModulesRoot({ spawnSync });
+    if (!root || isGlobalUkitLinked({ spawnSync })) return removed;
+    const scope = path.dirname(path.join(root, ...UKIT_PACKAGE_NAME.split('/')));
+    for (const entry of fs.readdirSync(scope, { withFileTypes: true })) {
+      if (!entry.isDirectory() || !NPM_PARKED_COPY.test(entry.name)) continue;
+      fs.rmSync(path.join(scope, entry.name), { recursive: true, force: true });
+      removed.push(entry.name);
+    }
+  } catch { /* npm's own error stays the reported one */ }
+  return removed;
+}
+
+// `npm install -g <spec>`; a failure caused by an earlier interrupted npm is cleaned up and retried once.
+function installGlobal(spec, { spawnSync }) {
+  const attempt = () => spawnNpm(['install', '-g', spec], {
     stdio: 'inherit',
     timeout: NPM_INSTALL_TIMEOUT_MS,
     killSignal: KILL_ON_TIMEOUT,
   }, { spawnSync });
+  const result = attempt();
+  if (result.error || result.status === 0) return result;
+  const removed = clearInterruptedNpmCopies({ spawnSync });
+  if (removed.length === 0) return result;
+  console.log(`[UKit] Removed the copy an interrupted npm left behind (${removed.join(', ')}); retrying once.`);
+  return attempt();
+}
+
+export function updateUkit({ spawnSync = defaultSpawnSync } = {}) {
+  const result = installGlobal(UKIT_PACKAGE_NAME, { spawnSync });
 
   if (result.error) {
     throw new Error(`Failed to run npm install -g ${UKIT_PACKAGE_NAME}: ${result.error.message}`);
@@ -249,9 +280,7 @@ export function isPublishedVersion(version, { spawnSync = defaultSpawnSync } = {
 
 /** Reinstall the previous global version. Returns { ok, reason }. */
 export function rollbackGlobalPackage(previousVersion, { spawnSync = defaultSpawnSync } = {}) {
-  const result = spawnNpm(['install', '-g', `${UKIT_PACKAGE_NAME}@${previousVersion}`], {
-    stdio: 'inherit', timeout: NPM_INSTALL_TIMEOUT_MS, killSignal: KILL_ON_TIMEOUT,
-  }, { spawnSync });
+  const result = installGlobal(`${UKIT_PACKAGE_NAME}@${previousVersion}`, { spawnSync });
   if (result.error) return { ok: false, reason: result.error.message };
   if (result.status !== 0) return { ok: false, reason: `npm exited with code ${result.status}` };
   return { ok: true, reason: null };

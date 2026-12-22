@@ -610,6 +610,14 @@ export async function runDoctor({ packageRoot, projectRoot, argv = [], homeDir =
   });
 
   const projectChecks = [
+    // Without the record UKit cannot tell its own files from the owner's, so its absence never reads as a pass.
+    {
+      label: 'Install record .claude/ukit/.ukit/install.json (which files UKit owns)',
+      passed: installMeta !== null,
+      applicable: checks.ukitStateDirExists,
+      remediationClass: 'install-repairable',
+      remedy: `${INSTALL_REPAIR} to rebuild the missing .claude/ukit/.ukit/install.json`,
+    },
     {
       label: 'PROJECT_IMPORTANT.md exists',
       passed: piState !== 'missing',
