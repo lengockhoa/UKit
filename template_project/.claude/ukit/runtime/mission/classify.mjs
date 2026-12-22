@@ -370,7 +370,7 @@ export function otherSessionReqs({ prompts, reqs, sid }) {
   const ownPrompts = prompts.filter((p) => keyOf(p) === sid);
   if (!ownPrompts.length || ownPrompts.some((p) => CONTINUES_EARLIER_WORK.test(foldIntent(String(p.text || '')).trim()))) return { foreign: new Set(), ownPrompts };
   const own = new Set(ownPrompts.map((p) => p.promptId));
-  const others = new Set(prompts.filter((p) => p.sessionKey && !own.has(p.promptId)).map((p) => p.promptId));
+  const others = new Set(prompts.filter((p) => p.sessionKey && p.sessionKey !== 'default' && !own.has(p.promptId)).map((p) => p.promptId));
   const askedBy = (r) => [r.promptId, ...(r.revisions || []).map((v) => v.promptId)].filter(Boolean);
   return { foreign: new Set(Object.values(reqs).filter((r) => { const by = askedBy(r); return by.length > 0 && by.every((id) => others.has(id)); }).map((r) => r.id)), ownPrompts };
 }
