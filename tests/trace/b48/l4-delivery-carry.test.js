@@ -15,8 +15,7 @@ const slice = (r, ws) => r.rec.slices.find((s) => s.workstream === ws); const re
 function ledgers(ws, change) { const dir = fs.mkdtempSync(path.join(tmp, 'ledger-')); for (const f of fs.readdirSync(REAL)) if (/^V5-\d\d\.json$/.test(f)) fs.copyFileSync(path.join(REAL, f), path.join(dir, f)); const j = JSON.parse(read(dir, ws)); change(j.requirements); fs.writeFileSync(path.join(dir, `${ws}.json`), JSON.stringify(j)); return dir; }
 const owner = (over = {}) => { const f = path.join(tmp, `owner-${Math.random()}.json`); fs.writeFileSync(f, JSON.stringify({ authority: 'project-owner', statement: 'ship this slice', recordedAt: '2026-01-01T00:00:00Z', slices: ['V5-12', 'V5-18'], version, candidate, ...over })); return f; };
 
-describe.each(['V5-12', 'V5-18'])('%s and the v5 release', (ws) => {
-  it(`[${ws}:462] the committed rows of the slice travel with the candidate; what is open is named and keeps it in the integration`, () => {
+const carries = (ws) => () => {
     const rows = JSON.parse(read(REAL, ws)).requirements; const s = slice(run(), ws);
     expect(s).toMatchObject({ determination: 'carried-forward', version, candidate, openItems: rows.filter(isOpen).map((r) => `${ws}:${r.id}`), accepted: { rows: rows.filter((r) => r.status === 'done' || r.status === 'n/a').length, total: rows.length, ledgerSha256: createHash('sha256').update(read(REAL, ws)).digest('hex') } });
     // one row reopened: it is named, and an owner record cannot make the slice final over it
@@ -27,5 +26,8 @@ describe.each(['V5-12', 'V5-18'])('%s and the v5 release', (ws) => {
     const done = ledgers(ws, (l) => { for (const r of l) r.status = 'done'; }); expect(slice(run('--ledger', done), ws)).toMatchObject({ determination: 'carried-forward', openItems: [], candidate });
     expect(run('--ledger', done, '--final', ws).err).toContain('no recorded owner authorization'); expect(run('--ledger', done, '--final', ws, '--authorization', owner({ candidate: 'a'.repeat(64) })).err).toContain('not this candidate'); expect(run('--ledger', done, '--final', ws, '--authorization', owner({ slices: ['V5-01'] })).err).toContain('does not name it');
     expect(slice(run('--ledger', done, '--final', ws, '--authorization', owner()), ws)).toMatchObject({ determination: 'final-delivery', version, candidate, authorization: { statement: 'ship this slice' } });
-  }, 120_000);
+};
+describe('a slice and the v5 release', () => {
+  it('[V5-12:462] the committed rows of the slice travel with the candidate; what is open is named and keeps it in the integration', carries('V5-12'), 120_000);
+  it('[V5-18:462] the committed rows of the slice travel with the candidate; what is open is named and keeps it in the integration', carries('V5-18'), 120_000);
 });
