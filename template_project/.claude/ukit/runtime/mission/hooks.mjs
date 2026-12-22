@@ -695,6 +695,8 @@ export async function dispatchStep({ projectRoot, payload, config, managedSettin
 // here, bounded. The host payload names only the agent type: task-specific guidance needs the running dispatches of that type
 // to agree on one explicitly named task (an unnamed dispatch is only assumed to serve the active task), otherwise only the owner's standing limits and constraints (they bind every worker) are handed over.
 export const WORKER_GUIDANCE_CAP = 2400;
+// The project's own Playbook file outranks the ~/.ukit copy (same order as playbook-registry.mjs).
+const playbookPath = (root, id) => (fs.existsSync(path.join(root, '.ukit', 'playbooks', `${id}.md`)) ? `.ukit/playbooks/${id}.md in this project` : `~/.ukit/playbooks/${id}.md`);
 export async function workerGuidanceStep({ projectRoot, payload, config } = {}) {
   try {
     if (!missionEnabled(config ?? readConfig(projectRoot))) return '';
@@ -716,7 +718,7 @@ export async function workerGuidanceStep({ projectRoot, payload, config } = {}) 
     if (!task && !rules.length) return '';
     const parts = [task ? taskExcerpts(graph, task) : '', task ? englishExcerpts(projectRoot, missionId, graph, task) : '',
       rules.length ? `[mission] owner limits and constraints in force:\n${rules.join('\n')}` : '',
-      d?.packet?.playbook ? `[mission] governing Playbook: ${d.packet.playbook} (~/.ukit/playbooks/${d.packet.playbook}.md); apply its rules to your part only.` : '',
+      d?.packet?.playbook ? `[mission] governing Playbook: ${d.packet.playbook} (${playbookPath(projectRoot, d.packet.playbook)}); apply its rules to your part only.` : '',
       d?.packet?.proof ? `[mission] return proof: ${d.packet.proof}` : ''].filter(Boolean);
     return parts.length ? redactText(`<ukit-worker-guidance${task ? ` task="${task.id}"` : ''}>\n${parts.join('\n')}`).text.slice(0, WORKER_GUIDANCE_CAP) + '\n</ukit-worker-guidance>' : '';
   } catch { return ''; }

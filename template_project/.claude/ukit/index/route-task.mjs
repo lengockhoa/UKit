@@ -83,7 +83,7 @@ import {
   deriveRouteFields,
 } from './route-resolver.mjs';
 import { applyMeasuredTier, loadTierMap } from './tier-selection.mjs';
-import { resolvePlaybookRoute, loadRegistry, deriveRouteOrchestrationSignals, readPlaybookBody as readRegistryPlaybookBody } from './playbook-registry.mjs';
+import { resolvePlaybookRoute, projectPlaybookNote, loadRegistry, deriveRouteOrchestrationSignals, readPlaybookBody as readRegistryPlaybookBody } from './playbook-registry.mjs';
 import { extractHistorySignalsAsync } from './session-history-extractor.mjs';
 import { foldLaneText, hasMechanicalEditCue, hasUnknownCauseCue, hasFailureSymptomCue, hasImpactAnalysisCue, hasReleaseOrderCue } from './lane-signals.mjs';
 import { carryProgress, buildDecompositionPlan, estimateContextWindow, MIN_AUTO_SPLIT_CONFIDENCE } from '../runtime/context-budget-policy.mjs';
@@ -1648,7 +1648,7 @@ async function main() {
       try { await requirePersistedRouteState(sharedStatePath, sharedState, { expectedRouteBytes }); }
       catch (error) { console.error(`route-task: state persist degraded — ${error?.message ?? error}`); }
     }
-    printRouteState(await withPlaybookBody(sharedState));
+    printRouteState(await withPlaybookBody(sharedState, path.resolve(rootDir)));
     return;
   }
 
@@ -1754,7 +1754,7 @@ async function main() {
         console.error(`route-task: state persist degraded — ${error?.message ?? error}`);
       }
     }
-    printRouteState(await withPlaybookBody(sharedState));
+    printRouteState(await withPlaybookBody(sharedState, path.resolve(rootDir)));
     return;
   }
 
@@ -1819,7 +1819,7 @@ async function main() {
     }
   }
 
-  printRouteState(await withPlaybookBody(sharedState));
+  printRouteState(await withPlaybookBody(sharedState, path.resolve(rootDir)));
 
   // 3.3.0: Codex has no hook lifecycle — route-task is the one helper it runs
   // per task, so it doubles as the self-improve trigger there. Fire-and-forget:
@@ -3255,12 +3255,13 @@ async function finalizeTaskRoute({
 // absolute path alone was never followed, so the body prints with the route.
 // Read here (print-only copy) so persisted state never carries the body;
 // trivial routes get no playbook (instructions: trivial edits need none).
-async function withPlaybookBody(state) {
+async function withPlaybookBody(state, projectRoot) {
   try {
     const summary = state?.routeSummary;
-    if (!summary?.playbookId || !summary.playbookFile || state?.routingContext?.taskType === 'trivial') return state;
-    const playbookBody = await readRegistryPlaybookBody(summary.playbookFile);
-    return playbookBody ? { ...state, routeSummary: { ...summary, playbookBody } } : state;
+    if (!summary || state?.routingContext?.taskType === 'trivial') return state;
+    const playbookBody = summary.playbookId && summary.playbookFile ? await readRegistryPlaybookBody(summary.playbookFile) : null;
+    const ownPlaybooks = await projectPlaybookNote({ projectRoot, skip: summary.playbookId ?? null });
+    return { ...state, ownPlaybooks, ...(playbookBody ? { routeSummary: { ...summary, playbookBody } } : {}) };
   } catch {
     return state;
   }
@@ -3353,6 +3354,7 @@ function printRouteState(state) {
   // Codex and print consumers read. playbookId only prints when a playbook
   // resolved; the degrade reason stays machine-side on the route record.
   const trivialRoute = state.routingContext?.taskType === 'trivial';
+  const ownPlaybooks = state.ownPlaybooks;
   if (state.routeSummary?.playbookId && !trivialRoute) {
     console.log(`playbook: ${state.routeSummary.playbookId} — copy its numbered steps verbatim as your first todos; skipped steps keep skip:<reason>, non-applicable keep n/a:<reason>; If the prompt also asks for another stage (e.g. fix then release/deploy/migrate), Read that playbook too and fold its check/evidence steps into the same todo list; repo-specific steps follow the repo's own process.`);
     if (state.routeSummary.playbookBody) {
@@ -3360,10 +3362,12 @@ function printRouteState(state) {
     } else if (state.routeSummary.playbookFile) {
       console.log(`playbookFile: ${state.routeSummary.playbookFile}`);
     }
+    if (ownPlaybooks) console.log(ownPlaybooks);
   } else if (!trivialRoute && state.routeSummary?.playbookReason === 'ambiguous-route' && Array.isArray(state.routeSummary.playbookCandidates)) {
     const candidates = state.routeSummary.playbookCandidates.filter((id) => id && id !== 'handoff-cycle').slice(0, 4);
     if (candidates.length > 1) {
       console.log(`playbook candidates: ${candidates.join(', ')} — the primary-intent one drives; Read ${path.join(os.homedir(), '.ukit', 'playbooks')}/<id>.md for each and fold the others' check/test/evidence steps into one todo list`);
+      if (ownPlaybooks) console.log(ownPlaybooks);
     }
   }
   // The injected playbook body supersedes the lane workflow policy — printing
