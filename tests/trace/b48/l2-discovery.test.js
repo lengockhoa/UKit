@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ADAPTERS } from '../../../template_project/.claude/ukit/index/test-batches-adapters.mjs';
+import { openCaseIndex } from '../../../template_project/.claude/ukit/index/test-batches.mjs';
 import { makeRepo } from './l2-project.mjs';
 
 const N = 12;
@@ -39,6 +40,9 @@ describe('UVE part 2: test discovery', () => {
     r.manifests = fs.readdirSync(p.abs('.ukit/storage/test-batches/runs')).length;
     // what a selection asks the framework to list: two files of the suite, and only those are imported
     log(); r.subset = { cases: ADAPTERS.vitest.listCases({ root: p.root, tmpDir: p.abs('.home'), extra: [] }, ['tests/t7.test.js', 'tests/param.test.js']), ...log() };
+    // a changed-files run whose every selected file needs collecting: exactly those files are imported, not the whole suite
+    const two = ['tests/t7.test.js', 'tests/t8.test.js'];
+    r.selected = { ...ADAPTERS.vitest.discover({ root: p.root, tmpDir: p.abs('.home'), extra: [], onlyFiles: two, known: { version: null, files: Object.keys(files).filter((f) => f.startsWith('tests/')) }, caseIndex: openCaseIndex(p.root, { [two[0]]: 'k1', [two[1]]: 'k2' }) }), ...log() };
   }, 600_000);
   afterAll(() => p?.cleanup());
 
@@ -50,6 +54,10 @@ describe('UVE part 2: test discovery', () => {
     expect(r.warm.listed).toEqual([]); // nothing was imported for listing
     expect(r.warm.ran).toBe(N); // and every file still ran
     expect(r.warm.counts).toEqual(r.cold.counts);
+  });
+  it('UVE-P2:L218 UVE-P2:L222 a selection of two files imports those two for listing, also when neither was collected before', () => {
+    expect(r.selected.tests.map((x) => x.file).sort()).toEqual(['tests/t7.test.js', 'tests/t8.test.js']);
+    expect(r.selected.listed.sort()).toEqual(['t7', 't8']);
   });
   it('UVE-P2:L225 invalidates one file when only its import closure changed', () => {
     expect(r.one.listed).toEqual(['t5']);

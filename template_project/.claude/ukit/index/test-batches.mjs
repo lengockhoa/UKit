@@ -1025,7 +1025,7 @@ export function openCaseIndex(root, keys) {
     reused, collected: 0,
     collect(files, list) {
       const need = files.filter((f) => !usable(f));
-      const fresh = need.length ? list(need.length === files.length && files.length === Object.keys(keys).length ? null : need) : [];
+      const fresh = need.length ? list(need) : [];
       if (!fresh) return null;
       self.collected = need.length;
       for (const f of files) if (usable(f)) { reused.add(f); next[f] = old[f]; }
@@ -1379,7 +1379,7 @@ export function scanTestFiles(root, limit = 20_000) {
 }
 
 function gitLines(root, args) {
-  const res = spawnSync('git', args, { cwd: root, encoding: 'utf8', timeout: 15000 });
+  const res = spawnSync('git', ['-c', 'core.quotepath=false', ...args], { cwd: root, encoding: 'utf8', timeout: 15000 });
   return res.status === 0 ? res.stdout.split('\n').map((s) => s.trim()).filter(Boolean) : null;
 }
 

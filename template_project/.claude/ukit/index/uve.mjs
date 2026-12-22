@@ -36,8 +36,9 @@ export function canonical(v) {
 }
 export const rulesHash = () => sha256(fs.readFileSync(SELF));
 
+// quotepath=false: otherwise a changed "src/chấm công.js" arrives as an octal-escaped name no index knows, and every test runs.
 function git(root, args) {
-  const r = spawnSync('git', args, { cwd: root, encoding: 'utf8', timeout: 20000, maxBuffer: 64 * 1024 * 1024 });
+  const r = spawnSync('git', ['-c', 'core.quotepath=false', ...args], { cwd: root, encoding: 'utf8', timeout: 20000, maxBuffer: 64 * 1024 * 1024 });
   return r.status === 0 ? r.stdout.split('\n').map((s) => s.trim()).filter(Boolean) : null;
 }
 

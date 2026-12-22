@@ -105,7 +105,7 @@ export function pickFaults({ root, files, universe, index, limit }) {
 const failing = (j) => [...new Set([...(j.failedIds ?? []).map((id) => String(id).split(/ > |::/)[0]), ...(j.fileErrors ?? []).map((e) => e.file)])].sort();
 
 export async function runShadow(root, { limit = 24, framework = null, out = null, log = () => {} } = {}) {
-  const git = (cwd, ...a) => spawnSync('git', a, { cwd, encoding: 'utf8', timeout: 600_000, maxBuffer: 64 * 1024 * 1024 });
+  const git = (cwd, ...a) => spawnSync('git', ['-c', 'core.quotepath=false', ...a], { cwd, encoding: 'utf8', timeout: 600_000, maxBuffer: 64 * 1024 * 1024 });
   const fail = (error) => ({ ok: false, error });
   if (git(root, 'rev-parse', 'HEAD').status !== 0) return fail('not a git repository with a commit');
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-uve-shadow-'));

@@ -386,7 +386,7 @@ const vitest = {
   discover(ctx) {
     if (ctx.known) { // the caller already asked the framework for its file universe in this run
       const files = ctx.onlyFiles ? ctx.known.files.filter((f) => ctx.onlyFiles.includes(f)) : ctx.known.files;
-      return { ok: true, version: ctx.known.version, files, tests: ctx.caseIndex ? ctx.caseIndex.collect(files, (need) => this.listCases(ctx, need)) : this.listCases(ctx, ctx.onlyFiles ? files : null) };
+      return { ok: true, version: ctx.known.version, files, tests: ctx.caseIndex ? ctx.caseIndex.collect(files, (need) => this.listCases(ctx, need.length === ctx.known.files.length ? null : need)) : this.listCases(ctx, ctx.onlyFiles ? files : null) };
     }
     const bin = nodeBin(ctx, 'vitest', 'vitest.mjs');
     const ver = run(bin.cmd, [...bin.pre, '--version'], { cwd: ctx.root });
