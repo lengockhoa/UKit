@@ -531,7 +531,10 @@
     "r516": "test:tests/trace/b48/l5-cargo-mission.test.js#V5-16:459 an unmet prerequisite is handed on as the exact condition th",
     "r517": "test:tests/trace/b48/l5-cargo-mission.test.js#V5-16:241 V5-16:255 the owning crate and its dependents are found and verified i",
     "r518": "test:tests/trace/b48/l5-cargo-mission.test.js#V5-16:258 a log, a plan or a guess never stands in for the ownership t",
-    "r519": "test:tests/trace/b48/l5-cargo-mission.test.js#V5-16:299 the Rust support the installed router and planner select is "
+    "r519": "test:tests/trace/b48/l5-cargo-mission.test.js#V5-16:299 the Rust support the installed router and planner select is ",
+    "r520": "test:tests/trace/b48/l5-delivery-scope.test.js#${ws}:461 the published slice",
+    "r521": "doc:docs/release/evidence/v5-b48-l5-delivery-scope.json",
+    "r522": "test:tests/trace/b48/l5-authority.test.js#V5-16:471 a source, package-version or channel change"
   },
   "requirements": [
     {"id":"001","textSha":"ad6c615f4afe159c","status":"partial","evidence":["r224"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -994,7 +997,7 @@
     {"id":"458","textSha":"82b9f2ed94459324","status":"partial","evidence":[],"gap":"Process/delivery/ release-state sentence (npm/Git/registry/consumer); the V5-16 slice is part of the open v5 integration, no per-slice artifact proves it"},
     {"id":"459","textSha":"e4548f630406e32c","status":"done","evidence":["r516"],"gap":""},
     {"id":"460","textSha":"3bd76d7ec4e31dcd","status":"partial","evidence":[],"gap":"Process/delivery/ release-state sentence (npm/Git/registry/consumer); the V5-16 slice is part of the open v5 integration, no per-slice artifact proves it"},
-    {"id":"461","textSha":"f8605e2fb4f6ed1a","status":"partial","evidence":["r313","r314"],"gap":"Strict re-audit (b48) reopened: Retain one authoritative V5-16 determination from delivery-scope-determination.mjs bound to the published candidate, with the actual owner decision or open integration state as its basis."},
+    {"id":"461","textSha":"f8605e2fb4f6ed1a","status":"done","evidence":["r520","r521","r313","r314"],"gap":""},
     {"id":"462","textSha":"cb840ff2c5a5d109","status":"done","evidence":["r313","r315"],"gap":""},
     {"id":"463","textSha":"0ff3b5df77769bfd","status":"done","evidence":["r184","r185","r186","r187"],"gap":""},
     {"id":"464","textSha":"7a459942b99d61a3","status":"done","evidence":["r184","r185","r188"],"gap":""},
@@ -1004,7 +1007,7 @@
     {"id":"468","textSha":"6f34dde16dd4c02e","status":"done","evidence":["r184","r190","r191"],"gap":""},
     {"id":"469","textSha":"6acfeef28e331b88","status":"done","evidence":["r488","r307","r308"],"gap":""},
     {"id":"470","textSha":"14ea518f70e14d8a","status":"done","evidence":["r515","r310","r308","r491"],"gap":""},
-    {"id":"471","textSha":"6e45e89d3994dcb9","status":"partial","evidence":["r309","r308","r490"],"gap":"Mission guard re-evaluates candidate, version and channel; publish guard candidate drift is tested, but its channel-specific authority and refreshed real proof are not established."},
+    {"id":"471","textSha":"6e45e89d3994dcb9","status":"done","evidence":["r522","r309","r308","r490"],"gap":""},
     {"id":"472","textSha":"eade73bedf6ffb23","status":"done","evidence":["r184","r185","r190"],"gap":""},
     {"id":"473","textSha":"056ba4a7a8c7d6f7","status":"done","evidence":["r192","r193"],"gap":""},
     {"id":"474","textSha":"499345a6624968b4","status":"done","evidence":["r184","r185","r188","r189"],"gap":""},

@@ -84,10 +84,16 @@ describe('b48 l5: recorded release authority', () => {
     expect((await p.cli('guard', 'npm', 'publish')).code).toBe(0);
   });
 
-  it('V5-16:471 a source, package-version or channel change makes the old proof and grant insufficient until re-evaluated', async () => {
+  it('V5-16:471 a source, package-version or channel change makes the old proof and grant insufficient until the check really runs again', async () => {
     const p = await project(GATES);
     const candidateNow = async () => { const v = JSON.parse(fs.readFileSync(path.join(p.root, 'package.json'), 'utf8')).version; await p.cli('plan', 'candidate', candidateFingerprint(p.root), v); return v; };
     const ready = async (...tag) => (await p.cli('guard', 'npm', 'publish', ...tag));
+    // the affected proof is a command that really runs against the bytes it is asked about
+    fs.writeFileSync(path.join(p.root, 'check.mjs'), "import { a } from './src/a.js';\nimport fs from 'node:fs';\nif (a < 1 || JSON.parse(fs.readFileSync('package.json')).version < '1') process.exit(3);\n");
+    git(p.root, 'add', 'check.mjs'); git(p.root, 'commit', '-qm', 'check');
+    const prove = async () => (await p.cli('verify', 'all', 'test', 'node check.mjs', '--run')).code;
+    const proof = async () => { const c = JSON.parse((await p.cli('close-check', '--json')).out); return c.unverified.length || c.stale.length || !c.requirements.satisfied ? 'open' : 'current'; };
+    expect([await prove(), await proof()]).toEqual([0, 'current']);
     let v = await candidateNow(); await qualify(p); await p.cli('plan', 'grant', v, '--by', 'owner');
     expect((await ready()).code).toBe(0);
     // the real publish guard bound to the same candidate bytes: a PASS recorded for them stops applying after each change
@@ -96,7 +102,11 @@ describe('b48 l5: recorded release authority', () => {
     const publishGuard = () => spawnSync(process.execPath, [GUARD, '--verify-result', passFile, '--review-receipt', path.join(p.root, 'absent.json')], { cwd: p.root, encoding: 'utf8' }).stderr;
     expect(publishGuard()).toContain('review receipt not found'); // the proof itself is accepted for these bytes
     // source change
+    fs.writeFileSync(path.join(p.root, 'src/a.js'), 'export const a = 0;\n');
+    expect(await proof()).toBe('open');
+    expect(await prove()).toBe(1); // the refreshed run judges the new source, it does not repeat the old pass
     fs.writeFileSync(path.join(p.root, 'src/a.js'), 'export const a = 2;\n');
+    expect([await proof(), await prove(), await proof()]).toEqual(['open', 0, 'current']);
     expect(publishGuard()).toContain('candidate drift');
     await candidateNow();
     expect((await ready()).out).toMatch(/missing: release-verify, review, release-grant/);
@@ -105,6 +115,7 @@ describe('b48 l5: recorded release authority', () => {
     expect((await ready()).code).toBe(0);
     // package version change
     fs.writeFileSync(path.join(p.root, 'package.json'), JSON.stringify({ name: 'fixture-pkg', version: '1.1.0' }));
+    expect([await proof(), await prove(), await proof()]).toEqual(['open', 0, 'current']);
     expect(publishGuard()).toContain('candidate drift');
     v = await candidateNow(); expect(v).toBe('1.1.0');
     expect((await ready()).out).toMatch(/missing: release-verify, review, release-grant/);
@@ -113,8 +124,13 @@ describe('b48 l5: recorded release authority', () => {
     expect((await ready()).code).toBe(0);
     // channel change: the bytes are the same so the proof still holds, only the authority is affected
     expect((await ready('--tag', 'next')).out).toMatch(/missing: release-grant\)/);
+    expect((await p.cli('plan', 'authority', v, '--channel', 'next')).out).toMatch(/NOT COVERED .*differs in channel\.$/);
+    expect(await proof()).toBe('current');
     await p.cli('plan', 'grant', v, '--channel', 'next', '--by', 'owner');
     expect((await ready('--tag', 'next')).code).toBe(0);
+    // each channel keeps its own authority
+    expect((await ready('--tag', 'beta')).out).toMatch(/missing: release-grant\)/);
+    expect((await ready()).code).toBe(0);
   });
 });
 
