@@ -3037,13 +3037,13 @@
     {
       "id": "223",
       "textSha": "e5a08d0a31d8f0fe",
-      "status": "done",
+      "status": "partial",
       "evidence": [
         "r562",
         "r563",
         "r104"
       ],
-      "gap": ""
+      "gap": "The adapters of the packed candidate were driven on macOS and Linux with the programs it ships. On Windows the packed install with these programs has not run yet (cross-platform-ci on 7c8ab8d1 or later)."
     },
     {
       "id": "224",
@@ -4453,7 +4453,7 @@
     {
       "id": "362",
       "textSha": "6a14f7e604948993",
-      "status": "done",
+      "status": "partial",
       "evidence": [
         "r562",
         "r563",
@@ -4461,7 +4461,7 @@
         "r182",
         "r183"
       ],
-      "gap": ""
+      "gap": "Package 5.2.85 was installed on macOS arm64/x64 and Linux arm64/x64 (glibc and musl). Not on Windows with these programs: CI run 51373636422 ran them from the checkout and stopped before the packed install. Needs a green cross-platform-ci run on 7c8ab8d1 or later."
     },
     {
       "id": "363",
@@ -5148,7 +5148,7 @@
       "evidence": [
         "r70"
       ],
-      "gap": "Final candidate integrity is checked by the manifest parity test for shipped prebuilds only"
+      "gap": "The bytes of every shipped program are checked against the manifest, and the nine installed cells name the package and program digests. The final release candidate itself, and its Windows install, are not checked yet."
     },
     {
       "id": "427",

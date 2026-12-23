@@ -98,6 +98,7 @@ in the 5000-file kill run none was left. An orphan `.tmp` is not cleaned by reco
 **What "full system restart" is here: simulated.** SIGKILL of every writer process group (no flush/atexit) followed by a brand-new recovery process.
 The OS file cache was NOT dropped on this host (`sudo -n purge` needs a password; recorded as `fsCache.dropped=false`), so recovery numbers are warm-page-cache.
 Not simulated: reboot, power loss / lost un-fsynced writes, disk errors, other OSes (Windows/Linux unverified). Single machine, single run.
+A real restart and a power cut were measured later on a virtual Linux machine: [uve-scale.md](uve-scale.md#after-killed-processes-and-after-a-restart-of-the-machine).
 Lock-owner tests: `tests/native/impactLockOwner.test.js` (5 cases: dead pid < 1 s, live owner not stolen, no token / other host / legacy fall back, pid-reuse token mismatch).
 Regression tests: `tests/native/impactRecovery.test.js` (14 cases: corruption kinds, cache deletion, dead-owner lock, no pass/fail evidence, racing/killed writers; both engines).
 

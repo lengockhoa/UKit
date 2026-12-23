@@ -4,7 +4,7 @@ Mỗi câu dưới đây dẫn tới các ca test đã chứng minh nó; danh s�
 
 ## Đã làm
 
-Trong 10000 điều kiện có 9699 điều kiện đạt và 80 điều kiện không áp dụng, kèm lý do.
+Trong 10000 điều kiện có 9697 điều kiện đạt và 80 điều kiện không áp dụng, kèm lý do.
 
 ### V5-01 Tiếp nhận yêu cầu
 
@@ -277,7 +277,7 @@ Số đo trước và sau:
 
 ## Cần làm thêm
 
-- Còn 221 điều kiện chưa đủ bằng chứng.
+- Còn 223 điều kiện chưa đủ bằng chứng.
 - V5-01: chưa kết luận được câu "Yêu cầu dài đưa vào bằng file được giữ nguyên bản, kèm mã băm và cả yêu cầu nằm ở cuối; lệnh thật đọc lại đúng bản gốc đó." vì còn điều kiện mở: 255.
 - V5-02: chưa kết luận được câu "Vòng làm việc thật trên bản cài được ghi đủ mốc thời gian để so sánh, cùng sự kiện bắt đầu và kết thúc thật." vì còn điều kiện mở: 421.
 - V5-07: chưa kết luận được câu "Sol tìm ra yêu cầu trong phụ lục mà bộ test xanh vẫn bỏ sót; bản không đổi thì không bị soát lại." vì còn điều kiện mở: 422, 224.
@@ -293,9 +293,9 @@ Số đo trước và sau:
 - V5-13: chưa kết luận được câu "Module ít dùng nhưng còn nơi gọi và ca test cũ duy nhất đều được giữ; bỏ đi một ca như vậy thì bị nêu tên." vì còn điều kiện mở: 421, 426, 427, 225, 227.
 - V5-14: chưa kết luận được câu "Bốn trường hợp A06, A07, A08 và A25 chạy trên bản cài, kỳ vọng được ghi trước bước đầu tiên." vì còn điều kiện mở: 227.
 - V5-15: chưa kết luận được câu "Việc không được đóng khi chỉ còn thiếu một yêu cầu trong phụ lục, và lời từ chối nêu đúng yêu cầu đó." vì còn điều kiện mở: 421, 227.
-- V5-16: chưa kết luận được câu "Cài gói bằng npm thật thì đúng chương trình dựng sẵn cho hệ máy được đặt vào chỗ." vì còn điều kiện mở: 379.
+- V5-16: chưa kết luận được câu "Cài gói bằng npm thật thì đúng chương trình dựng sẵn cho hệ máy được đặt vào chỗ." vì còn điều kiện mở: 362, 379.
 - V5-16: chưa kết luận được câu "Tối ưu bộ test được so với kỳ vọng ghi trước, kết quả bắt buộc giữ nguyên." vì còn điều kiện mở: 405.
-- V5-16: chưa kết luận được câu "Phần native được phân phối trong gói npm và dùng được trên máy cài." vì còn điều kiện mở: 425, 426, 227.
+- V5-16: chưa kết luận được câu "Phần native được phân phối trong gói npm và dùng được trên máy cài." vì còn điều kiện mở: 425, 426, 223, 227.
 - V5-17: chưa kết luận được câu "Mỗi mục ghi nhớ quan trọng mang theo phạm vi và nguồn gốc truy được." vì còn điều kiện mở: 254.
 - V5-17: chưa kết luận được câu "Dự án chuyển chỗ vẫn giữ quy tắc của nó; bản sao và bản clone không nhận được gì." vì còn điều kiện mở: 277.
 - V5-17: chưa kết luận được câu "Ghi nhớ mới nhất còn hiệu lực của chủ dự án trả lời ở cả tìm kiếm, giải thích và định tuyến; bản bị thay thế không còn hiện ra." vì còn điều kiện mở: 300.

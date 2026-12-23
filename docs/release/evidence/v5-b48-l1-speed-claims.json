@@ -518,6 +518,16 @@
    "file": "docs/design/UVE-KERNEL-DECISIONS.md",
    "quote": "Against that saving:",
    "reason": "an estimate for a design that was not adopted"
+  },
+  {
+   "file": "docs/release/uve-scale.md",
+   "quote": "The gain does not come from faster arithmetic: a single impact query takes",
+   "reason": "says where no gain comes from"
+  },
+  {
+   "file": "docs/release/uve-scale.md",
+   "quote": "Broader change: 3 to 10 minutes where the hardware allows it",
+   "reason": "a target range over project sizes, not an improvement"
   }
  ]
 }

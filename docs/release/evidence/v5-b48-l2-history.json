@@ -1645,6 +1645,12 @@
     "now": "an artifact or product decision is marked na only where the later review with the advisor accepted it",
     "why": "the owner rule for such rows changed; not a test of the engine"
    }
+  },
+  "tests/trace/b27/c-uve-run.test.js": {
+   "[V5-10:320] the dirty source reaches only its dependent file: the other file is not marked as affected by that source (native index unavailable here, so it stays conservatively required)": {
+    "now": "[V5-10:320] the dirty source reaches only its dependent file: the other file is not marked as affected by that source, and without the native program both run",
+    "why": "The case now runs with the native program as well (935d34950). Its assertion for a machine without the native program is kept: both files are required there."
+   }
   }
  },
  "removed": [

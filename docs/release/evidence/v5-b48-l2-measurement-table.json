@@ -207,7 +207,7 @@
    "status": "measured",
    "value": {
     "files": 2,
-    "passed": 22,
+    "passed": 23,
     "failed": 0
    },
    "source": "suites"

@@ -22,6 +22,8 @@ if (process.platform !== 'linux' || !outFile || !arg('--root') || !['prepare', '
 const home = `${at}-home`; fs.mkdirSync(home, { recursive: true });
 const env = { ...process.env, HOME: home, USERPROFILE: home, CODEX_HOME: path.join(home, '.codex'), UKIT_NATIVE_BIN: repoPrebuiltBin(HERE) ?? '' };
 if (!env.UKIT_NATIVE_BIN) throw new Error('no native program for this machine');
+// The gate record is signed with the key of the home folder, so this process has to write it with the same home as the runs that read it.
+process.env.HOME = home; process.env.USERPROFILE = home;
 const RUN = [path.join(INDEX, 'test-batches.mjs'), 'run', '--changed', '--json', '--root', at, '--workers', '2'];
 const stdout = `${at}-out`;
 
@@ -36,6 +38,7 @@ const verify = async (name, changed = []) => {
   const index = await measure([path.join(INDEX, 'refresh-index.mjs'), '--root', at, ...(changed.length ? ['--changed', changed.join(',')] : [])], at, env, stdout);
   const run = await measure(RUN, at, env, stdout); const b = JSON.parse(fs.readFileSync(stdout, 'utf8'));
   now.runs.push({ name, changed, index, run, verdict: b.verdict, error: b.error ?? null, files: b.plan?.counts ?? null, casesRun: b.counts?.passed ?? 0, forcedAll: b.plan?.forcedAll ?? null, gateOpen: b.selection?.gateOpen ?? null });
+  if (b.selection?.gateOpen !== true) throw new Error(`the selection gate is closed, so nothing could be reused: ${b.selection?.gateReason ?? 'no reason given'}`);
   console.error(`[restart] ${phase} ${name}: ${b.verdict} ${b.counts?.passed ?? 0} cases, ${index.wallMs} + ${run.wallMs} ms`);
 };
 const git = (...a) => { const r = spawnSync('git', a, { cwd: at, encoding: 'utf8', timeout: 600_000 }); if (r.status !== 0) throw new Error(r.stderr); };

@@ -170,7 +170,8 @@ describe('recovery from processes that died', () => {
     p.write('src/v.js', src('v', 'edited twice')); await p.refresh();
     const run = p.start(['run', '--changed']); const during = [];
     for (let live = true; live;) { during.push(await p.plan()); live = run.child.exitCode === null; }
-    expect((await run.done).body.uveImpactCheckpoint.committed).toBe(true); expect(during.length).toBeGreaterThanOrEqual(2);
+    const end = (await run.done).body; // it failed once on a loaded machine without saying why: name the reason
+    expect(end.uveImpactCheckpoint?.committed, JSON.stringify({ ...end, plan: undefined })).toBe(true); expect(during.length).toBeGreaterThanOrEqual(2);
     for (const a of during) { expect(['executed', 'cached', 'selected', 'required']).toContain(status(a)[A]); expect(a.plan.native.reasons).toEqual([]); }
   }, 300_000);
 
