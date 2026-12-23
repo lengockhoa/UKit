@@ -42,7 +42,7 @@ if (!registering) {
       if (b.platform.hostSupported !== true || !b.platform.supportedTargets.includes(b.platform.hostKey)) throw new Error(`the platform boundary is not explicit (${JSON.stringify(b.platform)})`);
       if (b.platform.installedPlatform !== rec.host.platformKey || b.platform.protocol !== 1) throw new Error('the installed artifact is not bound to the real platform/protocol');
       if (b.platform.unsupportedRefusal.reason !== 'unsupported-platform' || b.platform.sunosResolvesNoKey !== true) throw new Error('the out-of-scope platform boundary was not probed on the real installer');
-      if (b.mode.nativeOn.source !== 'installed' || b.mode.nativeOff.reason !== 'disabled' || b.mode.nativeOps.length !== 10) throw new Error(`the mode boundary is not explicit (${JSON.stringify(b.mode)})`);
+      if (b.mode.nativeOn.source !== 'installed' || b.mode.nativeOff.reason !== 'disabled' || b.mode.nativeOps.length !== 11) throw new Error(`the mode boundary is not explicit (${JSON.stringify(b.mode)})`);
       if (JSON.stringify(b.configuration.cacheStates) !== JSON.stringify(['cold', 'warm'])) throw new Error(`the cache-state vocabulary is not the shipped one (${JSON.stringify(b.configuration.cacheStates)})`);
       if (b.configuration.cacheStateMismatch.fair !== false || !b.configuration.cacheStateMismatch.reasons.some((r) => r.includes('cache state'))) throw new Error(`the configuration boundary does not refuse a cache-state mix (${JSON.stringify(b.configuration.cacheStateMismatch.reasons)})`);
       if (b.configuration.configurationMismatch.fair !== false || !b.configuration.configurationMismatch.reasons.includes('configuration differs')) throw new Error('the configuration boundary does not refuse a differing config');
@@ -122,7 +122,7 @@ if (!registering) {
         },
       });
       const art = readArtifact('416');
-      if (art.limits.owner.strayWrites.length !== 0 || art.limits.operation.ops.length !== 9) throw new Error('the persisted 416 evidence does not carry the verified limits');
+      if (art.limits.owner.strayWrites.length !== 0 || art.limits.operation.ops.length !== 11) throw new Error('the persisted 416 evidence does not carry the verified limits');
     });
 
     it(title('417', SENTENCES['417'], 'driven: resolve the installed artifact through the real runtime loader in the installed-consumer layout (bin path, source=installed) and bind the artifact version to the installed manifest and the shipped package version before any installed-consumer claim'), { timeout: 300_000 }, async () => {

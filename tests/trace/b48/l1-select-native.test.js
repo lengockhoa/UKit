@@ -20,8 +20,9 @@ afterAll(() => { for (const [k, v] of Object.entries(had)) if (v === undefined) 
 const RUNNER = { name: 'vitest', version: '3.0.0' }; const [A, B, C, D] = ['a', 'b', 'c', 'd'].map((n) => `tests/${n}.test.js`);
 const mk = (files = {}) => { const p = makeProject({ 'package.json': '{"type":"module"}\n', 'yarn.lock': 'a@1\n', 'vitest.config.js': 'export default {};\n', ...BASIC, ...files }); open.push(p); return p; };
 function plan(p, { bin = BIN, off = false, build = buildPlan, ...more } = {}) {
-  process.env.UKIT_NATIVE = off ? '0' : '1'; process.env.UKIT_NATIVE_BIN = bin; const universe = universeOf(p.root);
-  return build({ root: p.root, universe, changed: ['src/leaf.js'], index: p.index(), lastEnv: null, runner: RUNNER, impact: nativeProvesAll(universe), ...more });
+  const universe = universeOf(p.root); process.env.UKIT_NATIVE = '1'; process.env.UKIT_NATIVE_BIN = BIN ?? 'none'; const index = p.index(); // the earlier pass whose environment `index` notes ran with the real program
+  process.env.UKIT_NATIVE = off ? '0' : '1'; process.env.UKIT_NATIVE_BIN = bin;
+  return build({ root: p.root, universe, changed: ['src/leaf.js'], index, lastEnv: null, runner: RUNNER, impact: nativeProvesAll(universe), ...more });
 }
 const statuses = (pl) => Object.fromEntries(Object.entries(pl.files).map(([f, r]) => [f, r.status]));
 function pass(p) { const pl = plan(p); const ran = Object.keys(pl.files).filter((f) => pl.files[f].status === 'required'); const ok = { count: 1, passed: 1, failed: 0, batchComplete: true, batchExit: 0 };
