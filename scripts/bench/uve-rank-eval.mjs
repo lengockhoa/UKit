@@ -27,7 +27,7 @@ export function parseImports(from, src, has) {
   return [...out];
 }
 // Read blobs of all code files at a commit through one cat-file --batch.
-function snapshot(cwd, commit) {
+export function snapshot(cwd, commit) {
   const files = git(cwd, ['ls-tree', '-r', '--long', commit]).split('\n').filter(Boolean).map((l) => { const [meta, p] = l.split('\t'); const [, , sha, size] = meta.split(/\s+/); return { p, sha, size: +size }; }).filter((f) => CODE.test(f.p) && f.size < 400000);
   const r = spawnSync('git', ['cat-file', '--batch'], { cwd, input: files.map((f) => f.sha).join('\n') + '\n', maxBuffer: 1 << 29, timeout: 300_000 });
   if (r.error || r.signal || r.status !== 0 || !r.stdout) throw new Error(`git cat-file --batch failed: ${r.error?.message ?? r.signal ?? `exit ${r.status}`}`);
@@ -38,7 +38,7 @@ function snapshot(cwd, commit) {
   }
   return { files, content, sizes: Object.fromEntries(files.map((f) => [f.p, f.size])) };
 }
-function graph(snap) {
+export function graph(snap) {
   const set = new Set(snap.files.map((f) => f.p)); const items = [];
   for (const f of snap.files) for (const to of parseImports(f.p, snap.content.get(f.p), (c) => set.has(c))) items.push({ from: f.p, to });
   return { items };
@@ -64,7 +64,7 @@ export function buildDataset(commits, label) {
   return out;
 }
 
-function mulberry(a) { return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+export function mulberry(a) { return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
 async function main() {
   const cwd = process.cwd();

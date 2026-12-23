@@ -141,7 +141,7 @@ describe('the update refresh keeps UVE/UKit state (UVE-P2 §20)', () => {
   it('test history: per-file peak memory and duration survive and are read back by the installed runner', () => {
     expect(after['.ukit/storage/test-batches/history.json']).toBe(before['.ukit/storage/test-batches/history.json']);
     const h = installed.tb.readHistory(path.join(proj, '.ukit', 'storage', 'test-batches'));
-    expect(h.files['tests/a.test.js']).toMatchObject({ isolatedPeakMb: 80, ms: 120 });
+    expect(h.files['tests/a.test.js']).toMatchObject({ isolatedPeakMb: 80, ms: 110 });
   });
 
   // UVE-P2 L433

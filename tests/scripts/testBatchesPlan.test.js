@@ -1,8 +1,11 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { describe, it, expect } from 'vitest';
 import {
   buildInventory, classifyFile, planBatches, verifyPlan, parseArgs, resolveBudgets, BUDGETS, parseTimeRss, toMb, timeWrapper,
 } from '../../template_project/.claude/ukit/index/test-batches.mjs';
-import { parsePytestCollect } from '../../template_project/.claude/ukit/index/test-batches-adapters.mjs';
+import { ADAPTERS } from '../../template_project/.claude/ukit/index/test-batches-adapters.mjs';
 
 // Synthetic inventory: `files` test files, file i holds (i % 7) + 1 cases (parametrized ids included).
 function synthetic(files) {
@@ -72,8 +75,18 @@ describe('test-batches planning', () => {
     expect(parseArgs(['--framework', 'mocha']).errors[0]).toMatch(/pytest, vitest, jest/);
   });
 
-  it('parses pytest collect-only output up to the summary', () => {
-    expect(parsePytestCollect('a.py::t[1]\na.py::t[2]\n\n2 tests collected in 0.01s\n')).toEqual(['a.py::t[1]', 'a.py::t[2]']);
+  it.skipIf(process.platform === 'win32')('takes pytest cases from the collection report, never from what the collected code prints', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-collect-'));
+    const python = path.join(dir, 'python'); // stands in for `python -m pytest --collect-only`
+    const collected = (report) => fs.writeFileSync(python, `#!${process.execPath}\nconsole.log('b.py::printed_by_a_module\\n\\n9 tests collected in 0.01s');\n${report ? `require('fs').writeFileSync(process.env.UKIT_COLLECT_REPORT, ${JSON.stringify(JSON.stringify(report))});` : ''}\n`, { mode: 0o755 });
+    try {
+      collected({ version: '8.0.0', plugins: [], files: ['a.py', 'empty.py'], tests: [{ id: 'a.py::t[1]' }, { id: 'a.py::t[2]' }] });
+      const found = ADAPTERS.pytest.discover({ root: dir, python, extra: [], tmpDir: dir });
+      expect(found).toMatchObject({ ok: true, version: '8.0.0', files: ['a.py', 'empty.py'] });
+      expect(found.tests.map((t) => [t.id, t.file])).toEqual([['a.py::t[1]', 'a.py'], ['a.py::t[2]', 'a.py']]);
+      collected(null); // stopped before the end: the printed summary does not stand in for a report
+      expect(ADAPTERS.pytest.discover({ root: dir, python, extra: [], tmpDir: dir })).toMatchObject({ ok: false, error: expect.stringMatching(/collection failed/) });
+    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   });
 });
 

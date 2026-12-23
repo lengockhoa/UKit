@@ -219,7 +219,7 @@ The registry marks each key `applyClass`. Exactly one key is `apply` (`route.int
 | no safe runtime toggle maps onto this answer; deterministic risk floor stays authoritative, shadow/receipt only | `route.delegation-role.v1`, `route.rigor.v1` |
 | active capability set is owned by the deterministic resolver; shadow/receipt only | `capability.impact.v1` |
 | verification depth must never be lowered by a model answer; required-evidence plan stays deterministic | `verify.depth.v1` |
-| a model answer may only add tests to the plan; it can never remove or skip one, so the deterministic UVE plan stays authoritative | `uve.add-test.v1` |
+| a model answer may only add tests to the plan; it can never remove or skip one, so the deterministic UVE plan stays authoritative | `uve.add-test.v1`, `uve.impact.v1` |
 | continuation is owned by the run cursor and source-freshness checks; shadow/receipt only | `resume.next-action.v1` |
 | review verdicts stay human/reviewer-owned and are never auto-applied | `review.verdict.v1`, `review.finding-bucket.v1`, `review.panel-verdict.v1` |
 | sidecar/budget/compact policy keeps deterministic thresholds; no apply consumer, shadow/receipt only | `workflow.sidecar-lane.v1`, `workflow.sidecar-risk.v1`, `workflow.routing-needed.v1`, `workflow.step-budget.v1`, `workflow.compact-now.v1`, `workflow.summarize-vs-keep.v1` |

@@ -1,0 +1,415 @@
+{
+ "schema": "ukit-test-changes/1",
+ "madeOn": "2026-12-23",
+ "from": "21ec6d0d120bcd5185e51ca5861a1d1e127be48a",
+ "to": "5f2307399b58d9043debbd13d9ca278a7db6c216",
+ "rule": "every title of a test case in the first commit whose words are in no script under tests/ of the second commit, with the commit that took it away; a title that stayed says nothing about a weaker body",
+ "lost": 157,
+ "changes": [
+  {
+   "commit": "90f5d6a781077132a921778e1d10c7b2f01594ef",
+   "subject": "fix(integ): register UVE docs, exclude bench/probe scripts from package, native ops include impact",
+   "kind": "reworded",
+   "reason": "a fifth native operation (impact) exists",
+   "now": [
+    "tests/consistency/executionPlanNative.test.js"
+   ],
+   "cases": {
+    "tests/consistency/executionPlanNative.test.js": [
+     "declares native with all four ops when the backend resolves"
+    ]
+   }
+  },
+  {
+   "commit": "b63b007f36f28fcfcf37c904e020cc5b4a5c8ebb",
+   "subject": "feat(uve): one canonical selection path (native authority, semantic lane, ranked order, mid-run invalidation)",
+   "kind": "reworded",
+   "reason": "24 advisory keys instead of 23",
+   "now": [
+    "tests/decision/advisoryReason.test.js"
+   ],
+   "cases": {
+    "tests/decision/advisoryReason.test.js": [
+     "23 keys are advisory and each declares advisoryReason"
+    ]
+   }
+  },
+  {
+   "commit": "aa749a1fcee10d7f97f9c18f3b26937756410911",
+   "subject": "feat(5.0.15): instruction-audit branch in skill-evaluation, audit routing, delivery-budget + reference lints, scorecard producer, A/B/C audit evidence",
+   "kind": "reworded",
+   "reason": "the retired Stop coordinator is not named any more",
+   "now": [
+    "tests/index/playbookAutonomousRun.test.js"
+   ],
+   "cases": {
+    "tests/index/playbookAutonomousRun.test.js": [
+     "names resumable-run + milestone Progress-entry checkpoints and stop-coordinator.mjs as the single Stop authority"
+    ]
+   }
+  },
+  {
+   "commit": "bd6129b20230eaa52551ca88aca02b751cdf5f42",
+   "subject": "test: routeResolver hook fixture seeds lib/impact.mjs; edit-graph budget 450 KB for v5 repo growth",
+   "kind": "reworded",
+   "reason": "the size budget of the artifact is 450 KB",
+   "now": [
+    "tests/index/editGraph.test.js"
+   ],
+   "cases": {
+    "tests/index/editGraph.test.js": [
+     "artifact on this repo stays under 400 KB"
+    ]
+   }
+  },
+  {
+   "commit": "17e7443d016330700a88347f9902bb212a27fd62",
+   "subject": "refactor(skill-router): extract heredoc into runtime/skill-router-core.mjs (in-process runSkillRouter)",
+   "kind": "reworded",
+   "reason": "the router moved from the shell file into a module",
+   "now": [
+    "tests/index/routeCatalog.test.js"
+   ],
+   "cases": {
+    "tests/index/routeCatalog.test.js": [
+     "keeps the template mirror byte-identical and skill-router.sh importing it"
+    ]
+   }
+  },
+  {
+   "commit": "d764e59d718d4bb8cb4b9ff9fee97c9063fc348f",
+   "subject": "V5-13b lean: delete 9 more test-only src modules (798)",
+   "kind": "code-removed",
+   "reason": "modules that only tests called were deleted (docs/release/v5-lean-audit.md); cases about them went with them",
+   "removed": [
+    "src/core/codeintel/manifest.js",
+    "src/core/observability/emit/sessionBoot.js",
+    "src/core/observability/schema/compatibility.js",
+    "src/core/observability/support/renderer.js",
+    "src/core/taskProgressGuard.js",
+    "src/decision/reviewVerdict.js",
+    "src/diagnostics/classifyHang.js",
+    "src/index/impactContext.js",
+    "src/index/reviewPolicy.js"
+   ],
+   "now": [
+    "tests/liveness/hangScenarios.test.js",
+    "tests/core/observability/schemaPayloadExtensions.test.js"
+   ],
+   "cases": {
+    "tests/audit/diagnosticsRender.test.js": [
+     "empty bundle → unknown, never a false lane",
+     "stream idle below the negotiated timeout → not a gateway stall",
+     "stream idle at/over the timeout with no hook → gateway-stream-idle",
+     "context estimate below cap → not context-capacity; at cap → context-capacity"
+    ],
+    "tests/audit/handoffContracts.test.js": [
+     "unparseable timestamp → malformed-entry, not a crash",
+     "brace expansion: files under src/core/{a,b}.js are in-target",
+     "glob: files under src/core/compact/*.js are in-target",
+     "glob does not over-match across directories",
+     "a milestone bullet missing the drift field is malformed-entry, not silently ignored"
+    ],
+    "tests/cli/round5Bugs.test.js": [
+     "NaN interval falls back to default 5 so stale entries still fire",
+     "zero/negative interval falls back to default instead of flagging fresh entries"
+    ],
+    "tests/consistency/reviewPolicyParity.test.js": [
+     "verdicts are identical on shared fixtures"
+    ],
+    "tests/consistency/sessionBootEmitParity.test.js": [
+     "sessionBootRequestKey is identical on both implementations",
+     "emitSessionBoot writes the same record shape on both implementations",
+     "emitOutcomeObserved writes the same record shape on both implementations",
+     "denied payload fields are dropped identically on both implementations",
+     ".claude/ukit/runtime/${name} is byte-identical to the template"
+    ],
+    "tests/core/agentRuntimeTechIntelRound7Bugs.test.js": [
+     "manifest: .gitignore \"**/name\" ignores the file at the repo root too"
+    ],
+    "tests/core/codeintel.test.js": [
+     "lists repo files with sha1, skips .git/.cache/node_modules and respects .gitignore",
+     "reuses cache when unchanged; re-scans when a file mtime changes"
+    ],
+    "tests/core/observability/compatibility.test.js": [
+     "accepts additive optional entries and fields",
+     "rejects in-place meaning change without a major bump",
+     "flags removed keys and resurrected deprecations",
+     "reports major_required when lifecycle versioning is rewritten in place",
+     "passes the frozen v1 registries against themselves",
+     "case 7 — registry stays compatible and PAYLOAD_EXTENSIONS is additive + frozen",
+     "rejects an incompatible major but tolerates unknown optional fields",
+     "v1 readers accept records carrying v1.1 envelope fields",
+     "v1 readers flag only fields newer than their known set"
+    ],
+    "tests/core/observability/import.test.js": [
+     "AI_README guides summary → anomaly → digest → evidence reading order",
+     "renderBundleSummary orders summary → anomalies → digests → evidence"
+    ],
+    "tests/core/observability/outcomeLinkage.test.js": [
+     "src and mirror produce the same linkage values for the same input"
+    ],
+    "tests/core/taskProgressGuard.test.js": [
+     "well-formed Progress history passes",
+     "Executor Report without Progress section reports no-progress",
+     "checks a fresh entry in an appended later Progress section",
+     "uses the maximum timestamp across all Progress sections",
+     "reports malformed timestamps in a later Progress section",
+     "uses the newest timestamp across all sections when every entry is stale",
+     "reports drift from a later Progress section",
+     "staleness threshold is exactly 2x interval (boundary)",
+     "out-of-target file with drift: none is undeclared-drift",
+     "unparseable Progress timestamp yields malformed-entry without throwing",
+     "newest entry is max timestamp, not last line",
+     "future timestamp >1 interval ahead is flagged, not silently fresh (C91-025)",
+     "past vs future symmetry: now-30min stale, now+30min not treated as fresh (C91-025)",
+     "future timestamp inside one interval is tolerated clock skew (C91-025)"
+    ],
+    "tests/core/techIntelCodeintelRound6Bugs.test.js": [
+     "manifest: .gitignore ** matches across directories",
+     "manifest: .gitignore ? matches exactly one character"
+    ],
+    "tests/index/reviewVerdictCli.test.js": [
+     "same batch/questions on shared findings",
+     "same fold on a shared parsed response"
+    ],
+    "tests/index/reviewVerdictReceipt.test.js": [
+     "receipt fields match between mjs and src twin"
+    ],
+    "tests/liveness/classifyHang.test.js": [
+     "exports the classifier interface and declares every stall lane",
+     "returns exactly the four contract fields for every lane",
+     "is deterministic: identical evidence yields byte-identical output",
+     "no hook active + stream idle → gateway-stream-idle, never a UKit hook",
+     "stream idle BELOW the negotiated timeout is not yet a stall",
+     "a hook that was active during the idle window is never classified upstream",
+     "a hook failure outranks an idle stream instead of blaming the gateway",
+     "a killed hook row citing its budget classifies hook-overrun with the row evidence id",
+     "output overflow is a hook-lane finding, not a timeout misreport",
+     "a non-zero hook exit that finished inside its budget is a verdict, not a hang",
+     "an ok hook row is never a stall",
+     "cites only the failing row when earlier rows succeeded",
+     "deadline escalation WITH survivors classifies process-tree-leak",
+     "deadline escalation with ZERO survivors is not a leak — the classifier refuses to guess",
+     "a missing survivors field is unknown evidence, not an assumed leak",
+     "a natural exit is never a process-tree leak",
+     "an externally-sent signal with survivors is NOT a runner escalation → never a leak",
+     "an external SIGKILL with survivors is likewise not a proven escalation",
+     "survivors beside an external signal never fabricate a leak lane",
+     "the deadline kill is the escalation proof, so deadline + survivors still names the leak",
+     "a typed discovery timeout classifies index-deadline",
+     "a non-typed index error is unknown — only the typed liveness failure is proof",
+     "an exhausted lock budget classifies lock-contention",
+     "an abort that never ran the callback also classifies lock-contention",
+     "a successful lock is never contention",
+     "an estimate at or above the negotiated cap classifies context-capacity",
+     "an estimate below the negotiated cap is not a context stall",
+     "an empty bundle is unknown with no evidence and a concrete next check",
+     "null / undefined / garbage bundles never throw",
+     "explains which evidence it is missing when nothing matched",
+     "every bundle resolves to exactly one lane",
+     "process-tree leak outranks a stream stall (a leaked child can idle the stream)",
+     "a typed index deadline outranks the upstream lane",
+     "the upstream lane needs the stream to actually exceed its timeout",
+     "declares the classifier module inside the task Target Files",
+     "every declared lane has exactly one reachable fixture (no dead lane)",
+     "maps every finding the cycle addressed to a reachable lane"
+    ],
+    "tests/liveness/hangScenarios.test.js": [
+     "a hook that blows its deadline is reaped inside the scenario ceiling and classified hook-overrun",
+     "an overflowing hook is classified as a hook-lane stall, not a generic kill (H07)",
+     "a healthy hook path is not upgraded into a hang by the classifier",
+     "a hanging git is abandoned inside one bounded ceiling and classified index-deadline",
+     "a contended lock inside its budget gives up typed and classifies lock-contention",
+     "an idle stream with no hook evidence classifies gateway-stream-idle, not a UKit hook",
+     "a hook that stayed inside its budget removes the upstream blame",
+     "maps every C19 finding to a reachable classifier lane",
+     "ships both scenario and classifier suites as task Target Files"
+    ]
+   }
+  },
+  {
+   "commit": "254f0cb6fe647ed95225f558f00984b6be8501c5",
+   "subject": "5.2.4: review may precede release:verify; both bound to the same candidate fingerprint",
+   "kind": "behaviour-changed",
+   "reason": "a review may come before the verified run now; both must name the same candidate",
+   "now": [
+    "tests/release/publishGuard.test.js"
+   ],
+   "cases": {
+    "tests/release/publishGuard.test.js": [
+     "refuses a stale review that predates the verified run",
+     "binds the native reviewer message timestamp to the verified run (stale, future and missing refuse)"
+    ]
+   }
+  },
+  {
+   "commit": "e72c43e76f449517f52695c305695435eeab775b",
+   "subject": "lean: delete unshipped agentRuntime/context.js + tests; dead-module repo guard with reasoned allow-list (V5-13)",
+   "kind": "code-removed",
+   "reason": "a module that never shipped was deleted with its cases",
+   "removed": [
+    "src/core/agentRuntime/context.js"
+   ],
+   "now": [],
+   "cases": {
+    "tests/core/agentRuntime/context.test.js": [
+     "complete task + evidence fits budget → frozen BoundedContext, measured size ≤ budget",
+     "stale evidence is omitted with reason, never presented as current",
+     "input exceeds budget → hard cap never exceeded, omitted lists dropped items",
+     "memory record failing eligible() is absent from packet and listed in omitted with policy reason",
+     "unverified memory record included only labeled unverified, never as instruction"
+    ],
+    "tests/core/agentRuntime/contextManifest.test.js": [
+     "curated mode keeps required constraints + rejected-hypothesis evidence with reasons and refs",
+     "edge: ambiguous relevance preserved, stale/changed original marked invalid — never silent",
+     "security: secret ref outside child visibility is denied, never retrieved or injected",
+     "regression: fork unsupported → fork_unavailable curated fallback, no fake cache reuse",
+     "isolated reviewer: spec/diff/tests/evidence in, implementer narrative out",
+     "required constraints are never dropped by size pressure — over-budget optional items are",
+     "exact duplicate collapse preserves lineage via sourceRefs",
+     "malformed input rejects typed, never throws",
+     "commits manifest artifact + context.manifest journal event; ref resolves back to identical bytes",
+     "rejects malformed manifest with typed error before touching disk"
+    ],
+    "tests/core/agentRuntime/contextPackCandidates.test.js": [
+     "case 1: maps each pack file to a non-required evidence candidate (ref pack:<path>, provenance context-pack)",
+     "case 2: tight budgetTokens excludes excess pack candidates over_budget, required contract items kept",
+     "case 3: identical pack content mapped twice collapses with lineage (sourceRefs + duplicate exclusion)",
+     "case 4: no pack passed — manifest identical to current behavior (deterministic, no pack refs)",
+     "case 5: sensitive pack path excluded redacted; stale/fallback pack mapped but not presented as fresh",
+     "case 5b: every sensitive class (credentials, .npmrc, .aws, .gnupg, jks/keystore) is redacted (review fix)"
+    ],
+    "tests/core/agentRuntimeRound6Bugs.test.js": [
+     "compileRuntimeContext: ttlMs NaN does not disable staleness"
+    ],
+    "tests/core/agentRuntimeTechIntelRound7Bugs.test.js": [
+     "context: a multi-line ref cannot forge a second context line"
+    ]
+   }
+  },
+  {
+   "commit": "c691da9e10ab48f267ba998472e307bd25e62cae",
+   "subject": "Goal 22: finish the user's prompt instead of handing work back (balanced autonomy runs broad verification, perf routing, STOP phrasing, restore pointer keeps STOP+next; hook appendix H001-H048 evidence)",
+   "kind": "behaviour-changed",
+   "reason": "whether broad verification asks first depends on the autonomy level now",
+   "now": [
+    "tests/index/verificationPlan.test.js"
+   ],
+   "cases": {
+    "tests/index/verificationPlan.test.js": [
+     "asks for confirmation before broad risky verification when no related tests exist",
+     "V5-14 routine broad-verification ask under %s autonomy: confirm=%s"
+    ]
+   }
+  },
+  {
+   "commit": "1c696eac88fbe85eed81553b9874f31a5b410d1e",
+   "subject": "fix(memory): fail closed on unverified identities and stale recall",
+   "kind": "behaviour-changed",
+   "reason": "context of an unverified identity is not reused any more",
+   "now": [
+    "tests/hooks/reinjectContextHook.test.js"
+   ],
+   "cases": {
+    "tests/hooks/reinjectContextHook.test.js": [
+     "reuses compact shared previous context from route state before scanning memory"
+    ]
+   }
+  },
+  {
+   "commit": "e60effa0270e84373cbaf5aacb3e9d670d84199f",
+   "subject": "release 5.2.43: Opus default main orchestrator with per-lane automatic model selection; v3 settings migration (sonnet/medium -> opus)",
+   "kind": "behaviour-changed",
+   "reason": "the default model settings moved from version 2 to version 3; the same matrix is asked for version 3",
+   "now": [
+    "tests/orchestration/settingsDefaultsMigration.test.js",
+    "tests/orchestration/mainTierLane.test.js"
+   ],
+   "cases": {
+    "tests/orchestration/mainTierLane.test.js": [
+     "falls back to orchestration.orchestratorModel, then unknown"
+    ],
+    "tests/orchestration/settingsDefaultsMigration.test.js": [
+     "uses the v2 marker id",
+     "v1-marked opus/medium -> sonnet",
+     "v1-marked opus/high (user changed effort) is untouched",
+     "v1-marked custom model is untouched",
+     "opus/medium without any provenance is untouched",
+     "no marker + legacy sonnet/high -> sonnet/medium",
+     "no marker + legacy mixed keeps the custom key",
+     "v2 already run -> untouched"
+    ]
+   }
+  },
+  {
+   "commit": "281b06c3282e7c4c09301aea167cb5b253fc2f0d",
+   "subject": "5.2.44: restore V3.9 Stop completion gate, exact-copy/parity clone routing, no translation step, no hand-back",
+   "kind": "behaviour-changed",
+   "reason": "the Stop completion gate came back; cases that demanded its absence gave way to cases for the gate",
+   "now": [
+    "tests/contract/v4StopReplacement.test.js",
+    "tests/core/stopRetirementMigration.test.js",
+    "tests/e2e/journeys/journeysEtoH.test.js",
+    "tests/hooks/ompHookBridge.test.js",
+    "tests/hooks/readOnlyContractParity.test.js"
+   ],
+   "cases": {
+    "tests/contract/v4StopReplacement.test.js": [
+     "template settings register no Stop-family hook and nothing references the retired gate",
+     "retired Stop machinery is gone from the package payload",
+     "legacy %s registration settles neutrally for every Stop-family event",
+     "the shim imports nothing and spawns nothing (static contract)",
+     "OMP session_stop observer returns undefined and queues no message (main and subagent)",
+     "OMP observer failure is swallowed (no throw becomes a block)",
+     "measured: zero Stop-triggered model turns across a simulated 25-turn session"
+    ],
+    "tests/core/stopRetirementMigration.test.js": [
+     "%s layout: merged hooks equal a fresh install (no Stop-family UKit entry)",
+     "a user hook mixed into a UKit Stop group keeps only the user hook",
+     "repeated updates are idempotent (no duplicated registrations, no resurrected gate)",
+     "removes only retired UKit Stop entries, keeps others, backs up outside discovery, is idempotent"
+    ],
+    "tests/e2e/journeys/journeysEtoH.test.js": [
+     "installed settings register no Stop-family hook and no retired gate command",
+     "a leftover legacy completion-gate registration is neutral for every Stop-family event"
+    ],
+    "tests/hooks/ompHookBridge.test.js": [
+     "case 2 (v4): missing completion evidence never blocks — the episode chain still runs and nothing continues",
+     "%s → undefined, no messages"
+    ],
+    "tests/hooks/readOnlyContractParity.test.js": [
+     "Stop is neutral for an incomplete publication and for a new same-session task"
+    ]
+   }
+  },
+  {
+   "commit": "8669f648cf0ea60d0db1e4a9dc29183cfc4b708a",
+   "subject": "fix(release): batch-20 suite gates — exclude dev-only v5-*-installed harnesses from the package, explicit spawn timeouts, runtime-cache registry entry (seed-once, ownedSeed tracked), Sol .pub withheld per S36 superset, artifact ceiling raised once",
+   "kind": "behaviour-changed",
+   "reason": "public keys are withheld too",
+   "now": [
+    "tests/hooks/solReviewBugfix.test.js"
+   ],
+   "cases": {
+    "tests/hooks/solReviewBugfix.test.js": [
+     "B2 sensitive names (untracked and tracked-modified) are withheld; .pub kept"
+    ]
+   }
+  },
+  {
+   "commit": "82c715532def1ad3a1210f2c8d82b652cd5eef08",
+   "subject": "feat(uve): a persistent test index keeps case identity and lists only affected files again",
+   "kind": "behaviour-changed",
+   "reason": "pytest reports its collection through a plugin; the text output is not parsed any more",
+   "now": [
+    "tests/scripts/testBatchesPlan.test.js"
+   ],
+   "cases": {
+    "tests/scripts/testBatchesPlan.test.js": [
+     "parses pytest collect-only output up to the summary"
+    ]
+   }
+  }
+ ]
+}

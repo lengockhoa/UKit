@@ -2163,6 +2163,39 @@ items:
     packs:
       - core
 
+  - id: ukit-index-uve-candidate
+    type: config
+    sourceTemplate: .claude/ukit/index/uve-candidate.mjs
+    targetPath: .claude/ukit/index/uve-candidate.mjs
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: ukit-index-uve-evidence-inputs
+    type: config
+    sourceTemplate: .claude/ukit/index/uve-evidence-inputs.mjs
+    targetPath: .claude/ukit/index/uve-evidence-inputs.mjs
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: ukit-index-uve-test-index
+    type: config
+    sourceTemplate: .claude/ukit/index/uve-test-index.mjs
+    targetPath: .claude/ukit/index/uve-test-index.mjs
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: ukit-index-uve-preflight
     type: config
     sourceTemplate: .claude/ukit/index/uve-preflight.mjs

@@ -179,7 +179,10 @@ it(title('099', SENTENCES['099'], 'driven: real planBatches canonical plan ident
   }
   const inv = buildInventory({ files });
   // the canonical plan is OWNED and identical at workers 1, 4, and 8.
-  const plans = [1, 4, 8].map((w) => planBatches(inv, { workers: w, batchFiles: 2 }));
+  const history = { files: Object.fromEntries(files.map((f) => [f, { isolatedPeakMb: 100 }])) }; // memory known: the level alone decides
+  const plans = [1, 4, 8].map((w) => planBatches(inv, { workers: w, batchFiles: 2, history }));
+  // never measured: the memory budget (1536 MB at 512 MB a file) holds the batch to three at a time, whatever the level
+  for (const w of [4, 8]) assert.equal(planBatches(inv, { workers: w, batchFiles: 2 }).every((b) => b.workers === Math.min(w, b.files.length, 3)), true, `workers=${w} plan ignored the memory budget`);
   const flat = (batches) => batches.flatMap((b) => b.files).sort();
   assert.deepEqual(flat(plans[1]), flat(plans[0]), 'workers=4 changed the canonical plan');
   assert.deepEqual(flat(plans[2]), flat(plans[0]), 'workers=8 changed the canonical plan');

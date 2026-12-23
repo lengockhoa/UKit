@@ -36,8 +36,9 @@ describe('UVE part 2: lean scan of the shipped code', () => {
     expect(holds(/\breadEvidence\(root, key/)).toEqual(at('uve.mjs'));
     expect(holds(/\buve\.recordEvidence\(/)).toEqual(at('test-batches.mjs'));
   });
-  it('UVE-P2:L452 private checkouts are prepared in two places with two purposes, not twice for one', () => {
-    expect(holds(/['"]worktree['"],\s*['"]add['"]/)).toEqual(['template_project/.claude/ukit/runtime/worktree-allocation.mjs']); // work of parallel sessions
+  it('UVE-P2:L452 every place that prepares a private checkout is known: parallel sessions, isolated runs and calibration', () => {
+    // sessions keep their work in one; an isolated run freezes the candidate, uncommitted edits included, and removes it afterwards
+    expect(holds(/['"]worktree['"],\s*['"]add['"]/)).toEqual([...at('uve-candidate.mjs'), 'template_project/.claude/ukit/runtime/worktree-allocation.mjs']);
     expect(holds(/['"]clone['"],\s*['"]-|git\(\[?['"]clone['"]/)).toEqual(at('uve-shadow.mjs')); // planted faults for calibration
   });
   it('UVE-P2:L453 no shipped shell script is a copy of another, and the only one nothing refers to is named', () => {
@@ -61,18 +62,27 @@ describe('UVE part 2: lean scan of the shipped code', () => {
     expect(tracked.length).toBeGreaterThan(1000);
     expect(tracked.filter((f) => /\.(tmp|temp|bak|orig|rej|swp|log|old)$|~$|\.DS_Store$/.test(f) && !/^docs\/AI_HANDOFF\/benchmark\/C97-[\w-]+\.log$/.test(f))).toEqual([]);
   });
-  it('UVE-P2:L456 every adapter is selectable, and the only engine module nothing reaches is named', () => {
+  it('UVE-P2:L456 every adapter is selectable, and every engine module is reached from the one entry point', () => {
     expect(Object.keys(ADAPTERS)).toEqual(['pytest', 'vitest', 'jest', 'cargo']);
     for (const a of Object.values(ADAPTERS)) for (const k of ['discover', 'run']) if (k in a) expect(typeof a[k]).toBe('function');
     const engine = code.filter((f) => /\/index\/(uve|test-batches)[\w-]*\.mjs$/.test(f)); const seen = new Set(); const queue = [`${ENGINE}test-batches.mjs`];
     while (queue.length) { const f = queue.pop(); if (seen.has(f)) continue; seen.add(f); for (const m of text[f].matchAll(/['"]\.\/((?:uve|test-batches)[\w-]*\.mjs)['"]/g)) queue.push(ENGINE + m[1]); }
-    // A module a test keeps alive is still dead for users: kept visible here until its owner removes or wires it.
-    expect(engine.filter((f) => !seen.has(f))).toEqual(at('uve-worker-protocol.mjs'));
+    expect(engine.length).toBeGreaterThan(8); expect(engine.filter((f) => !seen.has(f))).toEqual([]); // a module only tests keep alive is dead for users
+  });
+  it('the plan, the list of tests, the refusal and the cancellation each have one implementation, and the second way to start a batch that only tests use is named', () => {
+    const engine = code.filter((f) => /\/index\/(uve|test-batches|verification-plan)[\w-]*\.mjs$/.test(f)); const owners = (re) => engine.flatMap((f) => (text[f].match(re) ?? []).map(() => f));
+    expect(owners(/function buildPlan\(/g)).toEqual(at('uve.mjs')); expect(owners(/\bbuildPlan\(\{(?! root, universe, changed, base = )/g)).toEqual(at('uve.mjs')); // planWithUve is its only caller
+    expect(owners(/test-index-\$|function discoverIndexed\(/g).every((f) => f === at('uve-test-index.mjs')[0])).toBe(true); expect(owners(/openCaseIndex|listCases/g)).toEqual([]);
+    expect(owners(/= spawn\(/g)).toEqual(at('test-batches.mjs', 'uve-shadow.mjs', 'uve-worker-protocol.mjs')); // batches; the calibration, which starts the same runner in its clone; and executeRequest
+    expect(engine.filter((f) => /\b(?:executeRequest|executeWithPolicy|runProcess)\b/.test(text[f]))).toEqual(at('uve-worker-protocol.mjs')); // which no shipped code calls
+    expect(owners(/\brunPreflight\(ctx\.root/g)).toEqual(at('test-batches.mjs')); expect(owners(/function (?:runPreflight|missingNeeds|checkRequirements)\(/g)).toEqual(at('uve-preflight.mjs', 'uve-preflight.mjs', 'uve-preflight.mjs'));
+    expect(owners(/new AbortController/g)).toEqual(at('test-batches.mjs')); expect(owners(/'SIGINT'/g).every((f) => at('test-batches.mjs', 'uve-shadow.mjs', 'uve-slots.mjs').includes(f))).toBe(true);
   });
   it('UVE-P2:L457 the engine has one configuration file, and no key of it is read by two owners', () => {
-    expect(holds(/storage\/test-batches\.json/)).toEqual(at('test-batches.mjs', 'uve-preflight.mjs'));
-    const keys = (f) => new Set([...text[ENGINE + f].matchAll(/\bconfig\??\.(\w+)/g)].map((m) => m[1]));
-    const a = keys('test-batches.mjs'); const b = keys('uve-preflight.mjs');
-    expect(a.has('budgets')).toBe(true); expect(b.has('requires')).toBe(true); expect([...b].filter((k) => a.has(k))).toEqual([]);
+    const files = holds(/storage(?:\/|',\s*')test-batches\.json/); // the candidate only hashes it
+    expect(files).toEqual(at('test-batches.mjs', 'uve-candidate.mjs', 'uve-evidence-inputs.mjs', 'uve-preflight.mjs'));
+    const keys = files.flatMap((f) => [...new Set([...text[f].matchAll(/(?:\bconfig|test-batches\.json'\)\))\??\.(?!(?:json|[cm]?[jt]s)\b)(\w+)/g)].map((m) => m[1]))]);
+    expect(keys).toEqual(expect.arrayContaining(['budgets', 'candidateInputs', 'evidenceContracts', 'relations', 'needs', 'requires']));
+    expect(keys.filter((k, i) => keys.indexOf(k) !== i)).toEqual([]);
   });
 });

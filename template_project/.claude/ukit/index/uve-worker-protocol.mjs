@@ -26,6 +26,7 @@ import { ADAPTERS, adapterManifest } from './test-batches-adapters.mjs';
 import { killProcessTree } from './uve-worker-hygiene.mjs';
 
 export const PROTOCOL_VERSION = 1;
+export const SUPPORTED_PROTOCOLS = Object.freeze([1]); // every version this supervisor can speak
 export const MAX_MESSAGE_BYTES = 256 * 1024; // one frame / request; larger payloads must be chunked
 export const MAX_TESTS = 5000;
 export const STATUSES = Object.freeze(['ok', 'test-failure', 'infra-failure', 'cancelled', 'timeout']);
@@ -38,7 +39,23 @@ const OUTCOMES = new Set(['passed', 'failed', 'error', 'skipped', 'xfailed', 'xp
 
 export const newId = (prefix = 'id') => `${prefix}-${crypto.randomBytes(8).toString('hex')}`;
 
+// Explicit compatibility negotiation: the highest version both sides speak, or a named incompatibility. A worker that
+// declares nothing is v1 (the first version); it is never guessed to support a newer one.
+export function negotiateProtocol(offered = [1], supported = SUPPORTED_PROTOCOLS) {
+  const list = Array.isArray(offered) ? offered.filter(Number.isInteger) : [];
+  const common = list.filter((v) => supported.includes(v)).sort((a, b) => b - a);
+  return common.length ? { ok: true, version: common[0] } : { ok: false, version: null, error: `no compatible protocol version: worker offers ${JSON.stringify(offered)}, supervisor supports ${JSON.stringify(supported)}` };
+}
+
 // ------------------------------------------------------------------ schema
+
+const strings = (v) => Array.isArray(v) && v.every((x) => typeof x === 'string' && x);
+// Declared action inputs (all optional): files, fixtures and expectedOutputs are path lists, runtime is a plain object.
+function inputErrors(inputs) {
+  const errors = ['files', 'fixtures', 'selectors', 'expectedOutputs'].filter((k) => inputs[k] != null && !strings(inputs[k])).map((k) => `inputs.${k} must be a list of paths`);
+  if (inputs.runtime != null && (typeof inputs.runtime !== 'object' || Array.isArray(inputs.runtime))) errors.push('inputs.runtime must be an object');
+  return errors;
+}
 
 export function validateRequest(req) {
   const errors = [];
@@ -48,6 +65,8 @@ export function validateRequest(req) {
   if (typeof req.adapter !== 'string' || !adapterManifest(req.adapter)) errors.push(`unknown adapter ${JSON.stringify(req.adapter)}`);
   if (!Array.isArray(req.tests) || req.tests.length === 0 || req.tests.length > MAX_TESTS || req.tests.some((t) => typeof t !== 'string' || !t)) errors.push(`tests must be 1..${MAX_TESTS} non-empty strings`);
   if (req.inputs != null && (typeof req.inputs !== 'object' || Array.isArray(req.inputs))) errors.push('inputs must be an object');
+  else if (req.inputs) errors.push(...inputErrors(req.inputs));
+  if (req.heartbeatMs != null && (!Number.isInteger(req.heartbeatMs) || req.heartbeatMs < 1)) errors.push('heartbeatMs must be a positive integer');
   if (req.env != null) {
     if (typeof req.env !== 'object' || Array.isArray(req.env)) errors.push('env must be an object');
     else for (const [k, v] of Object.entries(req.env)) if (!ENV_NAME_RE.test(k) || typeof v !== 'string') errors.push(`env ${k} must be a NAME → string entry`);
@@ -75,14 +94,13 @@ export function validateResponse(res, req) {
 
 // ------------------------------------------------------------------ framing (JSONL on the control channel)
 
-// KEEP (test-only export): only coverage of the max-frame-size protocol contract (uveWorkerProtocol.test.js).
+// One frame per line; a frame over the size limit is refused, never truncated.
 export function encodeFrame(frame) {
   const line = JSON.stringify(frame);
   if (Buffer.byteLength(line) > MAX_MESSAGE_BYTES) throw new Error(`frame exceeds ${MAX_MESSAGE_BYTES} bytes — chunk it`);
   return `${line}\n`;
 }
 
-// KEEP (test-only export): only coverage of the gapless chunking contract (uveWorkerProtocol.test.js).
 // Split a large result list into frames that each fit MAX_MESSAGE_BYTES. Final frame carries the status + count.
 export function chunkResults(base, results, { maxBytes = MAX_MESSAGE_BYTES } = {}) {
   const frames = [];
@@ -114,7 +132,7 @@ export function readFrames(text, req) {
     let f; try { f = JSON.parse(line); } catch { rejected.push({ line: i + 1, reason: 'malformed JSON' }); return; }
     if (!f || typeof f !== 'object' || Array.isArray(f) || f.protocol !== PROTOCOL_VERSION) { rejected.push({ line: i + 1, reason: 'not a v1 frame' }); return; }
     for (const k of RECEIPT_FIELDS) if (f[k] !== req[k]) { rejected.push({ line: i + 1, reason: `${k} mismatch` }); return; }
-    if (f.type !== 'chunk' && f.type !== 'final' && f.type !== 'progress') { rejected.push({ line: i + 1, reason: `unknown frame type ${JSON.stringify(f.type)}` }); return; }
+    if (f.type !== 'chunk' && f.type !== 'final' && f.type !== 'progress' && f.type !== 'cancel-ack') { rejected.push({ line: i + 1, reason: `unknown frame type ${JSON.stringify(f.type)}` }); return; }
     frames.push(f);
   });
   return { frames, rejected, truncatedTail };
@@ -147,6 +165,94 @@ export function assembleResponse(req, text) {
   return res;
 }
 
+// Streaming variant of assembleResponse: reads the control FILE in blocks and hands each chunk's results to `onResults` as it
+// is decoded, so a large batch is never held in memory as a whole. Same verdict rules; the response carries `resultCount`
+// instead of `results`. Chunks must arrive in order (the writer appends them in order).
+export function streamResponse(req, file, onResults, { blockBytes = 64 * 1024 } = {}) {
+  const base = receiptBase(req);
+  const fd = fs.openSync(file, 'r');
+  const buf = Buffer.alloc(blockBytes);
+  const rejected = [];
+  let pending = Buffer.alloc(0); let seq = 0; let count = 0; let failing = false; let fin = null; let fault = null; let peak = 0; let skipping = false;
+  const line = (text) => {
+    if (!text.trim() || fault) return;
+    const r = readFrames(`${text}\n`, req);
+    rejected.push(...r.rejected);
+    for (const f of r.frames) {
+      if (f.type === 'final') { if (fin) fault = 'more than one final frame'; fin = f; } else if (f.type === 'chunk') {
+        if (f.seq !== seq) { fault = `result chunks incomplete (expected seq ${seq}, got ${f.seq})`; return; }
+        const results = Array.isArray(f.results) ? f.results : [];
+        const v = validateResponse({ ...base, status: 'ok', results }, req);
+        if (!v.ok) { fault = `invalid response: ${v.errors.join('; ')}`; return; }
+        if (results.some((x) => x.outcome === 'failed' || x.outcome === 'error')) failing = true;
+        seq += 1; count += results.length; onResults(results);
+      }
+    }
+  };
+  try {
+    for (let n = fs.readSync(fd, buf, 0, blockBytes, null); n > 0; n = fs.readSync(fd, buf, 0, blockBytes, null)) {
+      pending = Buffer.concat([pending, buf.subarray(0, n)]);
+      peak = Math.max(peak, pending.length);
+      for (let i = pending.indexOf(10); i >= 0; i = pending.indexOf(10)) {
+        const text = pending.subarray(0, i).toString('utf8'); pending = pending.subarray(i + 1);
+        if (skipping) skipping = false; else line(text);
+      }
+      if (pending.length > MAX_MESSAGE_BYTES) { if (!skipping) rejected.push({ reason: 'oversize frame' }); skipping = true; pending = Buffer.alloc(0); }
+    }
+  } finally { fs.closeSync(fd); }
+  const infra = (error, extra = {}) => ({ ...base, status: 'infra-failure', error, ...extra, ...(rejected.length ? { rejectedFrames: rejected } : {}) });
+  if (fault) return infra(fault);
+  if (!fin) return infra(pending.length ? 'control channel ended mid-frame (no final frame)' : 'no final frame received');
+  if ((Number.isInteger(fin.chunks) ? fin.chunks : 0) !== seq) return infra(`result chunks incomplete (got ${seq}, final declares ${fin.chunks})`);
+  if (!['ok', 'test-failure', 'infra-failure'].includes(fin.status)) return infra(`invalid final status ${JSON.stringify(fin.status)}`);
+  if (!sameSet(fin.executed, req.tests)) return infra(`incomplete scope: final frame executed ${fin.executed?.length ?? 0} of ${req.tests.length} requested test ids (or a different set)`, { incomplete: true });
+  if (fin.status === 'ok' && failing) return infra('final status ok contradicts failing results');
+  return { ...base, status: fin.status, executed: fin.executed, resultCount: count, peakBufferedBytes: peak, ...(fin.error ? { error: String(fin.error) } : {}), ...(rejected.length ? { rejectedFrames: rejected } : {}) };
+}
+
+// The batch runner's side of the protocol. The request is built and stored (request.json) BEFORE the framework is spawned: it
+// names the snapshot and candidate, the test files, the declared input files, fixtures and runtime, and the outputs the action must leave.
+export function batchRequest({ framework, files, file, projectId = 'local', snapshotId, candidateId, actionId, timeoutMs, inputs = {} }) {
+  // A project with thousands of inputs would outgrow one message: the request then points at the run's candidate manifest.
+  const list = inputs.files ?? [];
+  const named = JSON.stringify(list).length <= MAX_MESSAGE_BYTES / 4 ? inputs : { ...inputs, files: [], filesRef: { manifest: 'candidate.json', count: list.length, sha256: crypto.createHash('sha256').update(list.join('\0')).digest('hex') } };
+  const req = makeRequest({ adapter: framework, tests: files, projectId, snapshotId, candidateId, timeoutMs, inputs: named, ...(actionId ? { actionId } : {}) });
+  fs.writeFileSync(file, `${JSON.stringify(req, null, 2)}\n`);
+  return req;
+}
+
+// Turn the finished framework batch into control frames and return the VALIDATED response. The frames go to `file` (kept beside
+// the batch log), results stream back from it, and the scope is the batch's own files: a silent file or an unknown outcome is
+// never `ok`. `outputDir` resolves the request's expected outputs. `overheadMs` is what the protocol itself cost.
+export function batchReceipt({ req, result, file, outputDir = null }) {
+  const t0 = performance.now();
+  const files = req.tests;
+  const base = receiptBase(req);
+  const v = validateRequest(req);
+  const receipt = (res) => ({ ...base, projectId: req.projectId, adapter: req.adapter, status: res.status, resultCount: res.resultCount ?? 0, ...(res.error ? { error: res.error } : {}), ...(res.incomplete ? { incomplete: true } : {}), ...(res.unrepresentable ? { unrepresentable: true } : {}), ...(res.acks ? { acks: res.acks, resourcesReleasable: res.acks.includes('tree-cleaned') } : {}), overheadMs: Math.round((performance.now() - t0) * 100) / 100 });
+  if (result.cancelled) {
+    const acks = result.acks ?? [];
+    try { fs.writeFileSync(file, acks.map((ack) => encodeFrame({ ...base, type: 'cancel-ack', ack })).join('')); } catch { /* the receipt below still says cancelled */ }
+    return receipt({ status: 'cancelled', error: result.error, acks });
+  }
+  // Too large for the protocol's bounds (or not expressible in it): the framework report stays the authority, and the receipt says so.
+  if (!v.ok) return receipt({ status: 'infra-failure', unrepresentable: true, error: `invalid request: ${v.errors.join('; ')}` });
+  if (result.timedOut) return receipt({ status: 'timeout', error: result.error });
+  if (!result.complete) return receipt({ status: 'infra-failure', error: result.error ?? 'batch did not complete' });
+  const silent = new Set(result.silentFiles ?? []);
+  const failing = result.fileErrors.length > 0 || result.results.some((r) => r.outcome === 'failed' || r.outcome === 'error');
+  let chunks;
+  try { chunks = chunkResults(base, result.results.map((r) => ({ id: String(r.id), outcome: r.outcome }))); } catch (e) { return receipt({ status: 'infra-failure', unrepresentable: true, error: e.message }); }
+  const fd = fs.openSync(file, 'w');
+  try {
+    for (const c of chunks) fs.writeSync(fd, encodeFrame(c));
+    fs.writeSync(fd, encodeFrame({ ...base, type: 'final', status: failing ? 'test-failure' : 'ok', chunks: chunks.length, executed: files.filter((f) => !silent.has(f)) }));
+  } catch (e) { return receipt({ status: 'infra-failure', unrepresentable: true, error: e.message }); } finally { fs.closeSync(fd); }
+  const res = streamResponse(req, file, () => {});
+  const absent = outputDir && res.status === 'ok' ? (req.inputs.expectedOutputs ?? []).filter((f) => !fs.existsSync(path.join(outputDir, f))) : [];
+  return receipt(absent.length ? { status: 'infra-failure', error: `expected outputs missing: ${absent.join(', ')}` } : res);
+}
+
 // ------------------------------------------------------------------ execution
 
 const SAFE_ENV = ['PATH', 'HOME', 'TMPDIR', 'TMP', 'TEMP', 'SystemRoot', 'USERPROFILE', 'LANG', 'NODE_OPTIONS'];
@@ -158,27 +264,33 @@ export function buildEnv(req, base = process.env) {
 
 // Run one process with a dedicated control file; supports timeout and AbortSignal cancel (process-tree kill).
 // Resolves { code, signal, error, timedOut, cancelled, controlText }.
-export function runProcess({ cmd, args, env, cwd, timeoutMs, signal, controlFile, logFile, kill = killProcessTree, isGone = processTreeGone, onAck = null, confirmTries = 40 }) {
+export function runProcess({ cmd, args, env, cwd, timeoutMs, signal, controlFile, logFile, kill = killProcessTree, isGone = processTreeGone, onAck = null, confirmTries = 40, heartbeatMs = null }) {
   return new Promise((resolve) => {
     const log = fs.openSync(logFile, 'w');
     let child;
     try { child = spawn(cmd, args, { cwd, env: { ...env, ...(controlFile ? { [CONTROL_ENV]: controlFile } : {}) }, stdio: ['ignore', log, log], detached: process.platform !== 'win32', windowsHide: true }); } catch (e) { fs.closeSync(log); resolve({ code: null, signal: null, error: e.message, timedOut: false, cancelled: false }); return; }
-    let timedOut = false; let cancelled = false; let done = false;
+    let timedOut = false; let cancelled = false; let done = false; let stalled = false;
     const acks = [];
     const ack = (a) => { acks.push(a); try { onAck?.(a); } catch { /* observer must not break the supervisor */ } };
     const stop = () => { ack('cancel-received'); kill(child.pid); };
     const timer = setTimeout(() => { timedOut = true; stop(); }, timeoutMs);
+    // Opt-in liveness: any growth of the control channel (progress, chunk, final) is a heartbeat. Off unless requested.
+    let size = -1; let seen = Date.now();
+    const beat = heartbeatMs && controlFile ? setInterval(() => {
+      let n = size; try { n = fs.statSync(controlFile).size; } catch { /* unreadable: counts as silence */ }
+      if (n !== size) { size = n; seen = Date.now(); } else if (!stalled && Date.now() - seen >= heartbeatMs) { stalled = true; stop(); }
+    }, Math.max(10, Math.floor(heartbeatMs / 4))) : null;
     const onAbort = () => { cancelled = true; stop(); };
     if (signal) { if (signal.aborted) onAbort(); else signal.addEventListener('abort', onAbort, { once: true }); }
     const finish = (r) => {
       if (done) return; done = true;
-      clearTimeout(timer); signal?.removeEventListener?.('abort', onAbort);
+      clearTimeout(timer); clearInterval(beat); signal?.removeEventListener?.('abort', onAbort);
       try { fs.closeSync(log); } catch { /* closed */ }
       kill(child.pid); // reap leftovers of the process group
       // Second ack only when the whole tree is confirmed gone (polled), not merely when the kill was issued.
       confirmGone(child.pid, isGone, { tries: confirmTries }).then((gone) => {
         if (gone) ack('tree-cleaned');
-        resolve({ ...r, timedOut, cancelled, acks, treeCleaned: gone });
+        resolve({ ...r, timedOut, cancelled, stalled, acks, treeCleaned: gone });
       });
     };
     child.on('error', (e) => finish({ code: null, signal: null, error: e.message }));
@@ -192,7 +304,7 @@ export function processTreeGone(pid, { kill = process.kill.bind(process), platfo
   if (platform === 'win32') { try { kill(pid, 0); return false; } catch (e) { return e.code === 'ESRCH'; } }
   try { kill(-pid, 0); return false; } catch (e) { return e.code === 'ESRCH'; }
 }
-async function confirmGone(pid, isGone, { tries = 40, delayMs = 50 } = {}) {
+export async function confirmGone(pid, isGone, { tries = 40, delayMs = 50 } = {}) {
   for (let i = 0; i < tries; i += 1) { if (isGone(pid)) return true; await new Promise((r) => setTimeout(r, delayMs)); }
   return false;
 }
@@ -203,10 +315,12 @@ const tail = (f, n = 1500) => String(readText(f) ?? '').slice(-n);
 // Execute one request. `worker` = { cmd, args } of a process that speaks control frames; without it the
 // existing adapter command runs and the supervisor derives the response from the framework report + exit status.
 // `ctx` is the test-batches context (root, extra, workers, ...).
-export async function executeRequest(req, { ctx, worker = null, signal, kill, dir, isGone, onAck, confirmTries } = {}) {
+export async function executeRequest(req, { ctx, worker = null, signal, kill, dir, isGone, onAck, confirmTries, onResults = null } = {}) {
   const base = receiptBase(req);
   const v = validateRequest(req);
   if (!v.ok) return { ...base, status: 'infra-failure', error: `invalid request: ${v.errors.join('; ')}` };
+  const agreed = negotiateProtocol(worker?.protocols);
+  if (!agreed.ok || agreed.version !== req.protocol) return { ...base, status: 'infra-failure', error: agreed.error ?? `worker speaks v${agreed.version}, request is v${req.protocol}` };
   const work = dir ?? fs.mkdtempSync(path.join(os.tmpdir(), 'uve-req-'));
   fs.mkdirSync(work, { recursive: true });
   const controlFile = path.join(work, 'control.jsonl');
@@ -218,14 +332,17 @@ export async function executeRequest(req, { ctx, worker = null, signal, kill, di
   if (worker) command = { cmd: worker.cmd, args: worker.args ?? [], env: worker.env ?? {} };
   else if (!adapter) return { ...base, status: 'infra-failure', error: `adapter ${req.adapter} has no runner` };
   else command = adapter.batchCommand({ ...ctx, tmpDir: work }, req.tests, report);
-  const proc = await runProcess({ ...command, env: { ...buildEnv(req), ...command.env }, cwd: ctx?.root ?? process.cwd(), timeoutMs: req.timeoutMs, signal, controlFile, logFile, kill, isGone, onAck, confirmTries });
+  const proc = await runProcess({ ...command, env: { ...buildEnv(req), ...command.env }, cwd: ctx?.root ?? process.cwd(), timeoutMs: req.timeoutMs, signal, controlFile, logFile, kill, isGone, onAck, confirmTries, heartbeatMs: worker ? req.heartbeatMs : null });
   const ackInfo = { acks: proc.acks ?? [], resourcesReleasable: proc.treeCleaned === true };
   if (proc.cancelled) return { ...base, status: 'cancelled', error: 'cancelled by caller', ...ackInfo };
   if (proc.timedOut) return { ...base, status: 'timeout', error: `timed out after ${req.timeoutMs} ms`, ...ackInfo };
+  if (proc.stalled) return { ...base, status: 'infra-failure', error: `no heartbeat for ${req.heartbeatMs} ms`, ...ackInfo };
   if (proc.error) return { ...base, status: 'infra-failure', error: proc.error };
   if (proc.signal) return { ...base, status: 'infra-failure', error: `process killed by ${proc.signal}`, logTail: tail(logFile) };
   if (worker) {
-    const res = assembleResponse(req, readText(controlFile));
+    const res = onResults ? streamResponse(req, controlFile, onResults) : assembleResponse(req, readText(controlFile));
+    const absent = res.status === 'ok' ? (req.inputs?.expectedOutputs ?? []).filter((f) => !fs.existsSync(path.resolve(ctx?.root ?? process.cwd(), f))) : [];
+    if (absent.length) return { ...base, status: 'infra-failure', error: `expected outputs missing: ${absent.join(', ')}` };
     if (res.status === 'ok' && proc.code !== 0) return { ...base, status: 'infra-failure', error: `worker exited ${proc.code} after an ok final frame`, logTail: tail(logFile) };
     return res.status === 'infra-failure' ? { ...res, logTail: tail(logFile) } : res;
   }
@@ -262,7 +379,7 @@ export async function executeWithPolicy(req, opts = {}, policy = null) {
   return { final: attempts[attempts.length - 1], attempts };
 }
 
-// KEEP (test-only export): request constructor used by uveWorkerProtocol/Receipts/uveTrust tests.
+// Request constructor: fresh request, attempt and action ids unless the caller supplies them.
 export function makeRequest(fields) {
   return { protocol: PROTOCOL_VERSION, requestId: newId('req'), attemptId: newId('attempt'), actionId: newId('act'), projectId: 'local', snapshotId: 'snap-local', candidateId: newId('cand'), inputs: {}, env: {}, timeoutMs: 600_000, ...fields };
 }

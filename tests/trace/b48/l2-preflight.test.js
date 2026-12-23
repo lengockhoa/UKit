@@ -20,7 +20,7 @@ describe('UVE part 2: environment preflight', () => {
   const run = async (extra = {}, args = ['run']) => {
     fs.rmSync(p.abs('ran.txt'), { force: true });
     const r = await p.cli(args, extra);
-    return { ...r, ran: fs.existsSync(p.abs('ran.txt')), ids: (r.json?.environment ?? []).map((c) => c.id) };
+    return { ...r, ran: fs.existsSync(p.abs('ran.txt')), ids: (r.json?.environment?.failures ?? []).map((c) => c.check ?? c.id) };
   };
   beforeAll(async () => {
     p = await makeRepo(FILES);
@@ -48,7 +48,7 @@ describe('UVE part 2: environment preflight', () => {
     await new Promise((r) => server.close(r));
     const down = await run();
     expect([down.status, down.ids, down.ran]).toEqual([2, [`service:127.0.0.1:${port}`], false]);
-    expect(down.json.environment[0]).toMatchObject({ class: 'environment', detail: `nothing answers at 127.0.0.1:${port}` });
+    expect(down.json.environment.failures[0]).toMatchObject({ class: 'environment', detail: `nothing answers on 127.0.0.1:${port}` });
   }, 120_000);
 
   it('UVE-P2:L320 the check comes before any test process, on a full run and on a changed-only run', async () => {
@@ -65,20 +65,21 @@ describe('UVE part 2: environment preflight', () => {
     // accepts nothing: TEST-NET-1 is never routed, so the connection hangs or is refused, and both must end in time
     declare({ env: ['L2_B', 'L2_A'], services: ['192.0.2.1:81', '192.0.2.1:82', '192.0.2.1:83'] });
     const started = performance.now();
-    const first = await checkRequirements(p.root, { env: {}, timeoutMs: 300 });
+    const first = checkRequirements(p.root, { env: {}, timeoutMs: 300 });
     expect(performance.now() - started).toBeLessThan(5 * 300); // the three waits run together
-    expect(first.map((c) => c.id)).toEqual(['env:L2_B', 'env:L2_A', 'service:192.0.2.1:81', 'service:192.0.2.1:82', 'service:192.0.2.1:83']);
-    expect(first.every((c) => c.ok === false)).toBe(true);
-    expect(await checkRequirements(p.root, { env: {}, timeoutMs: 300 })).toEqual(first);
+    expect(first.map((c) => c.check)).toEqual(['env:L2_B', 'env:L2_A', 'service:192.0.2.1:81', 'service:192.0.2.1:82', 'service:192.0.2.1:83']);
+    expect(first.every((c) => c.blocking === true && c.class === 'environment')).toBe(true);
+    expect(checkRequirements(p.root, { env: {}, timeoutMs: 300 })).toEqual(first);
   });
 
   it('UVE-P2:L322 a required check that could not be performed is never a pass', async () => {
-    const cases = [['{ not json', 'project-config'], [{ env: ['NOT A NAME'] }, 'env:?'], [{ services: ['db'] }, 'service:?'], [{ licences: ['x'] }, 'requires.licences'], [{ env: 'L2_DB_URL' }, 'requires.env']];
+    const cases = [['{ not json', 'config-unreadable'], [{ env: ['NOT A NAME'] }, 'env:?'], [{ services: ['db'] }, 'service:?'], [{ licences: ['x'] }, 'requires.licences'], [{ env: 'L2_DB_URL' }, 'requires.env']];
     for (const [requires, id] of cases) {
       declare(requires);
       const r = await run();
       expect([r.status, r.json.verdict, r.ids, r.ran], id).toEqual([2, 'INCOMPLETE', [id], false]);
-      expect(r.json.environment[0].detail).toContain('was not performed');
+      // an unreadable declaration is refused as such; an unusable one says which required check did not run
+      expect(r.json.environment.failures[0].detail).toContain(id === 'config-unreadable' ? 'not a valid JSON object' : 'was not performed');
     }
   }, 120_000);
 });

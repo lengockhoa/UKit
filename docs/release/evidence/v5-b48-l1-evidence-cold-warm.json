@@ -1,0 +1,79 @@
+{
+  "schema": 1,
+  "kind": "uve-cache-cold-warm",
+  "requirement": "UVE:259",
+  "measuredAt": "2026-12-22T11:35:37.143Z",
+  "host": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "22.22.1",
+    "cpus": 10,
+    "loadAverage": [
+      42,
+      36,
+      44
+    ]
+  },
+  "project": {
+    "testFiles": 150,
+    "cases": 750,
+    "change": "one shared source file, reached by every test"
+  },
+  "command": "test-batches.mjs run --changed",
+  "sameCandidate": true,
+  "rounds": [
+    {
+      "cold": {
+        "ms": 43617,
+        "verdict": "PASS",
+        "candidate": "e4a656642530ddac",
+        "executed": 150,
+        "cached": 0
+      },
+      "warm": {
+        "ms": 635,
+        "verdict": "PASS",
+        "candidate": "e4a656642530ddac",
+        "executed": 0,
+        "cached": 150
+      }
+    },
+    {
+      "cold": {
+        "ms": 51557,
+        "verdict": "PASS",
+        "candidate": "e4a656642530ddac",
+        "executed": 150,
+        "cached": 0
+      },
+      "warm": {
+        "ms": 658,
+        "verdict": "PASS",
+        "candidate": "e4a656642530ddac",
+        "executed": 0,
+        "cached": 150
+      }
+    },
+    {
+      "cold": {
+        "ms": 52716,
+        "verdict": "PASS",
+        "candidate": "e4a656642530ddac",
+        "executed": 150,
+        "cached": 0
+      },
+      "warm": {
+        "ms": 740,
+        "verdict": "PASS",
+        "candidate": "e4a656642530ddac",
+        "executed": 0,
+        "cached": 150
+      }
+    }
+  ],
+  "medianMs": {
+    "cold": 51557,
+    "warm": 658
+  },
+  "ratio": 78.4
+}

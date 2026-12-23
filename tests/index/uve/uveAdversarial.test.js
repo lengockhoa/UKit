@@ -156,6 +156,10 @@ describe('431 state-dir containment', () => {
     expect(JSON.parse(fs.readFileSync(file, 'utf8')).seeded).toBe(30); expect(fs.readdirSync(path.dirname(file))).toEqual(['gate.json']);
     expect(readGate(p.root).reason).not.toMatch(/link/);
   });
+  it.skipIf(!symlinkOk)('the gate record is not written through a linked evidence folder', () => {
+    const p = mk(); const out = mkdir(); fs.mkdirSync(path.join(p.root, 'docs/release'), { recursive: true }); fs.symlinkSync(out, path.join(p.root, 'docs/release/uve-evidence'));
+    expect(() => writeGate(p.root, { seeded: 1, missed: 0 })).toThrow(/link or leaves the project/); expect(fs.readdirSync(out)).toEqual([]);
+  });
 });
 
 describe('coverage map corruption (add-only, never trusted)', () => {

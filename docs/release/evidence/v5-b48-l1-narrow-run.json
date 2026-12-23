@@ -1,0 +1,509 @@
+{
+ "schema": 1,
+ "kind": "uve-scale-run",
+ "date": "2026-12-23T05:01:15.603Z",
+ "machine": {
+  "cpu": "Apple M4",
+  "cores": 10,
+  "memGB": 24,
+  "node": "v22.22.1"
+ },
+ "rulesHash": "fd83718f15e485626183e4f0d5baab6306f16afac64b4f39d49e4e31bbaedb96",
+ "casesPerFile": 20,
+ "filesReadingTheFilesystem": "1 in 10",
+ "note": "synthetic projects, one after the other on a machine that was also doing other work (loadBefore)",
+ "results": [
+  {
+   "rep": 1,
+   "cases": 1000,
+   "testFiles": 50,
+   "declared": 5,
+   "reach": 4,
+   "steps": {
+    "cold-cache": {
+     "changed": [],
+     "index": {
+      "status": 0,
+      "wallMs": 438,
+      "cpuS": 0.23,
+      "loadBefore": 19.8,
+      "samples": 2,
+      "processesSeen": 2,
+      "processesPeak": 2,
+      "treeRssPeakMB": 64,
+      "diskReadMB": 0.4,
+      "diskWrittenMB": 0.2
+     },
+     "run": {
+      "status": 0,
+      "wallMs": 19198,
+      "cpuS": 26.68,
+      "loadBefore": 19.8,
+      "samples": 68,
+      "processesSeen": 120,
+      "processesPeak": 13,
+      "treeRssPeakMB": 940,
+      "diskReadMB": 0.5,
+      "diskWrittenMB": 5.6
+     },
+     "feedbackMs": 19636,
+     "verdict": "PASS",
+     "error": null,
+     "casesRun": 1000,
+     "files": {
+      "executed": 50,
+      "cached": 0,
+      "unaffected": 0,
+      "required": 0
+     },
+     "forcedAll": null,
+     "timing": {
+      "preflightMs": 34.28,
+      "collectionMs": 3204.52,
+      "analysisMs": 36.64,
+      "cachingMs": 306.23,
+      "modelMs": 0.34,
+      "rankingMs": 1.65,
+      "schedulingMs": 1.72,
+      "executionMs": 14915,
+      "wallMs": 19137.55,
+      "otherMs": 637.17
+     },
+     "gateOpen": true
+    },
+    "warm-unchanged": {
+     "changed": [],
+     "index": {
+      "status": 0,
+      "wallMs": 110,
+      "cpuS": 0.1,
+      "loadBefore": 18.6,
+      "samples": 1,
+      "processesSeen": 2,
+      "processesPeak": 2,
+      "treeRssPeakMB": 52,
+      "diskReadMB": 0.4,
+      "diskWrittenMB": 0
+     },
+     "run": {
+      "status": 0,
+      "wallMs": 659,
+      "cpuS": 0.58,
+      "loadBefore": 18.6,
+      "samples": 3,
+      "processesSeen": 3,
+      "processesPeak": 3,
+      "treeRssPeakMB": 144,
+      "diskReadMB": 0.1,
+      "diskWrittenMB": 0
+     },
+     "feedbackMs": 769,
+     "verdict": "PASS",
+     "error": null,
+     "casesRun": null,
+     "files": {
+      "executed": 0,
+      "cached": 50,
+      "unaffected": 0,
+      "required": 0
+     },
+     "forcedAll": null,
+     "timing": {
+      "preflightMs": 42.56,
+      "collectionMs": 313.09,
+      "analysisMs": 24.59,
+      "cachingMs": 167.85,
+      "modelMs": 0.12,
+      "rankingMs": 0.39,
+      "schedulingMs": 0,
+      "executionMs": 0,
+      "wallMs": 601.41,
+      "otherMs": 52.79
+     },
+     "gateOpen": true
+    },
+    "narrow-change": {
+     "changed": [
+      "src/l5/m2.js"
+     ],
+     "index": {
+      "status": 0,
+      "wallMs": 238,
+      "cpuS": 0.17,
+      "loadBefore": 17.6,
+      "samples": 1,
+      "processesSeen": 2,
+      "processesPeak": 2,
+      "treeRssPeakMB": 53,
+      "diskReadMB": 0,
+      "diskWrittenMB": 0
+     },
+     "run": {
+      "status": 0,
+      "wallMs": 3703,
+      "cpuS": 4.5,
+      "loadBefore": 17.6,
+      "samples": 14,
+      "processesSeen": 24,
+      "processesPeak": 13,
+      "treeRssPeakMB": 856,
+      "diskReadMB": 0,
+      "diskWrittenMB": 0.7
+     },
+     "feedbackMs": 3941,
+     "verdict": "PASS",
+     "error": null,
+     "casesRun": 80,
+     "files": {
+      "executed": 4,
+      "cached": 46,
+      "unaffected": 0,
+      "required": 0
+     },
+     "forcedAll": null,
+     "timing": {
+      "preflightMs": 26.11,
+      "collectionMs": 1845.7,
+      "analysisMs": 110.67,
+      "cachingMs": 171.19,
+      "modelMs": 0.28,
+      "rankingMs": 0.77,
+      "schedulingMs": 0.75,
+      "executionMs": 1076,
+      "wallMs": 3643.91,
+      "otherMs": 412.44
+     },
+     "gateOpen": true
+    }
+   }
+  },
+  {
+   "rep": 1,
+   "cases": 5000,
+   "testFiles": 250,
+   "declared": 25,
+   "reach": 4,
+   "steps": {
+    "cold-cache": {
+     "changed": [],
+     "index": {
+      "status": 0,
+      "wallMs": 244,
+      "cpuS": 0.39,
+      "loadBefore": 16.5,
+      "samples": 1,
+      "processesSeen": 2,
+      "processesPeak": 2,
+      "treeRssPeakMB": 51,
+      "diskReadMB": 0,
+      "diskWrittenMB": 0
+     },
+     "run": {
+      "status": 0,
+      "wallMs": 86540,
+      "cpuS": 127.57,
+      "loadBefore": 16.5,
+      "samples": 302,
+      "processesSeen": 555,
+      "processesPeak": 14,
+      "treeRssPeakMB": 1006,
+      "diskReadMB": 2.6,
+      "diskWrittenMB": 32.7
+     },
+     "feedbackMs": 86784,
+     "verdict": "PASS",
+     "error": null,
+     "casesRun": 5000,
+     "files": {
+      "executed": 250,
+      "cached": 0,
+      "unaffected": 0,
+      "required": 0
+     },
+     "forcedAll": null,
+     "timing": {
+      "preflightMs": 34.29,
+      "collectionMs": 10891.74,
+      "analysisMs": 32.91,
+      "cachingMs": 448.82,
+      "modelMs": 0.12,
+      "rankingMs": 0.8,
+      "schedulingMs": 3.12,
+      "executionMs": 74228,
+      "wallMs": 86498.97,
+      "otherMs": 859.19
+     },
+     "gateOpen": true
+    },
+    "warm-unchanged": {
+     "changed": [],
+     "index": {
+      "status": 0,
+      "wallMs": 112,
+      "cpuS": 0.14,
+      "loadBefore": 19.5,
+      "samples": 1,
+      "processesSeen": 2,
+      "processesPeak": 2,
+      "treeRssPeakMB": 52,
+      "diskReadMB": 0.5,
+      "diskWrittenMB": 0
+     },
+     "run": {
+      "status": 0,
+      "wallMs": 713,
+      "cpuS": 0.82,
+      "loadBefore": 19.5,
+      "samples": 3,
+      "processesSeen": 3,
+      "processesPeak": 3,
+      "treeRssPeakMB": 145,
+      "diskReadMB": 0.5,
+      "diskWrittenMB": 0
+     },
+     "feedbackMs": 825,
+     "verdict": "PASS",
+     "error": null,
+     "casesRun": null,
+     "files": {
+      "executed": 0,
+      "cached": 250,
+      "unaffected": 0,
+      "required": 0
+     },
+     "forcedAll": null,
+     "timing": {
+      "preflightMs": 34.2,
+      "collectionMs": 281.26,
+      "analysisMs": 39.21,
+      "cachingMs": 263.36,
+      "modelMs": 0.11,
+      "rankingMs": 0.45,
+      "schedulingMs": 0,
+      "executionMs": 0,
+      "wallMs": 658.92,
+      "otherMs": 40.32
+     },
+     "gateOpen": true
+    },
+    "narrow-change": {
+     "changed": [
+      "src/l5/m5.js"
+     ],
+     "index": {
+      "status": 0,
+      "wallMs": 398,
+      "cpuS": 0.29,
+      "loadBefore": 19.5,
+      "samples": 1,
+      "processesSeen": 2,
+      "processesPeak": 2,
+      "treeRssPeakMB": 68,
+      "diskReadMB": 0,
+      "diskWrittenMB": 0
+     },
+     "run": {
+      "status": 0,
+      "wallMs": 4464,
+      "cpuS": 5.57,
+      "loadBefore": 19.5,
+      "samples": 16,
+      "processesSeen": 23,
+      "processesPeak": 13,
+      "treeRssPeakMB": 906,
+      "diskReadMB": 0,
+      "diskWrittenMB": 2.4
+     },
+     "feedbackMs": 4862,
+     "verdict": "PASS",
+     "error": null,
+     "casesRun": 80,
+     "files": {
+      "executed": 4,
+      "cached": 246,
+      "unaffected": 0,
+      "required": 0
+     },
+     "forcedAll": null,
+     "timing": {
+      "preflightMs": 38.87,
+      "collectionMs": 1913.94,
+      "analysisMs": 261.23,
+      "cachingMs": 257.91,
+      "modelMs": 0.1,
+      "rankingMs": 0.54,
+      "schedulingMs": 1.11,
+      "executionMs": 1446,
+      "wallMs": 4397.49,
+      "otherMs": 477.79
+     },
+     "gateOpen": true
+    }
+   }
+  },
+  {
+   "rep": 1,
+   "cases": 10000,
+   "testFiles": 500,
+   "declared": 50,
+   "reach": 4,
+   "steps": {
+    "cold-cache": {
+     "changed": [],
+     "index": {
+      "status": 0,
+      "wallMs": 673,
+      "cpuS": 0.8,
+      "loadBefore": 19,
+      "samples": 3,
+      "processesSeen": 4,
+      "processesPeak": 3,
+      "treeRssPeakMB": 97,
+      "diskReadMB": 0,
+      "diskWrittenMB": 1.3
+     },
+     "run": {
+      "status": 0,
+      "wallMs": 162529,
+      "cpuS": 245.59,
+      "loadBefore": 21.4,
+      "samples": 582,
+      "processesSeen": 1133,
+      "processesPeak": 13,
+      "treeRssPeakMB": 1029,
+      "diskReadMB": 27.5,
+      "diskWrittenMB": 70.8
+     },
+     "feedbackMs": 163202,
+     "verdict": "PASS",
+     "error": null,
+     "casesRun": 10000,
+     "files": {
+      "executed": 500,
+      "cached": 0,
+      "unaffected": 0,
+      "required": 0
+     },
+     "forcedAll": null,
+     "timing": {
+      "preflightMs": 56.99,
+      "collectionMs": 21957.58,
+      "analysisMs": 78.93,
+      "cachingMs": 897.67,
+      "modelMs": 0.26,
+      "rankingMs": 4.16,
+      "schedulingMs": 4.05,
+      "executionMs": 138182,
+      "wallMs": 162460.1,
+      "otherMs": 1278.47
+     },
+     "gateOpen": true
+    },
+    "warm-unchanged": {
+     "changed": [],
+     "index": {
+      "status": 0,
+      "wallMs": 134,
+      "cpuS": 0.18,
+      "loadBefore": 19.9,
+      "samples": 1,
+      "processesSeen": 2,
+      "processesPeak": 2,
+      "treeRssPeakMB": 52,
+      "diskReadMB": 0.5,
+      "diskWrittenMB": 0
+     },
+     "run": {
+      "status": 0,
+      "wallMs": 941,
+      "cpuS": 1.07,
+      "loadBefore": 19.9,
+      "samples": 4,
+      "processesSeen": 3,
+      "processesPeak": 3,
+      "treeRssPeakMB": 149,
+      "diskReadMB": 0.5,
+      "diskWrittenMB": 0
+     },
+     "feedbackMs": 1075,
+     "verdict": "PASS",
+     "error": null,
+     "casesRun": null,
+     "files": {
+      "executed": 0,
+      "cached": 500,
+      "unaffected": 0,
+      "required": 0
+     },
+     "forcedAll": null,
+     "timing": {
+      "preflightMs": 28.46,
+      "collectionMs": 319.58,
+      "analysisMs": 68.26,
+      "cachingMs": 414.11,
+      "modelMs": 0.11,
+      "rankingMs": 0.6,
+      "schedulingMs": 0,
+      "executionMs": 0,
+      "wallMs": 886.36,
+      "otherMs": 55.24
+     },
+     "gateOpen": true
+    },
+    "narrow-change": {
+     "changed": [
+      "src/l5/m0.js"
+     ],
+     "index": {
+      "status": 0,
+      "wallMs": 321,
+      "cpuS": 0.4,
+      "loadBefore": 19.9,
+      "samples": 2,
+      "processesSeen": 2,
+      "processesPeak": 2,
+      "treeRssPeakMB": 93,
+      "diskReadMB": 0.1,
+      "diskWrittenMB": 1.3
+     },
+     "run": {
+      "status": 0,
+      "wallMs": 4047,
+      "cpuS": 5.35,
+      "loadBefore": 19.1,
+      "samples": 14,
+      "processesSeen": 23,
+      "processesPeak": 13,
+      "treeRssPeakMB": 889,
+      "diskReadMB": 0,
+      "diskWrittenMB": 4.6
+     },
+     "feedbackMs": 4368,
+     "verdict": "PASS",
+     "error": null,
+     "casesRun": 80,
+     "files": {
+      "executed": 4,
+      "cached": 496,
+      "unaffected": 0,
+      "required": 0
+     },
+     "forcedAll": null,
+     "timing": {
+      "preflightMs": 34.57,
+      "collectionMs": 1593.63,
+      "analysisMs": 360.98,
+      "cachingMs": 356.24,
+      "modelMs": 0.12,
+      "rankingMs": 0.7,
+      "schedulingMs": 0.78,
+      "executionMs": 1147,
+      "wallMs": 3987.3,
+      "otherMs": 493.29
+     },
+     "gateOpen": true
+    }
+   }
+  }
+ ]
+}
