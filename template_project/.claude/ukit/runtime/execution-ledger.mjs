@@ -3086,7 +3086,7 @@ function bugFixReceiptSurface(receipt) {
   if (typeof attested === 'string' && attested) return attested;
   const command = String(receipt?.command || '').trim();
   if (!command) return null;
-  const stripped = command.replace(/^(?:[A-Za-z_][A-Za-z0-9_]*=\S+\s+)+/, '');
+  const stripped = command.replace(/^(?:[A-Za-z_][A-Za-z0-9_]*=(?:'[^']*'|"(?:\\.|[^"\\])*"|[^\s'"])+\s+)+/, '');
   return terminalShellCommandUnit(stripped) || stripped;
 }
 
