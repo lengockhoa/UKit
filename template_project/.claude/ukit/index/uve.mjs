@@ -1356,7 +1356,7 @@ function impactReads(q) {
 
 // index -> its kept graph (uve-graph-store.mjs) as the native ops read it; null when it cannot be kept. Set by resolveImpact.
 const KEPT = new WeakMap();
-export const KEPT_RULE = { minImports: 0 };
+export const KEPT_RULE = { minImports: 800 }; // below it the whole list is sent as fast (docs/release/evidence/v5-b48-l2-kept-rule.json)
 function keptGraph(root, index) {
   if (KEPT.has(index)) return KEPT.get(index);
   let kept = null; const dir = path.join(root, '.ukit', 'storage', 'uve', 'graph');
