@@ -139,7 +139,7 @@
     "bench:tech-intel": "node scripts/bench/tech-intel-tools.mjs",
     "docs:render": "node scripts/docs/render-instructions.mjs --write",
     "docs:render:check": "node scripts/docs/render-instructions.mjs --check",
-    "test:python:setup": "node tests/python/setup-test-venv.mjs",
+    "test:python:setup": "node tests/python/provision-test-venv.mjs",
     "test:artifact": "vitest run tests/integration/packageArtifact.test.js tests/integration/packageArtifactInstall.test.js tests/integration/packageArtifactProject.test.js tests/integration/artifactReferenceIntegrity.test.js",
     "test:release-core": "vitest run --exclude 'tests/integration/packageArtifact*.test.js'",
     "test:release-core-batch": "node ./scripts/release/run-core-batch.mjs",
