@@ -200,7 +200,9 @@ export async function captureStep({ projectRoot, payload, config } = {}) {
     const whole = readPromptText(projectRoot, r.missionId, r.prompt);
     // A later capture of the same master file is a revision of it: its unchanged requirements keep their record and evidence.
     const earlier = r.prompt.masterFile ? listPrompts(projectRoot, r.missionId, { origin: 'user' }).filter((p) => p.masterFile === r.prompt.masterFile && p.promptId !== r.prompt.promptId).map((p) => p.promptId) : [];
-    const { graph: g, value: applied } = await mutateGraph({ projectRoot, missionId: r.missionId }, (gr) => gr.applyPrompt(whole.complete ? { ...r.prompt, text: whole.text } : r.prompt, { revisionOf: earlier }));
+    // The same words from another session are that owner task's own request, not a repeat of this one (V5-01 #263).
+    const otherTask = listPrompts(projectRoot, r.missionId, { origin: 'user' }).filter((p) => p.textSha256 === r.prompt.textSha256 && p.sessionKey !== r.prompt.sessionKey).map((p) => p.promptId);
+    const { graph: g, value: applied } = await mutateGraph({ projectRoot, missionId: r.missionId }, (gr) => gr.applyPrompt(whole.complete ? { ...r.prompt, text: whole.text } : r.prompt, { revisionOf: earlier, otherTask }));
     const rev = applied?.masterRevision;
     const revLine = rev ? clip(`[mission] ${r.prompt.masterFile} revised: ${rev.added.length} new requirement(s)${rev.added.length ? ` (${rev.added.join(', ')})` : ''}, ${rev.kept.length} unchanged${rev.gone.length ? `; no longer in the file but still open until the owner drops them: ${rev.gone.join(', ')}` : ''}.`, 400) : '';
     const scope = Object.values(g.state.reqs).filter((q) => q.promptId === r.prompt.promptId && q.kind !== 'question').map((q) => q.id); // a plain "continue" keeps the earlier scope

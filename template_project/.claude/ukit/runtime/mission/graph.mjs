@@ -439,7 +439,7 @@ export function createGraph(snap) {
       return out && { ...out, masterRevision: { added: out.reqIds, kept, gone } };
     },
 
-    applyPrompt(prompt, { classification, revisionOf = [] } = {}) {
+    applyPrompt(prompt, { classification, revisionOf = [], otherTask = [] } = {}) {
       try {
         if (!prompt || prompt.origin === 'system' || !prompt.text) return null;
         const reqsNow = Object.values(s.reqs);
@@ -474,8 +474,8 @@ export function createGraph(snap) {
         if (!ws) ws = g.addWorkstream((extracted.requirements[0]?.text || prompt.text).slice(0, 60));
         const reqIds = []; const taskIds = []; const acIds = [];
         const cands = extracted.requirements.length ? extracted.requirements : [{ text: prompt.text, kind: 'feature', priority: 'normal', files: [] }];
-        // The same request again while all of its work is open adds nothing; after verification it reopens the work.
-        const openTwin = (c) => reqsNow.some((r) => live(r) && !r.parent && steerKeyOf(r.text) === steerKeyOf(c.text) && g.tasksForReq(r.id).some((t) => OPEN_STEER.has(t.status)));
+        // The same request again in its own session while all of its work is open adds nothing; after verification it reopens the work.
+        const openTwin = (c) => reqsNow.some((r) => live(r) && !r.parent && !otherTask.includes(r.promptId) && steerKeyOf(r.text) === steerKeyOf(c.text) && g.tasksForReq(r.id).some((t) => OPEN_STEER.has(t.status)));
         if (type !== 'supersedes' && cands.every(openTwin)) return { relation, reqIds: [], taskIds: [], acIds: [], workstream: target?.ws, deduped: true };
         let cursor = 0;
         for (const c of cands) {
