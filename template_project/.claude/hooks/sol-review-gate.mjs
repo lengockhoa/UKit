@@ -14,7 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {
   readSolReviewConfig, preflight, writeActivation, bindActivation, reattachActivation, claimExpansion, releaseClaim, revokeActivation, ownerStopSince, recordSessionModel, activeFor, readSolState,
-  naturalSolReviewRequest, isSolReviewPrompt, writeTurnMarker, turnMarkerSeen, readRetryIntent, writeRetryIntent, clearRetryIntent,
+  naturalSolReviewRequest, isSolReviewPrompt, writeTurnMarker, turnMarkerSeen, readRetryIntent, writeRetryIntent, clearRetryIntent, adoptOpenTask, openReviewFindings,
 } from '../ukit/runtime/sol-review.mjs';
 import { readPendingConfirmation, resolveConfirmation, cancelConfirmation, renderProposal } from '../ukit/runtime/pending-confirmation.mjs';
 
@@ -229,7 +229,14 @@ export async function runHook(ctx) {
       if (!prompt || isSolReviewPrompt(prompt)) return PASS; // the slash command activates at UserPromptExpansion
       const nl = naturalSolReviewRequest(prompt);
       const retry = nl ? null : readRetryIntent(root, sid);
-      if (!nl && !retry) return PASS; // fast path: an ordinary prompt with nothing to retry
+      if (!nl && !retry) { // an ordinary prompt with nothing to retry; "go on" in a new session takes the open Sol task along
+        if (prompt.length > 80 || String(payload.ukit_prompt_origin || '').toLowerCase() === 'system' || !readSolReviewConfig(root).enabled || turnMarkerSeen(root, { sessionId: sid, prompt })) return PASS;
+        const t = await adoptOpenTask(root, { sessionId: sid, prompt });
+        if (!t) return PASS;
+        writeTurnMarker(root, { sessionId: sid, kind: 'bind', goal: t.goal, prompt });
+        const ids = openReviewFindings(t);
+        return ctxOut(`${activeText(t.preflight?.details || {}, sid, 'continued from the previous session of this mission')}\nThe goals, plan and findings came along${ids.length ? `; still open: ${ids.join(', ')} - settle them on the current source with a final review under --session ${sid}` : ''}.`);
+      }
       if (!readSolReviewConfig(root).enabled) return PASS;
       if (retry) {
         // An owner STOP drops the automatic retry (STOP always wins); never retried on a system-injected prompt.
