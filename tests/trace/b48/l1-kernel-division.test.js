@@ -12,7 +12,7 @@ import { REPO } from '../b27/_uve-fixture.js';
 const real = resolveHostBinary();
 const A = 'tests/a.test.js'; const B = 'tests/b.test.js'; const KIT = 'tests/kit.test.js';
 const FILES = {
-  'package.json': '{"type":"module"}\n', 'vitest.config.js': "import './setup.js';\nexport default {};\n", 'setup.js': "import './deep.js';\n", 'deep.js': 'export {};\n',
+  'package.json': '{"type":"module"}\n', 'vitest.config.js': "import './setup.js';\nexport default {};\n", 'setup.js': 'export {};\n', 'deep.js': 'export {};\n',
   'src/leaf.js': 'export const leaf = 1;\n', 'src/mid.js': "export * from './leaf.js';\n", 'src/other.js': 'export const other = 1;\n',
   [KIT]: 'export const kit = 1;\n', [A]: "import { leaf } from '../src/mid.js';\n", [B]: "import { kit } from './kit.test.js';\nimport { other } from '../src/other.js';\n",
 };
@@ -37,7 +37,8 @@ describe.skipIf(!real || process.platform === 'win32')('division between the imp
     fs.cpSync(path.join(REPO, 'template_project/.claude/ukit'), engine, { recursive: true }); fs.writeFileSync(bin, STAND_IN(real, dir), { mode: 0o755 }); deliverBinary(engine, bin);
     saved = { UKIT_NATIVE: process.env.UKIT_NATIVE, UKIT_NATIVE_BIN: process.env.UKIT_NATIVE_BIN }; Object.assign(process.env, { UKIT_NATIVE: '1', UKIT_NATIVE_BIN: bin });
     uve = await import(pathToFileURL(path.join(engine, 'index/uve.mjs')).href); native = await import(pathToFileURL(path.join(engine, 'index/lib/native.mjs')).href);
-    p = makeProject(FILES); index = p.index(); uve.recordEnvironment(p.root, universeOf(p.root), { index, runner: { name: 'vitest', version: '3.0.0' } });
+    p = makeProject(FILES); index = p.index(); index.imports.push({ from: 'setup.js', to: './deep.js', kind: 'import' }); // in the rows only: a name in the text would lead there too
+    uve.recordEnvironment(p.root, universeOf(p.root), { index, runner: { name: 'vitest', version: '3.0.0' } });
   }, 60_000);
   afterAll(() => { for (const [k, v] of Object.entries(saved ?? {})) if (v === undefined) delete process.env[k]; else process.env[k] = v; p?.cleanup(); if (dir) fs.rmSync(dir, { recursive: true, force: true }); });
   beforeEach(() => answer(null));
@@ -54,7 +55,7 @@ describe.skipIf(!real || process.platform === 'win32')('division between the imp
     expect(states(plan(KIT))).toEqual({ [A]: 'unaffected', [B]: 'required', [KIT]: 'required' });
     answer("if (q.op === 'closure' && q.back) { a.files = q.starts; a.from = q.starts; }"); // nothing depends on anything
     expect(states(plan(KIT))).toEqual({ [A]: 'unaffected', [B]: 'unaffected', [KIT]: 'required' });
-    answer(null); expect(JSON.stringify(plan('deep.js').forcedAll)).toMatch(/loaded by the test runner/); // vitest.config.js -> setup.js -> deep.js
+    answer(null); expect(JSON.stringify(plan('deep.js').forcedAll)).toMatch(/loaded by the test runner/); // setup.js -> deep.js
     answer("if (q.op === 'closure' && !q.back) a.files = q.starts;"); expect(JSON.stringify(plan('deep.js').forcedAll) ?? '').not.toMatch(/loaded by the test runner/);
   });
 
@@ -62,11 +63,19 @@ describe.skipIf(!real || process.platform === 'win32')('division between the imp
     expect(states(plan('src/leaf.js'))).toEqual({ [A]: 'required', [B]: 'unaffected', [KIT]: 'unaffected' });
     answer("if (q.op === 'select') { const [x, y] = [a.tests[0], a.tests[1]]; a.tests[0] = { ...y, node: x.node }; a.tests[1] = { ...x, node: y.node }; }");
     expect(states(plan('src/leaf.js'))).toEqual({ [A]: 'unaffected', [B]: 'required', [KIT]: 'unaffected' });
+    // the program withholds its proof for a test the change does not reach: that test runs, whatever the rows say
+    answer("if (q.op === 'select') a.tests = a.tests.map((t, i) => (q.names[q.tests[i].node] === 'tests/b.test.js' ? { ...t, class: 'required', why: 'not-proven' } : t));");
+    expect(states(plan('src/leaf.js'))).toEqual({ [A]: 'required', [B]: 'required', [KIT]: 'unaffected' });
   });
 
   it.each(['closure', 'select'])('UVE:507 UVE-P2:L683 without a native answer to `%s` no JavaScript takes the decision over: every test runs', (op) => {
     answer(`if (q.op === '${op}') return { ok: false, protocol: a.protocol, error: { code: 'graph', message: 'no' } };`);
     for (const changed of ['src/leaf.js', KIT, B]) expect(states(plan(changed)), changed).toEqual({ [A]: 'required', [B]: 'required', [KIT]: 'required' });
+    if (op === 'closure') { // only the question who depends on the changed test is refused
+      answer("if (q.op === 'closure' && q.back) return { ok: false, protocol: a.protocol, error: { code: 'graph', message: 'no' } };");
+      expect(states(plan(KIT))).toEqual({ [A]: 'required', [B]: 'required', [KIT]: 'required' });
+      answer("if (q.op === 'closure') return { ok: false, protocol: a.protocol, error: { code: 'graph', message: 'no' } };");
+    }
     if (op === 'closure') expect(key(A)).toMatchObject({ key: null, reason: expect.stringMatching(/^native-unavailable/) });
   });
 });

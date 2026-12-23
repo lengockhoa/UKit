@@ -38,7 +38,7 @@ describe('native boundary decision record', () => {
   it('the documented size claim holds against the pinned manifest: no target is larger than it says and 8 are shipped', () => {
     const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'prebuilds/manifest.json'), 'utf8'));
     expect(Object.keys(manifest.targets)).toHaveLength(NATIVE_TARGETS.length);
-    const limit = Number(/One executable of at most ([\d.]+) MB per target/.exec(DOC)?.[1]) * 1e6; expect(limit).toBeLessThan(1.5e6);
+    const limit = Number(/One executable of at most ([\d.]+) MB per target/.exec(DOC)?.[1]) * 1e6; expect(limit).toBeLessThan(1.7e6); // raised from 1.5e6 on 2026-12-24: following imports and running test batches are native now
     for (const t of Object.values(manifest.targets)) expect(t.size).toBeLessThanOrEqual(limit);
   });
 

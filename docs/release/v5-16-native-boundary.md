@@ -15,7 +15,7 @@ there is I/O and subprocess cost, not compute).
 | Process startup | One spawn per batch (handshake measured about 1-2 ms on darwin-arm64, no per-file spawn) | No spawn, but a dynamic-library load into the host process |
 | Marshaling and copying | JSON over stdin/stdout, bounded request (`MAX_V2_REQUEST_BYTES`) and response caps | Zero-copy possible, but ties to the engine's Node ABI |
 | ABI and runtime compatibility | Independent of the Node version and of the host (Claude Code, Codex, omp each run Node differently) | One addon per Node ABI x platform x libc; breaks on Node upgrades |
-| Package size | One executable of at most 1.3 MB per target (8 targets, sizes pinned in `prebuilds/manifest.json`) | Per-ABI matrix multiplies the artifacts |
+| Package size | One executable of at most 1.6 MB per target (8 targets, sizes pinned in `prebuilds/manifest.json`) | Per-ABI matrix multiplies the artifacts |
 | Isolated failure | A crash, hang or bad answer kills only the child; the loader falls back to JS and disables the backend for the process | A native crash takes the host process down |
 | Observability | Distinct reason codes (`protocol-mismatch`, `checksum-mismatch`, ...) in `getLastNativeStatus` | Opaque load errors |
 | Maintenance | No napi toolchain; `cargo test` plus handshake per target | napi-rs build chain and ABI testing |

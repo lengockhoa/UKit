@@ -20,7 +20,8 @@ afterAll(() => { for (const [k, v] of Object.entries(had)) if (v === undefined) 
 const RUNNER = { name: 'vitest', version: '3.0.0' }; const [A, B, C, D] = ['a', 'b', 'c', 'd'].map((n) => `tests/${n}.test.js`);
 const mk = (files = {}) => { const p = makeProject({ 'package.json': '{"type":"module"}\n', 'yarn.lock': 'a@1\n', 'vitest.config.js': 'export default {};\n', ...BASIC, ...files }); open.push(p); return p; };
 function plan(p, { bin = BIN, off = false, build = buildPlan, ...more } = {}) {
-  const universe = universeOf(p.root); process.env.UKIT_NATIVE = '1'; process.env.UKIT_NATIVE_BIN = BIN ?? 'none'; const index = p.index(); // the earlier pass whose environment `index` notes ran with the real program
+  // The fixture notes the environment of the last passing run through this repo's own engine, which believes the real program only.
+  Object.assign(process.env, { UKIT_NATIVE: '1', UKIT_NATIVE_BIN: BIN }); const universe = universeOf(p.root); const index = p.index();
   process.env.UKIT_NATIVE = off ? '0' : '1'; process.env.UKIT_NATIVE_BIN = bin;
   return build({ root: p.root, universe, changed: ['src/leaf.js'], index, lastEnv: null, runner: RUNNER, impact: nativeProvesAll(universe), ...more });
 }

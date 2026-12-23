@@ -516,6 +516,11 @@
   },
   {
    "file": "docs/design/UVE-KERNEL-DECISIONS.md",
+   "quote": "for the dependencies with 2 for `ukit-core` and 3 for `sha2` makes the program 11% smaller",
+   "reason": "compares the file size of two build settings of one program, not UVE before and after"
+  },
+  {
+   "file": "docs/design/UVE-KERNEL-DECISIONS.md",
    "quote": "Against that saving:",
    "reason": "an estimate for a design that was not adopted"
   },
