@@ -23,6 +23,8 @@ const found = async () => (await core.discoverProjectFiles(root)).map((f) => [pa
 { const a = await n.nativeHashFiles(root, files, { maxBytes }); const bad = []; for (const f of files) if (a?.get(f) !== await core.hashFileContent(path.resolve(f))) bad.push(f); put('hash', files, bad); }
 { const a = await n.nativeGrepFiles(root, files, ['keep'], { maxBytes, maxMatchesPerFile: 9 }); const bad = files.filter((f, i) => !eq(a?.[i]?.lines, text(f).toLowerCase().split('\\n').flatMap((l, k) => (l.includes('keep') ? [k + 1] : [])))); put('grep', files, bad); }
 { const a = await n.nativeStripFiles(root, files, { maxBytes }); put('strip', files, files.filter((f) => a?.get(f) !== core.stripCommentsStringAware(text(f)))); }
+{ const { tokenCounts } = await import('../.claude/ukit/index/edit-graph.mjs'); const words = ['keep', 'const', 'edge', 'absent']; const a = await n.nativeMentionCounts(root, files, words, { maxBytes });
+  put('mentions', files, files.filter((f) => { const want = tokenCounts(text(f)); return !eq([...(a?.get(f) ?? [['not native', 0]])].sort(), words.filter((w) => want.has(w)).map((w) => [w, want.get(w)]).sort()); })); }
 { const req = (d) => ({ root, projectId: 'p', stateDir: path.join(root, '.cache', d), files, edges: [{ from: files[1], to: './' + path.basename(files[0]), kind: 'import' }] });
   for (const d of ['in', 'ij']) fs.rmSync(path.join('.cache', d), { recursive: true, force: true }); fs.mkdirSync('.cache', { recursive: true }); const keep = text(files[0]); const seen = [];
   const both = async (name) => { const r = await n.runNativeOpV2('impact', req('in'), { candidateId: 'c', projectId: 'p' }); const j = computeImpact(req('ij')); seen.push([name, r.ok && eq(Object.entries(r.payload.changes).sort(), Object.entries(j.changes).sort()) && eq(r.payload.plan.affectedTests, j.plan.affectedTests)]); };
@@ -112,10 +114,10 @@ describe.skipIf(!available)('b48 l5: native boundary', () => {
     const p = start({ ...EDGE, ...JVM, 'tools/ops.mjs': OPS_JS }, TASK); const report = () => JSON.parse(fs.readFileSync(path.join(p.root, '.cache/ops.json'), 'utf8'));
     const all = Object.keys(EDGE).sort();
     const first = p.prove(OPS); expect(first.code, `${first.out}${JSON.stringify(p.runs())}`).toBe(0);
-    expect(report()).toEqual({ ...Object.fromEntries(['discover', 'hash', 'grep', 'strip'].map((op) => [op, { cases: all, bad: [] }])), impact: { cases: ['cold', 'warm', 'changed'], bad: [] },
+    expect(report()).toEqual({ ...Object.fromEntries(['discover', 'hash', 'grep', 'strip', 'mentions'].map((op) => [op, { cases: all, bad: [] }])), impact: { cases: ['cold', 'warm', 'changed'], bad: [] },
       schedule: { cases: ['slots', 'memory', 'cases', 'workers', 'shared', 'failed-first'], bad: [] }, judge: { cases: ['clean', 'failed', 'cut-off', 'not-run', 'lost-test', 'nothing'], bad: [] }, select: { cases: ['reached', 'other-file', 'uncertain', 'not-proven', 'not-indexed', 'setup-file'], bad: [] },
       execute: { cases: ['passes', 'fails', 'first-failure', 'no-report', 'over-time'], bad: [] }, closure: { cases: ['uses', 'used-by', 'group'], bad: [] } });
-    expect(p.runs().at(-1).observed.output).toContain('discover 7, hash 7, grep 7, strip 7, impact 3, schedule 6, select 6, judge 6, execute 5, closure 3, missing , wrong');
+    expect(p.runs().at(-1).observed.output).toContain('discover 7, hash 7, grep 7, strip 7, impact 3, schedule 6, select 6, judge 6, execute 5, mentions 7, closure 3, missing , wrong');
     expect(p.close().verdict).toBe('closable');
     // a run that selected nothing for an operation is not parity
     edit(p.root, 'tools/ops.mjs', ["put('impact', seen.map((s) => s[0])", "put('impact', []"]);

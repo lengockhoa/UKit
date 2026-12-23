@@ -14,6 +14,7 @@ export const DEFECTS = {
   select: ['} else if !req.certain {', '} else if req.names.is_empty() {'],
   judge: ['"error" => 4,', '"error" => 0,'],
   execute: ['Some(false) if req.fail_fast && ', 'Some(false) if !req.fail_fast && '],
+  mentions: ["'A'..='Z' => (c.to_ascii_lowercase() as u8, false),", "'A'..='Z' => (c as u8, false),"],
   closure: ['    led.push(led[i]);', '    led.push(f);'],
 };
 export function runBatches(root) {
