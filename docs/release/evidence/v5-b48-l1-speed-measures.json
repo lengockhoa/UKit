@@ -1,0 +1,168 @@
+{
+ "schema": 1,
+ "kind": "uve-speed-claims",
+ "date": "2026-12-23T05:30:57.774Z",
+ "commit": "daceed242540beb2940acc941a576180eaa4276f",
+ "before": "v5.2.3",
+ "machine": {
+  "cpu": "Apple M4",
+  "cores": 10,
+  "node": "v22.22.1"
+ },
+ "note": "startup was timed on a machine that was also doing other work; packing is computed from the plans, nothing ran",
+ "startup": {
+  "without": [
+   470,
+   387,
+   408,
+   405,
+   413,
+   379,
+   367,
+   366,
+   377
+  ],
+  "with": [
+   388,
+   390,
+   367,
+   371,
+   329,
+   321,
+   392,
+   344,
+   339
+  ],
+  "loadBefore": 18.6,
+  "medianWithoutMs": 387,
+  "medianWithMs": 367
+ },
+ "packing": [
+  {
+   "files": 300,
+   "workers": 4,
+   "seed": 7,
+   "beforePct": 17.8,
+   "afterPct": 0.8
+  },
+  {
+   "files": 300,
+   "workers": 4,
+   "seed": 11,
+   "beforePct": 18.3,
+   "afterPct": 0.9
+  },
+  {
+   "files": 300,
+   "workers": 4,
+   "seed": 23,
+   "beforePct": 17.4,
+   "afterPct": 0.9
+  },
+  {
+   "files": 300,
+   "workers": 8,
+   "seed": 7,
+   "beforePct": 14.7,
+   "afterPct": 2.8
+  },
+  {
+   "files": 300,
+   "workers": 8,
+   "seed": 11,
+   "beforePct": 12.8,
+   "afterPct": 2.7
+  },
+  {
+   "files": 300,
+   "workers": 8,
+   "seed": 23,
+   "beforePct": 14.4,
+   "afterPct": 2.9
+  },
+  {
+   "files": 600,
+   "workers": 4,
+   "seed": 7,
+   "beforePct": 17.6,
+   "afterPct": 0.6
+  },
+  {
+   "files": 600,
+   "workers": 4,
+   "seed": 11,
+   "beforePct": 19.3,
+   "afterPct": 0.4
+  },
+  {
+   "files": 600,
+   "workers": 4,
+   "seed": 23,
+   "beforePct": 18.1,
+   "afterPct": 0.6
+  },
+  {
+   "files": 600,
+   "workers": 8,
+   "seed": 7,
+   "beforePct": 12,
+   "afterPct": 1.5
+  },
+  {
+   "files": 600,
+   "workers": 8,
+   "seed": 11,
+   "beforePct": 12.9,
+   "afterPct": 1.5
+  },
+  {
+   "files": 600,
+   "workers": 8,
+   "seed": 23,
+   "beforePct": 14.2,
+   "afterPct": 1.8
+  },
+  {
+   "files": 1000,
+   "workers": 4,
+   "seed": 7,
+   "beforePct": 19,
+   "afterPct": 0.9
+  },
+  {
+   "files": 1000,
+   "workers": 4,
+   "seed": 11,
+   "beforePct": 19,
+   "afterPct": 0.3
+  },
+  {
+   "files": 1000,
+   "workers": 4,
+   "seed": 23,
+   "beforePct": 18.9,
+   "afterPct": 0.4
+  },
+  {
+   "files": 1000,
+   "workers": 8,
+   "seed": 7,
+   "beforePct": 12,
+   "afterPct": 0.9
+  },
+  {
+   "files": 1000,
+   "workers": 8,
+   "seed": 11,
+   "beforePct": 13.5,
+   "afterPct": 1
+  },
+  {
+   "files": 1000,
+   "workers": 8,
+   "seed": 23,
+   "beforePct": 14.7,
+   "afterPct": 1
+  }
+ ]
+}

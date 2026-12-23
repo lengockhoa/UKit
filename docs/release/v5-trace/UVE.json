@@ -836,7 +836,13 @@
     "r814": "test:tests/trace/b48/l1-director.test.js#UVE:315 a question to the user is counted, and a call of a worker is n",
     "r815": "test:tests/trace/b48/l1-director.test.js#UVE:315 it chooses batches, order and reuse itself and finishes withou",
     "r816": "test:tests/trace/b48/l1-director.test.js#UVE:794 the waiting time covers both prompts whole, with the model, te",
-    "r817": "test:tests/trace/b48/l1-director.test.js#UVE:755 after the existing update command an ordinary request in plain"
+    "r817": "test:tests/trace/b48/l1-director.test.js#UVE:755 after the existing update command an ordinary request in plain",
+    "r818": "test:tests/trace/b48/l1-speed-claims.test.js#UVE:040 every one in the UVE documents and the changelogs is either ba",
+    "r819": "test:tests/trace/b48/l1-speed-claims.test.js#UVE:040 a new sentence without a record is noticed",
+    "r820": "test:tests/trace/b48/l1-speed-claims.test.js#UVE:040 both sides are on record and give the figure:",
+    "r821": "test:tests/trace/b48/l1-speed-claims.test.js#UVE:040 the packing figure of the current code is computed again here",
+    "r822": "doc:docs/release/evidence/v5-b48-l1-speed-claims.json",
+    "r823": "doc:docs/release/evidence/v5-b48-l1-speed-measures.json"
   },
   "requirements": [
     {"id":"001","textSha":"08bb453b0e133848","status":"partial","evidence":["r1","r195","r196"],"gap":"Statement of the whole capability: it follows from the remaining UVE rows, which are not all settled."},
@@ -878,7 +884,7 @@
     {"id":"037","textSha":"3964c96b5a363ec3","status":"partial","evidence":["r292"],"gap":"Peak memory, processes, disk and CPU are measured for synthetic projects only, not for a release verification."},
     {"id":"038","textSha":"1b887c363993e7bf","status":"done","evidence":["r791","r792","r793","r292"],"gap":""},
     {"id":"039","textSha":"a552b552d7bef7ef","status":"partial","evidence":["r292"],"gap":"docs/release/uve-benchmark-report.md holds measurements of later versions; there is no report of the state before UVE."},
-    {"id":"040","textSha":"259f942458653e23","status":"partial","evidence":["r292"],"gap":"The published reports state unmet goals; no check compares every claim of improvement with a benchmark of both sides."},
+    {"id":"040","textSha":"259f942458653e23","status":"done","evidence":["r818","r819","r820","r821","r822","r823","r292"],"gap":""},
     {"id":"041","textSha":"41c2ecb1daac377e","status":"partial","evidence":["r2"],"gap":"Two implementations of impact selection exist: the native op and its JavaScript counterpart, which is used when the native file is missing."},
     {"id":"042","textSha":"9577580b07fb91b4","status":"done","evidence":["r538","r539","r540","r528","r2"],"gap":""},
     {"id":"043","textSha":"e68bd4e99f15c7f8","status":"done","evidence":["r368","r2"],"gap":""},

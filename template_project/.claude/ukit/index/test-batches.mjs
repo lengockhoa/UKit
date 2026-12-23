@@ -820,7 +820,7 @@ function spawnBatch({ cmd, args, env, cwd, logFile, timeoutMs, wrap, signal: abo
 
 // V8 compile cache for node-based adapters (vitest/jest): batch processes re-load the same framework code every
 // time; Node >= 22.1 reuses compiled bytecode from NODE_COMPILE_CACHE (older Node ignores the variable). Measured on a
-// 1-file vitest project: median 692 vs 899 ms (warm, 6 reps). Never overrides a user-set value; cache-only, no test effect.
+// 1-file vitest project: median 367 vs 387 ms (warm, 9 alternating reps, busy machine; 692 vs 899 ms at its release). Never overrides a user-set value; cache-only, no test effect.
 const COMPILE_CACHE_ADAPTERS = new Set(['vitest', 'jest']);
 export function compileCacheEnv(ctx, adapter, env = process.env) {
   if (!COMPILE_CACHE_ADAPTERS.has(adapter?.name) || env.NODE_COMPILE_CACHE || env.UKIT_NODE_COMPILE_CACHE === '0' || !ctx?.root) return {};
