@@ -600,7 +600,11 @@
     "r618": "test:tests/trace/b48/l5-rust-replacement.test.js#V5-16:423 every way",
     "r619": "test:tests/trace/b48/l5-rust-replacement.test.js#V5-13:424 V5-16:347 V5-16:423 the effect",
     "r620": "doc:docs/release/evidence/v5-b48-l5-rust-replacement.json",
-    "r621": "test:tests/trace/b48/l5-rust-replacement.test.js#V5-13:424 V5-16:423 the installed native stripper"
+    "r621": "test:tests/trace/b48/l5-rust-replacement.test.js#V5-13:424 V5-16:423 the installed native stripper",
+    "r622": "test:tests/mission/ownerEffectBan.test.js#refuses the prohibited effect by guard and intent",
+    "r623": "test:tests/mission/controllerFencePlan.test.js#non-controller plan writes",
+    "r624": "test:tests/trace/b48/l7-installed-guard.test.js#V5-14:321",
+    "r625": "test:tests/trace/b21/v5-10-plan-jobs.test.js#[V5-10:035]"
   },
   "requirements": [
     {"id":"001","textSha":"9deb7a858aaa4b7c","status":"partial","evidence":["r195"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -637,7 +641,7 @@
     {"id":"032","textSha":"e4f5cdbcba959038","status":"done","evidence":["r207","r205"],"gap":""},
     {"id":"033","textSha":"3d07f8a2b303b654","status":"done","evidence":["r8","r9","r10"],"gap":""},
     {"id":"034","textSha":"8a33d9ed64867170","status":"done","evidence":["r542","r543"],"gap":""},
-    {"id":"035","textSha":"ac555530df205e35","status":"partial","evidence":["r197"],"gap":"Batch 24 kept partial — remaining gap: \"Permission: guardCommand/publishDecision enforce a matching release-grant for 'npm publish' only when the plan releaseGates name it (opt-in), and intendMutation (plan.mjs) never checks a grant; a global grant requirement would break ~66 existing test files and non-release effects have no permission \""},
+    {"id":"035","textSha":"ac555530df205e35","status":"done","evidence":["r622","r623","r624","r625","r197"],"gap":""},
     {"id":"036","textSha":"1717594c7b354bf1","status":"done","evidence":["r606","r226"],"gap":""},
     {"id":"037","textSha":"d3d7b8100609a745","status":"partial","evidence":["r226"],"gap":"The first lean commit (1a8d118c) removed modules that were not shipped; the consolidation with installed proof (9482073c, released in 5.2.40) came later. No record shows a small first integrated correction being selected to prove the production seam."},
     {"id":"038","textSha":"489de2f047c2a336","status":"done","evidence":["r208","r205"],"gap":""},

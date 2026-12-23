@@ -611,7 +611,11 @@
     "r599": "test:tests/trace/b48/l5-rust-replacement.test.js#V5-13:424 V5-16:347 V5-16:423 the effect",
     "r600": "doc:docs/release/evidence/v5-b48-l5-rust-replacement.json",
     "r601": "test:tests/trace/b48/l5-rust-replacement.test.js#V5-16:423 every way",
-    "r602": "test:tests/trace/b48/l5-rust-replacement.test.js#V5-13:424 V5-16:423 the installed native stripper"
+    "r602": "test:tests/trace/b48/l5-rust-replacement.test.js#V5-13:424 V5-16:423 the installed native stripper",
+    "r603": "test:tests/mission/ownerEffectBan.test.js#refuses the prohibited effect by guard and intent",
+    "r604": "test:tests/mission/controllerFencePlan.test.js#non-controller plan writes",
+    "r605": "test:tests/trace/b48/l7-installed-guard.test.js#V5-14:321",
+    "r606": "test:tests/trace/b21/v5-10-plan-jobs.test.js#[V5-10:035]"
   },
   "requirements": [
     {"id":"001","textSha":"ad6c615f4afe159c","status":"partial","evidence":["r224"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -648,7 +652,7 @@
     {"id":"032","textSha":"e4f5cdbcba959038","status":"done","evidence":["r244","r237"],"gap":""},
     {"id":"033","textSha":"3d07f8a2b303b654","status":"done","evidence":["r240","r241","r242","r243","r237"],"gap":""},
     {"id":"034","textSha":"8a33d9ed64867170","status":"partial","evidence":["r1","r224"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"recorded evidence (test run, capture, comparison or task-record entry) satisfying: Observe the working behavior of at least one normal supported caller before consolidation or migration.\""},
-    {"id":"035","textSha":"ac555530df205e35","status":"partial","evidence":["r226"],"gap":"Batch 24 kept partial — remaining gap: \"Permission: guardCommand/publishDecision enforce a matching release-grant for 'npm publish' only when the plan releaseGates name it (opt-in), and intendMutation (plan.mjs) never checks a grant; a global grant requirement would break ~66 existing test files and non-release effects have no permission \""},
+    {"id":"035","textSha":"ac555530df205e35","status":"done","evidence":["r603","r604","r605","r606","r226"],"gap":""},
     {"id":"036","textSha":"1717594c7b354bf1","status":"done","evidence":["r297","r298","r299"],"gap":""},
     {"id":"037","textSha":"d3d7b8100609a745","status":"done","evidence":["r300","r301","r299"],"gap":""},
     {"id":"038","textSha":"489de2f047c2a336","status":"done","evidence":["r252","r237"],"gap":""},

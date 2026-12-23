@@ -239,6 +239,7 @@ async function runPlan({ projectRoot, missionId, args, log, fail, plan, safe, se
     // V5-09 (Codex has no PreToolUse gate): a standing owner STOP refuses new jobs and side-effect intents here.
     if (r?.reason === 'owner-stop') { fail(`refused: owner STOP is in effect for this task — no new job or side effect (commit/tag/publish) may start until the owner explicitly resumes. Record the outcome of an action already in flight with \`ukit mission plan receipt <id> success|failure|absent\`.`); return; }
     if (r?.reason === 'excluded' || r?.reason === 'effect-not-authorized') { fail(`refused (${r.reason}): this plan ${r.reason === 'excluded' ? `excludes ${r.detail}` : `authorizes only ${r.detail}`}; "${r.effect}" was not started. The owner widens it by updating the plan.`); return; }
+    if (r?.reason === 'owner-prohibited') { fail(`refused (${r.reason}): the owner said ${r.detail}; "${r.effect}" was not started. It waits for a later owner message that asks for it.`); return; }
     if (r?.controllerHeld) { fail(`refused (${r.reason}): another session holds the controller lease for this mission (or this session's generation is stale)${heldBy(r)}; only the controller may write plan state.`); return; }
     fail(`plan ${what} failed (${r?.reason || 'error'}).`);
   };
@@ -499,11 +500,12 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
       // No explicit --tag: npm's own resolved default is the channel; yarn/pnpm resolve theirs differently, so fail closed.
       const untagged = /\b(?:npm|yarn|pnpm)\b[^;&|]*\bpublish\b/.test(cmd) && !/(?:^|\s)--tag\b/.test(cmd);
       const configChannel = !untagged ? null : /\b(?:yarn|pnpm)\b/.test(cmd) ? false : await configuredPublishTag(projectRoot);
-      const v = plan.guardCommand(cmd, { st, stop, configChannel });
+      const v = plan.guardCommand(cmd, { st, stop, configChannel, bans: missionId ? plan.ownerEffectBans?.(projectRoot, missionId) : null });
       if (v.allowed) { log(`[UKit] mission guard: allowed${v.kind ? ` (${v.kind} command; no STOP, gates met)` : ''}.`); return; }
       log(safe(v.reason === 'owner-stop'
         ? `[UKit] mission guard: REFUSED - owner STOP is in effect; no commit/push/tag/publish until the owner explicitly resumes. Do not run it.${by && by.sessionKey !== sessionKey ? ` (STOP ${by.promptId} was given in session ${by.sessionKey || 'unknown'}.)` : ''}`
         : v.reason === 'excluded' || v.reason === 'effect-not-authorized' ? `[UKit] mission guard: REFUSED - ${v.reason}: "${v.effect}" (${v.reason === 'excluded' ? `plan excludes ${v.detail}` : `plan authorizes only ${v.detail}`}). Do not run it.`
+        : v.reason === 'owner-prohibited' ? `[UKit] mission guard: REFUSED - the owner said "${v.detail}" (${v.promptId}); "${v.effect}" waits for a later owner message that asks for it. Do not run it.`
         : v.reason === 'channel-unverified' ? `[UKit] mission guard: REFUSED - effective publish channel cannot be verified (${v.detail || 'unknown'}); pass an explicit literal --tag <channel>. Do not publish.`
         : `[UKit] mission guard: REFUSED - release gate unmet (${v.decision}${v.missing?.length ? `; missing: ${v.missing.join(', ')}` : ''}). Do not publish.`));
       for (const why of plan.explainRefusal?.(st, cmd, v.missing, configChannel) ?? []) log(safe(`  ${why}`));

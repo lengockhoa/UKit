@@ -4,7 +4,7 @@ Sinh bởi `node scripts/release/trace-classify.mjs` từ `docs/release/v5-trace
 Đây là phân loại để lập kế hoạch, KHÔNG phải bằng chứng: không mục nào đổi trạng thái vì file này. Mỗi mục chưa xong được xếp vào đúng một nhóm theo "gap" đã ghi trong ledger.
 Độ chính xác: quy tắc đọc chữ trong gap, không đọc code. Kiểm tay 60 mục ngẫu nhiên lúc tạo (5.2.61): khoảng 8% xếp nhóm còn tranh cãi. Gap viết trước một bản sửa có thể đã cũ (ví dụ V5-02 "no native adapter" viết trước adapter của batch 15) — trước khi đóng mục nào phải kiểm lại trên code hiện tại.
 
-Tổng mục chưa xong: **745** (partial 743, open 2).
+Tổng mục chưa xong: **741** (partial 739, open 2).
 
 ## Nhóm
 
@@ -17,7 +17,7 @@ Tổng mục chưa xong: **745** (partial 743, open 2).
 | live | 159 | Cần chạy thật: dự án cài thật, registry npm, host Claude Code/Codex/omp, CI nhiều hệ điều hành, hoặc một chu kỳ release thật |
 | measure | 64 | Cần đo đạc: hiệu năng, độ trễ, benchmark, eval độc lập — chạy nhiều lần, ghi số thật |
 | limit | 5 | Giới hạn kỹ thuật đã biết — cần làm thêm sản phẩm, hoặc owner chấp nhận giới hạn đó |
-| unclassified | 218 | Chưa phân loại được từ gap đã ghi — cần đọc tay |
+| unclassified | 214 | Chưa phân loại được từ gap đã ghi — cần đọc tay |
 
 ## Theo dòng
 
@@ -28,7 +28,7 @@ Tổng mục chưa xong: **745** (partial 743, open 2).
 | V5-01 | 1 | 4 | 0 | 2 | 30 | 5 | 0 | 13 | 55 |
 | V5-02 | 0 | 3 | 0 | 0 | 5 | 2 | 0 | 1 | 11 |
 | V5-03 | 0 | 0 | 0 | 0 | 3 | 0 | 0 | 0 | 3 |
-| V5-04 | 0 | 8 | 0 | 1 | 6 | 2 | 0 | 10 | 27 |
+| V5-04 | 0 | 8 | 0 | 1 | 6 | 2 | 0 | 9 | 26 |
 | V5-05 | 0 | 3 | 0 | 0 | 3 | 0 | 0 | 3 | 9 |
 | V5-06 | 0 | 6 | 0 | 0 | 2 | 0 | 0 | 2 | 10 |
 | V5-07 | 0 | 1 | 0 | 0 | 4 | 0 | 0 | 6 | 11 |
@@ -37,10 +37,10 @@ Tổng mục chưa xong: **745** (partial 743, open 2).
 | V5-10 | 0 | 1 | 0 | 2 | 2 | 1 | 0 | 3 | 9 |
 | V5-11 | 1 | 11 | 0 | 0 | 10 | 0 | 0 | 3 | 25 |
 | V5-12 | 0 | 0 | 0 | 0 | 3 | 0 | 0 | 0 | 3 |
-| V5-13 | 0 | 2 | 0 | 1 | 30 | 12 | 0 | 19 | 64 |
+| V5-13 | 0 | 2 | 0 | 1 | 30 | 12 | 0 | 18 | 63 |
 | V5-14 | 0 | 8 | 0 | 0 | 0 | 0 | 0 | 3 | 11 |
-| V5-15 | 0 | 9 | 0 | 5 | 12 | 2 | 0 | 13 | 41 |
-| V5-16 | 0 | 12 | 0 | 1 | 8 | 9 | 0 | 14 | 44 |
+| V5-15 | 0 | 9 | 0 | 5 | 12 | 2 | 0 | 12 | 40 |
+| V5-16 | 0 | 12 | 0 | 1 | 8 | 9 | 0 | 13 | 43 |
 | V5-17 | 0 | 12 | 0 | 0 | 4 | 0 | 0 | 0 | 16 |
 | V5-18 | 0 | 16 | 0 | 0 | 1 | 0 | 0 | 1 | 18 |
 | V5-19 | 0 | 18 | 0 | 0 | 4 | 1 | 0 | 2 | 25 |
@@ -148,9 +148,9 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 1 · UVE · security verification only via release:verify + independent review of the shipping candidate
 - 1 · UVE · separation shown only via guard + docs
 
-### unclassified — 218 mục, 150 lý do khác nhau
+### unclassified — 214 mục, 150 lý do khác nhau
 
-- 33 · UVE, V5-01, V5-02, V5-04, V5-05, V5-06, V5-07, V5-09, V5-10, V5-13, V5-14, V5-15, V5-16 · Batch N kept partial — remaining gap: "…"
+- 29 · UVE, V5-01, V5-02, V5-04, V5-05, V5-06, V5-07, V5-09, V5-10, V5-13, V5-14, V5-15, V5-16 · Batch N kept partial — remaining gap: "…"
 - 15 · UVE-P2 · Needs a run on the target platform (every supported target; one step of the same file); the platform-neutral test is tests/trace/bN/lN-platf
 - 9 · UVE-P2 · No dated inspection record of the state before Part N with this category exists that a test reads; the trace shows today's open rows only.
 - 5 · V5-04, V5-11, V5-13, V5-16 · Reopened (bN full trace run): the delivery-scope determination now refuses to call a slice final while the ledger has open rows, so the earl

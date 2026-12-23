@@ -475,7 +475,11 @@
     "r481": "test:tests/trace/b48/l5-continue.test.js#V5-16:115 V5-15:219 the profiling work: the profile of the index build, the meas",
     "r482": "test:tests/trace/b48/l5-defect.test.js#V5-15:294 the installed lookups name the defect, every entry point it ",
     "r483": "test:tests/trace/b48/l5-reassess.test.js#V5-15:051 the change chosen for project and master binding is named for reassessment",
-    "r484": "test:tests/trace/b48/l7-acceptance-map.test.js#V5-01:482 V5-02:482 V5-04:482"
+    "r484": "test:tests/trace/b48/l7-acceptance-map.test.js#V5-01:482 V5-02:482 V5-04:482",
+    "r485": "test:tests/mission/ownerEffectBan.test.js#refuses the prohibited effect by guard and intent",
+    "r486": "test:tests/mission/controllerFencePlan.test.js#non-controller plan writes",
+    "r487": "test:tests/trace/b48/l7-installed-guard.test.js#V5-14:321",
+    "r488": "test:tests/trace/b21/v5-10-plan-jobs.test.js#[V5-10:035]"
   },
   "requirements": [
     {"id":"001","textSha":"98cfcc0c070ff49d","status":"partial","evidence":["r240"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -512,7 +516,7 @@
     {"id":"032","textSha":"e4f5cdbcba959038","status":"done","evidence":["r240","r301","r298"],"gap":""},
     {"id":"033","textSha":"3d07f8a2b303b654","status":"done","evidence":["r240","r302","r298"],"gap":""},
     {"id":"034","textSha":"8a33d9ed64867170","status":"done","evidence":["r456","r452","r240"],"gap":""},
-    {"id":"035","textSha":"ac555530df205e35","status":"partial","evidence":["r240","r242"],"gap":"Batch 24 kept partial — remaining gap: \"Permission: guardCommand/publishDecision enforce a matching release-grant for 'npm publish' only when the plan releaseGates name it (opt-in), and intendMutation (plan.mjs) never checks a grant; a global grant requirement would break ~66 existing test files and non-release effects have no permission \""},
+    {"id":"035","textSha":"ac555530df205e35","status":"done","evidence":["r485","r486","r487","r488","r240","r242"],"gap":""},
     {"id":"036","textSha":"1717594c7b354bf1","status":"done","evidence":["r240","r304","r305","r306"],"gap":""},
     {"id":"037","textSha":"d3d7b8100609a745","status":"done","evidence":["r240","r307","r308","r306"],"gap":""},
     {"id":"038","textSha":"489de2f047c2a336","status":"done","evidence":["r240","r303","r298"],"gap":""},

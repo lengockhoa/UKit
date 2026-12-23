@@ -20,7 +20,7 @@
 //   intendMutation({..., id, action, target?}) / confirmMutation({..., id, outcome, ref?})
 //        side effects (commit/tag/publish/upload) are recorded as intent BEFORE execution and receipt AFTER. An intent
 //        without a receipt is UNKNOWN: nextStep demands reconciliation against the real target, never a replay.
-//        intendMutation refuses on owner STOP, an unreconciled intent, or an already-succeeded id (no replay). Intent and
+//        intendMutation refuses on owner STOP, an effect the owner's prompts forbid, an unreconciled intent, or an already-succeeded id (no replay). Intent and
 //        receipt are keyed on id+attempt (racing duplicates collapse to one); the intent records the candidate it was made
 //        on and, for a session caller, its producer {session, generation?} (receipt: receiptBy).
 //   recordDecision({..., id, decision, scope?, rejected?, taskId?, reqId?, candidate?})   scoped decisions incl. rejected (binds the task revision)
@@ -71,7 +71,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync as defaultSpawnSync } from 'node:child_process';
 import { appendEvent, readEventsOfKinds, readEventsTail, readKeyedEvents, readActive, readScopeRef, missionDir, writeJsonAtomicFile } from './store.mjs';
-import { listPrompts } from './journal.mjs';
+import { listPrompts, readPromptText } from './journal.mjs';
+import { bannedEffect, commandEffects, standingEffectBans } from './effect-ban.mjs';
 import { classifyKind } from './classify.mjs';
 import { controllerStatus, guardController } from './controller.mjs';
 import { redactText } from './redact.mjs';
@@ -263,6 +264,7 @@ export async function intendMutation({ projectRoot, missionId, id, action, targe
   if (prev?.status === 'success') return { ok: false, reason: 'already-done' };
   if (prev?.status === 'unknown') return { ok: false, reason: 'unreconciled-intent' };
   { const scope = effectAuthority(st, action, target); if (!scope.ok) return scope; }
+  { const said = bannedEffect(ownerEffectBans(projectRoot, missionId), [effectOf(action)]); if (said) return { ok: false, reason: 'owner-prohibited', effect: said.effect, detail: `${said.promptId}: "${said.text}"` }; }
   // V5-10: the intent is keyed on id+attempt, so racing intents for the same effect collapse in the store's locked dedupe
   // (one intent, never two replays); it names the candidate it was made on and the session/controller that owns it.
   const mid = clean(id, 80);
@@ -454,6 +456,13 @@ export function standingStopOf(projectRoot, missionId) {
 }
 function lastOwnerStop(projectRoot, missionId) {
   try { return standingOwnerStop(listPrompts(projectRoot, missionId)); } catch { return null; }
+}
+
+/** Effects (commit/push/tag/publish) the owner's own prompts still forbid in this mission: effect-ban.mjs. Fail-open. */
+export function ownerEffectBans(projectRoot, missionId) {
+  try {
+    return standingEffectBans(listPrompts(projectRoot, missionId).map((p) => (p.truncated ? { ...p, text: readPromptText(projectRoot, missionId, p).text } : p)));
+  } catch { return {}; }
 }
 
 // Bounded expansion list: only undecided/declined entries are evicted (oldest first); an accepted one backs its x-<id> milestone.
@@ -877,7 +886,7 @@ export function publishChannel(command, configChannel = null) {
   if (configChannel) return TAG_VALUE.test(configChannel) ? { ok: true, channel: configChannel, source: 'config' } : { ok: false, detail: 'configured default tag is not literal' };
   return { ok: true, channel: 'latest', source: 'default' };
 }
-export function guardCommand(command, { st = null, stop = false, configChannel = null } = {}) {
+export function guardCommand(command, { st = null, stop = false, configChannel = null, bans = null } = {}) {
   const text = String(command ?? '');
   const hit = SIDE_EFFECT.find(([re]) => re.test(text));
   if (!hit) return { allowed: true, kind: null };
@@ -888,6 +897,8 @@ export function guardCommand(command, { st = null, stop = false, configChannel =
       if (!scope.ok) return { allowed: false, kind, reason: scope.reason, effect: scope.effect, detail: scope.detail };
     }
   }
+  const said = bannedEffect(bans, commandEffects(text));
+  if (said) return { allowed: false, kind: hit[1], reason: 'owner-prohibited', effect: said.effect, promptId: said.promptId, detail: said.text };
   if (hit[1] === 'publish') {
     const ch = publishChannel(text, configChannel);
     if (st && !st.implicit) {
