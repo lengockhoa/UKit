@@ -119,8 +119,30 @@ function realpathNearest(absolute) {
   }
 }
 
+// Directory whose `.git` is a real git directory, found from `dir` upwards: that is a primary checkout.
+// The edit hooks run in one nearly always, and this answers them from the file system instead of from
+// four git processes. Null = not provable here (linked worktree, submodule, GIT_* override): ask git.
+export function primaryCheckout(dir) {
+  if (process.env.GIT_DIR || process.env.GIT_WORK_TREE || process.env.GIT_COMMON_DIR) return null;
+  try {
+    for (let at = fsSync.realpathSync(dir); ; at = path.dirname(at)) {
+      const st = fsSync.lstatSync(path.join(at, '.git'), { throwIfNoEntry: false });
+      if (st) return st.isDirectory() && fsSync.existsSync(path.join(at, '.git', 'HEAD')) ? at : null;
+      if (path.dirname(at) === at) return null;
+    }
+  } catch {
+    return null;
+  }
+}
+
 function listedLinkedWorktrees(projectRoot) {
   // `git worktree list` run from the project root only names worktrees of THIS repository.
+  const primary = primaryCheckout(projectRoot);
+  let rootReal = null;
+  try { rootReal = fsSync.realpathSync(projectRoot); } catch { return []; }
+  // Git keeps one admin directory per linked worktree here; without the folder there is none to list.
+  // A project in a subdirectory still asks: git lists the primary checkout itself there.
+  if (primary && primary === rootReal && !fsSync.existsSync(path.join(primary, '.git', 'worktrees'))) return [];
   try {
     const r = spawnSync('git', ['worktree', 'list', '--porcelain'], {
       cwd: projectRoot, encoding: 'utf8', timeout: 800, stdio: ['ignore', 'pipe', 'ignore'],
@@ -201,6 +223,7 @@ export function inferSessionWorktree(projectRoot, cwd = process.cwd()) {
   try {
     const root = fsSync.realpathSync(projectRoot);
     if (missionStartMs(root) === null) return null;
+    if (primaryCheckout(cwd)) return null; // git-dir and git-common-dir are the same directory
     const git = (args) => {
       const r = spawnSync('git', args, { cwd, encoding: 'utf8', timeout: 800, stdio: ['ignore', 'pipe', 'ignore'] });
       return r.error || r.status !== 0 ? null : String(r.stdout).trim();

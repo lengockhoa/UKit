@@ -546,6 +546,10 @@ export function resolveHandoffRunRoot(projectRoot, cwd) {
     if (typeof projectRoot !== 'string' || !projectRoot || typeof cwd !== 'string' || !cwd || !path.isAbsolute(cwd)) {
       return projectRoot;
     }
+    // The session sits in the project's own checkout (nearly every Stop): no git process is needed to know it.
+    const here = realOrNull(cwd);
+    if (here && here === realOrNull(projectRoot) && !process.env.GIT_DIR && !process.env.GIT_WORK_TREE
+      && fsSync.existsSync(path.join(here, '.git'))) return projectRoot;
     const top = gitOut(cwd, ['rev-parse', '--show-toplevel']);
     const topReal = top && realOrNull(top);
     const projectReal = realOrNull(projectRoot);
