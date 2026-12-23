@@ -1,7 +1,6 @@
 import { analyzeTextFile, publicTextProfile } from '../runtime/text-profile.mjs';
 import { TRANSIENT_FS_CODES, withTransientFsRetry } from '../runtime/async-lock.mjs';
 import { fileURLToPath } from 'node:url';
-import fsSync from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {
@@ -14,19 +13,11 @@ import {
   resolveProjectFile,
   summarizeSnippet,
 } from '../runtime/safe-patch-core.mjs';
+import { emitSystemMessage, getFilePath, readStdin } from './lib/kit.mjs';
 
 // Hook-context self-deadline (2.4.1 orphan-leak class): the stale-spec-guard hook passes
 // UKIT_HOOK_DEADLINE_MS so a wedged read can never orphan this process past the hook
 // budget. Non-hook usage never sets it and is never self-killed.
-// SPEC §8: stdout is the only surface the hook consumer reliably shows the
-// user (stderr reaches the model). writeSync(1) because a same-tick
-// process.exit() can discard a buffered async write on a pipe.
-function emitSystemMessage(text) {
-  try {
-    fsSync.writeSync(1, `${JSON.stringify({ systemMessage: text })}\n`);
-  } catch { /* stdout already gone */ }
-}
-
 const isCli = Boolean(process.argv[1]) && path.basename(fileURLToPath(import.meta.url)) === path.basename(process.argv[1]);
 
 // BUG-C23-04: deadline expiry abandons the configured stale-spec check — a
@@ -81,10 +72,6 @@ async function probeExists(filePath) {
 
 function getToolName(payload = {}) {
   return String(payload.tool_name || payload.tool || payload.name || '').trim();
-}
-
-function getFilePath(payload = {}) {
-  return payload.tool_input?.file_path || payload.file_path || '';
 }
 
 function getOldString(payload = {}) {
@@ -273,15 +260,6 @@ export async function checkStaleSpec({ projectRoot = process.cwd(), payload = {}
     risk,
     profile: publicTextProfile(profile),
   };
-}
-
-async function readStdin() {
-  return await new Promise((resolve) => {
-    let raw = '';
-    process.stdin.setEncoding('utf8');
-    process.stdin.on('data', (chunk) => { raw += chunk; });
-    process.stdin.on('end', () => resolve(raw));
-  });
 }
 
 function parseArgs(argv = process.argv.slice(2)) {

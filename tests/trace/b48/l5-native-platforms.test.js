@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { NATIVE_TARGETS } from '../../../src/native/prebuilds.js';
 import { closeCheck, events } from './l5-cargo.js';
 import { available, key } from './l5-installed-native.js';
-import { commitAll, mkBase, packPrefix, project, readJson, REPO, ukit } from './l5-installed.js';
+import { commitAll, mkBase, packPrefix, project, readJson, REPO, ukit, write } from './l5-installed.js';
 
 const SCRIPT = 'tests/trace/b48/l5-platform-cell.mjs';
 const E = readJson(path.join(REPO, 'docs/release/evidence/v5-b48-l5-platform-cells.json'));
@@ -54,7 +54,11 @@ describe.skipIf(!available || process.platform === 'win32')('b48 l5: native plat
     const root = project(base, 'task', { 'package.json': '{"name":"task"}', '.gitignore': '.claude/\n.codex/\n.agents/\n.omp/\n.ukit/\n' }, prefix); commitAll(root);
     const m = (...a) => { const r = ukit(prefix, root, ['mission', ...a]); return { code: r.status, out: `${r.stdout}${r.stderr}` }; };
     expect(m('capture', 'Check the packed UKit on this platform.').code).toBe(0);
-    const cell = (want, dir) => `"${process.execPath}" "${path.join(REPO, SCRIPT)}" "${tgz}" ${want} "${path.join(base, dir)}"`;
+    // The recorded script (its hash is part of the record) builds a 30-file project, which is now below the native size. The copy run
+    // here differs only in the project: 260 files of 5 KB, so that the shipped rule picks native without an override.
+    const text = fs.readFileSync(path.join(REPO, SCRIPT), 'utf8'); const large = text.replace('i < 30;', 'i < 260;').replace('= f0;\\n`);', "= f0;\\n/* ${'plain words about nothing\\n'.repeat(200)} */\\n`);");
+    expect(large.length - text.length).toBeGreaterThan(50); const script = write(base, 'cell.mjs', large);
+    const cell = (want, dir) => `"${process.execPath}" "${script}" "${tgz}" ${want} "${path.join(base, dir)}"`;
     // a target npm did not select here establishes nothing for this requirement, and it stays open
     const other = NATIVE_TARGETS.find((t) => t.key !== key).key;
     expect(m('verify', 'all', 'test', cell(other, 'c1'), '--run').code).toBe(1);
@@ -62,7 +66,7 @@ describe.skipIf(!available || process.platform === 'win32')('b48 l5: native plat
     const good = m('verify', 'all', 'test', cell(key, 'c2'), '--run'); expect(good.code, good.out).toBe(0);
     expect(closeCheck({ mission: (_, a) => m(...a) }, root).verdict).toBe('closable');
     const runs = events(root, 'verify.run').map((e) => e.data);
-    expect(runs.map((r) => [r.status, r.observed.exitCode, r.command, Boolean(r.producer.session)])).toEqual([['failed', 1, cell(other, 'c1'), true], ['passed', 0, cell(key, 'c2'), true]]);
+    expect(runs.map((r) => [r.status, r.observed.exitCode, r.command, Boolean(r.producer.session)])).toEqual([['failed', 1, cell(other, 'c1').slice(0, 400), true], ['passed', 0, cell(key, 'c2').slice(0, 400), true]]); // the journal keeps the first 400 characters
     expect(runs[0].observed.output).toContain(`FAIL ${key} `);
     const line = LINE.exec(runs[1].observed.output.split('\n').at(-1).split(' | ').at(-1));
     expect([line?.[1], line?.[2], line?.[4]]).toEqual([key, process.versions.node, prebuilt[key].sha256.slice(0, 12)]);

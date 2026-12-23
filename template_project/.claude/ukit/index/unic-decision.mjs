@@ -51,6 +51,7 @@ import {
   isSensitiveDataGateEnabled,
   loadSensitiveAllowlist,
 } from '../runtime/sensitive-value-scanner.mjs';
+import { printResult, readFlagValue, readJson as safeReadJson, readMergedConfig, readStdin } from './lib/kit.mjs';
 
 // ---------------------------------------------------------------------------
 // Protocol mirror — literal copy of src/decision/protocol.js (TASK-002).
@@ -455,14 +456,6 @@ export function parseBatchResponse(response, questions) {
 // same conventions unic-gateway.mjs detects on. Never throws.
 // ---------------------------------------------------------------------------
 
-function safeReadJson(filePath) {
-  try {
-    return JSON.parse(fs.readFileSync(filePath, 'utf8'));
-  } catch {
-    return null;
-  }
-}
-
 function pickString(...candidates) {
   for (const candidate of candidates) {
     if (typeof candidate === 'string' && candidate.length > 0) return candidate;
@@ -526,39 +519,6 @@ function buildAuthHeaders(key) {
     return { Authorization: `Bearer ${key.value}` };
   }
   return { 'x-api-key': key.value };
-}
-
-// ---------------------------------------------------------------------------
-// Runtime config — minimal merged view (project over user), mirroring
-// route-task.mjs readMergedConfig semantics for the two blocks this adapter
-// reads: decisionPlane and security.
-// ---------------------------------------------------------------------------
-
-function isPlainObject(value) {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
-
-function mergeConfigObjects(base, override) {
-  if (!isPlainObject(base)) return isPlainObject(override) ? { ...override } : {};
-  if (!isPlainObject(override)) return { ...base };
-  const out = { ...base };
-  for (const [key, value] of Object.entries(override)) {
-    if (key === '__proto__' || key === 'constructor' || key === 'prototype') continue;
-    out[key] = isPlainObject(value) && isPlainObject(base[key])
-      ? mergeConfigObjects(base[key], value)
-      : value;
-  }
-  return out;
-}
-
-function readMergedConfig(rootDir, homeDir) {
-  const projectRaw = rootDir
-    ? safeReadJson(path.join(rootDir, '.ukit', 'storage', 'config.json'))
-    : null;
-  const userRaw = safeReadJson(
-    path.join(homeDir ?? os.homedir(), '.ukit', 'storage', 'config.json'),
-  );
-  return mergeConfigObjects(userRaw ?? {}, projectRaw ?? {});
 }
 
 // ---------------------------------------------------------------------------
@@ -1209,40 +1169,10 @@ export function runFixture(fixture) {
 // CLI
 // ---------------------------------------------------------------------------
 
-function readFlagValue(argv, flag) {
-  const index = argv.indexOf(flag);
-  if (index === -1) return null;
-  const value = argv[index + 1];
-  return value && !value.startsWith('--') ? value : null;
-}
-
 // W3-UD6: stdin must not accumulate unboundedly — a held pipe writing forever
 // would grow memory without limit. Bytes beyond the cap are still drained
 // (so the writer finishes and we exit promptly) but never appended.
 const MAX_STDIN_BYTES = 1024 * 1024;
-
-function readStdin() {
-  return new Promise((resolve, reject) => {
-    let data = '';
-    let overLimit = false;
-    process.stdin.setEncoding('utf8');
-    process.stdin.on('data', (chunk) => {
-      if (overLimit) return;
-      if (Buffer.byteLength(data, 'utf8') + Buffer.byteLength(chunk, 'utf8') > MAX_STDIN_BYTES) {
-        overLimit = true;
-        data = '';
-        return;
-      }
-      data += chunk;
-    });
-    process.stdin.on('end', () => resolve(overLimit ? null : data));
-    process.stdin.on('error', reject);
-  });
-}
-
-function printResult(result) {
-  process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
-}
 
 async function main() {
   const args = process.argv.slice(2);
@@ -1270,7 +1200,7 @@ async function main() {
     return 0;
   }
 
-  const raw = await readStdin();
+  const raw = await readStdin(MAX_STDIN_BYTES);
   if (raw === null) {
     process.stderr.write(
       `unic-decision: stdin batch exceeds the ${MAX_STDIN_BYTES}-byte limit\n`,

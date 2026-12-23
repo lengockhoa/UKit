@@ -34,6 +34,7 @@
 
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
+import { isPlainObject } from './lib/kit.mjs';
 
 // SPEC §14: the history extraction bound is a 16KiB tail. The ceiling mirrors
 // transcript-tail.mjs's hard cap so one number describes a UKit tail scan.
@@ -62,10 +63,6 @@ const CORRECTION_PATTERN = /\b(?:no[,.!]?\s+that'?s|that'?s not|not what i|wrong
 // User message text is scanned only this far — long pasted diffs/logs in a
 // user entry never extend the classification surface.
 const USER_TEXT_SCAN_CHARS = 4096;
-
-function isPlainObject(value) {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-}
 
 function nonEmptyString(value) {
   return typeof value === 'string' && value.trim() ? value.trim() : null;

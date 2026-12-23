@@ -40,6 +40,7 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
+import { isInsideOrEqual, realPath, resolveReal } from './lib/kit.mjs';
 
 const GIT_TIMEOUT_MS = (() => {
   const raw = Number(process.env.UKIT_CLEANUP_GIT_TIMEOUT_MS);
@@ -130,29 +131,6 @@ if (!receiptPath || !approvalPath) {
 }
 
 // --- path helpers ------------------------------------------------------------
-
-const realPath = (p) => {
-  try { return fs.realpathSync(p); } catch { return path.resolve(p); }
-};
-// Resolve symlinks in the longest existing ancestor, then append the remaining
-// segments (macOS /var → /private/var makes a naive resolve a different string).
-function resolveReal(p) {
-  const abs = path.resolve(p);
-  const root = path.parse(abs).root;
-  const parts = abs.slice(root.length).split(path.sep).filter(Boolean);
-  let cur = root;
-  let i = 0;
-  for (; i < parts.length; i += 1) {
-    const next = path.join(cur, parts[i]);
-    if (fs.existsSync(next)) cur = next; else break;
-  }
-  return path.join(realPath(cur), ...parts.slice(i));
-}
-const isInsideOrEqual = (child, parent) => {
-  const c = resolveReal(child);
-  const p = realPath(parent);
-  return c === p || c.startsWith(p + path.sep);
-};
 
 const sha256File = (p) => crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex');
 

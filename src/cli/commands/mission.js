@@ -149,13 +149,15 @@ async function originResolves(projectRoot, missionId, origin, store, planMod, wb
 const lastLines = (text) => String(text).trim().split('\n').slice(-3).join(' | ');
 // The kept tail must still say what passed and failed when a runner prints notes after its counts.
 const FAILED_LINE = /^\s*(?:FAIL(?:ED)?|not ok|[✖×✗])\s+\S/;
+// Cargo ends with a doc-test line of "0 passed": a line that counted something is the better witness.
 const COUNTS_LINE = /\b\d+ (?:passed|failed)\b|\b(?:passed|failed) \d+/i;
+const COUNTED = /\b[1-9]\d* (?:passed|failed)\b|\b(?:passed|failed) [1-9]\d*/i;
 export function outputTail(text, max = 240) {
   const tail = lastLines(text);
   const kept = tail.slice(-max);
-  if (COUNTS_LINE.test(kept)) return kept;
+  if (COUNTED.test(kept)) return kept;
   const lines = String(text).trim().split('\n');
-  const counts = lines.findLast((l) => COUNTS_LINE.test(l))?.trim().slice(0, 90);
+  const counts = (lines.findLast((l) => COUNTED.test(l)) ?? (COUNTS_LINE.test(kept) ? null : lines.findLast((l) => COUNTS_LINE.test(l))))?.trim().slice(0, 90);
   const failed = lines.find((l) => FAILED_LINE.test(l))?.trim().slice(0, 90); // and which one failed
   const head = [counts, failed].filter(Boolean).join(' | ');
   return head ? `${head} | … ${tail.slice(-(max - head.length - 5))}` : kept;

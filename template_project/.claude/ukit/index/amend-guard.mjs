@@ -23,15 +23,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
-import { fileURLToPath } from 'node:url';
-
-function isDirectRun() {
-  try {
-    return Boolean(process.argv[1]) && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url));
-  } catch {
-    return false;
-  }
-}
+import { isDirectRun } from './lib/kit.mjs';
 
 const GUARDED = new Set(['PLAN.md', 'SPEC.md', 'LEDGER.md', 'INDEX.md', 'NOTES.md', 'SOURCE.md']);
 
@@ -116,6 +108,6 @@ function main() {
   process.exit(0);
 }
 
-if (isDirectRun()) {
+if (isDirectRun(import.meta.url)) {
   main();
 }

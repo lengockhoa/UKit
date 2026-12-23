@@ -501,7 +501,8 @@
     "r507": "test:tests/trace/b48/l4-lean-record.test.js#%s a cache for the step \"%s\" is decided by its measured effect in the real workflow",
     "r508": "test:tests/trace/b48/l4-lean-live.test.js#V5-13:441 V5-15:441 V5-15:423 the packages before and after the change were installed, and real sessions finished their work on the updated project",
     "r509": "test:tests/trace/b48/l4-lean-live.test.js#V5-15:259 the mission bound the real task to its request and to the source it was checked on; the replay has its own source and label",
-    "r510": "test:tests/trace/b48/l4-lean-live.test.js#V5-15:388 a one-word request was finished by a real session with one edit and one look at the result, without a suite, a review or a mission gate"
+    "r510": "test:tests/trace/b48/l4-lean-live.test.js#V5-15:388 a one-word request was finished by a real session with one edit and one look at the result, without a suite, a review or a mission gate",
+    "r511": "test:tests/trace/b48/l1-native-size.test.js#V5-16:018 V5-13:018"
   },
   "requirements": [
     {"id":"001","textSha":"98cfcc0c070ff49d","status":"partial","evidence":["r240"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -521,7 +522,7 @@
     {"id":"015","textSha":"f21196c31e911ad6","status":"done","evidence":["r7","r234","r235"],"gap":""},
     {"id":"016","textSha":"4b5e82fcf3866930","status":"done","evidence":["r8","r236","r235"],"gap":""},
     {"id":"017","textSha":"b86517e6a5950f53","status":"done","evidence":["r9","r10"],"gap":""},
-    {"id":"018","textSha":"26d4556fc32a3986","status":"partial","evidence":["r240","r248","r306"],"gap":"The installed index build takes the native path without regard to project size; it is faster on 5799 files and not on 26 to 1021 short files (v5-b48-l5-native-ab.json). Needs a shipped choice that follows the measurement."},
+    {"id":"018","textSha":"26d4556fc32a3986","status":"done","evidence":["r511","r240","r248","r306"],"gap":""},
     {"id":"019","textSha":"066ef74c67b01356","status":"done","evidence":["r11","r12"],"gap":""},
     {"id":"020","textSha":"f6167ed6ec5596fc","status":"partial","evidence":["r240","r248"],"gap":"Batch 25 kept partial — remaining gap: \"Stop cannot hold for a publish the agent owes: there is no structured, agent-owned publish obligation record (distinguishing mandatory publish from release prep, dry-run, owner-self-publish, cancelled). Prose regex/LLM inference must not gate the shared Stop path (Sol F-77c8c242/F-46f87c11; two re-a\""},
     {"id":"021","textSha":"edd8796dd2d6ccd5","status":"done","evidence":["r474","r470","r240","r345","r346"],"gap":""},

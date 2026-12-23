@@ -91,6 +91,8 @@ import {
   applyFixLoopEscalation,
   isFixLoopEscalationDue,
 } from './fix-loop-escalation.mjs';
+import { buildCompactMachineKey, buildResolveContextRequestKey, buildVerifyContextRequestKey, getDeclaredPackageManager, getRootDir, isPlainObject, isTestLikeFile, stableMachineDigest, unique } from './lib/kit.mjs';
+export { isTestLikeFile, unique };
 
 // TASK-004 (BL-006): the derivation primitives this file used to carry inline now
 // live in route-resolver.mjs — the same module skill-router.sh imports, so both
@@ -197,13 +199,14 @@ If the user says "new task", re-route — do not treat the message as the next s
    Other cause met on the way, behaviour stated by code/tests/docs, local fix →
    fix + report it with its impact (crash, hang, wrong data); crash/hang with
    unstated output → smallest guard, named as an assumption; other product
-   choices or irreversible steps → report with options. No repo-wide scan. After the
-   last edit: the repro, then \`node .claude/ukit/index/test-batches.mjs run --changed\`
-   (picks the affected tests) — an in-scope failure reopens the list;
-   "not verified" on a reachable path = not done. Before
+   choices or irreversible steps → report with options. No repo-wide scan. Before
    replying, do what you'd recommend and can safely do now (fix a test command
    you worked around); leave only owner-only items.
-6. Keep the rejected hypotheses — one line each, why ruled out. When rejections on
+6. After the last edit: the repro, then
+   \`node .claude/ukit/index/test-batches.mjs run --changed\` (picks
+   the affected tests), not the bare runner; a failure in scope reopens the
+   list; "not verified" = not done.
+7. Keep the rejected hypotheses — one line each, why ruled out. When rejections on
    this same defect cross the fix-loop threshold, stop retrying this lane —
    escalate to runtime-forensics (live symptom) or a deeper debug/verify lane.
 Tests: the regression test joins a focused file with budget left (or a new
@@ -1447,7 +1450,7 @@ export function withLedgerFixLoop(signals, ledger) {
 
 async function main() {
   const args = process.argv.slice(2);
-  const rootDir = getRootDir(args);
+  const rootDir = getRootDir(args, readFlagValue);
   const sharedStatePath = path.join(rootDir, '.claude', 'ukit', 'skill-router-state.json');
   const routeCachePath = path.join(rootDir, '.claude', 'ukit', 'route-cache.json');
   const routeAuditPath = path.join(rootDir, '.ukit', 'storage', 'cache', 'route-audit.json');
@@ -5987,11 +5990,6 @@ function buildHelperCommand({ commandNamespace = '.claude', scriptName, intent =
 }
 
 
-export function isTestLikeFile(filePath) {
-  return /\.(test|spec)\.[a-z0-9]+$/i.test(filePath)
-    || /(^|\/)(?:__tests__|tests?|specs?)\//i.test(filePath);
-}
-
 export function summarizeCompactList(values, limit = 2) {
   const normalized = unique(values);
   return {
@@ -6112,15 +6110,6 @@ async function readProjectVerificationFingerprint(rootDir) {
   };
 }
 
-function getDeclaredPackageManager(pkg = null) {
-  const declared = String(pkg?.packageManager ?? '').toLowerCase();
-  if (declared.startsWith('pnpm')) return 'pnpm';
-  if (declared.startsWith('yarn')) return 'yarn';
-  if (declared.startsWith('bun')) return 'bun';
-  if (declared.startsWith('npm')) return 'npm';
-  return null;
-}
-
 function normalizeRelativeFile(rootDir, rawFilePath) {
   if (typeof rawFilePath !== 'string' || !rawFilePath.trim()) return null;
 
@@ -6147,10 +6136,6 @@ export async function pathExists(filePath) {
   }
 }
 
-export function unique(values) {
-  return [...new Set(values.filter(Boolean))];
-}
-
 const DELEGATABLE_IMPLEMENTATION_SKILL_IDS = new Set([
   'delivery',
   'frontend',
@@ -6160,11 +6145,6 @@ const DELEGATABLE_IMPLEMENTATION_SKILL_IDS = new Set([
   'postgres',
   'sql-optimization-patterns',
 ]);
-
-function getRootDir(argv) {
-  const value = readFlagValue(argv, '--root');
-  return value ? path.resolve(value) : process.cwd();
-}
 
 // A valued flag never swallows a following known flag (`--adapter --vision` leaves --vision a flag).
 const ROUTE_TASK_KNOWN_FLAGS = new Set(['--root', '--target', '--target-file', '--type', '--tool-command', '--last-prompt', '--session-id', '--task-instance-id', '--adapter', '--transcript', '--vision', '--decision-shadow']);
@@ -6205,43 +6185,10 @@ function inferAdapterFromInvocation(invocationPath) {
   return 'claude';
 }
 
-function buildResolveContextRequestKey({
-  indexGeneratedAtMs = null,
-  intent = '',
-  targetFile = null,
-  taskType = null,
-} = {}) {
-  return buildCompactMachineKey('resolve-v1', {
-    indexGeneratedAtMs,
-    intent: String(intent || '').trim(),
-    targetFile: String(targetFile || '').trim(),
-    taskType: String(taskType || '').trim(),
-  });
-}
-
 // G22: the owner's autonomy level steers the verification execution policy (conservative keeps the
 // confirm-first ask), so the CLI/Codex route reads it from the merged config like the Claude hook does.
 function resolveAutonomyLevel(config) {
   return String(config?.autonomy?.level || 'balanced').trim();
-}
-
-function buildVerifyContextRequestKey({
-  indexGeneratedAtMs = null,
-  projectFingerprint = '',
-  intent = '',
-  targetFile = null,
-  taskType = null,
-  autonomyLevel = 'balanced',
-} = {}) {
-  return buildCompactMachineKey('verify-v1', {
-    indexGeneratedAtMs,
-    projectFingerprint,
-    intent: String(intent || '').trim(),
-    targetFile: String(targetFile || '').trim(),
-    taskType: String(taskType || '').trim(),
-    // Same key shape as verify-context.mjs: a cached plan never bleeds across autonomy levels.
-    autonomyLevel: String(autonomyLevel || 'balanced').trim(),
-  });
 }
 
 function buildRouteRequestKey({
@@ -6311,17 +6258,6 @@ function buildStructuredRouteFingerprintPayload(route = {}) {
     // same-loop key itself. The fingerprint is a "same-symptom" join key, not
     // a dedupe key — stable request features only.
   };
-}
-
-function buildCompactMachineKey(prefix, payload) {
-  return `${prefix}:${stableMachineDigest(payload)}`;
-}
-
-function stableMachineDigest(payload) {
-  return crypto
-    .createHash('sha256')
-    .update(JSON.stringify(payload))
-    .digest('base64url');
 }
 
 function reuseSharedRouteState({ previousState, requestKey }) {
@@ -7089,10 +7025,6 @@ async function readJson(filePath, fallback = null) {
 const BLOCKED_MERGE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 const PROJECT_MANAGED_USER_KEYS = new Set(['version', 'agent']);
 const warnedManagedUserKeys = new Set();
-
-function isPlainObject(value) {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
 
 // Plain-object recursion; arrays and scalars are replaced wholesale. `override` wins.
 function mergeConfigObjects(base, override) {

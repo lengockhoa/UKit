@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { buildGraph, buildPlan, evidenceDir, evidenceFingerprint, createHasher, sharedInputs, recordEvidence, EVIDENCE_MAX_AGE_MS, integrityOf } from '../../../template_project/.claude/ukit/index/uve.mjs';
 import { makeProject, nativeProvesAll, universeOf } from '../../helpers/uveFixture.mjs';
+import { resolveHostBinary } from '../../native/helpers/hostBinary.js';
 
 const open = []; const undo = [];
 let home;
@@ -102,6 +103,7 @@ describe('fingerprint inputs', () => {
   });
   it('UVE:252 a pass is not reused on another operating system, architecture or native ABI', () => {
     const p = mk(); expect(pass(p).written).toBe(1); expect(plan(p).files[T].status).toBe('cached');
+    setEnv('UKIT_NATIVE_BIN', resolveHostBinary()); // every platform has its own program; here this one answers for all of them
     for (const [k, v] of [['platform', process.platform === 'linux' ? 'darwin' : 'linux'], ['arch', process.arch === 'x64' ? 'arm64' : 'x64'], ['versions', { ...process.versions, modules: '1' }]]) {
       const d = Object.getOwnPropertyDescriptor(process, k);
       Object.defineProperty(process, k, { ...d, value: v });

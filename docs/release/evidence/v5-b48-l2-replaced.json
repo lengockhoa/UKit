@@ -1,0 +1,1465 @@
+{
+ "kind": "uve-replaced",
+ "schema": 1,
+ "v4": "7643fb23c61be8d13a03a165281eae1aa38b0dcd",
+ "command": "node tests/trace/b48/l2-replaced.mjs",
+ "replaced": [
+  {
+   "what": "the verification plan: three hand-written copies became one",
+   "old": [
+    "src/index/verificationPlan.js",
+    "template_project/.claude/ukit/index/verify-context.mjs",
+    "template_project/.claude/ukit/index/route-task.mjs"
+   ],
+   "now": "template_project/.claude/ukit/index/verification-plan.mjs",
+   "removedIn": "17292eb04"
+  },
+  {
+   "what": "the impact of a change on callers and tests",
+   "old": [
+    "src/index/impactContext.js"
+   ],
+   "now": "template_project/.claude/ukit/index/lib/index-core.mjs",
+   "removedIn": "d764e59d7"
+  },
+  {
+   "what": "the verdict of a review",
+   "old": [
+    "src/decision/reviewVerdict.js"
+   ],
+   "now": "template_project/.claude/ukit/index/review-verdict.mjs",
+   "removedIn": "d764e59d7"
+  },
+  {
+   "what": "the verdict of a review panel",
+   "old": [
+    "src/core/reviewPanelAggregate.js"
+   ],
+   "now": "template_project/.claude/ukit/index/review-panel-aggregate.mjs",
+   "removedIn": "1a8d118c1"
+  },
+  {
+   "what": "the time budget of a task",
+   "old": [
+    "src/core/taskBudgetValidator.js"
+   ],
+   "now": "template_project/.claude/ukit/index/task-budget-validator.mjs",
+   "removedIn": "1a8d118c1"
+  },
+  {
+   "what": "the check of a task document",
+   "old": [
+    "src/core/handoffDocValidator.js"
+   ],
+   "now": "template_project/.claude/ukit/index/handoff-doc-validator.mjs",
+   "removedIn": "1a8d118c1"
+  },
+  {
+   "what": "the review decision policy",
+   "old": [
+    "src/index/reviewPolicy.js"
+   ],
+   "now": "template_project/.claude/ukit/index/review-policy.mjs",
+   "removedIn": "d764e59d7"
+  },
+  {
+   "what": "what to check for a kind of artifact",
+   "old": [
+    "src/index/verificationMap.js"
+   ],
+   "now": "template_project/.claude/ukit/index/verification-map.mjs",
+   "removedIn": "this record"
+  },
+  {
+   "what": "the triage of a bug report",
+   "old": [
+    "src/bug/triageBug.js"
+   ],
+   "now": "template_project/.claude/ukit/index/lib/index-core.mjs",
+   "removedIn": "this record"
+  },
+  {
+   "what": "a second worker path of the test engine, compared in docs/release/evidence/v5-b48-l2-worker-parity.json",
+   "old": [
+    "template_project/.claude/ukit/index/uve-worker-protocol.mjs"
+   ],
+   "now": "template_project/.claude/ukit/index/test-batches.mjs",
+   "removedIn": "ce7ea0717"
+  }
+ ],
+ "changed": {
+  "plan: risky work without a test / module / policy": "Since 5.0.3 the default autonomy runs a broad verification itself instead of asking first; the level `conservative` still asks. The commands and the fallback are the same.",
+  "plan: risky work without a test / verify-context / policy": "Since 5.0.3 the default autonomy runs a broad verification itself instead of asking first; the level `conservative` still asks. The commands and the fallback are the same.",
+  "plan: risky work without a test / route-task / policy": "Since 5.0.3 the default autonomy runs a broad verification itself instead of asking first; the level `conservative` still asks. The commands and the fallback are the same."
+ },
+ "paths": {
+  "scripts/bug/triage.mjs": "command line of the one triage",
+  "scripts/dev/benchmark-verification-currency.mjs": "maintainer benchmark, not an engine",
+  "scripts/release/heavy-first.mjs": "order of the release steps, no test selection",
+  "scripts/release/release-steps.mjs": "list of the release steps, no test selection",
+  "scripts/release/run-core-batch.mjs": "the full suite of a release, never a selection",
+  "scripts/release/verify-release.mjs": "the release check of this repository; not in the package",
+  "scripts/test/run-handoff-isolated.mjs": "wrapper that gives one test file a private home",
+  "src/bug/triageBug.js": "the usage line of `ukit index triage` over the shipped triage",
+  "src/core/agentRuntime/completionGate.js": "removed: only its own test used it (8ed252eae)",
+  "src/core/handoffDocValidator.js": "removed: replaced (1a8d118c1)",
+  "src/core/reviewPanelAggregate.js": "removed: replaced (1a8d118c1)",
+  "src/core/taskBudgetValidator.js": "removed: replaced (1a8d118c1)",
+  "src/core/taskProgressGuard.js": "removed: only tests used it (d764e59d7)",
+  "src/decision/reviewVerdict.js": "removed: replaced (d764e59d7)",
+  "src/index/impactContext.js": "removed: replaced (d764e59d7)",
+  "src/index/reviewPolicy.js": "removed: replaced (d764e59d7)",
+  "src/index/crossCheckMatrix.js": "re-export of the shipped module, for callers inside the package",
+  "src/index/verificationMap.js": "re-export of the shipped module, for callers inside the package",
+  "src/index/verificationPlan.js": "re-export of the shipped module, for callers inside the package",
+  "template_project/.claude/hooks/completion-gate.sh": "hook at the end of a turn: reports, selects nothing",
+  "template_project/.claude/hooks/post-edit-verify.sh": "starts post-edit-verify.mjs",
+  "template_project/.claude/hooks/stale-spec-guard.mjs": "guard for edits that rest on an old text",
+  "template_project/.claude/hooks/verification-guard.mjs": "hook around verification-guard-core.mjs",
+  "template_project/.claude/ukit/runtime/verification-guard-core.mjs": "advice on the order of verification commands, selects nothing",
+  "template_project/.claude/ukit/index/ci-check.mjs": "starts the remote workflow by hand, selects nothing",
+  "template_project/.claude/ukit/index/cross-check-matrix.mjs": "who reviews what; shipped, answers a different question than which tests to run",
+  "template_project/.claude/ukit/index/handoff-doc-validator.mjs": "shipped, answers a different question than which tests to run",
+  "template_project/.claude/ukit/index/impact-context.mjs": "prints the impact of the one resolver in index-core",
+  "template_project/.claude/ukit/index/post-edit-verify.mjs": "measures an edit against its backup, selects no test",
+  "template_project/.claude/ukit/index/review-panel-aggregate.mjs": "shipped, answers a different question than which tests to run",
+  "template_project/.claude/ukit/index/review-policy.mjs": "shipped, answers a different question than which tests to run",
+  "template_project/.claude/ukit/index/review-verdict.mjs": "shipped, answers a different question than which tests to run",
+  "template_project/.claude/ukit/index/stale-spec-check.mjs": "guard for edits that rest on an old text",
+  "template_project/.claude/ukit/index/task-budget-validator.mjs": "shipped, answers a different question than which tests to run",
+  "template_project/.claude/ukit/index/test-batches-adapters.mjs": "the canonical engine: one adapter per framework",
+  "template_project/.claude/ukit/index/test-batches.mjs": "the canonical engine",
+  "template_project/.claude/ukit/index/triage.mjs": "command line of the one triage",
+  "template_project/.claude/ukit/index/verification-map.mjs": "what to check for a kind of artifact",
+  "template_project/.claude/ukit/index/verify-context.mjs": "command line of the one verification plan"
+ },
+ "v4Paths": [
+  "scripts/bug/triage.mjs",
+  "scripts/dev/benchmark-verification-currency.mjs",
+  "scripts/release/heavy-first.mjs",
+  "scripts/release/release-steps.mjs",
+  "scripts/release/run-core-batch.mjs",
+  "scripts/release/verify-release.mjs",
+  "scripts/test/run-handoff-isolated.mjs",
+  "src/bug/triageBug.js",
+  "src/core/agentRuntime/completionGate.js",
+  "src/core/handoffDocValidator.js",
+  "src/core/reviewPanelAggregate.js",
+  "src/core/taskBudgetValidator.js",
+  "src/core/taskProgressGuard.js",
+  "src/decision/reviewVerdict.js",
+  "src/index/crossCheckMatrix.js",
+  "src/index/impactContext.js",
+  "src/index/reviewPolicy.js",
+  "src/index/verificationMap.js",
+  "src/index/verificationPlan.js",
+  "template_project/.claude/hooks/completion-gate.sh",
+  "template_project/.claude/hooks/post-edit-verify.sh",
+  "template_project/.claude/hooks/stale-spec-guard.mjs",
+  "template_project/.claude/hooks/verification-guard.mjs",
+  "template_project/.claude/ukit/index/ci-check.mjs",
+  "template_project/.claude/ukit/index/cross-check-matrix.mjs",
+  "template_project/.claude/ukit/index/handoff-doc-validator.mjs",
+  "template_project/.claude/ukit/index/impact-context.mjs",
+  "template_project/.claude/ukit/index/post-edit-verify.mjs",
+  "template_project/.claude/ukit/index/review-panel-aggregate.mjs",
+  "template_project/.claude/ukit/index/review-policy.mjs",
+  "template_project/.claude/ukit/index/review-verdict.mjs",
+  "template_project/.claude/ukit/index/stale-spec-check.mjs",
+  "template_project/.claude/ukit/index/task-budget-validator.mjs",
+  "template_project/.claude/ukit/index/test-batches-adapters.mjs",
+  "template_project/.claude/ukit/index/test-batches.mjs",
+  "template_project/.claude/ukit/index/triage.mjs",
+  "template_project/.claude/ukit/index/verification-map.mjs",
+  "template_project/.claude/ukit/index/verify-context.mjs",
+  "template_project/.claude/ukit/runtime/verification-guard-core.mjs"
+ ],
+ "old": {
+  "plan: a source file with its own test": {
+   "module": {
+    "mode": "targeted-tests-first",
+    "commands": [
+     "yarn test tests/a.test.js"
+    ],
+    "fallback": [
+     "yarn lint",
+     "yarn typecheck"
+    ],
+    "verdict": {
+     "yarn test tests/a.test.js": "test-verified",
+     "yarn lint": "check-only",
+     "yarn typecheck": "check-only"
+    },
+    "policy": "auto-run-targeted"
+   },
+   "verify-context": {
+    "mode": "targeted-tests-first",
+    "commands": "yarn test tests/a.test.js",
+    "fallback": "yarn lint, yarn typecheck",
+    "policy": "auto-run-targeted"
+   },
+   "route-task": {
+    "tests": "tests/a.test.js",
+    "policy": "auto-run-targeted"
+   }
+  },
+  "plan: a test file itself": {
+   "module": {
+    "mode": "targeted-tests-first",
+    "commands": [
+     "pnpm test tests/a.test.js"
+    ],
+    "fallback": [],
+    "verdict": {
+     "pnpm test tests/a.test.js": "test-verified"
+    },
+    "policy": "auto-run-targeted"
+   },
+   "verify-context": {
+    "mode": "targeted-tests-first",
+    "commands": "pnpm test tests/a.test.js",
+    "fallback": "none",
+    "policy": "auto-run-targeted"
+   },
+   "route-task": {
+    "tests": "tests/a.test.js",
+    "policy": "auto-run-targeted"
+   }
+  },
+  "plan: a project without scripts": {
+   "module": {
+    "mode": "targeted-tests-first",
+    "commands": [],
+    "fallback": [],
+    "verdict": {},
+    "policy": "recommend-only"
+   },
+   "verify-context": {
+    "mode": "targeted-tests-first",
+    "commands": "none",
+    "fallback": "none",
+    "policy": "recommend-only"
+   },
+   "route-task": {
+    "tests": "tests/a.test.js",
+    "policy": "recommend-only"
+   }
+  },
+  "plan: documentation only": {
+   "module": {
+    "mode": "docs-only",
+    "commands": [],
+    "fallback": [
+     "npm run lint"
+    ],
+    "verdict": {
+     "npm run lint": "check-only"
+    },
+    "policy": "docs-light"
+   },
+   "verify-context": {
+    "mode": "docs-only",
+    "commands": "none",
+    "fallback": "npm run lint",
+    "policy": "docs-light"
+   },
+   "route-task": {
+    "tests": null,
+    "policy": "docs-light"
+   }
+  },
+  "plan: only a linter": {
+   "module": {
+    "mode": "minimal",
+    "commands": [],
+    "fallback": [
+     "npm run lint"
+    ],
+    "verdict": {
+     "npm run lint": "check-only"
+    },
+    "policy": "recommend-only"
+   },
+   "verify-context": {
+    "mode": "minimal",
+    "commands": "none",
+    "fallback": "npm run lint",
+    "policy": "recommend-only"
+   },
+   "route-task": {
+    "tests": null,
+    "policy": "recommend-only"
+   }
+  },
+  "plan: risky work without a test": {
+   "module": {
+    "mode": "broader-verification",
+    "commands": [
+     "npm test"
+    ],
+    "fallback": [],
+    "verdict": {
+     "npm test": "test-verified"
+    },
+    "policy": "confirm-then-broad"
+   },
+   "verify-context": {
+    "mode": "broader-verification",
+    "commands": "npm test",
+    "fallback": "none",
+    "policy": "confirm-then-broad"
+   },
+   "route-task": {
+    "tests": null,
+    "policy": "confirm-then-broad"
+   }
+  },
+  "impact: one symbol": {
+   "importers": [
+    "src/b.js",
+    "tests/a.test.js"
+   ],
+   "callers": [],
+   "callees": [
+    "num"
+   ],
+   "tests": [
+    "tests/a.test.js"
+   ],
+   "recommended": [
+    "tests/a.test.js"
+   ],
+   "summary": "Impact checked:\n- Changed: src/a.js\n- Symbols: add\n- Callees: num\n- Importers: src/b.js, tests/a.test.js\n- Related tests: tests/a.test.js\n- Recommended tests: tests/a.test.js"
+  },
+  "impact: a whole file": {
+   "importers": [
+    "src/b.js",
+    "tests/a.test.js"
+   ],
+   "callers": [],
+   "callees": [
+    "num",
+    "Number"
+   ],
+   "tests": [
+    "tests/a.test.js"
+   ],
+   "recommended": [
+    "tests/a.test.js"
+   ],
+   "summary": "Impact checked:\n- Changed: src/a.js\n- Callees: num, Number\n- Importers: src/b.js, tests/a.test.js\n- Related tests: tests/a.test.js\n- Recommended tests: tests/a.test.js"
+  },
+  "impact: a file nobody uses": {
+   "importers": [],
+   "callers": [],
+   "callees": [],
+   "tests": [],
+   "recommended": [],
+   "summary": "Impact checked:\n- Changed: src/lone.js"
+  },
+  "recipe: what to check": {
+   "cli": {
+    "playbookId": "small-feature",
+    "artifactClass": "cli",
+    "name": "cli",
+    "check": "run it",
+    "harness": {
+     "packageScript": "test:cli"
+    },
+    "fallback": "by hand",
+    "evidenceRequired": [
+     "io-case"
+    ],
+    "playbook": {
+     "launch": "l",
+     "doctor": "d",
+     "drive": "r",
+     "expected": "e",
+     "evidence": [
+      "x"
+     ],
+     "cleanup": "c"
+    }
+   },
+   "inherited name": {
+    "playbookId": null,
+    "artifactClass": "cli",
+    "name": "cli",
+    "check": "run it",
+    "harness": {
+     "packageScript": "test:cli"
+    },
+    "fallback": "by hand",
+    "evidenceRequired": [
+     "io-case"
+    ],
+    "playbook": null
+   },
+   "kinds": [
+    "ui",
+    "cli",
+    "docs",
+    "config",
+    null
+   ],
+   "doctor": {
+    "checked": 1,
+    "missing": [
+     {
+      "artifactClass": "cli",
+      "script": "test:cli",
+      "check": "run it",
+      "fallback": "by hand"
+     }
+    ],
+    "mapAbsent": false
+   },
+   "broken": {
+    "ok": false,
+    "reason": "unsupported-version"
+   }
+  },
+  "triage: add returns NaN": {
+   "signature": "add returns NaN",
+   "lane": "deep",
+   "confidence": 0.15,
+   "suspectFiles": [
+    "src/a.js",
+    "src/b.js"
+   ],
+   "analogFiles": [],
+   "reasons": [
+    "symbol_token:add:add"
+   ],
+   "recommendedTestCommand": "yarn test tests/a.test.js",
+   "suggestedLoop": [
+    "Reproduce exactly once with the failing command",
+    "Open only top 1-3 suspect files from index output",
+    "If analogs found, open 1 analog file for pattern reference",
+    "Run one 15-minute loop: hypothesis -> patch -> targeted test",
+    "If two loops fail, switch to deep debugging lane"
+   ]
+  },
+  "triage: flaky timeout in total": {
+   "signature": "flaky timeout in total",
+   "lane": "deep",
+   "confidence": 0.15,
+   "suspectFiles": [
+    "src/b.js",
+    "src/a.js"
+   ],
+   "analogFiles": [],
+   "reasons": [
+    "symbol_token:total:total"
+   ],
+   "recommendedTestCommand": "yarn test tests/a.test.js",
+   "suggestedLoop": [
+    "Reproduce exactly once with the failing command",
+    "Open only top 1-3 suspect files from index output",
+    "If analogs found, open 1 analog file for pattern reference",
+    "Run one 15-minute loop: hypothesis -> patch -> targeted test",
+    "If two loops fail, switch to deep debugging lane"
+   ]
+  },
+  "triage: nothing like this": {
+   "signature": "nothing like this",
+   "lane": "deep",
+   "confidence": 0,
+   "suspectFiles": [],
+   "analogFiles": [],
+   "reasons": [],
+   "recommendedTestCommand": "yarn test <target-test-file>",
+   "suggestedLoop": [
+    "Reproduce exactly once with the failing command",
+    "Open only top 1-3 suspect files from index output",
+    "If analogs found, open 1 analog file for pattern reference",
+    "Run one 15-minute loop: hypothesis -> patch -> targeted test",
+    "If two loops fail, switch to deep debugging lane"
+   ]
+  },
+  "review: verdict and buckets": {
+   "all": "CHANGES-REQUESTED",
+   "none": "APPROVED",
+   "minor": "APPROVED",
+   "buckets": [
+    "Act on",
+    "Noted",
+    "Act on"
+   ],
+   "questions": {
+    "questions": [
+     {
+      "decisionKey": "review.verdict.v1",
+      "schemaVersion": 1,
+      "family": "review",
+      "owner": "handoffReview",
+      "kind": "choice",
+      "instruction": "Pick the bounded review verdict for this finding set. APPROVED = clean; APPROVED-WITH-MINOR = ship with nits logged; CHANGES-REQUESTED = must fix before merge; CRITICAL = unsafe to ship.",
+      "candidates": [
+       "APPROVED",
+       "APPROVED-WITH-MINOR",
+       "CHANGES-REQUESTED",
+       "CRITICAL"
+      ],
+      "hardConstraintRefs": [
+       "verdict-vocabulary"
+      ]
+     },
+     {
+      "decisionKey": "review.finding-bucket.v1#f1",
+      "schemaVersion": 1,
+      "family": "review",
+      "owner": "handoffReview",
+      "kind": "choice",
+      "instruction": "Triage this review finding by what it claims, not by its severity tag. \"Act on\" = a real defect, security or correctness risk that must be fixed; \"Consider\" = an optional improvement or refactor suggestion; \"Noted\" = cosmetic or wording only (typo, formatting, style), no behaviour impact; \"Dismissed\" = the claim is wrong or already handled. Finding f1 [critical] a.js:3: the total is wrong for negative numbers",
+      "candidates": [
+       "Act on",
+       "Consider",
+       "Noted",
+       "Dismissed"
+      ],
+      "hardConstraintRefs": [
+       "bucket-vocabulary"
+      ]
+     },
+     {
+      "decisionKey": "review.finding-bucket.v1#f2",
+      "schemaVersion": 1,
+      "family": "review",
+      "owner": "handoffReview",
+      "kind": "choice",
+      "instruction": "Triage this review finding by what it claims, not by its severity tag. \"Act on\" = a real defect, security or correctness risk that must be fixed; \"Consider\" = an optional improvement or refactor suggestion; \"Noted\" = cosmetic or wording only (typo, formatting, style), no behaviour impact; \"Dismissed\" = the claim is wrong or already handled. Finding f2 [minor] a.js:9: typo in a comment",
+      "candidates": [
+       "Act on",
+       "Consider",
+       "Noted",
+       "Dismissed"
+      ],
+      "hardConstraintRefs": [
+       "bucket-vocabulary"
+      ]
+     },
+     {
+      "decisionKey": "review.finding-bucket.v1#f3",
+      "schemaVersion": 1,
+      "family": "review",
+      "owner": "handoffReview",
+      "kind": "choice",
+      "instruction": "Triage this review finding by what it claims, not by its severity tag. \"Act on\" = a real defect, security or correctness risk that must be fixed; \"Consider\" = an optional improvement or refactor suggestion; \"Noted\" = cosmetic or wording only (typo, formatting, style), no behaviour impact; \"Dismissed\" = the claim is wrong or already handled. Finding f3 [important] login.js:1: no limit on login attempts",
+      "candidates": [
+       "Act on",
+       "Consider",
+       "Noted",
+       "Dismissed"
+      ],
+      "hardConstraintRefs": [
+       "bucket-vocabulary"
+      ]
+     }
+    ],
+    "statePacket": {
+     "kind": "review-verdict",
+     "mode": "solo",
+     "findingCount": 3,
+     "severityCounts": {
+      "critical": 1,
+      "important": 1,
+      "minor": 1,
+      "unknown": 0
+     },
+     "findings": [
+      {
+       "id": "f1",
+       "severity": "critical",
+       "location": "a.js:3",
+       "claim": "the total is wrong for negative numbers"
+      },
+      {
+       "id": "f2",
+       "severity": "minor",
+       "location": "a.js:9",
+       "claim": "typo in a comment"
+      },
+      {
+       "id": "f3",
+       "severity": "important",
+       "location": "login.js:1",
+       "claim": "no limit on login attempts"
+      }
+     ]
+    },
+    "batch": {
+     "batchVersion": 1,
+     "batchId": "rv-0a0f028f",
+     "boundary": "review-verdict",
+     "questions": [
+      {
+       "decisionKey": "review.verdict.v1",
+       "schemaVersion": 1,
+       "family": "review",
+       "owner": "handoffReview",
+       "kind": "choice",
+       "instruction": "Pick the bounded review verdict for this finding set. APPROVED = clean; APPROVED-WITH-MINOR = ship with nits logged; CHANGES-REQUESTED = must fix before merge; CRITICAL = unsafe to ship.",
+       "candidates": [
+        "APPROVED",
+        "APPROVED-WITH-MINOR",
+        "CHANGES-REQUESTED",
+        "CRITICAL"
+       ],
+       "hardConstraintRefs": [
+        "verdict-vocabulary"
+       ]
+      },
+      {
+       "decisionKey": "review.finding-bucket.v1#f1",
+       "schemaVersion": 1,
+       "family": "review",
+       "owner": "handoffReview",
+       "kind": "choice",
+       "instruction": "Triage this review finding by what it claims, not by its severity tag. \"Act on\" = a real defect, security or correctness risk that must be fixed; \"Consider\" = an optional improvement or refactor suggestion; \"Noted\" = cosmetic or wording only (typo, formatting, style), no behaviour impact; \"Dismissed\" = the claim is wrong or already handled. Finding f1 [critical] a.js:3: the total is wrong for negative numbers",
+       "candidates": [
+        "Act on",
+        "Consider",
+        "Noted",
+        "Dismissed"
+       ],
+       "hardConstraintRefs": [
+        "bucket-vocabulary"
+       ]
+      },
+      {
+       "decisionKey": "review.finding-bucket.v1#f2",
+       "schemaVersion": 1,
+       "family": "review",
+       "owner": "handoffReview",
+       "kind": "choice",
+       "instruction": "Triage this review finding by what it claims, not by its severity tag. \"Act on\" = a real defect, security or correctness risk that must be fixed; \"Consider\" = an optional improvement or refactor suggestion; \"Noted\" = cosmetic or wording only (typo, formatting, style), no behaviour impact; \"Dismissed\" = the claim is wrong or already handled. Finding f2 [minor] a.js:9: typo in a comment",
+       "candidates": [
+        "Act on",
+        "Consider",
+        "Noted",
+        "Dismissed"
+       ],
+       "hardConstraintRefs": [
+        "bucket-vocabulary"
+       ]
+      },
+      {
+       "decisionKey": "review.finding-bucket.v1#f3",
+       "schemaVersion": 1,
+       "family": "review",
+       "owner": "handoffReview",
+       "kind": "choice",
+       "instruction": "Triage this review finding by what it claims, not by its severity tag. \"Act on\" = a real defect, security or correctness risk that must be fixed; \"Consider\" = an optional improvement or refactor suggestion; \"Noted\" = cosmetic or wording only (typo, formatting, style), no behaviour impact; \"Dismissed\" = the claim is wrong or already handled. Finding f3 [important] login.js:1: no limit on login attempts",
+       "candidates": [
+        "Act on",
+        "Consider",
+        "Noted",
+        "Dismissed"
+       ],
+       "hardConstraintRefs": [
+        "bucket-vocabulary"
+       ]
+      }
+     ],
+     "statePacket": {
+      "kind": "review-verdict",
+      "mode": "solo",
+      "findingCount": 3,
+      "severityCounts": {
+       "critical": 1,
+       "important": 1,
+       "minor": 1,
+       "unknown": 0
+      },
+      "findings": [
+       {
+        "id": "f1",
+        "severity": "critical",
+        "location": "a.js:3",
+        "claim": "the total is wrong for negative numbers"
+       },
+       {
+        "id": "f2",
+        "severity": "minor",
+        "location": "a.js:9",
+        "claim": "typo in a comment"
+       },
+       {
+        "id": "f3",
+        "severity": "important",
+        "location": "login.js:1",
+        "claim": "no limit on login attempts"
+       }
+      ]
+     }
+    },
+    "findings": [
+     {
+      "id": "f1",
+      "severity": "critical",
+      "location": "a.js:3",
+      "claim": "the total is wrong for negative numbers"
+     },
+     {
+      "id": "f2",
+      "severity": "minor",
+      "location": "a.js:9",
+      "claim": "typo in a comment"
+     },
+     {
+      "id": "f3",
+      "severity": "important",
+      "location": "login.js:1",
+      "claim": "no limit on login attempts"
+     }
+    ],
+    "fullFindings": [
+     {
+      "id": "f1",
+      "severity": "critical",
+      "location": "a.js:3",
+      "claim": "the total is wrong for negative numbers"
+     },
+     {
+      "id": "f2",
+      "severity": "minor",
+      "location": "a.js:9",
+      "claim": "typo in a comment"
+     },
+     {
+      "id": "f3",
+      "severity": "important",
+      "location": "login.js:1",
+      "claim": "no limit on login attempts"
+     }
+    ],
+    "truncated": false,
+    "skippedFindingIds": [],
+    "verdictDecisionKey": "review.verdict.v1"
+   }
+  },
+  "review: panel": {
+   "split": {
+    "agreementMap": [
+     {
+      "finding": "auth bypass in src/session.js",
+      "members": [
+       "code"
+      ]
+     }
+    ],
+    "verdict": "changes_requested",
+    "highSignal": [
+     {
+      "finding": "auth bypass in src/session.js",
+      "members": [
+       "code"
+      ]
+     }
+    ],
+    "unparsed": []
+   },
+   "agreed": {
+    "agreementMap": [],
+    "verdict": "approved_minor",
+    "highSignal": [],
+    "unparsed": []
+   },
+   "empty": {
+    "agreementMap": [],
+    "verdict": "changes_requested",
+    "highSignal": [],
+    "unparsed": []
+   }
+  },
+  "task: budget": {
+   "minutes": 5,
+   "good": {
+    "verdict": "ok",
+    "reasons": []
+   },
+   "empty": {
+    "verdict": "needs_breakdown",
+    "reasons": [
+     {
+      "criterion": "missing-field",
+      "detail": "required section `## Goal` is missing or empty"
+     },
+     {
+      "criterion": "missing-field",
+      "detail": "required section `## Test Cases` is missing or empty"
+     },
+     {
+      "criterion": "missing-field",
+      "detail": "required section `## Verification Commands` is missing or empty"
+     }
+    ]
+   }
+  },
+  "task: document": {
+   "good": {
+    "ok": true,
+    "failures": []
+   },
+   "empty": {
+    "ok": false,
+    "failures": [
+     "missing required section \"## Goal\"",
+     "missing required section \"## Target Files\"",
+     "missing required section \"## Test Cases\"",
+     "missing required section \"## Test Files\"",
+     "missing required section \"## Verification Commands\"",
+     "missing required section \"## Acceptance Criteria\"",
+     "missing required section \"## Dependencies\"",
+     "missing required section \"## Interfaces\"",
+     "missing required field \"Status:\""
+    ]
+   }
+  }
+ },
+ "now": {
+  "plan: a source file with its own test": {
+   "module": {
+    "mode": "targeted-tests-first",
+    "commands": [
+     "yarn test tests/a.test.js"
+    ],
+    "fallback": [
+     "yarn lint",
+     "yarn typecheck"
+    ],
+    "verdict": {
+     "yarn test tests/a.test.js": "test-verified",
+     "yarn lint": "check-only",
+     "yarn typecheck": "check-only"
+    },
+    "policy": "auto-run-targeted"
+   },
+   "verify-context": {
+    "mode": "targeted-tests-first",
+    "commands": "yarn test tests/a.test.js",
+    "fallback": "yarn lint, yarn typecheck",
+    "policy": "auto-run-targeted"
+   },
+   "route-task": {
+    "tests": "tests/a.test.js",
+    "policy": "auto-run-targeted"
+   }
+  },
+  "plan: a test file itself": {
+   "module": {
+    "mode": "targeted-tests-first",
+    "commands": [
+     "pnpm test tests/a.test.js"
+    ],
+    "fallback": [],
+    "verdict": {
+     "pnpm test tests/a.test.js": "test-verified"
+    },
+    "policy": "auto-run-targeted"
+   },
+   "verify-context": {
+    "mode": "targeted-tests-first",
+    "commands": "pnpm test tests/a.test.js",
+    "fallback": "none",
+    "policy": "auto-run-targeted"
+   },
+   "route-task": {
+    "tests": "tests/a.test.js",
+    "policy": "auto-run-targeted"
+   }
+  },
+  "plan: a project without scripts": {
+   "module": {
+    "mode": "targeted-tests-first",
+    "commands": [],
+    "fallback": [],
+    "verdict": {},
+    "policy": "recommend-only"
+   },
+   "verify-context": {
+    "mode": "targeted-tests-first",
+    "commands": "none",
+    "fallback": "none",
+    "policy": "recommend-only"
+   },
+   "route-task": {
+    "tests": "tests/a.test.js",
+    "policy": "recommend-only"
+   }
+  },
+  "plan: documentation only": {
+   "module": {
+    "mode": "docs-only",
+    "commands": [],
+    "fallback": [
+     "npm run lint"
+    ],
+    "verdict": {
+     "npm run lint": "check-only"
+    },
+    "policy": "docs-light"
+   },
+   "verify-context": {
+    "mode": "docs-only",
+    "commands": "none",
+    "fallback": "npm run lint",
+    "policy": "docs-light"
+   },
+   "route-task": {
+    "tests": null,
+    "policy": "docs-light"
+   }
+  },
+  "plan: only a linter": {
+   "module": {
+    "mode": "minimal",
+    "commands": [],
+    "fallback": [
+     "npm run lint"
+    ],
+    "verdict": {
+     "npm run lint": "check-only"
+    },
+    "policy": "recommend-only"
+   },
+   "verify-context": {
+    "mode": "minimal",
+    "commands": "none",
+    "fallback": "npm run lint",
+    "policy": "recommend-only"
+   },
+   "route-task": {
+    "tests": null,
+    "policy": "recommend-only"
+   }
+  },
+  "plan: risky work without a test": {
+   "module": {
+    "mode": "broader-verification",
+    "commands": [
+     "npm test"
+    ],
+    "fallback": [],
+    "verdict": {
+     "npm test": "test-verified"
+    },
+    "policy": "auto-run-primary"
+   },
+   "verify-context": {
+    "mode": "broader-verification",
+    "commands": "npm test",
+    "fallback": "none",
+    "policy": "auto-run-primary"
+   },
+   "route-task": {
+    "tests": null,
+    "policy": "auto-run-primary"
+   }
+  },
+  "impact: one symbol": {
+   "importers": [
+    "src/b.js",
+    "tests/a.test.js"
+   ],
+   "callers": [],
+   "callees": [
+    "num"
+   ],
+   "tests": [
+    "tests/a.test.js"
+   ],
+   "recommended": [
+    "tests/a.test.js"
+   ],
+   "summary": "Impact checked:\n- Changed: src/a.js\n- Symbols: add\n- Callees: num\n- Importers: src/b.js, tests/a.test.js\n- Related tests: tests/a.test.js\n- Recommended tests: tests/a.test.js"
+  },
+  "impact: a whole file": {
+   "importers": [
+    "src/b.js",
+    "tests/a.test.js"
+   ],
+   "callers": [],
+   "callees": [
+    "num",
+    "Number"
+   ],
+   "tests": [
+    "tests/a.test.js"
+   ],
+   "recommended": [
+    "tests/a.test.js"
+   ],
+   "summary": "Impact checked:\n- Changed: src/a.js\n- Callees: num, Number\n- Importers: src/b.js, tests/a.test.js\n- Related tests: tests/a.test.js\n- Recommended tests: tests/a.test.js"
+  },
+  "impact: a file nobody uses": {
+   "importers": [],
+   "callers": [],
+   "callees": [],
+   "tests": [],
+   "recommended": [],
+   "summary": "Impact checked:\n- Changed: src/lone.js"
+  },
+  "recipe: what to check": {
+   "cli": {
+    "playbookId": "small-feature",
+    "artifactClass": "cli",
+    "name": "cli",
+    "check": "run it",
+    "harness": {
+     "packageScript": "test:cli"
+    },
+    "fallback": "by hand",
+    "evidenceRequired": [
+     "io-case"
+    ],
+    "playbook": {
+     "launch": "l",
+     "doctor": "d",
+     "drive": "r",
+     "expected": "e",
+     "evidence": [
+      "x"
+     ],
+     "cleanup": "c"
+    }
+   },
+   "inherited name": {
+    "playbookId": null,
+    "artifactClass": "cli",
+    "name": "cli",
+    "check": "run it",
+    "harness": {
+     "packageScript": "test:cli"
+    },
+    "fallback": "by hand",
+    "evidenceRequired": [
+     "io-case"
+    ],
+    "playbook": null
+   },
+   "kinds": [
+    "ui",
+    "cli",
+    "docs",
+    "config",
+    null
+   ],
+   "doctor": {
+    "checked": 1,
+    "missing": [
+     {
+      "artifactClass": "cli",
+      "script": "test:cli",
+      "check": "run it",
+      "fallback": "by hand"
+     }
+    ],
+    "mapAbsent": false
+   },
+   "broken": {
+    "ok": false,
+    "reason": "unsupported-version"
+   }
+  },
+  "triage: add returns NaN": {
+   "signature": "add returns NaN",
+   "lane": "deep",
+   "confidence": 0.15,
+   "suspectFiles": [
+    "src/a.js",
+    "src/b.js"
+   ],
+   "analogFiles": [],
+   "reasons": [
+    "symbol_token:add:add"
+   ],
+   "recommendedTestCommand": "yarn test tests/a.test.js",
+   "suggestedLoop": [
+    "Reproduce exactly once with the failing command",
+    "Open only top 1-3 suspect files from index output",
+    "If analogs found, open 1 analog file for pattern reference",
+    "Run one 15-minute loop: hypothesis -> patch -> targeted test",
+    "If two loops fail, switch to deep debugging lane"
+   ]
+  },
+  "triage: flaky timeout in total": {
+   "signature": "flaky timeout in total",
+   "lane": "deep",
+   "confidence": 0.15,
+   "suspectFiles": [
+    "src/b.js",
+    "src/a.js"
+   ],
+   "analogFiles": [],
+   "reasons": [
+    "symbol_token:total:total"
+   ],
+   "recommendedTestCommand": "yarn test tests/a.test.js",
+   "suggestedLoop": [
+    "Reproduce exactly once with the failing command",
+    "Open only top 1-3 suspect files from index output",
+    "If analogs found, open 1 analog file for pattern reference",
+    "Run one 15-minute loop: hypothesis -> patch -> targeted test",
+    "If two loops fail, switch to deep debugging lane"
+   ]
+  },
+  "triage: nothing like this": {
+   "signature": "nothing like this",
+   "lane": "deep",
+   "confidence": 0,
+   "suspectFiles": [],
+   "analogFiles": [],
+   "reasons": [],
+   "recommendedTestCommand": "yarn test <target-test-file>",
+   "suggestedLoop": [
+    "Reproduce exactly once with the failing command",
+    "Open only top 1-3 suspect files from index output",
+    "If analogs found, open 1 analog file for pattern reference",
+    "Run one 15-minute loop: hypothesis -> patch -> targeted test",
+    "If two loops fail, switch to deep debugging lane"
+   ]
+  },
+  "review: verdict and buckets": {
+   "all": "CHANGES-REQUESTED",
+   "none": "APPROVED",
+   "minor": "APPROVED",
+   "buckets": [
+    "Act on",
+    "Noted",
+    "Act on"
+   ],
+   "questions": {
+    "questions": [
+     {
+      "decisionKey": "review.verdict.v1",
+      "schemaVersion": 1,
+      "family": "review",
+      "owner": "handoffReview",
+      "kind": "choice",
+      "instruction": "Pick the bounded review verdict for this finding set. APPROVED = clean; APPROVED-WITH-MINOR = ship with nits logged; CHANGES-REQUESTED = must fix before merge; CRITICAL = unsafe to ship.",
+      "candidates": [
+       "APPROVED",
+       "APPROVED-WITH-MINOR",
+       "CHANGES-REQUESTED",
+       "CRITICAL"
+      ],
+      "hardConstraintRefs": [
+       "verdict-vocabulary"
+      ]
+     },
+     {
+      "decisionKey": "review.finding-bucket.v1#f1",
+      "schemaVersion": 1,
+      "family": "review",
+      "owner": "handoffReview",
+      "kind": "choice",
+      "instruction": "Triage this review finding by what it claims, not by its severity tag. \"Act on\" = a real defect, security or correctness risk that must be fixed; \"Consider\" = an optional improvement or refactor suggestion; \"Noted\" = cosmetic or wording only (typo, formatting, style), no behaviour impact; \"Dismissed\" = the claim is wrong or already handled. Finding f1 [critical] a.js:3: the total is wrong for negative numbers",
+      "candidates": [
+       "Act on",
+       "Consider",
+       "Noted",
+       "Dismissed"
+      ],
+      "hardConstraintRefs": [
+       "bucket-vocabulary"
+      ]
+     },
+     {
+      "decisionKey": "review.finding-bucket.v1#f2",
+      "schemaVersion": 1,
+      "family": "review",
+      "owner": "handoffReview",
+      "kind": "choice",
+      "instruction": "Triage this review finding by what it claims, not by its severity tag. \"Act on\" = a real defect, security or correctness risk that must be fixed; \"Consider\" = an optional improvement or refactor suggestion; \"Noted\" = cosmetic or wording only (typo, formatting, style), no behaviour impact; \"Dismissed\" = the claim is wrong or already handled. Finding f2 [minor] a.js:9: typo in a comment",
+      "candidates": [
+       "Act on",
+       "Consider",
+       "Noted",
+       "Dismissed"
+      ],
+      "hardConstraintRefs": [
+       "bucket-vocabulary"
+      ]
+     },
+     {
+      "decisionKey": "review.finding-bucket.v1#f3",
+      "schemaVersion": 1,
+      "family": "review",
+      "owner": "handoffReview",
+      "kind": "choice",
+      "instruction": "Triage this review finding by what it claims, not by its severity tag. \"Act on\" = a real defect, security or correctness risk that must be fixed; \"Consider\" = an optional improvement or refactor suggestion; \"Noted\" = cosmetic or wording only (typo, formatting, style), no behaviour impact; \"Dismissed\" = the claim is wrong or already handled. Finding f3 [important] login.js:1: no limit on login attempts",
+      "candidates": [
+       "Act on",
+       "Consider",
+       "Noted",
+       "Dismissed"
+      ],
+      "hardConstraintRefs": [
+       "bucket-vocabulary"
+      ]
+     }
+    ],
+    "statePacket": {
+     "kind": "review-verdict",
+     "mode": "solo",
+     "findingCount": 3,
+     "severityCounts": {
+      "critical": 1,
+      "important": 1,
+      "minor": 1,
+      "unknown": 0
+     },
+     "findings": [
+      {
+       "id": "f1",
+       "severity": "critical",
+       "location": "a.js:3",
+       "claim": "the total is wrong for negative numbers"
+      },
+      {
+       "id": "f2",
+       "severity": "minor",
+       "location": "a.js:9",
+       "claim": "typo in a comment"
+      },
+      {
+       "id": "f3",
+       "severity": "important",
+       "location": "login.js:1",
+       "claim": "no limit on login attempts"
+      }
+     ]
+    },
+    "batch": {
+     "batchVersion": 1,
+     "batchId": "rv-0a0f028f",
+     "boundary": "review-verdict",
+     "questions": [
+      {
+       "decisionKey": "review.verdict.v1",
+       "schemaVersion": 1,
+       "family": "review",
+       "owner": "handoffReview",
+       "kind": "choice",
+       "instruction": "Pick the bounded review verdict for this finding set. APPROVED = clean; APPROVED-WITH-MINOR = ship with nits logged; CHANGES-REQUESTED = must fix before merge; CRITICAL = unsafe to ship.",
+       "candidates": [
+        "APPROVED",
+        "APPROVED-WITH-MINOR",
+        "CHANGES-REQUESTED",
+        "CRITICAL"
+       ],
+       "hardConstraintRefs": [
+        "verdict-vocabulary"
+       ]
+      },
+      {
+       "decisionKey": "review.finding-bucket.v1#f1",
+       "schemaVersion": 1,
+       "family": "review",
+       "owner": "handoffReview",
+       "kind": "choice",
+       "instruction": "Triage this review finding by what it claims, not by its severity tag. \"Act on\" = a real defect, security or correctness risk that must be fixed; \"Consider\" = an optional improvement or refactor suggestion; \"Noted\" = cosmetic or wording only (typo, formatting, style), no behaviour impact; \"Dismissed\" = the claim is wrong or already handled. Finding f1 [critical] a.js:3: the total is wrong for negative numbers",
+       "candidates": [
+        "Act on",
+        "Consider",
+        "Noted",
+        "Dismissed"
+       ],
+       "hardConstraintRefs": [
+        "bucket-vocabulary"
+       ]
+      },
+      {
+       "decisionKey": "review.finding-bucket.v1#f2",
+       "schemaVersion": 1,
+       "family": "review",
+       "owner": "handoffReview",
+       "kind": "choice",
+       "instruction": "Triage this review finding by what it claims, not by its severity tag. \"Act on\" = a real defect, security or correctness risk that must be fixed; \"Consider\" = an optional improvement or refactor suggestion; \"Noted\" = cosmetic or wording only (typo, formatting, style), no behaviour impact; \"Dismissed\" = the claim is wrong or already handled. Finding f2 [minor] a.js:9: typo in a comment",
+       "candidates": [
+        "Act on",
+        "Consider",
+        "Noted",
+        "Dismissed"
+       ],
+       "hardConstraintRefs": [
+        "bucket-vocabulary"
+       ]
+      },
+      {
+       "decisionKey": "review.finding-bucket.v1#f3",
+       "schemaVersion": 1,
+       "family": "review",
+       "owner": "handoffReview",
+       "kind": "choice",
+       "instruction": "Triage this review finding by what it claims, not by its severity tag. \"Act on\" = a real defect, security or correctness risk that must be fixed; \"Consider\" = an optional improvement or refactor suggestion; \"Noted\" = cosmetic or wording only (typo, formatting, style), no behaviour impact; \"Dismissed\" = the claim is wrong or already handled. Finding f3 [important] login.js:1: no limit on login attempts",
+       "candidates": [
+        "Act on",
+        "Consider",
+        "Noted",
+        "Dismissed"
+       ],
+       "hardConstraintRefs": [
+        "bucket-vocabulary"
+       ]
+      }
+     ],
+     "statePacket": {
+      "kind": "review-verdict",
+      "mode": "solo",
+      "findingCount": 3,
+      "severityCounts": {
+       "critical": 1,
+       "important": 1,
+       "minor": 1,
+       "unknown": 0
+      },
+      "findings": [
+       {
+        "id": "f1",
+        "severity": "critical",
+        "location": "a.js:3",
+        "claim": "the total is wrong for negative numbers"
+       },
+       {
+        "id": "f2",
+        "severity": "minor",
+        "location": "a.js:9",
+        "claim": "typo in a comment"
+       },
+       {
+        "id": "f3",
+        "severity": "important",
+        "location": "login.js:1",
+        "claim": "no limit on login attempts"
+       }
+      ]
+     }
+    },
+    "findings": [
+     {
+      "id": "f1",
+      "severity": "critical",
+      "location": "a.js:3",
+      "claim": "the total is wrong for negative numbers"
+     },
+     {
+      "id": "f2",
+      "severity": "minor",
+      "location": "a.js:9",
+      "claim": "typo in a comment"
+     },
+     {
+      "id": "f3",
+      "severity": "important",
+      "location": "login.js:1",
+      "claim": "no limit on login attempts"
+     }
+    ],
+    "fullFindings": [
+     {
+      "id": "f1",
+      "severity": "critical",
+      "location": "a.js:3",
+      "claim": "the total is wrong for negative numbers"
+     },
+     {
+      "id": "f2",
+      "severity": "minor",
+      "location": "a.js:9",
+      "claim": "typo in a comment"
+     },
+     {
+      "id": "f3",
+      "severity": "important",
+      "location": "login.js:1",
+      "claim": "no limit on login attempts"
+     }
+    ],
+    "truncated": false,
+    "skippedFindingIds": [],
+    "verdictDecisionKey": "review.verdict.v1"
+   }
+  },
+  "review: panel": {
+   "split": {
+    "agreementMap": [
+     {
+      "finding": "auth bypass in src/session.js",
+      "members": [
+       "code"
+      ]
+     }
+    ],
+    "verdict": "changes_requested",
+    "highSignal": [
+     {
+      "finding": "auth bypass in src/session.js",
+      "members": [
+       "code"
+      ]
+     }
+    ],
+    "unparsed": []
+   },
+   "agreed": {
+    "agreementMap": [],
+    "verdict": "approved_minor",
+    "highSignal": [],
+    "unparsed": []
+   },
+   "empty": {
+    "agreementMap": [],
+    "verdict": "changes_requested",
+    "highSignal": [],
+    "unparsed": []
+   }
+  },
+  "task: budget": {
+   "minutes": 5,
+   "good": {
+    "verdict": "ok",
+    "reasons": []
+   },
+   "empty": {
+    "verdict": "needs_breakdown",
+    "reasons": [
+     {
+      "criterion": "missing-field",
+      "detail": "required section `## Goal` is missing or empty"
+     },
+     {
+      "criterion": "missing-field",
+      "detail": "required section `## Test Cases` is missing or empty"
+     },
+     {
+      "criterion": "missing-field",
+      "detail": "required section `## Verification Commands` is missing or empty"
+     }
+    ]
+   }
+  },
+  "task: document": {
+   "good": {
+    "ok": true,
+    "failures": []
+   },
+   "empty": {
+    "ok": false,
+    "failures": [
+     "missing required section \"## Goal\"",
+     "missing required section \"## Target Files\"",
+     "missing required section \"## Test Cases\"",
+     "missing required section \"## Test Files\"",
+     "missing required section \"## Verification Commands\"",
+     "missing required section \"## Acceptance Criteria\"",
+     "missing required section \"## Dependencies\"",
+     "missing required section \"## Interfaces\"",
+     "missing required field \"Status:\""
+    ]
+   }
+  }
+ }
+}

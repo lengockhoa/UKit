@@ -21,6 +21,9 @@ syncBuiltinESMExports();`;
 export let base, prefix, root, hook, bin, manifestFile, good, reference;
 
 export const source = (i) => `import { f0 } from './m0.js';\n${Array.from({ length: 12 }, (_, k) => `/* block "q" ${k} */ export function f${i}_${k}(a) { return 'a//b' + a; } // tail`).join('\n')}\nexport const f${i} = f0;\n`;
+// Large enough that the shipped size rule (NATIVE_SIZE_RULE in native.mjs) picks native on its own: no override is set here.
+export const LARGE = 260;
+export const bulky = (i) => `${source(i)}/*\n${`plain words about nothing, line after line, module ${i}\n`.repeat(70)}*/\n`;
 export const INDEX = ['symbols.json', 'imports.json', 'calls.json', 'files.json', 'tests-map.json', 'relations.json'];
 export const content = (dir) => Object.fromEntries(INDEX.map((f) => [f, JSON.stringify(readJson(path.join(dir, '.cache/index', f)), (k, v) => (/generatedAt|mtime|builtAt|updatedAt/i.test(k) ? undefined : v))]));
 /** Run an installed index command cold; returns what the command wrote plus the native processes it really started. */
@@ -43,7 +46,7 @@ export function setup() {
   prefix = packPrefix(base);
   hook = write(base, 'observe.mjs', OBSERVER);
   const files = { 'package.json': '{"name":"consumer","type":"module"}', 'src/big.txt': 'x'.repeat(3 * 1024 * 1024) };
-  for (let i = 0; i < 60; i += 1) files[`src/m${i}.js`] = source(i);
+  for (let i = 0; i < LARGE; i += 1) files[`src/m${i}.js`] = bulky(i);
   root = project(base, 'p', files, prefix);
   bin = path.join(root, NATIVE, NAME);
   manifestFile = path.join(root, NATIVE, 'manifest.json');

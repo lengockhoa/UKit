@@ -21,7 +21,9 @@ describe.skipIf(!hostBin || process.platform === 'win32')('V5-16 hotspot profili
   // V5-16 #104 #40
   it('every migrated batch op except impact has a bench that measures a speedup against the JS reference with zero mismatches', () => {
     const root = makeFixtureRepo(tmps);
-    const benched = NATIVE_OPS.filter((op) => op !== 'impact');
+    // Batches over file contents. The decisions of a run (impact, schedule, select, judge) are timed by their own drivers.
+    const decisions = { impact: ['scripts/native/bench-impact.mjs', "'impact'"], schedule: ['tests/trace/b48/l1-kernel-ops.mjs', 'scheduleNative'], select: ['tests/trace/b48/l1-kernel-ops.mjs', 'planNative'], judge: ['tests/trace/b48/l1-kernel-ops.mjs', 'judgeNative'] };
+    const benched = NATIVE_OPS.filter((op) => !(op in decisions));
     expect(benched).toEqual(['discover', 'hash', 'grep', 'strip']);
     for (const op of benched) {
       const r = runBench(op, [root, '--runs', '1'], { UKIT_NATIVE_BIN: hostBin });
@@ -33,7 +35,7 @@ describe.skipIf(!hostBin || process.platform === 'win32')('V5-16 hotspot profili
       expect(out.speedup).toBeCloseTo(out.js.medianMs / out.native.medianMs, 1);
       if (op !== 'discover') expect([op, out.mismatches]).toEqual([op, 0]);
     }
-    expect(fs.existsSync(path.join(REPO, 'scripts/native/bench-impact.mjs'))).toBe(true);
+    for (const [op, [driver, measured]] of Object.entries(decisions)) expect([op, NATIVE_OPS.includes(op), fs.readFileSync(path.join(REPO, driver), 'utf8').includes(measured)]).toEqual([op, true, true]);
   });
 
   // V5-16 #40 #260

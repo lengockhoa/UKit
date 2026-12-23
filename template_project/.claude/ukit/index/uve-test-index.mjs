@@ -10,13 +10,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as uve from './uve.mjs';
 import { externalStateOf } from './uve-evidence-inputs.mjs';
+import { readJson, readText, toPosix } from './lib/kit.mjs';
+import { redactSaved, safeJson } from './lib/saved-text.mjs';
 
 export const TEST_INDEX_SCHEMA = 1;
 const RETIRED_MAX = 5000; // records of deleted tests kept so one that comes back, or moves, keeps its history
 const SCOPED_MAX = 400; // above this many files one full listing is cheaper than a command line of names
-const toPosix = (p) => String(p).split(path.sep).join('/').replace(/\\/g, '/');
-const readJson = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } };
-const readText = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch { return null; } };
 const short = (x) => uve.sha256(x).slice(0, 16);
 
 export const testIndexPath = (storage, framework) => path.join(storage, `test-index-${framework}.json`);
@@ -26,7 +25,7 @@ export function readTestIndex(storage, framework) {
 }
 function writeTestIndex(storage, index) {
   const file = testIndexPath(storage, index.framework); const tmp = `${file}.${process.pid}.tmp`;
-  fs.mkdirSync(storage, { recursive: true }); fs.writeFileSync(tmp, JSON.stringify(index)); fs.renameSync(tmp, file);
+  fs.mkdirSync(storage, { recursive: true }); fs.writeFileSync(tmp, safeJson(index)); fs.renameSync(tmp, file);
 }
 
 /** Have the cases of these files listed again, keeping the history of each case. */
@@ -37,21 +36,24 @@ export function forgetCases(storage, framework, files) {
 }
 
 const nameOf = (id) => id.replace(/^.*?(?: > |::)/, '');
-const slot = (t) => `${nameOf(t.id)}\0${t.nth ?? 1}`;
+const slot = (t) => `${t.shown ?? nameOf(t.id)}\0${t.nth ?? 1}`;
 const seal = (tests) => short(tests.map((t) => `${t.id}\0${t.sid}`).join('\n'));
 
-/** Records for the listed cases of a file. Two cases with one title are told apart by their order. */
+/**
+ * Records for the listed cases of a file. Two cases with one title are told apart by their order. A title that holds a secret value
+ * is saved without it (`shown`); such a file is listed again every time, because the saved titles are not the ones the framework reports.
+ */
 function records(file, listed) {
-  const seen = new Map();
+  const seen = new Map(); const titles = listed.map((t) => t.id).join('\n'); const hide = redactSaved(titles) !== titles;
   return listed.map((t) => {
     const n = (seen.get(t.id) ?? 0) + 1; seen.set(t.id, n);
-    return { id: t.id, sid: short(`${file}\0${nameOf(t.id)}\0${n}`), ...(n > 1 ? { nth: n } : {}), ...(t.line ? { line: t.line } : {}), ...(t.fixtures?.length ? { fixtures: t.fixtures } : {}), ...(t.instanceOf ? { instanceOf: t.instanceOf } : {}) };
+    return { id: t.id, sid: short(`${file}\0${nameOf(t.id)}\0${n}`), ...(n > 1 ? { nth: n } : {}), ...(hide ? { shown: redactSaved(nameOf(t.id)) } : {}), ...(t.line ? { line: t.line } : {}), ...(t.fixtures?.length ? { fixtures: t.fixtures } : {}), ...(t.instanceOf ? { instanceOf: t.instanceOf } : {}) };
   });
 }
 
 const MODULE_SHA = uve.sha256(readText(fileURLToPath(import.meta.url)) ?? '');
 const HISTORY = ['sid', 'ms', 'runs', 'outcome', 'failures', 'regressions', 'seenAt', 'was'];
-const inherit = (next, prev) => ({ ...next, ...Object.fromEntries(HISTORY.filter((k) => prev[k] !== undefined).map((k) => [k, prev[k]])), ...(prev.id === next.id ? {} : { was: [...(prev.was ?? []), prev.id].slice(-5) }) });
+const inherit = (next, prev) => ({ ...next, ...Object.fromEntries(HISTORY.filter((k) => prev[k] !== undefined).map((k) => [k, prev[k]])), ...(prev.id === next.id || next.shown ? {} : { was: [...(prev.was ?? []), prev.id].slice(-5) }) });
 /**
  * Identity and history from the previous records of a file: by title, then the one case renamed in place, then a case deleted
  * earlier that is back. `taken` holds every id in use, so a new case never receives the id of one that was renamed away from it.
@@ -238,7 +240,7 @@ export function discoverIndexed(ctx, adapter, { only = null, config = {}, resour
   const listing = universe.listsCases !== false; const why = {};
   const stale = wanted.filter((f) => {
     const e = index.files[f]; const i = known.get(f);
-    const reason = !e ? 'new' : e.sum !== seal(e.tests ?? []) ? 'record incomplete' : listing && e.source !== 'listed' ? 'cases never listed' : i.reason && !(i.literal != null && i.literal === e.tests.length) ? i.reason : e.key !== i.key ? 'changed' : null;
+    const reason = !e ? 'new' : e.sum !== seal(e.tests ?? []) ? 'record incomplete' : listing && e.source !== 'listed' ? 'cases never listed' : e.tests.some((t) => t.shown) ? 'a title holds a secret value' : i.reason && !(i.literal != null && i.literal === e.tests.length) ? i.reason : e.key !== i.key ? 'changed' : null;
     if (reason) why[f] = reason;
     return reason;
   });
@@ -305,9 +307,9 @@ export function recordObservations(storage, framework, batchResults, { candidate
       const e = index.files[toPosix(file)]; if (!e) continue;
       // A framework that cannot list cases (jest, cargo) names them in its report: a whole-file report is the listing.
       if (e.source !== 'listed' && !b.split && !b.selectors) { const next = records(toPosix(file), results); const base = e.tests.length ? e.tests : movedCases(next, index.retired); e.tests = carry(next, base, index.retired, idsInUse(index.files, toPosix(file))); }
-      const known = new Map(); for (const t of e.tests) known.set(t.id, [...(known.get(t.id) ?? []), t]);
+      const hidden = e.tests.some((t) => t.shown); const known = new Map(); for (const t of e.tests) known.set(t.id, [...(known.get(t.id) ?? []), t]);
       for (const r of results) {
-        const same = known.get(r.id); const t = same?.length > 1 ? same.shift() : same?.[0];
+        const same = known.get(r.id) ?? (hidden ? known.get(redactSaved(r.id)) : undefined); const t = same?.length > 1 ? same.shift() : same?.[0];
         if (!t) continue; // a skipped case is reported but not listed
         const bad = r.outcome === 'failed' || r.outcome === 'error'; const wasBad = t.outcome === 'failed' || t.outcome === 'error'; seen += 1;
         if (bad) t.failures = [...(t.failures ?? []), { at, candidate }].slice(-5);

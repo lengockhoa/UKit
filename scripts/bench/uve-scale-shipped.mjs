@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Scale bench of the SHIPPED engine: every number comes from `test-batches.mjs` / `refresh-index.mjs` run as a user runs them on
 // generated git projects (layered modules, JSON fixtures, a real SQLite database per test file, real vitest).
-//   node scripts/bench/uve-scale-shipped.mjs --sizes 1000,5000 --out <file.json> [--full-max 10000]
+//   node scripts/bench/uve-scale-shipped.mjs --sizes 1000,5000 --out <file.json> [--full-max 10000] [--shared-max 10000] [--workers 2]
 // The project's own gate must be open before anything is skipped, so each project first gets the evidence of `uve shadow` run on
 // the smallest generated project (same generator, same rules, same machine key); that calibration is recorded in the output.
 import fs from 'node:fs';
@@ -64,11 +64,11 @@ export function timed(cwd, home, args) {
   return { status: r.status, wallMs, cpuS: user == null ? null : Math.round((user + sys) * 100) / 100, peakRssMb: rss == null ? null : Math.round(rss / 1048576), json, stdout: r.stdout, stderr: r.stderr };
 }
 
-export function measureSize({ dir, cases, ledger = null, full = true, home }) {
+export function measureSize({ dir, cases, ledger = null, full = true, home, workers = null }) {
   const g = makeProject(dir, cases);
   const git = (...a) => spawnSync('git', a, { timeout: 60_000, cwd: dir, encoding: 'utf8', maxBuffer: 1 << 28 });
   git('init', '-q'); git('config', 'user.email', 'a@example.invalid'); git('config', 'user.name', 'x'); git('add', '-A'); git('commit', '-qm', 'base');
-  const cli = (...a) => timed(dir, home, [path.join(IDX, 'test-batches.mjs'), a[0], '--framework', 'vitest', '--root', dir, '--json', ...a.slice(1)]);
+  const cli = (...a) => timed(dir, home, [path.join(IDX, 'test-batches.mjs'), a[0], '--framework', 'vitest', '--root', dir, '--json', ...(workers && a[0] === 'run' ? ['--workers', String(workers)] : []), ...a.slice(1)]);
   const index = (rel) => timed(dir, home, [path.join(IDX, 'refresh-index.mjs'), '--root', dir, ...(rel ? ['--changed', rel] : [])]);
   const cost = ({ wallMs, cpuS, peakRssMb, status }) => ({ wallMs, cpuS, peakRssMb, exitCode: status });
   const row = (r) => { const p = r.json?.plan; const c = p?.counts ?? {}; return { ...cost(r), verdict: r.json?.verdict ?? null, required: (c.required ?? 0) + (c.executed ?? 0), cached: c.cached ?? null, unaffected: c.unaffected ?? null, selectionRatio: p ? Math.round((((c.required ?? 0) + (c.executed ?? 0)) / g.files) * 1e5) / 1e5 : null }; };
@@ -87,7 +87,7 @@ export function measureSize({ dir, cases, ledger = null, full = true, home }) {
   if (full && cases <= Number(arg('--full-max', '10000'))) { S.localizedRun = change(leaf, () => row(cli('run', '--changed'))); S.moduleRun = change(mid, () => row(cli('run', '--changed'))); }
   else S.modulePlan = change(mid, () => row(cli('plan', '--changed')));
   S.sharedPlan = change(core, () => row(cli('plan', '--changed')));
-  if (full && cases <= Number(arg('--full-max', '10000'))) S.sharedRun = change(core, () => row(cli('run', '--changed')));
+  if (full && cases <= Number(arg('--shared-max', arg('--full-max', '10000')))) S.sharedRun = change(core, () => row(cli('run', '--changed')));
   S.configPlan = change('vitest.config.js', () => row(cli('plan', '--changed')));
   { const p = path.join(dir, 'package.json'); const s = fs.readFileSync(p, 'utf8'); fs.writeFileSync(p, s.replace('}', ',"dependencies":{"x":"1.0.0"}}')); const idx = cost(index('package.json')); S.dependencyPlan = { file: 'package.json', indexUpdate: idx, ...row(cli('plan', '--changed')) }; fs.writeFileSync(p, s); index('package.json'); }
   { const p = path.join(dir, 'tests/added.test.js'); fs.writeFileSync(p, "import { it, expect } from 'vitest';\nit('added', () => { expect(1).toBe(1); });\n"); const idx = cost(index('tests/added.test.js')); S.discoveryPlan = { file: 'tests/added.test.js', indexUpdate: idx, ...row(cli('plan', '--changed')) }; fs.rmSync(p); index('tests/added.test.js'); }
@@ -111,7 +111,7 @@ function main() {
     out.calibration = { open: c.json?.open ?? null, stats: c.json?.stats ?? null, reasons: c.json?.reasons ?? null, wallMs: c.wallMs };
     const d = path.join(cal, '.ukit/storage/uve/shadow'); const found = fs.existsSync(d) && fs.readdirSync(d).find((n) => n.startsWith('shadow-')); const ledger = c.json?.open && found ? path.join(d, found) : null;
     if (found) out.calibration.snapshotMs = JSON.parse(fs.readFileSync(path.join(d, found), 'utf8')).snapshot.createMs; save();
-    for (const s of sizes) { const dir = path.join(tmp, `n${s}`); process.stderr.write(`size ${s}\n`); out.sizes.push(measureSize({ dir, cases: s, ledger, home, full: s <= runMax })); save(); fs.rmSync(dir, { recursive: true, force: true }); }
+    for (const s of sizes) { const dir = path.join(tmp, `n${s}`); process.stderr.write(`size ${s}\n`); out.sizes.push(measureSize({ dir, cases: s, ledger, home, full: s <= runMax, workers: Number(arg('--workers', '0')) || null })); save(); fs.rmSync(dir, { recursive: true, force: true }); }
     out.loadAvgEnd = os.loadavg().map((x) => Math.round(x * 10) / 10); save();
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
   process.stdout.write(`${outFile}\n`);

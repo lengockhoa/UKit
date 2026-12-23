@@ -17,16 +17,22 @@ All notable changes to UKit are documented here.
 ### Fixes
 - **omp prompt hook**: the skill router's time limit could be passed on long prompts; it is kept now.
 - **Windows**: the worktree index is copied for paths with non-ASCII characters.
+- **Hung-shell notice**: only processes that work in this project are reported or cleaned up; a test run of another project on the same machine is left alone.
 - **Test batches**: two runs started in the same millisecond no longer share a run folder; a batch that ran out of time confirms that its process tree is gone; the kept output of a failed check still shows the counts and the first failing test.
 - **Safe patch**: a small edit in a very large shared file is counted exactly instead of being refused as a broad rewrite.
 - **Sessions**: a new session told only to go on takes the open Sol task along, and Sol gets the original prompt; mission commands know the session of the host; the same text sent in two sessions counts once per session.
+- **Sol advisor**: a refused `/ukit:sol-review` says in plain text why and what to do.
 - **Workers**: a worker of an ended host frees its slot and files when the host reconnects; job liveness works on Alpine.
-- **Install and update**: an interrupted update says what to do next; a refused install leaves no empty folders; retired worker presets are removed.
+- **Install and update**: an update killed inside a container no longer blocks the next one; an interrupted update says what to do next; a refused install leaves no empty folders; retired worker presets are removed.
 - **Routing**: migrations get their playbook, and a plain "explain" gets none.
 
 ### Verification engine
 - **Faster plan in large repositories**: a file that many tests share is examined once per plan instead of once per test. In this repository (2753 test files) the processor time of one plan fell from 20.8 s to 2.8 s.
-- The test index is kept between runs, damaged index files are rebuilt, the test list is read once per run, and the native engine is chosen by project size. Go projects have their own adapter. Waiting for memory has a limit (`lowMemWaitMs`).
+- The test index is kept between runs, damaged index files are rebuilt, the test list is read once per run, and the native engine is chosen by project size. Go, JUnit (Maven, Gradle) and Playwright projects have their own adapter. Waiting for memory has a limit (`lowMemWaitMs`).
+- **Selection in the native engine**: which tests a change reaches, and which stored passes may be reused, is decided by the Rust program; without it nothing is skipped or reused. Worktrees of one repository share their stored passes, and a test runs again when an environment variable it reads has changed.
+- **Restricted file access (opt-in)**: tests can be run so that they cannot read or change files in home folders and on other disks (macOS sandbox, Linux bubblewrap).
+- **Background calibration (opt-in, `autoCalibrate`)** after a green selective run.
+- `ukit mission results` lists the test, review and build results of the present code state and marks those of an older one.
 
 ### Package
 - Repo-only tools of the release evidence (live runs, cost records, final reports) are no longer shipped.

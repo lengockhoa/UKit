@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import crypto from 'node:crypto';
 import { execFile } from 'node:child_process';
 import * as indexCore from './lib/index-core.mjs';
 import { embedConfig, semanticCacheSignature } from './lib/semantic-lane.mjs';
@@ -10,13 +9,12 @@ import {
   readRecentCacheEntry,
   writeRecentCacheEntry,
 } from './cache-utils.mjs';
+import { ensureFreshIndex } from './lib/context-cli.mjs';
+import { buildCompactMachineKey, getRootDir, readFlagValue } from './lib/kit.mjs';
 
 const {
   queryCodeIndex,
-  buildCodeIndex,
   getFileOutline,
-  DEFAULT_INDEX_CACHE_MAX_AGE_MS,
-  getIndexArtifactGeneratedAt,
 } = indexCore;
 
 const OUTLINE_TOP_FILES_LIMIT = 3;
@@ -246,31 +244,6 @@ async function printOutlineForFile(root, filePath, focus = null) {
   }
 }
 
-async function ensureFreshIndex({ rootDir, logPrefix }) {
-  if (typeof indexCore.ensureIndexFresh === 'function') {
-    return indexCore.ensureIndexFresh({ rootDir, logPrefix });
-  }
-  // Fallback for stubbed/legacy index-cores (tests inject minimal modules).
-  const lastRefreshMs = await getIndexArtifactGeneratedAt({ rootDir });
-  const stale = lastRefreshMs === null
-    ? true
-    : typeof indexCore.isIndexStale === 'function'
-      ? await indexCore.isIndexStale({
-          rootDir,
-          maxAgeMs: DEFAULT_INDEX_CACHE_MAX_AGE_MS,
-          now: Date.now(),
-          generatedAtMs: lastRefreshMs,
-        })
-      : (Date.now() - lastRefreshMs) > DEFAULT_INDEX_CACHE_MAX_AGE_MS;
-  if (!stale) return lastRefreshMs;
-  const summary = await buildCodeIndex({ rootDir });
-  // Prefer the build's own generatedAtMs; only re-read when the stubbed
-  // build didn't report one (keeps generatedAt call count at 1).
-  return Number.isFinite(summary?.generatedAtMs)
-    ? summary.generatedAtMs
-    : getIndexArtifactGeneratedAt({ rootDir });
-}
-
 function buildQueryRequestKey({
   indexGeneratedAtMs = null,
   query = '',
@@ -285,31 +258,6 @@ function buildQueryRequestKey({
     showOutline: Boolean(showOutline),
     ...(semantic ? { semantic } : {}),
   });
-}
-
-function buildCompactMachineKey(prefix, payload) {
-  return `${prefix}:${stableMachineDigest(payload)}`;
-}
-
-function stableMachineDigest(payload) {
-  return crypto
-    .createHash('sha256')
-    .update(JSON.stringify(payload))
-    .digest('base64url');
-}
-
-function getRootDir(argv) {
-  const value = readFlagValue(argv, '--root');
-  return value ? path.resolve(value) : process.cwd();
-}
-
-function readFlagValue(argv, flag) {
-  const exact = argv.indexOf(flag);
-  if (exact >= 0 && argv[exact + 1] && !argv[exact + 1].startsWith('--')) {
-    return argv[exact + 1];
-  }
-  const withEquals = argv.find((item) => item.startsWith(`${flag}=`));
-  return withEquals ? withEquals.slice(flag.length + 1) : null;
 }
 
 function collectPositionalArgs(argv, booleanFlags = []) {

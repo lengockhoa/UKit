@@ -138,6 +138,8 @@ beforeEach(async () => {
     EXTRACTOR_TEMPLATE,
     path.join(tmpDir, '.claude', 'ukit', 'index', 'session-history-extractor.mjs'),
   );
+  await fs.mkdir(path.join(tmpDir, '.claude', 'ukit', 'index', 'lib'), { recursive: true });
+  await fs.copyFile(path.join(path.dirname(EXTRACTOR_TEMPLATE), 'lib', 'kit.mjs'), path.join(tmpDir, '.claude', 'ukit', 'index', 'lib', 'kit.mjs')); // the extractor imports it
   await seedSkill('debugging-toolkit');
 });
 

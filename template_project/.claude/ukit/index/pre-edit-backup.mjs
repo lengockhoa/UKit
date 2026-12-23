@@ -3,6 +3,7 @@ import path from 'node:path';
 import { analyzeTextFile, publicTextProfile } from '../runtime/text-profile.mjs';
 import { classifySafePatchRisk, parseJsonInput, pathExists, readRuntimeSafePatchConfig, readBoundWorktree, resolveEditTarget } from '../runtime/safe-patch-core.mjs';
 import { fileURLToPath } from 'node:url';
+import { getFilePath, readStdin } from './lib/kit.mjs';
 
 const isCli = Boolean(process.argv[1]) && path.basename(fileURLToPath(import.meta.url)) === path.basename(process.argv[1]);
 
@@ -13,19 +14,6 @@ const isCli = Boolean(process.argv[1]) && path.basename(fileURLToPath(import.met
 const HOOK_DEADLINE_MS = Number.parseInt(process.env.UKIT_HOOK_DEADLINE_MS || '', 10);
 if (isCli && Number.isFinite(HOOK_DEADLINE_MS) && HOOK_DEADLINE_MS > 0) {
   setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
-}
-
-async function readStdin() {
-  return await new Promise((resolve) => {
-    let raw = '';
-    process.stdin.setEncoding('utf8');
-    process.stdin.on('data', (chunk) => { raw += chunk; });
-    process.stdin.on('end', () => resolve(raw));
-  });
-}
-
-function getFilePath(payload = {}) {
-  return payload.tool_input?.file_path || payload.file_path || '';
 }
 
 function getToolName(payload = {}) {

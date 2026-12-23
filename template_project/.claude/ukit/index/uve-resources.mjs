@@ -17,6 +17,7 @@ import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { processStartToken, lockOwnerProvablyDead } from './lib/impact.mjs';
 import { HISTORY_SCHEMA } from './test-batches.mjs';
+import { readJson } from './lib/kit.mjs';
 
 export const PROFILE_SCHEMA = 1;
 export const DEFAULT_WORKER_MB = 512;
@@ -30,7 +31,6 @@ export const profilePath = (env = process.env) => path.join(homeOf(env), '.ukit'
 export const leasesDir = (env = process.env) => env.UKIT_UVE_LEASES_DIR || path.join(homeOf(env), '.ukit', 'leases');
 
 const intOf = (s) => { const t = String(s ?? '').trim(); return /^\d+$/.test(t) ? Number(t) : null; };
-const readJson = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } };
 const defaultExec = (c, a) => execFileSync(c, a, { encoding: 'utf8', timeout: 2000, stdio: ['ignore', 'pipe', 'ignore'] });
 
 // ---------------------------------------------------------------- parsers (pure)

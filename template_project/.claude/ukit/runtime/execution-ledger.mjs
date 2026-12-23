@@ -4701,7 +4701,7 @@ function evidenceSatisfied(evidence, ledger = {}, state = {}, { cwd } = {}) {
 
 // ─── Receipt-class satisfaction (TASK-C85-014 fix round) ────────────────────
 // Semantics identical to receiptEvidenceSatisfied in
-// ukit/index/verification-map.mjs (canonical: src/index/verificationMap.js).
+// ukit/index/verification-map.mjs.
 // A shared leaf is impossible — runtime/ must not static-import index/
 // (partial installs break: the ledger runs with the reader absent) — so parity
 // is enforced by tests/consistency/receiptSatisfactionParity.test.js instead.

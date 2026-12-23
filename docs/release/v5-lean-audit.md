@@ -63,3 +63,9 @@ pass 2). `src/core/memory/recordIndex.js` no longer exists. Disposition of each 
 | `src/core/agentRuntime/context.js` | 571 | none | DELETED (pass 4) | No runtime caller. Deleted with its three dedicated test files (`context`, `contextManifest`, `contextPackCandidates`); the two round-bug files were split (their unrelated tests stay), and the package.json / packageArtifact exclusions were removed. |
 
 Result: nothing shipped in the npm package is test-only. Pass 4 deleted `agentRuntime/context.js`; the five remaining test-only modules above are the full allow-list, enforced by `tests/audit/deadModulesRepoGuard.test.js` (import-graph walk from bin/scripts/template entries; fails on any new unreachable or unlisted test-only `src/` module).
+
+## Pass 5 (2026-12-23): second copies inside the package
+
+- `src/index/verificationMap.js` and `src/bug/triageBug.js` held their own copy of logic the package also ships for the agents. Both now pass on to the shipped module; the stricter lookups of the first moved there.
+- Helpers that several scripts of `.claude/ukit/index` had each written for themselves are in `lib/kit.mjs`, `lib/batch-kit.mjs`, `lib/context-cli.mjs` and `lib/saved-text.mjs`. `tests/trace/b48/l2-one-copy.test.js` fails when a function body exists twice.
+- What became of every verification file of 4.0.1, with the answers of the old and the new code to the same questions: `docs/release/evidence/v5-b48-l2-replaced.json`, checked by `tests/trace/b48/l2-replaced.test.js`.

@@ -38,6 +38,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { realPath } from './lib/kit.mjs';
 
 // Same discipline as provision-worktree.mjs (BUG-C21-08): every git call
 // carries a bounded timeout — a wedged git must never block forever.
@@ -114,9 +115,6 @@ if (cur) worktrees.push(cur);
 // The main worktree is record 0 — kept for the default-branch fallback but
 // also excluded below by path identity.
 const main = worktrees[0] ?? null;
-const realPath = (p) => {
-  try { return fs.realpathSync(p); } catch { return path.resolve(p); }
-};
 const mainPath = main ? realPath(main.path) : null;
 // A worktree is "self" when its root contains this process's cwd or the
 // resolved --root (usually the same path). Containment, not equality — the
