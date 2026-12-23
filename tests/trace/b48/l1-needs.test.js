@@ -85,7 +85,7 @@ describe('declared needs', () => {
   it('UVE:704 a connection limit that is no whole number or leaves no room for one worker is refused, and a service with a limit is held by one run at a time', () => {
     const of = (connections) => declaredNeeds('', { needs: [need('database', {}, { connections })] });
     for (const c of [5, {}, { limit: 0 }, { limit: 2.5 }, { limit: 4, perWorker: 5 }, { limit: 4, atSetup: 5 }, { limit: 4, perWorker: 0 }, null]) expect(of(c).problems, JSON.stringify(c)).toEqual([expect.stringContaining('need 1: connections is not')]);
-    expect([of({ limit: 9, perWorker: 2 }), of({ limit: 9, perWorker: 2, atSetup: 4 }), of({ limit: 9 })].map((x) => x.needs[0].workers)).toEqual([4, 2, 9]); expect(of(undefined).needs[0].workers).toBeUndefined();
+    expect([of({ limit: 9, perWorker: 2 }), of({ limit: 9, perWorker: 2, atSetup: 4 }), of({ limit: 9, perWorker: 4, atSetup: 1 }), of({ limit: 9 })].map((x) => x.needs[0].workers)).toEqual([4, 2, 2, 9]); expect(of(undefined).needs[0].workers).toBeUndefined();
     expect(resourceMap({ needs: [need('database', {}, { connections: { limit: 9 } }), need('cache', {})] })).toEqual({ 'database:orders': ['tests/db/'] });
   });
 });

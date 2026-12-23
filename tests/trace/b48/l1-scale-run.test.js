@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
 import { prepare } from '../../../scripts/bench/uve-scale-run.mjs';
@@ -72,6 +73,21 @@ describe('recorded sizes', () => {
       for (const s of Object.values(r.steps)) expect(s.run.loadBefore).toBeGreaterThan(0); // the conditions are part of the record
     }
   });
+
+  it('UVE:485 cold, warm, small-change and broad-change verification each has the time without UVE and the time with it, on the same project', () => {
+    for (const r of doc.results) {
+      const without = [r.steps['plain-vitest'], r.steps['plain-vitest-again']]; for (const s of without) { expect(s.run.status).toBe(0); expect(s.run.wallMs).toBeGreaterThan(0); }
+      for (const n of ['cold-cache', 'warm-unchanged', 'small-change', 'shared-core-change']) { const s = r.steps[n]; expect([s.verdict, s.feedbackMs], `${r.cases} ${n}`).toEqual(['PASS', s.index.wallMs + s.run.wallMs]); expect(s.run.wallMs).toBeGreaterThan(0); }
+      const plain = Math.max(...without.map((s) => s.run.wallMs)); expect(r.steps['shared-core-change'].feedbackMs).toBeGreaterThan(plain); // both directions are in the record: a broad change costs more than running everything
+    }
+  });
+
+  it('UVE:778 updating the graph after one changed module cost less processor time than building it, at every size', () => {
+    for (const r of doc.results) {
+      const cpu = (n) => r.steps[n].index.cpuS; expect(r.steps['small-change'].changed).toHaveLength(1);
+      expect(cpu('small-change'), `${r.cases}`).toBeLessThan(cpu('cold-cache') * 0.7); expect(cpu('warm-unchanged'), `${r.cases}`).toBeLessThan(cpu('cold-cache') * 0.6);
+    }
+  });
 });
 
 describe('the measured projects', () => {
@@ -82,5 +98,13 @@ describe('the measured projects', () => {
     const text = files.map((f) => read(`tests/${f}`));
     for (const s of text) { expect(s).toMatch(/beforeAll\(async \(\) => \{ await new Promise/); expect(s).toMatch(/fixtures\/f\d+\.json/); expect(s).toMatch(/from '\.\.\/src\/l[345]\//); expect(s.match(/ it\('case/g)).toHaveLength(doc.casesPerFile); }
     expect(text.filter((s) => s.includes('readFileSync')).length).toBe(2); // one in ten reads its fixture itself
+  });
+
+  it('UVE:778 after one change the graph of such a project is updated by reading that one file again', () => {
+    const root = path.join(dir, 'g'); prepare(root, 200); const cli = path.join(ROOT, 'template_project/.claude/ukit/index/refresh-index.mjs');
+    const refresh = (...args) => { const r = spawnSync(process.execPath, [cli, '--root', root, ...args], { encoding: 'utf8', timeout: 60_000 }); expect(r.status, r.stderr).toBe(0); return (k) => Number(r.stdout.match(new RegExp(`^${k}: (\\d+)`, 'm'))?.[1] ?? -1); };
+    const first = refresh(); expect(first('reused')).toBe(0); const all = first('parsed'); expect(all).toBeGreaterThan(20);
+    fs.appendFileSync(path.join(root, 'src/l5/m0.js'), "import '../core/util1.js';\n"); const next = refresh('--changed', 'src/l5/m0.js');
+    expect([next('parsed'), next('reused')]).toEqual([1, all - 1]); expect(JSON.parse(fs.readFileSync(path.join(root, '.cache/index/imports.json'), 'utf8')).items.some((e) => e.from === 'src/l5/m0.js' && e.to.endsWith('core/util1.js'))).toBe(true);
   });
 });
