@@ -1607,9 +1607,9 @@ function workspaceFingerprintRaw(cwd) {
 }
 
 // New files git does not track yet: path, size and mtime of everything not ignored, minus agent runtime folders,
-// living docs, generated output and process droppings. Kept apart from `workspaceFp` (release preflight and
+// living docs, generated output, process droppings and scratch text. Kept apart from `workspaceFp` (release preflight and
 // playbook records compare that one). Null = unknown, and unknown never creates evidence.
-const UNTRACKED_NOT_WORK = /^(?:\.ukit|\.claude|\.codex|\.omp|\.agents|\.cache|docs\/memory)\/|(?:^|\/)(?:node_modules|dist|build|out|target|coverage|tmp|__pycache__|\.[\w-]*cache)\/|\.(?:log|tmp|pid|pyc|lock|sqlite\w*|db)(?:-\w+)?$/;
+const UNTRACKED_NOT_WORK = /^(?:\.ukit|\.claude|\.codex|\.omp|\.agents|\.cache|docs\/memory)\/|(?:^|\/)(?:node_modules|dist|build|out|target|coverage|tmp|__pycache__|\.[\w-]*cache)\/|\.(?:log|txt|out|tmp|pid|pyc|lock|sqlite\w*|db)(?:-\w+)?$/;
 const UNTRACKED_MAX = 2000;
 function untrackedFingerprint(cwd) {
   if (!cwd) return null;

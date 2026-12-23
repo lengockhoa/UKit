@@ -39,7 +39,7 @@ export async function openRecommend({ spec, work }) {
     readConfig: () => json(path.join(store, 'config.json')),
     route: (sid) => json(path.join(store, 'cache', 'route-state', `${sid}.json`)),
     proposal: (sid) => json(path.join(store, 'confirmations', `${sid}.json`)),
-    receipts: () => { const f = path.join(store, 'execution-ledger', 'decisions.tsv'); const g = fs.existsSync(f) ? f : spawnSync('find', [store, '-name', 'decisions.tsv'], { encoding: 'utf8' }).stdout.trim().split('\n')[0]; return g ? fs.readFileSync(g, 'utf8').split('\n').filter((l) => /accept-applied|choice-offered/.test(l)) : []; },
+    receipts: () => { const f = path.join(store, 'execution-ledger', 'decisions.tsv'); const g = fs.existsSync(f) ? f : spawnSync('find', [store, '-name', 'decisions.tsv'], { timeout: 180_000, encoding: 'utf8' }).stdout.trim().split('\n')[0]; return g ? fs.readFileSync(g, 'utf8').split('\n').filter((l) => /accept-applied|choice-offered/.test(l)) : []; },
     cached: () => Object.keys(json(path.join(store, 'cache', 'accept-decisions.json'))?.entries ?? {}).length,
     /** Every installed hook command registered for the event, in settings order. */
     hook(event, sid, extra = {}) {

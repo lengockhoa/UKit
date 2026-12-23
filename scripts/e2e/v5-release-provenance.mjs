@@ -10,7 +10,7 @@ import path from 'node:path';
 const arg = Object.fromEntries(process.argv.slice(2).map((a, i, all) => (a.startsWith('--') ? [a.slice(2), all[i + 1]] : null)).filter(Boolean));
 for (const k of ['version', 'checkout', 'tgz', 'evidence', 'consumers', 'work', 'out']) if (!arg[k]) { console.error(`missing --${k}`); process.exit(2); }
 const V = arg.version; const PKG = '@ngockhoale/ukit';
-const run = (cmd, args, cwd = arg.work, env = process.env) => execFileSync(cmd, args, { cwd, env, encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+const run = (cmd, args, cwd = arg.work, env = process.env) => execFileSync(cmd, args, { timeout: 180_000, cwd, env, encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 const git = (...a) => run('git', a, arg.checkout);
 const sri = (f) => `sha512-${createHash('sha512').update(fs.readFileSync(f)).digest('base64')}`;
 const sha = (b) => createHash('sha256').update(b).digest('hex');
@@ -30,12 +30,12 @@ const registry = { version: view.version, integrity: view['dist.integrity'], sha
 const dl = path.join(arg.work, 'download'); fs.mkdirSync(dl); run('npm', ['pack', `${PKG}@${V}`, '--silent'], dl); const got = path.join(dl, fs.readdirSync(dl)[0]);
 const ex = path.join(arg.work, 'extracted'); fs.mkdirSync(ex); run('tar', ['-xzf', got, '-C', ex]);
 const list = files(path.join(ex, 'package')); const inTree = new Set(git('ls-tree', '-r', '--name-only', `v${V}`).split('\n'));
-const packed = { integrity: sri(arg.tgz), downloaded: sri(got), files: list.length, notInTag: list.filter((f) => !inTree.has(f)), different: list.filter((f) => inTree.has(f) && sha(fs.readFileSync(path.join(ex, 'package', f))) !== sha(execFileSync('git', ['show', `v${V}:${f}`], { cwd: arg.checkout, maxBuffer: 1 << 28 }))) };
+const packed = { integrity: sri(arg.tgz), downloaded: sri(got), files: list.length, notInTag: list.filter((f) => !inTree.has(f)), different: list.filter((f) => inTree.has(f) && sha(fs.readFileSync(path.join(ex, 'package', f))) !== sha(execFileSync('git', ['show', `v${V}:${f}`], { timeout: 180_000, cwd: arg.checkout, maxBuffer: 1 << 28 }))) };
 
 // the gate, on the tagged source, with the real evidence and with three altered copies of the receipt
 const guard = (name, change) => {
   const f = path.join(arg.work, `receipt-${name}.json`); const file = change ? (fs.writeFileSync(f, JSON.stringify(change(structuredClone(receipt)))), f) : receiptFile;
-  const r = spawnSync(process.execPath, ['scripts/release/publish-guard.mjs', '--verify-result', path.join(arg.evidence, 'result.json'), '--review-receipt', name === 'noReview' ? path.join(arg.work, 'none.json') : file, '--dry-run'], { cwd: arg.checkout, encoding: 'utf8' });
+  const r = spawnSync(process.execPath, ['scripts/release/publish-guard.mjs', '--verify-result', path.join(arg.evidence, 'result.json'), '--review-receipt', name === 'noReview' ? path.join(arg.work, 'none.json') : file, '--dry-run'], { timeout: 180_000, cwd: arg.checkout, encoding: 'utf8' });
   return { exit: r.status, says: `${r.stdout}${r.stderr}`.split('\n').find((l) => /PASS|not found|verdict|drift/.test(l))?.replaceAll(arg.work, '<work>').slice(0, 220) ?? '' };
 };
 const gate = { approved: guard('approved'), noReview: guard('noReview'), rejected: guard('rejected', (r) => ({ ...r, verdict: 'CHANGES-REQUESTED' })), otherCandidate: guard('otherCandidate', (r) => ({ ...r, candidate: 'f'.repeat(64) })) };
@@ -50,7 +50,7 @@ const prefix = path.join(arg.work, 'prefix'); const home = path.join(arg.work, '
 const env = { ...process.env, HOME: home, USERPROFILE: home, CODEX_HOME: path.join(home, '.codex'), npm_config_prefix: prefix }; run('npm', ['install', '-g', got, '--silent', '--no-audit', '--no-fund'], arg.work, env);
 const bin = path.join(prefix, 'bin', 'ukit'); run('git', ['init', '-q'], proj, env); run(bin, ['install', '--tools=all'], proj, env);
 const inst = path.join(prefix, 'lib', 'node_modules', '@ngockhoale', 'ukit'); const runner = '.claude/ukit/runtime/mission/closure.mjs'; const h = (f) => (fs.existsSync(f) ? sha(fs.readFileSync(f)) : null);
-const installed = { version: run(bin, ['--version'], proj, env).replace(/^ukit /, ''), doctor: spawnSync(bin, ['doctor'], { cwd: proj, env }).status, closureModule: { package: h(path.join(inst, 'template_project', runner)), project: h(path.join(proj, runner)), tag: sha(`${git('show', `v${V}:template_project/${runner}`)}\n`) } };
+const installed = { version: run(bin, ['--version'], proj, env).replace(/^ukit /, ''), doctor: spawnSync(bin, ['doctor'], { timeout: 180_000, cwd: proj, env }).status, closureModule: { package: h(path.join(inst, 'template_project', runner)), project: h(path.join(proj, runner)), tag: sha(`${git('show', `v${V}:template_project/${runner}`)}\n`) } };
 
 const out = { kind: 'ukit-v5-10-release-provenance', version: V, origin: 'live registry', platform: `${process.platform}-${process.arch}`, node: process.version, expectedAt, expected, recordedAt: new Date().toISOString(), source, packed, registry, gate, decision: { package: decision.package, version: decision.version, channel: decision.channel, effect: decision.effect, candidate: decision.candidate, gitHead: decision.source.gitHead, verdict: decision.review.verdict }, consumers, installed, postPublish: fs.readFileSync(path.join(arg.evidence, 'post.log'), 'utf8').split('\n').filter((l) => /=|passed/.test(l)).map((l) => l.replace('[release:verify] ', '').trim()), fingerprintMs: ms };
 fs.writeFileSync(arg.out, `${JSON.stringify(out, null, 1)}\n`); console.log(JSON.stringify({ gate, packed: { ...packed, notInTag: packed.notInTag.length }, installed, ms }).slice(0, 1800));

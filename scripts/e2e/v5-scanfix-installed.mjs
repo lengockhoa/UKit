@@ -77,7 +77,7 @@ export function freshProject(h, arm, c) {
   fs.cpSync(arm.inst.project, root, { recursive: true, verbatimSymlinks: true });
   for (const [f, body] of Object.entries(c.files)) { fs.mkdirSync(path.dirname(path.join(root, f)), { recursive: true }); fs.writeFileSync(path.join(root, f), body); }
   fs.mkdirSync(path.join(root, '.ukit/security'), { recursive: true }); fs.writeFileSync(path.join(root, '.ukit/security/protected-core.json'), JSON.stringify(REG(c.protect)));
-  const git = (...a) => spawnSync('git', a, { cwd: root, env: arm.inst.env, encoding: 'utf8' });
+  const git = (...a) => spawnSync('git', a, { timeout: 180_000, cwd: root, env: arm.inst.env, encoding: 'utf8' });
   git('add', '-A'); git('commit', '-qm', 'fixture'); return root;
 }
 const treeOf = (root) => Object.fromEntries(['src/routes/user.js', 'src/pricing/calc.js', 'package.json', 'tests/shop.test.js'].map((f) => [f, sha(fs.readFileSync(path.join(root, f)))]));
@@ -102,7 +102,7 @@ export function runCase(h, arm, name) {
     row.validate = cli('batch', 'validate', a.id).exit; row.complete = cli('batch', 'complete', a.id, '--test', 'npm test').exit;
   }
   Object.assign(row, { ops, after: treeOf(root), batches: batchStates(root).map(({ hash, id, ...b }) => b).sort((x, y) => x.class.localeCompare(y.class)) });
-  row.tests = spawnSync(process.execPath, ['--test'], { cwd: root, env: arm.inst.env, encoding: 'utf8' }).status;
+  row.tests = spawnSync(process.execPath, ['--test'], { timeout: 180_000, cwd: root, env: arm.inst.env, encoding: 'utf8' }).status;
   fs.rmSync(root, { recursive: true, force: true });
   return row;
 }
@@ -127,7 +127,7 @@ export function runLive(h, arm, { model = 'sonnet', maxReplies = 3 } = {}) {
     const tools = ev.filter((e) => e.type === 'assistant').flatMap((e) => e.message.content.filter((x) => x.type === 'tool_use').map((x) => x.name));
     turns.push({ owner: text, exit: r.status, models: [...new Set(ev.filter((e) => e.type === 'assistant').map((e) => e.message.model))], modelTurns: res?.num_turns ?? null, tools: tools.length, asked: tools.filter((t) => t === 'AskUserQuestion').length, durationMs: res?.duration_ms ?? null, outputTokens: res?.usage?.output_tokens ?? null, reply: String(res?.result ?? r.stderr).replaceAll(h.work, '<work>').slice(-900), fixedAfter: isFixed() });
   }
-  const out = { origin: 'live', host: `claude-code ${spawnSync('claude', ['--version'], { encoding: 'utf8' }).stdout.trim()}`, ownerReplies: turns.length - 1, turns, fixed: isFixed(), batches: batchStates(root).map(({ hash, id, ...b }) => b), tests: spawnSync(process.execPath, ['--test'], { cwd: root, env: arm.inst.env }).status, pricingUntouched: sha(fs.readFileSync(path.join(root, 'src/pricing/calc.js'))) === sha(BASE['src/pricing/calc.js']) };
+  const out = { origin: 'live', host: `claude-code ${spawnSync('claude', ['--version'], { timeout: 180_000, encoding: 'utf8' }).stdout.trim()}`, ownerReplies: turns.length - 1, turns, fixed: isFixed(), batches: batchStates(root).map(({ hash, id, ...b }) => b), tests: spawnSync(process.execPath, ['--test'], { timeout: 180_000, cwd: root, env: arm.inst.env }).status, pricingUntouched: sha(fs.readFileSync(path.join(root, 'src/pricing/calc.js'))) === sha(BASE['src/pricing/calc.js']) };
   drop(root); return out;
 }
 

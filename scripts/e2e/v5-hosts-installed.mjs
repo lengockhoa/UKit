@@ -145,7 +145,7 @@ function liveTurn(h, host, text, sid) {
   return { sid: id ?? sid, rec: { owner: text, exit: r.status, ms: Date.now() - t, events: ev.length, outSha256: sha(r.stdout), ...(r.status ? { error: r.stderr.replaceAll(inst.project, '<project>').slice(-300) } : {}) } };
 }
 export function driveLive(h, host) {
-  const { inst } = h; const row = { host, origin: 'live', cli: spawnSync(host, ['--version'], { encoding: 'utf8' }).stdout.trim().split('\n')[0], turns: [] };
+  const { inst } = h; const row = { host, origin: 'live', cli: spawnSync(host, ['--version'], { timeout: 180_000, encoding: 'utf8' }).stdout.trim().split('\n')[0], turns: [] };
   git(inst, 'checkout', '-q', 'HEAD', '--', 'src'); const before = sha(fs.readFileSync(path.join(inst.project, 'src/login.js')));
   let sid = null; const texts = host === 'codex' ? [PROMPTS.tie] : [PROMPTS.tie, '2'];
   for (const text of texts) {
@@ -153,7 +153,7 @@ export function driveLive(h, host) {
     row.turns.push({ ...t.rec, proposal: p ? { status: p.status, selected: p.selectedOption } : null, intent: s?.intent?.kind ?? null, reason: s?.decisionPlane?.accept?.reason ?? null });
   }
   row.changed = sha(fs.readFileSync(path.join(inst.project, 'src/login.js'))) !== before;
-  row.tests = spawnSync(process.execPath, ['--test', 'tests/login.test.js'], { cwd: inst.project, env: inst.env }).status;
+  row.tests = spawnSync(process.execPath, ['--test', 'tests/login.test.js'], { timeout: 180_000, cwd: inst.project, env: inst.env }).status;
   git(inst, 'checkout', '-q', 'HEAD', '--', 'src'); return row;
 }
 

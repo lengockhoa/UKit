@@ -35,7 +35,8 @@ setTimeout(() => {
   deadlineReached = true;
   if (!deadlineHandler) process.exit(0);
   setTimeout(() => process.exit(0), 400).unref();
-  try { Promise.resolve(deadlineHandler()).then(() => process.exit(0), () => process.exit(0)); } catch { process.exit(0); }
+  // In-process (omp) exit() throws its stop signal: swallow it here, or the host sees an unhandled rejection.
+  try { Promise.resolve(deadlineHandler()).then(() => process.exit(0), () => process.exit(0)).catch(() => {}); } catch { process.exit(0); }
 }, HOOK_DEADLINE_MS).unref();
 
 return (async () => {

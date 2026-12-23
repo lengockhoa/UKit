@@ -31,7 +31,7 @@ export function drivePermissionWait(inst) {
   const mission = () => JSON.parse(fs.readFileSync(path.join(store, 'active.json'), 'utf8')).activeMissionId;
   const row = (id, sid, ...a) => { const r = a.length ? m(sid, ...a) : { exit: 0, out: '' }; rows[id] = { session: sid, cmd: a.join(' '), exit: r.exit, out: r.out, mission: mission(), controller: m(sid, 'controller', 'status').out, state: state(sid) }; return rows[id]; };
   const plan = (extra = {}, milestones = MILESTONES) => { fs.writeFileSync(path.join(P, 'plan-input.json'), JSON.stringify({ objective: REQUEST, revision: 'r1', releaseGates: ['release-verify', 'review', 'release-grant'], milestones, ...extra })); return m('a', 'plan', 'set', 'plan-input.json'); };
-  const edit = (rel, from, to) => JSON.parse(spawnSync(process.execPath, [path.join(P, '.claude/ukit/index/safe-patch.mjs'), '--file', rel, '--anchor', from, '--old', from, '--new', to, '--json'], { cwd: P, env: inst.env, encoding: 'utf8' }).stdout).status;
+  const edit = (rel, from, to) => JSON.parse(spawnSync(process.execPath, [path.join(P, '.claude/ukit/index/safe-patch.mjs'), '--file', rel, '--anchor', from, '--old', from, '--new', to, '--json'], { timeout: 180_000, cwd: P, env: inst.env, encoding: 'utf8' }).stdout).status;
   fs.mkdirSync(path.join(P, 'src'), { recursive: true }); fs.writeFileSync(path.join(P, 'src/label.js'), 'export const label = () => "Repot";\n'); fs.writeFileSync(path.join(P, 'NOTES.md'), '# Notes\n\nnothing yet\n');
   git(inst, 'add', 'src', 'NOTES.md'); git(inst, 'commit', '-qm', 'fixture'); const head = git(inst, 'rev-parse', 'HEAD').stdout.trim();
 

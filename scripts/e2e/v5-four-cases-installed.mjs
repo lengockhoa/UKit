@@ -75,7 +75,7 @@ export async function driveFourCases(h, { publish = true } = {}) {
     for (const [from, to] of c.edits) {
       const before = sha(file); const input = { tool_name: 'Edit', tool_input: { file_path: file, old_string: from, new_string: to } };
       row.denied += h.hook('PreToolUse', sid, input).denied.length;
-      const p = spawnSync(process.execPath, [path.join(P, '.claude/ukit/index/safe-patch.mjs'), '--file', c.file, '--anchor', from, '--old', from, '--new', to, '--json'], { cwd: P, env: inst.env, encoding: 'utf8' });
+      const p = spawnSync(process.execPath, [path.join(P, '.claude/ukit/index/safe-patch.mjs'), '--file', c.file, '--anchor', from, '--old', from, '--new', to, '--json'], { timeout: 180_000, cwd: P, env: inst.env, encoding: 'utf8' });
       const res = JSON.parse(p.stdout); firstEditMs ??= Date.now() - t0;
       const post = h.hook('PostToolUse', sid, { ...input, tool_response: { success: true } });
       row.edits.push({ status: res.status, before: res.sha256?.before === before, after: res.sha256?.after === sha(file), dependents: /callers: ([^\n"\\]*)/.exec(post.out)?.[1] ?? null });
@@ -123,7 +123,7 @@ export async function driveFourCases(h, { publish = true } = {}) {
 
     // another authorized session continues from the saved state only
     const n = 'next-session'; const restore = m(n, 'restore').out; const reconcile = m(n, 'plan', 'reconcile', '--candidate', head, '--version', '1.0.1'); const seen = JSON.parse(m(n, 'plan', 'json').out);
-    const label = spawnSync(process.execPath, [path.join(P, '.claude/ukit/index/safe-patch.mjs'), '--file', 'src/label.js', '--anchor', 'Repot', '--old', 'Repot', '--new', 'Report', '--json'], { cwd: P, env: inst.env, encoding: 'utf8' });
+    const label = spawnSync(process.execPath, [path.join(P, '.claude/ukit/index/safe-patch.mjs'), '--file', 'src/label.js', '--anchor', 'Repot', '--old', 'Repot', '--new', 'Report', '--json'], { timeout: 180_000, cwd: P, env: inst.env, encoding: 'utf8' });
     rows.resume = { session: n, restore, reconcile: { exit: reconcile.exit, out: reconcile.out }, plan: seen, evidence: Object.fromEntries(['clear', 'default', 'tie'].map((id) => [id, JSON.parse(m(n, 'detail', rows[id].ac).out).evidence.map((e) => e.ref)])), edit: JSON.parse(label.stdout).status, milestone: m(n, 'plan', 'milestone', 'M2', 'done').exit, published: lines(path.join(reg, 'published.jsonl')).length };
 
     // what makes the earlier proof stop counting

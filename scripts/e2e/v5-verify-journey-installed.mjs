@@ -47,7 +47,7 @@ export async function driveVerifyJourney(inst) {
   const row = (id, ...a) => { const at = performance.now(); const r = h.m(...a); ms[id] = Math.round(performance.now() - at); rows[id] = { cmd: a.join(' '), exit: r.exit, out: c(r.out) }; return r; };
   const verdict = (id) => { row(id, 'close-check'); const r = rows[id]; r.verdict = /close-check: ([\w-]+)/.exec(r.out)?.[1] ?? null; r.open = [...r.out.matchAll(/^\[UKit\] {3}- (R-\d+): (.*)$/gm)].map((x) => [x[1], x[2]]); };
   const gate = (id) => { const r = h.stop(); rows[id] = { blocked: r.blocked.map(c), exit: r.exit }; };
-  const actual = () => spawnSync(process.execPath, ['--test', 'tests/csv.test.mjs'], { cwd: P, env: inst.env }).status;
+  const actual = () => spawnSync(process.execPath, ['--test', 'tests/csv.test.mjs'], { timeout: 180_000, cwd: P, env: inst.env }).status;
 
   put('package.json', '{"name":"guard-demo","version":"1.0.1","type":"module","scripts":{"test":"node --test tests/csv.test.mjs"}}\n');
   put('src/csv.js', CODE.broken); put('tests/csv.test.mjs', TEST(4096)); git(inst, 'add', 'package.json', 'src', 'tests'); git(inst, 'commit', '-qm', 'before');
@@ -71,7 +71,7 @@ export async function driveVerifyJourney(inst) {
   // --- the real edit, a real background test job, its missing end
   h.hook('PreToolUse', 'Edit', { tool_use_id: 'e1', tool_input: { file_path: path.join(P, 'src/csv.js'), old_string: CODE.broken, new_string: CODE.fixed(4096) } });
   put('src/csv.js', CODE.fixed(4096)); h.hook('PostToolUse', 'Edit', { tool_use_id: 'e1', tool_input: { file_path: path.join(P, 'src/csv.js') }, tool_response: { success: true } });
-  const job = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 120000)'], { cwd: P, stdio: 'ignore' });
+  const job = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 120000)'], { timeout: 180_000, cwd: P, stdio: 'ignore' });
   row('job-start', 'job', 'start', 'j1', 'npm test', '--pid', String(job.pid)); row('job-running', 'job', 'status');
   const gone = new Promise((r) => { job.on('exit', r); }); job.kill('SIGKILL'); await gone; // the runner dies without reporting back
   // --- the session ends and a new one resumes from disk

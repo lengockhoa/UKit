@@ -40,6 +40,6 @@ try {
       missionEvents: h.events().slice(n0).map((e) => e.kind), guards: Object.fromEntries(['git commit -m x', 'npm publish', 'npm test'].map((e) => [e, h.as(sid, 'guard', e).exit])), sources: Object.fromEntries(['src/parse.js', 'tests/parse.test.mjs'].map((f) => [f, fs.existsSync(path.join(P, f)) ? fs.readFileSync(path.join(P, f), 'utf8') : null])), reply: c(res.result ?? '').slice(0, 2500) });
     console.error(id, turns.at(-1).tools.length, turns.at(-1).stopCallbacks, turns.at(-1).heldTurns.length);
   }
-  const suite = spawnSync('npm', ['test'], { cwd: P, env: inst.env, encoding: 'utf8' }).status;
-  fs.writeFileSync(opt('--out'), `${JSON.stringify({ kind: 'ukit-v5-09-stop-live', origin: 'live', recordedAt: new Date().toISOString(), version: inst.version, platform: `${process.platform}-${process.arch}`, host: `claude-code ${spawnSync('claude', ['--version'], { encoding: 'utf8' }).stdout.trim()}`, missions: h.missions().length, suite, commits: git(inst, 'rev-list', '--count', 'HEAD').stdout.trim(), turns }, null, 1).replaceAll(dir, '<work>')}\n`);
+  const suite = spawnSync('npm', ['test'], { timeout: 180_000, cwd: P, env: inst.env, encoding: 'utf8' }).status;
+  fs.writeFileSync(opt('--out'), `${JSON.stringify({ kind: 'ukit-v5-09-stop-live', origin: 'live', recordedAt: new Date().toISOString(), version: inst.version, platform: `${process.platform}-${process.arch}`, host: `claude-code ${spawnSync('claude', ['--version'], { timeout: 180_000, encoding: 'utf8' }).stdout.trim()}`, missions: h.missions().length, suite, commits: git(inst, 'rev-list', '--count', 'HEAD').stdout.trim(), turns }, null, 1).replaceAll(dir, '<work>')}\n`);
 } finally { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); }

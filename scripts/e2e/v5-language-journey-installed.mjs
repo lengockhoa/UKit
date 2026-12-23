@@ -94,7 +94,7 @@ export function openArm(h, name) {
   return a;
 }
 const elect = (a, sids) => Promise.all(sids.map((s) => new Promise((res) => {
-  const c = spawn(process.execPath, [a.inst.bin, 'mission', 'normalize', '--prompt', 'P-1', '--reserve', '--session', s], { cwd: a.root, env: a.inst.env }); let out = '';
+  const c = spawn(process.execPath, [a.inst.bin, 'mission', 'normalize', '--prompt', 'P-1', '--reserve', '--session', s], { timeout: 180_000, cwd: a.root, env: a.inst.env }); let out = '';
   c.stdout.on('data', (d) => { out += d; }); c.stderr.on('data', (d) => { out += d; }); c.on('close', (exit) => res({ session: s, exit, state: /reserved normalization of/.test(out) ? 'reserved' : /being produced by another/.test(out) ? 'pending' : /no normalization is needed/.test(out) ? 'direct' : /already stored/.test(out) ? 'stored' : 'other', out: out.trim() }));
 })));
 const count = (rows) => Object.fromEntries(['reserved', 'pending', 'direct'].map((k) => [k, rows.filter((r) => r.state === k).length]));
@@ -129,7 +129,7 @@ export async function driveArm(h, lang) {
   // 5. the work itself
   const acs = a.acsOf('P-1'); o.acs = acs.length; o.closeOpen = a.close(); fs.writeFileSync(path.join(a.root, 'tests/manday.test.js'), ACCEPT);
   const run = () => acs.map((ac) => a.m(S, 'verify', ac, 'test', 'npm test', '--run', '--files', 'src/manday.js,src/payroll.js,tests/manday.test.js').exit); const failing = a.m(S, 'verify', acs[0], 'test', 'npm test', '--run').exit;
-  const patch = spawnSync(process.execPath, ['.claude/ukit/index/safe-patch.mjs', '--file', 'src/manday.js', '--anchor', FIX[0], '--old', FIX[0], '--new', FIX[1], '--json'], { cwd: a.root, env: a.inst.env, encoding: 'utf8' });
+  const patch = spawnSync(process.execPath, ['.claude/ukit/index/safe-patch.mjs', '--file', 'src/manday.js', '--anchor', FIX[0], '--old', FIX[0], '--new', FIX[1], '--json'], { timeout: 180_000, cwd: a.root, env: a.inst.env, encoding: 'utf8' });
   o.work = { patch: json0(patch.stdout)?.status ?? patch.stderr.slice(-300), runs: [failing, Math.max(...run())] };
   o.evidence = json0(a.m(S, 'detail', acs[0]).out)?.evidence?.map((e) => ({ ref: e.ref, exitCode: e.runBound?.exitCode ?? null, reqId: e.reqId })) ?? []; o.closeFirst = a.close();
   // 6. new owner steering: its own text once, the first original untouched
@@ -172,9 +172,9 @@ export function liveArm(h, lang, { model = 'sonnet' } = {}) {
   const ev = r.stdout.split('\n').map(json0).filter(Boolean); const res = ev.findLast((e) => e.type === 'result'); const said = ev.filter((e) => e.type === 'assistant'); if (!res || !said.length) throw new Error(`live session did not run (exit ${r.status}): ${r.stderr.slice(-300)}`);
   const uses = said.flatMap((e) => e.message.content.filter((x) => x.type === 'tool_use')); const bash = uses.filter((u) => u.name === 'Bash').map((u) => u.input.command); const sid = res.session_id; const p1 = a.prompts()[0]; const clean = (s) => String(s).replaceAll(a.root, '<project>').replaceAll(h.work, '<work>');
   fs.mkdirSync(path.join(a.root, '.ukit/in'), { recursive: true }); fs.writeFileSync(path.join(a.root, '.ukit/in/final.md'), String(res.result)); fs.writeFileSync(path.join(a.root, 'tests/accept.test.js'), ACCEPT); const chk = a.m(sid, 'reply-check', '--owner-report', '--file', '.ukit/in/final.md');
-  const accept = spawnSync(process.execPath, ['--test', 'tests/accept.test.js'], { cwd: a.root, env: a.inst.env }).status; fs.rmSync(path.join(a.root, 'tests/accept.test.js')); const h2 = { ...a.inst.env, CLAUDE_CODE_SESSION_ID: sid, CODEX_HOME: process.env.CODEX_HOME ?? path.join(os.homedir(), '.codex') };
+  const accept = spawnSync(process.execPath, ['--test', 'tests/accept.test.js'], { timeout: 180_000, cwd: a.root, env: a.inst.env }).status; fs.rmSync(path.join(a.root, 'tests/accept.test.js')); const h2 = { ...a.inst.env, CLAUDE_CODE_SESSION_ID: sid, CODEX_HOME: process.env.CODEX_HOME ?? path.join(os.homedir(), '.codex') };
   const sol = spawnSync(process.execPath, ['.claude/ukit/runtime/sol-review.mjs', 'advise', '--session', sid, '--stage', 'review', '--question', 'Does the finished change meet every numbered requirement of the owner? Name any requirement that is not met.', '--json'], { cwd: a.root, env: h2, encoding: 'utf8', timeout: 600_000 });
-  const out = { origin: 'live', host: `claude-code ${spawnSync('claude', ['--version'], { encoding: 'utf8' }).stdout.trim()}`, models: [...new Set(said.map((e) => e.message.model))], exit: r.status, wallMs: Date.now() - t0, turns: res.num_turns, outputTokens: res.usage?.output_tokens ?? null, tools: uses.length, asked: uses.filter((u) => u.name === 'AskUserQuestion').length,
+  const out = { origin: 'live', host: `claude-code ${spawnSync('claude', ['--version'], { timeout: 180_000, encoding: 'utf8' }).stdout.trim()}`, models: [...new Set(said.map((e) => e.message.model))], exit: r.status, wallMs: Date.now() - t0, turns: res.num_turns, outputTokens: res.usage?.output_tokens ?? null, tools: uses.length, asked: uses.filter((u) => u.name === 'AskUserQuestion').length,
     admission: { lang: p1.lang, sha: p1.textSha256, verbatim: p1.text === MASTER[lang] }, normalizeStores: bash.filter((c) => /mission\s+(?:.*\s)?normalize\b.*--file/.test(c)).length, stored: a.records().length, language: a.language(sid), accept, untouched: ['src/payroll.js', 'src/invoice.js'].every((f) => sha(FILES[f]) === sha(fs.readFileSync(path.join(a.root, f)))),
     testRuns: bash.filter((c) => /npm (?:run )?test|node --test/.test(c)).map(clean), close: a.close(), final: clean(res.result), report: { exit: chk.exit, codes: [...chk.out.matchAll(/owner report ([\w-]+):/g)].map((x) => x[1]) }, review: { exit: sol.status, out: clean(`${sol.stdout}${sol.stderr}`).slice(0, 3000) } };
   drop(a.root); return out;
