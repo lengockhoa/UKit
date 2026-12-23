@@ -39,12 +39,14 @@ describe('b48 l4: the recorded comparison of one lean change', () => {
   it('V5-13:202 the whole time of the changed tests is reported with its spread, and the callers of the changed code answer the same', () => {
     const t = J.guard.timing.totalMs; expect([t.before.length, t.after.length]).toEqual([3, 3]); expect(E.report.guardTests).toEqual(compareRanges(t.before, t.after)); expect(E.report.guardTests.says).toBe(NONE); expect(J.guard.timing.load).toHaveLength(2);
     expect(Object.keys(C.baseline.shippedCallers)).toContain('stop-coordinator.mjs'); expect(shas(J.variants.arms.delete)).toEqual(shas(J.variants.arms.base)); expect(Object.keys(J.variants.arms.base.queue)).toHaveLength(6); expect(J.variants.arms.delete.stop).toEqual(J.variants.arms.base.stop);
+    // the checks that a task itself waits for, through the installed command
+    const v = E.report.journey.groups.verification; expect(v).toEqual(report(J).journey.groups.verification); expect(v.before[0]).toBeGreaterThan(0); expect(v.says).toBe(NONE);
     // the report cannot turn a wide spread into a gain
     expect(compareRanges([10, 20], [9, 11]).says).toBe(NONE); expect(compareRanges([10, 20], [5, 9]).says).toBe('lower'); expect(compareRanges([5, 9], [10, 20]).says).toBe('higher');
   });
 
-  it.each([['V5-13:071', 'characterization'], ['V5-13:132 V5-15:132', 'audit'], ['V5-13:193', 'packaged']])('%s a cache for the step "%s" is decided by its measured effect in the real workflow', (_, step) => {
-    const c = J.caching[step]; const { off, on } = c.samples; expect(off.length).toBeGreaterThanOrEqual(3); expect(on.length).toBe(off.length); const id = (x) => JSON.stringify([x.exit, x.result]); expect(new Set([...off, ...on].map(id)).size).toBe(1); // same answer with and without it
+  it.each([['V5-13:071 V5-15:132', 'characterization'], ['V5-13:132', 'audit'], ['V5-13:193', 'packaged']])('%s a cache for the step "%s" is decided by its measured effect in the real workflow', (_, step) => {
+    const c = J.caching[step]; const { off, on } = c.samples; expect(off.length).toBeGreaterThanOrEqual(3); expect(on.length).toBe(off.length); const id = (x) => JSON.stringify([x.exit, x.result]); expect(c.command).toContain({ characterization: 'test-batches.mjs run --json --', audit: 'test-batches.mjs audit --changed', packaged: '<installed package>' }[step]); expect(new Set([...off, ...on].map(id)).size).toBe(1); // same answer with and without it
     const input = { batchMs: off.map((x) => x.ms), reuseMs: on.map((x) => x.ms), orderDiffs: { reuseVsFresh: [], reuseForwardVsReversed: [] }, batchCode: off[0].exit, reuseCodes: on.map((x) => x.exit) };
     const d = benchReuseDecision(input); expect(d).toEqual(c.decision); expect(d.persistentReuse).toBe(min(input.reuseMs) < 0.8 * min(input.batchMs)); expect(E.report.caches[step]).toBe(d.persistentReuse);
     expect(benchReuseDecision({ ...input, reuseMs: [1], orderDiffs: { ...input.orderDiffs, reuseVsFresh: ['other answer'] } }).persistentReuse).toBe(false); // never bought with another result

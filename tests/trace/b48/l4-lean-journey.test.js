@@ -8,7 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { compareEfficiency } from '../../../template_project/.claude/ukit/runtime/mission/metrics.mjs';
-import { GROUPS, NONE, report } from './l4-lean-report.mjs';
+import { GROUPS, NONE, compareRanges, report } from './l4-lean-report.mjs';
 
 const REPO = path.resolve(import.meta.dirname, '../../..'); const json = (f) => JSON.parse(fs.readFileSync(path.join(REPO, f), 'utf8'));
 const E = json('docs/release/evidence/v5-b48-l4-lean-journey.json'); const J = E.scenarios; const C = json('docs/release/evidence/v5-b48-l4-lean-contract.json');
@@ -56,6 +56,8 @@ describe('b48 l4: one lean change through the installed product', () => {
     const c = compareEfficiency(last('base'), last('cand')); expect(c).toEqual(J.journey.compare); expect(c).toMatchObject({ comparable: true, caveats: [] }); expect(J.journey.compareOther).toMatchObject({ comparable: false, caveats: ['acceptance-differs'] });
     const other = (p) => compareEfficiency(last('base'), { ...last('cand'), ...p }); expect(other({ workload: { requirements: 5, hash: 'other' } })).toMatchObject({ comparable: false, caveats: ['workload-differs'] }); expect(other({ observation: 'live' })).toMatchObject({ comparable: false, caveats: ['observation-differs'] }); expect(other({ host: { ...last('cand').host, cpus: 2 } })).toMatchObject({ comparable: false, caveats: ['host-differs'] });
     expect(E.report.journey).toEqual(report(J).journey); expect(E.report.journey.total.says).toBe(NONE); for (const r of J.journey.runs) expect(r.load).toHaveLength(2);
+    // the steps these statements are about: finding the callers, and binding the prompt to the mission of this project
+    const ms = (arm, id) => J.journey.runs.filter((r) => r.arm === arm).map((r) => byId(r)[id].ms); for (const id of ['inventory-build', 'inventory-query', 'binding']) { expect(ms('base', id)).toHaveLength(3); expect(compareRanges(ms('base', id), ms('cand', id)).says, id).toBe(NONE); }
   });
 
   it('V5-15:066 V5-15:203 the time of a task counts launch, search, edits, rework, checks, waiting, review and integration, and leaves no step out', () => {
