@@ -98,6 +98,7 @@ jobs:
             tests/trace/b48/l1-graph-change.test.js \
             tests/trace/b48/l1-io-pressure.test.js \
             tests/mission/registryDestinationUnknown.test.js \
+            tests/index/provisionWorktreeNonAsciiPath.test.js \
             --reporter=default --reporter=json --outputFile.json="platform-tests-${{ matrix.os }}.json"
 
       - uses: actions/upload-artifact@v4
